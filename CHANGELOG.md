@@ -7,6 +7,24 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0679 - 2026-12-11
+
+- Trials: nothing is left "for later". The single trials command now also covers the second computer (a real SSH
+  server in a local container), YaRN (on a GGUF written from the local Qwen3-1.7B folder, no download), the
+  engine selector with colibrì and vLLM, llama.cpp's self-calibration and the run model chosen by reliability.
+  The last ones run at the end only if time remains within the 5 hours.
+- Training: image and video LoRA also on single-file models like the ones ComfyUI keeps: Z-Image-Turbo for images
+  and Wan 2.2 TI2V-5B for video, with their text encoders read on the processor. FLUX.1, SD3 and Wan 2.1 folders
+  work as before. FLUX-3 Klein is refused, with the reason.
+- Settings: "an account is needed from this computer too" now says exactly what it does: the web interface asks
+  for a sign-in, while the programs on this computer (terminal, VS Code, MCP) keep working without one.
+- Fixed: a remote folder over SSH no longer hangs on a relative path.
+- Every default-off switch now has a trial or a reason: the ones that need a package or hardware (MLX, parselmouth,
+  the NVIDIA container toolkit, sherpa-onnx / pyannote) are "opt-in by design", and the old person-related ones
+  stay off by the owner's decision.
+- Action: before the trials, once: `sudo apt install docker-compose-v2`, then the preparation step written in
+  scripts/trials/README.md (it writes the GGUF and the samples; nothing is downloaded).
+
 ## G:001.0678 - 2026-12-11
 
 - Trials: the single trials command now holds every pending trial, still within 5 hours. New on the graphics card:
