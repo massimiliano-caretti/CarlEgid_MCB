@@ -2,7 +2,8 @@
 Trial minimal-loop (scripts/trials/run_all.py, after the OpenHands comparison): the comparison against a minimal agent
 loop that has not run (README "Not implemented yet", plan l3-coding's baseline (b)), reduced to the 4 tasks of the
 OpenHands comparison: the same qwen3.5:9b through scripts/bench/minimal_loop.py (four tools, Ollama's native tool
-calls, nothing else) via run_coding_bench.py --minimal, the same per-task budget (240 s), the same hidden checks.
+calls, nothing else) via run_coding_bench.py --minimal, the same hidden checks, 240 s a task (the runner passes
+--budget-s 180 to fit the 5 hours: less time than the two arms had, so a lower bound for the minimal loop).
 CarlEgid's arm is the one the OpenHands trial just ran on the same tasks (its facts), so three arms are described side
 by side. Four pairs detect nothing: described only, never a claim; no switch depends on it.
 """
@@ -42,13 +43,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--openhands-facts", type=Path, required=True)
     parser.add_argument("--ollama", default="http://127.0.0.1:11434")
+    parser.add_argument("--budget-s", type=int, default=BUDGET_S, help="per task (the runner: 180, a lower bound)")
     args = parser.parse_args(argv)
     common.finish_on_sigterm()
     status, text, numbers = "failed", "", {}
     try:
         results = args.work / "results"
         command = [sys.executable, str(ROOT / "scripts" / "bench" / "run_coding_bench.py"), "--suite", "v2",
-                   "--minimal", "--model", args.model, "--ollama", args.ollama, "--timeout", str(BUDGET_S),
+                   "--minimal", "--model", args.model, "--ollama", args.ollama, "--timeout", str(args.budget_s),
                    "--results-dir", str(results), "--work-root", str(args.work / "copies"), "--label",
                    "trials-minimal-reduced", "--no-waste-report", "--allow-busy-gpu"]
         for task in TASKS:

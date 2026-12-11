@@ -96,7 +96,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = common.parser(__doc__.split("\n\n")[0])
     parser.add_argument("--budget-seconds", type=int, default=900, help="the PC-7 part's budget (the owner's 900)")
     parser.add_argument("--only", action="append", choices=ORDER, help="only these parts (repeatable)")
+    parser.add_argument("--slot-scale", type=float, default=1.0,
+                        help="every part's slot and project budget times this (the runner's 5 hours)")
     args = parser.parse_args(argv)
+    if args.slot_scale != 1.0:
+        pc8.scale_slots(args.slot_scale)
+        args.budget_seconds = min(args.budget_seconds, pc8.SLOTS["original"])
     common.check_engine(args.engine)
     common.finish_on_sigterm()
     from supervise import gpu_busy_reason

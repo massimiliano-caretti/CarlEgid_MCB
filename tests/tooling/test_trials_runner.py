@@ -108,45 +108,66 @@ def runner_for(tmp_path, trials, clock=None, detector=None, checks=None, results
 # The plan
 # --------------------------------------------------------------------------- #
 
-def test_the_plan_keeps_the_owners_order_and_caps():
-    gpu = [(t.item, t.id, t.cap_min) for t in plan.gpu_trials()]
-    assert gpu == [("PC-5.1", "pc51-techniques", 25), ("PC-5.4 + PC-5.3", "pc54-guided-gate", 45),
-                   ("PC-7.5", "pc75-team", 65), ("PC-7 + PC-8 A", "pc7-project", 25),
-                   ("PC-2.4", "pc24-editor-clients", 5), ("PC-2.4", "pc24-editor-live", 20),
-                   ("PC-3.2", "pc32-batch", 15), ("PC-3.4", "sdk-scenario9", 5), ("PC-2.3", "pc23-action", 8),
-                   ("PC-8.8", "pc8-review-seeded", 12), ("PC-8 C", "pc8-proof-live", 15),
-                   ("PC-8.17", "pc8-openhands-pilot", 35)]
-    assert sum(cap for item, _, cap in gpu if item in ("PC-2.4", "PC-3.2", "PC-3.4")) == 45   # the editor + batch block
+def test_the_plan_keeps_its_order_and_lanes():
+    assert [t.id for t in plan.gpu_trials()] == [
+        "latency", "screens-engine", "pc51-techniques", "inf7-decode", "gpu-benches", "pc24-editor-clients",
+        "pc24-editor-live", "pc54-guided-gate", "pc75-team", "pc7-project", "pc32-batch", "sdk-scenario9",
+        "pc23-action", "pc8-review-seeded", "judge-validation", "screens-chat", "screens-media", "training-switches",
+        "screens-code", "pc8-proof-live", "pc8-openhands", "minimal-loop"]
     assert [t.id for t in plan.cpu_trials()] == ["pc31-container", "docker-smoke", "pc8-localization"]
-    # the two trials with their own staging copy come last: the runner's copy is stopped once, before them
-    assert all(t.own_staging for t in plan.gpu_trials()[-2:])
-    assert not any(t.own_staging for t in plan.gpu_trials()[:-2])
-    times = plan.estimate()
-    assert times["max_min"] <= 5 * 60 and times["expected_min"] <= 4 * 60
+    # the shared staging copy's trials are contiguous: it is started once and stopped once, before the own copies
+    shared = [index for index, t in enumerate(plan.gpu_trials()) if t.staging]
+    assert shared == list(range(shared[0], shared[-1] + 1))
+    assert not any(t.own_staging for t in plan.gpu_trials()[shared[0]:shared[-1] + 1])
+    # every trial before the CPU lane opens measures in quiet; the lane opens once
+    opens = next(index for index, t in enumerate(plan.gpu_trials()) if t.opens_cpu_lane)
+    assert all(t.quiet for t in plan.gpu_trials()[:opens]) and sum(1 for t in plan.PLAN if t.opens_cpu_lane) == 1
+    # the judge's validation runs before the screens that ask the judge
+    ids = [t.id for t in plan.PLAN]
+    assert ids.index("judge-validation") < min(ids.index("screens-chat"), ids.index("screens-media"))
 
 
-def test_every_trial_with_the_optional_ones_fits_in_the_owners_five_hours():
-    """Owner 2026-12-10: the earlier trials and PC-8's together, the optional ones included, in 5 hours."""
-    assert plan.TOTAL_CAP_MIN == 5 * 60
-    assert plan.estimate(plan.PLAN + plan.OPTIONAL)["max_min"] <= plan.TOTAL_CAP_MIN
-    assert plan.estimate(plan.PLAN)["cpu_max_min"] <= plan.estimate(plan.PLAN)["max_min"]   # the CPU lane runs beside
+def test_every_trial_fits_in_the_owners_five_hours_with_margin():
+    """Owner 2026-12-11: every trial left in one run; the GPU lane under 4 h 45 min with every trial to its cap
+    (staging setup included), about 4 h expected at most, the 5-hour hard stop kept."""
+    assert plan.TOTAL_CAP_MIN == 5 * 60 and plan.OPTIONAL == ()
+    times = plan.estimate(plan.PLAN)
+    assert times["max_min"] < plan.GPU_CAP_MIN <= 285 and times["expected_min"] <= plan.GPU_EXPECTED_MIN <= 240
+    assert times["cpu_max_min"] <= times["max_min"]                                   # the CPU lane runs beside
+    assert all(t.estimate_min <= t.cap_min for t in plan.PLAN)
     reduced = {t.id for t in plan.PLAN if t.reduced}
-    assert {"pc51-techniques", "pc54-guided-gate", "pc75-team"} <= reduced
-    assert next(t for t in plan.PLAN if t.id == "pc75-team").opens_cpu_lane
-    assert all(t.quiet for t in plan.PLAN if t.id in ("pc51-techniques", "pc24-editor-clients", "pc24-editor-live"))
-    assert {name.split()[0] for name, _ in plan.PENDING_LATER} == {"PC-1.3", "PC-3.3", "PC-2.1.D"}
+    assert {"pc51-techniques", "pc54-guided-gate", "pc75-team", "pc7-project", "pc8-openhands", "minimal-loop",
+            "screens-chat", "screens-code", "gpu-benches", "training-switches", "latency"} <= reduced
+    assert all(t.cannot_show for t in plan.PLAN if t.switches and t.reduced)          # every reduced judge says so
+    assert next(t for t in plan.PLAN if t.id == "pc54-guided-gate").opens_cpu_lane
+    assert all(t.quiet for t in plan.PLAN if t.id in ("pc51-techniques", "inf7-decode", "gpu-benches", "latency",
+                                                       "pc24-editor-live", "training-switches", "screens-code"))
+    assert {name.split()[0] for name, _ in plan.PENDING_LATER} == {"PC-3.3", "Image"}
+    assert any("PC-2.1.D" in name for name, _ in plan.SKIPPED_BY_OWNER)                # the cloud step: not trialled
 
 
-def test_part_c_uses_the_fifteen_minutes_kept_for_it_and_every_trial_still_fits():
-    # the 15 min kept free for PC-8 part C are its cap: every trial, the optional one included, within the 5 hours
+def test_the_screen_slots_end_before_their_caps():
+    for group, slot in plan.SCREEN_SLOT_MIN.items():
+        trial = next(t for t in plan.PLAN if t.id == f"screens-{group}")
+        assert slot <= trial.cap_min - 1, group                    # the verdicts are written before the cap
+
+
+def test_every_switch_of_the_gpu_lane_has_exactly_one_judging_trial():
+    owners: dict[str, list[str]] = {}
+    for item in plan.PLAN:
+        for switch in item.switches:
+            owners.setdefault(switch, []).append(item.id)
+        assert len(set(item.switches)) == len(item.switches), item.id
+    assert not {switch: ids for switch, ids in owners.items() if len(ids) > 1}
+    assert len(owners) == 124 and plan.coverage() == {switch: ids[0] for switch, ids in owners.items()}
+
+
+def test_part_c_and_the_project_keep_their_reductions():
     part_c = next(t for t in plan.PLAN if t.id == "pc8-proof-live")
     assert part_c.cap_min <= 15 and part_c.estimate_min <= 12 and part_c.lane == plan.GPU and part_c.pause == "self"
     assert part_c.own_staging and not part_c.staging and "model" in part_c.needs
-    assert plan.estimate(plan.PLAN + plan.OPTIONAL)["max_min"] <= plan.TOTAL_CAP_MIN
-    assert plan.estimate(plan.PLAN + plan.OPTIONAL)["max_min"] - part_c.cap_min <= plan.TOTAL_CAP_MIN - 15
     project = next(t for t in plan.PLAN if t.id == "pc7-project")
     assert project.cap_min <= 25 and project.estimate_min <= 20 and project.reduced and project.pause == "self"
-    assert next(t for t in plan.PLAN if t.id == "pc75-team").cap_min <= 65
 
 
 def test_the_commands_name_existing_scripts_and_only_the_staging_engine(tmp_path):
@@ -159,7 +180,10 @@ def test_the_commands_name_existing_scripts_and_only_the_staging_engine(tmp_path
         assert not any(f":{port}" in part for part in command for port in range(8770, 8782)), item.id
     pc51 = next(t for t in plan.PLAN if t.id == "pc51-techniques").command(ctx)
     assert pc51[pc51.index("--rounds") + 1] == "1"
-    assert "--extended" not in " ".join(next(t for t in plan.PLAN if t.id == "pc75-team").command(ctx))
+    team = next(t for t in plan.PLAN if t.id == "pc75-team").command(ctx)
+    assert "--extended" not in team and team[team.index("--arms") + 1:team.index("--arms") + 3] == ["single", "team"]
+    openhands = next(t for t in plan.PLAN if t.id == "pc8-openhands").command(ctx)
+    assert openhands[openhands.index("--plan") + 1] == "ca0-trials4"
 
 
 def test_a_trial_without_its_precondition_is_skipped_with_the_fix(tmp_path):
@@ -368,7 +392,7 @@ def test_the_summary_has_the_table_plain_words_and_the_claims_line(tmp_path):
     assert "| 2 | PC-4.1 | docker | skipped |" in text and "| 3 | PC-7 | project | failed |" in text
     assert "1 trial(s) passed, 1 failed, 1 skipped" in text and "PC-4.1 did not run: docker-compose-v2" in text
     assert "reduced runs are indications, not claims for docs/claims.md" in text.lower()
-    assert "OpenHands" in text and "second PC" in text and "cloud step" in text
+    assert "Image / video LoRA" in text and "second PC" in text and "cloud step" in text
 
 
 # --------------------------------------------------------------------------- #
@@ -382,29 +406,28 @@ def test_the_dry_run_prints_plan_estimate_skips_pending_and_preconditions(monkey
     monkeypatch.setattr(plan, "preconditions", lambda ctx, root: probes)
     assert run_all.main(["--dry-run", "--date", "test-dry"]) == 0
     text = capsys.readouterr().out
-    order = [text.index(t.id) for t in plan.gpu_trials()]
-    assert order == sorted(order) and "Estimated: about" in text and "Hard stop: 5 h" in text
+    order = [text.index(f" {t.id} ") for t in plan.gpu_trials()]
+    assert order == sorted(order) and "Total: the GPU lane about" in text and "Hard stop: 5 h" in text
     assert "sudo apt install docker-compose-v2" in text and "pass --base-model DIR" in text
-    assert "Pending, later:" in text and "OpenHands" in text and "[MISSING] Docker" in text
-    assert "REDUCED: one round instead of two" in text
+    assert "Pending, later:" in text and "Image / video LoRA" in text and "[MISSING] Docker" in text
+    assert "REDUCED: one round, 20 steps" in text and "cannot show:" in text
+    assert "judges 44 switch(es): " in text and "Switches judged: 124 by" in text
+    assert "-- the CPU lane starts beside the next trial --" in text and "CPU lane, beside" in text
     assert not (run_all.ROOT / "data" / "trials" / "test-dry").exists()             # a dry run writes nothing
     with pytest.raises(SystemExit):
         run_all.main(["--dry-run", "--total-cap-h", "6"])
 
 
-def test_the_optional_decode_trial_runs_only_by_name_within_the_five_hours(monkeypatch, capsys, tmp_path):
-    """INF-7 + INF-8: scripts/bench/inf7_decode_bench.py, an optional trial: never in the default run, chosen with
-    --only, about 15 minutes of cap beside the plan's maximum (well under the 5 hours)."""
-    (decode,) = plan.OPTIONAL
-    assert decode.id == "inf7-decode" and decode.lane == plan.GPU and decode.cap_min <= 15 and decode not in plan.PLAN
-    assert plan.estimate(plan.PLAN + plan.OPTIONAL)["max_min"] <= 5 * 60
+def test_only_runs_the_named_trials_and_the_decode_trial_is_in_the_plan(monkeypatch, capsys, tmp_path):
+    """INF-7 + INF-8 (scripts/bench/inf7_decode_bench.py) is in the plan since 2026-12-11; --only still narrows."""
+    decode = next(t for t in plan.PLAN if t.id == "inf7-decode")
+    assert decode.lane == plan.GPU and decode.cap_min <= 15 and decode.quiet
     ctx = plan.Ctx(out=tmp_path / "out", work=tmp_path / "work", training_python="/py", base_model="/m")
     command = decode.command(ctx)
     assert Path(command[1]).is_file() and command[command.index("--model") + 1] == "/m"
+    assert command[command.index("--rounds") + 1] == "1"
     probes = {name: {"ok": True, "detail": name} for name in ("base_model", "training_python")}
     monkeypatch.setattr(plan, "preconditions", lambda ctx, root: probes)
-    assert run_all.main(["--dry-run", "--date", "test-dry"]) == 0
-    assert "inf7-decode" not in capsys.readouterr().out
     assert run_all.main(["--dry-run", "--date", "test-dry", "--only", "inf7-decode"]) == 0
     text = capsys.readouterr().out
     assert "inf7-decode" in text and "pc51-techniques" not in text
@@ -443,7 +466,7 @@ def test_the_collectors_read_the_key_numbers(tmp_path):
     assert plan.collect_localization(x, ctx, 0, "")["numbers"]["summary"] == {"hit@1": 0.8}
 
 
-def test_the_openhands_pilot_describes_both_arms_and_never_pulls():
+def test_the_openhands_comparison_describes_both_arms_and_never_pulls():
     import importlib
     pilot = importlib.import_module("trial_openhands")
     described = {"carlegid": {"tasks": 2, "resolved": 1, "seconds_median": 300.0, "false_done": 0},
@@ -451,7 +474,7 @@ def test_the_openhands_pilot_describes_both_arms_and_never_pulls():
     text = pilot.summary_text(described, {"19_js_double_discount": {}, "07_rename_customer_client": {}})
     assert "carlegid 1/2 resolved" in text and "openhands 0/2 resolved" in text and "false done 0" in text
     assert pilot.summary_text({}, {}) == "no graded task"
-    item = next(t for t in plan.PLAN if t.id == "pc8-openhands-pilot")
+    item = next(t for t in plan.PLAN if t.id == "pc8-openhands")
     assert "openhands_image" in item.needs and "pull" not in " ".join(item.command(plan.Ctx(out=Path("o"),
                                                                                           work=Path("w"))))
     assert "owner's OK" in plan.SKIP_TEXT["openhands_image"]
@@ -461,7 +484,7 @@ def test_the_openhands_pilot_describes_both_arms_and_never_pulls():
 # The thin wrappers' own parts
 # --------------------------------------------------------------------------- #
 
-def test_the_team_trial_is_two_tasks_three_arms_and_one_resume_probe():
+def test_the_team_trial_selects_its_tasks_arms_and_one_resume_probe():
     import team_vs_single as tvs
     import trial_team
 
@@ -470,6 +493,14 @@ def test_the_team_trial_is_two_tasks_three_arms_and_one_resume_probe():
     assert {run.task for run in main} == set(trial_team.TASKS) and len(main) == 6
     assert [(run.arm, run.resume) for run in runs if run.resume] == [("team", True)]
     assert {run.budget_s for run in runs} == {500.0}
+    # the runner's reduction: one task, single against team, a quarter of the budget, the resume probe kept
+    runs = trial_team.reduced_plan(tvs, budget_of={task: 900.0 for task, _ in tvs.TASKS + tvs.EXTENDED},
+                                   tasks=("01_invoice_rounding",), arms=("single", "team"), scale=0.25)
+    assert sorted((run.arm, run.resume) for run in runs) == [("single", False), ("team", False), ("team", True)]
+    assert {run.budget_s for run in runs} == {225.0}
+    assert not [run for run in trial_team.reduced_plan(tvs, budget_of={"01_invoice_rounding": 900.0},
+                                                       tasks=("01_invoice_rounding",), arms=("single",))
+                if run.resume]
 
 
 def test_the_team_trial_reruns_a_run_yielded_to_a_live_chat():

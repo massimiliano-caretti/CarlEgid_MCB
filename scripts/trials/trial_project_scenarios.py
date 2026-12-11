@@ -314,9 +314,19 @@ def move_folder(repo: Path) -> None:
     common.git(repo, "commit", "-q", "-m", "trial: a commit while the project runs")
 
 
-def wait_checks(board: Board, project: str, slot_s: float = CHECKS_SLOT_S) -> dict:
+def scale_slots(factor: float) -> None:
+    """trial_project.py --slot-scale: every slot, the projects' budgets and the checks' slot times `factor`, in place
+    (the runner's 5 hours: each part keeps its order and its budget below its slot)."""
+    global CHECKS_SLOT_S
+    for table in (SLOTS, BUDGET_S):
+        for name in table:
+            table[name] = round(table[name] * factor)
+    CHECKS_SLOT_S = round(CHECKS_SLOT_S * factor)
+
+
+def wait_checks(board: Board, project: str, slot_s: float | None = None) -> dict:
     """The project's checks started on their own (POST .../checks) followed until they end."""
-    return board.follow(project, slot_s)[0]
+    return board.follow(project, slot_s or CHECKS_SLOT_S)[0]
 
 
 def scenario_d(board: Board, facts: Facts) -> None:

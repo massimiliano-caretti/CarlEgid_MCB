@@ -93,3 +93,21 @@ def complete(trial: str, switches: tuple[str, ...], found: list[dict], why: str)
 
 def counts(rows: list[dict]) -> dict[str, int]:
     return {verdict: sum(1 for item in rows if item["verdict"] == verdict) for verdict in VERDICTS}
+
+
+def plain_words(rows: list[dict]) -> list[str]:
+    """The end of the run in plain words: what will be switched on (scripts/trials/adopt.py), what stays off, what
+    could not be measured and why."""
+    found = counts(rows)
+    lines = [f"Switches judged: {len(rows)} ({found['adopt']} to switch on, {found['keep_off']} stay off, "
+             f"{found['not_measured']} not measured), one line each in {FILE}."]
+    adopt = [f"{item['switch']} = {item.get('value', 'true')}" for item in rows if item["verdict"] == "adopt"]
+    if adopt:
+        lines.append("To switch on (no loss and a gain in its trial; adopt.py does it): " + ", ".join(adopt) + ".")
+    reasons: dict[str, list[str]] = {}
+    for item in rows:
+        if item["verdict"] == "not_measured":
+            reasons.setdefault(item["reason"].split(":")[0][:90], []).append(item["switch"])
+    for why, names in sorted(reasons.items(), key=lambda pair: -len(pair[1])):
+        lines.append(f"Not measured ({why}): {', '.join(sorted(names))}.")
+    return lines

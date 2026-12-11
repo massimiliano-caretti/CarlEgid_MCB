@@ -13,6 +13,7 @@ import sqlite3
 import subprocess
 import sys
 import types
+from pathlib import Path
 
 from tests.support.script_folders import add_script_folders
 
@@ -330,8 +331,20 @@ def test_the_trial_writes_one_facts_file_with_every_assertion(tmp_path, monkeypa
 def test_the_parts_fit_in_the_trials_cap():
     import trial_plan
 
-    cap_s = next(t for t in trial_plan.PLAN if t.id == "pc7-project").cap_min * 60
-    assert sum(pc8.SLOTS.values()) + pc8.CHECKS_SLOT_S <= cap_s - 30
+    item = next(t for t in trial_plan.PLAN if t.id == "pc7-project")
+    command = item.command(trial_plan.Ctx(out=Path("o"), work=Path("w")))
+    scale = float(command[command.index("--slot-scale") + 1]) if "--slot-scale" in command else 1.0
+    cap_s = item.cap_min * 60
+    assert (sum(pc8.SLOTS.values()) + pc8.CHECKS_SLOT_S) * scale <= cap_s - 30
+    assert all(pc8.BUDGET_S[name] <= pc8.SLOTS[name] for name in pc8.BUDGET_S)
+
+
+def test_the_slot_scale_shrinks_every_slot_and_budget_in_place(monkeypatch):
+    monkeypatch.setattr(pc8, "SLOTS", dict(pc8.SLOTS))
+    monkeypatch.setattr(pc8, "BUDGET_S", dict(pc8.BUDGET_S))
+    monkeypatch.setattr(pc8, "CHECKS_SLOT_S", pc8.CHECKS_SLOT_S)
+    pc8.scale_slots(0.5)
+    assert pc8.SLOTS == {"D": 30, "original": 210, "A": 270, "C": 150} and pc8.CHECKS_SLOT_S == 45
     assert all(pc8.BUDGET_S[name] <= pc8.SLOTS[name] for name in pc8.BUDGET_S)
     assert list(trial_project.ORDER) == ["D", "original", "A", "C"]          # no model first, then by value
 

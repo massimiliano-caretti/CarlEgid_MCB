@@ -1,10 +1,12 @@
 """
-Trial PC-8.17, the two-task pilot against OpenHands (scripts/trials/run_all.py, last in the GPU lane): runs
-scripts/bench/coding_vs_openhands.py --plan ca0-pilot2 (eval/plans/ca0-pilot2.yaml: 2 tasks of suite v2, 420 s each,
-the same qwen3.5:9b for both). That harness starts its own staging copy on 8783-8785 with the plan's settings, so the
+Trial PC-1.3 / PC-8.17, the comparison against OpenHands (scripts/trials/run_all.py, GPU lane): runs
+scripts/bench/coding_vs_openhands.py --plan ca0-trials4 (eval/plans/ca0-trials4.yaml: ca0-1h's 4 tasks of suite v2 at
+240 s each instead of 900, the same qwen3.5:9b for both; --plan ca0-pilot2 is the earlier 2-task pilot at 420 s).
+That harness starts its own staging copy on 8783-8785 with the plan's settings, so the
 runner stops its own copy first (Trial.own_staging). The OpenHands image must already be here: nothing is pulled.
 Its session key is a random one written in the work folder; the container listens on 127.0.0.1 only and is removed
-at the end. A pilot: the numbers are described, never a claim (two pairs detect nothing).
+at the end. Still reduced: the numbers are described, never a claim (four pairs at a short budget detect only a
+gross difference).
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import trial_common as common  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-PLAN = "ca0-pilot2"
+PLAN = "ca0-trials4"                    # the 4 tasks of ca0-1h at 240 s each (owner 2026-12-11)
 
 
 def summary_text(described: dict, per_task: dict) -> str:
@@ -39,6 +41,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = common.parser(__doc__.split("\n\n")[0], engine=False)
     parser.add_argument("--model", default="qwen3.5:9b")
     parser.add_argument("--work", type=Path, required=True)
+    parser.add_argument("--plan", default=PLAN, help="eval/plans/<id>.yaml (ca0-pilot2: the earlier 2-task pilot)")
     args = parser.parse_args(argv)
     common.finish_on_sigterm()
     numbers: dict = {}
@@ -51,7 +54,7 @@ def main(argv: list[str] | None = None) -> int:
             key.chmod(0o600)
         run = f"trials-{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         done = subprocess.run([sys.executable, str(ROOT / "scripts" / "bench" / "coding_vs_openhands.py"), "--plan",
-                               PLAN, "--run", run, "--root", str(args.work), "--key-file", str(key)], cwd=str(ROOT))
+                               args.plan, "--run", run, "--root", str(args.work), "--key-file", str(key)], cwd=str(ROOT))
         state = json.loads((args.work / "state.json").read_text(encoding="utf-8")) \
             if (args.work / "state.json").exists() else {}
         result = Path(state.get("result") or "")

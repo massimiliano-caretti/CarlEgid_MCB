@@ -1,6 +1,7 @@
 """
-Trial PC-7.5, reduced (scripts/trials/run_all.py): scripts/bench/team_vs_single.py on TASKS x its three arms plus ONE
-resume probe (RESUME_ARM), every task budget times BUDGET_SCALE, on the trials' staging engine. A thin wrapper: the
+Trial PC-7.5, reduced (scripts/trials/run_all.py): scripts/bench/team_vs_single.py on TASKS x ARMS plus ONE
+resume probe (RESUME_ARM), every task budget times BUDGET_SCALE, on the trials' staging engine (the runner passes
+--tasks, --arms and --budget-scale to fit the 5 hours: one task, single against team). A thin wrapper: the
 plan, the runs, the summary and the rule are team_vs_single's own (plan, BenchRunner, execute, summarize, decide);
 only the selection, the live-chat guard around each run and the staging copy's part are added here.
 
@@ -26,15 +27,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import trial_common as common  # noqa: E402
 
 TASKS = ("01_invoice_rounding", "03_inventory_reservations")
+ARMS = ("single", "delegated", "team")
 RESUME_ARM = "team"
 BUDGET_SCALE = 0.5
 MAX_RERUNS = 2
 STAGING_TOOL = common.ROOT / "scripts" / "dev" / "staging.py"
 
 
-def reduced_plan(tvs, budget_of: dict | None = None) -> list:
-    runs = tvs.plan(1, list(TASKS), True, budget_of=budget_of, scale=BUDGET_SCALE)
-    return [run for run in runs if not run.resume or run.arm == RESUME_ARM]
+def reduced_plan(tvs, budget_of: dict | None = None, tasks: tuple[str, ...] = TASKS, arms: tuple[str, ...] = ARMS,
+                 scale: float = BUDGET_SCALE) -> list:
+    runs = tvs.plan(1, list(tasks), True, budget_of=budget_of, scale=scale)
+    return [run for run in runs if (run.arm in arms and not run.resume)
+            or (run.resume and run.arm == RESUME_ARM and RESUME_ARM in arms)]
 
 
 class Guarded:
@@ -90,7 +94,7 @@ def numbers_of(tvs, rows: list[dict]) -> dict:
     decision = tvs.decide(table)
     times = tvs.valid_times(rows)
     per_arm = {}
-    for arm in tvs.ARMS:
+    for arm in sorted({row["arm"] for row in rows}, key=tvs.ARMS.index):
         mine = [row for row in rows if row["arm"] == arm and not row["resume"]]
         resumed = [row for row in rows if row["arm"] == arm and row["resume"]]
         per_arm[arm] = {"passed": sum(1 for row in mine if row.get("passed")), "runs": len(mine),
@@ -105,13 +109,16 @@ def numbers_of(tvs, rows: list[dict]) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = common.parser(__doc__.split("\n\n")[0])
     parser.add_argument("--out", type=Path, required=True, help="the rows (.jsonl); the summary beside it (.md)")
+    parser.add_argument("--tasks", nargs="+", default=list(TASKS), help="suite v2 task ids (team_vs_single.TASKS)")
+    parser.add_argument("--arms", nargs="+", default=list(ARMS), choices=ARMS)
+    parser.add_argument("--budget-scale", type=float, default=BUDGET_SCALE, help="every task budget times this")
     args = parser.parse_args(argv)
     common.check_engine(args.engine)
     import team_vs_single as tvs
     from coding_bench_env import check_gpu_free, environment_facts
     from live_chat_guard import bench_guard
 
-    runs = reduced_plan(tvs)
+    runs = reduced_plan(tvs, tasks=tuple(args.tasks), arms=tuple(args.arms), scale=args.budget_scale)
     print(tvs.render_plan(runs, args.model), flush=True)
     if not check_gpu_free(environment_facts(), False):
         common.write_facts(args.facts, "failed", {}, "the GPU is held by an unexpected process: not started")
@@ -138,8 +145,9 @@ def main(argv: list[str] | None = None) -> int:
         args.out.with_suffix(".md").write_text(
             f"# PC-7.5 reduced ({args.model})\n\n{tvs.render_summary(table, tvs.decide(table))}\n\n"
             f"{tvs.render_valid_times(tvs.valid_times(rows))}\n\n"
-            "Reduced: 2 tasks, one resume probe (the team's project across a staging engine restart), half budgets. "
-            "An indication, not a claim.\n", encoding="utf-8")
+            f"Reduced: {len(args.tasks)} task(s), arms {', '.join(args.arms)}, one resume probe (the team's project "
+            f"across a staging engine restart), budgets x {args.budget_scale:g}. An indication, not a claim.\n",
+            encoding="utf-8")
         common.write_facts(args.facts, "passed" if len(rows) == len(runs) else "failed", numbers, text)
     print(text, flush=True)
     return 0
