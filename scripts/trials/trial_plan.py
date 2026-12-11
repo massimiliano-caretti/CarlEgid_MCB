@@ -57,7 +57,7 @@ SKIPPED_BY_OWNER = (
     ("PC-2.1.D cloud step A/B", "not trialled (owner 2026-12-11): opt-in, OpenRouter budget 0 (agent A marks it)"),
     ("PC-5.3 gate as a separate trial", "not needed: the gate runs inside PC-5.4's trial, on that run's output"))
 # Nothing is left for later (owner 2026-12-11): PC-3.1's A/B is agent A's cpu-container-ab, PC-3.3's SSH its
-# cpu-ssh-remote (a local OpenSSH container), the image / video LoRA its adaptation to this computer's models.
+# cpu-ssh-remote (a local OpenSSH container), the image / video LoRA its trial gpu-media-lora (this computer's models).
 PENDING_LATER: tuple[tuple[str, str], ...] = ()
 
 

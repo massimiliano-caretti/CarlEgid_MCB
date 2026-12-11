@@ -7,8 +7,9 @@ fixed order, within a hard 5 hours of trial time. You launch it; nothing starts 
 # first: what will run, how long, the switches each trial judges, what is skipped and why, what is missing
 ~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --dry-run --base-model <Qwen3-1.7B folder>
 
-# optional, any time before: the preparation alone (the screens' sample files, agent A's container images, the
-# models checked; a missing model is never pulled). The run does it too, before its 5 hours start.
+# optional, any time before: the preparation alone (the screens' sample files, the Qwen3-1.7B folder written as a
+# GGUF, agent A's container images, the models checked; a missing model is never pulled). The run does it too,
+# before its 5 hours start.
 ~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --prepare --base-model <Qwen3-1.7B folder>
 
 # the run (from the main checkout, when you do not need the GPU for a while)
@@ -25,14 +26,15 @@ trials and the judge), `--editor-model` (default `qwen3.5:4b`: PC-2.4 live and t
 
 ## The plan
 
-GPU lane at most 284 min with every trial to its cap (staging setup included), about 245 min (4.1 h) expected; the
-CPU lane beside it (47 min expected, in a window of about 96 min); the 5-hour hard stop kept (`trial_plan.py` and
-agent A's `plan_cpu_extra.py`, checked by tests). Nothing is left for later: `--dry-run` prints "Pending, later: none".
+GPU lane at most 284 min with every trial to its cap (staging setup included), about 244 min (4.1 h) expected; the
+CPU lane beside it (47 min expected, in a window of about 91 min); then the "if time remains" block (5 trials, about
+41 min expected, 54 at most: with it about 285 min, 4.8 h); the 5-hour hard stop kept (`trial_plan.py` and agent A's
+`plan_cpu_extra.py`, checked by tests). Nothing is left for later: `--dry-run` prints "Pending, later: none".
 
 | # | Trial | Cap | How (reduced = shortened on purpose) | Switches |
 |---|---|---|---|---|
 | 1 | L2.2 latency | 8 | `trial_latency.py`: whole-request bench, light lane off vs auto, 3 runs a cell | 1 |
-| 2 | engine screens | 11 | `trial_screens.py --group engine` (llama-server kept in two copies) | 10 |
+| 2 | engine screens | 14 | `trial_screens.py --group engine` (llama-server kept in two copies; YaRN) | 10 |
 | 3 | PC-5.1 own techniques | 11 | `bench_pc51.py --rounds 1 --steps 20` | 4 |
 | 4 | INF-7 + INF-8 decode | 8 | `inf7_decode_bench.py --rounds 1` | 2 |
 | 5 | GPU benches | 19 | `trial_gpu_benches.py`: NF4 keep, compile, Parakeet, speculation, frame labels | 5 |
@@ -43,26 +45,55 @@ agent A's `plan_cpu_extra.py`, checked by tests). Nothing is left for later: `--
 | 10 | PC-7 + PC-8 A | 13 | `trial_project.py --slot-scale 0.53` | - |
 | 11 | PC-3.2 batch | 7 | `trial_batch.py` | - |
 | 12 | PC-3.4 SDK scenario 9 | 3 | `smoke_live.py --scenario 9` | - |
-| 13 | PC-2.3 GitHub Action | 6 | `trial_action.py` | - |
+| 13 | PC-2.3 GitHub Action | 5 | `trial_action.py` | - |
 | 14 | artifact list (agent A) | 15 | `trial_artifact_list.py` on the shared copy (`interface.artifact_list_guess=true` added to it) | 1 |
-| 15 | PC-8.8 reviewer | 6 | `review_seeded.py`: 2 tasks, 8 diffs | - |
-| 16 | judge validation | 5 | `trial_judges.py`: the screens' judge on 20 labelled answers; present-world judge | 1 |
-| 17 | chat screens | 23 | `trial_screens.py --group chat` (7 staging copies) | 46 |
-| 18 | media screens | 10 | `trial_screens.py --group media` (the camera route kept) | 12 |
-| 19 | training switches | 13 | `trial_training_switches.py`: packing, GRPO rollout (after the CPU lane) | 4 |
-| 20 | coding screens | 23 | `trial_screens.py --group code` (micro suite, 150 s a task) | 37 |
-| 21 | PC-8 C proof, live | 15 | `trial_proof_live.py` (its own copy with the PC-8 C switches) | 1 |
-| 22 | PC-1.3 OpenHands | 36 | `trial_openhands.py --plan ca0-trials4`: ca0-1h's 4 tasks at 240 s | - |
-| 23 | minimal loop | 11 | `trial_minimal.py`: the same 4 tasks through `minimal_loop.py`, 150 s each | - |
-| 24 | PC-3.1 container (CPU) | 8 | `trial_container.py`: isolation (no network, only its workspace, none left) | - |
-| 25 | Docker smoke (CPU) | 25 | `docker_smoke.sh`; skipped with `sudo apt install docker-compose-v2` if missing | - |
-| 26 | PC-8.5 localization (CPU) | 10 | `localization_bench.py --suite micro` (no model) | - |
+| 15 | judge validation | 5 | `trial_judges.py`: the screens' judge on 20 labelled answers; present-world judge | 1 |
+| 16 | chat screens | 23 | `trial_screens.py --group chat` (7 staging copies) | 46 |
+| 17 | media screens | 10 | `trial_screens.py --group media` (the camera route kept) | 12 |
+| 18 | training switches | 13 | `trial_training_switches.py`: packing, GRPO rollout (after the CPU lane) | 2 |
+| 19 | coding screens | 23 | `trial_screens.py --group code` (micro suite, 150 s a task) | 37 |
+| 20 | PC-8 C proof, live | 15 | `trial_proof_live.py` (its own copy with the PC-8 C switches) | 1 |
+| 21 | PC-1.3 OpenHands | 36 | `trial_openhands.py --plan ca0-trials4`: ca0-1h's 4 tasks at 240 s | - |
+| 22 | image / video LoRA (agent A) | 15 | `trial_media_lora.py` (quiet: last of the lane, the CPU lane over) | 2 |
+| | *if time remains* | | *after both lanes; each only when the trial time left is at least its cap* | |
+| 23 | llama.cpp calibration | 10 | `trial_calibration.py`: the threads searched on the CPU, at natural starts | 1 |
+| 24 | run model by reliability | 13 | `trial_reliability.py`: 10 measured tool steps per candidate, a delegation | 1 |
+| 25 | engine selector | 14 | `trial_engine_selector.py`: its on_when part by part (colibrì, vLLM here) | 1 |
+| 26 | PC-8.8 reviewer | 6 | `review_seeded.py`: 2 tasks, 8 diffs | - |
+| 27 | minimal loop | 11 | `trial_minimal.py`: the same 4 tasks through `minimal_loop.py`, 150 s each | - |
+| 28 | PC-3.1 container (CPU) | 8 | `trial_container.py`: isolation (no network, only its workspace, none left) | - |
+| 29 | Docker smoke (CPU) | 25 | `docker_smoke.sh`; skipped with `sudo apt install docker-compose-v2` if missing | - |
+| 30 | PC-8.5 localization (CPU) | 10 | `localization_bench.py --suite micro` (no model) | - |
 
 Then agent A's CPU trials (`plan_cpu_extra.py`, a guarded import: when it is not here the plan says so and goes on;
 its preconditions and skip texts join the plan's, its `prepare()` runs in the preparation, its `cleanup()` at the end
 and on an abort).
 `--dry-run` prints, for each trial, what it checks, how it was reduced, what the reduced run cannot show and the
-switches it judges.
+switches it judges, and the "if time remains" block apart with its totals.
+
+**If time remains.** After the GPU lane and the CPU lane, in this order: the three switch trials, then the two
+described-only measurements. Each starts only when the trial time left is at least its cap (the caps of the main
+lane and the hard stop are untouched); otherwise it is recorded as skipped and its switches get not_measured "no time
+left in the 5 h". With the expected times they all run.
+- `trial_calibration.py` (`llamacpp.self_calibration`): the Qwen3-1.7B GGUF served by llama-server on the CPU only,
+  the calibration on, a 5-second idle stop so that every three chat turns end in a natural start. The smallest search
+  with its own verdict: `-tb` and `-ub` fixed in `llamacpp.extra_args` (never searched), only the generation threads
+  searched (llama.cpp's default, then 3 candidates from the core counts), 3 samples each: at most 5 natural starts
+  instead of 24. The search's own rules decide (adopt = settled on a candidate >= 5 % faster).
+- `trial_reliability.py` (`agent.run_model_by_reliability`): tool turns until the engine's own
+  `tool_reliability.json` holds 10 measured steps for each candidate (qwen3.5:4b, qwen3.5:9b), then a delegation; no
+  "runs on ... instead of" line in the engine's log = no effect, keep_off; a change is compared with the switch off.
+- `trial_engine_selector.py` (`engines.selector`): its on_when with the engines here (colibrì `~/colibri/c/coli` on
+  the Inkling-2-Mini UD-IQ2_XXS import, port 8798; vLLM from `carlegid_vllm` on the Qwen3-1.7B folder, port 8799):
+  Auto served by the same engine with the same start-up time and RSS as off, a manual colibrì and vLLM choice each
+  starting its server and answering, a failed start (another program on colibrì's port) falling back with its
+  status, the shutdown stopping what it started.
+
+**YaRN without a download.** The preparation writes the Qwen3-1.7B folder (`--base-model`) as a qwen3 GGUF in the
+trials' scratch folder (`hf_to_gguf.py`: our own writer on the `gguf` package, Q8_0 weights, the native 40,960
+context unchanged; no llama.cpp build here has `convert_hf_to_gguf.py`, and a Python with `gguf` is looked for among
+the conda environments, never installed). The engine screens serve it as a local llama-server model and seed a chat
+of about 44,000 tokens; the trigger is the engine's own context decision (`yarn`).
 
 ## The switches: screens and verdicts
 
@@ -80,7 +111,7 @@ shows what would be switched on.
   (with why). A dependent switch runs with its prerequisite on in both arms. The coding copies are screened jointly
   (one task per arm cannot be split per switch): every switch of a copy gets the copy's verdict. Checks that need a
   judge count only if the judge passed its calibration (trial 15, kappa >= 0.6 on 20 labelled answers).
-- **Benches** (trials 1, 3, 4, 5, 7, 18, 20): each bench's own rule, written in its text before any run; a step that
+- **Benches** (trials 1, 3, 4, 5, 7, 18, 20, 22 and 23-25): each bench's own rule, written in its text before any run; a step that
   cannot run is not_measured with why.
 - **Synthetic triggers** (`screen_triggers.py`): what a few turns cannot produce is built by the trial, through the
   app's own paths, on the screen's copy only: a long chat imported through the OpenAI-compatible endpoint on a
@@ -90,15 +121,14 @@ shows what would be switched on.
   memory and a wish that repeats it (`agent.addressee_fix`), llama-server kept behind two copies (`llamacpp.kv_unified`
   and, with a long turn racing a short one on another model, `server.light_lane_beside`), a frame of known content
   through the camera route (`interface.camera_highlight_boxes`) and two synthetic voices through the record-mode
-  routes (`speech.record_speakers`). Each screen names its trigger: when the run shows it did not happen, the verdict
+  routes (`speech.record_speakers`, measured only where sherpa-onnx or pyannote is installed: opt-in by design), a
+  chat beyond the native context of the converted Qwen3-1.7B GGUF (`agent.yarn`). Each screen names its trigger: when the run shows it did not happen, the verdict
   is not_measured, never a keep_off.
-- **Not trialled, with why** (not_measured lines): retired switches (no persons in CarlEgid); three with an exact
-  reason: `agent.yarn` (no qwen2 / qwen3 non-vision chat model on this computer: a download), `llamacpp.self_calibration`
-  (its verdict is a search of up to 24 starts, a run of its own), `agent.run_model_by_reliability` (two models with
-  measured tool steps, about 10 more GPU minutes); and the deployer's choices (a policy or a preference, not a gain to measure): `agent.ask_user_previews`,
-  `memory.label_meanings`, `agent.trajectory_labels`, `agent.security_license_blocking`,
-  `agent.project_patch_baseline`, `agent.agentless_require_named_test`, `router.network_uses_loaded_model`,
-  `agent.run_model_may_evict`, `llamacpp.mlock`, `engines.selector`, `mlresearch.training_embedding_adopt`.
+- **Not trialled, with why** (not_measured lines): retired switches (no persons in CarlEgid) and the deployer's
+  choices (a policy or a preference, not a gain to measure): `agent.ask_user_previews`, `memory.label_meanings`,
+  `agent.trajectory_labels`, `agent.security_license_blocking`, `agent.project_patch_baseline`,
+  `agent.agentless_require_named_test`, `router.network_uses_loaded_model`, `agent.run_model_may_evict`,
+  `llamacpp.mlock`, `mlresearch.training_embedding_adopt`.
 
 **Image and video LoRA (trial gpu-media-lora).** The image worker now also trains bases kept as ComfyUI single
 files (`media_local.py`, `image_local.py`): Z-Image-Turbo with its transformer stored in fp8 and Wan2.2-TI2V-5B
