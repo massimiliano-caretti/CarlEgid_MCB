@@ -330,11 +330,11 @@ science, health and device agents, one case where it must decline or ask before 
   → 430.86; Karvonen age 40, rest 60 → Z2 132-144 bpm.
 - analyst: "È stata una giornata lunga…" → not offered; 3×3 crosstab → χ² = 22.3666, df 4, V = 0.3028; MCA engine=both
   → eigenvalues within 1e-4; anonymised corpus → no name left in the outputs.
-- society: press review by topic (outlet, date, link each); Emilia-Romagna train strikes + .ics; parcel-SMS lookalike domain →
-  high risk; "5 headlines per il mio blog" → not offered.
+- society: press review by topic (outlet, date, link each); Emilia-Romagna train strikes + .ics; parcel-SMS lookalike
+  domain → high risk; "5 headlines per il mio blog" → not offered.
 - history: 4 Oct 1582 Julian → 14 Oct 1582 Gregorian, JDN 2299160; 1 Vendémiaire an II → 22 Sep 1793 (or "convertdate
   not installed"); "dati storici delle vendite" → not offered.
-- geography: Bologna → Monte Bianco 362.71 km, 308.8°; 1° square with a 0.5° hole ≈ 9,231 km²; Perth Köppen → Csa;
+- geography: Bologna → Monte Bianco 382.06 km, 294.5°; 1° square with a 0.5° hole ≈ 9,231 km²; Perth Köppen → Csa;
   MGRS 33X WG 14813 83004 → 78.22 N, 15.65 E.
 - writing / music / julia / fabrication: Gulpease within ±0.5; continuity conflict found; chords C G Am F → D A Bm G;
   master to −14 ±1 LUFS; Julia u'=−2u → 0.1353; temperature tower G-code at the right Z; "start printing" → dialog.

@@ -3,7 +3,7 @@
  * tools.py). One card in the answer offers to turn the mode off and go on (Accept edits for the owner, or Ask) or to
  * stay in it; the mode never changes without the click.
  *
- * Live 2026-11-17 (chat 00000000, VS Code): the switch was left on, the owner asked to make the app work, every change
+ * Live 2026-11-17 (a live chat, VS Code): the switch was left on, the owner asked to make the app work, every change
  * was refused and nothing on screen said why or how to get out (the VS Code panel has the same card).
  */
 

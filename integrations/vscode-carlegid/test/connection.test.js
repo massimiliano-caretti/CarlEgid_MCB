@@ -138,13 +138,13 @@ test("sign-in with the authenticator code: the token only in the secret store, s
     calls.push({ url, init });
     const body = init.body ? JSON.parse(init.body) : {};
     if (url.endsWith("/api/auth/login")) {
-      return body.code === "123456" ? ok({ token: "tok-secret", user: { id: "u1", username: "max", display_name: "Alex Example" } })
+      return body.code === "123456" ? ok({ token: "tok-secret", user: { id: "u1", username: "alex", display_name: "Alex Example" } })
         : ok({ totp_required: true });
     }
     return ok([]);
   };
   const client = new EngineClient({ baseUrl: () => "https://127.0.0.1:8780", fetchImpl, token: () => session.current() });
-  const user = await session.signIn(client, { credentials: async () => ({ username: "max", password: "pw" }), code: async () => "123456" });
+  const user = await session.signIn(client, { credentials: async () => ({ username: "alex", password: "pw" }), code: async () => "123456" });
   assert.equal(user.id, "u1");
   assert.equal(s.raw.secrets.get(TOKEN_KEY), "tok-secret");
   assert.ok(![...s.raw.state.values()].some((value) => JSON.stringify(value).includes("tok-secret")));   // never in state
@@ -183,7 +183,7 @@ test("an expired session (the engine reads it as a guest) is cleared and the sig
     const { CarlEgidApp } = require("../src/app");
     const context = fakeContext();
     const app = new CarlEgidApp(context);
-    await app.session.save("tok-expired", { id: "u1", username: "max", display_name: "Max" });
+    await app.session.save("tok-expired", { id: "u1", username: "alex", display_name: "Alex" });
     app.client.fetchImpl = async (url) => (url.endsWith("/api/auth/me") ? ok({ user: null }) : ok([]));
     await app.offerSignIn();
     assert.equal(app.session.current(), null);

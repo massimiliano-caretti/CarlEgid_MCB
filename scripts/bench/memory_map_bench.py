@@ -36,7 +36,7 @@ from engine.storage.database import Database  # noqa: E402
 
 PEOPLE = ("Giulia", "Marco", "Anna Rossi", "Paola", "Luca", "Sofia", "Matteo", "Elena", "Davide", "Chiara")
 ROLES = ("sister", "brother", "mother", "father", "boss", "colleague", "friend", "wife")
-PLACES = ("Oxford", "Turin", "Rome", "Milan", "London", "Paris", "Berlin", "Naples", "Florence", "Oxford")
+PLACES = ("Bristol", "Turin", "Rome", "Milan", "London", "Paris", "Berlin", "Naples", "Florence", "Oxford")
 TOPICS = ("Linux", "Python", "FTIR", "jazz", "chess", "running", "photography", "cooking", "astronomy", "Rust",
           "football", "piano", "hiking", "CarlEgid", "Docker")
 EVENTS = ("trip", "birthday", "meeting", "concert", "exam", "wedding")

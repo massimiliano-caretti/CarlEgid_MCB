@@ -6,7 +6,7 @@ studying a document. What it learns stays, grows with practice, fades without us
 model's weights are not touched.
 
 This is ONE general learning faculty, not a module per example. The owner's examples (an invented card game, an RC
-car driven by joystick, "this is my thesis, study it") are TEST CASES used to measure the faculty, never special
+car driven by joystick, "this is my report, study it") are TEST CASES used to measure the faculty, never special
 code. Other things it should learn the same way: a procedure he shows it, his preferences and ways of working, a
 tool, a recipe, a language rule, a new subject.
 
@@ -75,7 +75,7 @@ One harness of teach-and-test tasks. None is special-cased in code.
 | T1 invented game | About 8 rules, then 10 games with corrections | Rule violations per game (must fall); retention after 7 days; a variant with 2 changed rules (learned faster); invented rules (0) |
 | T2 invented procedure (not a game) | A multi-step office or kitchen procedure with two exceptions | The same measures. This proves the faculty is general |
 | T3 his preferences | Five working preferences given once, then corrected | Applied without a reminder after 1 and 7 days |
-| T4 a document | His thesis or a long text: "study it" | An exam with concept and detail questions, before the study, right after it and after 7 days, compared with dense RAG and with the whole text in context. Zero unsupported claims; exact details after re-opening the source; prompt tokens |
+| T4 a document | A report or a long text: "study it" | An exam with concept and detail questions, before the study, right after it and after 7 days, compared with dense RAG and with the whole text in context. Zero unsupported claims; exact details after re-opening the source; prompt tokens |
 | T5 motor, simulated first | A simple driving simulator (a 2D track) with feedback from his words and from simulated sensors | Laps without leaving the track, lap time, corrections per lap, retention after a pause. The real RC car comes later |
 
 Arms for every case:

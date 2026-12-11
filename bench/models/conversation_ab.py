@@ -45,7 +45,7 @@ ENTITY = "CarlEgid"
 # The Entity has no gender and no personal life: requests a person really sends, none about a self of its own
 MESSAGES = [
     "ciao CarlEgid, chi sei e cosa puoi fare per me?",
-    "sabato prossimo parto da Oxford: devo vendere la bici e compilare la documentazione per l'università. "
+    "sabato prossimo trasloco a Torino: devo vendere il divano e compilare i moduli per il nuovo contratto. "
     "Mi fai una lista di cose da fare, giorno per giorno?",
     "spiegami in tre frasi la differenza tra RAM e VRAM",
     "grazie, a domani",
