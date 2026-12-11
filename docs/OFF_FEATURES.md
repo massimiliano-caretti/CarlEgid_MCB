@@ -12,25 +12,25 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `server.lan_access` | `false` | lan_access: true = CarlEgid can also be opened from the other devices on the local network (phone, tablet, other PCs) at https://<computer-address>:8781. From this computer you have full powers; from the network an account is required and the agent has no access to the computer (only the files of its own chats, only public websites). Requests from the Internet are always refused. | opt-in by design | privacy and network exposure are the owner's choice |  |
-| `server.account_required` | `false` | an account is needed from this computer too: sign in or sign up, then start chatting | not evaluated yet |  |  |
+| `server.account_required` | `false` (`true` in settings.yaml) | an account is needed from this computer too: sign in or sign up, then start chatting | not evaluated yet |  |  |
 | `server.light_lane` | `off` | auto = a short question that would wait for another chat's model on the GPU is answered at once on the CPU (slower, no tools); off = it waits in the queue (as before) | waiting for its live check | TODO.md 3a / LAUNCH PLAN L2.2 (the CPU lane) | L2's whole-request bench shows p90 of a light question with the GPU busy <= 3x its idle time |
 | `server.light_lane_beside` | `off` | slot = such a question runs at once on the busy model itself, in a parallel slot of the server (needs OLLAMA_NUM_PARALLEL / llamacpp.parallel >= 2: same weights, only the slot's KV cache, reserved at the load; never a second model, never an eviction; no spare slot = it queues), before the CPU lane; off = as before; model = a small second model beside the busy one (switched off by the owner 2026-10-29, kept) | waiting for its A/B | TODO.md 3a / LAUNCH PLAN L2.2 (the beside lane: slot = a parallel slot of the busy model, needs OLLAMA_NUM_PARALLEL >= 2; model = a second small model, off by the owner's decision 2026-10-29) | the concurrent scenario, three arms: off vs slot on Ollama with OLLAMA_NUM_PARALLEL=2 (KV doubled: the doctor's Light lane row) vs slot on llama-server with llamacpp.parallel 2 + llamacpp.kv_unified (one pool, context + light reserve): p90 latency of light questions while a long turn runs <= 3x their idle time, the long turn's generation tokens/s with the second slot busy within 10 % of it alone, and no reload of the busy model (log: no 'Context of ... raised' during a light turn) |
 | `server.chat_messaging_tools` | `false` | the agent's list_open_chats / send_to_chat tools (registered at start; changes prompts) | not evaluated yet |  |  |
 | `server.chat_messaging_wake` | `false` | an idle chat that receives a message from another chat starts a turn on it (its permissions are still asked to the person, as in any turn) | not evaluated yet |  |  |
-| `server.single_address` | `false` | the page's address carries the engine too (/api/ forwarded): one certificate per device | not evaluated yet |  |  |
+| `server.single_address` | `false` (`true` in settings.yaml) | the page's address carries the engine too (/api/ forwarded): one certificate per device | not evaluated yet |  |  |
 
 ## ollama
 
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `ollama.cold_drops_past_notes` | `false` | a turn after keep_alive (model unloaded, all re-read anyway) drops the past turns' notes (old time, old state, old memories) at no cost; false = kept until a compaction | not evaluated yet |  |  |
-| `ollama.latest_note_only` | `false` | every turn drops the past turns' notes (its old states): only the note of now stays (2026-11-05) | not evaluated yet |  |  |
+| `ollama.latest_note_only` | `false` (`true` in settings.yaml) | every turn drops the past turns' notes (its old states): only the note of now stays (2026-11-05) | not evaluated yet |  |  |
 
 ## router
 
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
-| `router.network_uses_loaded_model` | `false` | a network user on Auto uses the model already loaded: none loaded for him | not evaluated yet |  |  |
+| `router.network_uses_loaded_model` | `false` (`true` in settings.yaml) | a network user on Auto uses the model already loaded: none loaded for him | not evaluated yet |  |  |
 
 ## agent
 

@@ -10,8 +10,10 @@ config/settings.yaml, the user-facing one, else its comment in the dataclass) an
 is the output; CI fails when the committed file differs from a fresh generation (scripts/dev/off_features.py
 --check), so a new off setting cannot be left out.
 
-Statuses: not evaluated yet | waiting for its A/B | measured, not adopted | research only | off by the owner's
-decision | off until a dependency is installed.
+Statuses: not evaluated yet | waiting for its A/B | waiting for its GPU run | waiting for its live check | opt-in by
+design | measured, adopted (switched on in config/settings.yaml after a trial, scripts/trials/adopt.py) | measured, not
+adopted | research only | off by the owner's decision | off until a dependency is installed. A setting off in the code
+but on in config/settings.yaml (what an install runs with) says so in its Default cell.
 """
 
 from __future__ import annotations
@@ -87,6 +89,24 @@ def yaml_comments(path: Path = YAML_FILE) -> dict[str, str]:
     return found
 
 
+def yaml_values(path: Path = YAML_FILE) -> dict:
+    """{dotted.setting: value} of every leaf of settings.yaml (what an install runs with, before settings.local.yaml)."""
+    import yaml
+
+    found: dict = {}
+
+    def walk(node, prefix: str) -> None:
+        for key, value in node.items():
+            if isinstance(value, dict):
+                walk(value, f"{prefix}{key}.")
+            else:
+                found[f"{prefix}{key}"] = value
+
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else None
+    walk(data if isinstance(data, dict) else {}, "")
+    return found
+
+
 def _off(value) -> bool:
     return value is False or (isinstance(value, str) and value.strip().lower() in OFF_STRINGS)
 
@@ -134,7 +154,7 @@ def _cell(text: str) -> str:
 
 
 def render() -> str:
-    comments, known = yaml_comments(), statuses()
+    comments, known, shipped = yaml_comments(), statuses(), yaml_values()
     rows = off_settings()
     groups: dict[str, list[dict]] = {}
     for row in rows:
@@ -154,7 +174,11 @@ def render() -> str:
             status = entry.get("status") or DEFAULT_STATUS
             counted[status] = counted.get(status, 0) + 1
             what = comments.get(row["setting"]) or row["comment"] or "(no description: add one in settings.yaml)"
-            body.append(f"| `{row['setting']}` | `{str(row['default']).lower()}` | {_cell(what)} | {_cell(status)} | "
+            default = f"`{str(row['default']).lower()}`"
+            value = shipped.get(row["setting"], row["default"])
+            if not _off(value) and not isinstance(value, (dict, list)):
+                default += f" (`{str(value).lower()}` in settings.yaml)"
+            body.append(f"| `{row['setting']}` | {default} | {_cell(what)} | {_cell(status)} | "
                         f"{_cell(entry.get('result') or entry.get('item') or '')} | {_cell(entry.get('on_when') or '')} |")
         body.append("")
     lines += [f"**{len(rows)} settings are off by default**: " +
