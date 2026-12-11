@@ -62,7 +62,7 @@ related to CarlEgid or to its use, misuse or inability to use. This includes, wi
 - consequences of actions taken by the software or by its agents (commands, code, file changes, messages,
   purchases, publications) that you started, approved or allowed, or that a third party steered through
   prompt injection;
-- claims made by third parties against you;
+- claims made by third parties against you, including claims that output infringes their rights;
 - fines, penalties, sanctions or measures imposed on you by any authority.
 
 3.2. This applies even if the author was told that such damage was possible.
@@ -104,7 +104,8 @@ these notices or of the [acceptable use policy](ACCEPTABLE_USE.md), or your brea
 
 4.4. **Children.** CarlEgid is not intended for children. Do not let a child use it without the supervision of
 whoever holds parental responsibility, and never below the age the law of your country sets for using artificial
-intelligence or online services (in Italy, 14 years without parental consent).
+intelligence or online services without parental consent (in Italy, under law 132/2025, people under 14 may use AI
+only with the consent of whoever holds parental responsibility).
 
 ## 5. Intended purpose, and uses that are not intended
 
@@ -172,14 +173,26 @@ responsible for disclosing that it is AI-generated wherever the law or the conte
 deep fakes under the EU Artificial Intelligence Act. Spreading AI-generated or altered content that causes unjust
 harm is a crime in Italy (article 612-quater of the Criminal Code).
 
-The mark is written on a best-effort basis. A file format or layout CarlEgid cannot handle stays unmarked (its log
-says so), and other programs can remove metadata when they edit, convert, compress or upload a file. The mark is not
+The mark is written on a best-effort basis. Some file formats and layouts cannot carry it or are not handled (for
+example raw AAC or PCM audio) and may stay unmarked, and other programs can remove metadata when they edit, convert,
+compress or upload a file. The mark is not
 a guarantee of compliance with any law. Making sure that the content you publish is labelled where the law requires
 it remains your responsibility.
 
 6.5. **Real people.** Do not clone a voice, enrol a voiceprint, edit or animate a photo, or generate content that
 depicts or imitates a real person without that person's explicit consent. Biometric data, such as voiceprints and
 facial data, are special categories of personal data under the GDPR.
+
+6.6. **Recording and transcribing people.** Record, transcribe, diarize or analyse a conversation, call or meeting
+only with the knowledge or consent that the law requires of the people in it. Secretly recording or intercepting
+communications you are not part of is a crime in many countries, Italy included (articles 615-bis and 617 of the
+Criminal Code). Transcripts and recordings of identifiable people are personal data under the GDPR.
+
+6.7. **Rights in the output.** Generated code, text, images, music and voices can resemble or reproduce existing
+works, including code under copyleft licenses, and protected styles, trademarks or voices. Check licenses and rights
+before you publish, distribute or sell output. Output produced without a sufficient human creative contribution may
+not be protected by copyright (in Italy, article 1 of the Copyright Law as amended by law 132/2025). The author makes
+no claim to your output and gives no assurance that you own it or that it is free of third-party rights.
 
 ## 7. Models, third-party software and services
 
