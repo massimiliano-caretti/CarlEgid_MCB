@@ -21,7 +21,7 @@ installed is reported unavailable instead of failing.
 
 ## Switches that are off
 
-177 settings are off by default (2026-12-07). Each is listed with what it does, why it is off and the measurement that
+206 settings are off by default (2026-12-11). Each is listed with what it does, why it is off and the measurement that
 would switch it on in [docs/OFF_FEATURES.md](../OFF_FEATURES.md), generated from the settings and
 `eval/off_status.yaml`. Rule of the project: a feature that is not accepted is switched off, not deleted, so it can be
 measured and switched on later. Treat one you switch on as experimental.

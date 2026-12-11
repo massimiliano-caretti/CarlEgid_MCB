@@ -62,7 +62,7 @@ for external clients unless `integrations.openai_api.auto_approve` is true.
   The terminal chat's session commands (`/fork`, `/commands`, `/worktree`, `/rewind`, `/compact`, `/tasks`) and flags
   (`--fork-session`, `--worktree`): its "The terminal chat" section; how they compare with Claude Code and Codex:
   [docs/research/2026-12-09-workflow-parity.md](../research/2026-12-09-workflow-parity.md).
-- The HTTP contract: [docs/openapi.json](../openapi.json) (652 `/api` paths and 26 `/v1` paths on 2026-12-07); the
+- The HTTP contract: [docs/openapi.json](../openapi.json) (734 `/api` paths and 26 `/v1` paths on 2026-12-11); the
   stream events of a chat turn: [docs/stream_events.schema.json](../stream_events.schema.json).
 - Routes worth knowing: `POST /api/chat` (a turn, streamed as server-sent events), `POST /api/permissions/{id}` (answer
   a permission request), `POST /api/chat/{id}/stop`, `GET /api/features` (which parts run), `GET /api/health`.
