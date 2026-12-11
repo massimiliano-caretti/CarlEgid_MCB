@@ -1,0 +1,73 @@
+# The CPU lane's coverage (owner 2026-12-11: every pending trial in the one runner, nothing left after it).
+# switches: setting -> the trial that judges or checks it (scripts/trials/plan_cpu_extra.py ids; gpu-artifact-list is
+# the GPU trial this lane offers), or a status that needs no trial ("opt-in by design", "off by the owner's decision",
+# "measured, adopted", "measured, not adopted"). An opt-in switch is still exercised by the trial named here.
+# services: the outside services, their stand-in trial or why they stay with fakes.
+# The GPU lane's file is eval/trials/coverage_gpu.yaml (same shape); tests/tooling/test_trials_coverage.py checks that
+# every setting of docs/OFF_FEATURES.md is in one of them unless its status needs no trial.
+
+switches:
+  server.account_required: cpu-opt-in-checks
+  server.chat_messaging_tools: cpu-opt-in-checks
+  server.chat_messaging_wake: cpu-opt-in-checks
+  server.single_address: cpu-opt-in-checks
+  agent.forge_bot: cpu-opt-in-checks
+  agent.background_wake_network_users: cpu-opt-in-checks
+  agent.ultra_effort: cpu-opt-in-checks
+  agent.permission_guardian: cpu-opt-in-checks
+  agent.auto_mode: cpu-opt-in-checks
+  interface.notify_interrupted_turns: cpu-switch-checks
+  model3d.open_viewer: cpu-opt-in-checks
+  coding_harnesses.enabled: cpu-opt-in-checks
+  agent_bridge.allow_edits: cpu-opt-in-checks
+  fabrication.prusalink_api_key_fallback: cpu-opt-in-checks
+  python.drop_elsewhere: cpu-switch-checks
+  llm_wiki.enabled: cpu-opt-in-checks
+  llm_wiki.user_wikis: cpu-opt-in-checks
+  llm_wiki.record_corrections: cpu-opt-in-checks
+  integrations.openai_api.auto_approve: cpu-opt-in-checks
+  integrations.browser_extension.computer_access: cpu-opt-in-checks
+  integrations.browser_extension.browsing_memory: cpu-opt-in-checks
+  integrations.forge.verified_commits: cpu-opt-in-checks
+  integrations.forge.ci_fix_loop: cpu-opt-in-checks
+  integrations.forge_watch.enabled: cpu-opt-in-checks
+  integrations.forge_watch.review_drafts: cpu-opt-in-checks
+  integrations.webhooks.enabled: cpu-opt-in-checks
+  integrations.automation_git.enabled: cpu-opt-in-checks
+  integrations.quotas.enabled: cpu-opt-in-checks
+  integrations.oidc.enabled: cpu-oidc
+  integrations.oidc.create_accounts: cpu-oidc
+  integrations.oidc.group_map_all: cpu-oidc
+  integrations.scim.enabled: cpu-opt-in-checks
+  integrations.ldap.enabled: cpu-ldap
+  integrations.ldap.start_tls: cpu-ldap
+  integrations.ldap.create_accounts: cpu-ldap
+  integrations.ldap.group_map_all: cpu-ldap
+  integrations.mcp_serve.ask_agent: cpu-opt-in-checks
+  integrations.mcp_serve.http: cpu-opt-in-checks
+  integrations.mcp_serve.http_allow_network: cpu-opt-in-checks
+  integrations.mcp_serve.http_oauth: cpu-opt-in-checks
+  integrations.mcp_bridge.destructive_hint_confirms: cpu-opt-in-checks
+  integrations.avatar_photo.enabled: cpu-opt-in-checks
+  integrations.avatar_photo.visemes_aligned: measured, not adopted
+  agent.escalation_cloud: cpu-opt-in-checks
+  interface.artifact_list_guess: gpu-artifact-list
+  sandbox.session_container: cpu-container-ab
+  agent.verified_results_retry_exec: cpu-switch-checks
+  agent.learn_from_user_edits: cpu-opt-in-checks
+
+services:
+  matrix: cpu-matrix                        # a real Conduit homeserver
+  ldap: cpu-ldap                            # a real OpenLDAP with its own trial CA
+  oidc: cpu-oidc                            # a real Keycloak
+  ssh_remote_folder: cpu-ssh-remote         # a real OpenSSH server instead of a second PC (PC-3.3)
+  webhooks: cpu-opt-in-checks               # a real loopback HTTP receiver
+  telegram: opt-in by design                # an account of the owner's on Telegram's servers: tested with fakes
+  discord: opt-in by design                 # a bot of the owner's on Discord's servers: tested with fakes
+  signal: opt-in by design                  # a phone number of the owner's (signal-cli): tested with fakes
+  blink: opt-in by design                   # the owner's Blink cameras and account: tested with fakes
+  onedrive: opt-in by design                # a Microsoft account of the owner's: tested with fakes
+  google_drive: opt-in by design            # a Google account of the owner's: tested with fakes
+  sharepoint: opt-in by design              # an organisation's Microsoft 365 tenant: tested with fakes
+  confluence: opt-in by design              # an organisation's Atlassian site: tested with fakes
+  cloud_escalation: opt-in by design        # agent.escalation_cloud: the owner's decision 2026-12-11, no spending
