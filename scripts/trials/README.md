@@ -102,3 +102,41 @@ cloud step.
 
 Tests (fakes only): `python -m pytest tests/tooling/test_trials_runner.py tests/tooling/test_trials_project.py
 tests/tooling/test_trials_proof_live.py tests/tooling/test_team_vs_single.py`.
+
+## The CPU lane's extra trials, and what happens after the run
+
+`plan_cpu_extra.py` gives `run_all.py` the CPU lane's other trials (`cpu_trials()`, `trial_plan.Trial` specs) and one
+GPU trial (`gpu_trials()`: `gpu-artifact-list`, its staging engine with `STAGING_SETS`). No GPU, no model:
+
+| Trial | Expected / cap | What |
+|---|---|---|
+| `cpu-switch-checks` | 1 / 5 min | three default-off switches measured off and on in the engine's code; adopt / keep_off |
+| `cpu-opt-in-checks` | 2 / 8 min | every opt-in switch of the lane exercised by its tests and live checks (results written) |
+| `cpu-matrix` | 2 / 5 min | the Matrix channel against a real Conduit homeserver |
+| `cpu-ldap` | 2 / 5 min | LDAP sign-in against a real OpenLDAP (StartTLS with its own trial CA) |
+| `cpu-oidc` | 3 / 8 min | OIDC sign-in against a real Keycloak, through its own login form |
+| `cpu-ssh-remote` | 2 / 5 min | PC-3.3: a remote folder over SSH against a real OpenSSH server (instead of a second PC) |
+| `cpu-container-ab` | 10 / 20 min | PC-3.1 reduced: the session container against bubblewrap, the agent's commands replayed |
+
+The stand-ins are Podman containers on 127.0.0.1:8790-8796 only, labelled `carlegid.trial=1` and always removed. Their
+images are pulled before the timed part, never by a trial:
+
+```bash
+~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/plan_cpu_extra.py --prepare   # once (about 1.5 GB)
+~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/plan_cpu_extra.py --list      # specs, estimate, preconditions
+```
+
+Each trial that judges switches writes `<run>/<trial>/switch_verdicts.jsonl`. After the run:
+
+```bash
+~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/adopt.py data/trials/<date>           # what would change
+~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/adopt.py data/trials/<date> --apply   # writes it
+```
+
+A switch with "no loss and a gain" is set on in `config/settings.yaml` (only its value; comments kept) and marked
+"measured, adopted" in `eval/off_status.yaml`; one with a loss is "measured, not adopted"; opt-in, owner's and
+dependency switches are never switched on. `docs/OFF_FEATURES.md` is generated again and `ADOPTION.md` written in the
+run folder with the CHANGELOG lines. Coverage: `eval/trials/coverage_cpu.yaml` (+ the GPU lane's `coverage_gpu.yaml`).
+
+Tests (fakes only): `python -m pytest tests/tooling/test_trials_cpu_extra.py tests/tooling/test_trials_adopt.py
+tests/tooling/test_trials_coverage.py`.
