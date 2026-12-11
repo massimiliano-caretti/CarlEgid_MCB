@@ -115,7 +115,7 @@ def write_summary(out: Path, rows: list[dict], skipped_by_plan, pending_later, t
                      f"{_minutes(row.get('active_s'))} | {_numbers(row)} |")
     lines += ["", "## In plain words", ""] + [f"- {line}" for line in plain_words(rows, stopped_by_budget)]
     lines += ["", "## Not in this plan", ""] + [f"- {name}: {why}" for name, why in skipped_by_plan]
-    lines += ["", "## Pending, later", ""] + [f"- {name}: {why}" for name, why in pending_later]
+    lines += ["", "## Pending, later", ""] + ([f"- {name}: {why}" for name, why in pending_later] or ["- none"])
     lines += ["", NOT_CLAIMS, ""]
     path = out / "SUMMARY.md"
     out.mkdir(parents=True, exist_ok=True)

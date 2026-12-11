@@ -389,41 +389,70 @@ def test_the_runner_writes_not_measured_for_a_skipped_trial_and_moves_a_trials_o
 # Agent A's CPU plan, the preparation, adopt.py, the coverage file
 # --------------------------------------------------------------------------- #
 
-def test_agent_as_cpu_plan_is_optional_and_only_its_cpu_trials_join(monkeypatch):
+def test_agent_as_plan_is_optional_and_its_trials_join_their_lanes():
     def missing(name):
         raise ModuleNotFoundError(f"No module named {name!r}")
 
-    trials, module, note = run_all.load_cpu_extra(missing)
-    assert trials == () and module is None and "not in this plan" in note
-    cpu = plan.Trial("matrix-standin", "A", "t", plan.CPU, 5, 3, "", lambda c: ["fake", "1"])
-    stray = plan.Trial("gpu-thing", "A", "t", plan.GPU, 5, 3, "", lambda c: ["fake", "1"])
-    monkeypatch.setattr(plan, "SKIP_TEXT", dict(plan.SKIP_TEXT))
-    fake = types.SimpleNamespace(TRIALS=(cpu, stray), SKIP_TEXT={"matrix_image": "pull it with --prepare"})
-    trials, module, note = run_all.load_cpu_extra(lambda name: fake)
-    assert trials == (cpu,) and "1 not on the CPU lane ignored" in note and "matrix_image" in plan.SKIP_TEXT
-    checks = run_all.extra_preconditions(types.SimpleNamespace(preconditions=lambda ctx: {
+    cpu, gpu_extra, module, note = run_all.load_cpu_extra(missing)
+    assert cpu == gpu_extra == () and module is None and "not in this plan" in note
+    assert run_all.staging_sets(None) == run_all.STAGING_SETS and run_all.cleanup_extra(None) == []
+    one = plan.Trial("matrix-standin", "A", "t", plan.CPU, 5, 3, "", lambda c: ["fake", "1"], needs=("matrix_image",))
+    shared = plan.Trial("gpu-thing", "A", "t", plan.GPU, 5, 3, "", lambda c: ["fake", "1"], staging=True)
+    fake = types.SimpleNamespace(cpu_trials=lambda: (one,), gpu_trials=lambda: (shared,),
+                                 SKIP_TEXT={"matrix_image": "pull it with --prepare"}, STAGING_SETS=("a.b=true",),
+                                 cleanup=lambda: ["left-1"])
+    cpu, gpu_extra, module, note = run_all.load_cpu_extra(lambda name: fake)
+    assert cpu == (one,) and gpu_extra == (shared,) and note.startswith("1 CPU and 1 GPU trial(s)")
+    order = run_all.with_extra(plan.PLAN, cpu, gpu_extra)
+    ids = [t.id for t in order]
+    last_shared = max(index for index, t in enumerate(plan.PLAN) if t.staging and not t.own_staging)
+    assert ids[last_shared + 1] == "gpu-thing" and ids[-1] == "matrix-standin"      # contiguous shared staging
+    assert run_all.staging_sets(fake)[-1] == "a.b=true" and run_all.cleanup_extra(fake, log=lambda t: None) == ["left-1"]
+    ctx = plan.Ctx(out=Path("o"), work=Path("w"), skip_text=dict(fake.SKIP_TEXT))
+    assert plan.skip_reason(one, {}, ctx) == "pull it with --prepare"               # the global text is untouched
+    assert "matrix_image" not in plan.SKIP_TEXT
+    checks = run_all.extra_preconditions(types.SimpleNamespace(preconditions=lambda: {
         "matrix_image": {"ok": False, "detail": "the Matrix stand-in image"}}), None)
     assert checks["matrix_image"]["ok"] is False
 
 
+def test_the_whole_plan_with_agent_as_trials_fits_the_five_hours():
+    """Owner 2026-12-11: the GPU lane under 4 h 45 min at every cap (setup included), about 4 h expected; the CPU
+    lane ends before the next trial that measures times."""
+    import plan_cpu_extra as extra
+
+    whole = run_all.with_extra(plan.PLAN, extra.cpu_trials(), extra.gpu_trials())
+    times = plan.estimate(whole)
+    assert times["max_min"] < plan.GPU_CAP_MIN and times["expected_min"] <= plan.GPU_EXPECTED_MIN
+    assert times["cpu_expected_min"] <= times["cpu_window_min"] and times["cpu_max_min"] <= times["max_min"]
+    gpu_ids = [t.id for t in whole if t.lane == plan.GPU]
+    shared = [index for index, t in enumerate(whole) if t.lane == plan.GPU and t.staging and not t.own_staging]
+    assert shared == list(range(shared[0], shared[-1] + 1)) and "gpu-artifact-list" in gpu_ids
+    assert "interface.artifact_list_guess=true" in run_all.staging_sets(extra)
+
+
 def test_the_preparation_makes_samples_and_calls_agent_as_step(tmp_path):
     ctx, calls = plan.Ctx(out=tmp_path / "o", work=tmp_path / "w"), []
-    module = types.SimpleNamespace(prepare=lambda ctx, log: calls.append(ctx) or {"matrix": "", "ldap": "no network"})
+    module = types.SimpleNamespace(prepare=lambda log: calls.append(log) or {"matrix": {"error": ""},
+                                                                         "ldap": {"error": "no network"}})
     found = run_all.prepare(ctx, module, log=lambda text: None,
                             make_samples=lambda folder, python: {"a.mp4": "", "b.wav": "ffmpeg is not installed"})
-    assert calls == [ctx] and found["samples"] == "1 of 2 not made" and found["plan_cpu_extra"] == "ldap: no network"
+    assert len(calls) == 1 and found["samples"] == "1 of 2 not made" and found["plan_cpu_extra"] == "ldap: no network"
     assert run_all.prepare(ctx, None, log=lambda text: None,
                            make_samples=lambda folder, python: {})["plan_cpu_extra"].startswith("absent")
 
 
-def test_adopt_runs_last_in_dry_run_only_when_present(tmp_path, monkeypatch):
+def test_adopt_runs_last_as_its_default_dry_run_only_when_present(tmp_path, monkeypatch):
     seen = []
     monkeypatch.setattr(run_all, "ADOPT", tmp_path / "adopt.py")
     assert run_all.adopt_dry_run(tmp_path, "python", run=seen.append, log=lambda text: None) is None and not seen
     (tmp_path / "adopt.py").write_text("", encoding="utf-8")
     run = lambda command, cwd: seen.append(command) or types.SimpleNamespace(returncode=0)  # noqa: E731
     assert run_all.adopt_dry_run(tmp_path, "python", run=run, log=lambda text: None) == 0
-    assert seen[0][-2:] == [str(tmp_path), "--dry-run"]
+    assert seen[0][-1] == str(tmp_path) and "--apply" not in seen[0] and "--dry-run" not in seen[0]
+    import adopt                                                             # it has no --dry-run flag: a dry run is
+    with pytest.raises(SystemExit):                                         # its default, --apply writes
+        adopt.main([str(tmp_path), "--dry-run"])
 
 
 def test_the_samples_are_written_here_without_a_download(tmp_path):

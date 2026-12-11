@@ -132,7 +132,7 @@ def test_every_trial_fits_in_the_owners_five_hours_with_margin():
     (staging setup included), about 4 h expected at most, the 5-hour hard stop kept."""
     assert plan.TOTAL_CAP_MIN == 5 * 60 and plan.OPTIONAL == ()
     times = plan.estimate(plan.PLAN)
-    assert times["max_min"] < plan.GPU_CAP_MIN <= 285 and times["expected_min"] <= plan.GPU_EXPECTED_MIN <= 240
+    assert times["max_min"] < plan.GPU_CAP_MIN <= 285 and times["expected_min"] <= plan.GPU_EXPECTED_MIN <= 245
     assert times["cpu_max_min"] <= times["max_min"]                                   # the CPU lane runs beside
     assert times["cpu_expected_min"] <= times["cpu_window_min"]       # it ends before the next trial measuring times
     assert all(t.estimate_min <= t.cap_min for t in plan.PLAN)
@@ -143,8 +143,9 @@ def test_every_trial_fits_in_the_owners_five_hours_with_margin():
     assert next(t for t in plan.PLAN if t.id == "pc54-guided-gate").opens_cpu_lane
     assert all(t.quiet for t in plan.PLAN if t.id in ("pc51-techniques", "inf7-decode", "gpu-benches", "latency",
                                                        "pc24-editor-live", "training-switches", "screens-code"))
-    assert {name.split()[0] for name, _ in plan.PENDING_LATER} == {"PC-3.3", "Image"}
+    assert plan.PENDING_LATER == ()                       # owner 2026-12-11: nothing left for later
     assert any("PC-2.1.D" in name for name, _ in plan.SKIPPED_BY_OWNER)                # the cloud step: not trialled
+    assert not any("PC-3.1" in name or "PC-3.3" in name for name, _ in plan.SKIPPED_BY_OWNER)  # agent A's trials
 
 
 def test_the_screen_slots_end_before_their_caps():
@@ -393,7 +394,7 @@ def test_the_summary_has_the_table_plain_words_and_the_claims_line(tmp_path):
     assert "| 2 | PC-4.1 | docker | skipped |" in text and "| 3 | PC-7 | project | failed |" in text
     assert "1 trial(s) passed, 1 failed, 1 skipped" in text and "PC-4.1 did not run: docker-compose-v2" in text
     assert "reduced runs are indications, not claims for docs/claims.md" in text.lower()
-    assert "Image / video LoRA" in text and "second PC" in text and "cloud step" in text
+    assert "## Pending, later\n\n- none" in text and "cloud step" in text
 
 
 # --------------------------------------------------------------------------- #
@@ -405,14 +406,15 @@ def test_the_dry_run_prints_plan_estimate_skips_pending_and_preconditions(monkey
               "docker_compose": {"ok": False, "detail": "Docker with the compose plugin"},
               "base_model": {"ok": False, "detail": "Qwen3-1.7B folder"}}
     monkeypatch.setattr(plan, "preconditions", lambda ctx, root: probes)
+    monkeypatch.setattr(run_all, "extra_preconditions", lambda module, ctx: {})       # no podman asked in a test
     assert run_all.main(["--dry-run", "--date", "test-dry"]) == 0
     text = capsys.readouterr().out
     order = [text.index(f" {t.id} ") for t in plan.gpu_trials()]
     assert order == sorted(order) and "Total: the GPU lane about" in text and "Hard stop: 5 h" in text
     assert "sudo apt install docker-compose-v2" in text and "pass --base-model DIR" in text
-    assert "Pending, later:" in text and "Image / video LoRA" in text and "[MISSING] Docker" in text
+    assert "Pending, later:\n  - none" in text and "[MISSING] Docker" in text and "gpu-artifact-list" in text
     assert "REDUCED: one round, 20 steps" in text and "cannot show:" in text
-    assert "judges 44 switch(es): " in text and "Switches judged: 124 by" in text
+    assert "judges 46 switch(es): " in text and "Switches judged: 124 by" in text
     assert "-- the CPU lane starts beside the next trial --" in text and "CPU lane, beside" in text
     assert not (run_all.ROOT / "data" / "trials" / "test-dry").exists()             # a dry run writes nothing
     with pytest.raises(SystemExit):

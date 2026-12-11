@@ -83,7 +83,7 @@ CPU_EXTRA: tuple[Trial, ...] = (
 
 GPU_EXTRA: tuple[Trial, ...] = (
     Trial("gpu-artifact-list", "interface.artifact_list_guess", "a list asked as an artifact is made as a tracker",
-          GPU, 20, 12, "the words part (10 list requests, 12 naming another kind) and 10 live list requests on the "
+          GPU, 15, 12, "the words part (10 list requests, 12 naming another kind) and 10 live list requests on the "
           "staging engine: at least 8 trackers and no other kind changed",
           lambda c: [c.python, _script("trial_artifact_list.py"), "--facts", str(c.facts("gpu-artifact-list")),
                      "--out", str(c.out / "gpu-artifact-list"), "--engine", c.engine, "--model", c.model],

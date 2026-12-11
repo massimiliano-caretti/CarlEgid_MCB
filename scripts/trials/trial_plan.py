@@ -47,18 +47,16 @@ VISION_MODEL = "qwen3-vl:8b"
 GGUF = Path.home() / "00_MODELLI_LLM" / "qwen3.5-4b" / "qwen3.5-4b.llamacpp.gguf"
 TOTAL_CAP_MIN = 300                                           # the owner's 5 hours (the hard stop)
 GPU_CAP_MIN = 285                                             # every GPU trial to its cap, staging setup included
-GPU_EXPECTED_MIN = 240
+GPU_EXPECTED_MIN = 245                                        # about 4 h (2026-12-11: + agent A's GPU trial and
+                                                              # the screens' synthetic triggers, 4 h 05 at most)
 REVIEW_TASKS = ("01_invoice_rounding", "19_js_double_discount")
 TEAM_TASK = "01_invoice_rounding"
 SKIPPED_BY_OWNER = (
     ("PC-2.1.D cloud step A/B", "not trialled (owner 2026-12-11): opt-in, OpenRouter budget 0 (agent A marks it)"),
-    ("PC-3.1 A/B container vs bubblewrap (about 1 h)", "not in this plan: only the live container check runs here"),
     ("PC-5.3 gate as a separate trial", "not needed: the gate runs inside PC-5.4's trial, on that run's output"))
-PENDING_LATER = (
-    ("PC-3.3 SSH on the second PC", "pending, later (owner 2026-12-10)"),
-    ("Image / video LoRA on this computer's models", "image_flow.py loads FLUX.1 / SD3 / Wan 2.1 diffusers folders; "
-     "this computer has Z-Image-Turbo, FLUX-3-Image-Klein and Wan2.2-TI2V-5B as ComfyUI single files and no "
-     "diffusers in the training Python: adapting it needs those files loaded (not_measured in training-switches)"))
+# Nothing is left for later (owner 2026-12-11): PC-3.1's A/B is agent A's cpu-container-ab, PC-3.3's SSH its
+# cpu-ssh-remote (a local OpenSSH container), the image / video LoRA its adaptation to this computer's models.
+PENDING_LATER: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass
@@ -77,6 +75,7 @@ class Ctx:
     date: str = ""
     samples: Path | None = None                 # screen_samples.py's folder
     vision_ok: bool = False                     # VISION_MODEL in Ollama (the frame-labels step)
+    skip_text: dict = field(default_factory=dict)   # agent A's SKIP_TEXT (plan_cpu_extra.py), never merged globally
 
     def env(self, engine: bool) -> dict:
         env = {**os.environ, "PYTHONUNBUFFERED": "1"}
@@ -130,7 +129,7 @@ def group_switches(group: str) -> tuple[str, ...]:
     return tuple(s.switch for s in module.SCREENS) + tuple(n.switch for n in getattr(module, "NOT_TRIALLED", ()))
 
 
-SCREEN_SLOT_MIN = {"engine": 7, "chat": 19, "media": 8, "code": 22}  # no run starts after it (trial_screens.py)
+SCREEN_SLOT_MIN = {"engine": 10, "chat": 22, "media": 9, "code": 22}  # no run starts after it (trial_screens.py)
 
 
 def _screens(group: str, model: Callable[[Ctx], str]) -> Callable[[Ctx], list[str]]:
@@ -151,7 +150,7 @@ TRAINING_SWITCHES = ("mlresearch.training_packing", "mlresearch.training_grpo_ro
 PLAN: tuple[Trial, ...] = (
     # ---- the quiet block: times are measured, the CPU lane has not started -------------------------------------
     Trial("latency", "L2.2", "a light question while the GPU is busy, light lane off vs auto (whole-request bench)",
-          GPU, 9, 7, "p90 of a one-line question idle and with a coding chat holding the GPU, lane off and auto; adopt "
+          GPU, 8, 7, "p90 of a one-line question idle and with a coding chat holding the GPU, lane off and auto; adopt "
           "auto when its busy p90 <= 3 x its idle p90 and its idle p90 is not 10 % above off's",
           lambda c: _wrapper("trial_latency.py", c, "latency", "--model", c.editor_model, "--busy-model", c.model,
                              "--date", c.date),
@@ -159,12 +158,12 @@ PLAN: tuple[Trial, ...] = (
           needs=("model", "editor_model"), switches=("server.light_lane",),
           cannot_show="the tail (p99) and the other request classes; 3 runs give a rough p90"),
     Trial("screens-engine", "B-ENGINE", "engine switch screens (prompt size after a cold model, the latest note)",
-          GPU, 8, 6, SCREEN_RULE + "; the measure: prompt tokens, recall of an earlier fact as control",
+          GPU, 11, 10, SCREEN_RULE + "; the measure: prompt tokens, recall of an earlier fact as control",
           _screens("engine", lambda c: c.editor_model),
           reduced="one probe and one control per switch, one repetition", pause="self", quiet=True,
           own_staging=True, needs=("editor_model",), switches=group_switches("engine"),
           cannot_show="effects beyond the probed turn; a gain smaller than the 10 % margin"),
-    Trial("pc51-techniques", "PC-5.1", "own training techniques on Qwen3-1.7B QLoRA", GPU, 12, 10,
+    Trial("pc51-techniques", "PC-5.1", "own training techniques on Qwen3-1.7B QLoRA", GPU, 11, 10,
           "each technique alone against its baseline: median step time, peak VRAM, loss within 0.02; keep / drop",
           lambda c: [c.training_python, _script("scripts", "training", "bench_pc51.py"), "--model", c.base_model,
                      "--python", c.training_python, "--rounds", "1", "--steps", "20",
@@ -175,7 +174,7 @@ PLAN: tuple[Trial, ...] = (
                     "mlresearch.training_step_report", "mlresearch.training_recompute_measured"),
           cannot_show="differences under about 2 % (one round: no spread between rounds)"),
     Trial("inf7-decode", "INF-7 + INF-8", "own decode loop and INT4 GEMV of the PyTorch worker, Qwen3-1.7B NF4", GPU,
-          10, 7, "decode tokens/s of the current path, the own loop and its INT4 GEMV (3 prompts x 128 greedy tokens), "
+          8, 7, "decode tokens/s of the current path, the own loop and its INT4 GEMV (3 prompts x 128 greedy tokens), "
           "greedy agreement with the current path and with bf16, the INT4 kernel against its reference; keep / drop",
           lambda c: [c.training_python, _script("scripts", "bench", "inf7_decode_bench.py"), "--model", c.base_model,
                      "--rounds", "1", "--out", str(c.out / "inf7-decode.bench.json")],
@@ -183,7 +182,7 @@ PLAN: tuple[Trial, ...] = (
           verdicts="inf7", switches=("steering.decode_loop", "steering.decode_int4"),
           cannot_show="long answers (128 tokens only) and other models than Qwen3-1.7B"),
     Trial("gpu-benches", "B-GPU / B-ENGINE", "one short real run per bench-decided switch (NF4 keep, compile, "
-          "Parakeet, speculation, frame labels)", GPU, 21, 16,
+          "Parakeet, speculation, frame labels)", GPU, 19, 16,
           "each bench's own pre-registered rule (trial_gpu_benches.py); a step that cannot run is not_measured",
           lambda c: _wrapper("trial_gpu_benches.py", c, "gpu-benches", "--base-model", c.base_model,
                              "--training-python", c.training_python, "--work", str(c.work / "gpu-benches"),
@@ -206,14 +205,14 @@ PLAN: tuple[Trial, ...] = (
           switches=("residency.prewarm_on_open",),
           cannot_show="a median of 2 is a rough one; the 'never evicts' conditions are the engine's unit tests"),
     # ---- the shared staging copy; the CPU lane opens -----------------------------------------------------------
-    Trial("pc54-guided-gate", "PC-5.4 + PC-5.3", "guided path, then the evaluation gate on that run", GPU, 12, 10,
+    Trial("pc54-guided-gate", "PC-5.4 + PC-5.3", "guided path, then the evaluation gate on that run", GPU, 11, 10,
           "data check, prepare, sample read, a short QLoRA run, the gate's verdict on its output",
           lambda c: _wrapper("trial_guided.py", c, "pc54-guided-gate", "--engine", c.engine, "--base-model",
                              c.base_model, "--work", str(c.work / "guided"), "--rows", "120", "--gate-prompts", "8"),
           reduced="120 generated rows (about 60 steps), the gate on 8 prompts instead of 24", pause="self",
           staging=True, needs=("base_model", "model", "staging"), opens_cpu_lane=True,
           cannot_show="whether the adapter is better: the gate's verdict on 8 prompts is an indication"),
-    Trial("pc75-team", "PC-7.5", "team vs single agent (the team as a project)", GPU, 13, 10,
+    Trial("pc75-team", "PC-7.5", "team vs single agent (the team as a project)", GPU, 11, 10,
           "correct patches, false 'done', time to the first valid patch (checkpoints verified after each run by the "
           "same hidden checks; end of run = the upper bound), tokens per arm; one resume probe across an engine "
           "restart",
@@ -225,13 +224,13 @@ PLAN: tuple[Trial, ...] = (
           pause="self", staging=True, needs=("model", "staging"),
           cannot_show="any difference between the arms (one pair); the delegated arm; other kinds of work"),
     Trial("pc7-project", "PC-7 + PC-8 A", "a real project run by several agents, then PC-8 part A's scenarios",
-          GPU, 14, 12,
+          GPU, 13, 12,
           "PC-7: tasks done, evidence present, apply asked and refused, then accepted on the scratch repository only; "
           "PC-8 A: one fixed base for every brief, checks verified with red -> green, an honest outcome, proofs "
           "stale after a hand edit, an interrupted worker and interrupted checks, a failed rebase, the perimeter",
           lambda c: _wrapper("trial_project.py", c, "pc7-project", "--engine", c.engine, "--model", c.model,
-                             "--work", str(c.work / "project"), "--budget-seconds", "900", "--slot-scale", "0.55"),
-          reduced="every slot and project budget x 0.55 (D 33 s, PC-7 231 s, A 297 s, checks 50 s, C 165 s); B inside "
+                             "--work", str(c.work / "project"), "--budget-seconds", "900", "--slot-scale", "0.53"),
+          reduced="every slot and project budget x 0.53 (D 32 s, PC-7 223 s, A 286 s, checks 48 s, C 159 s); B inside "
                   "A's project; agent.project_patch_baseline stays off (the staging settings are set once)",
           pause="self", staging=True, needs=("model", "staging"),
           cannot_show="a PC-7 project that needs more than about 4 minutes of work: stopped, recorded as such"),
@@ -240,7 +239,7 @@ PLAN: tuple[Trial, ...] = (
           lambda c: _wrapper("trial_batch.py", c, "pc32-batch", "--engine", c.engine, "--model", c.model,
                              "--work", str(c.work / "batch")),
           pause="yield", staging=True, needs=("model", "staging")),
-    Trial("sdk-scenario9", "PC-3.4", "SDK scenario 9 of the live smoke round", GPU, 4, 2,
+    Trial("sdk-scenario9", "PC-3.4", "SDK scenario 9 of the live smoke round", GPU, 3, 2,
           "version check, a two-turn session, a structured answer, a custom tool through carlegid_sdk",
           lambda c: [c.python, _script("scripts", "release", "smoke_live.py"), "--scenario", "9", "--engine",
                      c.engine, "--model", c.model, "--json"],
@@ -251,7 +250,7 @@ PLAN: tuple[Trial, ...] = (
           lambda c: _wrapper("trial_action.py", c, "pc23-action", "--engine", c.engine, "--model", c.model,
                              "--work", str(c.work / "action")),
           pause="yield", staging=True, needs=("model", "staging")),
-    Trial("pc8-review-seeded", "PC-8.8", "the reviewer's model on seeded defects (CA-4 reduced)", GPU, 7, 5,
+    Trial("pc8-review-seeded", "PC-8.8", "the reviewer's model on seeded defects (CA-4 reduced)", GPU, 6, 5,
           "recall of seeded defects (forgotten requirement, regression, out of scope), false positives per 10 clean "
           "diffs, seconds per review; targets recall >= 0.7 and <= 1 false positive per 10 clean",
           lambda c: [c.python, _script("scripts", "bench", "review_seeded.py"), "--reviewer", "model", "--model",
@@ -259,7 +258,7 @@ PLAN: tuple[Trial, ...] = (
           reduced=f"{len(REVIEW_TASKS)} tasks (8 diffs), the model without the reviewer's tools: a lower bound",
           needs=("model",), collect="review", cannot_show="a recall figure with a useful interval (8 diffs)"),
     Trial("judge-validation", "B-CHAT", "the screens' judge against 20 labelled answers; the present-world judge",
-          GPU, 6, 4, "Cohen's kappa of the judge (qwen3.5:9b) on 20 hand-labelled answers: valid at >= 0.6 (else "
+          GPU, 5, 4, "Cohen's kappa of the judge (qwen3.5:9b) on 20 hand-labelled answers: valid at >= 0.6 (else "
           "every judged screen is not_measured); agent.present_world_check adopted when it misses no claim and has "
           "fewer false alarms than the word rule on the local labelled set",
           lambda c: _wrapper("trial_judges.py", c, "judge-validation", "--model", c.model,
@@ -267,13 +266,13 @@ PLAN: tuple[Trial, ...] = (
           reduced="20 labelled answers (made for this trial, not a public set)", needs=("model",),
           switches=("agent.present_world_check",),
           cannot_show="the judge's error on questions outside the 6 kinds it was calibrated on"),
-    Trial("screens-chat", "B-CHAT", "chat switch screens (5 staging copies, qwen3.5:4b)", GPU, 20, 17,
+    Trial("screens-chat", "B-CHAT", "chat switch screens (7 staging copies, qwen3.5:4b)", GPU, 23, 22,
           SCREEN_RULE + "; checks: words, language, a tool used or not, the judge's yes/no (if valid)",
           _screens("chat", lambda c: c.editor_model),
           reduced="one probe and the shared controls per switch, one repetition, the smallest local model",
           pause="self", own_staging=True, needs=("editor_model",), switches=group_switches("chat"),
           cannot_show="effects on other models or messages; a switch whose gain is rarer than its one probe"),
-    Trial("screens-media", "B-GPU", "media description screens (files of known content)", GPU, 9, 8,
+    Trial("screens-media", "B-GPU", "media description screens (files of known content)", GPU, 10, 9,
           SCREEN_RULE + "; the file decides the answer (a short red shot, speech after silence, a tracked change, a "
           "table in a scan)",
           _screens("media", lambda c: c.editor_model),
@@ -281,15 +280,15 @@ PLAN: tuple[Trial, ...] = (
           switches=group_switches("media"),
           cannot_show="real recordings and documents (synthetic samples only)"),
     # ---- after the CPU lane: times again -----------------------------------------------------------------------
-    Trial("training-switches", "B-GPU", "packing and the llama-server GRPO rollout, one short run per arm", GPU, 14,
+    Trial("training-switches", "B-GPU", "packing and the llama-server GRPO rollout, one short run per arm", GPU, 13,
           12, "packing: >= 10 % shorter at a loss within 0.05; GRPO llama_server: >= 1.3 x shorter at a validation "
-          "loss within 0.10; image / video LoRA not_measured (this computer's models, see Pending)",
+          "loss within 0.10; the image / video LoRA switches: agent A's adaptation to this computer's models",
           lambda c: _wrapper("trial_training_switches.py", c, "training-switches", "--base-model", c.base_model,
                              "--work", str(c.work / "training"), "--date", c.date),
           reduced="64 rows SFT, 12 GRPO prompts, one run per arm", pause="self", quiet=True, own_staging=True,
           needs=("base_model",), switches=TRAINING_SWITCHES,
           cannot_show="the reward curve over a long run (only its end), packing on long or uneven rows"),
-    Trial("screens-code", "B-CODE", "coding switch screens (micro suite, qwen3.5:9b)", GPU, 24, 20,
+    Trial("screens-code", "B-CODE", "coding switch screens (micro suite, qwen3.5:9b)", GPU, 23, 20,
           SCREEN_RULE + "; the measure: resolved (hidden checks), then seconds; the k1-k3 copies are judged jointly "
           "(one verdict for the group: adopt only with a gain and no loss)",
           _screens("code", lambda c: c.model),
@@ -316,16 +315,17 @@ PLAN: tuple[Trial, ...] = (
           needs=("model", "openhands_image"), own_staging=True,
           cannot_show="any difference but a gross one (4 pairs); tasks that need more than 4 minutes"),
     Trial("minimal-loop", "L3 (b)", "a minimal agent loop on the same 4 tasks (README: not implemented yet)", GPU,
-          13, 10, "tasks resolved and seconds of scripts/bench/minimal_loop.py (four tools, nothing else) beside the "
+          11, 8, "tasks resolved and seconds of scripts/bench/minimal_loop.py (four tools, nothing else) beside the "
           "two arms of the OpenHands trial; described only",
           lambda c: _wrapper("trial_minimal.py", c, "minimal-loop", "--model", c.model, "--work",
                              str(c.work / "minimal"), "--openhands-facts", str(c.facts("pc8-openhands")),
-                             "--budget-s", "180"),
-          reduced="4 tasks at 180 s (the two arms had 240 s: a lower bound for the minimal loop)", pause="self",
+                             "--budget-s", "150"),
+          reduced="4 tasks at 150 s (the two arms had 240 s: a lower bound for the minimal loop)", pause="self",
           needs=("model",), cannot_show="any difference but a gross one (4 tasks)"),
     # ---- the CPU lane ------------------------------------------------------------------------------------------
-    Trial("pc31-container", "PC-3.1", "the session container, live", CPU, 15, 8,
-          "python:3.12-slim pulled, pytest added, a real container writes only its workspace, none left running",
+    Trial("pc31-container", "PC-3.1", "the session container, live: isolation (cpu-container-ab: speed)", CPU, 8, 3,
+          "a real container writes only its workspace, pytest runs in it with no network, none left running (the "
+          "image is built by the preparation; cpu-container-ab measures speed and lost tasks, not isolation)",
           lambda c: _wrapper("trial_container.py", c, "pc31-container"), needs=("podman",)),
     Trial("docker-smoke", "PC-4.1", "server install in Docker (scripts/ci/docker_smoke.sh)", CPU, 25, 18,
           "image built, engine + interface healthy and unprivileged, data survives a restart, loopback only",
@@ -338,7 +338,7 @@ PLAN: tuple[Trial, ...] = (
           reduced="the deterministic part only (no model picks), on the held-out micro suite", collect="localization"),
 )
 OPTIONAL: tuple[Trial, ...] = ()               # every trial is in the plan now (INF-7/8 moved in, 2026-12-11)
-STAGING_SETUP_MIN = 10
+STAGING_SETUP_MIN = 5                         # the shared staging copy: create (an empty data folder) + start
 
 
 def gpu_trials(plan: tuple[Trial, ...] = PLAN) -> list[Trial]:
@@ -486,5 +486,5 @@ def skip_reason(trial: Trial, checks: dict[str, dict], ctx: Ctx) -> str:
                 return f"the staging engine did not start: {ctx.staging_error}"
             continue
         if not checks.get(need, {}).get("ok"):
-            return SKIP_TEXT.get(need, f"{need} missing")
+            return ctx.skip_text.get(need) or SKIP_TEXT.get(need, f"{need} missing")
     return ""
