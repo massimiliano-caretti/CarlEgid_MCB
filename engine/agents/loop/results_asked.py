@@ -1,7 +1,7 @@
 """
 Football and Totocalcio results are read, never told from nothing (agent.answer_results_check).
 
-Live 2026-11-17 17:38-17:39 (CarlEgid, qwen3.5:9b, the owner's chat): an answer said the results "dovrebbero uscire
+Live 2026-11-17 17:38-17:39 (CarlEgid, qwen3.5:9b, a live chat): an answer said the results "dovrebbero uscire
 presto lunedì" on a Tuesday; he answered "sono usciti ieri" and the next answer was "gli risultati del Totocalcio sono
 usciti ieri [16 novembre] ... ora li puoi consultare subito" and spoke of "la schedina <its name> del 13 novembre",
 with no tool called:

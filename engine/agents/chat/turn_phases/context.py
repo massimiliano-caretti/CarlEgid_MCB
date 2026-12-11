@@ -80,7 +80,7 @@ _LAZY = {"speech_override": "engine.assistant.speech.speech_override",
 
 def user_gender(services: ConversationStorage, user_id: str | None) -> str:
     """The account's gender (masculine / feminine / neutral; "" = not chosen, no account): live 2026-11-06 15:21 "come
-    se fossimo unite" to the owner, a man - the prompt never said who he is grammatically."""
+    se fossimo unite" to a man - the prompt never said who the person is grammatically."""
     users = getattr(services, "users", None)
     if not user_id or users is None:
         return ""

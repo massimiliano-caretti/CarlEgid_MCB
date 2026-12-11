@@ -1,6 +1,6 @@
 """
-Italian slips a dictionary cannot see in a chat answer (agent.answer_words_check, the non-words' own switch): the
-owner's chat of 22 November 2026 ("Sono qui, riposa e ho avuto modo", "oggi sta davvero stanchissimo") and
+Italian slips a dictionary cannot see in a chat answer (agent.answer_words_check, the non-words' own switch): a
+live chat of 22 November 2026 ("Sono qui, riposa e ho avuto modo", "oggi sta davvero stanchissimo") and
 every kind a talk line has (engine/assistant/style/speech_slips.py: one entry point for both). One rewrite naming the
 correction, never a replacement by code; his message is the context ("legavi" is read against a talk of reading); a
 chat has one listener, so "voi" to him is a slip (plural_you).

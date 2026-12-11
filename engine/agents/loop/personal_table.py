@@ -1,7 +1,7 @@
 """
 A table given to a question about CarlEgid (agent.answer_personal_table_check).
 
-Live 2026-11-04 00:25 (chat 00000000, lfm2.5:8b): after a weather table asked for, "ti piace andare al mare? e la
+Live 2026-11-04 00:25 (lfm2.5:8b): after a weather table asked for, "ti piace andare al mare? e la
 montagna ti piace?" got a table, "Mare sulla spiaggia | Non verificata (non conosco)": the form of the previous answer
 carried over to a question about its tastes. A question about CarlEgid (PERSONAL: what it likes, prefers, thinks,
 feels) is answered in plain words: an answer with ROWS or more table rows to it, when the person did not ask for a table

@@ -315,7 +315,7 @@ def _signature(tool: str, output: str) -> str | None:
     signature = error_signature(output)
     if signature:
         return signature
-    # Live 2026-11-17 (chat 00000000): a pip install stopped at the 300 s limit was handed to the bigger model as
+    # Live 2026-11-17: a pip install stopped at the 300 s limit was handed to the bigger model as
     # "-> FAILED: error", and both models read it as "the Internet is blocked"
     timed_out = TIMED_OUT.search(output or "")
     if timed_out:

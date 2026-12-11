@@ -1,7 +1,7 @@
 """
 Current data that no tool gave: the answer says what went wrong instead of inventing (the owner, 2026-10-24).
 
-Found live (chat 00000000, 2026-10-24, qwen3.5:4b): asked today's weather, no tool called, an hourly table came
+Found live (2026-10-24, qwen3.5:4b): asked today's weather, no tool called, an hourly table came
 (11 °C, 5 m/s, "pioggia leggera" ...) and, corrected on the day, a second table with other numbers. The owner: "when
 such an incident happens the model must report the error, not invent".
 
@@ -19,11 +19,11 @@ regular expression over the answer (no model call), like self_numbers.py does fo
             reading of 11.4 may be said "11 °C"). A claimed value none of them holds is invented
 
 TIMETABLES (live 2026-10-28, 21:15, lfm2.5:8b, no tool called): asked the trains from Pisa to Bologna, the answer held a
-"table" of departures (07:00, 10:30...) of 1-1.5 h "with a change in Florence" (the regional train is direct, about
-half an hour), then "the first train after 21:00 is around 22:15". So a request about trains, flights, buses,
+"table" of departures (07:00, 10:30...) of 4-5 h "with two changes" (the regional trains take about
+two and a half hours), then "the first train after 21:00 is around 22:15". So a request about trains, flights, buses,
 departures or timetables (TIMETABLE) also applies, and its times of day and durations are claims too.
 
-NO TOOL RAN (2026-10-31: 3 of the 17 actions claimed in vain of the owner's chat were data with no call): first the
+NO TOOL RAN (2026-10-31: 3 of the 17 actions claimed in vain of a live chat were data with no call): first the
 harness asks for the call (demand(), before any other rewrite: final_rewrites.announced_first), one time; weather and
 the tools with harness_arguments CarlEgid calls itself (harness_announced.requested). An answer that still invents
 is replaced by the error, never asked again.

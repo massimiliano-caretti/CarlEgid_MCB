@@ -2,7 +2,7 @@
 A final answer in another language than the person's message (agent.answer_language_check, part of the final
 rewrites: final_rewrites.py).
 
-Live 2026-10-25 00:08 (chat 00000000, lfm2.5:8b): to an Italian request the answer after show_to_user was "The
+Live 2026-10-25 00:08 (lfm2.5:8b): to an Italian request the answer after show_to_user was "The
 self-portrait of CarlEgid has been shown to you in the panel on the right." A small model drifts to English after a
 tool result written in English; the person reads it as CarlEgid not speaking their language.
 

@@ -1,12 +1,12 @@
 """
-The camera and the microphone only when the person asks for them (live 2026-11-02, 22:51: he wrote he was going to
-take a shower, and the model called look_through_camera and opened his webcam unasked, "Guarda se vedo qualcosa di
-interessante").
+The camera and the microphone only when the person asks for them (live 2026-11-02, 22:51: the person wrote they were
+going out for a while, and the model called look_through_camera and opened the webcam unasked, "Guarda se vedo
+qualcosa di interessante").
 
 refusal() is checked before a sense tool runs: the person's request of the turn (its own words, a channel's note
 removed) must ask to look or to listen, or say yes to the assistant's own proposal of its last answer; otherwise the
-call is refused and the model is told to say why it wants to look and to ask first (owner, 2026-11-03: "se vuole aprire la telecamera per
-vedere perché lo vuole voglio che lo dica"). Pure text, no model.
+call is refused and the model is told to say why it wants to look and to ask first (owner, 2026-11-03: wanting
+to open the camera, it says why). Pure text, no model.
 """
 
 from __future__ import annotations

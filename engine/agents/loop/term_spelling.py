@@ -2,7 +2,7 @@
 A term of the person's that is a likely slip of a known term, found before the turn searches the web: the "did you
 mean" of a search engine, taken from the web's own wording (agent.chat_search_limit on, like search_guard.py).
 
-Live 2026-11-17 (chat 00000000, qwen3.5:9b): "quale architettura per il drag discoveri / drag discovery" meant DRUG
+Live 2026-11-17 (qwen3.5:9b): "quale architettura per il drag discoveri / drag discovery" meant DRUG
 discovery. The person glossed it "scoperta di relazioni causali nel testo", the brief of the researcher carried that gloss and
 every query searched causal discovery: the turn never saw the term it was about. Searched as written, "drag discovery"
 gives "Drug discovery - Wikipedia" and "Nature Reviews Drug Discovery" among drag-show pages and a misprint.

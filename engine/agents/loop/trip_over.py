@@ -1,8 +1,9 @@
 """
-A trip spoken of as still ahead when the person is home again (live 2026-11-02, Telegram: "ho continuato a pensare al
-tuo viaggio", "domani parliamo del piano per il ritorno", two days after he came back). When the turn's note says he is
-home (where_now: "home from <day>") and neither his message nor the two before it speak of travelling, a sentence of
-the answer about his trip, his departure or his return is not said as ahead: one rewrite, then the sentence goes.
+A trip spoken of as still ahead when the person is home again (live, on Telegram: "ho continuato a pensare al
+tuo viaggio", "domani parliamo del piano per il ritorno", two days after the person came back). When the turn's note
+says he is home (where_now: "home from <day>") and neither his message nor the two before it speak of travelling, a
+sentence of the answer about his trip, his departure or his return is not said as ahead: one rewrite, then the sentence
+goes.
 """
 
 from __future__ import annotations

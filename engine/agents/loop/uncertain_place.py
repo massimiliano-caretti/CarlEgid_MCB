@@ -1,6 +1,6 @@
 """
 Uncertain facts stay uncertain (live 2026-11-01: locate_me said "Italy (country reliable; city UNCERTAIN: the IP sources
-indicate different places, e.g. Rome, Livorno)" and the answer said "Mi trovo a Roma, Italia").
+indicate different places, e.g. Rome, Milan)" and the answer said "Mi trovo a Roma, Italia").
 
 A result of the turn, or the Space orientation note, marks the city UNCERTAIN, and the answer states one of its cities
 as where it is, with no hedge in the sentence and without the person having named it: one rewrite naming it, then the

@@ -3,8 +3,8 @@ The citations of an answer that read the web, against the sources they cite (age
 source_check.py; withdrawn and asked again by final_rewrites.py).
 
 source_check.py asks only whether ANY tool gave a source; the review layer (review/claims.py, evidence_port.py)
-judges a coding turn's claims on tests and builds, never a chat answer's sources. Live 2026-11-17 (chat 00000000,
-qwen3.5:9b), an answer with web sources [1]-[10] passed both with:
+judges a coding turn's claims on tests and builds, never a chat answer's sources. Live 2026-11-17
+(qwen3.5:9b), an answer with web sources [1]-[10] passed both with:
 
   label      "### 3. **Modelli Ibridi (Samba/Jamba)** [da ricerca precedente]": a citation-looking label that is no
              source of the turn (the earlier delegation's report it means had links: none was cited)

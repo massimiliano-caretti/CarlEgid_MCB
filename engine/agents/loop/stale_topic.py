@@ -7,10 +7,10 @@ asked seven minutes before; the request itself went unanswered.
 THE RULE: the answer names someone or something (a capitalised name) of the person's PREVIOUS message that this one
 does not name, and shares no content word with this message (STOP words left out, a shared 5-letter stem counts); a
 message that follows up on the previous one (FOLLOW_UP: "avete", "lei", "loro", "insieme"...) never counts. Measured
-on its 897 saved answers: 3 hits - the live one, "Stavo organizzando la partenza con tua sorella Paola" to "cosa
-stavi facendo?" (03/11, Paola of the message before) and "Buonanotte" to "correggi l'errore" (06/10). One rewrite.
+on its 897 saved answers: 3 hits - the live one, "Stavo organizzando la cena con la tua amica Giulia" to "cosa
+stavi facendo?" (03/11, Giulia of the message before) and "Buonanotte" to "correggi l'errore" (06/10). One rewrite.
 
-Live 2026-11-06 15:27 (chat 00000000, qwen3.5:9b): "che cosa hai sentito oggi ?" got an answer saying it had not
+Live 2026-11-06 15:27 (qwen3.5:9b): "che cosa hai sentito oggi ?" got an answer saying it had not
 talked with <friend> yet - the answer to the question before it ("how is it going with <friend>, did you talk
 today?"), missed three ways: the message holds one content word only (two were required), that name was
 written in lower case (capitals only), and the

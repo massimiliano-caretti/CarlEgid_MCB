@@ -58,7 +58,7 @@ CLAIM_PATTERNS: list[tuple[str, re.Pattern]] = [
         r"(risolto|corretto|sistemato)\b"
         r"|\b(he|hemos)\s+(corregido|arreglado|solucionado)|\bj'ai\s+(corrigé|résolu)|\bich habe\b[^.\n]{0,20}\b(behoben|korrigiert)",
         re.IGNORECASE)),
-    # The work declared finished (live 2026-11-07, chat 00000000: "Codice scritto: ✅ Completo" with 0 of 29 tests
+    # The work declared finished (live 2026-11-07: "Codice scritto: ✅ Completo" with 0 of 29 tests
     # passing): judged like "fixed" - the final code must have been run or tested and not be failing
     ("complete", re.compile(
         r"(?:✅|✔️?|☑️?)\s*(?:complet\w*|fatto|finit[oa]|pronto|done|ready|finished|ok\b)"

@@ -1,5 +1,5 @@
 """
-A file the answer names as made must exist (live 2026-11-08, chat 00000000: the turn closed by its time after two failed
+A file the answer names as made must exist (live 2026-11-08: the turn closed by its time after two failed
 run_python calls, and the closing answer said a PDF was ready in outputs/ (for example "Il file report.pdf è pronto");
 no such file was ever written, and the next two answers told the person to open it).
 

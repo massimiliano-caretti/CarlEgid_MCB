@@ -101,9 +101,9 @@ def named(text: str) -> list[str]:
 
 
 def label(sentence: str, match: re.Match) -> bool:
-    """A bold span of plain words that heads a part of the answer with a colon: "**Scapola e clavicola:**", "**Omero**:
-    ..." (live 2026-11-23 19:43: a heading of an X-ray's parts, with a typo, was taken for a method and searched);
-    an acronym or a CamelCase word in it ("**Equitable GNN:**") is still a name."""
+    """A bold span of plain words that heads a part of the answer with a colon: "**Struttura e materiali:**",
+    "**Tetto**: ..." (live 2026-11-23 19:43: a heading of a picture's parts, with a typo, was taken for a method and
+    searched); an acronym or a CamelCase word in it ("**Equitable GNN:**") is still a name."""
     bold = match.group(1)
     if not bold or not (bold.rstrip().endswith(":") or sentence[match.end():match.end() + 1] == ":"):
         return False

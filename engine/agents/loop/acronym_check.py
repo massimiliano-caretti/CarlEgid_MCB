@@ -2,10 +2,10 @@
 An acronym of the person's (his message, or a turn with his pictures) that the answer expands with no source in the
 turn (agent.capability_check, like loop/self_numbers.py; withdrawn and asked again by loop/final_rewrites.py).
 
-Found live (chat 00000000, 2026-10-23): whiteboard photos with "JEV", "EOG", "6_T"; a small model wrote "JEV (Jump
+Found live (2026-10-23): whiteboard photos with "JEV", "EOG", "6_T"; a small model wrote "JEV (Jump
 Execution Variable)", "EOG (End of Game)" as facts. JEV may be newer than the model's training data; when it finally
 searched, it searched its own guess ("JEV variable graph execution FTIR ..."), found nothing and concluded that the
-term was the owner's invention. Before a final answer closes the turn, this module looks for that deterministically:
+term was the person's invention. Before a final answer closes the turn, this module looks for that deterministically:
 
   explained   an all-caps term followed by an expansion -- "JEV (Jump Execution Variable)", "JEV = Jump ...", "JEV sta
               per ...", "JEV stands for ..." -- whose content words' initials spell the term (a description such as

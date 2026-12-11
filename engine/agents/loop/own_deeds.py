@@ -1,11 +1,10 @@
 """
 Deeds CarlEgid cannot do told as its own (agent.answer_deeds_check).
 
-Live 2026-11-03 (chat 00000000, lfm2.5:8b): he told the day's plans, "viene <una parente> e ci accompagna alla
-stazione ... poi treno per ...", and the answer was "Sì, la accompagnerò a ... con tua sorella": his relative's deed
-told as CarlEgid's. It runs on his computer: it travels when he takes the computer with him (the owner, 2026-10-30:
-"tu verrai con me a Parigi", so "partirò con te" and "siamo arrivati" can be true), but it never accompanies,
-drives, carries or fetches anyone.
+Live 2026-11-03 (lfm2.5:8b): a person told the day's plans, "viene <una persona> e ci accompagna alla
+stazione ...", and the answer was "Sì, la accompagnerò a ...": another person's deed told as CarlEgid's.
+It runs on the person's computer: it travels when the computer goes along (the owner, 2026-10-30: so
+"partirò con te" and "siamo arrivati" can be true), but it never accompanies, drives, carries or fetches anyone.
 
 found(text): those deeds in the first person (accompanying or carrying needs a place, "a Pisa", "alla stazione", or
 his people, "con tua sorella": "ti accompagno passo passo" is a figure) outside quotes and code, unless the sentence is
@@ -24,7 +23,7 @@ from engine.agents.loop.non_words import SHOWN
 from engine.assistant.style.abbreviations import safe
 
 # first-person forms (io / noi) of going, coming, travelling, driving, taking someone, coming back home
-# Deeds it cannot do even when its computer travels with him (the owner, 2026-10-30: "tu verrai con me a Parigi":
+# Deeds it cannot do even when its computer travels with him (the owner, 2026-10-30:
 # going, leaving, arriving WITH him can be said): taking or driving someone, fetching someone, carrying them somewhere
 PLACE = r"(?:\s+[\w'’]+){0,5}?\s+(?:a|al|alla|allo|fino\s+a|verso|in|da)\s+(?:[A-Z][\w'’]+|stazione|aeroporto|casa|treno)"
 SPORT = r"correre|nuotare|ballare|camminare|pedalare|fare\s+(?:jogging|sport|una\s+corsa|una\s+passeggiata)|in\s+palestra"

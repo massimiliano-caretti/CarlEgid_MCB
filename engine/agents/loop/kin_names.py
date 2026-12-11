@@ -1,10 +1,9 @@
 """
 The person's people named with the wrong relation (agent.answer_kin_check).
 
-Live 2026-11-03 (chat 00000000, lfm2.5:8b): he had written "viene mia sorella <A>" in the morning and "siamo qui con la
-mia compagna <B>" at night; the answer was "insieme a te e tua sorella <B>", and after his "mia sorella si chiama <A>,
-<B> è la mia ragazza" again "con tua sorella <A>" in a sentence that put her on the trip. A small model with a long
-chat swaps the names of the people around him.
+Live 2026-11-03 (lfm2.5:8b): a person had named one relative <A> in the morning and a partner <B> at night; the
+answer gave <B> the relative's relation, and after the person said again who is who, it gave <A> the wrong one
+once more. A small model with a long chat swaps the names of the people around the person.
 
 learned(texts): from the person's own messages of the chat, oldest first, each relation's latest name ("mia sorella
 <A>", "<B> è la mia ragazza", "mia sorella si chiama <A>"): a later message corrects an earlier one. Synonyms share a

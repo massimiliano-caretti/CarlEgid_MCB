@@ -1,7 +1,7 @@
 """
 An announced tool step that was never made: CarlEgid makes it.
 
-Found live (chat 00000000, 2026-10-24, qwen3.5:4b, fast effort): asked about today's weather with `weather` offered,
+Found live (2026-10-24, qwen3.5:4b, fast effort): asked about today's weather with `weather` offered,
 the answer was "Attivo ora le ricerche per ottenere dati meteorologici ..." and called nothing; the reminder
 (common.ANNOUNCED_NUDGE) asked for the tool call and the model wrote an invented weather table instead, then a
 second, different one when the owner corrected the day. A small model that ignores one reminder ignores the next.

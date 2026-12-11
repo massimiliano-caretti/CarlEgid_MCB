@@ -1,8 +1,8 @@
 """
 A message of the person that no answer ever reached, carried into the next personal turn's note.
 
-Live 2026-11-24 00:20-00:32 (the owner's chat with CarlEgid, on the model he picked): his 00:19 message
-was answered, the answer held non-words and was withdrawn for its one rewrite, and his goodnight at 00:32 interrupted
+Live 2026-11-24 00:20-00:32 (a live chat, on the model picked for it): a 00:19 message
+was answered, the answer held non-words and was withdrawn for its one rewrite, and a goodnight at 00:32 interrupted
 the rewrite: nothing was saved, and the next answer, with both messages in its history, answered only the goodnight.
 The history alone does not say that an answer was lost; the note does.
 

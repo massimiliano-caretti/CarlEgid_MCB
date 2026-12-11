@@ -50,11 +50,11 @@ COMMON = frozenset("""about after again before could from give have into list pl
     this today tomorrow what when where which with would alle anche come con della delle dimmi dove oggi domani per puoi
     quale quali quando questo sono trovami vorrei""".split())
 # Operators and national sources: their pages hold the fact, or the nearest thing to it
-OFFICIAL = ("nationalrail.co.uk", "GWR.co.uk", "thameslinkrailway.com", "greatnorthernrail.com", "lner.co.uk",
+OFFICIAL = ("nationalrail.co.uk", "greateranglia.co.uk", "thameslinkrailway.com", "greatnorthernrail.com", "lner.co.uk",
             "crosscountrytrains.co.uk", "gwr.com", "avantiwestcoast.co.uk", "southeasternrailway.co.uk", "scotrail.co.uk",
             "tfl.gov.uk", "trenitalia.com", "trenitaliatper.it", "italotreno.com", "italotreno.it", "rfi.it", "trenord.it",
             "sncf-connect.com", "sncf.com", "bahn.de", "renfe.com", "sbb.ch", "oebb.at", "ns.nl", "eurostar.com",
-            "amtrak.com", "nationalexpress.com", "flixbus.com", "flixbus.it", "heathrowairport.com", "heathrow.com",
+            "amtrak.com", "nationalexpress.com", "flixbus.com", "flixbus.it", "heathrow.com",
             "adr.it", "ryanair.com", "easyjet.com", "ita-airways.com", "britishairways.com")
 AGGREGATORS = ("rome2rio.com", "moovitapp.com", "wanderu.com", "omio.com", "busbud.com", "checkmybus.com", "trip.com",
                "thetrainline.com", "trainline.com", "raileurope.com", "tripadvisor.com", "tripadvisor.it", "booking.com",

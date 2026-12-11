@@ -2,7 +2,7 @@
 "Lei" for the person always called "tu" (agent.answer_formal_you_check).
 
 Live 2026-11-17 13:40 (CarlEgid, qwen3.5:9b): to "oggi devo lavorare molto purtroppo !" the answer was
-"capisco che stia lavorando molto oggi" -- the formal "Lei" form, to the owner always called "tu".
+"capisco che stia lavorando molto oggi" -- the formal "Lei" form, to the person always called "tu".
 
 THE RULE (rules only, Italian answers): a feeling or knowing verb + "che" + a bare third-person subjunctive of a verb
 that is almost always about a person (stia, debba, possa, voglia, vada, faccia, ti / si senta), with NO subject

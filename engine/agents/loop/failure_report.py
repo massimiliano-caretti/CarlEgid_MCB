@@ -1,7 +1,7 @@
 """
 A chat turn that ends on a failed tool says so (agent.verified_results).
 
-Found live 2026-10-20 (chat 00000000, #9513): create_document failed on a missing `markdown`, the next answer had no
+Found live 2026-10-20 (#9513): create_document failed on a missing `markdown`, the next answer had no
 text, the turn ended with the PDF promised in the step before and never made; nobody was told. Since 10-17, 4 turns
 ended on a failed tool with no text at all.
 

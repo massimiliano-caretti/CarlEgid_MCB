@@ -1,7 +1,7 @@
 """
 What a tool call really did, checked by the harness (agent.verified_results), with no model call.
 
-SAME FAILURE (live 2026-10-24, chat 00000000, #9986 and #9988): read_file on a PNG, "binary file: use analyze_image",
+SAME FAILURE (live 2026-10-24, #9986 and #9988): read_file on a PNG, "binary file: use analyze_image",
 then the same call with other line numbers, the same error. In a chat turn a call that failed is refused when it comes
 again with the same arguments (paging apart, PAGING) and nothing has changed since: no other call that may change
 something has succeeded (a `pip install` between two `import`s lets the second run). An error that passes by itself
@@ -10,7 +10,7 @@ FLAKY RETRY (Q9, agent.verified_results_retry_exec, off): a test command run aga
 (a flaky test), so with the switch on an execution tool (EXECUTION) may run ONE identical re-run before the refusal;
 read-only tools keep the rule above.
 
-READ-BACK (live 2026-10-23, chat 00000000, #9730 -> #9777): write_file answered "File created: .../CarlEgid/data/workspace/
+READ-BACK (live 2026-10-23, #9730 -> #9777): write_file answered "File created: .../CarlEgid/data/workspace/
 <id> /video_face_tagger.py", a stray space in a folder of the install, not the chat's; the file "did not exist" 20 minutes
 later. After a call that says it made files: each one exists, and it is not empty for a tool that makes a work (never
 a script's output, whose empty file may be the point, nor a write_file of empty content); a write that landed in a

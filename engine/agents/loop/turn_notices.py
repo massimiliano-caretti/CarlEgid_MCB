@@ -175,7 +175,7 @@ class TurnNoticesMixin:
         """
         The closing text at the step limit: a chat turn's own answer, else the notice in the person's language; the
         user's coding turn gets the notice (the run's status) and the honest report (coding_close.py), never the
-        notice alone (live 2026-11-06, chat 00000000).
+        notice alone (live 2026-11-06).
         """
         from engine.agents.loop.common import STEP_LIMIT_NOTICE
         from engine.core.i18n import localized, msg
@@ -203,7 +203,7 @@ class TurnNoticesMixin:
         if not getattr(hook, "user_delivered", 0) or not self._config.stream_to_user:
             return
         from engine.agents.loop.common import INTERJECTION_NOTE
-        self.add_note(INTERJECTION_NOTE)                 # never ignored in silence (live 2026-11-06, 00000000)
+        self.add_note(INTERJECTION_NOTE)                 # never ignored in silence (live 2026-11-06)
         for note in getattr(hook, "rule_notes", None) or []:
             self.add_note(note)                          # a rule it stated: already saved, the text confirms it
 

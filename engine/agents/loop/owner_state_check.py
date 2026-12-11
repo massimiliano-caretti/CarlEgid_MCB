@@ -1,6 +1,6 @@
 """
-A claim about how the person slept, with nothing of today behind it (live 2026-11-01: an answer told him he had slept
-badly, from a memory of 18 October). A statement in the second person about his sleep or tiredness, when
+A claim about how the person slept, with nothing of today behind it (live 2026-11-01: an answer told the person they had
+slept badly, from a memory two weeks old). A statement in the second person about his sleep or tiredness, when
 neither his message nor the two before it speak of it, is not said as today's: one rewrite, then the sentence goes.
 A question ("hai dormito?") and a condition ("se hai dormito poco") are not claims.
 """

@@ -1,7 +1,7 @@
 """
 A bare "si" after an offer of CarlEgid's: the offered action is done (agent.answer_offer_check).
 
-Live 2026-10-18: the answer offered to look the forecast up and asked if he wanted it; the owner said yes, he had
+Live 2026-10-18: the answer offered to look the forecast up and asked if he wanted it; the person said yes, he had
 asked already; it offered again; he said yes again, look it up; it spoke of itself. Three answers, no weather.
 
 open_turn(loop), before the first model call: when the previous answer ends with an offer (OFFER, in its last LAST

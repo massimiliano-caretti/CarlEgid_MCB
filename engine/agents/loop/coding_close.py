@@ -1,7 +1,7 @@
 """
 The closing answer of a coding turn that used up its steps: an honest report built on the facts of the turn.
 
-Live 2026-11-06 (chat 00000000, FACE_TAG): after 75 steps the user got "Ho raggiunto il limite di 75 passaggi senza
+Live 2026-11-06 (FACE_TAG): after 75 steps the user got "Ho raggiunto il limite di 75 passaggi senza
 completare il compito." and an /investigate offer; asked "hai finito?" the next morning, the model answered "Codice
 scritto: ✅ Completo" with 0 of 29 tests passing and the web and MCP parts half written.
 

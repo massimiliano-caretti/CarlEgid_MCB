@@ -111,7 +111,7 @@ TRUNCATION_NUDGE = (
 # the owner's 684 saved answers: 15 such last sentences, 12 with the call in the same message (fine), the other 3 are
 # exactly the failures. Multilingual model-output data (Italian, English).
 _NOW = r"(?:ora|adesso|subito|immediatamente|now|right away|right now)"
-# live 2026-11-08 (chat 00000000, a PDF newspaper): "Correggo e riprovo subito per creare il PDF completo." and "Ora
+# live 2026-11-08 (a PDF newspaper): "Correggo e riprovo subito per creare il PDF completo." and "Ora
 # preparo un vero giornale [...]. Uso Python con ReportLab [...]." ended two turns with nothing done: the verbs of making
 # and fixing, the words of files and code, and the last TWO sentences (the "now" sits in the one before)
 _ACT = (r"(?:attivo|avvio|lancio|chiamo|uso|utilizzo|eseguo|procedo|cerco|controllo|verifico|recupero|leggo|apro|"
@@ -125,7 +125,7 @@ _TOOLISH = re.compile(r"tool|strument|sensor|ricerc|cerc|web|meteo|previsioni|da
 # The notice of a run that used all its steps, in the person's language when it is shown to them (live 2026-10-24:
 # an Italian chat ended twice in this notice, in English)
 STEP_LIMIT_NOTICE = mark("I reached the limit of {steps} steps without completing the task.")
-# A message the person sent while the turn ran (live 2026-11-06, chat 00000000: "parla con me sempre in italiano" and
+# A message the person sent while the turn ran (live 2026-11-06: "parla con me sempre in italiano" and
 # "voglio l'interfaccia nel browser" were never acknowledged, and the answers went back to English)
 INTERJECTION_NOTE = ("[The person wrote while you were working (the message above). In your next text confirm it in one "
                      "short line, in their language, then apply it from now on together with the task; if it states a "

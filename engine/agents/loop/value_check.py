@@ -2,7 +2,7 @@
 Every value of an answer that read the web comes from something read (agent.verified_results; live_data_check.py holds
 the wider, older check: measurements with a tolerance, in requests that ask for current data).
 
-Found live 2026-10-23 (chat 00000000, #9564): a web_search of titles with no forecast in them, and the answer gave
+Found live 2026-10-23 (#9564): a web_search of titles with no forecast in them, and the answer gave
 "pioggia ... al 60-70%", "verso le 20:30-21:30", "(75%)". live_data_check let "70%" pass: any number within 1 of it in
 any text counts, and its applies() looks at the request. Here the turn decides (a web tool ran) and a value is matched
 by kind:

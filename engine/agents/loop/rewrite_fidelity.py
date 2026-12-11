@@ -1,8 +1,8 @@
 """
 A rewrite of the person's text that changes what it says (agent.answer_rewrite_fidelity_check, on).
 
-Live 2026-11-23 23:41 (the owner's chat with CarlEgid, the local 27B): asked for an original rewrite of a
-paragraph of his thesis, it turned "diversi casi applicativi" into "due principali assi" -- a count the text never
+Live 2026-11-23 23:41 (a live chat, the local 27B): asked for an original rewrite of a
+paragraph of a report, it turned "alcuni casi d'uso" into "due casi principali" -- a count the text never
 gave -- and the impersonal "è stata sviluppata" into "ho sviluppato". A rewrite keeps the claims, the counts and the
 voice of its source unless the person asks for another.
 

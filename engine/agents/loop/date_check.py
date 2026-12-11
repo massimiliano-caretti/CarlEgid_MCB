@@ -1,7 +1,7 @@
 """
 Weekdays that contradict the calendar, caught by code (agent.answer_date_check; called by agent_loop after the final
 rewrites, on the answer about to be saved, and on the words written before a tool call: those are swapped by code at
-once, the calls run as asked; the owner's chat of 15 November: "Sono venerdì 15 novembre", a Sunday, before a
+once, the calls run as asked; a live chat of 15 November: "Sono venerdì 15 novembre", a Sunday, before a
 delegate_task, saved unchecked).
 
 Live (chat of 2026-10-29/31, lfm2.5): the turn note had the right date and the model still wrote "giovedì 29" then
@@ -21,7 +21,7 @@ live_data_check.py and self_numbers.py. Nothing runs without a hit: no rewrite, 
 On a contradiction: one rewrite with the exact facts, because the words around may depend on the day ("Domani (sabato)
 i negozi...") and only the model knows whether the weekday or the number was the slip. If the new answer is still
 wrong, empty, or the model call fails, code swaps the weekday word in the first answer: the wrong weekday is never
-saved. Hits are rare (7 of the 797 answers of the owner's chat, 2026-10-04/31), so the rewrite is cheap. A turn that
+saved. Hits are rare (7 of the 797 answers of a live chat, 2026-10-04/31), so the rewrite is cheap. A turn that
 nobody watches (not streamed) or an answer cut by the output limit gets the swap at once. The turn's date is the one
 the note told the model, so a turn crossing midnight is judged on the day it began.
 """
@@ -216,7 +216,7 @@ def _context_year(masked: str, position: int, today: date) -> int | None:
         return None
     if any(not today.year - YEARS_BACK <= year <= today.year + YEARS_AHEAD for _, year in years):
         return 0
-    # the same line only: a plan with "sabato 31 ottobre" and, lines away, a job "da gennaio 2027" (live 2026-10-25)
+    # the same line only: a plan with "sabato 7 novembre" and, lines away, a course "da gennaio 2027"
     line_start = masked.rfind("\n", 0, position) + 1
     line_end = masked.find("\n", position) % (len(masked) + 1)
     near = [year for at, year in years if line_start <= at < line_end]
@@ -530,8 +530,8 @@ def note_reasoning(loop: Any, turn: Any) -> None:
 
 def fix_written(loop: Any, call: dict) -> None:
     """
-    The same swap on what a chat turn writes (a note or a text file; never code): live 2026-10-25 "departure Sunday 31
-    October 2026" went into a checklist and into the working memory, and it was read back for six days.
+    The same swap on what a chat turn writes (a note or a text file; never code): live 2026-10-25 "meeting Sunday 7
+    November 2026" went into a checklist and into the working memory, and it was read back for six days.
     """
     arguments = call.get("arguments")
     if call.get("name") not in WRITE_TOOLS or not isinstance(arguments, dict) or not applies(loop):

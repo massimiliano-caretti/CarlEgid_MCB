@@ -2,8 +2,8 @@
 The owner's own sentence given back with its pronouns unchanged (agent.answer_owner_echo_check).
 
 Live 2026-10-28: the owner wrote a sentence about CarlEgid; the answer gave back the same sentence turned at him
-("I am glad YOU have ..."): his words, spoken at him. Live 2026-10-27 (10395): "Bene carlegid, mi fa piacere che tu
-sia soddisfatta": his voice, CarlEgid's own name as the person addressed.
+("I am glad YOU have ..."): his words, spoken at him. Live 2026-10-27 (10395): "Ciao carlegid, sono felice che tu
+sia qui": his voice, CarlEgid's own name as the person addressed.
 
 copied(request, answer): the longest run of the same words in his message and the answer outside quotes: at least
 MIN_RUN words with a second-person word (YOU) means his sentence seen from his side. own_name(answer): the answer

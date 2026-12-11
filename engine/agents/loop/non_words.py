@@ -1,7 +1,7 @@
 """
 Words that are no Italian words in an Italian answer (agent.answer_words_check).
 
-Live 2026-10-27/30 (chat 00000000, lfm2.5:8b): "provisco", "abbastata", "puranto", "aneddi": a small model writing
+Live 2026-10-27/30 (lfm2.5:8b): "provisco", "abbastata", "puranto", "aneddi": a small model writing
 sounds. "curvo" (10479: "sveglia e curvo") is a word in the wrong place: this check does not see it, by design.
 
 found(text, request): lower-case words of MIN_LETTERS or more, outside code, links and quotes, of an Italian answer
@@ -17,7 +17,7 @@ in a consonant is a technical term there ("matplotlib", "dataset": 19 of the 56 
 "arrivaranno"; false: "renderato" 3, "luccese", "taggare", "sonificazione", "convoluzioni"). "annoyo" is lost to FOREIGN.
 
 Two holes of 22 November 2026: a non-word in quotes ("chi è stato \"adoatto\"", their talk at 10:46) and one opening
-a sentence ("Volei generare un video", the owner's chat at 20:30): quotes were left out as titles and a capital as a
+a sentence ("Volei generare un video", a live chat at 20:30): quotes were left out as titles and a capital as a
 name. In a talk, a quote of one or two lower-case words is a scare quote, never a title (SCARE: on their 2527 talk lines 10 such
 words unknown and unwritten before, 7 true: "densezza", "premurci", "levigiamo"; false "umami", "mantile",
 "nascostasi"); a sentence's first word is checked lower-cased when it is plain Italian in its letters and ends in a

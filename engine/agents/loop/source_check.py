@@ -2,7 +2,7 @@
 A source the answer cites that no tool ever gave (agent.capability_check, like loop/acronym_check.py; withdrawn and
 asked again by loop/final_rewrites.py).
 
-Found live (chat 00000000, 2026-10-23, qwen3.5:4b): "Ecco un estratto di un articolo recente: *La poesia come
+Found live (2026-10-23, qwen3.5:4b): "Ecco un estratto di un articolo recente: *La poesia come
 linguaggio per interrogare i modelli linguistici* [1]", then, asked who wrote it and when, "risale al 2024 ... un team
 dell'Università di Toronto ... *Metaphor and Meaning in Large Language Models* (o simile)". No tool ran in those
 turns and the earlier readings were about Basel only: the article, its title (which changed), year and authors were

@@ -1,7 +1,7 @@
 """
 One message of the person, one final reply (agent.single_reply).
 
-Live 2026-11-24, the owner's chat with CarlEgid: the result check of a complex turn found an invented detail
+Live 2026-11-24, a live chat: the result check of a complex turn found an invented detail
 after the reply was delivered and saved, and the fix round ran the loop again (a working-memory call, then a new
 reply). The new reply went out as a SECOND one under the same message, and the repeat checks read the first as one of
 the earlier answers: they cut five of its sentences as a repeat, and what was left was debris (an emoji alone, then

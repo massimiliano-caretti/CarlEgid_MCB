@@ -2,7 +2,7 @@
 A generated picture told as CarlEgid's own drawing (agent.answer_art_kind_check).
 
 Live 2026-11-06 (qwen3-vl:8b): asked for a drawing of its own, the answer offered as its own drawing a picture
-generate_image had made for the owner; on 2026-10-25, asked to show one of its drawings, it gave a generated photo.
+generate_image had made for the person; on 2026-10-25, asked to show one of its drawings, it gave a generated photo.
 There is no gallery of drawings or paintings of its own.
 
 THE RULE: the person asks about drawings or paintings (ASK), the answer says it drew or painted one (DREW) and no

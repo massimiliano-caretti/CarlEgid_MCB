@@ -163,7 +163,7 @@ async def after_turn(services: MemoryKnowledge, turn: Any) -> None:
         asked = " ".join((turn.user_text or "").split())
         problem = len(asked.split()) >= MIN_GOAL_WORDS and not SOCIAL.match(asked)
         # a coding turn at its wall gets the coding report (what is done / verified / not), never the notebook: live
-        # 2026-11-06 (chat 00000000) a missing library was offered "/investigate ... a problem with no known answer"
+        # 2026-11-06 a missing library was offered "/investigate ... a problem with no known answer"
         coding = bool(getattr(getattr(loop, "_config", None), "coding", False))
         if wall and problem and not coding and not _replied(loop) and not _program_work(loop, turn) \
                 and not turn.plan_turn and not turn.request.autonomous \

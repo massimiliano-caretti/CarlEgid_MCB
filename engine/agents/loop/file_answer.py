@@ -1,7 +1,7 @@
 """
 A turn that made a file always ends with a short answer (agent.files_answer, on by default; false = as before).
 
-THE REAL CASE (2026-10-16, chat 00000000..., qwen3-vl:8b at 47-54% on the GPU): generate_music started ComfyUI, which
+THE REAL CASE (2026-10-16, qwen3-vl:8b at 47-54% on the GPU): generate_music started ComfyUI, which
 unloaded the chat model to free the GPU; the music file was made (266 s) and the loop asked the model for its
 answer, but the model had to be loaded again and re-read the whole 14,500-token prompt mostly on the CPU (the step
 before had waited 852 s for its first token). After 6 minutes with nothing on screen the owner pressed stop: the
@@ -16,7 +16,7 @@ model call was cancelled with no text, nothing was saved after the tool result, 
             tool made files: the same short message, as a system-written final answer
 
   silent    the loop ends with an empty final answer and NO file was made (the same agent.files_answer): never an
-            empty message on screen. Live 2026-11-17 (chat 00000000, messages 13715 and 13720):
+            empty message on screen. Live 2026-11-17 (messages 13715 and 13720):
             the chat's "Plan first" switch was on, qwen3.5:9b (5% in GPU memory, 3 tokens/s) called install_package
             and edit_file, both refused by plan mode, and after 4 and 8 minutes the turn saved an EMPTY answer twice.
             Now a system-written answer says what happened from the facts of the turn: the tools plan mode refused

@@ -1,6 +1,6 @@
 """
-Final answers that a step note asks to write again, checked BEFORE the answer is saved (the owner's chat
-00000000, 2026-10-23: "la mia CPU sta quasi al limite dei 100°C" got the self-numbers note, the model wrote a second
+Final answers that a step note asks to write again, checked BEFORE the answer is saved (a live chat,
+2026-10-23: "la mia CPU sta quasi al limite dei 100°C" got the self-numbers note, the model wrote a second
 answer with "la CPU è a 62°C ... al 45%", and BOTH stayed in the chat, contradicting each other; the same with an
 answer cut at "Ecco l'immagine generata:" and its full copy).
 
@@ -79,7 +79,7 @@ def fragment(text: str, withdrawn: str) -> bool:
             and set(words) <= set(before))
 
 
-# The withdrawn answer was never shown, so its correction is not news to the person (live 2026-11-19, chat 00000000:
+# The withdrawn answer was never shown, so its correction is not news to the person (live 2026-11-19:
 # "pianimetria" flagged as a non-word, and the rewrite opened by apologising that "planimetria" was an English word
 # and should be "schema" in Italian, which is false and puzzling): every rewrite note ends with this
 SILENT = (" The person never saw the answer above: write only the new answer, as the first one, without mentioning "

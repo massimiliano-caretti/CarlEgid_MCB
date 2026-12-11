@@ -153,7 +153,7 @@ def enabled_by_name(loop: Any, name: str, known: Any) -> Any:
     """
     A tool the model calls by name that exists but was not offered in this turn (agent.enable_named_tools).
 
-    Found in the owner's chats (scan of 2026-10-25): analyze_image, locate_me, listen, hardware_sensors, run_shell and
+    Found in live chats (scan of 2026-10-25): analyze_image, locate_me, listen, hardware_sensors, run_shell and
     edit_file called by name six times and answered "tool '...' not available. Tools: ..."; the model then guessed
     another route or gave up (a step lost each time, once the whole answer). find_tools would have enabled each of them.
 
