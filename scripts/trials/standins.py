@@ -71,11 +71,27 @@ MATRIX = Standin(
          "CONDUIT_ALLOW_REGISTRATION": "true", "CONDUIT_ALLOW_FEDERATION": "false",
          "CONDUIT_ALLOW_ENCRYPTION": "true", "CONDUIT_TRUSTED_SERVERS": "[]", "CONDUIT_LOG": "warn"},
     ready_path="/_matrix/client/versions", ready_timeout_s=60, approx_mb=160)
+# The image's own default CA has expired, so the derived image makes a trial CA and a server certificate for
+# localhost (SAN, key identifiers: what a strict verifier asks; the CA's basic constraints and key identifiers come
+# from openssl's own v3_ca section, never twice), valid ten years; a trial reads the CA back
+LDAP_CERTS = "/container/service/slapd/assets/certs"
 LDAP = Standin(
     "ldap", "docker.io/osixia/openldap:1.5.0", 389,
     env={"LDAP_ORGANISATION": "Trial", "LDAP_DOMAIN": "example.org", "LDAP_TLS_VERIFY_CLIENT": "never",
-         "LDAP_LOG_LEVEL": "0"},
-    options=("--hostname", "localhost"), ready_timeout_s=90, approx_mb=265)
+         "LDAP_LOG_LEVEL": "0", "LDAP_TLS_CRT_FILENAME": "trial.crt", "LDAP_TLS_KEY_FILENAME": "trial.key",
+         "LDAP_TLS_CA_CRT_FILENAME": "trial-ca.crt"},
+    options=("--hostname", "localhost"), ready_timeout_s=90, approx_mb=265,
+    build="FROM docker.io/osixia/openldap:1.5.0\n"
+          f"RUN cd {LDAP_CERTS} && "
+          "openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj '/CN=CarlEgid trial CA' -keyout /root/ca.key "
+          "-out trial-ca.crt -addext 'keyUsage=critical,keyCertSign,cRLSign' && "
+          "openssl req -newkey rsa:2048 -nodes -subj '/CN=localhost' -keyout trial.key -out /root/trial.csr && "
+          "printf 'subjectAltName=DNS:localhost\\nbasicConstraints=critical,CA:FALSE\\n"
+          "keyUsage=critical,digitalSignature,keyEncipherment\\nextendedKeyUsage=serverAuth\\n"
+          "subjectKeyIdentifier=hash\\nauthorityKeyIdentifier=keyid\\n' > /root/ext.cnf && "
+          "openssl x509 -req -in /root/trial.csr -CA trial-ca.crt -CAkey /root/ca.key -CAcreateserial -days 3650 "
+          "-extfile /root/ext.cnf -out trial.crt && rm -f /root/ca.key /root/trial.csr\n",
+    tag="localhost/carlegid-trial-openldap:1.5.0")
 OIDC = Standin(
     "oidc", "quay.io/keycloak/keycloak:26.8.2", 8080,
     env={"KC_BOOTSTRAP_ADMIN_USERNAME": "admin", "KC_HEALTH_ENABLED": "true", "KC_LOG_LEVEL": "warn"},
