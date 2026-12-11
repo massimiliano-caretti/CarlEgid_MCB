@@ -7,6 +7,14 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0677 - 2026-12-11
+
+- Privacy: the tests now use invented names, places, trips and details too, and no id of a real chat. Three test
+  files were renamed to neutral names.
+- After this version GitHub's history is rewritten once, so the old versions of the files are clean as well.
+  Nothing in the files of this version changes, and CarlEgid follows the new history by itself.
+- Action: none.
+
 ## G:001.0676 - 2026-12-11
 
 - Privacy: the examples, notes, evaluation cases and documents no longer hold anything from the owner's own life or
