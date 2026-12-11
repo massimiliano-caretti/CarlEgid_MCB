@@ -3,7 +3,7 @@ The framework's profile names are never people of the USER's life, and a person'
 (memory.skip_persons_as_relations, memory.persons_rule; the owner, 2026-11-06). Retired 2026-12-07: both off, CarlEgid
 has no persons; kept one release for rollback.
 
-Found live 2026-11-06 (chat 00000000, a legacy profile's database): the owner asked the assistant to call another
+Found live 2026-11-06 (a legacy profile's database): the owner asked the assistant to call another
 profile now and chat a little, and the extractor saved that the user has a friend of that name he wants to call,
 and "Partner name: <the profile>" (type user); for days they came back as his friend and his partner. The same afternoon
 a lunch "vicino casa di <a relative>" became "User had lunch at a small restaurant near <the relative>": a person turned

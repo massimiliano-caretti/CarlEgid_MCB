@@ -1,7 +1,7 @@
 """
 Who else is asking the same Ollama something right now (process probe; complements external_turns' /api/ps one).
 
-Live 2026-10-24 (chat 00000000, 17:37): a turn routed to lfm2.5:8b waited more than 10 minutes for its first token
+Live 2026-10-24 (17:37): a turn routed to lfm2.5:8b waited more than 10 minutes for its first token
 while another program (a judge script of another application, `judge.py ollama:qwen3.5:4b ...`) kept
 qwen3.5:4b busy with long generations. external_turns saw nothing: Ollama moves a model's expires_at when a request
 ENDS, so a request in progress looks idle, and qwen3.5:4b had also been used by CarlEgid itself a minute before (own
@@ -93,7 +93,7 @@ MANAGEMENT = ("pull", "push", "list", "ls", "ps", "show", "cp", "rm", "create", 
 def foreign_ollama_runners(url: str, pids, psutil=None) -> dict[int, str]:
     """The GPU processes among `pids` that belong to ANOTHER Ollama server, by pid -> label for the status line.
 
-    Live 2026-11-17 (chat 00000000, 10:45-11:15): a second Ollama of another application (TOTO_CARLEGID,
+    Live 2026-11-17 (10:45-11:15): a second Ollama of another application (TOTO_CARLEGID,
     OLLAMA_HOST=127.0.0.1:11435, OLLAMA_KEEP_ALIVE=-1) kept a 6.5 GB runner in the GPU for hours; qwen3.5:9b had
     5% of its layers in GPU memory (3 tokens/s instead of 43) and the status line said "GPU memory used by other
     programs: none", because every process named ollama / llama-server was taken for CarlEgid's own Ollama. A

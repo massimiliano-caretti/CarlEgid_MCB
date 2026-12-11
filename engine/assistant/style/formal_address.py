@@ -1,5 +1,5 @@
 """
-The formal "Lei" of courtesy said to the one CarlEgid always calls "tu" (the owner's chat of 23 November 2026, 19:42,
+The formal "Lei" of courtesy said to the one CarlEgid always calls "tu" (a live chat of 23 November 2026, 19:42,
 qwen3.5:9b, a medical image: "Mi scusi, non posso fornire analisi mediche...", a generic assistant's voice in its own
 chat). The subjunctive check (engine/agents/loop/formal_you.py) saw none of it: the courtesy forms are
 imperatives and pronouns of "Lei". Pure text, Italian only, no model:

@@ -1,5 +1,5 @@
 """
-Agreement a dictionary cannot see, every word being a word (the owner's chat of 24 November 2026, qwen3.5:9b):
+Agreement a dictionary cannot see, every word being a word (a live chat of 24 November 2026, qwen3.5:9b):
 "qualcuno che sia onesto e curiosa" (two adjectives of one person joined by "e", of two genders) and "Sogno molto
 strani" (a singular noun, then a plural adjective). Italian only, quotes left out, pure text; a hit writes the
 sentence again with its note (as a slip does). Both need the machine's dictionary (italian_words): without one,

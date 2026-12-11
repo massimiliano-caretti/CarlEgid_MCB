@@ -25,7 +25,7 @@ WRONG = {
     "ho composito": "ho composto", "ho appena composito": "ho appena composto", "hai composito": "hai composto",
     "hai appena composito": "hai appena composto", "ha composito": "ha composto", "calmità": "calma",
     "anche yo": "anche io", "yo sono": "io sono", "yo ho": "io ho", "yo non": "io non", "e yo": "e io",
-    # the owner's chats of 23 October and 15 November: "Ho ragione tu!" for "Hai ragione tu!" (2 of 1093 answers)
+    # live chats of 23 October and 15 November: "Ho ragione tu!" for "Hai ragione tu!" (2 of 1093 answers)
     "ho ragione tu": "hai ragione tu",
     # their talks of 23 November: "Mi fà piacere" (a monosyllable takes no accent: "fa", "sta", "so", "qui", "su";
     # "dà" and "né" are right with theirs, "po'" is cut) and "A me mi incuriosisce" (the pronoun said twice)
@@ -68,7 +68,7 @@ NOUN_BEFORE = (r"(?<!\bun\s)(?<!\bil\s)(?<!\bdi\s)(?<!\bsuo\s)(?<!\bmio\s)(?<!\b
                r"(?<!\bdirò\s)(?<!\bdirti\s)(?<!\bdirsi\s)(?<!\bultimo\s)(?<!\bgrande\s)(?<!\bnostro\s)")
 FAREWELL = re.compile(NOUN_BEFORE + r"(?<![\w'’])(?P<word>[Aa]ddio)(?P<later>\s+per\s+(?:ora|oggi|adesso|un\s+po['’]?))?"
                       r"(?![\w'’])(?!\s+(?:a|al|alla|allo|ai|agli|alle|all['’]))")
-# "è meglio che mi riposa un po'" (the owner's chat of 22 November, 20:3x): after a "che" that wants the subjunctive,
+# "è meglio che mi riposa un po'" (a live chat of 22 November, 20:3x): after a "che" that wants the subjunctive,
 # a reflexive or dative pronoun and a present of an -are verb in -a is its subjunctive in -i ("mi riposi", "si
 # tratti", "mi manchi"); only the triggers that always want it, never "credo che" / "penso che" (said either way)
 SUBJUNCTIVE = re.compile(r"(?<![\w'’])(?P<head>(?:(?:è\s+)?meglio|è\s+ora|è\s+giusto|è\s+importante|è\s+necessario|"
@@ -172,7 +172,7 @@ def unasked_thanks(text: str, request: str, previous: str = "") -> str:
     return kept[0].upper() + kept[1:] if kept else text
 
 
-# A robot emoji about the assistant itself (the owner's chat of 17 November, 18:39 and 18:41: "...grazie all'analisi di miliardi di testi!
+# A robot emoji about the assistant itself (a live chat of 17 November, 18:39 and 18:41: "...grazie all'analisi di miliardi di testi!
 # 📚🤖", "un perfetto match per me e il mio lavoro! 😊🤖"): 7 of 1305 saved answers held it, beside their own words
 # or an AI topic. Taken out of the answers (other emojis stay)
 ROBOT = re.compile(r"[ \t]?\U0001F916️?")

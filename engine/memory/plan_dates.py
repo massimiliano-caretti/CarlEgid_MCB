@@ -2,9 +2,9 @@
 Dated plans in the long-term memory (memory.plan_dates): a plan keeps its dates and is never the present before it
 starts.
 
-Live 2026-11-24, the owner's chat: the assistant asked "what do you have planned today at <a university>?" and how
-his work "in <a city>" was going. His memories held that stay as a plan, three months a few months away, but one
-memory said "The user conducts research at <the university>": a plan stored as a present fact, written from the
+Live 2026-11-24, a live chat: the assistant asked "what do you have planned today at <a place>?" and how
+a project "in <a city>" was going. The memories held that stay as a plan a few months away, but one
+memory said "The user works at <the place>": a plan stored as a present fact, written from the
 ASSISTANT's question of 17/11 (he had not named the place in that message), and the memory index showed only the
 descriptions, none of which carried the dates. A second memory of the plan kept its topic but not its dates in the
 description.

@@ -245,7 +245,7 @@ class CodingReviewSettings:
     # `python -c` / `node -e` commands count, and the cap's refusal arrives as a note before the next generation.
     # False = a test run reopens them and the refusal comes after the script was written, as before
     probe_cap_strict: bool = True
-    # Procedure guards of a coding turn (live 2026-11-06, chat 00000000: 75 steps, 0 of 29 tests passing, "complete"):
+    # Procedure guards of a coding turn (live 2026-11-06: 75 steps, 0 of 29 tests passing, "complete"):
     # one_python: run_python, run_tests, install_package and python / pip of run_shell use one interpreter (the
     # project's venv, else python_executable: engine/tools/code/python_shims.py); install_package skips what is already
     # installed there. install_timeout_s: pip's time limit (a CUDA torch is > 2 GB; command_timeout_s if larger).

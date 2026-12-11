@@ -1,6 +1,6 @@
 """
 A message that asks to be written to / reminded at a time becomes a real callback in its chat, before the model
-answers (the owner, 2026-11-06). Live 2026-11-06 15:21 (chat 00000000): "ti ricordi rimettimelo in mente ... verso
+answers (the owner, 2026-11-06). Live 2026-11-06 15:21: "ti ricordi rimettimelo in mente ... verso
 le 17 o 18" and "tra le 17 e le 18 ti ricordi di scrivermi e di incitarmi ad andare a correre" got "sono pronta" -
 no tool called (qwen3.5:9b), nothing scheduled, and the promise gate (capability_check.PROMISE) saw no promise in an
 answer that never said "ti scriverò". The request itself, not the answer, is the evidence.

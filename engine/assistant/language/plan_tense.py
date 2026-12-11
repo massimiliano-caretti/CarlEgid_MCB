@@ -1,6 +1,6 @@
 """
-A plan of the person told as the present (its switch went with the retired personality settings): the owner's chat of
-24 November 2026, 06:22-06:24 -- "what do you have planned today at <a university>?" and "how is the work ... in <a
+A plan of the person told as the present (its switch went with the retired personality settings): a live chat of
+24 November 2026, 06:22-06:24 -- "what do you have planned today at <a place>?" and "how is the project ... in <a
 city> going?", while his memories dated that stay months ahead (engine/memory/plan_dates.py).
 
   plans(memories, today)  {name stem: first day} of the names (capitalised words, four letters or more) of the

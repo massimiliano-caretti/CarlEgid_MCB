@@ -72,7 +72,7 @@ FILE_RIVALS = ARTIFACT_RIVALS | {"edit_document"}         # the selector already
 # live: "un artefatto SVG: un logo" -> generate_image; "un artefatto presentazione di 4 slide sul riciclo" ->
 # generate_image (2026-11-16, 314 s and no artifact): left out while the request asks for no picture
 KIND_RIVALS = {kind: frozenset({"generate_image"}) for kind in ("svg", "slides", "document", "whiteboard")}
-# A deck / document asked "con immagini" (the owner, 2026-11-16, slides on Gundam: generate_image refused 4 times):
+# A deck / document asked "con immagini" (the owner, 2026-11-16, a slide deck: generate_image refused 4 times):
 # the picture tools offered, their files copied into the artifact by artifact_publish (tools/artifacts/chat_pictures)
 PICTURE_KINDS = frozenset({"slides", "document"})
 PICTURE_TOOLS = ("generate_image", "download_file")

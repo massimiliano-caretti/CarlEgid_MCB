@@ -63,8 +63,8 @@ class MemorySettings:
     # ...nor its own ANSWER to a question of the user as a fact (engine/memory/answer_claims.py, 2026-11-17: a "who
     # is ...?" answered wrongly from nothing, saved, then told the next day). false = saved as before
     skip_answer_claims: bool = True
-    # ...nor a fact whose names only the assistant's words hold ("your research at <a university>?" became "the user
-    # works at <the university>", 2026-11-17; engine/memory/plan_dates.py names_from_answer). false = saved as before
+    # ...nor a fact whose names only the assistant's words hold ("your project at <a place>?" became "the user
+    # works at <the place>", 2026-11-17; engine/memory/plan_dates.py names_from_answer). false = saved as before
     skip_answer_names: bool = True
     # Dated plans keep their dates (engine/memory/plan_dates.py, 2026-11-24): the extraction prompt's rule, the dates an
     # extracted item lost written back from the user's message, "a plan, <dates>: not begun yet" in the memory index and

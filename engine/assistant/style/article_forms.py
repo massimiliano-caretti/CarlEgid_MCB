@@ -1,5 +1,5 @@
 """
-The masculine article that does not fit the word after it (Italian; the owner's chat of 17 November 2026, 17:39, the main
+The masculine article that does not fit the word after it (Italian; a live chat of 17 November 2026, 17:39, the main
 person, qwen3.5:9b: "gli risultati del Totocalcio"). The form of the masculine article is set by the sound the next word
 begins with (Serianni, Grammatica italiana IV.9-IV.17), so a wrong one has a single right form and needs no model:
 

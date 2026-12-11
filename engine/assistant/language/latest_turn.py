@@ -16,7 +16,7 @@ messages (the last EXCHANGES exchanges) that the last ones do not hold, the spea
 tiredness, sleep, dreams, a fever, a feeling are the very answer to "how are you"). Content words are 5-letter stems
 without their last vowel (stale_topic's).
 
-Measured on the owner's chats (4 October - 23 November 2026): of 546 answers of personal owner turns (52 to an
+Measured on live chats (4 October - 23 November 2026): of 546 answers of personal owner turns (52 to an
 opener), 2 hits, both true -- the live one (6 words carried) and "what are you doing?" answered with the trip of the
 message before (03/11, 9 words; the name gate catches it too); the next opener carries 3. Over all 706 answers
 (technical turns too, 64 to an opener) one more hit, true as well ("how do you feel?" answered with a project the person had just

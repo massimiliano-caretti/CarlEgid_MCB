@@ -5,7 +5,7 @@ turn the speaker's words about the speaker after a frame of "io" take the speake
 dictionary, not a list (self_gender.agreed: a man's "sono soddisfatta", a woman's "mi sento stanco"); with the switch
 on it follows the list's fix.
 
-Found live (qwen3.5:4b, conversation 00000000, seq 9072-9090) with agent.assistant_gender feminine: "Sono un po'
+Found live (qwen3.5:4b, seq 9072-9090) with agent.assistant_gender feminine: "Sono un po'
 affaticato", "Non sono perfetto", "mi sono ripensato", "a me stesso". The gender line DOES reach these turns (it is
 the line after the identity of every orchestrator prompt, assistant_identity.gender_line; verified by rebuilding the
 personal turn's prompt through the ChatRunner with fakes, tests/unit/assistant/style/test_gender_agreement.py): a small

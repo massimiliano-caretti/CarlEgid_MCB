@@ -115,10 +115,10 @@ def stored_message_as_text(stored: dict) -> str:
     return f"{role}: " + "\n".join(p for p in parts if p)
 
 
-# How an image the model sees is read (the owner's chat of 23 November 2026, a shoulder X-ray: a hip prosthesis named
-# in a shoulder, the analysis first refused and then made): the region from the image's own marks first, then only
-# what belongs to it; a medical image described for study with one disclaimer, decided once for the whole chat.
-# Once per message that carries images, in the history as written (the cache prefix stays the same)
+# How an image the model sees is read (a live chat of 23 November 2026, a medical image: an implant named in
+# the wrong body region, the analysis first refused and then made): the region from the image's own marks
+# first, then only what belongs to it; a medical image described for study with one disclaimer, decided once for
+# the whole chat. Once per message that carries images, in the history as written (the cache prefix stays the same)
 IMAGE_READING_NOTE = ("[Reading the image: first say what it shows from its own labels, text and view (a side mark, "
                       "the body part or object, the projection); name a part, an implant or a device only if it "
                       "belongs to that region. A medical image (an X-ray, a scan) is described for study with one "

@@ -1,7 +1,7 @@
 """
 Dates in the memories the extractor writes: the weekday told, and a weekday that contradicts its date corrected.
 
-Live 2026-10-24 (a Saturday): the owner wrote "sabato prossimo dovrò partire per l'Italia"; the extractor, told only
+Live 2026-10-24 (a Saturday): the person wrote "sabato prossimo dovrò partire per Roma"; the extractor, told only
 "Today is 2026-10-24", saved "User will leave Oxford on Saturday (October 25, 2026)", a Sunday, the day after.
 A small model does not count weekdays from an ISO date.
 

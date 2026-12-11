@@ -1,7 +1,7 @@
 """
 Reasoning written inside the answer as <think>...</think>: moved to the thinking field.
 
-Live 2026-10-24 (chat 00000000, lfm2.5:8b on Ollama 0.40.2, think false): every answer began with an English
+Live 2026-10-24 (lfm2.5:8b on Ollama 0.40.2, think false): every answer began with an English
 "<think>We need to respond in Italian...</think>" in the CONTENT, then the Italian answer. The person saw an English
 answer with an Italian line at the end, and the saved message carried the reasoning back into every later prompt.
 Ollama separates the reasoning only when its parser is asked to (think true) and the model reasons anyway.

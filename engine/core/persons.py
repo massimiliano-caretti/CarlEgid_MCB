@@ -156,7 +156,7 @@ USER_ID_CHARS = 8                       # the account id's start in its folder's
 
 
 def user_folder_name(username: str, user_id: str) -> str:
-    """The folder of a user's persons under accounts/: "<username>_<id start>" (e.g. alex.example_00000000).
+    """The folder of a user's persons under accounts/: "<username>_<id start>" (e.g. alex.example_0f3c9a2e).
     The id makes it unique and stable (a display name never enters it; a renamed account keeps its folder: persons
     are found by their person.json, never by the folder's name); the username keeps it readable."""
     readable = re.sub(r"[^A-Za-z0-9._-]+", "_", str(username or "").strip()).strip("._-")[:40] or "user"

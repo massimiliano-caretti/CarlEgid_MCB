@@ -1,5 +1,5 @@
 """
-Cuts on whole sentences, and the final pass of a line that lost some (the owner's chat of 22 November 2026, 21:08:
+Cuts on whole sentences, and the final pass of a line that lost some (a live chat of 22 November 2026, 21:08:
 a sentence of an answer holding "... 96 °C... quasi!)" was split at its ellipsis and at its "!" inside the brackets, the
 voice repair removed the first piece only, and " quasi!). Ho bisogno di ..." went out as a paragraph of its own).
 
@@ -7,7 +7,7 @@ voice repair removed the first piece only, and " quasi!). Ho bisogno di ..." wen
                       a line break): a sentence ends where its brackets close, so a removal takes all of it
   mended(text)        the final pass of a text some sentences were cut from: a paragraph that starts mid-sentence (a
                       lower-case fragment closing a bracket it never opened, "quasi!)." ) loses that fragment, and a
-                      bracket left unbalanced in a paragraph is taken out; and whole thoughts only (the owner's chat of
+                      bracket left unbalanced in a paragraph is taken out; and whole thoughts only (a live chat of
                       24 November 2026, 10:42 and 10:54): an opening paragraph with no word (an emoji left alone) and
                       a closing fragment that stops mid-thought (on a colon, a comma, a bold label or a word that
                       needs one after it) are taken out

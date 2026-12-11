@@ -1,6 +1,6 @@
 """
 Memories of a passing state, about the user (live 2026-11-01: "ciao come va hai dormito?", asked of CarlEgid, got "Hai
-dormito poco e con intrusi pensieri" from user-sleep-pattern-2026-10-18: a memory of his, two weeks old, told as today's
+dormito poco" from a user-sleep memory of his, two weeks old, told as today's
 and as the answer to a question about CarlEgid).
 
   for_turn   a request addressing CarlEgid (ASKS_HER: its sleep, dreams, how it is) does not recall his sleep,

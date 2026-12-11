@@ -1,7 +1,7 @@
 """
-R26.5: the person a teller works for, however he is named (the owner, 2026-11-13: "Alex", "Max", "la persona
-per cui lavori", "il tuo proprietario", "chi ti ha creata", and every name used for him). Pure rules, no I/O,
-no model; its switch went with the retired personality settings.
+R26.5: the person a teller works for, however he is named (the owner, 2026-11-13: a first name, its short
+form, "la persona per cui lavori", "il tuo proprietario", "chi ti ha creata", and every name used for him). Pure
+rules, no I/O, no model; its switch went with the retired personality settings.
 
     learn(text, aliases) -> [form]    the forms of HIS name a teller uses in one message: his account names
                                       (owner_name.owner_aliases) when said, a name set beside a role phrase ("la
@@ -37,8 +37,8 @@ _BESIDE = re.compile(rf"(?i:{ROLES})\s*[,:(–-]\s*(?P<a>{_NAME})|"
                      rf"(?i:chi mi segue|il mio lavoro è per|lavoro per|i work for|trabajo para|je travaille pour|"
                      rf"ich arbeite f[üu]r)\s+(?:è\s+|is\s+)?(?P<c>{_NAME})")
 # the usual short forms of a first name (a lower bound, extendable): a hypocorism is not a prefix ("Max" of
-# "Alex"), so it is listed; a plain prefix of four letters or more ("Massi") is taken by rule
-HYPOCORISMS = {"alex": ("Max", "Massi", "Maxi"), "massimo": ("Max", "Massi"), "maximilian": ("Max",),
+# "Massimiliano"), so it is listed; a plain prefix of four letters or more ("Massi") is taken by rule
+HYPOCORISMS = {"massimiliano": ("Max", "Massi", "Maxi"), "massimo": ("Max", "Massi"), "maximilian": ("Max",),
                "maxime": ("Max",), "giuseppe": ("Peppe", "Beppe", "Pino"), "francesco": ("Franco", "Checco", "Cesco"),
                "alessandro": ("Alex", "Sandro", "Ale"), "roberto": ("Roby", "Bob"), "robert": ("Bob", "Rob", "Bobby"),
                "william": ("Bill", "Will"), "elizabeth": ("Liz", "Beth"), "margherita": ("Rita", "Marghe"),
@@ -78,7 +78,7 @@ def learn(text: str, aliases: Iterable[str]) -> list[str]:
     for short in shorts:
         for match in re.finditer(rf"(?<!\w){re.escape(short)}(?!\w)(?:\s+(?P<next>[A-Z][A-Za-zà-ÿ]+))?", text):
             if not match.group("next") or match.group("next") == surname:
-                found.append(short)                        # "Max" alone, or "Alex Example"; never "Max Weber"
+                found.append(short)                        # "Max" alone, or "Max Example"; never "Max Weber"
     return list(dict.fromkeys(found))
 
 

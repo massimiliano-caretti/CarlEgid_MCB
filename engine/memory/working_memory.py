@@ -18,7 +18,7 @@ use: updated within the last STALE_TURNS messages of the person (time is not the
 keeps its plan). The notepad itself stays (the interface, update_working_memory read it with get()).
 
 A notepad is also left out of a turn whose request clearly changes topic (changes_topic; live 2026-10-23..25: "hai mai
-cantato una canzone?" with a packing plan as "task in progress"). For that turn only: the next one about the task finds
+cantato una canzone?" with an older plan as "task in progress"). For that turn only: the next one about the task finds
 it again. Never on the message right after the notepad was written, nor for a short or follow-up message: a real
 multi-turn task keeps its goal.
 """

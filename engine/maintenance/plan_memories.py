@@ -1,7 +1,7 @@
 """
 Stored memories that tell a dated plan as the present, marked superseded (engine/memory/plan_dates.py; the owner's
-rule of 22/11: old wrong facts are corrected or marked, never raised again). Live 2026-11-24: "The user conducts
-research at <a university>" was stored on 17/11 while every other memory of that stay dated it months ahead.
+rule of 22/11: old wrong facts are corrected or marked, never raised again). Live 2026-11-24: "The user works
+at <a place>" was stored on 17/11 while every other memory of that stay dated it months ahead.
 
   findings(memories, messages)  the memories to mark, oldest first, each {id, name, kind, detail}:
       plan_as_present  a memory of what the person does (works, studies, lives...) that writes no date and no future,

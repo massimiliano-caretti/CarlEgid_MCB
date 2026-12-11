@@ -8,7 +8,7 @@ Hunspell's own check without its compounding, which the Italian dictionary does 
 one inflected word per line) adds what it holds. The files are read where the system keeps them, never copied here.
 Elided articles ("dell'umidità") and clitic pronouns are the dictionary's own affair (flags of "ascoltare": "ascoltarti").
 
-The conjugation tables (the owner's chat of 22 November 2026, 20:30: "Volei generare un video" went through the
+The conjugation tables (a live chat of 22 November 2026, 20:30: "Volei generare un video" went through the
 non-word check): it_IT gives every verb in -ere its flag B, the regular passato remoto ("credei", "temette"), the
 strong verbs too, so "volei", "sapé", "prendette", "scrivettero" were words. A form of that tense of a verb whose
 infinitive ends like a strong one (STRONG: "volere" -> "volli", "prendere" -> "presi", "-ngere" -> "piansi") is no

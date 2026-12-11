@@ -1,5 +1,5 @@
 """
-Italian slips of a line a person says, every word being a word (their talks and the owner's chat of 21-22 November
+Italian slips of a line a person says, every word being a word (their talks and a live chat of 21-22 November
 2026, qwen3.5:9b and 4b): the dictionary and the agreement lists let them through. Pure text, no model, Italian only,
 quotes left out; one entry point for a talk line and a chat answer alike (found), each hit written again once with its
 note (NOTES), never replaced by code.
@@ -27,7 +27,7 @@ note (NOTES), never replaced by code.
   (address_slips) the listener called by a family word, thanked as "lo", spoken to with an infinitive's "vi"; "io"
                   with a verb of another person; two gerunds side by side; "prenderti forma" (23 November).
 
-Measured on 2527 talk lines and 155 answers of the owner's chats to 22 November: each kind hit only
+Measured on 2527 talk lines and 155 answers of live chats to 22 November: each kind hit only
 the slips above (verb_order 1, stare_finite 1, plural_you 2 -- "raccontatelo", "ditemi" --, wrong_preposition 1,
 broken_idiom 1, confused_verb 1, bare_participle 1, stare_state 1), none else.
 

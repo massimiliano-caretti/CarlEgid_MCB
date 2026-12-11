@@ -1,9 +1,9 @@
 """
 How often an answer says the person's name.
 
-The owner, 2026-11-17: "ogni risposta continua a dire il mio nome: va bene ogni tanto o ad inizio conversazione, ma poi
-troppo spesso è noioso e poco naturale". Live chat 00000000 of that afternoon: seven answers in a row opened with
-"Alex, ..." (46 of the last 200 answers held the name). The prompt said "Call them by name when it is natural"
+The owner, 2026-11-17: the name in every answer is tiresome; now and then, or at the start of a chat, it is fine.
+A live chat of that afternoon: seven answers in a row opened with "Alex, ..." (46 of the last 200 answers held
+the name). The prompt said "Call them by name when it is natural"
 (engine/agents/prompts/user_section.py), which a small model reads as "always".
 
 Now the prompt says to use the name sparingly, and the turn note adds one line when one of the last RECENT answers in

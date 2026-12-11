@@ -5,7 +5,7 @@ own fields (name, description, content) and the day it was written. Pure functio
   PEOPLE    a relation word of the user's life ("my sister", "sua sorella", "the user's boss": the roles of
             impression_told.ROLES) is a person: the name it introduces ("sister Giulia", "sorella di nome Giulia"), or
             the role itself when no name follows; a capitalised name with a person cue next to it ("named Anna",
-            "con Paola", "Anna's", "Luca, his brother", "Marco said") counts towards a person.
+            "con Sara", "Anna's", "Luca, his brother", "Marco said") counts towards a person.
   PLACES    a capitalised name after a place word ("in Oxford", "a Roma", "near Turin"), more when it is where the
             user goes home ("back home to Turin": where_now.HOME).
   CONCEPTS  a capitalised name that is neither (Linux, FTIR, Python), or one after an interest word ("interested in

@@ -26,7 +26,7 @@ class OllamaSettings:
     # (engine/llm/context/context_builder/window.drop_cold_notes). false = they stay until a compaction (as before)
     cold_drops_past_notes: bool = False
     # latest_note_only (the owner, 2026-11-05): EVERY turn drops the past turns' notes, not only a cold one. Measured
-    # that day (chat 00000000, lfm2.5:8b): 12 past notes, each with another "my own state right now", were 54% of a
+    # that day (lfm2.5:8b): 12 past notes, each with another "my own state right now", were 54% of a
     # 40k-token prompt (the 15% share rule never fired below 70% of the window); the model read twelve selves. The cost:
     # a turn right after another re-reads the prompt (about 4 s more on that model) instead of extending its cache
     latest_note_only: bool = False
