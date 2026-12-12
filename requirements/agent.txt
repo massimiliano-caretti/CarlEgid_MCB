@@ -16,6 +16,7 @@ py7zr>=1.1                       # archives
 rarfile>=4.5
 zstandard>=0.25
 biopython>=1.88                  # scientific files
+rdkit>=2026.3                    # molecules: SMILES / InChI / SDF, properties, stereochemistry, similarity
 pysam>=0.24
 anndata>=0.13
 h5py>=3.16

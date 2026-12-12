@@ -383,7 +383,7 @@ def test_pubchem_declared_and_parsed(services, monkeypatch):
 
     urls = []
 
-    async def fake_get(url, client=None):
+    async def fake_get(url, client=None, session=None):
         urls.append(url)
         if "pug_view" in url:
             return GHS_SAMPLE
@@ -398,12 +398,78 @@ def test_pubchem_declared_and_parsed(services, monkeypatch):
     statuses = [json.dumps(e.data, ensure_ascii=False) for e in events if e.type == "status"]
     assert any("PubChem (NCBI)" in s for s in statuses)                 # the online use is declared
 
-    async def empty(url, client=None):
+    async def empty(url, client=None, session=None):
         return {"Record": {"Section": []}}
 
     monkeypatch.setattr(pubchem, "_get_json", empty)
     with pytest.raises(pubchem.PubChemError, match="no GHS"):
         asyncio.run(pubchem.ghs(1))
+
+
+def test_pubchem_waits_for_its_rate_limit_and_asks_the_same_url_once(monkeypatch):
+    """PubChem allows 5 requests/s per address: the shared limiter of the scientific databases is used, and an
+    answer already received is not asked for again (a loop over the same compounds hammered NCBI before)."""
+    from engine.domains.science.chemistry import pubchem
+    from engine.integrations.science_databases import client as science_client
+
+    pubchem.clear_cache()
+    assert science_client.DEFAULT_RATES["pubchem"] == 5.0
+    assert science_client.rate_for("pubchem") == 5.0
+    assert science_client.rate_for("pubchem", SimpleNamespace(rate_limits={"pubchem": 1.0})) == 1.0
+
+    waited: list[tuple[str, float]] = []
+
+    async def fake_wait(service, per_second):
+        waited.append((service, per_second))
+
+    calls = []
+
+    class FakeResponse:
+        status_code = 200
+        content = b"{}"
+
+        @staticmethod
+        def json():
+            return {"PropertyTable": {"Properties": [{"CID": 702, "MolecularFormula": "C2H6O"}]}}
+
+    class FakeClient:
+        @staticmethod
+        async def get(url):
+            calls.append(url)
+            return FakeResponse()
+
+    monkeypatch.setattr(science_client.LIMITER, "wait", fake_wait)
+    first = asyncio.run(pubchem.properties("ethanol", "name", client=FakeClient()))
+    second = asyncio.run(pubchem.properties("ethanol", "name", client=FakeClient()))
+    assert first == second and first["compounds"][0]["CID"] == 702
+    assert len(calls) == 1, "the second lookup must come from the cache"
+    assert waited == [("pubchem", 5.0)]
+    pubchem.clear_cache()
+
+
+def test_pubchem_goes_through_the_science_database_session(services, monkeypatch):
+    """Inside a tool call the requests use client.Session: its rate limit, outbound policy and size gate."""
+    from engine.domains.science.chemistry import pubchem
+    from engine.domains.science.chemistry.tools import ChemPubChemTool
+
+    pubchem.clear_cache()
+    asked = []
+
+    class FakeSession:
+        @staticmethod
+        async def get(service, url, **options):
+            asked.append((service, url, options))
+            from engine.integrations.science_databases.client import Fetched
+
+            return Fetched(url, 200, "application/json",
+                           b'{"PropertyTable": {"Properties": [{"CID": 702, "MolecularFormula": "C2H6O"}]}}')
+
+    monkeypatch.setattr(ChemPubChemTool, "_session", staticmethod(lambda context: FakeSession()))
+    context, _ = _context(services)
+    result = asyncio.run(ChemPubChemTool().run({"operation": "properties", "identifier": "ethanol"}, context))
+    assert result.ok and "C2H6O" in result.output
+    assert asked and asked[0][0] == "pubchem" and asked[0][2]["accept_status"] == (404,)
+    pubchem.clear_cache()
 
 
 # --------------------------------------------------------------------------- #

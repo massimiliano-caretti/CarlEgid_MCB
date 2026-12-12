@@ -46,6 +46,7 @@ MB = 1024 ** 2
 # Requests per second of each service (documented limits, or a polite rate where none is published)
 DEFAULT_RATES: dict[str, float] = {
     "ncbi": 3.0, "ncbi_key": 10.0,          # NCBI E-utilities: 3/s without an API key, 10/s with one
+    "pubchem": 5.0,                         # PubChem PUG REST / PUG View: no more than 5 requests/s per address
     "uniprot": 5.0, "ensembl": 10.0,        # Ensembl REST allows 15/s
     "pdb": 5.0, "alphafold": 5.0,
     "simbad": 5.0, "vizier": 5.0, "sesame": 5.0, "gaia": 2.0, "mast": 5.0,
@@ -94,6 +95,14 @@ class RateLimiter:
 
 
 LIMITER = RateLimiter()
+
+
+def rate_for(service: str, settings: Any = None) -> float:
+    """Requests per second allowed for a service: science_db.rate_limits overrides DEFAULT_RATES."""
+    overrides = getattr(settings, "rate_limits", None) or {}
+    if service in overrides:
+        return float(overrides[service])
+    return DEFAULT_RATES.get(service, 2.0)
 
 
 def masked_url(url: str) -> str:
@@ -155,10 +164,7 @@ class Session:
         return max(self.limit_bytes, int(float(self.settings.max_confirmed_download_mb) * MB))
 
     def rate(self, service: str) -> float:
-        overrides = self.settings.rate_limits or {}
-        if service in overrides:
-            return float(overrides[service])
-        return DEFAULT_RATES.get(service, 2.0)
+        return rate_for(service, self.settings)
 
     async def get(self, service: str, url: str, **options) -> Fetched:
         return await self.request(service, "GET", url, **options)

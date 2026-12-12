@@ -5,6 +5,7 @@ from __future__ import annotations
 
 
 from engine.core.i18n import msg
+from engine.core.service_views import SettingsView
 from engine.tools.framework.base import ToolContext, ToolResult
 from engine.domains.framework.domain_tool import DomainTool
 from engine.domains.science.chemistry import tool_specs
@@ -36,6 +37,16 @@ class ChemPubChemTool(DomainTool):
     def permission_summary(self, arguments: dict) -> str:
         return msg("PubChem lookup: {identifier}", identifier=str(arguments.get("identifier") or ""))
 
+    @staticmethod
+    def _session(context: ToolContext):
+        """The scientific databases' HTTP layer: the shared rate limit (PubChem allows 5 requests/s), the outbound
+        policy of fetch_webpage and the bounded size. Nothing is written to disk."""
+        from engine.core.settings import ScienceDbSettings
+        from engine.integrations.science_databases.client import Session
+
+        services: SettingsView = context.services
+        return Session(context, "chem_pubchem", getattr(services.settings, "science_db", None) or ScienceDbSettings())
+
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         from engine.domains.framework import online
         from engine.domains.science.chemistry import pubchem
@@ -49,15 +60,16 @@ class ChemPubChemTool(DomainTool):
         refusal = await online.ensure_online(context, service, f"{operation} of {identifier}")
         if refusal:
             return ToolResult.failure(refusal)
+        session = self._session(context)
         try:
             if operation == "safety":
                 cid = int(identifier) if namespace == "cid" else None
                 if cid is None:
-                    found = await pubchem.properties(identifier, namespace)
+                    found = await pubchem.properties(identifier, namespace, session=session)
                     cid = int(found["compounds"][0]["CID"])
-                data = await pubchem.ghs(cid)
+                data = await pubchem.ghs(cid, session=session)
             else:
-                data = await pubchem.properties(identifier, namespace)
+                data = await pubchem.properties(identifier, namespace, session=session)
         except (pubchem.PubChemError, ValueError, KeyError) as exc:
             return ToolResult.failure(f"PubChem: {exc}")
         except Exception as exc:                                    # network errors

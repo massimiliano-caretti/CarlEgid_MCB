@@ -75,6 +75,7 @@ python-pptx==1.0.2
 PyYAML==6.0.3
 rapidocr-onnxruntime==1.4.4
 rarfile==4.5
+rdkit==2026.9.3
 referencing==0.37.0
 rembg==2.0.85
 reportlab==5.0.1
