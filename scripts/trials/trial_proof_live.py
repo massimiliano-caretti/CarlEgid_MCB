@@ -114,7 +114,8 @@ class OwnStaging:
                  python: str = sys.executable, name: str = ""):
         self.root, self.model, self.run, self.python = root, model, run, python
         self.name = name or f"proof-{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-        self.sets = (*SWITCHES, NOTICE, f"ollama.default_model={model}")
+        self.sets = ("residency.external_wait_s=0", *SWITCHES, NOTICE,      # trial_staging.BENCH_SETS
+                     f"ollama.default_model={model}")
         self.engine, self.env, self.started = "", {}, False
 
     def command(self, action: str) -> list[str]:

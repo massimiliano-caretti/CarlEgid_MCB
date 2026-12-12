@@ -121,7 +121,8 @@ def test_the_own_staging_copy_holds_the_switches_and_the_runners_copy_never_does
     config = tmp_path / "stages" / "proof-x" / "config" / "settings.yaml"
     config.parent.mkdir(parents=True)
     config.write_text("agent: {bug_reproducer_first: true, targeted_checks: true, frontend_qa: true, "
-                      "tests_edited_notice: true}\nollama: {default_model: 'qwen3.5:9b'}\n", encoding="utf-8")
+                      "tests_edited_notice: true}\nollama: {default_model: 'qwen3.5:9b'}\n"
+                      "residency: {external_wait_s: 0}\n", encoding="utf-8")
     calls = []
 
     def run(command, **kwargs):

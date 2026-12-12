@@ -12,6 +12,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Every trial copy measures its own turns: it never waits for another program using the same Ollama
+# (residency.external_wait_s=0, as the benches' copies). Live 2026-12-12: the screens' first turns waited out their
+# whole cap for the idle keep-alive connections of other applications and of CarlEgid itself; supervise.py pauses
+# for the owner's chats.
+BENCH_SETS = ("residency.external_wait_s=0",)
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 STAGING_TOOL = ROOT / "scripts" / "dev" / "staging.py"
@@ -40,7 +46,7 @@ class StagingCopy:
         """'' when it runs (self.url and self.env set), else why not."""
         empty = self.root / f"{self.name}-empty-data"
         empty.mkdir(parents=True, exist_ok=True)
-        sets = [part for item in self.sets for part in ("--set", item)]
+        sets = [part for item in (*BENCH_SETS, *self.sets) for part in ("--set", item)]
         try:
             done = self._tool("start", "--no-interface", "--source-data", str(empty), *sets)
         except (OSError, subprocess.SubprocessError) as exc:

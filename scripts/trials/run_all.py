@@ -63,9 +63,41 @@ STAGING_ROOT = Path.home() / "CarlEgid_staging"           # staging.DEFAULT_ROOT
 ADOPT = HERE / "adopt.py"                                 # agent A's: switches on what the verdicts adopt
 NO_TIME = "no time left in the 5 h"                       # an "if time remains" trial the hard stop leaves out
 CPU_EXTRA = "plan_cpu_extra"                              # agent A's CPU trials and their prepare step
+OLLAMA = "http://127.0.0.1:11434"
+
+
+def _ollama(path: str, body: dict | None = None, base: str = OLLAMA, timeout: float = 60) -> dict:
+    import urllib.request
+
+    data = json.dumps(body).encode() if body is not None else None
+    request = urllib.request.Request(base + path, data=data, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read() or b"{}")
+
+
+def free_ollama_gpu(log=print, call=_ollama) -> list[str]:
+    """Before a GPU trial: every model Ollama holds is unloaded (keep_alive 0), whoever loaded it; nothing is stopped
+    and the next request of its program loads it again. Live 2026-12-12: another application's qwen3.5:4b (4.5 GB)
+    stayed in the card, and the guided training (2.3 GB usable of 8) and Z-Image (0.8 GB free) were not measured.
+    The names unloaded ([] = none, or Ollama not reachable)."""
+    try:
+        loaded = [str(m.get("name") or m.get("model") or "") for m in call("/api/ps").get("models") or []]
+    except (OSError, ValueError):
+        return []
+    done = []
+    for name in [n for n in loaded if n]:
+        try:
+            call("/api/generate", {"model": name, "keep_alive": 0})
+            done.append(name)
+        except (OSError, ValueError) as exc:
+            log(f"could not unload {name} from Ollama: {exc}")
+    if done:
+        log(f"Ollama models unloaded before the GPU trial: {', '.join(done)}")
+    return done
 # PC-2.4 live needs the pre-warm on; PC-8 A's scenario D a model name the engine calls remote and never calls: an
 # endpoint on a loopback port where nothing listens, the staging copy's only remote endpoint (no list is read)
-STAGING_SETS = ("residency.prewarm_on_open=true", "remote_models.enabled=true",
+STAGING_SETS = ("residency.external_wait_s=0",                # never waits for another program (trial_staging.BENCH_SETS)
+                "residency.prewarm_on_open=true", "remote_models.enabled=true",
                 "remote_models.endpoints={trial-remote: {base_url: 'http://127.0.0.1:9/v1', models: [never-called], "
                 "list_models: false}}")
 
@@ -380,11 +412,13 @@ class Staging:
 class Runner:
     def __init__(self, ctx: plan.Ctx, trials: list, checks: dict, budget: supervise.Budget,
                  sup: supervise.Supervisor, staging=None, cpu_sup: supervise.Supervisor | None = None,
-                 results: dict | None = None, rerun: tuple = (), parallel: bool = True, log=print):
+                 results: dict | None = None, rerun: tuple = (), parallel: bool = True, log=print,
+                 free_gpu=None):
         self.ctx, self.trials, self.checks, self.budget, self.sup = ctx, trials, checks, budget, sup
         self.cpu_sup = cpu_sup or sup
         self.staging, self.results, self.rerun = staging, dict(results or {}), set(rerun)
         self.parallel, self.log = parallel, log
+        self.free_gpu = free_gpu                                  # free_ollama_gpu in a real run; None in the tests
         self.rows: dict[str, dict] = {}
         self.cpu_thread: threading.Thread | None = None
         self.budget_spent = False
@@ -434,6 +468,8 @@ class Runner:
         if reason:
             return self._skip(trial, reason)
         gpu = trial.lane == plan.GPU
+        if gpu and self.free_gpu:
+            self.free_gpu(self.log)
         if gpu and sup.wait_free() < 0:
             return self._record(trial, status="stopped", reason="the GPU stayed busy too long before it",
                                 active_s=0.0, paused_s=0.0, pauses=[])
@@ -578,7 +614,8 @@ def main(argv: list[str] | None = None) -> int:
     sup = supervise.Supervisor(budget)
     signal.signal(signal.SIGTERM, _interrupt)
     runner = Runner(ctx, trials, checks, budget, sup, results=results, rerun=tuple(args.rerun),
-                    staging=Staging(ctx, f"trials-{args.date}", out / "staging.log", sets=staging_sets(extra)))
+                    staging=Staging(ctx, f"trials-{args.date}", out / "staging.log", sets=staging_sets(extra)),
+                    free_gpu=free_ollama_gpu)
     started = time.monotonic()
     try:
         rows = runner.run()
