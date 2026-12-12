@@ -67,7 +67,7 @@ def test_the_worker_of_one_gpu_is_started_as_before(tmp_path, monkeypatch):
 
     monkeypatch.setattr(supervisor.subprocess, "Popen", Fake)
     for name in ("MASTER_ADDR", "MASTER_PORT", "RANK", "WORLD_SIZE", "LOCAL_RANK", "CUDA_VISIBLE_DEVICES",
-                 "CUDA_DEVICE_ORDER"):
+                 "CUDA_DEVICE_ORDER", *OFFLINE):     # a sandbox helper run in-process may have set the offline ones
         monkeypatch.delenv(name, raising=False)
     job = tmp_path / "run" / "plan.json"
     job.parent.mkdir()
