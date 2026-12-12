@@ -7,6 +7,21 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0680 - 2026-12-12
+
+- Chemistry: RDKit is now part of the agent's environment (requirements/agent.txt, BSD-3-Clause), so the chemistry
+  structure tools work after a fresh install instead of asking for it.
+- PubChem now goes through the scientific databases' shared rate limit (5 requests per second;
+  science_db.rate_limits overrides it) and answers an identical lookup from a ten-minute cache, so a safety lookup
+  or a loop over compounds no longer floods NCBI.
+- Measured on an 8 GB laptop graphics card: Boltz-2 (single-sequence mode) predicts lysozyme (148 residues) in
+  50 s with 3.5 GB, and CDK2 (298 residues) with staurosporine, structure and affinity, in 159 s with 4.6 GB.
+  Inside the sandbox the network is off, so only single-sequence mode or a user-supplied alignment works.
+- Tests: the one-GPU training worker test no longer depends on the order the tests run in.
+- Action: the agent's environment needs the new package: `pip install -r requirements/agent.txt` (or
+  `pip install rdkit`) with agent.python_executable. Without it nothing breaks; the chemistry structure tools keep
+  asking for it as before.
+
 ## G:001.0679 - 2026-12-11
 
 - Trials: nothing is left "for later". The single trials command now also covers the second computer (a real SSH
