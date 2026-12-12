@@ -21,7 +21,7 @@ MEETING = ("Verbale. La riunione di progetto è fissata per il 12 marzo alle ore
            "budget e calendario dei rilasci.\n")
 CONTRACT = ("Contratto di fornitura. Il fornitore consegna i beni entro {days} giorni dall'ordine. Il prezzo è "
             "fisso per dodici mesi.")
-MELODY = "sin(2*PI*(330+110*floor(mod(t*2,4)))*t)*0.4"
+MELODY = r"sin(2*PI*(330+110*floor(mod(t*2\,4)))*t)*0.4"     # the comma escaped: lavfi splits options on it
 
 
 def ffmpeg(*args: str, run=subprocess.run) -> str:
