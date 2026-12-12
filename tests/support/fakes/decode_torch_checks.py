@@ -9,7 +9,9 @@ from a config, nothing downloaded, the GPU never touched (CUDA_VISIBLE_DEVICES i
     from the tokens already given, logged once;
   - INT4: packing, quantisation, the PyTorch reference against a dense matmul, the launch parameters, the lazy import
     of the kernel, and the Triton kernel itself run by Triton's CPU interpreter (TRITON_INTERPRET=1, in a child
-    process) against the reference.
+    process) against the reference; the interpreter does not apply the compiler's rules (a module global read by
+    the kernel must be a tl.constexpr instance), so the kernel is also compiled to a cubin for an sm_86 target in a
+    child process: Triton's compiler and ptxas only, no GPU, no driver call.
 
 Run by tests/unit/llm/activation_steering/test_decode_loop.py, in process when torch is importable, otherwise in a
 subprocess with the worker's Python (`python tests/support/fakes/decode_torch_checks.py`, prints ALL OK).
@@ -378,6 +380,56 @@ def kernel_in_interpreter() -> None:
     print("KERNEL OK")
 
 
+def check_the_triton_kernel_compiles_for_a_gpu_target_without_a_gpu():
+    """The trials of 2026-12-12 stopped at the first GPU GEMV: `ROUNDER: tl.constexpr = ...` (an annotation, not a
+    constexpr) passes the CPU interpreter but the compiler refuses the global. Compile the very kernel here."""
+    import importlib.util
+    if importlib.util.find_spec("triton") is None:
+        print("  (triton missing: compile check skipped)")
+        return
+    with tempfile.TemporaryDirectory() as cache:
+        env = {**os.environ, "CUDA_VISIBLE_DEVICES": "", "PYTHONPATH": str(ROOT), "TRITON_CACHE_DIR": cache}
+        env.pop("TRITON_INTERPRET", None)
+        env.pop("TRITON_ALLOW_NON_CONSTEXPR_GLOBALS", None)
+        done = subprocess.run([sys.executable, __file__, "--kernel-compile"], cwd=str(ROOT), env=env,
+                              capture_output=True, text=True, timeout=600)
+    if "COMPILE SKIPPED" in done.stdout:
+        print("  " + done.stdout.strip().splitlines()[-1])
+        return
+    assert done.returncode == 0 and "COMPILE OK" in done.stdout, done.stdout[-2000:] + done.stderr[-3000:]
+
+
+def kernel_compile() -> None:
+    """Child process: the kernel through Triton's whole compiler (TTIR, TTGIR, LLVM IR, PTX, cubin) for an sm_86
+    target (the RTX 30 series), the argument types of a real launch, two launch shapes; no GPU is used."""
+    import triton
+    import triton.language as tl
+    from triton.backends.compiler import GPUTarget
+    from triton.compiler import ASTSource
+    from engine.llm.activation_steering import int4_triton
+    # in the child: this process keeps int4_triton unimported (check_the_kernel_is_imported_only_for_a_cuda_tensor)
+    assert isinstance(int4_triton.ROUNDER, tl.constexpr) and int4_triton.ROUNDER.value == 1.5 * 2 ** 23
+    try:
+        from triton.backends import backends
+        if "nvidia" not in backends:
+            raise ImportError("no nvidia backend")
+    except ImportError as exc:
+        print(f"COMPILE SKIPPED ({exc})")
+        return
+    packed = int4_gemv.quantize(torch.randn(48, 256))
+    types = {torch.int32: "*i32", torch.float16: "*fp16", torch.uint8: "*u8"}
+    for x_type, (n, k) in (("*bf16", (2048, 2048)), ("*fp32", (48, 256))):
+        config = int4_gemv.launch_config(n, k, packed.group, sm_count=40)
+        signature = {"X": x_type, "PACKED": types[packed.packed.dtype], "SCALES": types[packed.scales.dtype],
+                     "ZEROS": types[packed.zeros.dtype], "OUT": "*fp32", "N": "i32", "WORDS": "i32", "GROUPS": "i32",
+                     "GROUP": "constexpr", "BLOCK_N": "constexpr", "GROUPS_PER_SPLIT": "constexpr"}
+        source = ASTSource(int4_triton._int4_gemv, signature, constexprs={
+            "GROUP": packed.group, "BLOCK_N": config["BLOCK_N"], "GROUPS_PER_SPLIT": config["GROUPS_PER_SPLIT"]})
+        kernel = triton.compile(source, target=GPUTarget("cuda", 86, 32), options={"num_warps": config["num_warps"]})
+        assert kernel.asm.get("cubin"), sorted(kernel.asm)
+    print("COMPILE OK")
+
+
 def check_int4_layers_in_the_loop_stay_close_to_the_dense_ones():
     model = tiny("qwen3", seed=13, hidden_size=128, intermediate_size=256, head_dim=32)    # K: groups of 128
     runner = decode_loop.DecodeRunner(model, source=decode_linears.WeightSource(None, dense_too=True))
@@ -437,6 +489,9 @@ CHECKS = [value for name, value in sorted(globals().items()) if name.startswith(
 def main() -> int:
     if sys.argv[1:] == ["--kernel-in-interpreter"]:
         kernel_in_interpreter()
+        return 0
+    if sys.argv[1:] == ["--kernel-compile"]:
+        kernel_compile()
         return 0
     failures = 0
     for check in CHECKS:

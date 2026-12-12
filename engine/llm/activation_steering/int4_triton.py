@@ -27,8 +27,10 @@ from engine.llm.activation_steering.int4_gemv import CODES, XMAX, Int4Weight, la
 
 _SMS: dict[int, int] = {}
 # 1.5 * 2**23: v + ROUNDER - ROUNDER is v rounded to the nearest integer, ties to even, for |v| < 2**22 (fp32 adds
-# round to nearest even and the unit of the sum is 1); plain adds, so the compiler cannot fuse them
-ROUNDER: tl.constexpr = 12582912.0
+# round to nearest even and the unit of the sum is 1); plain adds, so the compiler cannot fuse them. A kernel reads a
+# module global only when it is a tl.constexpr instance (the annotation `ROUNDER: tl.constexpr = ...` is refused at
+# compile time, and Triton's CPU interpreter does not check it: the trials of 2026-12-12 found it on the GPU)
+ROUNDER = tl.constexpr(12582912.0)
 
 
 @triton.jit

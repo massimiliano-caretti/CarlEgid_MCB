@@ -37,6 +37,20 @@ def summary_text(described: dict, per_task: dict) -> str:
     return "; ".join(parts) + (f" ({', '.join(per_task)})" if per_task else "") if parts else "no graded task"
 
 
+def read_result(work: Path) -> tuple[dict, Path | None, dict]:
+    """(state, result path or None, the recorded numbers) of the harness' run in `work`. The harness records through
+    engine/maintenance/evaluation/ledger.py, whose file is {"provenance": ..., "data": <summary>}: the numbers are
+    under "data" (the trials of 2026-12-12 read them at the top level, found nothing and called a finished run
+    failed). A bare summary is read too."""
+    state_file = work / "state.json"
+    state = json.loads(state_file.read_text(encoding="utf-8")) if state_file.exists() else {}
+    result = Path(state["result"]) if state.get("result") else None
+    found = json.loads(result.read_text(encoding="utf-8")) if result is not None and result.is_file() else {}
+    if isinstance(found.get("data"), dict) and "provenance" in found:
+        found = found["data"]
+    return state, result, found
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = common.parser(__doc__.split("\n\n")[0], engine=False)
     parser.add_argument("--model", default="qwen3.5:9b")
@@ -55,13 +69,10 @@ def main(argv: list[str] | None = None) -> int:
         run = f"trials-{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         done = subprocess.run([sys.executable, str(ROOT / "scripts" / "bench" / "coding_vs_openhands.py"), "--plan",
                                args.plan, "--run", run, "--root", str(args.work), "--key-file", str(key)], cwd=str(ROOT))
-        state = json.loads((args.work / "state.json").read_text(encoding="utf-8")) \
-            if (args.work / "state.json").exists() else {}
-        result = Path(state.get("result") or "")
-        found = json.loads(result.read_text(encoding="utf-8")) if state.get("result") and result.is_file() else {}
+        state, result, found = read_result(args.work)
         described, per_task = found.get("descriptive") or {}, found.get("per_task") or {}
         numbers = {"exit_code": done.returncode, "run": run, "phase": state.get("phase"), "descriptive": described,
-                   "per_task": per_task, "result": str(result) if state.get("result") else ""}
+                   "per_task": per_task, "result": str(result) if result is not None else ""}
         graded = all(arm in described for arm in ("carlegid", "openhands"))
         status = "passed" if done.returncode == 0 and graded else "failed"
         text = summary_text(described, per_task) if graded else \

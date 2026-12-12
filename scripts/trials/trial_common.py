@@ -19,7 +19,10 @@ from typing import Any, Callable
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-for folder in (HERE, ROOT / "integrations" / "cli", ROOT / "scripts" / "bench"):
+# ROOT too: a wrapper is started as `python scripts/trials/<name>.py`, so Python puts only scripts/trials/ on the path
+# (the runner's cwd does not count), and a wrapper reading the engine's code (`from engine...`) needs the repository
+# root; inserted first, so the folders below come before it (trials of 2026-12-12: gpu-artifact-list stopped there)
+for folder in (ROOT, HERE, ROOT / "integrations" / "cli", ROOT / "scripts" / "bench"):
     if str(folder) not in sys.path:
         sys.path.insert(0, str(folder))
 FORBIDDEN_PORTS = range(8770, 8780)

@@ -339,6 +339,58 @@ def test_artifact_list_words_and_the_model_part():
     assert trial_artifact_list.judge(words, rows)[0] == "keep_off"
 
 
+# The runner starts a wrapper as `python scripts/trials/<name>.py`: Python puts only scripts/trials/ on the path (the
+# runner's cwd does not count) and pytest's own path (the repository root) is not there. The child below starts
+# exactly so: sys.path[0] the wrapper's folder, another cwd, no PYTHONPATH (trials of 2026-12-12: gpu-artifact-list
+# stopped at `ModuleNotFoundError: No module named 'engine'`, while the in-process test above passed).
+_AS_A_SCRIPT = """
+import importlib, importlib.util, json, sys
+sys.path[0] = sys.argv[1]
+results = {}
+for name in sys.argv[2:]:
+    try:
+        importlib.import_module(name)
+        spec = importlib.util.find_spec("engine")
+        results[name] = spec.origin if spec else None
+    except Exception as exc:
+        results[name] = f"{type(exc).__name__}: {exc}"
+if "trial_artifact_list" in sys.argv[2:]:
+    results["words_check"] = sys.modules["trial_artifact_list"].words_check()["list_trackers"]
+print(json.dumps(results))
+"""
+
+
+def _as_scripts(tmp_path, names: list[str]) -> dict:
+    import os
+    import sys
+    env = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
+    done = subprocess.run([sys.executable, "-c", _AS_A_SCRIPT, str(ROOT / "scripts" / "trials"), *names],
+                          cwd=str(tmp_path), env=env, capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr[-3000:]
+    return json.loads(done.stdout.strip().splitlines()[-1])
+
+
+def test_the_artifact_list_trial_reads_the_engine_when_started_as_a_script(tmp_path):
+    found = _as_scripts(tmp_path, ["trial_artifact_list"])
+    assert found["trial_artifact_list"] == str(ROOT / "engine" / "__init__.py")
+    assert found["words_check"] == len(trial_artifact_list.LIST_PROMPTS)
+
+
+def test_every_trial_script_that_reads_the_engine_finds_it_when_started_as_a_script(tmp_path):
+    """A wrapper with `from engine...` (top level or in a function) finds the repository's engine once imported as
+    the runner starts it, unless it puts the root on the path itself right before (adopt.py, trial_proof_live.py)."""
+    import re
+    folder = ROOT / "scripts" / "trials"
+    reads = re.compile(r"^\s*(from engine[ .]|import engine\b)", re.M)
+    inserts = re.compile(r"sys\.path\.insert\(0, str\((common\.)?ROOT\)\)")
+    names = sorted(path.stem for path in folder.glob("*.py") if reads.search(path.read_text(encoding="utf-8")))
+    assert "trial_artifact_list" in names and "plan_cpu_extra" in names
+    found = {name: _as_scripts(tmp_path, [name])[name] for name in names}     # one process each: no path left over
+    missing = {name: origin for name, origin in found.items() if origin != str(ROOT / "engine" / "__init__.py")
+               and not inserts.search((folder / f"{name}.py").read_text(encoding="utf-8"))}
+    assert missing == {}
+
+
 # --------------------------------------------------------------------------- #
 # The specs for run_all.py
 # --------------------------------------------------------------------------- #

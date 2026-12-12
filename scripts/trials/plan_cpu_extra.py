@@ -32,8 +32,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-if str(HERE) not in sys.path:
-    sys.path.insert(0, str(HERE))
+for folder in (HERE.parents[1], HERE):                         # the repository root: media_preconditions reads engine.*
+    if str(folder) not in sys.path:
+        sys.path.insert(0, str(folder))
 import standins  # noqa: E402
 from trial_plan import CPU, GPU, Ctx, Trial  # noqa: E402
 

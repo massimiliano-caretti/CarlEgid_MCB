@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import signal
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -516,6 +517,41 @@ def test_the_openhands_comparison_describes_both_arms_and_never_pulls():
     assert "openhands_image" in item.needs and "pull" not in " ".join(item.command(plan.Ctx(out=Path("o"),
                                                                                           work=Path("w"))))
     assert "owner's OK" in plan.SKIP_TEXT["openhands_image"]
+
+
+def test_the_openhands_trial_reads_the_numbers_the_ledger_recorded(tmp_path, monkeypatch):
+    """The harness records through ledger.record ({"provenance", "data"}); a run that reached 'recorded' with both
+    arms graded is a passed trial with its numbers (2026-12-12: read at the top level, so 'failed', none shown)."""
+    import importlib
+    from engine.maintenance.evaluation import ledger
+    pilot = importlib.import_module("trial_openhands")
+    summary = {"descriptive": {"carlegid": {"tasks": 4, "resolved": 1, "seconds_median": 240.0, "false_done": 0},
+                               "openhands": {"tasks": 4, "resolved": 3, "seconds_median": 168.0}},
+               "per_task": {"19_js_double_discount": {"carlegid": True, "openhands": True}}}
+    work, public = tmp_path / "work", tmp_path / "public"
+
+    real_run = subprocess.run
+
+    def harness(command, **kwargs):                       # what coding_vs_openhands.py leaves at its end
+        if not str(command[1]).endswith("coding_vs_openhands.py"):
+            return real_run(command, **kwargs)            # the ledger's own `git` call
+        run = command[command.index("--run") + 1]
+        ledger.record("ca0-trials4", run, summary, summary, {"qwen3.5:9b": "d1", "image": "d2"},
+                      private=tmp_path / "private", public=public)
+        (work / "state.json").write_text(json.dumps({"phase": "recorded", "result": str(
+            public / "ca0-trials4" / f"{run}.json")}), encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(pilot.subprocess, "run", harness)
+    monkeypatch.setattr(pilot.common, "finish_on_sigterm", lambda: None)
+    facts = tmp_path / "pc8-openhands.facts.json"
+    assert pilot.main(["--facts", str(facts), "--work", str(work)]) == 0
+    written = json.loads(facts.read_text(encoding="utf-8"))
+    assert written["status"] == "passed" and written["numbers"]["descriptive"] == summary["descriptive"]
+    assert written["numbers"]["per_task"] == summary["per_task"] and "carlegid 1/4 resolved" in written["text"]
+    state, result, found = pilot.read_result(work)
+    assert state["phase"] == "recorded" and result.is_file() and found["descriptive"]["openhands"]["resolved"] == 3
+    assert pilot.read_result(tmp_path / "nothing") == ({}, None, {})
 
 
 # --------------------------------------------------------------------------- #
