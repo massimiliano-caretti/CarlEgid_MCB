@@ -569,14 +569,14 @@ def request_context(services: ConversationStorage, conversation_id: str, user_te
     return "\n".join(earlier[-CONTEXT_MESSAGES:])[-CONTEXT_CHARS:]
 
 
-def coding_offers_wanted(settings: Any, user_text: str) -> bool:
-    """agent.coding_agent_offers for a coding turn: all = the gate as for any turn; explicit = only when the user asks
-    for an agent in this message (an "@name" mention or the explicit-request detector)."""
-    mode = str(getattr(getattr(settings, "agent", None), "coding_agent_offers", "explicit") or "explicit").lower()
-    if mode == "all":
-        return True
+def coding_offers(settings: Any, user_text: str) -> str:
+    """agent.coding_agent_offers for a coding turn -> "all" (mode all, or the user asks for an agent: "@name", the
+    explicit-request detector), "certain" (mode certain: a name, a file, a trigger only; see for_turn) or "none"."""
+    mode = str(getattr(getattr(settings, "agent", None), "coding_agent_offers", "certain") or "certain").lower()
     from engine.agents.loop.harness_delegation import explicit_request
-    return bool(mentioned(user_text)) or explicit_request(user_text)
+    if mode == "all" or mentioned(user_text) or explicit_request(user_text):
+        return "all"
+    return "certain" if mode == "certain" else "none"
 
 
 async def for_turn(services: GateTurn, request: Any, conversation_id: str, user_text: str, tools: list,
@@ -587,14 +587,14 @@ async def for_turn(services: GateTurn, request: Any, conversation_id: str, user_
     Nothing to offer (no candidate, no match, no delegation tool): (tools, "") unchanged. The decision is the Agent
     Gate's (agent_gate.for_turn: candidates, tier, chosen agent), kept on `delegation`, the turn's DelegationTurn
     (engine/agents/delegation/turn.py), for the loop and the end-of-turn record.
-    A coding turn with agent.coding_agent_offers "explicit" (the default) runs the gate only when the user asks for
-    an agent ("@name", "usa l'agente ...", "ask the ... agent"): no topic, trigger, file, similarity or autonomous
-    offer, no embedding of the agents' descriptions (bench 2026-12-12: "teacher" offered on every coding task).
+    A coding turn with agent.coding_agent_offers "certain" (the default) offers only what a name, a file or a trigger
+    matches; "explicit" only what the user asks for ("@name", "usa l'agente ..."); no topic, similarity, learned or
+    autonomous offer, no embedding of the agents' descriptions (bench 2026-12-12: "teacher" on every coding task).
     """
     from engine.domains.framework.agent_gate import for_turn as gate_turn
 
-    if coding and not coding_offers_wanted(getattr(services, "settings", None), user_text):
+    offers = coding_offers(getattr(services, "settings", None), user_text) if coding else "all"
+    if offers == "none":
         return tools, ""
-
     return await gate_turn(services, request, conversation_id, user_text, tools, project_root, turn_agent, recorder,
-                           delegation)
+                           delegation, certain_only=offers == "certain")

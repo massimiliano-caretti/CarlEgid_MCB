@@ -253,9 +253,10 @@ class CodingReviewSettings:
     # watch. off (default until the paired A/B lean vs full vs OpenHands, eval/plans/ca0-lean3.yaml) | auto (size
     # class small) | on. Also a request field (the bench's lean arm)
     coding_lean_mode: str = "off"
-    # coding_agent_offers: explicit = a coding turn offers only the agents the user names (no topic, trigger, file,
-    # similarity or autonomous offers, no embedding of the agents' descriptions); all = as before
-    coding_agent_offers: str = "explicit"
+    # coding_agent_offers: certain = a coding turn offers only the agents a name, a file or a trigger matches (no
+    # topic, similarity, learned or autonomous offers, no embedding of the agents' descriptions); explicit = only the
+    # agents the user names; all = as any turn
+    coding_agent_offers: str = "certain"
     # flaky_rerun_skip_deterministic: a failure that cannot be flaky (ImportError, SyntaxError, a module that does not
     # load) is not re-run alone to check flakiness (bench 2026-12-12: 3.3 s each). False = as before
     flaky_rerun_skip_deterministic: bool = True

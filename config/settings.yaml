@@ -691,8 +691,9 @@ agent:
                                        # editor, finish) and a short static method, every deterministic guard kept, a stuck
                                        # watch: off | auto (size class small) | on. Off until the paired A/B lean vs full
                                        # vs OpenHands (eval/plans/ca0-lean3.yaml)
-  coding_agent_offers: explicit        # coding turns: explicit = only the agents the user names are offered (no topic,
-                                       # trigger, file, similarity or autonomous offers, no agent embeddings) | all = as before
+  coding_agent_offers: certain         # coding turns: certain = only agents a name, file or trigger matches (no topic,
+                                       # similarity, learned or autonomous offers, no agent embeddings) | explicit = only
+                                       # the agents the user names | all = as any turn
   flaky_rerun_skip_deterministic: true # a failure that cannot be flaky (ImportError, SyntaxError, a module that does not
                                        # load) is not re-run alone to check flakiness; false = as before
   coding_keyword_guard: true           # coding: tool keywords ignore quoted code, paths and identifiers; at most 2 added

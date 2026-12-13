@@ -191,7 +191,7 @@ def helper_budget(settings: Any) -> int:
 
 async def gather(services: ModelAccess, candidates: list[Candidate], text: str, files: list[str] | None = None,
                  reference_texts: list[str] | None = None, max_offers: int = MAX_OFFERS,
-                 topics: list[str] | None = None, context: str = "") -> Decision:
+                 topics: list[str] | None = None, context: str = "", similarity: bool = True) -> Decision:
     """
     Which candidates this request matches, strongest reasons first (on_demand.py explains each rule). topics: the
     playbook topics found in the request (and its context); context: the previous user messages read with a message
@@ -235,7 +235,7 @@ async def gather(services: ModelAccess, candidates: list[Candidate], text: str, 
                                           strength=len(hits))
     rest = [c for c in candidates if c.name not in found and on_demand._texts_of(c)]
     rule = on_demand.SimilarityRule.of(getattr(services, "settings", None))
-    if rest and not rule.too_short(read):
+    if rest and similarity and not rule.too_short(read):
         scores, reference = await on_demand.similarity_scores(services, read, rest, list(reference_texts or []))
         decision.scores = {k: round(v, 3) for k, v in scores.items()}
         decision.reference = median(reference) if reference else None
@@ -454,10 +454,10 @@ def _keep(delegation: Any, record: GateRecord, decision: Decision) -> None:
 
 async def for_turn(services: GateTurn, request: Any, conversation_id: str, user_text: str, tools: list,
                    project_root: Any, turn_agent: Any = None, recorder: Any = None,
-                   delegation: Any = None) -> tuple[list, str]:
+                   delegation: Any = None, certain_only: bool = False) -> tuple[list, str]:
     """
-    (tools, turn-note section) of a turn; the gate's record goes to `delegation.gate`. Nothing to offer (no candidate,
-    no match, no delegation tool): (tools, "") unchanged.
+    (tools, turn-note section) of a turn (certain_only, a coding turn: names, files, triggers); the record goes to
+    `delegation.gate`. Nothing to offer (no candidate, no match, no delegation tool): (tools, "") unchanged.
     """
     from engine.agents.custom import turn as custom_turn
     from engine.agents.loop.harness_delegation import explicit_request
@@ -488,16 +488,16 @@ async def for_turn(services: GateTurn, request: Any, conversation_id: str, user_
 
     attached = attachment_names(services, conversation_id)
     context = on_demand.request_context(services, conversation_id, user_text)
-    topics = detect_domains(f"{user_text}\n{context}" if context else user_text, attached)
+    topics = [] if certain_only else detect_domains(f"{user_text}\n{context}" if context else user_text, attached)
     decision = await gather(services, candidates, user_text, attached, domain_registry.reference_texts(),
-                            topics=topics, context=context)
+                            topics=topics, context=context, similarity=not certain_only)
     record = GateRecord()
     mention = any(o.reason == R_MENTION for o in decision.offered)    # a named agent stays the only offer
     misses, record.demoted = gate_learning.learned(services, user_id, user_text) if learning_enabled(settings) \
         else ([], [])
-    if misses and not mention:
+    if misses and not mention and not certain_only:
         record.learned = add_learned(decision, candidates, misses)
-    if getattr(request, "autonomous", False) and not restricted and not mention:
+    if getattr(request, "autonomous", False) and not restricted and not mention and not certain_only:
         on_demand.autonomous_offers(settings, candidates, decision)
     names = frozenset(c.name for c in candidates)
     explicit = explicit_request(user_text, names)
