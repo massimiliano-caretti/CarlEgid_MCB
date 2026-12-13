@@ -24,6 +24,7 @@ import bench_external as ext
 import bench_hygiene as hygiene
 import coding_bench_scenarios as scenarios
 from bench_run_record import call_timing
+from cap_snapshot import CapSnapshot
 from coding_bench_env import ResourceSampler
 from coding_bench_grading import HIDDEN_TIMED_OUT, RunOptions, run_hidden_checks
 from coding_bench_tasks import Task, _git, _is_doc_path, snapshot_files
@@ -103,10 +104,11 @@ def log_event(events_log: list[dict] | None, event: dict, last_phase: tuple | No
 
 
 def stream_turn(client: httpx.Client, base: str, body: dict, *, budget_s: float | None = None,
-                events_log: list[dict] | None = None) -> dict:
+                events_log: list[dict] | None = None, on_cap=None) -> dict:
     """
     Sends one chat turn and follows its stream: steps, tool calls/errors, permission requests (approved once),
-    errors. With budget_s the turn is stopped (POST /api/chat/<id>/stop) when it runs longer.
+    errors. With budget_s the turn is stopped (POST /api/chat/<id>/stop) when it runs longer; on_cap() runs first
+    (cap_snapshot.py: the working copy as it is at the cap).
     events_log receives compact events with their time (activity events only when the phase changes).
     """
     stats = new_turn_stats()
@@ -129,6 +131,8 @@ def stream_turn(client: httpx.Client, base: str, body: dict, *, budget_s: float 
 
     def stop() -> None:
         stats["timed_out"] = True
+        if on_cap is not None:
+            on_cap()
         try:
             client.post(f"{base}/api/chat/{conversation_id}/stop", timeout=30)
         except httpx.HTTPError:
@@ -373,13 +377,16 @@ def _engine_turn(client: httpx.Client, base: str, task: Task, work_dir: Path, ar
     budget = options.timeout_s or task.time_budget_s * options.timeout_scale
     body["time_budget_s"] = budget                    # extra coding strategies must fit it (engine/agents/strategy/strategy_budget/)
     stop_after = budget + max(0.0, float(getattr(options, "stop_margin_s", 0) or 0))    # the client's stop
+    # --grade-at-cap: what the turn writes after the client's stop is put back before grading (cap_snapshot.py)
+    cap = CapSnapshot(work_dir, work_dir.parent / f".cap-{work_dir.name}") if options.grade_at_cap else None
+    turn_options = {"on_cap": cap.take} if cap else {}
     events: list[dict] = [{"t": round(time.time(), 3), "type": "bench_start", "task": task.key, "budget_s": budget}]
     started = time.monotonic()
     sampler = ResourceSampler().start()
     # the second client of the concurrent scenario is another person's: it stays a plain httpx client on any transport
     second = scenarios.ConcurrentClient(base, stream_turn).start() if options.scenario == "concurrent" else None
     try:
-        stats = engine.stream_turn(body, budget_s=stop_after, events_log=events)
+        stats = engine.stream_turn(body, budget_s=stop_after, events_log=events, **turn_options)
         if second:
             stats["concurrent"] = second.finish()
         walls = [round(time.monotonic() - started, 1)]
@@ -387,7 +394,8 @@ def _engine_turn(client: httpx.Client, base: str, task: Task, work_dir: Path, ar
             if stats.get("read_timeout"):
                 break
             begun = time.monotonic()
-            turn = engine.stream_turn({**body, "message": text}, budget_s=stop_after, events_log=events)
+            turn = engine.stream_turn({**body, "message": text}, budget_s=stop_after, events_log=events,
+                                      **turn_options)
             walls.append(round(time.monotonic() - begun, 1))
             scenarios.merge_turn(stats, turn)
             stats.setdefault("turn_prompt_tokens", []).append((turn.get("turn_stats") or {}).get("prompt_tokens"))
@@ -403,6 +411,8 @@ def _engine_turn(client: httpx.Client, base: str, task: Task, work_dir: Path, ar
         (artifacts / "events.jsonl").write_text("".join(json.dumps(e, ensure_ascii=False, default=str) + "\n"
                                                         for e in events), encoding="utf-8")
     stats["peak_ram_mb"], stats["peak_vram_mb"] = stats_peaks
+    if cap is not None:
+        stats["writes_after_cap"], stats["cap_problem"] = cap.restore(), cap.problem or None
     run_numbers = engine.collect_run_data(conversation_id, artifacts, wall_s=round(elapsed, 1),
                                           peak_vram_mb=stats["peak_vram_mb"])
     if keep_conversation:

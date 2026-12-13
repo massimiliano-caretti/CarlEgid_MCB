@@ -380,7 +380,7 @@ def main() -> None:
                          allow_network=args.allow_network, swebench_repos=args.swebench_repos,
                          swebench_python=args.swebench_python, swebench_test_cmd=args.swebench_test_cmd, sandbox=args.sandbox,
                          constrained_recovery=None if args.constrained_recovery is None else args.constrained_recovery == "on",
-                         harness_profile=args.harness_profile, scenario=args.scenario,
+                         harness_profile=args.harness_profile, scenario=args.scenario, grade_at_cap=args.grade_at_cap,
                          keep_measures=args.keep_measures, stop_margin_s=max(0.0, args.stop_margin_s) or None,
                          blueprints=None if args.blueprints is None else args.blueprints == "on",
                          switches=turn_switches(args), transport=args.transport, **ab_turn_options(args))

@@ -11,7 +11,9 @@ What the folder holds then is the answer: run_coding_bench.py --compare-tool gra
         --llm-base http://172.17.0.1:11435/v1 [--container NAME] [TASK ...]
 
 Per task it writes DIR/../openhands_meta/<task>.json: status, seconds, the stop reason, tokens, the final answer and
-the peak RAM / VRAM of the machine. The working copy stays in DIR/<task id>/ (the container's files are made readable
+the peak RAM / VRAM of the machine. With grade_at_cap (the comparison's default) the working copy is copied when the
+budget runs out, before the pause, and what OpenHands writes until the pause lands is put back after it
+(cap_snapshot.py; the paths in writes_after_cap): the answer graded is the one at the cap, as for CarlEgid. The working copy stays in DIR/<task id>/ (the container's files are made readable
 and its own .openhands folders removed, as the bench ignores CarlEgid's .carlegid folder).
 """
 
@@ -29,6 +31,7 @@ from pathlib import Path
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cap_snapshot import CapSnapshot  # noqa: E402
 from coding_bench_env import ResourceSampler  # noqa: E402
 from coding_bench_tasks import Task, load_tasks, prepare_workdir  # noqa: E402
 
@@ -121,8 +124,11 @@ class Api:
 
 
 def wait_conversation(api: Api, conversation: str, budget_s: float, started: float, sleep=time.sleep,
-                      clock=time.monotonic) -> tuple[str, dict]:
-    """Poll until the conversation ends or the budget runs out (then pause it); returns (stop reason, last info)."""
+                      clock=time.monotonic, on_cap=None) -> tuple[str, dict]:
+    """
+    Poll until the conversation ends or the budget runs out (then on_cap(), then pause it); returns (stop reason,
+    last info).
+    """
     info: dict = {}
     seen_running = False
     while True:
@@ -139,6 +145,8 @@ def wait_conversation(api: Api, conversation: str, budget_s: float, started: flo
         if clock() - started >= budget_s:
             break
         sleep(POLL_S)
+    if on_cap is not None:
+        on_cap()
     try:
         api.post(f"/api/conversations/{conversation}/pause")
     except httpx.HTTPError:
@@ -166,8 +174,16 @@ def final_answer(api: Api, conversation: str) -> str:
     return str(answer or "")[-4000:]
 
 
+def cap_snapshot(folder: Path, store: Path, container: str) -> CapSnapshot:
+    """The copy at the cap of a working copy the container writes (its files made readable first)."""
+    def readable() -> None:
+        if container:
+            docker_exec(container, "chmod", "-R", "a+rX", f"{CONTAINER_PROJECTS}/{folder.name}")
+    return CapSnapshot(folder, store, before_take=readable)
+
+
 def run_task(api: Api, task: Task, projects: Path, meta_dir: Path, *, model: str, llm_base: str, container: str,
-             budget_s: float | None = None) -> dict:
+             budget_s: float | None = None, grade_at_cap: bool = False) -> dict:
     """One task end to end; returns (and writes) its meta."""
     folder = projects / task.id
     reset_folder(folder, container)
@@ -175,13 +191,14 @@ def run_task(api: Api, task: Task, projects: Path, meta_dir: Path, *, model: str
     open_to_container(folder)
     budget = float(budget_s or task.time_budget_s)
     meta = {"task": task.key, "id": task.id, "budget_s": budget, "model": model}
+    cap = cap_snapshot(folder, meta_dir.parent / "cap" / task.id, container) if grade_at_cap else None
     sampler = ResourceSampler().start()
     started = time.monotonic()
     try:
         created = api.post("/api/conversations", start_body(task, model, llm_base))
         conversation = str(created.get("id") or created.get("conversation_id") or "")
         meta["conversation"] = conversation
-        reason, info = wait_conversation(api, conversation, budget, started)
+        reason, info = wait_conversation(api, conversation, budget, started, on_cap=cap.take if cap else None)
         meta.update(stop_reason=reason, execution_status=info.get("execution_status"), tokens=token_usage(info),
                     final_answer=final_answer(api, conversation))
     except (httpx.HTTPError, ValueError) as exc:
@@ -189,13 +206,16 @@ def run_task(api: Api, task: Task, projects: Path, meta_dir: Path, *, model: str
     meta["seconds"] = round(time.monotonic() - started, 1)
     meta["peak_ram_mb"], meta["peak_vram_mb"] = sampler.stop()
     meta["removed_tool_folders"] = hand_back(folder, container)
+    if cap is not None:                                  # the answer graded is the one at the cap
+        meta["writes_after_cap"], meta["cap_problem"] = cap.restore(), cap.problem or None
     meta_dir.mkdir(parents=True, exist_ok=True)
     (meta_dir / f"{task.id}.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     return meta
 
 
 def run_tasks(tasks: list[Task], *, api: Api, projects: Path, meta_dir: Path, model: str, llm_base: str,
-              container: str, before_task=None, log=print, budget_s: float | None = None) -> list[dict]:
+              container: str, before_task=None, log=print, budget_s: float | None = None,
+              grade_at_cap: bool = False) -> list[dict]:
     """The tasks in order; before_task(task) runs first (the live CarlEgid's chats come first)."""
     found = []
     for task in tasks:
@@ -203,7 +223,7 @@ def run_tasks(tasks: list[Task], *, api: Api, projects: Path, meta_dir: Path, mo
             before_task(task)
         log(f"--> openhands {task.key} ...")
         meta = run_task(api, task, projects, meta_dir, model=model, llm_base=llm_base, container=container,
-                        budget_s=budget_s)
+                        budget_s=budget_s, grade_at_cap=grade_at_cap)
         log(f"    {meta.get('stop_reason')} in {meta.get('seconds')} s, tokens {meta.get('tokens')}")
         found.append(meta)
     return found

@@ -102,7 +102,8 @@ class SdkEngine:
 
     # -- the turn -----------------------------------------------------------
 
-    def stream_turn(self, body: dict, *, budget_s: float | None = None, events_log: list[dict] | None = None) -> dict:
+    def stream_turn(self, body: dict, *, budget_s: float | None = None, events_log: list[dict] | None = None,
+                    on_cap=None) -> dict:
         """coding_bench_turns.stream_turn through the SDK transport: the same stats for the same stream."""
         stats = turns.new_turn_stats()
         conversation_id = body.get("conversation_id")
@@ -131,6 +132,8 @@ class SdkEngine:
 
         def stop() -> None:
             stats["timed_out"] = True
+            if on_cap is not None:
+                on_cap()                                   # the working copy at the cap (cap_snapshot.py)
             stopped.append(time.monotonic())
             try:
                 self.transport.request("POST", f"/api/chat/{_q(conversation_id)}/stop", None)
