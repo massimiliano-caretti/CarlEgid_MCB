@@ -7,6 +7,18 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0683 - 2026-12-13
+
+- A landing page for GitHub Pages (docs/index.html, with a sitemap and a robots file), so the project can be found
+  from a search engine. It loads nothing from other sites and carries the same legal notices as the README.
+  docs/.nojekyll keeps the Markdown files in docs/ from being published as web pages.
+- The README now has a top-level heading, and the two places that still said the repository is private no longer
+  do: the README's Availability note and the update page's list of what a copy needs.
+- Action: GitHub Pages has to be switched on once, from the repository's Settings > Pages, with the source set to
+  the main branch and the /docs folder. Until then the landing page is not served; nothing else depends on it.
+- Action: optional, the repository's description and topics are set once with `gh repo edit`. Nothing in the
+  code depends on it.
+
 ## G:001.0682 - 2026-12-13
 
 - Artifacts, first round of the work to make them better than the competitors' (Claude, Gemini Canvas, Lovable).
