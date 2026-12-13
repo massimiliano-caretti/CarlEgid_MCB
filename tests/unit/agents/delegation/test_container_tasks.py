@@ -166,7 +166,8 @@ def container_chat(services, tmp_path, monkeypatch, processes):
     attempts = AttemptModel(fake.chat_stream, fake.chat)
     services.ollama.chat_stream, services.ollama.chat = attempts.chat_stream, attempts.chat
     for name, value in (("background_wake", True), ("think_tool", "off"), ("delegation_retry", "off"),
-                        ("arena_cross_tests", False), ("harness_delegation", "off")):
+                        ("arena_cross_tests", False), ("harness_delegation", "off"),
+                 ("warm_test_runner", False)):      # the fake is the cold run's process layer (warm: test_warm_tests)
         setattr(services.settings.agent, name, value)
 
     async def select(*args, **kwargs):
