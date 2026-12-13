@@ -28,7 +28,7 @@ from engine.coding.workspace.scratch import SCRATCH_FOLDER
 from engine.core.i18n import msg
 from engine.core.platform.os_support import shell_argv
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
-from engine.sandbox.core import PURPOSE_TESTS, plan_for, run_sandboxed
+from engine.sandbox.core import PURPOSE_TESTS, plan_for, run_sandboxed, warm_tests
 from engine.core.service_views import SettingsView
 
 logger = logging.getLogger(__name__)
@@ -102,7 +102,8 @@ class RunTestsTool(Tool):
         async with net_guard(net):                      # settled also when the run fails or is stopped
             run = await run_sandboxed(sandbox, plan.command, root, TEST_TIMEOUT_S,
                                       extra_env={"PYTHONPATH": str(root), **plan.env}, workspace=context.workspace,
-                                      dependency_root=root, label=" ".join(plan.command)[:200])
+                                      dependency_root=root, label=" ".join(plan.command)[:200],
+                                      warm=warm_tests.enabled(settings))
         if net is not None:
             run.deletion_note = await net.settle()      # files the tests deleted without consent are put back
         code, output = run.code, run.output + (f"\n{run.note()}" if run.note() else "")

@@ -175,6 +175,12 @@ class CodingReviewSettings:
     # last run (sizes and modification times), serves the last result with one line "(unchanged since the last run)"
     # instead of running the tests again (engine/tools/code/test_rerun_cache.py); the cache lasts one turn
     test_rerun_cache: bool = True
+    # warm_test_runner: a `python -m pytest` run (run_tests, the verification session's test commands) is answered by a
+    # warm server per project and interpreter that keeps pytest and its plugins imported and forks a fresh child per run
+    # (engine/sandbox/core/warm_tests.py, helpers/pytest_warm.py), under the same sandbox; it is restarted when the
+    # installed packages or a conftest/pytest config change, and anything it cannot answer exactly runs cold.
+    # False = every test run starts a new interpreter as before
+    warm_test_runner: bool = True
     # text_tools_after_parse_errors: after this many backend tool-call parse errors in one turn (Ollama cannot read
     # the model's call markup: "XML syntax error ... element <function> closed by </parameter>" with Qwen3-Coder) the
     # rest of the turn runs without native tool definitions: the tools are described in a step note and the calls are

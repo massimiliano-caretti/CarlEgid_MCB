@@ -1054,6 +1054,9 @@ agent:
   test_rerun_cache: true               # run_tests with the same command and no file changed under the project since
                                        # the last run: the last result is served with "(unchanged since the last run)"
                                        # instead of running again (one turn)
+  warm_test_runner: true               # `python -m pytest` runs are forked from a warm server per project that keeps
+                                       # pytest imported (same sandbox; restarted on package/conftest changes; anything
+                                       # it cannot answer exactly runs cold); false = a new interpreter per run
   text_tools_after_parse_errors: 2     # after this many backend tool-call parse errors in a turn (Qwen3-Coder XML that
                                        # Ollama cannot read) the rest of the turn runs with the tools described as text
                                        # and the calls read from the answer; 0 = retry natively every time, as before

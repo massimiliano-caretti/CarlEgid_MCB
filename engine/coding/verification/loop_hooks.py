@@ -256,8 +256,10 @@ def sandboxed_executor(context: "ToolContext", writable: list[Path]):
 
         plan = plan_for(context, purpose=PURPOSE_TESTS, writable=[cwd, *writable], cwd=cwd, timeout_s=timeout_s,
                         include_project=False)
+        from engine.sandbox.core import warm_tests
+        agent = getattr(getattr(getattr(context, "services", None), "settings", None), "agent", None)
         run = await run_sandboxed(plan, command, cwd, timeout_s, extra_env=env, workspace=context.workspace,
-                                  label=" ".join(command)[:200])
+                                  label=" ".join(command)[:200], warm=warm_tests.enabled(agent))
         return run.code, run.output + (f"\n{run.note()}" if run.exit_reason else "")
     return execute
 

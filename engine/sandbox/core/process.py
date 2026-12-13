@@ -69,6 +69,13 @@ async def read_capped(stream: asyncio.StreamReader | None, sink: CappedOutput,
             on_chunk(chunk)                     # a live view of the output (a coding harness's progress)
 
 
+def process_env(base_env: dict[str, str] | None = None, extra_env: dict[str, str] | None = None) -> dict[str, str]:
+    """The environment run_process gives a program (the warm test runner starts its server with the same one)."""
+    from engine.storage.temporary_chat import subprocess_env     # a temporary chat's programs: its own tmp/ ({} else)
+    return {**(os.environ if base_env is None else base_env), "PYTHONUNBUFFERED": "1", "MPLBACKEND": "Agg",
+            **subprocess_env(), **(extra_env or {})}
+
+
 async def run_process(
     command: list[str] | str,
     cwd: Path,
@@ -86,9 +93,7 @@ async def run_process(
     base_env: the environment to start from (default: the engine's; sandbox plans pass one without secrets).
     on_output: called with each chunk as it is read (synchronous, in the event loop; the capped output is unchanged).
     """
-    from engine.storage.temporary_chat import subprocess_env     # a temporary chat's programs: its own tmp/ ({} else)
-    env = {**(os.environ if base_env is None else base_env), "PYTHONUNBUFFERED": "1", "MPLBACKEND": "Agg",
-           **subprocess_env(), **(extra_env or {})}
+    env = process_env(base_env, extra_env)
     stdout = stdout_file if stdout_file is not None else asyncio.subprocess.PIPE
     stderr = asyncio.subprocess.PIPE if stdout_file is not None else asyncio.subprocess.STDOUT
     common = dict(cwd=cwd, env=env, stdout=stdout, stderr=stderr, start_new_session=True)
@@ -120,4 +125,4 @@ async def run_process(
     return process.returncode, captured.text()
 
 
-__all__ = ["CappedOutput", "OUTPUT_HEAD_BYTES", "OUTPUT_TAIL_BYTES", "READ_CHUNK", "read_capped", "run_process"]
+__all__ = ["CappedOutput", "OUTPUT_HEAD_BYTES", "OUTPUT_TAIL_BYTES", "READ_CHUNK", "process_env", "read_capped", "run_process"]

@@ -94,10 +94,12 @@ def record_run(workspace: Path | None, entry: dict[str, Any]) -> None:
 async def run_sandboxed(plan: SandboxPlan, command: list[str] | str, cwd: Path, timeout_s: float, *,
                         extra_env: dict[str, str] | None = None, workspace: Path | None = None,
                         dependency_root: Path | None = None, label: str = "",
-                        on_output: Callable[[bytes], None] | None = None) -> SandboxRun:
+                        on_output: Callable[[bytes], None] | None = None, warm: bool = False) -> SandboxRun:
     """
     Runs a command (argv, or a bash line when `command` is a string) under the plan; classifies the exit,
     detects the dependency changes of `dependency_root` and logs the run. on_output sees the output as it comes.
+    warm (agent.warm_test_runner): a `python -m pytest` run may be answered by the warm runner (warm_tests.py) under
+    the same plan; whatever it cannot answer exactly as a cold run would runs cold.
     """
     if plan.refusal:
         # The chosen container backend is not ready: nothing runs, the model gets what to tell the user
@@ -123,27 +125,38 @@ async def run_sandboxed(plan: SandboxPlan, command: list[str] | str, cwd: Path, 
     # Stopped (the user cancelled the turn) or failed to start: the deletion snapshot is still settled (net_guard), so
     # what the command deleted without consent is put back and the snapshot does not stay registered for ever
     from engine.security.guards.deletion_runtime import net_guard
+    served_warm = False
     async with net_guard(net):
         done = None
         if getattr(plan, "session", None) is not None:  # the chat's session container (sandbox.session_container)
             from engine.sandbox.session.runs import run_in_session
             done = await run_in_session(plan, command, cwd, timeout_s, extra_env, on_output)
+        elif warm and on_output is None and not isinstance(command, str):
+            from engine.sandbox.core import warm_tests
+            answer = await warm_tests.run(plan, command, Path(cwd), timeout_s, extra_env)
+            if answer is not None:
+                done, served_warm = (answer[0], answer[1], ""), True
         code, output, run_id = done or await _run_plain(plan, command, cwd, timeout_s, extra_env, on_output)
     from engine.sandbox.core.run_cards import note_run
     note_run(plan)                                      # the tool card says which sandbox ran it
     seconds = time.monotonic() - started
-    unit_result = await asyncio.to_thread(_unit_result, plan.unit) if plan.unit and code not in (0, 1) else ""
-    if plan.unit:
-        await asyncio.to_thread(release_unit, plan.unit)              # the plan may run another command after this one
+    # a warm run's plan unit holds the warm server (or never ran anything): it is released when the server goes
+    unit = plan.unit if not served_warm else None
+    unit_result = await asyncio.to_thread(_unit_result, unit) if unit and code not in (0, 1) else ""
+    if unit:
+        await asyncio.to_thread(release_unit, unit)                   # the plan may run another command after this one
     reason = classify_exit(code, output, plan, unit_result)
     after = await asyncio.to_thread(dependency_snapshot, dependency_root) if dependency_root else {}
     changes = dependency_changes(before, after)
+    if changes and warm:
+        from engine.sandbox.core import warm_tests
+        warm_tests.POOL.discard_folder(Path(cwd))                     # new dependencies: its warm server starts again
     deletion_note = await net.settle() if net is not None else ""
     run = SandboxRun(code, output, plan, reason, changes, seconds, deletion_note)
     record_run(workspace, {
         "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "label": label[:200], **plan.describe(), "exit_code": code,
         "exit_reason": reason or "exit", "seconds": round(seconds, 2), "dependency_changes": changes,
-        **({"container_run": run_id} if run_id else {}),
+        **({"container_run": run_id} if run_id else {}), **({"warm": True} if served_warm else {}),
     })
     return run
 
