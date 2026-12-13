@@ -149,6 +149,7 @@ async def interface_config(services: ModelMedia = Depends(get_services), access:
         # "Open as artifact" under a long answer; the old canvas documents (off: they open as document artifacts)
         "artifact_answer_offer": getattr(settings.interface, "artifact_answer_offer", True) is not False,
         "canvas_documents": getattr(settings.interface, "canvas_documents", False) is True,
+        "artifact_run": _artifact_run(settings),      # "Run" on a code artifact: on, its limits, Python fetched
         "features": sorted(running),                             # what runs (I217): the interface hides the rest
         "presence_diary": bool(settings.presence.diary),         # /diary says it is off without spending a turn
         # the chat permission mode "auto" (Claude Code's Auto) is offered: agent.auto_mode, off by default
@@ -159,6 +160,14 @@ async def interface_config(services: ModelMedia = Depends(get_services), access:
         # the engine of each chat model (engines.selector, engine/llm/engines/): the model menu offers the choice
         "engine_selector": bool(getattr(getattr(settings, "engines", None), "selector", False)),
     }
+
+
+def _artifact_run(settings) -> dict:
+    """{on, seconds, memory_mb, python}: the Run panel's switch and limits, and whether the local Pyodide is there."""
+    from engine.assistant.artifacts.run import pyodide, runner
+
+    found = runner.limits(settings)
+    return {**found, "python": found["on"] and pyodide.available(settings.paths.data_dir)}
 
 
 def _update_notice(settings) -> dict | None:

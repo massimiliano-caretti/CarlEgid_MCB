@@ -3126,6 +3126,11 @@ interface:
   canvas_documents: false              # the old canvas documents, unified into the document artifact: false = the canvas
                                        # tool writes document artifacts and each canvas document is copied into one
                                        # (old rows kept); true = the old canvas as before (its code is kept for now)
+  artifact_run: true                   # "Run" on a Python / JavaScript code artifact: runs in your browser, offline, in a
+                                       # sandboxed worker with no network, only when you click (Python needs the local
+                                       # Pyodide: python scripts/install/fetch_pyodide.py, once); false = no Run button
+  artifact_run_seconds: 60             # a run is stopped after this long (5-600 s)
+  artifact_run_memory_mb: 1024         # a Python run is stopped above this much memory (128-4000 MB)
   earth_live: true                     # "Earth from orbit" wallpaper: the engine fetches the ISS's real orbit (Celestrak, every 6 h)
                                        # and today's clouds and snow (NASA GIBS, 5 satellites, once a day, about 10-20 MB);
                                        # false = no request: its own orbit over Italy and its own clouds

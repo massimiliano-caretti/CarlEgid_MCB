@@ -14535,6 +14535,18 @@
       "title": "Artifact Live Push",
       "type": "boolean"
      },
+     "artifact_run": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Artifact Run"
+     },
      "assistant_name": {
       "title": "Assistant Name",
       "type": "string"

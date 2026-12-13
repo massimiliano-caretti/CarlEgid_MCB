@@ -333,6 +333,12 @@ class InterfaceSettings:
     # copied into one (engine/assistant/artifacts/canvas_migration.py; the old rows are kept, never changed); true =
     # the old canvas as before, while its code is still here
     canvas_documents: bool = False
+    # "Run" on a code artifact (docs/ARTIFACTS.md §7): Python (the local Pyodide, scripts/install/fetch_pyodide.py) or
+    # JavaScript runs in the browser, in a sandboxed worker with no network, only after the user's click; stopped
+    # after artifact_run_seconds (5-600) or, for Python, above artifact_run_memory_mb of memory (128-4000)
+    artifact_run: bool = True
+    artifact_run_seconds: int = 60
+    artifact_run_memory_mb: int = 1024
     earth_live: bool = True                  # the Earth wallpaper's live data: the ISS's orbit, today's clouds (earth_live.py)
     # A status line from the owner's own script (engine/coding/workspace/status_line.py, like Claude Code's
     # statusLine): run through the hooks' sandbox with a JSON on stdin at every turn end and every interval while a

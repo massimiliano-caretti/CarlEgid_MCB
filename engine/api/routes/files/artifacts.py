@@ -34,6 +34,7 @@ Artifacts (docs/ARTIFACTS.md §2-3): the typed API of the gallery and the viewer
   GET    /a/_example/{name}/{path}               a shipped example's page: same sandbox and policy, no runtime bridge
   GET    /a/_vendor/{file}                       a vendored library (public code, no key): one address for every page
                                                  of the artifacts origin (serving.shared_vendor)
+  GET    /a/_run/{file}, /a/_pyodide/{v}/{file}  the Run panel's runner page and the local Pyodide (artifact_run.py)
 
 Every /api/artifacts route acts on the caller's own artifacts, or on one shared with his account within his role
 (members.py: viewer reads, editor also publishes and restores; only the owner shares and deletes): anybody else 404.
@@ -59,6 +60,7 @@ from engine.api.contracts.artifacts import Artifact, ArtifactAsset, ArtifactDele
     SharedArtifact, SharedForgotten
 from engine.api.dependencies import get_access, get_services, read_upload
 from engine.api import artifacts_origin
+from engine.api.routes.files import artifact_run
 from engine.assistant.artifacts import examples, isolation, serving
 from engine.assistant.artifacts.collab import frame_ancestors
 from engine.assistant.artifacts.seen import SharedWithMe
@@ -353,6 +355,8 @@ async def page(artifact_id: str, rest: str, request: Request, access: Access = D
             raise _not_found()
         return _cached_response(request, library[0], library[1], origin.policy(artifact_id, True),
                                 serving.VENDOR_PREFIX + rest, False)
+    if artifact_id in artifact_run.PREFIXES:                           # the Run panel's runner and Pyodide: public code
+        return await artifact_run.serve(artifact_id, rest, request, services, origin.ancestor)
     address = serving.parse_address(rest)
     if address is None:
         raise _not_found()

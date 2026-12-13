@@ -3376,6 +3376,7 @@ export type InterfaceConfig = {
   artifact_answer_offer?: boolean;
   artifact_live_preview?: boolean;
   artifact_live_push?: boolean;
+  artifact_run?: Record<string, any> | null;
   assistant_name: string;
   auto_mode?: boolean;
   auto_open_canvas_min_lines: number;
