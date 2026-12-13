@@ -363,6 +363,16 @@ IF_TIME: tuple[Trial, ...] = (
           reduced="one turn per part; colibrì on Inkling-2-Mini UD-IQ2_XXS, vLLM on Qwen3-1.7B (the engines here)",
           pause="self", quiet=True, own_staging=True, needs=("editor_model",), switches=("engines.selector",),
           if_time=True, cannot_show="the calibration's proposals (it waits for 600 s of free GPU); Strata"),
+    Trial("lean-mode", "G2.1", "the lean coding mode's arm on the OpenHands comparison's 4 tasks", GPU, 20, 14,
+          "paired task by task with the full arm of pc8-openhands (same tasks, model and 240 s): keep_off on a false "
+          "done, a protected-path edit or a task the full arm resolved and the lean one did not; adopt (auto) when "
+          "no task is lost and it resolves more or has a lower median time",
+          lambda c: _wrapper("trial_lean.py", c, "lean-mode", "--model", c.model, "--work", str(c.work / "lean"),
+                             "--openhands-facts", str(c.facts("pc8-openhands")), "--date", c.date),
+          reduced="4 tasks at 240 s, one repetition; the full arm from pc8-openhands (eval/plans/ca0-lean3.yaml is "
+                  "the three-arm A/B)", pause="self", quiet=True, own_staging=True, needs=("model",),
+          switches=("agent.coding_lean_mode",), if_time=True,
+          cannot_show="any difference but a gross one (4 pairs); models other than qwen3.5:9b; tasks over 240 s"),
     Trial("pc8-review-seeded", "PC-8.8", "the reviewer's model on seeded defects (CA-4 reduced)", GPU, 6, 5,
           "recall of seeded defects (forgotten requirement, regression, out of scope), false positives per 10 clean "
           "diffs, seconds per review; targets recall >= 0.7 and <= 1 false positive per 10 clean",

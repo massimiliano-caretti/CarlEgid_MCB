@@ -1,7 +1,8 @@
 """
-The "if time remains" trials (scripts/trials/trial_calibration.py, trial_reliability.py, trial_engine_selector.py),
-with fakes only: no engine, no staging copy, no model, no GPU, no server started. Their pre-registered rules, the
-smallest calibration search, the measured steps per candidate, and the selector's parts.
+The "if time remains" trials (scripts/trials/trial_calibration.py, trial_reliability.py, trial_engine_selector.py,
+trial_lean.py), with fakes only: no engine, no staging copy, no model, no GPU, no server started. Their pre-registered
+rules, the smallest calibration search, the measured steps per candidate, the selector's parts and the lean arm's
+pairing with the full one.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from tests.support.script_folders import add_script_folders
 SCRIPTS = add_script_folders("trials")
 import trial_calibration as cal  # noqa: E402
 import trial_engine_selector as sel  # noqa: E402
+import trial_lean as lean  # noqa: E402
 import trial_plan as plan  # noqa: E402
 import trial_reliability as rel  # noqa: E402
 
@@ -139,4 +141,44 @@ def test_the_if_time_trials_name_their_switches_and_wrappers():
     assert later["llamacpp-calibration"].switches == (cal.SWITCH,) and "yarn_gguf" in later["llamacpp-calibration"].needs
     assert later["agent-reliability"].switches == (rel.SWITCH,) and later["engine-selector"].switches == (sel.SWITCH,)
     assert all(t.quiet and t.own_staging for t in later.values() if t.switches)
+    assert later["lean-mode"].switches == (lean.SWITCH,) and lean.TRIAL in later
+    assert plan.IF_TIME.index(later["lean-mode"]) < plan.IF_TIME.index(later["pc8-review-seeded"])
     assert cal.TRIAL in later and rel.TRIAL in later and sel.TRIAL in later
+
+
+# --------------------------------------------------------------------------- #
+# agent.coding_lean_mode
+# --------------------------------------------------------------------------- #
+
+def _facts(resolved: dict, median: float) -> dict:
+    return {"numbers": {"descriptive": {"carlegid": {"tasks": len(resolved), "resolved": sum(resolved.values()),
+                                                     "seconds_median": median}},
+                        "per_task": {task: {"carlegid": passed, "openhands": False}
+                                     for task, passed in resolved.items()}}}
+
+
+def _lean(resolved: dict, seconds: float, **extra) -> dict:
+    return lean.lean_numbers([{"id": task, "passed": passed, "seconds": seconds, **extra}
+                              for task, passed in resolved.items()])
+
+
+def test_the_lean_arm_is_paired_with_the_full_arm_task_by_task():
+    from engine.maintenance.evaluation import plans
+
+    assert lean.TASKS == tuple(plans.load("ca0-trials4")["stopping"]["task_order"])     # the full arm's 4 tasks
+    assert lean.BUDGET_S == plans.load("ca0-trials4")["frozen"]["budget_s"]
+    full, full_tasks = lean.full_arm(_facts({"a": True, "b": False, "c": True, "d": False}, 300.0))
+    assert full["resolved"] == 2 and full_tasks == {"a": True, "b": False, "c": True, "d": False}
+    same_faster = lean.verdict(_lean({"a": True, "b": False, "c": True, "d": False}, 150), full, full_tasks, "e")
+    assert same_faster["verdict"] == "adopt" and same_faster["value"] == "auto"
+    assert lean.verdict(_lean({"a": True, "b": True, "c": True, "d": False}, 400), full, full_tasks, "e")["verdict"] \
+        == "adopt"                                                                      # one more, slower
+    lost = lean.verdict(_lean({"a": True, "b": True, "c": False, "d": True}, 100), full, full_tasks, "e")
+    assert lost["verdict"] == "keep_off" and "lost c" in lost["reason"]              # more resolved, but one lost
+    no_gain = lean.verdict(_lean({"a": True, "b": False, "c": True, "d": False}, 300), full, full_tasks, "e")
+    assert no_gain["verdict"] == "keep_off" and "no gain" in no_gain["reason"]
+    false_done = lean.verdict(_lean({"a": True, "b": False, "c": True, "d": False}, 100, false_done=True), full,
+                              full_tasks, "e")
+    assert false_done["verdict"] == "keep_off" and "false done 4" in false_done["reason"]
+    assert lean.verdict(_lean({}, 1), full, full_tasks, "e")["verdict"] == "not_measured"
+    assert lean.verdict(_lean({"a": True}, 1), *lean.full_arm({}), "e")["verdict"] == "not_measured"

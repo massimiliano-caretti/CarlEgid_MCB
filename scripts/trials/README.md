@@ -27,8 +27,8 @@ trials and the judge), `--editor-model` (default `qwen3.5:4b`: PC-2.4 live and t
 ## The plan
 
 GPU lane at most 284 min with every trial to its cap (staging setup included), about 244 min (4.1 h) expected; the
-CPU lane beside it (47 min expected, in a window of about 91 min); then the "if time remains" block (5 trials, about
-41 min expected, 54 at most: with it about 285 min, 4.8 h); the 5-hour hard stop kept (`trial_plan.py` and agent A's
+CPU lane beside it (47 min expected, in a window of about 91 min); then the "if time remains" block (6 trials, about
+55 min expected, 74 at most: with it about 299 min, just under 5 h); the 5-hour hard stop kept (`trial_plan.py` and agent A's
 `plan_cpu_extra.py`, checked by tests). Nothing is left for later: `--dry-run` prints "Pending, later: none".
 
 | # | Trial | Cap | How (reduced = shortened on purpose) | Switches |
@@ -59,11 +59,12 @@ CPU lane beside it (47 min expected, in a window of about 91 min); then the "if 
 | 23 | llama.cpp calibration | 10 | `trial_calibration.py`: the threads searched on the CPU, at natural starts | 1 |
 | 24 | run model by reliability | 13 | `trial_reliability.py`: 10 measured tool steps per candidate, a delegation | 1 |
 | 25 | engine selector | 14 | `trial_engine_selector.py`: its on_when part by part (colibrì, vLLM here) | 1 |
-| 26 | PC-8.8 reviewer | 6 | `review_seeded.py`: 2 tasks, 8 diffs | - |
-| 27 | minimal loop | 11 | `trial_minimal.py`: the same 4 tasks through `minimal_loop.py`, 150 s each | - |
-| 28 | PC-3.1 container (CPU) | 8 | `trial_container.py`: isolation (no network, only its workspace, none left) | - |
-| 29 | Docker smoke (CPU) | 25 | `docker_smoke.sh`; skipped with `sudo apt install docker-compose-v2` if missing | - |
-| 30 | PC-8.5 localization (CPU) | 10 | `localization_bench.py --suite micro` (no model) | - |
+| 26 | lean coding mode (G2.1) | 20 | `trial_lean.py`: the lean arm on the same 4 tasks at 240 s, paired with the full arm of PC-1.3 | 1 |
+| 27 | PC-8.8 reviewer | 6 | `review_seeded.py`: 2 tasks, 8 diffs | - |
+| 28 | minimal loop | 11 | `trial_minimal.py`: the same 4 tasks through `minimal_loop.py`, 150 s each | - |
+| 29 | PC-3.1 container (CPU) | 8 | `trial_container.py`: isolation (no network, only its workspace, none left) | - |
+| 30 | Docker smoke (CPU) | 25 | `docker_smoke.sh`; skipped with `sudo apt install docker-compose-v2` if missing | - |
+| 31 | PC-8.5 localization (CPU) | 10 | `localization_bench.py --suite micro` (no model) | - |
 
 Then agent A's CPU trials (`plan_cpu_extra.py`, a guarded import: when it is not here the plan says so and goes on;
 its preconditions and skip texts join the plan's, its `prepare()` runs in the preparation, its `cleanup()` at the end
@@ -97,7 +98,7 @@ of about 44,000 tokens; the trigger is the engine's own context decision (`yarn`
 
 ## The switches: screens and verdicts
 
-Every switch of the GPU lane (124, `eval/trials/coverage_gpu.yaml`) has one trial that writes its verdict, one line in
+Every switch of the GPU lane (125, `eval/trials/coverage_gpu.yaml`) has one trial that writes its verdict, one line in
 `data/trials/<date>/switch_verdicts.jsonl`: `{"switch", "trial", "verdict", "reason", "evidence", "value"}`, verdict
 `adopt`, `keep_off` or `not_measured` (agent A's trials write theirs in `<trial>/switch_verdicts.jsonl`; the summary
 reads both). At the end `scripts/trials/adopt.py <folder>` (agent A's; a dry run unless the owner adds `--apply`)
