@@ -201,6 +201,11 @@ def test_both_sides_name_the_theme_alike():
     assert f'THEME_PARAMETER = "{bridge.THEME_PARAMETER}"' in theme
     assert f"{bridge.THEME_PARAMETER}=(light|dark)" in bridge.BRIDGE_SOURCE
     assert 'data.event === "theme" && nonce && data.nonce === nonce' in bridge.BRIDGE_SOURCE     # never without it
+    # no tag-like text in the injected scripts: the isolation script goes after the first <head> / <html> found, which
+    # must be the page's own, never a word of a comment inside the bridge
+    for kind in ("page", "code"):
+        tag = bridge.script_tag(selection=True, kind=kind)
+        assert not any(pattern.search(tag) for pattern in (bridge.HEAD, bridge.HTML)), kind
 
 
 def test_both_bridges_speak_the_same_methods():

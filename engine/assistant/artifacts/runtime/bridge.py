@@ -96,7 +96,7 @@ BRIDGE_SOURCE = """(function () {
   var nonce = "", askLabel = "", askActions = [], ACTIONS = %(actions)s;
   // the interface's theme ("light" / "dark"; "" = the system's, untouched): the page's [data-theme] rules, its
   // prefers-color-scheme rules (their media text rewritten, the original kept) and its color-scheme when it offers
-  // both follow it. A page whose <html> names its own data-theme keeps it. Only the page's own look changes.
+  // both follow it. A page whose root element names its own data-theme keeps it. Only the page's own look changes.
   var themeDoc = typeof document !== "undefined" && document.documentElement && document.documentElement.hasAttribute ? document : null;
   var theme = "", ownTheme = !themeDoc || themeDoc.documentElement.hasAttribute("data-theme"), schemed = false, schemeWatch = null;
   var schemeTexts = typeof WeakMap === "function" ? new WeakMap() : null;

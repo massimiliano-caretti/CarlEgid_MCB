@@ -91,6 +91,8 @@
     "js/components/artifact_pick.js",
     "js/components/artifact_push.js",
     "js/components/artifact_visual_diff.js",
+    "js/components/artifact_theme.js",
+    "js/components/artifact_restore.js",
     "js/components/app_shell.js",
     "js/components/user_menu.js",
     "js/components/home_greeting.js",
