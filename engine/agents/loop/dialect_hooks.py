@@ -46,17 +46,26 @@ def turn_agent(loop, agent):
 
 
 def view(loop):
-    """The turn's DialectView (None: CarlEgid's own tools), rebuilt only when the turn's tool set changes."""
+    """The turn's DialectView (None: CarlEgid's own tools), rebuilt only when the turn's tool set changes. A lean-mode
+    turn (agent.coding_lean_mode, AgentConfig.lean_mode) has the lean interface alone, whatever agent.tool_dialect."""
     config = loop._config
+    lean = bool(getattr(config, "lean_mode", False))
     agent = turn_agent(loop, getattr(getattr(loop._services, "settings", None), "agent", None))
-    if not getattr(config, "coding", False) or str(getattr(agent, "tool_dialect", CarlEgid) or CarlEgid) == CarlEgid:
+    if not getattr(config, "coding", False) or (
+            not lean and str(getattr(agent, "tool_dialect", CarlEgid) or CarlEgid) == CarlEgid):
         return None
     names = (*loop._tools, *getattr(loop, "_hidden_tools", {}))
-    key = (names, str(agent.tool_dialect), bool(getattr(agent, "tool_dialect_standard_only", False)))
+    key = (names, "lean" if lean else str(agent.tool_dialect), lean or bool(getattr(agent, "tool_dialect_standard_only",
+                                                                                     False)))
     cached = loop.__dict__.get("_dialect_view")
     if cached is not None and cached[0] == key:
         return cached[1]
-    current = view_for(agent, getattr(config.model, "name", ""), names)
+    if lean:
+        from engine.tools.dialects.lean import LEAN
+        from engine.tools.dialects.view import DialectView
+        current = DialectView(LEAN, frozenset(names), standard_only=True)
+    else:
+        current = view_for(agent, getattr(config.model, "name", ""), names)
     loop.__dict__["_dialect_view"] = (key, current)
     return current
 
@@ -108,7 +117,8 @@ def prompt_parts(loop, parts):
     from engine.agents.prompts.prompts import PromptParts
 
     cwd = getattr(loop._ctx, "project_root", None) or ""
-    stable = f"{current.framing(str(cwd))}\n\n{current.rewrite(parts.stable)}"
+    framing = f"{current.framing(str(cwd))}\n\n" if current.dialect.framed else ""
+    stable = f"{framing}{current.rewrite(parts.stable)}"
     return PromptParts(stable, current.rewrite(parts.dynamic))
 
 

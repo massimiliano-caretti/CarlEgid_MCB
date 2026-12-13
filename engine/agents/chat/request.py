@@ -76,6 +76,7 @@ class ChatTurnRequest:
     task_ledger: bool | None = None
     debug_experiment_gate: str | None = None
     harness: str | None = None               # coding: full | lean for this turn (None = agent.harness; harness_profile.py)
+    coding_lean_mode: str | None = None      # coding: off | auto | on for this turn (None = agent.coding_lean_mode)
     # A/B arms (None = the setting): the turn's tool extras, full | core (agent.tool_extras; tool_selector.extras_mode);
     # best-of-N's attempts, 0 = off, 2-4 = exactly N on a coding turn that changed files (agent.best_of_n); their
     # budget, full | split (agent.best_of_n_budget; engine/agents/strategy/best_of_n.py)

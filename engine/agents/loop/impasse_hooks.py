@@ -1,8 +1,9 @@
 """
 The impasse rule in the agent loop (agent.impasse_rule; the rule: engine/agents/strategy/impasse.py, R20.13 / I212).
 
-  create(loop)                     at the start of a turn: an ImpasseLog when the setting is on, else None (off = the
-                                   rule's module is never imported and the loop does nothing more than a None check)
+  create(loop)                     at the start of a turn: an ImpasseLog when the setting is on, a LeanWatch in a
+                                   lean-mode turn (engine/agents/loop/lean_mode.py), else None (off = the rule's module
+                                   is never imported and the loop does nothing more than a None check)
   observe(loop, call, result, d)   after every tool call: failed commands, red test runs, rejected and undone edits
   after_step(loop)                 at the end of a step: the impasse note (appended after the last message, like every
                                    step note: the cached prefix is untouched), or the text that ends the turn with a
@@ -21,6 +22,10 @@ def enabled(settings) -> bool:
 
 
 def create(loop):
+    if getattr(getattr(loop, "_config", None), "lean_mode", False):       # agent.coding_lean_mode: the rule and more
+        from engine.agents.loop.lean_watch import LeanWatch
+        loop.lean_watch = LeanWatch()
+        return loop.lean_watch
     if not enabled(getattr(getattr(loop, "_services", None), "settings", None)):
         return None
     from engine.agents.strategy.impasse import ImpasseLog

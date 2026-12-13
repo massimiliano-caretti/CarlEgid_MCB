@@ -175,6 +175,7 @@ class PromptContext:
     plan_mode: bool = False               # "Plan first": explore with read-only tools and answer with a plan
     few_shot: str = ""                    # coding with a small model: examples of tool use (stable part, few_shot.py)
     lean: bool = False                    # coding with the lean harness profile (engine/agents/strategy/harness_profile.py)
+    lean_mode: bool = False               # coding in the lean mode (agent.coding_lean_mode): lean_coding.py's prompt
     no_personal_context: bool = False     # coding: no memory index, no space section (agent.coding_no_personal_context)
     short_coding_method: bool = False     # coding: LEAN_CODING_MODE in the full profile (agent.coding_short_method)
     coding_fragment: str = ""             # coding: chosen alternative guidance (agent.coding_prompt_fragment, stable part)
@@ -414,6 +415,9 @@ def with_edit_tools(method: str, edit_tools: tuple) -> str:
 
 
 def build_orchestrator_prompt(ctx: PromptContext) -> PromptParts:
+    if ctx.lean_mode and ctx.coding_task and ctx.model_has_tools:      # agent.coding_lean_mode: its own short prompt
+        from engine.agents.prompts.lean_coding import lean_prompt
+        return lean_prompt(ctx)
     # --- Stable part: it changes only when chat, model, instructions or summary change ---
     base_identity = coding_identity() if short_method(ctx) else orchestrator_identity()
     identity = f"{base_identity}\n{ctx.gender_line}" if ctx.gender_line else base_identity

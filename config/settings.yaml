@@ -683,6 +683,10 @@ agent:
   coding_final_gate_rounds: 2          # ... times it may send the model back in a turn; then the findings are reported
   coding_thinking_budget: auto         # a step whose thinking passes coding_thinking_budget_tokens is asked again with
   coding_thinking_budget_tokens: 800   # thinking off (bench v2/12: one 81 s step of 2,571 thinking tokens broke a function)
+  coding_lean_mode: "off"              # lean coding mode (plan G2.1): three tools (terminal = the chat's persistent shell,
+                                       # editor, finish) and a short static method, every deterministic guard kept, a stuck
+                                       # watch: off | auto (size class small) | on. Off until the paired A/B lean vs full
+                                       # vs OpenHands (eval/plans/ca0-lean3.yaml)
   coding_agent_offers: explicit        # coding turns: explicit = only the agents the user names are offered (no topic,
                                        # trigger, file, similarity or autonomous offers, no agent embeddings) | all = as before
   flaky_rerun_skip_deterministic: true # a failure that cannot be flaky (ImportError, SyntaxError, a module that does not

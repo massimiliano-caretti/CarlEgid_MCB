@@ -75,6 +75,9 @@ class ChatBody(BaseModel):
     task_ledger: bool | None = None
     debug_experiment_gate: Literal["off", "note"] | None = None
     harness: str | None = None            # coding: full | lean for this turn (None = agent.harness; agents/harness_profile.py)
+    # coding: the lean mode for this turn only (None = agent.coding_lean_mode; engine/agents/loop/lean_mode.py): the
+    # coding bench's lean arm (eval/plans/ca0-lean3.yaml)
+    coding_lean_mode: Literal["off", "auto", "on"] | None = None
     # A/B arms of the coding bench and of the tool-choice eval (None = the setting): the tool extras of the turn
     # (agent.tool_extras), best-of-N's attempts (0 = off, 2-4 = exactly N; agent.best_of_n) and their budget
     tool_extras: Literal["full", "core"] | None = None

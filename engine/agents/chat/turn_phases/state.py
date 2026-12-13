@@ -78,6 +78,7 @@ class TurnState:
     program_request: bool = False            # made by writing a program (engine/coding/turn/program_request.py)
     program_origin: str = ""                 # the request the program task began with (coding/turn/program_task.py)
     lean: bool = False
+    lean_mode: bool = False                            # agent.coding_lean_mode (agents/loop/lean_mode.py)
 
     # tool selection: the turn's tools and the independent lookups that ran with them
     tools: "list[Tool]" = field(default_factory=list)

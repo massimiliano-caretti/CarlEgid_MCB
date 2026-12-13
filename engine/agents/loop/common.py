@@ -308,6 +308,7 @@ class AgentConfig:
                                          # thinks like coding, plain talk leaves its content alone; nothing else changes
     initial_analysis: bool = True        # False with "fast" effort: no written analysis before acting
     lean: bool = False                   # lean harness profile of a coding turn (engine/agents/strategy/harness_profile.py)
+    lean_mode: bool = False              # lean coding mode (agent.coding_lean_mode, engine/agents/loop/lean_mode.py)
     fixed_tools: bool = False            # the tool set is an allowlist (custom agent / assistant / fixed request): the loop
                                          # adds no turn tools of its own (run_helper, code_mode, think)
     # agent.<switch> values of this turn only (engine/core/settings/agent_coding.py TURN_SWITCHES and turn_setting:

@@ -387,6 +387,9 @@ class ModelCallMixin:
             held = mask.release()
             if held:
                 await self._ctx.emit(stream_events.token(held))
+        if getattr(self._config, "lean_mode", False):      # agent.coding_lean_mode: finish, insert, a folder viewed
+            from engine.agents.loop import lean_mode
+            lean_mode.prepare_calls(self, turn)
         dialect_hooks.inbound(self, turn.tool_calls)        # a tool dialect's calls -> CarlEgid's, before any reader
         turn.done_reason = str(final.get("done_reason") or "")
         turn.prompt_eval_count = int(final.get("prompt_eval_count") or 0)

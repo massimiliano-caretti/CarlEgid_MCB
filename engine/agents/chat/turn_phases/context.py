@@ -373,6 +373,7 @@ async def plan_prompt(runner: "ChatRunner", turn: TurnState) -> None:
             coding_fragment=coding_fragment_section(getattr(services.settings.agent, "coding_prompt_fragment", ""))
             if turn.coding_task and not turn.lean else "",
             lean=turn.lean,
+            lean_mode=turn.lean_mode,
             edit_tools=tuple(getattr(turn.edit_format, "tools", None) or ()),
             environment_note=turn.environment_note,
             user_actions_note=turn.user_actions_note,

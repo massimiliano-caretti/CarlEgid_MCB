@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 
 from engine.agents.strategy import fast_mode, harness_profile, strategy_overrides
 from engine.agents.chat import turn_hooks
-from engine.agents.loop import remote_gate
+from engine.agents.loop import lean_mode, remote_gate
 from engine.agents.strategy.heavy_mode import HEAVY_EFFORT
 from engine.agents.review.todos import TODO_STORE, restore_from_runs as restore_todos
 from engine.assistant.media_player import answer_instantly, normalize_state
@@ -266,7 +266,14 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
     turn.turn_strategies = await _timed(turn, "strategies", strategy_overrides.begin_turn(
         services, turn.model, turn.coding_task, turn.user_text, request.harness, turn.recorder))
     turn.lean = turn.turn_strategies.profile == harness_profile.LEAN
-    if turn.lean and turn.turn_strategies.cap_verification:
+    # agent.coding_lean_mode (engine/agents/loop/lean_mode.py): the lean profile's turn with three tools and a short
+    # prompt, the verification level kept (baseline and impact tests)
+    turn.lean_mode = lean_mode.applies(turn, request, services.settings.agent)
+    if turn.lean_mode:
+        turn.lean = True
+        if turn.recorder is not None:
+            turn.recorder.decision("lean_mode", "lean coding mode: terminal, editor, finish")
+    elif turn.lean and turn.turn_strategies.cap_verification:
         turn.tool_context.verification_level = harness_profile.capped_level(turn.tool_context.verification_level)
     if turn.recorder is not None:
         turn.recorder.context = turn.tool_context

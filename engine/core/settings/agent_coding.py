@@ -235,6 +235,13 @@ class CodingReviewSettings:
     # with thinking off (bench v2/12: one 81 s step of 2,571 thinking tokens renamed a project function and broke it)
     coding_thinking_budget: str = "auto"
     coding_thinking_budget_tokens: int = 800
+    # coding_lean_mode (plan 2026-12-13 G2.1; engine/agents/loop/lean_mode.py): a coding turn of the main agent on a
+    # project shows the model three tools (terminal = the chat's persistent shell, editor = read_file / write_file /
+    # edit_file / undo_changes, finish) under a short static method, with every deterministic guard kept (snapshot,
+    # protected paths, syntax refusal, baseline / impact tests, the final gate, reversible deletes) and the stuck
+    # watch. off (default until the paired A/B lean vs full vs OpenHands, eval/plans/ca0-lean3.yaml) | auto (size
+    # class small) | on. Also a request field (the bench's lean arm)
+    coding_lean_mode: str = "off"
     # coding_agent_offers: explicit = a coding turn offers only the agents the user names (no topic, trigger, file,
     # similarity or autonomous offers, no embedding of the agents' descriptions); all = as before
     coding_agent_offers: str = "explicit"

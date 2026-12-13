@@ -102,7 +102,7 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
     turn.loop = AgentLoop(
         services,
         AgentConfig(model=turn.model, tools=turn.tools, think=request.think or turn.deep, options=options,
-                    max_steps=max_steps, coding=turn.coding_task, lean=turn.lean,
+                    max_steps=max_steps, coding=turn.coding_task, lean=turn.lean, lean_mode=turn.lean_mode,
                     program=turn.program_request and not turn.coding_task,
                     fixed_tools=turn.narrowed or request.fixed_tools is not None,
                     agent_overrides=turn_switches(request),
@@ -132,6 +132,8 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
     if direct_start:
         turn.loop.trace.event("direct_start", "small model: no requirements or analysis call before step 1",
                               problem=False)
+    if turn.lean_mode:                                        # agent.coding_lean_mode (engine/agents/loop/lean_mode.py)
+        turn.loop.trace.event("lean_mode", "terminal, editor, finish; a short prompt; every guard kept", problem=False)
     if turn.coding_task and turn.project_root is not None:    # what the request says not to change: write tools refuse
         from engine.coding.workspace.request_protections import globs_from_request
         turn.tool_context.request_protected = globs_from_request(turn.user_text)
@@ -144,6 +146,9 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
         for name in turn.loop.withheld_tools:
             turn.loop._hidden_tools.pop(name, None)
     keep_coding_callable(services, turn, request)             # agent.coding_lean_tools / coding_keyword_guard: same
+    if turn.lean_mode:                                        # agent.coding_lean_mode: run_tests by name only
+        from engine.agents.loop import lean_mode
+        lean_mode.keep_callable(services, turn)
     if turn.loop.assist is not None:                      # model-gap assists: constraints of the request
         from engine.coding.assist.loop_hooks import start_turn as start_assist_turn
         start_assist_turn(turn.loop, turn.user_text)
@@ -238,8 +243,8 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
         turn.loop.clarify_spent = turn.stray_asked     # the stray-message question is the task's one question
     turn.loop.echo_request = turn.user_text                    # the echo guard: "ripeti" asks for a repetition
     turn.loop.program_origin = turn.program_origin             # the program task's request (visual check, run push)
-    if turn.lean:
-        if not quick and not turn.plan_turn and not request.resume_state:
+    if turn.lean:                                         # the lean mode: nothing before step 1 (lean_mode.py)
+        if not quick and not turn.plan_turn and not request.resume_state and not turn.lean_mode:
             await turn.loop.prepare_lean(turn.user_text)          # failing-test pre-fetch + deterministic localization
     elif (turn.coding_task and not quick and not turn.plan_turn and turn.tool_context.verification_level != "off"
             and worthwhile):

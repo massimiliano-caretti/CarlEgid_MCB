@@ -223,7 +223,10 @@ async def select_tools(runner: "ChatRunner", turn: TurnState) -> None:
     # in the prompt's specialists; the delegate_task schema stays the same in every turn (no per-turn enum)
     turn.custom_delegates = custom_turn.delegate_summaries(services, request.restricted, turn.project_root)
     turn.tools = ask_user_previews(turn.tools, services.settings)     # agent.ask_user_previews (off: unchanged)
-    if turn.lean:
+    if turn.lean_mode:                                           # agent.coding_lean_mode: terminal, editor, finish
+        from engine.agents.loop import lean_mode
+        turn.tools = lean_mode.turn_tools(services, turn)
+    elif turn.lean:
         turn.tools = harness_profile.lean_tools(turn.tools)      # read, search, edit, test, run (restrict-only)
     # A program turn's small tool set (agent.program_request_small_toolset, off until the A/B: program_steering.py)
     turn.tools = program_steering.toolset(services, turn)

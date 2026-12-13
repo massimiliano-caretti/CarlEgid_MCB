@@ -1,6 +1,6 @@
 """
 The deterministic final gate of a coding turn (agent.coding_final_gate; auto = models of size class small, <= 14B:
-plan 2026-12-13 G1.5). It replaces the model chain at the end of a small model's turn (the self-review note, the
+plan 2026-12-13 G1.5; always in a lean-mode turn, agent.coding_lean_mode). It replaces the model chain at the end of a small model's turn (the self-review note, the
 independent reviewer): every check reads the record of the turn and the files, none calls a model.
 
 When the model wants to finish, after the test verification (which already blocks a test that passed at the
@@ -72,6 +72,8 @@ def active(loop: Any) -> bool:
             return False
         from engine.llm.catalogue.model_profile import on_for_size
         agent = getattr(getattr(loop._services, "settings", None), "agent", None)
+        if getattr(config, "lean_mode", False):      # agent.coding_lean_mode: the gate is part of the mode
+            return True
         return on_for_size(agent, "coding_final_gate", getattr(config, "model", None))
     except Exception:
         return False
