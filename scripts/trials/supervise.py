@@ -21,6 +21,7 @@ Everything with a clock, a detector or a process is passed in: the tests use fak
 
 from __future__ import annotations
 
+import json
 import os
 import signal
 import subprocess
@@ -60,6 +61,39 @@ def yield_staging(engine: str) -> int:
         return len(_request(engine.rstrip("/") + STOP, "POST", timeout=30).get("conversation_ids") or [])
     except (OSError, ValueError):
         return 0
+
+
+OLLAMA = "http://127.0.0.1:11434"
+
+
+def _ollama(path: str, body: dict | None = None, base: str = OLLAMA, timeout: float = 60) -> dict:
+    import urllib.request
+
+    data = json.dumps(body).encode() if body is not None else None
+    request = urllib.request.Request(base + path, data=data, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read() or b"{}")
+
+
+def free_ollama_gpu(log=print, call=_ollama) -> list[str]:
+    """Before a GPU trial: every model Ollama holds is unloaded (keep_alive 0), whoever loaded it; nothing is stopped
+    and the next request of its program loads it again. Live 2026-12-12: another application's qwen3.5:4b (4.5 GB)
+    stayed in the card, and the guided training (2.3 GB usable of 8) and Z-Image (0.8 GB free) were not measured.
+    The names unloaded ([] = none, or Ollama not reachable)."""
+    try:
+        loaded = [str(m.get("name") or m.get("model") or "") for m in call("/api/ps").get("models") or []]
+    except (OSError, ValueError):
+        return []
+    done = []
+    for name in [n for n in loaded if n]:
+        try:
+            call("/api/generate", {"model": name, "keep_alive": 0})
+            done.append(name)
+        except (OSError, ValueError) as exc:
+            log(f"could not unload {name} from Ollama: {exc}")
+    if done:
+        log(f"Ollama models unloaded before the GPU trial: {', '.join(done)}")
+    return done
 
 
 # --------------------------------------------------------------------------- #
@@ -152,10 +186,13 @@ class Supervisor:
     max_pause_s: float = MAX_PAUSE_S
     log: Callable[[str], None] = lambda text: print(text, flush=True)
     abort: threading.Event = field(default_factory=threading.Event)     # set: the running child is stopped
+    free: Callable[..., object] | None = None    # free_ollama_gpu in a real run: before each GPU trial
 
     def wait_free(self, counts_in_budget: bool = False) -> float:
         """Before a GPU trial: waits while the GPU is busy. The wait is a pause of the run (not trial time), unless
         `counts_in_budget`. Returns the seconds waited (-1 when it gave up after max_pause_s)."""
+        if self.free is not None:
+            self.free(self.log)
         reason = self.detector()
         if not reason:
             return 0.0
