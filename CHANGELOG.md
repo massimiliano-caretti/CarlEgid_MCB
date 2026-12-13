@@ -7,6 +7,20 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0688 - 2026-12-13
+
+- Artifacts checked live in a real browser (light and dark, desktop and phone width); eight defects found and fixed:
+- Fixed: after six artifacts had been opened, the seventh hung. The interface's offline cache kept reading each
+  closed artifact's live updates; it no longer handles the engine's calls, and keeps none of your data in the
+  browser's cache any more (cache v20 drops the old one).
+- Fixed: the artifact's title disappeared beside its tools in a narrow panel; the tools now turn into icons and wrap.
+- Fixed: "Compare visually", previous / next change, scrolled the whole interface instead of the comparison.
+- Fixed: the outline of "Select an element" stayed on the page after the pick.
+- Fixed: an error thrown while a page was loading never reached the error bar, so "Fix" was not offered.
+- Fixed: stopping a Python run at its time or memory limit left an error in the browser console.
+- Fixed: a finished quiz sometimes reopened on its last card, and it took the keyboard focus by itself.
+- Each fix has a browser test that fails without it.
+
 ## G:001.0687 - 2026-12-13
 
 - Coding on models up to 14B, less waiting outside the model. Measured with a scripted 9B on a small project
