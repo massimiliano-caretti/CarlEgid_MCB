@@ -1,0 +1,176 @@
+"""
+The infographic kind ("Infographic"): a single-page visual built from numbers and short texts, light and dark.
+
+  infographic.json  {"title", "subtitle", "accent", "source", "blocks": [{"type": "stats" | "bars" | "share" |
+                    "steps" | "facts" | "quote" | "text", "title", "unit", "items" | "text", "by"}]}
+  infographic.md    the simple source (infographic_text.parse): '# Title', 'stat: 72% | label', 'bar: Italy | 42',
+                    'share: Mobile | 61', 'step: Plan | text', 'fact: ...', 'quote: words | who', '## Heading',
+                    'source: ...'; Markdown written as the content of infographic.json is kept as infographic.md; a
+                    valid infographic.json wins
+  render            {"index.html": the page, drawn here and escaped, with no script: a header on the accent colour,
+                    big numbers, bar charts and a 100% bar scaled from the values, a numbered timeline, facts, a
+                    quotation, text, the source; the blocks rise in one after the other (none with reduced motion), so
+                    the page exports as a short video too}
+  EXPORTS           html, png (the whole page, page_media.py), pdf (pdf.py), mp4 (its entrance as a video), json,
+                    md (infographic.md)
+"""
+
+from __future__ import annotations
+
+import json
+from html import escape
+
+from engine.assistant.artifacts.kinds import lenient
+from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
+                                                   size_problems, slug, text_export, text_of)
+from engine.assistant.artifacts.kinds.infographic_text import normalize, parse, to_text
+from engine.assistant.artifacts.kinds.theme import page
+
+ENTRY = "infographic.json"
+SIMPLE = "infographic.md"
+SERIES = {"blue": "var(--s1)", "orange": "var(--s2)", "green": "var(--s3)", "amber": "var(--s4)",
+          "pink": "var(--s5)", "teal": "var(--s6)", "violet": "var(--s7)", "red": "var(--s8)"}
+
+
+def read(source: Source) -> tuple[dict, str, list[str]]:
+    """(the data, "md" when it was read from the simple source else "json", problems that stop it)."""
+    text = text_of(source, ENTRY)
+    if ENTRY in source and text.strip() and lenient.looks_like_json(text):
+        value, problems = lenient.loads(text, ENTRY)
+        return normalize(value), "json", problems
+    path = ENTRY if ENTRY in source and text.strip() else SIMPLE
+    if path not in source:
+        return normalize({}), "json", [f"an infographic needs {ENTRY} or {SIMPLE} (lines like 'stat: 72% | label', "
+                                       "'bar: Italy | 42', 'step: Plan | text')"]
+    data = parse(lenient.strip_fences(text_of(source, path)))
+    return data, "md", []
+
+
+def load(source: Source) -> dict:
+    return read(source)[0]
+
+
+def _number(value: float, unit: str) -> str:
+    shown = f"{value:,.2f}".rstrip("0").rstrip(".") if value % 1 else f"{value:,.0f}"
+    return escape(shown + (unit if unit in ("%", "‰") else f" {unit}" if unit else ""))
+
+
+def _stats(block: dict) -> str:
+    cells = "".join(f'<div class="ig-stat"><strong>{escape(item["value"])}</strong>'
+                    f'<span>{escape(item["label"])}</span>'
+                    + (f'<small>{escape(item["note"])}</small>' if item["note"] else "") + "</div>"
+                    for item in block["items"])
+    return f'<div class="ig-stats">{cells}</div>'
+
+
+def _bars(block: dict) -> str:
+    top = max((item["value"] for item in block["items"]), default=0) or 1
+    rows = "".join(f'<div class="ig-row"><span class="ig-label">{escape(item["label"])}</span>'
+                   f'<span class="ig-track"><span class="ig-fill" style="--w:{100 * item["value"] / top:.2f}%;'
+                   f'--d:{index * 70}ms"></span></span><span class="ig-value">{_number(item["value"], block["unit"])}'
+                   f'</span></div>' for index, item in enumerate(block["items"]))
+    return f'<div class="ig-bars" role="list">{rows}</div>'
+
+
+def _share(block: dict) -> str:
+    total = sum(item["value"] for item in block["items"]) or 1
+    colours = list(SERIES.values())
+    parts = "".join(f'<span style="--w:{100 * item["value"] / total:.2f}%;--c:{colours[index % len(colours)]}" '
+                    f'title="{escape(item["label"])}"></span>' for index, item in enumerate(block["items"]))
+    legend = "".join(f'<li><i style="--c:{colours[index % len(colours)]}"></i>{escape(item["label"])} '
+                     f'<b>{round(100 * item["value"] / total)}%</b></li>' for index, item in enumerate(block["items"]))
+    return f'<div class="ig-share" aria-hidden="true">{parts}</div><ul class="ig-legend">{legend}</ul>'
+
+
+def _steps(block: dict) -> str:
+    wide = " ig-steps-row" if len(block["items"]) <= 5 else ""
+    items = "".join(f'<li><span class="ig-n" aria-hidden="true">{number}</span><div><b>{escape(item["title"])}</b>'
+                    + (f'<p>{escape(item["text"])}</p>' if item["text"] else "") + "</div></li>"
+                    for number, item in enumerate(block["items"], 1))
+    return f'<ol class="ig-steps{wide}">{items}</ol>'
+
+
+def _facts(block: dict) -> str:
+    return '<ul class="ig-facts">' + "".join(f'<li>{escape(item["text"])}</li>' for item in block["items"]) + "</ul>"
+
+
+def _block(block: dict, index: int) -> str:
+    kind = block["type"]
+    title = f'<h2>{escape(block["title"])}</h2>' if block["title"] else ""
+    if kind == "quote":
+        by = f'<figcaption>— {escape(block["by"])}</figcaption>' if block["by"] else ""
+        inner = f'<figure class="ig-quote"><blockquote>{escape(block["text"])}</blockquote>{by}</figure>'
+    elif kind == "text":
+        inner = f'<p class="ig-text">{escape(block["text"])}</p>'
+    else:
+        inner = {"stats": _stats, "bars": _bars, "share": _share, "steps": _steps, "facts": _facts}[kind](block)
+    return f'<section class="ig-block ig-{kind}-block" style="--i:{index}">{title}{inner}</section>'
+
+
+def render_page(source: Source, title: str = "") -> str:
+    data = load(source)
+    name = data["title"] or title.strip() or "Infographic"
+    colour = SERIES.get(data["accent"], data["accent"] if data["accent"].startswith("#") else "var(--s1)")
+    subtitle = f'<p class="ig-sub">{escape(data["subtitle"])}</p>' if data["subtitle"] else ""
+    blocks = "".join(_block(block, index + 1) for index, block in enumerate(data["blocks"]))
+    footer = f'<footer class="ig-foot"><p>{escape(data["source"])}</p></footer>' if data["source"] else ""
+    body = (f'<article class="ig" style="--ig-accent:{escape(colour)}"><header class="ig-hero">'
+            f'<h1>{escape(name)}</h1>{subtitle}</header><div class="ig-body">{blocks}</div>{footer}</article>')
+    return page(name, body, asset("infographic.css"))
+
+
+# ----- the kind ----------------------------------------------------------------------------------------------------
+
+def render(source: Source, title: str = "") -> Files:
+    _, form, _ = read(source)
+    files: dict = kept_sources(source)
+    given = text_of(source, ENTRY)
+    if form == "md" and given.strip():                    # the simple source given as infographic.json: kept as .md
+        files[SIMPLE] = given.encode("utf-8")
+        files[ENTRY] = None
+    elif form == "md" and ENTRY in source:
+        files[ENTRY] = None
+    elif form == "json" and SIMPLE in source:             # a valid infographic.json wins
+        files[SIMPLE] = None
+    files["index.html"] = render_page(source, title).encode("utf-8")
+    return files
+
+
+def validate(source: Source) -> list[str]:
+    return size_problems(source) + read(source)[2]
+
+
+def blank(title: str = "", language: str = "") -> dict[str, str]:
+    return {ENTRY: json.dumps({"title": title, "blocks": []}, ensure_ascii=False)}
+
+
+def _png(source: Source, title: str) -> ExportResult:
+    from engine.assistant.artifacts.kinds.page_media import page_png
+    return page_png({"index.html": render_page(source, title).encode("utf-8")}, f"{slug(title or 'infographic')}.png")
+
+
+def _pdf(source: Source, title: str) -> ExportResult:
+    from engine.assistant.artifacts.kinds.pdf import html_to_pdf
+    return html_to_pdf(render_page(source, title), f"{slug(title or 'infographic')}.pdf")
+
+
+def _mp4(source: Source, title: str) -> ExportResult:
+    from engine.assistant.artifacts.kinds.page_media import page_mp4
+    return page_mp4({"index.html": render_page(source, title).encode("utf-8")}, f"{slug(title or 'infographic')}.mp4")
+
+
+EXPORTS = {
+    "html": text_export("html", "text/html; charset=utf-8",
+                        lambda source, title: render_page(source, title).encode("utf-8")),
+    "png": Export("png", "image/png", _png),
+    "pdf": Export("pdf", "application/pdf", _pdf),
+    "mp4": Export("mp4", "video/mp4", _mp4),
+    "json": text_export("json", "application/json",
+                        lambda source, title: json.dumps(load(source), ensure_ascii=False, indent=1).encode("utf-8")),
+    "md": text_export("md", "text/markdown; charset=utf-8",
+                      lambda source, title: to_text(load(source)).encode("utf-8")),
+}
+
+KIND = Kind("infographic", ENTRY, render, validate, EXPORTS,
+            "a single-page visual from numbers and short texts: big numbers, bars, shares, steps, facts, a quote "
+            "(infographic.json or infographic.md)", blank=blank)

@@ -39,6 +39,8 @@ export const NEW_KINDS = [
   ["mermaid", mark("Diagram"), LUCIDE.workflow],
   ["code", mark("Code"), LUCIDE.fileCode],
   ["tracker", mark("List"), LUCIDE.listTodo],
+  ["quiz", mark("Quiz"), LUCIDE.graduationCap],
+  ["infographic", mark("Infographic"), LUCIDE.chartColumn],
 ];
 
 export const IMPORT_ACCEPT = ".md,.markdown,.txt,.csv,.tsv,.html,.htm,.svg,.mmd,.json,.js,.ts,.py,.css,.docx,.xlsx,.xls,.pptx,.odt,.ods,.odp,.pdf";

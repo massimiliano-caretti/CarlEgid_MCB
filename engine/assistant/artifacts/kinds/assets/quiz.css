@@ -1,0 +1,81 @@
+/* The quiz kind's page (kinds/quiz.py, assets/quiz.js): one step at a time on a calm card, light and dark from the
+   theme tokens. Without the script every step is listed with its answer folded. */
+.qz { max-width: 760px; margin: 0 auto; padding: 28px 20px 40px; }
+.qz-head h1 { margin: .2em 0 .3em; letter-spacing: -.01em; }
+.qz-lead { color: var(--ink-2); margin: 0 0 1em; font-size: 1.05em; }
+.qz-meter { display: none; align-items: center; gap: 12px; margin: 8px 0 22px; }
+.qz-js .qz-meter { display: flex; }
+.qz-bar { flex: 1; height: 8px; border-radius: 99px; background: var(--grid); overflow: hidden; }
+.qz-bar span { display: block; height: 100%; width: 0; border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--s7)); transition: width .35s cubic-bezier(.2, .7, .2, 1); }
+.qz-count { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .9em; min-width: 4.5em; text-align: right; }
+.qz-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+.qz-step { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 26px 26px 22px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 12px 32px -18px rgb(0 0 0 / .25); }
+.qz-enter { animation: qz-in .28s cubic-bezier(.2, .7, .2, 1); }
+@keyframes qz-in { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: none; } }
+.qz-kicker { margin: 0 0 .4em; color: var(--muted); font-size: .78em; font-weight: 600; letter-spacing: .08em;
+  text-transform: uppercase; }
+.qz-step h2 { margin: 0 0 .5em; font-size: 1.35em; }
+.qz-how { margin: 0 0 14px; color: var(--ink-2); font-size: .92em; }
+.qz-choices { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.qz-choice { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 14px;
+  border-radius: 12px; border: 1.5px solid var(--border); background: var(--bg);
+  transition: border-color .15s, background .15s, transform .08s; }
+.qz-choice:hover:not(:disabled) { border-color: var(--accent); }
+.qz-choice:active:not(:disabled) { transform: scale(.995); }
+.qz-choice:focus-visible, .qz-face:focus-visible, .qz button:focus-visible { outline: 3px solid var(--accent);
+  outline-offset: 2px; }
+.qz-choice[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
+.qz-choice:disabled { cursor: default; opacity: .75; }
+.qz-choice.qz-right { opacity: 1; border-color: var(--s3); background: color-mix(in srgb, var(--s3) 14%, var(--bg)); }
+.qz-choice.qz-wrong { opacity: 1; border-color: var(--s8); background: color-mix(in srgb, var(--s8) 12%, var(--bg)); }
+.qz kbd { display: inline-grid; place-items: center; min-width: 1.7em; height: 1.7em; padding: 0 .35em;
+  border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-2);
+  font-size: .78em; font-weight: 600; }
+.qz-result { min-height: 1.6em; margin: 14px 0 0; font-weight: 600; }
+.qz-good { color: var(--s3); } .qz-bad { color: var(--s8); }
+.qz-explain { margin-top: 8px; padding: 12px 14px; border-radius: 12px; background: var(--code-bg); }
+.qz-explain p { margin: 0 0 .4em; } .qz-explain p:last-child { margin: 0; }
+.qz-why { color: var(--ink-2); }
+.qz-fallback { margin-top: 12px; color: var(--ink-2); }
+.qz-js .qz-fallback { display: none; }
+.qz-face { position: relative; display: grid; min-height: 220px; cursor: pointer; perspective: 1200px; border-radius: 14px; }
+.qz-front, .qz-back { grid-area: 1 / 1; display: grid; place-items: center; text-align: center; margin: 0;
+  padding: 22px; border-radius: 14px; border: 1.5px solid var(--border); background: var(--bg);
+  backface-visibility: hidden; transition: transform .45s cubic-bezier(.2, .7, .2, 1); }
+.qz-front { font-size: 1.45em; }
+.qz-back { transform: rotateY(180deg); font-size: 1.1em; background: color-mix(in srgb, var(--s7) 8%, var(--bg)); }
+.qz-flipped .qz-front { transform: rotateY(-180deg); }
+.qz-flipped .qz-back { transform: rotateY(0); }
+.qz:not(.qz-js) .qz-back { display: none; }
+.qz-grade[hidden] { display: none; }
+.qz-grade { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+.qz-grade p { margin: 0 auto 0 0; color: var(--ink-2); }
+.qz-known { border-color: var(--s3); } .qz-again { border-color: var(--s2); }
+.qz-card.qz-ok .qz-back { border-color: var(--s3); } .qz-card.qz-no .qz-back { border-color: var(--s2); }
+.qz-nav { display: flex; align-items: center; gap: 12px; margin: 18px 0 0; }
+.qz-nav[hidden] { display: none; }
+.qz-saved { flex: 1; text-align: center; color: var(--muted); font-size: .85em; }
+.qz-go { background: var(--accent); color: #fff; border-color: var(--accent); padding: .55em 1.3em; font-weight: 600;
+  border-radius: 10px; }
+.qz-go:disabled { opacity: .45; cursor: default; }
+.qz-prev:disabled { visibility: hidden; }
+.qz-done { text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+  padding: 30px 24px; }
+.qz-done:focus { outline: none; }
+.qz-score { font-size: 2em; font-weight: 700; margin: 0 0 .4em; font-variant-numeric: tabular-nums; }
+.qz-ring { --qz-share: 0%; width: 132px; height: 132px; margin: 0 auto 18px; border-radius: 50%; display: grid;
+  place-items: center; background: conic-gradient(var(--s3) var(--qz-share), var(--grid) 0); }
+.qz-ring span { width: 100px; height: 100px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); font-weight: 700; font-size: 1.3em; }
+.qz-review { list-style: none; padding: 0; margin: 0 auto 16px; max-width: 520px; display: grid; gap: 6px; text-align: left; }
+.qz-jump { width: 100%; text-align: left; border-color: color-mix(in srgb, var(--s8) 45%, var(--border)); }
+.qz-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.qz-restart { background: var(--accent); color: #fff; border-color: var(--accent); }
+.qz-keys { display: none; margin: 22px 0 0; color: var(--muted); font-size: .82em; text-align: center; }
+.qz-js .qz-keys { display: block; }
+.qz-empty { color: var(--muted); }
+@media (max-width: 600px) { .qz { padding: 16px 12px 28px; } .qz-step { padding: 18px 16px; } .qz-keys { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .qz-enter { animation: none; } .qz-bar span, .qz-front, .qz-back { transition: none; } }
+@media print { .qz-js .qz-step { display: block !important; } .qz-js .qz-fallback { display: block; } .qz-nav, .qz-meter, .qz-keys { display: none !important; } }

@@ -68,7 +68,7 @@ def test_a_page_is_served_as_given_and_exports_its_html(service):
     assert _page(service, record)[0] == "<p>as given</p>"
     answer = service.export(record["id"], USER, "html")
     assert answer["ok"] and base64.b64decode(answer["base64"]) == b"<p>as given</p>"
-    assert answer["formats"] == ["html"]
+    assert answer["formats"] == ["html", "mp4"]                 # its animation as a video too (page_media.py)
 
 
 def test_a_restore_copies_the_version_without_rendering(service):

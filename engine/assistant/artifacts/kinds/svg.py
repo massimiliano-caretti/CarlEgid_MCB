@@ -8,7 +8,8 @@ address or a handler, drops attributes of other namespaces and xml:base, and kee
   sanitize(text)   (safe SVG text, things removed); ValueError when the text is not an SVG
   render           {"index.html": the page with the sanitised SVG inline, "image.svg" kept as given}
   EXPORTS          svg (the sanitised SVG), html (the page), png (engine/formats/graphics/svg.render_png: the headless
-                   browser when installed, else CarlEgid's built-in rasterizer of the basic shapes)
+                   browser when installed, else CarlEgid's built-in rasterizer of the basic shapes), mp4 (its
+                   animation recorded by page_media.py)
 """
 
 from __future__ import annotations
@@ -171,11 +172,18 @@ def _png(source: Source, title: str) -> ExportResult:
     return rasterize(sanitize(source.get(ENTRY) or "")[0], f"{slug(title or 'image')}.png")
 
 
+def _mp4(source: Source, title: str) -> ExportResult:
+    """The image's animation (SMIL or CSS) as a video (page_media.py)."""
+    from engine.assistant.artifacts.kinds.page_media import page_mp4
+    return page_mp4({"index.html": render_page(source, title).encode("utf-8")}, f"{slug(title or 'image')}.mp4")
+
+
 EXPORTS = {
     "svg": text_export("svg", "image/svg+xml", lambda source, title: sanitize(source.get(ENTRY) or "")[0].encode()),
     "html": text_export("html", "text/html; charset=utf-8",
                         lambda source, title: render_page(source, title).encode("utf-8")),
     "png": Export("png", "image/png", _png),
+    "mp4": Export("mp4", "video/mp4", _mp4),
 }
 
 KIND = Kind("svg", ENTRY, render, validate, EXPORTS, "An SVG image (image.svg), sanitised and shown centred")

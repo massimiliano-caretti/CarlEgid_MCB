@@ -53,6 +53,8 @@ export const KINDS = {
   whiteboard: { label: mark("Whiteboard"), icon: LUCIDE.shapes },
   voice: { label: mark("Voice"), icon: LUCIDE.audioLines },
   tracker: { label: mark("List"), icon: LUCIDE.listTodo },
+  quiz: { label: mark("Quiz"), icon: LUCIDE.graduationCap },
+  infographic: { label: mark("Infographic"), icon: LUCIDE.chartColumn },
 };
 
 /** The kind of a record ("page" when missing or unknown). */

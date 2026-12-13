@@ -1,0 +1,231 @@
+"""
+Pictures and videos of a rendered artifact page, for the png and mp4 exports (the infographic's picture, the
+"Animation" video of a page or an SVG), taken by the headless Chrome / Chromium already on this computer (never
+installed here; the browser pdf.py and slides_png.py use) through Playwright.
+
+  missing_browser()                        None, or why no picture can be made
+  page_png(files, filename, width)         ExportResult: the whole page as one PNG
+  page_mp4(files, filename, seconds, fps)  ExportResult: the page's animation as an H.264 MP4 (ffmpeg encodes it)
+
+`files` {path: bytes} are written to a private temporary folder and the browser opens its index.html: no network
+(every request outside that folder is refused, the context is offline), a throw-away profile, a time limit.
+
+The video is made frame by frame on a virtual clock, so it is smooth whatever the computer's speed: the page's timers,
+requestAnimationFrame and Date run on Playwright's clock, its CSS animations and transitions (document.getAnimations)
+and SVG animations (pauseAnimations / setCurrentTime) are set to each frame's time. The length is the longest finite
+animation (one cycle of an endless one), DEFAULT_SECONDS when only scripts move, at most MAX_SECONDS. A page where
+nothing moves gives a clear message (the png export suits it) instead of a still video. The AI-generated mark is
+written by the export route (engine/storage/ai_mark.py), like every exported media file.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import subprocess
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from engine.assistant.artifacts.kinds.base import ExportResult
+
+WIDTH, HEIGHT = 1280, 720
+FPS = 24
+DEFAULT_SECONDS = 4.0
+MAX_SECONDS = 12.0
+MAX_PNG_HEIGHT = 12_000
+TIMEOUT_S = 150
+MAX_FILES_BYTES = 64 * 1024 * 1024
+NO_BROWSER = ("Pictures and videos of a page need Chrome or Chromium, which is not installed here (CarlEgid never "
+              "installs it by itself); the HTML export works without it.")
+NO_PLAYWRIGHT = "Pictures and videos of a page need the Python package playwright, which is not installed."
+NO_FFMPEG = ("The video export needs ffmpeg, which is not installed here (CarlEgid never installs it by itself): "
+             "install ffmpeg from your system's packages, then export again.")
+STILL = ("Nothing moves on this page in its first {seconds:g} seconds, so there is no animation to record: the PNG "
+         "export gives its picture.")
+
+# the longest animation, in ms: CSS / Web Animations (one cycle of an endless one) and SVG <animate...> elements
+_LENGTH = """() => {
+  let end = 0;
+  for (const animation of document.getAnimations()) {
+    const timing = animation.effect && animation.effect.getComputedTiming();
+    if (!timing) continue;
+    const once = (Number(timing.delay) || 0) + (Number(timing.duration) || 0);
+    end = Math.max(end, Number.isFinite(timing.endTime) ? timing.endTime : once);
+  }
+  for (const element of document.querySelectorAll("animate, animateTransform, animateMotion, set")) {
+    try { end = Math.max(end, 1000 * element.getSimpleDuration()); } catch (error) { /* indefinite */ }
+  }
+  return end;
+}"""
+# every animation set to the frame's time (ms)
+_SEEK = """(at) => {
+  for (const animation of document.getAnimations()) {
+    try { animation.pause(); animation.currentTime = at; } catch (error) { /* a finished one */ }
+  }
+  for (const svg of document.querySelectorAll("svg")) {
+    if (svg.ownerSVGElement) continue;
+    try { svg.pauseAnimations(); svg.setCurrentTime(at / 1000); } catch (error) { /* not animatable */ }
+  }
+}"""
+
+
+def _browser() -> str | None:
+    from engine.tools.web.headless_browser import find_browser     # lazy: the web tools are a heavy import
+    return find_browser()
+
+
+def _ffmpeg() -> str | None:
+    from engine.core.platform.program_paths import which
+    return which("ffmpeg")
+
+
+def missing_browser() -> str | None:
+    return None if _browser() else NO_BROWSER
+
+
+def _written(files: dict[str, bytes], folder: Path) -> Path:
+    total = 0
+    for path, data in files.items():
+        total += len(data)
+        target = (folder / path).resolve()
+        if total > MAX_FILES_BYTES or not target.is_relative_to(folder.resolve()):
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    return folder / "index.html"
+
+
+async def _open(playwright, browser_path: str, page_file: Path, width: int, height: int):
+    browser = await playwright.chromium.launch(headless=True, executable_path=browser_path,
+                                               args=["--no-first-run", "--disable-extensions", "--disable-gpu",
+                                                     "--proxy-server=127.0.0.1:9"])
+    context = await browser.new_context(offline=True, service_workers="block", accept_downloads=False,
+                                        viewport={"width": width, "height": height}, device_scale_factor=1)
+    folder = page_file.parent.resolve().as_uri() + "/"
+
+    async def gate(route):                       # the page's own files only
+        if route.request.url.startswith(folder):
+            await route.continue_()
+        else:
+            await route.abort("blockedbyclient")
+
+    await context.route("**/*", gate)
+    return browser, context
+
+
+def _in_thread(factory, timeout: float):
+    """The coroutine run in its own thread and event loop: an export may be called from inside a running loop."""
+    with ThreadPoolExecutor(1) as pool:
+        return pool.submit(lambda: asyncio.run(asyncio.wait_for(factory(), timeout))).result(timeout=timeout + 10)
+
+
+def _playwright():
+    try:
+        from playwright.async_api import async_playwright
+    except ImportError:
+        return None
+    return async_playwright
+
+
+def page_png(files: dict[str, bytes], filename: str, width: int = WIDTH) -> ExportResult:
+    browser_path, start = _browser(), _playwright()
+    if not browser_path:
+        return ExportResult(False, message=NO_BROWSER)
+    if start is None:
+        return ExportResult(False, message=NO_PLAYWRIGHT)
+
+    async def shoot(page_file: Path) -> bytes:
+        async with start() as playwright:
+            browser, context = await _open(playwright, browser_path, page_file, width, HEIGHT)
+            try:
+                page = await context.new_page()
+                await page.goto(page_file.as_uri(), wait_until="load")
+                await page.evaluate(_SEEK, 10_000_000)             # every animation at its end state
+                height = min(MAX_PNG_HEIGHT, int(await page.evaluate("document.documentElement.scrollHeight")))
+                await page.set_viewport_size({"width": width, "height": max(200, height)})
+                return await page.screenshot(full_page=True, type="png")
+            finally:
+                await browser.close()
+
+    with tempfile.TemporaryDirectory(prefix="carlegid-artifact-png-") as name:
+        page_file = _written(files, Path(name) / "page")
+        try:
+            data = _in_thread(lambda: shoot(page_file), TIMEOUT_S)
+        except Exception as error:                                 # a browser that would not start or crashed
+            return ExportResult(False, message=f"PNG export failed: {str(error).splitlines()[0][:200]}")
+    return ExportResult(True, filename, "image/png", data)
+
+
+async def _frames(start, browser_path: str, page_file: Path, folder: Path, seconds: float | None, fps: int,
+                  width: int, height: int) -> tuple[int, float, bool]:
+    """(frames written, seconds, whether anything moved)."""
+    async with start() as playwright:
+        browser, context = await _open(playwright, browser_path, page_file, width, height)
+        try:
+            await context.clock.install(time=0)
+            page = await context.new_page()
+            await page.goto(page_file.as_uri(), wait_until="load")
+            if seconds is None:
+                found = float(await page.evaluate(_LENGTH)) / 1000
+                seconds = found if found > 0.2 else DEFAULT_SECONDS
+            seconds = max(0.5, min(MAX_SECONDS, seconds))
+            count = max(2, round(seconds * fps))
+            step = 1000 / fps
+            seen: set[str] = set()
+            for number in range(count):
+                if number:
+                    await page.clock.run_for(round(step))
+                await page.evaluate(_SEEK, number * step)
+                data = await page.screenshot(type="png")
+                seen.add(hashlib.sha1(data).hexdigest())
+                (folder / f"frame-{number:05d}.png").write_bytes(data)
+            return count, seconds, len(seen) > 1
+        finally:
+            await browser.close()
+
+
+def _encode(ffmpeg: str, folder: Path, fps: int, target: Path, runner=subprocess.run) -> str | None:
+    """None when the MP4 was written, else ffmpeg's last line (H.264 first, MPEG-4 Part 2 when x264 is missing)."""
+    base = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-framerate", str(fps), "-i",
+            str(folder / "frame-%05d.png"), "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-pix_fmt", "yuv420p",
+            "-movflags", "+faststart", "-an"]
+    last = ""
+    for codec in (["-c:v", "libx264", "-preset", "veryfast", "-crf", "20"], ["-c:v", "mpeg4", "-q:v", "3"]):
+        try:
+            done = runner(base + codec + [str(target)], capture_output=True, timeout=TIMEOUT_S, check=False)
+        except (OSError, subprocess.SubprocessError) as error:
+            return str(error)
+        if done.returncode == 0 and target.is_file() and target.stat().st_size:
+            return None
+        last = (done.stderr or b"").decode("utf-8", "replace").strip().splitlines()[-1:] or ["ffmpeg failed"]
+        last = last[0][:200]
+    return last
+
+
+def page_mp4(files: dict[str, bytes], filename: str, seconds: float | None = None, fps: int = FPS,
+             width: int = WIDTH, height: int = HEIGHT, runner=subprocess.run) -> ExportResult:
+    browser_path, start, ffmpeg = _browser(), _playwright(), _ffmpeg()
+    if not browser_path:
+        return ExportResult(False, message=NO_BROWSER)
+    if start is None:
+        return ExportResult(False, message=NO_PLAYWRIGHT)
+    if not ffmpeg:
+        return ExportResult(False, message=NO_FFMPEG)
+    with tempfile.TemporaryDirectory(prefix="carlegid-artifact-mp4-") as name:
+        root = Path(name)
+        page_file = _written(files, root / "page")
+        frames = root / "frames"
+        frames.mkdir()
+        try:
+            _, length, moved = _in_thread(
+                lambda: _frames(start, browser_path, page_file, frames, seconds, fps, width, height), TIMEOUT_S)
+        except Exception as error:                                 # a browser that would not start or crashed
+            return ExportResult(False, message=f"Video export failed: {str(error).splitlines()[0][:200]}")
+        if not moved:
+            return ExportResult(False, message=STILL.format(seconds=round(length, 1)))
+        target = root / "animation.mp4"
+        problem = _encode(ffmpeg, frames, fps, target, runner)
+        if problem is not None:
+            return ExportResult(False, message=f"Video export failed (ffmpeg): {problem}")
+        return ExportResult(True, filename, "video/mp4", target.read_bytes())

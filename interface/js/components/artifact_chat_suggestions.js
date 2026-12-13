@@ -22,6 +22,8 @@ export const SUGGESTIONS = {
   code: [mark("Explain the code"), mark("Add comments"), mark("Find the bugs")],
   design: [mark("Change the palette"), mark("Add a title…"), mark("Make it more minimal")],
   tracker: [mark("Add an item…"), mark("Mark the first item as done"), mark("Group the items by topic")],
+  quiz: [mark("Add a question about…"), mark("Make it harder"), mark("Turn it into flashcards")],
+  infographic: [mark("Add a number…"), mark("Change the accent colour"), mark("Add a timeline of…")],
 };
 
 /** The chips of a kind (the page's when the kind has none of its own), translated. @param {string} kind */

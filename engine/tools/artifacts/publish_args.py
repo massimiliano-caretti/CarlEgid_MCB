@@ -32,7 +32,8 @@ KIND_SYNONYMS = {
     "flowchart": "mermaid", "image": "svg", "immagine": "svg", "logo": "svg", "codice": "code", "snippet": "code",
     "pagina": "page", "html": "page", "web": "page", "jsx": "react", "app": "react", "component": "react",
     "componente": "react", "lista": "tracker", "list": "tracker", "elenco": "tracker", "checklist": "tracker",
-    "todo": "tracker", "to-do": "tracker", "to do": "tracker",
+    "todo": "tracker", "to-do": "tracker", "to do": "tracker", "flashcards": "quiz", "flashcard": "quiz",
+    "flash cards": "quiz", "questionario": "quiz", "infografica": "infographic", "infographics": "infographic",
 }
 MAX_EDITS = 50
 

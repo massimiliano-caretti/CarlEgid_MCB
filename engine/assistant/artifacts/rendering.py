@@ -6,8 +6,9 @@ The bridge between the artifact store and the kinds (engine/assistant/artifacts/
   export(kind, fmt, manifest, read, title, assets)   a version exported by its kind (pdf, pptx, md, ...)
   source_entry(kind, manifest)                             the source file a version is written in (diffs, reads)
 
-A "page" has no kind entry: its files are served as given. Every other kind keeps the sources the assistant (or the
-page) gave and renders index.html from them at each publish; a restore copies a version and does not render again.
+A "page" has no kind entry: its files are served as given (exported as html, or as mp4: its animation recorded by
+kinds/page_media.py). Every other kind keeps the sources the assistant (or the page) gave and renders index.html from
+them at each publish; a restore copies a version and does not render again.
 """
 
 from __future__ import annotations
@@ -16,12 +17,14 @@ from collections.abc import Callable
 
 from engine.assistant.artifacts import kinds
 from engine.assistant.artifacts.kinds import design_tokens
-from engine.assistant.artifacts.kinds.base import ExportResult
+from engine.assistant.artifacts.kinds.base import ExportResult, slug
+from engine.assistant.artifacts.kinds.page_media import page_mp4
 from engine.assistant.artifacts.kinds.vendored import is_vendored
 
 Read = Callable[[str, dict], bytes]          # (path, manifest entry) -> the file's bytes
 Systems = Callable[[str], "dict | None"]     # a design system's id -> {"title", "tokens"} when the owner may use it
 ENTRY_HTML = "index.html"
+PAGE_MEDIA = {"mp4": lambda files, title: page_mp4(files, f"{slug(title or 'animation')}.mp4")}
 
 
 def _sources(manifest: dict, read: Read, given: dict[str, bytes] | None = None) -> dict[str, bytes]:
@@ -79,6 +82,8 @@ def export(kind: str, fmt: str, manifest: dict, read: Read, title: str = "",
         if fmt == "html" and ENTRY_HTML in manifest:
             return ExportResult(True, filename="index.html", media_type="text/html",
                                 content=read(ENTRY_HTML, manifest[ENTRY_HTML]))
+        if fmt in PAGE_MEDIA and ENTRY_HTML in manifest:            # a page's picture or animation (page_media.py)
+            return PAGE_MEDIA[fmt]({path: read(path, entry) for path, entry in manifest.items()}, title)
         return ExportResult(False, message="a page downloads as its own files (html)")
     source = _sources(manifest, read)
     source.update(assets or {})
@@ -87,7 +92,7 @@ def export(kind: str, fmt: str, manifest: dict, read: Read, title: str = "",
 
 def formats(kind: str) -> list[str]:
     found = kinds.kind(kind)
-    return sorted(found.exports) if found is not None else ["html"]
+    return sorted(found.exports) if found is not None else ["html", *PAGE_MEDIA]
 
 
 def source_entry(kind: str, manifest: dict) -> str | None:

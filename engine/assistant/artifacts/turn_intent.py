@@ -29,6 +29,7 @@ MAX_NOTE_CHARS = 760                      # 600 before the pictures line (a deck
 
 # (kind, words): lower-cased text; the order is the priority (a "diagramma di flusso" is mermaid before a chart)
 KIND_WORDS: tuple[tuple[str, re.Pattern], ...] = tuple((kind, re.compile(words)) for kind, words in (
+    ("infographic", r"infografic|infographi|infograf[ií]a|инфограф|信息图|インフォグラフィック"),
     ("document", r"letter[ae] di presentazione|cover letter|lettre de (motivation|présentation)|carta de presentaci|"
                  r"carta de apresentaç|anschreiben|bewerbungsschreiben|сопроводительн\w* письм|求职信|カバーレター"),
     ("react", r"\breact\b|\bjsx\b|\btsx\b|componente|\bcomponent\b|composant|komponente|компонент|组件|コンポーネント|"
@@ -40,6 +41,9 @@ KIND_WORDS: tuple[tuple[str, re.Pattern], ...] = tuple((kind, re.compile(words))
             r"插图|标志|ロゴ|イラスト"),
     ("slides", r"presentazion|\bslides?\b|diapositiv|presentation|présentation|presentaci|apresentaç|präsentation|"
                r"\bfolien\b|презентац|слайд|演示|幻灯片|スライド|プレゼン"),
+    ("quiz", r"\bquiz|flash ?cards?|\bflashkarten|cartes? m[ée]moire|tarjetas de estudio|schede di studio|"
+             r"questionari[oe]? a risposta|domande a risposta multipla|multiple.choice|викторин|тест с вариант|"
+             r"测验|闪卡|クイズ|単語カード"),
     ("whiteboard", r"lavagna|whiteboard|tableau blanc|pizarra|quadro branco|lousa|\btafel\b|доск[аеуи]|白板|"
                    r"ホワイトボード"),
     ("dashboard", r"cruscott|dashboard|grafic[oi]|\bcharts?\b|tableau de bord|graphique|panel de control|gráfic|"
@@ -103,6 +107,11 @@ FORMATS = {
     "tracker": "content = Markdown: '## Group' headings, then one item per line: '1. text', '- [ ] text', '- [x] text' "
                "(done); marks ⬜ to do, ⚠️ to verify, ❓ waiting, 🚫 on hold; 'ID — text' gives an item an id.",
     "page": "content = one HTML page with inline CSS and JS, nothing external.",
+    "quiz": "content = Markdown: '# Title', then per question '## <question>' and its choices '- [ ] <wrong>' / "
+            "'- [x] <right>', '> <why>'; a flashcard: '## <front>' with the back as text under it.",
+    "infographic": "content = '# Title', a subtitle line, then lines 'stat: <value> | <label>', 'bar: <label> | "
+                   "<number>', 'share: <label> | <number>', 'step: <title> | <text>', 'fact: <text>', "
+                   "'quote: <words> | <who>', '## <heading>', 'source: <where>'.",
 }
 
 
