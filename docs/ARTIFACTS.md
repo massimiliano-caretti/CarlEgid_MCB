@@ -198,8 +198,16 @@ race with another save is merged again, at most three times.
   POST   /api/artifacts/{id}/copy             {title?, key?}: Save a copy
   POST   /api/artifact-todo                   {language?}: the owner's "What is left" list (owner only, §5 tracker;
                                               routes/files/artifact_todo.py) -> {artifact, changed, created, items}
+  GET    /api/artifacts/{id}/live             Server-Sent Events: "hello" {version}, then "version" {version, author}
+                                              at every new version and "gone" when it is deleted or no longer shared
+                                              (routes/files/artifact_live.py; 404 with interface.artifact_live_push off)
+  GET    /api/artifacts/{id}/versions/{n}/page?against=m   the version's page as served and whether a viewer showing
+                                              version m may change it in place (live_pages.py)
+  GET    /api/artifacts/{id}/versions/{n}/visual-diff?against=m   the two pages with the changed blocks marked
+                                              (visual_diff.py)
   A member gets GET {id} / files / source / diff / export (role viewer+), PUT / restore / assets (editor), 403 below
-  his role, 404 for anything of the owner's; DELETE /api/artifacts/shared/{id} also leaves a membership.
+  his role, 404 for anything of the owner's; DELETE /api/artifacts/shared/{id} also leaves a membership. The live
+  routes follow the same rule (viewer+).
   Comments, the database and the runtime: §4.
 
 ## 4. Runtime capabilities (what a page can do beyond static HTML)
@@ -626,6 +634,53 @@ shown to the model as CSV with its formulas and written back as content.
   nothing of a tool call until it is whole (measured: 2 chunks, both at the end), so this is the first thing seen. Icons: Lucide (ISC, interface/assets/icons/lucide/LICENSE,
   inlined by js/utils/lucide_icons.js); the palette is our own warm one (css/artifacts.css --art-*), light and
   dark, nothing copied from other products. Without the panel's container the same viewer opens in a dialog.
+
+  Live preview (artifact_live.js, engine/assistant/artifacts/draft_stream.py). With llama-server, an
+  OpenAI-compatible server or the Anthropic API, the content of artifact_publish reaches the interface WHILE the
+  model writes it: the backends pass on the tool call's argument fragments, a small incremental reader picks the
+  "content" string out of the JSON (each character read once, so a long artifact costs no more than a short one) and
+  the stream event "artifact_draft" {text, at, kind?, path?, complete?} carries what is new (a call written as text
+  in the answer works the same way). The panel then builds the artifact up as it is written, instead of the
+  "Writing the artifact…" clock: a page and an SVG picture grow in a sandboxed frame with no script (an unfinished
+  tag at the end is left out, the browser closes the open ones), a document is rendered and sanitized like the
+  answers, a diagram is drawn by the engine only when the text written so far parses (at most once a second, one at
+  a time). A React app or code shows its source growing, highlighted line by line, and appears when it is published.
+  The frame is changed in place with our own morph routine (interface/js/utils/dom_morph.js), never reloaded, so it
+  does not flicker; it follows the end of the text unless the user scrolled up, and never takes the focus. At most
+  four renders a second, fewer when a render is slow (four times its cost, at most one every two seconds). Ollama
+  sends nothing of a tool call until it is whole: there the clock and the fenced-block text stay as before.
+
+  Live versions (artifact_push.js, live_versions.py). An open viewer listens to GET /api/artifacts/{id}/live, so it
+  learns of a new version the moment it is saved: by the assistant, by the user's own edit in another tab, or by a
+  member of a shared artifact. A page, a document or an SVG picture then changes in place: the engine tells whether
+  it may (GET .../page: no scripts in a page, no other file changed, not too large), and the page morphs itself with
+  the same routine (the runtime bridge's "morph" command, runtime/bridge_live.py), keeping its scroll, its focus and
+  what was typed; what changed glows for a moment (not with reduced motion). When the user is typing in a field of
+  the page, a "New version 4 · Update" chip appears instead, and the page waits. A React app, a page with scripts,
+  other changed files or any failed morph reload the frame as before. The editors (document, spreadsheet, …) keep
+  their own "a new version is here" question.
+
+  Compare versions (artifact_visual_diff.js, visual_diff.py). In the Code view's Changes bar, "Compare visually"
+  shows two versions of a page, a document, a picture or a dashboard as pages, with what was added (green), removed
+  (red, dashed) and changed (amber) outlined. Side by side scrolls both together; Overlay shows the new page with the
+  removed parts put back, faded, where they were. Previous / next change (also J / K) brings each one into sight. The
+  engine cuts each page into its visible blocks (paragraphs, headings, list items, rows, pictures, buttons, shapes),
+  aligns them and marks them in the pages' own HTML; the frames run no script and load nothing from outside. Notes
+  say when the styles changed too or when the page runs scripts (the comparison then shows what it holds before they
+  run). The line-by-line source diff stays one click away ("Source changes").
+
+  Select an element (artifact_pick.js, element_target.py). On a page, React app, document, picture, dashboard or
+  design the user may change, the header's "Select an element" button turns on a select mode in the page: hovering
+  outlines an element, a click (or Enter) picks it, the arrows move to its parent, first child and siblings, and
+  Escape leaves; nothing of the page runs meanwhile. A small card then asks "What should change in it?", and the
+  request goes to the artifact's chat with the element: a CSS selector that matches it alone (its id, or a path of
+  :nth-of-type steps), its tag, and an excerpt of its HTML and text. The turn's note tells the model to change that
+  element only, by its selector or by an exact-text edit, and to leave the rest as it is. The page gains nothing: the
+  bridge only answers its own frame, with the nonce, and the interface checks and cuts what it sends.
+
+  Settings (config/settings.yaml, interface:): artifact_live_preview (true) shows the live preview;
+  artifact_live_push (true) keeps open viewers up to date and changes the page in place. Both only change what is
+  shown, so they are on by default; false brings back the clock and the full reload.
 
 ## 8. Off / on
 
