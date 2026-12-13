@@ -31,6 +31,7 @@ from engine.assistant.artifacts.runtime.ask import AskLimiter, choose_model
 from engine.assistant.artifacts.service import MAX_SOURCE_CHARS, artifact_service
 from engine.assistant.artifacts.store import ArtifactConflict, ArtifactError
 from engine.core.i18n import localization_fields, msg
+from engine.core.service_views import ChatModels
 
 logger = logging.getLogger(__name__)
 
@@ -158,7 +159,7 @@ def _refused(answer: dict[str, Any], message: Any) -> dict[str, Any]:
     return {**answer, "message": str(message), **localization_fields(message, "message_")}
 
 
-async def fix(services: Any, viewer: Any, artifact_id: str, error: str, where: str = "", attempt: int = 1,
+async def fix(services: ChatModels, viewer: Any, artifact_id: str, error: str, where: str = "", attempt: int = 1,
               limiter: AskLimiter = LIMITER) -> dict:
     """One attempt (see the module doc); ArtifactError (404 / 403) when the viewer may not change the artifact."""
     most = attempts_of(services.settings)
