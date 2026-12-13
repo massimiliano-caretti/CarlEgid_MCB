@@ -128,7 +128,8 @@ CarlEgid calls these programs or services when they are installed or configured;
 | Graphviz | EPL | diagrams |
 | Blender | GPL | 3D scripts the user runs |
 | LibreOffice / wkhtmltopdf / TeX Live (LuaLaTeX) | MPL-2.0 / LGPL-3.0 / mixed free licenses | PDF export |
-| Chrome / Chromium; Playwright browsers | proprietary / BSD-3-Clause and others | PDF printing, browser tool |
+| Chrome / Chromium; Playwright browsers | proprietary / BSD-3-Clause and others | PDF printing, browser tool, pictures and videos of artifacts |
+| Pyodide 314.0.8 (CPython for WebAssembly, with numpy, pandas, matplotlib, micropip) | MPL-2.0 (Pyodide); PSF-2.0 (CPython); BSD-3-Clause (numpy, pandas); matplotlib license (PSF-based); MPL-2.0 (micropip) | the Run button of code artifacts, in the browser; downloaded once on request by `scripts/install/fetch_pyodide.py` into `data/pyodide/`, never committed |
 | unrar | RARLAB freeware license | RAR archives |
 | DuckDuckGo and other search engines (via ddgs) | their terms of service | web search |
 | Hugging Face Hub | its terms of service; each repository its own license | model and dataset search and downloads, on request |

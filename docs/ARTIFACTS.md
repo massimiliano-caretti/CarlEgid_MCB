@@ -12,8 +12,8 @@ A self-contained page with an id, a title, a one-line description, a short icon 
 its files:
 
   kind       page (HTML) · document (Markdown rendered as a styled page) · slides (a deck) · dashboard (data + charts)
-             · design (a free canvas of shapes) · tracker (a long numbered list to filter) — the kinds of §5; "page" is
-             the default
+             · design (a free canvas of shapes) · tracker (a long numbered list to filter) · quiz (questions and
+             flashcards) · infographic (a one-page visual of numbers) — the kinds of §5; "page" is the default
   files      the entry file (index.html, or index.md for a document) plus supporting files (CSS, JS, JSON data,
              images, fonts) served next to it under relative paths
   versions   every publish is a new immutable version (number, time, author: "assistant" | "user" | "page", a short
@@ -412,7 +412,8 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              export .mmd, .html, .svg (through a headless Chrome / Chromium when installed, else the reason)
   svg        image.svg shown centred after sanitising (the engine's SVG sanitiser plus a strict inline pass: SVG
              elements only, no foreignObject, no handler, no external address); export the sanitised .svg, .html,
-             .png (headless browser, else CarlEgid's built-in rasterizer)
+             .png (headless browser, else CarlEgid's built-in rasterizer), .mp4 (its animation, see "Animation"
+             below)
   code       one source file snippet.<ext> of any language, line numbers (never copied) and highlighting; export the
              file as written (source) and .html
   tracker    ("Lista", kinds/tracker.py + tracker_text.py; 2026-12-01) a long numbered list as a page to scan and
@@ -437,6 +438,54 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              + > What is left in CarlEgid (owner only) -> POST /api/artifact-todo, then the page opens.
              scripts/dev/todo_artifact.py builds the same data and page offline (--out DIR) and --check compares the
              items with todo_renumber.py's.
+  quiz       ("Quiz", kinds/quiz.py + quiz_text.py; 2026-12-13) questions to answer and flashcards to flip, one at a
+             time. quiz.md is the simple source: '# Title', a paragraph under it as the summary, then one step per
+             '## ' heading. A question lists its choices as '- [ ] wrong' and '- [x] right' (more than one [x] means
+             "choose all that apply") and may explain the answer in '> ...' lines. A heading with plain text under it
+             is a flashcard (the heading is the front, the text the back), and a line '- front :: back' is a card too.
+             quiz.json {title, summary, items [{type: "question", text, choices, answer: [indices], explain} | {type:
+             "card", front, back}]} is read forgivingly ("questions" / "cards" lists, "q", "options", an answer given
+             as the choice's text, a letter or an index, choices marked {"correct": true}); at most 9 choices, so the
+             keys 1-9 always reach them. The page is drawn by the kind and escaped; without its script every step is
+             listed with the answer folded under "Show the answer". With the script (assets/quiz.js) it shows one
+             step at a time on a card, with a progress bar and "Question 3 of 10". Keys: 1-9 choose, Enter checks and
+             goes on, Space flips a card, then 1 (not yet) or 2 (I knew it) grades it, the arrows move back and
+             forth, Home / End jump. A checked question marks the right and the wrong choices and shows the
+             explanation. At the end: the score as "7 of 10" and a ring, the missed steps as a list to jump to,
+             "Review your mistakes" (only those again) and "Start again". The progress is kept per viewer in the
+             artifact's own storage (the kind declares the "storage" capability, §4), so it survives a reload and
+             another device; a progress saved for other questions (the steps' hash differs) is not applied. Outside
+             CarlEgid (an exported .html) it is kept in memory only. The labels come translated (page_text.py).
+             Light and dark, reduced motion respected, readable at 400 px. Exports .html, .json, .md.
+  infographic ("Infographic", kinds/infographic.py + infographic_text.py; 2026-12-13) a single-page visual built
+             from numbers and short texts. infographic.md is the simple source: '# Title', a subtitle line, then
+             one line per piece, grouped into a block while the same type follows: 'stat: 72% | label | note' (a
+             big number), 'bar: Italy | 42' (a bar chart; 'unit: %' before it sets its unit), 'share: Mobile | 61'
+             (a 100% bar with a legend of the percentages), 'step: Plan | text' (a numbered timeline, in a row when
+             it has five steps or fewer), 'fact: ...' (a list of facts), 'quote: words | who', '## Heading' (the title
+             of the next block; plain lines under it are text), 'source: ...' (the footer), 'accent: green' (blue,
+             green, orange, violet, pink, teal, red, amber or #hex, checked). infographic.json {title, subtitle,
+             accent, source, blocks [{type, title, unit, items | text, by}]} is read forgivingly. The page has no
+             script: a header on the accent colour, the blocks as cards that rise in one after the other (none with
+             reduced motion or in print), bars scaled to the largest value; light and dark from the shared tokens.
+             Exports .html, .png (the whole page, below), .pdf, .mp4 (its entrance as a video), .json, .md.
+  Animation  (kinds/page_media.py; 2026-12-13) a page, an SVG image and an infographic export as .mp4: the
+             page is opened by the headless Chrome / Chromium already on the computer (through Playwright; CarlEgid
+             never installs a browser), with no network (only the page's own files, written to a private temporary
+             folder), and filmed frame by frame on a virtual clock at 24 frames a second and 1280 x 720, so the video
+             is smooth on a slow computer too. The page's timers, requestAnimationFrame and Date follow Playwright's
+             clock; CSS animations and transitions and SVG animations are set to each frame's time. The length is the
+             longest finite animation (one cycle of an endless one), 4 seconds when only scripts move, at most 12
+             seconds. ffmpeg encodes H.264 (MPEG-4 Part 2 when x264 is missing). A missing browser, Playwright or
+             ffmpeg is named in a clear message (CarlEgid installs none of them), and a page where nothing moves says
+             so and points to the .png export instead of giving a still video. Measured: a 2-second CSS animation in
+             2.4 s, a 3-second SVG animation in 3.0 s, a 4-second canvas animation in 3.9 s.
+  Exports and the AI mark (export_mark.py; 2026-12-13): every picture and video an artifact exports (.png of an SVG,
+             a whiteboard or an infographic, each picture inside the slides' .zip, every .mp4) carries CarlEgid's
+             machine-readable "AI-generated" mark (engine/storage/ai_mark.py, LC-1): written by the export route,
+             metadata only, the pixels unchanged. As for every generated medium it is always written for anybody but
+             the owner, and for the owner unless he turned media.ai_mark off (Settings > Generated media), which is
+             his own responsibility (DISCLAIMER.md 6.4). The export answer says "ai_mark": true when it was written.
 The libraries are pinned files of the engine (engine/assistant/artifacts/kinds/vendor/, VENDOR.md: versions, sha256,
 licenses), never a CDN: a rendered version carries them under _vendor/, loaded by relative <script src> (the
 artifact's own files, allowed by the CSP). They are the same bytes at every publish, so the content-addressed store

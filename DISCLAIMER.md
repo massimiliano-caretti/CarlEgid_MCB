@@ -160,14 +160,16 @@ files, browse the web and use connected accounts. Its sandbox, permission prompt
 reduce these risks but do not remove them. A sandbox can have weaknesses. An approved action can cause damage. A
 malicious document, web page, e-mail, repository, model or MCP server can try to steer the agent (prompt injection).
 Read what you approve, keep the defaults that ask for confirmation, do not run CarlEgid with administrator rights,
-and do not expose its ports to the Internet.
+and do not expose its ports to the Internet. The Run button of a code artifact runs code a model wrote, in your
+browser, when you press it. Its sandbox, its time and memory limits and the blocked network reduce the risks but do
+not remove them. Read the code before you run it, and do not rely on its results without checking them.
 
 6.3. **Analyses of people and texts.** Functions that analyse persuasion, manipulation, sentiment, emotions, voice,
 handwriting, faces or behaviour give probabilistic indications, not findings of fact. They must not be used to
 judge, classify, profile or make decisions about individuals.
 
 6.4. **AI-generated content.** By default CarlEgid writes a machine-readable "AI-generated" mark into the images,
-video, music and speech it generates. Do not remove, alter or hide that mark, or the marks put in by models, to
+video, music and speech it generates, including the pictures and videos exported from artifacts. Do not remove, alter or hide that mark, or the marks put in by models, to
 deceive anyone. If you turn the mark off for personal use, and then publish or share the content, you are
 responsible for disclosing that it is AI-generated wherever the law or the context requires it. That includes
 deep fakes under the EU Artificial Intelligence Act. Spreading AI-generated or altered content that causes unjust
