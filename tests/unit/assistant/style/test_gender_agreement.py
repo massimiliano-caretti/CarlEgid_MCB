@@ -128,7 +128,7 @@ def test_never_in_a_coding_chat_or_a_network_users_turn(services, tmp_path, monk
 
     project, runner, fake, seen = _setup(services, tmp_path, monkeypatch)
     answer, _ = _turn(services, runner, fake, seen, new_chat(services, project),
-                      "Fix the bug in calc.py: average() crashes on an empty list")
+                      "Why does average() in calc.py crash on an empty list?")   # a question: no change asked
     assert answer == REAL
     network = services.conversations.create_conversation(model=MODEL, user_id="lan-user")
     answer, _ = _turn(services, runner, fake, seen, network, user_id="lan-user", restricted=True,
