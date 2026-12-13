@@ -64,6 +64,21 @@ Each artifact's own chat (migration step 18, chats.py): artifact_chats(artifact_
   GET /api/artifacts/{id}/chat -> {artifact_id, chat_id | null}; POST -> {artifact_id, chat_id, created}
   (routes/files/artifact_chat.py).
 
+Saves at the same time (assistant/artifacts/merge.py; on, it fixes a data loss): every save path says which version
+it started from (`base_version`): PUT /api/artifacts/{id}, the model's artifact_publish, and a page's own Save
+(window.carlegid.publish, e.g. an office editor's Ctrl+S; the interface adds the version the page was loaded with,
+interface/js/components/artifact_conflict.js). When someone saved in between, the two are merged line by line
+against the version both started from:
+  - changes on different lines: both are kept, and the new version says "merged with version N" (`merged_with` in the
+    answer; the page is loaded again so it shows the merged text, and the model's tool result says so);
+  - changes on the same lines (or touching ones): nothing is saved and the answer is 409 with the overlapping lines
+    {message, current_version, base_version, conflicts [{path, lines}]}. The page's Save then asks "Someone else
+    changed this artifact": Keep mine (saved again with force), Take theirs (the page reloads the current version),
+    View both (their text against yours, line by line) or Cancel (nothing saved, the page keeps its changes);
+  - a binary file changed on both sides, or a file removed on one side and changed on the other, is a conflict too.
+A caller without base_version saves as before (the newest version wins) and the engine logs it. A save that loses a
+race with another save is merged again, at most three times.
+
 ## 2. Serving (security first)
 
   GET /a/<id>/            the current version's entry file; /a/<id>/v/<n>/ a given version; /a/<id>/<path> its files
@@ -156,8 +171,12 @@ Each artifact's own chat (migration step 18, chats.py): artifact_chats(artifact_
                                               into a new spreadsheet / document / slides / dashboard (§5)
   GET    /api/artifacts/{id}                  the record + versions list
   PUT    /api/artifacts/{id}                  publish a new version {files (added / replaced; null removes), label,
-                                              title?, description?}; refused when based on an older version unless
-                                              force (conflict answer carries the current version)
+                                              title?, description?, base_version?, force?}; based on an older
+                                              version it is merged with the saves made since, or refused with 409 on
+                                              overlapping lines unless force (§1 "Saves at the same time")
+  POST   /api/artifacts/{id}/fix              {error, where?, attempt}: the one-click Fix of a page's error (§7);
+                                              editor or owner -> {ok, attempt, max_attempts, version?, changed?,
+                                              message?}
   POST   /api/artifacts/{id}/restore          {version}
   GET    /api/artifacts/{id}/versions/{n}/diff?against=m
   POST   /api/artifacts/{id}/pin | /unpin
@@ -422,7 +441,32 @@ Each kind is a template the assistant fills with data; the template's own files 
 artifact_publish for a small local model (tools/artifacts/publish_args.py): `kind` also as a synonym or in another
 language ("foglio di calcolo" -> spreadsheet), `files` as a list, a {path: content} dict or one {path, content}
 object, `content` as the kind's simple source, and `edits` [{old, new, path?}] for a small change of an existing
-artifact (each old found once; otherwise nothing is published and the reply names the nearest line).
+artifact (otherwise nothing is published and the reply names the nearest line).
+
+Targeted edits (assistant/artifacts/edits/anchored.py, change_report.py; 2026-12-13): a small change of a page, a
+React app, code, an SVG or a Mermaid diagram should not rewrite the whole file, so:
+  - `edits` find their old text in steps: exactly; then with the spaces at the ends of lines ignored; then with the
+    indentation ignored (the new text takes the file's indentation, the coding agent's own logic in
+    tools/files/edit_match.py); then with every run of spaces and blank lines ignored. Each step is used only when it
+    names ONE place. Two or more places stop the call with their line numbers ("the old text is found 2 times in
+    index.html (lines 12, 40): add the words or the line around it"); nothing is ever guessed. A change that would
+    reach outside the block it found is refused too.
+  - `ops` [{op, at, text}] name one thing of the source instead of copying it:
+      page, svg    an element by id (`#total` or `total`), by tag, or by a simple selector (`.card h2`, `ul li`):
+                   replace / replace_inner / add (where: end, start, before, after) / delete; a selector that matches
+                   several elements is refused with their lines
+      react, code  a named function, component or class (`App`, `function total`): replace / delete / add (after
+                   it, or at the end); the end of a JavaScript block is found by its closing line at the same
+                   indentation with balanced brackets, Python by indentation (decorators included); when the end
+                   cannot be told safely the reply says "use edits"
+      mermaid      a node line (`B`, or by its label) or an edge line (`A --> B`): replace / delete (a node's delete
+                   also removes the lines that link to it) / add
+  - the tool result ends with what changed: "What changed: index.html: lines 12-13 changed (+2 -2 lines), 4,210 ->
+    4,236 bytes; the other 180 lines are as they were" (and "Merged with version N ..." when §1 merged it).
+  - the turn note of these kinds says to prefer ops or edits to rewriting the whole file, and to send the whole file
+    only when most of it changes (chat_turn.source_ops_line, edits/source_ops.py HOWTO).
+The tool's edits and ops are based on the version they were read from, so a save made meanwhile is merged (§1)
+instead of lost.
 
 Edit operations (assistant/artifacts/edits/, tools/artifacts/publish_ops.py; art-chat 2026-11-16): a 9B model fails
 at rewriting a whole deck or sheet and at copying text exactly for `edits` (measured live, before / after table in the
@@ -559,7 +603,16 @@ shown to the model as CSV with its formulas and written back as content.
   request naming the artifact, Pin, Open in a new tab, Version history with compare, Comments when declared, Delete
   with confirmation); Close. When the page throws, the runtime bridge sends an "error" notice (never answered, checked
   like every call: own frame, origin "null", nonce; a few per load) and the panel shows "This artifact has an error —
-  Try fixing", which puts the error, the artifact's id and title in the composer. A topbar button lists the
+  Try fixing", which puts the error, the artifact's id and title in the composer. Beside it, "Fix" (a page, React,
+  code, SVG or Mermaid artifact the user may edit; artifact_autofix.js, assistant/artifacts/autofix.py) fixes it in one
+  click: the engine sends the model the error and the source (whole when short, else the lines around the error's
+  place and the names it mentions; the error is fenced as untrusted text and the model has no tools), applies only a
+  TARGETED change (edits or ops, as in §6) as a new version, and the panel loads it and watches the page for a few
+  seconds. The same error again: one more attempt, up to interface.artifact_fix_attempts (default 2; 0 turns the
+  button's work off), then it stops and says so ("The error is still there after 2 attempts: try fixing it in the
+  chat, or go back to an earlier version in the history"). A different error is shown as usual; no error: "Fixed in
+  version 5" with the lines that changed. Progress and the result are a line under the error bar. Nothing runs
+  without the click; at most 6 fixes a minute and 60 an hour per artifact. A topbar button lists the
   artifacts of the open chat (?conversation_id=). Keyboard: Escape closes the panel's open menu, then full screen,
   then the panel (with the focus in it; the chat's Escape does not also run); in full screen the focus stays inside;
   the panel is a region named "Artifact panel: <title>"; Ctrl+Shift+A hides the panel or opens the last artifact
@@ -578,6 +631,8 @@ shown to the model as CSV with its formulas and written back as content.
 
 The section itself is ON (an owner request, additive: nothing changes in chats until an artifact is made). The `ask`
 capability and every connector of the `connectors` capability are OFF until the owner allows them per artifact. Every module small (<= 600 lines), English, tested.
+The merge of saves made at the same time (§1) is ON: it is a fix of a data loss. The one-click Fix (§7) is ON
+because it only runs when the user clicks it; interface.artifact_fix_attempts: 0 turns it off.
 
 Checked end to end on a staging copy (2026-12-01, docs/research/2026-12-01-artifacts_media-staging-checks.md), slow
 tests run with --run-slow: tests/interface/test_artifacts_staging.py (every kind in the viewer's frame offline, React
