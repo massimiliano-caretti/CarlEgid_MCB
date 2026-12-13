@@ -224,3 +224,15 @@ def test_the_dry_run_of_a_three_arm_plan_counts_every_arm():
     two = campaign.estimate(plans.load("ca0-trials4"))
     assert two["caps_only_s"] == 4 * 2 * 240
     assert two["longest_s"] == round(campaign.START_S + 4 * (2 * 240 + campaign.CARLEGID_GRACE_S + oh.PAUSE_WAIT_S))
+
+
+def test_the_bench_waits_for_a_quiet_ollama_and_gives_up_after_its_limit():
+    """Live 2026-12-13: another program's requests made CarlEgid's arm wait out every task with no token."""
+    import coding_vs_openhands as bench
+    from engine.llm.residency.ollama_clients import Client
+    lines = []
+    busy = iter([[Client(7, "gui")], []])
+    assert bench.ollama_quiet(60, lines.append, poll_s=0, probe=lambda url: next(busy))
+    assert lines == ["waiting: gui (pid 7) is asking Ollama something"]
+    assert not bench.ollama_quiet(0, lines.append, poll_s=0, probe=lambda url: [Client(7, "gui")])
+    assert bench.ollama_quiet(0, lines.append, poll_s=0, probe=lambda url: None)     # cannot be told: goes on

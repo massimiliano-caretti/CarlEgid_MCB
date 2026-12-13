@@ -210,3 +210,43 @@ def test_runners_of_another_ollama_server_are_reported_as_foreign():
     diagnosis = contention.Diagnosis(model="qwen3.5:9b", seconds=60, nvidia_smi=True, programs=kept)
     assert contention.describe_programs(diagnosis) == "another Ollama server (port 11435, pid 1005882, 6582 MB)"
     assert contention.foreign_programs(programs, set()) == []              # without the probe: as before
+
+
+SS_SAMPLE = """0      0      127.0.0.1:50858 127.0.0.1:11434
+\t cubic wscale:10,10 rto:201 bytes_sent:303 bytes_received:673 send 74898285714bps lastsnd:32538 lastrcv:32538 lastack:32538 app_limited
+0      0      127.0.0.1:41000 127.0.0.1:11434
+\t cubic rto:201 bytes_sent:900 lastsnd:1200 lastrcv:95000 lastack:1200
+0      0      127.0.0.1:41002 127.0.0.1:11434
+\t cubic rto:201 bytes_sent:900 lastsnd:60000 lastrcv:40 lastack:40
+0      0      127.0.0.1:41004 127.0.0.1:11434
+\t cubic rto:201 bytes_sent:900 lastack:40
+0      0      127.0.0.1:41006 127.0.0.1:8080
+\t cubic rto:201 lastsnd:90000 lastrcv:90000
+"""
+
+
+def test_an_idle_keep_alive_connection_is_not_a_request():
+    """Live 2026-12-13: an idle pooled connection of the everyday CarlEgid held a bench's staging copy 240 s, twice."""
+    from engine.llm.residency.ollama_clients import parse_idle
+    idle = parse_idle(SS_SAMPLE, 11434)
+    assert 50858 in idle                       # answered 32 s ago, nothing sent since: idle
+    assert 41000 not in idle                   # sent after it last received: a request is waiting (queued, not streamed)
+    assert 41002 not in idle                   # data came in 40 ms ago: an answer is streaming
+    assert 41004 not in idle                   # figures missing: keeps counting, as before
+    assert 41006 not in idle                   # another port
+
+
+def test_foreign_requests_leave_out_idle_connections(monkeypatch):
+    from types import SimpleNamespace
+    from engine.llm.residency import ollama_clients
+    conn = lambda pid, local: SimpleNamespace(pid=pid, laddr=SimpleNamespace(port=local),
+                                              raddr=SimpleNamespace(port=11434), status="ESTABLISHED")
+    fake = SimpleNamespace(CONN_ESTABLISHED="ESTABLISHED",
+                           net_connections=lambda kind: [conn(101, 50858), conn(202, 41000)],
+                           Process=lambda pid: SimpleNamespace(pid=pid, children=lambda recursive: [],
+                                                               cmdline=lambda: ["python", "-m", f"app{pid}"]))
+    monkeypatch.setitem(__import__("sys").modules, "psutil", fake)
+    monkeypatch.setattr(ollama_clients, "idle_client_ports", lambda port: {50858})
+    assert [c.pid for c in ollama_clients.foreign_requests("http://127.0.0.1:11434")] == [202]
+    monkeypatch.setattr(ollama_clients, "idle_client_ports", lambda port: set())     # figures unreadable
+    assert [c.pid for c in ollama_clients.foreign_requests("http://127.0.0.1:11434")] == [101, 202]

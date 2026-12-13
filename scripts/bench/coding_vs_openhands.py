@@ -62,6 +62,7 @@ for folder in (ROOT, ROOT / "scripts" / "bench"):
 import coding_staging_ab as staging  # noqa: E402
 import openhands_runs as oh  # noqa: E402
 from coding_bench_tasks import load_tasks  # noqa: E402
+from engine.llm.residency.ollama_clients import foreign_requests  # noqa: E402
 from engine.maintenance.evaluation import ledger, plans  # noqa: E402
 from coding_vs_openhands_rows import (  # noqa: E402,F401 - split by size; the names stay importable from here
     ARMS, ROW_KEYS, compare, descriptive, merged_rows, openhands_meta, other_pairs, proxy_calls, rows_of,
@@ -327,6 +328,24 @@ class State:
         self.path.write_text(json.dumps(self.data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+QUIET_WAIT_S = 600.0
+
+
+def ollama_quiet(limit_s: float, log, poll_s: float = 10.0, probe=foreign_requests) -> bool:
+    """No other program has a request in Ollama (live 2026-12-13: another application kept qwen3.5:4b busy and the
+    staging copy, waiting its turn, spent each task's whole budget with no token, while OpenHands would not have
+    waited). Waits up to `limit_s`; True when quiet or when it cannot be told."""
+    started = time.monotonic()
+    while True:
+        clients = probe("http://127.0.0.1:11434")
+        if not clients:
+            return True
+        if time.monotonic() - started >= limit_s:
+            return False
+        log(f"waiting: {', '.join(f'{c.name} (pid {c.pid})' for c in clients[:3])} is asking Ollama something")
+        time.sleep(poll_s)
+
+
 def run_campaign(args, plan: dict, services: Services, log) -> int:
     root, run = args.root, args.run
     projects, meta_dir = root / "openhands" / "projects", root / "openhands" / "openhands_meta"
@@ -341,6 +360,9 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
     state.update(phase="waiting for a quiet live CarlEgid")
     if not chats.wait_free(MAX_WAIT_S, log):
         log("not started: a chat is in progress on the live CarlEgid")
+        return 3
+    if not ollama_quiet(QUIET_WAIT_S, log):
+        log("not started: another program is asking Ollama something (close it, then launch again)")
         return 3
     digest, image = ollama_digest(MODEL), image_id() if with_openhands else ""
     if digest != plan["frozen"]["digests"]["model"] or (with_openhands and image != plan["frozen"]["openhands_image"]):

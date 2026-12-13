@@ -11,22 +11,34 @@ qwen3.5:4b": true, and no help.
 foreign_requests(url) -> [Client(pid, name)] | None
   The processes, other than CarlEgid (this process and its children), with an ESTABLISHED TCP connection to the
   Ollama port of `url`. The runner's CPU was measured as a second condition and dropped: at 18:03 the judge's
-  request was QUEUED in Ollama (runners at 2% of a core, the connection open), exactly the case to see. An idle
-  keep-alive connection of another client also counts; the wait it may cause is bounded (residency.external_wait_s)
-  and its status line names the program. None = cannot be told (no psutil, a remote Ollama, connections not
-  readable without privileges as on macOS): the callers keep their /api/ps rules. ~50 ms.
+  request was QUEUED in Ollama (runners at 2% of a core, the connection open), exactly the case to see. None =
+  cannot be told (no psutil, a remote Ollama, connections not readable without privileges as on macOS): the callers
+  keep their /api/ps rules. ~50 ms.
+
+An idle keep-alive connection is not a request (live 2026-12-13, 23:25: the CarlEgid used every day kept a pooled
+connection open to Ollama after an embedding, and a coding bench's staging copy waited its whole 240 s budget,
+twice, for a "turn" nobody was taking). Where the kernel's TCP figures are readable (Linux `ss -ti`: milliseconds
+since the socket last sent and last received data), a connection counts only while a request is outstanding (its
+client sent after it last received: queued, or a long answer not streamed) or data arrived within RECENT_MS (an
+answer streaming in). Unreadable figures keep the connection counting, as before.
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import re
+import shutil
+import subprocess
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
 
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1", "0.0.0.0")
+RECENT_MS = 5000                # data received this recently: an answer is streaming in
+_SOCKET = re.compile(r"\S+:(\d+)\s+\S+:(\d+)\s*$")
+_LAST = re.compile(r"\blast(snd|rcv):(\d+)")
 
 
 @dataclass(frozen=True)
@@ -72,9 +84,43 @@ def foreign_requests(url: str) -> list[Client] | None:
     except Exception as exc:                          # no psutil, or AccessDenied (macOS without root)
         logger.debug("Ollama clients not readable: %s", exc)
         return None
-    pids = sorted({c.pid for c in connections if c.pid and c.pid not in own and c.raddr
-                   and c.raddr.port == port and c.status == psutil.CONN_ESTABLISHED})
+    foreign = [c for c in connections if c.pid and c.pid not in own and c.raddr and c.raddr.port == port
+               and c.status == psutil.CONN_ESTABLISHED]
+    idle = idle_client_ports(port) if foreign else set()
+    pids = sorted({c.pid for c in foreign if not (c.laddr and c.laddr.port in idle)})
     return [Client(pid, _label(psutil, pid)) for pid in pids if not _manages_models(psutil, pid)]
+
+
+def idle_client_ports(port: int) -> set[int]:
+    """The client-side ports of connections to `port` that carry no request now (module docstring); empty when the
+    kernel's figures cannot be read, so every connection keeps counting."""
+    ss = shutil.which("ss")
+    if ss is None:
+        return set()
+    try:
+        out = subprocess.run([ss, "-Htin", "state", "established", f"( dport = :{port} )"], capture_output=True,
+                             text=True, timeout=2.0).stdout
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    return parse_idle(out, port)
+
+
+def parse_idle(text: str, port: int) -> set[int]:
+    """`ss -Htin` output -> the idle client ports (an address line, then its indented figures line)."""
+    idle: set[int] = set()
+    client = None
+    for line in text.splitlines():
+        found = _SOCKET.search(line) if not line[:1].isspace() else None
+        if found:
+            client = int(found.group(1)) if int(found.group(2)) == port else None
+            continue
+        figures = dict((k, int(v)) for k, v in _LAST.findall(line))
+        if client is not None and {"snd", "rcv"} <= figures.keys():
+            # idle: its last data came in after (or with) its last request went out, and not just now
+            if figures["rcv"] <= figures["snd"] and figures["rcv"] >= RECENT_MS:
+                idle.add(client)
+            client = None
+    return idle
 
 
 def _manages_models(psutil, pid: int) -> bool:
@@ -155,4 +201,4 @@ def ollama_host_port(host: str) -> int:
         return 11434
 
 
-__all__ = ["Client", "foreign_ollama_runners", "foreign_requests", "ollama_host_port"]
+__all__ = ["Client", "foreign_ollama_runners", "foreign_requests", "idle_client_ports", "ollama_host_port", "parse_idle"]
