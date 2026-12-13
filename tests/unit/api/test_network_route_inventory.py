@@ -182,6 +182,13 @@ NETWORK_REACHABLE = {
         "PUT /api/artifacts/{artifact_id}/folder",
         "POST /api/artifacts/{artifact_id}/copy",
     },
+    # live artifacts: an artifact the caller may open (owner or member, service.get_as; checked again before each
+    # pushed version) (tests/unit/api/test_artifact_live_routes.py)
+    "routes.files.artifact_live": {
+        "GET /api/artifacts/{artifact_id}/live",
+        "GET /api/artifacts/{artifact_id}/versions/{number}/page",
+        "GET /api/artifacts/{artifact_id}/versions/{number}/visual-diff",
+    },
     # the chat inside an artifact: the caller's own conversation for an artifact he may open (owner or member)
     # (tests/unit/api/test_artifact_chat_routes.py)
     "routes.files.artifact_chat": {

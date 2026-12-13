@@ -2770,6 +2770,67 @@
     "title": "ArtifactDiff",
     "type": "object"
    },
+   "ArtifactDiffCounts": {
+    "additionalProperties": true,
+    "properties": {
+     "added": {
+      "title": "Added",
+      "type": "integer"
+     },
+     "changed": {
+      "title": "Changed",
+      "type": "integer"
+     },
+     "removed": {
+      "title": "Removed",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "added",
+     "removed",
+     "changed"
+    ],
+    "title": "ArtifactDiffCounts",
+    "type": "object"
+   },
+   "ArtifactElement": {
+    "description": "The element pointed at in the artifact's page (engine/assistant/artifacts/element_target.py).",
+    "properties": {
+     "html": {
+      "default": "",
+      "maxLength": 1500,
+      "title": "Html",
+      "type": "string"
+     },
+     "id": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Id",
+      "type": "string"
+     },
+     "selector": {
+      "default": "",
+      "maxLength": 400,
+      "title": "Selector",
+      "type": "string"
+     },
+     "tag": {
+      "default": "",
+      "maxLength": 40,
+      "title": "Tag",
+      "type": "string"
+     },
+     "text": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "title": "ArtifactElement",
+    "type": "object"
+   },
    "ArtifactExample": {
     "additionalProperties": true,
     "description": "One of the examples CarlEgid ships (engine/assistant/artifacts/examples): its page is /a/_example/<name>/.",
@@ -3369,6 +3430,67 @@
     "title": "ArtifactMembers",
     "type": "object"
    },
+   "ArtifactPage": {
+    "additionalProperties": true,
+    "description": "A version's page as served (engine/assistant/artifacts/live_pages.py): what a viewer changes in place.",
+    "properties": {
+     "against": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Against"
+     },
+     "html": {
+      "title": "Html",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "morph": {
+      "title": "Morph",
+      "type": "boolean"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "reason": {
+      "default": "",
+      "title": "Reason",
+      "type": "string"
+     },
+     "scope": {
+      "default": "",
+      "title": "Scope",
+      "type": "string"
+     },
+     "truncated": {
+      "default": false,
+      "title": "Truncated",
+      "type": "boolean"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version",
+     "kind",
+     "path",
+     "html",
+     "morph"
+    ],
+    "title": "ArtifactPage",
+    "type": "object"
+   },
    "ArtifactPerson": {
     "additionalProperties": true,
     "description": "An account of this CarlEgid the owner may share with.",
@@ -3534,6 +3656,70 @@
      "size"
     ],
     "title": "ArtifactVersion",
+    "type": "object"
+   },
+   "ArtifactVisualDiff": {
+    "additionalProperties": true,
+    "description": "The rendered comparison of two versions (engine/assistant/artifacts/visual_diff.py).",
+    "properties": {
+     "after": {
+      "default": "",
+      "title": "After",
+      "type": "string"
+     },
+     "against": {
+      "title": "Against",
+      "type": "integer"
+     },
+     "before": {
+      "default": "",
+      "title": "Before",
+      "type": "string"
+     },
+     "counts": {
+      "$ref": "#/components/schemas/ArtifactDiffCounts"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "overlay": {
+      "default": "",
+      "title": "Overlay",
+      "type": "string"
+     },
+     "reason": {
+      "default": "",
+      "title": "Reason",
+      "type": "string"
+     },
+     "scripted": {
+      "default": false,
+      "title": "Scripted",
+      "type": "boolean"
+     },
+     "styles_changed": {
+      "default": false,
+      "title": "Styles Changed",
+      "type": "boolean"
+     },
+     "supported": {
+      "title": "Supported",
+      "type": "boolean"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version",
+     "against",
+     "kind",
+     "supported",
+     "counts"
+    ],
+    "title": "ArtifactVisualDiff",
     "type": "object"
    },
    "AskAnswer": {
@@ -7060,6 +7246,16 @@
        }
       ],
       "title": "Artifact Action"
+     },
+     "artifact_element": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ArtifactElement"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "artifact_id": {
       "anyOf": [
@@ -14272,6 +14468,16 @@
     "properties": {
      "access": {
       "$ref": "#/components/schemas/ConfigAccess"
+     },
+     "artifact_live_preview": {
+      "default": true,
+      "title": "Artifact Live Preview",
+      "type": "boolean"
+     },
+     "artifact_live_push": {
+      "default": true,
+      "title": "Artifact Live Push",
+      "type": "boolean"
      },
      "assistant_name": {
       "title": "Assistant Name",
@@ -35839,6 +36045,49 @@
     "web"
    ]
   },
+  "/api/artifacts/{artifact_id}/live": {
+   "get": {
+    "operationId": "live_api_artifacts__artifact_id__live_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Live",
+    "tags": [
+     "artifacts"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
   "/api/artifacts/{artifact_id}/members": {
    "get": {
     "operationId": "artifact_members_api_artifacts__artifact_id__members_get",
@@ -38551,6 +38800,146 @@
      }
     },
     "summary": "Diff Artifact",
+    "tags": [
+     "artifacts"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/artifacts/{artifact_id}/versions/{number}/page": {
+   "get": {
+    "operationId": "version_page_api_artifacts__artifact_id__versions__number__page_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "number",
+      "required": true,
+      "schema": {
+       "title": "Number",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "against",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Against"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ArtifactPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Version Page",
+    "tags": [
+     "artifacts"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/artifacts/{artifact_id}/versions/{number}/visual-diff": {
+   "get": {
+    "operationId": "version_visual_diff_api_artifacts__artifact_id__versions__number__visual_diff_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "number",
+      "required": true,
+      "schema": {
+       "title": "Number",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "against",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Against"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ArtifactVisualDiff"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Version Visual Diff",
     "tags": [
      "artifacts"
     ]

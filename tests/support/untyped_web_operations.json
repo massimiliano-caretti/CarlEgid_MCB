@@ -3,6 +3,7 @@
   "GET /api/agents/{name}/export": "a file (the agent definition as a Markdown download)",
   "GET /api/api-monitor/stream": "Server-Sent Events (the API monitor's live log)",
   "GET /api/appearance/picture": "a file (the user's own wallpaper picture)",
+  "GET /api/artifacts/{artifact_id}/live": "Server-Sent Events (the new versions of an open artifact)",
   "GET /api/cache-cleanup/sizes": "Server-Sent Events (one size per item as it is measured)",
   "GET /api/cameras/{camera_id}/live": "a stream (MJPEG of a camera)",
   "GET /api/canvas/{document_id}/export": "a file (the canvas document as Markdown, DOCX, PDF, ODT or HTML)",

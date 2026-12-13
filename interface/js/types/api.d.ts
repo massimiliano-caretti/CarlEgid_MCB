@@ -644,6 +644,23 @@ export type ArtifactDiff = {
   [key: string]: any;
 };
 
+export type ArtifactDiffCounts = {
+  added: number;
+  changed: number;
+  removed: number;
+  [key: string]: any;
+};
+
+/** The element pointed at in the artifact's page (engine/assistant/artifacts/element_target.py). */
+export type ArtifactElement = {
+  html?: string;
+  id?: string;
+  selector?: string;
+  tag?: string;
+  text?: string;
+  [key: string]: any;
+};
+
 /** One of the examples CarlEgid ships (engine/assistant/artifacts/examples): its page is /a/_example/<name>/. */
 export type ArtifactExample = {
   description: string;
@@ -799,6 +816,20 @@ export type ArtifactMembers = {
   [key: string]: any;
 };
 
+/** A version's page as served (engine/assistant/artifacts/live_pages.py): what a viewer changes in place. */
+export type ArtifactPage = {
+  against?: number | null;
+  html: string;
+  kind: string;
+  morph: boolean;
+  path: string;
+  reason?: string;
+  scope?: string;
+  truncated?: boolean;
+  version: number;
+  [key: string]: any;
+};
+
 /** An account of this CarlEgid the owner may share with. */
 export type ArtifactPerson = {
   display_name: string;
@@ -842,6 +873,22 @@ export type ArtifactVersion = {
   files: number;
   label: string;
   size: number;
+  version: number;
+  [key: string]: any;
+};
+
+/** The rendered comparison of two versions (engine/assistant/artifacts/visual_diff.py). */
+export type ArtifactVisualDiff = {
+  after?: string;
+  against: number;
+  before?: string;
+  counts: ArtifactDiffCounts;
+  kind: string;
+  overlay?: string;
+  reason?: string;
+  scripted?: boolean;
+  styles_changed?: boolean;
+  supported: boolean;
   version: number;
   [key: string]: any;
 };
@@ -1690,6 +1737,7 @@ export type ChatBody = {
   agent?: string | null;
   arena_attempts?: number;
   artifact_action?: string | null;
+  artifact_element?: ArtifactElement | null;
   artifact_id?: string | null;
   artifact_kind?: string | null;
   artifact_selection?: string | null;
@@ -3313,6 +3361,8 @@ export type InstructionsLint = {
 /** GET /api/config: what the web interface needs at start (version, access, the person, voices, features). */
 export type InterfaceConfig = {
   access: ConfigAccess;
+  artifact_live_preview?: boolean;
+  artifact_live_push?: boolean;
   assistant_name: string;
   auto_mode?: boolean;
   auto_open_canvas_min_lines: number;

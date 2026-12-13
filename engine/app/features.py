@@ -104,6 +104,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("core", "engine.api.routes.system.status_line:router"),
     ("core", "engine.api.routes.files.artifact_collab:router"),       # before artifacts: /api/artifacts/folders
     ("core", "engine.api.routes.files.artifacts:router"),
+    ("core", "engine.api.routes.files.artifact_live:router"),          # new versions pushed, a page, the visual diff
     ("core", "engine.api.routes.files.artifact_runtime:router"),
     ("core", "engine.api.routes.files.artifact_speech:router"),
     ("core", "engine.api.routes.files.artifact_policy:router"),

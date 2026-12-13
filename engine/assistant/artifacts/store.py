@@ -30,6 +30,7 @@ from engine.assistant.artifacts.limits import (  # noqa: F401  (re-exported: cal
     MAX_VERSION_BYTES, MAX_ASSETS, MAX_ASSETS_BYTES, MAX_PATH_CHARS, MAX_TITLE_CHARS, MAX_DESCRIPTION_CHARS,
     MAX_ICON_CHARS, MAX_LABEL_CHARS, MAX_CAPABILITIES_CHARS, MAX_LISTED, VIEW_KEY_SECONDS, RESERVED_FIRST_SEGMENTS,
     VIEW_KEY_STEP_SECONDS, TEXT_TYPES, BINARY_TYPES, TEXT_MIME, BINARY_MIME, ASSET_MIME_PREFIXES)
+from engine.assistant.artifacts import live_versions
 from engine.core.i18n import msg
 from engine.core.ids import is_valid_id, new_id, utc_now_iso
 from engine.storage import media_home
@@ -48,8 +49,7 @@ class ArtifactError(Exception):
 
     def __init__(self, message: Any, **extra: Any):
         super().__init__(str(message))
-        self.message = message
-        self.extra = extra
+        self.message, self.extra = message, extra
 
 
 class ArtifactNotFound(ArtifactError):
@@ -202,8 +202,7 @@ class ArtifactStore:
     """The artifact tables of the main database and their files under `root` (<data_dir>/artifacts)."""
 
     def __init__(self, database: Database, root: Path):
-        self._db = database
-        self.root = Path(root)
+        self._db, self.root = database, Path(root)
         self._key: bytes | None = None
 
     # ----- records -------------------------------------------------------- #
@@ -291,6 +290,7 @@ class ArtifactStore:
                 conn.execute(f"DELETE FROM {table} WHERE artifact_id = ?", (artifact_id,))
             conn.execute("DELETE FROM artifacts WHERE id = ?", (artifact_id,))
         shutil.rmtree(self._folder(artifact_id), ignore_errors=True)
+        live_versions.announce_deleted(artifact_id)       # the viewers still open (live_versions.py)
         return True
 
     def delete_user(self, user_id: str) -> int:
@@ -367,6 +367,7 @@ class ArtifactStore:
                                            version=current + 1), current_version=current + 1)
             self._insert_version(conn, record["id"], current + 1, now, author, label, manifest,
                                  author_id if author_id is not None else record["user_id"])
+        live_versions.announce(record["id"], current + 1, author)   # the viewers already open (live_versions.py)
         return self.get(record["id"]) or {}
 
     @staticmethod
@@ -451,8 +452,7 @@ class ArtifactStore:
         return media_home.unit_folder("artifacts", artifact_id, self.root)   # one of before stays whole at root/<id>
 
     def _blob_folder(self, artifact_id: str) -> Path:
-        folder = self._folder(artifact_id)
-        blobs = folder / "blobs"
+        blobs = (folder := self._folder(artifact_id)) / "blobs"
         if folder.is_symlink() or blobs.is_symlink():
             raise ArtifactNotFound(msg("Artifact file not found"))
         return blobs

@@ -29,6 +29,15 @@ router = APIRouter(prefix="/api", tags=["chat"])
 MAX_FEEDBACK_MEMORY_CHARS = 2000                # a thumbs-down comment kept as a memory, at most
 
 
+class ArtifactElement(BaseModel):
+    """The element pointed at in the artifact's page (engine/assistant/artifacts/element_target.py)."""
+    selector: str = Field(default="", max_length=400)
+    id: str = Field(default="", max_length=200)
+    tag: str = Field(default="", max_length=40)
+    html: str = Field(default="", max_length=1500)
+    text: str = Field(default="", max_length=300)
+
+
 class ChatBody(BaseModel):
     conversation_id: str | None = None
     message: str = ""
@@ -56,6 +65,7 @@ class ChatBody(BaseModel):
     artifact_id: str | None = Field(default=None, max_length=64)   # the artifact open beside it (artifacts/chat_turn.py)
     artifact_selection: str | None = Field(default=None, max_length=2000)   # text selected in it ("Ask CarlEgid")
     artifact_action: str | None = Field(default=None, max_length=16)   # improve | explain | shorten | translate | ask
+    artifact_element: ArtifactElement | None = None    # the element pointed at in it ("Select an element")
     artifact_kind: str | None = Field(default=None, max_length=24)     # the composer's "Artifact" output choice
     plan_mode: bool = False               # "Plan first": read-only exploration, the answer is a plan to approve
     plan_approved: bool = False           # the message is an approved plan to carry out

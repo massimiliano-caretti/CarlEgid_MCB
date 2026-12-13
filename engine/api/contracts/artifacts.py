@@ -189,3 +189,39 @@ class ArtifactTodo(Contract):
     changed: bool                # a new version was published (False: the list is as the current version shows it)
     created: bool
     items: int
+
+
+class ArtifactPage(Contract):
+    """A version's page as served (engine/assistant/artifacts/live_pages.py): what a viewer changes in place."""
+
+    version: int
+    against: int | None = None
+    kind: str
+    path: str
+    html: str                    # "" when truncated
+    truncated: bool = False
+    morph: bool                  # the viewer may change the page it shows (version `against`) into this one in place
+    scope: str = ""              # the element changed in place ("" = head and body)
+    reason: str = ""             # why not: kind | files | scripts | size
+
+
+class ArtifactDiffCounts(Contract):
+    added: int
+    removed: int
+    changed: int
+
+
+class ArtifactVisualDiff(Contract):
+    """The rendered comparison of two versions (engine/assistant/artifacts/visual_diff.py)."""
+
+    version: int
+    against: int
+    kind: str
+    supported: bool
+    reason: str = ""             # why not: kind | version | page | size
+    before: str = ""             # the older page with data-carlegid-diff marks
+    after: str = ""
+    overlay: str = ""            # the newer page with the removed blocks put back as ghosts
+    counts: ArtifactDiffCounts
+    styles_changed: bool = False
+    scripted: bool = False

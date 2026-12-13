@@ -26,6 +26,8 @@ Protocol (version PROTOCOL):
            menu offers the quick actions of ACTIONS: improve, explain, shorten, translate, ask); the interface puts
            the instruction and the quote in the message box. At most MAX_SELECTION_CHARS of text,
            MAX_SELECTION_NOTICES per load.
+  live     a page changed in place to a new version ("morph" -> "morphed") and the "Select an element" mode ("pick"):
+           bridge_live.py, carried only by the kinds that use them.
 
 The interface accepts a message only when it comes from ITS frame (event.source is the frame's window), from the
 frame's origin (the string "null" for the sandboxed, opaque origin) and carries the nonce; the page accepts an answer
@@ -65,7 +67,8 @@ METHODS: dict[str, str | None] = {
 }
 
 # notices the page sends without waiting for an answer
-NOTICES: dict[str, str | None] = {"error": None, "selection": None, "reload": None}   # reload: the page asks for its current version
+# reload: the page asks for its current version; morphed / pick: live artifacts (bridge_live.py)
+NOTICES: dict[str, str | None] = {"error": None, "selection": None, "reload": None, "morphed": None, "pick": None}
 MAX_ERROR_NOTICES = 5
 MAX_ERROR_CHARS = 2000
 MAX_SELECTION_CHARS = 2000
@@ -189,6 +192,7 @@ BRIDGE_SOURCE = """(function () {
       }
     };
   }
+  /*carlegid-live*/
   var api = {
     version: PROTOCOL,
     capabilities: function () { return call("capabilities"); },
@@ -362,15 +366,17 @@ HTML = re.compile(r"<html\b[^>]*>", re.IGNORECASE)
 DOCTYPE = re.compile(r"^\s*<!doctype[^>]*>", re.IGNORECASE)
 
 
-def script_tag(selection: bool = False) -> str:
+def script_tag(selection: bool = False, kind: str = "") -> str:
+    """The bridge's <script>; a kind of bridge_live.MORPH_KINDS / PICK_KINDS also carries the live part."""
     extra = f"\n{SELECTION_SOURCE}" if selection else ""
-    return f'<script data-carlegid-bridge="{PROTOCOL}">\n{BRIDGE_SOURCE}{extra}</script>'
+    from engine.assistant.artifacts.runtime import bridge_live
+    return f'<script data-carlegid-bridge="{PROTOCOL}">\n{BRIDGE_SOURCE.replace(bridge_live.MARK, bridge_live.source(kind))}{extra}</script>'
 
 
 def inject(html: str, kind: str = "") -> str:
     """The page with the bridge as the first script: right after <head>, else after <html>, else after the doctype,
     else at the very start. A kind of SELECTION_KINDS also gets the "Ask CarlEgid" button over a selection."""
-    tag = script_tag(kind in SELECTION_KINDS)
+    tag = script_tag(kind in SELECTION_KINDS, kind)
     for pattern in (HEAD, HTML, DOCTYPE):
         found = pattern.search(html)
         if found:
