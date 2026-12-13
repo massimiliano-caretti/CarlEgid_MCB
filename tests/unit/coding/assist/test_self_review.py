@@ -136,6 +136,7 @@ def run_turn(services, project, monkeypatch, scripts, *, request="Add the helper
 
     monkeypatch.setattr("engine.coding.verification.loop_hooks.create_session", lambda loop: None)
     services.settings.agent.assist_off = list(QUIET_ASSISTS)
+    services.settings.agent.coding_final_gate = "off"     # the model chain these tests are about (small: the gate)
     fake = ScriptedModel(scripts)
     services.ollama.chat_stream = fake.chat_stream
     services.ollama.chat = fake.chat

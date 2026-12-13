@@ -364,6 +364,9 @@ class ProgressMixin:
             from engine.coding.verification.loop_hooks import turn_end_gate
             if await turn_end_gate(self):
                 return True
+        from engine.coding.verification import final_gate
+        if await final_gate.end_gate(self):            # small models: deterministic final checks (G1.5)
+            return True
         return await self._stop_hooks()
 
     def _failing_tests_moved(self, result: ToolResult) -> bool:

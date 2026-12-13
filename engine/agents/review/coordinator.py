@@ -295,7 +295,8 @@ async def review_coding_turn(loop, context, *, user_text: str, final_text: str, 
         if command_checks:
             from engine.coding.verification.intent_checks import findings_of
             findings += findings_of(command_checks)            # a failed command blocks like a regression
-        independent = level in (levels.STANDARD, levels.THOROUGH)
+        from engine.coding.verification import final_gate      # small models: the deterministic final gate instead
+        independent = level in (levels.STANDARD, levels.THOROUGH) and not final_gate.active(loop)
         rounds_left = max(outcome.rounds, int(getattr(session, "fix_rounds", 0) or 0)) < max_rounds
         # The reviewer runs once, and again only when its findings can still be fixed
         if independent and (review_runs == 0 or rounds_left) and review_runs < max(1, max_rounds):
@@ -517,6 +518,8 @@ async def finish_coding_turn(loop, context, *, transcript=None, user_text: str, 
         if requirements and requirements.checked:
             outcome.claims.extra = requirements.correction_lines()
         outcome.claims.extra += [item["text"] for item in evidence.check_crashes if item.get("text")]
+        from engine.coding.verification.final_gate import report_lines as final_gate_lines
+        outcome.claims.extra += final_gate_lines(loop)              # what the final gate still found (G1.5)
         if getattr(loop, "intent", None) is not None:
             from engine.coding.verification import intent_checks
             if command_checks:

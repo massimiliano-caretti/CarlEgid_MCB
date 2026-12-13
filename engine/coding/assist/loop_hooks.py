@@ -500,7 +500,8 @@ async def _scope_notes(loop: "AgentLoop", session: AssistSession, changes) -> li
     except Exception as exc:                            # information only: never costs the other checks their findings
         logger.warning("Unrelated-hunks check failed: %s", exc, exc_info=True)
         return []
-    if not session.scope_findings or getattr(session, "scope_noted", False):
+    from engine.coding.verification import final_gate      # small models: the final gate's scope line instead
+    if not session.scope_findings or getattr(session, "scope_noted", False) or final_gate.active(loop):
         return []
     session.scope_noted = True
     loop._trace.event("unrelated_hunks", ", ".join(f"{f.path} ({f.hunks})" for f in session.scope_findings)[:300],
@@ -536,8 +537,9 @@ async def _self_review(loop: "AgentLoop", session: AssistSession, notes: list[st
     The self-review note (agent.self_review), once per turn: the turn's diff (capped) + the quality checklist, with the
     information notes of this pass in the same message. True = the model goes on (edits, or answers "reviewed").
     """
-    if not session.wants("self_review") or getattr(session, "reviewed", False):
-        return False
+    from engine.coding.verification import final_gate
+    if not session.wants("self_review") or getattr(session, "reviewed", False) or final_gate.active(loop):
+        return False                                    # a small model: the deterministic final gate instead
     from engine.coding.assist import self_review
     try:
         changes = _turn_changes(loop)
