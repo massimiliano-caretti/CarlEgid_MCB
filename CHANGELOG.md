@@ -7,6 +7,11 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0690 - 2026-12-13
+
+- Fixed: one of the interface tests failed on the new offline-cache name (v20), mistaking it for the old one (v2). The
+  whole test suite passes on this version (26 584 tests). Nothing changes in the app.
+
 ## G:001.0689 - 2026-12-13
 
 - Artifacts follow CarlEgid's own light or dark theme instead of the system's, also when you change it while one is
