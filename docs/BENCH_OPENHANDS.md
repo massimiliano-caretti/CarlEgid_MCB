@@ -69,16 +69,41 @@ coding mode on for every turn: terminal, editor, finish over CarlEgid's guarded 
 the mode named off) and `openhands`. The arms are the plan's conditions; the primary interval is lean - full, the
 other pairs are described beside it.
 
+Its length, printed without starting anything:
+
 ```bash
-python scripts/bench/coding_vs_openhands.py --plan ca0-lean3 --run RUN --root DIR --key-file KEY
-python scripts/bench/run_coding_bench.py --suite v2 --model qwen3.5:9b --coding-lean-mode on --label lean-1   # one arm
+python scripts/bench/coding_vs_openhands.py --plan ca0-lean3 --dry-run
 ```
 
-Written before any run and NOT launched: it needs the GPU for about 52 minutes and the owner's word. The trials'
-runner has a reduced version (trial `lean-mode`, "if time remains": the lean arm alone, paired with the full arm of
-trial pc8-openhands); it decides `agent.coding_lean_mode` (off until then).
+```text
+plan ca0-lean3: 4 tasks, 3 arms (carlegid_lean, carlegid, openhands), cap 240 s per task and arm, ...
+longest run: 1.2 h (74 min) = 240 s to start + every task on every arm to its cap (0.8 h (48 min)) + the stop grace
+of each (CarlEgid's stream 120 s, OpenHands' pause 90 s); tasks that end before the cap ... make it shorter
+```
 
-## 5. Fairness of the automated comparison
+So at most 74 minutes (48 minutes of caps, 4 to start, the rest only if every task of every arm runs to its cap and
+is then stopped), well inside the 5-hour rule; tasks that finish early make it shorter. The whole run is this single
+command, from a clean clone of the commit to measure (the OpenHands image already pulled, the GPU free), with the
+shared locks when they are set:
+
+```bash
+python scripts/bench/coding_vs_openhands.py --plan ca0-lean3 --run lean3-1 \
+  --root ~/CarlEgid_staging/ca0-lean3 --key-file <(python -c "import secrets; print(secrets.token_hex(24))") \
+  --gpu-lock "$CARLEGID_GPU_LOCK" --staging-lock "$CARLEGID_STAGING_LOCK"
+```
+
+The session key is a fresh random one (read once, given to the container only); an empty lock is skipped. The result
+is `eval/results/ca0-lean3/lean3-1.json` and the working folder's `state.json` and `campaign.log`. One arm alone:
+
+```bash
+python scripts/bench/run_coding_bench.py --suite v2 --model qwen3.5:9b --coding-lean-mode on --label lean-1
+```
+
+Written before any run and NOT launched: it needs the GPU and the owner's word. The trials' runner has a reduced
+version (trial `lean-mode`, "if time remains": the lean arm alone, paired with the full arm of trial pc8-openhands);
+it decides `agent.coding_lean_mode` (off until then).
+
+## 6. Fairness of the automated comparison
 
 `scripts/bench/coding_vs_openhands.py` runs both arms with the plan's frozen facts (`eval/plans/ca0-*.yaml`). What
 keeps the two arms at equal conditions:
@@ -103,7 +128,7 @@ keeps the two arms at equal conditions:
 `python scripts/bench/coding_vs_openhands.py --plan PLAN --dry-run` prints the blocks, the cap, the context and the
 longest the run can take, and starts nothing.
 
-## 6. The release gate
+## 7. The release gate
 
 `scripts/release/release_gate.sh <label> [baseline] [min-pass-rate]` runs the whole suite three times (variance), compares
 it with the previous label and requires the overall pass rate: the three gates of a release in one command.

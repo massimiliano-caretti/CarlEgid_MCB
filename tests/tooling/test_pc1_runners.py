@@ -209,3 +209,18 @@ def test_the_lean_plan_runs_three_arms_and_compares_lean_with_full_first(tmp_pat
     described = campaign.descriptive(merged, tasks)
     assert described["carlegid_lean"]["false_done"] == 0 and described["carlegid"]["false_done"] == 1
     assert campaign.thresholds_met(lean, analysis, described)["max_false_done"] is False
+
+
+def test_the_dry_run_of_a_three_arm_plan_counts_every_arm():
+    """The longest run of ca0-lean3 counts its three arms (two CarlEgid stream graces, one OpenHands pause per task),
+    not two; a two-arm plan's estimate is unchanged."""
+    found = campaign.estimate(plans.load("ca0-lean3"))
+    grace = 2 * campaign.CARLEGID_GRACE_S + oh.PAUSE_WAIT_S
+    assert found["arms"] == ["carlegid_lean", "carlegid", "openhands"]
+    assert found["caps_only_s"] == 4 * 3 * 240
+    assert found["longest_s"] == round(campaign.START_S + 4 * (3 * 240 + grace))
+    text = campaign.format_estimate(found)
+    assert "3 arms (carlegid_lean, carlegid, openhands)" in text and "both arms" not in text
+    two = campaign.estimate(plans.load("ca0-trials4"))
+    assert two["caps_only_s"] == 4 * 2 * 240
+    assert two["longest_s"] == round(campaign.START_S + 4 * (2 * 240 + campaign.CARLEGID_GRACE_S + oh.PAUSE_WAIT_S))

@@ -263,32 +263,38 @@ def plan_num_ctx(plan: dict) -> int | None:
 
 
 def estimate(plan: dict, budget_s: float | None = None) -> dict:
-    """The blocks, the cap of each task and the longest the run can take (every task on both arms to its cap)."""
+    """The blocks, the cap of each task and the longest the run can take (every task on every arm to its cap).
+
+    Each CarlEgid arm (lean or full) adds its stream's stop grace per task, the OpenHands arm its pause wait."""
     budget = budget_s or plan["frozen"].get("budget_s")
     tasks = {task.id: task for task in load_tasks("v2", plan["stopping"]["task_order"])}
+    arms = plan_arms(plan)
+    grace = sum(oh.PAUSE_WAIT_S if arm == "openhands" else CARLEGID_GRACE_S for arm in arms)
     looks, total = [], START_S
     for index, block in enumerate(blocks(plan)):
         caps = [float(budget or tasks[task].time_budget_s) for task in block]
-        longest = sum(caps) * 2 + len(caps) * (CARLEGID_GRACE_S + oh.PAUSE_WAIT_S)
+        longest = sum(caps) * len(arms) + len(caps) * grace
         total += longest
         looks.append({"look": index + 1, "tasks": block, "cap_s": sorted(set(caps)), "longest_s": round(longest),
                       "cumulative_s": round(total)})
-    return {"plan": plan["id"], "tasks": len(plan["stopping"]["task_order"]), "budget_s": budget,
+    return {"plan": plan["id"], "tasks": len(plan["stopping"]["task_order"]), "budget_s": budget, "arms": list(arms),
             "num_ctx": plan_num_ctx(plan), "start_s": START_S, "looks": looks, "longest_s": round(total),
-            "caps_only_s": round(sum(2 * float(budget or tasks[t].time_budget_s) for t in tasks))}
+            "caps_only_s": round(sum(len(arms) * float(budget or tasks[t].time_budget_s) for t in tasks))}
 
 
 def format_estimate(found: dict) -> str:
     def hours(seconds: float) -> str:
         return f"{seconds / 3600:.1f} h ({seconds / 60:.0f} min)"
     cap = f"{found['budget_s']:g} s" if found["budget_s"] else "the task's own budget"
-    lines = [f"plan {found['plan']}: {found['tasks']} tasks, both arms, cap {cap} per task and arm, num_ctx "
+    arms = found.get("arms") or list(ARMS)
+    lines = [f"plan {found['plan']}: {found['tasks']} tasks, {len(arms)} arms ({', '.join(arms)}), cap {cap} per "
+             "task and arm, num_ctx "
              f"{found['num_ctx'] or 'not fixed (CarlEgid its own, the proxy 32768)'}"]
     for look in found["looks"]:
         lines.append(f"  look {look['look']}: {len(look['tasks'])} tasks ({', '.join(look['tasks'])}); at most "
                      f"{hours(look['longest_s'])}, {hours(look['cumulative_s'])} from the start")
-    lines.append(f"longest run: {hours(found['longest_s'])} = {found['start_s']:.0f} s to start + every task on both "
-                 f"arms to its cap ({hours(found['caps_only_s'])}) + the stop grace of each (CarlEgid's stream "
+    lines.append(f"longest run: {hours(found['longest_s'])} = {found['start_s']:.0f} s to start + every task on every "
+                 f"arm to its cap ({hours(found['caps_only_s'])}) + the stop grace of each (CarlEgid's stream "
                  f"{CARLEGID_GRACE_S:.0f} s, OpenHands' pause {oh.PAUSE_WAIT_S:.0f} s); tasks that end before the cap, "
                  "and a stop at an earlier look, make it shorter")
     return "\n".join(lines)

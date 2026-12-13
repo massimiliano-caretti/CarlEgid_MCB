@@ -4,8 +4,8 @@
 # launches it (the owner's word first: docs/BENCH_OPENHANDS.md "The lean arm"). A PILOT like ca0-trials4: 4 tasks per
 # arm detect only a gross difference, so it is described; the decision it feeds is the switch's default (off -> auto
 # for models up to 14B), and that needs the lean arm to lose nothing against the full arm.
-# Wall time: 4 tasks x 3 arms x 240 s = 48 min at most, plus about 4 min to start the staging copy, the proxy and the
-# container. The two CarlEgid arms share the staging copy: each turn names its mode (coding_lean_mode on / off).
+# Wall time: 4 tasks x 3 arms x 240 s = 48 min of caps, plus about 4 min to start the staging copy, the proxy and the
+# container, plus each arm's stop grace when a task runs to its cap: 74 min at most (--dry-run prints it). The two CarlEgid arms share the staging copy: each turn names its mode (coding_lean_mode on / off).
 # Harness: scripts/bench/coding_vs_openhands.py --plan ca0-lean3.
 id: ca0-lean3
 item: G2.1 of docs/PLAN_CODING_BEAT_OPENHANDS.md, the lean mode's paired A/B (lean vs full vs OpenHands)
