@@ -62,7 +62,23 @@ The same hidden checks, constraints (protected files, scope), regression detecti
 and per language apply to both. The CarlEgid rows also carry the quality extras (shell commands, secrets in the
 diff, patch validity, rollback check, peak RAM / VRAM) that `--compare-tool` cannot measure for another tool.
 
-## 5. The release gate
+## 5. The lean arm (G2.1)
+
+`eval/plans/ca0-lean3.yaml` runs three arms on ca0-trials4's 4 tasks at 240 s each: `carlegid_lean` (the lean
+coding mode on for every turn: terminal, editor, finish over CarlEgid's guarded tools), `carlegid` (the full harness,
+the mode named off) and `openhands`. The arms are the plan's conditions; the primary interval is lean - full, the
+other pairs are described beside it.
+
+```bash
+python scripts/bench/coding_vs_openhands.py --plan ca0-lean3 --run RUN --root DIR --key-file KEY
+python scripts/bench/run_coding_bench.py --suite v2 --model qwen3.5:9b --coding-lean-mode on --label lean-1   # one arm
+```
+
+Written before any run and NOT launched: it needs the GPU for about 52 minutes and the owner's word. The trials'
+runner has a reduced version (trial `lean-mode`, "if time remains": the lean arm alone, paired with the full arm of
+trial pc8-openhands); it decides `agent.coding_lean_mode` (off until then).
+
+## 6. The release gate
 
 `scripts/release/release_gate.sh <label> [baseline] [min-pass-rate]` runs the whole suite three times (variance), compares
 it with the previous label and requires the overall pass rate: the three gates of a release in one command.

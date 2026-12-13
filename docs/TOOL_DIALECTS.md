@@ -118,6 +118,26 @@ the path as the model gave it; grep's paths are CarlEgid's relative ones (OpenCo
 ({patchText}, "*** Begin Patch" format) is not a standard tool, and CarlEgid's apply_patch ({patch}, unified diff)
 keeps the same name, so a call with patchText is refused by the argument check with the expected shape.
 
+## The lean set (`lean.py`, the lean coding mode)
+
+Not a harness to imitate and not in `DIALECTS`: the tool set of the lean coding mode (`agent.coding_lean_mode`,
+G2.1 of `docs/PLAN_CODING_BEAT_OPENHANDS.md`, `engine/agents/loop/lean_mode.py`), chosen by the turn, never by
+`agent.tool_dialect`, always standard-only, with no framing note.
+
+| Lean tool | CarlEgid tool | Arguments |
+|---|---|---|
+| `terminal{command, timeout?}` | shell_session (run_shell when it is the only one) | the persistent shell: cd and variables stay |
+| `editor{command: view, path, view_range?}` | read_file / list_directory | view_range [a, b] -> start_line, max_lines; [a, -1] to the end; a folder is listed |
+| `editor{command: create, path, file_text}` | write_file | - |
+| `editor{command: str_replace, path, old_str, new_str}` | edit_file | old_str / new_str are old_text / new_text |
+| `editor{command: insert, path, insert_line, new_str}` | edit_file | rewritten before the call as a str_replace anchored on the line |
+| `editor{command: undo, path}` | undo_changes | the turn's file changes, from its restore point |
+| `finish{message}` | (none) | ends the turn: the message is the answer, CarlEgid's final checks still run |
+
+Every call still runs through CarlEgid's tool (protected paths and the request's protections, the snapshot, the
+write-time syntax refusal, read-before-edit, the final gate); the results are CarlEgid's (the shell's head + tail with
+the full log saved, the numbered lines around an edit).
+
 ## Adding a dialect
 
 1. A module in `engine/tools/dialects/` with one `StandardTool` per harness tool: its exact `ToolDefinition` (copy

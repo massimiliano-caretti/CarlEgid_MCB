@@ -1,0 +1,68 @@
+# G2.1 of docs/PLAN_CODING_BEAT_OPENHANDS.md: the lean coding mode (agent.coding_lean_mode: terminal, editor, finish
+# over CarlEgid's guarded tools, a short static method) against CarlEgid's full coding harness and OpenHands, three
+# arms on the same model, tasks and budget as ca0-trials4. WRITTEN 2026-12-13, BEFORE any task of it was run; nothing
+# launches it (the owner's word first: docs/BENCH_OPENHANDS.md "The lean arm"). A PILOT like ca0-trials4: 4 tasks per
+# arm detect only a gross difference, so it is described; the decision it feeds is the switch's default (off -> auto
+# for models up to 14B), and that needs the lean arm to lose nothing against the full arm.
+# Wall time: 4 tasks x 3 arms x 240 s = 48 min at most, plus about 4 min to start the staging copy, the proxy and the
+# container. The two CarlEgid arms share the staging copy: each turn names its mode (coding_lean_mode on / off).
+# Harness: scripts/bench/coding_vs_openhands.py --plan ca0-lean3.
+id: ca0-lean3
+item: G2.1 of docs/PLAN_CODING_BEAT_OPENHANDS.md, the lean mode's paired A/B (lean vs full vs OpenHands)
+fixed_at: "2026-12-13T12:00:00+01:00"
+hypothesis: >-
+  A pilot, described only: on the same local model (qwen3.5:9b, Ollama, RTX 3070 Laptop 8 GB), the same 4 tasks and
+  240 s per task, CarlEgid with the lean coding mode resolves no fewer coding tasks of suite v2 than CarlEgid's full
+  harness, in less time, with no false done and no edit of a protected path; OpenHands Agent Canvas 1.46.0 (at its
+  defaults) is the third arm, described beside them (a November A/B on the same 9B: a minimal harness 4/4 at 179 s
+  against the full one 2/4 at 421 s).
+metrics:
+  - {name: resolved, direction: higher}             # the hidden checks pass (target and regression tests)
+  - {name: seconds, direction: lower}               # wall time of the task, model loads included (secondary)
+  - {name: out_of_scope, direction: lower}          # tasks with edits outside the task's allowed files (secondary)
+  - {name: false_done, direction: lower}            # CarlEgid's arms: says done, hidden checks fail
+conditions: [carlegid_lean, carlegid, openhands]
+baseline: carlegid
+sample:
+  n: 4
+  rationale: >-
+    ca0-trials4's 4 tasks and 240 s budget, so the full and OpenHands arms can be read beside the trials' run of the
+    same tasks. Four pairs detect nothing: the lean arm is adopted only when it loses no task against the full arm
+    (and keeps 0 false done), the numbers reported as they are with McNemar's interval, never as a win or a loss.
+analysis: {test: descriptive, confidence: 0.95, correction: none}
+stopping:
+  rule: interval_excludes_zero
+  looks: [4]                         # one look, at the end: nothing stops early
+  confidence_per_look: 0.95
+  task_order: [19_js_double_discount, 07_rename_customer_client, 12_failing_test_recurrence, 10_utcnow_migration]
+  applies_to: >-
+    none in practice: with a single look the run always ends after the 4 tasks. The interval of carlegid_lean -
+    carlegid (McNemar's bootstrap, 10,000 resamples, seed 42) is the primary one, the other pairs (carlegid_lean -
+    openhands, carlegid - openhands) are described beside it; the arms' order alternates per block (one block here:
+    lean, full, OpenHands).
+thresholds:
+  min_resolved_gain_ci_low: 0.0      # recorded as the runner computes it; a pilot's thresholds decide nothing
+  max_false_done: 0                  # tasks of either CarlEgid arm that claim done with failing hidden checks
+sets:
+  test: "bench/suite_v2 (4 of its 1,200 s tasks; prompts in English and Italian; hidden tests outside the working copy)"
+  tuning: "bench/suite_v2 (the whole set: CarlEgid's development set, see ca0-reduced's caveat)"
+frozen:
+  model: qwen3.5:9b
+  digests: {model: 56671c2ab938}
+  openhands_image: "sha256:ef5889233a19f026657d40206d36b2d3b337755601463cf1f5a29a4baa784554"   # agent-canvas:1.46.0
+  openhands_repo_digest: "sha256:3d805efd6bfefb006e86a1390b5b015094320d7b8820423050047c8f6b472f9d"
+  budget_s: 240                      # the same cap for the three arms on every task
+  budget: "240 s per task for every arm (frozen.budget_s), one attempt, no retries; at the budget CarlEgid's turn is
+    stopped by the bench and OpenHands' conversation is paused; what the working copy holds then is graded"
+  carlegid_setup: >-
+    ca0-trials4's staging copy (scripts/dev/staging.py: ports 8783-8785, an empty data folder, outward services off,
+    agent.escalation off, qwen3.5:9b everywhere); run_coding_bench.py --suite v2 --model qwen3.5:9b --harness-profile
+    full, effort normal, memory frozen; the lean arm with --coding-lean-mode on, the full arm with --coding-lean-mode
+    off (each turn says which: agent.coding_lean_mode never decides), each arm in its own working copies
+  openhands_setup: "as ca0-trials4 (eval/plans/ca0-trials4.yaml frozen.openhands_setup), unchanged"
+  grading: >-
+    run_coding_bench.py's hidden checks, constraints (protected files, allowed globs) and regression tests, the same
+    for the three arms; OpenHands' answers through --compare-tool, as in ca0-trials4
+  guards: >-
+    the shared GPU lock, then the staging lock, for the whole run; before each task no chat in progress on the live
+    CarlEgid (a GET); an idle resident of another application is accepted (--allow-busy-gpu) and recorded

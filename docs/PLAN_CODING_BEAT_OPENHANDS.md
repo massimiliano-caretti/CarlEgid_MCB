@@ -76,6 +76,11 @@ OpenHands' broken file), cache-aware stable/dynamic prompt, thinking off on mech
 - G2.1 Lean mode for <= 14B as the default: one persistent shell, a str_replace editor, finish, wrapped in CarlEgid's
   deterministic guards (snapshot, protected paths, baseline/impact tests, scope). Paired A/B: lean vs full vs
   OpenHands (a November A/B already showed a minimal harness 4/4 at 179 s vs full 2/4 at 421 s on the same 9B).
+  Built 2026-12-13, off until the A/B: `agent.coding_lean_mode` (off | auto | on; the request's `coding_lean_mode`
+  for one turn), `engine/agents/loop/lean_mode.py`, the tool set in `engine/tools/dialects/lean.py`, the method in
+  `engine/agents/prompts/lean_coding.py` (about 410 prompt tokens instead of 1,650; 3 tools and 610 schema tokens
+  instead of 17 and 3,130, Qwen3 tokenizer), the stuck watch in `lean_watch.py`; the A/B is
+  `eval/plans/ca0-lean3.yaml` (not run), the trials' reduced arm is trial `lean-mode`.
 - G2.2 Requirements turned into checks (a rename: no old name left; a move: old path gone; "UTC": a probe).
 - G2.3 Warm test runner (forkserver): ~3.5 s to < 1 s a run.
 - G2.4 Speculative decoding (llama.cpp / Strata, 0.8B drafter) for code-writing calls: needs a GPU trial.

@@ -175,3 +175,37 @@ def test_the_campaign_reads_each_arms_rows_and_stops_only_on_a_clear_difference(
     assert met == {"min_resolved_gain_ci_low": True, "max_false_done": True}
     even = {arm: {task: {"passed": n % 2 == 0, "seconds": 1} for n, task in enumerate(tasks)} for arm in campaign.ARMS}
     assert campaign.compare(even, tasks, 0.9834)["resolved"]["stopped"] is False
+
+
+def test_the_lean_plan_runs_three_arms_and_compares_lean_with_full_first(tmp_path):
+    """G2.1 (eval/plans/ca0-lean3.yaml): the arms come from the plan's conditions; both CarlEgid arms name their lean
+    mode (on / off) and keep their own working copies; the primary interval is lean - full, the other pairs are
+    described; the ca0 plans' commands and analysis are unchanged."""
+    lean, trials4 = plans.load("ca0-lean3"), plans.load("ca0-trials4")
+    assert plans.problems(lean, "ca0-lean3") == []
+    arms = campaign.plan_arms(lean)
+    assert arms == ("carlegid_lean", "carlegid", "openhands") and set(arms) <= set(campaign.KNOWN_ARMS)
+    assert campaign.primary_pair(lean) == ("carlegid_lean", "carlegid")
+    assert campaign.plan_arms(trials4) == campaign.ARMS and campaign.primary_pair(trials4) == campaign.ARMS
+    assert campaign.arm_order(1, arms) == ("openhands", "carlegid", "carlegid_lean")
+    command = campaign.bench_command(["19"], "carlegid_lean", "r-carlegid_lean", "http://e", tmp_path, tmp_path, arms)
+    full = campaign.bench_command(["19"], "carlegid", "r-carlegid", "http://e", tmp_path, tmp_path, arms)
+    assert command[command.index("--coding-lean-mode") + 1] == "on"
+    assert full[full.index("--coding-lean-mode") + 1] == "off"
+    assert command[command.index("--work-root") + 1] != full[full.index("--work-root") + 1]
+    before = campaign.bench_command(["19"], "carlegid", "r-carlegid", "http://e", tmp_path, tmp_path)
+    assert "--coding-lean-mode" not in before and before[before.index("--work-root") + 1] == str(tmp_path / "work")
+    tasks = ["a", "b", "c", "d"]
+    results = tmp_path / "results.jsonl"
+    rows = [{"label": f"r-{arm}", "id": task, "passed": arm != "carlegid" or n < 2, "seconds": 10,
+             "false_done": arm == "carlegid" and n == 3} for arm in arms[:2] for n, task in enumerate(tasks)]
+    results.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    merged = campaign.merged_rows(results, "r", tmp_path / "meta", arms)
+    assert list(merged) == list(arms) and merged["openhands"] == {}
+    analysis = campaign.compare(merged, tasks, 0.95, campaign.primary_pair(lean))
+    assert analysis["resolved"]["carlegid_lean"] == 1.0 and analysis["resolved"]["only_carlegid_lean"] == 2
+    assert set(campaign.other_pairs(merged, tasks, 0.95, ("carlegid_lean", "carlegid"))) == {
+        "carlegid_lean_vs_openhands", "carlegid_vs_openhands"}
+    described = campaign.descriptive(merged, tasks)
+    assert described["carlegid_lean"]["false_done"] == 0 and described["carlegid"]["false_done"] == 1
+    assert campaign.thresholds_met(lean, analysis, described)["max_false_done"] is False

@@ -303,6 +303,7 @@ class RunOptions:
     tool_extras: str | None = None             # tool-count A/B: full | core for every turn, None = agent.tool_extras
     best_of_n: int | None = None               # F113b A/B: 0 = off, 2 = two attempts, None = agent.best_of_n
     best_of_n_budget: str | None = None        # F113b A/B: full | split, None = agent.best_of_n_budget
+    coding_lean_mode: str | None = None        # G2.1 A/B: off | auto | on, None = agent.coding_lean_mode
     scenario: str | None = None                # P2-10: delegation | concurrent | turns30 (coding_bench_scenarios.py)
     keep_measures: bool = False                # ordinary chats, not temporary: the engine keeps its measures (T13)
     transport: str = "httpx"                   # httpx (reference) | sdk: the engine calls through carlegid_sdk

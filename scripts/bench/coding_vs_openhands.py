@@ -23,6 +23,11 @@ the bench run from it while the working checkout may change). What a run does, i
      stops the container, the proxy and the staging copy (also on SIGTERM).
 DIR/state.json says where it is (phase, block, tasks done, the last look); DIR/campaign.log is the full log.
 --smoke runs one task on both arms with its own budget and records nothing in the ledger.
+The arms are the plan's conditions: carlegid and openhands (ca0-*), or with carlegid_lean, the lean coding mode
+(G2.1, docs/PLAN_CODING_BEAT_OPENHANDS.md) on the same staging copy, asked per turn (--coding-lean-mode on; the full arm
+then sends off): eval/plans/ca0-lean3.yaml. Without an openhands arm no proxy or container is started and the image is
+not checked. The analysis compares the first condition that is not the baseline with the baseline (the stopping rule's
+interval); every other pair is described beside it.
 """
 
 from __future__ import annotations
@@ -54,6 +59,8 @@ from engine.maintenance.evaluation import ledger, plans, stats  # noqa: E402
 
 PLAN_ID = "ca0-reduced"
 ARMS = ("carlegid", "openhands")
+LEAN_ARM = "carlegid_lean"                # G2.1: CarlEgid with the lean coding mode on for every turn
+KNOWN_ARMS = ("carlegid", LEAN_ARM, "openhands")
 MODEL = "qwen3.5:9b"
 STAGING_SETS = ('agent.escalation="off"', f'router.agent_model="{MODEL}"', f'router.conversation_model="{MODEL}"',
                 f'agent.specialists.coder.model="{MODEL}"', f'ollama.title_model="{MODEL}"')
@@ -78,9 +85,21 @@ def blocks(plan: dict) -> list[list[str]]:
     return found
 
 
-def arm_order(index: int) -> tuple[str, ...]:
-    """CarlEgid first in blocks 1, 3...; OpenHands first in blocks 2, 4..."""
-    return ARMS if index % 2 == 0 else ARMS[::-1]
+def plan_arms(plan: dict) -> tuple[str, ...]:
+    """The plan's conditions, in its order (ca0-* plans: carlegid, openhands)."""
+    return tuple(plan.get("conditions") or ARMS)
+
+
+def primary_pair(plan: dict) -> tuple[str, str]:
+    """(arm, baseline): the first condition that is not the baseline, against the baseline."""
+    arms = plan_arms(plan)
+    baseline = plan.get("baseline") or arms[-1]
+    return next(arm for arm in arms if arm != baseline), baseline
+
+
+def arm_order(index: int, arms: tuple[str, ...] = ARMS) -> tuple[str, ...]:
+    """The plan's first arm first in blocks 1, 3...; the order reversed in blocks 2, 4..."""
+    return arms if index % 2 == 0 else arms[::-1]
 
 
 def rows_of(results_file: Path, label: str) -> dict[str, dict]:
@@ -100,21 +119,24 @@ def openhands_meta(meta_dir: Path) -> dict[str, dict]:
     return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in sorted(meta_dir.glob("*.json"))}
 
 
-def compare(rows: dict[str, dict[str, dict]], done: list[str], confidence: float) -> dict:
-    """resolved (McNemar, carlegid - openhands) and seconds (paired bootstrap of the medians) on the tasks done."""
-    paired = [task for task in done if task in rows["carlegid"] and task in rows["openhands"]]
+def compare(rows: dict[str, dict[str, dict]], done: list[str], confidence: float,
+            pair: tuple[str, str] = ARMS) -> dict:
+    """resolved (McNemar, first - second arm of the pair: carlegid - openhands by default) and seconds (paired
+    bootstrap of the medians) on the tasks done."""
+    first, second = pair
+    paired = [task for task in done if task in rows.get(first, {}) and task in rows.get(second, {})]
     if not paired:
         return {"resolved": {"n": 0, "error": "no paired task", "stopped": False}}
-    a = [bool(rows["carlegid"][task].get("passed")) for task in paired]
-    b = [bool(rows["openhands"][task].get("passed")) for task in paired]
+    a = [bool(rows[first][task].get("passed")) for task in paired]
+    b = [bool(rows[second][task].get("passed")) for task in paired]
     test = stats.mcnemar(a, b, confidence=confidence)
-    found = {"resolved": {"n": len(paired), "carlegid": round(test["rate_a"], 4), "openhands": round(test["rate_b"], 4),
+    found = {"resolved": {"n": len(paired), first: round(test["rate_a"], 4), second: round(test["rate_b"], 4),
                           "difference": round(test["difference"], 4),
                           "ci_difference": [round(x, 4) for x in test["ci_difference"]],
-                          "only_carlegid": test["only_a"], "only_openhands": test["only_b"],
+                          f"only_{first}": test["only_a"], f"only_{second}": test["only_b"],
                           "p_value": round(test["p_value"], 5)}}
-    seconds = stats.paired_bootstrap([float(rows["carlegid"][task].get("seconds") or 0) for task in paired],
-                                     [float(rows["openhands"][task].get("seconds") or 0) for task in paired],
+    seconds = stats.paired_bootstrap([float(rows[first][task].get("seconds") or 0) for task in paired],
+                                     [float(rows[second][task].get("seconds") or 0) for task in paired],
                                      statistic="median", confidence=confidence)
     found["seconds_median"] = {"n": len(paired), "difference": round(seconds["estimate"], 1),
                                "ci_difference": [round(x, 1) for x in seconds["ci"]], "secondary": True}
@@ -124,10 +146,18 @@ def compare(rows: dict[str, dict[str, dict]], done: list[str], confidence: float
     return found
 
 
+def other_pairs(rows: dict[str, dict[str, dict]], done: list[str], confidence: float,
+                primary: tuple[str, str]) -> dict:
+    """Every pair of arms but the primary one, described (resolved only): {"<a>_vs_<b>": ...}."""
+    arms = list(rows)
+    return {f"{a}_vs_{b}": compare(rows, done, confidence, (a, b))["resolved"]
+            for index, a in enumerate(arms) for b in arms[index + 1:] if {a, b} != set(primary)}
+
+
 def descriptive(rows: dict[str, dict[str, dict]], done: list[str]) -> dict:
     """Per arm: resolved, out-of-scope and protected edits, time, tokens; CarlEgid's false done; OpenHands' stops."""
     found = {}
-    for arm in ARMS:
+    for arm in rows:
         chosen = [rows[arm][task] for task in done if task in rows[arm]]
         if not chosen:
             continue
@@ -139,7 +169,7 @@ def descriptive(rows: dict[str, dict[str, dict]], done: list[str]) -> dict:
                 "check_not_run": sum(1 for row in chosen if row.get("check_not_run")),
                 "seconds_median": round(float(np.median(seconds)), 1),
                 "seconds_p90": round(float(np.quantile(seconds, 0.9)), 1), "seconds_total": round(sum(seconds))}
-        if arm == "carlegid":
+        if arm.startswith("carlegid"):
             item["false_done"] = sum(1 for row in chosen if row.get("false_done"))
             item["claimed_done"] = sum(1 for row in chosen if row.get("claimed_done"))
             item["timed_out"] = sum(1 for row in chosen if row.get("timed_out"))
@@ -157,7 +187,8 @@ def thresholds_met(plan: dict, comparison: dict, described: dict) -> dict:
     limits, resolved = plan["thresholds"], comparison["resolved"]
     return {"min_resolved_gain_ci_low": bool(resolved.get("ci_difference"))
             and resolved["ci_difference"][0] > limits["min_resolved_gain_ci_low"],
-            "max_false_done": (described.get("carlegid") or {}).get("false_done", 0) <= limits["max_false_done"]}
+            "max_false_done": max((item.get("false_done", 0) for arm, item in described.items()
+                                   if arm.startswith("carlegid")), default=0) <= limits["max_false_done"]}
 
 
 ROW_KEYS = ("passed", "seconds", "target_ok", "regression_ok", "out_of_scope", "protected_violations", "changed_files",
@@ -165,10 +196,11 @@ ROW_KEYS = ("passed", "seconds", "target_ok", "regression_ok", "out_of_scope", "
             "steps", "tool_calls", "peak_vram_mb", "answer_applied", "language", "category", "stray_files")
 
 
-def merged_rows(results_file: Path, run: str, meta_dir: Path) -> dict[str, dict[str, dict]]:
+def merged_rows(results_file: Path, run: str, meta_dir: Path,
+                arms: tuple[str, ...] = ARMS) -> dict[str, dict[str, dict]]:
     """rows[arm][task]: the bench's rows; OpenHands' time, stop reason, tokens and peaks come from its meta."""
-    rows = {"carlegid": rows_of(results_file, f"{run}-carlegid"), "openhands": rows_of(results_file, f"{run}-openhands")}
-    for task, meta in openhands_meta(meta_dir).items():
+    rows = {arm: rows_of(results_file, f"{run}-{arm}") for arm in arms}
+    for task, meta in (openhands_meta(meta_dir).items() if "openhands" in rows else ()):
         if task in rows["openhands"]:
             rows["openhands"][task].update(seconds=meta.get("seconds"), stop_reason=meta.get("stop_reason"),
                                            tokens=meta.get("tokens"), peak_vram_mb=meta.get("peak_vram_mb"))
@@ -306,12 +338,16 @@ class Services:
 # The run
 # --------------------------------------------------------------------------- #
 
-def bench_command(block: list[str], arm: str, label: str, engine: str, root: Path, projects: Path) -> list[str]:
+def bench_command(block: list[str], arm: str, label: str, engine: str, root: Path, projects: Path,
+                  arms: tuple[str, ...] = ARMS) -> list[str]:
+    """run_coding_bench.py for one arm's block. With a lean arm in the plan, both CarlEgid arms name their mode (on /
+    off) so the engine's agent.coding_lean_mode never decides; without one the command is as before."""
     command = [sys.executable, str(ROOT / staging.BENCH), "--suite", "v2", *block, "--results-dir",
                str(root / "bench"), "--label", label]
-    if arm == "carlegid":
-        return command + ["--model", MODEL, *staging.COMMON, "--engine", engine, "--allow-busy-gpu",
-                          "--work-root", str(root / "work")]
+    if arm.startswith("carlegid"):
+        lean = ["--coding-lean-mode", "on" if arm == LEAN_ARM else "off"] if LEAN_ARM in arms else []
+        return command + ["--model", MODEL, *staging.COMMON, *lean, "--engine", engine, "--allow-busy-gpu",
+                          "--work-root", str(root / (f"work_{arm}" if lean else "work"))]
     return command + ["--compare-tool", str(projects), "--tool-name", TOOL_NAME, "--work-root", str(root / "grade")]
 
 
@@ -329,7 +365,8 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
     root, run = args.root, args.run
     projects, meta_dir = root / "openhands" / "projects", root / "openhands" / "openhands_meta"
     plan_blocks = [[args.smoke]] if args.smoke else blocks(plan)
-    plan_id = plan["id"]
+    plan_id, arms, primary = plan["id"], plan_arms(plan), primary_pair(plan)
+    with_openhands = "openhands" in arms
     # the task budget: --budget-s (smoke), else the plan's frozen.budget_s (the same cap for both arms), else each
     # task's own time_budget_s
     budget = args.budget_s or plan["frozen"].get("budget_s")
@@ -339,24 +376,25 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
     if not chats.wait_free(MAX_WAIT_S, log):
         log("not started: a chat is in progress on the live CarlEgid")
         return 3
-    digest, image = ollama_digest(MODEL), image_id()
-    if digest != plan["frozen"]["digests"]["model"] or image != plan["frozen"]["openhands_image"]:
+    digest, image = ollama_digest(MODEL), image_id() if with_openhands else ""
+    if digest != plan["frozen"]["digests"]["model"] or (with_openhands and image != plan["frozen"]["openhands_image"]):
         log(f"refused: frozen facts differ (model {digest}, image {image})")
         return 2
     state.update(phase="starting services")
     services.start_staging()
-    services.start_proxy()
-    services.start_container(projects)
+    if with_openhands:
+        services.start_proxy()
+        services.start_container(projects)
     api = oh.Api(f"http://127.0.0.1:{OH_PORT}", services.key, httpx.Client(timeout=httpx.Timeout(120, connect=10)))
     llm_base = f"http://{PROXY_LISTEN}/v1"
     done: list[str] = []
     analysis: dict = {}
     for index, block in enumerate(plan_blocks):
-        for arm in arm_order(index):
+        for arm in arm_order(index, arms):
             state.update(phase=f"block {index + 1}: {arm}", done=done)
             label = f"{run}-{arm}"
-            if arm == "carlegid":
-                command = bench_command(block, arm, label, services.engine, root, projects)
+            if arm.startswith("carlegid"):
+                command = bench_command(block, arm, label, services.engine, root, projects, arms)
                 if budget:
                     command += ["--timeout", str(budget)]
                 log(f"bench {label}: {' '.join(command[2:])}")
@@ -376,13 +414,15 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
                     graded = subprocess.run(command, cwd=ROOT, env=services.env, stdout=out, stderr=subprocess.STDOUT)
                 log(f"OpenHands' answers graded (code {graded.returncode})")
         done += block
-        rows = merged_rows(root / "bench" / "results.jsonl", run, meta_dir)
-        analysis = compare(rows, done, plans.look_confidence(plan))
+        rows = merged_rows(root / "bench" / "results.jsonl", run, meta_dir, arms)
+        analysis = compare(rows, done, plans.look_confidence(plan), primary)
+        if len(arms) > 2:
+            analysis["pairs"] = other_pairs(rows, done, plans.look_confidence(plan), primary)
         log(f"look at {len(done)}: {json.dumps(analysis)}")
         state.update(phase=f"block {index + 1} analysed", done=done, analysis=analysis)
         if analysis["resolved"].get("stopped"):
             break
-    rows = merged_rows(root / "bench" / "results.jsonl", run, meta_dir)
+    rows = merged_rows(root / "bench" / "results.jsonl", run, meta_dir, arms)
     described = descriptive(rows, done)
     if args.smoke:
         state.update(phase="smoke done", analysis=analysis, descriptive=described)
@@ -391,15 +431,16 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
     stopped_by = "rule" if analysis["resolved"].get("stopped") else "maximum"
     summary = {"comparisons": analysis, "descriptive": described,
                "thresholds_met": thresholds_met(plan, analysis, described),
-               "per_task": {task: {arm: bool((rows[arm].get(task) or {}).get("passed")) for arm in ARMS}
+               "per_task": {task: {arm: bool((rows[arm].get(task) or {}).get("passed")) for arm in arms}
                             for task in done},
                "staging_config_digest": services.config_digest,
                "_run": {"runs_planned": plan["sample"]["n"], "runs_done": len(done), "stopped_by": stopped_by,
                         # complete only when every task run so far has a graded row on both arms
                         "complete": analysis["resolved"].get("n") == len(done)}}
     results = {**summary, "rows": {arm: {task: {key: row.get(key) for key in (*ROW_KEYS, "tokens") if key in row}
-                                         for task, row in rows[arm].items()} for arm in ARMS}}
-    models = {MODEL: plan["frozen"]["digests"]["model"], IMAGE: plan["frozen"]["openhands_image"]}
+                                         for task, row in rows[arm].items()} for arm in arms}}
+    models = {MODEL: plan["frozen"]["digests"]["model"],
+              **({IMAGE: plan["frozen"]["openhands_image"]} if with_openhands else {})}
     origin = ledger.record(plan_id, run, results, summary, models)
     log(f"recorded {plan_id}/{run} at commit {origin['commit']}: {json.dumps(summary['thresholds_met'])}")
     state.update(phase="recorded", result=str(ledger.PUBLIC / plan_id / f"{run}.json"), commit=origin["commit"])
@@ -425,7 +466,8 @@ def main(argv: list[str] | None = None) -> int:          # pragma: no cover - ne
     args.run = args.run or f"smoke-{datetime.now().strftime('%Y%m%d_%H%M%S')}"
     args.root.mkdir(parents=True, exist_ok=True)
     plan = plans.load(args.plan)
-    problems = plans.problems(plan)
+    problems = plans.problems(plan) + [f"unknown arm {arm!r} (known: {', '.join(KNOWN_ARMS)})"
+                                       for arm in plan_arms(plan) if arm not in KNOWN_ARMS]
     if problems:
         print(f"the plan has problems: {problems}", file=sys.stderr)
         return 2

@@ -336,7 +336,7 @@ def engine_for(client: httpx.Client, base: str, transport: str = "httpx"):
 
 
 # RunOptions fields sent as they are in the turn body when set (None = the engine's setting)
-AB_TURN_FIELDS = ("tool_extras", "best_of_n", "best_of_n_budget")
+AB_TURN_FIELDS = ("tool_extras", "best_of_n", "best_of_n_budget", "coding_lean_mode")
 
 
 def _engine_turn(client: httpx.Client, base: str, task: Task, work_dir: Path, artifacts: Path,

@@ -13,9 +13,11 @@ from coding_bench_tasks import CATEGORIES, EXTERNAL_SUITES, SUITES, SWEBENCH_BUD
 
 
 def ab_turn_options(args: argparse.Namespace) -> dict:
-    """RunOptions fields of the tool-count (I217 M0 e) and best-of-N budget (F113b) arms; None = the engine's setting."""
+    """RunOptions fields of the tool-count (I217 M0 e), best-of-N budget (F113b) and lean coding mode (G2.1) arms; None
+    = the engine's setting."""
     best = None if args.best_of_n is None else 0 if args.best_of_n == "off" else int(args.best_of_n)
-    return {"tool_extras": args.tool_extras, "best_of_n": best, "best_of_n_budget": args.best_of_n_budget}
+    return {"tool_extras": args.tool_extras, "best_of_n": best, "best_of_n_budget": args.best_of_n_budget,
+            "coding_lean_mode": args.coding_lean_mode}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -77,6 +79,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--harness-profile", choices=("full", "lean"),
                         help="harness profile of every turn (engine/agents/harness_profile.py): full = every layer, "
                              "lean = few model calls, context prepared by code (default: the engine's agent.harness)")
+    parser.add_argument("--coding-lean-mode", choices=("off", "auto", "on"),
+                        help="G2.1 A/B: the lean coding mode of every turn (terminal, editor, finish; "
+                             "engine/agents/loop/lean_mode.py), off | auto | on (default: agent.coding_lean_mode)")
     parser.add_argument("--scenario", choices=("delegation", "concurrent", "turns30", "single", "team"),
                         help="P2-10 (scripts/bench/coding_bench_scenarios.py): the task delegated to a sub-agent, a "
                              "second client asking meanwhile, or 29 follow-up turns in the same chat (v2 / external)")

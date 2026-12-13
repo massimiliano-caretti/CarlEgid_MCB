@@ -87,3 +87,16 @@ def test_stop_margin_delays_the_clients_stop_only(tmp_path, monkeypatch):
     late = _body(tmp_path, monkeypatch, engine=late_engine, stop_margin_s=300.0)
     assert late == plain
     assert plain_engine.stops == [plain["time_budget_s"]] and late_engine.stops == [plain["time_budget_s"] + 300.0]
+
+
+def test_the_lean_coding_mode_arm_reaches_the_turn_body(tmp_path, monkeypatch):
+    """G2.1: --coding-lean-mode on | off | auto is the per-turn coding_lean_mode (the lean arm of eval/plans/
+    ca0-lean3.yaml); without it the body does not carry the field (the engine's agent.coding_lean_mode decides)."""
+    parser = cli.build_parser()
+    assert parser.parse_args([]).coding_lean_mode is None
+    args = parser.parse_args(["--coding-lean-mode", "on"])
+    assert cli.ab_turn_options(args)["coding_lean_mode"] == "on"
+    plain = _body(tmp_path, monkeypatch)
+    lean = _body(tmp_path, monkeypatch, coding_lean_mode="on")
+    assert "coding_lean_mode" not in plain and lean["coding_lean_mode"] == "on"
+    assert {k: v for k, v in lean.items() if k != "coding_lean_mode"} == plain
