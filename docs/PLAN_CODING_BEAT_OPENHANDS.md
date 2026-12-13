@@ -82,7 +82,14 @@ OpenHands' broken file), cache-aware stable/dynamic prompt, thinking off on mech
   instead of 17 and 3,130, Qwen3 tokenizer), the stuck watch in `lean_watch.py`; the A/B is
   `eval/plans/ca0-lean3.yaml` (not run), the trials' reduced arm is trial `lean-mode`.
 - G2.2 Requirements turned into checks (a rename: no old name left; a move: old path gone; "UTC": a probe).
-- G2.3 Warm test runner (forkserver): ~3.5 s to < 1 s a run.
+- G2.3 Warm test runner (forkserver), done (`agent.warm_test_runner`). Measured 2026-12-13 on suite v2's
+  10_utcnow_migration, the bench's interpreter and sandbox (systemd scope, prlimit, bubblewrap), CPU only: a cold
+  run_tests 1.11 s, of which the pytest process 1.09 s and everything around it (test plan, sandbox plan,
+  deletion snapshot, dependency snapshots, run log, JUnit summary) about 0.02 s; warm 0.14 s from the second run
+  (the first starts the server: 1.1 s). The "3.5 s a run" of the 12-12 traces was three runs in one turn
+  (`by_tool`: run_tests, 3 calls, 3.58 s), so there was no hidden 2 s to remove. The turn's real overhead is
+  elsewhere: `overhead_s` 39 of 72 s and 81 of 124 s in those traces (localization before the first step,
+  the review fix round, mutation testing at the end).
 - G2.4 Speculative decoding (llama.cpp / Strata, 0.8B drafter) for code-writing calls: needs a GPU trial.
 - G2.5 Bench fairness: same context for both arms, no grading of writes after the cap, request bodies kept,
   per-call prompt-reading time stored, and a larger task set than 4 before any claim.
