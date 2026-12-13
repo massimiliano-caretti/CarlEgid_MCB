@@ -11,6 +11,10 @@ this for project tests.
 negative_example_inputs(loop): the inputs of the contract's NEGATIVE examples (expected output: nothing, empty, an
 error, unchanged). A new test built on one of them passes on the old code by nature, so the red/green proof reports it
 without blocking (redgreen.negative_case, session.negative_examples).
+
+tests_off_limits(loop, text): no note when the request forbids changing the tests (or its protected globs cover them,
+engine/coding/workspace/request_protections.py) or names an existing failing test, which is the reproduction already
+(bench 2026-12-12: a test written in protected tests/ on v2/12, two minutes chasing its own wrong tests on v2/19).
 """
 
 from __future__ import annotations
@@ -152,6 +156,38 @@ def negative_example_inputs(loop) -> list[str]:
 
 
 # --------------------------------------------------------------------------- #
+# When tests first make no sense (bench 2026-12-12, v2/12 and v2/19)
+# --------------------------------------------------------------------------- #
+
+def named_failing_tests(text: str, root: Path | None) -> list[str]:
+    """The failing tests the request names whose file exists in the project ("tests/x.py::test_y fallisce")."""
+    if root is None:
+        return []
+    from engine.coding.analysis.localization.frames import failing_test_ids
+    found = []
+    for test_id in failing_test_ids(text or ""):
+        path = test_id.split("::", 1)[0]
+        try:
+            if path and not path.startswith("-") and (Path(root) / path).resolve().is_file():
+                found.append(test_id)
+        except (OSError, ValueError):
+            continue
+    return found
+
+
+def tests_off_limits(loop, request_text: str) -> str:
+    """Why no new test may be asked for in this turn ("" = they may): the request forbids changing the tests (or its
+    protected globs cover them), or it names an existing failing test, which is the reproduction already."""
+    from engine.coding.workspace.request_protections import covers_tests, forbids_test_edits
+    context = getattr(loop, "_ctx", None)
+    if forbids_test_edits(request_text) or covers_tests(getattr(context, "request_protected", None)):
+        return "the request forbids changing the tests"
+    if named_failing_tests(request_text, getattr(context, "project_root", None)):
+        return "the request names an existing failing test"
+    return ""
+
+
+# --------------------------------------------------------------------------- #
 # Glue
 # --------------------------------------------------------------------------- #
 
@@ -178,6 +214,12 @@ def acceptance_first(loop, request_text: str) -> bool:
     text = str(request_text or "")
     if not (BUG_REQUEST.search(text) or FEATURE_REQUEST.search(text)):
         return False
+    off_limits = tests_off_limits(loop, text)
+    if off_limits:                                            # no test to write: the existing ones are the criterion
+        trace = getattr(loop, "_trace", None)
+        if trace is not None:
+            trace.event("acceptance_skipped", off_limits, problem=False)
+        return False
     examples = example_lines(loop)
     note = acceptance_note(getattr(session, "root", None))
     loop.add_note(note + ("\n" + EXAMPLES_TITLE + "\n" + "\n".join(examples) if examples else ""))
@@ -185,4 +227,5 @@ def acceptance_first(loop, request_text: str) -> bool:
 
 
 __all__ = ["ACCEPTANCE_NOTE", "BUG_REQUEST", "EXAMPLES_TITLE", "FEATURE_REQUEST", "REFACTOR_REQUEST", "acceptance_first",
+           "named_failing_tests", "tests_off_limits",
            "acceptance_note", "example_lines", "negative_example_inputs", "tests_folder", "tests_location"]

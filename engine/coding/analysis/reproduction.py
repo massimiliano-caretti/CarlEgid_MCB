@@ -79,6 +79,9 @@ SCRATCH_CLAUSE = (" The user does not want new test files in the project: write 
                   "(the scratch/ subfolder of the working folder named in the Environment section, outside the project; "
                   "never a path inside the project) and run it there with run_tests (target = its absolute path); it "
                   "is still checked after the fix.")
+NAMED_TEST_NOTE = (
+    "[Reproduction] The failing test the request names ({tests}) is the reproduction: do not write a new test for it. "
+    "Run it once with run_tests, find the root cause, fix the code, then run it again: it must pass.")
 CONFIRMED_NOTE = (
     "[Reproduction confirmed] {path} fails on the current code for the reported reason ({reason}):\n{failure}\n"
     "Now fix the root cause; then run {path} again: it must pass.")
@@ -195,7 +198,9 @@ def test_names(content: str) -> list[str]:
 
 
 def wants_scratch(request_text: str) -> bool:
-    return bool(NO_TEST_FILES.search(request_text or ""))
+    """No new test file in the project: the request says so, or it forbids changing the tests at all."""
+    from engine.coding.workspace.request_protections import forbids_test_edits
+    return bool(NO_TEST_FILES.search(request_text or "")) or forbids_test_edits(request_text or "")
 
 
 def framework_name(root: Path, python: str = "") -> str:
@@ -275,6 +280,13 @@ def request_first(loop, request_text: str, localization=None) -> ReproductionTes
             return None
         if getattr(session.protocol, "repro", None) is not None:
             return session.protocol.repro
+        from engine.coding.verification.acceptance import named_failing_tests
+        named = named_failing_tests(request_text, getattr(loop._ctx, "project_root", None))[:3]
+        if named:                                         # the failing test the request names is the reproduction
+            session.protocol.reproduction = session.protocol.reproduction or f"run_tests: {' '.join(named)}"
+            session.protocol.reproduction_tool = session.protocol.reproduction_tool or "run_tests"
+            loop.add_note(NAMED_TEST_NOTE.format(tests=", ".join(named)))
+            return None
         context = loop._ctx
         root = Path(context.project_root) if getattr(context, "project_root", None) else None
         framework = framework_name(root, str(_setting(loop._services, "python_executable", "") or "")) if root else ""

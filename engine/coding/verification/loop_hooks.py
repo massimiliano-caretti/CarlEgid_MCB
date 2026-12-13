@@ -291,6 +291,20 @@ def _project_trusted(root: Path, settings) -> bool:
     return local_tools_allowed(root, settings)
 
 
+def verification_work_dir(services: "SettingsView", context) -> Path:
+    """
+    The turn's verification work folder, created: data/verification/work/<chat>, or in a temporary chat
+    (docs/TEMPORARY_CHAT.md) the chat's own tmp/verification (the write guard refuses the data folder: the failing-test
+    pre-fetch and the spectrum localization hit PermissionError there, bench 2026-12-12 v2/12).
+    """
+    from engine.core.temporary_scope import current as temporary_chat
+    temporary = temporary_chat()
+    work_dir = (Path(temporary.tmp_dir) / "verification" if temporary is not None
+                else Path(services.settings.paths.data_dir) / "verification" / "work" / context.conversation_id)
+    work_dir.mkdir(parents=True, exist_ok=True)
+    return work_dir
+
+
 def create_session(loop) -> VerificationSession | None:
     """A session for the main coding turn on an open project with computer access; None otherwise."""
     config, context, services = loop._config, loop._ctx, loop._services
@@ -308,13 +322,9 @@ def create_session(loop) -> VerificationSession | None:
         if not root.is_dir():
             return None
         base = Path(services.settings.paths.data_dir) / "verification"
-        # A temporary chat's turn (docs/TEMPORARY_CHAT.md): its work folder in the chat's tmp/ (the write guard refuses
-        # the data folder) and the project's measured history read, never saved
         from engine.core.temporary_scope import current as temporary_chat
         temporary = temporary_chat()
-        work_dir = Path(temporary.tmp_dir) / "verification" if temporary is not None \
-            else base / "work" / context.conversation_id
-        work_dir.mkdir(parents=True, exist_ok=True)
+        work_dir = verification_work_dir(services, context)
         session = VerificationSession(
             root, level=level, max_seconds=float(getattr(settings, "verification_max_s", 0) or 0),
             python=str(settings.python_executable),
@@ -330,6 +340,8 @@ def create_session(loop) -> VerificationSession | None:
             test_integrity=bool(getattr(settings, "test_integrity_guard", True)), keep_history=temporary is None,
             # the project's own linters (node_modules eslint / tsc) only in a project the user trusts
             local_tools=lambda: _project_trusted(root, services.settings))
+        # a test failing on an import / syntax error is not re-run alone to check if it is flaky (session_runs.py)
+        session.skip_deterministic_reruns = bool(getattr(settings, "flaky_rerun_skip_deterministic", True))
         if getattr(session, "static", None) is not None:
             session.static.type_checks = str(getattr(settings, "type_checks", "standard") or "standard")   # mypy / pyright level
     except Exception as exc:                                  # verification is a help: never break the turn
@@ -365,6 +377,8 @@ async def before_tool_calls(loop, calls: list[dict]) -> None:
         edits = [call for call in calls if may_change_files(call["name"])]
         if edits:
             await session.before_edit([p for p in (_call_path(loop, call) for call in edits) if p is not None])
+            from engine.coding.analysis.failing_test_reproduced import from_baseline
+            from_baseline(loop, session)                          # the named failing test red in the baseline
             return
         if session.impact_due and not any(_runs_tests(call) for call in calls):
             report = await session.run_impact()                 # the model stopped editing: test the batch

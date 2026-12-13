@@ -52,6 +52,16 @@ ANALYSIS_REQUEST = (
 ANALYSIS_TITLE = "## Your initial analysis (follow it, update it if you discover more)"
 
 
+def analysis_request(loop) -> str:
+    """ANALYSIS_REQUEST, plus what the request protects (request_protections.py) so the plan never writes there."""
+    globs = tuple(getattr(getattr(loop, "_ctx", None), "request_protected", None) or ())
+    if not globs:
+        return ANALYSIS_REQUEST
+    from engine.coding.workspace.request_protections import describe
+    return (ANALYSIS_REQUEST + "\nThe request forbids changing: " + ", ".join(describe(g) for g in globs)
+            + ". Your plan must not write there (reproduce and verify with the existing tests or a scratch script).")
+
+
 def analysis_note(analysis: str) -> str:
     """Step note carrying the initial analysis (appended after the request of the turn, before step 1)."""
     return f"{ANALYSIS_TITLE}\n{analysis}"

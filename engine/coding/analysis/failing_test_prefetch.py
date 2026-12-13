@@ -155,15 +155,14 @@ async def run_tests(loop, test_ids: list[str], budget_s: float) -> tuple[int, st
     """The named tests in the run_tests sandbox (None: not a pytest project, or the run could not start)."""
     from engine.coding.analysis import spectrum
     from engine.coding.verification.frameworks import NO_COLOR_ENV, python_env
-    from engine.coding.verification.loop_hooks import sandboxed_executor
+    from engine.coding.verification.loop_hooks import sandboxed_executor, verification_work_dir
 
     services, context = loop._services, loop._ctx
     root = Path(context.project_root)
     python = await asyncio.to_thread(spectrum.pytest_python, root, str(services.settings.agent.python_executable))
     if python is None:
         return None
-    work_dir = Path(services.settings.paths.data_dir) / "verification" / "work" / context.conversation_id
-    work_dir.mkdir(parents=True, exist_ok=True)
+    work_dir = verification_work_dir(services, context)      # a temporary chat: its own tmp/ folder
     env = {**NO_COLOR_ENV, **python_env(root)}
     command = [python, "-m", "pytest", "-q", "--tb=native", "--no-header", "-p", "no:cacheprovider", *test_ids]
     execute = sandboxed_executor(context, [root, work_dir])

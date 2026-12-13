@@ -47,6 +47,42 @@ def mark(loop, test_ids: list[str], output: str, root: Path, functions: list) ->
     _register_read(loop, root, functions)
 
 
+def from_baseline(loop, session) -> bool:
+    """
+    The baseline run (before the first edit) shows a failing test the request names: the failure is reproduced (no
+    pre-fetch needed: any framework, a temporary chat too). The debugging protocol leaves REPRODUCE with that failure
+    as its exact text. True when it marked the turn now. Never raises.
+    """
+    try:
+        if getattr(loop, "failure_reproduced", False) or session is None or not getattr(session, "baseline", None):
+            return False
+        from engine.coding.verification.acceptance import named_failing_tests
+        from engine.coding.verification.evidence import ERROR, FAILED
+
+        statuses = session.baseline.get("statuses", {}) or {}
+        request = str(getattr(loop, "_request_text", "") or getattr(loop, "echo_request", "") or "")
+        red = [test_id for test_id in named_failing_tests(request, getattr(session, "root", None))
+               if any(status in (FAILED, ERROR) and (known == test_id or known.startswith(test_id + "::")
+                                                    or known.startswith(test_id + "["))
+                      for known, status in statuses.items())]
+        if not red:
+            return False
+        loop.failure_reproduced = True
+        debug = getattr(loop, "debug", None)
+        if debug is not None and debug.active:
+            texts = getattr(session, "_failure_texts", {}) or {}
+            failure = next((texts[i] for i in red if texts.get(i)), f"{', '.join(red)} failed in the baseline run")
+            for note in debug.protocol.record_failure(failure, f"run_tests: {' '.join(red)}", "run_tests"):
+                loop.add_note(note)
+        trace = getattr(loop, "_trace", None)
+        if trace is not None:
+            trace.event("failure_reproduced", f"baseline: {', '.join(red)}", problem=False)
+        return True
+    except Exception as exc:                              # a help: never breaks the turn
+        logger.debug("Baseline reproduction not read: %s", exc)
+        return False
+
+
 def _register_read(loop, root: Path, functions: list) -> None:
     from engine.coding.analysis.failing_test_prefetch import FUNCTION_MAX_LINES
 

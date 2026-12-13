@@ -18,12 +18,15 @@ from engine.agents.modes.debug_mode.detection import (
 
 PROTOCOL_NOTE = (
     "[Debugging protocol active for this bug] Work in these stages, in order:\n"
-    "1. REPRODUCE: write a minimal reproduction test in the project's tests folder (if a test is impossible, a script "
-    "in $CARLEGID_SCRATCH), run it and record the exact failure. Do not edit the code before you have seen it fail.\n"
+    "1. REPRODUCE: a failing test the request names is the reproduction (run it); otherwise write a minimal "
+    "reproduction test in the project's tests folder (a script in $CARLEGID_SCRATCH if a test is impossible or the "
+    "request forbids changing the tests), run it and record the exact failure. Do not edit the code before you have "
+    "seen it fail.\n"
     "2. HYPOTHESES: write 2-3 numbered hypotheses about the cause, each with how you will test it.\n"
-    "3. INSTRUMENT (if the cause is not obvious): targeted prints/logging, each line marked with a DEBUG comment "
-    "(e.g. `print(x)  # DEBUG`), or a probe script in $CARLEGID_SCRATCH; for a regression with git history you can use "
-    "git_bisect with the reproduction command.\n"
+    "3. INSTRUMENT (if the cause is not obvious): trace_execution on the reproduction, or a probe script in "
+    "$CARLEGID_SCRATCH that calls the project's functions and prints what they return; never rename, wrap or edit a "
+    "project function to observe it (a DEBUG-marked print line at most); for a regression with git history you can "
+    "use git_bisect with the reproduction command.\n"
     "4. FIX the root cause, not the symptom.\n"
     "5. VERIFY: run the same reproduction again and show that it passes now.\n"
     "6. CLEANUP: remove every DEBUG line you added before finishing."
@@ -34,8 +37,9 @@ STAGE_NOTES = {
                   "(trace_execution on the reproduction shows the actual runtime values)."),
     INSTRUMENT: ("[Debugging: stage 3/6 INSTRUMENT] Test your hypotheses: read the code involved and run "
                  "trace_execution on the failing reproduction (runtime values block by block, nothing to clean up) "
-                 "instead of manual prints; add probes marked `# DEBUG` (or a probe script in $CARLEGID_SCRATCH) only "
-                 "where it cannot help, or git_bisect for a regression. Then fix the root cause."),
+                 "instead of manual prints; where it cannot help, a probe script in $CARLEGID_SCRATCH that calls the "
+                 "project's functions (or a print marked `# DEBUG`), or git_bisect for a regression. Never rename, "
+                 "wrap or rewrite a project function to observe it. Then fix the root cause."),
     VERIFY: ("[Debugging: stage 5/6 VERIFY] Fix applied. Run the reproduction again ({reproduction}) and show "
              "that it passes now."),
     CLEANUP: ("[Debugging: stage 6/6 CLEANUP] The reproduction passes. Remove the instrumentation you added "

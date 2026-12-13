@@ -302,13 +302,13 @@ def spectrum_runner(services: SettingsView, context) -> SpectrumRunner | None:
 
     async def run(result: Localization, facts: ProjectFacts):
         from engine.coding.analysis import spectrum
-        from engine.coding.verification.loop_hooks import sandboxed_executor
+        from engine.coding.verification.loop_hooks import sandboxed_executor, verification_work_dir
         from engine.core.i18n import msg
 
         python = await asyncio.to_thread(spectrum.pytest_python, root, str(services.settings.agent.python_executable))
         if python is None:
             return spectrum.SpectrumResult(skipped="not a pytest project")
-        work_dir = Path(services.settings.paths.data_dir) / "verification" / "work" / context.conversation_id
+        work_dir = verification_work_dir(services, context)  # a temporary chat: its own tmp/ folder
         await context.status(msg("Running the failing tests with coverage"))
         budget = float(_setting(services, "localization_spectrum_max_s", spectrum.DEFAULT_BUDGET_S) or 0)
         return await spectrum.spectrum(root, result.failing_tests, result.tests, facts.symbols_of,

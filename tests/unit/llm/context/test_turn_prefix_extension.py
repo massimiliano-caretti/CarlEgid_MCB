@@ -297,7 +297,8 @@ def test_coding_turn_requests_are_exact_prefix_extensions(services, tmp_path):
     notes = [m["content"] for m in last if m["role"] == "user"]
     expected = {
         "requirements": "## Requirements of this request",
-        "acceptance": "[Acceptance tests first]",
+        # the request names an existing failing test: it is the reproduction, no acceptance test is asked for (G1.1)
+        "named test": "[Reproduction] The failing test the request names",
         "debug protocol": "[Debugging protocol active for this bug]",
         "analysis": al.ANALYSIS_TITLE,
         "folder instructions": "[Folder instructions for",
@@ -306,6 +307,7 @@ def test_coding_turn_requests_are_exact_prefix_extensions(services, tmp_path):
     for name, marker in expected.items():
         assert any(text.startswith(marker) for text in notes), f"{name} note missing"
     assert any("Folder rules for slugkit" in text for text in notes)
+    assert not any(text.startswith("[Acceptance tests first]") for text in notes)
     # A note, once sent, is never dropped at the next step: each one appears in every later request
     for k, r in enumerate(steps):
         for message in r["messages"]:
