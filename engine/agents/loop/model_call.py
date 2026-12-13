@@ -15,7 +15,7 @@ from engine.agents.loop.common import (
     MALFORMED_CALL_NOTE, TEXT_TOOLS_NOTE, TOOL_CALL_FAILED_TEXT, ModelTurn, describe_tools_as_text,
     is_tool_call_parse_error,
 )
-from engine.agents.loop import constrained_recovery, dialect_hooks, model_stall
+from engine.agents.loop import constrained_recovery, dialect_hooks, model_stall, thinking_budget
 from engine.agents.chat import context_usage
 from engine.agents.tool_choice import tool_telemetry
 from engine.agents.strategy.strategy_budget import cold_prefill_stats
@@ -51,15 +51,17 @@ class ModelCallMixin:
 
     async def _call_model_recovering(self, messages: list[dict], message_id: str,
                                      options: dict) -> tuple[ModelTurn, str]:
-        """_call_model_parsed, with the turn's one retry of a call the model server failed (model_stall.py)."""
+        """_call_model_parsed, with the turn's one retry of a call the model server failed (model_stall.py); a step
+        stopped by the thinking budget (thinking_budget.py) is asked again with thinking off."""
         try:
-            return await self._call_model_parsed(messages, message_id, options)
+            turn, message_id = await self._call_model_parsed(messages, message_id, options)
         except Exception as exc:
             retry = await model_stall.prepare_retry(self, exc, message_id, options)
             if retry is None:
                 raise
-        message_id, options = retry
-        return await self._call_model_parsed(messages, message_id, options)
+            message_id, options = retry
+            turn, message_id = await self._call_model_parsed(messages, message_id, options)
+        return await thinking_budget.after_call(self, turn, messages, message_id, options)
 
     async def _call_model_parsed(self, messages: list[dict], message_id: str,
                                  options: dict) -> tuple[ModelTurn, str]:
@@ -269,6 +271,7 @@ class ModelCallMixin:
         from engine.coding.assist.loop_hooks import stream_guard
         content_guard, thinking_guard = stream_guard(self), stream_guard(self)
         degenerate = None
+        budget, over_budget = thinking_budget.guard(self, think), False      # agent.coding_thinking_budget
         # The main agent's step keeps the chat warm in the model's cache (the memory clock of the chat bar)
         warm_token = warm_state.enter_main_call() if self._config.stream_to_user else None
         # The streamed pieces are kept as lists and joined once (I218 P1-4): `turn.content += piece` on an attribute
@@ -295,6 +298,9 @@ class ModelCallMixin:
                                 await self._ctx.emit(stream_events.thinking(message["thinking"]))
                             if thinking_guard is not None and thinking_guard.feed(message["thinking"]):
                                 degenerate = thinking_guard
+                            if budget is not None and not content_parts and not raw_calls \
+                                    and budget.feed(message["thinking"]):
+                                over_budget = True              # thought too long: asked again without thinking
                         if message.get("content"):
                             content_parts.append(message["content"])
                             shown = mask.feed(message["content"]) if mask is not None else message["content"]
@@ -303,7 +309,7 @@ class ModelCallMixin:
                             if content_guard is not None and content_guard.feed(message["content"]):
                                 degenerate = content_guard
                         raw_calls += message.get("tool_calls") or []
-                        if degenerate is not None:              # the model is looping: stop the stream (frees the GPU)
+                        if degenerate is not None or over_budget:   # looping / over budget: stop (frees the GPU)
                             break
                         if chunk.get("done"):               # final chunk: Ollama reports the token counts of the call
                             final = chunk
@@ -341,6 +347,14 @@ class ModelCallMixin:
             self._trace.record_call(model=model.name, options=options, messages=messages, tools=tools, think=think,
                                     content=turn.content, thinking=turn.thinking, first_token_s=first_token_s,
                                     wall_s=time.monotonic() - started, error="repetition")
+            return turn
+        if over_budget:
+            turn.done_reason = thinking_budget.OVER_BUDGET       # not a step: the same step is asked again
+            self._trace.event("think_budget", f"thinking stopped after ~{budget.tokens} tokens (budget {budget.limit}): "
+                              "the step is asked again with thinking off", problem=False)
+            self._trace.record_call(model=model.name, options=options, messages=messages, tools=tools, think=think,
+                                    content=turn.content, thinking=turn.thinking, first_token_s=first_token_s,
+                                    wall_s=time.monotonic() - started, error="think_budget")
             return turn
         argument_steps: list[str] = []                 # how the arguments of each native call were read (telemetry)
         text_formats: list[str] = []                   # the format of each call recovered from the text (telemetry)

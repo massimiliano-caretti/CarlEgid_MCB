@@ -217,6 +217,30 @@ class CodingReviewSettings:
     # (engine/agents/tool_choice/tool_selector/coding_base.py). False = CODING_TOOLS as before. Off: the audit of
     # 2026-10-31 models -21% generation, but whether it costs tasks is the paired benchmark's question
     coding_lean_tools: bool = False
+    # coding_lean_tools_small: that lean base for the models of size class small (model_profile: <= assist_small_max_b)
+    # even with coding_lean_tools off (plan 2026-12-13 G1.11: 18 of 27 base tools never used, ~5k tokens of schemas)
+    coding_lean_tools_small: bool = True
+    # Small models in the coding loop (docs/PLAN_CODING_BEAT_OPENHANDS.md, Group 1): off | auto (size class small,
+    # model_profile.on_for_size) | on.
+    # coding_direct_start: no model call before step 1: the requirements from the deterministic split, no no-tool
+    # analysis call (step 1 thinks and plans). Bench 2026-12-12: 25-30 s of a 240 s budget. off = both calls as before
+    coding_direct_start: str = "auto"
+    # coding_final_gate: the deterministic end gate (engine/coding/verification/final_gate.py) in place of the model
+    # checks (self-review, independent review, unrelated-hunks note; the claim rewrite stays): it sends the model back, at
+    # most coding_final_gate_rounds times, on a project command failing after the last edit, changed files outside
+    # the request ("revert or justify"), old names left after a rename, paths the request protects; it never reverts
+    coding_final_gate: str = "auto"
+    coding_final_gate_rounds: int = 2
+    # coding_thinking_budget: a step whose thinking passes coding_thinking_budget_tokens is stopped and asked again
+    # with thinking off (bench v2/12: one 81 s step of 2,571 thinking tokens renamed a project function and broke it)
+    coding_thinking_budget: str = "auto"
+    coding_thinking_budget_tokens: int = 800
+    # coding_agent_offers: explicit = a coding turn offers only the agents the user names (no topic, trigger, file,
+    # similarity or autonomous offers, no embedding of the agents' descriptions); all = as before
+    coding_agent_offers: str = "explicit"
+    # flaky_rerun_skip_deterministic: a failure that cannot be flaky (ImportError, SyntaxError, a module that does not
+    # load) is not re-run alone to check flakiness (bench 2026-12-12: 3.3 s each). False = as before
+    flaky_rerun_skip_deterministic: bool = True
     # coding_keyword_guard: in a coding turn the tool keywords ignore quoted code, paths and identifiers
     # (test_due_on_sunday adds no calendar tool) and add at most 2 tools; the ones cut stay callable by name
     coding_keyword_guard: bool = True

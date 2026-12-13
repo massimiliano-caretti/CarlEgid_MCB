@@ -29,15 +29,17 @@ REPLY_RESERVE_MAX_SHARE = 0.25
 
 
 def expected_reply_tokens(*, coding: bool = False, thinking: bool = False, num_predict: int | None = None,
-                          tool_names=()) -> int:
-    """Output expected from one call of a turn (see the reply reserve constants)."""
+                          tool_names=(), thinking_tokens: int | None = None) -> int:
+    """Output expected from one call of a turn (see the reply reserve constants). thinking_tokens: the most a step
+    may think when a budget stops it (agent.coding_thinking_budget); None = THINKING_REPLY_TOKENS."""
     if num_predict and num_predict > 0:
         expected = int(num_predict)             # Ollama counts the thinking inside num_predict too
     else:
         expected = CODING_REPLY_TOKENS if coding else CHAT_REPLY_TOKENS
         if LONG_WRITE_TOOLS.intersection(tool_names or ()):
             expected = max(expected, LONG_WRITE_REPLY_TOKENS)
-        expected += THINKING_REPLY_TOKENS if thinking else 0
+        if thinking:
+            expected += THINKING_REPLY_TOKENS if thinking_tokens is None else max(0, int(thinking_tokens))
     return max(expected, SIDE_REQUEST_TOKENS)
 
 

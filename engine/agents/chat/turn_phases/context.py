@@ -19,7 +19,7 @@ import sys
 from dataclasses import replace as dataclass_replace
 from typing import TYPE_CHECKING
 
-from engine.agents.loop import adaptive_thinking, context_budget
+from engine.agents.loop import adaptive_thinking, context_budget, thinking_budget
 from engine.agents.virtual_context import decisions, situation
 from engine.domains.framework import playbooks as domain_playbooks
 from engine.agents.chat import continuity
@@ -160,6 +160,7 @@ def _coding_switch(services: SettingsView, turn: TurnState, name: str) -> bool:
 
 async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
     services, request, conversation_id = turn.services, turn.request, turn.conversation_id
+    from engine.agents.chat.turn_phases.prepare import _timed     # every await timed (turn.prepare_s, PHASES)
     # the account's home folder (engine/storage/media_home.py; CarlEgid's own without a legacy profile)
     persons.speak_as(persons.speaker_of(services.settings.paths.data_dir, request.user_id))
     from engine.core.awareness.calendar_names import dates_in
@@ -168,7 +169,7 @@ async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
     turn.available_models = [m.name for m in turn.all_models if runs_locally(m) and "embed" not in m.name]
     turn.transcript = PersistentTranscript(services, conversation_id)
     turn.transcript.preserve_reasoning = bool(request.preserve_reasoning)   # the chat's option (UNS-13; off = stripped)
-    turn.location = await services.location.current()          # always from the cache (refreshed in the background)
+    turn.location = await _timed(turn, "location", services.location.current())          # always from the cache (refreshed in the background)
     turn.editor = services.editor.current(request.user_id) if turn.coding_task and not request.restricted else None
     if turn.editor is not None and not same_project(turn.editor, turn.project_root):
         turn.editor = None                                     # another project: the model would go and work there
@@ -184,8 +185,8 @@ async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
     turn.matched_packs = program_steering.packs(services.settings, turn, turn.matched_packs)
     # Scientific domain of the turn (engine/domains/framework/playbooks.py): its method guide joins the specialised
     # instructions; no domain = "" and None (prompt unchanged)
-    domain_section, turn.domain_turn = await domain_playbooks.for_turn(services, conversation_id, turn.user_text,
-                                                                       active=turn.model.has_tools)
+    domain_section, turn.domain_turn = await _timed(turn, "playbooks", domain_playbooks.for_turn(
+        services, conversation_id, turn.user_text, active=turn.model.has_tools))
     # A playbook and an agent offer never together: the offered agent computes, the playbook would say "compute
     # it yourself with library X" (the offer wins; the domain's result checks stay)
     turn.playbook_dropped = bool(domain_section) and not turn_classes.without_offers(domain_section, turn.on_demand_note)
@@ -195,7 +196,8 @@ async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
     family = model_families.profile_for(turn.model, services.settings)
     # Measured on this machine (engine/llm/catalogue/model_card.py): a model whose tool calls are often
     # invalid gets the examples, the workflow example and every repair format; unmeasured = as before
-    turn.measured = await model_card.measured_weak(services, turn.model.name) if turn.model.has_tools \
+    turn.measured = await _timed(turn, "model_card", model_card.measured_weak(services, turn.model.name)) \
+        if turn.model.has_tools \
         else model_card.MeasuredProfile()
     turn.few_shot = "" if turn.lean else few_shot_section(
         turn.model, turn.coding_task, getattr(services.settings.agent, "few_shot_max_params_b", 0),
@@ -216,7 +218,7 @@ async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
     # /investigate, or an investigation open in this chat: the method and the notebook's summary, and its tool
     investigation_note = investigation_turn.for_turn(services, turn)
     # "Here and now" of the Presence agent (engine/domains/everyday/presence/here_now.py, presence.here_and_now; off = "")
-    presence_note = await _presence_note(services, request, turn)
+    presence_note = await _timed(turn, "presence", _presence_note(services, request, turn))
     # R15.1 the situation model of a personal chat (engine/agents/virtual_context/situation.py): what is still open
     # in the turn note, the record of the dropped part next to the summary; off = "" and the window as before
     turn.transcript.pin_situation = situation.applies(services.settings, request, turn.coding_task, turn.plan_turn)
@@ -227,10 +229,11 @@ async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
                                        turn.plan_turn)
     if compact is not None and hasattr(turn.transcript, "compact_history"):
         turn.transcript.compact_history = compact
-    situation_note = await asyncio.to_thread(situation.for_turn, services, request, conversation_id, turn.coding_task,
-                                             turn.plan_turn) if turn.transcript.pin_situation else ""   # PERF1: 70-650 ms
+    situation_note = await _timed(turn, "situation", asyncio.to_thread(
+        situation.for_turn, services, request, conversation_id, turn.coding_task, turn.plan_turn)) \
+        if turn.transcript.pin_situation else ""                       # PERF1: 70-650 ms
     # A rule in the user's message: saved before the answer, which confirms it (correction_learner/early.py)
-    rule_note = await runner._rule_note_before_answer(turn)
+    rule_note = await _timed(turn, "rule_note", runner._rule_note_before_answer(turn))
     # A message that may be a mistake ("CARLEGID_CODING" mid-task): one question, or its answer (intent/stray_turn.py)
     stray_note = _stray_note(runner, turn)
     # A personal message whose answer never reached the person (interrupted): answered in this reply too (24 Nov)
@@ -270,7 +273,8 @@ async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
                                                         services.conversations, conversation_id))
                                if note)
     # Coding on a project: installed versions / package managers, in the turn note once per chat (prefix stable)
-    turn.environment_note = await runner._environment_note(conversation_id, turn.project_root, turn.language_pack) \
+    turn.environment_note = await _timed(turn, "environment", runner._environment_note(
+        conversation_id, turn.project_root, turn.language_pack)) \
         if turn.coding_task else ""
     # A chat bound to a remote workspace: the turn note says where its files and commands are (engine/coding/remote)
     if turn.tool_context is not None and turn.tool_context.remote is not None:
@@ -284,8 +288,8 @@ async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
     # one budget scaled to the context window; the other dynamic sections are never dropped (counted only)
     # Small model, coding: one similar verified workflow, a low-priority candidate (P21, agent.workflow_examples;
     # off = not looked up, the prompt as before)
-    workflow_example = await workflow_examples.lookup(services, turn.model, request, turn.user_text, turn.coding_task,
-                                                      turn.measured.weak) \
+    workflow_example = await _timed(turn, "workflow_example", workflow_examples.lookup(
+        services, turn.model, request, turn.user_text, turn.coding_task, turn.measured.weak)) \
         if workflow_examples.enabled(services.settings) and not turn.lean else None
     turn.budgeted = runner._budget_context(
         turn.model, context_budget.turn_kind(turn.coding_task, turn.complex_task, turn.deep),
@@ -322,6 +326,7 @@ def _name_note(conversations, long_term_memory, request, conversation_id) -> str
 
 async def plan_prompt(runner: "ChatRunner", turn: TurnState) -> None:
     services, request, emit, conversation_id = turn.services, turn.request, turn.emit, turn.conversation_id
+    from engine.agents.chat.turn_phases.prepare import _timed     # every await timed (turn.prepare_s, PHASES)
     # Read once per turn: the stable prompt stays byte-identical between the requests of the turn
     user_instructions = runner._instructions_for(request.user_id, frozen=request.freeze_memory,
                                                  restricted=request.restricted)
@@ -422,8 +427,9 @@ async def plan_prompt(runner: "ChatRunner", turn: TurnState) -> None:
         # Small-context model: the least relevant optional tools are left out so the request fits its largest
         # context (engine/agents/tool_choice/tool_fit.py); a request that fits is unchanged
         tools_before_fit = turn.tools
-        turn.tools = await runner._fit_tools(turn.model, first_parts, turn.user_text, turn.tools, conversation_id,
-                                             turn.coding_task, turn.tool_context, turn.recorder, emit)
+        turn.tools = await _timed(turn, "fit_tools", runner._fit_tools(
+            turn.model, first_parts, turn.user_text, turn.tools, conversation_id, turn.coding_task, turn.tool_context,
+            turn.recorder, emit))
     else:
         tools_before_fit = turn.tools
     # One record of the turn's classification: one INFO line + the Run page (engine/agents/strategy/turn_classification.py)
@@ -449,7 +455,8 @@ async def plan_prompt(runner: "ChatRunner", turn: TurnState) -> None:
     reply_tokens = expected_reply_tokens(
         coding=turn.coding_task, thinking=think_mode in (adaptive_thinking.ALWAYS, adaptive_thinking.ADAPTIVE),
         num_predict=turn.profile.options.get("num_predict") or coding_predict,
-        tool_names=tuple(tool.name for tool in turn.tools))
+        tool_names=tuple(tool.name for tool in turn.tools),
+        thinking_tokens=thinking_budget.reserve_tokens(services.settings.agent, turn.model, turn.coding_task))
     runner._reply_tokens[conversation_id] = reply_tokens
     runner._reply_tokens.move_to_end(conversation_id)
     while len(runner._reply_tokens) > MAX_TRACKED_CHATS:
@@ -463,8 +470,10 @@ async def plan_prompt(runner: "ChatRunner", turn: TurnState) -> None:
             lambda tools: runner._indispensable_context(turn.model, first_parts, tools, reply_tokens))
         if not fits:
             await beside_lane.leave_slot(runner, turn, request, emit)
-    num_ctx, reserved = await runner._planned_context(turn.model, first_parts, turn.tools, reply_tokens)
-    await turn.transcript.prepare_summary(turn.model, first_parts.stable, num_ctx, reserved_tokens=reserved)
+    num_ctx, reserved = await _timed(turn, "planned_context", runner._planned_context(
+        turn.model, first_parts, turn.tools, reply_tokens))
+    await _timed(turn, "summary", turn.transcript.prepare_summary(turn.model, first_parts.stable, num_ctx,
+                                                                  reserved_tokens=reserved))
     if getattr(turn.transcript, "folded_messages", 0) and \
             getattr(getattr(services.settings, "memory", None), "fold_notice", True):
         # Visible only (a status of the chat): the prompt is exactly the one without the notice

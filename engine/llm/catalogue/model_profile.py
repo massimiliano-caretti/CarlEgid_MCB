@@ -218,6 +218,18 @@ def _profile_of(model: Any, settings: Any) -> ModelProfile:
                         coder=bool(CODER_NAME.search(name)), estimated=estimated or moe_estimated)
 
 
+def on_for_size(settings: Any, name: str, model: Any, default: str = AUTO) -> bool:
+    """
+    An off | auto | on setting whose auto means "the models of size class small" (the coding loop's small-model
+    paths, plan 2026-12-13: no pre-step model calls, the deterministic final gate, the thinking budget). settings:
+    the agent settings; model: a ModelInfo-like object. Never raises (auto on an unknown model = off).
+    """
+    mode = mode_setting(settings, name, default)
+    if mode != AUTO:
+        return mode == ON
+    return model is not None and profile_of(model, settings).size_class == SMALL
+
+
 def wants(assist_name: str, profile: ModelProfile, settings: Any = None) -> bool:
     """True when the assist is on for this model: POLICY by size class, minus agent.assist_off."""
     off = setting(settings, "assist_off", ()) or ()

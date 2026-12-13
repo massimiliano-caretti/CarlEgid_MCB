@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from engine.domains.framework import on_demand
 from engine.agents.strategy import harness_profile
 from engine.agents.strategy.strategy_overrides import agent_of
-from engine.agents.tool_choice.tool_selector.coding_base import is_large_project
+from engine.agents.tool_choice.tool_selector.coding_base import is_large_project, lean_wanted
 from engine.assistant.media_player import with_media_tools
 from engine.assistant.artifacts import chat_turn as open_artifact, turn_intent as artifact_intent
 from engine.agents.modes.plan_mode import plan_tools
@@ -54,7 +54,7 @@ async def _coding_switches(services: SettingsView, turn: TurnState) -> dict:
     switches: dict = {}
     if getattr(agent, "coding_keyword_guard", False):
         switches["keyword_guard"] = True
-    if getattr(agent, "coding_lean_tools", False):
+    if lean_wanted(agent, getattr(turn, "model", None)):     # coding_lean_tools, or a small model (G1.11)
         switches["compact_base"] = True
         switches["large_project"] = await asyncio.to_thread(is_large_project, turn.project_root)
     return switches
@@ -273,9 +273,10 @@ async def select_tools(runner: "ChatRunner", turn: TurnState) -> None:
     # when the request matches, fixed for the turn; no match = tools and prompt unchanged (agents/on_demand.py)
     turn.on_demand_note = ""
     if turn.model.has_tools and request.fixed_tools is None and not turn.plan_turn:
-        turn.tools, turn.on_demand_note = await on_demand.for_turn(
+        from engine.agents.chat.turn_phases.prepare import _timed
+        turn.tools, turn.on_demand_note = await _timed(turn, "agent_offers", on_demand.for_turn(
             services, request, conversation_id, turn.user_text, turn.tools, turn.project_root, turn.agent_def,
-            turn.recorder, turn.delegation_turn)
+            turn.recorder, turn.delegation_turn, coding=turn.coding_task))   # coding: agents the user names only
         turn.on_demand_note = _coding_offers_note(services, turn)
     if delegation_options.resume_enabled(services.settings):
         # delegate_task(continue=<run>) (agent.delegation_resume)

@@ -569,16 +569,32 @@ def request_context(services: ConversationStorage, conversation_id: str, user_te
     return "\n".join(earlier[-CONTEXT_MESSAGES:])[-CONTEXT_CHARS:]
 
 
+def coding_offers_wanted(settings: Any, user_text: str) -> bool:
+    """agent.coding_agent_offers for a coding turn: all = the gate as for any turn; explicit = only when the user asks
+    for an agent in this message (an "@name" mention or the explicit-request detector)."""
+    mode = str(getattr(getattr(settings, "agent", None), "coding_agent_offers", "explicit") or "explicit").lower()
+    if mode == "all":
+        return True
+    from engine.agents.loop.harness_delegation import explicit_request
+    return bool(mentioned(user_text)) or explicit_request(user_text)
+
+
 async def for_turn(services: GateTurn, request: Any, conversation_id: str, user_text: str, tools: list,
                    project_root: Any, turn_agent: Any = None, recorder: Any = None,
-                   delegation: Any = None) -> tuple[list, str]:
+                   delegation: Any = None, coding: bool = False) -> tuple[list, str]:
     """
     (tools, turn-note section) of a turn: the note lists the offered agents (the delegation tools keep their schema).
     Nothing to offer (no candidate, no match, no delegation tool): (tools, "") unchanged. The decision is the Agent
     Gate's (agent_gate.for_turn: candidates, tier, chosen agent), kept on `delegation`, the turn's DelegationTurn
     (engine/agents/delegation/turn.py), for the loop and the end-of-turn record.
+    A coding turn with agent.coding_agent_offers "explicit" (the default) runs the gate only when the user asks for
+    an agent ("@name", "usa l'agente ...", "ask the ... agent"): no topic, trigger, file, similarity or autonomous
+    offer, no embedding of the agents' descriptions (bench 2026-12-12: "teacher" offered on every coding task).
     """
     from engine.domains.framework.agent_gate import for_turn as gate_turn
+
+    if coding and not coding_offers_wanted(getattr(services, "settings", None), user_text):
+        return tools, ""
 
     return await gate_turn(services, request, conversation_id, user_text, tools, project_root, turn_agent, recorder,
                            delegation)

@@ -670,6 +670,23 @@ agent:
   fix_rounds_ceiling: 6                # ... and the turn's time budget allows: at most this many rounds in all
   coding_lean_tools: false             # coding: base tools = lean set + find_tools (explore in a project of 30+ source files);
                                        # the rest stays callable by name. Off: the paired benchmark must show no lost tasks
+  coding_lean_tools_small: true        # coding: that lean base for models of size class small (<= assist_small_max_b, 14B)
+                                       # even with coding_lean_tools off (plan 2026-12-13 G1.11; false = as before)
+  # Small models in the coding loop (docs/PLAN_CODING_BEAT_OPENHANDS.md, Group 1): off | auto (size class small) | on
+  coding_direct_start: auto            # no model call before step 1: requirements listed by the deterministic split, no
+                                       # no-tool analysis call (step 1 thinks and plans); off = both calls as before
+  coding_final_gate: auto              # deterministic end gate (engine/coding/verification/final_gate.py) instead of the
+                                       # model checks (self-review, independent review, unrelated-hunks note; the claim
+                                       # rewrite stays): blocks on a command failing after the last edit, files outside
+                                       # the request, old names left after a rename, protected paths changed; never
+                                       # reverts anything
+  coding_final_gate_rounds: 2          # ... times it may send the model back in a turn; then the findings are reported
+  coding_thinking_budget: auto         # a step whose thinking passes coding_thinking_budget_tokens is asked again with
+  coding_thinking_budget_tokens: 800   # thinking off (bench v2/12: one 81 s step of 2,571 thinking tokens broke a function)
+  coding_agent_offers: explicit        # coding turns: explicit = only the agents the user names are offered (no topic,
+                                       # trigger, file, similarity or autonomous offers, no agent embeddings) | all = as before
+  flaky_rerun_skip_deterministic: true # a failure that cannot be flaky (ImportError, SyntaxError, a module that does not
+                                       # load) is not re-run alone to check flakiness; false = as before
   coding_keyword_guard: true           # coding: tool keywords ignore quoted code, paths and identifiers; at most 2 added
   coding_no_personal_context: true     # coding: no memory index, no location, one-line date, only highly similar memories,
                                        # agents offered only when named

@@ -34,6 +34,20 @@ def compact_base(coding_tools: tuple[str, ...], large_project: bool = False) -> 
     return tuple(name for name in coding_tools if name in kept)
 
 
+def lean_wanted(agent, model) -> bool:
+    """The compact base for this coding turn: agent.coding_lean_tools, or agent.coding_lean_tools_small with a model of
+    size class small (<= assist_small_max_b, 14B: plan 2026-12-13 G1.11, fewer schemas for a 9B to choose among)."""
+    if getattr(agent, "coding_lean_tools", False):
+        return True
+    if not getattr(agent, "coding_lean_tools_small", False) or model is None:
+        return False
+    from engine.llm.catalogue.model_profile import SMALL, profile_of
+    try:
+        return profile_of(model, agent).size_class == SMALL
+    except Exception:                                  # an unknown model: the base as configured
+        return False
+
+
 def is_large_project(root: Path | str | None) -> bool:
     """At least LARGE_PROJECT_FILES source files under root (bounded scan; False without a project)."""
     if not root:

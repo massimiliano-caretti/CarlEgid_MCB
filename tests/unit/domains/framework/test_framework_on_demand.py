@@ -208,6 +208,7 @@ def test_unrelated_turn_byte_identical_and_matching_turn_fixed(services, tmp_pat
     services.settings.agent.coding_single_plan = False   # the same: a coding turn drops update_working_memory
     unrelated = "tell me about the history of rome please"
     services.settings.agent.custom_agents_delegate = False             # the default is true (2026-11-06)
+    services.settings.agent.coding_agent_offers = "all"     # the code review below is a coding turn: offers as any turn
     off_chat = services.conversations.create_conversation(model=MODEL)
     _turn(runner, fake, off_chat, unrelated)
     off = first_request(seen, 0)

@@ -13,7 +13,7 @@ import time
 from contextlib import aclosing
 
 from engine.agents.loop import adaptive_thinking, context_growth, dialect_hooks
-from engine.agents.loop.common import ANALYSIS_REQUEST, analysis_note, required_context
+from engine.agents.loop.common import analysis_note, analysis_request, required_context
 from engine.agents.prompts.prompts import PromptParts
 from engine.core import stream_events
 from engine.core.i18n import msg
@@ -102,9 +102,12 @@ class PromptMixin:
         """Output expected from a call of this turn (reply reserve), fixed at the first step: the budget stays stable."""
         if self._turn_reply_tokens is None:
             config = self._config
+            from engine.agents.loop.thinking_budget import reserve_tokens     # small models: the thinking budget
             self._turn_reply_tokens = expected_reply_tokens(
                 coding=config.coding, thinking=self._think_mode() in (adaptive_thinking.ALWAYS, adaptive_thinking.ADAPTIVE),
-                num_predict=(config.options or {}).get("num_predict"), tool_names=tuple(self._tools))
+                num_predict=(config.options or {}).get("num_predict"), tool_names=tuple(self._tools),
+                thinking_tokens=reserve_tokens(getattr(self._services.settings, "agent", None), config.model,
+                                               config.coding))
         return self._turn_reply_tokens
 
     def _tool_schemas(self) -> list[dict] | None:
@@ -231,7 +234,7 @@ class PromptMixin:
         else:
             if architect_plan is not None:
                 from engine.agents.strategy.architect_editor import ARCHITECT_REQUEST
-            request = ARCHITECT_REQUEST if architect_plan is not None else ANALYSIS_REQUEST
+            request = ARCHITECT_REQUEST if architect_plan is not None else analysis_request(self)
             extra_tokens = 300
         # Same context, window and note as the following steps: no reload of the model, and the first step
         # extends this prompt minus the request (the analysis is appended as a step note)
@@ -341,8 +344,10 @@ class PromptMixin:
             return
         # agent.requirements_model_extraction: multi-line / bulleted requests are listed by the model whatever their length
         model_lines = bool(self._agent_setting("requirements_model_extraction", False))
+        from engine.llm.catalogue.model_profile import on_for_size   # agent.coding_direct_start: no call (small)
+        direct = on_for_size(getattr(self._services.settings, "agent", None), "coding_direct_start", self._config.model)
         ask = (self._early_query if self._config.model.has_tools and wants_model_extraction(request_text, model_lines)
-               else None)
+               and not direct else None)
         from engine.agents.strategy import pre_step_budget
         if pre_step_budget.active(self):                 # agent.pre_step_budget_share: deterministic work first
             await self._prepare_code_context(request_text)

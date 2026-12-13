@@ -39,6 +39,8 @@ class ThinkingMixin:
         return None if mode is None else mode in (adaptive_thinking.ALWAYS, adaptive_thinking.ADAPTIVE)
 
     def _step_think(self) -> bool | None:
+        if getattr(self, "_think_budget_off", False):     # the step asked again after its thinking budget
+            return False
         decision = self._think_decision
         return decision.think if decision is not None else self._turn_think()
 

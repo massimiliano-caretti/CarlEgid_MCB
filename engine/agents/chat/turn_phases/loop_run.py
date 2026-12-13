@@ -18,6 +18,7 @@ from engine.assistant.artifacts.turn_intent import for_open as artifact_open_cha
     withheld as artifact_withheld
 from engine.agents.modes.intent_enforcement import (intent_card, wants_intent_card)
 from engine.llm.catalogue import model_families
+from engine.llm.catalogue.model_profile import on_for_size
 from engine.agents.custom import turn as custom_turn
 from engine.agents.strategy import pre_step_budget
 from engine.agents.strategy.strategy_overrides import agent_of
@@ -93,6 +94,8 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
         max_steps = max(1, min(max_steps, turn.agent_def.max_steps))      # a recipe's max_turns only lowers it
     if request.max_steps:
         max_steps = max(1, min(max_steps, int(request.max_steps)))         # carlegid --max-turns only lowers it
+    # agent.coding_direct_start (auto: size class small): no no-tool analysis call before step 1 (step 1 plans)
+    direct_start = turn.coding_task and on_for_size(agent_settings, "coding_direct_start", turn.model)
     split = _best_of_n_split(agent_settings, turn, request, max_steps, quick)
     if split is not None:                     # agent.best_of_n_budget split: this turn is attempt 1 of N
         max_steps = split.steps
@@ -103,8 +106,8 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
                     program=turn.program_request and not turn.coding_task,
                     fixed_tools=turn.narrowed or request.fixed_tools is not None,
                     agent_overrides=turn_switches(request),
-                    initial_analysis=not quick and not turn.plan_turn and not turn.lean and analysis_worthwhile(
-                        turn.user_text, getattr(agent_settings, "initial_analysis_min_words", 0))),
+                    initial_analysis=not quick and not turn.plan_turn and not turn.lean and not direct_start
+                    and analysis_worthwhile(turn.user_text, getattr(agent_settings, "initial_analysis_min_words", 0))),
         turn.transcript, turn.tool_context, turn.build_prompt,
         on_safe_point=runner._make_safe_point_hook(conversation_id, emit),
     )
@@ -126,6 +129,9 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
     turn.loop.pre_step_deadline = pre_step_budget.deadline(
         float(getattr(agent_settings, "pre_step_budget_share", 0) or 0) if turn.coding_task else 0,
         getattr(request, "time_budget_s", None), turn.started_clock)
+    if direct_start:
+        turn.loop.trace.event("direct_start", "small model: no requirements or analysis call before step 1",
+                              problem=False)
     if turn.coding_task and turn.project_root is not None:    # what the request says not to change: write tools refuse
         from engine.coding.workspace.request_protections import globs_from_request
         turn.tool_context.request_protected = globs_from_request(turn.user_text)
@@ -365,7 +371,8 @@ def keep_coding_callable(services: ToolTurn, turn, request) -> None:
     from engine.agents.tool_choice.tool_selector import CODING_TOOLS, keyword_tool_names
 
     agent = agent_of(services.settings)
-    guard, compact = getattr(agent, "coding_keyword_guard", False), getattr(agent, "coding_lean_tools", False)
+    from engine.agents.tool_choice.tool_selector.coding_base import lean_wanted
+    guard, compact = getattr(agent, "coding_keyword_guard", False), lean_wanted(agent, getattr(turn, "model", None))
     if (not turn.coding_task or not (guard or compact) or turn.narrowed or request.fixed_tools is not None
             or turn.plan_turn or turn.lean or turn.cpu_lane or turn.read_only_request or turn.project_read_only):
         return
