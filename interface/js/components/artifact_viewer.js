@@ -40,7 +40,7 @@ import { mountChatPane } from "./artifact_chat_pane.js";
 import { mountAutoFix } from "./artifact_autofix.js";
 import { createLive } from "./artifact_push.js";
 import { visualTool } from "./artifact_visual_diff.js";
-import { refreshHeader, watchPanes } from "./artifact_access.js";
+import { announce, refreshHeader, watchPanes } from "./artifact_access.js";
 import { mountRunner } from "./artifact_run.js";
 import { themedSrc } from "./artifact_theme.js";
 
@@ -108,7 +108,9 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
   const onReload = (event) => { if (String(event?.detail?.artifact?.id) === String(id)) showVersion(Number(event.detail.version) || null); };   // a version: a comment answer's "Show"
   const { body } = host;
   const changed = () => { onChanged?.(); announceChange({ id }); };
-  const state = { artifact: null, versions: [], shown: null, mode: mode === "code" ? "code" : "preview", fullscreen: false, changes: false,
+  // shown: an older version the user picked (null: the current one); held: the version the page still shows while a
+  // newer one waits for the "New version" chip's Update (artifact_push.js; 0: none)
+  const state = { artifact: null, versions: [], shown: null, held: 0, mode: mode === "code" ? "code" : "preview", fullscreen: false, changes: false,
     docked: host.docked, hasComments: Boolean(commentsRenderer), error: null, hasChat: false, chatOpen: false };
   try {
     ({ artifact: state.artifact, versions: state.versions } = await artifactsApi.get(client, id));
@@ -134,7 +136,8 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
     state.chatOpen = chat.isOpen();
   }
   live = createLive({ client, id, stage, state, chat: () => chat, latest: (version) => latest(version),
-    reloadFrame: () => showVersion(null), render: () => renderAll(), frame: () => frame });
+    reloadFrame: () => showVersion(null), render: () => renderAll(), frame: () => frame,
+    say: (text) => announce(header, text), onUpdated: (now, before) => noteUpdate(now, before) });
   body.append(header, banner, errorBar, el("div.artifact-workspace", {}, [chat?.element || null, stage].filter(Boolean)));
   const fixer = mountAutoFix({ client, anchor: errorBar, artifact: () => state.artifact, latest: (v) => latest(v), onError: (e) => showError(e) });
   const sources = new Map();                                // version -> the source answer, read once
@@ -168,8 +171,8 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
     if (!sources.has(key)) sources.set(key, artifactsApi.source(client, id, version || null).catch((error) => { sources.delete(key); throw error; }));
     return sources.get(key);
   };
-  const source = () => sourceOf(state.shown);
-  const shownNumber = () => state.shown || Number(state.artifact.current_version);
+  const source = () => sourceOf(state.shown || state.held);          // what the page shows
+  const shownNumber = () => state.shown || state.held || Number(state.artifact.current_version);
   const previous = () => versionStep(state.versions, shownNumber(), -1);
   const changesBar = () => {
     const before = previous();
@@ -205,6 +208,9 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
       return true;
     } catch (_) { return false; }
   };
+  const noteUpdate = async (now, before) => {               // "Updated to v4 · 3 lines changed", else a toast
+    if (!(now !== before && before >= 1 && await noteChanges(now, before))) showToast(t("Updated to v{version}", { version: now }));
+  };
   const setMode = (name) => {
     state.mode = name === "code" ? "code" : "preview";
     code.hidden = state.mode !== "code";
@@ -224,6 +230,7 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
   // ---------------------------------------------------------------- versions
   const showVersion = (version) => {
     state.shown = version && Number(version) !== Number(state.artifact.current_version) ? Number(version) : null;
+    state.held = 0;                                         // the new frame shows what the header names
     const next = artifactFrame(client, state.artifact, state.shown);
     next.hidden = state.mode === "code";
     frame.replaceWith(next);
@@ -370,8 +377,8 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
     } else if (now === before || !(await live.apply(now, before))) showVersion(null);
     else renderAll();                                       // changed in place (or the "New version" chip)
     if (!side.hidden) renderHistory();
-    const noted = now !== before && before >= 1 && await noteChanges(now, before);
-    if (!noted && (now !== before || (version && Number(version) === now))) showToast(t("Updated to v{version}", { version: now }));
+    if (state.held) return;              // the page still shows an older version: the chip alone speaks of this one
+    if (now !== before || (version && Number(version) === now)) await noteUpdate(now, before);
   };
   runner = mountRunner({ client, stage, state, source: () => source(), render: () => renderAll(), chat: () => chat });
   shown = { id: String(id), host, latest };

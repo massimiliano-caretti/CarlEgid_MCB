@@ -78,7 +78,7 @@ function tool(label, markup, onclick, { text = false, extra = "", pressed = null
 
 /**
  * The header element.
- * @param {{artifact: any, versions: any[], shown: number|null, mode: string, docked: boolean, fullscreen: boolean,
+ * @param {{artifact: any, versions: any[], shown: number|null, held?: number, mode: string, docked: boolean, fullscreen: boolean,
  *          hasComments: boolean, hasChat?: boolean, chatOpen?: boolean, canPick?: boolean, picking?: boolean,
  *          canRun?: boolean}} state
  * @param {Record<string, Function>} actions view(version), mode(name), copy, download(anchor), share, menu(anchor),
@@ -88,7 +88,7 @@ function tool(label, markup, onclick, { text = false, extra = "", pressed = null
 export function renderHeader(state, actions) {
   const { artifact, versions } = state;
   const kind = KINDS[kindOf(artifact)];
-  const shownNumber = state.shown || Number(artifact.current_version);
+  const shownNumber = state.shown || state.held || Number(artifact.current_version);   // the version the page shows
   const older = versionStep(versions, shownNumber, -1);
   const newer = versionStep(versions, shownNumber, +1);
   const { position, count } = versionPosition(versions, shownNumber);

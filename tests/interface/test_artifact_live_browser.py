@@ -8,7 +8,10 @@ docs/ARTIFACTS.md §7 "Live preview", "Live versions", "Compare versions", "Sele
   - the page bridge morphs a served page on the viewer's command (nonce checked, typing waits unless forced) and its
     select mode picks an element without running the page's own handler;
   - the viewer's live part follows the version stream, morphs or shows the "New version" chip; the picker's card
-    sends a request about one element; the visual comparison draws both layouts and walks the changes.
+    sends a request about one element; the visual comparison draws both layouts and walks the changes;
+  - a version pushed while the user types in the page (live check 2026-12-13): the header keeps naming the version
+    the page SHOWS ("v3 of 4"), the "New version 4" chip and the live region speak of the newer one and no "Updated
+    to v4" is said; after Update the header, the live region and the change note move together.
 """
 
 from __future__ import annotations
@@ -459,3 +462,111 @@ def test_the_visual_comparison():
     assert out["back"] == 1
     assert "drawn by its scripts" in out["unsupported"]
     assert out["tool"] == [None, None, "Compare visually"]
+
+
+SHELL = ('<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>'
+         '<body></body></html>')
+
+# the panel's viewer (as test_artifact_access_browser.py MOUNT), kept (window.viewer), with a fake engine whose record
+# can gain a version and the live bridge answered by the test (window.answer: "editing" while the user types, else "ok")
+HELD = r"""
+async () => {
+  for (const name of ["tokens", "layout", "artifacts", "artifacts_live", "artifacts_access"]) {
+    const link = document.createElement("link");
+    link.rel = "stylesheet"; link.href = `/css/${name}.css`;
+    await new Promise((resolve) => { link.onload = resolve; link.onerror = resolve; document.head.append(link); });
+  }
+  document.body.innerHTML = '<div style="display:flex;height:100vh"><main style="flex:1">chat</main>'
+    + '<aside id="artifact-panel" class="artifact-panel" hidden></aside></div><div id="dialog-layer"></div><div id="toast-layer"></div>';
+  const { appState } = await import("/js/state/app_state.js");
+  appState.set({ config: {} });
+  const row = (version) => ({ version, created_at: "2026-11-15T09:00:00Z", author: "assistant", label: "" });
+  window.record = { artifact: { id: "a1", title: "Budget 2026", kind: "page", current_version: 3, is_owner: true, url: "/a/a1/" },
+    versions: [row(3), row(2), row(1)] };
+  const client = { url: (p) => `/none${p}`, authHeaders: () => ({}), withToken: (u) => u,
+    async request(path) {
+      if (path.includes("/page?against=")) return { morph: true, html: "<p>new</p>", scope: "" };
+      if (path.includes("/source")) return { path: "index.html", content: path.includes("version=4") ? "<p>new</p>\n<p>more</p>" : "<p>old</p>" };
+      if (path.startsWith("/api/artifacts/a1")) return JSON.parse(JSON.stringify(window.record));
+      return {};
+    } };
+  window.answer = "editing";
+  window.commands = [];
+  let live = null;
+  window.addEventListener("carlegid:artifact-viewer", (event) => { if (event.detail?.onBridge) live = event.detail; });
+  const { openArtifactViewer } = await import("/js/components/artifact_viewer.js");
+  window.viewer = await openArtifactViewer(client, "a1");
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  live.onBridge((event, data) => {                          // the page's side of the live bridge
+    window.commands.push([event, data.version, Boolean(data.force)]);
+    if (event === "morph") setTimeout(() => live.onLiveNotice("morphed", { version: data.version,
+      ok: window.answer === "ok" || Boolean(data.force), reason: window.answer === "ok" || data.force ? "" : "editing" }), 10);
+    return true;
+  });
+  return true;
+}
+"""
+
+HELD_PROBE = r"""
+() => {
+  const panel = document.getElementById("artifact-panel");
+  const label = panel.querySelector(".artifact-version-label");
+  const chip = panel.querySelector(".artifact-live-chip");
+  return { label: label?.textContent, title: label?.getAttribute("title"), chip: chip?.textContent || null,
+    chipName: chip?.getAttribute("aria-label") || null,
+    status: panel.querySelector(".artifact-access-status")?.textContent || "",
+    notes: [...document.querySelectorAll("#toast-layer .toast")].map((node) => node.textContent),
+    next: panel.querySelector('[aria-label="Next version"]')?.disabled, held: window.viewer.state.held };
+}
+"""
+
+
+def test_the_header_names_the_version_the_page_shows_until_update():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(_Quiet, directory=str(INTERFACE)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = _browser(p)
+            page = browser.new_page(viewport={"width": 1280, "height": 800})
+            page.goto(f"http://127.0.0.1:{server.server_address[1]}/js/state/app_state.js", wait_until="domcontentloaded")
+            page.set_content(SHELL)
+            assert page.evaluate(HELD)
+            page.evaluate("""async () => { window.record.artifact.current_version = 4;
+              window.record.versions.unshift({ version: 4, created_at: "2026-11-16T09:00:00Z", author: "assistant", label: "" });
+              await window.viewer.latest(4); }""")
+            page.wait_for_timeout(120)
+            held = page.evaluate(HELD_PROBE)
+            assert held["label"] == "v3 of 4" and held["title"] == "Version 3", held        # what the page shows
+            assert "New version 4" in held["chip"] and held["chipName"] == "New version 4"
+            assert held["status"] == "New version 4"                                     # said once, truthfully
+            assert not any("v4" in note for note in held["notes"]), held["notes"]        # no "Updated to v4" yet
+            assert held["next"] is False and held["held"] == 3                          # the arrow can still show it
+
+            # a later version while the user still types: one chip naming it, the header unchanged
+            page.evaluate("""async () => { window.record.artifact.current_version = 5;
+              window.record.versions.unshift({ version: 5, created_at: "2026-11-17T09:00:00Z", author: "assistant", label: "" });
+              await window.viewer.latest(5); }""")
+            page.wait_for_timeout(120)
+            later = page.evaluate(HELD_PROBE)
+            assert later["label"] == "v3 of 5" and "New version 5" in later["chip"] and later["status"] == "New version 5"
+            assert page.evaluate("() => document.querySelectorAll('.artifact-live-chip').length") == 1
+
+            # Update: the page, the header, the live region and the change note move to v5 together
+            page.evaluate("() => document.querySelector('.artifact-live-chip .button.primary').click()")
+            page.wait_for_timeout(250)
+            done = page.evaluate(HELD_PROBE)
+            assert page.evaluate("() => window.commands.slice(-1)[0]") == ["morph", 5, True]
+            assert done["label"] == "v5 of 5" and done["title"] == "Version 5" and done["chip"] is None, done
+            assert done["status"] == "Version 5" and done["held"] == 0
+            assert any("Updated to v5" in note for note in done["notes"]), done["notes"]
+
+            # no typing: a new version changes the page in place and everything says v6 at once
+            page.evaluate("""async () => { window.answer = "ok"; window.record.artifact.current_version = 6;
+              window.record.versions.unshift({ version: 6, created_at: "2026-11-18T09:00:00Z", author: "assistant", label: "" });
+              await window.viewer.latest(6); }""")
+            page.wait_for_timeout(150)
+            moved = page.evaluate(HELD_PROBE)
+            assert moved["label"] == "v6 of 6" and moved["chip"] is None and moved["status"] == "Version 6", moved
+            browser.close()
+    finally:
+        server.shutdown()

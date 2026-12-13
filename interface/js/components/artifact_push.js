@@ -12,7 +12,9 @@
  *     detail            {onBridge, onLiveNotice} for the runtime bridge (artifact_bridge.js) of every new frame
  *     apply(now, before)   true when the new version was handled here: the page morphed in place (MORPH_KINDS: the
  *                       engine says whether it may, live_pages.py; the page answers "morphed"), or a "New version"
- *                       chip shown because the user is typing in the page (its Update button morphs or reloads);
+ *                       chip shown because the user is typing in the page (its Update button morphs or reloads;
+ *                       until then state.held is the version the page still shows, which the header names, and
+ *                       the chip alone speaks of the newer one);
  *                       false: the viewer reloads the frame as before (react, a page with scripts, other files
  *                       changed, a failed or late morph, an older version or the Code view shown)
  *     current(version)  the frame already shows it (the stream and the chat both announce a version: one is enough)
@@ -73,9 +75,11 @@ export async function followVersions(client, id, { onVersion, onGone, signal, wa
 
 /**
  * @param {{client: any, id: string, stage: HTMLElement, state: any, chat: () => any, latest: (version: number) => any,
- *          reloadFrame: () => void, render: () => void, frame: () => HTMLIFrameElement}} options
+ *          reloadFrame: () => void, render: () => void, frame: () => HTMLIFrameElement, say?: (text: string) => void,
+ *          onUpdated?: (now: number, before: number) => void}} options
+ *   say: the panel's polite live region; onUpdated: the chip's Update moved the page from `before` to `now`
  */
-export function createLive({ client, id, stage, state, chat, latest, reloadFrame, render, frame }) {
+export function createLive({ client, id, stage, state, chat, latest, reloadFrame, render, frame, say, onUpdated }) {
   const controller = new AbortController();
   /** @type {((event: string, data: object) => boolean)|null} */
   let command = null;
@@ -94,22 +98,34 @@ export function createLive({ client, id, stage, state, chat, latest, reloadFrame
     onChange: (on) => { state.picking = on; render(); }, focusPage: () => frame()?.focus?.() });
   const pickable = () => Boolean(command && chat() && canEdit(state.artifact) && PICK_KINDS.has(kindOf(state.artifact)));
 
-  const hideChip = () => { chip?.remove(); chip = null; chipVersion = 0; };
+  const removeChip = () => { chip?.remove(); chip = null; };
+  // the newer version no longer waits: the page shows it, or a new frame shows what the header names
+  const hideChip = () => { removeChip(); chipVersion = 0; state.held = 0; };
   const showChip = (/** @type {number} */ now, /** @type {number} */ before) => {
-    hideChip();
+    const again = chipVersion === now;
+    removeChip();
     chipVersion = now;
+    state.held = frameVersion;                             // the header keeps naming the version the page shows
     const update = el("button.button.small.primary", { type: "button", onclick: async () => {
-      hideChip();
-      if (!(await morph(now, before, true))) reloadFrame();
+      const focused = Boolean(chip?.contains?.(document.activeElement));
+      removeChip();
+      const shown = frameVersion;
+      if (await morph(now, before, true)) { render(); onUpdated?.(now, shown); } else reloadFrame();
+      if (focused) frame()?.focus?.();                     // back to the page the user was typing in
     } }, [icon(LUCIDE.refreshCw), el("span", { text: t("Update") })]);
-    chip = el("div.artifact-live-chip", { role: "status", "aria-live": "polite" }, [
+    // its news is said once through the panel's live region (say): a region inserted with its text is not read
+    chip = el("div.artifact-live-chip", { role: "group", "aria-label": t("New version {version}", { version: now }) }, [
       el("span.artifact-live-dot", { "aria-hidden": "true" }),
       el("span", { text: t("New version {version}", { version: now }) }),
       el("span.muted.artifact-live-chip-note", { text: t("kept until you update, so what you are typing stays") }),
       update,
-      el("button.artifact-tool.compact", { type: "button", title: t("Dismiss"), "aria-label": t("Dismiss"), onclick: hideChip }, [icon(LUCIDE.x)]),
+      // Dismiss hides the chip only: the page still shows the older version, the header still says so and its
+      // "Next version" arrow (or a later version's chip) brings the new one
+      el("button.artifact-tool.compact", { type: "button", title: t("Dismiss"), "aria-label": t("Dismiss"), onclick: removeChip }, [icon(LUCIDE.x)]),
     ]);
     stage.append(chip);
+    render();
+    if (!again) say?.(t("New version {version}", { version: now }));
   };
 
   /** The page morphs to `now`: true when it did. */
@@ -126,7 +142,7 @@ export function createLive({ client, id, stage, state, chat, latest, reloadFrame
       waiting = { version: now, resolve: (value) => { clearTimeout(timer); resolve(value); } };
       if (!command?.("morph", { html: page.html, scope: page.scope || "", version: now, force })) { waiting = null; clearTimeout(timer); resolve(null); }
     });
-    if (answer?.ok) { frameVersion = morphed = now; return true; }
+    if (answer?.ok) { frameVersion = morphed = now; hideChip(); return true; }
     if (answer?.reason === "editing" && !force) { showChip(now, before); return true; }
     return false;
   };
