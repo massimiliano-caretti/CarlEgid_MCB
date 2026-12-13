@@ -17,7 +17,13 @@ import { ownerLine } from "./artifact_rows.js";
 
 /** Removes the open artifact menus. */
 export function closeArtifactMenus() {
-  document.querySelectorAll?.(".artifact-menu").forEach((menu) => menu.remove());
+  document.querySelectorAll?.(".artifact-menu").forEach((menu) => closeMenu(menu));
+}
+
+/** Removes a menu; its button says it is collapsed again. @param {any} menu */
+function closeMenu(menu) {
+  menu.anchor?.setAttribute?.("aria-expanded", "false");
+  menu.remove();
 }
 
 /**
@@ -32,7 +38,7 @@ export function artifactMenu(anchor, items, label) {
   const menu = el("div.context-menu.artifact-menu", { role: "menu", "aria-label": label }, items.filter(Boolean).map((item) => (item.heading
     ? el("div.artifact-menu-heading", { text: item.heading })
     : el(`button.artifact-menu-item${item.danger ? ".danger" : ""}`, {
-      role: "menuitem", title: item.label, onclick: () => { menu.remove(); item.run(); },
+      type: "button", role: "menuitem", title: item.label, onclick: () => { closeMenu(menu); item.run(); },
     }, [icon(item.icon || LUCIDE.check), el("span.artifact-menu-text", {}, [
       el("span", { text: item.label }), item.hint ? el("span.muted", { text: item.hint }) : null])]))));
   const rect = anchor.getBoundingClientRect?.();
@@ -41,10 +47,12 @@ export function artifactMenu(anchor, items, label) {
     menu.style.left = `${Math.max(8, Math.min(rect.right - 260, window.innerWidth - 268))}px`;
   }
   /** @type {any} */ (menu).anchor = anchor;              // Escape from the panel gives it the focus back
+  anchor.setAttribute?.("aria-expanded", "true");
   document.body.append(menu);
   menu.querySelector?.("button")?.focus();
   menu.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") { event.stopPropagation(); menu.remove(); anchor.focus(); return; }
+    if (event.key === "Escape") { event.stopPropagation(); closeMenu(menu); anchor.focus(); return; }
+    if (event.key === "Tab") { closeMenu(menu); anchor.focus(); return; }     // Tab goes on from the menu's button
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     const entries = [...menu.querySelectorAll("button")];
     if (!entries.length) return;
@@ -54,15 +62,17 @@ export function artifactMenu(anchor, items, label) {
       : (at + (event.key === "ArrowDown" ? 1 : -1) + entries.length) % entries.length;
     entries[next].focus();
   });
-  setTimeout(() => document.addEventListener("click", () => menu.remove(), { once: true }));
+  setTimeout(() => document.addEventListener("click", () => closeMenu(menu), { once: true }));
   return menu;
 }
 
-/** A header button: icon, with its label as title / aria-label (and as text when `text` is set). */
-function tool(label, markup, onclick, { text = false, extra = "", pressed = null } = {}) {
+/** A header button: icon, with its label as title / aria-label (and as text when `text` is set); `popup`: it opens
+ *  a menu (aria-haspopup, aria-expanded kept by artifactMenu). */
+function tool(label, markup, onclick, { text = false, extra = "", pressed = null, popup = false } = {}) {
   return el(`button.artifact-tool${extra}`, {
     type: "button", title: label, "aria-label": label, onclick,
     "aria-pressed": pressed === null ? null : String(pressed),
+    "aria-haspopup": popup ? "menu" : null, "aria-expanded": popup ? "false" : null,
   }, [icon(markup), text ? el("span", { text: label }) : null]);
 }
 
@@ -110,9 +120,10 @@ export function renderHeader(state, actions) {
       el("div.artifact-segmented", { role: "radiogroup", "aria-label": t("View") }, [
         segment("preview", t("Preview"), LUCIDE.eye), segment("code", t("Code"), LUCIDE.codeXml)]),
       tool(t("Copy"), LUCIDE.copy, () => actions.copy()),
-      tool(t("Download"), LUCIDE.download, (event) => actions.download(event?.currentTarget || event?.target)),
+      tool(t("Download"), LUCIDE.download, (event) => actions.download(event?.currentTarget || event?.target), { popup: true }),
       isMine(artifact) ? tool(t("Share"), LUCIDE.share2, () => actions.share(), { text: true, extra: ".primary" }) : null,
-      tool(t("More actions"), LUCIDE.ellipsis, (event) => actions.menu(event?.currentTarget || event?.target)),
+      tool(t("More actions"), LUCIDE.ellipsis, (event) => actions.menu(event?.currentTarget || event?.target),
+        { popup: true, extra: ".artifact-more" }),
       state.docked ? tool(state.fullscreen ? t("Leave full screen") : t("Full screen"), state.fullscreen ? LUCIDE.minimize2 : LUCIDE.maximize2,
         () => actions.fullscreen(), { pressed: state.fullscreen }) : null,
       tool(t("Close"), LUCIDE.x, () => actions.close()),

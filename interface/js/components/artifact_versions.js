@@ -81,8 +81,10 @@ export function renderVersionsSide(side, { client, artifact, versions, onView, o
         el("div", {}, [el("strong", { text: versionLine(entry) }), isCurrent ? el("span.artifact-badge", { text: t("current") }) : null,
           entry.label ? el("div.muted", { text: entry.label }) : null]),
         el("div.artifact-version-actions", {}, [
-          el("button.button.small", { text: t("View"), onclick: () => onView(entry.version) }),
-          isCurrent || !canEdit(artifact) ? null : el("button.button.small", { text: t("Restore"), onclick: () => onRestore(entry.version) }),
+          el("button.button.small", { type: "button", text: t("View"), "aria-label": t("View version {version}", { version: entry.version }),
+            onclick: () => onView(entry.version) }),
+          isCurrent || !canEdit(artifact) ? null : el("button.button.small", { type: "button", text: t("Restore"),
+            "aria-label": t("Restore version {version}", { version: entry.version }), onclick: () => onRestore(entry.version) }),
         ]),
       ]);
     })),

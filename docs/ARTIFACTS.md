@@ -749,3 +749,32 @@ he has checked.
     again; a run cut in the middle resumes where it stopped. Tested on a fake database with several documents, a second
     run, a later version, a deleted copy, a failure halfway and odd content (a fenced text, an empty one, markup,
     control characters, a 300-character title): tests/unit/assistant/artifacts/test_canvas_migration.py.
+
+## 10. Phones, keyboard and screen readers (audit of 2026-12-13)
+
+Every artifact control checked with the keyboard alone, a screen reader's view (names, roles, live regions), the
+light and the dark theme, reduced motion and a touch screen 360-430 px wide. Found, and fixed:
+
+| Check | Before | Now |
+|---|---|---|
+| Focus after a header action (version arrows, Preview / Code, chat, select, full screen) | lost: the header is drawn again | kept on the same control; a control that became disabled passes it on (artifact_access.js) |
+| Version shown | silent | announced in a polite live region ("Version 2") |
+| Preview / Code, the visual comparison's layout | two Tab stops, no arrows | one Tab stop in the header; the arrows move and choose |
+| Download, More actions | no sign of a menu | aria-haspopup="menu" and aria-expanded; Tab closes the menu and goes on, Escape gives the focus back |
+| Version history, comments | opened with the focus left behind; Escape closed the whole panel | named regions; the focus goes in, Escape closes the pane first and the focus comes back to More actions |
+| History buttons | "View", "View", "View"... | "View version 3", "Restore version 2" |
+| Share dialog | a choice drew it again and lost the focus | the focus stays on the choice |
+| Touch targets | 26-35 px (arrows 26, tools 32, Preview / Code 28) | at least 44 x 44 px on a touch screen (pointer: coarse), share dialog and comments included |
+| Phone width | full screen, but under the notch | a full-screen sheet clear of the safe areas, panes full screen, 16 px fields (no zoom on focus) |
+| Focus ring | the header's tools; elsewhere the browser's default (none on the menu items) | on every control of the panel, its menus, the chat card and Open as artifact; Highlight in forced colours |
+| Reduced motion | the progress bars only | no transition or animation anywhere in the artifact UI |
+| Contrast | not measured | at least 4.5:1 for title, subtitle, version label, segments and the primary tool, in both themes |
+
+Already right and kept: the panel is a named region, the resize handle a separator with arrow keys, full screen
+keeps the focus inside, Select an element works with the arrows, Enter and Escape, the comments panel is a named
+region with labelled boxes and a live status (§4), the one-click Fix is a labelled button.
+
+Automated: tests/interface/test_artifact_access_browser.py (headless Chromium on the real modules and style sheets:
+the keyboard paths above, names, 44 px targets at 360 and 430 px, the full-screen sheet, no motion, contrast in both
+themes). Left to a real device: a screen reader's actual speech (VoiceOver, TalkBack), the safe areas of a phone with
+a notch, and the page inside the frame (its content is the artifact's own).

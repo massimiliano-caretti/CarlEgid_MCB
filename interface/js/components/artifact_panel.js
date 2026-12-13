@@ -6,7 +6,8 @@
  *   width       dragged with the handle on its left edge (or the arrow keys on it), remembered in localStorage
  *   fullscreen  over the whole window; the focus stays inside it (Tab cycles, a focus that leaves comes back)
  *   phone       under PHONE_WIDTH the panel always covers the chat (css/artifacts.css)
- *   Escape      closes the panel's open menu, else leaves full screen, else (the focus in the panel) closes it; the
+ *   Escape      closes the panel's open menu, else the history / comments pane holding the focus, else leaves full
+ *               screen, else (the focus in the panel) closes it; the
  *               key then goes no further (it never also stops the answer); a dialog over it keeps its own Escape
  *   region      role="region" named "Artifact panel: <title>" (the viewer's event names the artifact)
  *   shortcuts   togglePanel() (Ctrl+Shift+A: hides the panel, or opens the last artifact again) and toggleMode()
@@ -147,7 +148,9 @@ export function openPanelHost({ onClose } = {}) {
     if (event.key !== "Escape" || dialogOpen()) return;
     const menu = /** @type {any} */ (document.querySelector(".artifact-menu"));
     const inside = panel.contains(document.activeElement);
+    const pane = /** @type {any} */ (panel.querySelector?.(".artifact-side:not([hidden]), .artifact-comments-slot:not([hidden])"));
     if (menu) { closeArtifactMenus(); menu.anchor?.focus?.(); }
+    else if (pane?.contains(document.activeElement)) pane.hidden = true;      // the pane first (artifact_access.js)
     else if (host.isFullscreen()) host.setFullscreen(false);
     else if (inside) host.close();
     else return;

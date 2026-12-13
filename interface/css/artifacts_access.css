@@ -1,0 +1,67 @@
+/* =====================================================================
+   The artifact UI on touch screens, with the keyboard and with less motion (docs/ARTIFACTS.md §10, the audit of
+   2026-12-13). Loaded after the other artifacts_*.css files: these rules only add, they never restyle the chat bar.
+   ===================================================================== */
+
+/* A visible focus on every control of the panel, its menus and the chat's artifact card (keyboard only) */
+.artifact-panel :is(button, a[href], select, input, textarea, [tabindex]):focus-visible,
+.artifact-menu .artifact-menu-item:focus-visible,
+.artifact-card:focus-visible, .artifact-card :is(button, a[href]):focus-visible,
+.artifact-offer:focus-visible {
+  outline: 2px solid var(--art-accent);
+  outline-offset: 2px;
+}
+.artifact-menu .artifact-menu-item:focus-visible { background: var(--art-surface-2); }
+.artifact-side:focus, .artifact-comments-slot:focus { outline: none; }        /* a pane takes the focus only to pass it */
+.artifact-side:focus-visible, .artifact-comments-slot:focus-visible { outline: 2px solid var(--art-accent); outline-offset: -2px; }
+@media (forced-colors: active) {
+  .artifact-panel :is(button, a[href], select, input, textarea, [tabindex]):focus-visible,
+  .artifact-menu .artifact-menu-item:focus-visible { outline-color: Highlight; }
+  .artifact-segment.on, .artifact-tool[aria-pressed="true"] { border: 1px solid Highlight; }
+}
+
+/* Touch: every control at least 44 x 44 px (WCAG 2.5.5); the icons keep their size */
+@media (pointer: coarse) {
+  .artifact-tool, .artifact-tool.compact, .artifact-segment,
+  .artifact-panel :is(.button, .button.small, .icon-button), .artifact-panel-body select,
+  .context-menu.artifact-menu button.artifact-menu-item, .artifact-card-open, .artifact-offer,
+  .artifact-changes-toggle, .artifact-comments button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  /* the share dialog (people, link, embed) and the "Open a shared artifact" dialog */
+  .dialog:has(.artifact-share, .artifact-link-input) :is(.button, .artifact-tool, select, input:not([type="radio"])) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .artifact-share-option { min-height: 44px; align-items: center; }
+  .artifact-share-option input[type="radio"] { width: 20px; height: 20px; }
+  .artifact-comments-assistant { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+  .artifact-comments-assistant input[type="checkbox"] { width: 20px; height: 20px; }
+  .artifact-tool, .artifact-segment { height: auto; }
+  .artifact-segmented { padding: 0; }
+  .artifact-header-tools { gap: 2px; }
+  .artifact-version-label { min-width: 48px; }
+  /* 16 px text in the fields: a phone does not zoom the page when one takes the focus */
+  .artifact-panel :is(input, select, textarea) { font-size: 16px; }
+}
+
+/* Phone width (360-430 px and up to 767): the panel is a full-screen sheet; the notch and the home bar are kept clear */
+@media (max-width: 767px) {
+  .artifact-panel { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .artifact-header { row-gap: 4px; }
+  .artifact-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .artifact-side, .artifact-comments-slot { inset: 0; border-radius: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .artifact-menu { max-height: min(70vh, calc(100dvh - 24px)); }
+}
+
+/* Less motion: no transitions or animations in the artifact UI (the progress bars become still) */
+@media (prefers-reduced-motion: reduce) {
+  .artifact-panel *, .artifact-panel *::before, .artifact-panel *::after,
+  .artifact-menu, .artifact-menu *, .artifact-card, .artifact-card *, .artifact-offer {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

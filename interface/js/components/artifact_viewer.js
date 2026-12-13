@@ -40,6 +40,7 @@ import { mountChatPane } from "./artifact_chat_pane.js";
 import { mountAutoFix } from "./artifact_autofix.js";
 import { createLive } from "./artifact_push.js";
 import { visualTool } from "./artifact_visual_diff.js";
+import { refreshHeader, watchPanes } from "./artifact_access.js";
 
 export { diffRows } from "./artifact_versions.js";
 
@@ -122,6 +123,7 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
   const slot = el("aside.artifact-comments-slot", { hidden: true, "data-slot": "comments" });
   let frame = artifactFrame(client, state.artifact);
   const stage = el("div.artifact-stage", {}, [frame, code, side, slot]);
+  watchPanes(stage, header);                      // named panes, the focus in and back (artifact_access.js)
   if (canEdit(state.artifact)) {
     chat = mountChatPane({ client, artifact: state.artifact, docked: host.docked && !fullscreen,
       onPublished: (version) => latest(version), onToggle: (on) => { state.chatOpen = on; renderAll(); } });
@@ -348,7 +350,7 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
     },
   };
   const renderAll = () => {
-    header.replaceChildren(renderHeader(state, actions));
+    refreshHeader(header, () => renderHeader(state, actions));     // the focus kept (artifact_access.js)
     renderBanner();
   };
 

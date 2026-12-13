@@ -20,6 +20,7 @@ import { showToast } from "./toast.js";
 import { announceChange, artifactAddress, artifactsApi } from "./artifacts_api.js";
 import { renderPeople } from "./artifact_share_people.js";
 import { renderEmbed } from "./artifact_share_embed.js";
+import { keepFocus } from "./artifact_access.js";
 
 /** The absolute address of a share link (the engine may answer a path): on the artifacts origin when it is on. */
 export function absoluteLink(client, link) {
@@ -94,7 +95,8 @@ export function openArtifactShareDialog(client, artifact, onChange, { version = 
     ]);
   };
 
-  const render = () => {
+  const render = () => keepFocus(body.parentElement || body, draw);    // a choice keeps the focus (artifact_access.js)
+  const draw = () => {
     content.replaceChildren();
     footer.replaceChildren();
     const choice = (value, label, hint) => el("label.artifact-share-option", {}, [
