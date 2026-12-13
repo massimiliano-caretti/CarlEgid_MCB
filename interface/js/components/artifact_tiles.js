@@ -19,6 +19,7 @@ import { mark, t, currentLocale } from "../i18n/index.js";
 import { el, icon } from "../utils/dom.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
 import { KINDS, kindOf, relativeTime, shortDate } from "./artifacts_api.js";
+import { themedSrc } from "./artifact_theme.js";
 
 export const MAX_LIVE_PREVIEWS = 12;
 export const PREVIEW_SANDBOX = "allow-scripts";
@@ -36,10 +37,10 @@ export function arrangeArtifacts(items, sort = "updated") {
   return [...items].sort((a, b) => (Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))) || compare(a, b));
 }
 
-/** The inert, scaled-down frame of a miniature. */
+/** The inert, scaled-down frame of a miniature (light or dark as the interface is, artifact_theme.js). */
 export function previewFrame(src, onLoad = () => {}) {
   return el("iframe.artifact-thumb-frame", {
-    src, sandbox: PREVIEW_SANDBOX, referrerpolicy: "no-referrer", tabindex: "-1", "aria-hidden": "true",
+    src: themedSrc(src), sandbox: PREVIEW_SANDBOX, referrerpolicy: "no-referrer", tabindex: "-1", "aria-hidden": "true",
     loading: "lazy", scrolling: "no", title: "", onload: onLoad,
   });
 }

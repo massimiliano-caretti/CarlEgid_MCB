@@ -42,6 +42,7 @@ import { createLive } from "./artifact_push.js";
 import { visualTool } from "./artifact_visual_diff.js";
 import { refreshHeader, watchPanes } from "./artifact_access.js";
 import { mountRunner } from "./artifact_run.js";
+import { themedSrc } from "./artifact_theme.js";
 
 export { diffRows } from "./artifact_versions.js";
 
@@ -74,7 +75,7 @@ export function setCommentsPanel(renderer) { commentsRenderer = typeof renderer 
 /** The sandboxed frame of a version of the page (null = the current one); another account's page (shared with this
  * one) always opaque: the engine sandboxes a member's key too. */
 export function artifactFrame(client, artifact, version = null) {
-  const src = frameUrl(client, artifact, version);
+  const src = themedSrc(frameUrl(client, artifact, version));       // light or dark as the interface (artifact_theme.js)
   return el("iframe.artifact-frame", {
     src, sandbox: isMine(artifact) ? frameSandbox(client, src, FRAME_SANDBOX) : FRAME_SANDBOX, referrerpolicy: "no-referrer",
     title: t("Artifact: {title}", { title: artifact.title || artifact.id }),

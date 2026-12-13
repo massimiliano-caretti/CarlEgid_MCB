@@ -66,5 +66,6 @@
     });
   }
   if (scheme && scheme.addEventListener && !source["export"]) scheme.addEventListener("change", render);
+  if (!source["export"]) window.addEventListener("carlegid-theme", render);   // the interface's theme changed (bridge.py)
   render();
 })();

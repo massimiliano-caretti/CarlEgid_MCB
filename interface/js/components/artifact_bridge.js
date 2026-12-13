@@ -16,7 +16,8 @@
  * MAX_NOTICES per frameSource; "selection" (text the viewer asked about, at most MAX_SELECTION_CHARS) goes to onNotice
  * too, at most MAX_SELECTIONS per frameSource, and installArtifactRuntime turns it into SELECTION_EVENT (the composer
  * quotes it: artifact_chat_chip.js). Live artifacts (bridge_live.py): "morphed" and "pick" go, cut (artifact_live_notice.js),
- * to the viewer's onLiveNotice; command(event, data) sends the page "morph" / "pick" with the nonce (onBridge).
+ * to the viewer's onLiveNotice; command(event, data) sends the page "morph" / "pick" with the nonce (onBridge), and
+ * "theme" when the user changes the interface's theme (artifact_theme.js; the frame's address carries it at first).
  * connectors.call: at its first use for a connector the owner decides (kept per artifact); the engine checks again.
  * The owner's global choice (Settings > Artifacts, RuntimeInfo.policy): "never" refuses ask / connectors at once,
  * without the question. A viewer who is NOT the owner is warned once per artifact before his first write to its
@@ -35,6 +36,7 @@ import { t } from "../i18n/index.js";
 import { askConsent, ensureConsent } from "./artifact_consent.js";
 import { baseFor, publishFromPage } from "./artifact_conflict.js";
 import { LIVE_NOTICES, liveParams } from "./artifact_live_notice.js";
+import { themedSrc, watchTheme } from "./artifact_theme.js";
 
 export const PROTOCOL = 1;
 export const NONCE_PARAMETER = "carlegid-bridge";
@@ -206,6 +208,8 @@ export class ArtifactBridge {
     this.nonce = "";
     this.loads = 0;
     this.pending = 0;
+    /** @type {(() => void)|null} */
+    this.stopTheme = null;
     /** @type {Promise<RuntimeInfo>|null} */
     this.infoPromise = null;
     this.onMessage = (/** @type {MessageEvent} */ event) => { this.handle(event); };
@@ -223,12 +227,13 @@ export class ArtifactBridge {
     this.selections = 0;
     this.infoPromise = null;
     this.grantsPromise = null;
-    return withNonce(src, this.nonce, t("Ask CarlEgid"), actionLabels());
+    return themedSrc(withNonce(src, this.nonce, t("Ask CarlEgid"), actionLabels()));      // with the theme now
   }
 
   start() {
     window.addEventListener("message", this.onMessage);
     this.frame.addEventListener("load", this.onLoad);
+    this.stopTheme = watchTheme((theme) => this.command("theme", { theme }));     // the user changed the theme
   }
 
   /** A live command to the page (bridge_live.py: morph, pick), with the nonce; false when the page cannot get it. @param {string} event @param {object} data */
@@ -242,6 +247,7 @@ export class ArtifactBridge {
   stop() {
     window.removeEventListener("message", this.onMessage);
     this.frame.removeEventListener("load", this.onLoad);
+    this.stopTheme?.();
     this.nonce = "";
   }
 

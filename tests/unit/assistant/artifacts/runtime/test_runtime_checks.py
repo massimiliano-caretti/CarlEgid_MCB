@@ -195,6 +195,14 @@ def test_the_bridge_goes_first_in_the_page():
     assert "%(" not in bridge.BRIDGE_SOURCE and "carlegid-bridge=" in bridge.BRIDGE_SOURCE
 
 
+def test_both_sides_name_the_theme_alike():
+    """The interface puts its theme in the frame's address and sends it as the "theme" command (docs/ARTIFACTS.md §7)."""
+    theme = (ROOT / "interface" / "js" / "components" / "artifact_theme.js").read_text(encoding="utf-8")
+    assert f'THEME_PARAMETER = "{bridge.THEME_PARAMETER}"' in theme
+    assert f"{bridge.THEME_PARAMETER}=(light|dark)" in bridge.BRIDGE_SOURCE
+    assert 'data.event === "theme" && nonce && data.nonce === nonce' in bridge.BRIDGE_SOURCE     # never without it
+
+
 def test_both_bridges_speak_the_same_methods():
     source = (ROOT / "interface" / "js" / "components" / "artifact_bridge.js").read_text(encoding="utf-8")
     table = source.split("export const METHODS = Object.freeze({", 1)[1].split("});", 1)[0]

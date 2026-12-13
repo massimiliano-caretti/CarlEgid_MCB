@@ -6,6 +6,7 @@ The shared look of every artifact kind: CSS colour tokens (light and dark), the 
   page          a complete, self-contained HTML page: no link, no external script, everything inline
 
 Dark mode follows prefers-color-scheme unless the page carries data-theme="light"; data-theme="dark" forces it.
+In CarlEgid's viewer the runtime bridge (runtime/bridge.py) sets data-theme to the interface's own theme.
 The series colours are a validated categorical order (adjacent pairs separable under colour-vision deficiency).
 """
 

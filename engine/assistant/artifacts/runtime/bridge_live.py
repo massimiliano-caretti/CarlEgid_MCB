@@ -83,6 +83,7 @@ LIVE_SOURCE = """  (function () {
             ok = true;
           }
           if (ok && parsed.title) document.title = parsed.title;
+          if (ok && theme) restyle();          // the interface's theme again (bridge.py): <html> took the new page's attributes
           if (window.scrollX !== x || window.scrollY !== y) window.scrollTo(x, y);
           if (activeId && document.activeElement !== active) {
             var again = document.getElementById(activeId);

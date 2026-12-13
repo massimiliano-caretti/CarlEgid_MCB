@@ -28,6 +28,13 @@ Protocol (version PROTOCOL):
            MAX_SELECTION_NOTICES per load.
   live     a page changed in place to a new version ("morph" -> "morphed") and the "Select an element" mode ("pick"):
            bridge_live.py, carried only by the kinds that use them.
+  theme    the interface's theme (docs/ARTIFACTS.md §7 "Theme"): "#carlegid-theme=light|dark" in the address (read at
+           the bridge's first run, before the page's own scripts and its first paint), then
+           interface -> page {carlegid: 1, nonce, event: "theme", theme: "light" | "dark" | ""} when the user changes
+           it ("" = the system's). The page sets data-theme on <html> (the kinds' tokens read it, kinds/theme.py),
+           rewrites its own prefers-color-scheme rules to match, sets its color-scheme when it offers both, and fires
+           the window event "carlegid-theme" (the Mermaid kind draws again). Chrome answers prefers-color-scheme in a
+           frame from the system, not from the <iframe>'s color-scheme (measured, Chrome 159), hence all this.
 
 The interface accepts a message only when it comes from ITS frame (event.source is the frame's window), from the
 frame's origin (the string "null" for the sandboxed, opaque origin) and carries the nonce; the page accepts an answer
@@ -75,6 +82,7 @@ MAX_SELECTION_CHARS = 2000
 MAX_SELECTION_NOTICES = 50
 LABEL_PARAMETER = "carlegid-ask"                      # the button's label, in the viewer's language (the fragment)
 ACTIONS_PARAMETER = "carlegid-actions"                # the quick actions' labels, "|" separated, in ACTIONS order
+THEME_PARAMETER = "carlegid-theme"                    # the interface's theme, light | dark (artifact_theme.js)
 ACTIONS = ("improve", "explain", "shorten", "translate", "ask")
 # the kinds whose pages are text a person reads and asks about (not a canvas, a chart or a picture)
 SELECTION_KINDS = frozenset({"page", "document", "code", "slides", "react"})
@@ -86,7 +94,62 @@ BRIDGE_SOURCE = """(function () {
   var MAX_NOTICES = %(max_notices)d, MAX_CHARS = %(max_chars)d;
   var MAX_SELECTION = %(max_selection)d, MAX_SELECTIONS = %(max_selections)d, selections = 0, lastSelection = 0;
   var nonce = "", askLabel = "", askActions = [], ACTIONS = %(actions)s;
+  // the interface's theme ("light" / "dark"; "" = the system's, untouched): the page's [data-theme] rules, its
+  // prefers-color-scheme rules (their media text rewritten, the original kept) and its color-scheme when it offers
+  // both follow it. A page whose <html> names its own data-theme keeps it. Only the page's own look changes.
+  var themeDoc = typeof document !== "undefined" && document.documentElement && document.documentElement.hasAttribute ? document : null;
+  var theme = "", ownTheme = !themeDoc || themeDoc.documentElement.hasAttribute("data-theme"), schemed = false, schemeWatch = null;
+  var schemeTexts = typeof WeakMap === "function" ? new WeakMap() : null;
+  var SCHEME = /\\(\\s*prefers-color-scheme\\s*:\\s*(light|dark)\\s*\\)/gi;
+  function forceList(list) {
+    if (!list || !schemeTexts) return;
+    var was = schemeTexts.has(list) ? schemeTexts.get(list) : list.mediaText;
+    if (!/prefers-color-scheme/i.test(was)) return;
+    schemeTexts.set(list, was);
+    var now = theme ? was.replace(SCHEME, function (all, which) {
+      return which.toLowerCase() === theme ? "(min-width: 0px)" : "(max-width: -1px)";    // always / never
+    }) : was;
+    if (list.mediaText !== now) list.mediaText = now;
+  }
+  function forceRules(rules, depth) {
+    if (!rules || depth > 8) return;
+    for (var i = 0; i < rules.length; i++) {
+      if (rules[i].media) forceList(rules[i].media);
+      if (rules[i].styleSheet) forceSheet(rules[i].styleSheet, depth + 1);
+      if (rules[i].cssRules) forceRules(rules[i].cssRules, depth + 1);
+    }
+  }
+  function forceSheet(sheet, depth) {
+    var rules = null;
+    if (!sheet) return;
+    forceList(sheet.media);
+    try { rules = sheet.cssRules; } catch (error) { return; }          // another origin's style sheet
+    forceRules(rules, depth);
+  }
+  function restyle() {
+    var root = document.documentElement;
+    if (ownTheme || !root) return;
+    if (theme) root.setAttribute("data-theme", theme); else root.removeAttribute("data-theme");
+    if (schemed) { root.style.colorScheme = ""; schemed = false; }
+    var meta = document.querySelector('meta[name="color-scheme"]');
+    var offered = String(getComputedStyle(root).colorScheme || "") + " " + String((meta && meta.getAttribute("content")) || "");
+    if (theme && document.body && /light/.test(offered) && /dark/.test(offered)) { root.style.colorScheme = theme; schemed = true; }
+    for (var i = 0; i < document.styleSheets.length; i++) forceSheet(document.styleSheets[i], 0);
+    if (theme && !schemeWatch && typeof MutationObserver === "function" && document.head) {
+      schemeWatch = new MutationObserver(function () { if (theme) restyle(); });     // a style the page adds later
+      schemeWatch.observe(document.head, { childList: true });
+    }
+  }
+  function setTheme(value) {
+    value = value === "light" || value === "dark" ? value : "";
+    if (value === theme) return;
+    theme = value;
+    restyle();
+    try { window.dispatchEvent(new Event("carlegid-theme")); } catch (error) { /* an old browser */ }
+  }
   function adopt() {          // the nonce of the address; again at a hash change while none (the page loaded first)
+    var themed = /(^#|&)%(theme_parameter)s=(light|dark)(?=&|$)/.exec(location.hash || "");
+    if (themed) setTheme(themed[2]);
     var found = /(^#|&)%(parameter)s=([A-Za-z0-9_-]{16,128})/.exec(location.hash || "");
     if (nonce || !found) return;
     nonce = found[2];
@@ -101,6 +164,7 @@ BRIDGE_SOURCE = """(function () {
       var rest = location.hash.replace(found[0], found[1] === "#" ? "#" : "").replace(/^#&/, "#");
       if (labelled) rest = rest.replace(/(^#|&)%(label)s=[^&]*/, "$1").replace(/^#&/, "#").replace(/&&/, "&").replace(/&$/, "");
       if (acts) rest = rest.replace(/(^#|&)%(actions_parameter)s=[^&]*/, "$1").replace(/^#&/, "#").replace(/&&/, "&").replace(/&$/, "");
+      if (themed) rest = rest.replace(/(^#|&)%(theme_parameter)s=[^&]*/, "$1").replace(/^#&/, "#").replace(/&&/, "&").replace(/&$/, "");
       history.replaceState(null, "", location.pathname + location.search + (rest === "#" ? "" : rest));
     } catch (error) { /* an opaque origin may refuse it: the nonce stays only in this page */ }
     var queued = waiting.splice(0);           // calls made before the nonce arrived (a page from the cache)
@@ -111,10 +175,13 @@ BRIDGE_SOURCE = """(function () {
   var waiting = [], early = [], WAIT_FOR_NONCE = 5000;
   adopt();
   window.addEventListener("hashchange", adopt);
+  if (themeDoc) themeDoc.addEventListener("DOMContentLoaded", function () { if (theme) restyle(); });   // the page's styles are in
+  window.addEventListener("load", function () { if (theme) restyle(); });
   var pending = {}, next = 1;
   window.addEventListener("message", function (event) {
     if (event.source !== window.parent || window.parent === window) return;
     var data = event.data;
+    if (data && data.carlegid === PROTOCOL && data.event === "theme" && nonce && data.nonce === nonce) { setTheme(data.theme); return; }
     if (!data || data.carlegid !== PROTOCOL || typeof data.id !== "number" || !pending[data.id]) return;
     var call = pending[data.id];
     delete pending[data.id];
@@ -269,7 +336,7 @@ BRIDGE_SOURCE = """(function () {
 """ % {"protocol": PROTOCOL, "timeout": CALL_TIMEOUT_MS, "ask_timeout": ASK_TIMEOUT_MS,
        "parameter": NONCE_PARAMETER, "max_notices": MAX_ERROR_NOTICES, "max_chars": MAX_ERROR_CHARS,
        "max_selection": MAX_SELECTION_CHARS, "max_selections": MAX_SELECTION_NOTICES, "label": LABEL_PARAMETER,
-       "actions_parameter": ACTIONS_PARAMETER, "actions": json.dumps(list(ACTIONS))}
+       "actions_parameter": ACTIONS_PARAMETER, "actions": json.dumps(list(ACTIONS)), "theme_parameter": THEME_PARAMETER}
 
 # The "Ask CarlEgid" button over a selection: in a closed shadow root (the page's styles never reach it, its own
 # never leak), shown only inside CarlEgid's frame with the bridge working. With the quick actions' labels (the

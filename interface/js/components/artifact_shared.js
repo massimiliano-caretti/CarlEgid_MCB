@@ -20,6 +20,7 @@ import { showToast } from "./toast.js";
 import { KINDS, announceChange, artifactAddress, artifactsApi, kindOf } from "./artifacts_api.js";
 import { openArtifactHost } from "./artifact_panel.js";
 import { ownerLine } from "./artifact_rows.js";
+import { themedSrc } from "./artifact_theme.js";
 
 const VIEWER_EVENT = "carlegid:artifact-viewer";
 const SHARE_KEY = /\/a\/[A-Za-z0-9_-]+\/@([A-Za-z0-9_-]{16,200})\//;
@@ -42,7 +43,7 @@ export function openSharedArtifact(client, item, { fullscreen = false } = {}) {
   const kind = KINDS[kindOf(item)];
   const link = String(item.share_url || item.frame_url || item.url || "");
   // another account's page: on the artifacts origin too, but always opaque (the engine sandboxes a share link)
-  const frame = el("iframe.artifact-frame", { src: artifactAddress(client, link), sandbox: "allow-scripts", referrerpolicy: "no-referrer",
+  const frame = el("iframe.artifact-frame", { src: themedSrc(artifactAddress(client, link)), sandbox: "allow-scripts", referrerpolicy: "no-referrer",
     title: t("Artifact: {title}", { title: item.title || item.id }) });
   const tool = (label, markup, onclick) => el("button.artifact-tool", { type: "button", title: label, "aria-label": label, onclick }, [icon(markup)]);
   const header = () => el("header.artifact-header", {}, [
