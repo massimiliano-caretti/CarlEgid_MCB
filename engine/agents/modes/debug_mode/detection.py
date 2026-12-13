@@ -7,6 +7,7 @@ import logging
 import re
 from dataclasses import dataclass
 
+from engine.agents.modes.debug_mode.wrong_value import reports_wrong_value
 from engine.agents.modes.edits import FILE_CHANGING_TOOLS
 from engine.coding.turn.task_detection import TRACEBACK
 
@@ -69,7 +70,8 @@ def is_bug_task(text: str) -> bool:
         return True
     cleaned = FEATURE_PHRASES.sub("", text)
     return bool(BUG_WORDS.search(cleaned) or FAILING_TEST.search(cleaned) or (ERROR_NAME.search(cleaned) and re.search(
-        r"\b(fix|why|perch[eé]|correggi|sistema|debug)\b", cleaned, re.IGNORECASE)))
+        r"\b(fix|why|perch[eé]|correggi|sistema|debug)\b", cleaned, re.IGNORECASE))
+        or reports_wrong_value(cleaned))            # "returns 190, it should be 180" (wrong_value.py)
 
 
 # --------------------------------------------------------------------------- #
