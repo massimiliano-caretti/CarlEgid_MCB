@@ -2509,6 +2509,17 @@
       "title": "Kind",
       "type": "string"
      },
+     "merged_with": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Merged With"
+     },
      "owner_name": {
       "default": "",
       "title": "Owner Name",
@@ -21397,6 +21408,17 @@
    "PublishedVersion": {
     "additionalProperties": true,
     "properties": {
+     "merged_with": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Merged With"
+     },
      "version": {
       "title": "Version",
       "type": "integer"
@@ -24047,6 +24069,17 @@
    },
    "RuntimePublishBody": {
     "properties": {
+     "base_version": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Base Version"
+     },
      "files": {
       "additionalProperties": {
        "anyOf": [
@@ -24060,6 +24093,11 @@
       },
       "title": "Files",
       "type": "object"
+     },
+     "force": {
+      "default": false,
+      "title": "Force",
+      "type": "boolean"
      },
      "label": {
       "default": "",

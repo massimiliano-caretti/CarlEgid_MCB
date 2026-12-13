@@ -582,6 +582,7 @@ export type Artifact = {
   id: string;
   is_owner?: boolean;
   kind: string;
+  merged_with?: number | null;
   owner_name?: string;
   pinned: boolean;
   role?: string;
@@ -4973,6 +4974,7 @@ export type ProviderTest = {
 };
 
 export type PublishedVersion = {
+  merged_with?: number | null;
   version: number;
   [key: string]: any;
 };
@@ -5590,7 +5592,9 @@ export type RuntimePermissionBody = {
 };
 
 export type RuntimePublishBody = {
+  base_version?: number | null;
   files: Record<string, any>;
+  force?: boolean;
   label?: string;
   [key: string]: any;
 };

@@ -177,4 +177,9 @@ def test_files_and_publish(isolated_settings):
         assert checked == {"name": "r.html", "type": "application/octet-stream", "size": 5}
         core.publish = lambda artifact, **fields: {"version": 2}
         assert _ok(local.post(f"{url}/publish", json={"files": {"design.json": "{}"}, "label": "x"})) == {"version": 2}
+        seen = []                                    # the page's base version and "Keep mine" reach the core
+        core.publish = lambda artifact, **fields: seen.append(fields) or {"version": 5, "merged_with": 4}
+        merged = _ok(local.post(f"{url}/publish", json={"files": {"a.json": "{}"}, "base_version": 3, "force": True}))
+        assert merged == {"version": 5, "merged_with": 4}
+        assert seen[0]["base_version"] == 3 and seen[0]["force"] is True
         assert network.post(f"{url}/publish", headers=share, json={"files": {"design.json": "{}"}}).status_code == 403

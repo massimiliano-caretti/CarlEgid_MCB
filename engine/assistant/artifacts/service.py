@@ -240,7 +240,9 @@ class ArtifactService:
     def publish(self, artifact_id: str, user: Any, files: Any, author: str = "assistant", label: str = "",
                 base_version: int | None = None, force: bool = False, title: str | None = None,
                 description: str | None = None, capabilities: Any = None, folder: str | None = None) -> dict[str, Any]:
-        """A new version by the owner or an editor (only the owner changes what it declares or its folder)."""
+        """A new version by the owner or an editor (only the owner changes what it declares or its folder). Based on
+        an older version than the current one, it is merged with the saves made since (merge.py), or refused with
+        ArtifactConflict when both changed the same lines; force publishes it as given ("Keep mine")."""
         record = self.get_as(artifact_id, user, EDITOR)
         owner = self.is_owner(record, user)
         if not owner and (capabilities is not None or folder is not None):
@@ -252,11 +254,15 @@ class ArtifactService:
         elif texts and (needed := kinds.declared(record["kind"], record.get("capabilities") or {}, texts)) != (
                 record.get("capabilities") or {}):
             capabilities = needed                     # a dashboard given a connector source: declared with it
-        updated = self.store.publish(record["id"], file_changes(files), author, label, base_version, force, title,
-                                     description, capabilities, author_id=as_viewer(user).user_id)
+        from engine.assistant.artifacts.merge import publish_merged    # a save based on an older version: merged
+        updated, merged = publish_merged(
+            self.store, record["id"], file_changes(files), base_version, force,
+            lambda changes, base: self.store.publish(record["id"], changes, author, label, base, force, title,
+                                                     description, capabilities, author_id=as_viewer(user).user_id),
+            who=author)
         if folder is not None:
             updated = ArtifactSettings(self.store).set_folder(record["id"], folder)
-        return self.public(updated, user, versions=True)
+        return {**self.public(updated, user, versions=True), "merged_with": merged}
 
     def restore(self, artifact_id: str, user: Any, version: int, author: str = "user") -> dict[str, Any]:
         record = self.get_as(artifact_id, user, EDITOR)

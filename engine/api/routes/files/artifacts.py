@@ -16,8 +16,9 @@ Artifacts (docs/ARTIFACTS.md §2-3): the typed API of the gallery and the viewer
   DELETE /api/artifacts/shared/{id}              out of the caller's "Shared with you" (the artifact is untouched)
   GET    /api/artifacts/{id}                     the record with its versions
   PUT    /api/artifacts/{id}                     a new version {files (null content removes), label, title?,
-                                                 description?, base_version?, force?}; 409 with the current version
-                                                 when based on an older one
+                                                 description?, base_version?, force?}; based on an older version it
+                                                 is merged with the saves made since (merged_with), or 409 with the
+                                                 current version and the overlapping lines (merge.py)
   POST   /api/artifacts/{id}/restore             {version}: a new version with that version's files
   GET    /api/artifacts/{id}/versions/{n}/diff   ?against=m: the text diff of the entry file
   POST   /api/artifacts/{id}/pin | /unpin

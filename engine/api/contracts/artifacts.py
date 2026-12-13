@@ -45,6 +45,7 @@ class Artifact(Contract):
     shared_version: Any = None   # the version the share link shows (None: always the latest)
     embed: bool = False          # the share link may be framed by other sites (the owner turned it on)
     embed_origins: list[str] = []   # the sites allowed to frame it ([] with embed on: any site)
+    merged_with: int | None = None  # a publish based on an older version, merged with this one (merge.py)
 
 
 class ArtifactListItem(Contract):

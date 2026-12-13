@@ -38,12 +38,24 @@ def check_files(files: Any) -> dict[str, str | None]:
     return files
 
 
-def publish_from_page(services: ConversationStorage, opened: Opened, files: Any, label: Any) -> dict[str, Any]:
-    """The new version {version} of the artifact, published by its owner's (or an editor's) page."""
+def publish_from_page(services: ConversationStorage, opened: Opened, files: Any, label: Any,
+                      base_version: int | None = None, force: bool = False) -> dict[str, Any]:
+    """The new version {version[, merged_with]} of the artifact, published by its owner's (or an editor's) page.
+    base_version: the version the page was loaded with (the interface's bridge sends it); a save based on an older
+    one is merged with the saves made since, or refused with 409 (merge.py); force = the user's "Keep mine". Without
+    it (a page or bridge of before) the save is published as given, as before."""
     require_editor(opened)
     checked = check_files(files)
     text = (label if isinstance(label, str) else "").strip()[:MAX_LABEL_CHARS]
+    extra: dict[str, Any] = {}
+    if isinstance(base_version, int) and not isinstance(base_version, bool):
+        extra["base_version"] = base_version
+    if force is True:
+        extra["force"] = True
     made = core(services).publish(opened.artifact, files=checked, label=text, author=AUTHOR_PAGE,
-                                  user_id=opened.viewer.user_id)
+                                  user_id=opened.viewer.user_id, **extra)
     version = made.get("version", made.get("current_version")) if isinstance(made, dict) else made
-    return {"version": int(version) if isinstance(version, int) else 0}
+    answer: dict[str, Any] = {"version": int(version) if isinstance(version, int) else 0}
+    if isinstance(made, dict) and made.get("merged_with"):
+        answer["merged_with"] = int(made["merged_with"])
+    return answer

@@ -8,7 +8,8 @@ through five names it exposes:
   can_view(artifact, viewer)     whether the viewer may open it: its owner, or a shared one with its link
   capabilities(artifact)         what the artifact declared at publish ({name: config} or a list of names)
   add_asset(artifact, ...)       a file added to the artifact's asset store (files.py)
-  publish(artifact, files=, label=, author=, user_id=)   a new version, saved by the page (publish.py)
+  publish(artifact, files=, label=, author=, user_id=[, base_version=, force=])   a new version, saved by the page
+                                  (publish.py); based on an older version: merged or refused (merge.py)
   read_asset(artifact, asset_id)  (bytes, type, name) of an asset, or None (optional: the speech downloads)
   role(artifact, viewer)          owner | editor | commenter | viewer (an account it is shared with) | None (optional:
                                   a stand-in without it has the owner and the link only)
@@ -96,12 +97,18 @@ class CoreAdapter:
         return self.service.store.read_blob(artifact["id"], found["sha256"], found["size"]), found["type"], found["name"]
 
     def publish(self, artifact: dict[str, Any], files: dict[str, str | None], label: str = "", author: str = "page",
-                user_id: str | None = None) -> dict[str, Any]:
+                user_id: str | None = None, base_version: int | None = None, force: bool = False) -> dict[str, Any]:
+        """A new version; based on an older one it is merged with the saves made since, or refused (merge.py)."""
+        from engine.assistant.artifacts.merge import publish_merged
         from engine.assistant.artifacts.store import file_changes
         changes = file_changes([{"path": path} if text is None else {"path": path, "content": text}
                                 for path, text in files.items()])
-        record = self.service.store.publish(artifact["id"], changes, author, label, author_id=user_id)
-        return {"version": int(record["current_version"])}
+        store = self.service.store
+        record, merged = publish_merged(
+            store, artifact["id"], changes, base_version, force,
+            lambda rebased, base: store.publish(artifact["id"], rebased, author, label, base, force, author_id=user_id),
+            who=author)
+        return {"version": int(record["current_version"]), "merged_with": merged}
 
 
 def core(services: ConversationStorage) -> Any:

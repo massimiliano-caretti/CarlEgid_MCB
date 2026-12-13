@@ -40,8 +40,11 @@ def test_owner_api_versions_conflict_restore_diff_pin_files_delete(isolated_sett
             "files": [{"path": "index.html", "content": "<h1>Bye</h1>"}, {"path": "app.js", "content": None}],
             "label": "second", "base_version": 1}))
         assert updated["current_version"] == 2
-        stale = client.put(f"/api/artifacts/{artifact_id}", json={"files": [], "base_version": 1})
-        assert stale.status_code == 409 and stale.json()["detail"]["current_version"] == 2
+        stale = client.put(f"/api/artifacts/{artifact_id}", json={            # the same line changed meanwhile
+            "files": [{"path": "index.html", "content": "<h1>Ciao</h1>"}], "base_version": 1})
+        conflict = stale.json()["detail"]
+        assert stale.status_code == 409 and conflict["current_version"] == 2
+        assert conflict["conflicts"] == [{"path": "index.html", "lines": [[1, 1]]}]
         assert _ok(client.post(f"/api/artifacts/{artifact_id}/restore", json={"version": 1}))["current_version"] == 3
         diff = _ok(client.get(f"/api/artifacts/{artifact_id}/versions/2/diff"))
         assert diff["against"] == 1 and "+<h1>Bye</h1>" in diff["diff"]

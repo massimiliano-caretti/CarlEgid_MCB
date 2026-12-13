@@ -127,6 +127,7 @@ class AskAnswer(Contract):
 
 class PublishedVersion(Contract):
     version: int                      # the new version of the artifact, made by its page
+    merged_with: int | None = None    # a save based on an older version, merged with this one (merge.py)
 
 
 class PermissionState(Contract):
