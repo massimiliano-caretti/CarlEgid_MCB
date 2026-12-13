@@ -210,7 +210,7 @@
     return { right: right, wrong: wrong, total: order().length };
   }
 
-  function finish() {
+  function finish(focus) {
     var result = score();
     state.done = true;
     steps.forEach(function (step) { step.hidden = true; step.classList.remove("qz-on"); });
@@ -239,7 +239,9 @@
     done.querySelector(".qz-perfect").hidden = result.wrong.length > 0;
     done.querySelector(".qz-redo-wrong").hidden = !result.wrong.length;
     save();
-    done.focus({ preventScroll: false });
+    // not when the page opens on a finished quiz: a frame of another origin may not take the focus by itself
+    // (Chrome logs a permissions policy violation, focus-without-user-activation)
+    if (focus !== false) done.focus({ preventScroll: false });
   }
 
   function restart(only) {
@@ -302,7 +304,7 @@
     if (value && value.sig === state.sig && value.marks && typeof value.marks === "object") {
       state.marks = value.marks;
       state.only = Array.isArray(value.only) ? value.only.filter(function (i) { return steps[i]; }) : null;
-      if (value.done) { show(0, false); finish(); return; }
+      if (value.done) { show(0, false); finish(false); return; }
       show(Number(value.at) || 0, false);
       return;
     }

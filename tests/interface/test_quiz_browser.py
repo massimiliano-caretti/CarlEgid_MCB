@@ -3,7 +3,7 @@ The quiz page (engine/assistant/artifacts/kinds/assets/quiz.js, docs/ARTIFACTS.m
 rendered by the kind, with a stand-in for the runtime storage whose writes land late and out of order as two HTTP
 requests may (skipped without a browser): answered with the keyboard to the end, the progress kept is the finished
 one (live check 2026-12-13: the last card's save and the results' save raced and a finished quiz reopened on its last
-card), and a page opened again with it shows the results.
+card), and a page opened again with it shows the results without taking the focus.
 """
 
 from __future__ import annotations
@@ -64,9 +64,11 @@ def test_the_finished_quiz_is_the_progress_kept(tmp_path):
             page.goto(url, wait_until="load")
             page.wait_for_timeout(500)
             again = page.evaluate("() => !document.querySelector('.qz-done').hidden")
+            took_focus = page.evaluate("() => document.activeElement === document.querySelector('.qz-done')")
             browser.close()
     finally:
         server.shutdown()
     assert errors == []
     assert shown is True and kept is True                       # the last write is the finished state
     assert again is True                                       # opened again: the results
+    assert took_focus is False        # without a user's action (in the viewer's frame: a permissions policy violation)
