@@ -94,6 +94,65 @@ OpenHands' broken file), cache-aware stable/dynamic prompt, thinking off on mech
 - G2.5 Bench fairness: same context for both arms, no grading of writes after the cap, request bodies kept,
   per-call prompt-reading time stored, and a larger task set than 4 before any claim.
 
+## Work outside the model (2026-12-13)
+
+In the 2026-12-12 bench the work a turn did outside model calls (`overhead_s`) was 39 s of 72 s and 81 s of 124 s.
+`scripts/bench/coding_turn_overhead.py` measures it with the current code: a scripted fake 9B (`qwen3.5:9b`, size
+class small) runs whole coding turns through the real ChatRunner on a small Python project (a discount applied
+twice), on the CPU, with no GPU and no network. It times every phase (before step 1, between the steps, after the
+final answer) and counts the model calls the turn adds beyond the script (extra steps, side questions), priced at
+8 s a step and 10 s a side question for a real 9B. Scenarios: `fix` (read, edit, run the tests, answer) and
+`test_first` (read, write a regression test, run it, edit, run the tests, answer). Run it with
+`python scripts/bench/coding_turn_overhead.py [--step-s 2] [--setting agent.x=y]`.
+
+Measured before the change (median of 3 turns after 3 warm-up turns, 0-s model steps):
+
+| | fix | test_first |
+|---|---|---|
+| total (CPU) | 4.4 s | 11.3 s |
+| after the final answer | 0.84 s | 6.81 s (mutation sample 4.35 s, red/green 1.67 s, final security 0.59 s) |
+| model calls beyond the script | 1 step + 3 side questions (about +38 s on a real 9B) | 2 side questions (about +20 s) |
+
+Where the model calls came from: the localization picks before step 1 (1 side question), the requirements judge
+after the loop (1-2), and a fix round started only by non-blocking ripple items ("0 problems, 0 blocking findings, 0
+unmet requirements, ripple items"). The automatic baseline ran at the first edit, after the model had already read.
+
+Changed (every guard kept: final gate, claims check, no-change gate, protected paths, sandbox, deletion guard,
+syntax refusal):
+
+- Direct start (`agent.coding_direct_start`, auto = models up to 14B): the localization before step 1 asks the
+  model nothing (no picks, no spec inference); the deterministic ranking (mentions, index) stays
+  (`engine/coding/analysis/localization/turn.py`, `engine/coding/verification/small_turn.py`).
+- The deterministic final gate (`agent.coding_final_gate`, auto = up to 14B) replaces the requirements judge and the
+  ripple judge (the deterministic requirement checks and the ripple list stay) and the fix round for ripple items
+  that are not required; required ripple items still start it (`engine/agents/review/coordinator.py`).
+- `agent.mutation_small_models` (new, auto): for models up to 14B the mutation sample on new tests runs only when
+  the request asks about the tests' quality (mutants, "do the tests catch it", coverage); `on` = as before. Large
+  models and the "thorough" level: unchanged.
+- `agent.verification_early_baseline` (new, auto = up to 14B): a whole-suite baseline starts in the background
+  just before the first model call, on the unchanged project; reads do not wait for it, any other tool call (and a
+  delegated harness) waits; a selected baseline still runs at the first edit; it is cancelled at the end of the
+  loop (`engine/coding/verification/early_baseline.py`). The model's first step hides its cost.
+- `agent.verification_parallel_final` (new, true): the final static, security and test-integrity checks run beside
+  the framework detection and the related tests; their findings keep the same place in the report, a failing test
+  run cancels them, and an original copy of the project is never built while they run.
+
+After (same harness, same settings as shipped):
+
+| | fix | test_first |
+|---|---|---|
+| total (CPU) | 4.5 s | 7.5 s |
+| after the final answer | 0.81 s | 2.81 s (red/green 1.91 s, final security 0.65 s) |
+| model calls beyond the script | none (about -38 s on a real 9B) | none (about -20 s) |
+
+With 2-s model steps (`--step-s 2`, where the early baseline can hide): fix 14.3 -> 10.9 s (work between the steps
+3.3 -> 1.8 s, the baseline under the first step), test_first 23.3 -> 17.7 s; side questions still not counted in
+those totals.
+
+Not changed, to decide: agentless safe mode (`agent.agentless_mode`) runs 5 side model calls before step 1 on bug
+fixes while a small model's tool reliability is not yet measured (about 2.3 s on the CPU and 5 side questions, about
++50 s, on a real 9B); it stops once the model is measured. The runtime probes of the assist gate cost about 0.12 s.
+
 ## Ollama (owner, 2026-12-13)
 
 Flash attention and the q8_0 KV cache on the shared Ollama (a systemd drop-in for `snap.ollama.listener`, run by the
