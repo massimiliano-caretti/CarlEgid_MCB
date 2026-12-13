@@ -281,8 +281,9 @@ def inspect(root: Path | None = None, fetch: bool = True) -> dict:
         if code != 0:
             reason = text.splitlines()[-1] if text else "-"
             sign_in = re.search(r"auth|credential|403|401|could not read Username|Repository not found", text, re.I)
-            answer["error"] = said(msg("GitHub could not be read: {reason}. Sign in to GitHub on this computer (gh "
-                                       "auth login), the repository is private.", reason=reason) if sign_in else
+            answer["error"] = said(msg("GitHub could not be read: {reason}. If this copy needs credentials (a clone "
+                                       "over SSH, a private fork), sign in to GitHub on this computer (gh auth login).",
+                                       reason=reason) if sign_in else
                                    msg("GitHub could not be read: {reason}.", reason=reason))
             return answer
     head = _out(root, "rev-parse", "HEAD")

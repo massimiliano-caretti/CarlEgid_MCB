@@ -2637,7 +2637,7 @@
  "GitHub",
  "GitHub (official server, read-only)",
  "GitHub could not be read: {reason}.",
- "GitHub could not be read: {reason}. Sign in to GitHub on this computer (gh auth login), the repository is private.",
+ "GitHub could not be read: {reason}. If this copy needs credentials (a clone over SSH, a private fork), sign in to GitHub on this computer (gh auth login).",
  "GitHub has changed since your check: read what is new again before updating.",
  "GitHub's history was rewritten (the same changes, with new commit ids). This copy has no commit of its own, so it can follow it; its old history stays saved here as {ref}.",
  "GitHub's rewritten history could not be followed (git reset --keep): {reason}. CarlEgid was started again as it was.",

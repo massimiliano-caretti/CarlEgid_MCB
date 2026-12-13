@@ -59,8 +59,7 @@ No cloud service is involved; the model runs where CarlEgid runs.
   with: { engine-url: "https://127.0.0.1:8780", token: "${{ secrets.CARLEGID_TOKEN }}", prompt: "Summarise this repository" }
 ```
 
-The repository is private, so another repository of yours can use the action only after one switch: in this
-repository, Settings > Actions > General > Access > "Accessible from repositories owned by the user". GitHub then
+The repository is public, so any repository can use the action with no switch to turn on: GitHub
 downloads this repository at the given ref on your runner (`integrations/cli` comes with it). Inside this repository
 itself, `uses: ./integrations/github-action` is enough.
 
