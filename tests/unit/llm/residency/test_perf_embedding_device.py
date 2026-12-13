@@ -151,8 +151,9 @@ class FakeClient:
         return [{"name": "bge-m3:latest", "size": 1100 * MB}]
 
 
-def planned(device, free_mb, min_ctx=0):
-    planner = MemoryPlanner(FakeClient(), 16384, policy=ContextPolicy(companions=("bge-m3",), embedding_device=device))
+def planned(device, free_mb, min_ctx=0, whole_on_gpu=True):
+    planner = MemoryPlanner(FakeClient(), 16384, policy=ContextPolicy(companions=("bge-m3",), embedding_device=device,
+                                                                      whole_on_gpu=whole_on_gpu))
     planner._gpu_cache = (1e18, GpuMemory(8192, 8192 - free_mb, free_mb, True))
     planner.ram = lambda: {"total_mb": 64000, "available_mb": 50000}
     options = run(planner.options_for(QWEN35, 16384, min_ctx=min_ctx))
@@ -164,10 +165,16 @@ def test_auto_keeps_the_reservation_when_it_costs_nothing_and_drops_it_when_it_d
     assert planned("auto", 7144)[0] == planned("gpu", 7144)[0]
     # A prompt that needs 20k tokens: with the reservation the VRAM allows less than that (the KV cache spills to the
     # CPU); auto gives the room to the chat model: a larger context, wholly on the GPU
-    gpu_ctx, gpu_plan = planned("gpu", 7000, min_ctx=20480)
-    auto_ctx, auto_plan = planned("auto", 7000, min_ctx=20480)
+    gpu_ctx, gpu_plan = planned("gpu", 7000, min_ctx=20480, whole_on_gpu=False)
+    auto_ctx, auto_plan = planned("auto", 7000, min_ctx=20480, whole_on_gpu=False)
     assert gpu_plan["limit"] == "prompt" and gpu_plan["memory_ctx"] < gpu_ctx
     assert auto_plan["limit"] == "vram" and auto_ctx > gpu_ctx and auto_plan["memory_ctx"] >= 20480
+    # ollama.context_whole_on_gpu (the default): the reservation keeps the need itself whole on the GPU (no headroom
+    # that would spill); auto still gives the chat model the larger context, wholly on the GPU
+    gpu_ctx, gpu_plan = planned("gpu", 7000, min_ctx=20480)
+    auto_ctx, auto_plan = planned("auto", 7000, min_ctx=20480)
+    assert gpu_ctx == gpu_plan["memory_ctx"] == 20480
+    assert auto_plan["limit"] == "vram" and auto_ctx > gpu_ctx
     # Less free VRAM: the reservation would push layers to the CPU (22 of 33 on the GPU); auto keeps them all
     _, gpu_plan = planned("gpu", 5000)
     _, auto_plan = planned("auto", 5000)

@@ -136,6 +136,7 @@ class ContextPolicy:
     learned_warm_up: bool = True         # performance.warm_up_learned_context
     grow_history: bool = True            # performance.grow_before_compaction
     one_context: bool = True             # performance.one_context_per_model (engine/llm/context/context_hold.py)
+    whole_on_gpu: bool = True            # ollama.context_whole_on_gpu (context_plan.plan_context)
 
     @classmethod
     def from_settings(cls, settings) -> "ContextPolicy":
@@ -155,4 +156,5 @@ class ContextPolicy:
                    learned_warm_up=bool(getattr(performance, "warm_up_learned_context", True)),
                    grow_history=bool(getattr(performance, "grow_before_compaction", True)),
                    one_context=bool(getattr(performance, "one_context_per_model", True)),
+                   whole_on_gpu=bool(getattr(ollama, "context_whole_on_gpu", True)),
                    embedding_device=str(getattr(performance, "embedding_device", "auto") or "auto").lower())

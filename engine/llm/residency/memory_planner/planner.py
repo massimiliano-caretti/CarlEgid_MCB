@@ -25,7 +25,7 @@ from engine.llm.context.kv_cache import (  # noqa: F401  (re-exported)
 from engine.llm.catalogue.model_registry import ModelInfo
 from engine.llm.backends.ollama_client import OllamaClient
 from engine.llm.residency.planner_calibration import (  # noqa: F401  (re-exported)
-    LOAD_BUDGET_MAX_AGE_S, MAX_RECALIBRATIONS, CalibrationMixin)
+    LOAD_BUDGET_MAX_AGE_S, MAX_RECALIBRATIONS, WORTH_A_RELOAD, CalibrationMixin)
 from engine.llm.context.turn_context_pin import TurnPinMixin
 from engine.llm.context.context_hold import ContextHoldMixin
 from engine.llm.context.yarn import (  # noqa: F401  (re-exported)
@@ -80,6 +80,8 @@ class MemoryPlanner(CalibrationMixin, YarnMixin, TurnPinMixin, ContextHoldMixin)
         self._costs: dict[str, CostModel] = {}        # model -> memory cost used by its last plan
         self._recalibrating: dict[str, bool] = {}     # model -> its next decision is a measured re-decision
         self._min_ctx: dict[str, int] = {}            # model -> context the last request needed (prompt + tools)
+        self._whole_ceiling: dict[str, int] = {}      # model -> largest context a measured load allows whole on the GPU
+        self._whole_fit: dict[str, int] = {}          # model -> largest whole-on-GPU context of its last plan (0 = none)
         self._init_turn_pin(overrides_file)           # one context per turn, learned warm-up need
 
     # ------------------------------------------------------------------ #
@@ -274,7 +276,8 @@ class MemoryPlanner(CalibrationMixin, YarnMixin, TurnPinMixin, ContextHoldMixin)
                                 min_ctx=min_ctx, gpu_budget_mb=budget, ram_budget_mb=ram_budget, prefill_tps=prefill,
                                 max_reread_s=self.policy.cpu_max_reread_s, parallel=_policy_module.ollama_num_parallel(),
                                 billions=billions, size_fn=size_fn, measured_tps=self._prefill_tps.get(model.name),
-                                gpu_max_reread_s=self.policy.max_reread_s)
+                                gpu_max_reread_s=self.policy.max_reread_s, whole_on_gpu=self.policy.whole_on_gpu,
+                                whole_ceiling=self._whole_ceiling.get(model.name, 0) if self.policy.whole_on_gpu else 0)
         plan = planned(gpu_budget)
         if make_room and gpu_budget is not None and await planner_yield(self, model, plan, planned, gpu_budget):
             return await self._adaptive_plan(model, min_ctx, loaded)          # planned again from the freed VRAM
@@ -286,6 +289,7 @@ class MemoryPlanner(CalibrationMixin, YarnMixin, TurnPinMixin, ContextHoldMixin)
             logger.info("Context of %s planned without room for the embedding model (%d MB): it runs on the CPU "
                         "while the VRAM is tight", model.name, companions)
         plan.kv_mb = int(kv.bytes_for(plan.num_ctx, _policy_module.ollama_num_parallel()) / MB)    # the real cache, not the margin
+        self._whole_fit[model.name] = plan.whole_ctx       # the hold drops its headroom for a model that fits whole
         return plan, info
 
     async def _companions_mb(self, name: str, running: list[dict]) -> float:
@@ -425,7 +429,9 @@ class MemoryPlanner(CalibrationMixin, YarnMixin, TurnPinMixin, ContextHoldMixin)
         if plan is not None:
             options["num_ctx"] = plan.num_ctx
             loaded_ctx = int((loaded or {}).get("context_length") or 0)
-            if recalibrating and loaded_ctx and min_ctx <= loaded_ctx <= plan.num_ctx:
+            barely_smaller = (self.policy.whole_on_gpu and plan.num_ctx > plan.whole_ctx
+                              and plan.num_ctx > loaded_ctx * WORTH_A_RELOAD)       # still split: not worth a reload
+            if recalibrating and loaded_ctx and min_ctx <= loaded_ctx and (loaded_ctx <= plan.num_ctx or barely_smaller):
                 # Nothing smaller fits the prompt and the GPU: the load stays as it is (no reload)
                 self._remember(model.name, loaded_ctx, "loaded")
                 self._decide_while_loaded(model.name, None, loaded_ctx)

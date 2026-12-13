@@ -41,11 +41,13 @@ from engine.llm.context.context_plan import HEADROOM_RATIO, round_context
 logger = logging.getLogger(__name__)
 
 
-def need_floor(largest_need: int | None, factor: float, ceiling: int) -> int:
-    """The context a fresh load of the model starts at: its largest recent need with the planner's headroom (0 = none)."""
+def need_floor(largest_need: int | None, factor: float, ceiling: int, headroom: bool = True) -> int:
+    """The context a fresh load of the model starts at: its largest recent need with the planner's headroom (0 = none).
+    headroom False (ollama.context_whole_on_gpu, a model whose last plan found a context that keeps it whole on the
+    GPU): the need alone, so the hold never adds back the headroom the plan dropped to keep the model on the GPU."""
     if not largest_need or largest_need <= 0:
         return 0
-    floor = round_context(largest_need * max(1.0, factor) * HEADROOM_RATIO)
+    floor = round_context(largest_need * max(1.0, factor) * (HEADROOM_RATIO if headroom else 1.0))
     return min(floor, ceiling) if ceiling else floor
 
 
@@ -67,7 +69,8 @@ class ContextHoldMixin:
         if not getattr(self.policy, "one_context", True):
             return 0
         ceiling = ceiling or self.__dict__.get("_hold_ceilings", {}).get(name, 0)
-        return need_floor(self.context_needs.largest(name), token_factor(name), ceiling)
+        whole = getattr(self.policy, "whole_on_gpu", False) and self.__dict__.get("_whole_fit", {}).get(name, 0) > 0
+        return need_floor(self.context_needs.largest(name), token_factor(name), ceiling, headroom=not whole)
 
     def _hold_ceiling(self, model) -> int:
         """The most the hold raises a model to: its recommended maximum (history ceiling), never above its own."""

@@ -121,6 +121,7 @@ class ContextPlan:
     total_layers: int = 0                 # transformer blocks + the output layer
     kv_mb: int = 0
     params: dict = field(default_factory=dict)   # placeholders of the reason
+    whole_ctx: int = 0                    # largest context keeping the whole model on the GPU (whole_on_gpu; 0 = none)
 
 
 def gpu_layers_for(context: int, *, weights_mb: float, layers: int, kv: KvLayout, budget_mb: float,
@@ -143,17 +144,35 @@ def gpu_layers_for(context: int, *, weights_mb: float, layers: int, kv: KvLayout
     return max(0, min(layers, int(available // per_layer))) if available > 0 else 0
 
 
+def whole_context(candidates: list[int], *, weights_mb: float, layers: int, kv: KvLayout, budget_mb: float,
+                  parallel: int = 1, size_fn: Callable[[int], float] | None = None) -> int:
+    """The largest of the candidate contexts that keeps every layer on the GPU (0 = none does)."""
+    best = 0
+    for context in candidates:
+        if gpu_layers_for(context, weights_mb=weights_mb, layers=layers, kv=kv, budget_mb=budget_mb, parallel=parallel,
+                          size_fn=size_fn) < layers + 1:
+            break
+        best = context
+    return best
+
+
 def plan_context(*, weights_mb: float, kv: KvLayout, native: int, cap: int, floor: int, min_ctx: int = 0,
                  gpu_budget_mb: float | None = None, ram_budget_mb: float | None = None,
                  prefill_tps: float | None = None, max_reread_s: float = DEFAULT_CPU_MAX_REREAD_S,
                  parallel: int = 1, billions: float = 0.0, size_fn: Callable[[int], float] | None = None,
-                 measured_tps: float | None = None, gpu_max_reread_s: float = 0.0) -> ContextPlan:
+                 measured_tps: float | None = None, gpu_max_reread_s: float = 0.0, whole_on_gpu: bool = False,
+                 whole_ceiling: int = 0) -> ContextPlan:
     """
     The adaptive context (see the module docstring). gpu_budget_mb: VRAM available to the model (None or <= 0 =
     no usable GPU); ram_budget_mb: RAM available to it; prefill_tps: measured/estimated prefill speed on the CPU;
     size_fn: calibrated size of the load at a context (None = the analytic estimate). measured_tps: the prompt speed
     MEASURED on this model's real calls (never an estimate): with a GPU the window is also capped so that a full
     re-read takes at most gpu_max_reread_s (limit "speed"); fast models never meet it.
+    whole_on_gpu (ollama.context_whole_on_gpu): with a GPU, the headroom above what the prompt needs never takes the
+    context past the largest one that keeps the WHOLE model on the GPU; when even the need does not fit whole, the
+    context is the need itself (the smallest that holds the turn, so the most layers stay on the GPU), never the
+    headroom. whole_ceiling: the largest context MEASURED to keep the model whole on this machine (a load seen partly
+    on the CPU bounds it, planner_calibration._observe); 0 = only the estimate.
     """
     layers = kv.layers or FALLBACK_LAYERS
     cap = max(cap, CONTEXT_STEP)
@@ -210,9 +229,24 @@ def plan_context(*, weights_mb: float, kv: KvLayout, native: int, cap: int, floo
         limit, params = "native", {}
     if num_ctx < floor_ctx:
         num_ctx, limit, params = floor_ctx, "floor", {}
+    whole_ctx = 0
+    if whole_on_gpu and gpu_budget_mb and gpu_budget_mb > 0:
+        whole_ctx = whole_context(candidates, weights_mb=weights_mb, layers=layers, kv=kv, budget_mb=gpu_budget_mb,
+                                  parallel=parallel, size_fn=size_fn)
+        if whole_ceiling > 0:
+            whole_ctx = whole_ceiling if not whole_ctx else min(whole_ctx, whole_ceiling)
+        if whole_ctx and num_ctx > whole_ctx >= floor_ctx:
+            # a measured ceiling below the estimate: the whole model stays on the GPU
+            num_ctx, limit, params = whole_ctx, "measured", {}
     if min_ctx and num_ctx < round_context(min_ctx * HEADROOM_RATIO):
         needed = round_context(min_ctx * HEADROOM_RATIO)
+        if floor_ctx <= whole_ctx < needed:
+            # The headroom would push layers of a model that fits whole to the CPU: the largest whole context if it
+            # holds the need, else the need itself (live 2026-12-12: 49152 tokens put 15% of the 9B on the CPU,
+            # 31.9 tok/s against 42.5). A model partly on the CPU at any context keeps the headroom (fewer reloads)
+            needed = max(whole_ctx, round_context(min_ctx), floor_ctx)
         num_ctx = max(min(needed, native), min(min_ctx, native)) if native else needed
         limit, params = "prompt", {}
     kv_mb = int(kv.bytes_for(num_ctx, parallel) / MB)
-    return ContextPlan(num_ctx, limit, memory_ctx, gpu_layers, layers + 1, kv_mb, params)
+    return ContextPlan(num_ctx, limit, memory_ctx, gpu_layers, layers + 1, kv_mb, params,
+                       whole_ctx if whole_ctx >= floor_ctx else 0)

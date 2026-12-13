@@ -40,6 +40,11 @@ class OllamaSettings:
     cpu_max_reread_s: float = 90        # CPU only: a full re-read of the context stays under this (measured speed)
     max_reread_s: float = 60            # with a GPU: the same from the MEASURED prompt speed only (0 = no limit)
     context_vram_reserve_mb: int = 0    # VRAM kept free beside the model; 0 = automatic (512 MB + 5% of the VRAM)
+    # G1.2 (docs/PLAN_CODING_BEAT_OPENHANDS.md): the headroom above the turn's need never takes the context past the
+    # largest one that keeps the WHOLE model on the GPU (measured loads first, else the estimate); when even the need
+    # does not fit whole, the need itself. Live 2026-12-12: 49152 tokens left 15% of the 9B on the CPU (31.9 tok/s
+    # against 42.5). false = the headroom wins (as before)
+    context_whole_on_gpu: bool = True
     # num_ctx never above the model's maximum; a prompt that cannot fit it is refused with a clear message instead of
     # being silently cut at its start by Ollama (engine/llm/context/call_context.py). false = no cap, no refusal (as before)
     context_overflow_guard: bool = True

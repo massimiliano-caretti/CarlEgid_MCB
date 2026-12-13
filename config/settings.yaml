@@ -103,6 +103,9 @@ ollama:
   max_reread_s: 60                     # with a GPU: a model whose MEASURED prompt speed makes a full re-read longer
                                        # gets a smaller window (a split MoE: 24b on 8 GB); fast models never meet it
   context_vram_reserve_mb: 0           # VRAM left free beside the model; 0 = automatic (512 MB + 5%)
+  context_whole_on_gpu: true           # the headroom above the turn's need never pushes layers to the CPU: the largest
+                                       # context that keeps the whole model on the GPU (measured loads first), else
+                                       # the need itself (false = the headroom wins, as before)
   context_overflow_guard: true         # num_ctx never above the model maximum; a prompt that cannot fit is refused with a
                                        # clear message instead of being silently cut at its start (false = as before)
   persist_token_calibration: true      # keep the learned per-model token correction in data/token_calibration.json

@@ -23,8 +23,9 @@ from engine.core.i18n import localization_fields, msg
 from engine.llm.context.context_calibration import (
     FULL_SHARE, CostModel, calibration_key, fit_line, learned_overhead, plausible_extra, safety_mb,
 )
-from engine.llm.context.context_plan import COMPUTE_BYTES_PER_TOKEN, MB, compute_buffer_mb
-from engine.llm.context.kv_cache import KvLayout, _as_int, _info_value, architecture_of
+from engine.llm.context.context_plan import (COMPUTE_BYTES_PER_TOKEN, CONTEXT_STEP, MB, compute_buffer_mb,
+                                             round_context_down)
+from engine.llm.context.kv_cache import KvLayout, _as_int, _info_value, architecture_of, kv_layout
 
 if TYPE_CHECKING:
     from engine.llm.residency.gpu_memory import GpuMemory
@@ -34,6 +35,9 @@ logger = logging.getLogger(__name__)
 
 # Automatic re-decisions after a measured partial load, per model and session (each one is smaller: it ends anyway)
 MAX_RECALIBRATIONS = 3
+# ollama.context_whole_on_gpu: a load partly on the CPU is decided again when the new context keeps the model whole,
+# or is at most this share of the current one (a reload for a few thousand tokens less would cost more than it gives)
+WORTH_A_RELOAD = 0.8
 # The free VRAM recorded at a decision is used for the measurement of the load only if the load follows soon
 LOAD_BUDGET_MAX_AGE_S = 900
 
@@ -148,11 +152,17 @@ class CalibrationMixin:
         logger.info("Load of %s measured: context %d, %d MB (%d%% on the GPU)%s", model.name, ctx, size_mb,
                     round(100 * vram / size), f", {extra:.0f} MB used beside it" if extra is not None else
                     (f", the runtime keeps {overhead:.0f} MB free" if overhead is not None else ""))
+        whole_on_gpu = bool(getattr(self.policy, "whole_on_gpu", False))
+        if whole_on_gpu and gpu.available:
+            await self._learn_whole_ceiling(model, ctx, size_mb, vram_mb, whole, cache_type)
         if whole or not gpu.available or not self.policy.adaptive or self._active_yarn(model.name):
             return
         plan, _ = await self._adaptive_plan(model, self._min_ctx.get(model.name, 0), entry)
-        if plan.num_ctx >= ctx or plan.gpu_layers != plan.total_layers:
+        whole_possible = whole_on_gpu and plan.whole_ctx > 0
+        if plan.num_ctx >= ctx or (plan.gpu_layers != plan.total_layers and not whole_possible):
             return                                   # no smaller context keeps it whole on the GPU: nothing to gain
+        if whole_possible and plan.num_ctx > plan.whole_ctx and plan.num_ctx > ctx * WORTH_A_RELOAD:
+            return                                   # still partly on the CPU and barely smaller: not worth a reload
         percent = round(100 * vram / size)
         override = self.context_override(model.name)
         if override is not None:
@@ -169,6 +179,31 @@ class CalibrationMixin:
         self._pending[model.name] = (f"only {percent}% on the GPU with {ctx} tokens; the calibrated cost "
                                      f"({self._costs[model.name].bytes_per_token / 1024:.1f} KB/token) allows {plan.num_ctx}")
         logger.info("Context of %s will be decided again at the next turn: %s", model.name, self._pending[model.name])
+
+    async def _learn_whole_ceiling(self, model: ModelInfo, ctx: int, size_mb: float, vram_mb: float, whole: bool,
+                                   cache_type: str) -> None:
+        """
+        The largest context a measured load allows with the whole model on the GPU (ollama.context_whole_on_gpu):
+        a load partly on the CPU at `ctx` leaves (size - size_vram) MB off the GPU, which a context smaller by that
+        much KV cache and work buffers gives back. The size of a partial load is overstated by its CPU-side buffers,
+        so the ceiling errs on the safe side; a later whole load above it raises it. Live 2026-12-12: qwen3.5:9b at
+        49152 tokens, 6923 MB, 85% on the GPU on an 8 GB card.
+        """
+        known = self._whole_ceiling.get(model.name, 0)
+        if whole:
+            if known and ctx > known:
+                self._whole_ceiling[model.name] = ctx
+            return
+        details = await self._model_details(model.name)
+        kv = kv_layout(details.get("model_info") or {}, cache_type, details.get("attention_widths"))
+        per_token = kv.per_token * _planner().ollama_num_parallel() + COMPUTE_BYTES_PER_TOKEN
+        if per_token <= 0:
+            return
+        ceiling = max(CONTEXT_STEP, round_context_down(ctx - (size_mb - vram_mb) * MB / per_token))
+        ceiling = min(ceiling, known) if known else ceiling
+        self._whole_ceiling[model.name] = ceiling
+        logger.info("Context of %s: %d tokens or less keep the whole model on the GPU (measured at %d: %d%% on the "
+                    "GPU)", model.name, ceiling, ctx, round(100 * vram_mb / size_mb) if size_mb else 0)
 
     async def measure(self, model: ModelInfo) -> None:
         """Measures the current load of the model (fresh /api/ps), if it is loaded. A re-decision stays pending."""
