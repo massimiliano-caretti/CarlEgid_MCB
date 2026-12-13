@@ -13,6 +13,8 @@ agent.edit_matching chooses how an old_text is placed:
             indentation is applied, new_text shifted alike (shifted_replacement).
             A block with only a few lines off in their leading whitespace (the others exact) is applied too,
             those lines of new_text taking the file's indentation (reindented_replacement).
+            A block that differs only in its count of blank lines and in trailing spaces is applied when it is
+            UNIQUE, and the result says a tolerance was used (blank_drift_replacement, BLANK_DRIFT_NOTE).
   tolerant  the behaviour before exact matching, byte for byte: line-edge whitespace tolerated on a unique block,
             near-match apply (near_match.py, agent.edit_near_match), the local apply model on a miss (fast_apply.py)
             and an exact, unique old_text accepted without a read.
@@ -230,6 +232,61 @@ def reindented_replacement(content: str, old_text: str, new_text: str) -> str | 
              for line in new_text.split("\n")]
     new_lines = fixed[:-1] if old_text.endswith("\n") and fixed and fixed[-1] == "" else fixed
     return "\n".join(lines[:start] + new_lines + lines[start + len(wanted):])
+
+
+# --------------------------------------------------------------------------- #
+# Exact mode: blank-line count and trailing spaces drifted
+# --------------------------------------------------------------------------- #
+
+BLANK_DRIFT_NOTE = ("(old_text matched with a tolerance: its blank lines or trailing spaces differed from the file at "
+                    "lines {first}-{last}; the block is unique, so the edit was applied there.)")
+
+
+def _blank_count(lines: list[str], from_start: bool) -> int:
+    count = 0
+    for line in (lines if from_start else reversed(lines)):
+        if line.strip():
+            break
+        count += 1
+    return count
+
+
+def blank_drift_replacement(content: str, old_text: str, new_text: str) -> tuple[str, int, int] | None:
+    """(content with old_text -> new_text, first line, last line) when old_text is ONE block of whole lines of the
+    file once blank lines are ignored (their count anywhere in the block, 0 included) and trailing whitespace is
+    ignored on every line. Leading whitespace and every other character stay exact. None when the block is not found
+    or is not unique: the exact-mode miss stands.
+
+    Live 2026-12-12 (task 07, qwen3.5:9b): two edit_file calls on crm/billing.py failed with "First difference at line
+    4: the file has ''" and "at line 7: ... old_text has ''", one blank line more or less in old_text; ~45 s lost
+    re-reading. The blank lines old_text has at its start or end are not part of the block, and the same number of
+    blank lines at the start or end of new_text is dropped with them, so the file's own spacing around it stays.
+    """
+    wanted_all = old_text.split("\n")
+    if wanted_all and wanted_all[-1] == "":
+        wanted_all = wanted_all[:-1]
+    wanted = [line.rstrip() for line in wanted_all if line.strip()]
+    if not wanted:
+        return None
+    lines = content.split("\n")
+    stripped = [line.rstrip() for line in lines]
+    non_blank = [index for index, line in enumerate(stripped) if line.strip()]
+    found: list[tuple[int, int]] = []
+    for position in range(len(non_blank) - len(wanted) + 1):
+        if all(stripped[non_blank[position + k]] == wanted[k] for k in range(len(wanted))):
+            found.append((non_blank[position], non_blank[position + len(wanted) - 1]))
+            if len(found) > 1:
+                return None
+    if len(found) != 1:
+        return None
+    first, last = found[0]
+    new_lines = new_text.split("\n")
+    if old_text.endswith("\n") and new_lines and new_lines[-1] == "":
+        new_lines = new_lines[:-1]
+    lead = min(_blank_count(wanted_all, True), _blank_count(new_lines, True))
+    trail = min(_blank_count(wanted_all, False), _blank_count(new_lines, False))
+    new_lines = new_lines[lead:len(new_lines) - trail]
+    return "\n".join(lines[:first] + new_lines + lines[last + 1:]), first + 1, last + 1
 
 
 def closest_lines(content: str, old_text: str, first_line: int = 1) -> str:

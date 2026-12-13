@@ -99,14 +99,68 @@ def test_a_whitespace_only_difference_is_named_and_not_applied():
     assert "line 2: only whitespace (indentation: the file has 4 spaces, old_text none)" in text
     assert "Closest lines 2-3 (current content, numbered; copy old_text exactly from here):\n" in text
     assert "    2      def f(self):\n    3          return 1" in text
-    # trailing spaces and tabs are told apart
+    # trailing spaces and tabs are told apart (trailing spaces alone are applied on a unique block: blank drift)
     with pytest.raises(NotFoundError, match="trailing spaces"):
-        apply_replacement("x = 1  \ny = 2\n", Replacement("x = 1\ny = 2", "x = 0\ny = 2"))
+        apply_replacement("x = 1  \ny = 2\nx = 1  \ny = 2\n", Replacement("x = 1\ny = 2", "x = 0\ny = 2"))
     with pytest.raises(NotFoundError, match="the file has 1 tab, old_text 4 spaces"):
         apply_replacement("if x:\n\ta = 1\n\treturn 1\n", Replacement("if x:\n    a = 1\n    return 1", "if x:\n    return 2"))
     # one line of two off (the other exact): applied with the file's tab (reindented_replacement)
     assert apply_replacement("if x:\n\treturn 1\n", Replacement("if x:\n    return 1", "if x:\n    return 2")) == \
         "if x:\n\treturn 2\n"
+
+
+BILLING = ('from __future__ import annotations\n\nfrom decimal import Decimal\n\nfrom crm.customer import Customer\n'
+           '\n\nVIP_DISCOUNT = Decimal("0.10")\n\n\ndef discount(customer: Customer) -> Decimal:\n'
+           '    return VIP_DISCOUNT if customer.vip else Decimal(0)\n')
+
+
+def test_blank_line_count_and_trailing_spaces_drift_is_applied_on_a_unique_block():
+    # live 2026-12-12 (task 07): one blank line less / more in old_text failed twice on crm/billing.py
+    fewer = Replacement('from crm.customer import Customer\n\nVIP_DISCOUNT = Decimal("0.10")',
+                        'from crm.client import Client\n\nVIP_DISCOUNT = Decimal("0.10")')
+    notes: list[str] = []
+    after = apply_replacement(BILLING, fewer, notes=notes)
+    assert after == BILLING.replace('from crm.customer import Customer\n\n\nVIP',
+                                    'from crm.client import Client\n\nVIP')
+    assert len(notes) == 1 and "blank lines or trailing spaces" in notes[0] and "lines 5-8" in notes[0]
+    more = Replacement('from decimal import Decimal\n\nfrom crm.customer import Customer\n\n\n\nVIP_DISCOUNT = '
+                       'Decimal("0.10")   \n', 'from decimal import Decimal\n\nfrom crm.client import Client\n\n\n'
+                       'VIP_DISCOUNT = Decimal("0.10")\n')
+    assert apply_replacement(BILLING, more) == BILLING.replace("crm.customer import Customer", "crm.client import Client")
+    # the blank lines old_text has at its start / end are not part of the block: the file's own spacing stays
+    edged = Replacement("\n\ndef discount(customer: Customer) -> Decimal:\n\n", "\n\ndef discount(c) -> Decimal:\n\n")
+    assert apply_replacement(BILLING, edged) == BILLING.replace("customer: Customer)", "c)")
+
+
+def test_blank_drift_is_never_applied_when_ambiguous_or_when_text_or_indentation_differs():
+    twice = "a = 1\n\nb = 2\n\n\na = 1\nb = 2\n"
+    with pytest.raises(NotFoundError):                       # the drifted block occurs twice: not guessed
+        apply_replacement(twice, Replacement("a = 1\n\n\nb = 2", "a = 3\nb = 2"))
+    with pytest.raises(NotFoundError):                       # a character differs: still a miss
+        apply_replacement(BILLING, Replacement('from crm.customer import Customer\nVIP_DISCOUNT = Decimal("0.1")', "x"))
+    with pytest.raises(NotFoundError):                       # leading whitespace stays exact (with a blank drift too)
+        apply_replacement(BILLING, Replacement("def discount(customer: Customer) -> Decimal:\n\n"
+                                               "  return VIP_DISCOUNT if customer.vip else Decimal(0)", "x"))
+    assert edit_match.blank_drift_replacement("x = 1\n", "y = 1", "y = 2") is None
+    assert edit_match.blank_drift_replacement("x = 1\n", "\n\n", "") is None
+
+
+def test_edit_file_reports_the_blank_drift_tolerance(services, tmp_path):
+    (tmp_path / "billing.py").write_text(BILLING)
+    context = make_context(services, tmp_path)
+    read(context, "billing.py")
+    result = run(EditFileTool().run({"path": "billing.py",
+                                     "old_text": 'from crm.customer import Customer\nVIP_DISCOUNT = Decimal("0.10")',
+                                     "new_text": 'from crm.client import Client\nVIP_DISCOUNT = Decimal("0.10")'},
+                                    context))
+    assert result.ok, result.output
+    assert "matched with a tolerance" in result.output
+    assert "from crm.client import Client\nVIP_DISCOUNT" in (tmp_path / "billing.py").read_text()
+    multi = run(MultiEditTool().run({"path": "billing.py", "edits": [
+        {"old_text": "from decimal import Decimal\nfrom crm.client import Client",
+         "new_text": "from decimal import Decimal\n\nfrom crm.client import Client"}]}, context))
+    assert multi.ok, multi.output
+    assert "edit 1: (old_text matched with a tolerance" in multi.output
 
 
 def test_no_match_shows_the_closest_region_and_its_first_difference():

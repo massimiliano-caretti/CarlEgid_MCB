@@ -180,8 +180,10 @@ def find_upto_span(content: str, old_text: str) -> tuple[int, int]:
     return start, after_head + rest.index(tail) + len(tail)
 
 
-def apply_replacement(content: str, replacement: Replacement, tolerant: bool = False) -> str:
-    """content with the replacement applied; exact match unless `tolerant` (agent.edit_matching, edit_match.py)."""
+def apply_replacement(content: str, replacement: Replacement, tolerant: bool = False,
+                      notes: list[str] | None = None) -> str:
+    """content with the replacement applied; exact match unless `tolerant` (agent.edit_matching, edit_match.py).
+    A placement by a tolerance the model should know about (blank lines / trailing spaces) adds a line to `notes`."""
     old, new = replacement.old_text, replacement.new_text
     if "\r\n" not in content:                           # files are edited with "\n" endings (CRLF restored on write)
         old, new = old.replace("\r\n", "\n"), new.replace("\r\n", "\n")
@@ -209,6 +211,11 @@ def apply_replacement(content: str, replacement: Replacement, tolerant: bool = F
             shifted = edit_match.reindented_replacement(content, old, new)  # a few lines off in their indentation
         if shifted is not None:
             return shifted
+        drifted = edit_match.blank_drift_replacement(content, old, new)  # blank-line count / trailing spaces only
+        if drifted is not None:
+            if notes is not None:
+                notes.append(edit_match.BLANK_DRIFT_NOTE.format(first=drifted[1], last=drifted[2]))
+            return drifted[0]
         raise NotFoundError(edit_match.not_found(content, old, UPTO_MARKER))
     span = _find_tolerant(content, old)
     if span:
@@ -442,7 +449,8 @@ class EditFileTool(_EditToolBase):
         try:
             before = self._load(path, context, "" if wanted.replace_all else
                                 old_text if tolerant or edit_match.proves_current_text(old_text) else "")
-            after = apply_replacement(before, wanted, tolerant)
+            notes: list[str] = []
+            after = apply_replacement(before, wanted, tolerant, notes)
         except NotFoundError as exc:
             from engine.coding.strategies.fast_apply import edit_request
             error = str(exc)
@@ -461,7 +469,10 @@ class EditFileTool(_EditToolBase):
                                              "File edited", error)
         except EditError as exc:
             return ToolResult.failure(str(exc))
-        return await write_and_report(path, before, after, context, "File edited")
+        result = await write_and_report(path, before, after, context, "File edited")
+        if notes and result.ok:
+            result.output += "\n" + "\n".join(notes)
+        return result
 
     async def _edit_lines(self, path: Path, lines: tuple[int, int], new_text: str, context: ToolContext) -> ToolResult:
         """Lines start..end shown to the chat in this version (read, edit excerpt, a failed edit's window)."""
@@ -535,6 +546,7 @@ class MultiEditTool(_EditToolBase):
         rescue = near_match.Rescue(context)              # edits applied to the block they almost matched
         action = f"File edited ({len(edits)} edits)"
         tolerant = edit_match.tolerant(context)          # agent.edit_matching (edit_match.py)
+        notes: list[str] = []
         try:
             after = before = self._load(path, context)
             unchanged = []                               # live 2026-11-17: edit 2 of 3 unchanged refused all three
@@ -545,7 +557,9 @@ class MultiEditTool(_EditToolBase):
                     unchanged.append(number)
                     continue
                 try:
-                    after = apply_replacement(after, wanted, tolerant)
+                    count = len(notes)
+                    after = apply_replacement(after, wanted, tolerant, notes)
+                    notes[count:] = [f"edit {number}: {note}" for note in notes[count:]]
                 except EditError as exc:
                     not_found = tolerant and isinstance(exc, NotFoundError)
                     near = await rescue.apply(after, wanted, number) if not_found else None
@@ -567,4 +581,6 @@ class MultiEditTool(_EditToolBase):
         if unchanged and result is not None and result.ok:
             listed = ", ".join(str(number) for number in unchanged)
             result.output += f"\n(edit {listed} skipped: its old_text and new_text were identical, nothing to change)"
+        if notes and result is not None and result.ok:
+            result.output += "\n" + "\n".join(notes)
         return result
