@@ -7,6 +7,22 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0686 - 2026-12-13
+
+- Coding, third round of the work to beat OpenHands (docs/PLAN_CODING_BEAT_OPENHANDS.md):
+- Unattended runs (the coding bench, automations, background tasks, project workers, workflows) never stop on a
+  question nobody can answer: CarlEgid takes the most reasonable assumption, says it in one line and goes on.
+  Chats with you still ask as before.
+- A request that reports a wrong value ("returns 190, it should be 180", "restituisce 190, dovrebbe essere 180",
+  "expected X got Y") is now treated as a bug: the problem is reproduced first, then fixed.
+- No false "done": when you ask for a change and no file of the project changed, CarlEgid goes back to work once,
+  then tells you honestly that it is still open. A project worker that says done with nothing changed is held for
+  review.
+- The CarlEgid vs OpenHands comparison (eval/plans/ca0-lean3.yaml: lean mode, full mode and OpenHands on 4 tasks)
+  is ready, at most 74 minutes, within the five-hour rule; it runs only when you launch it (docs/BENCH_OPENHANDS.md).
+- Measured: a test run in the agent's environment costs about 1.1 s cold and 0.14 s warm; the earlier "3.5 s" was
+  three runs added together.
+
 ## G:001.0685 - 2026-12-13
 
 - Artifacts, second round (after 0682), to make them better than the competitors':
