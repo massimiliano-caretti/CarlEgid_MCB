@@ -209,12 +209,33 @@ def staging_config(live: dict, data_dir: Path, ports: dict[str, int], keep_featu
                 if f not in keep_features]
     features["disabled"] = disabled
     config["features"] = features
+    return apply_sets(config, extra)
+
+
+def apply_sets(config: dict, extra: list[str]) -> dict:
+    """The --set KEY=VALUE items written into `config` (KEY dotted, VALUE in YAML)."""
     for item in extra:
         key, sep, raw = item.partition("=")
         if not sep or not key.strip():
             raise StagingError(f"--set {item!r}: expected KEY=VALUE (KEY dotted, VALUE in YAML)")
         set_dotted(config, key.strip(), yaml.safe_load(raw))
     return config
+
+
+def reapply_sets(stage: Path, marker: dict, extra: list[str]) -> list[str]:
+    """`start` on a copy that exists: its --set items written into its configuration too (they were ignored before:
+    live 2026-12-12, a resumed trial run reused copies made with older settings). The marker keeps every item."""
+    if not extra:
+        return []
+    path = Path(marker.get("config") or stage / "config" / "settings.yaml")
+    text = path.read_text(encoding="utf-8")
+    lines = text.splitlines(keepends=True)
+    header = "".join(lines[:next((i for i, line in enumerate(lines) if not line.startswith("#")), len(lines))])
+    config = apply_sets(yaml.safe_load(text) or {}, extra)
+    path.write_text(header + yaml.safe_dump(config, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    marker["set"] = list(dict.fromkeys([*(marker.get("set") or []), *extra]))
+    (stage / MARKER).write_text(json.dumps(marker, indent=2), encoding="utf-8")
+    return list(extra)
 
 
 # --------------------------------------------------------------------------- #
@@ -320,6 +341,8 @@ def start(args) -> dict:
         marker = create(args)
         print(f"created {stage} ({marker['copy']['files']} files, {marker['copy']['bytes'] / 1e6:.1f} MB, "
               f"{marker['copy_seconds']} s)")
+    elif getattr(args, "set", None):
+        print(f"settings written into the existing copy: {', '.join(reapply_sets(stage, read_marker(stage), args.set))}")
     marker = read_marker(stage)
     ports = marker["ports"]
     check_ports(ports, live_ports(live_config(Path(marker["local_config"]) if marker.get("local_config") else None)))

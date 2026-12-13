@@ -186,3 +186,24 @@ def test_a_failed_start_stops_what_it_started(tmp_path, monkeypatch):
     with pytest.raises(staging.StagingError, match="exited.*stopped"):
         staging.start(args)
     assert stopped == ["t"] and len(launched) == 1
+
+
+def test_start_on_an_existing_copy_writes_its_set_items_into_the_configuration(tmp_path):
+    """Live 2026-12-12: a resumed trial run reused copies made with older settings; --set was ignored by `start`."""
+    import json as _json
+
+    import yaml as _yaml
+
+    stage = tmp_path / "copy"
+    (stage / "config").mkdir(parents=True)
+    config = stage / "config" / "settings.yaml"
+    config.write_text("# CarlEgid STAGING configuration\n# merged\nresidency:\n  external_wait_s: 300\n",
+                      encoding="utf-8")
+    marker = {"config": str(config), "set": ["agent.x=true"]}
+    (stage / staging.MARKER).write_text(_json.dumps(marker), encoding="utf-8")
+    assert staging.reapply_sets(stage, marker, ["residency.external_wait_s=0"]) == ["residency.external_wait_s=0"]
+    text = config.read_text(encoding="utf-8")
+    assert text.startswith("# CarlEgid STAGING configuration\n# merged\n")
+    assert _yaml.safe_load(text)["residency"]["external_wait_s"] == 0
+    assert _json.loads((stage / staging.MARKER).read_text())["set"] == ["agent.x=true", "residency.external_wait_s=0"]
+    assert staging.reapply_sets(stage, marker, []) == []
