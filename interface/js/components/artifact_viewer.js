@@ -101,7 +101,7 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
   let live = null;                                          // live versions and select mode (artifact_push.js)
   const host = openArtifactHost({ onClose: () => { stopBridge(); chat?.destroy(); live?.destroy(); if (shown?.host === host) shown = null; window.removeEventListener?.(SELECTION_EVENT, onSelection); window.removeEventListener?.(RELOAD_EVENT, onReload); } });
   const onSelection = () => { if (host.isFullscreen() && !chat?.isOpen()) actions.fullscreen(); };
-  const onReload = (event) => { if (String(event?.detail?.artifact?.id) === String(id)) showVersion(null); };
+  const onReload = (event) => { if (String(event?.detail?.artifact?.id) === String(id)) showVersion(Number(event.detail.version) || null); };   // a version: a comment answer's "Show"
   const { body } = host;
   const changed = () => { onChanged?.(); announceChange({ id }); };
   const state = { artifact: null, versions: [], shown: null, mode: mode === "code" ? "code" : "preview", fullscreen: false, changes: false,

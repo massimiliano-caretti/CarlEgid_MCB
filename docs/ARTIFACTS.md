@@ -224,7 +224,11 @@ page and answers its postMessage calls through the engine — never direct netwo
   files      the viewer may add a file (kept in the artifact's asset store) or the page may hand the viewer a file to
              save (download)
   comments   threads on the artifact (and optionally on an element anchor): create / reply / resolve; a comment can be
-             addressed to the assistant, which then gets a notification to answer it
+             addressed to the assistant, which then gets a notification to answer it; when the person who writes
+             it may edit the artifact (its owner or an editor) and it is addressed to CarlEgid (the box under the
+             comment, or "@CarlEgid" in the text), CarlEgid answers in the thread and, when the comment asks for a
+             change, makes it as a new version (targeted find-and-replace edits, the same as Fix), the reply naming
+             that version ("Changed in version N", Show) or why it could not be made (§8, comment answers)
   connectors the page reads live data through CarlEgid's connectors it names ({"connectors": ["todoist"]}):
              carlegid.connectors.call(name, operation, args). READS only (a write is refused whatever the connector's
              writes say), each connector off until the owner allows it for this artifact (artifact_permissions
@@ -688,6 +692,13 @@ The section itself is ON (an owner request, additive: nothing changes in chats u
 capability and every connector of the `connectors` capability are OFF until the owner allows them per artifact. Every module small (<= 600 lines), English, tested.
 The merge of saves made at the same time (§1) is ON: it is a fix of a data loss. The one-click Fix (§7) is ON
 because it only runs when the user clicks it; interface.artifact_fix_attempts: 0 turns it off.
+Comment answers (engine/assistant/artifacts/comment_answer.py) are ON (`interface.artifact_comment_answers`): they
+run only when an editor addresses a comment to CarlEgid by hand. Bounded: one model call per comment, no tools, only
+the artifact's own text can change (the edits are applied by CarlEgid's code, never run), at most 4 answers a minute
+per artifact and person and 30 an hour per artifact, one at a time per thread, the comment and the artifact's text
+fenced in the prompt as data. A commenter who cannot edit only notifies the assistant, as before. Each answer is
+recorded (artifact_comment_answers, main migration step 38) so the thread links the reply to its version after a
+reload.
 
 Checked end to end on a staging copy (2026-12-01, docs/research/2026-12-01-artifacts_media-staging-checks.md), slow
 tests run with --run-slow: tests/interface/test_artifacts_staging.py (every kind in the viewer's frame offline, React

@@ -8,7 +8,8 @@ tool writes in the one document editor:
   edit      one unique passage replaced (the same tolerant match as before), a new version
   rewrite   the whole text (and the title), a new version
 
-A canvas document id is first copied into its artifact (canvas_migration.copied_into), so an id of a chat of before works.
+A canvas document id is first copied into its artifact (canvas_migration.copied_into), so an id of a chat of before
+works.
 The artifact must be the turn user's own and of this chat; anything else answers the chat's documents.
 """
 
@@ -41,7 +42,8 @@ def _target(services: ConversationStorage, service: ArtifactService, viewer: Vie
         record = service.get(artifact_id, viewer)
     except ArtifactError:
         return None
-    if record.get("kind") != canvas_migration.KIND or (record.get("conversation_id") or None) != (conversation_id or None):
+    same_chat = (record.get("conversation_id") or None) == (conversation_id or None)
+    if record.get("kind") != canvas_migration.KIND or not same_chat:
         return None
     return record
 
@@ -60,8 +62,9 @@ def _run(arguments: dict, context: ToolContext) -> ToolResult:
         content = str(arguments.get("content") or "")
         if not content.strip():
             return ToolResult.failure("content is empty")
-        record = service.create(viewer, str(arguments.get("title") or "Document"), [{"path": ENTRY, "content": content}],
-                                canvas_migration.KIND, conversation_id=context.conversation_id, author="assistant")
+        record = service.create(viewer, str(arguments.get("title") or "Document"),
+                                [{"path": ENTRY, "content": content}], canvas_migration.KIND,
+                                conversation_id=context.conversation_id, author="assistant")
         return ToolResult(f"Document artifact created: {summary(record)} (document_id: {record['id']}). The user reads "
                           "and edits it in the panel beside the chat; do not paste the full text in the chat.",
                           cards=[card(record)])

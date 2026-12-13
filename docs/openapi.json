@@ -9093,6 +9093,11 @@
       ],
       "title": "Anchor"
      },
+     "answering": {
+      "default": false,
+      "title": "Answering",
+      "type": "boolean"
+     },
      "author_id": {
       "anyOf": [
        {
@@ -24136,9 +24141,25 @@
       "title": "Id",
       "type": "string"
      },
+     "problem": {
+      "default": "",
+      "title": "Problem",
+      "type": "string"
+     },
      "to_assistant": {
       "title": "To Assistant",
       "type": "boolean"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
      }
     },
     "required": [

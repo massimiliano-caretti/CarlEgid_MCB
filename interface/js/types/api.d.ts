@@ -2092,6 +2092,7 @@ export type CollectionUpdate = {
 
 export type CommentThread = {
   anchor: Record<string, any> | null;
+  answering?: boolean;
   author_id: string | null;
   comments: Array<RuntimeComment>;
   created_at: string;
@@ -5604,7 +5605,9 @@ export type RuntimeComment = {
   body: string;
   created_at: string;
   id: string;
+  problem?: string;
   to_assistant: boolean;
+  version?: number | null;
   [key: string]: any;
 };
 

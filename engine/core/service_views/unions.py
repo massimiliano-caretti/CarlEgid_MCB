@@ -326,3 +326,9 @@ class ForgeReviews(ForgeAccess, ChatModels, Scheduling, Protocol):
 class TaskEngines(ModelMedia, MemoryKnowledge, Protocol):
     """Settings > Models and engines (engine/api/models_engines.py): every task's model and engine, the language
     models and their engines, the knowledge index's reranker, speech and ComfyUI."""
+
+
+@runtime_checkable
+class CommentAnswers(ChatModels, Scheduling, Protocol):
+    """The comment threads of an artifact (engine/api/routes/files/artifact_runtime.py): the owner's notification of a
+    comment for CarlEgid and CarlEgid's answer in its thread, on the chat's models (assistant/artifacts/comment_answer.py)."""

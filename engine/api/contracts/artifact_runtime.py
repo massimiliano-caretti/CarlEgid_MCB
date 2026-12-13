@@ -199,6 +199,8 @@ class RuntimeComment(Contract):
     body: str
     to_assistant: bool
     created_at: str
+    version: int | None = None        # CarlEgid's answer: the version it made for the comment (comment_answer.py)
+    problem: str = ""                 # CarlEgid's answer: why the change asked for was not made
 
 
 class CommentThread(Contract):
@@ -211,3 +213,4 @@ class CommentThread(Contract):
     created_at: str
     updated_at: str
     comments: list[RuntimeComment]
+    answering: bool = False           # CarlEgid's answer to its last comment is on its way

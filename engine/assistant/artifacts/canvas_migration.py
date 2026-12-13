@@ -248,5 +248,6 @@ def reset_for_tests() -> None:
     _done = False
 
 
-__all__ = ["Report", "artifact_for", "at_start", "canvas_on", "copied_into", "copy_document", "copy_notes", "copy_now", "document_for", "ensure",
+__all__ = ["Report", "artifact_for", "at_start", "canvas_on", "copied_into", "copy_document", "copy_notes", "copy_now",
+           "document_for", "ensure",
            "kept_text", "migrate"]

@@ -19,7 +19,8 @@ viewer reaches only what he may open; per-viewer storage is his own).
                                                    connectors: reads only, each one allowed by the owner
   POST   .../runtime/files | POST .../runtime/files/download                   files
   GET    .../runtime/chat-files | GET .../runtime/chat-files/read?name=          chat_files (read-only)
-  GET POST .../runtime/comments | POST .../comments/{thread_id}/replies | .../resolve     comments
+  GET POST .../runtime/comments | POST .../comments/{thread_id}/replies | .../resolve     comments (one addressed to
+                                                   CarlEgid by an editor is answered: comment_answer.py)
 """
 
 from __future__ import annotations
@@ -42,6 +43,7 @@ from engine.assistant.artifacts.runtime import ask as asking
 from engine.assistant.artifacts.runtime import chat_files
 from engine.assistant.artifacts.runtime import policy as global_policy
 from engine.assistant.artifacts.runtime import comments as commenting
+from engine.assistant.artifacts import comment_answer
 from engine.assistant.artifacts.runtime import grants as granting
 from engine.assistant.artifacts.runtime import files as filing
 from engine.assistant.artifacts.runtime.publish import publish_from_page
@@ -51,7 +53,7 @@ from engine.assistant.artifacts.runtime.db import ArtifactDatabase
 from engine.assistant.artifacts.runtime.storage import ViewerStorage
 from engine.assistant.artifacts.store import ArtifactError
 from engine.core.i18n import msg
-from engine.core.service_views import ChatAgenda, ChatModels, ConversationStorage, ToolTurn
+from engine.core.service_views import ChatModels, CommentAnswers, ConversationStorage, ToolTurn
 from engine.security.auth.access_policy import Access, is_local_request
 
 router = APIRouter(prefix="/api/artifacts/{artifact_id}/runtime", tags=["artifacts"])
@@ -402,31 +404,38 @@ def _declaration(opened: Opened, capability: str) -> Any:
 @router.get("/comments", **typed(list[CommentThread]))
 async def comment_threads(include_resolved: bool = True, opened: Opened = Depends(declared(COMMENTS)),
                           services: ConversationStorage = Depends(get_services)):
-    return commenting.ArtifactComments(services.database).threads(opened.artifact_id, include_resolved)
+    threads = commenting.ArtifactComments(services.database).threads(opened.artifact_id, include_resolved)
+    return comment_answer.decorated(services.database, opened.artifact_id, threads)
+
+
+def _addressed(services: CommentAnswers, opened: Opened, thread: dict) -> dict:
+    """A comment for CarlEgid: the owner's notification, and CarlEgid's answer when its author may edit
+    (comment_answer.py); the thread as shown, "answering" while the answer is on its way."""
+    last = thread["comments"][-1]
+    if comment_answer.addressed(last["body"], last["to_assistant"]):
+        commenting.notify_assistant(services, opened, last["body"])
+        comment_answer.start(services, opened, thread)
+    return comment_answer.decorated(services.database, opened.artifact_id, [thread])[0]
 
 
 @router.post("/comments", **typed(CommentThread))
 async def create_comment(body: RuntimeCommentBody, opened: Opened = Depends(declared(COMMENTS)),
-                         services: ChatAgenda = Depends(get_services)):
+                         services: CommentAnswers = Depends(get_services)):
     with answering():
         require_commenter(opened)
         thread = commenting.ArtifactComments(services.database).create(
             opened.artifact_id, commenting.Author.of(opened.viewer), body.body, body.anchor, body.to_assistant)
-    if body.to_assistant:
-        commenting.notify_assistant(services, opened, thread["comments"][-1]["body"])
-    return thread
+    return _addressed(services, opened, thread)
 
 
 @router.post("/comments/{thread_id}/replies", **typed(CommentThread))
 async def reply_comment(thread_id: str, body: RuntimeReplyBody, opened: Opened = Depends(declared(COMMENTS)),
-                        services: ChatAgenda = Depends(get_services)):
+                        services: CommentAnswers = Depends(get_services)):
     with answering():
         require_commenter(opened)
         thread = commenting.ArtifactComments(services.database).reply(
             opened.artifact_id, thread_id, commenting.Author.of(opened.viewer), body.body, body.to_assistant)
-    if body.to_assistant:
-        commenting.notify_assistant(services, opened, thread["comments"][-1]["body"])
-    return thread
+    return _addressed(services, opened, thread)
 
 
 @router.post("/comments/{thread_id}/resolve", **typed(CommentThread))
@@ -437,4 +446,5 @@ async def resolve_comment(thread_id: str, body: RuntimeResolveBody, opened: Open
         require_commenter(opened)
         if not commenting.may_resolve(store.thread(opened.artifact_id, thread_id), opened.viewer):
             raise RuntimeRefused(403, msg("Only the author of the comment or the owner of the artifact can resolve it"))
-        return store.resolve(opened.artifact_id, thread_id, body.resolved, opened.viewer.author)
+        resolved = store.resolve(opened.artifact_id, thread_id, body.resolved, opened.viewer.author)
+    return comment_answer.decorated(services.database, opened.artifact_id, [resolved])[0]
