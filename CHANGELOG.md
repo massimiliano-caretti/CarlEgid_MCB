@@ -7,6 +7,30 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0682 - 2026-12-13
+
+- Artifacts, first round of the work to make them better than the competitors' (Claude, Gemini Canvas, Lovable).
+- Targeted changes: CarlEgid now changes one element of a page or picture, one function or component of the code,
+  one line of a diagram, instead of rewriting the whole artifact. A block that differs only in spaces or indentation
+  is still found, but only when it is in one place; otherwise it stops and says where the candidates are. Each change
+  reports what it touched.
+- Two saves at the same time no longer lose work: changes that do not overlap are merged; overlapping ones ask you
+  to keep yours, take the other, or see both.
+- A "Fix" button on an artifact's error bar: after your click CarlEgid changes only the lines that cause the error,
+  loads the new version and checks again, at most twice (Settings: interface.artifact_fix_attempts, 0 turns it off).
+  Nothing runs without the click.
+- Live preview: while CarlEgid writes an artifact, the page, picture or document builds up in the panel (with
+  backends that stream tool calls: llama-server, OpenAI-compatible, Anthropic; with Ollama the timer stays, as it
+  sends the call only when complete). interface.artifact_live_preview turns it off.
+- Live versions: an open artifact learns of a new version at once and, for pages without scripts, changes in place
+  keeping scroll, focus and what you typed; while you type, a "New version" chip waits for you.
+  interface.artifact_live_push turns it off.
+- "Compare visually": two versions side by side or overlaid, with the added, removed and changed parts marked, and
+  previous / next change.
+- "Select an element": point at a part of the page, say what should change, and only that part is changed.
+- Coding turns: agents are offered only when matched by name, file type or trigger word (see 0681), and the full
+  test suite is green again after the coding merges.
+
 ## G:001.0681 - 2026-12-13
 
 - Coding, first round of the work to beat OpenHands on its own ground (docs/PLAN_CODING_BEAT_OPENHANDS.md). On models
