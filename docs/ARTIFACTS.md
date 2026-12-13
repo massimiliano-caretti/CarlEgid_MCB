@@ -446,11 +446,33 @@ Each kind is a template the assistant fills with data; the template's own files 
 ## 6. Tools for the model (canonical tool model, one tool per file)
 
   artifact_publish   create or update (by id) with files; returns the url and the version
-  artifact_read      the record and a file's content (or the version list)
+  artifact_read      the record and a file's content (or the version list); `part` reads one section of a large file
   artifact_list      the user's artifacts (scope, kind, query)
   artifact_data      the artifact database: get / list / query / set / update / delete / batch
   artifact_comments  read / reply to the comments of an artifact
   Deleting is never a model tool: only the user deletes, from the interface.
+
+Large artifacts (assistant/artifacts/outline.py; 2026-12-13): a long page, document or program is not handed to the
+model as its first few thousand characters with the rest cut off. Instead the model gets its OUTLINE: the parts of
+the file, each with a number, a title, its lines and its size, for example
+`§5 <section #pricing> Pricing · lines 120-180 · 2,140 chars`. What counts as a part depends on the file:
+  - Markdown: its headings (a heading holds its sub-headings; headings inside code blocks do not count);
+  - HTML and SVG: the named parts of <head> (style, script) and the top-level elements of <body>, one level deeper
+    when one element holds nearly everything (a single <main> or <div id="app">);
+  - Python: its top-level functions and classes, decorators included; other code: the declarations that start a
+    line (function, class, const, export, def, fn, struct...);
+  - CSV: the header and blocks of rows; a spreadsheet book: its sheets; a JSON object: its keys as well;
+  - anything else, and any part that is still too long: blocks of at most 150 lines and 12,000 characters.
+The model then reads only what it needs with artifact_read's `part` argument: a part's number ('§5' or '5'), words of
+its title ('pricing'; the most specific match wins), a line range ('120-180'), a sheet's name or number, a JSON key,
+or 'outline'. A part longer than 20,000 characters is cut and the reply names the range to read next; one very long
+line (a minified file) gives its beginning. Without `part`, a file over 20,000 characters gives its outline and its
+beginning; a smaller one is given whole, as before. The open artifact's turn note works the same way: a source over
+6,000 characters is shown as its outline, with one line saying how to read a part and that edits must copy their
+old text from a part read first (unless the user selected text: then the selected lines and those around them, as
+before). The outline's titles are the names the targeted ops use (#id, .class, a function's name, a heading), so the
+model can often change a part without reading it. `part` cost two schema tokens: the tool's descriptions were
+shortened to keep artifact_read within its token budget.
 
 artifact_publish for a small local model (tools/artifacts/publish_args.py): `kind` also as a synonym or in another
 language ("foglio di calcolo" -> spreadsheet), `files` as a list, a {path: content} dict or one {path, content}
@@ -584,8 +606,8 @@ shown to the model as CSV with its formulas and written back as content.
   Working on an artifact from the chat (sized for the local model): while the panel shows one of the user's own
   artifacts, a chip "<kind icon> title ×" sits above the message box and every message carries its id
   (artifact_chat_chip.js); the engine then reads its CURRENT version into a short turn note (id, kind, title,
-  version, the source file cut at 6000 characters, "call artifact_publish with artifact_id and base_version and the
-  full new file") and offers artifact_publish + artifact_read and no other artifact tool (chat_turn.py); another
+  version, the source file, or its outline when it is over 6000 characters (§6 "Large artifacts"), "call
+  artifact_publish with artifact_id and base_version and the full new file") and offers artifact_publish + artifact_read and no other artifact tool (chat_turn.py); another
   account's id is ignored. "Ask CarlEgid" over a selection puts "At this point: «…»" in the message box and sends the
   selection, so the note carries only the selected lines and 20 around them. An answer with exactly one code block of
   the source's language (and no publish) gets "Apply to the artifact": one click publishes it on the version read

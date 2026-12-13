@@ -128,16 +128,17 @@ def test_the_note_stays_small_for_the_local_model(store):
     big = store.create("max", "Big", file_changes([{"path": "index.md", "content": "\n".join(lines)}]), "document")
     context = chat_turn.for_turn(services, _request(big["id"]))
     note = chat_turn.turn_note(context)
-    assert context["truncated"] is True and len(context["source"]) == chat_turn.MAX_NOTE_SOURCE_CHARS
-    assert len(note) <= chat_turn.MAX_NOTE_CHARS < 10_000 and "artifact_read" in note
+    assert context["truncated"] is True and context["outline"] is True       # large: its outline (§6), not its start
+    assert context["source"].startswith("index.md: 400 lines") and "§1 block · lines 1-" in context["source"]
+    assert len(note) <= chat_turn.MAX_NOTE_CHARS < 10_000 and "artifact_read with part='§N'" in note
     picked = chat_turn.for_turn(services, _request(big["id"], selection="Line 200: words words"))
     excerpt = picked["source"].splitlines()
     assert picked["excerpt"] is True and len(excerpt) <= chat_turn.SELECTION_CONTEXT_LINES + 2
     assert any(line.startswith("Line 200:") for line in excerpt) and not any(line.startswith("Line 150:") for line in excerpt)
     small = chat_turn.turn_note(picked)
-    assert len(small) < len(note) and len(small) < 5000 and "The user selected" in small and "around the selection" in small
+    assert len(small) < 5000 and "The user selected" in small and "around the selection" in small
     missing = chat_turn.for_turn(services, _request(big["id"], selection="not in the file at all"))
-    assert missing["excerpt"] is False and len(missing["source"]) == chat_turn.MAX_NOTE_SOURCE_CHARS
+    assert missing["excerpt"] is False and missing["outline"] is True and len(missing["source"]) < 1000
 
 
 def test_the_turn_offers_publish_and_read_only_of_the_artifact_tools(store):

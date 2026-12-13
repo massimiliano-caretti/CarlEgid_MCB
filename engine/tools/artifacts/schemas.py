@@ -55,8 +55,9 @@ READ_SCHEMA = {
     "type": "object",
     "properties": {
         "artifact_id": ARTIFACT_ID,
-        "path": {"type": "string", "description": "The file to read (the entry file when omitted)"},
-        "version": {"type": "integer", "minimum": 1, "description": "A version number (the current one when omitted)"},
+        "path": {"type": "string", "description": "The file (the entry when omitted)"},
+        "version": {"type": "integer", "minimum": 1, "description": "The current one when omitted"},
+        "part": {"type": "string", "description": "'§3', a title, lines '120-180' or 'outline'"},
     },
     "required": ["artifact_id"],
 }
