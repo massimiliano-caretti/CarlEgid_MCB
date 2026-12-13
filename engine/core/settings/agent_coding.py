@@ -231,6 +231,11 @@ class CodingReviewSettings:
     # the request ("revert or justify"), old names left after a rename, paths the request protects; it never reverts
     coding_final_gate: str = "auto"
     coding_final_gate_rounds: int = 2
+    # requirements_met_needs_evidence: the requirements judge's "MET" stands only on something run or checked (the final
+    # code exercised after the last change with nothing failing, or the request's deterministic checks of that
+    # requirement passed: engine/coding/verification/request_checks.py); otherwise the requirement stays unchecked
+    # (bench 2026-12-12, task 10: "met" with invented evidence after a failing script). False = the judge's word as before
+    requirements_met_needs_evidence: bool = True
     # coding_thinking_budget: a step whose thinking passes coding_thinking_budget_tokens is stopped and asked again
     # with thinking off (bench v2/12: one 81 s step of 2,571 thinking tokens renamed a project function and broke it)
     coding_thinking_budget: str = "auto"

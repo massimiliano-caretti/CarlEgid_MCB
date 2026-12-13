@@ -681,6 +681,10 @@ agent:
                                        # the request, old names left after a rename, protected paths changed; never
                                        # reverts anything
   coding_final_gate_rounds: 2          # ... times it may send the model back in a turn; then the findings are reported
+                                       # (the gate also runs the request's checks, request_checks.py: rename / move /
+                                       # delete done, protected paths untouched, the named failing test passing)
+  requirements_met_needs_evidence: true  # the requirements judge's "met" stands only on something run or checked
+                                       # after the last change (else unchecked); false = the judge's word as before
   coding_thinking_budget: auto         # a step whose thinking passes coding_thinking_budget_tokens is asked again with
   coding_thinking_budget_tokens: 800   # thinking off (bench v2/12: one 81 s step of 2,571 thinking tokens broke a function)
   coding_lean_mode: "off"              # lean coding mode (plan G2.1): three tools (terminal = the chat's persistent shell,

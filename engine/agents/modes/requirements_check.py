@@ -10,8 +10,12 @@ Every requirement is checked against the facts of the turn, deterministically wh
                                                                 float() conversion added for an exact type
   tests_pass   "the tests must pass", "don't break anything"  -> last test run after the last change, regressions
   add_tests    "add / write tests"                            -> a test file was added or changed
+Before them, the request's own deterministic checks (engine/coding/verification/request_checks.py: rename, move,
+delete, protected paths, a named failing test) that speak of a requirement: one failed = unmet with what was read or
+run; all passed = their evidence goes to the other checks and to the judge (never "met" on their own).
 Requirements without a deterministic check get ONE short model judgement (a single batched side question); a
-conditional one ("only when <condition>") tells the judge to check both sides of the condition.
+conditional one ("only when <condition>") tells the judge to check both sides of the condition. With
+agent.requirements_met_needs_evidence a model "MET" stands only on something run or checked; otherwise unchecked.
 With an Intent Contract (agent.intent_contract) and no blocking scope requirement, files changed in the turn that are
 unrelated to the goal are listed as an informational note (goal_scope_notes): never unmet, never sent back to fix.
 """
@@ -50,6 +54,8 @@ JUDGEMENT_LINE = re.compile(r"^\s*\**\s*(\d+)\s*\**\s*[:.)-]\s*\**\s*(MET|NOT ME
                             re.IGNORECASE | re.MULTILINE)
 # A conditional requirement ("only when ...") is met only when BOTH sides of the condition behave as asked
 CONDITIONAL_HINT = " (conditional: check that the behaviour applies only under the condition and is unchanged otherwise)"
+# A model "MET" without anything run or checked after the last change (needs_evidence): the requirement stays unchecked
+NOT_EVIDENCED = "judged met by the model, but nothing was run or checked after the last change"
 # A conversion that loses the exactness of Decimal / Fraction values: float(x), round(x, 2) on a Decimal, math.fsum...
 LOSSY_CONVERSION = re.compile(r"\bfloat\s*\(|\bround\s*\([^,)]*,\s*\d+\s*\)|\bmath\.fsum\s*\(|\bnp\.float\w*\s*\(")
 
@@ -64,6 +70,8 @@ class TurnFacts:
     plan_files: list[str] = field(default_factory=list)
     contract: Any = None                                      # engine/agents/intent IntentContract (None: no goal scope)
     related_files: list[str] = field(default_factory=list)    # localization / related files of the turn, when known
+    # The request's deterministic checks, run now (engine/coding/verification/request_checks.CheckResult)
+    request_checks: list = field(default_factory=list)
 
 
 def _matches(changed: str, mentioned: str) -> bool:
@@ -148,8 +156,47 @@ def goal_scope_notes(requirements: RequirementSet, facts: TurnFacts) -> list[str
     return unrelated_to_goal(facts.changed_files, named, facts.related_files)
 
 
+def _relevant_checks(item: Requirement, facts: TurnFacts) -> list:
+    return [result for result in facts.request_checks or () if result.check.mentioned_in(item.text)]
+
+
+def from_request_checks(item: Requirement, facts: TurnFacts) -> bool:
+    """
+    The request's deterministic checks that speak of this requirement (a rename, a move, a delete, a protected path,
+    a named failing test: engine/coding/verification/request_checks.py): one that failed makes it unmet, with what
+    was read or run as the evidence (True). Passed ones never mark it met on their own (the requirement may ask more
+    than they check): they are the evidence of checked_evidence() for the other checks and the judge.
+    """
+    failed = [result for result in _relevant_checks(item, facts) if result.ok is False]
+    if not failed:
+        return False
+    item.status, item.evidence = UNMET, "; ".join(result.finding or result.evidence for result in failed)[:400]
+    item.method = "check"
+    return True
+
+
+def checked_evidence(item: Requirement, facts: TurnFacts) -> str:
+    """What the request's checks read or ran for this requirement, when every one of them passed ("" otherwise)."""
+    relevant = _relevant_checks(item, facts)
+    if not relevant or not all(result.ok for result in relevant):
+        return ""
+    return "; ".join(result.evidence for result in relevant)[:400]
+
+
+def exercised(evidence: Any) -> bool:
+    """The final code was run or tested after the last change, and nothing of it fails (claims.py's rule)."""
+    if evidence is None or not getattr(evidence, "verified_after_last_change", False):
+        return False
+    run = getattr(evidence, "last_run", None)
+    if run is not None and run.after_last_edit and not run.ok:
+        return False
+    return not getattr(evidence, "regressions", None)
+
+
 def check_deterministic(item: Requirement, facts: TurnFacts, requirements: RequirementSet) -> bool:
     """Sets status/evidence when a deterministic check applies; False when the model has to judge."""
+    if from_request_checks(item, facts):
+        return True
     changed = facts.changed_files
     if item.kind == SCOPE:
         allowed = list(dict.fromkeys(requirements.request_files + facts.plan_files))
@@ -271,10 +318,15 @@ def _tests_line(evidence: Any) -> str:
     return f"last run {state}{'' if run.after_last_edit else ' (before the last change)'}"
 
 
-async def check_requirements(requirements: RequirementSet | None, facts: TurnFacts, ask: Ask | None = None) -> list[Requirement]:
+async def check_requirements(requirements: RequirementSet | None, facts: TurnFacts, ask: Ask | None = None,
+                             needs_evidence: bool = False) -> list[Requirement]:
     """
     Checks every requirement (deterministic first, one batched model judgement for the rest).
     Returns the unmet ones. Statuses are recomputed at every call (after a fix round they may change).
+    needs_evidence (agent.requirements_met_needs_evidence): the model's "MET" stands only on something run or checked
+    (the final code exercised after the last change with nothing failing, or the request's checks of that
+    requirement passed); otherwise the requirement stays unchecked (bench 2026-12-12, task 10: "met" with invented
+    evidence after a failing script).
     """
     if not requirements:
         return []
@@ -285,20 +337,27 @@ async def check_requirements(requirements: RequirementSet | None, facts: TurnFac
             undecided.append(item)
     if undecided and ask is not None:
         findings = "".join(f"- {text}\n" for text in facts.findings[:6])
+        checked = {item.id: checked_evidence(item, facts) for item in undecided}
         prompt = JUDGEMENT_REQUEST.format(
             files=", ".join(facts.changed_files[:12]) or "none", tests=_tests_line(facts.evidence),
             findings=f"Open findings of the automatic checks:\n{findings}" if findings else "",
             diff=(facts.diff or "(no changes)")[:JUDGEMENT_DIFF_CHARS],
             items="\n".join(f"{item.id}. {item.text}{CONDITIONAL_HINT if item.kind == ONLY_WHEN else ''}"
-                            for item in undecided))
+                            + (f" (checked: {checked[item.id]})" if checked[item.id] else "") for item in undecided))
         try:
             verdicts = parse_judgement(await ask(prompt, JUDGEMENT_ANSWER_TOKENS))
         except Exception as exc:
             logger.warning("Requirements judgement failed: %s", exc)
             verdicts = {}
+        ran = exercised(facts.evidence)
         for item in undecided:
             status, reason = verdicts.get(item.id, (UNCHECKED, ""))
             item.status, item.evidence, item.method = status, reason, "model" if item.id in verdicts else ""
+            if status == MET and needs_evidence and not ran:
+                if checked[item.id]:
+                    item.evidence = f"{reason} (checked: {checked[item.id]})" if reason else checked[item.id]
+                else:
+                    item.status, item.evidence = UNCHECKED, NOT_EVIDENCED
     for item in requirements.items:
         if item.status == PENDING:
             item.status = UNCHECKED

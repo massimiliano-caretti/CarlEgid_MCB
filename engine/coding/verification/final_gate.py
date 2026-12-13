@@ -8,10 +8,11 @@ baseline and now fails), it blocks on:
 
   command       the last project command after the last edit (run_python, run_shell, shell_session, python_session)
                 failed with an error (bench 2026-12-12, task 10: a script failing with exit 1 was ignored)
-  old names     a rename the request asks for ("rename X to Y", "rinomina X in Y", "X diventa Y", "move a/x.py to
-                a/y.py") left the old name in the project, or the old path still there
-  protected     a path the request says not to change (request_protections.py) was changed anyway (by a command:
-                the write tools already refuse it)
+  request       the request's deterministic checks (request_checks.py, G2.2): a rename ("rename X to Y", "rinomina X
+                in Y", "X diventa Y") left the old name in the project (history, vendored and protected files
+                excluded); a move left the old path or did not create the new one; a file to delete is still there;
+                a path the request says not to change was changed (by a command: the write tools already refuse it);
+                the failing test the request names still fails, or has not run since the last edit
   scope         changed files outside the request (scope_check.py), with the request's words counted as named files:
                 "README" named without its extension is in scope (bench task 07: the unrelated-hunks note made the
                 model revert the README the request asked for)
@@ -24,10 +25,12 @@ in the claim check's extra lines), never dropped.
 from __future__ import annotations
 
 import logging
-import os
 import re
 from pathlib import Path
 from typing import Any
+
+from engine.coding.verification import request_checks
+from engine.coding.verification.request_checks import is_path as _is_path, rename_pairs  # noqa: F401 (public path)
 
 logger = logging.getLogger(__name__)
 
@@ -36,25 +39,6 @@ EXIT_CODE = re.compile(r"^Exit code: (-?\d+)", re.M)
 ERROR_SIGN = re.compile(r"Traceback \(most recent call last\)|^\s*(?:[\w.]*(?:Error|Exception)\b|FAILED\b|npm ERR!|"
                         r"error(?:\[E\d+\])?:|error TS\d+)", re.M)
 DEFAULT_ROUNDS = 2
-MAX_LOCATIONS = 5
-MAX_SCANNED_FILES = 3000
-MAX_FILE_BYTES = 512_000
-TEXT_SUFFIXES = frozenset({".py", ".pyi", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".go", ".rs", ".java", ".kt",
-                           ".c", ".h", ".cc", ".cpp", ".hpp", ".cs", ".rb", ".php", ".swift", ".scala", ".jl", ".lua",
-                           ".sh", ".md", ".rst", ".txt", ".toml", ".cfg", ".ini", ".yaml", ".yml", ".json", ".html",
-                           ".css", ".vue", ".svelte", ".sql"})
-SKIPPED_DIRS = frozenset({".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", "target",
-                          ".mypy_cache", ".pytest_cache", ".tox", ".idea", ".vscode"})
-
-# Rename requests, English and Italian: the old and the new name (identifiers or project paths)
-_FILLER = (r"(?:(?:the|a|an|la|il|lo|le|gli|i|class|classe|function|funzione|method|metodo|module|modulo|file|"
-           r"variable|variabile|field|campo|folder|cartella|directory|package|pacchetto|attribute|attributo|type|"
-           r"tipo|name|nome)\s+|l')")
-_NAME = r"`?([A-Za-z_][\w./-]*\w)`?"
-RENAME = re.compile(rf"\b(?:rename|renaming|rinomina(?:re)?|move|moving|sposta(?:re)?)\s+{_FILLER}{{0,3}}{_NAME}"
-                    rf"\s+(?:to|into|as|in|a|->|→)\s+{_FILLER}{{0,3}}{_NAME}", re.I)
-BECOMES = re.compile(rf"{_NAME}\s+(?:diventa|becomes|->|→)\s+{_NAME}")
-STOP_WORDS = frozenset({"the", "this", "that", "it", "on", "and", "file", "files", "code", "questo", "quello"})
 WORD = re.compile(r"[A-Za-z_][\w-]{2,}")
 
 FINAL_NOTE = ("[Final checks before your answer]\n{lines}\nFix each of them, or say in one line of your final answer "
@@ -121,13 +105,11 @@ def report_lines(loop: Any) -> list[str]:
 def findings(loop: Any) -> list[str]:
     """Every finding of the gate, one line each (blocking file reads: run off the event loop)."""
     root = Path(loop._ctx.project_root)
-    request = str(getattr(loop, "echo_request", "") or getattr(loop, "_request_text", "") or "")
+    request = request_checks.request_of(loop)
     lines = command_failure(loop)
-    renames = rename_pairs(request)
-    lines += leftover_names(root, renames, tuple(getattr(loop._ctx, "request_protected", None) or ()))
     changes = turn_changes(loop)
-    lines += protected_touched(root, changes, tuple(getattr(loop._ctx, "request_protected", None) or ()))
-    lines += out_of_scope(loop, root, changes, request, renames)
+    lines += request_checks.finding_lines(request_checks.for_loop(loop, changes))
+    lines += out_of_scope(loop, root, changes, request, rename_pairs(request))
     return lines
 
 
@@ -154,67 +136,20 @@ def command_failure(loop: Any) -> list[str]:
             + (f": {error[:160]}" if error else "")]
 
 
-def rename_pairs(text: str) -> list[tuple[str, str]]:
-    """(old, new) of the renames and moves the request asks for: identifiers or paths, never plain words."""
-    pairs = []
-    for pattern in (RENAME, BECOMES):
-        for match in pattern.finditer(text or ""):
-            old, new = match.group(1).rstrip("./"), match.group(2).rstrip("./")
-            if old != new and _name_like(old) and _name_like(new):
-                pairs.append((old, new))
-    return list(dict.fromkeys(pairs))
-
-
-def _name_like(name: str) -> bool:
-    return len(name) >= 3 and name.lower() not in STOP_WORDS and \
-        (any(c.isupper() for c in name) or any(c in name for c in "_./"))
-
-
-def _is_path(name: str) -> bool:
-    return "/" in name or bool(re.search(r"\.\w{1,5}$", name))
-
-
 def leftover_names(root: Path, renames: list[tuple[str, str]], protected: tuple = ()) -> list[str]:
     """The old names a done rename left: an old path still there, an old identifier still used (lines that name the
-    new one too, "Customer = Client" or "renamed Customer to Client", are not counted)."""
-    if not renames:
-        return []
-    lines, files = [], None
-    for old, new in renames:
-        if _is_path(old):
-            if (root / new).exists() and (root / old).exists():
-                lines.append(f"the request moves {old} to {new}, but {old} is still there")
-            if not (old.endswith(".py") and "/" in old and (root / new).exists()):
-                continue
-            pattern = re.compile(r"(?<![\w.])" + re.escape(old[:-3].replace("/", ".")) + r"(?![\w])")
-            new_word = new[:-3].replace("/", ".") if new.endswith(".py") else new
-        else:
-            pattern, new_word = re.compile(r"(?<![\w])" + re.escape(old) + r"(?![\w])"), new
-        files = files if files is not None else _project_files(root, protected)
-        found, renamed = [], False
-        for rel, text in files:
-            renamed = renamed or new_word in text
-            for number, line in enumerate(text.splitlines(), 1):
-                if pattern.search(line) and new_word not in line:
-                    found.append(f"{rel}:{number}")
-        if found and (renamed or _is_path(old)):
-            shown = ", ".join(found[:MAX_LOCATIONS]) + (f" (+{len(found) - MAX_LOCATIONS} more)"
-                                                         if len(found) > MAX_LOCATIONS else "")
-            lines.append(f"the request renames {old} to {new}, but {old} is still used at {shown}")
-    return lines
+    new one too, "Customer = Client" or "renamed Customer to Client", are not counted; request_checks.py)."""
+    checks = request_checks.checks_of_pairs(renames)
+    return request_checks.finding_lines(request_checks.run_checks(root, checks, protected=protected)) if checks else []
 
 
 def protected_touched(root: Path, changes, protected: tuple) -> list[str]:
-    """Changed files the request says not to change."""
+    """Changed files (by the write tools) the request says not to change."""
     if not protected or not changes:
         return []
-    from engine.coding.workspace.request_protections import describe, match
-    touched = []
-    for rel, _original in _changed(root, changes):
-        glob = match(rel, protected)
-        if glob:
-            touched.append(f"{rel} ({describe(glob)})")
-    return [f"the request says not to change these files, but they changed: {', '.join(touched)}"] if touched else []
+    changed = [rel for rel, _original in _changed(root, changes)]
+    checks = [request_checks.RequestCheck(request_checks.UNTOUCHED, glob) for glob in protected]
+    return request_checks.finding_lines(request_checks.run_checks(root, checks, changed=changed))
 
 
 def out_of_scope(loop: Any, root: Path, changes, request: str, renames: list[tuple[str, str]]) -> list[str]:
@@ -281,28 +216,3 @@ def _localized(loop: Any) -> list[str]:
     files += list(getattr(localization, "tests", None) or [])
     files += [r.path for r in getattr(localization, "ranges", None) or []]
     return [f for f in dict.fromkeys(files) if f]
-
-
-def _project_files(root: Path, protected: tuple = ()) -> list[tuple[str, str]]:
-    """(relative path, text) of the project's text files, bounded; the request's protected files are left out (the
-    model may not change them, so an old name there is not its to fix)."""
-    from engine.coding.workspace.request_protections import match
-    found = []
-    for folder, directories, names in os.walk(root):
-        directories[:] = sorted(d for d in directories if d not in SKIPPED_DIRS and not d.startswith("."))
-        for name in sorted(names):
-            path = Path(folder) / name
-            if path.suffix.lower() not in TEXT_SUFFIXES and name.upper() not in ("README", "CHANGELOG"):
-                continue
-            rel = path.relative_to(root).as_posix()
-            if protected and match(rel, protected):
-                continue
-            try:
-                if path.stat().st_size > MAX_FILE_BYTES:
-                    continue
-                found.append((rel, path.read_text(encoding="utf-8", errors="replace")))
-            except OSError:
-                continue
-            if len(found) >= MAX_SCANNED_FILES:
-                return found
-    return found
