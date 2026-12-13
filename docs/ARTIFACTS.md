@@ -122,7 +122,8 @@ race with another save is merged again, at most three times.
     frame has the real origin. The bridge (artifact_bridge.js frameOrigin / acceptable) answers a frame on the
     artifacts origin only from EXACTLY that origin (an opaque frame: "null"), from its own frame window, with its
     nonce; its answers go to that origin, never "*". The page adopts the nonce also at a hash change (it may have
-    loaded before the viewer added it: a cached page commits sooner).
+    loaded before the viewer added it, which is the usual case on the artifacts origin); the calls and the notices it
+    made before (an error thrown while it loaded) go out then.
   - One address per library and per hour: such a page loads the vendored libraries from `/a/_vendor/<file>`
     (public, sha256-pinned code, no key, `immutable`: one copy in the browser for every artifact; the opaque pages
     and the exports keep their own relative `_vendor/` copy), and the owner's key's expiry is rounded up to the hour
@@ -836,6 +837,14 @@ artifacts origin's cache; CARLEGID_TESTS_VOICES=1 adds a Piper and a Kokoro synt
 tests/interface/test_artifact_collab_staging.py (roles, removal, fixed-version link, Save a copy, embedding, the
 change highlight, folders, "Shared with you"; CARLEGID_MIGRATION_DB=<a copy> adds migration step 17 on a real
 database). Left to the owner's eyes and ears: the panel's look and the voices' sound.
+Checked live in a real browser on a staging copy (2026-12-13; the features of §7 framed from the artifacts origin, light
+and dark, 1400 and 390 px wide): every kind, live versions, Compare visually, Select an element, Fix, saves at the same
+time, Run, the quiz, the MP4 export and its AI mark, comments, Open as artifact. Found and fixed there: the interface's
+service worker read on an artifact's live stream after its page closed (the seventh artifact opened hung: it now
+leaves /api/ and /a/ alone), an error thrown while a page loaded never reached the error bar (so neither did Fix),
+Compare visually scrolled the whole interface, the outline of Select an element stayed after a pick, the title went
+out of sight beside the tools, a time limit left a traceback in the console, a finished quiz reopened on its last
+card and took the focus. Each has a regression test in tests/interface.
 
 ## 9. One document editor: the canvas documents (2026-12-13)
 
