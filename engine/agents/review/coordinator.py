@@ -203,19 +203,6 @@ async def _command_checks(loop, context, emit) -> list:
         return []
 
 
-async def _request_checks(loop) -> list:
-    """The request's deterministic checks on the turn's project (request_checks.py); [] without one. Never raises."""
-    try:
-        if getattr(getattr(loop, "_ctx", None), "project_root", None) is None:
-            return []
-        import asyncio
-        from engine.coding.verification import request_checks
-        return await asyncio.to_thread(request_checks.for_loop, loop)
-    except Exception as exc:                                  # a help: the other checks and the judge go on
-        logger.warning("Request checks failed: %s", exc)
-        return []
-
-
 async def check_turn_requirements(loop, context, evidence: TurnEvidence | None, findings: list[Finding] | None = None,
                                   diff_fn: Callable[[Any], str] | None = None, judge: bool = True) -> list:
     """
@@ -235,11 +222,12 @@ async def check_turn_requirements(loop, context, evidence: TurnEvidence | None, 
         logger.warning("Diff of the turn not read for the requirements: %s", exc)
         diff = ""
     localization = getattr(loop, "localization", None)
+    from engine.coding.verification.request_checks import of_turn as request_checks_of
     facts = TurnFacts(changed_files=changed_files_of(context, getattr(loop, "modified_files", None)), diff=diff,
                       evidence=evidence, findings=[f.as_line() for f in findings or [] if f.blocking],
                       contract=getattr(loop, "intent", None),       # goal scope notes (informational, P16)
                       related_files=[c.path for c in getattr(localization, "files", None) or []],
-                      request_checks=await _request_checks(loop))
+                      request_checks=await request_checks_of(loop))
     agent = getattr(getattr(getattr(context, "services", None), "settings", None), "agent", None)
     try:
         return await check_requirements(requirements, facts, ask=getattr(loop, "side_query", None) if judge else None,

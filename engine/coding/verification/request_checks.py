@@ -442,5 +442,17 @@ def for_loop(loop: Any, changes=None) -> list[CheckResult]:
     return run_checks(root, checks, changed=changed, status=status, protected=protected, complete=complete)
 
 
+async def of_turn(loop: Any) -> list[CheckResult]:
+    """for_loop off the event loop, for the requirements check: [] without a project. Never raises."""
+    try:
+        if getattr(getattr(loop, "_ctx", None), "project_root", None) is None:
+            return []
+        import asyncio
+        return await asyncio.to_thread(for_loop, loop)
+    except Exception as exc:                                  # a help: the other checks and the judge go on
+        logger.warning("Request checks failed: %s", exc)
+        return []
+
+
 __all__ = ["CheckResult", "RequestCheck", "checks_from_request", "deleted_paths", "finding_lines", "for_loop",
-           "named_tests", "project_files", "rename_pairs", "run_checks"]
+           "named_tests", "of_turn", "project_files", "rename_pairs", "run_checks"]
