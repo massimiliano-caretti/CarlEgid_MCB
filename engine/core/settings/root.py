@@ -305,6 +305,10 @@ class InterfaceSettings:
     # other kind is made as a tracker (a long numbered list as a page to filter, docs/ARTIFACTS.md §5); false = such a
     # turn names no kind, as before. artifact_publish(kind="lista" / "tracker") works either way
     artifact_list_guess: bool = False
+    # "Fix" on the error bar of an artifact's page (engine/assistant/artifacts/autofix.py): after the user's click,
+    # CarlEgid asks the model for a targeted change, publishes it and checks the page again for the same error, at
+    # most this many attempts (0 = no one-click fix; at most 5). Nothing runs without the click
+    artifact_fix_attempts: int = 2
     earth_live: bool = True                  # the Earth wallpaper's live data: the ISS's orbit, today's clouds (earth_live.py)
     # A status line from the owner's own script (engine/coding/workspace/status_line.py, like Claude Code's
     # statusLine): run through the hooks' sandbox with a JSON on stdin at every turn end and every interval while a

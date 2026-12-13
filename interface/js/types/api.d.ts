@@ -693,6 +693,18 @@ export type ArtifactFiles = {
   [key: string]: any;
 };
 
+/** One attempt of the one-click fix of a page's runtime error (autofix.py). */
+export type ArtifactFix = {
+  attempt: number;
+  changed?: string;
+  max_attempts: number;
+  message?: string;
+  model?: string;
+  ok: boolean;
+  version?: number | null;
+  [key: string]: any;
+};
+
 export type ArtifactFolder = {
   count: number;
   name: string;
@@ -2771,6 +2783,13 @@ export type ExtendRequest = {
   file_id: string;
   narration_text?: string;
   prompts?: Array<string>;
+  [key: string]: any;
+};
+
+export type FixBody = {
+  attempt?: number;
+  error: string;
+  where?: string;
   [key: string]: any;
 };
 

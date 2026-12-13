@@ -174,3 +174,15 @@ def test_the_chat_list_and_the_source_of_a_file_as_stored(isolated_settings):
         assert client.get(f"/api/artifacts/{in_chat['id']}/source", params={"path": "nope.js"}).status_code == 400
         other = _register(client, "someone")
         assert client.get(f"/api/artifacts/{in_chat['id']}/source", headers=other).status_code == 404
+
+
+def test_the_fix_route_stops_past_the_attempt_limit_without_a_model_call(isolated_settings):
+    with _client() as client:
+        artifact_id = _ok(client.post("/api/artifacts", json=PAGE))["id"]
+        fix = f"/api/artifacts/{artifact_id}/fix"
+        stopped = _ok(client.post(fix, json={"error": "x is not defined", "attempt": 9}))
+        assert stopped["ok"] is False and stopped["max_attempts"] == 2
+        assert stopped["message"] == "Stopped after 2 attempts" and stopped["message_key"] == "Stopped after {count} attempts"
+        assert client.post("/api/artifacts/" + "0" * 32 + "/fix", json={"error": "x"}).status_code == 404
+        other = _register(client, "someone")
+        assert client.post(fix, json={"error": "x"}, headers=other).status_code == 404

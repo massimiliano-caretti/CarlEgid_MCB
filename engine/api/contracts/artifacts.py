@@ -48,6 +48,18 @@ class Artifact(Contract):
     merged_with: int | None = None  # a publish based on an older version, merged with this one (merge.py)
 
 
+class ArtifactFix(Contract):
+    """One attempt of the one-click fix of a page's runtime error (autofix.py)."""
+
+    ok: bool
+    attempt: int
+    max_attempts: int                # interface.artifact_fix_attempts (0 = off)
+    version: int | None = None       # the version published with the fix
+    changed: str = ""                # what changed, in one line (lines, bytes)
+    message: str = ""                # ok false: why nothing was published (message_key / message_params: translatable)
+    model: str = ""
+
+
 class ArtifactListItem(Contract):
     id: str
     title: str

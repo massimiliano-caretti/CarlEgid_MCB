@@ -2953,6 +2953,57 @@
     "title": "ArtifactFiles",
     "type": "object"
    },
+   "ArtifactFix": {
+    "additionalProperties": true,
+    "description": "One attempt of the one-click fix of a page's runtime error (autofix.py).",
+    "properties": {
+     "attempt": {
+      "title": "Attempt",
+      "type": "integer"
+     },
+     "changed": {
+      "default": "",
+      "title": "Changed",
+      "type": "string"
+     },
+     "max_attempts": {
+      "title": "Max Attempts",
+      "type": "integer"
+     },
+     "message": {
+      "default": "",
+      "title": "Message",
+      "type": "string"
+     },
+     "model": {
+      "default": "",
+      "title": "Model",
+      "type": "string"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
+     }
+    },
+    "required": [
+     "ok",
+     "attempt",
+     "max_attempts"
+    ],
+    "title": "ArtifactFix",
+    "type": "object"
+   },
    "ArtifactFolder": {
     "additionalProperties": true,
     "properties": {
@@ -12166,6 +12217,31 @@
      "file_id"
     ],
     "title": "ExtendRequest",
+    "type": "object"
+   },
+   "FixBody": {
+    "properties": {
+     "attempt": {
+      "default": 1,
+      "title": "Attempt",
+      "type": "integer"
+     },
+     "error": {
+      "maxLength": 4000,
+      "title": "Error",
+      "type": "string"
+     },
+     "where": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Where",
+      "type": "string"
+     }
+    },
+    "required": [
+     "error"
+    ],
+    "title": "FixBody",
     "type": "object"
    },
    "FolderBody": {
@@ -35589,6 +35665,62 @@
      }
     },
     "summary": "Artifact Files",
+    "tags": [
+     "artifacts"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/artifacts/{artifact_id}/fix": {
+   "post": {
+    "description": "The user's click on \"Fix\" (never called otherwise): one attempt of the targeted fix (autofix.py).",
+    "operationId": "fix_artifact_api_artifacts__artifact_id__fix_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FixBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ArtifactFix"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Fix Artifact",
     "tags": [
      "artifacts"
     ]

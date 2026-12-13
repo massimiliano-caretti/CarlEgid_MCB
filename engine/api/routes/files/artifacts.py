@@ -20,6 +20,9 @@ Artifacts (docs/ARTIFACTS.md §2-3): the typed API of the gallery and the viewer
                                                  is merged with the saves made since (merged_with), or 409 with the
                                                  current version and the overlapping lines (merge.py)
   POST   /api/artifacts/{id}/restore             {version}: a new version with that version's files
+  POST   /api/artifacts/{id}/fix                 {error, where, attempt}: the user's "Fix" on the page's error bar: a
+                                                 targeted change by the model, published as a new version
+                                                 (autofix.py); {ok, version, changed} or {ok: false, message}
   GET    /api/artifacts/{id}/versions/{n}/diff   ?against=m: the text diff of the entry file
   POST   /api/artifacts/{id}/pin | /unpin
   POST   /api/artifacts/{id}/share               {visibility, rotate}: rotating the token revokes the old link
@@ -52,8 +55,8 @@ from pydantic import BaseModel, Field
 
 from engine.api.contracts import typed
 from engine.api.contracts.artifacts import Artifact, ArtifactAsset, ArtifactDeleted, ArtifactDiff, \
-    ArtifactExampleList, ArtifactExport, ArtifactFiles, ArtifactKinds, ArtifactList, ArtifactSource, SharedArtifact, \
-    SharedForgotten
+    ArtifactExampleList, ArtifactExport, ArtifactFiles, ArtifactFix, ArtifactKinds, ArtifactList, ArtifactSource, \
+    SharedArtifact, SharedForgotten
 from engine.api.dependencies import get_access, get_services, read_upload
 from engine.api import artifacts_origin
 from engine.assistant.artifacts import examples, isolation, serving
@@ -103,6 +106,12 @@ class PublishBody(BaseModel):
 
 class RestoreBody(BaseModel):
     version: int
+
+
+class FixBody(BaseModel):
+    error: str = Field(..., max_length=4000)  # the page's error, as the bridge's "error" notice carried it
+    where: str = Field("", max_length=300)
+    attempt: int = 1
 
 
 class ShareBody(BaseModel):
@@ -220,6 +229,17 @@ async def publish_artifact(artifact_id: str, body: PublishBody, access: Access =
 async def restore_artifact(artifact_id: str, body: RestoreBody, access: Access = Depends(get_access),
                            services: ConversationStorage = Depends(get_services)):
     return await _run(_service(services).restore, artifact_id, _viewer(access), body.version)
+
+
+@router.post("/api/artifacts/{artifact_id}/fix", **typed(ArtifactFix))
+async def fix_artifact(artifact_id: str, body: FixBody, access: Access = Depends(get_access),
+                       services: ConversationStorage = Depends(get_services)):
+    """The user's click on "Fix" (never called otherwise): one attempt of the targeted fix (autofix.py)."""
+    from engine.assistant.artifacts.autofix import fix
+    try:
+        return await fix(services, _viewer(access), artifact_id, body.error, body.where, body.attempt)
+    except ArtifactError as error:
+        raise HTTPException(status_code=error.status, detail=error.message) from None
 
 
 @router.get("/api/artifacts/{artifact_id}/versions/{number}/diff", **typed(ArtifactDiff))
