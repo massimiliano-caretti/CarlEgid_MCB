@@ -16,6 +16,8 @@
  * Live: when the assistant publishes a new version of the artifact shown (chat_events.js -> artifact_card.js), showLatest
  * moves the viewer to it with a short "Updated to v3" notice; a selection the page asks about (SELECTION_EVENT) leaves
  * full screen so the chat, where the quote went, is in view.
+ * Live versions, the page changed in place and "Select an element" are artifact_push.js (createLive: its hook lines
+ * here); "Compare visually" in the Changes bar is artifact_visual_diff.js.
  *
  * Every viewer that opens (and every frame it replaces) sends "carlegid:artifact-viewer" {client, artifact, frame,
  * slot, currentFrame(), setCommentsPanel, onPageError} for the page bridge (artifact_bridge.js).
@@ -36,6 +38,8 @@ import { changeCount, changeText, lineDiff, renderChanges, showChangeNote } from
 import { collabMenuItems } from "./artifact_collab_menu.js";
 import { mountChatPane } from "./artifact_chat_pane.js";
 import { mountAutoFix } from "./artifact_autofix.js";
+import { createLive } from "./artifact_push.js";
+import { visualTool } from "./artifact_visual_diff.js";
 
 export { diffRows } from "./artifact_versions.js";
 
@@ -94,7 +98,8 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
   const id = typeof target === "string" ? target : target.id;
   const stopBridge = () => window.dispatchEvent?.(new CustomEvent(VIEWER_EVENT, { detail: { artifact: {} } }));
   let chat = null;                                          // the chat inside the artifact (artifact_chat_pane.js)
-  const host = openArtifactHost({ onClose: () => { stopBridge(); chat?.destroy(); if (shown?.host === host) shown = null; window.removeEventListener?.(SELECTION_EVENT, onSelection); window.removeEventListener?.(RELOAD_EVENT, onReload); } });
+  let live = null;                                          // live versions and select mode (artifact_push.js)
+  const host = openArtifactHost({ onClose: () => { stopBridge(); chat?.destroy(); live?.destroy(); if (shown?.host === host) shown = null; window.removeEventListener?.(SELECTION_EVENT, onSelection); window.removeEventListener?.(RELOAD_EVENT, onReload); } });
   const onSelection = () => { if (host.isFullscreen() && !chat?.isOpen()) actions.fullscreen(); };
   const onReload = (event) => { if (String(event?.detail?.artifact?.id) === String(id)) showVersion(null); };
   const { body } = host;
@@ -123,6 +128,8 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
     state.hasChat = true;
     state.chatOpen = chat.isOpen();
   }
+  live = createLive({ client, id, stage, state, chat: () => chat, latest: (version) => latest(version),
+    reloadFrame: () => showVersion(null), render: () => renderAll(), frame: () => frame });
   body.append(header, banner, errorBar, el("div.artifact-workspace", {}, [chat?.element || null, stage].filter(Boolean)));
   const fixer = mountAutoFix({ client, anchor: errorBar, artifact: () => state.artifact, latest: (v) => latest(v), onError: (e) => showError(e) });
   const sources = new Map();                                // version -> the source answer, read once
@@ -146,7 +153,7 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
     };
     import("./artifact_bridge.js").then(() => window.dispatchEvent(new CustomEvent(VIEWER_EVENT, { detail: {
       client, artifact: state.artifact, frame, slot, currentFrame: () => frame, setCommentsPanel: setPanel,
-      onPageError: (error) => showError(error) } })))
+      onPageError: (error) => showError(error), ...live.detail } })))
       .catch((error) => showToast(error.message, { error: true }));
   };
 
@@ -165,6 +172,7 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
       el(`button.artifact-changes-toggle${state.changes ? ".on" : ""}`, { type: "button", "aria-pressed": String(state.changes),
         title: t("Show what changed since version {version}", { version: before }),
         onclick: () => { state.changes = !state.changes; renderCodeView(); } }, [icon(LUCIDE.history), el("span", { text: t("Changes") })]),
+      visualTool(client, state, code, shownNumber(), before, () => renderCodeView()),
     ]);
   };
   const renderCodeView = async () => {
@@ -307,6 +315,7 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
     t("More actions")),
     fullscreen: () => { state.fullscreen = host.setFullscreen(!host.isFullscreen()); renderAll(); },
     chat: () => chat?.toggle(),
+    pick: () => live.togglePick(),
     close: () => host.close(),
   };
   const menuActions = {
@@ -347,11 +356,13 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
     const before = Number(state.artifact.current_version);
     try { await reload(); } catch (error) { showToast(error.message, { error: true }); return; }
     const now = Number(state.artifact.current_version);
+    if (now === before && live.current(now)) return;       // the live stream was first: the page shows it already
     // an editor page may hold unsaved edits: it is told, and asks before loading the new version (RELOAD_EVENT)
     if (now !== before && !state.shown && EDITABLE_KINDS.has(state.artifact.kind) && frame.contentWindow) {
       frame.contentWindow.postMessage({ carlegid: 1, event: "version", version: now }, "*");
       renderAll();
-    } else showVersion(null);
+    } else if (now === before || !(await live.apply(now, before))) showVersion(null);
+    else renderAll();                                       // changed in place (or the "New version" chip)
     if (!side.hidden) renderHistory();
     const noted = now !== before && before >= 1 && await noteChanges(now, before);
     if (!noted && (now !== before || (version && Number(version) === now))) showToast(t("Updated to v{version}", { version: now }));

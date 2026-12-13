@@ -62,7 +62,7 @@ function phone() {
 }
 
 /** The fields of the chat turn, as the classic chat sends them (chat_controller.js), for this artifact. */
-export function turnPayload({ chatId, text, attachmentIds, artifactId, selection, action }) {
+export function turnPayload({ chatId, text, attachmentIds, artifactId, selection, action, element = null }) {
   const preferences = appState.get("preferences") || {};
   const model = preferences.model || appState.get("config")?.default_model || null;
   return {
@@ -73,22 +73,24 @@ export function turnPayload({ chatId, text, attachmentIds, artifactId, selection
     self_note: false,              // the persona's self off for the pane's turns only (the engine checks it too)
     ...(selection ? { artifact_selection: selection.slice(0, MAX_SELECTION_CHARS) } : {}),
     ...(selection && action ? { artifact_action: action } : {}),
+    ...(element ? { artifact_element: element } : {}),
   };
 }
 
 /**
- * Mounts the pane. Returns {element, isOpen, setOpen(on), toggle(), setArtifact(record), destroy()}.
+ * Mounts the pane. Returns {element, isOpen, setOpen(on), toggle(), setArtifact(record), ask(text, element), destroy()}.
  * @param {{client: any, artifact: any, docked?: boolean, onPublished: (version: number|null) => any, onToggle?: (open: boolean) => void}} options
  */
 export function mountChatPane({ client, artifact, docked = false, onPublished, onToggle }) {
   let record = artifact;
   let chatId = null;
-  let loaded = false;
+  let loading = null;           // the history, read once (a promise)
   let running = null;            // {controller, answer}
   /** @type {any[]} */
   let files = [];
   let selection = "";
   let action = "";
+  let pointed = null;            // the element pointed at in the page (artifact_pick.js), sent with the next message
   // open at first in the full view, closed beside a chat (its own chip works there) and on a phone (a sheet over the page)
   let open = !phone() && stored(`${OPEN_KEY}.${docked ? "docked" : "full"}`, docked ? "0" : "1") === "1";
 
@@ -211,9 +213,11 @@ export function mountChatPane({ client, artifact, docked = false, onPublished, o
     if (!chatId) throw new Error(t("The chat of the artifact could not be opened"));
     return chatId;
   }
-  async function load() {
-    if (loaded) return;
-    loaded = true;
+  function load() {
+    loading = loading || fill();
+    return loading;
+  }
+  async function fill() {
     try {
       const answer = await client.request(`/api/artifacts/${encodeURIComponent(record.id)}/chat`);
       chatId = answer?.chat_id || null;
@@ -244,8 +248,9 @@ export function mountChatPane({ client, artifact, docked = false, onPublished, o
     running = { controller, answer };
     renderButtons();
     renderChips();
-    const payload = turnPayload({ chatId: id, text, attachmentIds: sent.map((file) => file.id), artifactId: record.id, selection, action });
+    const payload = turnPayload({ chatId: id, text, attachmentIds: sent.map((file) => file.id), artifactId: record.id, selection, action, element: pointed });
     selection = "";
+    pointed = null;
     action = "";
     let permissions = null;
     try {
@@ -304,6 +309,16 @@ export function mountChatPane({ client, artifact, docked = false, onPublished, o
     setOpen,
     toggle: () => setOpen(!open),
     setArtifact: (next) => { record = next || record; renderChips(); },
+    /** Sends `text` about one element of the page (artifact_pick.js): the pane opens; false while a turn runs. */
+    ask: async (text, target) => {
+      if (running || !String(text || "").trim()) return false;
+      if (!open) setOpen(true);
+      await load();
+      pointed = target || null;
+      textarea.value = String(text);
+      submit();
+      return true;
+    },
     destroy: () => { window.removeEventListener(SELECTION_EVENT, onSelection); running?.controller.abort(); },
   };
 }

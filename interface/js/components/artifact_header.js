@@ -1,7 +1,7 @@
 /**
  * The header of the artifact panel (artifact_viewer.js draws it again after every change):
  *
- *   [kind icon] title                ‹ v2 of 3 ›   [Preview | Code]   Copy  Download▾  Share  …  Fullscreen  Close
+ *   [kind icon] title                ‹ v2 of 3 ›   Chat  Select  [Preview | Code]   Copy  Download▾  Share  …  Fullscreen  Close
  *
  * Download lists the version's files and the formats its kind exports to; "…" holds Customize, Pin, Open in a new
  * tab, Version history, Comments (when the artifact declared them) and Delete. The menus are small popups of their
@@ -69,9 +69,9 @@ function tool(label, markup, onclick, { text = false, extra = "", pressed = null
 /**
  * The header element.
  * @param {{artifact: any, versions: any[], shown: number|null, mode: string, docked: boolean, fullscreen: boolean,
- *          hasComments: boolean, hasChat?: boolean, chatOpen?: boolean}} state
+ *          hasComments: boolean, hasChat?: boolean, chatOpen?: boolean, canPick?: boolean, picking?: boolean}} state
  * @param {Record<string, Function>} actions view(version), mode(name), copy, download(anchor), share, menu(anchor),
- *          fullscreen, close, chat (the chat pane inside the artifact: shown / hidden)
+ *          fullscreen, close, chat (the chat pane inside the artifact: shown / hidden), pick (select mode: on / off)
  */
 export function renderHeader(state, actions) {
   const { artifact, versions } = state;
@@ -105,6 +105,8 @@ export function renderHeader(state, actions) {
       switcher,
       state.hasChat ? tool(state.chatOpen ? t("Hide the chat") : t("Show the chat"), LUCIDE.messageSquare, () => actions.chat(),
         { extra: `.artifact-chat-toggle${state.chatOpen ? ".on" : ""}`, pressed: Boolean(state.chatOpen) }) : null,
+      state.canPick && state.mode !== "code" ? tool(t("Select an element"), LUCIDE.squareDashedMousePointer,
+        () => actions.pick(), { extra: `.artifact-pick-toggle${state.picking ? ".on" : ""}`, pressed: Boolean(state.picking) }) : null,
       el("div.artifact-segmented", { role: "radiogroup", "aria-label": t("View") }, [
         segment("preview", t("Preview"), LUCIDE.eye), segment("code", t("Code"), LUCIDE.codeXml)]),
       tool(t("Copy"), LUCIDE.copy, () => actions.copy()),

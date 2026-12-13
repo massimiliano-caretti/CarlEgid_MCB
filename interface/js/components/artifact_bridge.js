@@ -15,7 +15,8 @@
  * A notice is never answered: "error" (the page's uncaught error) goes to onNotice (the panel's error bar), at most
  * MAX_NOTICES per frameSource; "selection" (text the viewer asked about, at most MAX_SELECTION_CHARS) goes to onNotice
  * too, at most MAX_SELECTIONS per frameSource, and installArtifactRuntime turns it into SELECTION_EVENT (the composer
- * quotes it: artifact_chat_chip.js).
+ * quotes it: artifact_chat_chip.js). Live artifacts (bridge_live.py): "morphed" and "pick" go, cut (artifact_live_notice.js),
+ * to the viewer's onLiveNotice; command(event, data) sends the page "morph" / "pick" with the nonce (onBridge).
  * connectors.call: at its first use for a connector the owner decides (kept per artifact); the engine checks again.
  * The owner's global choice (Settings > Artifacts, RuntimeInfo.policy): "never" refuses ask / connectors at once,
  * without the question. A viewer who is NOT the owner is warned once per artifact before his first write to its
@@ -33,6 +34,7 @@ import { RUNTIME } from "../config.js";
 import { t } from "../i18n/index.js";
 import { askConsent, ensureConsent } from "./artifact_consent.js";
 import { baseFor, publishFromPage } from "./artifact_conflict.js";
+import { LIVE_NOTICES, liveParams } from "./artifact_live_notice.js";
 
 export const PROTOCOL = 1;
 export const NONCE_PARAMETER = "carlegid-bridge";
@@ -64,7 +66,7 @@ export const METHODS = Object.freeze({
 });
 
 /** Notices the page sends without waiting for an answer (bridge.py NOTICES). */
-export const NOTICES = Object.freeze({ "error": null, "selection": null, "reload": null });
+export const NOTICES = Object.freeze({ "error": null, "selection": null, "reload": null, "morphed": null, "pick": null });
 export const MAX_NOTICES = 20;
 export const MAX_SELECTIONS = 50;
 export const MAX_SELECTION_CHARS = 2000;
@@ -229,6 +231,14 @@ export class ArtifactBridge {
     this.frame.addEventListener("load", this.onLoad);
   }
 
+  /** A live command to the page (bridge_live.py: morph, pick), with the nonce; false when the page cannot get it. @param {string} event @param {object} data */
+  command(event, data = {}) {
+    const page = this.frame.contentWindow;
+    if (!page || !this.nonce) return false;
+    page.postMessage({ ...data, carlegid: PROTOCOL, nonce: this.nonce, event }, this.origin === "null" ? "*" : this.origin);
+    return true;
+  }
+
   stop() {
     window.removeEventListener("message", this.onMessage);
     this.frame.removeEventListener("load", this.onLoad);
@@ -267,6 +277,7 @@ export class ArtifactBridge {
   notice(method, params) {
     if (method === "selection") { this.selection(params); return; }
     if (method === "reload") { this.onNotice?.("reload", {}); return; }
+    if (LIVE_NOTICES.includes(method)) { this.onNotice?.(method, liveParams(method, params)); return; }   // bridge_live.py
     if (!this.onNotice || this.notices >= MAX_NOTICES) return;
     this.notices += 1;
     this.onNotice(method, { message: text(params.message).slice(0, MAX_NOTICE_CHARS) || t("Error"),
@@ -551,9 +562,12 @@ export function installArtifactRuntime(target = window) {
                                      if (method === "error") onPageError?.(params);
                                      else if (method === "selection") target.dispatchEvent(new CustomEvent(SELECTION_EVENT, { detail: { artifact, ...params } }));
                                      else if (method === "reload") target.dispatchEvent(new CustomEvent(RELOAD_EVENT, { detail: { artifact } }));
+                                     else if (typeof detail.onLiveNotice === "function") detail.onLiveNotice(method, params);
                                    } });
     current.baseVersion = baseFor(artifact);          // the version the page's own Save is based on
     current.start();
+    const bridge = current;
+    if (typeof detail.onBridge === "function") detail.onBridge((/** @type {string} */ event, /** @type {object} */ data) => bridge.command(event, data));
     if (frame.src) frame.src = current.frameSource(frame.src);
     const renderer = async (/** @type {HTMLElement} */ slot) => {
       const { mountCommentsPanel } = await import("./artifact_comments_panel.js");
