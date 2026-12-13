@@ -88,6 +88,8 @@ STORES: tuple[Store, ...] = (
           "backtest measured (learned.json, not re-creatable without hours of computing)"),
     Store("socialscience", EXCLUDE, "the sentiment lexicon downloaded by scripts/install/install_sentiment_resources.sh "
           "(a public resource, downloaded again by the same script)"),
+    Store("pyodide", EXCLUDE, "Pyodide for the Run button of code artifacts, downloaded by "
+          "scripts/install/fetch_pyodide.py (a pinned public release, downloaded again by the same script)"),
     Store("connectors.json", INCLUDE, "the native connectors set in Settings > Connectors (their secrets are in secrets/)"),
     Store("auth", EXCLUDE, "the failed sign-ins of the last minutes (SEC-5): only a short-lived rate limit"),
     Store("sandbox", EXCLUDE, "the sandbox's seccomp filter and its bubblewrap launcher (SEC-3): written again at use"),
