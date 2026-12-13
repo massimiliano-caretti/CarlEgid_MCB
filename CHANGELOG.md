@@ -7,6 +7,36 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0685 - 2026-12-13
+
+- Artifacts, second round (after 0682), to make them better than the competitors':
+- Run: a "Run" button on Python and JavaScript code artifacts. The code runs in your browser, offline, in a sandboxed
+  worker with no network, only when you click; output, errors and matplotlib figures appear in a drawer under the
+  page, with Stop, Copy and "Insert into the chat". Limits: 60 s and 1 GB by default (interface.artifact_run_seconds,
+  interface.artifact_run_memory_mb); interface.artifact_run: false removes the button.
+- Large artifacts are read in sections: CarlEgid sees an outline (headings, page elements, functions, sheets) and
+  reads only the part it needs, instead of a cut-off beginning.
+- New kinds: quiz and flashcards (one question at a time, score, review of mistakes, keyboard friendly, progress
+  kept) and infographic (a single visual page from figures and text, light and dark).
+- Animation export: a page, a picture or an infographic that moves can be saved as an MP4 video, with the
+  AI-generated mark like every other generated media. Exported pictures carry the mark too.
+- "Open as artifact" under every long answer: one click turns it into an artifact of the chat.
+- CarlEgid making an artifact by itself for a long, self-contained request is ready but OFF until its trial
+  (interface.artifact_proactive); the trial runs only when named, outside the five-hour plan.
+- Comments addressed to CarlEgid (ticked, or "@CarlEgid") by someone who may edit are answered in their thread, and a
+  change they ask for is made as a new version. When the change cannot be made, the answer says so and why.
+- The old canvas document is switched off and merged into the document artifact: every existing canvas document is
+  copied into a document artifact of the same chat, with all its versions; the old tables are kept unchanged and the
+  old code stays until you check (interface.canvas_documents: true brings the old canvas back).
+- Phone and accessibility: the artifact panel is a full-screen sheet on phones, every control is reachable by
+  keyboard with a visible focus, touch targets are at least 44 px, and nothing moves with reduced motion.
+- Legal notices: DISCLAIMER.md now covers code that Run executes in the browser and the exported pictures and videos.
+- Action: to run Python in code artifacts, run once `python scripts/install/fetch_pyodide.py`: it downloads
+  Pyodide 314.0.8 (about 340 MB, checked against its SHA-256) and keeps about 31 MB in data/pyodide. JavaScript runs
+  without it.
+- Action: the MP4 export uses Chrome or Chromium and ffmpeg if they are installed; nothing is installed
+  automatically, and without them the export says what is missing.
+
 ## G:001.0684 - 2026-12-13
 
 - Settings > Updates: when GitHub cannot be read because of a sign-in problem, the message no longer says the
