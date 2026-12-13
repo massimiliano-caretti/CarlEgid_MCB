@@ -191,11 +191,22 @@ async (pages) => {
     doc.getElementById("name").value, doc.activeElement === doc.getElementById("name"), win.scrollY, doc.title,
     doc.querySelectorAll("script[data-carlegid-bridge]").length];
   input.blur();
+  const attach = win.Element.prototype.attachShadow;      // the outline's closed shadow root, seen by the test only
+  win.Element.prototype.attachShadow = function (options) { const root = attach.call(this, options); win.pickRoot = root; return root; };
   send({ event: "pick", on: true });
   await wait(100);
+  const frameWait = () => new Promise((r) => win.requestAnimationFrame(() => win.requestAnimationFrame(r)));
+  doc.getElementById("title").dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  doc.querySelector(".card button").dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  await frameWait();
+  await wait(250);                                          // the outline's short transition
+  const outlined = win.pickRoot.firstChild.getBoundingClientRect(), button = doc.querySelector(".card button").getBoundingClientRect();
+  out.lastHovered = Math.abs(outlined.top + 2 - button.top) < 1 && Math.abs(outlined.width - 4 - button.width) < 1;
   doc.querySelector(".card button").dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
   doc.querySelector(".card button").click();
+  await frameWait();
   await wait(150);
+  out.outlineLeft = [win.pickRoot.firstChild.style.display, win.pickRoot.lastChild.style.display];
   const pick = notices.filter((n) => n.method === "pick").slice(-1)[0];
   out.pick = pick ? [pick.params.selector, pick.params.tag, pick.params.text, pick.params.html.startsWith("<button")] : null;
   out.ran = win.ran || 0;
@@ -229,6 +240,8 @@ def test_the_page_bridge_morphs_and_picks(tmp_path):
     assert typed == "typing" and focused is True and scrolled == 500 and doc_title == "T2" and bridges == 1
     assert out["pick"] == ["body > div:nth-of-type(1) > button:nth-of-type(1)", "button", "Go", True]
     assert out["ran"] == 0 and out["found"] == 1
+    assert out["lastHovered"] is True                         # the outline follows the last element hovered
+    assert out["outlineLeft"] == ["none", "none"]             # no outline left on the page after the pick
     assert out["byId"] == "#title"
     assert out["cancel"] is True and out["after"] == 1
 

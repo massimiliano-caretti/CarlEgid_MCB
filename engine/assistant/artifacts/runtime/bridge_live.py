@@ -92,7 +92,7 @@ LIVE_SOURCE = """  (function () {
       } catch (error) { ok = false; reason = String((error && error.message) || error).slice(0, 200); }
       tell("morphed", { version: Number(data.version) || 0, ok: ok, reason: reason });
     }
-    var picking = false, hovered = null, pickHost = null, box = null, tag = null, frame = 0;
+    var picking = false, hovered = null, pickHost = null, box = null, tag = null, frame = 0, under = null;
     function unique(id) {
       try { return !!id && document.querySelectorAll("#" + CSS.escape(id)).length === 1; } catch (error) { return false; }
     }
@@ -142,10 +142,12 @@ LIVE_SOURCE = """  (function () {
     function eligible(node) {
       return node && node.nodeType === 1 && node !== document.documentElement && node !== document.body && node !== pickHost ? node : null;
     }
+    // one outline a frame, of the element under the pointer LAST (a pick or Escape in between leaves none: live
+    // 2026-12-13, a frame drawn after the pick left the outline on the page)
     function onMove(event) {
-      var target = eligible(event.target);
+      under = eligible(event.target);
       if (frame) return;
-      frame = window.requestAnimationFrame(function () { frame = 0; outline(target); });
+      frame = window.requestAnimationFrame(function () { frame = 0; if (picking) outline(under); });
     }
     function swallow(event) { if (picking) { event.preventDefault(); event.stopPropagation(); if (event.stopImmediatePropagation) event.stopImmediatePropagation(); } }
     function choose(node) {
@@ -180,6 +182,7 @@ LIVE_SOURCE = """  (function () {
       document[method]("keydown", onKey, true);
       for (var i = 0; i < EVENTS.length; i++) document[method](EVENTS[i], swallow, true);
       document.documentElement.style.cursor = on ? "crosshair" : "";
+      if (frame) { window.cancelAnimationFrame(frame); frame = 0; }
       if (on) {
         if (!pickHost) makeHost();
         outline(eligible(document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 3)));
