@@ -700,6 +700,24 @@ fenced in the prompt as data. A commenter who cannot edit only notifies the assi
 recorded (artifact_comment_answers, main migration step 38) so the thread links the reply to its version after a
 reload.
 
+Proactive artifacts (engine/assistant/artifacts/proactive.py), two parts:
+  - "Open as artifact" is ON (`interface.artifact_answer_offer`): a button under every saved answer of at least 1200
+    characters or 30 lines (interface/js/components/artifact_offer.js). One click makes the answer an artifact of the
+    chat (POST /api/conversations/{id}/messages/{message_id}/artifact, the caller's own chat only): one fenced block
+    that is most of the answer becomes its kind (a diagram, a page, an SVG, code...), a table alone a spreadsheet,
+    anything else the whole answer as a document; it opens in the panel and its card is saved on the answer, so a
+    second click opens the same artifact. It only acts on the user's click.
+  - CarlEgid making the artifact by itself is OFF (`interface.artifact_proactive`) until its trial says it helps. On,
+    a request that does not name an artifact but asks to MAKE something long and self-contained (a verb such as
+    "write", "scrivi", "prepara" + a report, a letter, a guide, an essay, a flowchart, a web page, a table, slides; no
+    word asking for something short, no "how do I write...?", never a coding or plan turn) becomes an artifact turn
+    like a named one, with one line in its note ("This is long, self-contained content: write it as an ARTIFACT").
+    "due pagine" is a length (a document), "una presentazione" without a slide word an introduction (left alone).
+    Trial gpu-artifact-proactive (scripts/trials/trial_artifact_proactive.py): a words part (10 long requests of 5
+    kinds, 12 short questions, chats and coding requests) and 16 live chats on its own staging copy; adopt when at
+    least 8 of 10 long requests make the expected kind and no short one makes any. The trial plan's five hours are
+    full, so it runs only when named (`run_all.py --only gpu-artifact-proactive`).
+
 Checked end to end on a staging copy (2026-12-01, docs/research/2026-12-01-artifacts_media-staging-checks.md), slow
 tests run with --run-slow: tests/interface/test_artifacts_staging.py (every kind in the viewer's frame offline, React
 compiled at publish, the office kinds through LibreOffice and back, the home page and the composer's menus, the

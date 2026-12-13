@@ -400,6 +400,16 @@ export type AiMarkBody = {
   [key: string]: any;
 };
 
+/** An answer of a chat opened as an artifact ("Open as artifact", engine/assistant/artifacts/proactive.py). */
+export type AnswerArtifact = {
+  artifact_id: string;
+  created: boolean;
+  kind: string;
+  title: string;
+  version: number;
+  [key: string]: any;
+};
+
 /** The versions of the answer to a user message (conversation_store variants_info), 1-based. */
 export type AnswerVariants = {
   current: number;

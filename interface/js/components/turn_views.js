@@ -39,7 +39,7 @@ import { citationMap, markUnsupported, renderEvidenceCard } from "./evidence_car
 import { ActivityLine, thoughtSummary, turnFooter } from "./activity_line.js";
 import { CodeRender, OPEN_DIFF_ROWS, diffStatElement, fillToolOutput, renderCodeView, summaryDecoration } from "./code_view.js";
 import { originLabel, userMessageOrigin } from "./user_origin.js";
-import { actionButton, deleteButton } from "./message_buttons.js";
+import { actionButton, artifactOfferButton, deleteButton } from "./message_buttons.js";
 
 // Prefix of a user message sent while the agent was working (components/user_origin.js)
 export { INTERJECTION_PREFIXES } from "./user_origin.js";
@@ -780,7 +780,7 @@ export class AssistantTurnView {
       this.lastMessageId ? feedbackButton("down", "thumbDown", t("Answer to improve")) : null,
       canRegenerate ? actionButton("refresh", t("Regenerate the answer"), () => this.context.onRegenerate()) : null,
       canRegenerate && this.looksIncomplete() ? actionButton("continue", t("Continue the answer"), () => this.context.onContinue()) : null,
-      this.lastMessageId && this.context.onAutomate ? actionButton("bolt", t("Turn into automation"), () => this.context.onAutomate()) : null,
+      this.lastMessageId && this.context.onAutomate ? actionButton("bolt", t("Turn into automation"), () => this.context.onAutomate()) : null, artifactOfferButton(this.context.client, this.lastMessageId, text),
       // A copy of the chat up to this answer opens as a new chat (this one is not changed)
       this.lastMessageId && this.context.onFork && !appState.get("currentConversation")?.read_only
         ? actionButton("fork", t("Continue in a new chat from here"), () => this.context.onFork(this.lastMessageId)) : null,

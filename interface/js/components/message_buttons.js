@@ -8,6 +8,8 @@ import { ICONS } from "../utils/icons.js";
 import { t } from "../i18n/index.js";
 import { appState } from "../state/app_state.js";
 
+export { artifactOfferButton } from "./artifact_offer.js";       // "Open as artifact" under a long answer
+
 export function actionButton(iconName, title, handler) {
   return el("button.icon-button", { title, "aria-label": title, onclick: handler }, [icon(ICONS[iconName])]);
 }

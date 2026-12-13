@@ -38,3 +38,12 @@ class ArtifactChat(Contract):
     artifact_id: str
     chat_id: str | None = None   # None: no chat yet (POST makes it)
     created: bool = False
+
+
+class AnswerArtifact(Contract):
+    """An answer of a chat opened as an artifact ("Open as artifact", engine/assistant/artifacts/proactive.py)."""
+    artifact_id: str
+    title: str
+    kind: str
+    version: int
+    created: bool                # False: an earlier click made it (the same artifact)

@@ -241,7 +241,8 @@ def turn_note(intent: dict[str, Any] | None) -> str:
            if intent.get("compute") else "Make the pictures first, then ONE artifact_publish call:"
            if with_pictures(intent) else "Make it with ONE artifact_publish call, no other tool first:")
     if kind:
-        asked = "The user chose the output: an ARTIFACT" if intent.get("chosen") else "The user asks for an ARTIFACT"
+        asked = ("The user chose the output: an ARTIFACT" if intent.get("chosen") else "This is long, self-contained "
+                 "content: write it as an ARTIFACT" if intent.get("proactive") else "The user asks for an ARTIFACT")
         lines = [f"{asked} (kind {kind}). {how}",
                  f'artifact_publish(kind="{kind}", title="<short name>", content="<all of it>")', FORMATS.get(kind, ""),
                  LIVE_FORMAT if intent.get("live") else "", PICTURE_NOTE if with_pictures(intent) else ""]

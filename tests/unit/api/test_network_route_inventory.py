@@ -196,6 +196,9 @@ NETWORK_REACHABLE = {
         "GET /api/artifacts/{artifact_id}/chat",
         "POST /api/artifacts/{artifact_id}/chat",
     },
+    # "Open as artifact": an answer of the caller's OWN chat (owned_conversation, 404 otherwise) becomes his artifact
+    # (tests/unit/api/test_artifact_offer_routes.py)
+    "routes.files.artifact_offer": {"POST /api/conversations/{conversation_id}/messages/{message_id}/artifact"},
     # the artifacts' runtime: each call checks that the viewer may open the artifact (its owner, or a shared one with
     # its link) and that the artifact declared the capability; storage is the viewer's own, ask and publish the owner's
     "routes.files.artifact_runtime": {

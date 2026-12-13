@@ -110,6 +110,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("core", "engine.api.routes.files.artifact_policy:router"),
     ("core", "engine.api.routes.files.artifact_policy:grants_router"),
     ("core", "engine.api.routes.files.artifact_chat:router"),
+    ("core", "engine.api.routes.files.artifact_offer:router"),         # "Open as artifact" under a long answer
     ("core", "engine.api.routes.files.artifact_todo:router"),          # the owner's "What is left" page
     ("voice", "engine.api.routes.devices.companion_feed:router"),      # CarlEgid's companion window for VS Code
     ("finetuning", "engine.api.routes.system.training:router"),        # the Training page (UNS-1)

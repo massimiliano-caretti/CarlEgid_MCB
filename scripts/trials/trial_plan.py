@@ -390,7 +390,19 @@ IF_TIME: tuple[Trial, ...] = (
           needs=("model",), if_time=True, cannot_show="any difference but a gross one (4 tasks)"),
 )
 PLAN = PLAN[:[t.lane for t in PLAN].index(CPU)] + IF_TIME + PLAN[[t.lane for t in PLAN].index(CPU):]
-OPTIONAL: tuple[Trial, ...] = ()               # every trial is in the plan now (INF-7/8 moved in, 2026-12-11)
+# Run only when named (--only): the five hours of the plan are full (artifacts gap 8, 2026-12-13)
+OPTIONAL: tuple[Trial, ...] = (
+    Trial("gpu-artifact-proactive", "interface.artifact_proactive",
+          "long, self-contained content asked without naming an artifact is made as one", GPU, 20, 14,
+          "the words part (10 long requests of 5 kinds, 12 short questions / chats / coding requests) and 16 live "
+          "requests on its own staging copy with the switch on: at least 8 of 10 long ones make the expected kind, "
+          "no short one makes one",
+          lambda c: _wrapper("trial_artifact_proactive.py", c, "gpu-artifact-proactive", "--out",
+                             str(c.out / "gpu-artifact-proactive"), "--own-staging", "--model", c.model,
+                             "--date", c.date),
+          pause="self", own_staging=True, needs=("model",),
+          cannot_show="other models than the run's one; whether the owner prefers the artifact to the chat answer"),
+)
 STAGING_SETUP_MIN = 5                         # the shared staging copy: create (an empty data folder) + start
 
 

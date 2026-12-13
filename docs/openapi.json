@@ -1717,6 +1717,41 @@
     "title": "AiMarkBody",
     "type": "object"
    },
+   "AnswerArtifact": {
+    "additionalProperties": true,
+    "description": "An answer of a chat opened as an artifact (\"Open as artifact\", engine/assistant/artifacts/proactive.py).",
+    "properties": {
+     "artifact_id": {
+      "title": "Artifact Id",
+      "type": "string"
+     },
+     "created": {
+      "title": "Created",
+      "type": "boolean"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "artifact_id",
+     "title",
+     "kind",
+     "version",
+     "created"
+    ],
+    "title": "AnswerArtifact",
+    "type": "object"
+   },
    "AnswerVariants": {
     "additionalProperties": true,
     "description": "The versions of the answer to a user message (conversation_store variants_info), 1-based.",
@@ -48183,6 +48218,57 @@
     "vscode",
     "web"
    ]
+  },
+  "/api/conversations/{conversation_id}/messages/{message_id}/artifact": {
+   "post": {
+    "operationId": "answer_as_artifact_api_conversations__conversation_id__messages__message_id__artifact_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "conversation_id",
+      "required": true,
+      "schema": {
+       "title": "Conversation Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "message_id",
+      "required": true,
+      "schema": {
+       "title": "Message Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnswerArtifact"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Answer As Artifact",
+    "tags": [
+     "artifacts"
+    ]
+   }
   },
   "/api/conversations/{conversation_id}/remote": {
    "delete": {

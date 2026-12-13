@@ -17,7 +17,7 @@ from engine.agents.strategy import harness_profile
 from engine.agents.strategy.strategy_overrides import agent_of
 from engine.agents.tool_choice.tool_selector.coding_base import is_large_project, lean_wanted
 from engine.assistant.media_player import with_media_tools
-from engine.assistant.artifacts import chat_turn as open_artifact, turn_intent as artifact_intent
+from engine.assistant.artifacts import chat_turn as open_artifact, proactive, turn_intent as artifact_intent
 from engine.agents.modes.plan_mode import plan_tools
 from engine.agents.prompts import program_steering
 from engine.agents.modes.intent_enforcement import (contract_enabled, read_only_tools,
@@ -190,6 +190,9 @@ async def select_tools(runner: "ChatRunner", turn: TurnState) -> None:
             turn.user_text, turn.coding_task or turn.plan_turn, len(request.attachment_ids or []),
             kind_hint=getattr(request, "artifact_kind", None), plan=turn.plan_turn,
             lists=bool(getattr(getattr(services.settings, "interface", None), "artifact_list_guess", False)))
+        if not turn.artifact_context and not turn.artifact_intent:   # long, self-contained: proposed (off by default)
+            turn.artifact_intent = proactive.for_turn(services.settings, turn.user_text, turn.coding_task or
+                                                      turn.plan_turn, len(request.attachment_ids or []))
         turn.tools = artifact_intent.with_tools(services, turn.tools, turn.artifact_intent)
         if turn.artifact_intent:              # the panel shows it being written at once (before the model loads)
             await turn.emit(stream_events.artifact_writing(turn.artifact_intent.get("kind"),

@@ -20,6 +20,7 @@ add_script_folders("trials")
 import plan_cpu_extra  # noqa: E402
 import standins  # noqa: E402
 import trial_artifact_list  # noqa: E402
+import trial_artifact_proactive  # noqa: E402
 import trial_container_ab  # noqa: E402
 import trial_ldap  # noqa: E402
 import trial_oidc  # noqa: E402
@@ -339,6 +340,21 @@ def test_artifact_list_words_and_the_model_part():
     assert trial_artifact_list.judge(words, rows)[0] == "keep_off"
 
 
+def test_artifact_proactive_words_and_the_model_part():
+    words = trial_artifact_proactive.words_check()
+    assert words["long_routed"] == words["long"] and not words["long_off"] and not words["short_routed"]
+    assert not words["coding_routed"] and not words["named_proactive"]
+    assert trial_artifact_proactive.judge(words, None)[0] == "not_measured"
+    expected = [kind for _, kind in trial_artifact_proactive.LONG_PROMPTS]
+    chats = trial_artifact_proactive.model_check(FakeClient(expected[:8] + [None, None] + [None] * 6), "m")
+    assert len(chats["long"]) == 10 and len(chats["short"]) == trial_artifact_proactive.SHORT_IN_MODEL_PART
+    assert trial_artifact_proactive.judge(words, chats)[0] == "adopt"
+    chats = trial_artifact_proactive.model_check(FakeClient(expected + ["document"] + [None] * 5), "m")
+    assert trial_artifact_proactive.judge(words, chats)[0] == "keep_off"        # a short request made one
+    chats = trial_artifact_proactive.model_check(FakeClient(expected[:7] + [None] * 9), "m")
+    assert trial_artifact_proactive.judge(words, chats)[0] == "keep_off"
+
+
 # The runner starts a wrapper as `python scripts/trials/<name>.py`: Python puts only scripts/trials/ on the path (the
 # runner's cwd does not count) and pytest's own path (the repository root) is not there. The child below starts
 # exactly so: sys.path[0] the wrapper's folder, another cwd, no PYTHONPATH (trials of 2026-12-12: gpu-artifact-list
@@ -414,6 +430,12 @@ def test_the_specs_are_the_runners_own_structure():
     command = gpu[0].command(ctx)
     assert "--engine" in command and command[command.index("--engine") + 1] == ctx.engine
     assert plan_cpu_extra.STAGING_SETS == ("interface.artifact_list_guess=true",)
+    # run only when named: its own staging copy with the switch on, never the shared one's settings
+    proactive = next(trial for trial in trial_plan.OPTIONAL if trial.id == "gpu-artifact-proactive")
+    assert proactive.own_staging and not proactive.staging and proactive.estimate_min <= proactive.cap_min
+    command = proactive.command(ctx)
+    assert Path(command[1]).name == "trial_artifact_proactive.py" and "--own-staging" in command
+    assert "--engine" not in command and Path(command[1]).is_file()
 
 
 def test_preconditions_and_skip_texts():

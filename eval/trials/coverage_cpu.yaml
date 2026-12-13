@@ -52,6 +52,7 @@ switches:
   integrations.avatar_photo.visemes_aligned: measured, not adopted
   agent.escalation_cloud: cpu-opt-in-checks
   interface.artifact_list_guess: gpu-artifact-list
+  interface.artifact_proactive: gpu-artifact-proactive
   sandbox.session_container: cpu-container-ab
   agent.verified_results_retry_exec: cpu-switch-checks
   agent.learn_from_user_edits: cpu-opt-in-checks

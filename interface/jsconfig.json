@@ -184,6 +184,7 @@
     "js/components/metrics_containers.js",
     "js/components/token_speed.js",
     "js/components/fullscreen_button.js",
-    "js/components/canvas_retired.js"
+    "js/components/canvas_retired.js",
+    "js/components/artifact_offer.js"
   ]
 }
