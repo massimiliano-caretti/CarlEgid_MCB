@@ -10,7 +10,9 @@ and style sheets, with a fake engine client (skipped without a browser):
   - a phone (360 and 430 px wide, touch): the panel is a full-screen sheet and every control of the header is at
     least 44 x 44 px; with reduced motion nothing transitions;
   - contrast: the title, subtitle, version label, an unchosen segment and the primary tool at least 4.5:1 in the
-    dark and the light theme.
+    dark and the light theme;
+  - the More menu (live check 2026-12-13): Delete last, after a separator, styled as danger, reached with End,
+    asking before it deletes.
 """
 
 from __future__ import annotations
@@ -293,6 +295,45 @@ def test_the_title_stays_in_sight_beside_the_tools():
             assert beside["height"] <= 64 and beside["whole"], beside              # one row, "Budget 2026" whole
             assert narrow["whole"] and not narrow["overflow"], narrow              # the tools under the title
             assert all(beside["names"]), beside["names"]                            # icons only, still named
+            browser.close()
+    finally:
+        server.shutdown()
+
+
+MENU = r"""
+() => {
+  const menu = document.querySelector(".artifact-menu");
+  const children = [...menu.children];
+  const name = (node) => node.querySelector(".artifact-menu-text > span")?.textContent.trim() || node.textContent.trim();
+  return { items: children.map((node) => node.getAttribute("role") === "separator" ? "---" : name(node)),
+    danger: [...menu.querySelectorAll(".danger")].map((node) => node.textContent.trim()),
+    active: document.activeElement?.textContent.trim(),
+    colour: getComputedStyle(menu.querySelector(".danger")).color, plain: getComputedStyle(menu.querySelector("button")).color };
+}
+"""
+
+
+def test_delete_comes_last_apart_and_asks_first():
+    server = _serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = _browser(p)
+            page = _open(browser, f"http://127.0.0.1:{server.server_address[1]}", viewport={"width": 1280, "height": 800})
+            page.evaluate("() => document.querySelector('.artifact-more').focus()")
+            page.keyboard.press("Enter")
+            page.wait_for_timeout(60)
+            out = page.evaluate(MENU)
+            assert out["items"][-2:] == ["---", "Delete"], out["items"]
+            assert "Save a copy" in out["items"] and out["items"].index("Save a copy") < out["items"].index("---")
+            assert out["danger"] == ["Delete"] and out["colour"] != out["plain"]
+            page.keyboard.press("End")
+            assert page.evaluate(MENU)["active"] == "Delete"
+            page.keyboard.press("Enter")
+            page.wait_for_timeout(80)
+            assert page.evaluate("() => document.querySelector('.confirm-dialog')?.textContent.includes('Delete the artifact?')")
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(80)
+            assert page.evaluate("() => !document.querySelector('.confirm-dialog') && !document.getElementById('artifact-panel').hidden")
             browser.close()
     finally:
         server.shutdown()

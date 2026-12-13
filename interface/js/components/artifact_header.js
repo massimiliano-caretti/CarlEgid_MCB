@@ -4,8 +4,9 @@
  *   [kind icon] title                ‹ v2 of 3 ›   Chat  Select  [Preview | Code]   Copy  Download▾  Share  …  Fullscreen  Close
  *
  * Download lists the version's files and the formats its kind exports to; "…" holds Customize, Pin, Open in a new
- * tab, Version history, Comments (when the artifact declared them) and Delete. The menus are small popups of their
- * own (artifactMenu); every label is a t() string and every icon a Lucide one.
+ * tab, Version history, Comments (when the artifact declared them), the folder and copy items and, last and apart,
+ * Delete. The menus are small popups of their own (artifactMenu); every label is a t() string and every icon a
+ * Lucide one.
  */
 
 import { t } from "../i18n/index.js";
@@ -27,15 +28,29 @@ function closeMenu(menu) {
 }
 
 /**
+ * The items in the order a menu shows them: the destructive ones (danger) last, after a separator, whatever the
+ * order they were given in (the "…" menu joins its own items and the collaboration ones). Null items are left out.
+ * @param {any[]} items
+ */
+export function menuOrder(items) {
+  const given = items.filter(Boolean);
+  const safe = given.filter((item) => !item.danger);
+  const danger = given.filter((item) => item.danger);
+  return danger.length && safe.length ? [...safe, { separator: true }, ...danger] : [...safe, ...danger];
+}
+
+/**
  * A popup menu under `anchor`: items are {label, icon, run, danger?, hint?} (null items are left out) or
- * {heading: label}. Escape or a click elsewhere closes it.
+ * {heading: label}; the danger ones come last (menuOrder). Escape or a click elsewhere closes it.
  * @param {HTMLElement} anchor
  * @param {any[]} items
  * @param {string} label
  */
 export function artifactMenu(anchor, items, label) {
   closeArtifactMenus();
-  const menu = el("div.context-menu.artifact-menu", { role: "menu", "aria-label": label }, items.filter(Boolean).map((item) => (item.heading
+  const menu = el("div.context-menu.artifact-menu", { role: "menu", "aria-label": label }, menuOrder(items).map((item) => (item.separator
+    ? el("div.artifact-menu-separator", { role: "separator" })
+    : item.heading
     ? el("div.artifact-menu-heading", { text: item.heading })
     : el(`button.artifact-menu-item${item.danger ? ".danger" : ""}`, {
       type: "button", role: "menuitem", title: item.label, onclick: () => { closeMenu(menu); item.run(); },
