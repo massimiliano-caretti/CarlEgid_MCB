@@ -695,6 +695,7 @@ export type ArtifactExampleList = {
 
 /** A version exported by its kind; ok False carries the reason (a tool that is not installed is named). */
 export type ArtifactExport = {
+  ai_mark?: boolean | null;
   base64: string;
   filename: string;
   formats: Array<string>;

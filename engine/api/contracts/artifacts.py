@@ -162,6 +162,7 @@ class ArtifactExport(Contract):
     base64: str                  # the file's bytes
     message: str
     formats: list[str]
+    ai_mark: bool | None = None  # a picture or video: whether it carries the "AI-generated" mark (export_mark.py)
 
 
 class ArtifactExampleFile(Contract):

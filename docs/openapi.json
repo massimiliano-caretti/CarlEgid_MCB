@@ -2949,6 +2949,17 @@
     "additionalProperties": true,
     "description": "A version exported by its kind; ok False carries the reason (a tool that is not installed is named).",
     "properties": {
+     "ai_mark": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ai Mark"
+     },
      "base64": {
       "title": "Base64",
       "type": "string"
@@ -35837,7 +35848,7 @@
   },
   "/api/artifacts/{artifact_id}/export": {
    "get": {
-    "description": "The version exported by its kind (document: md / html / pdf; slides: pdf / pptx / md / json; ...).",
+    "description": "The version exported by its kind (document: md / html / pdf; slides: pdf / pptx / md / json; ...); a picture\nor a video carries the \"AI-generated\" mark (export_mark.py).",
     "operationId": "export_artifact_api_artifacts__artifact_id__export_get",
     "parameters": [
      {

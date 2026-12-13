@@ -61,6 +61,7 @@ from engine.api.contracts.artifacts import Artifact, ArtifactAsset, ArtifactDele
 from engine.api.dependencies import get_access, get_services, read_upload
 from engine.api import artifacts_origin
 from engine.api.routes.files import artifact_run
+from engine.assistant.artifacts.export_mark import marked_export
 from engine.assistant.artifacts import examples, isolation, serving
 from engine.assistant.artifacts.collab import frame_ancestors
 from engine.assistant.artifacts.seen import SharedWithMe
@@ -292,8 +293,10 @@ async def artifact_source(artifact_id: str, path: str | None = None, version: in
 @router.get("/api/artifacts/{artifact_id}/export", **typed(ArtifactExport))
 async def export_artifact(artifact_id: str, format: str = "html", version: int | None = None,
                           access: Access = Depends(get_access), services: ConversationStorage = Depends(get_services)):
-    """The version exported by its kind (document: md / html / pdf; slides: pdf / pptx / md / json; ...)."""
-    return await _run(_service(services).export, artifact_id, _viewer(access), format, version)
+    """The version exported by its kind (document: md / html / pdf; slides: pdf / pptx / md / json; ...); a picture
+    or a video carries the "AI-generated" mark (export_mark.py)."""
+    found = await _run(_service(services).export, artifact_id, _viewer(access), format, version)
+    return await asyncio.to_thread(marked_export, found, services.settings, access.owner)
 
 
 @router.post("/api/artifacts/{artifact_id}/assets", **typed(ArtifactAsset))
