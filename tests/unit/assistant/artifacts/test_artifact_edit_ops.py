@@ -267,7 +267,7 @@ def test_dashboard_problems_and_view():
 def test_dispatch_paths_wanted_and_other_kinds():
     assert edits.source_paths("slides", ["index.html", "slides.md"]) == ["slides.md"]
     assert edits.source_paths("dashboard", ["index.html", "dashboard.json", "data.csv"]) == ["dashboard.json", "data.csv"]
-    assert edits.source_paths("react", ["App.jsx"]) == [] and edits.view("react", {"App.jsx": "x"}) == ""
+    assert edits.source_paths("react", ["App.jsx"]) == ["App.jsx"] and edits.view("react", {"App.jsx": "x"}) == ""
     assert edits.wanted({"ops": [{"op": "delete"}]}) and edits.wanted({"cells": {"A1": 1}}) and not edits.wanted({"content": "x"})
     with pytest.raises(Problem) as found:
         edits.apply("react", {}, [{"op": "delete"}])

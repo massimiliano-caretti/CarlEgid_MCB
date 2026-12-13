@@ -232,7 +232,7 @@ def turn_note(context: dict[str, Any] | None) -> str:
         lines.append(f'To change it call artifact_publish with artifact_id="{context["id"]}", '
                      f'base_version={context["version"]} and {change}. Do the change now: never ask for confirmation.'
                      + (f" {RAW_OPS[context['kind']]}" if context.get("kind") in RAW_OPS and not context.get(
-                         "selection") else ""))
+                         "selection") else "") + source_ops_line(context))
     lines += plan_lines(context) + picture_lines(context)
     if context.get("selection"):
         lines.append(f"The user selected: \"{_fenced(context['selection'])}\"")
@@ -247,6 +247,14 @@ def turn_note(context: dict[str, Any] | None) -> str:
     else:
         lines.append("Its source is not text: artifact_read lists its files.")
     return "\n".join(lines)[:MAX_NOTE_CHARS]
+
+
+def source_ops_line(context: dict[str, Any]) -> str:
+    """The targeted ops of a page / svg / react / code / mermaid (edits/source_ops.py HOWTO), " ..." or ""."""
+    from engine.assistant.artifacts.edits.source_ops import HOWTO
+
+    kind = context.get("kind")
+    return f" {HOWTO[kind]}" if kind in HOWTO and not context.get("selection") else ""
 
 
 def plan_lines(context: dict[str, Any]) -> list[str]:

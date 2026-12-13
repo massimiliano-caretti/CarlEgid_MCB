@@ -68,7 +68,7 @@ def test_a_wrong_op_publishes_nothing(svc):
     assert not run(svc, {"kind": "slides", "title": "x", "ops": [{"op": "delete", "at": 1}]}).ok      # create: refused
     react = make(svc, "react", "export default function App() { return <p>hi</p>; }")
     refused = run(svc, {"artifact_id": react, "ops": [{"op": "delete", "at": 1}]})
-    assert not refused.ok and "use edits" in refused.output
+    assert not refused.ok and "give at = the name of the function" in refused.output      # targeted ops: by name
 
 
 def test_cells_keep_the_book_and_its_formatting(svc):

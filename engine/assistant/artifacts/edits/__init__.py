@@ -16,7 +16,12 @@ ops address (view), and one line on how to call (HOWTO); artifact_publish applie
   document     doc_ops.py      replace / add / delete / rename / move by section (number or heading)
   whiteboard   board_ops.py    add (board lines), delete / replace / color / move a thing (#n or its text)
   dashboard    dash_ops.py     add / replace / delete a chart line, title, the data file's add_row / delete_row / cells
-Other kinds: only `edits` (old -> new) or the whole content.
+  page, svg    html_ops.py     replace / replace_inner / add / delete ONE element by selector (#id, tag.class...)
+  react, code  code_ops.py     replace / add / delete a named function, React component or class
+  mermaid      mermaid_ops.py  replace / add / delete a node's line or an edge (A --> B)
+The last three (source_ops.py: SOURCE_KINDS) keep their raw source in the note: `edits` (old -> new, placed by
+anchored.py, whitespace-tolerant but never ambiguous) stay their main way, the ops a targeted alternative.
+Other kinds: only `edits` or the whole content.
 """
 
 from __future__ import annotations
@@ -24,6 +29,7 @@ from __future__ import annotations
 from typing import Any
 
 from engine.assistant.artifacts.edits.common import Problem, op, ops_of
+from engine.assistant.artifacts.edits.source_ops import SOURCE_KINDS, source_path
 
 KINDS = ("slides", "spreadsheet", "document", "whiteboard", "dashboard")
 
@@ -72,6 +78,9 @@ def source_paths(kind: str, paths: list[str]) -> list[str]:
         return ["board.json"] if "board.json" in names else []
     if kind == "dashboard":
         return sorted(path for path in names if path == "dashboard.json" or path.lower().endswith(".csv"))
+    if kind in SOURCE_KINDS:
+        found = source_path(kind, paths)
+        return [found] if found else []
     return []
 
 
@@ -144,9 +153,17 @@ def apply(kind: str, files: dict[str, str], ops: list[dict], cells: dict | None 
     """The changed files [{path, content}] (Problem: why nothing can be applied)."""
     from engine.assistant.artifacts.edits import board_ops, dash_ops, doc_ops, sheet_ops, slides_ops
 
+    if kind in SOURCE_KINDS:
+        from engine.assistant.artifacts.edits import source_ops
+        if cells or not ops:
+            raise Problem(f"a {kind} takes ops [{{op, at, text}}] or edits [{{old, new}}], never cells")
+        path = source_path(kind, list(files))
+        if path is None or not isinstance(files.get(path), str):
+            raise Problem(f"this {kind} has no source file the ops can change: use edits or give content")
+        return [{"path": path, "content": source_ops.apply(kind, path, files[path], ops)}]
     if kind not in KINDS:
-        raise Problem(f"ops change slides, spreadsheet, document, whiteboard or dashboard; for a {kind} use edits "
-                      f"[{{old, new}}] or content")
+        raise Problem(f"ops change slides, spreadsheet, document, whiteboard, dashboard, page, svg, react, code or "
+                      f"mermaid; for a {kind} use edits [{{old, new}}] or content")
     if not ops and not cells:
         raise Problem("give ops (or cells)")
     if cells and kind not in ("spreadsheet", "dashboard"):
@@ -164,4 +181,4 @@ def apply(kind: str, files: dict[str, str], ops: list[dict], cells: dict | None 
     return [{"path": path, "content": content} for path, content in changed.items()]
 
 
-__all__ = ["HOWTO", "KINDS", "Problem", "apply", "cells_of", "ops_from", "source_paths", "view", "wanted"]
+__all__ = ["HOWTO", "KINDS", "SOURCE_KINDS", "Problem", "apply", "cells_of", "ops_from", "source_paths", "view", "wanted"]

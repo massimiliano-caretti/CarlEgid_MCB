@@ -11,7 +11,7 @@ from engine.tools.artifacts.common import GROUP, card, service_of, summary, targ
 from engine.assistant.artifacts import scope_guard
 from engine.assistant.artifacts.edits import Problem, ops_from, wanted
 from engine.tools.artifacts.publish_args import apply_edits, files_of, kind_of, sorted_changes, with_entry
-from engine.tools.artifacts.publish_ops import ops_files, slide_edits
+from engine.tools.artifacts.publish_ops import before_texts, changes_note, ops_files, slide_edits
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
 
 
@@ -48,6 +48,8 @@ class ArtifactPublishTool(Tool):
         try:
             if artifact_id:
                 current = await asyncio.to_thread(service.get, artifact_id, viewer)
+                read_version = int(current["current_version"])          # the version edits and ops are applied on
+                whole = arguments.get("content") is not None or bool(files)
                 files = with_entry(files, arguments.get("content"), current["kind"])
                 message = scope_guard.message_of(context, current["id"])     # the open artifact: its request
                 if wanted(arguments):                     # kind-aware ops (slides / cells / sections / board / charts)
@@ -62,7 +64,8 @@ class ArtifactPublishTool(Tool):
                         return ToolResult.failure(f"{problem}. Nothing was published.")
                 if arguments.get("edits") is not None:
                     def read(path):
-                        found = service.read(current["id"], viewer, path=path, limit=MAX_SOURCE_CHARS)
+                        found = service.read(current["id"], viewer, path=path, version=read_version,
+                                             limit=MAX_SOURCE_CHARS)
                         return found["path"], found.get("content") if isinstance(found.get("content"), str) else ""
 
                     edited, problem = await asyncio.to_thread(apply_edits, arguments.get("edits"), read, files)
@@ -75,11 +78,15 @@ class ArtifactPublishTool(Tool):
                     files = [item for item in files if item.get("path") not in touched] + edited
                 files = await asyncio.to_thread(scope_guard.guarded, service, viewer, current, files, message)
                 files = await asyncio.to_thread(chat_pictures.referenced, files, context)
+                before = await asyncio.to_thread(before_texts, service, viewer, current, files, read_version)
+                # edits / ops were applied on the version read: that is their base (a save meanwhile is merged)
+                base = arguments.get("base_version") if whole else read_version
                 record = await asyncio.to_thread(
                     service.publish, current["id"], viewer, files, "assistant", arguments.get("label") or "",
-                    arguments.get("base_version"), False, arguments.get("title"), arguments.get("description"),
+                    base, False, arguments.get("title"), arguments.get("description"),
                     arguments.get("capabilities"), folder(arguments))
                 verb = "Updated"
+                changed = changes_note(before, files, record.get("merged_with"))
             else:
                 if arguments.get("edits") is not None or wanted(arguments):
                     return ToolResult.failure("edits and ops change an existing artifact: give its artifact_id, or content "
@@ -91,15 +98,18 @@ class ArtifactPublishTool(Tool):
                     service.create, viewer, arguments.get("title") or "Artifact", files, kind, arguments.get("description") or "",
                     arguments.get("icon") or "", arguments.get("capabilities"), context.conversation_id, "assistant",
                     arguments.get("label") or "", folder(arguments) or "")
-                verb = "Created"
+                verb, changed = "Created", ""
         except (chat_pictures.Refused, OSError) as refused:
             return ToolResult.failure(f"{refused}. Nothing was published.")
         except ArtifactConflict as error:
             current = error.extra.get("current_version")
-            return ToolResult.failure(f"the artifact changed meanwhile: version {current} is the current one. Read it "
-                                      f"(artifact_read) and publish again with base_version {current}")
+            overlap = "; ".join(f"{item['path']} lines {'-'.join(map(str, item['lines'][0]))}" if item.get("lines")
+                                else item["path"] for item in error.extra.get("conflicts") or [])
+            same = f" and the user changed the same lines ({overlap})" if overlap else ""
+            return ToolResult.failure(f"the artifact changed meanwhile: version {current} is the current one{same}. "
+                                      f"Read it (artifact_read) and publish again with base_version {current}")
         except ArtifactError as error:
             return ToolResult.failure(str(error.message))
         text = (f"{verb} the artifact {summary(record)}\nThe user opens it in the Artefatti section; the page is "
-                f"private unless the user shares it.")
+                f"private unless the user shares it.{changed}")
         return ToolResult(text, cards=[card(record)])

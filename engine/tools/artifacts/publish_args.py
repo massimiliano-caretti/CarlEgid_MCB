@@ -7,15 +7,18 @@ The arguments of artifact_publish as a small local model writes them (docs/ARTIF
                                `content` as the kind's entry file (index.html, index.md, sheet.json...): every kind
                                reads its simple source there (a CSV for a sheet, 'chart:' lines + CSV for a dashboard)
   apply_edits(edits, read, given)
-                               partial changes [{path?, old, new}]: each `old` must be found exactly once in the file
-                               (the entry file when no path); (files, "") or ([], the reason with the nearest line)
+                               partial changes [{path?, old, new}] in order, each `old` placed in the file (the entry
+                               file when no path) by edits/anchored.py: exactly once, else whitespace-tolerant but
+                               only on a unique block (several: refused with their lines); (files, "") or ([], the
+                               reason with the nearest line)
 """
 
 from __future__ import annotations
 
-import difflib
 from typing import Any, Callable
 
+from engine.assistant.artifacts.edits import anchored
+from engine.assistant.artifacts.edits.common import Problem
 from engine.assistant.artifacts.store import ENTRY_HTML, KINDS
 
 # Words a model puts in `kind` instead of the kind's name (lower-cased; the rest goes through the guess of the words)
@@ -75,14 +78,6 @@ def with_entry(files: list, content: Any, kind: str) -> list:
     return [item for item in files if item.get("path") != entry] + [{"path": entry, "content": str(content)}]
 
 
-def _nearest(text: str, old: str) -> str:
-    """The line of `text` closest to the first line of `old` (cut to 120 characters), "" when none is close."""
-    probe = next((line.strip() for line in old.splitlines() if line.strip()), "")
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
-    found = difflib.get_close_matches(probe, lines, n=1, cutoff=0.4) if probe and lines else []
-    return found[0][:120] if found else ""
-
-
 def apply_edits(edits: Any, read: Callable[[str | None], tuple[str, str]], given: list[dict]) -> tuple[list, str]:
     """
     edits [{path?, old, new}] applied in order; read(path) -> (path, text) of the current version (the entry file for
@@ -103,18 +98,10 @@ def apply_edits(edits: Any, read: Callable[[str | None], tuple[str, str]], given
         if path is None or path not in texts:
             path, current = read(path)
             texts.setdefault(path, current)
-        text, old, new = texts[path], edit["old"], str(edit["new"])
-        count = text.count(old) if old else 0
-        if count == 0 and old.strip() and text.count(old.strip()) == 1:
-            old, count = old.strip(), 1                    # the model's own leading / trailing spaces
-        if count == 1:
-            texts[path] = text.replace(old, new, 1)
-            continue
-        if count > 1:
-            return [], f"edit {number}: the old text is found {count} times in {path}: add the words around it"
-        near = _nearest(text, old)
-        hint = f'; the nearest line is: "{near}"' if near else ""
-        return [], f"edit {number}: the old text is not in {path} (copy it exactly){hint}"
+        try:                          # exact, else whitespace-tolerant on a unique block (edits/anchored.py)
+            texts[path], _ = anchored.place(texts[path], edit["old"], str(edit["new"]), f"edit {number}", path)
+        except Problem as problem:
+            return [], str(problem)
     return [{"path": path, "content": text} for path, text in texts.items()], ""
 
 

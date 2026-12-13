@@ -5,6 +5,8 @@ small model writes beside them: slides, section, theme) applied on the artifact'
     files, problem = ops_files(service, viewer, record, arguments, given)
         files    the changed source files to publish (on top of `given`, the call's own files)
         problem  "" or the one short line the model reads ("op 2 (delete): there is no slide 7 (the deck has 4)")
+    before = before_texts(service, viewer, record, files, version)    # the files' text before the publish
+    note = changes_note(before, files, merged_with)                    # "What changed: index.html: lines 12-14..."
 """
 
 from __future__ import annotations
@@ -12,6 +14,7 @@ from __future__ import annotations
 from typing import Any
 
 from engine.assistant.artifacts import edits
+from engine.assistant.artifacts.edits.change_report import report
 from engine.assistant.artifacts.service import MAX_SOURCE_CHARS
 
 
@@ -33,10 +36,33 @@ def ops_files(service: Any, viewer: Any, record: dict, arguments: dict, given: l
     except edits.Problem as problem:
         return [], str(problem)
     if all(_same(kind, path, texts.get(path, ""), item["content"]) for item in changed for path in [item["path"]]):
+        if kind in edits.SOURCE_KINDS:
+            return [], "these ops change nothing: give the new text of what the message asks to change"
         return [], ("these ops change nothing (an empty column or row at the end is not a change): write the new "
                     "values too (cells for a sheet), or the ops that change what the message asks")
     touched = {item["path"] for item in changed}
     return [item for item in given if item.get("path") not in touched] + changed, ""
+
+
+def before_texts(service: Any, viewer: Any, record: dict, files: list[dict], version: int) -> dict[str, str]:
+    """{path: text} at `version` of the text files a publish changes (what change_report compares with)."""
+    listing = {entry["path"] for entry in service.files(record["id"], viewer, version)["files"]}
+    found = {}
+    for item in files:
+        path = item.get("path")
+        if path in listing and path not in found:
+            read = service.read(record["id"], viewer, path=path, version=version, limit=MAX_SOURCE_CHARS)
+            if isinstance(read.get("content"), str) and not read.get("truncated"):
+                found[path] = read["content"]
+    return found
+
+
+def changes_note(before: dict[str, str], files: list[dict], merged_with: int | None) -> str:
+    """The lines of the tool result that say what the publish changed (the model checks its own change)."""
+    lines = report(before, files)
+    if merged_with:
+        lines.append(f"Merged with version {merged_with}, saved meanwhile by the user: their changes are kept too.")
+    return ("\nWhat changed: " + "; ".join(lines)) if lines else ""
 
 
 def _same(kind: str, path: str, before: str, after: str) -> bool:
