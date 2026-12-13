@@ -7,6 +7,19 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0687 - 2026-12-13
+
+- Coding on models up to 14B, less waiting outside the model. Measured with a scripted 9B on a small project
+  (scripts/bench/coding_turn_overhead.py): no extra question to the model before the first step or after the last
+  one, which saves about 38 s on a plain fix and about 20 s on a fix written test first; the work after the final
+  answer of a test-first fix went from 6.8 s to 2.8 s. Every correctness check stays.
+- The rules checked at the end (the final gate) now replace the model's own review of the requirements for these
+  models; only the related changes that are really required start another round.
+- Mutation testing runs on these models only when the request asks about test quality (agent.mutation_small_models:
+  on brings back the old behaviour).
+- The tests' starting point is measured in the background while the model reads the code
+  (agent.verification_early_baseline), and the final checks run side by side (agent.verification_parallel_final).
+
 ## G:001.0686 - 2026-12-13
 
 - Coding, third round of the work to beat OpenHands (docs/PLAN_CODING_BEAT_OPENHANDS.md):
