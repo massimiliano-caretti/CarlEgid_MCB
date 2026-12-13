@@ -727,9 +727,10 @@ agent:
   knowledge_max_chars: 1800            # compact knowledge section in the stable prompt of coding turns
   knowledge_model_summary: true        # generation: one batched call to the resident model adds to the deterministic facts
   auto_carlegid_md: true               # a coding turn that changed a project with no CarlEgid.md (nor CLAUDE.md /
-                                       # AGENTS.md) writes it from the /init draft, and later adds the sections it lacks
-                                       # while its first lines keep CarlEgid's note (coding/knowledge/auto_init.py;
-                                       # the owner, 2026-11-21)
+                                       # AGENTS.md) proposes it from the /init draft (a card: written only when you
+                                       # confirm, never during the turn), and later the sections it lacks while its
+                                       # first lines keep CarlEgid's note (coding/knowledge/auto_init.py; the owner,
+                                       # 2026-11-21 and 2026-12-13)
   conventions_digest: true             # conventions detected on sample files (indentation, quotes, naming, tests...) as a
                                        # compact block of the project notes when no CarlEgid.md / knowledge file documents them
   folder_instructions: true            # CarlEgid.md / AGENTS.md / CLAUDE.md / .cursorrules of subfolders: turn note when

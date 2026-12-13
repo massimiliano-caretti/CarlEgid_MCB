@@ -120,7 +120,8 @@ async def finalize(runner: "ChatRunner", turn: TurnState) -> None:
                                             user_edit_learning.aux_ask(services, model.name), emit,
                                             spawn=runner._spawn_background)
     if turn.coding_task and not turn.plan_turn and tool_context.project_root is not None:
-        # agent.auto_carlegid_md: the project's CarlEgid.md written (and completed) by CarlEgid, as /init would draft it
+        # agent.auto_carlegid_md: the project's CarlEgid.md (or its missing sections) proposed on a card, as /init would
+        # draft it; written only when the user confirms, never during the turn
         from engine.coding.knowledge.auto_init import write_after_turn
         await write_after_turn(services, loop, tool_context, emit)
     if turn.domain_turn is not None and turn.domain_turn.notebook and not turn.plan_turn:

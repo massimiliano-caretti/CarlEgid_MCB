@@ -337,7 +337,7 @@ class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, Permis
     knowledge_location: str = "file"
     knowledge_max_chars: int = 1800     # compact section in the stable prompt of coding turns
     knowledge_model_summary: bool = True   # one batched call to the resident model adds to the deterministic facts
-    auto_carlegid_md: bool = True          # a coding turn's project without CarlEgid.md gets it written (auto_init.py)
+    auto_carlegid_md: bool = True          # a coding turn's project without CarlEgid.md gets it proposed (auto_init.py)
     # CarlEgid.md / AGENTS.md / CLAUDE.md / .cursorrules of SUBFOLDERS: turn note when the touched folder changes
     folder_instructions: bool = True
     # Lint of the project's instruction files (engine/coding/knowledge/instruction_lint.py): missing paths, scripts,

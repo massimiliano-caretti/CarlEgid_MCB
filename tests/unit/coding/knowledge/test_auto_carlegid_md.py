@@ -2,9 +2,10 @@
 CarlEgid.md written by CarlEgid itself (engine/coding/knowledge/auto_init.py, agent.auto_carlegid_md).
 
 Live 2026-11-21 (FACE_TAG): the project notes only suggested the model create CarlEgid.md; qwen3.5:9b built the venv,
-pyproject.toml and the package and never did. Now a coding turn that changes a project without one writes the /init
-draft at once (a card says so), completes a file CarlEgid wrote on later turns, and never touches the user's file nor a
-project that already has CLAUDE.md / AGENTS.md.
+pyproject.toml and the package and never did. Now a coding turn that changes a project without one PROPOSES the /init
+draft (a pending card with its diff, written only when the user confirms: G1.7, 2026-12-13, never during the turn),
+proposes the missing sections of a file CarlEgid wrote on later turns, and never touches the user's file nor a project
+that already has CLAUDE.md / AGENTS.md.
 """
 
 from __future__ import annotations
@@ -65,15 +66,40 @@ def test_a_file_carlegid_wrote_gets_the_sections_it_lacks_and_keeps_the_rest(tmp
     assert auto_init.auto_content(root, deterministic_sections(root)) is None          # complete: nothing to add
 
 
-def test_after_a_coding_turn_the_file_is_written_and_shown_as_saved(services, tmp_path):
+def test_after_a_coding_turn_the_file_is_proposed_never_written_until_confirmed(services, tmp_path):
+    from engine.coding.knowledge.proposals import apply_knowledge_proposal
+
     root = make_project(tmp_path / "demo").resolve()
     services.settings.agent.auto_carlegid_md = True
     loop, context = turn_parts(services, root, ["pkg/core.py"])
     proposal = asyncio.run(auto_init.write_after_turn(services, loop, context, None))
+    assert not (root / "CarlEgid.md").exists()                    # nothing written into the project during the turn
+    assert proposal["status"] == "pending" and proposal["target_label"] == "CarlEgid.md"
+    assert "+## Commands" in proposal["diff"] and proposal["auto"] and proposal["init"]
+    # The same draft is not proposed again on the next turn (no second card)
+    assert asyncio.run(auto_init.write_after_turn(services, loop, context, None)) is None
+    # Confirmed by the user: written, with CarlEgid's note (later turns may complete it)
+    done = apply_knowledge_proposal(services, proposal["id"], context.user_id)
     written = (root / "CarlEgid.md").read_text(encoding="utf-8")
-    assert auto_init.AUTO_NOTE in written and "## Commands" in written
-    assert proposal["status"] == "confirmed" and proposal["written"] == str(root / "CarlEgid.md")
-    assert proposal["target_label"] == "CarlEgid.md" and "+## Commands" in proposal["diff"]
+    assert done["status"] == "confirmed" and auto_init.AUTO_NOTE in written and "## Commands" in written
+    assert asyncio.run(auto_init.write_after_turn(services, loop, context, None)) is None    # complete: nothing new
+
+
+def test_a_newer_draft_replaces_the_pending_one(services, tmp_path):
+    from engine.memory.proposals import KIND_KNOWLEDGE, PENDING, proposal_store
+
+    root = make_project(tmp_path / "demo").resolve()
+    services.settings.agent.auto_carlegid_md = True
+    loop, context = turn_parts(services, root, ["pkg/core.py"])
+    first = asyncio.run(auto_init.write_after_turn(services, loop, context, None))
+    (root / "pkg" / "extra.py").write_text('"""Extra."""\n', encoding="utf-8")
+    (root / "README.md").write_text("# demo\n", encoding="utf-8")
+    second = asyncio.run(auto_init.write_after_turn(services, loop, context, None))
+    assert second is not None                                     # the draft changed: one pending card, the newest
+    pending = [p for p in proposal_store(services).list(context.user_id, PENDING, KIND_KNOWLEDGE)
+               if p.get("project_root") == str(root)]
+    assert [p["id"] for p in pending] == [second["id"]] != [first["id"]]
+    assert not (root / "CarlEgid.md").exists()
 
 
 def test_nothing_is_written_when_off_or_when_the_turn_changed_nothing_in_the_project(services, tmp_path):
@@ -89,7 +115,7 @@ def test_nothing_is_written_when_off_or_when_the_turn_changed_nothing_in_the_pro
     assert not (root / "CarlEgid.md").exists()
 
 
-def test_a_chat_turn_that_writes_code_leaves_a_carlegid_md(services, tmp_path):
+def test_a_chat_turn_that_writes_code_proposes_a_carlegid_md(services, tmp_path):
     from tests.unit.agents.loop.test_tools_turns import tool_call
     from tests.unit.security.permissions.test_nodelete_chat_runner import make_project as chat_project, two_turns
 
@@ -100,7 +126,9 @@ def test_a_chat_turn_that_writes_code_leaves_a_carlegid_md(services, tmp_path):
     turn_2 = [{"message": {"content": "Ok."}, "done": True}]
     first, *_ = two_turns(services, project, turn_1, turn_2, tools=("write_file", "read_file"))
     assert (project / "app.py").exists()
-    text = (project / "CarlEgid.md").read_text(encoding="utf-8")
-    assert auto_init.AUTO_NOTE in text
+    assert not (project / "CarlEgid.md").exists()                 # proposed, not written during the turn
     files = [e.get("file") or (e.get("data") or {}).get("file") or {} for e in first if e["type"] == "attachment"]
-    assert any(f.get("kind") == "proposal" and f.get("target_label") == "CarlEgid.md" for f in files), files
+    cards = [f for f in files if f.get("kind") == "proposal" and f.get("target_label") == "CarlEgid.md"]
+    assert cards, files
+    from engine.memory.proposals import proposal_store
+    assert proposal_store(services).get(cards[0]["proposal_id"])["status"] == "pending"
