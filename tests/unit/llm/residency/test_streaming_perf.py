@@ -375,7 +375,8 @@ def test_module_graph_follows_static_imports(tmp_path):
 def test_service_worker_keeps_app_code_fresh():
     source = (PROJECT_ROOT / "interface" / "service-worker.js").read_text()
     assert "networkFirst" in source and "cacheFirst" in source and 'searchParams.has("v")' in source
-    assert "carlegid-interface-v2" not in source          # the old cache is dropped on activation
+    # the old cache is dropped on activation: no "-v2" name, whole word (v20 and later are fine)
+    assert not re.search(r"carlegid-interface-v2\b", source)
 
 
 # --------------------------------------------------------------------------- #
