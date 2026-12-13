@@ -127,6 +127,8 @@ race with another save is merged again, at most three times.
     (public, sha256-pinned code, no key, `immutable`: one copy in the browser for every artifact; the opaque pages
     and the exports keep their own relative `_vendor/` copy), and the owner's key's expiry is rounded up to the hour
     (store.view_key: valid 12-13 h), so every open within the hour asks for the same addresses.
+  - The Run panel's runner (/a/_run/) and the local Pyodide (/a/_pyodide/<version>/) are public code served there
+    too, without a key, each under its own policy (§7 "Run").
   - Old links keep working: a browser navigation (Sec-Fetch-Mode: navigate) to `/a/...` at the engine's or the
     interface's address is sent on (307) to the artifacts origin, with the owner's key when he came by his session;
     the interface's own fetch of a file and clients without Sec-Fetch headers are served there as before, sandboxed.
@@ -682,16 +684,54 @@ shown to the model as CSV with its formulas and written back as content.
   element only, by its selector or by an exact-text edit, and to leave the rest as it is. The page gains nothing: the
   bridge only answers its own frame, with the nonce, and the interface checks and cuts what it sends.
 
+  Run (artifact_run.js, engine/assistant/artifacts/run/, routes/files/artifact_run.py). A code artifact in Python
+  (snippet.py) or JavaScript (snippet.js / .mjs) has a "Run" button in the header. The code runs in the browser,
+  offline, and an output drawer opens at the bottom of the viewer: what the code prints (errors in red, a Python
+  traceback without Pyodide's own lines), the value of the last line, every matplotlib figure as a picture (with
+  Download), the time it took. Stop ends the run at once; Ctrl+Enter in the drawer runs again, Escape closes it, its
+  top edge resizes it (drag or arrow keys; the height is remembered). "Insert into the chat" puts the output, fenced,
+  into the message box of the artifact's chat (or of the chat beside it): nothing is sent by itself. Copy and Clear
+  too. Nothing runs without the click.
+  - Python is Pyodide (CPython in WebAssembly), served from a LOCAL copy, never from a CDN: the owner fetches it once
+    with `python scripts/install/fetch_pyodide.py` (the pinned release 314.0.8 from GitHub, about 340 MB, refused
+    unless its SHA-256 is the one recorded in run/pyodide.py; the core files and numpy, pandas, matplotlib, micropip
+    with what they need, every package checked again against the release's own lock file, about 31 MB kept in
+    <data_dir>/pyodide/314.0.8/, left out of the backups; --all keeps every package of the release). The engine only
+    serves those files as static bytes (/a/_pyodide/314.0.8/<file>, immutable); nothing of them runs in Python.
+    Without the copy the drawer says so and shows the command; JavaScript runs without it. A package the code imports
+    is loaded from the same folder; micropip cannot reach PyPI (no network).
+  - Where it runs: the interface frames /a/_run/runner.html (on the artifacts origin when it is on) in an OPAQUE
+    sandbox (allow-scripts only, and the policy's own sandbox): it has no origin of its own, so it reaches neither the
+    interface, nor an artifact's page, nor the artifacts origin's storage. The runner makes a Web Worker from a blob
+    (it inherits the runner's policy), so the page itself never freezes. The policy allows the scripts of /a/_run/ and
+    of the Pyodide folder, WebAssembly and eval (Pyodide's loader needs both; only the worker evaluates the code), and
+    connections to the Pyodide folder ONLY: the code can fetch nothing else, open no socket, load no other script and
+    frame nothing (measured in Chrome: fetch, pyfetch and importScripts to any other address fail). Messages are
+    checked both ways: the interface takes them only from that frame's window with its nonce, a picture only as
+    base64 PNG; the runner caps the text (1 MB) and the pictures (24, 8 MB each).
+  - Limits (interface.artifact_run_seconds, default 60, 5-600; interface.artifact_run_memory_mb, default 1024,
+    128-4000): Python reads an "interrupt buffer" while it runs, and CarlEgid's answers KeyboardInterrupt once the run
+    is over its time or its WebAssembly memory over the limit ("Stopped: over 1024 MB of memory"); code that swallows
+    it, and any JavaScript, meet the runner's hard stop a moment later, which ends the worker (and the interface
+    removes the runner a few seconds after that if it does not answer). JavaScript's memory is bounded by the browser
+    only. The worker stays loaded between runs of the same language (Python is loaded once, about 1 s; each run gets a
+    fresh namespace) and is ended after a limit or a Stop.
+  - Kept to code artifacts the viewer may open; a page's own scripts are untouched (they still run in the page's own
+    frame, as before).
+
   Settings (config/settings.yaml, interface:): artifact_live_preview (true) shows the live preview;
   artifact_live_push (true) keeps open viewers up to date and changes the page in place. Both only change what is
-  shown, so they are on by default; false brings back the clock and the full reload.
+  shown, so they are on by default; false brings back the clock and the full reload. artifact_run (true) shows Run on a
+  code artifact (it only acts on the user's click, so it is on; false: no button, and /a/_run/ and /a/_pyodide/
+  answer 404), with artifact_run_seconds (60) and artifact_run_memory_mb (1024).
 
 ## 8. Off / on
 
 The section itself is ON (an owner request, additive: nothing changes in chats until an artifact is made). The `ask`
 capability and every connector of the `connectors` capability are OFF until the owner allows them per artifact. Every module small (<= 600 lines), English, tested.
 The merge of saves made at the same time (§1) is ON: it is a fix of a data loss. The one-click Fix (§7) is ON
-because it only runs when the user clicks it; interface.artifact_fix_attempts: 0 turns it off.
+because it only runs when the user clicks it; interface.artifact_fix_attempts: 0 turns it off. Run (§7) is ON for the
+same reason (interface.artifact_run: false turns it off); Python needs the one manual download of Pyodide.
 Comment answers (engine/assistant/artifacts/comment_answer.py) are ON (`interface.artifact_comment_answers`): they
 run only when an editor addresses a comment to CarlEgid by hand. Bounded: one model call per comment, no tools, only
 the artifact's own text can change (the edits are applied by CarlEgid's code, never run), at most 4 answers a minute

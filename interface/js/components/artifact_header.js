@@ -79,9 +79,11 @@ function tool(label, markup, onclick, { text = false, extra = "", pressed = null
 /**
  * The header element.
  * @param {{artifact: any, versions: any[], shown: number|null, mode: string, docked: boolean, fullscreen: boolean,
- *          hasComments: boolean, hasChat?: boolean, chatOpen?: boolean, canPick?: boolean, picking?: boolean}} state
+ *          hasComments: boolean, hasChat?: boolean, chatOpen?: boolean, canPick?: boolean, picking?: boolean,
+ *          canRun?: boolean}} state
  * @param {Record<string, Function>} actions view(version), mode(name), copy, download(anchor), share, menu(anchor),
- *          fullscreen, close, chat (the chat pane inside the artifact: shown / hidden), pick (select mode: on / off)
+ *          fullscreen, close, chat (the chat pane inside the artifact: shown / hidden), pick (select mode: on / off),
+ *          run (a code artifact: artifact_run.js)
  */
 export function renderHeader(state, actions) {
   const { artifact, versions } = state;
@@ -117,6 +119,7 @@ export function renderHeader(state, actions) {
         { extra: `.artifact-chat-toggle${state.chatOpen ? ".on" : ""}`, pressed: Boolean(state.chatOpen) }) : null,
       state.canPick && state.mode !== "code" ? tool(t("Select an element"), LUCIDE.squareDashedMousePointer,
         () => actions.pick(), { extra: `.artifact-pick-toggle${state.picking ? ".on" : ""}`, pressed: Boolean(state.picking) }) : null,
+      state.canRun ? tool(t("Run"), LUCIDE.play, () => actions.run(), { text: true, extra: ".artifact-run-toggle" }) : null,
       el("div.artifact-segmented", { role: "radiogroup", "aria-label": t("View") }, [
         segment("preview", t("Preview"), LUCIDE.eye), segment("code", t("Code"), LUCIDE.codeXml)]),
       tool(t("Copy"), LUCIDE.copy, () => actions.copy()),

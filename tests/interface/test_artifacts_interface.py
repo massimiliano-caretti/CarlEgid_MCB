@@ -338,12 +338,12 @@ def test_static_wiring_and_the_size_limits():
         assert len(text.splitlines()) <= 600 and "artifact" not in text.lower(), name
     own = sorted((JS / "components").glob("artifact*.js")) + [ROOT / "interface" / "css" / name
                                                              for name in ("artifacts.css", "artifacts_page.css")]
-    assert len(own) == 45                         # the home, collaboration (share people / embed, changes, collab menu),
+    assert len(own) == 46                         # the home, collaboration (share people / embed, changes, collab menu),
     #                                               the speech calls, Settings > Artifacts, the panel's keys, the writing state,
     #                                               the chat inside the artifact (pane, thread, suggestions), "always allow",
     #                                               the page's Save on a newer version (conflict), the one-click Fix,
     #                                               live artifacts (preview, push, notices, select an element, visual diff),
-    #                                               "Open as artifact" under a long answer, the keyboard care
+    #                                               "Open as artifact" under a long answer, the keyboard care, the Run panel
     for path in own:
         assert len(path.read_text(encoding="utf-8").splitlines()) <= 600, path.name
     viewer = (JS / "components" / "artifact_viewer.js").read_text(encoding="utf-8")

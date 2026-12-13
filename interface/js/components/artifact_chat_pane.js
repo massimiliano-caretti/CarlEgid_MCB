@@ -319,6 +319,15 @@ export function mountChatPane({ client, artifact, docked = false, onPublished, o
       submit();
       return true;
     },
+    /** Puts `text` into the pane's message box (a code run's output, artifact_run.js), never sent; false when closed. */
+    put: (text) => {
+      if (!open) return false;
+      textarea.value = textarea.value.trim() ? `${textarea.value.trimEnd()}\n\n${text}` : String(text);
+      grow();
+      renderButtons();
+      textarea.focus();
+      return true;
+    },
     destroy: () => { window.removeEventListener(SELECTION_EVENT, onSelection); running?.controller.abort(); },
   };
 }

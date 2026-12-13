@@ -41,6 +41,7 @@ import { mountAutoFix } from "./artifact_autofix.js";
 import { createLive } from "./artifact_push.js";
 import { visualTool } from "./artifact_visual_diff.js";
 import { refreshHeader, watchPanes } from "./artifact_access.js";
+import { mountRunner } from "./artifact_run.js";
 
 export { diffRows } from "./artifact_versions.js";
 
@@ -100,7 +101,8 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
   const stopBridge = () => window.dispatchEvent?.(new CustomEvent(VIEWER_EVENT, { detail: { artifact: {} } }));
   let chat = null;                                          // the chat inside the artifact (artifact_chat_pane.js)
   let live = null;                                          // live versions and select mode (artifact_push.js)
-  const host = openArtifactHost({ onClose: () => { stopBridge(); chat?.destroy(); live?.destroy(); if (shown?.host === host) shown = null; window.removeEventListener?.(SELECTION_EVENT, onSelection); window.removeEventListener?.(RELOAD_EVENT, onReload); } });
+  let runner = null;                                        // "Run" of a code artifact (artifact_run.js)
+  const host = openArtifactHost({ onClose: () => { stopBridge(); chat?.destroy(); live?.destroy(); runner?.destroy(); if (shown?.host === host) shown = null; window.removeEventListener?.(SELECTION_EVENT, onSelection); window.removeEventListener?.(RELOAD_EVENT, onReload); } });
   const onSelection = () => { if (host.isFullscreen() && !chat?.isOpen()) actions.fullscreen(); };
   const onReload = (event) => { if (String(event?.detail?.artifact?.id) === String(id)) showVersion(Number(event.detail.version) || null); };   // a version: a comment answer's "Show"
   const { body } = host;
@@ -318,6 +320,7 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
     fullscreen: () => { state.fullscreen = host.setFullscreen(!host.isFullscreen()); renderAll(); },
     chat: () => chat?.toggle(),
     pick: () => live.togglePick(),
+    run: () => runner?.run(),
     close: () => host.close(),
   };
   const menuActions = {
@@ -369,6 +372,7 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
     const noted = now !== before && before >= 1 && await noteChanges(now, before);
     if (!noted && (now !== before || (version && Number(version) === now))) showToast(t("Updated to v{version}", { version: now }));
   };
+  runner = mountRunner({ client, stage, state, source: () => source(), render: () => renderAll(), chat: () => chat });
   shown = { id: String(id), host, latest };
   window.addEventListener?.(SELECTION_EVENT, onSelection);
   window.addEventListener?.(RELOAD_EVENT, onReload);
