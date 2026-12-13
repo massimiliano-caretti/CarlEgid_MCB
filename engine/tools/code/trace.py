@@ -40,7 +40,7 @@ class TraceExecutionTool(Tool):
             "focus": {"type": "array", "items": {"type": "string"},
                       "description": "Functions or files to trace (omitted: this turn's changes, the failure)"},
             "max_events": {"type": "integer", "default": 400, "description": "Blocks recorded, clamped 10-5000"},
-            "path": {"type": "string", "default": ".", "description": "Project folder"},
+            "path": {"type": "string", "default": ".", "description": "Project folder (files to watch go in focus)"},
         },
         "required": ["target"],
     }

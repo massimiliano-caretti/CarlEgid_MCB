@@ -384,6 +384,22 @@ def test_tool_output_respects_the_character_cap(services, spy_sandbox):
     assert (context.workspace / path).is_file() or Path(path).is_file()
 
 
+def test_tool_path_given_as_a_file_traces_from_the_project_with_that_file_in_focus(services, spy_sandbox):
+    """Live 2026-12-12 (task 12): path="planner/recurrence.py" answered "folder not found" and lost the step."""
+    from engine.tools.code.trace import TraceExecutionTool
+
+    context = _tool_setup(services)
+    result = asyncio.run(TraceExecutionTool().run({"target": "tests/test_durations.py::test_windows",
+                                                   "path": "durations.py"}, context))
+    assert result.ok, result.output
+    assert "folder not found" not in result.output
+    assert "Focus:" in result.output and "durations.py" in result.output.split("Focus:", 1)[1].splitlines()[0]
+    assert "path is a file" in result.output
+    result = asyncio.run(TraceExecutionTool().run({"target": "tests/test_durations.py::test_windows",
+                                                   "path": "no_such_folder"}, context))
+    assert not result.ok and "folder not found" in result.output and "focus" in result.output
+
+
 def test_tool_unsupported_language_and_bad_target(services):
     from engine.tools.code.trace import TraceExecutionTool
 

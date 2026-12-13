@@ -228,8 +228,19 @@ async def run_trace(context: "ToolContext", target_text: str, focus_entries=None
     from engine.sandbox import core as sandbox
 
     root = resolve_code_path(str(path or "."), context).resolve()
+    path_note = ""
+    if root.is_file():
+        # Live 2026-12-12 (task 12): path="planner/recurrence.py", meaning "trace this file", answered "folder not
+        # found" and the step was lost. A file given as path is a focus entry; the trace runs from the project.
+        traced_file = root
+        project = resolve_code_path(".", context).resolve()
+        root = project if project.is_dir() and _path_inside(traced_file, project) else traced_file.parent
+        focus_entries = [*_entries(focus_entries), str(traced_file)]
+        path_note = (f"(path is a file: traced from the project folder with {traced_file.name} in the focus; path is "
+                     f"the project folder, focus the files or functions to watch.)")
     if not root.is_dir():
-        return TraceOutcome(False, f"folder not found: {root}")
+        return TraceOutcome(False, f"folder not found: {root} (path is the project folder; put files or functions "
+                                   f"to watch in focus)")
     target = parse_target(target_text, root)
     if target.language == UNSUPPORTED:
         return TraceOutcome(False, target.error, language=UNSUPPORTED)
@@ -293,8 +304,27 @@ async def run_trace(context: "ToolContext", target_text: str, focus_entries=None
     text = rendered.text.replace("\n", f"\n{focus_line}\n", 1) if "\n" in rendered.text else rendered.text
     if not plan.isolated and plan.profile != "off":
         text += "\n(Sandbox: resource limits only, file system isolation not available on this machine.)"
+    if path_note:
+        text += "\n" + path_note
     return TraceOutcome(True, text, rendered.failed, rendered.outcome, target.language, plan.describe(), data,
                         str(folder / "trace.txt"))
+
+
+def _path_inside(path: Path, root: Path) -> bool:
+    try:
+        path.relative_to(root)
+        return True
+    except ValueError:
+        return False
+
+
+def _entries(focus_entries) -> list:
+    """The focus argument as a list (it may come as a comma separated string)."""
+    if not focus_entries:
+        return []
+    if isinstance(focus_entries, str):
+        return [part for part in focus_entries.replace("\n", ",").split(",") if part.strip()]
+    return list(focus_entries)
 
 
 def _display(path: Path, context: "ToolContext") -> str:
