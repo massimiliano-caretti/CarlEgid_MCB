@@ -159,6 +159,7 @@ NETWORK_REACHABLE = {
         "PUT /api/artifacts/{artifact_id}",
         "DELETE /api/artifacts/{artifact_id}",
         "POST /api/artifacts/{artifact_id}/restore",
+        "POST /api/artifacts/{artifact_id}/fix",                               # editors only (get_as EDITOR), rate-limited per user
         "GET /api/artifacts/{artifact_id}/versions/{number}/diff",
         "POST /api/artifacts/{artifact_id}/pin",
         "POST /api/artifacts/{artifact_id}/unpin",

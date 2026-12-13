@@ -67,7 +67,7 @@ from engine.assistant.artifacts.service import MAX_SOURCE_CHARS, ArtifactService
     preview_network
 from engine.assistant.artifacts.store import KINDS, MAX_BINARY_FILE_BYTES, ArtifactConflict, ArtifactError
 from engine.core.i18n import msg
-from engine.core.service_views import ConversationStorage
+from engine.core.service_views import ChatModels, ConversationStorage
 from engine.security.auth.access_policy import Access
 
 router = APIRouter(tags=["artifacts"])
@@ -233,7 +233,7 @@ async def restore_artifact(artifact_id: str, body: RestoreBody, access: Access =
 
 @router.post("/api/artifacts/{artifact_id}/fix", **typed(ArtifactFix))
 async def fix_artifact(artifact_id: str, body: FixBody, access: Access = Depends(get_access),
-                       services: ConversationStorage = Depends(get_services)):
+                       services: ChatModels = Depends(get_services)):
     """The user's click on "Fix" (never called otherwise): one attempt of the targeted fix (autofix.py)."""
     from engine.assistant.artifacts.autofix import fix
     try:
