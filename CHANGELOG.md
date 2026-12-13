@@ -7,6 +7,37 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0681 - 2026-12-13
+
+- Coding, first round of the work to beat OpenHands on its own ground (docs/PLAN_CODING_BEAT_OPENHANDS.md). On models
+  up to 14B a coding turn now starts at once: no model call before the first step, a thinking budget per step, a
+  shorter tool list, and a context sized to stay whole on the graphics card instead of spilling onto the processor.
+- Coding: what the request says not to touch (the tests, named files and folders) is refused by the write tools; no
+  new test is written when the request forbids test edits or names an existing failing test.
+- Coding: the end of a turn is checked by fixed rules instead of a second model opinion: a command that failed
+  after the last edit, old names left after a rename, protected paths, files outside the request. A "done" now
+  stands only on something that was run or checked.
+- Coding: the request's requirements (rename, move, delete, the named failing test passing) become checks that run.
+- Editing: a block that differs only in blank lines or trailing spaces is still applied when it is unique, and the
+  result says so.
+- Deleting or moving a project file that git can restore no longer asks first: it is listed on the undo card.
+- CarlEgid.md is no longer written into the project during a turn: it is proposed on a card and written only if
+  you confirm.
+- Tests run faster in the agent's environment: a warm test runner answers a targeted run in about 0.13 s instead
+  of about 1 s, under the same sandbox (agent.warm_test_runner; whatever it is unsure of runs as before).
+- A lean coding mode (three tools: terminal, editor, finish) is ready for its comparison and stays off
+  (agent.coding_lean_mode) until that comparison is run.
+- Agents during coding: only an agent matched by its name, a file type or a trigger word is offered (an ESP32
+  sketch still brings the electronics agent); guesses by similarity are left out, so a plain coding task gets none.
+- The OpenHands comparison is now fair on both sides: the same starting context, both graded on the working copy
+  at the time limit, and the per-call times of both kept.
+- Trials: the trial copies no longer wait for other programs using the same Ollama, the graphics card is freed
+  before each GPU trial, and a resumed run applies its settings to existing copies.
+- Fixed: the INT4 decoding kernel compiles for the graphics card; trace_execution accepts a single file.
+- Action: optional, for speed: turn on Ollama's flash attention with a q8_0 context cache. For the snap package:
+  `sudo snap set ollama flash-attention=1 kv-cache-type=q8_0`, then add `Environment="OLLAMA_FLASH_ATTENTION=1"`
+  in a drop-in of snap.ollama.listener.service and restart it. Nothing breaks without it.
+
 ## G:001.0680 - 2026-12-12
 
 - Chemistry: RDKit is now part of the agent's environment (requirements/agent.txt, BSD-3-Clause), so the chemistry
