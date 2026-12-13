@@ -7,6 +7,14 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0691 - 2026-12-14
+
+- Fixed: when another program had only an idle connection open to the same Ollama (for example a second CarlEgid,
+  after an embedding), CarlEgid took it for a request in progress and waited up to five minutes before answering.
+  It now looks at the connection itself: it waits only while the other program really has a request in Ollama
+  (sent and not yet answered, or an answer still arriving), as before.
+- The CarlEgid vs OpenHands comparison waits for a quiet Ollama before it starts, and says which program is using it.
+
 ## G:001.0690 - 2026-12-13
 
 - Fixed: one of the interface tests failed on the new offline-cache name (v20), mistaking it for the old one (v2). The
