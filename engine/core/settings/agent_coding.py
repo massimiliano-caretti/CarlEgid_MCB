@@ -108,6 +108,10 @@ class CodingReviewSettings:
     # wider arm of the A/B is 20 / 240, the thorough run's size)
     mutation_standard_mutants: int = 6
     mutation_standard_max_s: float = 60.0
+    # ... for the models of size class small (engine/coding/verification/small_turn.py): off | auto (only when the
+    # request asks about the tests' quality: mutants, "do the tests catch") | on (as for the other models). Coding-turn
+    # overhead bench 2026-12-13: 4.5 s of a 9B turn's end on a 3-file project, up to 60 s and one more step on a real one
+    mutation_small_models: str = "auto"
     # Extras beyond the base tool set of the mode (tool_selector.extras_mode; the request's tool_extras overrides it):
     # full = keyword + semantic extras, as before | core = the base set alone, the rest through find_tools (I217 M0 e)
     tool_extras: str = "full"
@@ -229,10 +233,13 @@ class CodingReviewSettings:
     # Small models in the coding loop (docs/PLAN_CODING_BEAT_OPENHANDS.md, Group 1): off | auto (size class small,
     # model_profile.on_for_size) | on.
     # coding_direct_start: no model call before step 1: the requirements from the deterministic split, no no-tool
-    # analysis call (step 1 thinks and plans). Bench 2026-12-12: 25-30 s of a 240 s budget. off = both calls as before
+    # analysis call (step 1 thinks and plans), the deterministic localization (no model picks, no spec inference).
+    # Bench 2026-12-12: 25-30 s of a 240 s budget. off = those calls as before
     coding_direct_start: str = "auto"
     # coding_final_gate: the deterministic end gate (engine/coding/verification/final_gate.py) in place of the model
-    # checks (self-review, independent review, unrelated-hunks note; the claim rewrite stays): it sends the model back, at
+    # checks (self-review, independent review, unrelated-hunks note, the requirements and ripple judges, a fix round for
+    # ripple items that are not required: they stay on the card; engine/coding/verification/small_turn.py; the claim
+    # rewrite stays): it sends the model back, at
     # most coding_final_gate_rounds times, on a project command failing after the last edit, changed files outside
     # the request ("revert or justify"), old names left after a rename, paths the request protects; it never reverts
     coding_final_gate: str = "auto"
@@ -329,6 +336,13 @@ class CodingReviewSettings:
     # lock files, setup commands; engine/coding/verification/environment_record.py) with the turn's proof and the
     # project, so the same check can run again there. Metadata only; False = nothing recorded
     verification_environment_record: bool = True
+    # The baseline started in the background just before the first model call of a coding turn, while the model reads
+    # and plans (engine/coding/verification/early_baseline.py; only when it would test the whole suite; any call but a
+    # read waits for it): off | auto (size class small) | on. off = the baseline starts at the first edit as before
+    verification_early_baseline: str = "auto"
+    # The final verification's static, security and test-integrity checks beside the related tests (session_final.py;
+    # the findings in the same order; an original copy of the project waits for them). False = one after the other
+    verification_parallel_final: bool = True
     # PC-8.6: bug-fix turns run the Bug Reproducer role before the first edit (its test is confirmed by a run, never by
     # its words) and the delivery shows the same reproduction run on the old and on the new code, or the blocker
     # (engine/coding/verification/bug_reproduction.py). False = the ordinary reproduction-test-first note only

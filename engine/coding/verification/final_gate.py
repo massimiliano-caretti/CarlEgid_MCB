@@ -1,7 +1,8 @@
 """
 The deterministic final gate of a coding turn (agent.coding_final_gate; auto = models of size class small, <= 14B:
 plan 2026-12-13 G1.5; always in a lean-mode turn, agent.coding_lean_mode). It replaces the model chain at the end of a small model's turn (the self-review note, the
-independent reviewer): every check reads the record of the turn and the files, none calls a model.
+independent reviewer, the requirements and ripple judges, a fix round for ripple items that are not required:
+small_turn.py): every check reads the record of the turn and the files, none calls a model.
 
 When the model wants to finish, after the test verification (which already blocks a test that passed at the
 baseline and now fails), it blocks on:

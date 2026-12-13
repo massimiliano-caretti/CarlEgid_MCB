@@ -28,6 +28,14 @@ from engine.coding.verification.session_report import (
 )
 
 
+def _merge_first(report: VerificationReport, first: VerificationReport) -> None:
+    """`first`'s findings, runs, skipped reasons and proofs put before `report`'s (the order of a sequential run)."""
+    report.findings[:0] = first.findings
+    report.records[:0] = first.records
+    report.skipped[:0] = [reason for reason in first.skipped if reason not in report.skipped]
+    report.proofs[:0] = first.proofs
+
+
 class FinalMixin:
     """The final verification of the turn: final runs, red/green proof, coverage."""
 
@@ -48,31 +56,46 @@ class FinalMixin:
         report = VerificationReport("final")
         started = time.monotonic()
         self.final_generation = self.generation
-        await self._final_static(report)
-        await self._final_security(report)
-        await self._final_test_integrity(report)
-        framework = await self.framework()
-        if framework is None:
-            report.findings.append(F.not_run(self._no_framework, "tests"))
-            await self._final_app_check(report)
-            return self._finish(report, started)
+        # static, security and test-integrity checks read the files only: with agent.verification_parallel_final they
+        # run beside the framework detection and the related tests (never beside a copy of the project being made),
+        # their findings first in the report as before
+        checks = VerificationReport("final")
+        pending = asyncio.ensure_future(self._final_checks(checks)) if self.parallel_final else None
+        if pending is None:
+            await self._final_checks(report)
         copy_holder: dict[str, Any] = {}
         changes = self.turn_changes()
 
         async def copy_provider() -> tuple[Path | None, str]:
             if "path" not in copy_holder:
+                if pending is not None and not pending.done():
+                    await pending                    # the static tools may write in the project: never beside a copy
                 copy_holder["path"], copy_holder["reason"] = await self._original_copy(changes)
             return copy_holder["path"], copy_holder["reason"]
 
         try:
-            seen = await self._final_impact(report, framework, copy_provider)
+            try:
+                framework = await self.framework()
+                seen = await self._final_impact(report, framework, copy_provider) if framework is not None else set()
+            except BaseException:
+                if pending is not None:
+                    pending.cancel()
+                raise
+            if pending is not None:                  # before any copy of the project is made (red/green, full suite)
+                await pending
+                _merge_first(report, checks)
+            if framework is None:
+                report.findings.append(F.not_run(self._no_framework, "tests"))
+                await self._final_app_check(report)
+                return self._finish(report, started)
             if self.level in (STANDARD, THOROUGH):
                 await self._red_green(report, framework, changes, copy_provider)
             if self.level != LIGHT:
                 await self._final_full_suite(report, framework, seen, copy_provider)
             if self.level == THOROUGH:
                 await self._final_mutation(report, framework, changes)
-            elif self.level == STANDARD and self.mutation_on_new_tests and changes.tests:
+            elif (self.level == STANDARD and self.mutation_on_new_tests and changes.tests
+                  and (self.mutation_wanted is None or self.mutation_wanted(self.request_text))):
                 # the turn added or changed tests: a cheap sample tells the model what they do not catch
                 await self._final_mutation(report, framework, changes, self.mutation_standard_mutants,
                                            self.mutation_standard_max_s)
@@ -84,6 +107,12 @@ class FinalMixin:
             self.evidence.note_skipped(reason)
         await self._seed_next_baseline(framework)
         return self._finish(report, started)
+
+    async def _final_checks(self, report: VerificationReport) -> None:
+        """The checks of the final code that run no test: static, security, test integrity (in this order)."""
+        await self._final_static(report)
+        await self._final_security(report)
+        await self._final_test_integrity(report)
 
     async def _seed_next_baseline(self, framework: Framework) -> None:
         """

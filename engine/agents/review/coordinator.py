@@ -48,6 +48,7 @@ from engine.agents.review.findings import MAINTAINABILITY, Finding, attach_snipp
 from engine.agents.review.reviewer import (IndependentReviewer, ReviewInputs, SessionFactory, brief_context,
                                            default_session_factory, maintainability_enabled)
 from engine.agents.review.todos import TODO_STORE
+from engine.coding.verification.small_turn import model_judges, ripple_round
 from engine.core import service_views, stream_events
 from engine.core.i18n import msg
 from engine.core.ids import new_id
@@ -161,7 +162,7 @@ async def _ripple_report(loop, context, ripple_fn: RippleFn | None):
         from engine.coding.analysis.ripple import ripple_for_turn
         ripple_fn = ripple_for_turn
     try:
-        return await ripple_fn(context, ask=getattr(loop, "side_query", None))
+        return await ripple_fn(context, ask=getattr(loop, "side_query", None) if model_judges(loop) else None)
     except Exception as exc:                                  # a help: never break the turn
         logger.warning("Ripple check failed: %s", exc)
         return None
@@ -230,7 +231,8 @@ async def check_turn_requirements(loop, context, evidence: TurnEvidence | None, 
                       request_checks=await request_checks_of(loop))
     agent = getattr(getattr(getattr(context, "services", None), "settings", None), "agent", None)
     try:
-        return await check_requirements(requirements, facts, ask=getattr(loop, "side_query", None) if judge else None,
+        ask = getattr(loop, "side_query", None) if judge and model_judges(loop) else None   # small: the final gate
+        return await check_requirements(requirements, facts, ask=ask,
                                         needs_evidence=bool(getattr(agent, "requirements_met_needs_evidence", True)))
     except Exception as exc:                                  # never breaks the turn, never a clean pass either
         logger.warning("Requirements check failed: %s", exc)
@@ -351,6 +353,7 @@ async def review_coding_turn(loop, context, *, user_text: str, final_text: str, 
         if outcome.ripple is None and not outcome.ripple_sent:
             outcome.ripple = await _ripple_report(loop, context, ripple_fn)     # dependent artifacts, once per turn
         ripple = outcome.ripple if outcome.ripple is not None and outcome.ripple.items and not outcome.ripple_sent else None
+        ripple = ripple_round(loop, ripple)                   # small models: only required items start a round
         # Rounds are shared with the verification package's own gate inside the loop (session.fix_rounds)
         used = max(outcome.rounds, int(getattr(session, "fix_rounds", 0) or 0))
         if getattr(loop, "closed_by_system", False):

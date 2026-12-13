@@ -601,6 +601,11 @@ agent:
   verification_environment_record: true   # a green check records its environment (sandbox, image, interpreter,
                                        # packages, lock files, setup) with the proof: "Run again in the same
                                        # environment" reuses it, refused when that environment is gone
+  verification_early_baseline: auto    # off | auto (models up to 14B) | on: the baseline starts in the background just
+                                       # before the first model call (whole-suite baselines only; any call but a read
+                                       # waits for it); off = at the first edit as before
+  verification_parallel_final: true    # the final static, security and test-integrity checks beside the related tests
+                                       # (findings in the same order; an original copy waits for them); false = in turn
   bug_reproducer_first: false          # bug fixes: the Bug Reproducer role tries to reproduce the bug before the first
                                        # edit (its test counts only when CarlEgid's own run fails for the reported
                                        # reason), and the delivery shows that test on the old and on the new code, or
@@ -631,6 +636,8 @@ agent:
                                        # sample (6 mutants, 60 s at most); survivors told once, shown in the card
   mutation_standard_mutants: 6         # ... that sample's size: mutants at most (wider A/B arm: 20)
   mutation_standard_max_s: 60          # ... and seconds at most (wider A/B arm: 240)
+  mutation_small_models: auto          # ... for models up to 14B (size class small): off | auto (only when the request
+                                       # asks about the tests' quality: mutants, "do the tests catch") | on (as above)
   test_integrity_guard: true           # pre-existing tests removed, skipped, emptied or asserted less in the turn, backup /
                                        # duplicate test files: the end of the turn blocked once (informational when the
                                        # request asks to change the tests)
@@ -674,12 +681,14 @@ agent:
                                        # even with coding_lean_tools off (plan 2026-12-13 G1.11; false = as before)
   # Small models in the coding loop (docs/PLAN_CODING_BEAT_OPENHANDS.md, Group 1): off | auto (size class small) | on
   coding_direct_start: auto            # no model call before step 1: requirements listed by the deterministic split, no
-                                       # no-tool analysis call (step 1 thinks and plans); off = both calls as before
+                                       # no-tool analysis call (step 1 thinks and plans), the deterministic localization
+                                       # (no model picks, no spec inference); off = those calls as before
   coding_final_gate: auto              # deterministic end gate (engine/coding/verification/final_gate.py) instead of the
-                                       # model checks (self-review, independent review, unrelated-hunks note; the claim
-                                       # rewrite stays): blocks on a command failing after the last edit, files outside
-                                       # the request, old names left after a rename, protected paths changed; never
-                                       # reverts anything
+                                       # model checks (self-review, independent review, unrelated-hunks note, the
+                                       # requirements and ripple judges, a fix round for non-required ripple items: they
+                                       # stay on the card; the claim rewrite stays): blocks on a command failing after the
+                                       # last edit, files outside the request, old names left after a rename, protected
+                                       # paths changed; never reverts anything
   coding_final_gate_rounds: 2          # ... times it may send the model back in a turn; then the findings are reported
                                        # (the gate also runs the request's checks, request_checks.py: rename / move /
                                        # delete done, protected paths untouched, the named failing test passing)

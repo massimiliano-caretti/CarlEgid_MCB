@@ -106,6 +106,12 @@ class VerificationSession(RunsMixin, FinalMixin, ChecksMixin):
         self.mutation_standard_mutants = max(1, int(options.get("mutation_standard_mutants") or NEW_TESTS_MUTANTS))
         self.mutation_standard_max_s = max(MIN_RUN_S, float(options.get("mutation_standard_max_s")
                                                              or NEW_TESTS_MUTATION_S))
+        # agent.mutation_small_models (loop_hooks.create_session, small_turn.mutation_sample): request text -> whether
+        # that sample runs for the turn's model; None = always (as before)
+        self.mutation_wanted: Callable[[str], bool] | None = None
+        # agent.verification_parallel_final: the final static / security / integrity checks beside the related tests
+        self.parallel_final = True
+        self._early_baseline: asyncio.Task | None = None        # early_baseline.py: the baseline started at step 1
         self.negative_examples: list[str] = []                # inputs of the Intent Contract's negative examples
         self.mutation_report = None                           # MutationReport of the last final verification
         self._mutation_generation = -1
@@ -197,12 +203,47 @@ class VerificationSession(RunsMixin, FinalMixin, ChecksMixin):
         Called before edit tools run: snapshots the originals and runs the baseline once (standard, thorough; light
         too with light_baseline).
         """
+        await self.settle_early_baseline()
         for path in paths:
             self.snapshot(path)
-        levels = (STANDARD, THOROUGH, LIGHT) if self.light_baseline else (STANDARD, THOROUGH)
-        if self.level not in levels or self.baseline_state != "pending":
+        if not self.baseline_due():
             return None
         return await self.run_baseline([p for p in (self.relative(p) for p in paths) if p])
+
+    def baseline_due(self) -> bool:
+        """The baseline still has to run at this level (standard, thorough; light too with light_baseline)."""
+        levels = (STANDARD, THOROUGH, LIGHT) if self.light_baseline else (STANDARD, THOROUGH)
+        return self.enabled and self.level in levels and self.baseline_state == "pending"
+
+    def start_early_baseline(self) -> bool:
+        """The baseline started now in the background, on the unchanged project (early_baseline.py)."""
+        if self._early_baseline is not None or not self.baseline_due():
+            return False
+        self._early_baseline = asyncio.ensure_future(self.run_baseline([], early=True))
+        return True
+
+    @property
+    def early_baseline_running(self) -> bool:
+        return self._early_baseline is not None
+
+    async def settle_early_baseline(self) -> None:
+        """Waits for the early baseline (a failure leaves it pending: the first edit runs it as before)."""
+        task, self._early_baseline = self._early_baseline, None
+        if task is None:
+            return
+        try:
+            await task
+        except asyncio.CancelledError:
+            if not task.cancelled():
+                raise                                         # this turn was stopped, not only the baseline
+        except Exception as exc:
+            logger.warning("Early baseline failed: %s", exc)
+
+    def stop_early_baseline(self) -> None:
+        """Cancels a baseline still running (the turn ended without an edit); it stays pending."""
+        task, self._early_baseline = self._early_baseline, None
+        if task is not None and not task.done():
+            task.cancel()
 
     def note_edit(self, path: Path) -> None:
         relative = self.relative(path)
@@ -253,6 +294,7 @@ class VerificationSession(RunsMixin, FinalMixin, ChecksMixin):
         return report
 
     def cleanup(self) -> None:
+        self.stop_early_baseline()
         if self._own_work_dir:
             shutil.rmtree(self.work_dir, ignore_errors=True)
         else:

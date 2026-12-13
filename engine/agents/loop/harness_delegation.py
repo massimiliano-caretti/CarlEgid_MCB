@@ -456,6 +456,9 @@ async def run_call(loop: Any) -> bool:
 
     call, loop.harness_call = loop.harness_call, None
     note, loop.harness_note = getattr(loop, "harness_note", "") or RESULT_NOTE, ""
+    if getattr(loop, "verification", None) is not None:   # a baseline started at step 1 ends before any other work
+        from engine.coding.verification.early_baseline import settle
+        await settle(loop.verification, [call])
     agent = str(call["arguments"].get("agent") or "")
     if call["name"] == TOOL:
         await loop._ctx.emit(stream_events.status(msg(STATUS, agent=_label(agent))))

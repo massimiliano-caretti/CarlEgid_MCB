@@ -290,7 +290,15 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
     # A sub-agent asked the user a question last turn: this message is the answer, the same run continues
     # first (engine/agents/delegation/waiting.py; no waiting run = nothing changes)
     waiting_delegation.attach_answer(turn.loop, request, turn.tool_context, turn.user_text)
-    turn.final_text = await turn.loop.run()
+    # agent.verification_early_baseline: the baseline runs while the model reads and plans (never beside a command)
+    from engine.coding.verification import early_baseline
+    early_baseline.start(turn.loop, turn.coding_task and not (quick or turn.plan_turn or turn.read_only_request
+                                                              or turn.project_read_only or request.resume_state)
+                         and turn.loop.opening_call is None and turn.loop.harness_call is None)
+    try:
+        turn.final_text = await turn.loop.run()
+    finally:
+        early_baseline.stop(turn.loop)
     from engine.core.temporary_scope import keeps_nothing
     if keeps_nothing():                                  # a temporary chat: no artifact is made or changed after it
         return

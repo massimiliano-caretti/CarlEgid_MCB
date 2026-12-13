@@ -344,6 +344,9 @@ def create_session(loop) -> VerificationSession | None:
             local_tools=lambda: _project_trusted(root, services.settings))
         # a test failing on an import / syntax error is not re-run alone to check if it is flaky (session_runs.py)
         session.skip_deterministic_reruns = bool(getattr(settings, "flaky_rerun_skip_deterministic", True))
+        from engine.coding.verification.small_turn import mutation_sample   # agent.mutation_small_models
+        session.mutation_wanted = lambda text: mutation_sample(settings, config.model, text)
+        session.parallel_final = bool(getattr(settings, "verification_parallel_final", True))
         if getattr(session, "static", None) is not None:
             session.static.type_checks = str(getattr(settings, "type_checks", "standard") or "standard")   # mypy / pyright level
     except Exception as exc:                                  # verification is a help: never break the turn
@@ -376,6 +379,8 @@ async def before_tool_calls(loop, calls: list[dict]) -> None:
     if session is None:
         return
     try:
+        from engine.coding.verification.early_baseline import settle
+        await settle(session, calls)                              # the baseline started at step 1 ends first
         edits = [call for call in calls if may_change_files(call["name"])]
         if edits:
             await session.before_edit([p for p in (_call_path(loop, call) for call in edits) if p is not None])

@@ -117,7 +117,8 @@ async def prepare_turn(loop, request_text: str, *, model_picks: bool | None = No
     the reproduction-test-first note (engine/coding/analysis/reproduction.py). Never raises.
     model_picks: None = agent.localization_model_picks, False = deterministic only (lean harness); spec: the spec
     inference side question after it; extra_texts: more texts with stack frames (the failing-test pre-fetch output).
-    A refactor-only turn (agent.localization_refactor) is deterministic only: no model picks, no spec inference.
+    A refactor-only turn (agent.localization_refactor) is deterministic only: no model picks, no spec inference; so is
+    a turn with agent.coding_direct_start on for its model (no model call before step 1).
     """
     if getattr(loop, "localization", None) is not None:
         return loop.localization
@@ -125,6 +126,9 @@ async def prepare_turn(loop, request_text: str, *, model_picks: bool | None = No
         if not wanted(loop, request_text):
             return None
         if not bug_or_feature(request_text):           # wanted as a refactor turn (CA-10): ask=None, no side question
+            model_picks, spec = False, False
+        from engine.coding.verification.small_turn import direct_start
+        if model_picks is None and direct_start(loop):   # agent.coding_direct_start: no model call before step 1
             model_picks, spec = False, False
         from engine.coding.analysis import reproduction
         if not _setting(loop._services, "localization", True):

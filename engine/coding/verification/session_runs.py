@@ -101,7 +101,11 @@ class RunsMixin:
     # Baseline
     # ------------------------------------------------------------------ #
 
-    async def run_baseline(self, about_to_change: list[str]) -> VerificationReport:
+    async def run_baseline(self, about_to_change: list[str], early: bool = False) -> VerificationReport | None:
+        """
+        The tests before the first change (the cached ones when the project is unchanged). early: started before the
+        model asked for an edit (early_baseline.py): only the whole suite, else None and the baseline stays pending.
+        """
         report = VerificationReport("baseline")
         started = time.monotonic()
         framework = await self.framework()
@@ -130,6 +134,8 @@ class RunsMixin:
         use_full = (not framework.selectable or (estimate is not None and estimate <= allowance)
                     or (estimate is None and test_files <= SMALL_SUITE_FILES and self.level != LIGHT))
         selection = Selection(full=True)
+        if not use_full and early:
+            return None                              # the files about to change decide: at the first edit, as before
         if not use_full:
             selection = await asyncio.to_thread(select_tests, self.root, about_to_change, framework.name, framework.go_module,
                                                 framework)
