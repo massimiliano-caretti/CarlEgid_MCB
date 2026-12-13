@@ -212,7 +212,9 @@ BRIDGE_SOURCE = """(function () {
     },
     publish: function (change) {
       change = change || {};
-      return call("publish", { files: change.files || {}, label: change.label || "" }, ASK_TIMEOUT);
+      var sent = { files: change.files || {}, label: change.label || "" };
+      if (typeof change.base_version === "number") sent.base_version = change.base_version;   // else the viewer's
+      return call("publish", sent, ASK_TIMEOUT);
     },
     ask: function (question) { return call("ask", { question: question }, ASK_TIMEOUT); },
     selection: selection,

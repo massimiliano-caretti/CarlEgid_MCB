@@ -10,7 +10,8 @@
 //   CarlEgidOffice.asker()                -> {show(text, rect, anchor), hide()}: the floating "Ask CarlEgid" button
 //   CarlEgidOffice.download(name, text, type)
 // A newer version: the interface posts {carlegid: 1, event: "version", version} to the page; a clean page reloads,
-// a page with unsaved changes asks "Reload" / "Keep my changes" (keeping them, the next save becomes the newest).
+// a page with unsaved changes asks "Reload" / "Keep my changes" (keeping them, the next save is merged with the newer
+// version by the engine, or the interface asks Keep mine / Take theirs when both changed the same lines).
 (function (root) {
   "use strict";
   var MAX_SELECTION = 2000;

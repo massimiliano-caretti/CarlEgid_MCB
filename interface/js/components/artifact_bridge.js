@@ -32,6 +32,7 @@
 import { RUNTIME } from "../config.js";
 import { t } from "../i18n/index.js";
 import { askConsent, ensureConsent } from "./artifact_consent.js";
+import { baseFor, publishFromPage } from "./artifact_conflict.js";
 
 export const PROTOCOL = 1;
 export const NONCE_PARAMETER = "carlegid-bridge";
@@ -197,6 +198,8 @@ export class ArtifactBridge {
     this.grantsPromise = null;
     this.save = save || saveBlob;
     this.onNotice = onNotice || null;
+    /** @type {number|null} the version the page was loaded with (artifact_conflict.js) */
+    this.baseVersion = null;
     this.notices = 0;
     this.nonce = "";
     this.loads = 0;
@@ -362,9 +365,7 @@ export class ArtifactBridge {
       case "db.batch":
         return (await this.call(`/api/artifacts/${a}/runtime/db/batch`, { method: "POST", body: { operations: params.operations || [] } })).results;
       case "ask": return this.ask(info, text(params.question));
-      case "publish":
-        return this.call(`/api/artifacts/${a}/runtime/publish`, { method: "POST", body: {
-          files: params.files || {}, label: text(params.label) } });
+      case "publish": return publishFromPage(this, params);     // base_version, merge, conflict (artifact_conflict.js)
       case "connectors.call": return this.connector(info, text(params.connector), text(params.operation), params.args);
       case "files.add": return this.addFile(params.file);
       case "speech.voices": case "speech.speak": case "speech.job": case "speech.preview": case "speech.record":
@@ -551,6 +552,7 @@ export function installArtifactRuntime(target = window) {
                                      else if (method === "selection") target.dispatchEvent(new CustomEvent(SELECTION_EVENT, { detail: { artifact, ...params } }));
                                      else if (method === "reload") target.dispatchEvent(new CustomEvent(RELOAD_EVENT, { detail: { artifact } }));
                                    } });
+    current.baseVersion = baseFor(artifact);          // the version the page's own Save is based on
     current.start();
     if (frame.src) frame.src = current.frameSource(frame.src);
     const renderer = async (/** @type {HTMLElement} */ slot) => {

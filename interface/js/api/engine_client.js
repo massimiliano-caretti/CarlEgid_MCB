@@ -15,7 +15,7 @@ const TOKEN_KEY = "carlegid.sessionToken";
 async function errorDetail(response) {
   try {
     const body = await response.json();
-    if (body.detail) return tEngine(String(body.detail), body.detail_key, body.detail_params);
+    if (body.detail) return typeof body.detail === "object" ? String(body.detail.message || response.statusText) : tEngine(String(body.detail), body.detail_key, body.detail_params);
   } catch (_) { /* not JSON */ }
   return response.statusText;
 }

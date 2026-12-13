@@ -76,6 +76,7 @@
     "js/components/artifact_share_people.js",
     "js/components/artifact_share_embed.js",
     "js/components/artifact_consent.js",
+    "js/components/artifact_conflict.js",
     "js/utils/lucide_icons.js",
     "js/components/composer_menu_core.js",
     "js/components/composer_tools.js",
