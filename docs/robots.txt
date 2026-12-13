@@ -1,0 +1,14 @@
+# CarlEgid — https://github.com/massimiliano-caretti/CarlEgid_MCB
+#
+# NOTE: on a github.io *project* site this file is served at
+#   https://massimiliano-caretti.github.io/CarlEgid_MCB/robots.txt
+# but crawlers only read robots.txt at the DOMAIN root
+# (https://massimiliano-caretti.github.io/robots.txt), which this repository does not control.
+# So these rules take effect only if a custom domain is attached to this site later.
+# What actually governs indexing here is the per-page <meta name="robots"> tag in index.html,
+# and the .nojekyll file, which stops the Markdown files being published as HTML pages.
+
+User-agent: *
+Allow: /
+
+Sitemap: https://massimiliano-caretti.github.io/CarlEgid_MCB/sitemap.xml

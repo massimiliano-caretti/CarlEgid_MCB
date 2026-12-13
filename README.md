@@ -5,6 +5,8 @@
   <img alt="CarlEgid: one local engine, reachable as a Python library, an MCP server, an HTTP API and an optional web interface" src="docs/assets/readme/hero-light.svg">
 </picture>
 
+<h1>CarlEgid</h1>
+
 <p>
 <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2b2f45">
 <img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-1d4ed8">
@@ -644,7 +646,7 @@ Claude, Anthropic, OpenAI, Codex, GitHub, Visual Studio Code, JetBrains, Docker,
 their owners, used only to say what CarlEgid works with. CarlEgid is not affiliated with, sponsored or endorsed by any
 of them.
 
-**Availability.** This repository is private. Its existence does not grant access, support or any service
-commitment; features may change or be removed between versions.
+**Availability.** This repository's existence does not grant access, support or any service commitment;
+features may change or be removed between versions.
 
 <div align="center"><sub>CarlEgid · MIT License · <a href="CHANGELOG.md">Changelog</a> · <a href="docs/manual/README.md">Manual</a> · <a href="docs/THIRD_PARTY_NOTICES.md">Third-party notices</a> · <a href="DISCLAIMER.md">Legal notices</a> · <a href="ACCEPTABLE_USE.md">Acceptable use</a> · <a href="SECURITY.md">Security</a></sub></div>

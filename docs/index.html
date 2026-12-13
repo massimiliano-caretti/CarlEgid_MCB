@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CarlEgid — local AI engine: coding agent, RAG, fine-tuning, MCP server</title>
+
+<meta name="description" content="CarlEgid is a local AI application that runs on your own computer: a Python engine with a coding agent, RAG over your documents, LoRA/QLoRA fine-tuning, a model arena, and image, video, music and speech generation. Reachable as a Python library, an MCP server, an HTTP API and an optional web interface. Models run in Ollama, llama.cpp, vLLM or ComfyUI. MIT licensed.">
+<meta name="author" content="Massimiliano Caretti">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://massimiliano-caretti.github.io/CarlEgid_MCB/">
+<meta name="theme-color" content="#0b0d14" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CarlEgid">
+<meta property="og:locale" content="en_GB">
+<meta property="og:title" content="CarlEgid — local AI engine: coding agent, RAG, fine-tuning, MCP server">
+<meta property="og:description" content="A local AI application for your own computer: coding agent, RAG, LoRA/QLoRA fine-tuning, model arena, and image, video, music and speech generation. Library, MCP server, HTTP API and web interface. MIT licensed.">
+<meta property="og:url" content="https://massimiliano-caretti.github.io/CarlEgid_MCB/">
+<meta property="og:image" content="https://massimiliano-caretti.github.io/CarlEgid_MCB/assets/readme/screens/chat-light.png">
+<meta property="og:image:width" content="1440">
+<meta property="og:image:height" content="900">
+<meta property="og:image:alt" content="The CarlEgid web interface: a chat with a local language model, with the tool calls it made shown beside the answer.">
+
+<!-- Twitter / X card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="CarlEgid — local AI engine: coding agent, RAG, fine-tuning, MCP server">
+<meta name="twitter:description" content="A local AI application for your own computer: coding agent, RAG, fine-tuning, model arena, multi-model media. MIT licensed.">
+<meta name="twitter:image" content="https://massimiliano-caretti.github.io/CarlEgid_MCB/assets/readme/screens/chat-light.png">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "CarlEgid",
+  "alternateName": "CarlEgid_MCB",
+  "applicationCategory": "DeveloperApplication",
+  "applicationSubCategory": "Local AI engine",
+  "operatingSystem": "Linux (tested with NVIDIA); Python 3.12",
+  "softwareVersion": "G:001.0683",
+  "url": "https://massimiliano-caretti.github.io/CarlEgid_MCB/",
+  "codeRepository": "https://github.com/massimiliano-caretti/CarlEgid_MCB",
+  "downloadUrl": "https://github.com/massimiliano-caretti/CarlEgid_MCB",
+  "programmingLanguage": "Python",
+  "license": "https://opensource.org/licenses/MIT",
+  "image": "https://massimiliano-caretti.github.io/CarlEgid_MCB/assets/readme/screens/chat-light.png",
+  "description": "CarlEgid is a local AI application that runs on your own computer. Its core is a Python engine (FastAPI) that runs an agent with tools: it chats, writes and tests code, searches your documents with RAG, generates images, video, music and speech, fine-tunes local models with LoRA and QLoRA, and compares them in a model arena. Language models run in Ollama or llama.cpp, and optionally in vLLM; media models run in ComfyUI. The engine is used from a terminal, from Python, from any MCP or OpenAI/Anthropic-compatible client, or from an optional web interface.",
+  "featureList": [
+    "Coding agent that writes, runs and tests code",
+    "RAG over local documents and collections",
+    "LoRA and QLoRA fine-tuning of local models",
+    "Model arena for side-by-side comparison",
+    "Image, video, music and speech generation through ComfyUI",
+    "MCP server for any Model Context Protocol client",
+    "OpenAI and Anthropic-compatible HTTP API",
+    "Python library and command line",
+    "Runs entirely on local hardware"
+  ],
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "EUR",
+    "availability": "https://schema.org/InStock"
+  },
+  "isAccessibleForFree": true,
+  "author": {
+    "@type": "Person",
+    "name": "Massimiliano Caretti",
+    "url": "https://github.com/massimiliano-caretti"
+  },
+  "maintainer": {
+    "@type": "Person",
+    "name": "Massimiliano Caretti",
+    "url": "https://github.com/massimiliano-caretti"
+  }
+}
+</script>
+
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f6f7fb;
+    --card: #ffffff;
+    --fg: #15181f;
+    --fg-soft: #4a5160;
+    --fg-faint: #6b7280;
+    --line: #e3e6ef;
+    --accent: #1d4ed8;
+    --accent-soft: #eef2ff;
+    --warn-bg: #fff8e6;
+    --warn-line: #f0d48a;
+    --warn-fg: #6b4e00;
+    --code-bg: #f3f4f9;
+    --radius: 14px;
+    --max: 980px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b0d14;
+      --bg-soft: #11141d;
+      --card: #141824;
+      --fg: #e9ecf4;
+      --fg-soft: #b2bacb;
+      --fg-faint: #8b93a6;
+      --line: #242a39;
+      --accent: #7aa2ff;
+      --accent-soft: #16203a;
+      --warn-bg: #1e1a0d;
+      --warn-line: #4a3c12;
+      --warn-fg: #e8d9a6;
+      --code-bg: #0f131d;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, "Helvetica Neue", Arial, sans-serif;
+    text-rendering: optimizeLegibility;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover, a:focus-visible { text-decoration: underline; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 22px; }
+
+  /* ---- hero ---- */
+  header.hero {
+    padding: 72px 0 44px;
+    background:
+      radial-gradient(900px 320px at 12% -10%, var(--accent-soft), transparent 70%),
+      radial-gradient(700px 300px at 92% 0%, var(--bg-soft), transparent 72%);
+    border-bottom: 1px solid var(--line);
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: clamp(2.5rem, 7vw, 4rem);
+    line-height: 1.04;
+    letter-spacing: -0.028em;
+    font-weight: 700;
+  }
+  .tagline {
+    margin: 0 0 20px;
+    font-size: clamp(1.08rem, 2.6vw, 1.32rem);
+    color: var(--fg-soft);
+    max-width: 62ch;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 26px; padding: 0; list-style: none; }
+  .chips li {
+    font-size: 0.8rem;
+    padding: 4px 11px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--fg-faint);
+    background: var(--card);
+    white-space: nowrap;
+  }
+  .cta { display: flex; flex-wrap: wrap; gap: 11px; }
+  .btn {
+    display: inline-block;
+    padding: 11px 20px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 0.95rem;
+    border: 1px solid var(--line);
+    color: var(--fg);
+    background: var(--card);
+    transition: transform .12s ease, border-color .12s ease;
+  }
+  .btn:hover { transform: translateY(-1px); text-decoration: none; border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { .btn.primary { color: #0b0d14; } }
+
+  /* ---- sections ---- */
+  section { padding: 54px 0; border-bottom: 1px solid var(--line); }
+  section:last-of-type { border-bottom: 0; }
+  h2 {
+    margin: 0 0 8px;
+    font-size: clamp(1.4rem, 3.4vw, 1.85rem);
+    letter-spacing: -0.016em;
+    font-weight: 650;
+  }
+  .lede { margin: 0 0 26px; color: var(--fg-soft); max-width: 72ch; }
+  p { max-width: 74ch; }
+
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(255px, 1fr)); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 19px 20px;
+  }
+  .card h3 { margin: 0 0 6px; font-size: 1.02rem; font-weight: 650; letter-spacing: -0.008em; }
+  .card p { margin: 0; font-size: 0.925rem; color: var(--fg-soft); max-width: none; }
+
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    margin: 0 0 14px;
+  }
+  code { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+  p code, li code { background: var(--code-bg); padding: 1.5px 5px; border-radius: 5px; font-size: 0.89em; }
+
+  figure { margin: 26px 0 0; }
+  figure img {
+    width: 100%; height: auto; display: block;
+    border: 1px solid var(--line); border-radius: var(--radius);
+  }
+  figcaption { margin-top: 9px; font-size: 0.85rem; color: var(--fg-faint); }
+
+  ul.plain { padding-left: 1.15rem; color: var(--fg-soft); max-width: 74ch; }
+  ul.plain li { margin-bottom: 7px; }
+
+  .notice {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-line);
+    color: var(--warn-fg);
+    border-radius: var(--radius);
+    padding: 19px 21px;
+    max-width: none;
+  }
+  .notice h2 { color: var(--warn-fg); font-size: 1.1rem; margin-bottom: 9px; }
+  .notice p { margin: 0 0 9px; font-size: 0.925rem; max-width: 76ch; }
+  .notice p:last-child { margin-bottom: 0; }
+  .notice a { color: inherit; text-decoration: underline; }
+
+  footer {
+    padding: 34px 0 54px;
+    color: var(--fg-faint);
+    font-size: 0.875rem;
+    border-top: 1px solid var(--line);
+  }
+  footer nav { display: flex; flex-wrap: wrap; gap: 7px 16px; margin-bottom: 14px; }
+  .skip {
+    position: absolute; left: -9999px;
+  }
+  .skip:focus {
+    left: 12px; top: 12px; z-index: 10; padding: 10px 14px;
+    background: var(--card); border: 1px solid var(--accent); border-radius: 8px;
+  }
+</style>
+</head>
+<body>
+
+<a class="skip" href="#what-it-does">Skip to content</a>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>CarlEgid</h1>
+    <p class="tagline">
+      A local AI application that runs on your own computer: a coding agent, RAG over your own documents,
+      fine-tuning of local models, a model arena, and image, video, music and speech generation.
+    </p>
+    <ul class="chips">
+      <li>Runs locally</li>
+      <li>MIT licensed</li>
+      <li>Python 3.12</li>
+      <li>MCP server</li>
+      <li>Ollama &amp; llama.cpp</li>
+      <li>ComfyUI</li>
+      <li>No account, no cloud</li>
+    </ul>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/massimiliano-caretti/CarlEgid_MCB">View on GitHub</a>
+      <a class="btn" href="https://github.com/massimiliano-caretti/CarlEgid_MCB/blob/main/docs/INSTALL.md">Install</a>
+      <a class="btn" href="https://github.com/massimiliano-caretti/CarlEgid_MCB/blob/main/docs/manual/README.md">Manual</a>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<section id="what-it-is">
+  <div class="wrap">
+    <h2>What it is</h2>
+    <p>
+      CarlEgid is a standalone AI application for a single computer. Its core is a Python engine built on
+      <strong>FastAPI</strong> that runs an agent with tools: it chats, writes and tests code, searches local
+      documents, generates media, fine-tunes language models and compares them. Language models run in
+      <strong>Ollama</strong> or <strong>llama.cpp</strong>, and optionally in <strong>vLLM</strong>, with the
+      engine chosen per model; media models run in <strong>ComfyUI</strong>.
+    </p>
+    <p>
+      Nothing is sent anywhere by default: the models, the documents and the generated files stay on the machine
+      that runs them. There is no account to create and no service to subscribe to.
+    </p>
+  </div>
+</section>
+
+<section id="what-it-does">
+  <div class="wrap">
+    <h2>What it does</h2>
+    <p class="lede">Six things the engine is built around.</p>
+    <div class="grid">
+      <article class="card">
+        <h3>Coding agent</h3>
+        <p>Reads a repository, writes and edits code, runs it, runs the tests, and reports what actually happened
+           rather than what it intended.</p>
+      </article>
+      <article class="card">
+        <h3>RAG over your documents</h3>
+        <p>Indexes local files into collections and answers from them, with the passage it used shown beside the
+           answer.</p>
+      </article>
+      <article class="card">
+        <h3>Fine-tuning</h3>
+        <p>LoRA and QLoRA training of local models from your own datasets, with a promotion gate that compares the
+           adapter against the base model before it is kept.</p>
+      </article>
+      <article class="card">
+        <h3>Model arena</h3>
+        <p>Runs the same prompts through several local models and shows the answers side by side, with the
+           measurements recorded.</p>
+      </article>
+      <article class="card">
+        <h3>Multi-model media</h3>
+        <p>Images, video, music and speech through ComfyUI, with generated files marked as AI output.</p>
+      </article>
+      <article class="card">
+        <h3>MCP server</h3>
+        <p>Exposes its tools over the Model Context Protocol, so any MCP client can drive the same engine.</p>
+      </article>
+    </div>
+    <figure>
+      <img src="assets/readme/screens/chat-light.png"
+           alt="The CarlEgid web interface: a chat with a local language model, with the tool calls it made listed beside the answer."
+           width="1440" height="900" loading="lazy" decoding="async">
+      <figcaption>The optional web interface. The engine works just as well without it.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="three-ways-in">
+  <div class="wrap">
+    <h2>Four ways into one engine</h2>
+    <p class="lede">The same engine, the same tools, four front doors.</p>
+    <div class="grid">
+      <article class="card">
+        <h3>Python library</h3>
+        <p>Import it and call the engine directly from your own code.</p>
+      </article>
+      <article class="card">
+        <h3>MCP server</h3>
+        <p>Model Context Protocol over stdio or HTTP, for any MCP-capable client or editor.</p>
+      </article>
+      <article class="card">
+        <h3>HTTP API</h3>
+        <p>An OpenAI and Anthropic-compatible API, so existing clients work unchanged.</p>
+      </article>
+      <article class="card">
+        <h3>Web interface</h3>
+        <p>An optional browser interface, and a Visual Studio Code extension.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="quick-start">
+  <div class="wrap">
+    <h2>Quick start</h2>
+    <p class="lede">The full, current procedure is in the install guide; this is the shape of it.</p>
+<pre><code>git clone https://github.com/massimiliano-caretti/CarlEgid_MCB.git
+cd CarlEgid_MCB
+python -m venv .venv &amp;&amp; source .venv/bin/activate
+pip install -r requirements/engine.txt
+python -m engine            # the engine on port 8780</code></pre>
+    <p>
+      Read <a href="https://github.com/massimiliano-caretti/CarlEgid_MCB/blob/main/docs/INSTALL.md">docs/INSTALL.md</a>
+      before running it: it lists what has to be installed outside Python (a model runner, and ComfyUI if you want
+      media), and the hardware the parts expect.
+    </p>
+    <h2 style="margin-top:34px">What it needs</h2>
+    <ul class="plain">
+      <li>Linux, tested with an NVIDIA card. Other systems are not tested.</li>
+      <li>Python 3.12.</li>
+      <li>A local model runner: Ollama or llama.cpp. vLLM is optional.</li>
+      <li>ComfyUI, only for image, video and music generation.</li>
+      <li>A GPU with 8 GB of memory runs the engine; larger models need more.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="disclaimer">
+  <div class="wrap">
+    <div class="notice">
+      <h2>Read this before you use it</h2>
+      <p>
+        <strong>CarlEgid is experimental software, published as source code under the MIT License, with no warranty
+        of any kind.</strong> It is not a product and not a service: there is no support, no availability
+        commitment, and features may change or be removed between versions. You run it on your own hardware, at
+        your own risk, and you are responsible for what you do with it and for what it produces.
+      </p>
+      <p>
+        Language models invent facts. Generated text, code, images, audio and video may be wrong, unsafe, or
+        infringe someone's rights, and must be checked by a person before being relied on or published. CarlEgid is
+        <strong>not</strong> a medical, legal, financial or safety-critical tool, and no output of it is professional
+        advice, a diagnosis, or a basis for a clinical, regulatory or manufacturing decision.
+      </p>
+      <p>
+        You are responsible for the licences of every model, dataset and third-party component you install, and for
+        the laws that apply where you are.
+        The full terms are in
+        <a href="https://github.com/massimiliano-caretti/CarlEgid_MCB/blob/main/DISCLAIMER.md">DISCLAIMER.md</a>,
+        <a href="https://github.com/massimiliano-caretti/CarlEgid_MCB/blob/main/ACCEPTABLE_USE.md">ACCEPTABLE_USE.md</a>
+        and
+        <a href="https://github.com/massimiliano-caretti/CarlEgid_MCB/blob/main/LICENSE">LICENSE</a>,
+        and they prevail over anything written on this page.
+      </p>
+      <p>
+        Names of other products and companies are trademarks of their owners, used only to say what CarlEgid works
+        with. CarlEgid is not affiliated with, sponsored or endorsed by any of them.
+      </p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <nav>
+      <a href="https://github.com/massimiliano-caretti/CarlEgid_MCB">Repository</a>
+      <a href="https://github.com/massimiliano-caretti/CarlEgid_MCB/blob/main/docs/INSTALL.md">Install</a>
+      <a href="https://github.com/massimiliano-caretti/CarlEgid_MCB/blob/main/docs/manual/README.md">Manual</a>
+      <a href="https://github.com/massimiliano-caretti/CarlEgid_MCB/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/massimiliano-caretti/CarlEgid_MCB/blob/main/docs/THIRD_PARTY_NOTICES.md">Third-party notices</a>
+      <a href="https://github.com/massimiliano-caretti/CarlEgid_MCB/blob/main/DISCLAIMER.md">Legal notices</a>
+      <a href="https://github.com/massimiliano-caretti/CarlEgid_MCB/blob/main/SECURITY.md">Security</a>
+    </nav>
+    <p style="margin:0">
+      CarlEgid · MIT License · this page loads no fonts, scripts or trackers from anywhere.
+    </p>
+  </div>
+</footer>
+
+</body>
+</html>

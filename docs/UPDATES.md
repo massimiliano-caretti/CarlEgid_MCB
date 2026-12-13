@@ -85,8 +85,9 @@ The notice never updates anything: the update is still the **Update now** button
   history, and the page says to install it again with `git clone`.
 - **On the right branch.** The current branch must follow `origin/main`. A fresh clone does. On the development
   copy, `carlegid-main` follows `origin/main` too.
-- **Signed in to GitHub.** The repository is private, so the computer must be signed in to GitHub, with
-  `gh auth login` or a git credential. If it is not, the check says so.
+- **Able to reach GitHub.** The computer must be able to fetch from `origin`. The repository is public, so an
+  https clone needs no sign-in; a clone over SSH still needs its key. If the fetch fails, the check says so
+  and quotes git's own reason.
 
 ## A rewritten history
 
