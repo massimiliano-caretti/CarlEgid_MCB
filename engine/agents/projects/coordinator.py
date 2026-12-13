@@ -41,7 +41,8 @@ from engine.agents.projects.concurrency import Gate
 from engine.agents.projects.handoff import RoleResult, TaskBrief
 from engine.agents.projects.model import (BLOCKED, BUDGET_NOTE, DONE, FAILED, P_BLOCKED, P_DONE, P_FAILED, P_RUNNING,
                                           P_STOPPED, READY, RUNNING, STOPPED, USER_NOTE, WAITING, Project, Task)
-from engine.agents.projects.roles import PLANNER, Assignment, Execution, Executor, TaskRun, assign
+from engine.agents.projects.roles import (EMPTY_DIFF_NOTE, PLANNER, Assignment, Execution, Executor, TaskRun, assign,
+                                          empty_done)
 from engine.agents.projects.store import ProjectStore
 from engine.agents.workflows import definition
 from engine.agents.workflows.runner import AgentResult, WorkflowRunner
@@ -301,6 +302,11 @@ class Coordinator:
             self.store.log(project.id, assignment.role, "failed", f"{task.id} failed", why=task.note, task_id=task.id)
             return
         result, execution = outcomes[-1]
+        if result.status == "done" and empty_done(task.role, execution):
+            self._end(task, BLOCKED, EMPTY_DIFF_NOTE)
+            self.store.log(project.id, "coordinator", "blocked", f"{task.id} said done with an empty diff",
+                           why=_one_line(result.summary, 300), task_id=task.id)
+            return
         if result.status == "done":
             if execution.changes and self._changes is not None:
                 paths = self._changes(project, task, execution.changes)

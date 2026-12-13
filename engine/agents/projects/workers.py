@@ -118,6 +118,7 @@ class AgentWorkers:
                 execution = await self._specialist(own, brief, run, worktree)
             if worktree is not None:
                 execution.changes, _ = await asyncio.to_thread(manager.collect_changes, worktree)
+                execution.isolated = True
                 dropped = perimeter.dropped_writes(run.task, [change.path for change in execution.changes])
                 if dropped:                      # a role that only reads keeps no change
                     execution.changes = []

@@ -518,6 +518,8 @@ async def finish_coding_turn(loop, context, *, transcript=None, user_text: str, 
         if requirements and requirements.checked:
             outcome.requirements = requirements.rows()
             await emit(stream_events.attachment(requirements.card(f"requirements-{new_id()}")))   # live panel update
+        from engine.coding.verification.no_change import annotate as no_change_facts
+        no_change_facts(evidence, loop)                          # "done" with nothing changed is contradicted
         outcome.claims = check_claims(outcome.final_text, evidence)
         if requirements and requirements.checked:
             outcome.claims.extra = requirements.correction_lines()

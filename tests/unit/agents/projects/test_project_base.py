@@ -75,8 +75,9 @@ def seen_roots(monkeypatch):
         root = isolation.project_root
         seen.append({"app": (root / "app.py").read_text(), "new": (root / "new.txt").exists(),
                      "old": (root / "old.py").exists()})
-        if "Write a" in task:
-            (root / "a.py").write_text("a = 1\n")
+        for name in ("a", "b"):                         # an implementer that says done changed a file
+            if f"Write {name}" in task:
+                (root / f"{name}.py").write_text(f"{name} = 1\n")
         registry = agent_runs.current()
         run_id = registry.start(agent, "specialist", task)
         registry.end(run_id)

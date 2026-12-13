@@ -7,6 +7,8 @@ in Italian and a few other languages) and compared with the evidence of the turn
   supported     the evidence shows it (e.g. the last test run, after the last change, passed)
   unsupported   no evidence (e.g. no test run, or tests run only BEFORE the last change)
   contradicted  the evidence says the opposite (e.g. the last test run failed)
+A claim that the work is done ("I fixed it", "the task is complete") or that a file was changed ("Added half(x) to calc.py") is
+contradicted when the request asked for a change and the project did not change (no_change.py).
 Unsupported or contradicted claims produce a correction note, shown as a visible block under the answer and
 stored with it (the text already streamed is never hidden).
 
@@ -67,7 +69,20 @@ CLAIM_PATTERNS: list[tuple[str, re.Pattern]] = [
         r"|\b(?:ho|abbiamo)\s+(?:(?:già|appena)\s+)?(?:completato|finito|terminato|ultimato)\b"
         r"|\b(?:i|we)\s+(?:have\s+)?(?:already\s+|just\s+)?(?:completed|finished)\s+(?:the|it|all|everything|this)\b"
         r"|\b(?:implementazione|lavoro|compito|task|implementation|work)\s+(?:è\s+|is\s+)?"
-        r"(?:completat[oa]|terminat[oa]|complete|completed|done|finished)\b", re.IGNORECASE)),
+        r"(?:completat[oa]|terminat[oa]|complete|completed|done|finished)\b",
+        # A bare "Done." is not a claim: with nothing changed the final gate's no-change check (no_change.py) catches it
+        re.IGNORECASE)),
+    # A file changed, by the answer's word ("Changed `totals.py`: ...", "Added half(x) to calc.py", "Ho modificato..."):
+    # judged only against whether the project changed at all (no_change.py); last, so the kinds above go first
+    ("changed", re.compile(
+        r"^(?:i\s+|we\s+)?(?:have\s+|'ve\s+)?(?:changed|added|updated|modified|edited|renamed|moved|replaced|removed|"
+        r"created|implemented|refactored|rewrote|rewritten|wrote|introduced|applied)\b"
+        r"|\b(?:i|we)\s+(?:have\s+|'ve\s+)?(?:changed|added|updated|modified|edited|renamed|moved|replaced|removed|"
+        r"created|implemented|refactored|rewrote|wrote|introduced|applied)\b"
+        r"|^(?:ho\s+|abbiamo\s+)?(?:modificato|aggiunto|aggiornato|rinominato|spostato|sostituito|rimosso|creato|"
+        r"implementato|riscritto|scritto|introdotto|applicato)\b"
+        r"|\b(?:ho|abbiamo)\s+(?:modificato|aggiunto|aggiornato|rinominato|spostato|sostituito|rimosso|creato|"
+        r"implementato|riscritto|scritto|introdotto|applicato)\b", re.IGNORECASE)),
 ]
 # A sentence with these is not an assertion of success (negated, conditional, advice, a question)
 NOT_AN_ASSERTION = re.compile(
@@ -84,6 +99,7 @@ CODE_FENCE = re.compile(r"```.*?```", re.DOTALL)
 INLINE_CODE = re.compile(r"`[^`\n]*`")
 SENTENCE_SPLIT = re.compile(r"(?<=[.!?;])\s+|\n+")
 MAX_CLAIMS = 8
+MAX_CHANGE_CLAIMS = 3
 
 
 @dataclass
@@ -153,9 +169,10 @@ def extract_claims(text: str) -> list[Claim]:
                 if NOT_AN_ASSERTION.search(sentence) and (kind != "complete" or
                                                          NOT_AN_ASSERTION.search(sentence[:match.start()])):
                     continue
-                claims.append(Claim(kind, sentence[:240]))
+                if kind != "changed" or sum(c.kind == "changed" for c in claims) < MAX_CHANGE_CLAIMS:
+                    claims.append(Claim(kind, sentence[:240]))
                 break
-        if len(claims) >= MAX_CLAIMS:
+        if sum(c.kind != "changed" for c in claims) >= MAX_CLAIMS:      # "changed" ones never crowd the others out
             break
     return claims
 
@@ -180,9 +197,19 @@ def _no_tests_note() -> dict:
     return _note(msg("Not verified: the test run executed no tests."))
 
 
+# Claims that the request's change was made: contradicted when a change was asked and the project did not change
+NO_CHANGE_KINDS = {"fixed", "complete", "changed"}
+
+
 def judge(claim: Claim, evidence: TurnEvidence) -> Claim:
     """Sets status and correction of one claim from the evidence."""
     run = evidence.last_run
+    if claim.kind in NO_CHANGE_KINDS and getattr(evidence, "project_changed", None) is False \
+            and (claim.kind == "changed" or getattr(evidence, "change_requested", False)):
+        claim.status, claim.note = CONTRADICTED, _note(msg("No file was changed"))
+        return claim
+    if claim.kind == "changed":
+        return claim                                 # a change was made (or it cannot be told): nothing more to judge
     if claim.kind == "tests_ran":
         if not evidence.tests_run:
             claim.status, claim.note = UNSUPPORTED, (_no_tests_note() if evidence.empty_runs else _note(

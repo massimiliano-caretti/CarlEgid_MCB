@@ -90,6 +90,9 @@ class TurnEvidence:
     check_crashes: list[dict] = field(default_factory=list)   # {"text", "key", "params"}: a check crashed (not verified)
     source: str = "loop"                                 # loop | verification (who produced the richer data)
     test_command: str = ""                               # the exact command of the last test run ("" = unknown)
+    # A change asked and nothing changed (engine/coding/verification/no_change.py): a "done" claim is then contradicted
+    change_requested: bool = False
+    project_changed: bool | None = None                  # None = unknown (never contradicts anything)
 
     @property
     def last_run(self) -> TestRun | None:

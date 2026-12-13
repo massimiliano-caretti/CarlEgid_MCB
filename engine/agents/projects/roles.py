@@ -80,7 +80,17 @@ class Execution:
     steps: int = 0
     tool_calls: int = 0
     changes: list[Any] = field(default_factory=list)       # FileChange of an isolated run
+    isolated: bool = False        # it ran in its own worktree: `changes` is then the whole of what it changed
     evidence: list[Evidence] = field(default_factory=list)  # measured by the engine (tests run), added to the role's
 
 
 Executor = Callable[[TaskBrief, TaskRun], Awaitable[Execution]]
+
+# Roles whose work IS a change of files: "done" with an empty diff in their worktree is not done (PC-7 2026-12-12)
+WRITING_ROLES = frozenset({"implementer", "coder", "developer", "fixer", "bug_reproducer", "bug-reproducer"})
+EMPTY_DIFF_NOTE = "it said done but changed no file in its worktree (empty diff): read its answer, then reopen or replan it"
+
+
+def empty_done(role: str, execution: Execution) -> bool:
+    """A writing role's "done" from its own worktree with no change at all."""
+    return execution.isolated and not execution.changes and str(role or "").strip().lower() in WRITING_ROLES

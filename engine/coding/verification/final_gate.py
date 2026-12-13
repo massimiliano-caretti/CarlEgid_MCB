@@ -16,6 +16,9 @@ baseline and now fails), it blocks on:
   scope         changed files outside the request (scope_check.py), with the request's words counted as named files:
                 "README" named without its extension is in scope (bench task 07: the unrelated-hunks note made the
                 model revert the README the request asked for)
+  no change     the request asks for a change and no file of the project changed (no_change.py: the edit tools
+                and the commands' snapshot): one note, then reported as still open (bench / PC-7 2026-12-12: "Done"
+                with an empty diff)
 
 At most agent.coding_final_gate_rounds notes per turn; nothing is ever reverted for the model: each note asks to fix
 it or to say in the final answer why it is intended. What is still open after the rounds is reported (report_lines,
@@ -73,9 +76,11 @@ def _rounds(loop: Any) -> int:
 
 async def end_gate(loop: Any) -> bool:
     """When the model wants to finish: True = a note was added and the model goes on (at most the rounds)."""
-    if not active(loop) or not getattr(loop, "modified_files", None):
+    if not active(loop):
         return False
     import asyncio
+    if not getattr(loop, "modified_files", None):     # a change asked and nothing changed: once, then reported
+        return await _no_change_gate(loop)
     try:
         lines = await asyncio.to_thread(findings, loop)
     except Exception as exc:                          # a help: never breaks the turn
@@ -94,6 +99,25 @@ async def end_gate(loop: Any) -> bool:
     if trace is not None:
         trace.event("final_gate", "; ".join(lines)[:300], problem=False)
     loop.add_note(FINAL_NOTE.format(lines="\n".join(f"- {line}" for line in lines)))
+    return True
+
+
+async def _no_change_gate(loop: Any) -> bool:
+    """The request asks for a change and no file changed (no_change.py): one note, then "still open" in the report."""
+    import asyncio
+    from engine.coding.verification import no_change
+    try:
+        line = await asyncio.to_thread(no_change.finding, loop)
+    except Exception as exc:                          # a help: never breaks the turn
+        logger.warning("No-change check failed: %s", exc)
+        return False
+    loop.final_gate_open = [line] if line else []
+    if not line or not no_change.first_time(loop):
+        return False
+    trace = getattr(loop, "_trace", None)
+    if trace is not None:
+        trace.event("final_gate", line[:300], problem=False)
+    loop.add_note(FINAL_NOTE.format(lines=f"- {line}"))
     return True
 
 
