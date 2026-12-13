@@ -109,6 +109,17 @@
 .artifact-error-text { margin: 0; max-height: 160px; overflow: auto; padding: 8px; border-radius: 8px; background: var(--art-code-bg);
   font: 12px/1.45 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .artifact-version-banner[hidden], .artifact-error-bar[hidden], .artifact-error-text[hidden] { display: none; }
+/* The one-click Fix's progress and result (artifact_autofix.js), under the error bar */
+.artifact-fix-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 12px 0; padding: 8px 12px;
+  border-radius: var(--art-radius); font-size: 13px; color: var(--art-text); background: var(--art-accent-soft); }
+.artifact-fix-status > svg { width: 16px; height: 16px; flex: none; color: var(--art-accent-strong); }
+.artifact-fix-status > span:first-of-type { flex: 1; min-width: 180px; }
+.artifact-fix-status.busy > svg { animation: artifact-fix-pulse 1.2s ease-in-out infinite; }
+.artifact-fix-status.failed { background: var(--art-warning-bg); }
+.artifact-fix-detail { flex-basis: 100%; color: var(--art-muted); font: 12px/1.45 var(--font-mono); overflow-wrap: anywhere; }
+.artifact-fix-status[hidden] { display: none; }
+@keyframes artifact-fix-pulse { 50% { opacity: .35; transform: scale(.88); } }
+@media (prefers-reduced-motion: reduce) { .artifact-fix-status.busy > svg { animation: none; } }
 
 /* The stage: the frame or the code, the history and comments beside them */
 .artifact-stage { position: relative; display: flex; gap: 8px; flex: 1; min-height: 0; padding: 10px 12px 12px; }

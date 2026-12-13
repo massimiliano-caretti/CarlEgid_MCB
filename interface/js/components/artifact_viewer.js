@@ -35,6 +35,7 @@ import { isPhone, openArtifactHost } from "./artifact_panel.js";
 import { changeCount, changeText, lineDiff, renderChanges, showChangeNote } from "./artifact_changes.js";
 import { collabMenuItems } from "./artifact_collab_menu.js";
 import { mountChatPane } from "./artifact_chat_pane.js";
+import { mountAutoFix } from "./artifact_autofix.js";
 
 export { diffRows } from "./artifact_versions.js";
 
@@ -123,6 +124,7 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
     state.chatOpen = chat.isOpen();
   }
   body.append(header, banner, errorBar, el("div.artifact-workspace", {}, [chat?.element || null, stage].filter(Boolean)));
+  const fixer = mountAutoFix({ client, anchor: errorBar, artifact: () => state.artifact, latest: (v) => latest(v), onError: (e) => showError(e) });
   const sources = new Map();                                // version -> the source answer, read once
 
   const setTitle = () => {
@@ -244,6 +246,7 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
   // ---------------------------------------------------------------- the page's error
   const hideError = () => { state.error = null; errorBar.hidden = true; errorBar.replaceChildren(); };
   const showError = (error) => {
+    if (fixer.observe(error)) return;                     // a running Fix watches the page (artifact_autofix.js)
     state.error = error;
     const details = el("pre.artifact-error-text", { text: String(error?.message || ""), hidden: true });
     errorBar.replaceChildren(
@@ -252,6 +255,7 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
         el("span.artifact-error-title", { text: t("This artifact has an error") }),
         el("button.button.small", { text: t("Details"), "aria-expanded": "false",
           onclick: (event) => { details.hidden = !details.hidden; event?.currentTarget?.setAttribute?.("aria-expanded", String(!details.hidden)); } }),
+        fixer.button(error),
         el("button.button.small.primary", { text: t("Try fixing"), onclick: () => {
           askToFix(state.artifact, state.error);
           showToast(t("The error is in the message box: send it and CarlEgid fixes the artifact"));
