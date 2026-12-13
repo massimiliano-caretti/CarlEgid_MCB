@@ -7105,6 +7105,22 @@
       ],
       "title": "Client"
      },
+     "coding_lean_mode": {
+      "anyOf": [
+       {
+        "enum": [
+         "off",
+         "auto",
+         "on"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Coding Lean Mode"
+     },
      "computer_access": {
       "default": true,
       "title": "Computer Access",

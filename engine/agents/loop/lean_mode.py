@@ -29,6 +29,10 @@ from __future__ import annotations
 
 import logging
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from engine.core.service_views import ToolCatalogue, ToolTurn
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +70,7 @@ def applies(turn, request, agent) -> bool:
     return wanted(agent, turn.model, getattr(request, SETTING, None))
 
 
-def turn_tools(services, turn) -> list:
+def turn_tools(services: ToolCatalogue, turn) -> list:
     """The turn's tools for the lean interface (restrict-only; the shell, undo and listing join where the turn may
     already run commands, edit or read: never on a custom assistant's narrowed set)."""
     tools = [tool for tool in turn.tools if tool.name in TOOLS]
@@ -79,7 +83,7 @@ def turn_tools(services, turn) -> list:
     return sorted(tools, key=lambda tool: TOOLS.index(tool.name))      # terminal, editor, finish: one fixed order
 
 
-def keep_callable(services, turn) -> None:
+def keep_callable(services: ToolTurn, turn) -> None:
     """run_tests, which CarlEgid's own notes (verification, final checks) may name: callable, never offered, where the
     turn may run commands (the project's toolbox and the user's deny rules still decide)."""
     from engine.security.permissions.rule_sources import without_denied_tools
