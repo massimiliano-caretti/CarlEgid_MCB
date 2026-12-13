@@ -163,6 +163,16 @@
     return first > 0 ? ["Traceback (most recent call last):"].concat(lines.slice(first)).join("\n") : String(text);
   }
 
+  // asyncio fails the run with our KeyboardInterrupt AND raises it again out of the event loop (Task.__step re-raises
+  // KeyboardInterrupt): the run's own failure already says which limit stopped it, so that copy is not an uncaught
+  // error of the runner page (live 2026-12-13: a traceback in the console at every time limit)
+  function ours(text) { return Boolean(trippedAt) && /KeyboardInterrupt/.test(String(text || "")); }
+  self.addEventListener("error", function (event) { if (ours(event.message)) event.preventDefault(); });
+  self.addEventListener("unhandledrejection", function (event) {
+    var why = event.reason;
+    if (ours(why && (why.message || why))) event.preventDefault();
+  });
+
   self.onmessage = async function (event) {
     var data = event.data || {};
     if (data.type !== "run") return;
