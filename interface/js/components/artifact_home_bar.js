@@ -61,7 +61,7 @@ export function openFilterPopover(anchor, state, onChange) {
   ]);
   const pinned = el("input", { type: "checkbox", checked: Boolean(state.pinned),
     onchange: () => onChange({ pinned: pinned.checked }) });
-  const popover = el("div.artifacts-popover", { role: "dialog", "aria-label": t("Filter the artifacts") }, [
+  const popover = el("div.artifacts-popover", { role: "dialog", "aria-label": t("Filter the Showcase") }, [
     el("div.artifacts-popover-heading", { text: t("Kind") }),
     el("div.artifacts-popover-kinds", {}, [option("kind", "", t("All kinds"), !state.kind),
       ...Object.entries(KINDS).map(([key, kind]) => option("kind", key, t(kind.label), state.kind === key))]),
@@ -95,8 +95,8 @@ export function openFilterPopover(anchor, state, onChange) {
  *   onView: (view: string) => void, onPlus: (anchor: HTMLElement) => void}} handlers
  */
 export function homeBar({ onTab, onSearch, onFilter, onView, onPlus }) {
-  const tabs = el("div.artifacts-tabs", { role: "tablist", "aria-label": t("Artifacts") });
-  const input = el("input.artifacts-search-input", { type: "search", placeholder: t("Search the artifacts"), "aria-label": t("Search the artifacts") });
+  const tabs = el("div.artifacts-tabs", { role: "tablist", "aria-label": t("Showcase") });
+  const input = el("input.artifacts-search-input", { type: "search", placeholder: t("Search the Showcase"), "aria-label": t("Search the Showcase") });
   const field = el("label.artifacts-search", { hidden: true }, [icon(LUCIDE.search), input]);
   const searchButton = roundButton("search-toggle", t("Search"), LUCIDE.search, () => openSearch());
   const filterButton = roundButton("filter-toggle", t("Filter"), LUCIDE.listFilter, () => {

@@ -12,13 +12,14 @@
  */
 
 import { mark, t } from "../i18n/index.js";
+import { nounOf } from "./artifact_noun.js";
 import { el, icon } from "../utils/dom.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
 
 export const KINDS = [
   { id: "", label: mark("Everything") }, { id: "chat", label: mark("Chats") }, { id: "image", label: mark("Images") },
   { id: "video", label: mark("Videos") }, { id: "audio", label: mark("Audio") }, { id: "file", label: mark("Files") },
-  { id: "artifact", label: mark("Artifacts") }, { id: "document", label: mark("Documents") },
+  { id: "artifact", label: mark("Applices") }, { id: "document", label: mark("Documents") },
 ];
 export const PERIODS = [
   { id: "", label: mark("Any time") }, { id: "today", label: mark("Today") }, { id: "week", label: mark("Last 7 days") },
@@ -80,7 +81,7 @@ export function dayHeading(at, now = new Date()) {
 /** The line under a tile's name: where it comes from. */
 export function tileSource(item) {
   if (item.kind === "chat") return item.archived ? t("Archived chat") : t("Chat");
-  if (item.kind === "artifact") return t("Artifact");
+  if (item.kind === "artifact") return nounOf(item.detail);
   if (item.kind === "document") return t("Indexed document");
   const made = item.origin === "upload" ? t("Uploaded") : item.origin === "web" ? t("From the web") : t("Made here");
   return item.chat_title ? t("{origin} · in {chat}", { origin: made, chat: item.chat_title }) : made;

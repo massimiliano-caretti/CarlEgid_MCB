@@ -21,7 +21,7 @@ GROUP_NAMES = {"colors": mark("Colours"), "fonts": mark("Fonts"), "spacing": mar
 LABELS = (
     mark("Rectangle"), mark("Ellipse"), mark("Line"), mark("Text"), mark("Fill"), mark("Bring to front"),
     mark("Delete"), mark("Design tokens"), mark("Design system"), mark("Tokens from {title}"),
-    mark("Other designs and decks use these tokens by naming this artifact in their source (\"system\": its id)."),
+    mark("Other designs and decks use these tokens by naming this Applice in their source (\"system\": its id)."),
     mark("Add"), mark("Name"), mark("Token colours"), mark("Edited in the design"), mark("Added {type}"),
     mark("Drag to move, the corner handle resizes, double-click a text to edit it; arrows nudge, Del removes."),
     *GROUP_NAMES.values(),
@@ -89,6 +89,6 @@ def token_sheet(design: dict) -> str:
         groups.append(f'<div class="tk-group" data-group="{group}"><h3 data-t="{label}">{label}</h3>'
                       f'<div class="tk-items">{items}</div><button type="button" class="tk-add" data-add="{group}">'
                       f'{icon("plus")}<span data-t="Add">Add</span></button></div>')
-    note = ('Other designs and decks use these tokens by naming this artifact in their source ("system": its id).')
+    note = ('Other designs and decks use these tokens by naming this Applice in their source ("system": its id).')
     return (f'<section class="tk-sheet" aria-label="Design system"><h2 data-t="Design system">Design system</h2>'
             f'<p class="muted" data-t="{_a(note)}">{escape(note)}</p>{"".join(groups)}</section>')

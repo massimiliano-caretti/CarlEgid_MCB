@@ -10,7 +10,7 @@ without Playwright's browser). Every entry must reach the existing function, nev
   - tools: Think harder sets the effort, its pill puts it back; Web search clicks the WEB button and an Internet
     blocked pill appears; the Model pill is clicked from its switch (its "Model off" is the button itself, no pill);
   - the model selector moves into the row and back with Classic controls, which also shows the old row;
-  - "+" > Artifact opens the kinds' menu; the kind picked is a pill ("×" takes it off) and goes with ONE message
+  - "+" > Applice opens the kinds' menu; the kind picked is a pill ("×" takes it off) and goes with ONE message
     (takeArtifactKind), nothing without a choice.
 """
 
@@ -174,7 +174,7 @@ async () => {
   const pills = () => [...document.querySelectorAll(".composer-pill")].map((n) => n.textContent);
   out.none = JSON.stringify(kinds.takeArtifactKind());
   plus.click();
-  [...document.querySelectorAll(".composer-menu [role='menuitem']")].find((n) => n.textContent === "Artifact").click();
+  [...document.querySelectorAll(".composer-menu [role='menuitem']")].find((n) => n.textContent === "Applice").click();
   await new Promise((r) => setTimeout(r, 50));
   const menu = document.querySelector(".artifact-kind-menu");
   out.kinds = [...menu.querySelectorAll("[role='menuitem']")].map((n) => n.textContent);
@@ -182,12 +182,12 @@ async () => {
   out.pills = pills();
   plus.click();
   out.entry = [...document.querySelectorAll(".composer-menu [role='menuitem']")].map((n) => n.textContent)
-    .find((text) => text.startsWith("Artifact"));
+    .find((text) => text.startsWith("Applice"));
   document.querySelector(".composer-menu").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   out.sent = JSON.stringify(kinds.takeArtifactKind());
   out.after = [pills(), JSON.stringify(kinds.takeArtifactKind())];
   kinds.chooseArtifactKind("voice");
-  [...document.querySelectorAll(".composer-pill")].find((n) => n.textContent.startsWith("Artifact")).click();
+  [...document.querySelectorAll(".composer-pill")].find((n) => n.textContent.startsWith("Applice")).click();
   out.removed = [pills(), kinds.chosenArtifactKind()];
   return out;
 }
@@ -247,10 +247,10 @@ def test_plus_menu_tools_menu_pills_and_classic_controls():
     assert kind["none"] == "{}"
     assert kind["kinds"] == ["Document", "Spreadsheet", "Presentation", "Dashboard", "Whiteboard", "Page", "React",
                              "Diagram", "Voice"]
-    assert "Artifact: Spreadsheet" in kind["pills"] and kind["entry"] == "Artifact: Spreadsheet"
+    assert "Applice: Spreadsheet" in kind["pills"] and kind["entry"] == "Applice: Spreadsheet"
     assert kind["sent"] == '{"artifact_kind":"spreadsheet"}'
-    assert "Artifact: Spreadsheet" not in kind["after"][0] and kind["after"][1] == "{}"
-    assert not any(pill.startswith("Artifact") for pill in kind["removed"][0]) and kind["removed"][1] is None
+    assert "Applice: Spreadsheet" not in kind["after"][0] and kind["after"][1] == "{}"
+    assert not any(pill.startswith("Applice") for pill in kind["removed"][0]) and kind["removed"][1] is None
 
 
 def test_new_composer_files_are_wired_and_small():

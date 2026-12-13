@@ -9,6 +9,7 @@ from engine.assistant.artifacts.store import KINDS, ArtifactConflict, ArtifactEr
 from engine.tools.artifacts import chat_pictures, schemas as s
 from engine.tools.artifacts.common import GROUP, card, service_of, summary, target_id, viewer_of
 from engine.assistant.artifacts import scope_guard
+from engine.assistant.artifacts.naming import SHOWCASE, reply_wording
 from engine.assistant.artifacts.edits import Problem, ops_from, wanted
 from engine.tools.artifacts.publish_args import apply_edits, files_of, kind_of, sorted_changes, with_entry
 from engine.tools.artifacts.publish_ops import before_texts, changes_note, ops_files, slide_edits
@@ -25,8 +26,9 @@ class ArtifactPublishTool(Tool):
     group = GROUP
     keyword_only = True
     project_writes = ""
-    description = ("Publishes an ARTIFACT: a page the user keeps (the Artefatti section), opens again, updates and may "
-                   "share. Create: kind, title, content (the kind's simple format). Update: artifact_id with ops, edits "
+    description = ("Publishes an ARTIFACT (to the user an Applice): a page the user keeps (the Showcase, Vetrina), "
+                   "opens again, updates and may share. Create: kind, title, content (the kind's simple format). "
+                   "Update: artifact_id with ops, edits "
                    "[{old, new}] or the whole content. Runs sandboxed and offline: inline what it needs. "
                    "react: App.jsx; libs lucide-react, recharts, lodash, papaparse, xlsx, d3, mathjs; Tailwind ok.")
     input_schema = s.PUBLISH_SCHEMA
@@ -110,6 +112,6 @@ class ArtifactPublishTool(Tool):
                                       f"Read it (artifact_read) and publish again with base_version {current}")
         except ArtifactError as error:
             return ToolResult.failure(str(error.message))
-        text = (f"{verb} the artifact {summary(record)}\nThe user opens it in the Artefatti section; the page is "
-                f"private unless the user shares it.{changed}")
+        text = (f"{verb} the artifact {summary(record)}\nThe user opens it in {SHOWCASE}; the page is "
+                f"private unless the user shares it. {reply_wording(record)}{changed}")
         return ToolResult(text, cards=[card(record)])

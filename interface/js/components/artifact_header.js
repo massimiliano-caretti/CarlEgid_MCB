@@ -10,6 +10,7 @@
  */
 
 import { t } from "../i18n/index.js";
+import { TEXTS, kindText, titleOf } from "./artifact_noun.js";
 import { el, icon } from "../utils/dom.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
 import { KINDS, isMine, kindOf } from "./artifacts_api.js";
@@ -124,11 +125,11 @@ export function renderHeader(state, actions) {
     el("div.artifact-heading", {}, [
       el("span.artifact-kind-icon", { title: t(kind.label), "aria-hidden": "true" }, [icon(kind.icon)]),
       el("div.artifact-heading-text", {}, [
-        el("h2.artifact-title", { text: artifact.title || t("Untitled artifact"), title: artifact.title || "" }),
+        el("h2.artifact-title", { text: titleOf(artifact), title: artifact.title || "" }),
         el("span.artifact-subtitle", { text: isMine(artifact) ? t(kind.label) : `${t(kind.label)} · ${ownerLine(artifact)}` }),
       ]),
     ]),
-    el("div.artifact-header-tools", { role: "toolbar", "aria-label": t("Artifact actions") }, [
+    el("div.artifact-header-tools", { role: "toolbar", "aria-label": kindText(artifact, TEXTS.actions) }, [
       switcher,
       state.hasChat ? tool(state.chatOpen ? t("Hide the chat") : t("Show the chat"), LUCIDE.messageSquare, () => actions.chat(),
         { extra: `.artifact-chat-toggle${state.chatOpen ? ".on" : ""}`, pressed: Boolean(state.chatOpen) }) : null,

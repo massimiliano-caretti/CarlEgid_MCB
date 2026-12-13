@@ -172,7 +172,7 @@ async def fix(services: ChatModels, viewer: Any, artifact_id: str, error: str, w
         return _refused(answer, msg("Stopped after {count} attempts", count=most))
     kind = record.get("kind") or "page"
     if kind not in source_ops.SOURCE_KINDS:
-        return _refused(answer, msg("This kind of artifact is fixed from the chat (Try fixing)"))
+        return _refused(answer, msg("This kind is fixed from the chat (Try fixing)"))
     if not str(error or "").strip():
         return _refused(answer, msg("No error to fix"))
     if not limiter.take(record["id"], str(getattr(viewer, "user_id", "") or "local")):
@@ -201,7 +201,7 @@ async def fix(services: ChatModels, viewer: Any, artifact_id: str, error: str, w
         made = await asyncio.to_thread(service.publish, record["id"], viewer, [{"path": path, "content": after}],
                                        "assistant", f"Fix: {' '.join(str(error).split())[:44]}", version)
     except ArtifactConflict:
-        return _refused(answer, msg("The artifact changed meanwhile on the same lines: try again"))
+        return _refused(answer, msg("It changed meanwhile on the same lines: try again"))
     except ArtifactError as refused:
         return _refused(answer, refused.message)
     logger.info("Artifact %s fixed (attempt %s of %s) as version %s", record["id"], attempt, most,

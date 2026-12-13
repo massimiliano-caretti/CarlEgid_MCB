@@ -23,15 +23,15 @@ const ROWS = [
   { name: "connectors", label: mark("Pages that read your connectors"),
     hint: mark("A page reads live data (tasks, calendar, issues...) through a connector, read-only, with your account.") },
 ];
-const CHOICE_LABELS = { ask: mark("Ask me for each artifact"), never: mark("Never") };
+const CHOICE_LABELS = { ask: mark("Ask me for each Applice"), never: mark("Never") };
 
 /**
  * The section. @param {HTMLElement} container @param {{request: (path: string, options?: any) => Promise<any>}} client
  */
 export async function renderArtifactSettings(container, client) {
   const section = el("div.artifact-settings");
-  container.append(el("h3", { text: t("Artifacts") }),
-    el("p.muted", { text: t("What the pages of your artifacts may do. With \"Ask me\" you decide for each artifact the first time it tries; \"Never\" refuses it for every artifact.") }),
+  container.append(el("h3", { text: t("Applices") }),
+    el("p.muted", { text: t("What your Applices may do. With \"Ask me\" you decide for each Applice the first time it tries; \"Never\" refuses it for every Applice.") }),
     section);
   /** @param {any} view */
   const render = (view) => {
@@ -71,11 +71,11 @@ export async function renderGrants(box, client) {
   /** @param {any[]} rows */
   const draw = (rows) => {
     if (!rows.length) {
-      box.replaceChildren(el("p.muted", { text: t("No artifact is always allowed anything: a page asks before it uses your data, comments or files.") }));
+      box.replaceChildren(el("p.muted", { text: t("No Applice is always allowed anything: each one asks before it uses your data, comments or files.") }));
       return;
     }
     box.replaceChildren(el("ul.artifact-grant-list", {}, rows.map((row) => el("li.artifact-grant", {}, [
-      el("span", { text: `${row.title || t("Artifact")} · ${capabilityLabel(row.capability)}` }),
+      el("span", { text: `${row.title || t("Applice")} · ${capabilityLabel(row.capability)}` }),
       el("button.button.small", { type: "button", text: t("Revoke"), onclick: async () => {
         try {
           const path = `${GRANTS_PATH}/${encodeURIComponent(row.artifact_id)}/${encodeURIComponent(row.capability)}`;

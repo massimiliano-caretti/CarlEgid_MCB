@@ -11,6 +11,7 @@
  */
 
 import { t } from "../i18n/index.js";
+import { titleOf } from "./artifact_noun.js";
 import { el } from "../utils/dom.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
 import { openDialog } from "./dialog.js";
@@ -28,8 +29,8 @@ export const NO_FOLDER = "";
  */
 export async function saveCopy(client, artifact, shareToken = "") {
   try {
-    const made = await artifactsApi.copy(client, artifact.id, t("Copy of {title}", { title: artifact.title || t("Untitled artifact") }), shareToken);
-    showToast(t("Copy saved in your artifacts"));
+    const made = await artifactsApi.copy(client, artifact.id, t("Copy of {title}", { title: titleOf(artifact) }), shareToken);
+    showToast(t("Copy saved in your Showcase"));
     announceChange({ id: made?.id });
     if (made?.id) import("./artifact_viewer.js").then((m) => m.openArtifactViewer(client, made.id, { fullscreen: true }));
     return made;
@@ -47,7 +48,7 @@ export async function saveCopy(client, artifact, shareToken = "") {
 export function collabMenuItems(client, artifact, { shareToken = "", onCompare = null, onChanged } = {}) {
   return [
     onCompare ? { label: t("Compare with the previous"), hint: t("What the last version changed"), icon: LUCIDE.history, run: onCompare } : null,
-    { label: t("Save a copy"), hint: t("A new artifact of yours"), icon: LUCIDE.gitFork, run: () => saveCopy(client, artifact, shareToken) },
+    { label: t("Save a copy"), hint: t("A copy of your own, in your Showcase"), icon: LUCIDE.gitFork, run: () => saveCopy(client, artifact, shareToken) },
     isMine(artifact) ? { label: artifact.folder ? t("Move to another folder") : t("Move to a folder"),
       hint: artifact.folder || "", icon: LUCIDE.folder, run: () => openFolderDialog(client, artifact, onChanged) } : null,
   ];
@@ -74,7 +75,7 @@ export async function openFolderDialog(client, artifact, onDone) {
     onDone?.();
   };
   input.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); save(input.value); } });
-  body.append(el("p.muted", { text: t("Folders keep related artifacts together; the artifacts page shows one folder at a time.") }),
+  body.append(el("p.muted", { text: t("Folders keep related Applices together; the Showcase shows one folder at a time.") }),
     input, el("datalist", { id: listId }, folders.map((folder) => el("option", { value: folder.name }))));
   footer.append(el("button.button", { type: "button", text: t("Cancel"), onclick: () => close() }),
     artifact.folder ? el("button.button", { type: "button", text: t("No folder"), onclick: () => save("") }) : null,

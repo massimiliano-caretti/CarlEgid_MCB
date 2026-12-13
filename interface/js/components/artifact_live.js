@@ -165,7 +165,7 @@ export function createLivePreview({ kind = null, path = null, client = null } = 
   let diagramShown = "";
   let diagramAt = -Infinity;
   const frame = /** @type {HTMLIFrameElement} */ (el("iframe.artifact-live-frame", { sandbox: "allow-same-origin", srcdoc: SKELETON,
-    title: t("Live preview of the artifact being written"), tabindex: "-1", referrerpolicy: "no-referrer" }));
+    title: t("Live preview of what is being written"), tabindex: "-1", referrerpolicy: "no-referrer" }));
   const diagram = el("div.artifact-live-diagram", { hidden: true });
   const code = el("code");
   const source = el("pre.artifact-code-body.artifact-live-source", { tabindex: "0", "aria-label": t("Source being written") }, [code]);

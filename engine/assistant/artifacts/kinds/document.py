@@ -36,7 +36,7 @@ LABELS = (
     mark("Inline code"), mark("Bulleted list"), mark("Numbered list"), mark("Checklist"), mark("Quote"),
     mark("Code block"), mark("Link"), mark("Table"), mark("Image"), mark("Text style"), mark("{count} words"),
     mark("Edited in the document"), mark("Address"), mark("Text"), mark("Insert link"), mark("Cancel"),
-    mark("Column {number}"), mark("This artifact has no images yet: give the path of one of its files."),
+    mark("Column {number}"), mark("This document has no images yet: give the path of one of its files."),
     mark("Image file"), mark("Description"), mark("Insert image"), mark("To do"), *(label for _, label in BLOCKS),
 )
 

@@ -10,6 +10,7 @@
  */
 
 import { t } from "../i18n/index.js";
+import { TEXTS, kindText, nounOf } from "./artifact_noun.js";
 import { el, icon } from "../utils/dom.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
 import { KINDS, announceChange, kindOf } from "./artifacts_api.js";
@@ -61,11 +62,11 @@ export function artifactFromToolResult(name, output) {
 export function renderArtifactCard(artifact, context = {}) {
   const kind = KINDS[artifact.kind] || KINDS.page;
   const status = artifact.version && artifact.version > 1
-    ? t("Artifact updated · version {version}", { version: artifact.version })
-    : t("Artifact created");
+    ? kindText(artifact, TEXTS.updated, { version: artifact.version })
+    : kindText(artifact, TEXTS.created);
   const canOpen = Boolean(context.client?.request);
   const open = canOpen ? el("button.button.small.artifact-card-open", {
-    text: t("Open the artifact"),
+    text: kindText(artifact, TEXTS.open),
     onclick: (event) => { event?.stopPropagation?.(); openArtifact(context.client, artifact.id); },
   }, [icon(LUCIDE.chevronRight)]) : null;
   return el(`div.artifact-card${canOpen ? ".clickable" : ""}`, {
@@ -74,7 +75,7 @@ export function renderArtifactCard(artifact, context = {}) {
   }, [
     el("span.artifact-card-icon", {}, [icon(kind.icon)]),
     el("div.artifact-card-text", {}, [
-      el("strong", { text: artifact.title || t("Artifact") }),
+      el("strong", { text: artifact.title || nounOf(artifact) }),
       el("div.muted", { text: `${t(kind.label)} · ${status}` }),
     ]),
     open,

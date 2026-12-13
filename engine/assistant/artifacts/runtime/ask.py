@@ -106,9 +106,9 @@ def check_allowed(permissions: Permissions, opened: Opened) -> None:
     require(opened, ASK)
     state = permissions.state(opened.artifact_id)
     if state == PERMISSION_UNSET:
-        raise RuntimeRefused(403, msg("The owner of the artifact has not allowed it to ask CarlEgid yet"))
+        raise RuntimeRefused(403, msg("The owner of the Applice has not allowed it to ask CarlEgid yet"))
     if state == PERMISSION_DENIED:
-        raise RuntimeRefused(403, msg("The owner of the artifact did not allow it to ask CarlEgid"))
+        raise RuntimeRefused(403, msg("The owner of the Applice did not allow it to ask CarlEgid"))
 
 
 def framed(question: str) -> str:
@@ -143,7 +143,7 @@ async def ask(services: ChatModels, opened: Opened, question: Any, limiter: AskL
     if len(question) > MAX_QUESTION_CHARS:
         raise RuntimeRefused(413, msg("The question is longer than {limit} characters", limit=MAX_QUESTION_CHARS))
     if not limiter.take(opened.artifact_id, opened.viewer.key):
-        raise RuntimeRefused(429, msg("Too many questions from this artifact: try again in a minute"))
+        raise RuntimeRefused(429, msg("Too many questions from this Applice: try again in a minute"))
     model, options = await choose_model(services)
     messages = [{"role": "system", "content": ASK_PROMPT}, {"role": "user", "content": framed(question)}]
     try:

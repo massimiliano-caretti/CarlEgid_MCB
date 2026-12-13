@@ -65,10 +65,10 @@ class ViewerStorage:
                 "SELECT COUNT(*), COALESCE(SUM(size), 0) FROM artifact_kv WHERE artifact_id = ? AND viewer = ? "
                 "AND key != ?", (artifact_id, viewer_key, key)).fetchone()
             if used[0] >= MAX_KEYS_PER_VIEWER:
-                raise RuntimeRefused(413, msg("This artifact keeps at most {limit} values per viewer",
+                raise RuntimeRefused(413, msg("This Applice keeps at most {limit} values per viewer",
                                               limit=MAX_KEYS_PER_VIEWER))
             if used[1] + size > MAX_BYTES_PER_VIEWER:
-                raise RuntimeRefused(413, msg("This artifact keeps at most {limit} MB per viewer",
+                raise RuntimeRefused(413, msg("This Applice keeps at most {limit} MB per viewer",
                                               limit=MAX_BYTES_PER_VIEWER // (1024 * 1024)))
             connection.execute(
                 "INSERT INTO artifact_kv (artifact_id, viewer, key, value, size, updated_at) VALUES (?, ?, ?, ?, ?, ?) "

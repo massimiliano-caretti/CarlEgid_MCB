@@ -59,6 +59,6 @@ def test_import_a_word_document(isolated_settings):
 def test_import_refusals(isolated_settings):
     with _client() as client:
         refused = client.post("/api/artifacts/import", files={"file": ("tool.exe", b"MZ")})
-        assert refused.status_code == 400 and "cannot become an artifact" in json.dumps(refused.json())
+        assert refused.status_code == 400 and "cannot be imported" in json.dumps(refused.json())
         wrong = client.post("/api/artifacts/import", files={"file": ("a.csv", b"a\n")}, data={"kind": "poster"})
         assert wrong.status_code == 400

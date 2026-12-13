@@ -4,7 +4,8 @@ showLatest), in node with the fake DOM of test_artifacts_interface.py:
   - the chip follows the viewer's event: shown for the user's own artifact only, "×" takes it off; fields() sends the
     artifact id with each message and the selection once;
   - a selection notice puts the quote at the start of the message box;
-  - an answer with ONE code block of the source's language and no artifact card gets "Apply to the artifact", which
+  - an answer with ONE code block of the source's language and no artifact card gets "Apply to the Applice" (or "to
+    the document"... by its kind), which
     publishes it on the version read (never on its own); two blocks, another language or a card: nothing offered;
   - a new version published live moves the open viewer to it with "Updated to v4".
 """
@@ -135,7 +136,7 @@ console.log(JSON.stringify({ box, first, second, bogus: [composer.textarea.value
   explain: actionText("explain", "a b", "it"), it: actionText("translate", "a", "it"), en: actionText("translate", "a", "en"),
   ask: actionText("ask", "a"), empty: actionText("improve", "  ") }));
 """)
-    assert out["box"] == "Improve this passage of the artifact: «Growth was 20%»"
+    assert out["box"] == "Improve this passage: «Growth was 20%»"
     assert out["first"] == {"artifact_id": "a1", "artifact_selection": "Growth was  20%", "artifact_action": "improve"}
     assert out["second"] == {"artifact_id": "a1"}
     assert out["bogus"] == ["At this point: «x y» ", {"artifact_id": "a1", "artifact_selection": "x y"}]

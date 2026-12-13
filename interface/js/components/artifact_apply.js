@@ -14,6 +14,7 @@
  */
 
 import { t } from "../i18n/index.js";
+import { TEXTS, kindText } from "./artifact_noun.js";
 import { appState } from "../state/app_state.js";
 import { el, icon } from "../utils/dom.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
@@ -61,8 +62,8 @@ export function applicableBlock(answer, artifactId, languages) {
 export function offerApply(client, artifact, found, source) {
   const actions = found.block.querySelector(".code-block-actions");
   if (!actions || actions.querySelector(".artifact-apply")) return null;
-  const button = el("button.artifact-apply", { type: "button", title: t("Publish this code as a new version of the open artifact") },
-    [icon(LUCIDE.check), el("span", { text: t("Apply to the artifact") })]);
+  const button = el("button.artifact-apply", { type: "button", title: t("Publish this code as a new version of what is open beside the chat") },
+    [icon(LUCIDE.check), el("span", { text: kindText(artifact, TEXTS.apply) })]);
   button.addEventListener("click", async () => {
     button.disabled = true;
     try {
@@ -70,7 +71,7 @@ export function offerApply(client, artifact, found, source) {
         files: [{ path: source.path, content: found.code }], base_version: source.version, label: t("Applied from the chat") } });
     } catch (error) {
       button.disabled = false;
-      showToast(error.status === 409 ? t("The artifact changed meanwhile: ask again on its current version") : error.message, { error: true });
+      showToast(error.status === 409 ? t("It changed meanwhile: ask again on its current version") : error.message, { error: true });
       return;
     }
     button.replaceChildren(icon(LUCIDE.check), el("span", { text: t("Applied") }));

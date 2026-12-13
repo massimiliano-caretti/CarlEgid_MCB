@@ -11,7 +11,7 @@
  * artifacts (artifact_chat_actions.js). An artifact opens in the panel beside the chat (artifact_viewer.js).
  */
 
-import { t } from "../i18n/index.js";
+import { titleOf } from "./artifact_noun.js";
 import { appState } from "../state/app_state.js";
 import { el, icon } from "../utils/dom.js";
 import { KINDS, artifactsApi, kindOf } from "./artifacts_api.js";
@@ -40,7 +40,7 @@ function leaveArtifactsHash() {
 export function pinnedRows(items, onOpen) {
   return items.slice(0, MAX_PINNED_SHOWN).map((artifact) => el("button.sidebar-link.artifact-pin-link", {
     title: artifact.title || artifact.id, onclick: () => onOpen(artifact),
-  }, [icon(KINDS[kindOf(artifact)].icon), el("span", { text: artifact.title || t("Untitled artifact") })]));
+  }, [icon(KINDS[kindOf(artifact)].icon), el("span", { text: titleOf(artifact) })]));
 }
 
 export function startArtifactsSidebar(client, { collapseOnMobile = () => {} } = {}) {

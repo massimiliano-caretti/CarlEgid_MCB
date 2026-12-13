@@ -45,7 +45,7 @@ export function artifactOfferButton(client, messageId, text, options = {}) {
   const { open = openArtifact, toast = showToast } = options;
   if (!client || !messageId || !conversationId || readOnly || config?.artifact_answer_offer === false
       || !offerable(text)) return null;
-  const label = t("Open as artifact");
+  const label = t("Keep in the Showcase");
   const button = /** @type {HTMLButtonElement} */ (el("button.icon-button.artifact-offer",
     { type: "button", title: label, "aria-label": label }, [icon(ICONS.canvas)]));
   button.addEventListener("click", async () => {
@@ -57,7 +57,7 @@ export function artifactOfferButton(client, messageId, text, options = {}) {
         + `${encodeURIComponent(String(messageId))}/artifact`, { method: "POST" });
       await open(client, String(made.artifact_id));
     } catch (error) {
-      toast(t("The answer could not become an artifact: {reason}", { reason: String(error?.message || error) }),
+      toast(t("The answer could not go to the Showcase: {reason}", { reason: String(error?.message || error) }),
         { error: true });
     } finally {
       button.disabled = false;

@@ -115,7 +115,8 @@ class Embedder:
             return self._sources(card)
         if kind == "artifact":
             title = str(card.get("title") or card.get("artifact_kind") or "")
-            return f'<li class="artifact">{escape(self.words(w.ARTIFACT, title=title))}</li>'
+            named = w.artifact_words(card.get("artifact_kind"))
+            return f'<li class="artifact">{escape(self.words(named, title=title))}</li>'
         if kind == "preview":
             if isinstance(card.get("file"), dict):
                 return self._file(card["file"])

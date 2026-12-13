@@ -12,7 +12,9 @@
  * The text goes into the composer for the user to read and send: nothing is sent on their behalf.
  */
 
-import { t, currentLocale } from "../i18n/index.js";
+import { mark, t, currentLocale } from "../i18n/index.js";
+import { kindText, titleOf } from "./artifact_noun.js";
+import { chooseArtifactKind } from "./composer_artifact_kind.js";
 import { appState } from "../state/app_state.js";
 import { el, icon } from "../utils/dom.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
@@ -20,6 +22,15 @@ import { KINDS, artifactsApi, kindOf, relativeTime } from "./artifacts_api.js";
 import { closeArtifactHost } from "./artifact_panel.js";
 
 export const MAX_ERROR_IN_MESSAGE = 1500;
+// "Customize": the request names the object as the user knows it (artifact_noun.js); artifact_read keeps it an
+// artifact turn for every kind (keywords.ARTIFACT_WORDS)
+const CHANGE_REQUEST = {
+  applice: mark("I want to change the Applice \"{title}\" (id {id}). Read it with artifact_read, then: "),
+  document: mark("I want to change the document \"{title}\" (id {id}). Read it with artifact_read, then: "),
+  diagram: mark("I want to change the diagram \"{title}\" (id {id}). Read it with artifact_read, then: "),
+  code: mark("I want to change the code \"{title}\" (id {id}). Read it with artifact_read, then: "),
+  svg: mark("I want to change the SVG image \"{title}\" (id {id}). Read it with artifact_read, then: "),
+};
 const REFRESH_DELAY_MS = 150;
 
 /** The composer's text: added to what is being written (composer.js listens to carlegid:append-text). */
@@ -31,7 +42,7 @@ export function toComposer(text) {
 export function fixMessage(artifact, error) {
   const message = String(error?.message || error || "").slice(0, MAX_ERROR_IN_MESSAGE);
   const where = error?.where ? ` (${String(error.where).slice(0, 200)})` : "";
-  return t("The artifact \"{title}\" (id {id}) shows this error{where}:\n\n{error}\n\nPlease fix it and publish a new version.",
+  return t("\"{title}\" (id {id}) shows this error{where}:\n\n{error}\n\nPlease fix it and publish a new version.",
     { title: artifact?.title || artifact?.id || "", id: artifact?.id || "", where, error: message });
 }
 
@@ -42,11 +53,12 @@ export function askToFix(artifact, error) {
 
 /** The request "Customize" starts the new chat with. */
 export function customizeMessage(artifact) {
-  return t("I want to change the artifact \"{title}\" (id {id}). Read it with artifact_read, then: ",
+  return kindText(artifact, CHANGE_REQUEST,
     { title: artifact?.title || artifact?.id || "", id: artifact?.id || "" });
 }
 
 let pendingText = null;
+let pendingKind = null;
 let watching = false;
 
 /** The composer's text box, focused (the user goes on writing after the prefilled request). */
@@ -59,8 +71,9 @@ function focusComposer() {
  * A new chat (the sidebar's New chat button) whose composer starts with `text`, focused: "Customize", the artifacts
  * page's "New artifact" and an example's "Customize in chat". The text goes in once the new chat emptied the composer.
  */
-export function startChatWith(text) {
+export function startChatWith(text, kind = null) {
   pendingText = text;
+  pendingKind = kind;
   if (!watching) {
     watching = true;
     // The chat controller clears the composer, then sets the chat to none: the text goes in after that
@@ -68,12 +81,12 @@ export function startChatWith(text) {
       if (id || pendingText === null) return;
       const waiting = pendingText;
       pendingText = null;
-      setTimeout(() => { toComposer(waiting); focusComposer(); }, 0);
+      setTimeout(() => { toComposer(waiting); if (pendingKind) chooseArtifactKind(pendingKind); focusComposer(); }, 0);
     });
   }
   const button = document.getElementById("new-chat");
   if (button) button.click();
-  else { pendingText = null; toComposer(text); focusComposer(); }     // no sidebar: this chat's composer
+  else { pendingText = null; toComposer(text); if (kind) chooseArtifactKind(kind); focusComposer(); }     // no sidebar: this chat's composer
 }
 
 /** "Customize": a new chat whose composer names the artifact. */
@@ -86,7 +99,7 @@ export function chatArtifactRows(items, onOpen) {
   return items.map((artifact) => el("button.artifact-menu-item", { role: "menuitem", onclick: () => onOpen(artifact) }, [
     icon(KINDS[kindOf(artifact)].icon),
     el("span.artifact-menu-text", {}, [
-      el("strong", { text: artifact.title || t("Untitled artifact") }),
+      el("strong", { text: titleOf(artifact) }),
       el("span.muted", { text: [t(KINDS[kindOf(artifact)].label), relativeTime(artifact.updated_at, currentLocale())].filter(Boolean).join(" · ") }),
     ]),
   ]));
@@ -105,8 +118,8 @@ export function startChatArtifacts(client, { open }) {
   let items = [];
   let seq = 0;
   const count = el("span.artifact-chat-count");
-  button.replaceChildren(icon(LUCIDE.layers), el("span.chip-label", { text: t("Artifacts") }), count);
-  button.title = t("The artifacts of this chat");
+  button.replaceChildren(icon(LUCIDE.layers), el("span.chip-label", { text: t("Applices") }), count);
+  button.title = t("The Applices of this chat");
   button.setAttribute("aria-haspopup", "menu");
   const refresh = async () => {
     const mine = seq += 1;
@@ -126,7 +139,7 @@ export function startChatArtifacts(client, { open }) {
   button.addEventListener("click", (event) => {
     event.stopPropagation?.();
     document.querySelectorAll?.(".artifact-menu").forEach((menu) => menu.remove());
-    const menu = el("div.context-menu.artifact-menu", { role: "menu", "aria-label": t("The artifacts of this chat") },
+    const menu = el("div.context-menu.artifact-menu", { role: "menu", "aria-label": t("The Applices of this chat") },
       chatArtifactRows(items, (artifact) => { menu.remove(); open(artifact); }));
     const rect = button.getBoundingClientRect?.();
     if (rect) { menu.style.top = `${rect.bottom + 4}px`; menu.style.left = `${Math.max(8, rect.right - 300)}px`; }

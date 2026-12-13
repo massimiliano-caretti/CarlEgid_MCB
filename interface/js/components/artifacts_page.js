@@ -21,6 +21,7 @@
  */
 
 import { currentLanguage, currentLocale, t } from "../i18n/index.js";
+import { TEXTS, kindText } from "./artifact_noun.js";
 import { appState } from "../state/app_state.js";
 import { el, icon } from "../utils/dom.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
@@ -49,14 +50,14 @@ let watchingChats = false;
 
 /** The request a new chat about an artifact starts with. */
 export function newArtifactRequest() {
-  return t("Create an artifact: ");
+  return t("Create an Applice: ");
 }
 
 /** The page's container (made in the main area when the page has none). */
 function container() {
   const found = document.getElementById(PAGE_ID);
   if (found) return found;
-  const made = el(`section.artifacts-page#${PAGE_ID}`, { "aria-label": t("Artifacts") });
+  const made = el(`section.artifacts-page#${PAGE_ID}`, { "aria-label": t("Showcase") });
   (document.querySelector?.(".main") || document.body).append(made);
   return made;
 }
@@ -109,7 +110,7 @@ export function openArtifactsPage(client, { onClose, tab = "" } = {}) {
     : import("./artifact_viewer.js").then((m) => m.openArtifactViewer(client, artifact, { fullscreen: true })));
   const create = async (kind) => {
     try { const record = await createBlank(client, kind); if (record?.id) openArtifact(record); }
-    catch (error) { showToast(t("The artifact could not be created: {error}", { error: error.message }), { error: true }); }
+    catch (error) { showToast(t("It could not be created: {error}", { error: error.message }), { error: true }); }
   };
   const connect = (artifact = null) => import("./artifact_connect.js").then((m) => m.openConnectDialog(client, artifact));
   const openLink = () => import("./artifact_shared.js").then((m) => m.openSharedLinkDialog(client, {
@@ -122,17 +123,17 @@ export function openArtifactsPage(client, { onClose, tab = "" } = {}) {
     catch (error) { showToast(error.message, { error: true }); }
   });
   const removeArtifact = async (artifact) => {
-    const confirmed = await confirmDialog(t("Delete the artifact?"),
+    const confirmed = await confirmDialog(kindText(artifact, TEXTS.remove),
       t("\"{title}\", all its versions and its files will be permanently deleted. Its link stops working for everyone.",
         { title: artifact.title || artifact.id }), t("Delete"), true);
     if (!confirmed) return;
     try { await artifactsApi.remove(client, artifact.id); } catch (error) { showToast(t("Deletion failed: {error}", { error: error.message }), { error: true }); return; }
-    showToast(t("Artifact deleted"));
+    showToast(kindText(artifact, TEXTS.deleted));
     announceChange({ id: artifact.id });
   };
   const forget = async (artifact) => {
     try { await artifactsApi.forgetShared(client, artifact.id); } catch (error) { showToast(error.message, { error: true }); return; }
-    showToast(t("Removed from your list: the artifact itself is untouched"));
+    showToast(t("Removed from your Showcase: the original is untouched"));
     announceChange({ id: artifact.id });
   };
   const togglePin = async (artifact) => {
@@ -178,7 +179,7 @@ export function openArtifactsPage(client, { onClose, tab = "" } = {}) {
     { label: t("Import a file"), hint: t("Markdown, CSV, HTML, Word, Excel, PowerPoint…"), icon: LUCIDE.upload, run: () => fileInput.click() },
     { label: t("Ask CarlEgid in a chat"), icon: LUCIDE.messageSquarePlus, run: () => startChatWith(newArtifactRequest()) },
     { label: t("Open a shared link"), icon: LUCIDE.link, run: openLink },
-    { label: t("Connect a connector"), hint: t("Live data for an interactive artifact"), icon: LUCIDE.plug, run: () => connect() },
+    { label: t("Connect a connector"), hint: t("Live data for an Applice"), icon: LUCIDE.plug, run: () => connect() },
     isOwner() ? { label: t("What is left in CarlEgid"), hint: t("The to-do list as a page to filter"), icon: LUCIDE.listTodo, run: whatIsLeft } : null,
   ], t("New"));
 
@@ -232,11 +233,11 @@ export function openArtifactsPage(client, { onClose, tab = "" } = {}) {
   const emptyState = () => (state.tab === "shared" ? el("div.artifacts-empty", {}, [
     el("span.artifacts-empty-icon", { "aria-hidden": "true" }, [icon(LUCIDE.users)]),
     el("h2.artifacts-empty-title", { text: t("Nothing shared with you yet") }),
-    el("p.artifacts-empty-text", { text: t("When someone shares an artifact with you, open its link here: it stays in this list while it is shared.") }),
+    el("p.artifacts-empty-text", { text: t("When someone shares an Applice with you, open its link here: it stays in this list while it is shared.") }),
     el("button.artifacts-new", { type: "button", onclick: openLink }, [icon(LUCIDE.link), el("span", { text: t("Open a shared link") })]),
   ]) : el("div.artifacts-empty", {}, [
     el("span.artifacts-empty-icon", { "aria-hidden": "true" }, [icon(LUCIDE.layoutGrid)]),
-    el("h2.artifacts-empty-title", { text: t("No artifacts yet") }),
+    el("h2.artifacts-empty-title", { text: t("The Showcase is empty") }),
     el("p.artifacts-empty-text", { text: t("Start one from the tiles above, or ask CarlEgid for a page, a document, a deck or a dashboard: it is kept here, to open, update and share.") }),
     el("div.artifacts-empty-actions", {}, [
       el("button.artifacts-new", { type: "button", onclick: () => startChatWith(newArtifactRequest()) }, [icon(LUCIDE.messageSquarePlus), el("span", { text: t("Ask in a chat") })]),
@@ -244,7 +245,7 @@ export function openArtifactsPage(client, { onClose, tab = "" } = {}) {
   ]));
   const examplesView = () => {
     const header = el("div.artifacts-section-header", {}, [el("h2.artifacts-section-title", { text: t("Examples") }),
-      el("button.artifacts-link", { type: "button", text: t("Back to the artifacts"), onclick: () => showExamples(false) })]);
+      el("button.artifacts-link", { type: "button", text: t("Back to the Showcase"), onclick: () => showExamples(false) })]);
     if (state.examples === null) return [header, notice(t("Loading..."))];
     const shown = filterExamples(state.examples, { q: state.q, kind: state.kind });
     return [header, el("div.artifacts-grid", { role: "list" }, shown.length ? shown.map((example) => artifactTile({ ...example, title: t(example.title || "") }, {
@@ -255,15 +256,15 @@ export function openArtifactsPage(client, { onClose, tab = "" } = {}) {
   const renderEntries = () => {
     pool.reset();
     if (state.showExamples) { entries.replaceChildren(...examplesView()); return; }
-    if (state.error) { entries.replaceChildren(el("p.error-box", { text: t("Artifacts not available: {error}", { error: state.error }) })); return; }
+    if (state.error) { entries.replaceChildren(el("p.error-box", { text: t("The Showcase is not available: {error}", { error: state.error }) })); return; }
     if (state.items === null) { entries.replaceChildren(notice(t("Loading..."))); return; }
     const items = arrangeArtifacts(state.items, state.sort);
     const heading = el("div.artifacts-section-top", {}, [
-      el("h2.artifacts-section-title", { text: { all: t("All artifacts"), mine: t("Your artifacts"), shared: t("Shared with you") }[state.tab] }),
+      el("h2.artifacts-section-title", { text: { all: t("All Applices"), mine: t("Your Applices"), shared: t("Shared with you") }[state.tab] }),
       state.tab === "shared" ? null : folderBar(state.folders, state.folder, (folder) => { state.folder = folder; load(); })]);
-    if (!items.length) { entries.replaceChildren(heading, state.q || state.kind || state.pinned || state.folder !== null ? notice(t("No artifact matches.")) : emptyState()); return; }
+    if (!items.length) { entries.replaceChildren(heading, state.q || state.kind || state.pinned || state.folder !== null ? notice(t("Nothing in the Showcase matches.")) : emptyState()); return; }
     if (state.view === "list") {
-      entries.replaceChildren(heading, el("div.artifact-rows", { role: "grid", "aria-label": t("Artifacts") },
+      entries.replaceChildren(heading, el("div.artifact-rows", { role: "grid", "aria-label": t("Applices") },
         [rowsHeader(), ...items.map((item) => artifactRow(item, { onOpen: openArtifact, onMenu: cardMenu }))]));
       return;
     }
@@ -335,7 +336,7 @@ export function openArtifactsPage(client, { onClose, tab = "" } = {}) {
   window.addEventListener("hashchange", onHash);
 
   root.replaceChildren(el("div.artifacts-page-inner", {}, [
-    el("header.artifacts-page-header", {}, [menuButton, el("h1.artifacts-page-title", { text: t("Artifacts") })]),
+    el("header.artifacts-page-header", {}, [menuButton, el("h1.artifacts-page-title", { text: t("Showcase") })]),
     bar.element, tip, createRow, entries, fileInput,
   ]));
   root.hidden = false;

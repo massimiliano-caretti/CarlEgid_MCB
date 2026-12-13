@@ -28,6 +28,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from engine.assistant.artifacts.naming import made_line
 from engine.core import stream_events
 from engine.core.i18n import localized, msg
 from engine.core.service_views import ConversationStorage
@@ -243,7 +244,7 @@ async def after_loop(services: ConversationStorage, turn: Any) -> str:
         logger.info("No artifact made from the answer: %s", getattr(error, "message", error))
         return text
     loop.trace.event("artifact_fallback", f"{record['kind']} from the {'file' if made else 'answer'}", problem=True)
-    line = "\n\n" + localized(msg("I made the artifact \"{title}\".", title=record["title"]), language)
+    line = "\n\n" + localized(made_line(record, record["title"]), language)
     shown = card(record)
     messages = services.conversations.list_messages(turn.conversation_id)
     answer = next((m for m in reversed(messages) if m["role"] == "assistant"), None)

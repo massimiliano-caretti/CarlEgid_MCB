@@ -140,7 +140,7 @@ class ArtifactComments:
             count = connection.execute("SELECT COUNT(*) FROM artifact_comments WHERE artifact_id = ?",
                                        (artifact_id,)).fetchone()[0]
             if count >= MAX_COMMENTS:
-                raise RuntimeRefused(413, msg("This artifact holds at most {limit} comments", limit=MAX_COMMENTS))
+                raise RuntimeRefused(413, msg("This Applice holds at most {limit} comments", limit=MAX_COMMENTS))
             connection.execute(
                 "INSERT INTO artifact_comments (id, artifact_id, thread_id, author_id, author_name, author_kind, body, "
                 "anchor, to_assistant, resolved, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)",
@@ -160,6 +160,6 @@ def notify_assistant(services: Scheduling, opened: Opened, body: str) -> bool:
         logger.info("Comment for the assistant on artifact %s: no notifications store", opened.artifact_id)
         return False
     title = str(opened.artifact.get("title") or opened.artifact_id)
-    scheduler.tasks.notify(opened.owner_id, msg("A comment for CarlEgid on the artifact {title}", title=title),
+    scheduler.tasks.notify(opened.owner_id, msg("A comment for CarlEgid on the Applice {title}", title=title),
                            body[:NOTICE_BODY_CHARS])
     return True

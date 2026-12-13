@@ -80,15 +80,15 @@ class ArtifactMembers:
         role = clean_role(role)
         record = self.store.get(artifact_id)
         if record is None:
-            raise ArtifactInvalid(msg("Artifact not found"))
+            raise ArtifactInvalid(msg("Applice not found"))
         user_id = str(user_id or "").strip()
         if not is_valid_id(user_id) or not self._db.query("SELECT 1 FROM users WHERE id = ?", (user_id,)):
             raise ArtifactInvalid(msg("This account does not exist"))
         if user_id == record.get("user_id"):
-            raise ArtifactInvalid(msg("The owner of the artifact already has every right"))
+            raise ArtifactInvalid(msg("The owner of the Applice already has every right"))
         known = self._db.query("SELECT COUNT(*) AS n FROM artifact_members WHERE artifact_id = ?", (artifact_id,))[0]["n"]
         if known >= MAX_MEMBERS and self.role(artifact_id, user_id) is None:
-            raise ArtifactInvalid(msg("An artifact is shared with at most {count} accounts", count=MAX_MEMBERS))
+            raise ArtifactInvalid(msg("An Applice is shared with at most {count} accounts", count=MAX_MEMBERS))
         with self._db.transaction() as conn:
             conn.execute("INSERT INTO artifact_members (artifact_id, user_id, role, added_by, added_at) VALUES "
                          "(?, ?, ?, ?, ?) ON CONFLICT (artifact_id, user_id) DO UPDATE SET role = excluded.role",

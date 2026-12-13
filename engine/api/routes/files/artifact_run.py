@@ -28,7 +28,7 @@ INERT_POLICY = "sandbox; default-src 'none'"          # a Pyodide file opened by
 
 
 def _not_found() -> HTTPException:
-    return HTTPException(status_code=404, detail=msg("Artifact not found"))
+    return HTTPException(status_code=404, detail=msg("Applice not found"))
 
 
 def _ancestor(request: Request, framed_by: str | None) -> str:

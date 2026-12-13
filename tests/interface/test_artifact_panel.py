@@ -139,7 +139,7 @@ await buttonsNamed(lastMenu(), "Customize")[0].click(); await tick();
 console.log(JSON.stringify({ before, shown, dismissed, appended }));
 """)
     assert out["before"] is True and out["shown"]["hidden"] is False
-    assert "This artifact has an error" in out["shown"]["text"] and "chart is not defined" in out["shown"]["text"]
+    assert "This Applice has an error" in out["shown"]["text"] and "chart is not defined" in out["shown"]["text"]
     assert out["dismissed"] is True
     fix, change = out["appended"]
     assert "ReferenceError: chart is not defined" in fix and "(id a1)" in fix and "index.html:12:5" in fix

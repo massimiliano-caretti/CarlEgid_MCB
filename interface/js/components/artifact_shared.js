@@ -13,6 +13,7 @@
  */
 
 import { t } from "../i18n/index.js";
+import { TEXTS, kindText, titleOf } from "./artifact_noun.js";
 import { el, icon } from "../utils/dom.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
 import { openDialog } from "./dialog.js";
@@ -44,22 +45,22 @@ export function openSharedArtifact(client, item, { fullscreen = false } = {}) {
   const link = String(item.share_url || item.frame_url || item.url || "");
   // another account's page: on the artifacts origin too, but always opaque (the engine sandboxes a share link)
   const frame = el("iframe.artifact-frame", { src: themedSrc(artifactAddress(client, link)), sandbox: "allow-scripts", referrerpolicy: "no-referrer",
-    title: t("Artifact: {title}", { title: item.title || item.id }) });
+    title: kindText(item, TEXTS.titled, { title: item.title || item.id }) });
   const tool = (label, markup, onclick) => el("button.artifact-tool", { type: "button", title: label, "aria-label": label, onclick }, [icon(markup)]);
   const header = () => el("header.artifact-header", {}, [
     el("div.artifact-heading", {}, [
       el("span.artifact-kind-icon", { title: t(kind.label) }, [icon(kind.icon)]),
       el("div.artifact-heading-text", {}, [
-        el("h2.artifact-title", { text: item.title || t("Untitled artifact"), title: item.title || "" }),
+        el("h2.artifact-title", { text: titleOf(item), title: item.title || "" }),
         el("span.artifact-subtitle", { text: `${t(kind.label)} · ${ownerLine(item)}` }),
       ]),
     ]),
-    el("div.artifact-header-tools", { role: "toolbar", "aria-label": t("Artifact actions") }, [
+    el("div.artifact-header-tools", { role: "toolbar", "aria-label": kindText(item, TEXTS.actions) }, [
       tool(t("Open in a new tab"), LUCIDE.externalLink, () => window.open(client.url(link), "_blank", "noopener,noreferrer")),
       tool(t("Save a copy"), LUCIDE.gitFork, () => import("./artifact_collab_menu.js").then((m) => m.saveCopy(client, item, shareTokenOf(link)))),
       tool(t("Remove from my list"), LUCIDE.trash2, async () => {
         try { await artifactsApi.forgetShared(client, item.id); } catch (error) { showToast(error.message, { error: true }); return; }
-        showToast(t("Removed from your list: the artifact itself is untouched"));
+        showToast(t("Removed from your Showcase: the original is untouched"));
         announceChange({ id: item.id });
         host.close();
       }),
@@ -81,8 +82,8 @@ export function openSharedArtifact(client, item, { fullscreen = false } = {}) {
  * @param {{onOpened?: (item: any) => void}} [options]
  */
 export function openSharedLinkDialog(client, { onOpened } = {}) {
-  const { close, body, footer } = openDialog(/** @type {any} */ ({ title: t("Open a shared artifact") }));
-  const input = el("input.artifact-link-input", { type: "url", placeholder: "https://…/a/…/@…/", "aria-label": t("Link of the artifact") });
+  const { close, body, footer } = openDialog(/** @type {any} */ ({ title: t("Open a shared link") }));
+  const input = el("input.artifact-link-input", { type: "url", placeholder: "https://…/a/…/@…/", "aria-label": t("The shared link") });
   const problem = el("p.error-box", { hidden: true });
   const open = async () => {
     problem.hidden = true;
@@ -92,12 +93,12 @@ export function openSharedLinkDialog(client, { onOpened } = {}) {
       announceChange({ id: item?.id });
       onOpened?.(item);
     } catch (error) {
-      problem.textContent = error.status === 404 ? t("This link does not open a shared artifact (it may have been made private or replaced).") : error.message;
+      problem.textContent = error.status === 404 ? t("This link does not open anything shared (it may have been made private or replaced).") : error.message;
       problem.hidden = false;
     }
   };
   input.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); open(); } });
-  body.append(el("p.muted", { text: t("Paste the link someone shared with you: the artifact opens and stays in \"Shared with you\" while it is shared.") }),
+  body.append(el("p.muted", { text: t("Paste the link someone shared with you: it opens and stays in \"Shared with you\" while it is shared.") }),
     input, problem);
   footer.append(el("button.button", { type: "button", text: t("Cancel"), onclick: () => close() }),
     el("button.button.primary", { type: "button", text: t("Open"), onclick: open }));

@@ -95,7 +95,7 @@ def decide(database: Any, opened: Opened, name: str, allowed: bool, shared: bool
     require_owner(opened)
     name = str(name or "").strip().lower()
     if name not in declared_connectors(opened.artifact):
-        raise RuntimeRefused(403, msg("This artifact did not declare the connector {name}", name=name[:40]))
+        raise RuntimeRefused(403, msg("This Applice did not declare the connector {name}", name=name[:40]))
     permissions = Permissions(database)
     state = permissions.decide(opened.artifact_id, allowed, opened.viewer.author, permission_name(name))
     shared_state = permissions.state(opened.artifact_id, permission_name(name, True))
@@ -109,16 +109,16 @@ def check_allowed(database: Any, opened: Opened, name: str) -> None:
     """RuntimeRefused(403) unless the artifact declared this connector and its owner allowed it for this viewer."""
     require(opened, CONNECTORS)
     if name not in declared_connectors(opened.artifact):
-        raise RuntimeRefused(403, msg("This artifact did not declare the connector {name}", name=name[:40]))
+        raise RuntimeRefused(403, msg("This Applice did not declare the connector {name}", name=name[:40]))
     permissions = Permissions(database)
     state = permissions.state(opened.artifact_id, permission_name(name))
     if state != PERMISSION_ALLOWED:
-        raise RuntimeRefused(403, msg("The owner of the artifact has not allowed it to use the connector {name} yet",
+        raise RuntimeRefused(403, msg("The owner of the Applice has not allowed it to use the connector {name} yet",
                                       name=name) if state == PERMISSION_UNSET else
-                             msg("The owner of the artifact did not allow it to use the connector {name}", name=name))
+                             msg("The owner of the Applice did not allow it to use the connector {name}", name=name))
     if not opened.viewer.is_owner and permissions.state(opened.artifact_id,
                                                         permission_name(name, True)) != PERMISSION_ALLOWED:
-        raise RuntimeRefused(403, msg("Only the owner of the artifact can use its connector {name}", name=name))
+        raise RuntimeRefused(403, msg("Only the owner of the Applice can use its connector {name}", name=name))
 
 
 def _answer(name: str, operation: str, data: Any) -> dict[str, Any]:
@@ -142,7 +142,7 @@ async def call(database: Any, registry: Any, opened: Opened, connector: Any, ope
     found = getattr(tool, "_operations", {}).get(wanted)
     known = next((op for op in tool.spec.operations if op.name == wanted), None)
     if (found or known) is not None and (found or known).write:
-        raise RuntimeRefused(403, msg("An artifact can only read through a connector: {operation} changes data",
+        raise RuntimeRefused(403, msg("An Applice can only read through a connector: {operation} changes data",
                                       operation=wanted))
     if found is None:
         raise RuntimeRefused(400, msg("Unknown operation of the connector {name}: {operation}", name=name,
@@ -156,7 +156,7 @@ async def call(database: Any, registry: Any, opened: Opened, connector: Any, ope
     if checked.malformed or checked.violations:
         raise RuntimeRefused(400, msg("Invalid arguments: {problems}", problems="; ".join(checked.violations)[:300]))
     if not (limiter or LIMITER).take(opened.artifact_id, opened.viewer.key):
-        raise RuntimeRefused(429, msg("Too many connector calls from this artifact: try again in a minute"))
+        raise RuntimeRefused(429, msg("Too many connector calls from this Applice: try again in a minute"))
     from engine.integrations.connectors.spec import ConnectorError
     arguments = checked.arguments.get("args") if isinstance(checked.arguments, dict) else args
     try:

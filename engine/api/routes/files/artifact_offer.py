@@ -29,7 +29,7 @@ router = APIRouter(tags=["artifacts"])
 async def answer_as_artifact(conversation_id: str, message_id: str, access: Access = Depends(get_access),
                              services: ConversationStorage = Depends(get_services)):
     if not proactive.offer_on(services.settings):
-        raise HTTPException(status_code=403, detail=msg("Open as artifact is off"))
+        raise HTTPException(status_code=403, detail=msg("Keep in the Showcase is off"))
     owned_conversation(services, conversation_id, access.user_id)
     made = await _run(proactive.make_from_message, services, _viewer(access), conversation_id, message_id)
     if made is None:

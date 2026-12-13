@@ -84,5 +84,5 @@ def refuse_if_never(data_dir: Any, capability: str) -> None:
     if current(data_dir).get(capability) != "never":
         return
     if capability == ASK:
-        raise RuntimeRefused(403, msg("Pages asking CarlEgid are turned off in Settings > Artifacts"))
-    raise RuntimeRefused(403, msg("Pages reading connectors are turned off in Settings > Artifacts"))
+        raise RuntimeRefused(403, msg("Applices asking CarlEgid are turned off in Settings > Applices"))
+    raise RuntimeRefused(403, msg("Applices reading connectors are turned off in Settings > Applices"))

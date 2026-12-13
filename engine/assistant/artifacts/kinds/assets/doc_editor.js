@@ -195,7 +195,7 @@
       } else {
         var none = document.createElement("p");
         none.className = "muted";
-        none.textContent = t("This artifact has no images yet: give the path of one of its files.");
+        none.textContent = t("This document has no images yet: give the path of one of its files.");
         p.appendChild(none);
       }
       var path = field(p, t("Image file"), ""), alt = field(p, t("Description"), "");

@@ -100,7 +100,7 @@ def test_escape_focus_trap_region_and_shortcuts():
             browser.close()
     finally:
         server.shutdown()
-    assert out["region"] == ["region", "Artifact panel: Budget"]
+    assert out["region"] == ["region", "Applices panel: Budget"]
     assert out["arrow"] == "Two"
     assert out["menu"] == [False, True, False]                 # the menu closed, the focus back on its button
     assert out["trapBack"] == "Code" and out["trapForward"] == "artifact-panel-resizer" and out["focusBack"] is True
@@ -160,7 +160,7 @@ def test_the_panel_shows_the_artifact_being_written():
     finally:
         server.shutdown()
     assert out["idle"] is True
-    assert out["shown"] == [False, "Writing the artifact…", "Document"]
+    assert out["shown"] == [False, "Writing…", "Document"]
     assert out["text"] == "# Basil\nWater it daily\n" and out["clock"] in ("1 s", "2 s")
     assert out["ended"] is True
     assert out["replaced"] == [False, "the artifact"] and out["kept"] == "the artifact"

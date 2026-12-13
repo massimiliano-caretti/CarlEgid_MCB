@@ -336,7 +336,7 @@ export class ArtifactBridge {
     if (method === "capabilities") return this.info();
     const info = await this.info();
     if (needed && !info.declared.includes(needed)) {
-      throw refusal(403, t("This artifact did not declare the capability {capability}", { capability: needed }));
+      throw refusal(403, t("This Applice did not declare the capability {capability}", { capability: needed }));
     }
     await ensureConsent(this, info, needed);
     if (DB_WRITES.includes(method) && !info.viewer.is_owner) await this.sharedWrite();
@@ -417,7 +417,7 @@ export class ArtifactBridge {
    */
   async ask(info, question) {
     const a = encodeURIComponent(this.artifactId);
-    if (info.policy?.ask === "never") throw refusal(403, t("Pages asking CarlEgid are turned off in Settings > Artifacts"));
+    if (info.policy?.ask === "never") throw refusal(403, t("Applices asking CarlEgid are turned off in Settings > Applices"));
     if (info.ask_permission === "unset" && info.viewer.is_owner) {
       const allowed = await this.confirmAsk(this.title);
       const decided = await this.call(`/api/artifacts/${a}/runtime/permissions/ask`, { method: "PUT", body: { allowed } });
@@ -437,7 +437,7 @@ export class ArtifactBridge {
   async connector(info, name, operation, args) {
     const a = encodeURIComponent(this.artifactId);
     const wanted = name.trim().toLowerCase();
-    if (info.policy?.connectors === "never") throw refusal(403, t("Pages reading connectors are turned off in Settings > Artifacts"));
+    if (info.policy?.connectors === "never") throw refusal(403, t("Applices reading connectors are turned off in Settings > Applices"));
     if (info.viewer.is_owner) {
       if (!this.grantsPromise) {
         this.grantsPromise = this.call(`/api/artifacts/${a}/runtime/connectors`);
@@ -485,16 +485,16 @@ export class ArtifactBridge {
 /** The owner's decision on ask, at its first use (the dialog is loaded only then). @param {string} title */
 async function askOwner(title) {
   const { confirmDialog } = await import("./dialog.js");
-  return confirmDialog(t("Let this artifact ask CarlEgid?"),
-    t("The page \"{title}\" wants to ask CarlEgid questions. Each question is one model call without tools, and its text comes from the page. You can change this later.", { title: title || t("Artifact") }),
+  return confirmDialog(t("Let this Applice ask CarlEgid?"),
+    t("The page \"{title}\" wants to ask CarlEgid questions. Each question is one model call without tools, and its text comes from the page. You can change this later.", { title: title || t("Applice") }),
     t("Allow"));
 }
 
 /** The owner's decision on a connector, at its first use. @param {string} title @param {string} label */
 async function askOwnerConnector(title, label) {
   const { confirmDialog } = await import("./dialog.js");
-  return confirmDialog(t("Let this artifact read {connector}?"),
-    t("The page \"{title}\" wants to read data through the connector {connector} with your account. It can only read, never change anything. You can change this later.", { title: title || t("Artifact"), connector: label }),
+  return confirmDialog(t("Let this Applice read {connector}?"),
+    t("The page \"{title}\" wants to read data through the connector {connector} with your account. It can only read, never change anything. You can change this later.", { title: title || t("Applice"), connector: label }),
     t("Allow"));
 }
 
@@ -509,8 +509,8 @@ function storedWarned() {
 /** The warning before a non-owner's first write to an artifact's shared data. @param {string} title */
 async function warnShared(title) {
   const { confirmDialog } = await import("./dialog.js");
-  return confirmDialog(t("Write to a shared artifact?"),
-    t("What you write here is visible to the owner and to the others who open \"{title}\".", { title: title || t("Artifact") }),
+  return confirmDialog(t("Write to a shared Applice?"),
+    t("What you write here is visible to the owner and to the others who open \"{title}\".", { title: title || t("Applice") }),
     t("Continue"));
 }
 

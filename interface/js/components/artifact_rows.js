@@ -10,6 +10,7 @@
  */
 
 import { currentLocale, mark, t } from "../i18n/index.js";
+import { titleOf } from "./artifact_noun.js";
 import { el, icon } from "../utils/dom.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
 import { KINDS, kindOf, relativeTime, shortDate } from "./artifacts_api.js";
@@ -35,7 +36,7 @@ export function ownerLine(item) {
 export function artifactRow(item, { onOpen, onMenu }) {
   const kindName = kindOf(item);
   const kind = KINDS[kindName];
-  const title = item.title || t("Untitled artifact");
+  const title = titleOf(item);
   const edited = relativeTime(item.updated_at, currentLocale());
   const shared = Boolean(item.shared_with_me || item.is_owner === false);
   const more = onMenu ? el("button.artifact-row-more", {

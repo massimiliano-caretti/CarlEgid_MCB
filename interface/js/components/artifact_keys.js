@@ -31,7 +31,7 @@ async function run(which, client) {
     import("./artifact_viewer.js").then((m) => m.openArtifactViewer(given, id));
   if (!panel.togglePanel(open, client)) {
     const [{ showToast }, { t }] = await Promise.all([import("./toast.js"), import("../i18n/index.js")]);
-    showToast(t("No artifact opened yet"));
+    showToast(t("Nothing has been opened in the panel yet"));
   }
 }
 

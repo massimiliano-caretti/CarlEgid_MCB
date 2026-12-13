@@ -21,6 +21,7 @@
  */
 
 import { currentLanguage, t, tEngine } from "../i18n/index.js";
+import { titleOf } from "./artifact_noun.js";
 import { appState } from "../state/app_state.js";
 import { el, icon } from "../utils/dom.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
@@ -94,12 +95,12 @@ export function mountChatPane({ client, artifact, docked = false, onPublished, o
   // open at first in the full view, closed beside a chat (its own chip works there) and on a phone (a sheet over the page)
   let open = !phone() && stored(`${OPEN_KEY}.${docked ? "docked" : "full"}`, docked ? "0" : "1") === "1";
 
-  const list = el("div.artifact-chat-thread", { role: "log", "aria-live": "polite", "aria-label": t("Messages about the artifact") });
+  const list = el("div.artifact-chat-thread", { role: "log", "aria-live": "polite", "aria-label": t("Messages about {title}", { title: titleOf(record) }) });
   const thread = createThread(list);
   const chips = el("div.artifact-chat-chips");
   const fileRow = el("div.artifact-chat-attached", { hidden: true });
   const textarea = /** @type {HTMLTextAreaElement} */ (el("textarea.artifact-chat-input", {
-    rows: 1, placeholder: t("Ask for a change…"), "aria-label": t("Message about the artifact"),
+    rows: 1, placeholder: t("Ask for a change…"), "aria-label": t("Message about {title}", { title: titleOf(record) }),
   }));
   const picker = /** @type {HTMLInputElement} */ (el("input", { type: "file", multiple: true, hidden: true }));
   const attach = el("button.artifact-chat-tool", { type: "button", title: t("Attach files"), "aria-label": t("Attach files"),
@@ -117,7 +118,7 @@ export function mountChatPane({ client, artifact, docked = false, onPublished, o
     [icon(LUCIDE.externalLink)]), toggleButton]);
   const resizer = el("div.artifact-chat-resizer", { role: "separator", tabindex: "0", "aria-orientation": "vertical",
     "aria-label": t("Resize the chat"), title: t("Drag to resize") });
-  const element = el("aside.artifact-chat-pane", { role: "complementary", "aria-label": t("Chat about the artifact"),
+  const element = el("aside.artifact-chat-pane", { role: "complementary", "aria-label": t("Chat about {title}", { title: titleOf(record) }),
     "data-artifact-id": String(record.id) },
     [head, list, chips, composer, resizer]);
   head.addEventListener("click", (event) => {         // on a phone the head opens and closes the sheet
@@ -210,7 +211,7 @@ export function mountChatPane({ client, artifact, docked = false, onPublished, o
     if (chatId) return chatId;
     const answer = await client.request(`/api/artifacts/${encodeURIComponent(record.id)}/chat`, { method: "POST", body: {} });
     chatId = answer?.chat_id || null;
-    if (!chatId) throw new Error(t("The chat of the artifact could not be opened"));
+    if (!chatId) throw new Error(t("Its chat could not be opened"));
     return chatId;
   }
   function load() {
@@ -234,7 +235,7 @@ export function mountChatPane({ client, artifact, docked = false, onPublished, o
   async function submit() {
     const text = textarea.value.trim();
     if ((!text && !files.length) || running) return;
-    if (!canEdit(record)) showToast(t("You can view this artifact only: CarlEgid answers without changing it"));
+    if (!canEdit(record)) showToast(t("You can only view this: CarlEgid answers without changing it"));
     let id;
     try { id = await ensureChat(); } catch (error) { showToast(error.message, { error: true }); return; }
     const sent = files;

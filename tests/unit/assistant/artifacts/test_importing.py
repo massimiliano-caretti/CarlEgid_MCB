@@ -82,7 +82,7 @@ def test_pptx_becomes_slides():
 
 
 def test_refusals():
-    with pytest.raises(ImportRefused, match="cannot become an artifact"):
+    with pytest.raises(ImportRefused, match="cannot be imported"):
         import_file("virus.exe", b"MZ")
     with pytest.raises(ImportRefused, match="a slides is made from"):
         import_file("data.csv", b"a\n1\n", kind="slides")

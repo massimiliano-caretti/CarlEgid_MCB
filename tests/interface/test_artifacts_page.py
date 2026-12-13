@@ -83,7 +83,7 @@ console.log(JSON.stringify({ tab: page.state.tab, scopes: SCOPES, tabs, tools, t
     assert {kind: off for kind, _, off in out["tiles"]} == {"document": False, "slides": False, "spreadsheet": True,
                                                             "design": False, "dashboard": False, "whiteboard": True,
                                                             "voice": True}       # not in this engine's kinds: dim
-    assert "work on them together with CarlEgid" in out["tipText"] and "No artifacts yet" in out["emptyText"]
+    assert "work on them together with CarlEgid" in out["tipText"] and "The Showcase is empty" in out["emptyText"]
     assert out["posts"][0] == {"kind": "document", "title": "Untitled document", "files": [], "language": "en"}
     assert out["posts"][1]["files"] == [{"path": "index.md", "content": "# Untitled document\n\n"}]
     assert "Nothing shared with you yet" in out["sharedEmpty"] and out["tilesOnShared"] is True
@@ -203,6 +203,6 @@ console.log(JSON.stringify({ frame: [frame.attrs.src, frame.attrs.sandbox], post
     assert out["post"]["path"] == "/api/artifacts" and out["post"]["body"] == out["body"]
     assert out["body"]["kind"] == "react" and out["body"]["files"][0]["path"] == "App.jsx"
     assert out["copied"] == "new1"
-    assert out["newChats"] == 1 and out["composed"][-1].startswith('Make me an artifact like the example "Sign-in flow"')
-    assert out["request"].startswith('Make me an artifact like the example "Focus timer" (A pomodoro timer.)')
+    assert out["newChats"] == 1 and out["composed"][-1].startswith('Make me a diagram like the example "Sign-in flow"')
+    assert out["request"].startswith('Make me an Applice like the example "Focus timer" (A pomodoro timer.)')
     assert out["filtered"] == [1, 1, 1, 2]           # "diagram": the kind's label is searched too

@@ -115,7 +115,7 @@ class ArtifactService:
         if role is None:
             raise not_found()
         if not at_least(role, needed):
-            raise ArtifactForbidden(msg("Your role on this artifact does not allow this"))
+            raise ArtifactForbidden(msg("Your role on this Applice does not allow this"))
         return record
 
     def can_view(self, artifact: dict, viewer: Any) -> bool:
@@ -246,7 +246,7 @@ class ArtifactService:
         record = self.get_as(artifact_id, user, EDITOR)
         owner = self.is_owner(record, user)
         if not owner and (capabilities is not None or folder is not None):
-            raise ArtifactForbidden(msg("Only the owner of the artifact can decide this"))
+            raise ArtifactForbidden(msg("Only the owner of the Applice can decide this"))
         from engine.assistant.artifacts import kinds
         texts = texts_of(files)
         if capabilities is not None:
@@ -401,7 +401,7 @@ class ArtifactService:
         wanted = path or listing["source"] or listing["entry"]
         found = next((entry for entry in listing["files"] if entry["path"] == wanted), None)
         if found is None:
-            raise ArtifactInvalid(msg("Artifact file not found"))
+            raise ArtifactInvalid(msg("Applice file not found"))
         result = {"artifact": self.public(record, user, versions=True), **listing, "path": wanted}
         if is_text(found["type"]):
             data, _ = self.store.read_file(record["id"], listing["version"], wanted)

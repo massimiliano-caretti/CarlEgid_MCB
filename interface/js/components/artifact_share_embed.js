@@ -41,7 +41,7 @@ export function renderEmbed(section, { client, artifact, shared, link, setLink }
     return;
   }
   if (!artifactsOrigin(client)) {
-    section.replaceChildren(heading, el("p.muted", { text: t("Embedding needs the artifacts origin of CarlEgid (server.artifacts_port), which is off.") }));
+    section.replaceChildren(heading, el("p.muted", { text: t("Embedding needs the Applices origin of CarlEgid (server.artifacts_port), which is off.") }));
     return;
   }
   const on = Boolean(artifact.embed);

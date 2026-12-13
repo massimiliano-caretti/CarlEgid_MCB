@@ -335,7 +335,7 @@
       if ((data.images || []).length) {
         var label = document.createElement("div");
         label.className = "sl-muted";
-        label.textContent = t("Images of this artifact");
+        label.textContent = t("Images of this Applice");
         var list = document.createElement("div");
         list.className = "sl-image-list";
         data.images.forEach(function (path) {

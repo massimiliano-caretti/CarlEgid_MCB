@@ -26,6 +26,7 @@
  */
 
 import { t } from "../i18n/index.js";
+import { TEXTS, kindText, nounOf } from "./artifact_noun.js";
 import { appState } from "../state/app_state.js";
 import { copyToClipboard, downloadBlob, el, formatBytes, icon } from "../utils/dom.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
@@ -98,7 +99,7 @@ export function artifactFrame(client, artifact, version = null) {
   const src = themedSrc(frameUrl(client, artifact, version));       // light or dark as the interface (artifact_theme.js)
   return el("iframe.artifact-frame", {
     src, sandbox: isMine(artifact) ? frameSandbox(client, src, FRAME_SANDBOX) : FRAME_SANDBOX, referrerpolicy: "no-referrer",
-    title: t("Artifact: {title}", { title: artifact.title || artifact.id }),
+    title: kindText(artifact, TEXTS.titled, { title: artifact.title || artifact.id }),
   });
 }
 
@@ -139,7 +140,7 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
   } catch (error) {
     body.append(el("div.artifact-header", {}, [el("span.artifact-toolbar-spacer"), el("button.artifact-tool",
       { title: t("Close"), "aria-label": t("Close"), onclick: () => host.close() }, [icon(LUCIDE.x)])]),
-    el("p.error-box", { text: error.status === 404 ? t("This artifact does not exist or is not shared with you.") : error.message }));
+    el("p.error-box", { text: error.status === 404 ? t("This Applice does not exist or is not shared with you.") : error.message }));
     return { close: host.close };
   }
   const header = el("div.artifact-header-slot");
@@ -166,7 +167,7 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
 
   const setTitle = () => {
     const title = host.element?.querySelector?.(".dialog-header h2");
-    if (title) title.textContent = state.artifact.title || t("Artifact");
+    if (title) title.textContent = state.artifact.title || nounOf(state.artifact);
   };
   const reload = async () => {
     ({ artifact: state.artifact, versions: state.versions } = await artifactsApi.get(client, id));
@@ -294,13 +295,13 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
     errorBar.replaceChildren(
       el("div.artifact-error-row", {}, [
         icon(LUCIDE.triangleAlert),
-        el("span.artifact-error-title", { text: t("This artifact has an error") }),
+        el("span.artifact-error-title", { text: kindText(state.artifact, TEXTS.error) }),
         el("button.button.small", { text: t("Details"), "aria-expanded": "false",
           onclick: (event) => { details.hidden = !details.hidden; event?.currentTarget?.setAttribute?.("aria-expanded", String(!details.hidden)); } }),
         fixer.button(error),
         el("button.button.small.primary", { text: t("Try fixing"), onclick: () => {
           askToFix(state.artifact, state.error);
-          showToast(t("The error is in the message box: send it and CarlEgid fixes the artifact"));
+          showToast(t("The error is in the message box: send it and CarlEgid fixes it"));
           if (isPhone()) host.close();
         } }),
         el("button.artifact-tool.compact", { title: t("Dismiss"), "aria-label": t("Dismiss"), onclick: hideError }, [icon(LUCIDE.x)]),
@@ -358,7 +359,7 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
     pin: async () => {
       try { await artifactsApi.pin(client, id, !state.artifact.pinned); } catch (error) { showToast(error.message, { error: true }); return; }
       state.artifact.pinned = !state.artifact.pinned;
-      showToast(state.artifact.pinned ? t("Artifact pinned") : t("Artifact unpinned"));
+      showToast(kindText(state.artifact, state.artifact.pinned ? TEXTS.pinned : TEXTS.unpinned));
       renderAll();
       changed();
     },
@@ -372,12 +373,12 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
       }
     },
     remove: async () => {
-      const confirmed = await confirmDialog(t("Delete the artifact?"),
+      const confirmed = await confirmDialog(kindText(state.artifact, TEXTS.remove),
         t("\"{title}\", all its versions and its files will be permanently deleted. Its link stops working for everyone.",
           { title: state.artifact.title || id }), t("Delete"), true);
       if (!confirmed) return;
       try { await artifactsApi.remove(client, id); } catch (error) { showToast(t("Deletion failed: {error}", { error: error.message }), { error: true }); return; }
-      showToast(t("Artifact deleted"));
+      showToast(kindText(state.artifact, TEXTS.deleted));
       host.close();
       changed();
     },

@@ -99,7 +99,7 @@ function start(event, client = null) {
       el("div.artifact-heading", {}, [
         el("span.artifact-kind-icon", { "aria-hidden": "true" }, [icon(kind.icon)]),
         el("div.artifact-heading-text", {}, [
-          el("h2.artifact-title", { text: t("Writing the artifact…") }),
+          el("h2.artifact-title", { text: t("Writing…") }),
           el("span.artifact-subtitle", { text: t(kind.label) }),
         ]),
       ]),

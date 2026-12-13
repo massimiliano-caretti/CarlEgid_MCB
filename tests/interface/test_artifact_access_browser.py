@@ -330,7 +330,7 @@ def test_delete_comes_last_apart_and_asks_first():
             assert page.evaluate(MENU)["active"] == "Delete"
             page.keyboard.press("Enter")
             page.wait_for_timeout(80)
-            assert page.evaluate("() => document.querySelector('.confirm-dialog')?.textContent.includes('Delete the artifact?')")
+            assert page.evaluate("() => document.querySelector('.confirm-dialog')?.textContent.includes('Delete the Applice?')")
             page.keyboard.press("Escape")
             page.wait_for_timeout(80)
             assert page.evaluate("() => !document.querySelector('.confirm-dialog') && !document.getElementById('artifact-panel').hidden")

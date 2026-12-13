@@ -121,7 +121,7 @@ def core(services: ConversationStorage) -> Any:
     try:
         return CoreAdapter(artifact_service(services))
     except (AttributeError, OSError) as exc:
-        raise RuntimeRefused(503, msg("Artifacts are not available")) from exc
+        raise RuntimeRefused(503, msg("Applices are not available")) from exc
 
 
 def declared_capabilities(backend: Any, artifact: dict[str, Any]) -> frozenset[str]:
@@ -136,13 +136,13 @@ def open_artifact(services: ConversationStorage, artifact_id: str, user: dict[st
     """The artifact if the viewer may see it, else RuntimeRefused(404). A network request with nobody signed in is
     never a viewer (the gate already refuses it; checked again here)."""
     if user is None and not local:
-        raise RuntimeRefused(404, msg("Artifact not found"))
+        raise RuntimeRefused(404, msg("Applice not found"))
     backend = core(services)
     artifact = backend.get(artifact_id, user) if is_valid_id(artifact_id) else None
     viewer_access = {"user": user, "user_id": user["id"] if user else None, "local": local, "admin": admin,
                      "share_token": share_token or None}
     if not artifact or not backend.can_view(artifact, viewer_access):
-        raise RuntimeRefused(404, msg("Artifact not found"))
+        raise RuntimeRefused(404, msg("Applice not found"))
     viewer = viewer_for(user, artifact, admin)
     role = "owner" if viewer.is_owner else (getattr(backend, "role", lambda *_: None)(artifact, viewer_access) or "link")
     return Opened(artifact, viewer, declared_capabilities(backend, artifact), role)
@@ -151,23 +151,23 @@ def open_artifact(services: ConversationStorage, artifact_id: str, user: dict[st
 def require(opened: Opened, capability: str) -> None:
     """RuntimeRefused(403) unless the artifact declared `capability`."""
     if capability not in opened.declared:
-        raise RuntimeRefused(403, msg("This artifact did not declare the capability {capability}",
+        raise RuntimeRefused(403, msg("This Applice did not declare the capability {capability}",
                                       capability=capability))
 
 
 def require_editor(opened: Opened) -> None:
     """RuntimeRefused(403) unless the viewer owns the artifact or it is shared with him as an editor."""
     if not opened.viewer.is_owner and opened.role != "editor":
-        raise RuntimeRefused(403, msg("Only the owner of the artifact or an editor can change it"))
+        raise RuntimeRefused(403, msg("Only the owner of the Applice or an editor can change it"))
 
 
 def require_commenter(opened: Opened) -> None:
     """RuntimeRefused(403) for an account it is shared with as a viewer only (the link's viewers comment as before)."""
     if opened.role == "viewer":
-        raise RuntimeRefused(403, msg("Your role on this artifact does not allow comments"))
+        raise RuntimeRefused(403, msg("Your role on this Applice does not allow comments"))
 
 
 def require_owner(opened: Opened) -> None:
     """RuntimeRefused(403) unless the viewer owns the artifact (a permission only its owner gives)."""
     if not opened.viewer.is_owner:
-        raise RuntimeRefused(403, msg("Only the owner of the artifact can decide this"))
+        raise RuntimeRefused(403, msg("Only the owner of the Applice can decide this"))

@@ -8,9 +8,16 @@ from collections import OrderedDict
 
 from engine.agents.intent.detectors import LINK_OBJECT, VERIFY_DEMAND
 
-# The word "artifact" in the 8 languages (docs/ARTIFACTS.md)
+# The word "artifact" in the 8 languages (docs/ARTIFACTS.md), the name the user sees since 2026-12-14 ("Applice",
+# the same in every language: Applici, Applices, the Czech Applici / Applicí, the Hungarian Applicét / Applicék...;
+# never "applica" or "application") and the artifact tools named in a request the interface writes ("Customize")
 ARTIFACT_WORDS = (r"artefatt|\bartifacts?\b|\bartefacts?\b|\bartefactos?\b|\bartefatos?\b|\bartefakte?\b|артефакт|"
-                  r"工件|アーティファクト")
+                  r"工件|アーティファクト|\bapplic(?:e|es|i|í|é\w*)\b|\bartifact_(?:read|publish|list)\b")
+# The place that lists them ("Vetrina", the Showcase): offers the artifact tools, never makes a turn an artifact turn
+# (a shop window is a "vetrina" too)
+SHOWCASE_WORDS = (r"\bvetrin[ae]\b|\bshowcase\b|\bvitrine\b|\bschaufenster\b|\bescaparate\b|\betalage\b|"
+                  r"\bskyltfönst\w*|\bgablot\w*|\bvýloh\w*|\bvitrin[aeă]\b|\bkirakat\w*|витрин|вітрин|βιτρίν|"
+                  r"橱窗|ショーケース|쇼케이스")
 
 
 # Keywords -> tools: they cover the cases where the embedding alone can get it wrong.
@@ -226,10 +233,10 @@ KEYWORD_TOOLS: list[tuple[str, tuple[str, ...]]] = [
      r"write (a|an|the) (letter|article|post|essay|speech|draft|story|text|email|press release|plan)",
      ("canvas_document",)),
     # An artifact's runtime (engine/tools/artifacts): its shared database, its comments
-    (r"artefatt\w*.{0,40}\b(dati|database|db|voti|righe|tabell\w*)\b|\b(dati|database|db)\b.{0,40}artefatt|"
+    (r"(?:artefatt|\bapplic[ei]s?\b)\w*.{0,40}\b(dati|database|db|voti|righe|tabell\w*)\b|\b(dati|database|db)\b.{0,40}(?:artefatt|\bapplic[ei]s?\b)|"
      r"artifact\w*.{0,40}\b(data|database|db|votes|rows|records)\b|\b(data|database|db)\b.{0,40}artifact",
      ("artifact_data",)),
-    (r"comment\w*.{0,40}(artefatt|artifact)|(artefatt|artifact)\w*.{0,40}comment", ("artifact_comments",)),
+    (r"comment\w*.{0,40}(artefatt|artifact|\bapplic[ei]s?\b)|(artefatt|artifact|\bapplic[ei]s?\b)\w*.{0,40}comment", ("artifact_comments",)),
     (r"riassum|riassunt|sintesi|sintetizza|summar|di cosa parla|pdf lungo|\d+ pagine|"
      r"what is .{1,40} about|what's .{1,40} about|long pdf|\d+ pages", ("summarize_document",)),
     (r"video|filmato|\.mp4|\.mkv|\.mov|\.webm|movie|footage", ("analyze_video",)),
@@ -505,7 +512,7 @@ KEYWORD_TOOLS: list[tuple[str, tuple[str, ...]]] = [
      r"a mi (móvil|celular|teléfono)|no meu (celular|telemóvel)", ("send_to_phone",)),    # owner's phone (2026-10-23)
     (r"\bmcp\b|model context protocol|connettor[ei]|connectors?\b", ("find_mcp_servers", "add_mcp_server", "mcp_resources")),
     # Artifacts (docs/ARTIFACTS.md): pages kept outside the chat. "pagina" / "page" alone also name a PDF's pages
-    (ARTIFACT_WORDS + r"|"
+    (ARTIFACT_WORDS + r"|" + SHOWCASE_WORDS + r"|"
      r"アーティファクト|\bdashboards?\b|cruscott|tableau de bord|panel de control|painel de controle|дашборд|仪表板|"
      r"仪表盘|ダッシュボード|\bpagin[ae] (web|html|interattiv)|\b(web|html|interactive) ?pages?\b|page web|"
      r"p[aá]gina (web|html|interactiva|interativa)|webseite|html-seite|веб-страниц|网页|ウェブページ",

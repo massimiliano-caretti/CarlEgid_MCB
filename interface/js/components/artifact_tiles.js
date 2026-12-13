@@ -16,6 +16,7 @@
  */
 
 import { mark, t, currentLocale } from "../i18n/index.js";
+import { titleOf } from "./artifact_noun.js";
 import { el, icon } from "../utils/dom.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
 import { KINDS, kindOf, relativeTime, shortDate } from "./artifacts_api.js";
@@ -115,7 +116,7 @@ export class PreviewPool {
 export function artifactTile(item, { onOpen, onMenu, pool, src = "", subtitle = "" }) {
   const kindName = kindOf(item);
   const kind = KINDS[kindName];
-  const title = item.title || t("Untitled artifact");
+  const title = titleOf(item);
   const edited = relativeTime(item.updated_at, currentLocale());
   const line = subtitle || (edited ? t("Edited {when}", { when: edited }) : t(kind.label));
   const preview = el("span.artifact-thumb", { "aria-hidden": "true" }, [el("span.artifact-thumb-kind", {}, [icon(kind.icon)])]);

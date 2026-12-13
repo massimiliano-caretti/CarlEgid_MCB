@@ -284,7 +284,7 @@ console.log(JSON.stringify({ refusedWrite, firstWrite, secondWrite, read, otherF
 """)
     assert out["refusedWrite"].startswith("403 Not written") and out["firstWrite"] == "ok" and out["secondWrite"] == "ok"
     assert out["read"] == "ok" and out["otherFrame"] == "ok" and out["warned"] == 2     # once per artifact, then kept
-    assert out["ask"] == "403 Pages asking CarlEgid are turned off in Settings > Artifacts"
-    assert out["connector"] == "403 Pages reading connectors are turned off in Settings > Artifacts"
+    assert out["ask"] == "403 Applices asking CarlEgid are turned off in Settings > Applices"
+    assert out["connector"] == "403 Applices reading connectors are turned off in Settings > Applices"
     assert out["askedOwner"] == 0 and out["ownerWrite"] == "ok"
     assert out["writes"] == 4                                     # update, delete, the second frame's, the owner's

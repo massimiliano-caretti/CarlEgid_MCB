@@ -17,7 +17,7 @@ import { mark, t, tEngine } from "../i18n/index.js";
 import { el, icon } from "../utils/dom.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
 
-const TOOL_LABELS = { artifact_publish: mark("Changing the artifact…"), artifact_read: mark("Reading the artifact…") };
+const TOOL_LABELS = { artifact_publish: mark("Writing the new version…"), artifact_read: mark("Reading the current version…") };
 
 /** The version an artifact_publish result names, or null. @param {any} output */
 export function publishedVersion(output) {

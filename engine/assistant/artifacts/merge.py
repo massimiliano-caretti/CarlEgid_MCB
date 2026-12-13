@@ -117,7 +117,7 @@ def rebase(store: Any, record: dict, changes: list[FileChange], base_version: in
     if base == current:
         return Rebased(changes, current, None)
     if base < 1 or base > current:
-        raise ArtifactConflict(msg("The artifact changed: version {version} is the current one", version=current),
+        raise ArtifactConflict(msg("It changed meanwhile: version {version} is the current one", version=current),
                                current_version=current)
     old, now = store.manifest(record["id"], base), store.manifest(record["id"], current)
     kept, conflicts = [], []

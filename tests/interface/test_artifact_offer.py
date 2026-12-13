@@ -1,5 +1,5 @@
 """
-"Open as artifact" under a long answer (interface/js/components/artifact_offer.js), in node with a fake client: the
+"Keep in the Showcase" under a long answer (interface/js/components/artifact_offer.js), in node with a fake client: the
 button appears only for a saved, long answer of a chat that is not read-only while the config allows it; it is a
 labelled button; a click asks the engine once (busy meanwhile) and opens the artifact it names; a failure is said.
 """
@@ -38,8 +38,8 @@ console.log(JSON.stringify({ none: Object.values(none).map((value) => value === 
   artifactOfferButton(client, "m1", long, { ...base, config: undefined }) !== null }));
 """)
     assert out["none"] == [True] * 5
-    assert out["label"] == "Open as artifact" and out["type"] == "button" and out["busy"] is True
+    assert out["label"] == "Keep in the Showcase" and out["type"] == "button" and out["busy"] is True
     assert out["calls"] == [{"path": "/api/conversations/chat%201/messages/m%2F1/artifact", "method": "POST"}]
     assert out["opened"] == ["art7"] and out["after"] is False
-    assert out["toasts"] == [{"text": "The answer could not become an artifact: boom", "error": True}]
+    assert out["toasts"] == [{"text": "The answer could not go to the Showcase: boom", "error": True}]
     assert out["lines"] is True and out["unknownConfig"] is True

@@ -349,7 +349,7 @@ Ogg file) goes to `mutagen` when it is installed, else it stays unmarked and the
 
 Where: every ComfyUI output (images, edits, upscales, videos, music) as it reaches the chat's folder, the MP4 and the
 soundtracked or extended videos made from it, every voice (Piper, Kokoro, Qwen3-TTS, WhisperSpeech, Chatterbox) in
-the text_to_audio and speak_with_voice tools, the read-aloud answers, the artifacts' voices, and the `/v1` images,
+the text_to_audio and speak_with_voice tools, the read-aloud answers, the Applices' voices, and the `/v1` images,
 audio and videos answers (marked after their own encoding). Metadata already in a file is kept. Chatterbox's own
 watermark, inside its audio, is left as it is. A mark that cannot be written never stops the generation.
 

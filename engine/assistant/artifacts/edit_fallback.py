@@ -22,6 +22,7 @@ import logging
 import re
 from typing import Any
 
+from engine.assistant.artifacts.naming import updated_line
 from engine.core import stream_events
 from engine.core.i18n import localized, msg
 from engine.core.service_views import ConversationStorage
@@ -154,7 +155,7 @@ async def after_loop(services: ConversationStorage, turn: Any) -> str:
         logger.info("Open artifact not changed after the turn: %s", getattr(error, "message", error))
         return text
     loop.trace.event("artifact_fallback", f"{updated['kind']} {why}", problem=True)
-    line = "\n\n" + localized(msg("I updated the artifact \"{title}\".", title=updated["title"]), language)
+    line = "\n\n" + localized(updated_line(updated, updated["title"]), language)
     shown = card(updated)
     _attach(services, turn.conversation_id, shown, line)
     await turn.emit(stream_events.attachment(shown))

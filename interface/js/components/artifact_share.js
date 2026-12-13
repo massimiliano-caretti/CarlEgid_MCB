@@ -14,6 +14,7 @@
  */
 
 import { t } from "../i18n/index.js";
+import { TEXTS, kindText } from "./artifact_noun.js";
 import { copyToClipboard, el } from "../utils/dom.js";
 import { confirmDialog, openDialog } from "./dialog.js";
 import { showToast } from "./toast.js";
@@ -43,7 +44,7 @@ export function readShare(answer, asked) {
  * @param {{version?: number|null}} [options] version: the one open in the panel ("this version")
  */
 export function openArtifactShareDialog(client, artifact, onChange, { version = null } = {}) {
-  const { close, body, footer } = openDialog({ title: t("Share the artifact") });
+  const { close, body, footer } = openDialog({ title: kindText(artifact, TEXTS.share) });
   let state = { visibility: artifact.visibility === "shared" ? "shared" : "private", link: artifact.share_url || "" };
   const people = el("section.artifact-share-section.people", { "aria-label": t("People") });
   const content = el("div.artifact-share");
@@ -106,7 +107,7 @@ export function openArtifactShareDialog(client, artifact, onChange, { version = 
     ]);
     content.append(
       el("h3.artifact-share-heading", { text: t("Link") }),
-      el("p.muted", { text: t("A shared artifact opens for whoever has its link, from the accounts of this CarlEgid and the devices of your network (never the Internet unless your remote access is on). A private one opens only for you and the people above.") }),
+      el("p.muted", { text: t("When shared, it opens for whoever has its link, from the accounts of this CarlEgid and the devices of your network (never the Internet unless your remote access is on). When private, it opens only for you and the people above.") }),
       el("fieldset.artifact-share-choices", {}, [
         el("legend", { text: t("Who can open it") }),
         choice("private", t("Private"), t("Only you and the people above")),
@@ -126,7 +127,7 @@ export function openArtifactShareDialog(client, artifact, onChange, { version = 
       text: t("Rotate the link"),
       onclick: async () => {
         const confirmed = await confirmDialog(t("Rotate the link?"),
-          t("A new link replaces this one: whoever has the old link can no longer open the artifact."), t("Rotate the link"), true);
+          t("A new link replaces this one: whoever has the old link can no longer open it."), t("Rotate the link"), true);
         if (confirmed) apply("shared", true);
       },
     }));

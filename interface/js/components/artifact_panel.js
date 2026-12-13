@@ -18,6 +18,7 @@
  */
 
 import { t } from "../i18n/index.js";
+import { titleOf } from "./artifact_noun.js";
 import { el } from "../utils/dom.js";
 import { openDialog } from "./dialog.js";
 import { closeArtifactMenus } from "./artifact_header.js";
@@ -68,7 +69,7 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
     const panel = panelElement();
     if (!detail.artifact?.id || !panel || panel.hidden) return;
     last = { id: String(detail.artifact.id), client: detail.client || last?.client || null };
-    panel.setAttribute("aria-label", t("Artifact panel: {title}", { title: detail.artifact.title || t("Untitled artifact") }));
+    panel.setAttribute("aria-label", t("Applices panel: {title}", { title: titleOf(detail.artifact) }));
   });
 }
 
@@ -85,7 +86,7 @@ function dialogOpen() {
 /** The resize handle: pointer drag and the arrow keys; the width is kept when the drag ends. */
 function resizeHandle(panel) {
   const handle = el("div.artifact-panel-resizer", {
-    role: "separator", tabindex: "0", "aria-orientation": "vertical", "aria-label": t("Resize the artifact panel"),
+    role: "separator", tabindex: "0", "aria-orientation": "vertical", "aria-label": t("Resize the Applices panel"),
     title: t("Drag to resize"),
   });
   const apply = (width) => { const value = clampWidth(width); panel.style.width = `${value}px`; return value; };
@@ -131,7 +132,7 @@ export function openPanelHost({ onClose } = {}) {
   panel.style.width = width && !isPhone() ? `${clampWidth(width)}px` : "";
   panel.hidden = false;
   panel.setAttribute("role", "region");
-  panel.setAttribute("aria-label", t("Artifact panel"));
+  panel.setAttribute("aria-label", t("Applices panel"));
   document.body?.classList?.add("artifact-panel-open");
   let closed = false;
   const onKey = (event) => {
@@ -189,7 +190,7 @@ export function openPanelHost({ onClose } = {}) {
 export function openDialogHost({ onClose } = {}) {
   current?.close();
   let host = null;
-  const { close, body, dialog } = openDialog({ title: t("Artifact"), wide: true,
+  const { close, body, dialog } = openDialog({ title: t("Applice"), wide: true,
     onClose: () => { if (current === host) current = null; onClose?.(); } });
   dialog.classList.add("artifact-viewer");
   body.classList.add("artifact-viewer-body");

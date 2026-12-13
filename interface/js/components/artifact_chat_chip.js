@@ -21,6 +21,7 @@
  */
 
 import { currentLanguage, t } from "../i18n/index.js";
+import { titleOf } from "./artifact_noun.js";
 import { el, icon } from "../utils/dom.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
 import { KINDS, isMine, kindOf } from "./artifacts_api.js";
@@ -53,9 +54,9 @@ export function actionText(action, text, language = currentLanguage()) {
   const flat = String(text || "").replace(/\s+/g, " ").trim();
   const cut = flat.length > MAX_QUOTE_CHARS ? `${flat.slice(0, MAX_QUOTE_CHARS)}…` : flat;
   if (!cut) return "";
-  if (action === "improve") return t("Improve this passage of the artifact: «{text}»", { text: cut });
+  if (action === "improve") return t("Improve this passage: «{text}»", { text: cut });
   if (action === "explain") return t("Explain this passage: «{text}»", { text: cut });
-  if (action === "shorten") return t("Shorten this passage of the artifact: «{text}»", { text: cut });
+  if (action === "shorten") return t("Shorten this passage: «{text}»", { text: cut });
   if (action === "translate") {
     const target = String(language || "").startsWith("en") ? t("Italian") : t("English");
     return t("Translate this passage into {language}: «{text}»", { language: target, text: cut });
@@ -81,12 +82,12 @@ export function mountArtifactChip(composer, target = window) {
     element.hidden = !visible;
     if (!visible || !open) { element.replaceChildren(); return; }
     const kind = KINDS[kindOf(open)];
-    const label = open.title || t("Untitled artifact");
+    const label = titleOf(open);
     element.replaceChildren(
-      el("span.composer-artifact-chip-label", { title: t("CarlEgid works on the artifact open beside the chat: {title}", { title: label }) },
+      el("span.composer-artifact-chip-label", { title: t("CarlEgid works on {title}, open beside the chat", { title: label }) },
         [icon(kind.icon), el("span", { text: label })]),
-      el("button.composer-artifact-chip-remove", { type: "button", title: t("Do not send the open artifact with the message"),
-        "aria-label": t("Remove the artifact {title} from the message", { title: label }),
+      el("button.composer-artifact-chip-remove", { type: "button", title: t("Send the message without it"),
+        "aria-label": t("Remove {title} from the message", { title: label }),
         onclick: () => { removed = true; render(); composer.textarea?.focus?.(); } }, [icon(LUCIDE.x)]),
     );
   };

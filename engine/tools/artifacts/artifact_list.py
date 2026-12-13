@@ -17,7 +17,7 @@ class ArtifactListTool(Tool):
     group = GROUP
     read_only = True
     keyword_only = True
-    description = ("Lists the user's ARTIFACTS (the Artefatti section), pinned first, then the most recently "
+    description = ("Lists the user's ARTIFACTS (the Showcase, Vetrina), pinned first, then the most recently "
                    "updated: title, kind, version, id and address. Filter by scope, kind or words.")
     input_schema = s.LIST_SCHEMA
     annotations = s.READ_ONLY_LOCAL

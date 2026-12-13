@@ -152,7 +152,7 @@ def import_file(name: str, data: bytes, kind: str | None = None) -> Imported:
         raise ImportRefused(f"the file is larger than {MAX_IMPORT_BYTES // (1024 * 1024)} MB")
     wanted = kind or KINDS_BY_SUFFIX.get(suffix)
     if wanted not in IMPORTABLE:
-        raise ImportRefused(f"{suffix or 'this file'} cannot become an artifact; importable: "
+        raise ImportRefused(f"{suffix or 'this file'} cannot be imported; importable: "
                             + ", ".join(sorted(KINDS_BY_SUFFIX)))
     if suffix not in IMPORTABLE[wanted]:
         raise ImportRefused(f"a {wanted} is made from " + ", ".join(IMPORTABLE[wanted]) + f", not {suffix or 'this'}")
