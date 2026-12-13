@@ -2662,6 +2662,10 @@ safety:                                # CarlEgid never deletes a user file or f
                            "htmlcov", ".coverage-data"]   # regenerated caches, never snapshotted
   deletion_snapshot_skip_ignored_build: true   # build/ and dist/ skipped only when the project's git ignores them
   trash_days: 30                       # approved deletes stay in data/trash/ (Restore in the Trash view) this long
+  reversible_project_deletes: true     # a single file of the open project that git tracks, with no uncommitted
+                                       # changes and held by the turn's git snapshot, is deleted or moved without the
+                                       # dialog (git gives it back; the undo card lists it). Untracked or modified
+                                       # files, folders, files outside the project still ask. false = all ask
   seal_secrets: false                  # true = the credentials of data/secrets encrypted at rest (AES-256-GCM), the key
                                        # in ~/.config/carlegid/secrets.key (outside data/: keep a copy of it); Settings >
                                        # Backups switches it and converts the files at once

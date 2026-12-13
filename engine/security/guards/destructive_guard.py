@@ -60,6 +60,10 @@ redirections (`> f`, `: > f`, truncate, cp /dev/null), a move of the user's file
 os.rmdir / Path.rmdir / send2trash / shutil.move in Python. What a confirmation approves (approved_of) is handed to
 the deletion snapshot (deletion_net.py, deletion_runtime.py), which puts back anything else a command deleted and
 keeps the approved deletes in the trash. A user connected from the network is refused without a dialog.
+One narrow exception (safety.reversible_project_deletes, reversible_deletes.py): a single file of the open project that
+git tracks, with no uncommitted changes and held by the turn's git snapshot, is deleted or moved without the dialog,
+approved for the snapshot and recorded in the turn's restore point (the undo card lists it). A refusal tells the model
+why, and points to refactor(action='move') when the intent looks like a move.
 
 Layout (this module is the public facade: everything below is re-exported, `from destructive_guard import X`
 keeps working):
@@ -168,6 +172,12 @@ REFUSED_NOT_CONFIRMABLE = (
     "never approved automatically, and it cannot be approved from automations, Telegram, the API or a CLI without a "
     "terminal. Do not retry it in another form: tell the user what you wanted to do and why, so they can do it themselves "
     "or confirm it from the interface.")
+# A refusal whose hint names a form that works (reversible_deletes.py: refactor(action='move') for a move): the model
+# is told why and pointed to it, never told that no other form exists
+REFUSED_WITH_PERMITTED_FORM = (
+    "DESTRUCTIVE ACTION REFUSED: {what}. It runs only after the user explicitly confirms it in the CarlEgid window: it is "
+    "never approved automatically, and it cannot be approved from automations, Telegram, the API or a CLI without a "
+    "terminal. {hint}")
 REFUSED_DENIED = (
     "the user DENIED this destructive action ({what}). Do not retry it or work around it (no other command, script or "
     "tool that does the same): propose a safer alternative or ask the user.")
@@ -255,8 +265,41 @@ async def guard_tool_call(tool: "Tool", arguments: dict, context: "ToolContext",
                     from engine.security.permissions.denial_memory import remember
                     await remember(tool, arguments, context, expired=settled.get("by") == "expired")
                 return ToolResult.failure("the user DENIED the permission for this action. Do not retry it: propose an alternative.")
+        if assessment.reversible:
+            _approve_reversible(tool, arguments, context, assessment, env)
         return None
     return await confirm_assessment(tool, arguments, context, assessment)
+
+
+def _approve_reversible(tool: "Tool", arguments: dict, context: "ToolContext", assessment: Assessment,
+                        env: GuardEnv | None = None) -> None:
+    """
+    Reversible project deletes (reversible_deletes.py) run without a dialog: they are handed to the deletion
+    snapshot as approved (it would put them back otherwise) and their originals go into the turn's restore point, so
+    the undo card lists them.
+    """
+    from engine.security.guards import reversible_deletes
+    from engine.security.permissions.permission_manager import PermissionManager
+
+    key = PermissionManager._deferral_key(context.conversation_id, tool.name, arguments)
+    approved = _confirmed.get(key) or approved_of(assessment)
+    for path in assessment.reversible:
+        if not approved.covers(Path(path)):
+            approved.paths.append(Path(path))
+    _confirmed[key] = approved
+    while len(_confirmed) > 200:
+        _confirmed.pop(next(iter(_confirmed)))
+    reversible_deletes.record(env or env_for(context, context.code_root), [Path(p) for p in assessment.reversible])
+
+
+def _refused(template: str, assessment: Assessment) -> str:
+    """The refusal for the model: the reasons and the permitted form when one exists."""
+    what = assessment.describe()
+    hint, permitted = assessment.hint()
+    if permitted:
+        return REFUSED_WITH_PERMITTED_FORM.format(what=what, hint=hint)
+    text = template.format(what=what)
+    return f"{text} {hint}" if hint else text
 
 
 REFUSED_NETWORK_USER = (
@@ -278,6 +321,7 @@ def approved_of(assessment: Assessment):
             approved.everything = True
         else:
             approved.paths.extend(Path(target) for target in finding.targets)
+    approved.paths.extend(Path(path) for path in assessment.reversible if Path(path) not in approved.paths)
     return approved
 
 
@@ -304,7 +348,7 @@ async def confirm_assessment(tool: "Tool", arguments: dict, context: "ToolContex
         return ToolResult.failure(REFUSED_NETWORK_USER.format(what=what))
     permissions = getattr(context.services, "permissions", None)
     if permissions is None or not hasattr(permissions, "confirm_destructive"):
-        return ToolResult.failure(REFUSED_NOT_CONFIRMABLE.format(what=what))
+        return ToolResult.failure(_refused(REFUSED_NOT_CONFIRMABLE, assessment))
     outcome = await permissions.confirm_destructive(
         context.conversation_id, tool.name, arguments, tool.permission_summary(arguments), assessment.preview(),
         context.emit)
@@ -313,12 +357,15 @@ async def confirm_assessment(tool: "Tool", arguments: dict, context: "ToolContex
         _confirmed[key] = approved_of(assessment)
         while len(_confirmed) > 200:
             _confirmed.pop(next(iter(_confirmed)))
+        if assessment.reversible:
+            _approve_reversible(tool, arguments, context, assessment)
         return None
     if outcome == "denied":                                    # agent.denial_memory: what it deletes, for the turn
         from engine.security.permissions.denial_memory import remember
         await remember(tool, arguments, context, deletes=approved_of(assessment).paths)
+        # A denial is never answered with another form of the same action (no refactor pointer here)
         return ToolResult.failure(REFUSED_DENIED.format(what=what))
-    return ToolResult.failure(REFUSED_NOT_CONFIRMABLE.format(what=what))
+    return ToolResult.failure(_refused(REFUSED_NOT_CONFIRMABLE, assessment))
 
 
 def preview_json(assessment: Assessment) -> str:

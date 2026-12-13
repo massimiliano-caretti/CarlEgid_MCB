@@ -129,8 +129,8 @@ class Outcome:
             parts.append(f"CarlEgid RESTORED {len(self.restored)} file(s)/folder(s) this command deleted or emptied without "
                          "the user's consent: " + ", ".join(self.restored[:MAX_REPORTED])
                          + (" ..." if len(self.restored) > MAX_REPORTED else "")
-                         + ". CarlEgid never deletes the user's files without an explicit confirmation: do not try again "
-                           "in another way; if a delete is really needed, say so and let the user confirm it")
+                         + ". Never deleted without an explicit confirmation: no other command or script; a move is "
+                           "refactor(action='move'); if a delete is really needed, say so and let the user confirm it")
         if self.trashed:
             parts.append(f"{len(self.trashed)} approved delete(s) kept in CarlEgid's trash (recoverable): "
                          + ", ".join(self.trashed[:MAX_REPORTED]))

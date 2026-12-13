@@ -120,6 +120,24 @@ def created_this_turn(services: PermissionsSandbox, conversation_id: str, path: 
         return False
 
 
+def created_paths(services: PermissionsSandbox, conversation_id: str) -> list[Path]:
+    """The paths CarlEgid created in the current turn (commands of the turn and editing tools)."""
+    if not conversation_id:
+        return []
+    token = _turn_token(services, conversation_id)
+    with _lock:
+        current = _created.get(conversation_id)
+        found = [Path(text) for text in current[1]] if current is not None and current[0] == token else []
+    checkpoints = getattr(services, "checkpoints", None)
+    if checkpoints is not None:
+        try:
+            found += [_real(changed) for changed, original in checkpoints.turn_changes(conversation_id)
+                      if original is None]
+        except Exception:
+            pass
+    return list(dict.fromkeys(found))
+
+
 def data_dir_of(services: SettingsView | None) -> Path | None:
     paths = getattr(getattr(services, "settings", None), "paths", None)
     return _real(paths.data_dir) if paths is not None else None

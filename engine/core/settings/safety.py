@@ -34,6 +34,11 @@ class SafetySettings:
     # build/ and dist/ are skipped only when the project's git ignores them (generated output of its tooling)
     deletion_snapshot_skip_ignored_build: bool = True
     trash_days: int = 30                     # approved deletes stay recoverable in data/trash/ this many days
+    # A single FILE of the open project that git tracks, with no uncommitted changes and held by the turn's git
+    # snapshot, is deleted or moved without the dialog: git gives it back and the undo card lists it
+    # (engine/security/guards/reversible_deletes.py). Untracked or modified files, folders, files outside the project
+    # and turns without a snapshot still ask. Off = every delete of a project file asks, as before
+    reversible_project_deletes: bool = True
     # The credentials of data/secrets sealed at rest (AES-256-GCM, the key outside data/: engine/core/platform/
     # secret_seal.py); off = written in clear as before (owner 2026-11-28: a switch, off by default)
     seal_secrets: bool = False

@@ -15,6 +15,7 @@ from engine.core.i18n import msg
 from engine.security.guards.destructive_model import (
     PREVIEW_PATHS, SEVERITY_FULL, SEVERITY_LIGHT, T_CHMOD, T_DELETE,
     T_DELETE_LIGHT, T_DELETE_UNKNOWN, T_DISK, T_GENERIC, T_MOVE_AWAY, T_TRUNCATE, T_WRITE_OUTSIDE, T_WRITE_UNKNOWN, WALK_LIMIT, WALK_SECONDS, Finding, GuardEnv, _critical, _git, _inside, _is_build_output, expand_variables, git_toplevel, human_size)
+from engine.security.guards import reversible_deletes
 from engine.security.guards.destructive_rules import Candidate
 from engine.security.shell.shell_unwrap import brace_expand
 
@@ -152,6 +153,7 @@ def _evaluate_user_delete(candidate: Candidate, env: GuardEnv, base: Path, exist
     text = candidate.text
     rmdir = bool(candidate.data.get("rmdir"))
     blocking: list[Path] = []
+    reversible: list[Path] = []
     light = True
     for path in existing:
         if _critical(path, env):
@@ -165,6 +167,9 @@ def _evaluate_user_delete(candidate: Candidate, env: GuardEnv, base: Path, exist
             continue                                             # rm without -r refuses folders
         if rmdir and is_dir and any(path.iterdir()):
             continue                                             # rmdir refuses non-empty folders
+        if not is_dir and not reversible_deletes.why_not(path, env):
+            reversible.append(path)                              # tracked, clean, in the turn's snapshot
+            continue
         if _inside(path, temp) and path != temp:
             blocking.append(path)                                # temporary folder: light confirmation
             continue
@@ -173,17 +178,35 @@ def _evaluate_user_delete(candidate: Candidate, env: GuardEnv, base: Path, exist
             continue
         blocking.append(path)
         light = False
+    return _user_delete_finding(text, env, base, blocking, reversible, light)
+
+
+def _user_delete_finding(text: str, env: GuardEnv, base: Path, blocking: list[Path], reversible: list[Path],
+                         light: bool, *, move: bool = False) -> Finding | None:
+    """
+    The finding of a user delete: None when nothing is deleted; nothing_lost when every path is a reversible project
+    file (approved without asking, recorded on the undo card); otherwise the confirmation, which approves the
+    reversible paths too, with the reasons and the permitted form for the model when it is refused.
+    """
+    kept = [str(p) for p in reversible]
     if not blocking:
-        return None
+        if not reversible:
+            return None
+        names = ", ".join(_display(p, base) for p in reversible[:3])
+        return Finding("delete", text, f"Tracked, unchanged project files deleted (git gives them back): {names}",
+                       SEVERITY_LIGHT, nothing_lost=True, targets=kept, reversible=kept)
     count, size, shown, complete = _measure(blocking, base)
     count_text = str(count) if complete else f"{count}+"
-    targets = [str(p) for p in blocking]
+    targets = [str(p) for p in blocking] + kept
+    hint, permitted = reversible_deletes.refusal_hint(blocking, env, move=move)
     if light:
         folder = ", ".join(_display(p, base) for p in blocking[:3])
         title = msg(T_DELETE_LIGHT, count=count_text, folder=folder, size=human_size(size))
-        return Finding("delete", text, title, SEVERITY_LIGHT, shown, count, size, targets=targets)
+        return Finding("delete", text, title, SEVERITY_LIGHT, shown, count, size, targets=targets, reversible=kept,
+                       hint=hint, permitted=permitted)
     title = msg(T_DELETE, count=count_text, size=human_size(size))
-    return Finding("delete", text, title, SEVERITY_FULL, shown, count, size, targets=targets)
+    return Finding("delete", text, title, SEVERITY_FULL, shown, count, size, targets=targets, reversible=kept,
+                   hint=hint, permitted=permitted)
 
 
 def _display(path: Path, base: Path) -> str:
@@ -429,6 +452,12 @@ def _evaluate_overwrite(candidate: Candidate, env: GuardEnv, base: Path) -> Find
         finding = _evaluate_truncate(Candidate("truncate", candidate.invocation, targets=[str(target)],
                                                data={"empties": empties}), env, base)
         if finding is not None:
+            if candidate.data.get("move") and env.deletion_guard and reversible_deletes.in_project(target, env):
+                for source in _expand_targets(candidate.data.get("sources") or [], base, env, candidate)[0][:1]:
+                    finding.hint = ("A move onto an existing file replaces it. A permitted form exists: "
+                                    + reversible_deletes.refactor_hint(source, env) + " (to a path that does not "
+                                    "exist yet).")
+                    finding.permitted = True
             return finding
     if env.deletion_guard and candidate.data.get("move"):
         if sources_unknown and _moved_away(destination, env):
@@ -457,9 +486,15 @@ def _evaluate_move_away(candidate: Candidate, env: GuardEnv, base: Path, destina
     moved = [s for s in sources if os.path.lexists(s) and not env.owned(s)]
     if not moved:
         return None
+    reversible = [s for s in moved if not s.is_dir() and not reversible_deletes.why_not(s, env)]
+    moved = [s for s in moved if s not in reversible]
+    if not moved:
+        return _user_delete_finding(candidate.text, env, base, [], reversible, False)
     count, size, shown, _ = _measure(moved, base)
+    hint, permitted = reversible_deletes.refusal_hint(moved, env, move=True)
+    kept = [str(s) for s in reversible]
     return Finding("delete", candidate.text, msg(T_MOVE_AWAY, count=len(moved)), SEVERITY_FULL, shown, count, size,
-                   targets=[str(s) for s in moved])
+                   targets=[str(s) for s in moved] + kept, reversible=kept, hint=hint, permitted=permitted)
 
 
 def _evaluate_inplace(candidate: Candidate, env: GuardEnv, base: Path) -> Finding | None:

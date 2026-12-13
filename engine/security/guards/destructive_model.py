@@ -143,6 +143,13 @@ class Finding:
     # Every real path the action would delete (not shown: what a confirmation approves, deletion_net.Approved);
     # None = the deleted paths cannot be listed (git, rsync, unknown targets): a confirmation approves any delete
     targets: list[str] | None = None
+    # Project files deleted without asking because git gives them back (reversible_deletes.py): approved and recorded
+    # on the undo card before the command runs
+    reversible: list[str] = field(default_factory=list)
+    # For the model when the action is refused: why, and the permitted form when one exists (permitted=True: the
+    # refusal does not say "do not retry in another form")
+    hint: str = ""
+    permitted: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return {"kind": self.kind, "command": self.command, "title": self.title, **localization_fields(self.title),
@@ -169,6 +176,15 @@ class Assessment:
         warning = msg(WARNING_FULL) if self.severity == SEVERITY_FULL else msg(WARNING_LIGHT)
         return {"severity": self.severity, "items": [f.as_dict() for f in self.blocking],
                 "warning": warning, **localization_fields(warning, "warning_")}
+
+    @property
+    def reversible(self) -> list[str]:
+        return list(dict.fromkeys(path for f in self.findings for path in f.reversible))
+
+    def hint(self) -> tuple[str, bool]:
+        """(why the blocking findings were not run without the confirmation, a permitted form exists)."""
+        hints = [f for f in self.blocking if f.hint]
+        return " ".join(dict.fromkeys(f.hint for f in hints)), any(f.permitted for f in hints)
 
     def describe(self) -> str:
         """Plain English for the model."""

@@ -431,7 +431,9 @@ INLINE_RISK = {
                        r"IO\.(popen|write)|Process\.kill)\b|`|%x"),
     "node": re.compile(r"child_process|\b(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)\s*\(|"
                        r"\b(rm|rmdir|unlink|rename|truncate|writeFile|appendFile|copyFile|cp)(Sync)?\s*\(|"
-                       r"createWriteStream|process\.kill|\beval\s*\(|\bFunction\s*\(|\bimport\s*\(|"
+                       # import() like require(): a literal module is read for what it calls (the other
+                       # alternatives); a computed one is asked
+                       r"createWriteStream|process\.kill|\beval\s*\(|\bFunction\s*\(|\bimport\s*\(\s*[^'\"`\s)]|"
                        r"\brequire\s*\(\s*[^'\"`\s)]|\b(Deno|Bun)\.(run|remove|writeTextFile|writeFile|Command|spawn|write)"),
     "php": re.compile(r"\b(unlink|rmdir|rename|system|exec|shell_exec|passthru|popen|proc_open|pcntl_exec|eval|assert|"
                       r"file_put_contents|fopen|fwrite|copy|ftruncate|posix_kill|create_function|call_user_func|"
