@@ -229,6 +229,31 @@ console.log(JSON.stringify({ stored }));
     assert out == {"stored": ["/js/main.js", "/vendor/marked.min.js?v=abc"]}
 
 
+@needs_node
+def test_service_worker_leaves_forwarded_engine_calls_alone():
+    """single_address forwards /api/ and /a/ at the page's address: the worker never answers them (live 2026-12-13:
+    an artifact's event stream read on by cache.put after its page closed held a connection each, and the seventh
+    artifact opened hung)."""
+    worker = (INTERFACE / "service-worker.js").as_posix()
+    out = run_node("""
+import { readFileSync } from "node:fs";
+const handlers = {};
+globalThis.self = { location: { origin: "http://127.0.0.1:8781" }, addEventListener: (name, fn) => { handlers[name] = fn; },
+  clients: { claim() {} } };
+globalThis.caches = { open: async () => ({ match: async () => null, put: async () => {}, keys: async () => [] }),
+  keys: async () => [] };
+globalThis.fetch = async () => ({ ok: false });
+new Function(readFileSync("__WORKER__", "utf-8"))();
+const answered = [];
+for (const path of ["/api/artifacts/abc/live", "/api/conversations", "/a/abc/@key/", "/a/_run/runner.html", "/js/main.js"]) {
+  handlers.fetch({ request: { url: `http://127.0.0.1:8781${path}`, method: "GET", mode: "cors" },
+    respondWith: () => { answered.push(path); } });
+}
+console.log(JSON.stringify({ answered }));
+""".replace("__WORKER__", worker))
+    assert out == {"answered": ["/js/main.js"]}
+
+
 # --------------------------------------------------------------------------- #
 # Headless Chrome
 # --------------------------------------------------------------------------- #

@@ -6,10 +6,18 @@
  * always used at the next load; the cached copy is used only when the interface server does not answer.
  * Versioned vendor libraries (vendor/...?v=<hash>): "cache first", their content never changes for a
  * given URL; older versions of the same file are removed from the cache.
- * Calls to the engine (different port) never go through the service worker.
+ * Calls to the engine never go through the service worker: neither at the engine's own port nor forwarded by this
+ * server (server.single_address: /api/ and /a/ at the page's address). Through it, a forwarded event stream
+ * (GET /api/artifacts/{id}/live) was read on by cache.put after its page closed, holding one of the browser's six
+ * connections to this address each: the seventh artifact opened hung (live check 2026-12-13); its answers (the
+ * user's data, artifact pages with their key in the address) were also kept in the Cache Storage.
  */
 
-const CACHE_NAME = "carlegid-interface-v19";      // v19: only CarlEgid
+const CACHE_NAME = "carlegid-interface-v20";      // v20: no engine answer kept (the v19 cache may hold some)
+
+function isEngineCall(url) {
+  return url.pathname.startsWith("/api/") || url.pathname.startsWith("/a/");
+}
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => {
@@ -54,7 +62,8 @@ async function networkFirst(cache, request, url) {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname === "/runtime-config.json") return;
+  if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname === "/runtime-config.json"
+      || isEngineCall(url)) return;
   event.respondWith(caches.open(CACHE_NAME).then((cache) => (
     isVersionedVendor(url) ? cacheFirst(cache, event.request, url) : networkFirst(cache, event.request, url))));
 });
