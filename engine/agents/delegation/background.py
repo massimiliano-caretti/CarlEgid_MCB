@@ -31,6 +31,7 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
+from engine.agents.delegation import unattended
 from engine.agents.delegation.progress import folder_of
 from engine.agents.runs.background_registry import KIND_AGENT, BackgroundTask
 from engine.core.ids import new_id
@@ -146,6 +147,7 @@ def detached(context: Any, run_id: str, refused: list[str]) -> Any:
     own.emit = quiet_emit(context.services, refused)
     own.user_updates = None
     own.interactive = False
+    unattended.mark(own)                         # nobody answers a question here (delegation/unattended.py)
     own.run_id_hint = run_id                     # specialist_runner names the run with it
     turn = getattr(context, "delegation", None)
     if turn is not None:

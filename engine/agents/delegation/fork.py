@@ -106,6 +106,8 @@ def fork_loop(state: ForkState, task: str, context: Any, max_steps: int = FORK_S
     sub_context.delegation = getattr(context, "delegation", None)
     sub_context.delegation_depth = int(getattr(context, "delegation_depth", 0) or 0) + 1
     sub_context.fork = True                            # delegate_task / delegate_parallel refuse its calls
+    from engine.agents.delegation import unattended
+    unattended.carry(context, sub_context)             # a background fork asks nobody
 
     async def build_prompt() -> PromptParts:
         return PromptParts(state.system, state.turn_note)

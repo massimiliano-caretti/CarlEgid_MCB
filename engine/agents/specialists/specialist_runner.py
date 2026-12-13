@@ -33,7 +33,7 @@ from engine.agents.delegation.packs import with_packs
 from engine.agents.delegation.options import acceptance_enabled, resume_enabled
 from engine.agents.delegation.outcome import ERROR, FINISHED, NO_MODEL, QUESTION, SpecialistOutcome
 from engine.agents.delegation.outcome import from_loop as outcome_from_loop
-from engine.agents.delegation import run_records
+from engine.agents.delegation import run_records, unattended
 from engine.agents.delegation.progress import ProgressFile
 from engine.agents.delegation.turn import KeptRun
 from engine.agents.prompts.prompts import PromptParts, build_specialist_prompt, shared_working_memory, specialist_dynamic_note
@@ -229,6 +229,7 @@ async def run_specialist_outcome(agent: str, task: str, context: ToolContext, is
     read_only_run = bool(getattr(context, "read_only_agent", False)) or bool(custom is not None and custom.read_only)
     if read_only_run:                    # asked from outside (MCP ask_agent), or permissionMode plan: nothing that changes
         tools = [tool for tool in tools if tool.read_only]
+    tools, ask_removed = unattended.without_ask(tools, context)     # nobody can answer: no question that stops it
     label = isolation.label if isolation else agent
     sub_context = ToolContext(
         conversation_id=context.conversation_id, model_name=model.name, services=services,
@@ -248,6 +249,7 @@ async def run_specialist_outcome(agent: str, task: str, context: ToolContext, is
         sub_context.read_only_request = True
     sub_context.delegation = getattr(context, "delegation", None)
     sub_context.delegation_depth = int(getattr(context, "delegation_depth", 0) or 0) + 1
+    unattended.carry(context, sub_context)
     sub_context.allowed_tools = getattr(context, "allowed_tools", None)   # a /command's allowed-tools hold here too
     _keep_perimeter(context, sub_context)
     effort, think = specialist_tuning(agent, services.settings, custom if custom is not None else domain)
@@ -277,6 +279,7 @@ async def run_specialist_outcome(agent: str, task: str, context: ToolContext, is
     window = services.context_builder.context_window(model)
     first_message = build_brief(task, getattr(context, "delegation", None), services.settings, window)
     first_message = with_packs(first_message, agent, task, context, services, window)   # the main turn's procedures
+    first_message = unattended.with_assume_line(first_message, ask_removed)
     transcript = EphemeralTranscript(first_message, window)
     seen_updates = len(context.user_updates()) if context.user_updates else 0
 
@@ -467,6 +470,7 @@ def _context_with_root(context: ToolContext, root: Path | None) -> ToolContext:
         project_root=root, plan_mode=context.plan_mode,
     )
     clone.effort = getattr(context, "effort", "normal")
+    unattended.carry(context, clone)
     return clone
 
 

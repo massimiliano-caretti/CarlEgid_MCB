@@ -76,6 +76,9 @@ class AskUserTool(Tool):
     annotations = ToolAnnotations(open_world_hint=False)
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
+        from engine.agents.delegation import unattended
+        if unattended.of(context):               # nobody can answer: assume and go on, the run never stops on it
+            return ToolResult(unattended.ASK_REFUSED)
         previews_on = previews_enabled(getattr(context.services, "settings", None))
         first = clean_question(arguments, previews_on)
         if first is None:

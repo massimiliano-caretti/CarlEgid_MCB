@@ -33,6 +33,7 @@ from engine.coding.turn import program_task
 from engine.agents.custom import turn as custom_turn
 from engine.agents.custom.definition import SOURCE_ROLE
 from engine.agents.runs.turn_journal import turn_options
+from engine.agents.delegation import unattended
 from engine.agents.runs import task_store as runs
 from engine.agents.delegation import turn as delegation_state
 from engine.agents.strategy import turn_classification as turn_classes
@@ -216,6 +217,8 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
     # (automations, scheduled tasks), remote channels or network users' turns
     turn.tool_context.interactive = not (request.autonomous or request.channel or request.restricted
                                          or request.fixed_tools is not None)
+    # Nobody at all can answer (benchmark, automation, API "autonomous"): sub-agents never ask (delegation/unattended.py)
+    unattended.mark(turn.tool_context, bool(request.autonomous))
     turn.tool_context.media_state = normalize_state(request.media_state)   # player panel of the interface
     turn.tool_context.client = request.client or ""
     # Frozen memory: no learned material used in this turn; temporary chats, frozen turns and callbacks learn nothing
