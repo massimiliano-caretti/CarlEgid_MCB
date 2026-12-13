@@ -47,7 +47,7 @@ class DialectView:
     def active(self) -> list[StandardTool]:
         """The standard tools of this turn (in the harness's order)."""
         return [tool for tool in self.dialect.tools if (tool.default or not self.standard_only)
-                and any(target in self.offered for target in tool.targets)]
+                and (not tool.targets or any(target in self.offered for target in tool.targets))]
 
     def definitions(self, tools: Iterable[Any]) -> list[ToolDefinition]:
         """The definitions the model sees (module docstring)."""
@@ -70,7 +70,7 @@ class DialectView:
                     listed.append(standard)
             elif not self.standard_only:
                 listed.append(tool)
-        return listed
+        return listed + [tool for tool in active.values() if not tool.targets]   # answered by the loop: last
 
     def known_names(self, tools: dict) -> set[str]:
         """Names a call written in the text may use: the standard ones and every CarlEgid tool of the turn."""
@@ -85,7 +85,7 @@ class DialectView:
     def inbound(self, call: dict) -> bool:
         """The call in CarlEgid's form when it uses a standard name (in place); True when it was translated."""
         standard = self.dialect.by_name.get(call.get("name"))
-        if standard is None or call.get("name") in self.offered:
+        if standard is None or not standard.targets or call.get("name") in self.offered:
             return False
         arguments = call.get("arguments") if isinstance(call.get("arguments"), dict) else {}
         call["name"], call["arguments"] = standard.to_carlegid(arguments, self.offered)

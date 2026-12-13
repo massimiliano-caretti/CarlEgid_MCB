@@ -2,7 +2,7 @@
 The model of a tool dialect: the tool names, input schemas, result texts and prompt framing of an open coding harness,
 laid over CarlEgid's own tools (docs/TOOL_DIALECTS.md).
 
-  StandardTool  one tool of a harness: its exact definition (name, description, input schema: the interface a model
+  StandardTool  one tool of a harness (no targets: a tool the loop itself answers, e.g. the lean mode's finish): its exact definition (name, description, input schema: the interface a model
                 fine-tuned on that harness was trained on), the CarlEgid tools it runs through (`targets`, preferred
                 first), and three pure functions:
                   to_carlegid(arguments, offered) -> (CarlEgid tool, its arguments)   a call of the model, translated
@@ -61,6 +61,7 @@ class Dialect:
     vocabulary: tuple[tuple[str, str], ...] = ()   # CarlEgid parameter words -> the harness's words (texts only)
     thinking: bool | None = None            # the harness's thinking (False: off); None = CarlEgid decides
     provisional: bool = False               # schemas read from the harness's documentation, not its sources
+    framed: bool = True                     # its framing heads the system prompt (False: the prompt is its own)
     by_name: dict = field(default_factory=dict, compare=False, repr=False)
     by_target: dict = field(default_factory=dict, compare=False, repr=False)
 
