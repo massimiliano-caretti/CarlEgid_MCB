@@ -1687,6 +1687,7 @@ export type ChatBody = {
   blueprints?: boolean | null;
   cards?: Array<Record<string, any>>;
   client?: string | null;
+  coding_lean_mode?: "off" | "auto" | "on" | null;
   computer_access?: boolean;
   constrained_recovery?: boolean | null;
   conversation_id?: string | null;
