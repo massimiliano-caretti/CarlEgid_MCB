@@ -256,3 +256,43 @@ def test_a_phone_gets_a_full_screen_sheet_large_targets_and_no_motion():
             browser.close()
     finally:
         server.shutdown()
+
+
+HEADER = r"""
+(width) => {
+  const panel = document.getElementById("artifact-panel");
+  panel.style.width = `${width}px`;
+  panel.style.flex = "none";
+  const header = panel.querySelector(".artifact-header");
+  const title = header.querySelector(".artifact-title");
+  const tools = header.querySelector(".artifact-header-tools");
+  const right = header.getBoundingClientRect().right;
+  return { height: header.getBoundingClientRect().height, title: title.getBoundingClientRect().width,
+    whole: title.scrollWidth <= title.clientWidth + 1,
+    overflow: [...tools.children].some((node) => node.getBoundingClientRect().right > right + 0.5),
+    versions: Boolean(header.querySelector(".artifact-version-switch")),
+    names: [...header.querySelectorAll(".artifact-segment, .artifact-tool.primary")]
+      .map((node) => node.getAttribute("aria-label") || node.getAttribute("title") || "") };
+}
+"""
+
+
+def test_the_title_stays_in_sight_beside_the_tools():
+    """Live 2026-12-13: with the version arrows the tools of a panel beside the chat (~670 px) squeezed the title to
+    nothing and pushed Close onto a row of its own; a narrow header shows the tools' icons only and keeps the title."""
+    server = _serve()
+    try:
+        with playwright.sync_playwright() as p:
+            browser = _browser(p)
+            page = _open(browser, f"http://127.0.0.1:{server.server_address[1]}", viewport={"width": 1400, "height": 900})
+            wide = page.evaluate(HEADER, 1000)
+            beside = page.evaluate(HEADER, 671)
+            narrow = page.evaluate(HEADER, 440)
+            assert beside["versions"] is True
+            assert wide["height"] <= 64 and wide["whole"], wide                     # words beside the whole title
+            assert beside["height"] <= 64 and beside["whole"], beside              # one row, "Budget 2026" whole
+            assert narrow["whole"] and not narrow["overflow"], narrow              # the tools under the title
+            assert all(beside["names"]), beside["names"]                            # icons only, still named
+            browser.close()
+    finally:
+        server.shutdown()
