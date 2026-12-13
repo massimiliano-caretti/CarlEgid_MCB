@@ -62,6 +62,7 @@ PROMPT = (
     '"edits": []. When it asks for a change you cannot make from the source shown, say so in the reply.')
 NO_REPLY = "Done."
 NO_ANSWER = "I could not answer this comment."
+NOT_CHANGED = "I could not make this change: {problem}. Nothing was changed."
 LIMITER = AskLimiter(per_minute=ANSWERS_PER_MINUTE, per_hour=ANSWERS_PER_HOUR)
 _running: set[tuple[str, str]] = set()     # (artifact, thread) with an answer on its way
 
@@ -189,7 +190,8 @@ async def answer(services: ChatModels, viewer: Any, artifact_id: str, thread_id:
             problem = "the artifact changed meanwhile on the same lines"
         except ArtifactError as refused:
             problem = str(refused.message)
-    body = said or (NO_REPLY if made else NO_ANSWER)
+    # a change that failed: the model's words were written as if it had been made, so they never go out as the reply
+    body = NOT_CHANGED.format(problem=problem) if problem else said or (NO_REPLY if made else NO_ANSWER)
     replied = await asyncio.to_thread(comments.reply, record["id"], thread["id"], Author.assistant(), body)
     reply_id = replied["comments"][-1]["id"]
     if made or problem:

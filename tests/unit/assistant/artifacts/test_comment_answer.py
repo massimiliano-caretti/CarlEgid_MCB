@@ -106,6 +106,8 @@ def test_a_question_gets_a_reply_only_and_a_misplaced_edit_is_said(services):
     assert services.artifacts.get(artifact_id)["current_version"] == 1
     links = comment_answer.answers_of(services.database, artifact_id)
     assert links[missed["reply_id"]]["version"] is None and links[missed["reply_id"]]["problem"] == missed["problem"]
+    said = ArtifactComments(services.database).thread(artifact_id, change["id"])["comments"][-1]["body"]
+    assert "Renamed" not in said and said.startswith("I could not make this change: ")        # never a false "done"
     plain = _comment(services, artifact_id, "@CarlEgid hello")
     assert _answer(services, artifact_id, plain, ["Hi there, plain text."])["ok"]       # no JSON: the text is the reply
     assert ArtifactComments(services.database).thread(artifact_id, plain["id"])["comments"][-1]["body"] == "Hi there, plain text."
