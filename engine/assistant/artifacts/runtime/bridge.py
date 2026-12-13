@@ -105,8 +105,10 @@ BRIDGE_SOURCE = """(function () {
     } catch (error) { /* an opaque origin may refuse it: the nonce stays only in this page */ }
     var queued = waiting.splice(0);           // calls made before the nonce arrived (a page from the cache)
     for (var i = 0; i < queued.length; i++) queued[i]();
+    var told = early.splice(0);               // notices of that time: an error thrown while the page loaded
+    for (var j = 0; j < told.length; j++) notify(told[j][0], told[j][1]);
   }
-  var waiting = [], WAIT_FOR_NONCE = 5000;
+  var waiting = [], early = [], WAIT_FOR_NONCE = 5000;
   adopt();
   window.addEventListener("hashchange", adopt);
   var pending = {}, next = 1;
@@ -144,7 +146,10 @@ BRIDGE_SOURCE = """(function () {
   }
   var notices = 0;
   function notify(method, params) {
-    if (!nonce || window.parent === window || notices >= MAX_NOTICES) return;
+    if (window.parent === window || notices >= MAX_NOTICES) return;
+    // the page loads before the viewer adds the nonce to its address (live 2026-12-13: an error thrown at load never
+    // reached the error bar, so neither did Fix): kept until the nonce comes, as many as a load may send
+    if (!nonce) { if (early.length < MAX_NOTICES) early.push([method, params]); return; }
     notices += 1;
     try { window.parent.postMessage({ carlegid: PROTOCOL, nonce: nonce, id: next++, method: method, params: params }, "*"); }
     catch (error) { /* the parent is gone */ }

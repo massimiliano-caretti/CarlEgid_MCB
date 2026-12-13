@@ -246,6 +246,34 @@ def test_the_page_bridge_morphs_and_picks(tmp_path):
     assert out["cancel"] is True and out["after"] == 1
 
 
+EARLY_ERROR = r"""
+async () => {
+  const frame = document.createElement("iframe");
+  document.body.append(frame);
+  const notices = [];
+  window.addEventListener("message", (event) => { if (event.source === frame.contentWindow && event.data?.method) notices.push(event.data); });
+  frame.src = "throws.html";                                 // the viewer adds the nonce only after the frame started
+  await new Promise((r) => frame.addEventListener("load", r, { once: true }));
+  await new Promise((r) => setTimeout(r, 100));
+  const before = notices.length;
+  frame.src = "throws.html#carlegid-bridge=abcdefghijklmnop0123";
+  await new Promise((r) => setTimeout(r, 300));
+  return { before, after: notices.map((n) => [n.method, n.nonce, n.params.message.includes("missingFunction")]) };
+}
+"""
+
+
+def test_an_error_thrown_before_the_nonce_reaches_the_viewer(tmp_path):
+    """Live 2026-12-13 on the artifacts origin: the page loads before the viewer puts the nonce in its address, so an
+    error thrown at load was dropped and the error bar (and Fix) never showed."""
+    page = "<!doctype html><p>x</p><script>missingFunction()</script>"
+    (tmp_path / "throws.html").write_text(bridge.inject(page, "page"), encoding="utf-8")
+    (tmp_path / "index.html").write_text("<!doctype html><title>viewer</title>", encoding="utf-8")
+    out = _evaluate_with(tmp_path, EARLY_ERROR, None)
+    assert out["before"] == 0
+    assert out["after"] == [["error", "abcdefghijklmnop0123", True]]
+
+
 def _evaluate_with(directory: Path, script: str, argument):
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(_Quiet, directory=str(directory)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
