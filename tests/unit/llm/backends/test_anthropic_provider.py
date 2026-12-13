@@ -139,7 +139,10 @@ def test_tool_steps_keep_the_providers_signed_thinking():
     chunks = asyncio.run(collect(remote.chat_stream("claude-x@anthropic", messages, tools=TOOLS)))
     final = chunks[-1]
     assert final["message"]["tool_calls"] == [{"function": {"name": "read_file", "arguments": {"path": "a.py"}}}]
-    assert final["done_reason"] == "stop" and [c["message"].get("thinking") for c in chunks[:-1]] == ["Look."]
+    assert final["done_reason"] == "stop" and [c["message"].get("thinking") for c in chunks[:-1]
+                                               if not c["message"].get("tool_call_delta")] == ["Look."]
+    streamed = "".join(c["message"]["tool_call_delta"][0]["arguments"] for c in chunks if c["message"].get("tool_call_delta"))
+    assert json.loads(streamed) == {"path": "a.py"}                     # the call as it streams (draft_stream.py)
     sent = server.bodies()[0]
     assert [tool["name"] for tool in sent["tools"]] == ["read_file", "mcp_github_issues"]
     follow = messages + [{"role": "assistant", "content": "", "tool_calls": final["message"]["tool_calls"],

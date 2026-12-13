@@ -168,6 +168,17 @@ export type ArtifactWritingEvent = {
   chosen: boolean;
 };
 
+/** the artifact's content as the model writes it (a streamed tool call): live preview */
+export type ArtifactDraftEvent = {
+  type: "artifact_draft";
+  text: string;
+  at: number;
+  kind?: string;
+  path?: string;
+  title?: string;
+  complete?: boolean;
+};
+
 /** a rule proposal written in the background */
 export type RuleProposalEvent = {
   type: "rule_proposal";
@@ -392,6 +403,7 @@ export type ChatStreamEvent =
   | PreviewEvent
   | MemoryLearnedEvent
   | ArtifactWritingEvent
+  | ArtifactDraftEvent
   | RuleProposalEvent
   | ActivityEvent
   | AgentsEvent

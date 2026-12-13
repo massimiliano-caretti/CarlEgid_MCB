@@ -3113,6 +3113,10 @@ interface:
   artifact_fix_attempts: 2             # "Fix" on an artifact's error bar: after YOUR click CarlEgid changes only the lines
                                        # that cause the error, publishes a new version and checks the page again; at
                                        # most this many attempts (0 = no Fix button action, at most 5)
+  artifact_live_preview: true          # an artifact being written builds up live in the panel (a backend that streams tool
+                                       # calls, or a fenced block); false = the "Writing..." state with its timer only
+  artifact_live_push: true             # an open artifact learns of a new version at once (also in other tabs and for the
+                                       # accounts it is shared with) and updates in place, keeping scroll and form state
   earth_live: true                     # "Earth from orbit" wallpaper: the engine fetches the ISS's real orbit (Celestrak, every 6 h)
                                        # and today's clouds and snow (NASA GIBS, 5 satellites, once a day, about 10-20 MB);
                                        # false = no request: its own orbit over Italy and its own clouds

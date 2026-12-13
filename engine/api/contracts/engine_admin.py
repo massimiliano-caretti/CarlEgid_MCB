@@ -42,6 +42,8 @@ class InterfaceConfig(Contract):
     auto_mode: bool = False                  # the chat permission mode "auto" is offered (agent.auto_mode)
     update_notice: dict[str, Any] | None = None   # FEAT-2: {version, head, behind} of a new version (updates.notify)
     engine_selector: bool = False            # engines.selector: the model menu offers each model's engine
+    artifact_live_preview: bool = True       # interface.artifact_live_preview: an artifact builds up as it is written
+    artifact_live_push: bool = True          # interface.artifact_live_push: new versions reach the open viewers
 
 
 class OllamaTuning(Contract):

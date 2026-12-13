@@ -233,13 +233,14 @@ class StreamMapper:
         elif kind == "content_block_start":
             self._blocks[event.get("index", len(self._blocks))] = dict(event.get("content_block") or {})
         elif kind == "content_block_delta":
-            return self._delta(self._blocks.setdefault(event.get("index", 0), {"type": "text"}), event.get("delta") or {})
+            index = event.get("index", 0)
+            return self._delta(self._blocks.setdefault(index, {"type": "text"}), event.get("delta") or {}, index)
         elif kind == "message_delta":
             self._stop = (event.get("delta") or {}).get("stop_reason") or self._stop
             self._usage.update(event.get("usage") or {})
         return []
 
-    def _delta(self, block: dict, delta: dict) -> list[dict]:
+    def _delta(self, block: dict, delta: dict, index: int = 0) -> list[dict]:
         kind = delta.get("type")
         if kind == "text_delta":
             return [self._piece(content=delta.get("text") or "")] if delta.get("text") else []
@@ -250,6 +251,11 @@ class StreamMapper:
             block["signature"] = block.get("signature", "") + (delta.get("signature") or "")
         elif kind == "input_json_delta":
             block["partial"] = block.get("partial", "") + (delta.get("partial_json") or "")
+            if delta.get("partial_json"):      # the call as it streams (the artifact's live preview, draft_stream.py)
+                piece = self._piece()
+                piece["message"]["tool_call_delta"] = [{"index": index, "arguments": delta["partial_json"],
+                                                        "name": self._names.get(block.get("name"), block.get("name"))}]
+                return [piece]
         return []
 
     def _piece(self, content: str = "", thinking: str = "") -> dict:

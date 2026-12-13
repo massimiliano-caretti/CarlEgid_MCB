@@ -309,6 +309,11 @@ class InterfaceSettings:
     # CarlEgid asks the model for a targeted change, publishes it and checks the page again for the same error, at
     # most this many attempts (0 = no one-click fix; at most 5). Nothing runs without the click
     artifact_fix_attempts: int = 2
+    # Live artifacts (docs/ARTIFACTS.md §7), display only: the artifact being written builds up in the panel as the
+    # model writes it (engine/assistant/artifacts/draft_stream.py), and an open artifact learns of a new version at once
+    # (GET /api/artifacts/{id}/live) and changes in place, keeping scroll, focus and what was typed in its fields
+    artifact_live_preview: bool = True
+    artifact_live_push: bool = True
     earth_live: bool = True                  # the Earth wallpaper's live data: the ISS's orbit, today's clouds (earth_live.py)
     # A status line from the owner's own script (engine/coding/workspace/status_line.py, like Claude Code's
     # statusLine): run through the hooks' sandbox with a JSON on stdin at every turn end and every interval while a

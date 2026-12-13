@@ -638,6 +638,43 @@
    ],
    "additionalProperties": true
   },
+  "artifact_draft": {
+   "type": "object",
+   "description": "the artifact's content as the model writes it (a streamed tool call): live preview",
+   "x-streams": [
+    "chat"
+   ],
+   "x-replay": "kept",
+   "properties": {
+    "type": {
+     "const": "artifact_draft"
+    },
+    "text": {
+     "type": "string"
+    },
+    "at": {
+     "type": "integer"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "path": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "complete": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "type",
+    "at",
+    "text"
+   ],
+   "additionalProperties": true
+  },
   "rule_proposal": {
    "type": "object",
    "description": "a rule proposal written in the background",

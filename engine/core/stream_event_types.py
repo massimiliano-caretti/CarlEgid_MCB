@@ -194,6 +194,15 @@ class ArtifactWritingEvent(TypedDict):
     chosen: bool
 
 
+class ArtifactDraftEvent(TypedDict):
+    text: str                               # the decoded content added (engine/assistant/artifacts/draft_stream.py)
+    at: int                                 # where it goes in the draft (a gap = a part missed: wait for the artifact)
+    kind: NotRequired[str]                  # the call's kind / file path / title, once the model wrote them
+    path: NotRequired[str]
+    title: NotRequired[str]
+    complete: NotRequired[bool]             # the content is whole (the call's other arguments may still come)
+
+
 class TitleEvent(TypedDict):
     conversation_id: str
     title: str
@@ -364,6 +373,9 @@ EVENTS: dict[str, EventSpec] = {
     "artifact_writing": EventSpec(ArtifactWritingEvent, CHAT, KEPT,
                                   "an artifact turn starts: the interface shows the artifact being written",
                                   {"kind": "document", "chosen": False}),
+    "artifact_draft": EventSpec(ArtifactDraftEvent, CHAT, KEPT,
+                                "the artifact's content as the model writes it (a streamed tool call): live preview",
+                                {"text": "<h1>Hel", "at": 0, "kind": "page"}),
     "rule_proposal": EventSpec(RuleProposalEvent, CHAT, KEPT, "a rule proposal written in the background",
                                {"proposal_id": "q1"}),
     "activity": EventSpec(ActivityEvent, CHAT, LIVE, "live activity indicator: phase, elapsed time, tokens, context",

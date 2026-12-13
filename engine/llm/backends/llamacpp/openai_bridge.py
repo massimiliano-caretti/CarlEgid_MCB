@@ -145,7 +145,9 @@ def _ollama_tool_calls(calls: list[dict]) -> list[dict]:
 
 
 class StreamMapper:
-    """Turns llama-server's OpenAI SSE chunks into Ollama /api/chat stream chunks."""
+    """Turns llama-server's OpenAI SSE chunks into Ollama /api/chat stream chunks. A tool call's argument fragments
+    also come as they stream, in message["tool_call_delta"] = [{"index", "name", "arguments"}] (a chunk with no
+    content: the whole call stays in the final chunk, as before)."""
 
     def __init__(self, model: str):
         self._model = model
@@ -168,14 +170,20 @@ class StreamMapper:
             message: dict[str, Any] = {"role": "assistant", "content": delta.get("content") or ""}
             if delta.get("reasoning_content"):
                 message["thinking"] = delta["reasoning_content"]
+            progress = []                   # the call's fragments as they come (the artifact's live preview)
             for call in delta.get("tool_calls") or []:
-                slot = self._calls.setdefault(call.get("index", len(self._calls)), {"name": "", "arguments": ""})
+                index = call.get("index", len(self._calls))
+                slot = self._calls.setdefault(index, {"name": "", "arguments": ""})
                 function = call.get("function") or {}
                 slot["name"] += function.get("name") or ""
                 slot["arguments"] += function.get("arguments") or ""
+                if function.get("arguments"):
+                    progress.append({"index": index, "name": slot["name"], "arguments": function["arguments"]})
+            if progress:
+                message["tool_call_delta"] = progress
             if choice.get("finish_reason"):
                 self._finish = choice["finish_reason"]
-            if message["content"] or message.get("thinking"):
+            if message["content"] or message.get("thinking") or progress:
                 out.append({"model": self._model, "message": message, "done": False})
         return out
 

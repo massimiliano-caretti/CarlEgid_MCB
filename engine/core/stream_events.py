@@ -41,6 +41,9 @@ update the chat in real time. List of the types:
     artifact_writing   an artifact turn starts ({"kind", "chosen"}): the panel shows "Writing the artifact..." until
                        the artifact_publish result (or the end of the turn); the local model's tool call arrives
                        whole, so the panel shows the time, and a fenced block written in the answer as it grows
+    artifact_draft     the content of an artifact_publish call while the model writes it ({"text", "at", "kind"?,
+                       "path"?, "complete"?}: a backend that streams tool calls, or a call written as text): the panel
+                       builds the preview up live (engine/assistant/artifacts/draft_stream.py)
     error              error
     done               end of the answer
 

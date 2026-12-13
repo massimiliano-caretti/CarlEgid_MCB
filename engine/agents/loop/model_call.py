@@ -15,7 +15,7 @@ from engine.agents.loop.common import (
     MALFORMED_CALL_NOTE, TEXT_TOOLS_NOTE, TOOL_CALL_FAILED_TEXT, ModelTurn, describe_tools_as_text,
     is_tool_call_parse_error,
 )
-from engine.agents.loop import constrained_recovery, dialect_hooks, model_stall, thinking_budget
+from engine.agents.loop import artifact_draft, constrained_recovery, dialect_hooks, model_stall, thinking_budget
 from engine.agents.chat import context_usage
 from engine.agents.tool_choice import tool_telemetry
 from engine.agents.strategy.strategy_budget import cold_prefill_stats
@@ -280,6 +280,7 @@ class ModelCallMixin:
         thinking_parts: list[str] = []
         # a call written as text is held back from the chat while it streams (engine/agents/loop/text_call_mask.py)
         mask = TextCallMask() if self._config.stream_to_user and (tools or text_tools or self._tools) else None
+        draft = artifact_draft.relay_for(self)             # an artifact being written: its live preview
         try:
             # aclosing: even if the turn is interrupted the stream closes and frees the GPU right away
             stream = self._services.ollama.chat_stream(model.name, messages, tools=tools, think=think, options=options)
@@ -309,6 +310,8 @@ class ModelCallMixin:
                             if content_guard is not None and content_guard.feed(message["content"]):
                                 degenerate = content_guard
                         raw_calls += message.get("tool_calls") or []
+                        if draft is not None:
+                            await artifact_draft.relay_chunk(self, draft, message, bool(mask is not None and mask.held))
                         if degenerate is not None or over_budget:   # looping / over budget: stop (frees the GPU)
                             break
                         if chunk.get("done"):               # final chunk: Ollama reports the token counts of the call
@@ -337,6 +340,7 @@ class ModelCallMixin:
             warm_state.exit_main_call(warm_token)
             if watchdog is not None:
                 watchdog.cancel()
+        await artifact_draft.relay_end(self, draft)
 
         if degenerate is not None:
             from engine.coding.assist.repetition_guard import trim_degenerate
