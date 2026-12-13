@@ -367,7 +367,10 @@ async () => {
     styles_changed: true, scripted: true };
   let back = 0;
   const view = visual.renderVisualDiff(answer, { back: () => { back += 1; } });
-  document.body.append(view);
+  const outer = document.createElement("div");          // a scrolling box of the interface around the comparison
+  outer.style.cssText = "height:300px;overflow:auto";
+  outer.append(view, Object.assign(document.createElement("div"), { style: "height:900px" }));
+  document.body.append(outer);
   const loaded = () => Promise.all([...view.querySelectorAll("iframe")].map((f) => (f.contentDocument?.readyState === "complete" && f.contentDocument.body?.children.length
     ? null : new Promise((r) => f.addEventListener("load", r, { once: true })))));
   await loaded();
@@ -375,7 +378,14 @@ async () => {
   out.side = [frames.length, frames.map((f) => f.getAttribute("sandbox")), view.querySelector(".artifact-vdiff-legend").textContent,
     view.querySelectorAll(".artifact-vdiff-note").length, Boolean(window.ran)];
   const next = view.querySelector('[aria-label="Next change"]');
-  next.click(); next.click(); next.click();
+  // the interface around the frames never scrolls (live 2026-12-13: scrollIntoView moved the whole panel)
+  for (const f of frames) f.style.height = "120px";
+  frames[1].contentDocument.body.insertAdjacentHTML("afterbegin", '<div style="height:2000px"></div>');
+  const before = [document.scrollingElement.scrollTop, outer.scrollTop];
+  next.click();
+  await new Promise((r) => setTimeout(r, 400));
+  out.still = [before, [document.scrollingElement.scrollTop, outer.scrollTop], frames[1].contentDocument.scrollingElement.scrollTop > 1000];
+  next.click(); next.click();
   out.walk = [view.querySelector(".artifact-vdiff-position").textContent,
     frames[0].contentDocument.querySelector(".carlegid-diff-here")?.textContent];
   out.colour = getComputedStyle(frames[1].contentDocument.querySelector("[data-carlegid-diff=add]")).outlineStyle;
@@ -401,6 +411,8 @@ def test_the_visual_comparison():
     assert count == 2 and sandboxes == ["allow-same-origin", "allow-same-origin"]
     assert legend == "1 added1 removed1 changed" and notes == 2 and ran is False
     assert out["walk"] == ["3 of 3", "gone"]                   # the new page's two marks, then what went
+    before, after, scrolled = out["still"]
+    assert before == after and scrolled is True               # only the frame's own page scrolls to the change
     assert out["colour"] == "solid"
     assert out["overlay"] == [1, "overlay", "true"]
     assert out["back"] == 1

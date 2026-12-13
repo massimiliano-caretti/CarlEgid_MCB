@@ -113,15 +113,25 @@ export function renderVisualDiff(answer, { back }) {
       ...[...(older?.contentDocument?.querySelectorAll("[data-carlegid-diff=del]") || [])].map((node) => [older, node])];
   };
   const total = () => counts.added + counts.removed + counts.changed;
+  /** A change brought to the middle of its own page only: scrollIntoView in these same-origin frames also scrolled
+   *  every scrolling box of the interface around them (live 2026-12-13: the panel's header went off the screen). */
+  const centre = (/** @type {HTMLIFrameElement} */ owner, /** @type {Element} */ node) => {
+    const scroller = owner?.contentDocument?.scrollingElement;
+    if (!scroller || typeof node.getBoundingClientRect !== "function") return;
+    const box = node.getBoundingClientRect();
+    const top = Math.max(0, scroller.scrollTop + box.top - Math.max(0, scroller.clientHeight - box.height) / 2);
+    if (typeof scroller.scrollTo === "function") scroller.scrollTo({ top, behavior: smooth() });
+    else scroller.scrollTop = top;
+  };
   const showPosition = () => { position.textContent = at >= 0 ? t("{at} of {count}", { at: at + 1, count: total() }) : t("{count} changes", { count: total() }); };
   const go = (/** @type {number} */ step) => {
     const all = changes();
     if (!all.length) return;
     for (const [, node] of all) node.classList?.remove("carlegid-diff-here");
     at = (at + step + all.length) % all.length;
-    const [, node] = all[at];
+    const [owner, node] = all[at];
     node.classList?.add("carlegid-diff-here");
-    node.scrollIntoView?.({ block: "center", behavior: smooth() });
+    centre(owner, node);
     position.textContent = t("{at} of {count}", { at: at + 1, count: all.length });
   };
   /** @type {HTMLIFrameElement|null} */
