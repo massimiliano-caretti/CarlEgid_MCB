@@ -118,6 +118,8 @@ WRITING = r"""
 async () => {
   const { observeArtifactWriting, fencedSoFar } = await import("/js/components/artifact_writing.js");
   const panelModule = await import("/js/components/artifact_panel.js");
+  // the text fallback (interface.artifact_live_preview off): the live preview is test_artifact_live_browser.py
+  (await import("/js/state/app_state.js")).appState.set({ config: { artifact_live_preview: false } });
   document.body.innerHTML = '<aside id="artifact-panel" hidden></aside>';
   const panel = document.getElementById("artifact-panel");
   const out = {};

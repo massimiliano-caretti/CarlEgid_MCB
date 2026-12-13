@@ -35,7 +35,7 @@ export class ChatEventMethods {
     for (const observer of this.eventObservers || []) {
       try { observer(event); } catch (_) { /* an observer must never break the chat */ }
     }
-    observeArtifactWriting(event);                  // the panel's "Writing the artifact…" state (artifact turns)
+    observeArtifactWriting(event, this.client);     // the panel's "Writing the artifact…" state (artifact turns)
     switch (event.type) {
       case "conversation":
         if (appState.get("currentConversationId") !== event.conversation.id) {
