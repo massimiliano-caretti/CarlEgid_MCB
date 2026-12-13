@@ -7,6 +7,7 @@ original copy) (a mixin of VerificationSession).
 from __future__ import annotations
 
 import asyncio
+import re
 import shlex
 import time
 from pathlib import Path
@@ -24,6 +25,17 @@ from engine.core.i18n import msg
 from engine.coding.verification.session_report import (
     LIGHT, MAX_FLAKY_RERUNS, MIN_RUN_S, SMALL_SUITE_FILES, STANDARD, THOROUGH, VerificationReport
 )
+
+# A failure that a re-run cannot change (agent.flaky_rerun_skip_deterministic): an import, syntax or collection error
+# fails the same way alone (bench 2026-12-12: the same ImportError re-run in two tasks, time lost for nothing)
+DETERMINISTIC_FAILURE = re.compile(
+    r"\b(?:ImportError|ModuleNotFoundError|SyntaxError|IndentationError|TabError)\b|ERROR collecting|"
+    r"error while importing|Cannot find module|does not provide an export named")
+
+
+def deterministic_failure(text: str) -> bool:
+    """True when the failure text shows an error a re-run of the same code cannot change."""
+    return bool(text) and DETERMINISTIC_FAILURE.search(text) is not None
 
 
 class RunsMixin:
@@ -269,7 +281,9 @@ class RunsMixin:
         flaky: list[str] = []
         framework = self._framework
         if self.level in (STANDARD, THOROUGH) and framework and framework.selectable:
-            rerunnable = [i for i in candidates if not i.startswith(("[", "?"))][:MAX_FLAKY_RERUNS]
+            rerunnable = [i for i in candidates if not i.startswith(("[", "?"))
+                          and not (getattr(self, "skip_deterministic_reruns", True)
+                                   and deterministic_failure(self._failure_texts.get(i, "")))][:MAX_FLAKY_RERUNS]
             if rerunnable:
                 await self._status(msg("Verification: re-running {count} failing test(s) alone to check if they are flaky",
                                        count=len(rerunnable)))
