@@ -17,13 +17,16 @@
  * moves the viewer to it with a short "Updated to v3" notice; a selection the page asks about (SELECTION_EVENT) leaves
  * full screen so the chat, where the quote went, is in view.
  * Live versions, the page changed in place and "Select an element" are artifact_push.js (createLive: its hook lines
- * here); "Compare visually" in the Changes bar is artifact_visual_diff.js.
+ * here; while its "New version" chip waits, state.held is the version the page shows and the header names it);
+ * "Compare visually" in the Changes bar is artifact_visual_diff.js. The frame is light or dark as the interface
+ * (artifact_theme.js); the viewer beside a chat is kept for a reload of the page (artifact_restore.js, reopenArtifact).
  *
  * Every viewer that opens (and every frame it replaces) sends "carlegid:artifact-viewer" {client, artifact, frame,
  * slot, currentFrame(), setCommentsPanel, onPageError} for the page bridge (artifact_bridge.js).
  */
 
 import { t } from "../i18n/index.js";
+import { appState } from "../state/app_state.js";
 import { copyToClipboard, downloadBlob, el, formatBytes, icon } from "../utils/dom.js";
 import { LUCIDE } from "../utils/lucide_icons.js";
 import { confirmDialog } from "./dialog.js";
@@ -43,6 +46,7 @@ import { visualTool } from "./artifact_visual_diff.js";
 import { announce, refreshHeader, watchPanes } from "./artifact_access.js";
 import { mountRunner } from "./artifact_run.js";
 import { themedSrc } from "./artifact_theme.js";
+import { forget, remember } from "./artifact_restore.js";
 
 export { diffRows } from "./artifact_versions.js";
 
@@ -66,6 +70,22 @@ let shown = null;
 export async function showLatest(client, id, version = null, { open = true } = {}) {
   if (shown && shown.id === String(id)) return shown.latest(version);
   return open ? openArtifactViewer(client, id) : null;
+}
+
+/**
+ * After a reload: the artifact that was open beside this chat, in the same view (artifact_restore.js). Gone, no
+ * longer open to this account, or the user already in another chat: nothing is shown and the entry goes.
+ * @param {any} client
+ * @param {{chat: string, id: string, mode: string, version: number|null, fullscreen: boolean}} entry
+ */
+export async function reopenArtifact(client, entry) {
+  let loaded;
+  try { loaded = await artifactsApi.get(client, entry.id); } catch (_) { forget(entry.id); return null; }
+  if (String(appState.get("currentConversationId") || "") !== entry.chat || shown) return null;   // the user went on
+  const viewer = await openArtifactViewer(client, entry.id, { mode: entry.mode, loaded });
+  if (entry.version && loaded.versions?.some((row) => Number(row.version) === entry.version)) viewer.showVersion?.(entry.version);
+  if (entry.fullscreen && !isPhone() && !viewer.state?.fullscreen) viewer.actions?.fullscreen();
+  return viewer;
 }
 
 let commentsRenderer = null;
@@ -94,16 +114,18 @@ async function fileBlob(client, artifact, version, file) {
  * Opens the viewer.
  * @param {any} client
  * @param {string | {id: string}} target the id, or a record of the list
- * @param {{onChanged?: () => void, mode?: string, fullscreen?: boolean}} [options] fullscreen: over the whole window
- *   at once (the artifacts page opens an artifact this way, like a full view)
+ * @param {{onChanged?: () => void, mode?: string, fullscreen?: boolean, loaded?: {artifact: any, versions: any[]}}} [options]
+ *   fullscreen: over the whole window at once (the artifacts page opens an artifact this way, like a full view; such
+ *   a full view is not brought back after a reload); loaded: the record already read (reopenArtifact)
  */
-export async function openArtifactViewer(client, target, { onChanged, mode = "preview", fullscreen = false } = {}) {
+export async function openArtifactViewer(client, target, { onChanged, mode = "preview", fullscreen = false, loaded = undefined } = {}) {
   const id = typeof target === "string" ? target : target.id;
   const stopBridge = () => window.dispatchEvent?.(new CustomEvent(VIEWER_EVENT, { detail: { artifact: {} } }));
   let chat = null;                                          // the chat inside the artifact (artifact_chat_pane.js)
   let live = null;                                          // live versions and select mode (artifact_push.js)
   let runner = null;                                        // "Run" of a code artifact (artifact_run.js)
-  const host = openArtifactHost({ onClose: () => { stopBridge(); chat?.destroy(); live?.destroy(); runner?.destroy(); if (shown?.host === host) shown = null; window.removeEventListener?.(SELECTION_EVENT, onSelection); window.removeEventListener?.(RELOAD_EVENT, onReload); } });
+  let alive = true;
+  const host = openArtifactHost({ onClose: () => { alive = false; stopBridge(); chat?.destroy(); live?.destroy(); runner?.destroy(); if (shown?.host === host) shown = null; window.removeEventListener?.(SELECTION_EVENT, onSelection); window.removeEventListener?.(RELOAD_EVENT, onReload); forget(id); } });
   const onSelection = () => { if (host.isFullscreen() && !chat?.isOpen()) actions.fullscreen(); };
   const onReload = (event) => { if (String(event?.detail?.artifact?.id) === String(id)) showVersion(Number(event.detail.version) || null); };   // a version: a comment answer's "Show"
   const { body } = host;
@@ -113,7 +135,7 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
   const state = { artifact: null, versions: [], shown: null, held: 0, mode: mode === "code" ? "code" : "preview", fullscreen: false, changes: false,
     docked: host.docked, hasComments: Boolean(commentsRenderer), error: null, hasChat: false, chatOpen: false };
   try {
-    ({ artifact: state.artifact, versions: state.versions } = await artifactsApi.get(client, id));
+    ({ artifact: state.artifact, versions: state.versions } = loaded || await artifactsApi.get(client, id));
   } catch (error) {
     body.append(el("div.artifact-header", {}, [el("span.artifact-toolbar-spacer"), el("button.artifact-tool",
       { title: t("Close"), "aria-label": t("Close"), onclick: () => host.close() }, [icon(LUCIDE.x)])]),
@@ -363,6 +385,10 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
   const renderAll = () => {
     refreshHeader(header, () => renderHeader(state, actions));     // the focus kept (artifact_access.js)
     renderBanner();
+    const beside = appState.get("currentConversationId");          // the panel beside a chat comes back after a reload
+    if (alive && host.docked && !fullscreen && beside) {           // (artifact_restore.js: this tab only, no key)
+      remember({ chat: beside, id, mode: state.mode, version: state.shown, fullscreen: host.isFullscreen() });
+    }
   };
 
   const latest = async (version) => {

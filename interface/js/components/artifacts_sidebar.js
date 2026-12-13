@@ -16,6 +16,7 @@ import { appState } from "../state/app_state.js";
 import { el, icon } from "../utils/dom.js";
 import { KINDS, artifactsApi, kindOf } from "./artifacts_api.js";
 import { startChatArtifacts } from "./artifact_chat_actions.js";
+import { startRestore } from "./artifact_restore.js";
 
 export const ARTIFACTS_HASH_PATTERN = /^#\/artifacts(?:\/([A-Za-z0-9_-]{1,80}))?\/?$/;
 const MAX_PINNED_SHOWN = 8;
@@ -83,6 +84,8 @@ export function startArtifactsSidebar(client, { collapseOnMobile = () => {} } = 
   let timer = null;
   document.addEventListener("carlegid:artifacts-changed", () => { clearTimeout(timer); timer = setTimeout(refresh, REFRESH_DELAY_MS); });
   const chat = startChatArtifacts(client, { open: (artifact) => { collapseOnMobile(); openViewer(artifact); } });
+  // after a reload, the artifact that was open beside the chat comes back (artifact_restore.js; nothing in the address)
+  startRestore((entry) => import("./artifact_viewer.js").then((m) => m.reopenArtifact(client, entry)).catch(() => {}));
   // After the configuration (sign-in included): the pinned list of this user; the address once, at start-up
   let routed = false;
   const onConfig = () => {
