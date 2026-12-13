@@ -7,6 +7,16 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0684 - 2026-12-13
+
+- Settings > Updates: when GitHub cannot be read because of a sign-in problem, the message no longer says the
+  repository is private (it is public); it asks to sign in only if this copy needs credentials, such as a clone over
+  SSH or a private fork.
+- The GitHub Action's guide no longer sends you to an access switch: a public repository's action can be used from
+  any repository.
+- GitHub: the landing page is now served by GitHub Pages, the repository has a plain description and topics, and
+  private vulnerability reporting is on, as SECURITY.md says.
+
 ## G:001.0683 - 2026-12-13
 
 - A landing page for GitHub Pages (docs/index.html, with a sitemap and a robots file), so the project can be found
