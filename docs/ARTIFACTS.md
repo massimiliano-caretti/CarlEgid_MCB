@@ -686,8 +686,9 @@ shown to the model as CSV with its formulas and written back as content.
   and over the whole chat under 768 px. Its header: the kind icon and title; "‹ v2 of 3 ›" through the versions (an
   older one shows a banner with Restore); Preview | Code (the source, numbered and highlighted, from /source); Copy;
   Download (the version's files and the kind's export formats); Share; "…" (Customize: a new chat that starts with a
-  request naming the artifact, Pin, Open in a new tab, Version history with compare, Comments when declared, Delete
-  with confirmation); Close. When the page throws, the runtime bridge sends an "error" notice (never answered, checked
+  request naming the artifact, Pin, Open in a new tab, Version history with compare, Comments when declared, the
+  folder and copy items, and LAST, under a separator and in red, Delete with confirmation: artifact_header.js
+  menuOrder puts every destructive item of a menu at its end); Close. When the page throws, the runtime bridge sends an "error" notice (never answered, checked
   like every call: own frame, origin "null", nonce; a few per load) and the panel shows "This artifact has an error —
   Try fixing", which puts the error, the artifact's id and title in the composer. Beside it, "Fix" (a page, React,
   code, SVG or Mermaid artifact the user may edit; artifact_autofix.js, assistant/artifacts/autofix.py) fixes it in one
@@ -734,9 +735,32 @@ shown to the model as CSV with its formulas and written back as content.
   it may (GET .../page: no scripts in a page, no other file changed, not too large), and the page morphs itself with
   the same routine (the runtime bridge's "morph" command, runtime/bridge_live.py), keeping its scroll, its focus and
   what was typed; what changed glows for a moment (not with reduced motion). When the user is typing in a field of
-  the page, a "New version 4 · Update" chip appears instead, and the page waits. A React app, a page with scripts,
-  other changed files or any failed morph reload the frame as before. The editors (document, spreadsheet, …) keep
-  their own "a new version is here" question.
+  the page, a "New version 4 · Update" chip appears instead, and the page waits. Until Update the header names the
+  version the page still SHOWS ("v3 of 4", state.held; its next arrow shows the new one), the Code view and Copy
+  read that version, the live region says "New version 4" once and no "Updated to v4" is said; Update moves the page,
+  the header ("Version 4" announced) and the change note together. Dismiss hides the chip only. A React app, a page
+  with scripts, other changed files or any failed morph reload the frame as before. The editors (document,
+  spreadsheet, …) keep their own "a new version is here" question.
+
+  Theme (artifact_theme.js, runtime/bridge.py). The frame follows CarlEgid's own theme (Settings: light / dark /
+  auto), not the system's: Chrome answers prefers-color-scheme inside a frame from the system, whatever the
+  <iframe>'s color-scheme (measured, Chrome 159). The frame's address carries "#carlegid-theme=light|dark" in its
+  fragment (never sent to a server; none for auto), so the bridge, the page's first script, sets data-theme on
+  <html> before the first paint (every kind's tokens read it: kinds/theme.py, office.css); once the styles are in it
+  also rewrites the page's OWN prefers-color-scheme rules (inline and same-origin sheets; the original text kept) and
+  sets color-scheme when the page offers both, and fires the window event "carlegid-theme" (the Mermaid kind draws
+  again). A change of theme with the artifact open reaches the page as the bridge command "theme" (with its nonce, to
+  the frame's origin, as "morph"); "auto" undoes everything, so the page follows the system as before. A page whose
+  <html> names its own data-theme keeps it; a page's script that reads matchMedia itself still sees the system's (it
+  may listen to "carlegid-theme" and read data-theme). The page gains nothing: two words, about its own look. The
+  miniatures and a share link's frame get the theme in their address too.
+
+  Reload (artifact_restore.js). Reloading the page brings back the artifact open beside the chat, in its view
+  (Preview or Code, an older version picked, full screen), when the tab shows the same chat again. It is kept in the
+  tab's sessionStorage, never in the address bar or the history: only {chat, id, mode, version, fullscreen}, no key
+  and no frame address (a page address carries its capability key, §2). An artifact that is gone, or that this
+  account may no longer open, is dropped without a word; so is the entry when the tab opens another chat first. The
+  artifacts page's full view and a share link's view are not kept. Closing the panel forgets it.
 
   Compare versions (artifact_visual_diff.js, visual_diff.py). In the Code view's Changes bar, "Compare visually"
   shows two versions of a page, a document, a picture or a dashboard as pages, with what was added (green), removed
@@ -845,6 +869,10 @@ leaves /api/ and /a/ alone), an error thrown while a page loaded never reached t
 Compare visually scrolled the whole interface, the outline of Select an element stayed after a pick, the title went
 out of sight beside the tools, a time limit left a traceback in the console, a finished quiz reopened on its last
 card and took the focus. Each has a regression test in tests/interface.
+Left from that check and fixed after it (tests/interface/test_artifact_live_check_browser.py): the header said v4
+while the page, held by the "New version 4" chip, still showed v3; the frame followed the system's theme instead of
+CarlEgid's; Delete sat in the middle of the "…" menu; a reload of the page closed the open artifact (§7 "Live
+versions", "Theme", "Reload").
 
 ## 9. One document editor: the canvas documents (2026-12-13)
 
@@ -878,9 +906,9 @@ light and the dark theme, reduced motion and a touch screen 360-430 px wide. Fou
 | Check | Before | Now |
 |---|---|---|
 | Focus after a header action (version arrows, Preview / Code, chat, select, full screen) | lost: the header is drawn again | kept on the same control; a control that became disabled passes it on (artifact_access.js) |
-| Version shown | silent | announced in a polite live region ("Version 2") |
+| Version shown | silent | announced in a polite live region ("Version 2"); while the "New version" chip waits, the header names the version the page shows and the region says "New version 4" once |
 | Preview / Code, the visual comparison's layout | two Tab stops, no arrows | one Tab stop in the header; the arrows move and choose |
-| Download, More actions | no sign of a menu | aria-haspopup="menu" and aria-expanded; Tab closes the menu and goes on, Escape gives the focus back |
+| Download, More actions | no sign of a menu | aria-haspopup="menu" and aria-expanded; Tab closes the menu and goes on, Escape gives the focus back; Delete last, after a separator (End reaches it) |
 | Version history, comments | opened with the focus left behind; Escape closed the whole panel | named regions; the focus goes in, Escape closes the pane first and the focus comes back to More actions |
 | History buttons | "View", "View", "View"... | "View version 3", "Restore version 2" |
 | Share dialog | a choice drew it again and lost the focus | the focus stays on the choice |
