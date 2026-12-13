@@ -129,7 +129,7 @@ export function renderVisualDiff(answer, { back }) {
     if (!all.length) return;
     for (const [, node] of all) node.classList?.remove("carlegid-diff-here");
     at = (at + step + all.length) % all.length;
-    const [owner, node] = all[at];
+    const [owner, node] = /** @type {[HTMLIFrameElement, Element]} */ (all[at]);
     node.classList?.add("carlegid-diff-here");
     centre(owner, node);
     position.textContent = t("{at} of {count}", { at: at + 1, count: all.length });
