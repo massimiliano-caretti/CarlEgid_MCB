@@ -78,6 +78,31 @@ Written before any run and NOT launched: it needs the GPU for about 52 minutes a
 runner has a reduced version (trial `lean-mode`, "if time remains": the lean arm alone, paired with the full arm of
 trial pc8-openhands); it decides `agent.coding_lean_mode` (off until then).
 
+## 5. Fairness of the automated comparison
+
+`scripts/bench/coding_vs_openhands.py` runs both arms with the plan's frozen facts (`eval/plans/ca0-*.yaml`). What
+keeps the two arms at equal conditions:
+
+- **The same cap, graded at the cap.** At the budget the working copy is copied (`scripts/bench/cap_snapshot.py`),
+  then CarlEgid's turn is stopped and OpenHands' conversation paused. Either may still write for a while (a tool call
+  that was running, up to 90 s until OpenHands' pause lands): those writes are put back before grading and listed in
+  the row (`writes_after_cap`). CarlEgid's bench does it with `--grade-at-cap`; the comparison always passes it.
+- **The same starting context.** With `frozen.num_ctx` (one of 8192, 16384, 32768, 65536) the staging engine gets it
+  as its context choice for the model and the proxy (`ollama_openai_proxy.py --num-ctx`) starts from it; each grows
+  it only when a prompt does not fit. Every call's `num_ctx` is recorded for both, and the summary's `fairness` says
+  what was set. `--fixed-ctx` pins the proxy to exactly `--num-ctx` for a run that wants no growth at all.
+- **The same time accounting.** Per model call, Ollama's own prompt-reading and decoding counts and seconds (load
+  and total too): CarlEgid's from its turn traces (row `timing.per_call`), OpenHands' from the proxy's log. They are
+  summed per task (`call_times`) and per arm (`descriptive.<arm>.model_calls`).
+- **The trajectory kept.** The proxy's `--bodies FILE` keeps, per call, the messages new since the task's previous
+  call (all of them when the list shrank, as after a condensation), the tools once per task and the answer; long texts
+  are cut in the middle (`--body-max-kb`, 256 a record) and the file stops at `--bodies-max-mb` (512).
+- **The tasks both can run.** `ca0-fair23` keeps the 23 v2 tasks whose toolchains exist both here and inside the
+  OpenHands container (no cmake, cargo or java there), 600 s each.
+
+`python scripts/bench/coding_vs_openhands.py --plan PLAN --dry-run` prints the blocks, the cap, the context and the
+longest the run can take, and starts nothing.
+
 ## 6. The release gate
 
 `scripts/release/release_gate.sh <label> [baseline] [min-pass-rate]` runs the whole suite three times (variance), compares

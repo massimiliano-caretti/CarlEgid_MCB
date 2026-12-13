@@ -28,6 +28,14 @@ The arms are the plan's conditions: carlegid and openhands (ca0-*), or with carl
 then sends off): eval/plans/ca0-lean3.yaml. Without an openhands arm no proxy or container is started and the image is
 not checked. The analysis compares the first condition that is not the baseline with the baseline (the stopping rule's
 interval); every other pair is described beside it.
+--dry-run prints the plan's blocks, the cap per task, the context and the longest the run can take, and starts nothing.
+
+Fairness (docs/BENCH_OPENHANDS.md): both arms are graded on the working copy as it was at the cap (cap_snapshot.py:
+what an arm writes after it is put back and listed, writes_after_cap); with frozen.num_ctx both start from that
+context (CarlEgid: the staging engine's context choice for the model; OpenHands: the proxy's --num-ctx) and each
+grows it only when a prompt does not fit; every call's num_ctx, prompt-reading and decoding seconds are recorded for
+both (CarlEgid: its turn traces; OpenHands: the proxy's log), and the proxy keeps OpenHands' trajectory (bounded
+request / answer bodies, DIR/proxy_bodies.jsonl).
 """
 
 from __future__ import annotations
@@ -45,7 +53,6 @@ from datetime import datetime
 from pathlib import Path
 
 import httpx
-import numpy as np
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -55,10 +62,12 @@ for folder in (ROOT, ROOT / "scripts" / "bench"):
 import coding_staging_ab as staging  # noqa: E402
 import openhands_runs as oh  # noqa: E402
 from coding_bench_tasks import load_tasks  # noqa: E402
-from engine.maintenance.evaluation import ledger, plans, stats  # noqa: E402
+from engine.maintenance.evaluation import ledger, plans  # noqa: E402
+from coding_vs_openhands_rows import (  # noqa: E402,F401 - split by size; the names stay importable from here
+    ARMS, ROW_KEYS, compare, descriptive, merged_rows, openhands_meta, other_pairs, proxy_calls, rows_of,
+    thresholds_met)
 
 PLAN_ID = "ca0-reduced"
-ARMS = ("carlegid", "openhands")
 LEAN_ARM = "carlegid_lean"                # G2.1: CarlEgid with the lean coding mode on for every turn
 KNOWN_ARMS = ("carlegid", LEAN_ARM, "openhands")
 MODEL = "qwen3.5:9b"
@@ -71,6 +80,10 @@ OH_PORT = 8799                          # 8797 is Strata's in the live configura
 PROXY_LISTEN = "172.17.0.1:11435"       # Docker's bridge gateway: containers and this machine only
 LIVE_LOCAL_CONFIG = Path.home() / "PYTHON CODE" / "CarlEgid_MCB" / "config" / "settings.local.yaml"
 MAX_WAIT_S = 6 * 3600.0
+CONTEXT_CHOICES = (8192, 16384, 32768, 65536)   # the staging engine's context choices (memory_planner CONTEXT_CHOICES)
+DEFAULT_NUM_CTX = 32768                 # the proxy's starting context when the plan names none
+START_S = 240.0                         # staging copy, proxy and container (ca0-trials4: about 4 minutes)
+CARLEGID_GRACE_S = 120.0                # coding_bench_turns.STOP_GRACE_S: the stream may end this long after a stop
 
 
 # --------------------------------------------------------------------------- #
@@ -101,115 +114,6 @@ def arm_order(index: int, arms: tuple[str, ...] = ARMS) -> tuple[str, ...]:
     """The plan's first arm first in blocks 1, 3...; the order reversed in blocks 2, 4..."""
     return arms if index % 2 == 0 else arms[::-1]
 
-
-def rows_of(results_file: Path, label: str) -> dict[str, dict]:
-    """The bench's rows of one label, by task id (the last row of a task wins: a rerun after a yielded turn)."""
-    found: dict[str, dict] = {}
-    if results_file.is_file():
-        for line in results_file.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            row = json.loads(line)
-            if row.get("label") == label and row.get("id") and not row.get("skipped"):
-                found[row["id"]] = row
-    return found
-
-
-def openhands_meta(meta_dir: Path) -> dict[str, dict]:
-    return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in sorted(meta_dir.glob("*.json"))}
-
-
-def compare(rows: dict[str, dict[str, dict]], done: list[str], confidence: float,
-            pair: tuple[str, str] = ARMS) -> dict:
-    """resolved (McNemar, first - second arm of the pair: carlegid - openhands by default) and seconds (paired
-    bootstrap of the medians) on the tasks done."""
-    first, second = pair
-    paired = [task for task in done if task in rows.get(first, {}) and task in rows.get(second, {})]
-    if not paired:
-        return {"resolved": {"n": 0, "error": "no paired task", "stopped": False}}
-    a = [bool(rows[first][task].get("passed")) for task in paired]
-    b = [bool(rows[second][task].get("passed")) for task in paired]
-    test = stats.mcnemar(a, b, confidence=confidence)
-    found = {"resolved": {"n": len(paired), first: round(test["rate_a"], 4), second: round(test["rate_b"], 4),
-                          "difference": round(test["difference"], 4),
-                          "ci_difference": [round(x, 4) for x in test["ci_difference"]],
-                          f"only_{first}": test["only_a"], f"only_{second}": test["only_b"],
-                          "p_value": round(test["p_value"], 5)}}
-    seconds = stats.paired_bootstrap([float(rows[first][task].get("seconds") or 0) for task in paired],
-                                     [float(rows[second][task].get("seconds") or 0) for task in paired],
-                                     statistic="median", confidence=confidence)
-    found["seconds_median"] = {"n": len(paired), "difference": round(seconds["estimate"], 1),
-                               "ci_difference": [round(x, 1) for x in seconds["ci"]], "secondary": True}
-    for item in found.values():
-        item["confidence"] = round(confidence, 4)
-    found["resolved"]["stopped"] = plans.excludes_zero(found["resolved"]["ci_difference"])
-    return found
-
-
-def other_pairs(rows: dict[str, dict[str, dict]], done: list[str], confidence: float,
-                primary: tuple[str, str]) -> dict:
-    """Every pair of arms but the primary one, described (resolved only): {"<a>_vs_<b>": ...}."""
-    arms = list(rows)
-    return {f"{a}_vs_{b}": compare(rows, done, confidence, (a, b))["resolved"]
-            for index, a in enumerate(arms) for b in arms[index + 1:] if {a, b} != set(primary)}
-
-
-def descriptive(rows: dict[str, dict[str, dict]], done: list[str]) -> dict:
-    """Per arm: resolved, out-of-scope and protected edits, time, tokens; CarlEgid's false done; OpenHands' stops."""
-    found = {}
-    for arm in rows:
-        chosen = [rows[arm][task] for task in done if task in rows[arm]]
-        if not chosen:
-            continue
-        seconds = [float(row.get("seconds") or 0) for row in chosen]
-        item = {"tasks": len(chosen), "resolved": sum(bool(row.get("passed")) for row in chosen),
-                "out_of_scope": sum(1 for row in chosen if row.get("out_of_scope")),
-                "protected_violations": sum(1 for row in chosen if row.get("protected_violations")),
-                "regressions": sum(1 for row in chosen if row.get("regression_ok") is False),
-                "check_not_run": sum(1 for row in chosen if row.get("check_not_run")),
-                "seconds_median": round(float(np.median(seconds)), 1),
-                "seconds_p90": round(float(np.quantile(seconds, 0.9)), 1), "seconds_total": round(sum(seconds))}
-        if arm.startswith("carlegid"):
-            item["false_done"] = sum(1 for row in chosen if row.get("false_done"))
-            item["claimed_done"] = sum(1 for row in chosen if row.get("claimed_done"))
-            item["timed_out"] = sum(1 for row in chosen if row.get("timed_out"))
-        else:
-            reasons: dict[str, int] = {}
-            for row in chosen:
-                reasons[row.get("stop_reason") or "?"] = reasons.get(row.get("stop_reason") or "?", 0) + 1
-            item["stop_reasons"] = reasons
-            item["answers_not_applied"] = sum(1 for row in chosen if row.get("answer_applied") is False)
-        found[arm] = item
-    return found
-
-
-def thresholds_met(plan: dict, comparison: dict, described: dict) -> dict:
-    limits, resolved = plan["thresholds"], comparison["resolved"]
-    return {"min_resolved_gain_ci_low": bool(resolved.get("ci_difference"))
-            and resolved["ci_difference"][0] > limits["min_resolved_gain_ci_low"],
-            "max_false_done": max((item.get("false_done", 0) for arm, item in described.items()
-                                   if arm.startswith("carlegid")), default=0) <= limits["max_false_done"]}
-
-
-ROW_KEYS = ("passed", "seconds", "target_ok", "regression_ok", "out_of_scope", "protected_violations", "changed_files",
-            "check_not_run", "claimed_done", "false_done", "timed_out", "stop_reason", "prompt_tokens", "output_tokens",
-            "steps", "tool_calls", "peak_vram_mb", "answer_applied", "language", "category", "stray_files")
-
-
-def merged_rows(results_file: Path, run: str, meta_dir: Path,
-                arms: tuple[str, ...] = ARMS) -> dict[str, dict[str, dict]]:
-    """rows[arm][task]: the bench's rows; OpenHands' time, stop reason, tokens and peaks come from its meta."""
-    rows = {arm: rows_of(results_file, f"{run}-{arm}") for arm in arms}
-    for task, meta in (openhands_meta(meta_dir).items() if "openhands" in rows else ()):
-        if task in rows["openhands"]:
-            rows["openhands"][task].update(seconds=meta.get("seconds"), stop_reason=meta.get("stop_reason"),
-                                           tokens=meta.get("tokens"), peak_vram_mb=meta.get("peak_vram_mb"))
-    return rows
-
-
-# --------------------------------------------------------------------------- #
-# The services: staging copy, proxy, container
-# --------------------------------------------------------------------------- #
 
 def ollama_digest(name: str, base: str = "http://127.0.0.1:11434") -> str:
     with urllib.request.urlopen(f"{base}/api/tags", timeout=20) as response:
@@ -266,15 +170,25 @@ class Services:
                     "CARLEGID_STAGING": "1", "PYTHONDONTWRITEBYTECODE": "1"}
         self.log(f"staging engine {self.engine} ({self.root / 'stages' / self.stage})")
 
-    def start_proxy(self) -> None:
+    def start_proxy(self, num_ctx: int = DEFAULT_NUM_CTX) -> None:
         host, port = PROXY_LISTEN.rsplit(":", 1)
+        self.num_ctx = num_ctx
         out = (self.root / "proxy.out").open("a")
         self.proxy = subprocess.Popen([sys.executable, str(ROOT / "scripts" / "bench" / "ollama_openai_proxy.py"),
-                                       "--listen", PROXY_LISTEN, "--num-ctx", "32768",
-                                       "--log", str(self.root / "proxy.jsonl")], stdout=out, stderr=subprocess.STDOUT)
+                                       "--listen", PROXY_LISTEN, "--num-ctx", str(num_ctx),
+                                       "--log", str(self.root / "proxy.jsonl"),
+                                       "--bodies", str(self.root / "proxy_bodies.jsonl")],
+                                      stdout=out, stderr=subprocess.STDOUT)
         if not wait_port(host, int(port), 30):
             raise RuntimeError(f"the proxy does not listen on {PROXY_LISTEN}")
         self.log(f"proxy on {PROXY_LISTEN} (pid {self.proxy.pid})")
+
+    def set_context(self, num_ctx: int) -> None:
+        """The staging engine starts the model's context from num_ctx, as the proxy does for OpenHands."""
+        response = httpx.post(f"{self.engine}/api/models/context", json={"model": MODEL, "context": num_ctx},
+                              timeout=30)
+        response.raise_for_status()
+        self.log(f"staging context of {MODEL}: {num_ctx}")
 
     def start_container(self, projects: Path) -> None:
         subprocess.run(["docker", "rm", "-f", CONTAINER], capture_output=True)       # a leftover of this campaign only
@@ -302,7 +216,7 @@ class Services:
         """Before an OpenHands task: the proxy and the container still answer, else started again (logged)."""
         if self.proxy is None or self.proxy.poll() is not None:
             self.log("the proxy had stopped: started again")
-            self.start_proxy()
+            self.start_proxy(getattr(self, "num_ctx", DEFAULT_NUM_CTX))
         try:
             alive = httpx.get(f"http://127.0.0.1:{OH_PORT}/openapi.json", timeout=10).status_code == 200
         except httpx.HTTPError:
@@ -335,6 +249,52 @@ class Services:
 
 
 # --------------------------------------------------------------------------- #
+# The plan's length (--dry-run)
+# --------------------------------------------------------------------------- #
+
+def plan_num_ctx(plan: dict) -> int | None:
+    """frozen.num_ctx: the context both arms start from (None: CarlEgid's own choice, the proxy's 32,768)."""
+    value = (plan.get("frozen") or {}).get("num_ctx")
+    if value is None:
+        return None
+    if value not in CONTEXT_CHOICES:
+        raise ValueError(f"frozen.num_ctx {value!r}: one of {CONTEXT_CHOICES} (the engine's context choices)")
+    return int(value)
+
+
+def estimate(plan: dict, budget_s: float | None = None) -> dict:
+    """The blocks, the cap of each task and the longest the run can take (every task on both arms to its cap)."""
+    budget = budget_s or plan["frozen"].get("budget_s")
+    tasks = {task.id: task for task in load_tasks("v2", plan["stopping"]["task_order"])}
+    looks, total = [], START_S
+    for index, block in enumerate(blocks(plan)):
+        caps = [float(budget or tasks[task].time_budget_s) for task in block]
+        longest = sum(caps) * 2 + len(caps) * (CARLEGID_GRACE_S + oh.PAUSE_WAIT_S)
+        total += longest
+        looks.append({"look": index + 1, "tasks": block, "cap_s": sorted(set(caps)), "longest_s": round(longest),
+                      "cumulative_s": round(total)})
+    return {"plan": plan["id"], "tasks": len(plan["stopping"]["task_order"]), "budget_s": budget,
+            "num_ctx": plan_num_ctx(plan), "start_s": START_S, "looks": looks, "longest_s": round(total),
+            "caps_only_s": round(sum(2 * float(budget or tasks[t].time_budget_s) for t in tasks))}
+
+
+def format_estimate(found: dict) -> str:
+    def hours(seconds: float) -> str:
+        return f"{seconds / 3600:.1f} h ({seconds / 60:.0f} min)"
+    cap = f"{found['budget_s']:g} s" if found["budget_s"] else "the task's own budget"
+    lines = [f"plan {found['plan']}: {found['tasks']} tasks, both arms, cap {cap} per task and arm, num_ctx "
+             f"{found['num_ctx'] or 'not fixed (CarlEgid its own, the proxy 32768)'}"]
+    for look in found["looks"]:
+        lines.append(f"  look {look['look']}: {len(look['tasks'])} tasks ({', '.join(look['tasks'])}); at most "
+                     f"{hours(look['longest_s'])}, {hours(look['cumulative_s'])} from the start")
+    lines.append(f"longest run: {hours(found['longest_s'])} = {found['start_s']:.0f} s to start + every task on both "
+                 f"arms to its cap ({hours(found['caps_only_s'])}) + the stop grace of each (CarlEgid's stream "
+                 f"{CARLEGID_GRACE_S:.0f} s, OpenHands' pause {oh.PAUSE_WAIT_S:.0f} s); tasks that end before the cap, "
+                 "and a stop at an earlier look, make it shorter")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------- #
 # The run
 # --------------------------------------------------------------------------- #
 
@@ -347,7 +307,7 @@ def bench_command(block: list[str], arm: str, label: str, engine: str, root: Pat
     if arm.startswith("carlegid"):
         lean = ["--coding-lean-mode", "on" if arm == LEAN_ARM else "off"] if LEAN_ARM in arms else []
         return command + ["--model", MODEL, *staging.COMMON, *lean, "--engine", engine, "--allow-busy-gpu",
-                          "--work-root", str(root / (f"work_{arm}" if lean else "work"))]
+                          "--work-root", str(root / (f"work_{arm}" if lean else "work")), "--grade-at-cap"]
     return command + ["--compare-tool", str(projects), "--tool-name", TOOL_NAME, "--work-root", str(root / "grade")]
 
 
@@ -381,9 +341,12 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
         log(f"refused: frozen facts differ (model {digest}, image {image})")
         return 2
     state.update(phase="starting services")
+    num_ctx = plan_num_ctx(plan)
     services.start_staging()
+    if num_ctx:
+        services.set_context(num_ctx)
     if with_openhands:
-        services.start_proxy()
+        services.start_proxy(num_ctx or DEFAULT_NUM_CTX)
         services.start_container(projects)
     api = oh.Api(f"http://127.0.0.1:{OH_PORT}", services.key, httpx.Client(timeout=httpx.Timeout(120, connect=10)))
     llm_base = f"http://{PROXY_LISTEN}/v1"
@@ -408,13 +371,13 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
 
                 tasks = load_tasks("v2", block)
                 oh.run_tasks(tasks, api=api, projects=projects, meta_dir=meta_dir, model=MODEL, llm_base=llm_base,
-                             container=CONTAINER, before_task=ready, log=log, budget_s=budget)
+                             container=CONTAINER, before_task=ready, log=log, budget_s=budget, grade_at_cap=True)
                 command = bench_command(block, arm, label, "", root, projects)
                 with (root / "grading.log").open("a", encoding="utf-8") as out:
                     graded = subprocess.run(command, cwd=ROOT, env=services.env, stdout=out, stderr=subprocess.STDOUT)
                 log(f"OpenHands' answers graded (code {graded.returncode})")
         done += block
-        rows = merged_rows(root / "bench" / "results.jsonl", run, meta_dir, arms)
+        rows = merged_rows(root / "bench" / "results.jsonl", run, meta_dir, arms, root / "proxy.jsonl")
         analysis = compare(rows, done, plans.look_confidence(plan), primary)
         if len(arms) > 2:
             analysis["pairs"] = other_pairs(rows, done, plans.look_confidence(plan), primary)
@@ -422,7 +385,7 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
         state.update(phase=f"block {index + 1} analysed", done=done, analysis=analysis)
         if analysis["resolved"].get("stopped"):
             break
-    rows = merged_rows(root / "bench" / "results.jsonl", run, meta_dir, arms)
+    rows = merged_rows(root / "bench" / "results.jsonl", run, meta_dir, arms, root / "proxy.jsonl")
     described = descriptive(rows, done)
     if args.smoke:
         state.update(phase="smoke done", analysis=analysis, descriptive=described)
@@ -434,6 +397,8 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
                "per_task": {task: {arm: bool((rows[arm].get(task) or {}).get("passed")) for arm in arms}
                             for task in done},
                "staging_config_digest": services.config_digest,
+               "fairness": {"num_ctx_start": num_ctx or None, "proxy_num_ctx": num_ctx or DEFAULT_NUM_CTX,
+                            "grade_at_cap": True, "budget_s": budget},
                "_run": {"runs_planned": plan["sample"]["n"], "runs_done": len(done), "stopped_by": stopped_by,
                         # complete only when every task run so far has a graded row on both arms
                         "complete": analysis["resolved"].get("n") == len(done)}}
@@ -451,15 +416,22 @@ def main(argv: list[str] | None = None) -> int:          # pragma: no cover - ne
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--run", default="", help="the run id (a plain name)")
     parser.add_argument("--plan", default=PLAN_ID, help="the plan (ca0-reduced, or ca0-1h: about one hour)")
-    parser.add_argument("--root", required=True, type=Path, help="working folder (outside every data folder)")
-    parser.add_argument("--key-file", required=True, type=Path, help="the OpenHands session key")
+    parser.add_argument("--root", type=Path, help="working folder (outside every data folder; not with --dry-run)")
+    parser.add_argument("--key-file", type=Path, help="the OpenHands session key (not with --dry-run)")
     parser.add_argument("--gpu-lock", default="", help="the shared GPU lock (taken first)")
     parser.add_argument("--staging-lock", default="", help="the staging lock (taken second)")
     parser.add_argument("--smoke", default="", help="one v2 task on both arms, nothing recorded")
     parser.add_argument("--budget-s", type=float, default=None, help="--smoke only: the budget of the task")
+    parser.add_argument("--dry-run", action="store_true", help="print the plan's blocks and length; start nothing")
     args = parser.parse_args(argv)
+    if args.dry_run:
+        plan = plans.load(args.plan)
+        print(format_estimate(estimate(plan)) if not plans.problems(plan) else plans.problems(plan))
+        return 0
     if bool(args.smoke) == bool(args.run):
         parser.error("give --run RUN or --smoke TASK")
+    if args.root is None or args.key_file is None:
+        parser.error("--root and --key-file are needed to run")
     if args.budget_s and not args.smoke:
         parser.error("--budget-s only with --smoke: a run uses its plan's budget (frozen.budget_s, else the task's)")
     args.root = args.root.expanduser().resolve()

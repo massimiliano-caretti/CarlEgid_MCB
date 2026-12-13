@@ -5,10 +5,14 @@ reach, and Ollama's OpenAI endpoint cannot set the context length, while OpenHan
 shared Ollama must not be restarted with another default. The proxy listens on the address given (Docker's bridge
 gateway, so only containers and this machine reach it), turns each /v1/chat/completions request into an /api/chat
 request with num_ctx fitted to the prompt (never below --num-ctx, doubled when the prompt needs more, as CarlEgid's
-own client fits it) and turns the answer back, tool calls included. Every call is logged as one JSON line (the task
-named by the X-Bench-Task header, prompt and generated tokens, seconds, num_ctx).
+own client fits it; --fixed-ctx: always exactly --num-ctx, as a comparison sets it for both arms) and turns the answer
+back, tool calls included. Every call is logged as one JSON line (the task named by the X-Bench-Task header, prompt
+and generated tokens, Ollama's prompt-reading, decoding, load and total seconds, seconds, num_ctx). --bodies FILE keeps
+the trajectory: per call the messages new since the task's previous call (all of them when the list shrank), the tools
+once per task, the answer; long texts are cut (--body-max-kb a record) and FILE stops growing at --bodies-max-mb.
 
-    python scripts/bench/ollama_openai_proxy.py --listen 172.17.0.1:11435 --num-ctx 32768 --log calls.jsonl
+    python scripts/bench/ollama_openai_proxy.py --listen 172.17.0.1:11435 --num-ctx 32768 --log calls.jsonl \
+        [--fixed-ctx] [--bodies bodies.jsonl]
 
 Not a general proxy: no images, no embeddings; a streaming request gets the whole answer as one chunk.
 """
@@ -16,7 +20,9 @@ Not a general proxy: no images, no embeddings; a streaming request gets the whol
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 import sys
 import threading
 import time
@@ -38,8 +44,11 @@ def text_of(content) -> str:
     return str(content or "")
 
 
-def to_ollama(body: dict, base_ctx: int, pinned: int = 0) -> dict:
-    """The /api/chat request of an OpenAI chat-completions body (num_ctx never below `pinned`, the task's largest)."""
+def to_ollama(body: dict, base_ctx: int, pinned: int = 0, fixed: bool = False) -> dict:
+    """
+    The /api/chat request of an OpenAI chat-completions body (num_ctx never below `pinned`, the task's largest;
+    fixed: always base_ctx, a prompt longer than that is cut by Ollama as it would be for the other arm).
+    """
     names: dict[str, str] = {}
     messages = []
     for message in body.get("messages") or []:
@@ -64,8 +73,8 @@ def to_ollama(body: dict, base_ctx: int, pinned: int = 0) -> dict:
     options = {target: body[source] for source, target in OPTION_KEYS.items() if body.get(source) is not None}
     estimate = int(sum(len(m["content"]) + len(json.dumps(m.get("tool_calls", ""))) for m in messages) / CHARS_PER_TOKEN
                    + len(json.dumps(body.get("tools") or [])) / CHARS_PER_TOKEN)
-    num_ctx = max(base_ctx, pinned)
-    while num_ctx < estimate + 4096 and num_ctx < MAX_CTX:
+    num_ctx = base_ctx if fixed else max(base_ctx, pinned)
+    while not fixed and num_ctx < estimate + 4096 and num_ctx < MAX_CTX:
         num_ctx *= 2
     options["num_ctx"] = num_ctx
     request = {"model": body.get("model", ""), "messages": messages, "stream": False, "options": options}
@@ -96,6 +105,67 @@ def to_openai(reply: dict, model: str) -> dict:
             "usage": {"prompt_tokens": prompt, "completion_tokens": generated, "total_tokens": prompt + generated}}
 
 
+def call_seconds(reply: dict) -> dict:
+    """Ollama's own timing of a call (the same fields bench_run_record.call_times reads from CarlEgid's traces)."""
+    def seconds(name: str):
+        value = reply.get(name)
+        return round(value / 1e9, 3) if isinstance(value, (int, float)) else None
+    return {"prompt_s": seconds("prompt_eval_duration"), "eval_s": seconds("eval_duration"),
+            "load_s": seconds("load_duration"), "total_s": seconds("total_duration")}
+
+
+def _cut(value, limit: int):
+    """Strings longer than `limit` cut in the middle (head and tail kept), in any JSON value."""
+    if isinstance(value, str) and len(value) > limit:
+        half = limit // 2
+        return f"{value[:half]}\n[... {len(value) - 2 * half} characters cut ...]\n{value[-half:]}"
+    if isinstance(value, list):
+        return [_cut(item, limit) for item in value]
+    if isinstance(value, dict):
+        return {key: _cut(item, limit) for key, item in value.items()}
+    return value
+
+
+class Bodies:
+    """The bounded trajectory file (--bodies): message deltas per task, tools once per task, answers."""
+
+    def __init__(self, path: str, record_kb: int = 256, total_mb: int = 512):
+        self.path, self.record_bytes, self.total_bytes = path, record_kb * 1024, total_mb * 2**20
+        self.seen: dict[str, int] = {}                  # task -> messages already written
+        self.tools: dict[str, str] = {}                 # task -> digest of the tools written
+        self.full = False
+        self.lock = threading.Lock()
+
+    def record(self, task: str, body: dict, answer: dict | None, entry: dict) -> None:
+        if not self.path:
+            return
+        with self.lock:
+            if self.full:
+                return
+            messages = list(body.get("messages") or [])
+            start = self.seen.get(task, 0)
+            reset = len(messages) < start
+            start = 0 if reset else start
+            self.seen[task] = len(messages)
+            tools = json.dumps(body.get("tools") or [], sort_keys=True)
+            digest = hashlib.sha1(tools.encode()).hexdigest()[:12]
+            line = {"task": task, "at": entry.get("at"), "num_ctx": entry.get("num_ctx"), "messages_from": start,
+                    "reset": reset, "messages": messages[start:], "tools_digest": digest,
+                    "answer": (answer or {}).get("choices", [{}])[0].get("message") if answer else None,
+                    "error": entry.get("error")}
+            if self.tools.get(task) != digest:
+                line["tools"], self.tools[task] = body.get("tools") or [], digest
+            text, limit = json.dumps(line, ensure_ascii=False), 16384
+            while len(text.encode()) > self.record_bytes and limit > 256:
+                text, limit = json.dumps(_cut(line, limit), ensure_ascii=False), limit // 2
+            size = os.path.getsize(self.path) if os.path.exists(self.path) else 0
+            if size + len(text.encode()) + 1 > self.total_bytes:
+                self.full = True
+                text = json.dumps({"note": f"bodies stopped here: the file reached {self.total_bytes // 2**20} MB"})
+            with open(self.path, "a", encoding="utf-8") as handle:
+                handle.write(text + "\n")
+
+
 def stream_chunks(answer: dict) -> bytes:
     """The whole answer as one server-sent chunk, then [DONE] (for a client that asked to stream)."""
     choice = answer["choices"][0]
@@ -110,8 +180,9 @@ def stream_chunks(answer: dict) -> bytes:
 
 
 class Proxy(BaseHTTPRequestHandler):
-    upstream, base_ctx, log_path, lock = OLLAMA, 32768, "", threading.Lock()
+    upstream, base_ctx, fixed_ctx, log_path, lock = OLLAMA, 32768, False, "", threading.Lock()
     pinned: dict[str, int] = {}
+    bodies = Bodies("")
 
     def log_message(self, *args):                       # quiet: the JSON log says what happened
         return
@@ -138,10 +209,12 @@ class Proxy(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
         task = self.headers.get("X-Bench-Task", "")
         with self.lock:                                 # one context per task: it grows, never shrinks (no reload)
-            request = to_ollama(body, self.base_ctx, self.pinned.get(task, 0))
+            request = to_ollama(body, self.base_ctx, self.pinned.get(task, 0), self.fixed_ctx)
             self.pinned[task] = request["options"]["num_ctx"]
         started, entry = time.time(), {"task": task, "model": request["model"],
-                                       "num_ctx": request["options"]["num_ctx"], "think": request.get("think")}
+                                       "num_ctx": request["options"]["num_ctx"], "fixed_ctx": self.fixed_ctx,
+                                       "think": request.get("think")}
+        answer = None
         try:
             call = urllib.request.Request(f"{self.upstream}/api/chat", data=json.dumps(request).encode(),
                                           headers={"Content-Type": "application/json"})
@@ -152,7 +225,7 @@ class Proxy(BaseHTTPRequestHandler):
             entry.update(prompt_tokens=answer["usage"]["prompt_tokens"], generated=answer["usage"]["completion_tokens"],
                          done_reason=reply.get("done_reason"), tool_calls=len(message.get("tool_calls") or []),
                          thought_chars=len(message.get("reasoning_content") or ""),
-                         load_s=round((reply.get("load_duration") or 0) / 1e9, 2))
+                         **call_seconds(reply))
             if body.get("stream"):
                 self._send(200, stream_chunks(answer), "text/event-stream")
             else:
@@ -165,6 +238,10 @@ class Proxy(BaseHTTPRequestHandler):
         if self.log_path:
             with self.lock, open(self.log_path, "a", encoding="utf-8") as handle:
                 handle.write(json.dumps(entry) + "\n")
+        try:
+            self.bodies.record(task, body, answer, entry)
+        except (OSError, ValueError, TypeError):
+            pass                                        # the trajectory is a help: the call has been answered
 
 
 def main(argv: list[str] | None = None) -> int:          # pragma: no cover - a server
@@ -172,12 +249,18 @@ def main(argv: list[str] | None = None) -> int:          # pragma: no cover - a 
     parser.add_argument("--listen", default="127.0.0.1:11435", help="host:port to listen on")
     parser.add_argument("--ollama", default=OLLAMA)
     parser.add_argument("--num-ctx", type=int, default=32768, help="the smallest context of a call")
+    parser.add_argument("--fixed-ctx", action="store_true", help="every call exactly --num-ctx (never doubled)")
     parser.add_argument("--log", default="", help="append one JSON line per call to this file")
+    parser.add_argument("--bodies", default="", help="append the bounded request / answer bodies to this file")
+    parser.add_argument("--body-max-kb", type=int, default=256, help="the largest record of --bodies")
+    parser.add_argument("--bodies-max-mb", type=int, default=512, help="--bodies stops growing at this size")
     args = parser.parse_args(argv)
     host, port = args.listen.rsplit(":", 1)
     Proxy.upstream, Proxy.base_ctx, Proxy.log_path = args.ollama.rstrip("/"), args.num_ctx, args.log
+    Proxy.fixed_ctx, Proxy.bodies = args.fixed_ctx, Bodies(args.bodies, args.body_max_kb, args.bodies_max_mb)
     server = ThreadingHTTPServer((host, int(port)), Proxy)
-    print(f"listening on {args.listen} -> {args.ollama} (num_ctx from {args.num_ctx})", flush=True)
+    print(f"listening on {args.listen} -> {args.ollama} (num_ctx {'fixed at' if args.fixed_ctx else 'from'} "
+          f"{args.num_ctx})", flush=True)
     server.serve_forever()
     return 0
 

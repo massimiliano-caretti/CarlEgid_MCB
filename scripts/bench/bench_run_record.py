@@ -121,8 +121,42 @@ def call_timing(calls: list[dict], turn_s: float | None = None) -> dict:
 
 
 def trace_timing(trace_dir: Path, turn_s: float | None = None) -> dict:
-    """call_timing of the traces saved in `trace_dir` (no traces: zero calls, the turn seconds only)."""
-    return call_timing(calls_of(trace_dir), turn_s)
+    """call_timing of the traces saved in `trace_dir` (no traces: zero calls, the turn seconds only), with per_call."""
+    calls = calls_of(trace_dir)
+    return {**call_timing(calls, turn_s), "per_call": call_times(calls)}
+
+
+def _seconds(value) -> float | None:
+    return round(value / 1e9, 3) if isinstance(value, (int, float)) else None
+
+
+def call_times(calls: list[dict]) -> list[dict]:
+    """
+    Every model call as Ollama timed it, in the fields the OpenAI proxy logs for the other arm of a comparison
+    (scripts/bench/ollama_openai_proxy.py): prompt tokens read and prompt seconds, generated tokens and decoding
+    seconds, load and total seconds, num_ctx. Ollama's own counts on both sides (its prompt_eval_count leaves out
+    what its cache served), so the two arms' reading and decoding times compare call by call.
+    """
+    found = []
+    for call in calls:
+        durations = call.get("durations_ns") or {}
+        found.append({"prompt_tokens": int(call.get("prompt_eval_count") or 0),
+                      "prompt_s": _seconds(durations.get("prompt_eval_duration")),
+                      "generated": int(call.get("eval_count") or 0), "eval_s": _seconds(durations.get("eval_duration")),
+                      "load_s": _seconds(durations.get("load_duration")),
+                      "total_s": _seconds(durations.get("total_duration")),
+                      "num_ctx": (call.get("options") or {}).get("num_ctx", call.get("num_ctx"))})
+    return found
+
+
+def time_totals(per_call: list[dict]) -> dict:
+    """Sums of call_times (or of the proxy's records): calls, tokens, prompt-reading and decoding seconds, num_ctx."""
+    def total(name: str) -> float:
+        return sum(float(call.get(name) or 0) for call in per_call)
+    contexts = sorted({call["num_ctx"] for call in per_call if isinstance(call.get("num_ctx"), int)})
+    return {"calls": len(per_call), "prompt_tokens": int(total("prompt_tokens")), "prompt_s": round(total("prompt_s"), 2),
+            "generated": int(total("generated")), "eval_s": round(total("eval_s"), 2),
+            "load_s": round(total("load_s"), 2), "total_s": round(total("total_s"), 2), "num_ctx": contexts}
 
 
 # --------------------------------------------------------------------------- #
