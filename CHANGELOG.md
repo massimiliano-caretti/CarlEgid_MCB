@@ -7,6 +7,17 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0689 - 2026-12-13
+
+- Artifacts follow CarlEgid's own light or dark theme instead of the system's, also when you change it while one is
+  open ("auto" keeps following the system).
+- While a "New version · Update" chip waits, the header names the version the page really shows ("v3 of 4"); on
+  Update the page, the header and the note move together.
+- Delete and the other destructive actions are last in the artifact menus, after a separator, in red, with the same
+  confirmation.
+- Reloading the page brings back the artifact that was open beside the chat, in the same view. Nothing goes into the
+  address bar, and no access key is stored.
+
 ## G:001.0688 - 2026-12-13
 
 - Artifacts checked live in a real browser (light and dark, desktop and phone width); eight defects found and fixed:
