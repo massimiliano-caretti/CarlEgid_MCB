@@ -12,6 +12,9 @@ Allowed even inside those folders:
 Everything else inside them is refused, whatever the permission mode: the refusal is a fact about the path, not a
 permission the user could grant by mistake with "approve all".
 
+The same check refuses what the turn's request said not to change ("non toccare i test", "without changing b.py"):
+the globs of engine/coding/workspace/request_protections.py on the ToolContext (`request_protected`), project files.
+
   write_problem(path, context) -> str | None     reason to refuse (None = allowed), for the tools' own messages
   ensure_writable(path, context)                 raises ProtectedPathError (the last line of defence: restore points)
 """
@@ -64,6 +67,11 @@ def write_problem(path: Path | str, context: "ToolContext") -> str | None:
         target = Path(path).expanduser().resolve()
     except (OSError, RuntimeError):
         return None
+    if getattr(context, "request_protected", None):        # what the request said not to change (G1.6)
+        from engine.coding.workspace.request_protections import write_refusal
+        refusal = write_refusal(target, context)
+        if refusal:
+            return refusal
     workspace = getattr(context, "workspace", None)
     if _inside(target, workspace) or _inside(target, getattr(context, "project_root", None)):
         return None

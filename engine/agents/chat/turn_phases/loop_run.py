@@ -126,6 +126,11 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
     turn.loop.pre_step_deadline = pre_step_budget.deadline(
         float(getattr(agent_settings, "pre_step_budget_share", 0) or 0) if turn.coding_task else 0,
         getattr(request, "time_budget_s", None), turn.started_clock)
+    if turn.coding_task and turn.project_root is not None:    # what the request says not to change: write tools refuse
+        from engine.coding.workspace.request_protections import globs_from_request
+        turn.tool_context.request_protected = globs_from_request(turn.user_text)
+        if turn.tool_context.request_protected:
+            turn.loop.trace.event("request_protected", ", ".join(turn.tool_context.request_protected), problem=False)
     keep_callable(services, turn, request)                    # P2-9: the lean base tools stay callable by name
     if turn.artifact_intent:                             # an artifact turn: the file / code rivals stay out
         turn.loop.withheld_tools = artifact_withheld(turn.artifact_intent, turn.tools)
