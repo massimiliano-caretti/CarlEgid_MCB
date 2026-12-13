@@ -190,7 +190,9 @@ def test_small_model_edit_block_edits_the_file_through_edit_file(services, tmp_p
 def test_off_the_block_is_an_ordinary_answer_and_nothing_is_written(services, tmp_path):
     services.settings.agent.text_edit_blocks = "off"
     project = make_project(tmp_path)
-    steps = [tool_call("read_file", path="pkg/lib.py"), {"message": {"content": ONE_BLOCK}, "done": True}]
+    # The block written as text changes no file: the final gate's no-change note comes once, the model answers again
+    steps = [tool_call("read_file", path="pkg/lib.py"), {"message": {"content": ONE_BLOCK}, "done": True},
+             {"message": {"content": ONE_BLOCK}, "done": True}]
     first, second, turn_1, turn_2 = chat_turns(services, project, steps, [{"message": {"content": "ok"}, "done": True}])
     assert_clean(first) and assert_clean(second)
     assert (project / "pkg" / "lib.py").read_text() == "def parse(text):\n    return text\n"

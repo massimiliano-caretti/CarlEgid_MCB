@@ -118,6 +118,8 @@ def test_stop_hook_continuations_are_capped_per_turn(services, tmp_path):
     services.settings.agent.stop_hook_continuations = 2
     (first, requests_1), (second, requests_2) = turns(services, project, [("Fix it.", []), ("Again.", [])])
     assert first[-1]["type"] == "done" and second[-1]["type"] == "done"
-    assert len(requests_1) == 3 and len(requests_2) == 3                  # the answer + 2 continuations, each turn
+    # the answer + 2 continuations, each turn; "Fix it." with no file changed also gets the final gate's no-change note
+    # once ("Again." asks for no change)
+    assert len(requests_1) == 4 and len(requests_2) == 3
     assert "run the tests first" in text_of(requests_1[-1])
     assert (project / "stop_log.txt").read_text().split() == ["stop"] * 6  # never run again after the answer

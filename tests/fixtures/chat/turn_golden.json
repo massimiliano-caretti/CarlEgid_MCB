@@ -50,6 +50,35 @@
     "The bug is in add: it subtracts."
    ],
    [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "Done."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "Done."
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "> **Automatic check of the report**\n> - Still open at the end of the turn: the request asks for a change, but no file of the project was changed in this turn"
+   ],
+   [
+    "message_end",
+    "assistant",
+    "> **Automatic check of the report**\n> - Still open at the end of the turn: the request asks for a change, but no file of the project was changed in this turn"
+   ],
+   [
     "title",
     "Fix the bug in the add..."
    ],
@@ -59,11 +88,13 @@
   ],
   "prompts": [
    "2f22e4ec993085fb",
+   "2f22e4ec993085fb",
    "2f22e4ec993085fb"
   ],
   "sent": [
    "6560e9de69b06510",
-   "0c56b3610d2e4fd2"
+   "0c56b3610d2e4fd2",
+   "9d33dc6f18eb43cf"
   ],
   "tools": [
    "edit_file",

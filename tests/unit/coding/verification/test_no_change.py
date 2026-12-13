@@ -86,6 +86,9 @@ def test_final_gate_silent_without_a_change_request_or_on_a_large_model(tmp_path
     assert not asyncio.run(final_gate.end_gate(question)) and final_gate.report_lines(question) == []
     large = unchanged_loop(tmp_path, "Add a function half(x) to calc.py", model="qwen3-coder:30b")
     assert not asyncio.run(final_gate.end_gate(large)) and large.notes == []
+    no_rounds = unchanged_loop(tmp_path, "Add a function half(x) to calc.py", rounds=0)   # rounds 0: reported only
+    assert not asyncio.run(final_gate.end_gate(no_rounds)) and no_rounds.notes == []
+    assert final_gate.report_lines(no_rounds) == [f"Still open at the end of the turn: {no_change.FINDING}"]
 
 
 def evidence(requested: bool, changed, edits: int = 0) -> TurnEvidence:

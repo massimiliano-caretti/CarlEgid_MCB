@@ -19,6 +19,7 @@ from types import SimpleNamespace
 
 from engine.agents.loop import finish_rules as fr
 from engine.agents.loop.progress import ProgressMixin
+from engine.coding.verification.no_change import FINDING
 from engine.tools.framework.base import ToolResult
 
 SUMMARY_1 = ("## Summary\n\nI refactored the shapes module:\n- `Shape` base class with `require_positive`\n"
@@ -241,7 +242,8 @@ def test_chat_second_summary_with_a_test_call_is_the_final_answer(services, tmp_
     # The next turn of the chat starts with a fresh streak: one summary + call is not cut
     calls2 = turn(runner, fake, conversation, "Now add a docstring to average() in calc.py",
                   [step(SUMMARY_A, "run_tests"), {"message": {"content": "Docstring added."}, "done": True}])
-    assert len(calls2) == 2
+    # 3: "Docstring added." with no file changed gets the final gate's no-change note once (no_change.py)
+    assert len(calls2) == 3 and any(FINDING in str(m.get("content")) for m in calls2[-1])
     for before, after in zip(calls, calls[1:]):                      # each request extends the previous one
         assert after[:len(before)] == before
 

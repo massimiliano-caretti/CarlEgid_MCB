@@ -202,12 +202,15 @@ def test_chat_same_rejected_edit_gets_the_note_then_a_question(services, tmp_pat
 
 
 def test_chat_off_runs_every_step(services, tmp_path):
+    from engine.coding.verification.no_change import FINDING
     from tests.unit.agents.loop.test_finish_rules import chat, turn
 
     project, runner, fake = setup(services, tmp_path, on=False)
     conversation = chat(services, project)
     calls = turn(runner, fake, conversation, "Fix average() in calc.py for an empty list", stuck_script())
-    assert len(calls) == 7 and fake.scripts == []
+    # 8: the rejected edits change nothing, so "Fixed." gets the final gate's no-change note once (no_change.py)
+    assert len(calls) == 8 and fake.scripts == []
+    assert any(FINDING in str(m.get("content")) for m in calls[-1])
     assert not any(str(m.get("content")).startswith("[Impasse:") for messages in calls for m in messages)
 
 

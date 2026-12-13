@@ -112,8 +112,8 @@ async def _no_change_gate(loop: Any) -> bool:
         logger.warning("No-change check failed: %s", exc)
         return False
     loop.final_gate_open = [line] if line else []
-    if not line or not no_change.first_time(loop):
-        return False
+    if not line or _rounds(loop) < 1 or not no_change.first_time(loop):
+        return False                                  # coding_final_gate_rounds 0: reported only, as the other findings
     trace = getattr(loop, "_trace", None)
     if trace is not None:
         trace.event("final_gate", line[:300], problem=False)
