@@ -3,10 +3,13 @@ Canvas document routes: read, save edits made by the user, version history,
 rewrite of a selected passage, export to a file.
 """
 
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from engine.assistant.artifacts import canvas_migration
 from engine.assistant.canvas_editor import EXPORT_FORMATS, CanvasEditError, export_document, transform_selection
 from engine.api.contracts import typed
 from engine.api.contracts.canvas import CanvasDocument, CanvasListItem, CanvasVersion
@@ -54,7 +57,10 @@ async def list_documents(conversation_id: str, user_id: str | None = Depends(cur
 
 @router.get("/{document_id}", **typed(CanvasDocument))
 async def get_document(document_id: str, user_id: str | None = Depends(current_user_id), services: ConversationStorage = Depends(get_services)):
-    return owned_document(services, document_id, user_id)
+    """The document; with the old canvas off also the document artifact it was copied into (the interface opens that:
+    docs/ARTIFACTS.md §9)."""
+    document = owned_document(services, document_id, user_id)
+    return {**document, "artifact_id": await asyncio.to_thread(canvas_migration.copied_into, services, document_id)}
 
 
 @router.put("/{document_id}", **typed(CanvasDocument))

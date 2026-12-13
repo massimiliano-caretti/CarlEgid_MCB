@@ -213,6 +213,10 @@ async def background_startup(services: EngineStartup, app=None) -> None:
             await asyncio.to_thread(tts.prepare_aligned)   # only starts its own low-priority thread
         return ""
 
+    async def canvas_documents() -> str:
+        from engine.assistant.artifacts import canvas_migration
+        return await canvas_migration.at_start(services)   # docs/ARTIFACTS.md §9: idempotent, old rows kept
+
     async def one_after_another(*steps) -> None:
         """The CPU-bound warm-ups in their threads ONE AT A TIME (PERF1): run together, four threads holding the GIL
         in turn stalled the loop (and the first requests) 20-300 ms at a time in the first seconds. The routes first:
@@ -238,6 +242,7 @@ async def background_startup(services: EngineStartup, app=None) -> None:
         _guarded("fine-tuning runs", resumable_runs(services)),     # interrupted runs offered once, never restarted
         _guarded("Avatar instance", avatar_instance()),
         _guarded("aligned Piper voices", aligned_voices()),
+        _guarded("canvas documents into artifacts", canvas_documents()),
     )
     if getattr(getattr(services.settings, "performance", None), "gc_freeze", True):
         from engine.core.perf import freeze_heap

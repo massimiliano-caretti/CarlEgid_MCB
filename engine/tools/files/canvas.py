@@ -1,15 +1,19 @@
 """
 Tool for canvas documents (see storage/canvas_store.py): texts written and refined
-together with the user in the panel beside the chat, with version history.
+together with the user in the panel beside the chat, with version history. With the old canvas
+off (interface.canvas_documents false, the default) the same actions write a document artifact
+(canvas_artifact.py; docs/ARTIFACTS.md §9).
 """
 
 from __future__ import annotations
 
+from engine.assistant.artifacts import canvas_migration
 from engine.core.ids import new_id
 from engine.storage.canvas_store import AUTHOR_ASSISTANT
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.framework.operations import OperationSpec, brief_properties
+from engine.tools.files import canvas_artifact
 from engine.tools.files.edit import EditError, Replacement, apply_replacement, unified_diff
 from engine.core.service_views import ConversationStorage
 
@@ -66,6 +70,8 @@ class CanvasDocumentTool(Tool):
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         services: ConversationStorage = context.services
+        if not canvas_migration.canvas_on(services.settings):   # the old canvas off: the document artifact instead
+            return await canvas_artifact.run(arguments, context)
         store = services.canvas
         action = arguments.get("action")
         if action == "create":

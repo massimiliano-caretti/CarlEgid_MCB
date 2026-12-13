@@ -314,6 +314,25 @@ class InterfaceSettings:
     # (GET /api/artifacts/{id}/live) and changes in place, keeping scroll, focus and what was typed in its fields
     artifact_live_preview: bool = True
     artifact_live_push: bool = True
+    # A long, self-contained answer (a document, a page, a diagram, code to keep, a table) gets "Open as artifact"
+    # under it: one click copies it into an artifact of this chat (engine/assistant/artifacts/answer_offer.py). Only
+    # after the click, so on; false = no button
+    artifact_answer_offer: bool = True
+    # Proactive artifacts: a request that asks for something long and self-contained (a letter, a report, a diagram,
+    # a web page...) without naming an artifact is made an artifact turn of that kind, and a request to write something
+    # gets one line saying such a result goes in an artifact. Acts without the user's choice: off until its trial
+    # (scripts/trials/trial_artifact_proactive.py)
+    artifact_proactive: bool = False
+    # A comment on an artifact addressed to CarlEgid (its box ticked, or "@CarlEgid" in the text) by someone who may
+    # edit the artifact is answered in its thread, and a change it asks for is made as a new version linked from the
+    # answer (engine/assistant/artifacts/comment_answer.py). Runs only on that explicit mention, so on; false = only the
+    # owner's notification, as before
+    artifact_comment_answers: bool = True
+    # The old canvas documents of the chat (engine/storage/canvas_store.py, the canvas_document tool's own panel),
+    # unified into the document artifact: false = the tool writes document artifacts and every canvas document is
+    # copied into one (engine/assistant/artifacts/canvas_migration.py; the old rows are kept, never changed); true =
+    # the old canvas as before, while its code is still here
+    canvas_documents: bool = False
     earth_live: bool = True                  # the Earth wallpaper's live data: the ISS's orbit, today's clouds (earth_live.py)
     # A status line from the owner's own script (engine/coding/workspace/status_line.py, like Claude Code's
     # statusLine): run through the hooks' sandbox with a JSON on stdin at every turn end and every interval while a

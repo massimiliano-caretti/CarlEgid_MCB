@@ -36,6 +36,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from engine.assistant.artifacts.canvas_migration import copy_notes as notes_into_artifact
 from engine.core.i18n import localization_fields, msg
 from engine.core.ids import is_valid_id, new_id, utc_now_iso
 from engine.assistant.speech.speech_to_text import ACCURATE, FAST
@@ -571,6 +572,7 @@ class RecordingService:
             return
         title = msg("Notes of the recording of {date}", date=recording["created_at"][:16].replace("T", " "))
         document = self._services.canvas.create(recording["conversation_id"], recording.get("user_id"), str(title), notes)
+        notes_into_artifact(self._services, document["id"])      # the old canvas off: copied into a document artifact
         actions = [{"text": text, "done": None, "ref": None} for text in action_items(notes)]
         self.store.update(recording_id, state=DONE, **localized("detail", ""), document_id=document["id"], actions=actions,
                           document_title=document["title"])

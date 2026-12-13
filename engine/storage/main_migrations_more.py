@@ -58,11 +58,29 @@ def agent_projects(connection: sqlite3.Connection) -> None:
                        "(project_id, seq)")
 
 
+def artifact_bridges(connection: sqlite3.Connection) -> None:
+    """Version 38 (docs/ARTIFACTS.md §9): canvas_artifacts, which document artifact each old canvas document was copied
+    into and up to which of its versions (engine/assistant/artifacts/canvas_migration.py), and
+    artifact_comment_answers, the version CarlEgid made when it answered a comment (or why it made none;
+    engine/assistant/artifacts/comment_answer.py). New tables only: a previous version reads everything as before,
+    its canvas documents untouched."""
+    connection.execute("CREATE TABLE IF NOT EXISTS canvas_artifacts (document_id TEXT PRIMARY KEY, "
+                       "artifact_id TEXT NOT NULL, canvas_version INTEGER NOT NULL, migrated_at TEXT NOT NULL, "
+                       "updated_at TEXT NOT NULL)")
+    connection.execute("CREATE TABLE IF NOT EXISTS artifact_comment_answers (comment_id TEXT PRIMARY KEY, "
+                       "artifact_id TEXT NOT NULL, thread_id TEXT NOT NULL, version INTEGER, "
+                       "problem TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)")
+    connection.execute("CREATE INDEX IF NOT EXISTS idx_artifact_comment_answers ON artifact_comment_answers "
+                       "(artifact_id, thread_id)")
+
+
 MORE_STEPS = (
     Step(35, "projects.never_leaves: the \"never leaves this computer\" switch (PC-2.1)", project_never_leaves),
     Step(36, "account_quotas: the administrator's daily limits of an account or a group (PC-4.4)", account_quotas),
     Step(37, "agent_projects, agent_project_tasks, agent_project_decisions: projects run by agents (PC-7.1)",
          agent_projects),
+    Step(38, "canvas_artifacts + artifact_comment_answers: canvas documents copied into artifacts, comment answers",
+         artifact_bridges),
 )
 
-__all__ = ["MORE_STEPS", "account_quotas", "agent_projects", "project_never_leaves"]
+__all__ = ["MORE_STEPS", "account_quotas", "agent_projects", "artifact_bridges", "project_never_leaves"]

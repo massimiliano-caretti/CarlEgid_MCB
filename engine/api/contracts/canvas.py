@@ -35,6 +35,7 @@ class CanvasDocument(Contract):
     content: str
     version: int
     versions: list[CanvasVersionInfo]
+    artifact_id: str | None = None   # GET only, the old canvas off: the document artifact it was copied into
 
 
 class CanvasVersion(Contract):

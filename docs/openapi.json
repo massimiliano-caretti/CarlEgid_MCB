@@ -6750,6 +6750,17 @@
     "additionalProperties": true,
     "description": "A document with its current content and its versions, newest first (canvas_store.get).",
     "properties": {
+     "artifact_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Artifact Id"
+     },
      "content": {
       "title": "Content",
       "type": "string"
@@ -14469,6 +14480,11 @@
      "access": {
       "$ref": "#/components/schemas/ConfigAccess"
      },
+     "artifact_answer_offer": {
+      "default": true,
+      "title": "Artifact Answer Offer",
+      "type": "boolean"
+     },
      "artifact_live_preview": {
       "default": true,
       "title": "Artifact Live Preview",
@@ -14491,6 +14507,11 @@
      "auto_open_canvas_min_lines": {
       "title": "Auto Open Canvas Min Lines",
       "type": "integer"
+     },
+     "canvas_documents": {
+      "default": false,
+      "title": "Canvas Documents",
+      "type": "boolean"
      },
      "default_model": {
       "title": "Default Model",
@@ -42700,6 +42721,7 @@
   },
   "/api/canvas/{document_id}": {
    "get": {
+    "description": "The document; with the old canvas off also the document artifact it was copied into (the interface opens that:\ndocs/ARTIFACTS.md §9).",
     "operationId": "get_document_api_canvas__document_id__get",
     "parameters": [
      {

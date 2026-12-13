@@ -52,9 +52,10 @@ class ScheduledWork(ChatPresence, ChannelChats, ToolTurn, ChatActivity, Protocol
 
 
 @runtime_checkable
-class EngineStartup(EngineReadiness, ModelTools, PermissionsSandbox, Presence, Protocol):
+class EngineStartup(EngineReadiness, ModelTools, PermissionsSandbox, Presence, ConversationStorage, Protocol):
     """The background start-up (engine/app/warm_up.background_startup): the readiness of its steps, the models and
-    their warm-up, the toolbox, MCP connectors with their permissions, the sandbox probes and the location."""
+    their warm-up, the toolbox, MCP connectors with their permissions, the sandbox probes, the location and the copy
+    of the old canvas documents into artifacts."""
 
 
 @runtime_checkable

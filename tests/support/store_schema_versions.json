@@ -1,14 +1,15 @@
 {
  "note": "Schema of each store at its last numbered migration step (AR-16, engine/storage/migrations.py), as tests/unit/storage/test_store_migrations.py measures it on a fresh store. Re-record only together with a NEW step (--record).",
  "main": {
-  "version": 37,
-  "sha256": "03f9ad0704543925de8f7bbfd606ad725f603d8b62f55f93470a0444cfb85c70",
+  "version": 38,
+  "sha256": "c41950d97170e47c107ada91eeab98dea1691a36538956f6b2be009d0c14d33e",
   "schema": [
    "index idx_agent_project_decisions: CREATE INDEX idx_agent_project_decisions ON agent_project_decisions (project_id, seq)",
    "index idx_agent_projects_user: CREATE INDEX idx_agent_projects_user ON agent_projects (user_id, updated_at)",
    "index idx_agent_run_stats_started: CREATE INDEX idx_agent_run_stats_started ON agent_run_stats(started_at, user_id)",
    "index idx_artifact_assets_artifact: CREATE INDEX idx_artifact_assets_artifact ON artifact_assets(artifact_id)",
    "index idx_artifact_chats_conversation: CREATE INDEX idx_artifact_chats_conversation ON artifact_chats(conversation_id)",
+   "index idx_artifact_comment_answers: CREATE INDEX idx_artifact_comment_answers ON artifact_comment_answers (artifact_id, thread_id)",
    "index idx_artifact_comments_artifact: CREATE INDEX idx_artifact_comments_artifact ON artifact_comments(artifact_id, thread_id, created_at)",
    "index idx_artifact_grants_user: CREATE INDEX idx_artifact_grants_user ON artifact_grants(user_id)",
    "index idx_artifact_members_user: CREATE INDEX idx_artifact_members_user ON artifact_members(user_id)",
@@ -67,6 +68,7 @@
    "table api_keys: created_at:TEXT:1:None:0, expires_at:TEXT:0:None:0, id:TEXT:0:None:1, key_hash:TEXT:1:None:0, last_used:TEXT:0:None:0, name:TEXT:1:None:0, prefix:TEXT:1:None:0, scope:TEXT:1:None:0, target:TEXT:0:None:0, user_id:TEXT:0:None:0 | pk:1:id, u:1:key_hash",
    "table artifact_assets: artifact_id:TEXT:1:None:0, created_at:TEXT:1:None:0, id:TEXT:0:None:1, name:TEXT:1:None:0, sha256:TEXT:1:None:0, size:INTEGER:1:None:0, type:TEXT:1:None:0, user_id:TEXT:0:None:0 | pk:1:id",
    "table artifact_chats: artifact_id:TEXT:1:None:1, conversation_id:TEXT:1:None:0, created_at:TEXT:1:None:0, user_id:TEXT:1:'':2 | pk:1:artifact_id+user_id",
+   "table artifact_comment_answers: artifact_id:TEXT:1:None:0, comment_id:TEXT:0:None:1, created_at:TEXT:1:None:0, problem:TEXT:1:'':0, thread_id:TEXT:1:None:0, version:INTEGER:0:None:0 | pk:1:comment_id",
    "table artifact_comments: anchor:TEXT:0:None:0, artifact_id:TEXT:1:None:0, author_id:TEXT:0:None:0, author_kind:TEXT:1:None:0, author_name:TEXT:1:None:0, body:TEXT:1:None:0, created_at:TEXT:1:None:0, id:TEXT:0:None:1, resolved:INTEGER:1:0:0, resolved_by:TEXT:0:None:0, thread_id:TEXT:1:None:0, to_assistant:INTEGER:1:0:0, updated_at:TEXT:1:None:0 | pk:1:id",
    "table artifact_db: artifact_id:TEXT:1:None:1, collection:TEXT:1:None:2, created_at:TEXT:1:None:0, data:TEXT:1:None:0, doc_id:TEXT:1:None:3, size:INTEGER:1:None:0, updated_at:TEXT:1:None:0, updated_by:TEXT:0:None:0, version:INTEGER:1:1:0 | pk:1:artifact_id+collection+doc_id",
    "table artifact_grants: artifact_id:TEXT:1:None:1, capability:TEXT:1:None:3, granted_at:TEXT:1:None:0, user_id:TEXT:1:'':2 | pk:1:artifact_id+user_id+capability",
@@ -82,6 +84,7 @@
    "table batch_jobs: conversation_id:TEXT:0:None:0, created_at:TEXT:1:None:0, error:TEXT:0:None:0, finished_at:TEXT:0:None:0, folder:TEXT:1:None:0, id:TEXT:0:None:1, instruction:TEXT:1:'':0, output_folder:TEXT:0:None:0, output_mode:TEXT:1:'report':0, pattern:TEXT:1:'*':0, preset:TEXT:1:'custom':0, recursive:INTEGER:1:0:0, report_path:TEXT:0:None:0, skill_id:TEXT:0:None:0, started_at:TEXT:0:None:0, status:TEXT:1:None:0, title:TEXT:1:None:0, updated_at:TEXT:1:None:0, user_id:TEXT:0:None:0, write_approved:INTEGER:1:0:0 | pk:1:id",
    "table browser_tokens: created_at:TEXT:1:None:0, language:TEXT:0:None:0, last_used:TEXT:0:None:0, token_hash:TEXT:0:None:1, user_id:TEXT:0:None:0 | pk:1:token_hash",
    "table calendar_events: created_at:TEXT:1:None:0, end_at:TEXT:1:None:0, id:TEXT:0:None:1, location:TEXT:0:None:0, notes:TEXT:0:None:0, start_at:TEXT:1:None:0, title:TEXT:1:None:0, user_id:TEXT:0:None:0 | pk:1:id",
+   "table canvas_artifacts: artifact_id:TEXT:1:None:0, canvas_version:INTEGER:1:None:0, document_id:TEXT:0:None:1, migrated_at:TEXT:1:None:0, updated_at:TEXT:1:None:0 | pk:1:document_id",
    "table canvas_documents: conversation_id:TEXT:1:None:0, created_at:TEXT:1:None:0, id:TEXT:0:None:1, title:TEXT:1:None:0, updated_at:TEXT:1:None:0, user_id:TEXT:0:None:0 | pk:1:id",
    "table canvas_versions: author:TEXT:1:None:0, content:TEXT:1:None:0, created_at:TEXT:1:None:0, document_id:TEXT:1:None:0, id:TEXT:0:None:1, note:TEXT:1:'':0, number:INTEGER:1:None:0 | pk:1:id, u:1:document_id+number",
    "table chat_sides: conversation_id:TEXT:0:None:1, origin:TEXT:1:None:0, recorded_at:TEXT:1:None:0, side:TEXT:1:None:0 | pk:1:conversation_id",

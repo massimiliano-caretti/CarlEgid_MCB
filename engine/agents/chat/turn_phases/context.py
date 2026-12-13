@@ -153,6 +153,13 @@ def _unanswered_note(turn: TurnState) -> str:
     return unanswered.for_turn(turn.services.conversations, turn.conversation_id, clean_user_text(turn.user_text))
 
 
+def _canvas_documents(services: ConversationStorage, conversation_id: str | None) -> list[dict]:
+    """The chat's canvas documents for the prompt; none with the old canvas off (docs/ARTIFACTS.md §9: they are
+    document artifacts now)."""
+    from engine.assistant.artifacts.canvas_migration import canvas_on
+    return services.canvas.list_for_conversation(conversation_id) if canvas_on(services.settings) else []
+
+
 def _coding_switch(services: SettingsView, turn: TurnState, name: str) -> bool:
     """A prompt switch of the coding turns (the model's override wins); always False outside them."""
     return bool(turn.coding_task and getattr(agent_of(services.settings), name, False))
@@ -364,7 +371,7 @@ async def plan_prompt(runner: "ChatRunner", turn: TurnState) -> None:
             editor_context=turn.editor.describe() if turn.editor else "",
             reply_language=request.language or "en",
             instructions_index=turn.packs.index_text() if turn.packs else "",
-            canvas_section=canvas_section(services.canvas.list_for_conversation(conversation_id)),
+            canvas_section=canvas_section(_canvas_documents(services, conversation_id)),
             instructions_section=turn.instructions_section,
             plan_mode=turn.plan_turn,
             few_shot=turn.few_shot,

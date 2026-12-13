@@ -179,6 +179,7 @@ def test_canvas_tool_create_edit_read(services):
     async def emit(event):
         pass
 
+    services.settings.interface.canvas_documents = True       # the old canvas (off by default: document artifacts)
     chat = services.conversations.create_conversation()
     context = ToolContext(conversation_id=chat["id"], model_name="m", services=services, emit=emit)
     tool = CanvasDocumentTool()

@@ -146,6 +146,9 @@ async def interface_config(services: ModelMedia = Depends(get_services), access:
         # live artifacts (docs/ARTIFACTS.md §7): the preview while one is written, new versions pushed to open viewers
         "artifact_live_preview": getattr(settings.interface, "artifact_live_preview", True) is not False,
         "artifact_live_push": getattr(settings.interface, "artifact_live_push", True) is not False,
+        # "Open as artifact" under a long answer; the old canvas documents (off: they open as document artifacts)
+        "artifact_answer_offer": getattr(settings.interface, "artifact_answer_offer", True) is not False,
+        "canvas_documents": getattr(settings.interface, "canvas_documents", False) is True,
         "features": sorted(running),                             # what runs (I217): the interface hides the rest
         "presence_diary": bool(settings.presence.diary),         # /diary says it is off without spending a turn
         # the chat permission mode "auto" (Claude Code's Auto) is offered: agent.auto_mode, off by default

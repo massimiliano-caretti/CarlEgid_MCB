@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**207 settings are off by default**: 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 87 opt-in by design, 33 waiting for its A/B, 11 waiting for its GPU run, 11 waiting for its live check.
+**209 settings are off by default**: 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 87 opt-in by design, 1 retired by design, 33 waiting for its A/B, 12 waiting for its GPU run, 11 waiting for its live check.
 
 ## server
 
@@ -158,6 +158,8 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `interface.camera_frame_labels` | `false` | a line per camera/screen frame in the history: the latest message's frame is "of now" (its time, how old the earlier ones are: "taken 8 s, 20 s before"), earlier ones "earlier" (time, thumbnail); false = no line, prompt as before. Off until the A/B of eval/plans/f061-frame-labels.yaml | waiting for its A/B | docs/research/2026-12-01-artifacts_media-frame-labels.md; plan eval/plans/f061-frame-labels.yaml (pre-registered 2026-12-07, not run) | the A/B of eval/plans/f061-frame-labels.yaml (scripts/bench/frame_labels_ab.py, qwen3-vl:8b, 10 two-frame scenes x 2 questions) answers 'what is there now / what changed' right in at least 1 more unit with the labels on and in no unit worse |
 | `interface.html_preview_network` | `false` | HTML previews (canvas, generated .html/.svg) without network access; true = allowed (the canvas also has a per-preview switch) | opt-in by design | network access of previews |  |
 | `interface.artifact_list_guess` | `false` | an artifact asked for as a list (lista, elenco, checklist...) with no other kind named is made as a tracker (a filterable list page); false = no kind guessed, as before | waiting for its GPU run | trial gpu-artifact-list (scripts/trials/trial_artifact_list.py) | the local model makes the asked list as a tracker in at least 8 of 10 live requests and no request that named another kind changes |
+| `interface.artifact_proactive` | `false` | a request for something long and self-contained (a letter, a report, a diagram, a web page...) is made an artifact without the word "artifact"; off until its trial | waiting for its GPU run | trial gpu-artifact-proactive (scripts/trials/trial_artifact_proactive.py) | the words part sends every long self-contained request of its set and none of its short questions, chats or coding requests to an artifact, and on the staging engine at least 8 of 10 such requests end with an artifact of the expected kind while none of the 6 short questions makes one |
+| `interface.canvas_documents` | `false` | the old canvas documents, unified into the document artifact: false = the canvas tool writes document artifacts and each canvas document is copied into one (old rows kept); true = the old canvas as before (its code is kept for now) | retired by design | artifacts gap 12 (the owner, 2026-12-13): the old canvas document unified into the document artifact; every canvas document is copied into one at start-up (engine/assistant/artifacts/canvas_migration.py), the old rows kept; its code goes in a later step after the owner checks | never: true only brings the old canvas back while its code is still here |
 
 ## llamacpp
 

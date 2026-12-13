@@ -696,3 +696,27 @@ artifacts origin's cache; CARLEGID_TESTS_VOICES=1 adds a Piper and a Kokoro synt
 tests/interface/test_artifact_collab_staging.py (roles, removal, fixed-version link, Save a copy, embedding, the
 change highlight, folders, "Shared with you"; CARLEGID_MIGRATION_DB=<a copy> adds migration step 17 on a real
 database). Left to the owner's eyes and ears: the panel's look and the voices' sound.
+
+## 9. One document editor: the canvas documents (2026-12-13)
+
+The chat had two editors for a text written together with CarlEgid: the old canvas document (the canvas_document
+tool, engine/storage/canvas_store.py, its own panel) and the document artifact. The owner approved unifying them in
+this order: switch the canvas off, copy every canvas document into a document artifact, remove the old code only after
+he has checked.
+  - `interface.canvas_documents` (false by default) turns the old canvas off: the canvas_document tool's create /
+    read / edit / rewrite now write a document artifact of the chat (engine/tools/files/canvas_artifact.py; its card in
+    the chat, the same tolerant edit), the canvas documents leave the turn's prompt, a recording's notes are copied
+    into an artifact as soon as they are written, and the interface opens a canvas document of an older chat as the
+    artifact it was copied into (GET /api/canvas/{id} answers `artifact_id`; interface/js/components/canvas_retired.js).
+    true brings the old canvas back while its code is still here.
+  - The copy (engine/assistant/artifacts/canvas_migration.py) runs at every start-up (a background step) and at the
+    first access of a canvas document. Each canvas document becomes ONE document artifact of the same account and the
+    same conversation, every kept version in order as an artifact version (author kept, label "Canvas version N ·
+    date"). A text that is one whole code fence keeps its fence. The canvas tables are only read: nothing there is
+    changed or deleted, so the previous version of CarlEgid still opens them.
+  - Idempotent: the table canvas_artifacts (main migration step 38) records each document's artifact and the last
+    canvas version copied, written after every version. A second run copies nothing; a canvas version written later
+    (by the previous version after a downgrade) arrives as a new artifact version; a copy the user deleted is not made
+    again; a run cut in the middle resumes where it stopped. Tested on a fake database with several documents, a second
+    run, a later version, a deleted copy, a failure halfway and odd content (a fenced text, an empty one, markup,
+    control characters, a 300-character title): tests/unit/assistant/artifacts/test_canvas_migration.py.

@@ -1627,6 +1627,7 @@ export type Cancelled = {
 
 /** A document with its current content and its versions, newest first (canvas_store.get). */
 export type CanvasDocument = {
+  artifact_id?: string | null;
   content: string;
   conversation_id: string;
   created_at: string;
@@ -3361,11 +3362,13 @@ export type InstructionsLint = {
 /** GET /api/config: what the web interface needs at start (version, access, the person, voices, features). */
 export type InterfaceConfig = {
   access: ConfigAccess;
+  artifact_answer_offer?: boolean;
   artifact_live_preview?: boolean;
   artifact_live_push?: boolean;
   assistant_name: string;
   auto_mode?: boolean;
   auto_open_canvas_min_lines: number;
+  canvas_documents?: boolean;
   default_model: string;
   default_voice: string;
   engine_selector?: boolean;
