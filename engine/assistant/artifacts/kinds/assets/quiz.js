@@ -40,12 +40,21 @@
   function answerOf(step) { return (step.dataset.answer || "").split(",").filter(Boolean).map(Number); }
   function order() { return state.only && state.only.length ? state.only : steps.map(function (_, i) { return i; }); }
 
+  // One write at a time, the newest state last: two at once (a card graded on the last step saves, then the results
+  // save again) could land in either order, and the older one won (live 2026-12-13: a finished quiz reopened on its
+  // last card)
+  var saving = false, again = false;
   function save() {
     if (!store || !store.set) return;
-    store.set(KEY, state).then(function () {
+    if (saving) { again = true; return; }
+    saving = true;
+    store.set(KEY, JSON.parse(JSON.stringify(state))).then(function () {
       saved.textContent = t("Progress saved");
       setTimeout(function () { saved.textContent = ""; }, 1600);
-    }, function () { store = null; });
+    }, function () { store = null; }).then(function () {
+      saving = false;
+      if (again) { again = false; save(); }
+    });
   }
 
   function choices(step) { return Array.prototype.slice.call(step.querySelectorAll(".qz-choice")); }
