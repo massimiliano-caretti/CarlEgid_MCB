@@ -190,6 +190,7 @@ class SdkEngine:
         result = sdk_turn.collect(self.transport, conversation_id, self._events.pop(str(conversation_id), []),
                                   wall_s=wall_s, peak_vram_mb=peak_vram_mb)
         numbers = turns.numbers_from_view(result.run, artifacts)
+        turns.keep_context(numbers, artifacts, self._context(conversation_id))
         if artifacts is not None:
             for name in result.traces or []:
                 if not turns.TRACE_NAME.match(name):
@@ -202,6 +203,16 @@ class SdkEngine:
             (artifacts / "turn.json").write_text(json.dumps(result.to_dict(), ensure_ascii=False, default=str),
                                                  encoding="utf-8")
         return numbers
+
+    def _context(self, conversation_id: str) -> dict | None:
+        """The turn's context breakdown, as coding_bench_turns.collect_run_data reads it (None when not given)."""
+        download = getattr(self.transport, "download", None)
+        if download is None:
+            return None
+        try:
+            return json.loads(download(f"/api/conversations/{urllib.parse.quote(str(conversation_id), safe='')}/context"))
+        except Exception:
+            return None
 
     def rollback_check(self, conversation_id: str, work_dir: Path, before: dict[str, str]) -> bool | None:
         """coding_bench_turns.rollback_check through carlegid_sdk.runs."""

@@ -123,7 +123,14 @@ keeps the two arms at equal conditions:
   call (all of them when the list shrank, as after a condensation), the tools once per task and the answer; long texts
   are cut in the middle (`--body-max-kb`, 256 a record) and the file stops at `--bodies-max-mb` (512).
 - **The tasks both can run.** `ca0-fair23` keeps the 23 v2 tasks whose toolchains exist both here and inside the
-  OpenHands container (no cmake, cargo or java there), 600 s each.
+  OpenHands container (no cmake, cargo or java there), 600 s each. `ca0-wide12` runs its first 12 at 300 s each (2.8 h
+  at the very most), the step after the lean3-3 rematch.
+- **CarlEgid's measures kept.** A bench turn runs in a temporary chat by default, and a temporary chat writes nothing
+  outside its folder: no trace, no machine calibration. A plan with `frozen.keep_measures: true` runs CarlEgid's turns
+  in ordinary chats of the staging copy (`run_coding_bench.py --keep-measures`). Every turn also saves the
+  breakdown of its last request in `context.json` (`GET /api/conversations/<id>/context`: system prompt, tools,
+  memories, documents, turn context, conversation) and its sums in the row (`context_parts`), so you can see where
+  the prompt's tokens go.
 
 `python scripts/bench/coding_vs_openhands.py --plan PLAN --dry-run` prints the blocks, the cap, the context and the
 longest the run can take, and starts nothing.

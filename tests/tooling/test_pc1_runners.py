@@ -236,3 +236,17 @@ def test_the_bench_waits_for_a_quiet_ollama_and_gives_up_after_its_limit():
     assert lines == ["waiting: gui (pid 7) is asking Ollama something"]
     assert not bench.ollama_quiet(0, lines.append, poll_s=0, probe=lambda url: [Client(7, "gui")])
     assert bench.ollama_quiet(0, lines.append, poll_s=0, probe=lambda url: None)     # cannot be told: goes on
+
+
+def test_keep_measures_reaches_carlegids_arms_only_and_the_context_breakdown_is_summed(tmp_path):
+    # lean3-3 ran in temporary chats: no trace, no context breakdown, no calibration was kept
+    kept = campaign.bench_command(["19"], "carlegid", "r", "http://e", tmp_path, tmp_path, keep_measures=True)
+    assert "--keep-measures" in kept
+    assert "--keep-measures" not in campaign.bench_command(["19"], "carlegid", "r", "http://e", tmp_path, tmp_path)
+    assert "--keep-measures" not in campaign.bench_command(["19"], "openhands", "r", "", tmp_path, tmp_path,
+                                                           keep_measures=True)
+    turns = importlib.import_module("coding_bench_turns")
+    breakdown = {"available": True, "parts": [{"id": "system", "tokens": 2400}, {"id": "tools", "tokens": 3100},
+                                              {"id": "conversation", "tokens": "x"}, "junk"]}
+    assert turns.context_parts(breakdown) == {"system": 2400, "tools": 3100}
+    assert turns.context_parts({}) == {}

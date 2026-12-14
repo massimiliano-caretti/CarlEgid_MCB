@@ -306,15 +306,19 @@ def format_estimate(found: dict) -> str:
 # --------------------------------------------------------------------------- #
 
 def bench_command(block: list[str], arm: str, label: str, engine: str, root: Path, projects: Path,
-                  arms: tuple[str, ...] = ARMS) -> list[str]:
+                  arms: tuple[str, ...] = ARMS, keep_measures: bool = False) -> list[str]:
     """run_coding_bench.py for one arm's block. With a lean arm in the plan, both CarlEgid arms name their mode (on /
-    off) so the engine's agent.coding_lean_mode never decides; without one the command is as before."""
+    off) so the engine's agent.coding_lean_mode never decides; without one the command is as before. keep_measures
+    (the plan's frozen.keep_measures): CarlEgid's turns run in ordinary chats of the staging copy, not temporary ones,
+    so their traces (every request), the context breakdown and the machine's calibrations are kept (a temporary chat
+    writes nothing outside its folder: lean3-3 lost all of them)."""
     command = [sys.executable, str(ROOT / staging.BENCH), "--suite", "v2", *block, "--results-dir",
                str(root / "bench"), "--label", label]
     if arm.startswith("carlegid"):
         lean = ["--coding-lean-mode", "on" if arm == LEAN_ARM else "off"] if LEAN_ARM in arms else []
         return command + ["--model", MODEL, *staging.COMMON, *lean, "--engine", engine, "--allow-busy-gpu",
-                          "--work-root", str(root / (f"work_{arm}" if lean else "work")), "--grade-at-cap"]
+                          "--work-root", str(root / (f"work_{arm}" if lean else "work")), "--grade-at-cap",
+                          *(["--keep-measures"] if keep_measures else [])]
     return command + ["--compare-tool", str(projects), "--tool-name", TOOL_NAME, "--work-root", str(root / "grade")]
 
 
@@ -385,7 +389,8 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
             state.update(phase=f"block {index + 1}: {arm}", done=done)
             label = f"{run}-{arm}"
             if arm.startswith("carlegid"):
-                command = bench_command(block, arm, label, services.engine, root, projects, arms)
+                command = bench_command(block, arm, label, services.engine, root, projects, arms,
+                                        keep_measures=bool(plan["frozen"].get("keep_measures")))
                 if budget:
                     command += ["--timeout", str(budget)]
                 log(f"bench {label}: {' '.join(command[2:])}")

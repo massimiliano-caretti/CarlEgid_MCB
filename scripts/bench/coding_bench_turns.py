@@ -192,6 +192,7 @@ def collect_run_data(client: httpx.Client, base: str, conversation_id: str, arti
     view = _get_json(client, f"{base}/api/runs/{conversation_id}/run/{stored[-1]['id']}") if stored else None
     numbers = numbers_from_view(view, artifacts)
     traces = _get_json(client, f"{base}/api/traces/{conversation_id}")
+    keep_context(numbers, artifacts, _get_json(client, f"{base}/api/conversations/{conversation_id}/context"))
     if isinstance(traces, list) and artifacts is not None:
         for item in traces:
             name = str(item.get("name") or "")
@@ -205,6 +206,31 @@ def collect_run_data(client: httpx.Client, base: str, conversation_id: str, arti
                 save_trace(artifacts, name, response.content)
                 numbers["trace_files"] += 1
     return numbers
+
+
+def keep_context(numbers: dict, artifacts: Path | None, breakdown) -> None:
+    """The turn's context breakdown (GET /api/conversations/<id>/context): its sums in the row, the whole of it saved
+    as context.json in `artifacts`; nothing when the engine gave none."""
+    if not isinstance(breakdown, dict):
+        return
+    numbers["context_parts"] = context_parts(breakdown)
+    if artifacts is not None:
+        artifacts.mkdir(parents=True, exist_ok=True)
+        (artifacts / "context.json").write_text(json.dumps(breakdown, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def context_parts(breakdown: dict) -> dict[str, int]:
+    """Tokens per part of the turn's last request (GET /api/conversations/<id>/context: system prompt, tools,
+    memories, documents, turn context, conversation), {} when the engine gives none: where a turn's prompt goes."""
+    parts = breakdown.get("parts") if isinstance(breakdown.get("parts"), list) else []
+    out: dict[str, int] = {}
+    for part in parts:
+        if isinstance(part, dict) and part.get("id") is not None:
+            try:
+                out[str(part["id"])] = int(part.get("tokens") or 0)
+            except (TypeError, ValueError):
+                continue
+    return out
 
 
 TRACE_NAME = re.compile(r"^[A-Za-z0-9_.-]+\.jsonl$")
