@@ -138,7 +138,8 @@ def test_every_trial_fits_in_the_owners_five_hours_with_margin():
     (staging setup included), about 4 h expected at most, the 5-hour hard stop kept."""
     # optional trials, run only when named (artifacts gap 8, 2026-12-13: the five hours are full; the owner decides)
     assert plan.TOTAL_CAP_MIN == 5 * 60
-    assert [t.id for t in plan.OPTIONAL] == ["gpu-artifact-proactive", "gpu-artifact-proactive-more"]
+    assert [t.id for t in plan.OPTIONAL] == ["gpu-artifact-proactive", "gpu-artifact-proactive-more",
+                                             "gpu-artifact-answer-first"]
     times = plan.estimate(plan.PLAN)
     assert times["max_min"] < plan.GPU_CAP_MIN <= 285 and times["expected_min"] <= plan.GPU_EXPECTED_MIN <= 245
     assert times["cpu_max_min"] <= times["max_min"]                                   # the CPU lane runs beside

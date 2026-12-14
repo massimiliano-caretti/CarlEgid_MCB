@@ -993,6 +993,19 @@ Proactive artifacts (engine/assistant/artifacts/proactive.py), two parts:
     gpu-artifact-proactive-more`): 12 long requests of the four kinds, the 10 older ones keeping their kind, 18 short
     ones left alone, then 18 live chats with both switches on; adopt when at least 10 of 12 make the expected kind
     and no short one makes any. Not run yet.
+  - Answer now, AppliCE later, OFF (`interface.artifact_answer_first`, engine/assistant/artifacts/answer_first.py):
+    a turn that makes a new AppliCE (named, chosen in the composer or proactive; never a change of the open one)
+    first shows a short answer as a message of its own: a template line at once (what is being made, that it appears
+    here, that the user can keep writing), then a gist of one or two sentences from one no-tool call, shown only when
+    it has no number, name, quote, link, list or question the request does not have; a request about news gets the
+    template alone. The AppliCE is then built by the turn's own loop, exactly as with the switch off plus one note,
+    under the same model ticket; its card comes when it is ready. A message written meanwhile is queued as in any
+    turn and its note puts the change into the AppliCE (before publishing, or as an update of it); Stop stops the
+    build. The paired phone's replica sends the short answer at once and "I made the AppliCE ..." at the end. Off, the
+    turn is byte-identical (the trial's requests replayed against the turns recorded before the switch). Trial
+    gpu-artifact-answer-first (scripts/trials/trial_artifact_answer_first.py, `run_all.py --only
+    gpu-artifact-answer-first`, about 65 minutes, capped at 110): 10 requests on two staging copies, off then on.
+    Not run yet.
 
 Checked end to end on a staging copy (2026-12-01, docs/research/2026-12-01-artifacts_media-staging-checks.md), slow
 tests run with --run-slow: tests/interface/test_artifacts_staging.py (every kind in the viewer's frame offline, React

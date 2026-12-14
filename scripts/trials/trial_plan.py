@@ -412,6 +412,19 @@ OPTIONAL: tuple[Trial, ...] = (
                              "--model", c.model, "--date", c.date),
           pause="self", own_staging=True, needs=("model",),
           cannot_show="other models than the run's one; whether the owner prefers the AppliCE to the chat answer"),
+    # Answer now, AppliCE later (2026-12-14): pre-registered, waiting for the owner's word
+    Trial("gpu-artifact-answer-first", "interface.artifact_answer_first",
+          "a turn that makes a new AppliCE shows a short answer at once, then builds the AppliCE", GPU, 110, 65,
+          "the words part (10 requests, each an AppliCE turn of its kind) and the same 10 requests on two staging "
+          "copies of its own, the switch off then on: first text within 15 s in 10 of 10 on, the expected kind in at "
+          "least 9 of 10 and no fewer than off, no content lost (median size on/off >= 0.8), no short answer saying "
+          "more than its request, the AppliCE's median wait at most 1.3 times off",
+          lambda c: _wrapper("trial_artifact_answer_first.py", c, "gpu-artifact-answer-first", "--out",
+                             str(c.out / "gpu-artifact-answer-first"), "--own-staging", "--model", c.model,
+                             "--date", c.date),
+          pause="self", own_staging=True, needs=("model",),
+          cannot_show="other models than the run's one; a change asked while the AppliCE is built (unit tests only); "
+                      "whether the owner prefers the two messages"),
 )
 STAGING_SETUP_MIN = 5                        # the shared staging copy: create (an empty data folder) + start
 

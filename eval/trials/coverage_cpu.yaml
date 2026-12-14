@@ -54,6 +54,7 @@ switches:
   interface.artifact_list_guess: gpu-artifact-list
   interface.artifact_proactive: gpu-artifact-proactive
   interface.artifact_proactive_more_kinds: gpu-artifact-proactive-more
+  interface.artifact_answer_first: gpu-artifact-answer-first
   sandbox.session_container: cpu-container-ab
   agent.verified_results_retry_exec: cpu-switch-checks
   agent.learn_from_user_edits: cpu-opt-in-checks
