@@ -7,6 +7,13 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0698 - 2026-12-14
+
+- The Showcase now shows every kind of AppliCE under "Create something new": 19 tiles instead of 7. The four new
+  kinds are marked "New". Quiz, Infographic, List, Page, React, Diagram, Code and SVG were only in the "+" menu
+  before; now each has its own coloured tile, in the dark and the light theme. Long names go on two lines instead of
+  being cut, and an SVG image can be started blank too.
+
 ## G:001.0697 - 2026-12-14
 
 - Four new kinds of AppliCE:
