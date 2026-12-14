@@ -7,6 +7,34 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0701 - 2026-12-14
+
+- Telegram, four more features, each off until a live check on the phone:
+  - `integrations.telegram.voice_replies`: when you send a voice note, or write /voice, the text answer is followed
+    by a voice note. The voice is CarlEgid's own local speech, one neutral voice, always marked as AI-generated in
+    the file and in its caption; the text always arrives too.
+  - `integrations.telegram.command_menu`: CarlEgid's commands appear in Telegram's menu in your language, only in
+    your chat with the bot, and the follow-up suggestions of an answer become one-tap buttons.
+  - `integrations.telegram.reactions_feedback`: a 👍 or 👎 reaction on an answer counts as the same thumbs up or down
+    as on the PC, with no message back.
+  - `integrations.telegram.attentive_notices`: agent tasks started from the phone stay quiet while they run (except
+    for approvals) and end with one message: the result, the time taken, the link to their topic and a Continue
+    button. With `integrations.telegram.quiet_hours` set (for example "22:30-07:00"), their notices wait and arrive
+    as one digest when the quiet hours end.
+- New, off until its trial on the GPU (`interface.artifact_answer_first`): when CarlEgid makes an AppliCE, it can
+  answer at once with a short message saying what it is making, then build the AppliCE and show its card when it is
+  ready. You can keep writing meanwhile, and a change you ask for goes into that AppliCE. The short message never
+  adds names, numbers or quotes that are not in your request, and about the news it says only what it will make.
+- Fixed: with AppliCE proposed by CarlEgid by itself (on since 0693), a request such as "a table of the trains from
+  Pisa to Bologna" was pushed into a spreadsheet AppliCE filled with placeholders, even after CarlEgid answered
+  honestly that it does not have the times. A request about trains, flights, buses, ferries, timetables, fares or
+  tickets is never proposed as an AppliCE now: its values come from a search or not at all.
+- Fixed: a request that also asks for a picture, a song, a video or a voice ("make a picture, a song and a report") is
+  no longer turned into an AppliCE by CarlEgid by itself, which left out the tools that make the picture and the
+  song.
+- The test suite no longer fills the memory: each test engine no longer freezes the memory it used, and one Telegram
+  test no longer loops forever (on 2026-12-14 a full run reached 48 GB and was stopped by the system).
+
 ## G:001.0700 - 2026-12-14
 
 - Readable text in every React AppliCE: a page that put text on a fixed light box was unreadable in the dark theme
