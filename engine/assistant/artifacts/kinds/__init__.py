@@ -18,15 +18,41 @@ Kind, Export, ExportResult and Source are defined in base.py; the libraries reac
 
 from __future__ import annotations
 
-from engine.assistant.artifacts.kinds import (audiosummary, code, conceptmap, dashboard, design, document, explainer,
-                                             form, infographic, kanban, mermaid, projectmap, quiz, react, slides,
-                                             spreadsheet, svg, timeline, tracker, voice, whiteboard)
+import importlib
+from collections.abc import Iterator, Mapping
+
 from engine.assistant.artifacts.kinds.base import Export, ExportResult, Files, Kind, Source
 from engine.assistant.artifacts.kinds.lenient import short
 
-_MODULES = (document, slides, dashboard, design, react, mermaid, svg, code, spreadsheet, whiteboard, voice, tracker, quiz,
-            infographic, conceptmap, timeline, form, kanban, projectmap, audiosummary, explainer)
-KINDS: dict[str, Kind] = {module.KIND.name: module.KIND for module in _MODULES}
+# name -> module of the kind, in the order the kinds are listed. A kind's module (and what it imports) is loaded the
+# first time that kind is used, not at start-up: the names are known at once (test_kinds_registry checks each module's
+# KIND.name matches its key).
+MODULES = {"document": "document", "slides": "slides", "dashboard": "dashboard", "design": "design", "react": "react",
+           "mermaid": "mermaid", "svg": "svg", "code": "code", "spreadsheet": "spreadsheet", "whiteboard": "whiteboard",
+           "voice": "voice", "tracker": "tracker", "quiz": "quiz", "infographic": "infographic",
+           "conceptmap": "conceptmap", "timeline": "timeline", "form": "form", "board": "kanban",
+           "projectmap": "projectmap", "audiosummary": "audiosummary", "explainer": "explainer"}
+
+
+class _Kinds(Mapping):
+    """{name: Kind}, each Kind imported on first use."""
+
+    def __getitem__(self, name: str) -> Kind:
+        if name not in MODULES:
+            raise KeyError(name)
+        return importlib.import_module(f"{__name__}.{MODULES[name]}").KIND
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(MODULES)
+
+    def __len__(self) -> int:
+        return len(MODULES)
+
+    def __contains__(self, name: object) -> bool:
+        return name in MODULES
+
+
+KINDS: Mapping[str, Kind] = _Kinds()
 
 
 def kind(name: str) -> Kind | None:
