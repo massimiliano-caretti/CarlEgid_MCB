@@ -1,0 +1,121 @@
+/* The project map's page (kinds/projectmap.py, assets/projectmap.js): a slim header with the search and the tools,
+   the diagram filling the window, the details panel at its right (a sheet from the bottom on a phone), the outline
+   and the keys at the foot. Colours by top folder from the theme's series (--s1..--s8), light and dark. */
+html, body { height: 100%; }
+body { overflow: hidden; }
+.pm { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; height: 100dvh; }
+.pm-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; flex-wrap: wrap;
+  padding: 12px 20px 10px; border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 90%, transparent); }
+.pm-head h1 { margin: 0; font-size: 1.3em; letter-spacing: -.01em; }
+.pm-sub { margin: 2px 0 0; color: var(--ink-2); }
+.pm-facts { margin: 3px 0 0; font-size: .85em; color: var(--muted); }
+.pm-root { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .95em; }
+.pm-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pm-tools[hidden] { display: none; }
+.pm-tools button { min-width: 36px; height: 36px; padding: 0 .7em; border-radius: 10px; display: inline-grid;
+  place-items: center; transition: background .15s, border-color .15s; }
+.pm-tools button:hover { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.pm-search input { height: 36px; width: 15em; padding: 0 .8em; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--ink); font: inherit; }
+.pm-search input:focus { border-color: var(--accent); }
+.pm-count { font-size: .85em; color: var(--muted); }
+.pm-count:empty { display: none; }
+.pm-sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+.pm-vh, .pm-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pm button:focus-visible, .pm input:focus-visible, .pm-stage:focus-visible { outline: 3px solid var(--accent);
+  outline-offset: 2px; }
+
+.pm-main { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.pm-js.pm-open .pm-main { grid-template-columns: minmax(0, 1fr) min(360px, 38vw); }
+.pm-none { place-items: center; padding: 24px; }
+.pm-empty { max-width: 34em; text-align: center; color: var(--ink-2); font-size: 1.05em; padding: 28px;
+  border: 1px dashed var(--border); border-radius: 16px; background: var(--surface); }
+.pm-stage { position: relative; overflow: hidden; touch-action: none; cursor: grab; outline: none; display: none;
+  background: radial-gradient(circle at 30% 40%, color-mix(in srgb, var(--accent) 5%, var(--bg)), var(--bg) 70%); }
+.pm-js .pm-stage { display: block; }
+.pm-stage.pm-dragging { cursor: grabbing; }
+.pm-svg { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
+.pm-view { transform-origin: 0 0; }
+.pm-view.pm-glide { transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
+
+.pm-c0 { --c: var(--muted); } .pm-c1 { --c: var(--s1); } .pm-c2 { --c: var(--s2); } .pm-c3 { --c: var(--s3); }
+.pm-c4 { --c: var(--s4); } .pm-c5 { --c: var(--s5); } .pm-c6 { --c: var(--s6); } .pm-c7 { --c: var(--s7); }
+.pm-c8 { --c: var(--s8); }
+.pm-n { cursor: pointer; outline: none; transition: opacity .2s; }
+.pm-box { fill: var(--surface); stroke: color-mix(in srgb, var(--c) 55%, var(--border)); stroke-width: 1.3; }
+.pm-stack { fill: color-mix(in srgb, var(--c) 18%, var(--surface)); stroke: color-mix(in srgb, var(--c) 45%, var(--border)); }
+.pm-dir .pm-box { fill: color-mix(in srgb, var(--c) 10%, var(--surface)); stroke-dasharray: none; }
+.pm-bar { fill: var(--c); }
+.pm-name { fill: var(--ink); font-size: 14px; font-weight: 600; }
+.pm-under { fill: var(--muted); font-size: 11.5px; }
+.pm-play { fill: var(--accent); }
+.pm-entry .pm-box { stroke: var(--accent); stroke-width: 2; }
+.pm-n:hover .pm-box { filter: drop-shadow(0 4px 10px rgb(0 0 0 / .16)); }
+.pm-n:focus-visible .pm-box, .pm-sel .pm-box { stroke: var(--accent); stroke-width: 3; }
+.pm-hit .pm-box { fill: var(--mark); stroke: var(--s4); stroke-width: 2.4; }
+.pm-n.pm-dim { opacity: .22; }
+.pm-e { fill: none; stroke: color-mix(in srgb, var(--ink-2) 55%, transparent); stroke-linecap: round;
+  transition: opacity .2s, stroke .2s; }
+.pm-e.pm-back { stroke-dasharray: 5 5; }
+.pm-e.pm-dim { opacity: .1; }
+.pm-e.pm-out { stroke: var(--accent); opacity: 1; }
+.pm-e.pm-in { stroke: var(--s2); opacity: 1; }
+.pm-ah { fill: color-mix(in srgb, var(--ink-2) 70%, transparent); }
+.pm-ah.pm-ah-out { fill: var(--accent); }
+.pm-ah.pm-ah-in { fill: var(--s2); }
+
+.pm-panel { overflow: auto; border-left: 1px solid var(--border); background: var(--surface); padding: 14px 16px 18px;
+  font-size: .92em; animation: pm-in .2s ease-out; }
+.pm-panel[hidden] { display: none; }
+@keyframes pm-in { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+.pm-p-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.pm-p-head h2 { margin: 0; font-size: 1.2em; overflow-wrap: anywhere; }
+.pm-close { width: 32px; height: 32px; padding: 0; border-radius: 9px; font-size: 1.2em; line-height: 1; flex: none; }
+.pm-path { margin: 4px 0 8px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .86em;
+  color: var(--ink-2); overflow-wrap: anywhere; }
+.pm-meta { margin: 0 0 8px; color: var(--muted); }
+.pm-badge { display: inline-block; margin: 0 0 8px; padding: 2px 10px; border-radius: 999px; font-weight: 600;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.pm-about { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: var(--bg); color: var(--ink-2); }
+.pm-sec h3 { margin: 14px 0 6px; font-size: .78em; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.pm-links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.pm-links code { display: inline-block; padding: 2px 8px; border-radius: 6px; background: var(--code-bg); }
+.pm-links code.pm-std { color: var(--muted); }
+.pm-link { padding: 3px 10px; border-radius: 8px; font-size: .92em; }
+.pm-act { margin: 6px 0 2px; border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.pm-act.pm-quiet { border-color: var(--border); color: var(--ink-2); font-weight: 400; margin-top: 16px; }
+
+.pm-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px 18px; flex-wrap: wrap;
+  padding: 7px 20px 9px; border-top: 1px solid var(--border); font-size: .86em; color: var(--ink-2); }
+.pm-left { margin: 0; color: var(--s2); }
+.pm-outline summary { cursor: pointer; font-weight: 600; }
+.pm-outline[open] .pm-list { max-height: 34vh; overflow: auto; padding: 6px 0; }
+.pm-list ul { margin: 0; padding-left: 1.2em; }
+.pm-o-dir > span { font-weight: 600; }
+.pm-o-imp { color: var(--muted); }
+.pm-o-entry { color: var(--accent); }
+.pm-keys { margin: 0; color: var(--muted); }
+.pm-keys kbd { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; margin: 0 1px;
+  padding: 0 .3em; border-radius: 5px; border: 1px solid var(--border); background: var(--surface); font-size: .82em; }
+.pm:not(.pm-js) .pm-outline[open] .pm-list { max-height: none; }
+@media (max-width: 700px) {
+  .pm-head { padding: 9px 12px 8px; }
+  .pm-head h1 { font-size: 1.1em; }
+  .pm-tools { width: 100%; }
+  .pm-search { flex: 1 1 100%; }
+  .pm-search input { width: 100%; }
+  .pm-keys { display: none; }
+  .pm-foot { padding: 6px 12px 8px; }
+  .pm-js.pm-open .pm-main { grid-template-columns: minmax(0, 1fr); }
+  .pm-panel { position: absolute; left: 0; right: 0; bottom: 0; max-height: 52%; border-left: 0;
+    border-top: 1px solid var(--border); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgb(0 0 0 / .18);
+    animation-name: pm-up; }
+  @keyframes pm-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pm-view.pm-glide, .pm-n, .pm-e { transition: none; }
+  .pm-panel { animation: none; }
+}
+@media print { body { overflow: visible; } .pm { height: auto; } .pm-tools, .pm-keys { display: none; }
+  .pm-main { height: 80vh; } }

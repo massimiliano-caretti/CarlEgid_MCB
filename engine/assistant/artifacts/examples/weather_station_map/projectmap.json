@@ -1,0 +1,22 @@
+{"version": 1, "root": "~/code/weather_station", "name": "weather_station", "scanned": "2026-12-14T09:30:00Z", "left": {},
+ "files": [
+  {"p": "station/__init__.py", "l": "python", "s": 82, "n": 1, "i": [], "x": [], "d": [], "e": 0, "a": "A home weather station: reads the sensors, keeps the readings, serves them."},
+  {"p": "station/cli.py", "l": "python", "s": 207, "n": 10, "i": [2, 4, 9], "x": [], "d": ["argparse"], "e": 1, "a": "The command line: start the reader and the web server."},
+  {"p": "station/config.py", "l": "python", "s": 79, "n": 3, "i": [], "x": [], "d": ["pathlib", "tomllib"], "e": 0, "a": "Settings read from station.toml."},
+  {"p": "station/forecast.py", "l": "python", "s": 101, "n": 3, "i": [10], "x": [], "d": ["math"], "e": 0, "a": "A pressure-trend forecast (the Zambretti rules)."},
+  {"p": "station/reader.py", "l": "python", "s": 156, "n": 5, "i": [2, 6, 8, 10], "x": [], "d": ["time"], "e": 0, "a": "Reads every sensor once a minute."},
+  {"p": "station/sensors/__init__.py", "l": "python", "s": 19, "n": 1, "i": [], "x": [], "d": [], "e": 0, "a": "The sensors."},
+  {"p": "station/sensors/bme280.py", "l": "python", "s": 91, "n": 3, "i": [7], "x": ["smbus2"], "d": [], "e": 0, "a": "Temperature, humidity and pressure over I2C."},
+  {"p": "station/sensors/calibration.py", "l": "python", "s": 68, "n": 2, "i": [], "x": [], "d": ["json"], "e": 0, "a": "Offsets measured against a reference thermometer."},
+  {"p": "station/sensors/rain.py", "l": "python", "s": 87, "n": 2, "i": [], "x": ["gpiozero"], "d": [], "e": 0, "a": "The rain gauge: a reed switch counted on a GPIO pin."},
+  {"p": "station/server.py", "l": "python", "s": 144, "n": 4, "i": [3, 10], "x": ["fastapi"], "d": [], "e": 0, "a": "The web server: the dashboard and its JSON API."},
+  {"p": "station/store.py", "l": "python", "s": 96, "n": 3, "i": [2], "x": [], "d": ["sqlite3"], "e": 0, "a": "Readings kept in SQLite, one row a minute."},
+  {"p": "tests/test_forecast.py", "l": "python", "s": 92, "n": 3, "i": [3], "x": ["pytest"], "d": [], "e": 0, "a": "Forecast rules on recorded days."},
+  {"p": "tests/test_store.py", "l": "python", "s": 81, "n": 2, "i": [10], "x": [], "d": [], "e": 0, "a": "The store keeps and reads readings."},
+  {"p": "web/src/api.js", "l": "js", "s": 79, "n": 2, "i": [], "x": [], "d": [], "e": 0, "a": "Talks to the station's JSON API."},
+  {"p": "web/src/charts.js", "l": "js", "s": 90, "n": 3, "i": [15], "x": ["d3"], "d": [], "e": 0, "a": "The week's charts."},
+  {"p": "web/src/format.js", "l": "js", "s": 79, "n": 2, "i": [], "x": [], "d": [], "e": 0, "a": "Numbers and dates in the viewer's language."},
+  {"p": "web/src/main.js", "l": "js", "s": 188, "n": 4, "i": [13, 14, 17], "x": [], "d": [], "e": 1, "a": "The dashboard: today's readings and the week's charts."},
+  {"p": "web/src/widgets/gauge.js", "l": "js", "s": 81, "n": 2, "i": [15], "x": [], "d": [], "e": 0, "a": "A round gauge for the temperature."}
+ ]
+}

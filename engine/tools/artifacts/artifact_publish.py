@@ -6,7 +6,7 @@ import asyncio
 
 from engine.assistant.artifacts.service import MAX_SOURCE_CHARS
 from engine.assistant.artifacts.store import KINDS, ArtifactConflict, ArtifactError
-from engine.tools.artifacts import chat_pictures, news_check, schemas as s
+from engine.tools.artifacts import chat_pictures, kind_steps, news_check, schemas as s
 from engine.tools.artifacts.common import GROUP, card, service_of, summary, target_id, viewer_of
 from engine.assistant.artifacts import scope_guard
 from engine.assistant.artifacts.naming import SHOWCASE, reply_wording
@@ -80,8 +80,11 @@ class ArtifactPublishTool(Tool):
                     files = [item for item in files if item.get("path") not in touched] + edited
                 files = await asyncio.to_thread(scope_guard.guarded, service, viewer, current, files, message)
                 files, kept_to_sources = news_check.checked(files, context)
+                listed = await asyncio.to_thread(kind_steps.current_paths, service, viewer, current)
+                files, made = await kind_steps.prepared(current["kind"], files, context, listed)
+                kept_to_sources += made
                 files = await asyncio.to_thread(chat_pictures.referenced, files, context)
-                before = await asyncio.to_thread(before_texts, service, viewer, current, files, read_version)
+                before =await asyncio.to_thread(before_texts, service, viewer, current, files, read_version)
                 # edits / ops were applied on the version read: that is their base (a save meanwhile is merged)
                 base = arguments.get("base_version") if whole else read_version
                 record = await asyncio.to_thread(
@@ -96,13 +99,15 @@ class ArtifactPublishTool(Tool):
                                               "to create one")
                 kind = kind or "page"
                 files, kept_to_sources = news_check.checked(with_entry(files, arguments.get("content"), kind), context)
+                files, made = await kind_steps.prepared(kind, files, context)
+                kept_to_sources += made
                 files = await asyncio.to_thread(chat_pictures.referenced, files, context)
                 record = await asyncio.to_thread(
                     service.create, viewer, arguments.get("title") or "Artifact", files, kind, arguments.get("description") or "",
                     arguments.get("icon") or "", arguments.get("capabilities"), context.conversation_id, "assistant",
                     arguments.get("label") or "", folder(arguments) or "")
                 verb, changed = "Created", ""
-        except (chat_pictures.Refused, OSError) as refused:
+        except (chat_pictures.Refused, kind_steps.Refused, OSError) as refused:
             return ToolResult.failure(f"{refused}. Nothing was published.")
         except ArtifactConflict as error:
             current = error.extra.get("current_version")
