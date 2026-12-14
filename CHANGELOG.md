@@ -7,6 +7,32 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0697 - 2026-12-14
+
+- Four new kinds of AppliCE:
+  - concept map: an idea tree, radial or as a tree, with colours by branch, fold and unfold, zoom, and export to PNG
+    and SVG;
+  - timeline: dates of any precision (also before Christ), periods and categories; on a phone it becomes a list;
+  - form: fields and results computed live from formulas, for example a mortgage calculator; the formulas are
+    checked before the AppliCE is published;
+  - board: cards in columns (To do, In progress, Done) with tags and due dates, moved with the mouse, by touch or
+    with the keyboard.
+  Each kind has an example in the Showcase and is named in every interface language. A new switch,
+  `interface.artifact_proactive_more_kinds`, lets CarlEgid propose these four kinds by itself. It is off and waits
+  for its trial.
+- Telegram, two new features, both off until a live check on the phone:
+  - `integrations.telegram.stream_drafts`: the answer appears as it is written, with a Stop button that stops the
+    turn;
+  - `integrations.telegram.approval_buttons`: Approve, Deny and Open on the PC buttons for a task's approval
+    requests. A low-risk action takes one tap and a medium-risk one asks for a second Confirm. A high-risk action
+    can be approved only in CarlEgid on the PC. Only your own paired account, in its private chat, can use the
+    buttons.
+- The old canvas document editor has been removed. Documents written with CarlEgid now live only as document
+  AppliCE. Canvas documents from before were already copied into AppliCE and still open from old chats. A
+  recording's notes are now saved directly as a document AppliCE. An old `interface.canvas_documents` line in your
+  local settings is ignored.
+- The answers you give on the Live checks page are now included in backups.
+
 ## G:001.0696 - 2026-12-14
 
 - News told faithfully in the chat too, not only in AppliCE: when you ask for the news and CarlEgid answers in the
