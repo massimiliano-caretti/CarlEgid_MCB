@@ -121,7 +121,8 @@ def render_page(source: Source, title: str = "", chosen: Plan | None = None) -> 
     island = json_island(json.dumps(data, ensure_ascii=False))
     body = ('<div id="root"></div>\n<pre id="carlegid-error" class="carlegid-error" role="alert" hidden></pre>\n'
             + _scripts(chosen))
-    return page(title.strip() or "React component", body, REACT_CSS + chosen.css, asset("react.js"), island,
+    script = asset("react.js") + "\n" + asset("contrast_guard.js")      # text always readable on its background
+    return page(title.strip() or "React component", body, REACT_CSS + chosen.css, script, island,
                 base=not chosen.css)
 
 
