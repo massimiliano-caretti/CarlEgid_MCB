@@ -65,6 +65,9 @@ async def finalize(runner: "ChatRunner", turn: TurnState) -> None:
     if turn.coding_task and not turn.plan_turn and not turn.fast and turn.expert_session is not None:
         # agent.expert_roles reviewer (opt-in): the remote model reviews the diff, one fix round on problems
         turn.final_text = await expert_call.final_review(turn.expert_session, loop, tool_context, turn.final_text)
+    if not turn.plan_turn:                                # news: told with the headlines' own words only
+        from engine.agents.chat import faithful_answer
+        turn.final_text = await faithful_answer.after_answer(services, turn)
     strategy_budget.finish_turn(loop, turn.coding_task)         # the turn's measured profile (before the extras)
     await asyncio.to_thread(tool_telemetry.flush, services)  # the turn's tool-call counts reach the file (fsync: off
     #                                                          the loop, 10-13 ms measured 2026-10-28)

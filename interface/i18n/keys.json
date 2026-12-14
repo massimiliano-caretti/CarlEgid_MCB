@@ -6203,6 +6203,7 @@
  "Some counts were estimated (never under-counted).",
  "Some items of the todo list are still open: finishing them",
  "Some lines were not understood and were skipped",
+ "Some lines were set back to the sources' own headlines: the news is reported only as the sources wrote it.",
  "Some validation rows also appear in training: the evaluation would look better than it is.",
  "Someone else changed this AppliCE",
  "Something waits: the turn slots or the GPU are busy",

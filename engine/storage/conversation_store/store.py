@@ -255,6 +255,15 @@ class ConversationStore(MessageViewsMixin):
         if chat:
             self._cache.invalidate(chat)
 
+    def set_text(self, message_id: str, text: str) -> None:
+        """Replaces the text of a saved answer (the news told back with the headlines' own words:
+        engine/agents/chat/faithful_answer.py)."""
+        with self._db.transaction() as conn:
+            cursor = conn.execute("UPDATE messages SET content = ? WHERE id = ?", (text, message_id))
+            chat = self._chat_of(conn, message_id) if cursor.rowcount else None
+        if chat:
+            self._cache.invalidate(chat)
+
     def set_attachments(self, message_id: str, attachments: list[dict]) -> None:
         """Replaces the attachments of an existing message (e.g. the plan card of plan mode)."""
         with self._db.transaction() as conn:
