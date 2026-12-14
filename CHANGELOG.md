@@ -7,6 +7,25 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0702 - 2026-12-14
+
+- New AppliCE: CodiCEBook, a notebook of code, text and results, in the Vetrina with the "New" mark and an example
+  ("Growth of a culture"). It is a plain `.ipynb` file: it opens unchanged in Jupyter, VS Code and Colab, and a
+  notebook saved without changes keeps the same bytes.
+  - It shows code cells with colours, text with formulas (KaTeX, local), tables and pictures, in light and dark.
+  - You can import your own `.ipynb` files (up to 12 MB), export them (`.ipynb`, a `# %%` script, a page), keep
+    versions, share them and comment on a single cell. The owner and the editors can edit; the others read and
+    comment.
+  - Cells are edited with CodeMirror 6 (Python, IPython magics, Julia, R, shell), with word completion. Ctrl+S, the
+    Save button or a save every 20 seconds makes a new version.
+  - It runs nothing yet. The header always says "Not running", and the results stored in a file are labelled as
+    what the file holds: CarlEgid has not run or checked them. When you change a cell, its old result is marked as
+    out of date. Running code on this computer comes in a later version, only with your permission.
+  - Switch: `interface.notebook` (on). Set it to `false` to hide the kind.
+- Action: none to install. The CodeMirror 6 editor ships as a file built from pinned packages
+  (`engine/assistant/artifacts/kinds/vendor/VENDOR.md` gives its sha256); `scripts/dev/vendor_codemirror/build.sh`
+  rebuilds it (needs Node, npm and the network) for whoever wants to check it.
+
 ## G:001.0701 - 2026-12-14
 
 - Telegram, four more features, each off until a live check on the phone:
