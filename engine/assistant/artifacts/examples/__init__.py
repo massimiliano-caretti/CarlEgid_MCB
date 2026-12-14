@@ -80,6 +80,8 @@ EXAMPLES: tuple[Example, ...] = (
             mark("A timeline of rockets, satellites and Moon landings: filter by country, zoom, read each step.")),
     Example("mortgage_calculator", "form", mark("Mortgage calculator"),
             mark("A calculator: move the sliders and the monthly payment, the interest and the end date follow.")),
+    Example("launch_board", "board", mark("Product launch board"),
+            mark("A kanban board: drag the cards between columns, add and edit them, with tags and due dates.")),
 )
 BY_NAME = {example.name: example for example in EXAMPLES}
 

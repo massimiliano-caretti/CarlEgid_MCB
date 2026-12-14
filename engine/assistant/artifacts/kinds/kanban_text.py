@@ -1,0 +1,200 @@
+"""
+The board kind's data (kanban): its simple source, the forgiving reader of a JSON one, and the state the page keeps.
+
+  kanban.md   '# Title', an optional plain line under it, then '## Column' headings with one '- card' line each,
+              a card may end with '#tag' words and '@date' (its due date: 2027-01-15, 15/01/2027, 15 gennaio 2027).
+              Forgiven: '*', '+', '•', numbers or no bullet at all, 'Column:' instead of '## Column', a line
+              'columns: To do, Doing, Done' that names empty columns, '- [ ]' / '- [x]' checkboxes (with no column
+              they go to "To do" / "Done"), no columns at all (the default three: To do, In progress, Done)
+  parse(text)       {"title", "subtitle", "columns": [{"id", "title", "cards": [{"id", "text", "tags", "due"}]}]}
+  normalize(value)  the same from JSON: {"columns": [{"title" | "name", "cards" | "items" | "tasks"}]}, a dict
+                    {column: [cards]}, cards as text or {"text" | "title", "tags", "due"}
+  to_markdown(data) the data written back as kanban.md (parse(to_markdown(d)) == d)
+  card(text)        {"text", "tags", "due"} of one card line ('Book the venue #events @2027-03-01')
+
+The state (the page keeps it in the artifact's db, collection "board", document "state", and artifact_data may
+write it): {"columns": [{"id", "title", "cards": [{"id", "text", "tags": [...], "due": "YYYY-MM-DD" or text}]}],
+"sig", "gone": [ids]}. Card ids: "s" + a hash of the text for the cards of the source, "u" + a random part for the
+cards added on the page; "gone" lists the source's cards deleted on the page (so they do not come back). sig is the
+source's signature: when it differs (a new version was published) the page merges by id (source cards no longer in
+it removed, new ones added, the rest left where the viewers put them), and a state with no sig is shown as it is.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+
+from engine.assistant.artifacts.kinds.timeline_dates import when
+
+MAX_COLUMNS = 12
+MAX_CARDS = 300
+MAX_TEXT = 280
+DEFAULT_COLUMNS = (("todo", "To do"), ("doing", "In progress"), ("done", "Done"))
+_BULLET = re.compile(r"^(?:[-*+•·▪◦‣–—]|\d{1,3}[.)])\s+")
+_BOX = re.compile(r"^\[( |x|X|✓|✔|-)?\]\s*")
+_HEADING = re.compile(r"^(#{1,6})\s*(.+?)\s*#*$")
+_COLUMNS = re.compile(r"^(?:columns|colonne|colonnes|columnas|colunas|spalten|kolommen|kolumny)\s*:\s*(.+)$", re.I)
+_TAG = re.compile(r"(?<![\w&#])#([^\W\d][\w-]{0,30})")
+_AT = re.compile(r"(?<!\S)@(\S+)")
+_MARKS = re.compile(r"\*\*|__|`")
+
+
+def _text(value, limit: int = MAX_TEXT) -> str:
+    return " ".join(_MARKS.sub("", str(value)).split())[:limit] if value is not None else ""
+
+
+def slug(text: str) -> str:
+    return re.sub(r"\W+", "-", str(text).lower()).strip("-")[:30]
+
+
+def _iso(text: str) -> str:
+    found = when(text)
+    if found and found[1] is None and found[0]["m"] and found[0]["d"]:
+        point = found[0]
+        return f"{point['y']:04d}-{point['m']:02d}-{point['d']:02d}"
+    return ""
+
+
+def _due(line: str) -> tuple[str, str]:
+    """(the line without its '@date', the due date: ISO when it reads as a day, else as written)."""
+    found = _AT.search(line)
+    if not found:
+        return line, ""
+    words = line[found.start() + 1:].split()
+    for size in (3, 2, 1):                                   # '@15 gennaio 2027', '@15 gen', '@2027-01-15'
+        if len(words) >= size and (iso := _iso(" ".join(words[:size]))):
+            rest = line[:found.start()] + " " + " ".join(words[size:])
+            return rest, iso
+    return line[:found.start()] + line[found.end():], words[0].strip(".,;")
+
+
+def card(text: str) -> dict:
+    line, due = _due(str(text))
+    tags = list(dict.fromkeys(tag.lower() for tag in _TAG.findall(line)))
+    line = _TAG.sub("", line)
+    return {"text": _text(line).strip(" -–:;,"), "tags": tags[:8], "due": due[:30]}
+
+
+def card_id(text: str, taken: set[str]) -> str:
+    stem = "s" + hashlib.sha1(text.lower().encode("utf-8")).hexdigest()[:8]
+    name, count = stem, 1
+    while name in taken:
+        count += 1
+        name = f"{stem}-{count}"
+    taken.add(name)
+    return name
+
+
+def _column(title: str, columns: list[dict]) -> dict:
+    title = _text(title, 60).rstrip(":").strip() or f"Column {len(columns) + 1}"
+    found = next((column for column in columns if column["title"].lower() == title.lower()), None)
+    if found:
+        return found
+    usual = {label.lower(): name for name, label in DEFAULT_COLUMNS}
+    name, known = usual.get(title.lower()) or slug(title) or f"c{len(columns) + 1}", {column["id"] for column in columns}
+    while name in known:
+        name += "-2"
+    column = {"id": name, "title": title, "cards": []}
+    columns.append(column)
+    return column
+
+
+def finish(data: dict, loose: list[tuple[str, bool]]) -> dict:
+    """Cards with no column placed (the default columns made when there are none), ids given, sizes capped."""
+    columns = data["columns"]
+    if not columns:
+        columns.extend({"id": name, "title": title, "cards": []} for name, title in DEFAULT_COLUMNS)
+        for text, done in reversed(loose):
+            columns[2 if done else 0]["cards"].insert(0, card(text))
+    else:
+        columns[0]["cards"][:0] = [card(text) for text, _ in loose]
+    del columns[MAX_COLUMNS:]
+    taken: set[str] = set()
+    left = MAX_CARDS
+    for column in columns:
+        column["cards"] = [item for item in column["cards"] if item["text"]][:max(left, 0)]
+        left -= len(column["cards"])
+        column["cards"] = [{"id": card_id(item["text"], taken), "text": item["text"], "tags": item["tags"],
+                            "due": item["due"]} for item in column["cards"]]
+    return data
+
+
+def parse(text: str) -> dict:
+    data: dict = {"title": "", "subtitle": "", "columns": []}
+    current: dict | None = None
+    loose: list[tuple[str, bool]] = []
+    for raw in str(text or "").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("<!--"):
+            continue
+        heading = _HEADING.match(line) if not _TAG.match(line) else None
+        named = _COLUMNS.match(line)
+        if heading and len(heading.group(1)) == 1 and not data["title"] and not data["columns"]:
+            data["title"] = _text(heading.group(2), 120)
+        elif heading:
+            current = _column(heading.group(2), data["columns"])
+        elif named:
+            for title in re.split(r"\s*[,;|]\s*", named.group(1)):
+                if title.strip():
+                    _column(title, data["columns"])
+        else:
+            bullet = _BULLET.match(line)
+            body = _BULLET.sub("", line)
+            box = _BOX.match(body)
+            body = _BOX.sub("", body).strip()
+            plain = not bullet and not box
+            if plain and (body.endswith(":") or re.fullmatch(r"\*\*[^*]+\*\*:?", body)) and len(body) <= 60:
+                current = _column(body.strip("*: "), data["columns"])
+            elif plain and data["title"] and current is None and not loose and not data["subtitle"] \
+                    and not data["columns"]:
+                data["subtitle"] = _text(body, 200)
+            elif current is not None:
+                current["cards"].append(card(body))
+            else:
+                loose.append((body, bool(box and box.group(1) and box.group(1) not in (" ", "-"))))
+    return finish(data, loose)
+
+
+def normalize(value) -> dict:
+    """The data of a JSON source: a board, a list of columns or a {column: [cards]} dict."""
+    given = value if isinstance(value, dict) else {"columns": value if isinstance(value, list) else []}
+    data: dict = {"title": _text(given.get("title") or given.get("name") or "", 120),
+                  "subtitle": _text(given.get("subtitle") or given.get("description") or "", 200), "columns": []}
+    columns = given.get("columns") or given.get("lists") or given.get("lanes")
+    if columns is None:
+        columns = {key: items for key, items in given.items() if isinstance(items, list)}
+    if isinstance(columns, dict):
+        columns = [{"title": key, "cards": items} for key, items in columns.items()]
+    for item in columns if isinstance(columns, list) else []:
+        if not isinstance(item, dict):
+            continue
+        column = _column(str(item.get("title") or item.get("name") or ""), data["columns"])
+        for entry in item.get("cards") or item.get("items") or item.get("tasks") or []:
+            if isinstance(entry, dict):
+                found = card(str(entry.get("text") or entry.get("title") or entry.get("name") or ""))
+                tags = entry.get("tags") if isinstance(entry.get("tags"), list) else []
+                found["tags"] = list(dict.fromkeys(found["tags"] + [str(tag).lstrip("#").lower() for tag in tags]))[:8]
+                due = str(entry.get("due") or entry.get("date") or "")
+                found["due"] = (_iso(due) or due)[:30] if due else found["due"]
+            else:
+                found = card(str(entry))
+            column["cards"].append(found)
+    return finish(data, [])
+
+
+def card_line(item: dict) -> str:
+    return " ".join([item["text"]] + [f"#{tag}" for tag in item["tags"]] + ([f"@{item['due']}"] if item["due"] else []))
+
+
+def to_markdown(data: dict) -> str:
+    lines = [f"# {data['title']}"] if data["title"] else []
+    lines += [data["subtitle"]] if data["subtitle"] else []
+    for column in data["columns"]:
+        lines += ["", f"## {column['title']}"] + [f"- {card_line(item)}" for item in column["cards"]]
+    return "\n".join(lines).strip() + "\n"
+
+
+def signature(data: dict) -> str:
+    return hashlib.sha256(json.dumps(data["columns"], ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:12]
