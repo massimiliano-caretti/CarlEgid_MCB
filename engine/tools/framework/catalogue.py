@@ -98,7 +98,6 @@ TOOLS: tuple[tuple[str, str], ...] = (
     ("coding", "engine.tools.code.trace:TraceExecutionTool"),
     ("coding", "engine.tools.code.probe:ProbeFunctionTool"),
     ("coding", "engine.tools.code.minimize:MinimizeFailureTool"),
-    ("documents", "engine.tools.files.canvas:CanvasDocumentTool"),
     ("coding", "engine.tools.media.understanding:SummarizeDocumentTool"),
     ("media", "engine.tools.media.understanding:AnalyzeVideoTool"),
     ("documents", "engine.tools.files.documents:CreateDocumentTool"),

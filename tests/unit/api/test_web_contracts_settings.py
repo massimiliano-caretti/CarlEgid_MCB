@@ -1,5 +1,5 @@
 """
-The routes typed by AR-13 wave 3 that the other tests do not reach (canvas, answer variants and branches, follow-up
+The routes typed by AR-13 wave 3 that the other tests do not reach (answer variants and branches, follow-up
 suggestions, saved prompt versions, recipes started in the background, imported and reproduced runs, model refresh /
 import, the MCP catalog and connectors, the tool list, signed-in devices, the channels' configuration and pairing):
 called through the real engine under the response-contract guard (tests/support/response_contract_guard.py), so a
@@ -20,25 +20,6 @@ def _client():
     from engine.main import create_app
 
     return TestClient(create_app(), client=("127.0.0.1", 50000))        # the owner, from this computer
-
-
-def test_canvas_routes_answer_unchanged(isolated_settings, monkeypatch):
-    from engine.api.routes.files import canvas as routes_canvas
-
-    async def rewritten(services, document, start, end, instruction):     # the model's rewrite, offline
-        return document["content"].upper()
-
-    monkeypatch.setattr(routes_canvas, "transform_selection", rewritten)
-    with _client() as client:
-        chat = _ok(client.post("/api/conversations", json={}))["id"]
-        document = client.app.state.services.canvas.create(chat, None, "Notes", "first draft")
-        assert _ok(client.get(f"/api/canvas/conversation/{chat}"))[0]["id"] == document["id"]
-        assert _ok(client.get(f"/api/canvas/{document['id']}"))["content"] == "first draft"
-        assert _ok(client.put(f"/api/canvas/{document['id']}", json={"content": "second"}))["version"] == 2
-        assert _ok(client.get(f"/api/canvas/{document['id']}/versions/1"))["content"] == "first draft"
-        assert _ok(client.post(f"/api/canvas/{document['id']}/versions/1/restore"))["content"] == "first draft"
-        changed = _ok(client.post(f"/api/canvas/{document['id']}/transform", json={"instruction": "shout"}))
-        assert changed["content"] == "FIRST DRAFT" and changed["versions"][0]["author"] == "assistant"
 
 
 def test_variants_branches_and_suggestions_answer_unchanged(isolated_settings, monkeypatch):
@@ -151,14 +132,3 @@ def test_channel_configuration_and_pairing_answer_unchanged(isolated_settings):
         assert _ok(client.put("/api/channels/discord/binding", json={"conversation_id": chat}))["conversation_id"] == chat
         assert _ok(client.delete("/api/channels/discord/pair"))["paired"] is False
         assert _ok(client.delete("/api/channels/discord/config"))["name"] == "discord"
-
-
-def test_a_save_of_a_document_deleted_meanwhile_is_a_404(isolated_settings, monkeypatch):
-    """A typed route never turns the old 200 + null of a concurrent delete into a 500: the canvas says 404."""
-    with _client() as client:
-        chat = client.post("/api/conversations", json={}).json()["id"]
-        canvas = client.app.state.services.canvas
-        document = canvas.create(chat, None, "Notes", "first draft")
-        monkeypatch.setattr(canvas, "save", lambda *args, **kwargs: None)       # deleted between the check and the save
-        answer = client.put(f"/api/canvas/{document['id']}", json={"content": "second"})
-        assert answer.status_code == 404

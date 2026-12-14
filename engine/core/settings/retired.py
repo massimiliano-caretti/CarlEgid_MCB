@@ -13,7 +13,9 @@ sections and keys are dropped here, silently, so an update never stops the engin
                        whose own keys are "<its name>_calls" / "<its name>_turns", or the id of the overlay's legacy
                        second card)
     RETIRED_KEYS       section -> keys removed from a section that stays (a release sets a key to its off value
-                       first, marked "retired"; the next one deletes the field and lists the key here)
+                       first, marked "retired"; the next one deletes the field and lists the key here):
+                         interface.canvas_documents   the old canvas document editor (removed 2026-12-14; its
+                                                      documents are document artifacts, canvas_migration.py)
 
 With storage.legacy_persons: true (the rollback to the legacy profiles) nothing is dropped here: the files are read as
 before (engine/core/legacy_ids.py migrate_settings).
@@ -26,7 +28,7 @@ from typing import Any, Iterable
 from engine.core import legacy_ids
 
 RETIRED_SECTIONS = (legacy_ids.LOCAL_SECTION, "friend", "personality")
-RETIRED_KEYS: dict[str, tuple[str, ...]] = {}
+RETIRED_KEYS: dict[str, tuple[str, ...]] = {"interface": ("canvas_documents",)}
 FRIEND_KEY_SUFFIXES = ("_calls", "_turns")
 
 

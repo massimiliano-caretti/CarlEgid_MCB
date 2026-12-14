@@ -175,7 +175,6 @@
   "camera_snapshot": 236,
   "camera_watch": 403,
   "cancel_scheduled_task": 72,
-  "canvas_document": 268,
   "changelog_entry": 140,
   "check_app": 149,
   "check_links": 140,
@@ -746,10 +745,7 @@
   "writing_wordpress": 397
  },
  "sets": {
-  "default_tools": {
-   "tokens": 49557,
-   "owner_ok": "2026-12-08 owner: audio source separation as a GENERAL CarlEgid tool, active, with a visible licence warning (separate_audio: BS-RoFormer vocals, htdemucs 4 stems; keyword-only, joins default_tools)"
-  },
+  "default_tools": 49300,
   "domain:academic": {
    "tokens": 8369,
    "owner_ok": "2026-11-06 owner: ask_user v2 (recommended option, one line per option, multi-select, up to 3 more questions; \"voglio che carlegid abbia anche questa feature\")"

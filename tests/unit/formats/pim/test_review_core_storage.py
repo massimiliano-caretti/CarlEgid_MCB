@@ -48,7 +48,6 @@ from pathlib import Path  # noqa: E402
 
 import pytest  # noqa: E402
 
-from engine.storage.canvas_store import CanvasStore  # noqa: E402
 from engine.storage.conversation_store import ConversationStore  # noqa: E402
 from engine.storage.database import Database  # noqa: E402
 from engine.storage.file_store import FileStore  # noqa: E402
@@ -151,19 +150,6 @@ def test_trash_entry_file_is_written_atomically(tmp_path, monkeypatch):
     monkeypatch.setattr("engine.storage.trash.os.replace", lambda a, b: (replaced.append(Path(b).name), real_replace(a, b)))
     assert trash.keep(victim) is not None
     assert replaced == ["entry.json"]
-
-
-def test_two_canvas_saves_from_the_same_version_get_consecutive_numbers(database, monkeypatch):
-    canvas = CanvasStore(database)
-    chat = ConversationStore(database).create_conversation()
-    document = canvas.create(chat["id"], None, "Doc", "v1")
-    stale = canvas.get(document["id"])
-    monkeypatch.setattr(canvas, "get", lambda document_id: stale if document_id == document["id"] else None)
-    canvas.save(document["id"], "v2", "user")
-    canvas.save(document["id"], "v3", "assistant")       # used to reuse number 2 and fail on UNIQUE
-    monkeypatch.undo()
-    assert [v["number"] for v in canvas.versions(document["id"])] == [3, 2, 1]
-    assert canvas.get(document["id"])["content"] == "v3"
 
 
 def test_a_racing_share_link_creation_returns_the_existing_link(database, monkeypatch):

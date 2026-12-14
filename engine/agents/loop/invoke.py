@@ -13,7 +13,7 @@ the narrower path for a caller that has no loop and nobody to ask.
       No permission dialog: the action the origin stands for (the goal the owner set, the button the owner pressed)
       is the consent, as before.
 
-      A call for a temporary chat (a painted edit, a canvas export of one) runs inside its scope, as its turns do
+      A call for a temporary chat (a painted edit of one) runs inside its scope, as its turns do
       (engine/storage/temporary_chat: its writes stay in its folder, ComfyUI keeps nothing); a caller already inside
       it (the Media studio) is left as it is.
 

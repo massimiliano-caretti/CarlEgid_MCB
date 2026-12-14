@@ -321,16 +321,9 @@ export class EngineClient {
   videoJob(jobId) { return this.request(`/api/videos/jobs/${jobId}`); }
   resumeVideoJob(jobId) { return this.request(`/api/videos/jobs/${jobId}/resume`, { method: "POST" }); }
 
-  // ------------------------------------------------------- canvas documents
-  canvasDocuments(conversationId) { return this.request(`/api/canvas/conversation/${conversationId}`); }
-  canvasDocument(id) { return this.request(`/api/canvas/${id}`); }
-  saveCanvasDocument(id, content, title = null) { return this.request(`/api/canvas/${id}`, { method: "PUT", body: { content, title } }); }
-  canvasVersion(id, number) { return this.request(`/api/canvas/${id}/versions/${number}`); }
-  restoreCanvasVersion(id, number) { return this.request(`/api/canvas/${id}/versions/${number}/restore`, { method: "POST" }); }
-  transformCanvasDocument(id, { start, end, instruction, content }) {
-    return this.request(`/api/canvas/${id}/transform`, { method: "POST", body: { start, end, instruction, content } });
-  }
-  canvasExportUrl(id, format) { return this.withToken(this.url(`/api/canvas/${id}/export?format=${format}`)); }
+  // ------------------------------------------------------- old canvas documents
+  /** The document artifact an old canvas document was copied into: {artifact_id} (null: none the caller may open). */
+  canvasCopy(id) { return this.request(`/api/artifacts/canvas/${encodeURIComponent(id)}`); }
 
   // ------------------------------------------------------------------ voice
   /** conversationId: the chat dictated into (its project's symbols and the custom words fix the text). */

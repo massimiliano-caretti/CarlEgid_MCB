@@ -1,13 +1,14 @@
 """
 The old canvas documents copied into document artifacts (engine/assistant/artifacts/canvas_migration.py,
-docs/ARTIFACTS.md §9), on a fake database with several documents:
+docs/ARTIFACTS.md §9; the canvas editor itself was removed 2026-12-14), on a fake database with several documents
+written as a previous CarlEgid wrote them (OldCanvas below: the canvas tables, which the schema keeps):
   - each document becomes ONE document artifact of the same account and chat, every kept version in order (author and
     label), its text exactly; the canvas rows are never changed;
   - a second run copies nothing (idempotent); a canvas version written later (a previous CarlEgid after a downgrade)
     arrives as a new version; a deleted copy is not made again; a run cut in the middle resumes without a duplicate;
   - odd content: a whole fenced text keeps its fence, an empty text, markup and control characters, a long title;
-  - the old canvas on: nothing is copied; the canvas tool writes document artifacts and reads an old id through them;
-    the canvas route answers the artifact a document lives in.
+  - a database without the record table is left alone; the start-up step says what it did;
+  - GET /api/artifacts/canvas/{id} names the artifact a document lives in (the interface opens it), null otherwise.
 """
 
 from __future__ import annotations
@@ -20,22 +21,45 @@ import pytest
 from engine.assistant.artifacts import canvas_migration
 from engine.assistant.artifacts.service import artifact_service
 from engine.assistant.artifacts.store import ArtifactInvalid, ArtifactStore
-from engine.storage.canvas_store import CanvasStore
+from engine.core.ids import new_id, utc_now_iso
 from engine.storage.conversation_store.store import ConversationStore
 from engine.storage.database import Database
+
+
+class OldCanvas:
+    """The canvas rows a previous CarlEgid wrote (its canvas store: a document, then one numbered version per save)."""
+
+    def __init__(self, database: Database):
+        self._db = database
+
+    def create(self, conversation_id: str, user_id: str | None, title: str, content: str,
+               author: str = "assistant") -> dict:
+        document_id, now = new_id(), utc_now_iso()
+        with self._db.transaction() as connection:
+            connection.execute("INSERT INTO canvas_documents (id, conversation_id, user_id, title, created_at, "
+                               "updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+                               (document_id, conversation_id, user_id, (title.strip() or "Document")[:120], now, now))
+            connection.execute("INSERT INTO canvas_versions (id, document_id, number, content, author, note, "
+                               "created_at) VALUES (?, ?, 1, ?, ?, '', ?)", (new_id(), document_id, content, author, now))
+        return {"id": document_id}
+
+    def save(self, document_id: str, content: str, author: str, note: str = "") -> None:
+        with self._db.transaction() as connection:
+            number = connection.execute("SELECT MAX(number) FROM canvas_versions WHERE document_id = ?",
+                                        (document_id,)).fetchone()[0]
+            connection.execute("INSERT INTO canvas_versions (id, document_id, number, content, author, note, "
+                               "created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                               (new_id(), document_id, number + 1, content, author, note, utc_now_iso()))
 
 
 @pytest.fixture()
 def services(tmp_path):
     database = Database(tmp_path / "main.db")
-    settings = SimpleNamespace(paths=SimpleNamespace(data_dir=tmp_path),
-                               interface=SimpleNamespace(canvas_documents=False))
-    built = SimpleNamespace(database=database, settings=settings, canvas=CanvasStore(database),
+    settings = SimpleNamespace(paths=SimpleNamespace(data_dir=tmp_path))
+    built = SimpleNamespace(database=database, settings=settings, canvas=OldCanvas(database),
                             conversations=ConversationStore(database),
                             artifacts=ArtifactStore(database, tmp_path / "artifacts"))
-    canvas_migration.reset_for_tests()
     yield built
-    canvas_migration.reset_for_tests()
     database.close()
 
 
@@ -51,10 +75,6 @@ def _canvas_rows(services) -> list:
 
 def _text(services, artifact_id, version=None, user=None) -> str:
     return artifact_service(services).read(artifact_id, user, path="index.md", version=version)["content"]
-
-
-def _versions(services, artifact_id, user=None) -> list:
-    return artifact_service(services).get(artifact_id, user) and services.artifacts.versions(artifact_id)
 
 
 def _several(services) -> tuple:
@@ -76,7 +96,7 @@ def test_every_document_becomes_one_document_artifact_with_its_versions(services
     letter_id = canvas_migration.artifact_for(services.database, letter["id"])
     record = artifact_service(services).get(letter_id, None)
     assert record["kind"] == "document" and record["title"] == "Letter" and record["conversation_id"] == first
-    assert record["current_version"] == 3 and canvas_migration.document_for(services.database, letter_id) == letter["id"]
+    assert record["current_version"] == 3
     versions = sorted(services.artifacts.versions(letter_id), key=lambda v: v["version"])
     assert [v["author"] for v in versions] == ["assistant", "user", "assistant"]
     assert [v["label"].split(" · ")[0] for v in versions] == ["Canvas version 1", "Canvas version 2", "Canvas version 3"]
@@ -167,56 +187,29 @@ def test_odd_content_is_kept(services):
     assert artifact_service(services).get(blank, None)["title"] == "Document"
 
 
-def test_the_old_canvas_on_copies_nothing_and_an_old_database_is_left_alone(services):
+def test_an_old_database_is_left_alone_and_the_start_up_step_says_what_it_did(services):
     _several(services)
-    services.settings.interface.canvas_documents = True
-    assert canvas_migration.migrate(services).created == 0
-    assert services.database.query("SELECT COUNT(*) AS n FROM artifacts")[0]["n"] == 0
-    services.settings.interface.canvas_documents = False
+    assert asyncio.run(canvas_migration.at_start(services)) == "3 canvas documents copied, 0 updated, 5 versions"
+    assert asyncio.run(canvas_migration.at_start(services)) == ""                    # nothing left: silent
     with services.database.transaction() as connection:
         connection.execute("DROP TABLE canvas_artifacts")                     # an engine without step 38
     assert canvas_migration.migrate(services).created == 0
     assert canvas_migration.artifact_for(services.database, "x") is None
 
 
-def test_ensure_runs_once_and_copied_into_copies_a_late_document(services):
-    _, (letter, _, _) = _several(services)
-    canvas_migration.ensure(services)
-    assert canvas_migration.artifact_for(services.database, letter["id"])
-    late = services.canvas.create(_chat(services), None, "Notes", "Recording notes")
-    canvas_migration.ensure(services)                                            # already done: nothing again
-    assert canvas_migration.artifact_for(services.database, late["id"]) is None
-    copied = canvas_migration.copied_into(services, late["id"])
-    assert copied and _text(services, copied) == "Recording notes"
-    assert canvas_migration.copy_notes(SimpleNamespace(settings=services.settings), late["id"]) is None
+def test_the_route_names_the_artifact_of_an_old_canvas_document(isolated_settings):
+    from tests.unit.api.test_web_contracts_owner_devices import _client, _ok
 
-
-def _tool(services, chat, arguments):
-    from engine.tools.files.canvas import CanvasDocumentTool
-    from engine.tools.framework.base import ToolContext
-
-    async def emit(event):
-        pass
-
-    context = ToolContext(conversation_id=chat, model_name="m", services=services, emit=emit)
-    return asyncio.run(CanvasDocumentTool().run(arguments, context))
-
-
-def test_the_canvas_tool_writes_document_artifacts_with_the_old_canvas_off(services):
-    chat = _chat(services)
-    created = _tool(services, chat, {"action": "create", "title": "Post", "content": "Hello wrold."})
-    assert created.ok and created.preview is None and created.cards[0]["artifact_kind"] == "document"
-    artifact_id = created.cards[0]["id"]
-    assert artifact_service(services).get(artifact_id, None)["conversation_id"] == chat
-    edited = _tool(services, chat, {"action": "edit", "document_id": artifact_id, "old_text": "wrold", "new_text": "world"})
-    assert edited.ok and "+Hello world." in edited.output and edited.cards[0]["version"] == 2
-    read = _tool(services, chat, {"action": "read", "document_id": artifact_id})
-    assert "Hello world." in read.output and "version 2" in read.output
-    rewritten = _tool(services, chat, {"action": "rewrite", "document_id": artifact_id, "content": "# New", "title": "T2"})
-    assert rewritten.ok and artifact_service(services).get(artifact_id, None)["title"] == "T2"
-    old = services.canvas.create(chat, None, "Old", "An old canvas text.")         # an id of a chat of before
-    assert "An old canvas text." in _tool(services, chat, {"action": "read", "document_id": old["id"]}).output
-    other = _tool(services, _chat(services), {"action": "read", "document_id": artifact_id})
-    assert not other.ok and "not found in this chat" in other.output              # another chat's document
-    assert not _tool(services, chat, {"action": "read", "document_id": "missing"}).ok
-    assert not _tool(services, chat, {"action": "create", "content": "  "}).ok
+    with _client() as client:
+        services = client.app.state.services
+        chat = services.conversations.create_conversation()
+        document = OldCanvas(services.database).create(chat["id"], None, "Minutes", "# Minutes\n\nWe met.")
+        assert _ok(client.get(f"/api/artifacts/canvas/{document['id']}")) == {"artifact_id": None}   # not copied yet
+        canvas_migration.migrate(services)
+        artifact_id = _ok(client.get(f"/api/artifacts/canvas/{document['id']}"))["artifact_id"]
+        artifact = _ok(client.get(f"/api/artifacts/{artifact_id}"))
+        assert artifact["kind"] == "document" and artifact["conversation_id"] == chat["id"]
+        assert _ok(client.get("/api/artifacts/canvas/missing")) == {"artifact_id": None}
+        _ok(client.delete(f"/api/artifacts/{artifact_id}"))
+        assert _ok(client.get(f"/api/artifacts/canvas/{document['id']}")) == {"artifact_id": None}   # deleted copy
+        assert "canvas_documents" not in _ok(client.get("/api/config"))

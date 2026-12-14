@@ -1,7 +1,7 @@
 """
 Record mode (engine/assistant/speech/recording.py, engine/api/routes/devices/record.py): chunks transcribed in the background with the
 fast model, the accurate pass only when that model is on disk, the notes pass through the long-document reader into a
-canvas document (waiting while a chat turn runs), action items to reminders / calendar events, consent required,
+document artifact of the chat (waiting while a chat turn runs), action items to reminders / calendar events, consent required,
 per-user ownership of every route, deletion only on the user's request. Speech and models are mocked.
 """
 
@@ -14,7 +14,10 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
+from engine.assistant.artifacts.service import artifact_service
+from engine.assistant.artifacts.store import ArtifactStore
 from engine.llm.catalogue.model_queue import ModelQueue
+from engine.storage.database import Database
 from engine.assistant.speech.recording import (ACCURATE_PASS, DONE, QUEUED, RecordingService, RecordingStore, action_items,
                                      transcript_markdown)
 from engine.assistant.speech.speech_to_text import ACCURATE, FAST
@@ -83,15 +86,14 @@ class FakeOllama:
         return {"content": NOTES}
 
 
-class FakeCanvas:
-    def __init__(self):
-        self.documents = []
+def notes_stores(tmp_path) -> dict:
+    """A database and the artifact store the notes are written into (a document artifact of the chat)."""
+    database = Database(tmp_path / "main.db")
+    return {"database": database, "artifacts": ArtifactStore(database, tmp_path / "artifacts")}
 
-    def create(self, conversation_id, user_id, title, content):
-        document = {"id": f"doc{len(self.documents)}", "conversation_id": conversation_id, "user_id": user_id,
-                    "title": title, "content": content}
-        self.documents.append(document)
-        return document
+
+def notes_text(services, artifact_id: str) -> str:
+    return artifact_service(services).read(artifact_id, None, path="index.md")["content"]
 
 
 def fake_services(tmp_path, accurate_on_disk=False, accurate_pass=True):
@@ -100,7 +102,7 @@ def fake_services(tmp_path, accurate_on_disk=False, accurate_pass=True):
         memory=SimpleNamespace(summary_model="summary-model"),
         server=SimpleNamespace(model_queue_max_wait_s=900),
         paths=SimpleNamespace(data_dir=tmp_path))
-    return SimpleNamespace(settings=settings, stt=FakeStt(accurate_on_disk), ollama=FakeOllama(), canvas=FakeCanvas(),
+    return SimpleNamespace(settings=settings, stt=FakeStt(accurate_on_disk), ollama=FakeOllama(), **notes_stores(tmp_path),
                            residency=SimpleNamespace(turn_active=False), scheduler=None,
                            model_queue=ModelQueue(enabled=lambda: False))
 
@@ -147,7 +149,7 @@ async def test_the_upload_route_writes_the_chunk_off_the_event_loop(tmp_path, mo
 
 
 @pytest.mark.asyncio
-async def test_chunks_are_transcribed_with_the_fast_model_and_notes_written_to_canvas(tmp_path):
+async def test_chunks_are_transcribed_with_the_fast_model_and_notes_written_to_a_document_artifact(tmp_path):
     services = fake_services(tmp_path)
     service = RecordingService(services, busy_recheck_s=0.02)
     recording = service.start("c" * 32, None, "en")
@@ -161,9 +163,10 @@ async def test_chunks_are_transcribed_with_the_fast_model_and_notes_written_to_c
     assert done["state"] == DONE, done
     assert all(quality == FAST for _, quality in services.stt.calls)       # accurate model not on disk: never used
     assert done["quality"] == FAST
-    [document] = services.canvas.documents
-    assert document["content"] == NOTES.strip() and document["conversation_id"] == "c" * 32
-    assert done["document_id"] == document["id"]
+    [document] = artifact_service(services).list(None, "mine")
+    assert document["kind"] == "document" and document["conversation_id"] == "c" * 32
+    assert notes_text(services, document["id"]) == NOTES.strip() and done["artifact_id"] == document["id"]
+    assert done["document_title"] == document["title"] and document["title"].startswith("Notes of the recording of ")
     assert [a["text"] for a in done["actions"]] == action_items(NOTES)
     # The reader was asked for the four sections; the transcript (with its timed sections) is on disk
     assert any("Action items" in prompt for prompt in services.ollama.prompts)
@@ -202,7 +205,7 @@ async def test_notes_pass_waits_while_a_chat_turn_runs(tmp_path):
     assert services.ollama.prompts == []                     # nothing sent to the model while the turn runs
     services.residency.turn_active = False
     done = await wait_for_state(service, recording["id"], {DONE})
-    assert done["document_id"]
+    assert done["artifact_id"]
 
 
 @pytest.mark.asyncio
@@ -220,7 +223,7 @@ async def test_chunk_limits_and_stopped_recording(tmp_path):
     with pytest.raises(RecordingError):
         service.add_chunk(service.store.get(recording["id"]), 0, b"late", "audio/webm")
     done = await wait_for_state(service, recording["id"], {DONE})
-    assert done["error_key"] == "Nothing was heard in the recording" and done["document_id"] is None
+    assert done["error_key"] == "Nothing was heard in the recording" and done["artifact_id"] is None
 
 
 def test_store_rejects_invalid_ids(tmp_path):
@@ -290,8 +293,8 @@ def test_record_routes_end_to_end_and_access_rules(app_clients):
     done = poll_until(local, f"/api/record/{rid}", {"done", "error"})
     assert done["state"] == "done", done
     assert [c["text"] for c in done["chunks"]] == ["fast:first part", "fast:second part"]
-    document = services.canvas.get(done["document_id"])
-    assert document["conversation_id"] == chat["id"] and "## Action items" in document["content"]
+    document = local.get(f"/api/artifacts/{done['artifact_id']}").json()
+    assert document["conversation_id"] == chat["id"] and "## Action items" in notes_text(services, document["id"])
     assert local.get(f"/api/record/{rid}/transcript").text.startswith("## 00:00:00\n\nfast:first part")
     assert [item["id"] for item in local.get(f"/api/record/conversation/{chat['id']}").json()] == [rid]
 
@@ -314,7 +317,7 @@ def test_record_routes_end_to_end_and_access_rules(app_clients):
     folder = services.recordings.store._folder(chat["id"], rid)           # in its chat's home (media_places.py)
     assert folder.is_dir() and any(folder.glob("chunk_*.webm"))
     assert local.delete(f"/api/record/{rid}").json() == {"deleted": True}
-    assert not folder.exists() and services.canvas.get(done["document_id"]) is not None
+    assert not folder.exists() and services.artifacts.get(done["artifact_id"]) is not None
     assert local.get(f"/api/record/{rid}").status_code == 404
 
 

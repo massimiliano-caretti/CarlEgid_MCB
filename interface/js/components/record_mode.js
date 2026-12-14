@@ -6,7 +6,7 @@
  *    restarted on the same stream at every chunk, so each upload is a complete audio file the engine can decode;
  *  - every chunk is transcribed by the engine in the background: the transcript grows in the dialog (polled);
  *  - Stop: the engine re-reads the audio with the accurate model only if it is already installed, then writes the
- *    notes (summary, decisions, action items, open questions) into a canvas document of the chat; a running answer
+ *    notes (summary, decisions, action items, open questions) into a document artifact of the chat; a running answer
  *    keeps the model, so the notes may wait ("queued");
  *  - each action item: one click to a reminder or a calendar event, after confirming title and time;
  *  - the audio and the transcript stay in CarlEgid's data for this chat until the user deletes them here.
@@ -15,6 +15,7 @@
 
 import { currentLanguage, mark, t, tEngine } from "../i18n/index.js";
 import { downloadBlob, el } from "../utils/dom.js";
+import { openArtifact } from "./artifact_card.js";
 import { confirmDialog, openDialog } from "./dialog.js";
 import { showToast } from "./toast.js";
 
@@ -224,10 +225,12 @@ export function openRecordMode({ client, ensureConversation, onOpenPreview }) {
   function renderEnd(state) {
     if (state.state === "done" && state.error) status.textContent = tEngine(state.error, state.error_key, state.error_params);
     const buttons = [];
-    if (state.document_id) {
+    if (state.artifact_id || state.document_id) {
       const title = state.document_title || t("Notes");
       buttons.push(el("button.choice-chip", { text: t("Open the notes"), onclick: () => {
-        onOpenPreview?.({ id: `record-${state.id}`, kind: "preview", preview_kind: "document", document_id: state.document_id, name: title, title });
+        if (state.artifact_id) openArtifact(client, String(state.artifact_id));
+        // a recording of before: its notes were a canvas document, copied into a document artifact (canvas_retired.js)
+        else onOpenPreview?.({ id: `record-${state.id}`, kind: "preview", preview_kind: "document", document_id: state.document_id, name: title, title });
         close();
       } }));
     }

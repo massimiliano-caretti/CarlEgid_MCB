@@ -62,13 +62,3 @@ def coding_fragment_section(name: str | None, path: Path | None = None) -> str:
         logger.warning("Unknown coding prompt fragment %r (agent.coding_prompt_fragment): ignored", name)
         return ""
     return f"## Additional coding guidance\n{text}"
-
-
-def canvas_section(documents: list[dict]) -> str:
-    """Canvas documents of the chat, for the per-turn context note."""
-    if not documents:
-        return ""
-    lines = "\n".join(f'- "{d["title"]}" (document_id: {d["id"]}, version {d["version"]}, {d["size"]} characters)'
-                      for d in documents[:5])
-    return ("## Canvas documents open in this chat\nThe user may have edited them by hand: read the current text with "
-            "canvas_document(action='read') before changing it.\n" + lines)

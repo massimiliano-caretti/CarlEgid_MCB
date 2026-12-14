@@ -32,7 +32,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("knowledge", "engine.api.routes.knowledge.collection_groups:router"),     # groups sharing a collection (PC-4.3)
     ("core", "engine.api.routes.knowledge.projects:router"),
     ("automations", "engine.api.routes.integrations.calendar:router"), ("api", "engine.api.compat.openai:router"),
-    ("coding", "engine.api.routes.files.editor:router"), ("coding", "engine.api.routes.files.canvas:router"),
+    ("coding", "engine.api.routes.files.editor:router"),
     ("channels", "engine.api.routes.devices.push:router"), ("channels", "engine.api.routes.integrations.shared:router"),
     ("media", "engine.api.routes.files.images:router"), ("media", "engine.api.routes.files.videos:router"),
     ("core", "engine.api.routes.chat.links:router"), ("core", "engine.api.routes.files.diagrams:router"),

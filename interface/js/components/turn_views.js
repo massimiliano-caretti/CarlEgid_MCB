@@ -74,7 +74,7 @@ const TOOL_LABELS = {
   file_outline: mark("Reading the structure of the code"), code_navigation: mark("Navigating the code"),
   lookup_api: mark("Looking up the API documentation"), shell_session: mark("Working in the terminal"),
   summarize_document: mark("Summarising a document"), analyze_video: mark("Analysing a video"),
-  show_data: mark("Showing the data"), canvas_document: mark("Working on the document"),
+  show_data: mark("Showing the data"),
   search_conversations: mark("Searching the past conversations"), load_instructions: mark("Loading specialised instructions"),
   ask_user: mark("Asking you a question"), open_project: mark("Opening a project"), undo_changes: mark("Undoing the changes"),
   try_candidates: mark("Trying several versions"),

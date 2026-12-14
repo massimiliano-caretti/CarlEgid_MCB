@@ -14,7 +14,6 @@ import pytest
 from engine.formats.sqlite import writer
 from engine.tools.desktop.control import KeyboardKeyTool, MouseClickTool
 from engine.tools.desktop.volume import SystemVolumeTool
-from engine.tools.files.canvas import CanvasDocumentTool
 from engine.tools.files.documents import CreateSpreadsheetTool
 from engine.tools.files.edit import EditFileTool, MultiEditTool
 from engine.tools.files.files import ListDirectoryTool, ReadFileTool, WriteFileTool
@@ -63,11 +62,6 @@ def test_paths_and_patterns_the_tools_default_are_optional():
 
 
 def test_operation_catalogues_require_each_operations_argument():
-    canvas = CanvasDocumentTool()
-    assert violations(canvas, {"action": "create"})
-    assert not violations(canvas, {"action": "create", "content": "# Letter", "title": "Letter"})
-    assert violations(canvas, {"action": "edit", "document_id": "d1"})
-    assert not violations(canvas, {"action": "edit", "document_id": "d1", "old_text": "a"})
     notebook = EditNotebookTool()
     assert violations(notebook, {"path": "n.ipynb", "action": "insert"})
     assert not violations(notebook, {"path": "n.ipynb", "action": "read"})

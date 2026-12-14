@@ -14,6 +14,8 @@ Artifacts (docs/ARTIFACTS.md §2-3): the typed API of the gallery and the viewer
   POST   /api/artifacts/shared                   {link}: another account's shared artifact opened by its link,
                                                  recorded in the caller's "Shared with you" (signed in only)
   DELETE /api/artifacts/shared/{id}              out of the caller's "Shared with you" (the artifact is untouched)
+  GET    /api/artifacts/canvas/{document_id}     {artifact_id}: the document artifact an old canvas document (a
+                                                 tool result or a recording of before) was copied into, or null
   GET    /api/artifacts/{id}                     the record with its versions
   PUT    /api/artifacts/{id}                     a new version {files (null content removes), label, title?,
                                                  description?, base_version?, force?}; based on an older version it
@@ -57,12 +59,12 @@ from pydantic import BaseModel, Field
 from engine.api.contracts import typed
 from engine.api.contracts.artifacts import Artifact, ArtifactAsset, ArtifactDeleted, ArtifactDiff, \
     ArtifactExampleList, ArtifactExport, ArtifactFiles, ArtifactFix, ArtifactKinds, ArtifactList, ArtifactSource, \
-    SharedArtifact, SharedForgotten
+    CanvasCopy, SharedArtifact, SharedForgotten
 from engine.api.dependencies import get_access, get_services, read_upload
 from engine.api import artifacts_origin
 from engine.api.routes.files import artifact_run
 from engine.assistant.artifacts.export_mark import marked_export
-from engine.assistant.artifacts import examples, isolation, serving
+from engine.assistant.artifacts import canvas_migration, examples, isolation, serving
 from engine.assistant.artifacts.collab import frame_ancestors
 from engine.assistant.artifacts.seen import SharedWithMe
 from engine.assistant.artifacts.runtime import bridge, compat
@@ -210,6 +212,23 @@ async def forget_shared_artifact(artifact_id: str, access: Access = Depends(get_
     seen = await _run(SharedWithMe(service.store).forget, access.user["id"] if access.user else None, artifact_id)
     left = await _run(service.leave, artifact_id, _viewer(access)) if access.user else False
     return {"forgotten": bool(seen or left)}
+
+
+@router.get("/api/artifacts/canvas/{document_id}", **typed(CanvasCopy))
+async def canvas_copy(document_id: str, access: Access = Depends(get_access),
+                      services: ConversationStorage = Depends(get_services)):
+    """The artifact an old canvas document lives in now (the canvas editor was removed, docs/ARTIFACTS.md §9): its
+    id when the caller may open it, else null (never a hint that another account's document exists)."""
+    def copied() -> str | None:
+        artifact_id = canvas_migration.artifact_for(services.database, str(document_id)[:64])
+        if artifact_id is None:
+            return None
+        try:
+            _service(services).get_as(artifact_id, _viewer(access))
+        except ArtifactError:
+            return None
+        return artifact_id
+    return {"artifact_id": await asyncio.to_thread(copied)}
 
 
 @router.get("/api/artifacts/{artifact_id}", **typed(Artifact))

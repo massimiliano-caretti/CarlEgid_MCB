@@ -328,11 +328,6 @@ class InterfaceSettings:
     # answer (engine/assistant/artifacts/comment_answer.py). Runs only on that explicit mention, so on; false = only the
     # owner's notification, as before
     artifact_comment_answers: bool = True
-    # The old canvas documents of the chat (engine/storage/canvas_store.py, the canvas_document tool's own panel),
-    # unified into the document artifact: false = the tool writes document artifacts and every canvas document is
-    # copied into one (engine/assistant/artifacts/canvas_migration.py; the old rows are kept, never changed); true =
-    # the old canvas as before, while its code is still here
-    canvas_documents: bool = False
     # "Run" on a code artifact (docs/ARTIFACTS.md §7): Python (the local Pyodide, scripts/install/fetch_pyodide.py) or
     # JavaScript runs in the browser, in a sandboxed worker with no network, only after the user's click; stopped
     # after artifact_run_seconds (5-600) or, for Python, above artifact_run_memory_mb of memory (128-4000)

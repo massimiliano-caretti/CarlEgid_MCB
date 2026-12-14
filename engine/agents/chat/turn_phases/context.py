@@ -28,7 +28,7 @@ from engine.core import persons
 from engine.agents.prompts.instruction_packs import pack_section
 from engine.agents.modes.intent_enforcement import READ_ONLY_TURN_NOTE
 from engine.agents.tool_choice import toolbox as project_toolbox
-from engine.agents.prompts.prompts import PromptContext, PromptParts, build_orchestrator_prompt, canvas_section
+from engine.agents.prompts.prompts import PromptContext, PromptParts, build_orchestrator_prompt
 from engine.agents.prompts.prompt_snapshot import VOLATILE_FIELDS
 from engine.agents.tool_choice.few_shot import few_shot_section
 from engine.agents.prompts.prompt_fragments import coding_fragment_section
@@ -151,13 +151,6 @@ def _unanswered_note(turn: TurnState) -> str:
     from engine.memory.correction_learner import clean_user_text
 
     return unanswered.for_turn(turn.services.conversations, turn.conversation_id, clean_user_text(turn.user_text))
-
-
-def _canvas_documents(services: ConversationStorage, conversation_id: str | None) -> list[dict]:
-    """The chat's canvas documents for the prompt; none with the old canvas off (docs/ARTIFACTS.md §9: they are
-    document artifacts now)."""
-    from engine.assistant.artifacts.canvas_migration import canvas_on
-    return services.canvas.list_for_conversation(conversation_id) if canvas_on(services.settings) else []
 
 
 def _coding_switch(services: SettingsView, turn: TurnState, name: str) -> bool:
@@ -371,7 +364,6 @@ async def plan_prompt(runner: "ChatRunner", turn: TurnState) -> None:
             editor_context=turn.editor.describe() if turn.editor else "",
             reply_language=request.language or "en",
             instructions_index=turn.packs.index_text() if turn.packs else "",
-            canvas_section=canvas_section(_canvas_documents(services, conversation_id)),
             instructions_section=turn.instructions_section,
             plan_mode=turn.plan_turn,
             few_shot=turn.few_shot,

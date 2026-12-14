@@ -156,8 +156,8 @@ claim kind `started_action`, read by `engine/agents/loop/harness_search.py` (cue
 strict)` for a Tool) is the one argument check. The agent loop runs it for every call before permissions, hooks or
 the tool read the arguments (`engine/agents/loop/argument_check.py`); the MCP server's direct calls go through the
 same `prepare_arguments` (so also the tool's `expand_arguments`) and `_run_tool_safely` (the MCP server has no check
-of its own). Calls from outside a model's turn with no loop (the scheduler's goal checks, the API's image edit and
-canvas export, the arena's test runs) use `engine/agents/loop/invoke.invoke_tool(services, ctx, name, args, origin)`:
+of its own). Calls from outside a model's turn with no loop (the scheduler's goal checks, the API's image edit,
+the arena's test runs) use `engine/agents/loop/invoke.invoke_tool(services, ctx, name, args, origin)`:
 the same strict check, path rules and an audit row labelled with the origin (`agent.checked_outside_calls`); every
 direct `Tool.run(` left in the engine is listed with its reason in `tests/unit/agents/loop/test_tool_invocation_paths.py`.
 

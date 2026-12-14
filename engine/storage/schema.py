@@ -280,7 +280,9 @@ CREATE TABLE IF NOT EXISTS webhook_endpoints (
     created_at      TEXT NOT NULL
 );
 
--- Canvas documents (texts written together with the user) and their versions
+-- Canvas documents (texts written together with the user) and their versions: the editor was removed 2026-12-14,
+-- the tables stay (never changed nor deleted) for the documents of before, copied into document artifacts at
+-- start-up (engine/assistant/artifacts/canvas_migration.py)
 CREATE TABLE IF NOT EXISTS canvas_documents (
     id              TEXT PRIMARY KEY,
     conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,

@@ -8,7 +8,7 @@ Record mode for meetings and lectures: a long recording, a live transcript, note
   3. when the recording stops, the ACCURATE model re-reads the chunks only if it is already on this computer
      (SpeechToText.model_available: never downloaded) and speech.record_accurate_pass is on;
   4. the notes pass: the transcript is read block by block by the long-document reader (engine/agents/specialists/long_document.py)
-     and written as summary, decisions, action items and open questions into a canvas document of the chat. When a
+     and written as summary, decisions, action items and open questions into a document artifact of the chat. When a
      chat turn is running the pass waits ("queued") and then takes its place in the model queue
      (engine/llm/catalogue/model_queue.py), so it never swaps a model out from under a running answer;
   5. every action item is one click to a reminder or a calendar event (routes_record.py, confirmed in a dialog).
@@ -36,7 +36,6 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from engine.assistant.artifacts.canvas_migration import copy_notes as notes_into_artifact
 from engine.core.i18n import localization_fields, msg
 from engine.core.ids import is_valid_id, new_id, utc_now_iso
 from engine.assistant.speech.speech_to_text import ACCURATE, FAST
@@ -174,7 +173,7 @@ class RecordingStore:
     def create(self, conversation_id: str, user_id: str | None, chunk_s: float, language: str = "") -> dict[str, Any]:
         recording = {"id": new_id(), "conversation_id": conversation_id, "user_id": user_id, "created_at": utc_now_iso(),
                      "state": RECORDING, **localized("detail", ""), **localized("error", ""), "chunk_s": chunk_s, "language": language, "chunks": [],
-                     "quality": FAST, "document_id": None, "actions": []}
+                     "quality": FAST, "artifact_id": None, "actions": []}
         self._folder(conversation_id, recording["id"])     # both ids checked; his own audio: his account's media
         home = media_places.user_or_owner(user_id)
         folder = media_places.new(media_places.RECORDINGS, self.root, home=home) / conversation_id / recording["id"]
@@ -570,12 +569,20 @@ class RecordingService:
         recording = self.store.get(recording_id)
         if recording is None:
             return
-        title = msg("Notes of the recording of {date}", date=recording["created_at"][:16].replace("T", " "))
-        document = self._services.canvas.create(recording["conversation_id"], recording.get("user_id"), str(title), notes)
-        notes_into_artifact(self._services, document["id"])      # the old canvas off: copied into a document artifact
+        title = str(msg("Notes of the recording of {date}", date=recording["created_at"][:16].replace("T", " ")))
+        record = await asyncio.to_thread(self._notes_artifact, recording, title, notes)
         actions = [{"text": text, "done": None, "ref": None} for text in action_items(notes)]
-        self.store.update(recording_id, state=DONE, **localized("detail", ""), document_id=document["id"], actions=actions,
-                          document_title=document["title"])
+        self.store.update(recording_id, state=DONE, **localized("detail", ""), artifact_id=record["id"], actions=actions,
+                          document_title=record["title"])
+
+    def _notes_artifact(self, recording: dict, title: str, notes: str) -> dict:
+        """The notes as a document artifact of the recording's chat and account (the artifact store's own checks)."""
+        from engine.assistant.artifacts.service import Viewer, artifact_service
+
+        owner = Viewer(user_id=recording.get("user_id"), local=True)
+        return artifact_service(self._services).create(owner, title, [{"path": "index.md", "content": notes}],
+                                                       "document", conversation_id=recording["conversation_id"],
+                                                       author="assistant")
 
 
 def recording_service(services: Recordings) -> RecordingService:

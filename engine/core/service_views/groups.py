@@ -99,7 +99,6 @@ if TYPE_CHECKING:
     from engine.security.guards.injection_guard import InjectionGuardStore
     from engine.security.permissions.path_rules import PathRuleStore
     from engine.security.permissions.permission_manager import PermissionManager
-    from engine.storage.canvas_store import CanvasStore
     from engine.storage.conversation_store import ConversationStore
     from engine.storage.database import Database
     from engine.storage.file_store import FileStore
@@ -143,7 +142,6 @@ class ConversationStorage(SettingsView, Protocol):
     api_keys: ApiKeyStore | None
     projects: ProjectStore | None
     shares: ShareStore | None
-    canvas: CanvasStore | None
     project_memory: ProjectMemoryStore | None
     artifacts: ArtifactStore | None
     sources: SourceRegistry

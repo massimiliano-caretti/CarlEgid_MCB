@@ -23,7 +23,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from engine.agents.modes.plan_mode import PLAN_MODE_PROMPT
-from engine.agents.prompts.prompt_fragments import canvas_section  # noqa: F401 (still exported here)
 from engine.core.awareness.time_awareness import local_now, temporal_context
 from engine.core.i18n import LANGUAGE_NAMES
 from engine.memory import state_memories
@@ -171,7 +170,6 @@ class PromptContext:
     reply_language: str = "en"            # interface language: default language of the answers
     instructions_index: str = ""          # list of the specialised instruction packs
     instructions_section: str = ""        # pack relevant to this request (loaded automatically)
-    canvas_section: str = ""              # canvas documents open in this chat
     plan_mode: bool = False               # "Plan first": explore with read-only tools and answer with a plan
     few_shot: str = ""                    # coding with a small model: examples of tool use (stable part, few_shot.py)
     lean: bool = False                    # coding with the lean harness profile (engine/agents/strategy/harness_profile.py)
@@ -500,8 +498,6 @@ def build_orchestrator_prompt(ctx: PromptContext) -> PromptParts:
         dynamic.append(PRECEDENCE_LINE)                # sources that may disagree: which one wins
     if ctx.instructions_section:
         dynamic.append(ctx.instructions_section)
-    if ctx.canvas_section:
-        dynamic.append(ctx.canvas_section)
     if ctx.editor_context:
         dynamic.append(ctx.editor_context)
     if ctx.repo_map:

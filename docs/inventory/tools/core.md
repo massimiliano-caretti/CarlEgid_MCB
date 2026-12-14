@@ -22,7 +22,7 @@ Every tool got verified annotations; no tool got an output schema: none fills `T
 - Size (AR-23, `tests/unit/tools/framework/test_schema_tokens.py`): the reviewed schemas were trimmed back under the
   main-branch sizes. Descriptions keep what the model needs to choose and call the tool (and the corrections of false
   claims); how-to detail moved to the operation catalogues, which find_tools shows on demand ("<tool> <operation>")
-  and which a refused call carries. Flat operation tools (arena, browser, canvas_document, python_dev, refactor,
+  and which a refused call carries. Flat operation tools (arena, browser, python_dev, refactor,
   shell_session, math) send short property descriptions built by `operations.brief_properties`; the catalogue keeps
   the detailed ones and validation merges them back (`test_brief_schemas_keep_the_catalogue_detail`). Facts the code
   enforces anyway (secrets refused, hooks not run, size limits, sandbox details) live in its refusals and results,
@@ -36,7 +36,6 @@ Every tool got verified annotations; no tool got an output schema: none fills `T
 | arena | D S A C | catalogue on `action` (run: task; apply: arena_id + attempt; discard/status: arena_id); `action` default run; `attempts` clamped 2-4 (no bound); coder agents may use the network; an unknown action is refused by run() too (it showed the status before) |
 | ask_user | S A | `options`: only the first 5 used, each cut to 120 characters (no maxItems: real calls send 6) |
 | browser | D A C | "always" claim removed; catalogue on `action` (open: url; click/type/select: ref; press: text); Playwright optional |
-| canvas_document | D A C | "Always" claim removed; catalogue (create: content; read: document_id; edit: + old_text; rewrite: + content) |
 | changelog_entry | D S A | `section` optional (default Changed; unknown names fall back to Changed, so no enum) |
 | check_app | D S A | needs a Chromium-based browser (see doctor); 120 s budget; screenshot location |
 | check_links | D A | - |

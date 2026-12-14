@@ -13,8 +13,7 @@ import { highlightCode } from "../utils/vendor_loader.js";
 import { previewDocument } from "../utils/preview_csp.js";
 import { appState } from "../state/app_state.js";
 import { codeRefOpener, setCodeRefHandler } from "../utils/code_refs.js";
-import { CanvasDocumentView } from "./canvas_document.js";
-import { canvasRetired, openRetiredDocument } from "./canvas_retired.js";
+import { isCanvasDocument, openRetiredDocument } from "./canvas_retired.js";
 import { DIAGRAM_LANGUAGES, DiagramView, renderDiagramText } from "./diagram_view.js";
 import { MedImageView } from "./medimage_view.js";
 import { Model3DViewer } from "./model3d_viewer.js";
@@ -99,16 +98,12 @@ export class CodeCanvas {
   openPreview(preview) {
     // Videos, music, podcasts: the media player next to the chat plays them (components/media_player.js)
     if (this.mediaPlayer && this.mediaPlayer.playPreview(preview)) return;
-    // The old canvas off: a canvas document opens as the document artifact it was copied into (canvas_retired.js)
-    if (canvasRetired(preview)) { openRetiredDocument(this.client, preview, () => this.openPreview({ ...preview, legacy: true })); return; }
-    // A canvas document keeps a single tab: when CarlEgid edits it again the open editor is refreshed
-    const sameDocument = (tab) => preview.preview_kind === "document" && tab.preview.document_id === preview.document_id;
-    let index = this.tabs.findIndex((tab) => tab.type === "preview" && (tab.preview.id === preview.id || sameDocument(tab)));
+    // An old canvas document opens as the document artifact it was copied into (canvas_retired.js)
+    if (isCanvasDocument(preview)) { openRetiredDocument(this.client, preview); return; }
+    let index = this.tabs.findIndex((tab) => tab.type === "preview" && tab.preview.id === preview.id);
     if (index < 0) {
       this.tabs.push({ type: "preview", preview, title: preview.title || t("Preview") });
       index = this.tabs.length - 1;
-    } else if (this.tabs[index].documentView) {
-      this.tabs[index].documentView.refresh();
     }
     this.activeIndex = index;
     this.root.hidden = false;
@@ -172,11 +167,7 @@ export class CodeCanvas {
       el("button.icon-button", { onclick: () => this.close(), title: t("Close the panel") }, [icon(ICONS.close)]),
     ]);
     let content;
-    if (tab.preview.preview_kind === "document") {
-      // The editor object lives with the tab: switching tabs must not lose unsaved text
-      tab.documentView = tab.documentView || new CanvasDocumentView(tab.preview, this.client);
-      content = tab.documentView.root;
-    } else if (tab.preview.preview_kind === "model3d") {
+    if (tab.preview.preview_kind === "model3d") {
       // The 3D viewer lives with the tab too: its WebGL context and camera survive a switch of tab
       tab.modelView = tab.modelView || new Model3DViewer(tab.preview, this.client);
       content = tab.modelView.root;

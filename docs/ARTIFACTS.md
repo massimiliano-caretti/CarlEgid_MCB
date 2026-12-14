@@ -895,29 +895,31 @@ while the page, held by the "New version 4" chip, still showed v3; the frame fol
 CarlEgid's; Delete sat in the middle of the "…" menu; a reload of the page closed the open artifact (§7 "Live
 versions", "Theme", "Reload").
 
-## 9. One document editor: the canvas documents (2026-12-13)
+## 9. One document editor: the canvas documents (2026-12-13, removed 2026-12-14)
 
 The chat had two editors for a text written together with CarlEgid: the old canvas document (the canvas_document
-tool, engine/storage/canvas_store.py, its own panel) and the document artifact. The owner approved unifying them in
-this order: switch the canvas off, copy every canvas document into a document artifact, remove the old code only after
-he has checked.
-  - `interface.canvas_documents` (false by default) turns the old canvas off: the canvas_document tool's create /
-    read / edit / rewrite now write a document artifact of the chat (engine/tools/files/canvas_artifact.py; its card in
-    the chat, the same tolerant edit), the canvas documents leave the turn's prompt, a recording's notes are copied
-    into an artifact as soon as they are written, and the interface opens a canvas document of an older chat as the
-    artifact it was copied into (GET /api/canvas/{id} answers `artifact_id`; interface/js/components/canvas_retired.js).
-    true brings the old canvas back while its code is still here.
-  - The copy (engine/assistant/artifacts/canvas_migration.py) runs at every start-up (a background step) and at the
-    first access of a canvas document. Each canvas document becomes ONE document artifact of the same account and the
-    same conversation, every kept version in order as an artifact version (author kept, label "Canvas version N ·
-    date"). A text that is one whole code fence keeps its fence. The canvas tables are only read: nothing there is
-    changed or deleted, so the previous version of CarlEgid still opens them.
-  - Idempotent: the table canvas_artifacts (main migration step 38) records each document's artifact and the last
-    canvas version copied, written after every version. A second run copies nothing; a canvas version written later
-    (by the previous version after a downgrade) arrives as a new artifact version; a copy the user deleted is not made
-    again; a run cut in the middle resumes where it stopped. Tested on a fake database with several documents, a second
-    run, a later version, a deleted copy, a failure halfway and odd content (a fenced text, an empty one, markup,
-    control characters, a 300-character title): tests/unit/assistant/artifacts/test_canvas_migration.py.
+tool, its own store and panel) and the document artifact. The owner approved unifying them in this order: switch the
+canvas off (2026-12-13, `interface.canvas_documents` false), copy every canvas document into a document artifact,
+remove the old code after he checked (2026-12-14: his data held no canvas document).
+  - Removed: the canvas_document tool, the canvas store, the /api/canvas routes, the editor in the side panel, the
+    canvas section of the turn's prompt and the setting `interface.canvas_documents` (an overlay that still sets it is
+    read without it: engine/core/settings/retired.py RETIRED_KEYS). A recording's notes are written straight into a
+    document artifact of the chat (the recording keeps its `artifact_id`).
+  - Kept, so an installation that updates from a version before the copy loses nothing: the canvas tables (never
+    changed nor deleted, so a previous version of CarlEgid still opens them), main migration step 38 (canvas_artifacts)
+    and the copy itself (engine/assistant/artifacts/canvas_migration.py), a background step of every start-up that
+    costs two small queries when there is no canvas document. Each canvas document becomes ONE document artifact of
+    the same account and the same conversation, every kept version in order as an artifact version (author kept, label
+    "Canvas version N · date"). A text that is one whole code fence keeps its fence.
+  - A canvas document's preview in a chat of before (a tool result, a recording's notes) opens the artifact it was
+    copied into: GET /api/artifacts/canvas/{id} answers its `artifact_id` (null when there is none the caller may
+    open; interface/js/components/canvas_retired.js says "Document not found").
+  - Idempotent: the table canvas_artifacts records each document's artifact and the last canvas version copied,
+    written after every version. A second run copies nothing; a canvas version written later (by the previous version
+    after a downgrade) arrives as a new artifact version; a copy the user deleted is not made again; a run cut in the
+    middle resumes where it stopped. Tested on a fake database with several documents, a second run, a later version,
+    a deleted copy, a failure halfway and odd content (a fenced text, an empty one, markup, control characters, a
+    300-character title): tests/unit/assistant/artifacts/test_canvas_migration.py.
 
 ## 10. Phones, keyboard and screen readers (audit of 2026-12-13)
 

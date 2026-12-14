@@ -55,3 +55,16 @@ def test_with_the_switch_on_the_files_are_read_as_before(tmp_path, monkeypatch):
     raw = settings_module.load_raw_config(_files(tmp_path, monkeypatch, overlay))
     assert raw["friend"] == {"enabled": True} and raw["personality"] == {"dreams": True}
     assert "legacy_persons" not in raw and raw["storage"] == {"legacy_persons": True}
+
+
+def test_a_retired_key_of_a_section_that_stays_is_dropped_silently(tmp_path, monkeypatch, caplog):
+    """interface.canvas_documents (the old canvas document editor, removed 2026-12-14) in an overlay of before: the
+    engine starts, the rest of the section is read; a permission of the removed canvas_document tool is a free key."""
+    overlay = {"interface": {"canvas_documents": True, "memory_clock": False},
+               "agent": {"permissions": {"canvas_document": "ask"}}}
+    raw = settings_module.load_raw_config(_files(tmp_path, monkeypatch, overlay, {"interface": {"memory_clock": True}}))
+    assert raw["interface"] == {"memory_clock": False}
+    with caplog.at_level(logging.WARNING, logger="engine.core.settings"):
+        settings = settings_module._build_settings(raw)
+    assert settings.interface.memory_clock is False and not hasattr(settings.interface, "canvas_documents")
+    assert "Unknown settings" not in caplog.text

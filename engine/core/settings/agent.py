@@ -420,7 +420,7 @@ class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, Permis
     tool_argument_validation: str = "strict"
     tool_output_validation: str = "warn"
     tool_call_ceiling_s: float = 600              # one tool call at most this long (agents/loop/call_ceiling.py; 0 = off)
-    # Tool calls from outside a model's turn (the scheduler's goal checks, the API's image edit / canvas export, the
+    # Tool calls from outside a model's turn (the scheduler's goal checks, the API's image edit, the
     # arena's test runs: engine/agents/loop/invoke.py): the same strict argument check, network-user restrictions,
     # path rules (deny; ask refuses an unattended run) and an audit row labelled with the origin; off = they run
     # directly, as before (no checks, no audit row)

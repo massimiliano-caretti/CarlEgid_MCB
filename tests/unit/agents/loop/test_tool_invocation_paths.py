@@ -98,7 +98,7 @@ def test_every_direct_tool_run_is_classified():
     stale = sorted(set(DIRECT_CALLS) - set(found))
     assert not stale, f"listed direct call sites that no longer exist (remove them): {stale}"
     for routed in ("engine/assistant/scheduler/goals.py", "engine/api/routes/files/images.py",
-                   "engine/assistant/canvas_editor.py", "engine/agents/specialists/arena_runner.py"):
+                   "engine/agents/specialists/arena_runner.py"):
         assert not any(key.startswith(routed) for key in found), routed
 
 

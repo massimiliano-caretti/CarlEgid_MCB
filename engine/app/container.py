@@ -61,7 +61,6 @@ from engine.assistant.style.behavior_profiles import BehaviorProfileStore
 from engine.assistant.style.output_styles import OutputStyleStore
 from engine.assistant.style.personas import PersonaStore
 from engine.maintenance.usage_stats import UsageStats
-from engine.storage.canvas_store import CanvasStore
 from engine.assistant.artifacts.store import ArtifactStore
 from engine.storage.share_store import ShareStore
 from engine.storage.conversation_store import ConversationStore
@@ -246,7 +245,6 @@ class EngineServices:
     sources: SourceRegistry = field(default_factory=SourceRegistry)          # web sources of the turn ([n] citations)
     readiness: Readiness = field(default_factory=Readiness)                # start-up steps + cached probes (/api/ready)
     instruction_packs: InstructionPackLibrary | None = None                # specialised instructions by kind of task
-    canvas: CanvasStore | None = None                                      # canvas documents and their versions
     artifacts: ArtifactStore | None = None                                 # the accounts' artifacts (docs/ARTIFACTS.md)
     push: PushService | None = None                                        # Web Push notifications
     shares: ShareStore | None = None                                       # read-only links to conversations
@@ -575,7 +573,6 @@ def _build_core_services(settings: Settings) -> EngineServices:
         checkpoints=CheckpointStore(paths.data_dir / "checkpoints"),
         lessons=LessonStore(database),
         recall=ConversationRecall(database, ollama, settings.memory.embedding_model),
-        canvas=CanvasStore(database),
         artifacts=ArtifactStore(database, paths.data_dir / "artifacts"),
         push=PushService(database, paths.data_dir / "push", settings=settings),
         shares=ShareStore(database),

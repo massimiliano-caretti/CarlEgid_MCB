@@ -9,7 +9,7 @@ splits it afterwards, only when the user asks:
   system prompt   the system message (stable prompt), minus the sections below that live in it
   tools           the tool definitions sent with the request (the agent loop's own estimate)
   memories        long-term memory index, memories recalled for the request, working memory, project memory
-  documents       excerpts of the user's documents, the collection instructions, canvas documents
+  documents       excerpts of the user's documents, the collection instructions
   turn context    the rest of the note of the turn (time, place, project map, environment, instruction packs...)
   conversation    every other message of the window (user, assistant, tool results, step notes), plus the summary
                   of the earlier part of the chat
@@ -45,7 +45,6 @@ SECTION_PARTS: tuple[tuple[str, str], ...] = (
     ("## Shared project memory", "memories"),
     ("## From the user's documents", "documents"),
     ("## Documents collection", "documents"),
-    ("## Canvas documents", "documents"),
     ("## Summary of the earlier part of the conversation", "conversation"),
 )
 

@@ -82,7 +82,7 @@ forgotten through the API and its copies stay there.
 | caches the routes fill for its files (a 3D home's GLB, a MIDI rendering, a photo preview) and the long-document notes | inside the chat's `tmp/` instead of `data/cache/` |
 | the medical image viewer | not opened (its voxel cache is in `data/cache`); the tool's own result is unchanged |
 | record mode | refused (409): a recording is kept beyond the chat |
-| a tool called from outside a turn (the painted edit, a canvas export, the Media studio) | runs in the chat's scope like its turns (`invoke_tool`) |
+| a tool called from outside a turn (the painted edit, the Media studio) | runs in the chat's scope like its turns (`invoke_tool`) |
 | AppliCE (the Showcase) | the fallbacks after the turn (an AppliCE made from the answer, a change of the open one) do not run |
 | the prompt dump (`CARLEGID_DUMP_PROMPTS`) | skipped |
 | the open project (and its `/add-dir` folders) | changed as in any chat, even inside the system temp folder (a project there is allowed; a file the turn creates there is in the manifest); a project inside the data folder stays refused |

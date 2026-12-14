@@ -76,7 +76,7 @@ def test_brief_schemas_keep_the_catalogue_detail():
     from engine.tools.framework.operations import operation_schema, operation_specs
 
     for name, operation, field in (("refactor", "change_signature", "default"), ("browser", "press", "text"),
-                                   ("canvas_document", "edit", "old_text"), ("arena", "run", "attempts"),
+                                   ("arena", "run", "attempts"),
                                    ("python_dev", "debug", "commands"), ("shell_session", "logs", "lines"),
                                    ("math", "differentiate", "order")):
         tool = unique_tools()[name]

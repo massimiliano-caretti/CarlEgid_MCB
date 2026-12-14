@@ -1642,43 +1642,9 @@ export type Cancelled = {
   [key: string]: any;
 };
 
-/** A document with its current content and its versions, newest first (canvas_store.get). */
-export type CanvasDocument = {
-  artifact_id?: string | null;
-  content: string;
-  conversation_id: string;
-  created_at: string;
-  id: string;
-  title: string;
-  updated_at: string;
-  user_id: string | null;
-  version: number;
-  versions: Array<CanvasVersionInfo>;
-  [key: string]: any;
-};
-
-/** A document of a chat (engine/storage/canvas_store.py list_for_conversation), most recently changed first. */
-export type CanvasListItem = {
-  id: string;
-  size: number | null;
-  title: string;
-  updated_at: string;
-  version: number | null;
-  [key: string]: any;
-};
-
-export type CanvasVersion = {
-  content: string;
-  number: number;
-  [key: string]: any;
-};
-
-export type CanvasVersionInfo = {
-  author: string;
-  created_at: string;
-  note: string;
-  number: number;
-  size: number;
+/** The document artifact an old canvas document was copied into (engine/assistant/artifacts/canvas_migration.py), None when it was not, or when the caller may not open it. */
+export type CanvasCopy = {
+  artifact_id: string | null;
   [key: string]: any;
 };
 
@@ -3387,7 +3353,6 @@ export type InterfaceConfig = {
   assistant_name: string;
   auto_mode?: boolean;
   auto_open_canvas_min_lines: number;
-  canvas_documents?: boolean;
   default_model: string;
   default_voice: string;
   engine_selector?: boolean;
@@ -5766,12 +5731,6 @@ export type SandboxNetwork = {
   [key: string]: any;
 };
 
-export type SaveBody = {
-  content: string;
-  title?: string | null;
-  [key: string]: any;
-};
-
 /** A saved prompt (engine/agents/custom/saved_prompts.py _public): its newest version and its {{variables}}. */
 export type SavedPrompt = {
   created_at: string | null;
@@ -7055,14 +7014,6 @@ export type TrainingTextBody = {
 
 export type Transcript = {
   text: string;
-  [key: string]: any;
-};
-
-export type TransformBody = {
-  content?: string | null;
-  end?: number;
-  instruction: string;
-  start?: number;
   [key: string]: any;
 };
 

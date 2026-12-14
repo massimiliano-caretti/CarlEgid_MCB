@@ -3,7 +3,7 @@ Wave 2 (F-D): web interface.
 
   - actions that call the engine without error handling: a failure became an unhandled rejection and no message
     (share link revoke, project leave / delete / remove member, documents sync / interval / update / remove,
-    canvas version restore, code project close, account sign-out of devices, skill delete, scheduled task
+    code project close, account sign-out of devices, skill delete, scheduled task
     pause / delete, calendar / contact delete): now a toast, and the dialog is not closed as if it worked;
   - previews: javascript: / data: addresses never become an iframe or a link;
   - automation editor: a "new feed item" automation is edited as such (it was saved with schedule_type "");
@@ -25,7 +25,7 @@ from tests.interface.test_review_interface import JS, needs_node, run_node  # no
 
 INTERFACE = Path(__file__).resolve().parents[2] / "interface"
 CHANGED_JS = ["components/share_dialog.js", "components/projects_bar.js", "components/documents_panel.js",
-              "components/canvas_document.js", "components/code_project.js", "components/account_panel.js",
+              "components/code_project.js", "components/account_panel.js",
               "components/memory_panel.js", "components/activity_panel.js", "components/preview_renderer.js",
               "components/automation_dialog.js", "components/camera_mode.js", "components/wake_word.js",
               "components/voice_input.js", "components/code_canvas.js", "components/sidebar.js", "main.js"]
@@ -127,23 +127,6 @@ for (let i = 0; i < 4; i += 1) await tick();
 console.log(JSON.stringify({ unhandled, toasts: toasts() }));
 """)
     assert out == {"unhandled": [], "toasts": ["engine down"] * 4}
-
-
-@needs_node
-def test_canvas_version_restore_failure_is_shown():
-    out = node("""
-const { CanvasDocumentView } = await import("__JS__/components/canvas_document.js");
-const client = { canvasDocument: async () => ({ id: "d", title: "T", content: "new\\n", version: 2, versions: [] }),
-  canvasVersion: async () => ({ content: "old\\n" }), restoreCanvasVersion: fail, saveCanvasDocument: async () => ({}) };
-const view = new CanvasDocumentView({ document_id: "d" }, client);
-await tick(); await tick();
-view.saveNow = async () => {};
-await view.showVersion(1);
-buttonWithText(view.root, "Restore this version").click();
-await tick(); await tick();
-console.log(JSON.stringify({ unhandled, toasts: toasts(), mode: view.mode }));
-""")
-    assert out == {"unhandled": [], "toasts": ["engine down"], "mode": "version"}
 
 
 @needs_node

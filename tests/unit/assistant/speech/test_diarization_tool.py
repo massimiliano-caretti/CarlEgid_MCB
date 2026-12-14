@@ -311,14 +311,14 @@ class RecordStt:
 
 def record_services(tmp_path, record_speakers):
     from engine.llm.catalogue.model_queue import ModelQueue
-    from tests.unit.assistant.speech.test_record_record_mode import FakeCanvas, FakeOllama
+    from tests.unit.assistant.speech.test_record_record_mode import FakeOllama, notes_stores
 
     settings = SimpleNamespace(
         speech=SimpleNamespace(record_chunk_s=30, record_max_minutes=10, record_accurate_pass=True,
                                record_speakers=record_speakers),
         memory=SimpleNamespace(summary_model="summary-model"), server=SimpleNamespace(model_queue_max_wait_s=900),
         paths=SimpleNamespace(data_dir=tmp_path, workspace_dir=tmp_path / "workspace"))
-    return SimpleNamespace(settings=settings, stt=RecordStt(), ollama=FakeOllama(), canvas=FakeCanvas(),
+    return SimpleNamespace(settings=settings, stt=RecordStt(), ollama=FakeOllama(), **notes_stores(tmp_path),
                            residency=SimpleNamespace(turn_active=False), scheduler=None,
                            model_queue=ModelQueue(enabled=lambda: False))
 
@@ -395,7 +395,7 @@ async def test_record_mode_speakers_not_installed_still_writes_the_notes(tmp_pat
     monkeypatch.setattr(backends, "choose", unavailable)
     services = record_services(tmp_path, record_speakers=True)
     service, done = await record_two_chunks(services)
-    assert done["state"] == "done" and done["document_id"]
+    assert done["state"] == "done" and done["artifact_id"]
     assert "sherpa-onnx is not installed" in done["speakers_error"]
     assert service.store.transcript_path(done).read_text().startswith("## 00:00:00\n\nhello there")
     assert any(NOTES_QUESTION.splitlines()[0] in prompt for prompt in services.ollama.prompts)

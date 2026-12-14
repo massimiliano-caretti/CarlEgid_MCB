@@ -230,10 +230,6 @@ KEYWORD_TOOLS: list[tuple[str, tuple[str, ...]]] = [
      ("play_media", "media_control")),
     (r"\.csv|\.xlsx|\.tsv|dataset|tabella|grafic|\bchart|\bplot|istogramma|esplora\w* i dati|\bdati\b|"
      r"\btable|\bgraph|histogram|explor\w* the data|\bdata\b", ("show_data",)),
-    (r"scriv\w* (una?|il|la|lo|un')? ?(lettera|articolo|post|saggio|discorso|testo|bozza|racconto|email|comunicato|piano)|"
-     r"\bbozza\b|canvas|riscriv|\bdraft\b|rewrit|"
-     r"write (a|an|the) (letter|article|post|essay|speech|draft|story|text|email|press release|plan)",
-     ("canvas_document",)),
     # An artifact's runtime (engine/tools/artifacts): its shared database, its comments
     (r"(?:artefatt|\bapplic[ei]s?\b)\w*.{0,40}\b(dati|database|db|voti|righe|tabell\w*)\b|\b(dati|database|db)\b.{0,40}(?:artefatt|\bapplic[ei]s?\b)|"
      r"artifact\w*.{0,40}\b(data|database|db|votes|rows|records)\b|\b(data|database|db)\b.{0,40}artifact",
@@ -523,7 +519,7 @@ KEYWORD_TOOLS: list[tuple[str, tuple[str, ...]]] = [
 # An artifact asked for by name (the owner, 2026-11-15: work in artifacts as in the big chat assistants): the tools
 # that would make a FILE instead step aside for that turn, so a small local model publishes the artifact
 ARTIFACT_INTENT = re.compile(ARTIFACT_WORDS)
-ARTIFACT_RIVALS = frozenset({"create_spreadsheet", "create_document", "canvas_document", "create_svg", "create_diagram",
+ARTIFACT_RIVALS = frozenset({"create_spreadsheet", "create_document", "create_svg", "create_diagram",
                              "compile_latex", "write_file", "text_to_audio", "speak_with_voice"})   # voice: the studio
 # Tools offered ONLY through a keyword match (never as a semantic extra): an unrelated request never sees them, so
 # its prompt stays byte-identical to the one sent before they existed

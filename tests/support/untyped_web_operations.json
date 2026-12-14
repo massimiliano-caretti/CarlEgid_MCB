@@ -6,7 +6,6 @@
   "GET /api/artifacts/{artifact_id}/live": "Server-Sent Events (the new versions of an open artifact)",
   "GET /api/cache-cleanup/sizes": "Server-Sent Events (one size per item as it is measured)",
   "GET /api/cameras/{camera_id}/live": "a stream (MJPEG of a camera)",
-  "GET /api/canvas/{document_id}/export": "a file (the canvas document as Markdown, DOCX, PDF, ODT or HTML)",
   "GET /api/chat/{conversation_id}/stream": "Server-Sent Events (the chat turn's events)",
   "GET /api/chat/{conversation_id}/terminal/stream": "Server-Sent Events (the terminal panel's state and output)",
   "GET /api/companion-feed/stream": "Server-Sent Events (the companion window's feed)",

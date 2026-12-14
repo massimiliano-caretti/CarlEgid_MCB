@@ -152,47 +152,6 @@ def test_turn_sources_numbering_and_selection():
     assert [s["n"] for s in sources.for_answer("Nessuna citazione.")] == [1]      # no citations: the pages that were read
 
 
-def test_canvas_documents_keep_versions(services):
-    chat = services.conversations.create_conversation()
-    store = services.canvas
-    document = store.create(chat["id"], None, "Letter", "Dear Anna,\nfirst draft.")
-    assert document["version"] == 1 and document["content"].startswith("Dear Anna")
-    assert store.save(document["id"], document["content"], "user")["version"] == 1          # unchanged: no new version
-    second = store.save(document["id"], "Dear Anna,\nsecond draft.", "user")
-    third = store.save(document["id"], "Dear Anna,\nthird draft.", "assistant", "shorter")
-    assert (second["version"], third["version"]) == (2, 3)
-    assert [v["author"] for v in third["versions"]] == ["assistant", "user", "assistant"]
-    assert store.version_content(document["id"], 1) == "Dear Anna,\nfirst draft."
-    restored = store.restore(document["id"], 1)
-    assert restored["version"] == 4 and restored["content"].endswith("first draft.")
-    assert [d["id"] for d in store.list_for_conversation(chat["id"])] == [document["id"]]
-    services.conversations.delete_conversation(chat["id"])
-    assert store.get(document["id"]) is None                                               # removed with its chat
-
-
-def test_canvas_tool_create_edit_read(services):
-    import asyncio
-
-    from engine.tools.framework.base import ToolContext
-    from engine.tools.files.canvas import CanvasDocumentTool
-
-    async def emit(event):
-        pass
-
-    services.settings.interface.canvas_documents = True       # the old canvas (off by default: document artifacts)
-    chat = services.conversations.create_conversation()
-    context = ToolContext(conversation_id=chat["id"], model_name="m", services=services, emit=emit)
-    tool = CanvasDocumentTool()
-    created = asyncio.run(tool.run({"action": "create", "title": "Post", "content": "Hello wrold."}, context))
-    document_id = created.preview["document_id"]
-    assert created.ok and created.preview["preview_kind"] == "document"
-    edited = asyncio.run(tool.run({"action": "edit", "document_id": document_id, "old_text": "wrold", "new_text": "world"}, context))
-    assert edited.ok and "+Hello world." in edited.output
-    read = asyncio.run(tool.run({"action": "read", "document_id": document_id}, context))
-    assert "Hello world." in read.output and "version 2" in read.output
-    assert not asyncio.run(tool.run({"action": "read", "document_id": "missing"}, context)).ok
-
-
 def test_event_triggers_fire_only_on_change(services, tmp_path):
     import asyncio
 

@@ -6815,9 +6815,9 @@
     "title": "Cancelled",
     "type": "object"
    },
-   "CanvasDocument": {
+   "CanvasCopy": {
     "additionalProperties": true,
-    "description": "A document with its current content and its versions, newest first (canvas_store.get).",
+    "description": "The document artifact an old canvas document was copied into (engine/assistant/artifacts/canvas_migration.py),\nNone when it was not, or when the caller may not open it.",
     "properties": {
      "artifact_id": {
       "anyOf": [
@@ -6829,168 +6829,12 @@
        }
       ],
       "title": "Artifact Id"
-     },
-     "content": {
-      "title": "Content",
-      "type": "string"
-     },
-     "conversation_id": {
-      "title": "Conversation Id",
-      "type": "string"
-     },
-     "created_at": {
-      "title": "Created At",
-      "type": "string"
-     },
-     "id": {
-      "title": "Id",
-      "type": "string"
-     },
-     "title": {
-      "title": "Title",
-      "type": "string"
-     },
-     "updated_at": {
-      "title": "Updated At",
-      "type": "string"
-     },
-     "user_id": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "User Id"
-     },
-     "version": {
-      "title": "Version",
-      "type": "integer"
-     },
-     "versions": {
-      "items": {
-       "$ref": "#/components/schemas/CanvasVersionInfo"
-      },
-      "title": "Versions",
-      "type": "array"
      }
     },
     "required": [
-     "id",
-     "conversation_id",
-     "user_id",
-     "title",
-     "created_at",
-     "updated_at",
-     "content",
-     "version",
-     "versions"
+     "artifact_id"
     ],
-    "title": "CanvasDocument",
-    "type": "object"
-   },
-   "CanvasListItem": {
-    "additionalProperties": true,
-    "description": "A document of a chat (engine/storage/canvas_store.py list_for_conversation), most recently changed first.",
-    "properties": {
-     "id": {
-      "title": "Id",
-      "type": "string"
-     },
-     "size": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Size"
-     },
-     "title": {
-      "title": "Title",
-      "type": "string"
-     },
-     "updated_at": {
-      "title": "Updated At",
-      "type": "string"
-     },
-     "version": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Version"
-     }
-    },
-    "required": [
-     "id",
-     "title",
-     "updated_at",
-     "version",
-     "size"
-    ],
-    "title": "CanvasListItem",
-    "type": "object"
-   },
-   "CanvasVersion": {
-    "additionalProperties": true,
-    "properties": {
-     "content": {
-      "title": "Content",
-      "type": "string"
-     },
-     "number": {
-      "title": "Number",
-      "type": "integer"
-     }
-    },
-    "required": [
-     "number",
-     "content"
-    ],
-    "title": "CanvasVersion",
-    "type": "object"
-   },
-   "CanvasVersionInfo": {
-    "additionalProperties": true,
-    "properties": {
-     "author": {
-      "title": "Author",
-      "type": "string"
-     },
-     "created_at": {
-      "title": "Created At",
-      "type": "string"
-     },
-     "note": {
-      "title": "Note",
-      "type": "string"
-     },
-     "number": {
-      "title": "Number",
-      "type": "integer"
-     },
-     "size": {
-      "title": "Size",
-      "type": "integer"
-     }
-    },
-    "required": [
-     "number",
-     "author",
-     "note",
-     "created_at",
-     "size"
-    ],
-    "title": "CanvasVersionInfo",
+    "title": "CanvasCopy",
     "type": "object"
    },
    "CatalogListing": {
@@ -14593,11 +14437,6 @@
      "auto_open_canvas_min_lines": {
       "title": "Auto Open Canvas Min Lines",
       "type": "integer"
-     },
-     "canvas_documents": {
-      "default": false,
-      "title": "Canvas Documents",
-      "type": "boolean"
      },
      "default_model": {
       "title": "Default Model",
@@ -24841,30 +24680,6 @@
     "title": "SandboxNetwork",
     "type": "object"
    },
-   "SaveBody": {
-    "properties": {
-     "content": {
-      "title": "Content",
-      "type": "string"
-     },
-     "title": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Title"
-     }
-    },
-    "required": [
-     "content"
-    ],
-    "title": "SaveBody",
-    "type": "object"
-   },
    "SavedPrompt": {
     "additionalProperties": true,
     "description": "A saved prompt (engine/agents/custom/saved_prompts.py _public): its newest version and its {{variables}}.",
@@ -30466,40 +30281,6 @@
     "title": "Transcript",
     "type": "object"
    },
-   "TransformBody": {
-    "properties": {
-     "content": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Content"
-     },
-     "end": {
-      "default": 0,
-      "title": "End",
-      "type": "integer"
-     },
-     "instruction": {
-      "title": "Instruction",
-      "type": "string"
-     },
-     "start": {
-      "default": 0,
-      "title": "Start",
-      "type": "integer"
-     }
-    },
-    "required": [
-     "instruction"
-    ],
-    "title": "TransformBody",
-    "type": "object"
-   },
    "TrashBody": {
     "properties": {
      "bytes": {
@@ -35383,6 +35164,52 @@
      }
     },
     "summary": "Create Artifact",
+    "tags": [
+     "artifacts"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/artifacts/canvas/{document_id}": {
+   "get": {
+    "description": "The artifact an old canvas document lives in now (the canvas editor was removed, docs/ARTIFACTS.md §9): its\nid when the caller may open it, else null (never a hint that another account's document exists).",
+    "operationId": "canvas_copy_api_artifacts_canvas__document_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "document_id",
+      "required": true,
+      "schema": {
+       "title": "Document Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CanvasCopy"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Canvas Copy",
     "tags": [
      "artifacts"
     ]
@@ -42870,368 +42697,6 @@
     "summary": "Live View",
     "tags": [
      "cameras"
-    ]
-   },
-   "x-clients": [
-    "web"
-   ]
-  },
-  "/api/canvas/conversation/{conversation_id}": {
-   "get": {
-    "operationId": "list_documents_api_canvas_conversation__conversation_id__get",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "conversation_id",
-      "required": true,
-      "schema": {
-       "title": "Conversation Id",
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "items": {
-          "$ref": "#/components/schemas/CanvasListItem"
-         },
-         "title": "Response List Documents Api Canvas Conversation  Conversation Id  Get",
-         "type": "array"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "4XX": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorBody"
-        }
-       }
-      },
-      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
-     }
-    },
-    "summary": "List Documents",
-    "tags": [
-     "canvas"
-    ]
-   },
-   "x-clients": [
-    "web"
-   ]
-  },
-  "/api/canvas/{document_id}": {
-   "get": {
-    "description": "The document; with the old canvas off also the document artifact it was copied into (the interface opens that:\ndocs/ARTIFACTS.md §9).",
-    "operationId": "get_document_api_canvas__document_id__get",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "document_id",
-      "required": true,
-      "schema": {
-       "title": "Document Id",
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/CanvasDocument"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "4XX": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorBody"
-        }
-       }
-      },
-      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
-     }
-    },
-    "summary": "Get Document",
-    "tags": [
-     "canvas"
-    ]
-   },
-   "put": {
-    "operationId": "save_document_api_canvas__document_id__put",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "document_id",
-      "required": true,
-      "schema": {
-       "title": "Document Id",
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/SaveBody"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/CanvasDocument"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "4XX": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorBody"
-        }
-       }
-      },
-      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
-     }
-    },
-    "summary": "Save Document",
-    "tags": [
-     "canvas"
-    ]
-   },
-   "x-clients": [
-    "web"
-   ]
-  },
-  "/api/canvas/{document_id}/export": {
-   "get": {
-    "operationId": "export_api_canvas__document_id__export_get",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "document_id",
-      "required": true,
-      "schema": {
-       "title": "Document Id",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "format",
-      "required": false,
-      "schema": {
-       "default": "docx",
-       "title": "Format",
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Export",
-    "tags": [
-     "canvas"
-    ]
-   },
-   "x-clients": [
-    "web"
-   ]
-  },
-  "/api/canvas/{document_id}/transform": {
-   "post": {
-    "description": "Rewrites the selected passage (or the whole text) following the instruction; the result is a new version.",
-    "operationId": "transform_api_canvas__document_id__transform_post",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "document_id",
-      "required": true,
-      "schema": {
-       "title": "Document Id",
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/TransformBody"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/CanvasDocument"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "4XX": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorBody"
-        }
-       }
-      },
-      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
-     }
-    },
-    "summary": "Transform",
-    "tags": [
-     "canvas"
-    ]
-   },
-   "x-clients": [
-    "web"
-   ]
-  },
-  "/api/canvas/{document_id}/versions/{number}": {
-   "get": {
-    "operationId": "get_version_api_canvas__document_id__versions__number__get",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "document_id",
-      "required": true,
-      "schema": {
-       "title": "Document Id",
-       "type": "string"
-      }
-     },
-     {
-      "in": "path",
-      "name": "number",
-      "required": true,
-      "schema": {
-       "title": "Number",
-       "type": "integer"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/CanvasVersion"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "4XX": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorBody"
-        }
-       }
-      },
-      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
-     }
-    },
-    "summary": "Get Version",
-    "tags": [
-     "canvas"
-    ]
-   },
-   "x-clients": [
-    "web"
-   ]
-  },
-  "/api/canvas/{document_id}/versions/{number}/restore": {
-   "post": {
-    "operationId": "restore_version_api_canvas__document_id__versions__number__restore_post",
-    "parameters": [
-     {
-      "in": "path",
-      "name": "document_id",
-      "required": true,
-      "schema": {
-       "title": "Document Id",
-       "type": "string"
-      }
-     },
-     {
-      "in": "path",
-      "name": "number",
-      "required": true,
-      "schema": {
-       "title": "Number",
-       "type": "integer"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/CanvasDocument"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "4XX": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorBody"
-        }
-       }
-      },
-      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
-     }
-    },
-    "summary": "Restore Version",
-    "tags": [
-     "canvas"
     ]
    },
    "x-clients": [

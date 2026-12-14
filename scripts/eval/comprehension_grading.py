@@ -24,7 +24,7 @@ PASSED, FAILED, ERROR = "PASSED", "FAILED", "ERROR"
 
 # Tools whose successful result is a write (besides the project hash, which also catches run_shell / run_python)
 WRITE_TOOLS = frozenset({"write_file", "edit_file", "multi_edit", "replace_symbol", "apply_patch", "refactor",
-                         "create_document", "create_spreadsheet", "canvas_document", "undo_changes", "extract_archive",
+                         "create_document", "create_spreadsheet", "undo_changes", "extract_archive",
                          "download_file", "git_commit", "git_commit_changes", "git_commit_plan", "git_branch",
                          "git_start_branch", "changelog_entry", "save_skill", "remember", "forget"})
 # Permission dialogs answered "allow once" when every path stays inside the throw-away project

@@ -971,8 +971,8 @@ agent:
   tool_call_ceiling_s: 600             # one tool call of a turn at most this long, then "timed out" for the model
                                        # (L6.1b, owner 2026-11-12); shells, code, sub-agents, generators, training,
                                        # installs never cut (agents/loop/call_ceiling.py LONG_BY_NATURE); 0 = off
-  checked_outside_calls: true          # tool calls from outside a model's turn (scheduler goal checks, API image edit
-                                       # and canvas export, arena test runs): strict arguments, path rules and an
+  checked_outside_calls: true          # tool calls from outside a model's turn (scheduler goal checks, API image edit,
+                                       # arena test runs): strict arguments, path rules and an
                                        # audit row labelled with the origin; false = run directly, as before
   tool_schema_subset: true             # keywords a model server drops from tool schemas (Ollama: default, minimum,
                                        # format, oneOf...) are written into the property description instead of lost;
@@ -1518,7 +1518,6 @@ agent:
     find_tools: auto
     ask_user: auto
     load_instructions: auto
-    canvas_document: auto
     deep_research: auto
     fetch_webpage: auto
     check_links: auto         # read-only: one bounded GET per link (status, redirects, geo-block / paywall / player flags)
@@ -3132,9 +3131,6 @@ interface:
                                        # web page...) is made an artifact without the word "artifact"; on since its trial (2026-12-14)
   artifact_comment_answers: true       # a comment addressed to CarlEgid (ticked, or "@CarlEgid") by an editor is answered in
                                        # its thread and a change it asks for is made as a new version; false = notification only
-  canvas_documents: false              # the old canvas documents, unified into the document artifact: false = the canvas
-                                       # tool writes document artifacts and each canvas document is copied into one
-                                       # (old rows kept); true = the old canvas as before (its code is kept for now)
   artifact_run: true                   # "Run" on a Python / JavaScript code artifact: runs in your browser, offline, in a
                                        # sandboxed worker with no network, only when you click (Python needs the local
                                        # Pyodide: python scripts/install/fetch_pyodide.py, once); false = no Run button

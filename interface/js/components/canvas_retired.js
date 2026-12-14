@@ -1,42 +1,41 @@
 // @ts-check
 /**
- * The old canvas documents, unified into the document artifact (docs/ARTIFACTS.md §9). With interface.canvas_documents
- * off (the runtime config's canvas_documents false, the default) a canvas document's preview (a tool result of a chat
- * of before, a recording's notes) opens the document artifact it was copied into (GET /api/canvas/{id} answers its
- * artifact_id) in the artifact panel; a document the engine could not copy opens in the old editor as before.
+ * The old canvas documents (docs/ARTIFACTS.md §9). The canvas document editor was removed: every canvas document was
+ * copied into a document artifact at start-up (engine/assistant/artifacts/canvas_migration.py), so a canvas
+ * document's preview (a tool result of a chat of before, the notes of a recording of before) opens that artifact in
+ * the artifact panel. GET /api/artifacts/canvas/{id} names it (null: not copied, or not the caller's).
  *
- *   if (canvasRetired(preview)) openRetiredDocument(client, preview, () => showTheOldEditor());
+ *   if (isCanvasDocument(preview)) openRetiredDocument(client, preview);
  */
 
-import { appState } from "../state/app_state.js";
+import { t } from "../i18n/index.js";
 import { openArtifact } from "./artifact_card.js";
+import { showToast } from "./toast.js";
 
 /**
- * True for a canvas document's preview while the old canvas is off (and not already sent back to the old editor).
+ * True for an old canvas document's preview.
  * @param {any} preview
- * @param {any} [config] the runtime config (the app state's by default)
  */
-export function canvasRetired(preview, config = appState.get("config")) {
-  return preview?.preview_kind === "document" && !preview.legacy && Boolean(preview.document_id)
-    && config?.canvas_documents === false;
+export function isCanvasDocument(preview) {
+  return preview?.preview_kind === "document" && Boolean(preview.document_id);
 }
 
 /**
- * Opens the document artifact a canvas document was copied into; `fallback` (the old editor) when there is none.
- * @param {{canvasDocument: (id: string) => Promise<any>}} client
+ * Opens the document artifact a canvas document was copied into; a notice when there is none.
+ * @param {{canvasCopy: (id: string) => Promise<any>}} client
  * @param {{document_id: string}} preview
- * @param {() => void} fallback
  * @param {(client: any, id: string) => any} [open] opens an artifact in the panel (artifact_card.js openArtifact)
+ * @param {(text: string) => any} [notify] tells the user the document is not there (a toast)
  * @returns {Promise<boolean>} true when the artifact opened
  */
-export async function openRetiredDocument(client, preview, fallback, open = openArtifact) {
+export async function openRetiredDocument(client, preview, open = openArtifact, notify = (text) => showToast(text, { error: true })) {
   try {
-    const document = await client.canvasDocument(preview.document_id);
-    if (document?.artifact_id) {
-      await open(client, String(document.artifact_id));
+    const copy = await client.canvasCopy(preview.document_id);
+    if (copy?.artifact_id) {
+      await open(client, String(copy.artifact_id));
       return true;
     }
-  } catch (_) { /* the old editor below says what is wrong */ }
-  fallback();
+  } catch (_) { /* the notice below */ }
+  notify(t("Document not found"));
   return false;
 }

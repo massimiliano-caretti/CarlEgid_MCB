@@ -1,9 +1,10 @@
 """
-The old canvas documents copied into document artifacts (docs/ARTIFACTS.md §9; the owner, 2026-12-13: one document
-editor, not two). With interface.canvas_documents off (the default) the canvas_document tool writes document artifacts
-(engine/tools/files/canvas_artifact.py) and every canvas document of before is copied here, automatically:
+The old canvas documents copied into document artifacts (docs/ARTIFACTS.md §9). The canvas document editor was removed
+(the owner, 2026-12-14: one document editor, the document artifact); its tables stay in the database, never changed nor
+deleted, and this copy stays so an installation that updates from a version before the copy still finds every canvas
+document of before as a document artifact:
 
-    report = migrate(services)            # at start-up (engine/app/warm_up.py) and at the first access (ensure)
+    report = migrate(services)            # at start-up (engine/app/warm_up.py at_start)
     artifact_id = artifact_for(database, document_id)      # the artifact a canvas document was copied into, or None
 
 Each canvas document (canvas_documents + canvas_versions) becomes ONE document artifact of the same account, linked to
@@ -13,11 +14,12 @@ version of CarlEgid still opens them. The table canvas_artifacts (main migration
 and the last canvas version copied, written after each version, so the copy is idempotent and resumes where a crash
 left it:
   - a document already recorded is never copied again;
-  - a canvas version newer than the recorded one (written by a previous CarlEgid after a downgrade, or by a recording's
-    notes) is added to the artifact as a new version;
+  - a canvas version newer than the recorded one (written by a previous CarlEgid after a downgrade) is added to the
+    artifact as a new version;
   - an artifact the user deleted is not made again.
 A document that cannot be copied (a version over the artifact limits) is logged and tried again at the next start; the
 others go on. A whole text wrapped in one code fence keeps its fence (the document kind unwraps a fenced document).
+With no canvas document (a new installation) a start costs two small queries.
 """
 
 from __future__ import annotations
@@ -25,9 +27,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-import threading
 from dataclasses import dataclass, field
-from typing import Any
 
 from engine.core.ids import utc_now_iso
 from engine.core.service_views import ConversationStorage
@@ -42,8 +42,6 @@ DEFAULT_TITLE = "Document"
 # Model-facing / stored text: plain English, not translated (a version label is data)
 LABEL = "Canvas version {number} · {date}"
 DESCRIPTION = "Copied from the canvas document of this chat"
-_LOCK = threading.Lock()
-_done = False
 _FENCE_RUN = re.compile(r"`+")
 
 
@@ -58,11 +56,6 @@ class Report:
     def text(self) -> str:
         return (f"{self.created} canvas documents copied, {self.updated} updated, {self.versions} versions"
                 + (f", {len(self.problems)} left for the next start" if self.problems else ""))
-
-
-def canvas_on(settings: Any) -> bool:
-    """interface.canvas_documents: the old canvas as before (True) or unified into the document artifact (False)."""
-    return getattr(getattr(settings, "interface", None), "canvas_documents", False) is True
 
 
 def _readable(database: Database, table: str) -> bool:
@@ -85,15 +78,6 @@ def artifact_for(database: Database, document_id: str) -> str | None:
     except Exception:                                # noqa: BLE001 - an engine without step 38
         return None
     return rows[0]["artifact_id"] if rows else None
-
-
-def document_for(database: Database, artifact_id: str) -> str | None:
-    """The canvas document an artifact was copied from (None: it was not)."""
-    try:
-        rows = database.query("SELECT document_id FROM canvas_artifacts WHERE artifact_id = ?", (str(artifact_id),))
-    except Exception:                                # noqa: BLE001
-        return None
-    return rows[0]["document_id"] if rows else None
 
 
 def kept_text(content: str) -> str:
@@ -177,9 +161,9 @@ def copy_document(services: ConversationStorage, document: dict, report: Report 
 
 
 def migrate(services: ConversationStorage) -> Report:
-    """Every canvas document copied (see the module doc); nothing with the old canvas on or without the tables."""
+    """Every canvas document copied (see the module doc); nothing without the tables."""
     report = Report()
-    if canvas_on(services.settings) or not _has_tables(services.database):
+    if not _has_tables(services.database):
         return report
     documents = [dict(row) for row in services.database.query(
         "SELECT id, conversation_id, user_id, title, created_at FROM canvas_documents ORDER BY created_at, id")]
@@ -194,60 +178,10 @@ def migrate(services: ConversationStorage) -> Report:
     return report
 
 
-def ensure(services: ConversationStorage) -> None:
-    """The copy run once in this process (the first access before the start-up step ended); later calls cost nothing."""
-    global _done
-    if _done:
-        return
-    with _LOCK:
-        if not _done:
-            report = migrate(services)
-            _done = not report.problems
-
-
-def copied_into(services: ConversationStorage, document_id: str) -> str | None:
-    """The artifact a canvas document lives in now (copied first when it was not yet); None with the old canvas on."""
-    if canvas_on(services.settings):
-        return None
-    ensure(services)
-    return artifact_for(services.database, document_id) or copy_now(services, document_id)
-
-
-def copy_now(services: ConversationStorage, document_id: str) -> str | None:
-    """A canvas document written while the old canvas is off (a recording's notes) copied at once: its artifact id."""
-    if canvas_on(services.settings) or not _has_tables(services.database):
-        return None
-    rows = services.database.query("SELECT id, conversation_id, user_id, title, created_at FROM canvas_documents "
-                                   "WHERE id = ?", (str(document_id),))
-    return copy_document(services, dict(rows[0])) if rows else None
-
-
-def copy_notes(services: ConversationStorage, document_id: str) -> str | None:
-    """copy_now for a recording's notes, never failing the recording (an engine without the artifacts store, a test
-    service without a database: nothing copied, the canvas document stays as it was written)."""
-    if getattr(services, "database", None) is None:
-        return None
-    try:
-        return copy_now(services, document_id)
-    except Exception as exc:                         # noqa: BLE001 - the notes are saved either way
-        logger.warning("Recording notes %s not copied into an artifact: %s", document_id, exc)
-        return None
-
-
 async def at_start(services: ConversationStorage) -> str:
     """The start-up step: the copy in a worker thread; what it did."""
-    global _done
     report = await asyncio.to_thread(migrate, services)
-    _done = _done or not report.problems
     return report.text() if (report.created or report.versions or report.problems) else ""
 
 
-def reset_for_tests() -> None:
-    """Forgets that this process already ran the copy (tests run it on several databases)."""
-    global _done
-    _done = False
-
-
-__all__ = ["Report", "artifact_for", "at_start", "canvas_on", "copied_into", "copy_document", "copy_notes", "copy_now",
-           "document_for", "ensure",
-           "kept_text", "migrate"]
+__all__ = ["Report", "artifact_for", "at_start", "copy_document", "kept_text", "migrate"]

@@ -127,21 +127,8 @@ a.canvas-action { color: var(--text); text-decoration: none; }
 .canvas-tab-close:focus-visible { opacity: 1; }
 .canvas-tab-close:hover { opacity: 1; background: var(--bg-hover); }
 
-/* ---------- Canvas documents (text written together with the user) ---------- */
-.canvas-document { display: flex; flex-direction: column; height: 100%; min-height: 0; gap: 8px; padding: 10px 12px; }
-.canvas-document-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.canvas-document-toolbar select { max-width: 260px; }
-.canvas-document-status { margin-left: auto; font-size: 12px; }
-.canvas-document-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
-.canvas-document-text {
-  flex: 1; width: 100%; min-height: 300px; resize: none; border: 1px solid var(--border); border-radius: 8px;
-  padding: 14px 16px; background: var(--bg-input); color: var(--text); font: 15px/1.6 var(--font-sans, system-ui, sans-serif);
-}
-.canvas-document-preview { padding: 6px 10px; line-height: 1.6; }
-.canvas-document-change { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--border); padding-top: 8px; }
-.canvas-document-change .form-row input { flex: 1; }
+/* ---------- Small choice chips and diff lines (user actions, arena, changes panel) ---------- */
 .choice-chip.small { padding: 3px 10px; font-size: 12px; }
-.canvas-document-diff { font: 13px/1.5 var(--font-mono, ui-monospace, monospace); white-space: pre-wrap; margin-top: 8px; }
 .diff-line.added { background: color-mix(in srgb, #22c55e 18%, transparent); }
 .diff-line.removed { background: color-mix(in srgb, #ef4444 18%, transparent); }
 

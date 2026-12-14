@@ -155,6 +155,7 @@ NETWORK_REACHABLE = {
         "DELETE /api/artifacts/shared/{artifact_id}",   # caller's own "Shared with you" row only (seen.py)
         "POST /api/artifacts",
         "POST /api/artifacts/import",           # an office file made into the caller's OWN new artifact
+        "GET /api/artifacts/canvas/{document_id}",   # an old canvas document's artifact: only one the caller may open
         "GET /api/artifacts/{artifact_id}",
         "PUT /api/artifacts/{artifact_id}",
         "DELETE /api/artifacts/{artifact_id}",
@@ -247,15 +248,6 @@ NETWORK_REACHABLE = {
         "GET /api/artifacts/{artifact_id}/runtime/speech/samples",             # the owner's samples (owner only)
         "GET /api/artifacts/{artifact_id}/runtime/speech/samples/{sample_id}",
         "POST /api/artifacts/{artifact_id}/runtime/speech/samples",            # a recording of "Record" kept
-    },
-    "routes.files.canvas": {
-        "GET /api/canvas/conversation/{conversation_id}",
-        "GET /api/canvas/{document_id}",
-        "PUT /api/canvas/{document_id}",
-        "GET /api/canvas/{document_id}/versions/{number}",
-        "POST /api/canvas/{document_id}/versions/{number}/restore",
-        "POST /api/canvas/{document_id}/transform",
-        "GET /api/canvas/{document_id}/export",
     },
     "routes.integrations.channels": {
         "GET /api/channels/conversation/{conversation_id}",

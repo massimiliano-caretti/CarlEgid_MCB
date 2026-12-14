@@ -45,7 +45,6 @@ class InterfaceConfig(Contract):
     artifact_live_preview: bool = True       # interface.artifact_live_preview: an artifact builds up as it is written
     artifact_live_push: bool = True          # interface.artifact_live_push: new versions reach the open viewers
     artifact_answer_offer: bool = True       # interface.artifact_answer_offer: "Open as artifact" under a long answer
-    canvas_documents: bool = False           # interface.canvas_documents: the old canvas (off: document artifacts)
     # interface.artifact_run*: {on, seconds, memory_mb, python (the local Pyodide is there)}
     artifact_run: dict[str, Any] | None = None
 

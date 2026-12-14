@@ -98,6 +98,12 @@ class SharedForgotten(Contract):
     forgotten: bool
 
 
+class CanvasCopy(Contract):
+    """The document artifact an old canvas document was copied into (engine/assistant/artifacts/canvas_migration.py),
+    None when it was not, or when the caller may not open it."""
+    artifact_id: str | None
+
+
 class ArtifactKinds(Contract):
     """The kinds this engine can store (the "create" tiles of the page check it)."""
     kinds: list[str]
