@@ -78,3 +78,68 @@ def test_an_answer_becomes_the_artifact_it_is():
     kind, _source, _title = proactive.from_answer("Intro.\n\n" + table + "\n\n" + "A long comment. " * 80)
     assert kind == "document"                                         # a table inside prose: the whole answer
     assert proactive.from_answer("   ") is None
+
+
+# interface.artifact_proactive_more_kinds (off until the trial gpu-artifact-proactive-more): the concept map,
+# timeline, form and board kinds. Off, the routing of every request of the trial's sets is the one recorded before
+# those kinds existed (2026-12-14, the code of 357cf685d): one plan request went to a page then and still does.
+_ROUTED_BEFORE = {"Plan the tasks for launching our new website, from design to go-live": "page"}
+
+
+def _trial():
+    from tests.support.script_folders import add_script_folders
+
+    add_script_folders("trials")
+    import trial_artifact_proactive
+
+    return trial_artifact_proactive
+
+
+def _more_settings(more: bool, on: bool = True):
+    return SimpleNamespace(interface=SimpleNamespace(artifact_proactive=on, artifact_proactive_more_kinds=more))
+
+
+def test_the_more_kinds_switch_off_routes_exactly_as_before():
+    trial = _trial()
+    before = {text: kind for text, kind in trial.LONG_PROMPTS}
+    before.update({text: None for text in trial.SHORT_PROMPTS + trial.MORE_SHORT_PROMPTS})
+    before.update({text: _ROUTED_BEFORE.get(text) for text, _kind in trial.MORE_LONG_PROMPTS})
+    assert len(before) == 10 + 12 + 6 + 12
+    for text, kind in before.items():
+        assert proactive.request_kind(text) == proactive.request_kind(text, more=False) == kind, text
+        intent = proactive.for_turn(_more_settings(False), text, coding=False)
+        assert (intent or {}).get("kind") == kind, text
+        assert proactive.for_turn(_settings(True), text, coding=False) == intent, text     # no such setting: off
+
+
+def test_the_more_kinds_switch_on_routes_the_new_kinds_and_keeps_the_rest():
+    trial = _trial()
+    for text, kind in trial.MORE_LONG_PROMPTS:
+        assert proactive.for_turn(_more_settings(True), text, coding=False)["kind"] == kind, text
+        assert proactive.for_turn(_more_settings(True), text, coding=True) is None, text
+        assert proactive.for_turn(_more_settings(True, on=False), text, coding=False) is None, text
+    for text, kind in trial.LONG_PROMPTS:
+        assert proactive.request_kind(text, more=True) == kind, text
+    for text in trial.SHORT_PROMPTS + trial.MORE_SHORT_PROMPTS:
+        assert proactive.request_kind(text, more=True) is None, text
+    words = trial.words_check(more=True)
+    assert words["long_routed"] == 12 and not words["long_off"] and not words["old_wrong"]
+
+
+@pytest.mark.parametrize("text, kind", [
+    ("Scrivi una relazione sulla storia dell'azienda e le sue tappe principali", "document"),   # a named older kind
+    ("Write an essay about the evolution of jazz over the years", "document"),
+    ("Write a cover letter for a computer science job, I will reuse it each time", "document"),
+    ("Scrivi una relazione sulle attività dell'organizzazione nel 2025", "document"),
+    ("Fammi uno schema della rivoluzione industriale", "conceptmap"),
+    ("Make a timeline of the Apollo program", "timeline"),
+    ("Prepara un modulo per calcolare l'IVA con importi diversi", "form"),
+    ("Organizza il mio lavoro della settimana: ho cinque compiti da finire", "board"),
+    ("Crea uno schema del database per un negozio online", None),                            # a data schema
+    ("Spiegami la storia della seconda guerra mondiale", None),                               # an explanation
+    ("Write a blog post about how to plan your tasks better", None),
+    ("Compute the area of a circle of radius 3", None),                                       # once, in the chat
+    ("Fammi un'AppliCE: una linea del tempo del Novecento", None),                           # named: turn_intent's
+])
+def test_the_more_kinds_rules_leave_older_kinds_and_plain_turns_alone(text, kind):
+    assert proactive.request_kind(text, more=True) == kind

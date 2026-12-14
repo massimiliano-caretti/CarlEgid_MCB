@@ -3131,6 +3131,9 @@ interface:
                                        # into an artifact of the chat); false = no button
   artifact_proactive: true             # a request for something long and self-contained (a letter, a report, a diagram, a
                                        # web page...) is made an artifact without the word "artifact"; on since its trial (2026-12-14)
+  artifact_proactive_more_kinds: false # with artifact_proactive: a topic to schematise, a history with stages, a calculation
+                                       # to repeat, tasks to plan become a concept map, timeline, form, board; off until
+                                       # its trial (gpu-artifact-proactive-more)
   artifact_comment_answers: true       # a comment addressed to CarlEgid (ticked, or "@CarlEgid") by an editor is answered in
                                        # its thread and a change it asks for is made as a new version; false = notification only
   artifact_run: true                   # "Run" on a Python / JavaScript code artifact: runs in your browser, offline, in a

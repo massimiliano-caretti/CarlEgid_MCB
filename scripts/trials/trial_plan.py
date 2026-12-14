@@ -402,8 +402,18 @@ OPTIONAL: tuple[Trial, ...] = (
                              "--date", c.date),
           pause="self", own_staging=True, needs=("model",),
           cannot_show="other models than the run's one; whether the owner prefers the artifact to the chat answer"),
+    Trial("gpu-artifact-proactive-more", "interface.artifact_proactive_more_kinds",
+          "a concept map, timeline, form or board asked without naming an AppliCE is made as one", GPU, 70, 45,
+          "the words part (12 long requests of the 4 newer kinds, the 10 older long ones keeping their kind, 18 short "
+          "questions / chats / coding requests) and 18 live requests on its own staging copy with both switches on: "
+          "at least 10 of 12 long ones make the expected kind, no short one makes one",
+          lambda c: _wrapper("trial_artifact_proactive.py", c, "gpu-artifact-proactive-more", "--out",
+                             str(c.out / "gpu-artifact-proactive-more"), "--own-staging", "--more-kinds",
+                             "--model", c.model, "--date", c.date),
+          pause="self", own_staging=True, needs=("model",),
+          cannot_show="other models than the run's one; whether the owner prefers the AppliCE to the chat answer"),
 )
-STAGING_SETUP_MIN = 5                         # the shared staging copy: create (an empty data folder) + start
+STAGING_SETUP_MIN = 5                        # the shared staging copy: create (an empty data folder) + start
 
 
 def gpu_trials(plan: tuple[Trial, ...] = PLAN) -> list[Trial]:

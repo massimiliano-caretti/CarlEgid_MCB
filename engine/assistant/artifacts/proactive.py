@@ -8,6 +8,9 @@ self-contained (a document, a page, a diagram, a table to edit) belongs in an ar
                         write...?". It never reads a request that already names an artifact (turn_intent.py does), a
                         coding or plan turn, nor any turn while interface.artifact_proactive is off (default: off until
                         the trial gpu-artifact-proactive, scripts/trials/trial_artifact_proactive.py, says it helps).
+                        With interface.artifact_proactive_more_kinds (off until gpu-artifact-proactive-more) it also
+                        proposes the concept map, timeline, form and board kinds (MORE_KINDS, checked first); off, the
+                        routing is exactly the one before they existed.
                         Its intent is turn_intent's ({kind, compute, proactive}): the same short note, the same tools,
                         the same fallback after the turn.
   from_answer(answer)   the safe variant, always the user's own click ("Open as artifact" under a long answer,
@@ -68,18 +71,70 @@ STRONG = {"page": re.compile(r"\bhtml\b|sito|website|web ?site|site web|sitio|we
           "slides": re.compile(r"\bslides?\b|diapositiv|\bdeck\b|\bfolien\b|слайд|幻灯片|スライド")}
 
 
-def _enabled(settings: Any) -> bool:
-    return bool(getattr(getattr(settings, "interface", None), "artifact_proactive", False))
+# The four kinds of 2026-12-14, only with interface.artifact_proactive_more_kinds (off until its trial,
+# gpu-artifact-proactive-more): (kind, named, trigger, own verb). A request takes the kind when it names it with a
+# verb that makes something (MAKE), or when it says the thing the kind is for: a topic to schematise or organise (a
+# concept map), a history with its stages (a timeline), a calculation to repeat with other numbers (a form), tasks
+# to plan or organise (a board); the trigger's own verb ("schematizza", "calcola", "organizza") counts as MAKE.
+_NAMED = {kind: words for kind, words in KIND_WORDS if kind in ("conceptmap", "timeline", "form", "board")}
+_SCHEMA = re.compile(r"\bschema (di|del|della|dello|dei|degli|delle|sul|sulla|sui|sugli|sulle)\b(?!.*\b(database|"
+                     r"sql|json|xml|db|elettric|circuit))|\bmapp[ae] (dei|delle|degli) (concetti|idee|argomenti)|"
+                     r"\bmap of (the |my )?(ideas|concepts|topics)|\bschéma (de|du|des)\b|\besquema (de|del|da|do)\b|"
+                     r"схем\w* (понятий|идей)")
+_SCHEMATISE = re.compile(r"schematizz|schematis|schématis|esquematiz|organizza (le idee|i concetti|gli argomenti|"
+                         r"l'argomento)|organi[sz]e (my |the |these )?(ideas|thoughts|concepts|notes)|organise[rz]? "
+                         r"(mes |les )?idées|organiza(r)? (las |mis )?ideas|organizar (as |minhas )?ideias|ordne "
+                         r"(meine |die )?(gedanken|ideen)|упорядоч\w* (мысли|идеи)|整理(思路|想法)|考えを整理")
+_HISTORY = re.compile(r"\bstoria (di|del|della|dello|dell'|dei|degli|delle)\b|\bhistory of\b|\bhistoire (de|du|des)\b|"
+                      r"\bhistoria (de|del)\b|\bhistória (de|do|da|dos|das)\b|\bgeschichte (de[rs]|von)\b|истори[яюи]\s|"
+                      r"evoluzion|\bevolution\b|évolution|evolución|evolução|entwicklung (de[rs]|von)|эволюци|历史|歴史")
+_STAGES = re.compile(r"\btapp[ae]\b|\bfasi\b|\bdate\b|\banni\b|secol|epoch|dalle origini|fino a oggi|stages|"
+                     r"milestones|\bdates\b|\byears\b|centur|\beras?\b|étapes|siècle|époque|etapas|fechas|siglos|épocas|"
+                     r"\bfases\b|\bdatas\b|séculos|etappen|meilensteine|jahrhundert|epochen|этап|\bвек|эпох|阶段|时期|"
+                     r"年代|段階|時代")
+_MILESTONES = re.compile(r"\btapp[ae] (principali|fondamentali|della|del|dello|dei|delle)|milestones|étapes clés|"
+                         r"etapas (principales|clave)|meilensteine|ключев\w* этап|里程碑|マイルストーン")
+_CALC = re.compile(r"calcol|calcul|\bcomput(e|es|ing)\b|work out|rechne|berechn|посчит|рассчит|вычисл|计算|算一下|計算")
+_REPEAT = re.compile(r"altri (numeri|valori|importi|dati)|valori diversi|importi diversi|numeri diversi|ogni volta|"
+                     r"qualsiasi (importo|valore|cifra|numero)|cambiando|variando|other (numbers|values|amounts|figures)|"
+                     r"different (numbers|values|amounts)|any (amount|value|number)|each time|every time|whatever "
+                     r"(amount|value)|autres (valeurs|montants|nombres|chiffres)|n'importe quel|otros (valores|números|"
+                     r"importes)|cualquier (importe|valor|cantidad|número)|outros (valores|números)|qualquer (valor|"
+                     r"quantia|número)|andere(n)? (werte|zahlen|beträge)|beliebige|други\w* (числа|значени)|"
+                     r"любо\w* (сумм|значени|числ)|разны\w* (числа|значени|сумм)|不同的数|其他数字|任意|ほかの数|別の数")
+_PLAN = re.compile(r"organizz(?!azion)|pianific|\bplan\b|\bplanning\b|organi[sz]e[rz]?\b|planifi|organiz(a|ar|e)\b|"
+                   r"planear|planejar|planen|organisier|планир|спланир|организ|规划|计划|安排|計画|段取り")
+_TASKS = re.compile(r"attività|compiti|cose da fare|\btasks?\b|to-?dos?\b|faccende|incombenze|tâches|choses à faire|"
+                    r"tareas|pendientes|tarefas|afazeres|aufgaben|todos\b|задач|任务|待办|タスク|やること")
+MORE_KINDS = ("conceptmap", "timeline", "form", "board")
 
 
-def request_kind(user_text: str) -> str | None:
-    """The kind of artifact this request is worth (KINDS), or None when it should stay in the chat (module doc)."""
-    text = " ".join(str(user_text or "").split())
-    lowered = text.lower()
-    if not text or len(text) > MAX_REQUEST_CHARS or ARTIFACT_INTENT.search(lowered):
+# An older kind the request names keeps it against a trigger ("a report on the history of X with its dates" stays a
+# document), except a page: in "plan the tasks for launching our website" the web word is the topic, not the format.
+_YIELDS = ("page",)
+
+
+def _more_kind(lowered: str, made: bool, older: str | None) -> str | None:
+    """The first of MORE_KINDS this request names, else the first it asks for (the comments above), else None."""
+    if made:
+        for kind in MORE_KINDS:
+            if _NAMED[kind].search(lowered):
+                return kind
+    if older is not None and older not in _YIELDS:
         return None
-    if not MAKE.search(lowered) or SHORT.search(lowered) or HOW_TO.search(lowered):
-        return None
+    if _SCHEMATISE.search(lowered) or (made and _SCHEMA.search(lowered)):
+        return "conceptmap"
+    if made and (_MILESTONES.search(lowered) or (_HISTORY.search(lowered) and _STAGES.search(lowered))):
+        return "timeline"
+    if _CALC.search(lowered) and _REPEAT.search(lowered):
+        return "form"
+    if _PLAN.search(lowered) and _TASKS.search(lowered):
+        return "board"
+    return None
+
+
+def _older_kind(lowered: str) -> str | None:
+    """The first of KINDS a request with a making verb is worth, else None."""
     for kind, words in _KIND_WORDS:
         if not words.search(lowered):
             continue
@@ -91,11 +146,35 @@ def request_kind(user_text: str) -> str | None:
     return None
 
 
+def _enabled(settings: Any) -> bool:
+    return bool(getattr(getattr(settings, "interface", None), "artifact_proactive", False))
+
+
+def _more(settings: Any) -> bool:
+    return bool(getattr(getattr(settings, "interface", None), "artifact_proactive_more_kinds", False))
+
+
+def request_kind(user_text: str, more: bool = False) -> str | None:
+    """The kind of artifact this request is worth (KINDS, and MORE_KINDS first when `more`), or None when it should
+    stay in the chat (module doc). With more=False it is exactly the routing before MORE_KINDS existed."""
+    text = " ".join(str(user_text or "").split())
+    lowered = text.lower()
+    if not text or len(text) > MAX_REQUEST_CHARS or ARTIFACT_INTENT.search(lowered):
+        return None
+    if SHORT.search(lowered) or HOW_TO.search(lowered):
+        return None
+    made = bool(MAKE.search(lowered))
+    older = _older_kind(lowered) if made else None
+    if more:
+        return _more_kind(lowered, made, older) or older
+    return older
+
+
 def for_turn(settings: Any, user_text: str, coding: bool, attachments: int = 0) -> dict[str, Any] | None:
     """turn_intent's intent for a request worth an artifact, with interface.artifact_proactive on; else None."""
     if coding or not _enabled(settings):
         return None
-    kind = request_kind(user_text)
+    kind = request_kind(user_text, _more(settings))
     return {"kind": kind, "compute": bool(attachments), "proactive": True} if kind else None
 
 
@@ -189,5 +268,5 @@ def make_from_message(services: ConversationStorage, viewer: Any, conversation_i
     return record, True
 
 
-__all__ = ["KINDS", "OFFER_MIN_CHARS", "OFFER_MIN_LINES", "for_turn", "from_answer", "make_from_message", "offer_on",
-           "offerable", "request_kind"]
+__all__ = ["KINDS", "MORE_KINDS", "OFFER_MIN_CHARS", "OFFER_MIN_LINES", "for_turn", "from_answer",
+           "make_from_message", "offer_on", "offerable", "request_kind"]

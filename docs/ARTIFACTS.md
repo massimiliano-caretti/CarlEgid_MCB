@@ -930,6 +930,17 @@ Proactive artifacts (engine/assistant/artifacts/proactive.py), two parts:
     kinds, 12 short questions, chats and coding requests) and 16 live chats on its own staging copy; adopt when at
     least 8 of 10 long requests make the expected kind and no short one makes any. The trial plan's five hours are
     full, so it runs only when named (`run_all.py --only gpu-artifact-proactive`).
+  - The four newer kinds are proposed too only with a second switch, OFF (`interface.artifact_proactive_more_kinds`,
+    and `interface.artifact_proactive` on): a request that names one with a making verb ("fammi una mappa
+    concettuale", "create a calculator"), or that asks for what the kind is for: a topic to schematise or organise (a
+    concept map), a history with its stages or dates (a timeline), a calculation to redo with other numbers (a form),
+    tasks to plan or organise (a board). An older kind the request names keeps it ("a report on the history of X
+    with its dates" stays a document), except a page, whose web word is then the topic ("plan the tasks for launching
+    our website" is a board). Off, the routing is exactly the one before (a test compares every request of the trial
+    sets). Trial gpu-artifact-proactive-more (`trial_artifact_proactive.py --more-kinds`, `run_all.py --only
+    gpu-artifact-proactive-more`): 12 long requests of the four kinds, the 10 older ones keeping their kind, 18 short
+    ones left alone, then 18 live chats with both switches on; adopt when at least 10 of 12 make the expected kind
+    and no short one makes any. Not run yet.
 
 Checked end to end on a staging copy (2026-12-01, docs/research/2026-12-01-artifacts_media-staging-checks.md), slow
 tests run with --run-slow: tests/interface/test_artifacts_staging.py (every kind in the viewer's frame offline, React

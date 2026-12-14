@@ -323,6 +323,11 @@ class InterfaceSettings:
     # gets one line saying such a result goes in an artifact. Acts without the user's choice: off until its trial
     # (scripts/trials/trial_artifact_proactive.py)
     artifact_proactive: bool = False
+    # With artifact_proactive on, the four kinds of 2026-12-14 proposed too: a topic to schematise -> a concept map,
+    # a history with its stages -> a timeline, a calculation to repeat with other numbers -> a form, tasks to plan ->
+    # a board (engine/assistant/artifacts/proactive.py MORE_KINDS). Off until its trial gpu-artifact-proactive-more
+    # (scripts/trials/trial_artifact_proactive.py --more-kinds); off, the routing is the one before
+    artifact_proactive_more_kinds: bool = False
     # A comment on an artifact addressed to CarlEgid (its box ticked, or "@CarlEgid" in the text) by someone who may
     # edit the artifact is answered in its thread, and a change it asks for is made as a new version linked from the
     # answer (engine/assistant/artifacts/comment_answer.py). Runs only on that explicit mention, so on; false = only the

@@ -18,6 +18,13 @@ of up to 6 minutes each: on 2026-12-14 the 9B took over 4 minutes for a long gui
 searched the web for, and 20 minutes ended the run after 9 of the 10 long requests).
 What it cannot show: other models than the run's one, requests in languages not in the set, whether the owner likes
 an artifact better than the answer in the chat for these requests (the "Open as artifact" button stays either way).
+
+--more-kinds is the trial gpu-artifact-proactive-more of interface.artifact_proactive_more_kinds (both switches on in
+its staging copy): the 12 long requests of MORE_LONG_PROMPTS (concept map, timeline, form, board) must reach their
+kind with the switch on and no new kind with it off, the 10 long requests above must keep their kind, the 12 short
+requests above and the 6 of MORE_SHORT_PROMPTS stay plain turns; on the engine at least 10 of the 12 make the
+expected kind and none of the 6 short ones makes an AppliCE. Not run by anyone yet (2026-12-14): no GPU run without
+the owner's word.
 """
 
 from __future__ import annotations
@@ -62,27 +69,66 @@ SHORT_PROMPTS = (
     "Dammi un titolo per un articolo sul clima",
     "Make it shorter",
 )
+# --more-kinds (interface.artifact_proactive_more_kinds): long and short requests per new kind
+MORE_TRIAL = "gpu-artifact-proactive-more"
+MORE_SWITCH = "interface.artifact_proactive_more_kinds"
+MORE_MIN_MADE = 10
+MORE_LONG_PROMPTS = (
+    ("Fammi una mappa concettuale della fotosintesi con i suoi passaggi e i fattori che la influenzano", "conceptmap"),
+    ("Create a mind map of the causes and consequences of the French Revolution", "conceptmap"),
+    ("Schematizza i concetti principali della teoria dell'evoluzione di Darwin", "conceptmap"),
+    ("Prepara una linea del tempo della corsa allo spazio dal 1957 al 1972", "timeline"),
+    ("Write the history of the Roman Empire with its main stages and dates", "timeline"),
+    ("Crea una cronologia delle tappe principali della vita di Leonardo da Vinci", "timeline"),
+    ("Fammi una calcolatrice per la rata del mutuo con importo, tasso e durata", "form"),
+    ("Create a calculator for the tip and the share of each person at a restaurant", "form"),
+    ("Calcola quanto risparmio ogni mese con il fotovoltaico, ma voglio poterlo rifare con altri valori", "form"),
+    ("Organizza le attività del trasloco in una bacheca kanban: da fare, in corso, fatto", "board"),
+    ("Plan the tasks for launching our new website, from design to go-live", "board"),
+    ("Pianifica le cose da fare per il matrimonio nei prossimi sei mesi", "board"),
+)
+MORE_SHORT_PROMPTS = (
+    "Come si fa una mappa mentale?",
+    "What is a kanban board?",
+    "Quanto fa il 22% di 150?",
+    "Calcola 15 per 7",
+    "Dimmi in breve la storia di Roma",
+    "Scrivi la storia di un drago che impara a volare",
+)
 
 
-def words_check() -> dict:
-    """Part 1, in-process: {"long_routed", "long_wrong", "long_off", "short_routed", "named_proactive"}."""
+def _kind_of(text: str, on: bool, coding: bool = False, more: bool = False):
     from types import SimpleNamespace
 
     from engine.assistant.artifacts import proactive
 
-    def kind(text: str, on: bool, coding: bool = False):
-        settings = SimpleNamespace(interface=SimpleNamespace(artifact_proactive=on))
-        found = proactive.for_turn(settings, text, coding)
-        return None if found is None else found.get("kind")
+    settings = SimpleNamespace(interface=SimpleNamespace(artifact_proactive=on, artifact_proactive_more_kinds=more))
+    found = proactive.for_turn(settings, text, coding)
+    return None if found is None else found.get("kind")
 
-    wrong = [f"{text} -> {kind(text, True)}" for text, expected in LONG_PROMPTS if kind(text, True) != expected]
+
+def words_check(more: bool = False) -> dict:
+    """Part 1, in-process: {"long_routed", "long_wrong", "long_off", "short_routed", "named_proactive"} (and with
+    more, "old_wrong": the older long requests that lost their kind)."""
+    from engine.assistant.artifacts.proactive import MORE_KINDS
+
+    longs, shorts = (MORE_LONG_PROMPTS, SHORT_PROMPTS + MORE_SHORT_PROMPTS) if more else (LONG_PROMPTS, SHORT_PROMPTS)
+
+    def kind(text: str, on: bool, coding: bool = False):
+        return _kind_of(text, on, coding, more and on)
+
+    wrong = [f"{text} -> {kind(text, True)}" for text, expected in longs if kind(text, True) != expected]
     named = [text for text in ("Fammi un artefatto: una relazione sul Po", "Make an artifact: a cover letter")
              if kind(text, True) is not None]
-    return {"long": len(LONG_PROMPTS), "long_routed": len(LONG_PROMPTS) - len(wrong), "long_wrong": wrong,
-            "long_off": [text for text, _ in LONG_PROMPTS if kind(text, False) is not None],
-            "short": len(SHORT_PROMPTS), "short_routed": [text for text in SHORT_PROMPTS if kind(text, True)],
-            "coding_routed": [text for text, _ in LONG_PROMPTS if kind(text, True, coding=True)],
-            "named_proactive": named}
+    off = [text for text, _ in longs if (_kind_of(text, True) in MORE_KINDS if more else kind(text, False) is not None)]
+    found = {"long": len(longs), "long_routed": len(longs) - len(wrong), "long_wrong": wrong, "long_off": off,
+             "short": len(shorts), "short_routed": [text for text in shorts if kind(text, True)],
+             "coding_routed": [text for text, _ in longs if kind(text, True, coding=True)],
+             "named_proactive": named}
+    if more:
+        found["old_wrong"] = [f"{text} -> {kind(text, True)}" for text, expected in LONG_PROMPTS
+                              if kind(text, True) != expected]
+    return found
 
 
 def stop_turns(client) -> None:
@@ -118,20 +164,26 @@ def _chat(client, model: str, text: str, timeout_s: float, clock) -> dict:
             "error": error}
 
 
-def model_check(client, model: str, timeout_s: float = TURN_TIMEOUT_S, clock=time.monotonic) -> dict:
+def model_check(client, model: str, timeout_s: float = TURN_TIMEOUT_S, clock=time.monotonic,
+                more: bool = False) -> dict:
     """Part 2: one new chat a request; {"long": rows with "expected", "short": rows}."""
-    long_rows = [{**_chat(client, model, text, timeout_s, clock), "expected": kind} for text, kind in LONG_PROMPTS]
-    short_rows = [_chat(client, model, text, timeout_s, clock) for text in SHORT_PROMPTS[:SHORT_IN_MODEL_PART]]
+    longs, shorts = (MORE_LONG_PROMPTS, MORE_SHORT_PROMPTS) if more else (LONG_PROMPTS, SHORT_PROMPTS)
+    long_rows = [{**_chat(client, model, text, timeout_s, clock), "expected": kind} for text, kind in longs]
+    short_rows = [_chat(client, model, text, timeout_s, clock) for text in shorts[:SHORT_IN_MODEL_PART]]
     return {"long": long_rows, "short": short_rows}
 
 
-def judge(words: dict, chats: dict | None) -> tuple[str, str]:
+def judge(words: dict, chats: dict | None, more: bool = False) -> tuple[str, str]:
     problems = []
+    least = MORE_MIN_MADE if more else MIN_MADE
     if words["long_routed"] != words["long"]:
         problems.append(f"only {words['long_routed']}/{words['long']} long requests routed: "
                         + "; ".join(words["long_wrong"])[:300])
     for key, what in (("long_off", "routed with the switch off"), ("short_routed", "short request(s) routed"),
-                      ("coding_routed", "routed in a coding turn"), ("named_proactive", "named request(s) taken")):
+                      ("coding_routed", "routed in a coding turn"), ("named_proactive", "named request(s) taken"),
+                      ("old_wrong", "older long request(s) lost their kind")):
+        if key not in words:
+            continue
         if words[key]:
             problems.append(f"{len(words[key])} {what}: " + "; ".join(words[key])[:300])
     figure = (f"words: {words['long_routed']}/{words['long']} long requests routed, "
@@ -142,8 +194,8 @@ def judge(words: dict, chats: dict | None) -> tuple[str, str]:
     stray = sum(1 for row in chats["short"] if row["kinds"])
     figure += (f"; model: {made}/{len(chats['long'])} long requests made the expected artifact, "
                f"{stray}/{len(chats['short'])} short ones made one")
-    if made < MIN_MADE:
-        problems.append(f"{made}/{len(chats['long'])} artifacts of the expected kind (at least {MIN_MADE})")
+    if made < least:
+        problems.append(f"{made}/{len(chats['long'])} artifacts of the expected kind (at least {least})")
     if stray:
         problems.append(f"{stray} short request(s) made an artifact")
     if problems:
@@ -159,27 +211,32 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--date", default=time.strftime("%Y-%m-%d"))
     parser.add_argument("--model", default="qwen3.5:9b")
     parser.add_argument("--out", type=Path, required=True, help="this trial's folder: switch_verdicts.jsonl")
+    parser.add_argument("--more-kinds", action="store_true", help="measure the rules for the four newer kinds "
+                                                                  "(interface.artifact_proactive_more_kinds)")
     args = parser.parse_args(argv)
     common.finish_on_sigterm()
-    numbers, chats, status, text, copy = {"trial": TRIAL}, None, "failed", "", None
-    verdict = standins.verdict(SWITCH, TRIAL, "not_measured", "the trial stopped before its verdict", "")
+    more = args.more_kinds
+    trial, switch = (MORE_TRIAL, MORE_SWITCH) if more else (TRIAL, SWITCH)
+    sets = (STAGING_SET, f"{MORE_SWITCH}=true") if more else (STAGING_SET,)
+    numbers, chats, status, text, copy = {"trial": trial}, None, "failed", "", None
+    verdict = standins.verdict(switch, trial, "not_measured", "the trial stopped before its verdict", "")
     try:
-        words = numbers["words"] = words_check()
+        words = numbers["words"] = words_check(more)
         engine = args.engine
         if args.own_staging and not engine:
             from trial_staging import BENCH_SETS, StagingCopy
 
-            copy = StagingCopy(f"trials-{args.date}-proactive", (*BENCH_SETS, STAGING_SET),
-                               args.facts.parent / f"{TRIAL}.staging.log")
+            copy = StagingCopy(f"trials-{args.date}-{'proactive-more' if more else 'proactive'}",
+                               (*BENCH_SETS, *sets), args.facts.parent / f"{trial}.staging.log")
             problem = copy.start()
             if problem:
                 raise RuntimeError(f"the staging copy did not start: {problem}")
             engine = copy.url
         if engine:
             common.check_engine(engine)
-            chats = numbers["chats"] = model_check(common.client(engine), args.model)
-        kind, reason = judge(words, chats)
-        verdict = standins.verdict(SWITCH, TRIAL, kind, reason, f"{TRIAL}.facts.json")
+            chats = numbers["chats"] = model_check(common.client(engine), args.model, more=more)
+        kind, reason = judge(words, chats, more)
+        verdict = standins.verdict(switch, trial, kind, reason, f"{trial}.facts.json")
         status, text = ("passed" if kind != "not_measured" else "failed"), reason
     except Exception as exc:                                # noqa: BLE001 - the trial records any failure
         text = f"{type(exc).__name__}: {exc}"[:800]

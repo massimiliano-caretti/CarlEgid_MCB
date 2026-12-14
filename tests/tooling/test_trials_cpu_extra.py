@@ -355,6 +355,23 @@ def test_artifact_proactive_words_and_the_model_part():
     assert trial_artifact_proactive.judge(words, chats)[0] == "keep_off"
 
 
+def test_artifact_proactive_more_kinds_words_and_the_model_part():
+    words = trial_artifact_proactive.words_check(more=True)
+    assert words["long_routed"] == words["long"] == 12 and words["short"] == 18
+    assert not words["long_off"] and not words["short_routed"] and not words["old_wrong"]
+    assert not words["coding_routed"] and not words["named_proactive"]
+    expected = [kind for _, kind in trial_artifact_proactive.MORE_LONG_PROMPTS]
+    chats = trial_artifact_proactive.model_check(FakeClient(expected[:10] + [None] * 8), "m", more=True)
+    assert len(chats["long"]) == 12 and [row["request"] for row in chats["short"]] == list(
+        trial_artifact_proactive.MORE_SHORT_PROMPTS)
+    assert trial_artifact_proactive.judge(words, chats, more=True)[0] == "adopt"
+    chats = trial_artifact_proactive.model_check(FakeClient(expected[:9] + [None] * 9), "m", more=True)
+    assert trial_artifact_proactive.judge(words, chats, more=True)[0] == "keep_off"      # 9 of 12: under 10
+    assert trial_artifact_proactive.judge({**words, "old_wrong": ["x -> None"]}, None, more=True)[0] == "not_measured"
+    reason = trial_artifact_proactive.judge({**words, "old_wrong": ["x -> None"]}, chats, more=True)[1]
+    assert "older long request" in reason
+
+
 # The runner starts a wrapper as `python scripts/trials/<name>.py`: Python puts only scripts/trials/ on the path (the
 # runner's cwd does not count) and pytest's own path (the repository root) is not there. The child below starts
 # exactly so: sys.path[0] the wrapper's folder, another cwd, no PYTHONPATH (trials of 2026-12-12: gpu-artifact-list
@@ -436,6 +453,11 @@ def test_the_specs_are_the_runners_own_structure():
     command = proactive.command(ctx)
     assert Path(command[1]).name == "trial_artifact_proactive.py" and "--own-staging" in command
     assert "--engine" not in command and Path(command[1]).is_file()
+    more = next(trial for trial in trial_plan.OPTIONAL if trial.id == "gpu-artifact-proactive-more")
+    assert more.own_staging and not more.staging and more.estimate_min <= more.cap_min
+    command = more.command(ctx)
+    assert Path(command[1]).name == "trial_artifact_proactive.py" and "--more-kinds" in command
+    assert command[command.index("--out") + 1] == "/r/gpu-artifact-proactive-more"
 
 
 def test_preconditions_and_skip_texts():

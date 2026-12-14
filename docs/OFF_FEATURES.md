@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**210 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 87 opt-in by design, 33 waiting for its A/B, 11 waiting for its GPU run, 13 waiting for its live check.
+**211 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 87 opt-in by design, 33 waiting for its A/B, 12 waiting for its GPU run, 13 waiting for its live check.
 
 ## server
 
@@ -159,6 +159,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `interface.html_preview_network` | `false` | HTML previews (canvas, generated .html/.svg) without network access; true = allowed (the canvas also has a per-preview switch) | opt-in by design | network access of previews |  |
 | `interface.artifact_list_guess` | `false` | an artifact asked for as a list (lista, elenco, checklist...) with no other kind named is made as a tracker (a filterable list page); false = no kind guessed, as before | waiting for its GPU run | trial gpu-artifact-list (scripts/trials/trial_artifact_list.py) | the local model makes the asked list as a tracker in at least 8 of 10 live requests and no request that named another kind changes |
 | `interface.artifact_proactive` | `false` (`true` in settings.yaml) | a request for something long and self-contained (a letter, a report, a diagram, a web page...) is made an artifact without the word "artifact"; on since its trial (2026-12-14) | measured, adopted | gpu-artifact-proactive (2026-12-14): no loss and a gain: words: 10/10 long requests routed, 12/12 short ones left alone; model: 9/10 long requests made the expected artifact, 0/6 short ones made one | the words part sends every long self-contained request of its set and none of its short questions, chats or coding requests to an artifact, and on the staging engine at least 8 of 10 such requests end with an artifact of the expected kind while none of the 6 short questions makes one |
+| `interface.artifact_proactive_more_kinds` | `false` | with artifact_proactive: a topic to schematise, a history with stages, a calculation to repeat, tasks to plan become a concept map, timeline, form, board; off until its trial (gpu-artifact-proactive-more) | waiting for its GPU run | trial gpu-artifact-proactive-more (scripts/trials/trial_artifact_proactive.py --more-kinds) | the words part sends all 12 long requests of the four kinds to the expected kind, leaves the 10 long requests of the older kinds on their kind and every short question, chat or coding request (18) in the chat, and on the staging engine at least 10 of the 12 long requests end with an AppliCE of the expected kind while none of the 6 short questions makes one |
 
 ## llamacpp
 
