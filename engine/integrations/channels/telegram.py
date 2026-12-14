@@ -19,10 +19,13 @@ What a Telegram message can do
   4096-character limit); when Telegram rejects the formatting the plain text is sent. Images and files
   of the answer are sent as photos / documents (formatting: telegram_format.py).
 
-Two switches, off by default (integrations.telegram):
+Four switches, off by default (integrations.telegram):
   stream_drafts     the answer streams into a draft with a Stop button that stops the turn (telegram_drafts.py)
   approval_buttons  an agent task's approval request gets buttons whose friction follows its risk (telegram_buttons.py)
-  Each one adds its update kind to getUpdates' allowed_updates only when on; off, the bridge is exactly as before.
+  topics            one topic per CarlEgid chat in the private chat; agent tasks in their own (telegram_topics.py)
+  rich_messages     task reports, long answers and tables as rich messages, the detail expandable (telegram_rich.py)
+  The first two add their update kind to getUpdates' allowed_updates only when on; off, the bridge is exactly as before.
+  The Bot API calls are in telegram_api.py (getMe read in its 10.5 BotFullInfo shape and in the former User one).
 
 The bot token is never written in settings.yaml: it comes from an environment variable
 (integrations.telegram.token_env_var) or from a protected file (data/secrets, mode 600).
@@ -34,11 +37,9 @@ from __future__ import annotations
 import logging
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
-
-import httpx
 
 from engine.core.i18n import msg
 from engine.integrations.browser_extension import normalize_language
@@ -50,13 +51,17 @@ from engine.integrations.channels.base import (  # noqa: F401  (re-exported name
 from engine.integrations.channels.base import ERROR_BACKOFF_S as _DEFAULT_BACKOFF_S
 from engine.integrations.channels.base import hash_code as _hash_code, normalize_code as _normalize_code  # noqa: F401
 from engine.integrations.channels.cards import OutgoingFile, location_card
+from engine.integrations.channels.telegram_api import (  # noqa: F401  (re-exported: tests, former telegram_bridge)
+    API_BASE, TelegramApi, TelegramApiError, TopicAddress, bot_info, thread_of,
+)
 from engine.integrations.channels.telegram_buttons import TelegramApprovalButtons
 from engine.integrations.channels.telegram_drafts import TelegramDrafts
+from engine.integrations.channels.telegram_rich import TelegramRich
+from engine.integrations.channels.telegram_topics import TelegramTopics
 from engine.integrations.channels.telegram_format import (  # noqa: F401  (re-exported: tests, discord.py)
     MESSAGE_LIMIT, SOURCE_CHUNK_CHARS, escape_markdown_v2, markdown_to_telegram, split_markdown, split_plain,
     telegram_messages,
 )
-from engine.core.platform.http_client import make_client
 from engine.core.service_views import Channels, ToolCatalogue
 
 if TYPE_CHECKING:
@@ -64,7 +69,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-API_BASE = "https://api.telegram.org"
 STATE_KEY = "telegram_bridge"                    # row of the meta table with the bridge state (JSON)
 TOKEN_FILE_NAME = "telegram_bot_token"
 TOKEN_PATTERN = re.compile(r"^\d{5,16}:[A-Za-z0-9_-]{30,64}$")
@@ -79,7 +83,7 @@ TELEGRAM_TOOL_NAMES = CHANNEL_TOOL_NAMES
 
 
 # ---------------------------------------------------------------------------
-# Token (environment variable or protected file) and Telegram API
+# Token (environment variable or protected file)
 # ---------------------------------------------------------------------------
 
 def _invalid_token() -> str:
@@ -91,106 +95,6 @@ class TelegramTokenStore(SecretStore):
 
     def __init__(self, secrets_dir: Path, env_var: str = "CARLEGID_TELEGRAM_TOKEN"):
         super().__init__(secrets_dir, TOKEN_FILE_NAME, env_var or "CARLEGID_TELEGRAM_TOKEN", TOKEN_PATTERN, _invalid_token)
-
-
-class TelegramApiError(ChannelApiError):
-    def __init__(self, description: str, status_code: int = 0):
-        super().__init__(description, status_code, fatal=status_code == 401)
-
-
-class TelegramApi:
-    """The few Bot API methods the bridge uses (httpx; the token never reaches the logs)."""
-
-    def __init__(self, token: str, api_base: str = API_BASE, transport: httpx.AsyncBaseTransport | None = None,
-                 timeout_s: float = 70):
-        self._token = token
-        self._api_base = api_base.rstrip("/")
-        self._client = make_client("stream", timeout=timeout_s, transport=transport)   # getUpdates long polling
-
-    def _hide(self, text: str) -> str:
-        return text.replace(self._token, "<token>") if self._token else text
-
-    def _result(self, response: httpx.Response) -> Any:
-        try:
-            body = response.json()
-        except ValueError:
-            body = {}
-        if response.status_code != 200 or not body.get("ok"):
-            raise TelegramApiError(self._hide(str(body.get("description") or f"HTTP {response.status_code}")), response.status_code)
-        return body.get("result")
-
-    async def call(self, method: str, timeout_s: float | None = None, headers: dict | None = None, **params: Any) -> Any:
-        payload = {k: v for k, v in params.items() if v is not None}
-        try:
-            response = await self._client.post(f"{self._api_base}/bot{self._token}/{method}", json=payload, headers=headers,
-                                               timeout=timeout_s if timeout_s is not None else httpx.USE_CLIENT_DEFAULT)
-        except httpx.HTTPError as exc:
-            raise TelegramApiError(self._hide(f"{type(exc).__name__}: {exc}")) from None
-        return self._result(response)
-
-    async def get_me(self) -> dict:
-        return await self.call("getMe")
-
-    async def get_updates(self, offset: int, timeout_s: int, kinds: list[str] | None = None) -> list[dict]:
-        # A fresh connection for every long poll: a kept-alive connection that a router dropped silently during the
-        # previous poll made every second getUpdates hang until its timeout (messages arrived minutes late)
-        return await self.call("getUpdates", timeout_s=timeout_s + 15, headers={"Connection": "close"}, offset=offset,
-                               timeout=timeout_s, allowed_updates=kinds or ["message"]) or []
-
-    async def send_message(self, chat_id: int, text: str, parse_mode: str | None = None,
-                           reply_markup: dict | None = None) -> dict:
-        return await self.call("sendMessage", chat_id=chat_id, text=text, parse_mode=parse_mode,
-                               link_preview_options={"is_disabled": True}, reply_markup=reply_markup)
-
-    async def edit_message(self, chat_id: int, message_id: int, text: str, reply_markup: dict | None = None) -> None:
-        try:
-            await self.call("editMessageText", chat_id=chat_id, message_id=message_id, text=text,
-                            link_preview_options={"is_disabled": True}, reply_markup=reply_markup)
-        except TelegramApiError as exc:
-            if "message is not modified" not in exc.description:
-                raise
-
-    async def send_draft(self, chat_id: int, draft_id: int, text: str, can_stop: bool = True) -> None:
-        """sendMessageDraft (Bot API 9.3, can_stop 10.3): the answer so far, a 30-second preview; "" = "Thinking…"."""
-        await self.call("sendMessageDraft", timeout_s=15, chat_id=chat_id, draft_id=draft_id, text=text,
-                        can_stop=can_stop or None)
-
-    async def answer_callback(self, callback_query_id: str, text: str = "") -> None:
-        """answerCallbackQuery: ends the button's progress bar (a short notice when text is given, 0-200 characters)."""
-        await self.call("answerCallbackQuery", timeout_s=15, callback_query_id=callback_query_id, text=text[:200] or None)
-
-    async def send_chat_action(self, chat_id: int, action: str = "typing") -> None:
-        await self.call("sendChatAction", chat_id=chat_id, action=action)
-
-    async def send_file(self, chat_id: int, name: str, data: bytes, mime: str, caption: str = "", photo: bool = False) -> dict:
-        """sendPhoto (images) or sendDocument (anything else), multipart upload."""
-        method, field_name = ("sendPhoto", "photo") if photo else ("sendDocument", "document")
-        form = {"chat_id": str(chat_id)}
-        if caption:
-            form["caption"] = caption[:1000]
-        try:
-            response = await self._client.post(f"{self._api_base}/bot{self._token}/{method}", data=form,
-                                               files={field_name: (name, data, mime)})
-        except httpx.HTTPError as exc:
-            raise TelegramApiError(self._hide(f"{type(exc).__name__}: {exc}")) from None
-        return self._result(response)
-
-    async def download(self, file_id: str) -> bytes:
-        info = await self.call("getFile", file_id=file_id)
-        if not info or not info.get("file_path"):
-            raise TelegramApiError("file not available")
-        if int(info.get("file_size") or 0) > MAX_DOWNLOAD_BYTES:
-            raise TelegramApiError("file too large")
-        try:
-            response = await self._client.get(f"{self._api_base}/file/bot{self._token}/{info['file_path']}")
-        except httpx.HTTPError as exc:
-            raise TelegramApiError(self._hide(f"{type(exc).__name__}: {exc}")) from None
-        if response.status_code != 200 or len(response.content) > MAX_DOWNLOAD_BYTES:
-            raise TelegramApiError(f"download failed (HTTP {response.status_code})", response.status_code)
-        return response.content
-
-    async def aclose(self) -> None:
-        await self._client.aclose()
 
 
 # ---------------------------------------------------------------------------
@@ -215,6 +119,7 @@ class BridgeState(ChannelState):
     bot_username: str = ""
     expected_username: str = ""                   # optional: only this @username may send the pairing code
     follow_pc: bool = True                        # remote control: the Telegram chat is a live replica of the PC chat
+    topics: dict = field(default_factory=dict)    # chat id -> {"thread", "name"} of its topic (telegram_topics.py)
 
     @property
     def paired(self) -> bool:
@@ -240,6 +145,8 @@ class TelegramBridge(ChannelAdapter):
         self._api: TelegramApi | None = None
         self.drafts = TelegramDrafts(self)                # integrations.telegram.stream_drafts (off by default)
         self.buttons = TelegramApprovalButtons(self)      # integrations.telegram.approval_buttons (off by default)
+        self.topics = TelegramTopics(self)                # integrations.telegram.topics (off by default)
+        self.rich = TelegramRich(self)                    # integrations.telegram.rich_messages (off by default)
 
     # ------------------------------------------------------------------ #
     # Configuration
@@ -297,8 +204,9 @@ class TelegramBridge(ChannelAdapter):
         self.tokens.save(token)
         await self.stop()
         state = self.load_state()
-        state.bot_username, state.last_error = me.get("username") or "", ""
+        state.bot_username, state.last_error = bot_info(me).username, ""     # BotFullInfo (10.5) or User
         state.telegram_user_id = state.chat_id = None          # a new bot: pair again
+        state.topics = {}
         state.telegram_name, state.paired_at, state.offset, state.enabled = "", "", 0, False
         self.save_state(state)
         return self.status()
@@ -339,6 +247,7 @@ class TelegramBridge(ChannelAdapter):
     def clear_peer(self, state: BridgeState) -> None:
         state.telegram_user_id = state.chat_id = None
         state.telegram_name = ""
+        state.topics = {}                            # the topics belonged to that private chat
 
     def bind_peer(self, state: BridgeState, inbound: Inbound) -> None:
         sender = inbound.raw["from"]
@@ -360,6 +269,9 @@ class TelegramBridge(ChannelAdapter):
 
     async def open(self) -> None:
         self._api = self._api_factory(self.tokens.token())
+        self._api.on_thread_gone = self.topics.forget     # a topic the owner deleted is forgotten
+        self.topics.reset()
+        self.rich.reset()
 
     async def close(self) -> None:
         if self._api is not None:
@@ -391,6 +303,8 @@ class TelegramBridge(ChannelAdapter):
             state.offset = update_id + 1
             self.save_state(state)
         message = update.get("message") or {}
+        if message and self.topics.enabled and self.topics.service(message, state):
+            return                                   # a topic created / renamed: its name noted, never a turn
         if not message:
             if update.get("callback_query") and self.buttons.enabled:
                 await self.buttons.on_callback(update["callback_query"], state)      # an approval button
@@ -418,7 +332,11 @@ class TelegramBridge(ChannelAdapter):
         if location:
             card = location_card(location.get("latitude"), location.get("longitude"), location.get("horizontal_accuracy"))
             cards = [card] if card else []
-        return Inbound(sender_id=sender.get("id"), address=chat.get("id"),
+        address = chat.get("id")
+        if self.topics.enabled and chat.get("type") == "private" and message.get("is_topic_message") \
+                and isinstance(message.get("message_thread_id"), int) and isinstance(address, int):
+            address = TopicAddress(address, message["message_thread_id"])     # answered in its topic
+        return Inbound(sender_id=sender.get("id"), address=address,
                        text=(message.get("text") or message.get("caption") or ""),
                        sender_name=" ".join(filter(None, [sender.get("first_name"), sender.get("last_name")])),
                        direct=chat.get("type") == "private", from_bot=bool(sender.get("is_bot")),
@@ -457,14 +375,53 @@ class TelegramBridge(ChannelAdapter):
         await self._api.send_chat_action(address)
 
     # ------------------------------------------------------------------ #
+    # Topics (integrations.telegram.topics): where a chat's messages go
+    # ------------------------------------------------------------------ #
+
+    def reply_address(self, inbound: Inbound, address: Any) -> Any:
+        """A message written in a topic is answered there; anything else as today."""
+        if self.topics.enabled and thread_of(inbound.address) is not None and inbound.address == address:
+            return inbound.address
+        return address
+
+    def inbound_conversation(self, inbound: Inbound, state: BridgeState) -> str:
+        thread = thread_of(inbound.address) if self.topics.enabled else None
+        return self.topics.conversation_for(state, thread) if thread is not None else super().inbound_conversation(inbound, state)
+
+    async def handle_inbound(self, inbound: Inbound) -> None:
+        await super().handle_inbound(inbound)
+        thread = thread_of(inbound.address) if self.topics.enabled else None
+        if thread is not None:
+            await self.topics.sync_name(thread)       # the topic follows the chat's title
+
+    async def _command(self, command: str, text: str, state: BridgeState, address: Any) -> bool:
+        if self.topics.enabled and command in ("/new", "/continue") \
+                and await self.topics.command(command, text, state, address):
+            return True
+        return await super()._command(command, text, state, address)
+
+    async def conversation_place(self, state: BridgeState, conversation_id: str | None, fallback: Any) -> Any:
+        """The chat's topic in the paired private chat (topics on); anything else as today."""
+        if not self.topics.enabled or fallback is None or fallback != state.chat_id:
+            return fallback
+        return await self.topics.place(state, conversation_id, fallback)
+
+    async def task_address(self, state: BridgeState, conversation_id: str, asked: Any) -> Any:
+        if not self.topics.enabled or asked is None or asked != state.chat_id:
+            return asked                             # a group's task, or topics off: as today
+        return await self.topics.task_place(state, conversation_id, asked)
+
+    # ------------------------------------------------------------------ #
     # Outgoing messages
     # ------------------------------------------------------------------ #
 
     async def send_text(self, address: Any, text: str) -> None:
         await self._api.send_message(address, text)
 
-    def answer_stream(self, state: BridgeState, conversation_id: str, prefix: str = "") -> Any:
-        return self.drafts.stream(state.chat_id, conversation_id, prefix) if self.drafts.enabled else None
+    def answer_stream(self, state: BridgeState, conversation_id: str, prefix: str = "", address: Any = None) -> Any:
+        if not self.drafts.enabled:
+            return None
+        return self.drafts.stream(address if address is not None else state.chat_id, conversation_id, prefix)
 
     def approval_buttons_on(self) -> bool:
         return self.buttons.enabled
@@ -487,6 +444,18 @@ class TelegramBridge(ChannelAdapter):
         await self._api.send_file(address, file.name, file.path.read_bytes(), file.mime, caption, photo=photo)
 
     async def send_answer(self, chat_id: int, answer: str) -> None:
+        """A rich message when it fits one (rich_messages on), else MarkdownV2 (_send_markdown)."""
+        if self.rich.enabled and await self.rich.send(chat_id, answer):
+            return
+        await self._send_markdown(chat_id, answer)
+
+    async def send_report(self, address: Any, report: str) -> None:
+        """An agent task's report: a rich message, summary first (rich_messages on), else as any answer."""
+        if self.rich.enabled and await self.rich.send(address, report, report=True):
+            return
+        await self._send_markdown(address, report)
+
+    async def _send_markdown(self, chat_id: int, answer: str) -> None:
         """Formatted answer (MarkdownV2); when Telegram rejects the formatting, the same part as plain text."""
         for text, parse_mode in telegram_messages(answer):
             try:

@@ -416,7 +416,7 @@ class EmailChannel(ChannelAdapter):
         subject, headers = self._reply_headers(str(address))
         await self._transport.send(str(address), subject, text, [], headers, {})
 
-    async def deliver(self, address: Any, answer: str, attachments: list[dict]) -> None:
+    async def deliver(self, address: Any, answer: str, attachments: list[dict], report: bool = False) -> None:
         """One reply: the answer, its cards as text, its images and files attached (up to the size limit)."""
         texts, files = render_cards(attachments, files=True, max_file_bytes=self.max_file_bytes)
         total, paths, names = 0, [], {}

@@ -11,6 +11,9 @@ sends the update stopped_message_generation, which stops the turn through the sa
   - A draft is a 30-second preview: while the turn is silent (tools running) it is sent again every KEEPALIVE_S.
   - The final answer is sent as today (MarkdownV2, split under 4096 characters); sending a message removes the draft,
     so nothing stays behind as a duplicate.
+  - With rich_messages on, the drafts use sendRichMessageDraft (telegram_rich.py; a refused one: plain drafts for the
+    rest of the turn) and the final answer is a rich message when it fits one: sending it removes the draft as well.
+  - In a topic (integrations.telegram.topics) the draft goes into that topic (message_thread_id of the address).
   - Fail soft: any error of a draft call (an older Bot API server, a 400) turns drafting off for the rest of the turn;
     the turn and its final answer are never touched. A chat that became confidential gets no more drafts.
 """
@@ -148,8 +151,17 @@ class TelegramDrafts:
         if not self.enabled or address is None or api is None:
             return None
         draft_id = secrets.randbelow(2 ** 31 - 2) + 1                # non-zero, one per answer
+        rich = getattr(self._bridge, "rich", None)
+        mode = {"rich": bool(rich is not None and rich.enabled)}     # rich_messages on: sendRichMessageDraft
 
         async def send(text: str) -> None:
+            if mode["rich"] and text:                                # "" stays the plain "Thinking…" placeholder
+                try:
+                    await api.send_rich_draft(address, draft_id, rich.draft_markdown(text), can_stop=True)
+                    return
+                except Exception as exc:                             # plain drafts for the rest of this turn
+                    logger.info("Telegram rich draft refused, plain draft instead: %s", exc)
+                    mode["rich"] = False
             await api.send_draft(address, draft_id, text, can_stop=True)
 
         stream = DraftStream(send, gate=lambda: not self._bridge._confidential(conversation_id), prefix=prefix,

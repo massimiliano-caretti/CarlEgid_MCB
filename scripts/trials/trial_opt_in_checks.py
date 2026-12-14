@@ -73,6 +73,8 @@ TESTS: dict[str, tuple[str, ...]] = {
     "agent.learn_from_user_edits": ("tests/unit/coding/knowledge/test_user_edit_learning.py",),
     "integrations.telegram.stream_drafts": ("tests/unit/integrations/channels/test_telegram_drafts.py",),
     "integrations.telegram.approval_buttons": ("tests/unit/integrations/channels/test_telegram_buttons.py",),
+    "integrations.telegram.topics": ("tests/unit/integrations/channels/test_telegram_topics.py",),
+    "integrations.telegram.rich_messages": ("tests/unit/integrations/channels/test_telegram_rich.py",),
 }
 
 

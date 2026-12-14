@@ -230,6 +230,10 @@ class ChannelTasks:
         self.save_state(state)
         return created["id"]
 
+    async def task_address(self, state: ChannelState, conversation_id: str, asked: Any) -> Any:
+        """Where a task's messages go: where it was asked (Telegram with topics: its task chat's topic)."""
+        return asked
+
     def task_folder(self, conversation_id: str) -> Path | None:
         conversation = self._services.conversations.get_conversation(conversation_id) or {}
         folder = conversation.get("code_folder")
@@ -283,6 +287,7 @@ class ChannelTasks:
         except ChatAccessError as exc:
             await self.send(address, exc.message)
             return
+        address = await self.task_address(state, conversation_id, address)   # Telegram with topics: its own topic
         conversation = self._services.conversations.get_conversation(conversation_id) or {}
         await self.send(address, msg("🛠 Task started in \"{title}\" (mode: {mode}). I will post the progress here.",
                                      title=conversation.get("title") or self.label, mode=settings.permission_mode))
@@ -319,7 +324,7 @@ class ChannelTasks:
         title = conversation.get("title") or self.label
         report = shorten_report(answer.strip() or error or msg("(no answer)"), settings.report_max_chars, title)
         report = self._with_ai_notice(address, inbound, state, report)
-        await self.deliver(address, report, self._answer_attachments(conversation_id, before))
+        await self.deliver(address, report, self._answer_attachments(conversation_id, before), report=True)
         changes = await asyncio.to_thread(change_summary, self.task_folder(conversation_id))
         if changes:
             await self.send(address, changes)

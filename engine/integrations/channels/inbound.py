@@ -104,6 +104,7 @@ class ChannelInbound:
         address = self.address(state)
         if address is None:
             return
+        address = self.reply_address(inbound, address)
         if inbound.language and inbound.language != state.language:
             state.language = inbound.language                  # the bridge's own texts follow the app's language
             self.save_state(state)
@@ -116,7 +117,7 @@ class ChannelInbound:
         command = text.split()[0].split("@")[0].lower() if text.startswith("/") else ""
         if await self._command(command, text, state, address):
             return
-        conversation_id = self._conversation(state)
+        conversation_id = self.inbound_conversation(inbound, state)
         attachment_ids: list[str] = []
         try:
             for audio in [f for f in inbound.files if f.is_audio]:
@@ -148,11 +149,19 @@ class ChannelInbound:
             return
         before = len(self._services.conversations.list_messages(conversation_id))
         answer = await self._typing_while(address, self.run_turn(conversation_id, text, attachment_ids, state,
-                                                                 inbound.language, cards=inbound.cards))
+                                                                 inbound.language, cards=inbound.cards, address=address))
         if self._confidential(conversation_id):            # the turn itself read confidential files
             await self.send(address, withheld_notice())
             return
         await self.deliver(address, answer, self._answer_attachments(conversation_id, before))
+
+    def reply_address(self, inbound: Inbound, address: Any) -> Any:
+        """Where the answer to this message goes: the paired address (Telegram with topics: the message's topic)."""
+        return address
+
+    def inbound_conversation(self, inbound: Inbound, state: ChannelState) -> str:
+        """The chat this message continues (Telegram with topics: the chat of the message's topic)."""
+        return self._conversation(state)
 
     def _confidential(self, conversation_id: str) -> bool:
         """
@@ -269,7 +278,7 @@ class ChannelInbound:
         return channel_tools(self._services, owner)
 
     async def run_turn(self, conversation_id: str, text: str, attachment_ids: list[str], state: ChannelState,
-                       language: str | None = None, cards: list[dict] | None = None) -> str:
+                       language: str | None = None, cards: list[dict] | None = None, address: Any = None) -> str:
         """Runs the chat turn (computer access off, remote limits, fixed tools); permission requests are refused."""
         from engine.agents.chat.runner import ChatAccessError, ChatTurnRequest
         from engine.security.auth import access_policy, ai_disclosure
@@ -297,7 +306,7 @@ class ChannelInbound:
         answer, error, refused = "", "", False
         notice = ai_disclosure.shown_to(getattr(self._services, "settings", None), paired_to_owner)
         draft = self.answer_stream(state, conversation_id,          # the answer live (None: not here)
-                                   ai_disclosure.notice_text(language) + "\n\n" if notice else "")
+                                   ai_disclosure.notice_text(language) + "\n\n" if notice else "", address=address)
         try:
             async for sse in self._runner.stream_turn(request):
                 event = stream_events.from_sse(sse)

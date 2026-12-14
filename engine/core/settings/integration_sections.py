@@ -82,6 +82,8 @@ class TelegramSection(ChannelSection):
     poll_timeout_s: float = 50
     stream_drafts: bool = False              # the answer streams into a draft with Stop (telegram_drafts.py)
     approval_buttons: bool = False           # approvals with buttons, friction by risk (telegram_buttons.py)
+    topics: bool = False                     # one topic per chat in the private chat (telegram_topics.py)
+    rich_messages: bool = False              # reports and long answers as rich messages (telegram_rich.py)
 
 
 @dataclass

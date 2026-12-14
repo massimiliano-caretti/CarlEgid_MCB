@@ -52,9 +52,13 @@ class ChannelOutbound:
     async def send_answer(self, address: Any, answer: str) -> None:
         await self.send(address, answer)
 
-    async def deliver(self, address: Any, answer: str, attachments: list[dict]) -> None:
-        """The answer, then its cards as text and its files (per channel capability)."""
-        await self.send_answer(address, answer)
+    async def send_report(self, address: Any, report: str) -> None:
+        """An agent task's final report (Telegram with rich_messages: a rich message, its detail expandable)."""
+        await self.send_answer(address, report)
+
+    async def deliver(self, address: Any, answer: str, attachments: list[dict], report: bool = False) -> None:
+        """The answer (or a task's report), then its cards as text and its files (per channel capability)."""
+        await (self.send_report if report else self.send_answer)(address, answer)
         await self.send_cards(address, attachments)
 
     async def send_cards(self, address: Any, attachments: list[dict]) -> None:
@@ -91,6 +95,7 @@ class ChannelOutbound:
         if self._confidential(conversation_id):
             await self.send(address, withheld_notice())
             return False
+        address = await self.conversation_place(state, conversation_id, address)
         await self.send(address, msg("On the PC you asked: {text}", text=question[:300]))
         await self.deliver(address, answer, attachments)
         return True
@@ -132,12 +137,16 @@ class ChannelOutbound:
     async def edit_status(self, address: Any, handle: Any, text: str) -> None:
         """Changes the status message (only adapters with supports_edit)."""
 
-    def answer_stream(self, state: Any, conversation_id: str, prefix: str = "") -> Any:
+    def answer_stream(self, state: Any, conversation_id: str, prefix: str = "", address: Any = None) -> Any:
         """
         The live draft of an answer while its turn runs: an object with feed(text_so_far), close() and stopped (the
         owner pressed Stop there). None where the channel has none (the default; Telegram with stream_drafts on).
         """
         return None
+
+    async def conversation_place(self, state: Any, conversation_id: str | None, fallback: Any) -> Any:
+        """Where the messages of this chat go: `fallback`, the paired address (Telegram with topics: its topic)."""
+        return fallback
 
     # Approval buttons (approval_relay.py): channels without them get the typed "approve CODE" only
     def approval_buttons_on(self) -> bool:
@@ -159,6 +168,7 @@ class ChannelOutbound:
         state = self.load_state()
         address = self.address(state)
         language = getattr(request, "language", None)
+        address = await self.conversation_place(state, conversation_id, address)   # never a topic when confidential
 
         def say(text: Any) -> str:
             return localized(text, language)
@@ -220,7 +230,7 @@ class ChannelOutbound:
             except Exception as exc:                     # the replica never disturbs the turn
                 logger.debug("%s replica: status not updated: %s", self.label, exc)
 
-        draft = self.answer_stream(state, conversation_id)     # the answer live, with Stop (None: not here)
+        draft = self.answer_stream(state, conversation_id, address=address)   # the answer live, with Stop (None: not here)
         streamed = ""
         try:
             while True:

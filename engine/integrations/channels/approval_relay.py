@@ -160,6 +160,8 @@ class ApprovalRelay:
                            channel=origin.label, sender=sender, tool=tool, summary=summary, code=pending.code,
                            minutes=minutes)
             address = approver.address(approver.load_state())
+            if approver is origin and origin_address == address:
+                address = origin_address                 # the same chat: in the task's topic where there are topics
             if not (buttons and await approver.send_approval(address, pending, text)):
                 await approver.send(address, text)       # no buttons (or the service refused them): the text as before
         if approver is not origin:
@@ -202,7 +204,10 @@ class ApprovalRelay:
     async def _tell(self, pending: PendingApproval, text: str) -> None:
         try:
             if pending.approver is not None:
-                await pending.approver.send(pending.approver.address(pending.approver.load_state()), text)
+                address = pending.approver.address(pending.approver.load_state())
+                if pending.approver is pending.origin and pending.origin_address == address:
+                    address = pending.origin_address     # the same chat: in the task's topic where there are topics
+                await pending.approver.send(address, text)
             if pending.approver is not pending.origin:
                 await pending.origin.send(pending.origin_address, text)
         except Exception as exc:
@@ -267,6 +272,7 @@ class ApprovalRelay:
         if not mine:
             return False                              # nothing waits: an ordinary "yes" / "no" of the chat
         address = adapter.address(state)
+        address = inbound.address if inbound.address == address else address    # answered where it was written
         if code:
             chosen = next((p for p in mine if p.code == code), None)
             if chosen is None:

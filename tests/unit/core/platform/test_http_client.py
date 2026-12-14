@@ -50,7 +50,7 @@ def test_direct_constructions_only_shrink():
 
 
 @pytest.mark.parametrize("module", [
-    "engine/integrations/channels/telegram.py", "engine/integrations/channels/discord.py",
+    "engine/integrations/channels/telegram_api.py", "engine/integrations/channels/discord.py",
     "engine/integrations/channels/matrix.py", "engine/domains/everyday/homeassistant/client.py",
     "engine/integrations/comfyui/comfyui_client.py", "engine/integrations/comfyui/server_manager.py",
     "engine/integrations/science_databases/client.py", "engine/integrations/webhooks.py",
