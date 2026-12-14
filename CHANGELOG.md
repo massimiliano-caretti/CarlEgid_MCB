@@ -7,6 +7,17 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0692 - 2026-12-14
+
+- New names for the artifacts. Each interactive thing CarlEgid makes for you to keep is now an "Applice": a proper
+  name, the same word in every language (in Italian un'Applice, le Applici; in English Applices). The place where
+  you find them all is the Showcase ("Vetrina" in Italian, with its own word in each interface language).
+- Documents, diagrams, code and SVG images keep their own names, so buttons, messages and confirmations say
+  "Delete the document?" or "Open the diagram" when that is what you have open, and "Applice" for the rest.
+- CarlEgid uses the same words in its answers ("I made the Applice …"), and the user documentation follows.
+- Nothing changes for your data, links, settings or tools; asking for an "artifact" or "artefatto" still works.
+- The chat bar only changes its words: its kind menu works as before.
+
 ## G:001.0691 - 2026-12-14
 
 - Fixed: when another program had only an idle connection open to the same Ollama (for example a second CarlEgid,
