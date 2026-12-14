@@ -157,7 +157,11 @@ def generates_pictures(intent: dict[str, Any] | None) -> bool:
     """True when generate_image may join the artifact turn: the user's own words asked for pictures and the request
     is not about news or real events (engine/assistant/factual_requests.py). Live 2026-12-14: "le notizie di oggi
     ... impagini dentro un'AppliCE" got four made-up photos of a brawl, an interview and a crash."""
-    return bool(intent) and bool(intent.get("pictures") or intent.get("asked_pictures")) and not intent.get("news")
+    if not intent or intent.get("news"):
+        return False
+    if intent.get("kind") in KIND_RIVALS:       # svg / whiteboard never; slides / document only with pictures asked
+        return with_pictures(intent)
+    return bool(intent.get("pictures") or intent.get("asked_pictures"))
 
 
 def rivals(intent: dict[str, Any]) -> frozenset[str]:
