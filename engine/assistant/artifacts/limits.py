@@ -7,7 +7,7 @@ from __future__ import annotations
 
 KINDS = ("page", "document", "slides", "dashboard", "design", "react", "mermaid", "svg", "code", "spreadsheet",
          "whiteboard", "voice", "tracker", "quiz", "infographic", "conceptmap",
-         "timeline", "form", "board", "projectmap", "audiosummary", "explainer")
+         "timeline", "form", "board", "projectmap", "audiosummary", "explainer", "notebook")
 DEFAULT_KIND = "page"
 PRIVATE, SHARED = "private", "shared"
 VISIBILITIES = (PRIVATE, SHARED)
@@ -43,6 +43,7 @@ TEXT_TYPES = {
     ".mjs": "text/javascript", ".json": "application/json", ".map": "application/json", ".md": "text/markdown",
     ".txt": "text/plain", ".csv": "text/csv", ".tsv": "text/tab-separated-values", ".svg": "image/svg+xml",
     ".xml": "application/xml", ".jsx": "text/plain", ".tsx": "text/plain", ".ts": "text/plain", ".mmd": "text/plain",
+    ".ipynb": "application/x-ipynb+json",                     # the notebook kind's source (CodiCEBook)
 }
 BINARY_TYPES = {
     ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",

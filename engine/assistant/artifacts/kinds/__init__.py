@@ -3,7 +3,7 @@ The kinds / templates of artifacts (docs/ARTIFACTS.md §5): pure renderers the a
 
   KINDS            {name: Kind}: document, slides, dashboard, design, react, mermaid, svg, code, spreadsheet,
                    whiteboard, voice, tracker, quiz, infographic, conceptmap, timeline, form, board, projectmap,
-                   audiosummary, explainer
+                   audiosummary, explainer, notebook (CodiCEBook)
                    ("page", the default, is plain HTML that the core serves as given and has no entry here)
   kind(name)       the Kind, or None
   render(name, source, title="")   the files of a version ({path: bytes}, index.html plus the sources)
@@ -31,7 +31,8 @@ MODULES = {"document": "document", "slides": "slides", "dashboard": "dashboard",
            "mermaid": "mermaid", "svg": "svg", "code": "code", "spreadsheet": "spreadsheet", "whiteboard": "whiteboard",
            "voice": "voice", "tracker": "tracker", "quiz": "quiz", "infographic": "infographic",
            "conceptmap": "conceptmap", "timeline": "timeline", "form": "form", "board": "kanban",
-           "projectmap": "projectmap", "audiosummary": "audiosummary", "explainer": "explainer"}
+           "projectmap": "projectmap", "audiosummary": "audiosummary", "explainer": "explainer",
+           "notebook": "notebook"}
 
 
 class _Kinds(Mapping):

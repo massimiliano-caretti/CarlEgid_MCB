@@ -42,6 +42,7 @@ from pathlib import Path
 
 from engine.coding.workspace.paths import display_path, is_freely_writable
 from engine.core.i18n import msg
+from engine.formats import ipynb
 from engine.storage.output_names import free_file
 from engine.tools.framework.base import ToolContext, ToolResult, truncate
 from engine.tools.framework.definition import ToolAnnotations
@@ -79,22 +80,13 @@ def parse_notebook(text: str) -> dict:
 
 
 def dump_notebook(notebook: dict, original: str) -> str:
-    """Serialises with the original layout: indent (Jupyter writes 1), sorted keys when they were, final newline."""
-    match = re.match(r"\{\r?\n( +|\t)\"", original)
-    indent = (match.group(1) if match.group(1) == "\t" else len(match.group(1))) if match else None
-    sort_keys = list(notebook.keys()) == sorted(notebook.keys())
-    text = json.dumps(notebook, indent=indent, ensure_ascii=False, sort_keys=sort_keys)
-    return text + ("\n" if original.endswith("\n") else "")
+    """Serialises with the original layout: indent (Jupyter writes 1), sorted keys when they were, final newline
+    (engine/formats/ipynb.py, the same writer the CodiCEBook AppliCE uses)."""
+    return ipynb.dumps(notebook, ipynb.layout_of(original, notebook))
 
 
-def source_text(cell: dict) -> str:
-    source = cell.get("source", "")
-    return "".join(source) if isinstance(source, list) else str(source or "")
-
-
-def source_lines(text: str) -> list[str]:
-    """The nbformat list form: lines keeping their newline, the last one without."""
-    return text.splitlines(keepends=True)
+source_text = ipynb.source_text
+source_lines = ipynb.source_lines
 
 
 def kernel_language(notebook: dict) -> str:

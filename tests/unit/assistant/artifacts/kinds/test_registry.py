@@ -15,7 +15,7 @@ def test_registry_lists_the_kinds():
     assert set(kinds.KINDS) == {"document", "slides", "dashboard", "design", "react", "mermaid", "svg", "code", "quiz",
                                  "spreadsheet", "whiteboard", "voice", "tracker", "infographic",
                                  "conceptmap", "timeline", "form", "board", "projectmap", "audiosummary",
-                                 "explainer"}
+                                 "explainer", "notebook"}
     for name, kind in kinds.KINDS.items():
         assert isinstance(kind, Kind) and kind.name == name and kind.entry and kind.exports
         assert "html" in kind.exports
