@@ -35,8 +35,8 @@ its files:
              · design (a free canvas of shapes) · tracker (a long numbered list to filter) · quiz (questions and
              flashcards) · infographic (a one-page visual of numbers) · conceptmap (an idea tree) · timeline (events
              on a time axis) · form (fields and live results) · board (a kanban) · projectmap (the modules of a
-             code folder) · audiosummary (a spoken summary) · explainer (an animated explanation) — the kinds of §5;
-             "page" is the default
+             code folder) · audiosummary (a spoken summary) · explainer (an animated explanation) · notebook
+             ("CodiCEBook", a Jupyter notebook) — the kinds of §5; "page" is the default
   files      the entry file (index.html, or index.md for a document) plus supporting files (CSS, JS, JSON data,
              images, fonts) served next to it under relative paths
   versions   every publish is a new immutable version (number, time, author: "assistant" | "user" | "page", a short
@@ -598,6 +598,39 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              Proactive: none of the three is proposed by itself (interface.artifact_proactive_more_kinds keeps the
              four kinds of wave 1): a project map needs a folder, an audio summary a request to listen, an
              animation a concept the user asked to see moving.
+  notebook   ("CodiCEBook", always that spelling, in every language; kinds/notebook.py, the format in
+             engine/formats/ipynb.py, assets notebook_model.js, notebook_render.js, notebook.js, notebook_life.js,
+             notebook.css; 2026-12-14, phase 1 of the plan: it RUNS NOTHING) a Jupyter notebook kept as a plain
+             notebook.ipynb (nbformat 4, Python, Julia or R by its kernelspec), the one source of truth: Jupyter reads
+             it and writes it back, and saved untouched it is the same bytes. The format is read without nbformat:
+             ipynb.split keeps each cell's exact text, so the page writes back only the cells that changed, each in
+             Jupyter's own layout (indent 1, sorted keys, the final newline; the same bytes as Python's writer for an
+             edited cell); 41 of 41 public notebooks on the build computer round-trip byte for byte. A malformed
+             notebook is refused with its reason naming the cell (nbformat 3: "open and save it once in Jupyter to
+             convert it"), never half-loaded; at most 12 MB (MAX_NOTEBOOK_BYTES). The page: the kernel's name always
+             in view with "Not running" and "This CodiCEBook runs nothing"; the code highlighted (IPython magics
+             '%', '%%', '!' and '?' as magics), the Markdown rendered by marked and sanitised by DOMPurify, its
+             mathematics by KaTeX (all three pinned in kinds/vendor, copied from the interface's own copies, the
+             KaTeX fonts too); the stored outputs (text with its ANSI colours, long ones folded, images, HTML
+             without its scripts, tables, LaTeX, JSON; a widget or a JavaScript output says it needs a running
+             kernel) each under "STORED [n]", and above them the notice that they are what the file holds, never
+             run or checked by CarlEgid, plus a second line when the stored counts are out of order; an output whose
+             code changed after it was stored is marked. Editing (the owner and an editor; the others read and
+             comment): a click or Enter edits a cell, Esc leaves it, Shift+Enter goes on, A / B add a cell, D D deletes
+             it (Undo), M / Y switch code and text, a cell's tools move it; one editor moved between cells, never one
+             per cell. Save (Ctrl+S, the button, by itself 20 s after the last change) publishes a new version
+             labelled "Edited in the page"; the unsaved cells are kept per viewer in the storage capability and
+             offered back after a crash (only on the version they were made on); a newer version is announced.
+             Comments are threads on a cell (anchor [data-cell="<id>"], "Cell N"), drawn under it. A long notebook
+             draws its first 24 cells at once and the rest in the background (200 cells: first paint 36-56 ms, all
+             cells 160-215 ms in Chrome). Capabilities: comments, storage, viewer (no consent: CarlEgid's own kind).
+             Created blank (an empty Python notebook; Julia and R offered while it has no code), from the Vetrina,
+             or by importing a .ipynb (Import a file, up to 12 MB), or by the assistant (artifact_publish, content =
+             the notebook's JSON). Exports .ipynb (the file as it is), a "# %%" script (.py / .jl / .r, the format
+             editors and Jupytext read) and .html (one file, the mathematics as MathML). interface.notebook: false
+             turns the kind off (not in GET /api/artifacts/kinds, refused when created by the API or the tool).
+             No kernel, no Pyodide, no execution in this phase: running cells is a later phase with its own switch
+             and permission.
   Animation  (kinds/page_media.py; 2026-12-13) a page, an SVG image and an infographic export as .mp4: the
              page is opened by the headless Chrome / Chromium already on the computer (through Playwright; CarlEgid
              never installs a browser), with no network (only the page's own files, written to a private temporary
@@ -957,6 +990,8 @@ capability and every connector of the `connectors` capability are OFF until the 
 The merge of saves made at the same time (§1) is ON: it is a fix of a data loss. The one-click Fix (§7) is ON
 because it only runs when the user clicks it; interface.artifact_fix_attempts: 0 turns it off. Run (§7) is ON for the
 same reason (interface.artifact_run: false turns it off); Python needs the one manual download of Pyodide.
+The notebook kind (CodiCEBook, §5) is ON (`interface.notebook`): it shows and edits a file and runs nothing, so it adds
+no capability that needs consent; false hides its tile and refuses to create one.
 Comment answers (engine/assistant/artifacts/comment_answer.py) are ON (`interface.artifact_comment_answers`): they
 run only when an editor addresses a comment to CarlEgid by hand. Bounded: one model call per comment, no tools, only
 the artifact's own text can change (the edits are applied by CarlEgid's code, never run), at most 4 answers a minute

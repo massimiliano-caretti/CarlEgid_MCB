@@ -70,7 +70,8 @@ from engine.assistant.artifacts.seen import SharedWithMe
 from engine.assistant.artifacts.runtime import bridge, compat
 from engine.assistant.artifacts.service import MAX_SOURCE_CHARS, ArtifactService, Viewer, artifact_service, \
     preview_network
-from engine.assistant.artifacts.store import KINDS, MAX_BINARY_FILE_BYTES, ArtifactConflict, ArtifactError
+from engine.assistant.artifacts.limits import offered_kinds, switched_off
+from engine.assistant.artifacts.store import MAX_BINARY_FILE_BYTES, ArtifactConflict, ArtifactError
 from engine.core.i18n import msg
 from engine.core.service_views import ChatModels, ConversationStorage
 from engine.security.auth.access_policy import Access
@@ -168,6 +169,9 @@ async def list_artifacts(scope: str = "mine", kind: str | None = None, q: str | 
 @router.post("/api/artifacts", **typed(Artifact))
 async def create_artifact(body: CreateBody, access: Access = Depends(get_access),
                           services: ConversationStorage = Depends(get_services)):
+    refused = switched_off(services.settings, body.kind or "")
+    if refused:
+        raise HTTPException(status_code=403, detail=refused)
     return await _run(_service(services).create, _viewer(access), body.title, _files(body.files), body.kind,
                       body.description, body.icon, body.capabilities, body.conversation_id, "user", body.label,
                       body.folder, body.language)
@@ -192,8 +196,9 @@ async def artifact_examples():
 
 
 @router.get("/api/artifacts/kinds", **typed(ArtifactKinds))
-async def artifact_kinds():
-    return {"kinds": list(KINDS)}
+async def artifact_kinds(services: ConversationStorage = Depends(get_services)):
+    """The kinds a user may create here: those this engine stores, less a kind its setting turns off."""
+    return {"kinds": offered_kinds(services.settings)}
 
 
 @router.post("/api/artifacts/shared", **typed(SharedArtifact))

@@ -3,7 +3,7 @@
  * Making an artifact from the artifacts page (artifacts_page.js), without the chat:
  *
  *   CREATE_TILES        the coloured tiles under "Create something new": Documents, Presentations, Spreadsheet,
- *                       Design, Data, Whiteboard, Voice (a text-to-speech studio), Concept map, Timeline, Form /
+ *                       Design, Data, CodiCEBook (a Jupyter notebook), Whiteboard, Voice (a text-to-speech studio), Concept map, Timeline, Form /
  *                       calculator, Board, Quiz, Infographic, List, Page, React, Diagram, Code, SVG: every kind (a kind the engine does not store yet is a dim tile saying so: GET
  *                       /api/artifacts/kinds), then a "+" tile with the other kinds
  *   NEW_KINDS           the "+" menu's kinds (the same as the tiles)
@@ -12,7 +12,7 @@
  *                       one; refused (an engine without blanks), the same call with this module's minimal source
  *                       (BLANK_SOURCES); the new artifact is then opened full screen, ready to edit
  *   importFile(file)    a file made into an artifact: text formats here (Markdown, text, CSV, HTML, SVG, Mermaid,
- *                       code), the office ones (docx, xlsx, pptx, odt, ods, odp, pdf) through a new chat with the file
+ *                       code, a Jupyter notebook .ipynb), the office ones (docx, xlsx, pptx, odt, ods, odp, pdf) through a new chat with the file
  *                       attached and the request in the message box (nothing is sent on its own)
  */
 
@@ -28,6 +28,7 @@ export const CREATE_TILES = [
   ["spreadsheet", mark("Spreadsheet"), LUCIDE.sheet, mark("Beta")],
   ["design", mark("Design"), LUCIDE.palette, ""],
   ["dashboard", mark("Data"), LUCIDE.chartColumn, ""],
+  ["notebook", mark("CodiCEBook"), LUCIDE.notebook, mark("New")],
   ["whiteboard", mark("Whiteboard"), LUCIDE.shapes, mark("Beta")],
   ["voice", mark("Voice"), LUCIDE.audioLines, mark("Beta")],
   ["conceptmap", mark("Concept map"), LUCIDE.network, mark("New")],
@@ -50,10 +51,11 @@ export const CREATE_TILES = [
 /** The "+" menu's kinds: every kind has its tile, so the same list (the menu adds the other ways to start). */
 export const NEW_KINDS = CREATE_TILES.map(([kind, label, markup]) => [kind, label, markup]);
 
-export const IMPORT_ACCEPT = ".md,.markdown,.txt,.csv,.tsv,.html,.htm,.svg,.mmd,.json,.js,.ts,.py,.css,.docx,.xlsx,.xls,.pptx,.odt,.ods,.odp,.pdf";
+export const IMPORT_ACCEPT = ".ipynb,.md,.markdown,.txt,.csv,.tsv,.html,.htm,.svg,.mmd,.json,.js,.ts,.py,.css,.docx,.xlsx,.xls,.pptx,.odt,.ods,.odp,.pdf";
 const OFFICE = /\.(docx|xlsx|xls|pptx|odt|ods|odp|pdf)$/i;
 const CODE = /\.(js|ts|py|css|json)$/i;
 export const MAX_IMPORT_BYTES = 4 * 1024 * 1024;
+export const MAX_NOTEBOOK_IMPORT_BYTES = 12 * 1024 * 1024;   // the notebook kind's own limit (kinds/notebook.py)
 
 /**
  * The minimal source of a blank artifact of `kind` (title in the user's language), or null for a kind this module
@@ -125,6 +127,7 @@ function readText(file) {
 export function importedSource(name, text) {
   const base = name.replace(/\.[^.]+$/, "") || t("Imported");
   const lower = name.toLowerCase();
+  if (lower.endsWith(".ipynb")) return { kind: "notebook", title: base, files: [{ path: "notebook.ipynb", content: text }] };
   if (/\.(md|markdown|txt)$/.test(lower)) return { kind: "document", title: base, files: [{ path: "index.md", content: lower.endsWith(".txt") ? `# ${base}\n\n${text}` : text }] };
   if (/\.(csv|tsv)$/.test(lower)) {
     const csv = lower.endsWith(".tsv") ? text.replace(/\t/g, ",") : text;
@@ -149,7 +152,8 @@ export async function importFile(client, file) {
     setTimeout(() => document.dispatchEvent(new CustomEvent("carlegid:attach-files", { detail: { files: [file] } })), 300);
     return null;
   }
-  if (file.size > MAX_IMPORT_BYTES) throw new Error(t("The file is too large to import here (at most 4 MB)"));
+  const limit = /\.ipynb$/i.test(file.name) ? MAX_NOTEBOOK_IMPORT_BYTES : MAX_IMPORT_BYTES;
+  if (file.size > limit) throw new Error(t("The file is too large to import here (at most {size} MB)", { size: limit / 1048576 }));
   const source = importedSource(file.name, await readText(file));
   if (!source) throw new Error(t("This kind of file cannot be imported"));
   const created = await artifactsApi.create(client, { ...source, description: t("Imported from {name}", { name: file.name }) });

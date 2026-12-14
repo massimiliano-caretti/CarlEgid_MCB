@@ -3151,6 +3151,8 @@ interface:
                                        # Pyodide: python scripts/install/fetch_pyodide.py, once); false = no Run button
   artifact_run_seconds: 60             # a run is stopped after this long (5-600 s)
   artifact_run_memory_mb: 1024         # a Python run is stopped above this much memory (128-4000 MB)
+  notebook: true                       # CodiCEBook, the notebook AppliCE (a plain .ipynb read, edited and commented in
+                                       # the page; it runs nothing); false = the kind is not offered nor created
   earth_live: true                     # "Earth from orbit" wallpaper: the engine fetches the ISS's real orbit (Celestrak, every 6 h)
                                        # and today's clouds and snow (NASA GIBS, 5 satellites, once a day, about 10-20 MB);
                                        # false = no request: its own orbit over Italy and its own clouds

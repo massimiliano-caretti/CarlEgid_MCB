@@ -122,6 +122,7 @@ body.artifacts-page-open .artifacts-page:not([hidden]) {
 .artifacts-create-tile[data-kind="projectmap"] { --tile-bg: #2c4a5e; --tile-ink: #a6d4f2; }
 .artifacts-create-tile[data-kind="audiosummary"] { --tile-bg: #5e2c4a; --tile-ink: #f2a6d4; }
 .artifacts-create-tile[data-kind="explainer"] { --tile-bg: #4a5e2c; --tile-ink: #d4f2a6; }
+.artifacts-create-tile[data-kind="notebook"] { --tile-bg: #26305e; --tile-ink: #ffc285; }
 .artifacts-create-more { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 84px; padding: 0;
   border: 1px solid var(--art-border-soft); border-radius: 10px; background: var(--art-surface); color: var(--art-text-soft); cursor: pointer; }
 .artifacts-create-more:hover { color: var(--art-text); background: var(--art-surface-2); }
@@ -149,6 +150,7 @@ body.artifacts-page-open .artifacts-page:not([hidden]) {
 :root[data-theme="light"] .artifacts-create-tile[data-kind="projectmap"] { --tile-bg: #3f6f8c; --tile-ink: #e2f2fc; }
 :root[data-theme="light"] .artifacts-create-tile[data-kind="audiosummary"] { --tile-bg: #8c3f6f; --tile-ink: #fce2f2; }
 :root[data-theme="light"] .artifacts-create-tile[data-kind="explainer"] { --tile-bg: #6f8c3f; --tile-ink: #f2fce2; }
+:root[data-theme="light"] .artifacts-create-tile[data-kind="notebook"] { --tile-bg: #3a4a8c; --tile-ink: #ffe7cf; }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) .artifacts-create-tile { --tile-bg: #2f62b3; --tile-ink: #e3eeff; }
   :root:not([data-theme="dark"]) .artifacts-create-tile[data-kind="slides"] { --tile-bg: #b4532a; --tile-ink: #ffe6d6; }
@@ -172,6 +174,7 @@ body.artifacts-page-open .artifacts-page:not([hidden]) {
   :root:not([data-theme="dark"]) .artifacts-create-tile[data-kind="projectmap"] { --tile-bg: #3f6f8c; --tile-ink: #e2f2fc; }
   :root:not([data-theme="dark"]) .artifacts-create-tile[data-kind="audiosummary"] { --tile-bg: #8c3f6f; --tile-ink: #fce2f2; }
   :root:not([data-theme="dark"]) .artifacts-create-tile[data-kind="explainer"] { --tile-bg: #6f8c3f; --tile-ink: #f2fce2; }
+  :root:not([data-theme="dark"]) .artifacts-create-tile[data-kind="notebook"] { --tile-bg: #3a4a8c; --tile-ink: #ffe7cf; }
 }
 
 /* Section headings (the entries, the examples) */

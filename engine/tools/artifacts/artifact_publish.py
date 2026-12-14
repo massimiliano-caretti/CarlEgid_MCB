@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 
 from engine.assistant.artifacts.service import MAX_SOURCE_CHARS
+from engine.assistant.artifacts.limits import switched_off
 from engine.assistant.artifacts.store import KINDS, ArtifactConflict, ArtifactError
 from engine.tools.artifacts import chat_pictures, kind_steps, news_check, schemas as s
 from engine.tools.artifacts.common import GROUP, card, service_of, summary, target_id, viewer_of
@@ -97,6 +98,9 @@ class ArtifactPublishTool(Tool):
                     return ToolResult.failure("edits and ops change an existing artifact: give its artifact_id, or content "
                                               "to create one")
                 kind = kind or "page"
+                refused_kind = switched_off(getattr(getattr(context, "services", None), "settings", None), kind)
+                if refused_kind:
+                    return ToolResult.failure(f"{refused_kind}. Nothing was published.")
                 files, kept_to_sources = news_check.checked(with_entry(files, arguments.get("content"), kind), context)
                 files, made = await kind_steps.prepared(kind, files, context)
                 kept_to_sources += made

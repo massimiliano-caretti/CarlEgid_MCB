@@ -63,6 +63,7 @@ export const KINDS = {
   projectmap: { label: mark("Project map"), icon: LUCIDE.gitFork },
   audiosummary: { label: mark("Audio summary"), icon: LUCIDE.audioLines },
   explainer: { label: mark("Animated explanation"), icon: LUCIDE.squarePlay },
+  notebook: { label: mark("CodiCEBook"), icon: LUCIDE.notebook },
 };
 
 /** The kind of a record ("page" when missing or unknown). */

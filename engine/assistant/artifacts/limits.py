@@ -9,6 +9,22 @@ KINDS = ("page", "document", "slides", "dashboard", "design", "react", "mermaid"
          "whiteboard", "voice", "tracker", "quiz", "infographic", "conceptmap",
          "timeline", "form", "board", "projectmap", "audiosummary", "explainer", "notebook")
 DEFAULT_KIND = "page"
+# A kind a setting turns off (interface.<switch>: false): not offered by GET /api/artifacts/kinds, refused when created
+KIND_SWITCHES = {"notebook": "notebook"}
+KIND_NAMES = {"notebook": "CodiCEBook"}
+
+
+def switched_off(settings: object, kind: str) -> str:
+    """Why `kind` may not be created under these settings ("" = it may)."""
+    switch = KIND_SWITCHES.get(kind)
+    if switch is None or getattr(getattr(settings, "interface", None), switch, True) is not False:
+        return ""
+    return f"{KIND_NAMES.get(kind, kind)} is switched off in the settings (interface.{switch})"
+
+
+def offered_kinds(settings: object) -> list[str]:
+    """The kinds these settings let a user create."""
+    return [kind for kind in KINDS if not switched_off(settings, kind)]
 PRIVATE, SHARED = "private", "shared"
 VISIBILITIES = (PRIVATE, SHARED)
 AUTHORS = ("assistant", "user", "page")

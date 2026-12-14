@@ -344,6 +344,9 @@ class InterfaceSettings:
     artifact_run: bool = True
     artifact_run_seconds: int = 60
     artifact_run_memory_mb: int = 1024
+    # CodiCEBook, the notebook kind (engine/assistant/artifacts/kinds/notebook.py): a plain .ipynb read, edited and
+    # commented in the page, running nothing; false = not offered in the Vetrina and refused when created
+    notebook: bool = True
     earth_live: bool = True                  # the Earth wallpaper's live data: the ISS's orbit, today's clouds (earth_live.py)
     # A status line from the owner's own script (engine/coding/workspace/status_line.py, like Claude Code's
     # statusLine): run through the hooks' sandbox with a JSON on stdin at every turn end and every interval while a

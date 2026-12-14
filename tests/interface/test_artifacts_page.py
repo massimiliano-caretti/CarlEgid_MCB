@@ -77,7 +77,7 @@ console.log(JSON.stringify({ tab: page.state.tab, scopes: SCOPES, tabs, tools, t
     assert out["tab"] == "shared" and out["scopes"] == {"all": "everything", "mine": "mine", "shared": "with_me"}
     assert out["tabs"] == [["All", "true"], ["Yours", "false"], ["Shared with you", "false"]]
     assert out["tools"] == ["Search", "Filter", "List view", "New"]
-    assert [kind for kind, _, _ in out["tiles"]] == ["document", "slides", "spreadsheet", "design", "dashboard", "whiteboard",
+    assert [kind for kind, _, _ in out["tiles"]] == ["document", "slides", "spreadsheet", "design", "dashboard", "notebook", "whiteboard",
                                                            "voice", "conceptmap", "timeline", "form", "board", "projectmap",
                                                            "audiosummary", "explainer", "quiz", "infographic", "tracker", "page", "react",
                                                            "mermaid", "code", "svg"]
@@ -88,7 +88,7 @@ console.log(JSON.stringify({ tab: page.state.tab, scopes: SCOPES, tabs, tools, t
                                                             "board": True, "quiz": True, "infographic": True, "tracker": True,
                                                             "page": False, "react": True, "mermaid": True, "code": True,
                                                             "svg": True, "projectmap": True, "audiosummary": True,
-                                                            "explainer": True}       # not in this engine's kinds: dim
+                                                            "explainer": True, "notebook": True}   # not in this engine's kinds: dim
     assert "work on them together with CarlEgid" in out["tipText"] and "The Showcase is empty" in out["emptyText"]
     assert out["posts"][0] == {"kind": "document", "title": "Untitled document", "files": [], "language": "en"}
     assert out["posts"][1]["files"] == [{"path": "index.md", "content": "# Untitled document\n\n"}]
@@ -212,3 +212,23 @@ console.log(JSON.stringify({ frame: [frame.attrs.src, frame.attrs.sandbox], post
     assert out["newChats"] == 1 and out["composed"][-1].startswith('Make me a diagram like the example "Sign-in flow"')
     assert out["request"].startswith('Make me an AppliCE like the example "Focus timer" (A pomodoro timer.)')
     assert out["filtered"] == [1, 1, 1, 2]           # "diagram": the kind's label is searched too
+
+
+@needs_node
+def test_a_jupyter_notebook_is_imported_as_a_codicebook():
+    out = run_page("""
+const { importedSource, importFile, IMPORT_ACCEPT, MAX_NOTEBOOK_IMPORT_BYTES } = await import("__JS__/components/artifact_create.js");
+const source = importedSource("Growth curve.ipynb", '{"cells": []}');
+const client = fakeClient({ "/api/artifacts": () => ({ id: "n1", kind: "notebook" }) });
+const big = { name: "huge.ipynb", size: MAX_NOTEBOOK_IMPORT_BYTES + 1, text: async () => "" };
+let tooLarge = ""; try { await importFile(client, big); } catch (error) { tooLarge = error.message; }
+const fine = { name: "a.ipynb", size: 5 * 1024 * 1024, text: async () => '{"cells": []}' };
+const made = await importFile(client, fine);
+console.log(JSON.stringify({ source, accepts: IMPORT_ACCEPT.split(",").includes(".ipynb"), tooLarge, made,
+  posted: client.calls.filter((c) => c.method === "POST").map((c) => c.body) }));
+""")
+    assert out["source"] == {"kind": "notebook", "title": "Growth curve",
+                             "files": [{"path": "notebook.ipynb", "content": '{"cells": []}'}]}
+    assert out["accepts"] is True and out["tooLarge"] == "The file is too large to import here (at most 12 MB)"
+    assert out["made"]["id"] == "n1" and out["posted"][0]["kind"] == "notebook"      # 5 MB: above the 4 MB of the rest
+    assert out["posted"][0]["description"] == "Imported from a.ipynb"

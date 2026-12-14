@@ -56,7 +56,7 @@ export const FRAME_SANDBOX = "allow-scripts";
 const VIEWER_EVENT = "carlegid:artifact-viewer";
 const SELECTION_EVENT = "carlegid:artifact-selection";      // = artifact_bridge.js SELECTION_EVENT
 const RELOAD_EVENT = "carlegid:artifact-reload";            // = artifact_bridge.js RELOAD_EVENT
-const EDITABLE_KINDS = new Set(["document", "spreadsheet", "whiteboard", "design", "slides", "voice"]);   // they ask before reloading
+const EDITABLE_KINDS = new Set(["document", "spreadsheet", "whiteboard", "design", "slides", "voice", "notebook"]);   // they ask before reloading
 
 /** The viewer shown: {id, latest(version)} (null: none). */
 let shown = null;

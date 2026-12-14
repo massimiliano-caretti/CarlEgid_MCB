@@ -357,7 +357,7 @@ def test_home_page_tabs_tiles_and_menus(app, context):
     assert tabs == ["All", "Yours", "Shared with you"], tabs
     tiles = page.eval_on_selector_all(".artifacts-create-tile", "(nodes) => nodes.map((node) => [node.dataset.kind, "
                                       "node.classList.contains('unavailable')])")
-    assert [kind for kind, _ in tiles] == ["document", "slides", "spreadsheet", "design", "dashboard", "whiteboard",
+    assert [kind for kind, _ in tiles] == ["document", "slides", "spreadsheet", "design", "dashboard", "notebook", "whiteboard",
                                            "voice", "conceptmap", "timeline", "form", "board", "projectmap",
                                            "audiosummary", "explainer", "quiz", "infographic", "tracker", "page", "react",
                                            "mermaid", "code", "svg"], tiles
