@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 
 from engine.assistant.artifacts import kinds
-from engine.assistant.artifacts.kinds import notebook
+from engine.assistant.artifacts.kinds import notebook, vendored
+from engine.assistant.artifacts.kinds.page_text import span
 from engine.formats import ipynb
 
 GROWTH = Path(__file__).resolve().parents[4] / "fixtures" / "notebooks" / "growth.ipynb"
@@ -37,7 +38,6 @@ def test_the_page_carries_the_cells_exact_text():
     assert pieces.join() == GROWTH.read_text(encoding="utf-8")
     assert data["kernel"] == {"name": "python3", "display_name": "Python 3 (ipykernel)", "language": "python"}
     assert data["language"] == "python" and data["indent"] == 1 and data["newline"] is True and data["minor"] == 5
-    assert len(data["digest"]) == 16
     assert "<title>Growth</title>" in html and "Python 3 (ipykernel)" in html
     assert "</script><script>" not in data["cells"][3]                 # the island is escaped (json_island)
     assert "<noscript>" in html and "print(&#x27;days:&#x27;, len(counts))" in html
@@ -75,6 +75,27 @@ def test_exports():
     assert page.ok and page.filename == "Growth.html" and b"nb-data" in page.content
     julia = json.loads(ipynb.blank("julia"))
     assert notebook.script_text(json.dumps(julia))[0] == "jl"
+
+
+def test_the_page_says_it_runs_nothing_and_that_outputs_are_as_stored():
+    files = kinds.render("notebook", source(), "Growth")
+    html = files["index.html"].decode("utf-8")
+    assert span(notebook.RUNS_NOTHING) in html and span(notebook.STORED) in html and span("Not running") in html
+    assert span(notebook.OUT_OF_ORDER) not in html                         # the fixture ran from top to bottom
+    for name in notebook.LIBRARIES:                                    # the libraries are files of the page
+        assert f'<script src="{vendored.path_of(name)}"></script>' in html and vendored.path_of(name) in files
+    assert "_vendor/katex-0.16.11/fonts/KaTeX_Main-Regular.woff2" in files and "url(_vendor/katex-0.16.11/fonts/" in html
+    swapped = json.loads(GROWTH.read_text(encoding="utf-8"))
+    swapped["cells"][1]["execution_count"], swapped["cells"][2]["execution_count"] = 9, 2
+    assert span(notebook.OUT_OF_ORDER) in notebook.render_page({"notebook.ipynb": ipynb.dumps(swapped)})
+    empty = notebook.render_page(kinds.blank("notebook", "Empty"))
+    assert span(notebook.STORED) not in empty and span(notebook.RUNS_NOTHING) in empty
+
+
+def test_the_html_export_is_one_file_with_mathematics_as_mathml():
+    page = kinds.export("notebook", "html", source(), "Growth").content.decode("utf-8")
+    assert "<html data-standalone" in page and "_vendor/" not in page and "@font-face" not in page
+    assert span(notebook.STORED) in page and "marked" in page and "DOMPurify" in page
 
 
 # ----- the page's model (assets/notebook_model.js, run in node) ---------------------------------------------------

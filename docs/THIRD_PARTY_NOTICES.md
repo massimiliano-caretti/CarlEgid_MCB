@@ -43,6 +43,8 @@ Every vendored file keeps its license; the license text is the file named in the
 | `engine/assistant/artifacts/kinds/vendor/xlsx-0.20.3.full.min.js` | SheetJS Community Edition | 0.20.3 | Apache-2.0 | `LICENSE-xlsx` |
 | `engine/assistant/artifacts/kinds/vendor/d3-7.9.0.min.js` | D3 | 7.9.0 | ISC | `LICENSE-d3` |
 | `engine/assistant/artifacts/kinds/vendor/mathjs-15.2.0.js` | math.js (bundles decimal.js and others) | 15.2.0 | Apache-2.0 | `LICENSE-mathjs`, `NOTICE-mathjs-bundled.txt` |
+| `engine/assistant/artifacts/kinds/vendor/marked-12.0.2.min.js`, `purify-3.1.6.min.js` (the notebook kind) | marked, DOMPurify | 12.0.2, 3.1.6 | MIT; Apache-2.0 OR MPL-2.0 (used under Apache-2.0) | `LICENSE-marked`, `LICENSE-dompurify` |
+| `engine/assistant/artifacts/kinds/vendor/katex-0.16.11.min.js`, `katex-0.16.11/` (CSS, fonts; the notebook kind) | KaTeX, KaTeX fonts | 0.16.11 | MIT; fonts SIL Open Font License 1.1 | `LICENSE-katex`, `katex-0.16.11/fonts/OFL.txt` |
 
 The artifacts folder documents its sources and checksums in `engine/assistant/artifacts/kinds/vendor/VENDOR.md`, the
 interface's in `interface/vendor/VENDOR.md`. Test fixtures: `tests/fixtures/open_meteo_*.json` hold Open-Meteo API

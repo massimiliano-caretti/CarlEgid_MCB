@@ -49,3 +49,41 @@ Sucrase was the preferred transpiler, but it publishes no single-file browser bu
 To update a file: download the new pinned version (at least two weeks old) into an empty folder, check that both CDNs
 give the same bytes, then add it under a NEW file name (its version in the name), replace its LICENSE, this table,
 `FILES` / `SHA256` in `kinds/vendored.py` and, for a React library, its names in `exports.json`.
+
+## The notebook kind's libraries (CodiCEBook)
+
+Copied on 2026-12-14 from the interface's own vendored copies (`interface/vendor/`, listed in its VENDOR.md and in
+docs/THIRD_PARTY_NOTICES.md): the same bytes, nothing downloaded. marked renders a notebook's Markdown cells,
+DOMPurify sanitises that Markdown and the HTML outputs a notebook stores, KaTeX draws the mathematics. The KaTeX style
+sheet names its fonts by a relative address, so the fonts sit in `katex-0.16.11/fonts/` beside it and a notebook's
+version ships them under `_vendor/katex-0.16.11/fonts/` (`vendored.katex_files()`), the style sheet inlined in the page
+with those addresses (`vendored.katex_style()`); only the woff2 fonts are kept, as in the interface (a browser that
+reads woff2 never asks for the others).
+
+| File | Package | Version | Size | Copied from | sha256 | License |
+|---|---|---|---|---|---|---|
+| marked-12.0.2.min.js | marked | 12.0.2 | 35,479 | `interface/vendor/marked.min.js` | 15fabce5b65898b32b03f5ed25e9f891a729ad4c0d6d877110a7744aa847a894 | MIT (LICENSE-marked) |
+| purify-3.1.6.min.js | DOMPurify | 3.1.6 | 21,496 | `interface/vendor/purify.min.js` | c0845096a7c4a6741f362ac506c94c1c7d27dc603bcc1bf64a587f76f2dbe3a1 | Apache-2.0 OR MPL-2.0, used under Apache-2.0 (LICENSE-dompurify) |
+| katex-0.16.11.min.js | KaTeX | 0.16.11 | 275,414 | `interface/vendor/katex/katex.min.js` | e6bfe5deebd4c7ccd272055bab63bd3ab2c73b907b6e6a22d352740a81381fd4 | MIT (LICENSE-katex) |
+| katex-0.16.11/katex.min.css | KaTeX | 0.16.11 | 23,335 | `interface/vendor/katex/katex.min.css` | 717bc9ae7853b61f0f76455dddf0ecd4f527a783f42de2ac24684899c1c46258 | MIT (LICENSE-katex) |
+| katex-0.16.11/fonts/KaTeX_AMS-Regular.woff2 | KaTeX fonts | 0.16.11 | 28,076 | `interface/vendor/katex/fonts/KaTeX_AMS-Regular.woff2` | 0cdd387c9590a1a9f9794560022dbb59654a7d86f187aa0c81495ad42d3a7308 | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_Caligraphic-Bold.woff2 | KaTeX fonts | 0.16.11 | 6,912 | `interface/vendor/katex/fonts/KaTeX_Caligraphic-Bold.woff2` | de7701e42cf1f4cf0b766c03fb27977207eee2f4fd5d76fa82188406da43ea4c | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_Caligraphic-Regular.woff2 | KaTeX fonts | 0.16.11 | 6,908 | `interface/vendor/katex/fonts/KaTeX_Caligraphic-Regular.woff2` | 5d53e70ad607c2352162dec9e0923fb54ecdafaccbf604cd8dcf7d00facb989b | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_Fraktur-Bold.woff2 | KaTeX fonts | 0.16.11 | 11,348 | `interface/vendor/katex/fonts/KaTeX_Fraktur-Bold.woff2` | 74444efd593c005e3f4573b44524704c0af0a937fe911cca9e94068d0d140d3f | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_Fraktur-Regular.woff2 | KaTeX fonts | 0.16.11 | 11,316 | `interface/vendor/katex/fonts/KaTeX_Fraktur-Regular.woff2` | 51814d270d06ff0255dba0799994fa4d8c84d11f09951d47595f4abb1f3602dc | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_Main-Bold.woff2 | KaTeX fonts | 0.16.11 | 25,324 | `interface/vendor/katex/fonts/KaTeX_Main-Bold.woff2` | 0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021 | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_Main-BoldItalic.woff2 | KaTeX fonts | 0.16.11 | 16,780 | `interface/vendor/katex/fonts/KaTeX_Main-BoldItalic.woff2` | 99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_Main-Italic.woff2 | KaTeX fonts | 0.16.11 | 16,988 | `interface/vendor/katex/fonts/KaTeX_Main-Italic.woff2` | 97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267 | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_Main-Regular.woff2 | KaTeX fonts | 0.16.11 | 26,272 | `interface/vendor/katex/fonts/KaTeX_Main-Regular.woff2` | c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866 | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_Math-BoldItalic.woff2 | KaTeX fonts | 0.16.11 | 16,400 | `interface/vendor/katex/fonts/KaTeX_Math-BoldItalic.woff2` | dc47344dbb6cb5b655c8460d561f4df5f501b90c804ad3c6cec65fe322351ab1 | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_Math-Italic.woff2 | KaTeX fonts | 0.16.11 | 16,440 | `interface/vendor/katex/fonts/KaTeX_Math-Italic.woff2` | 7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264 | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_SansSerif-Bold.woff2 | KaTeX fonts | 0.16.11 | 12,216 | `interface/vendor/katex/fonts/KaTeX_SansSerif-Bold.woff2` | e99ae51144bf1232efcc1bfe5add36262c6866b0faab24fa75740e1b98577a62 | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_SansSerif-Italic.woff2 | KaTeX fonts | 0.16.11 | 12,028 | `interface/vendor/katex/fonts/KaTeX_SansSerif-Italic.woff2` | 00b26ac825e2095056396e0553b8ac26d3f8ad158c3826e28b4c45b385c4714a | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_SansSerif-Regular.woff2 | KaTeX fonts | 0.16.11 | 10,344 | `interface/vendor/katex/fonts/KaTeX_SansSerif-Regular.woff2` | 68e8c73ef42afd3ccec58bf0fba302cce448938e7fc020a5e31f8a952eee1342 | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_Script-Regular.woff2 | KaTeX fonts | 0.16.11 | 9,644 | `interface/vendor/katex/fonts/KaTeX_Script-Regular.woff2` | 036d4e95149b69ff9bcc0cd55771efeb25ffa3947293e69acd78d5ac328c684b | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_Size1-Regular.woff2 | KaTeX fonts | 0.16.11 | 5,468 | `interface/vendor/katex/fonts/KaTeX_Size1-Regular.woff2` | 6b47c40166b6dbe21a5dfca7718413f2147fd2399be1ba605d8ad39cedf25dfe | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_Size2-Regular.woff2 | KaTeX fonts | 0.16.11 | 5,208 | `interface/vendor/katex/fonts/KaTeX_Size2-Regular.woff2` | d04c54219f9eaec6d4d4fd42dfb28785975a4794d6b2fc71e566b9cd6db842dd | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_Size3-Regular.woff2 | KaTeX fonts | 0.16.11 | 3,624 | `interface/vendor/katex/fonts/KaTeX_Size3-Regular.woff2` | 73d591271b1604960cb10bb90fee021670af7297017e0e98480b332d11f51995 | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_Size4-Regular.woff2 | KaTeX fonts | 0.16.11 | 4,928 | `interface/vendor/katex/fonts/KaTeX_Size4-Regular.woff2` | a4af7d414440a1c1790825cfb700cf9cf43b0f2c4b04f0ebc523011ad9853ec0 | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+| katex-0.16.11/fonts/KaTeX_Typewriter-Regular.woff2 | KaTeX fonts | 0.16.11 | 13,568 | `interface/vendor/katex/fonts/KaTeX_Typewriter-Regular.woff2` | 71d517d67827787cfabdf186914cc3358eda539e37931941f2b2fd4a21f68c0b | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
+

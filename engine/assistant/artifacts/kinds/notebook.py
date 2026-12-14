@@ -5,9 +5,11 @@ saved untouched it is the same bytes, and an edited one keeps every untouched ce
 ipynb.py split, the page writes back only what changed).
 
   notebook.ipynb  the source: nbformat 4, one language (metadata.kernelspec: Python, Julia or R)
-  render          {"index.html": the page, the notebook kept}: the cells' exact text, the kernel and the layout in a
-                  JSON island; assets/notebook*.js draw the cells (code highlighted, Markdown with its mathematics,
-                  the stored outputs) and edit them; without a script the cells' sources are shown as text
+  render          {"index.html": the page, the notebook kept, marked, DOMPurify, KaTeX and its fonts under _vendor/}:
+                  the header (the kernel, always in view, and "runs nothing"), the notice that the outputs are as
+                  stored, the cells' exact text in a JSON island; assets/notebook*.js draw the cells (code
+                  highlighted, Markdown with its mathematics, the stored outputs) and edit them (notebook_life.js:
+                  save, draft, comments); without a script the cells' sources are shown as text
   validate        a notebook ipynb.parse accepts, within MAX_NOTEBOOK_BYTES (the page carries it once more)
   EXPORTS         html (the page, standalone), ipynb (the file as it is), script (.py / .jl / .r, "# %%" cells)
 The stored outputs are what the file contains: the page says so and never presents them as results CarlEgid
@@ -16,19 +18,43 @@ produced or checked.
 
 from __future__ import annotations
 
-import hashlib
 import json
 from html import escape
 
-from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, kept_sources,
+from engine.assistant.artifacts.kinds import vendored
+from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_of)
+from engine.assistant.artifacts.kinds.page_text import island, span
 from engine.assistant.artifacts.kinds.theme import json_island, page
+from engine.core.i18n import mark
 from engine.formats import ipynb
 
 ENTRY = "notebook.ipynb"
 MAX_NOTEBOOK_BYTES = 12 * 1024 * 1024        # the page carries the notebook again (16 MB per file in the store)
 CAPABILITIES = {"comments": True, "storage": True, "viewer": True}   # comments on a cell, the unsaved draft, who edits
 SCRIPT_EXTENSIONS = {"python": "py", "julia": "jl", "r": "r"}
+LIBRARIES = ("marked", "dompurify", "katex")
+SCRIPTS = ("applice_kit.js", "notebook_model.js", "notebook_render.js", "notebook.js", "notebook_life.js")
+LANGUAGES = (("python", "Python"), ("julia", "Julia"), ("r", "R"))
+RUNS_NOTHING = mark("This CodiCEBook runs nothing: it shows and edits what the file holds.")
+STORED = mark("Outputs as stored in the file: CarlEgid has not run or checked them.")
+OUT_OF_ORDER = mark("These outputs were stored out of order: the cells did not run from top to bottom.")
+KEYS = mark("Keys: Enter edits a cell, Esc leaves it, Shift+Enter goes to the next, A / B add a cell above / below, "
+            "D D deletes it, Ctrl+S saves")
+READ_ONLY = mark("Read only: the owner and the editors change this CodiCEBook")
+LABELS = (
+    RUNS_NOTHING, STORED, OUT_OF_ORDER, KEYS, READ_ONLY, mark("Not running"), mark("Stored"),
+    mark("The code changed after this output was stored"), mark("Add a code cell"), mark("Add a text cell"),
+    mark("Comment on this cell"), mark("Cell {n}"), mark("Unsaved changes from your last visit"),
+    mark("Show {count} more lines"), mark("Not shown: it needs a running kernel"),
+    mark("Scripts in this output are not run"), mark("Switch between code and text"), mark("Cell deleted"),
+    mark("Code"), mark("Text"), mark("Move up"), mark("Move down"), mark("Delete"), mark("Contents"),
+    mark("Language"), mark("Restore"), mark("Discard"), mark("Write a comment"), mark("Send"), mark("Cancel"),
+    mark("Write here"),
+)
+ICON_NOTE = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+             'stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/>'
+             '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>')
 
 
 def read(source: Source) -> tuple[ipynb.Notebook | None, list[str]]:
@@ -58,8 +84,7 @@ def payload(text: str, notebook: ipynb.Notebook) -> dict:
             "indent": notebook.layout.indent, "newline": notebook.layout.final_newline,
             "minor": notebook.data.get("nbformat_minor", 0),
             "kernel": {"name": found.name, "display_name": found.display_name, "language": found.language},
-            "language": ipynb.language_key(notebook.data),
-            "digest": hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]}
+            "language": ipynb.language_key(notebook.data)}
 
 
 def _fallback(notebook: ipynb.Notebook) -> str:
@@ -72,22 +97,57 @@ def _fallback(notebook: ipynb.Notebook) -> str:
     return "<noscript>" + "\n".join(cells) + "</noscript>"
 
 
-def render_page(source: Source, title: str = "") -> str:
+def stored_outputs(data: dict) -> tuple[bool, bool]:
+    """(some code cell holds outputs, the stored execution counts do not rise from top to bottom)."""
+    counts = [cell.get("execution_count") for cell in data["cells"] if cell.get("cell_type") == "code"]
+    numbers = [count for count in counts if isinstance(count, int)]
+    held = any(cell.get("outputs") for cell in data["cells"] if cell.get("cell_type") == "code")
+    return held, any(later < earlier for earlier, later in zip(numbers, numbers[1:]))
+
+
+def _header(name: str, notebook: ipynb.Notebook) -> str:
+    found = ipynb.kernel(notebook.data)
+    languages = "".join(f'<button type="button" data-lang="{key}" aria-pressed="false">{label}</button>'
+                        for key, label in LANGUAGES)
+    return (f'<header class="nb-top"><div class="nb-row"><p class="nb-brand">CodiCEBook</p><h1>{escape(name)}</h1>'
+            f'<p class="nb-kernel" role="status"><span class="nb-dot" aria-hidden="true"></span>'
+            f'<span class="nb-kernel-name">{escape(found.display_name)}</span>'
+            f'<span class="nb-state">· {span("Not running")}</span></p>'
+            f'<div class="nb-lang" role="group" data-t-label="Language" aria-label="Language" hidden>{languages}</div>'
+            f'<div class="nb-save" hidden><span class="nb-unsaved" aria-hidden="true"></span>'
+            f'<span class="nb-status" aria-live="polite"></span>'
+            f'<button type="button" class="primary" data-act="save">{span("Save")}</button></div></div>'
+            f'<p class="nb-sub">{span(RUNS_NOTHING)}</p></header>')
+
+
+def render_page(source: Source, title: str = "", standalone: bool = False) -> str:
     text = text_of(source, ENTRY)
     notebook = ipynb.parse(text)
-    found = ipynb.kernel(notebook.data)
     name = title.strip() or "CodiCEBook"
-    body = (f'<div class="nb" data-language="{escape(ipynb.language_key(notebook.data))}">'
-            f'<header class="nb-top"><p class="nb-brand">CodiCEBook</p><h1>{escape(name)}</h1>'
-            f'<p class="nb-kernel">{escape(found.display_name)}</p></header>'
+    held, disordered = stored_outputs(notebook.data)
+    stored = (f'<div class="nb-stored" role="note">{ICON_NOTE}<div><p>{span(STORED)}</p>'
+              + (f'<p>{span(OUT_OF_ORDER)}</p>' if disordered else "") + "</div></div>") if held else ""
+    body = (f'<div class="nb" data-language="{escape(ipynb.language_key(notebook.data))}">{_header(name, notebook)}'
+            f'{stored}<p class="nb-bar nb-readonly" hidden>{span(READ_ONLY)}</p>'
+            f'<div class="nb-layout"><nav class="nb-contents" data-t-label="Contents" aria-label="Contents">'
+            f'<h2>{span("Contents")}</h2><ol></ol></nav>'
             f'<main class="nb-cells" id="nb-cells">{_fallback(notebook)}</main></div>'
+            f'<p class="nb-keys">{span(KEYS)}</p></div>'
             f'<script type="application/json" id="nb-data">'
-            f'{json_island(json.dumps(payload(text, notebook), ensure_ascii=False, separators=(",", ":")))}</script>')
-    return page(name, body)
+            f'{json_island(json.dumps(payload(text, notebook), ensure_ascii=False, separators=(",", ":")))}</script>'
+            + island(LABELS) + vendored.script_tags(*LIBRARIES))
+    style = asset("notebook.css") if standalone else vendored.katex_style() + asset("notebook.css")
+    html = page(name, body, style,
+                "\n".join(asset(script) for script in SCRIPTS))
+    if standalone:              # one file: the libraries inlined, the mathematics as MathML (no KaTeX fonts)
+        html = vendored.inline(html, *LIBRARIES).replace("<html lang=", "<html data-standalone lang=", 1)
+    return html
 
 
 def render(source: Source, title: str = "") -> Files:
     files = kept_sources(source)
+    files.update(vendored.files(*LIBRARIES))
+    files.update(vendored.katex_files())
     files["index.html"] = render_page(source, title).encode("utf-8")
     return files
 
@@ -126,7 +186,7 @@ def _script(source: Source, title: str) -> ExportResult:
 
 def _html(source: Source, title: str) -> ExportResult:
     return ExportResult(True, f"{slug(title or 'notebook')}.html", "text/html; charset=utf-8",
-                        render_page(source, title).encode("utf-8"))
+                        render_page(source, title, standalone=True).encode("utf-8"))
 
 
 EXPORTS = {

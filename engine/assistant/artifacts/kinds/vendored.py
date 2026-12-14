@@ -1,7 +1,7 @@
 """
 The libraries the kinds ship with their pages (vendor/, listed in vendor/VENDOR.md): React, ReactDOM, Babel
-(standalone), Mermaid and the libraries a React component may import (react_libs.py: lucide-react, recharts with
-react-is, lodash, papaparse, xlsx, d3, mathjs). They are pinned, kept offline and never fetched from a CDN when a page
+(standalone), Mermaid, the libraries a React component may import (react_libs.py: lucide-react, recharts with
+react-is, lodash, papaparse, xlsx, d3, mathjs) and the notebook kind's marked, DOMPurify and KaTeX. They are pinned, kept offline and never fetched from a CDN when a page
 is viewed. A new version of a library gets a new file name (the served files are cached as immutable, serving.py).
 
   PREFIX                     "_vendor/": where a version keeps them; a page loads them with a relative <script src>
@@ -13,6 +13,7 @@ is viewed. A new version of a library gets a new file name (the served files are
   is_vendored(path)          True for a path under PREFIX or BUILD (not a source: the kinds write it again at each
                              render)
   exported(name)             the names a library exports (vendor/exports.json, read from the bundles once with node)
+  katex_files(), katex_style()   KaTeX's fonts under PREFIX and its style sheet naming them (the notebook kind)
 """
 
 from __future__ import annotations
@@ -32,7 +33,17 @@ FILES = {"react": "react.production.min.js", "react-dom": "react-dom.production.
          "babel": "babel.min.js", "mermaid": "mermaid.min.js",
          "react-is": "react-is-18.3.1.min.js", "lucide-react": "lucide-react-0.577.0.min.js",
          "recharts": "recharts-3.10.1.js", "lodash": "lodash-4.18.1.min.js", "papaparse": "papaparse-5.7.0.min.js",
-         "xlsx": "xlsx-0.20.3.full.min.js", "d3": "d3-7.9.0.min.js", "mathjs": "mathjs-15.2.0.js"}
+         "xlsx": "xlsx-0.20.3.full.min.js", "d3": "d3-7.9.0.min.js", "mathjs": "mathjs-15.2.0.js",
+         # the notebook kind (CodiCEBook): Markdown, its sanitiser and the mathematics (copies of interface/vendor/)
+         "marked": "marked-12.0.2.min.js", "dompurify": "purify-3.1.6.min.js", "katex": "katex-0.16.11.min.js"}
+# KaTeX's style sheet and fonts, beside its script (the style sheet names the fonts by a relative address)
+KATEX_DIR = "katex-0.16.11"
+KATEX_STYLE = f"{KATEX_DIR}/katex.min.css"
+KATEX_FONTS = tuple(f"{KATEX_DIR}/fonts/KaTeX_{face}.woff2" for face in (
+    "AMS-Regular", "Caligraphic-Bold", "Caligraphic-Regular", "Fraktur-Bold", "Fraktur-Regular", "Main-Bold",
+    "Main-BoldItalic", "Main-Italic", "Main-Regular", "Math-BoldItalic", "Math-Italic", "SansSerif-Bold",
+    "SansSerif-Italic", "SansSerif-Regular", "Script-Regular", "Size1-Regular", "Size2-Regular", "Size3-Regular",
+    "Size4-Regular", "Typewriter-Regular"))
 SHA256 = {
     "react.production.min.js": "d949f1c3687aedadcedac85261865f29b17cd273997e7f6b2bfc53b2f9d4c4dd",
     "react-dom.production.min.js": "35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d",
@@ -46,17 +57,56 @@ SHA256 = {
     "xlsx-0.20.3.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41",
     "d3-7.9.0.min.js": "f2094bbf6141b359722c4fe454eb6c4b0f0e42cc10cc7af921fc158fceb86539",
     "mathjs-15.2.0.js": "b4de1e31da7797c3daaf7b8dae3b1d8bb0a7296c9cc8590f9359ac0250f8ddd6",
+    "marked-12.0.2.min.js": "15fabce5b65898b32b03f5ed25e9f891a729ad4c0d6d877110a7744aa847a894",
+    "purify-3.1.6.min.js": "c0845096a7c4a6741f362ac506c94c1c7d27dc603bcc1bf64a587f76f2dbe3a1",
+    "katex-0.16.11.min.js": "e6bfe5deebd4c7ccd272055bab63bd3ab2c73b907b6e6a22d352740a81381fd4",
+    "katex-0.16.11/katex.min.css": "717bc9ae7853b61f0f76455dddf0ecd4f527a783f42de2ac24684899c1c46258",
+    "katex-0.16.11/fonts/KaTeX_AMS-Regular.woff2": "0cdd387c9590a1a9f9794560022dbb59654a7d86f187aa0c81495ad42d3a7308",
+    "katex-0.16.11/fonts/KaTeX_Caligraphic-Bold.woff2": "de7701e42cf1f4cf0b766c03fb27977207eee2f4fd5d76fa82188406da43ea4c",
+    "katex-0.16.11/fonts/KaTeX_Caligraphic-Regular.woff2": "5d53e70ad607c2352162dec9e0923fb54ecdafaccbf604cd8dcf7d00facb989b",
+    "katex-0.16.11/fonts/KaTeX_Fraktur-Bold.woff2": "74444efd593c005e3f4573b44524704c0af0a937fe911cca9e94068d0d140d3f",
+    "katex-0.16.11/fonts/KaTeX_Fraktur-Regular.woff2": "51814d270d06ff0255dba0799994fa4d8c84d11f09951d47595f4abb1f3602dc",
+    "katex-0.16.11/fonts/KaTeX_Main-Bold.woff2": "0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021",
+    "katex-0.16.11/fonts/KaTeX_Main-BoldItalic.woff2": "99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b",
+    "katex-0.16.11/fonts/KaTeX_Main-Italic.woff2": "97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267",
+    "katex-0.16.11/fonts/KaTeX_Main-Regular.woff2": "c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866",
+    "katex-0.16.11/fonts/KaTeX_Math-BoldItalic.woff2": "dc47344dbb6cb5b655c8460d561f4df5f501b90c804ad3c6cec65fe322351ab1",
+    "katex-0.16.11/fonts/KaTeX_Math-Italic.woff2": "7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264",
+    "katex-0.16.11/fonts/KaTeX_SansSerif-Bold.woff2": "e99ae51144bf1232efcc1bfe5add36262c6866b0faab24fa75740e1b98577a62",
+    "katex-0.16.11/fonts/KaTeX_SansSerif-Italic.woff2": "00b26ac825e2095056396e0553b8ac26d3f8ad158c3826e28b4c45b385c4714a",
+    "katex-0.16.11/fonts/KaTeX_SansSerif-Regular.woff2": "68e8c73ef42afd3ccec58bf0fba302cce448938e7fc020a5e31f8a952eee1342",
+    "katex-0.16.11/fonts/KaTeX_Script-Regular.woff2": "036d4e95149b69ff9bcc0cd55771efeb25ffa3947293e69acd78d5ac328c684b",
+    "katex-0.16.11/fonts/KaTeX_Size1-Regular.woff2": "6b47c40166b6dbe21a5dfca7718413f2147fd2399be1ba605d8ad39cedf25dfe",
+    "katex-0.16.11/fonts/KaTeX_Size2-Regular.woff2": "d04c54219f9eaec6d4d4fd42dfb28785975a4794d6b2fc71e566b9cd6db842dd",
+    "katex-0.16.11/fonts/KaTeX_Size3-Regular.woff2": "73d591271b1604960cb10bb90fee021670af7297017e0e98480b332d11f51995",
+    "katex-0.16.11/fonts/KaTeX_Size4-Regular.woff2": "a4af7d414440a1c1790825cfb700cf9cf43b0f2c4b04f0ebc523011ad9853ec0",
+    "katex-0.16.11/fonts/KaTeX_Typewriter-Regular.woff2": "71d517d67827787cfabdf186914cc3358eda539e37931941f2b2fd4a21f68c0b",
 }
 
 
 @cache
-def data(name: str) -> bytes:
-    """A library's bytes, read once and checked against its pinned sha256 (a changed file is refused)."""
-    filename = FILES[name]
+def blob(filename: str) -> bytes:
+    """A vendored file's bytes, read once and checked against its pinned sha256 (a changed file is refused)."""
     content = (VENDOR / filename).read_bytes()
     if hashlib.sha256(content).hexdigest() != SHA256[filename]:
         raise ValueError(f"the vendored {filename} does not match its pinned sha256 (vendor/VENDOR.md)")
     return content
+
+
+def data(name: str) -> bytes:
+    """A library's bytes (blob of its file)."""
+    return blob(FILES[name])
+
+
+def katex_files() -> dict[str, bytes]:
+    """KaTeX's fonts as files of a version ({"_vendor/katex-0.16.11/fonts/...": bytes})."""
+    return {PREFIX + filename: blob(filename) for filename in KATEX_FONTS}
+
+
+@cache
+def katex_style() -> str:
+    """KaTeX's style sheet to inline in a page, its fonts named where katex_files() puts them."""
+    return blob(KATEX_STYLE).decode("utf-8").replace("url(fonts/", f"url({PREFIX}{KATEX_DIR}/fonts/")
 
 
 def path_of(name: str) -> str:

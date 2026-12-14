@@ -85,7 +85,7 @@ ACTIONS_PARAMETER = "carlegid-actions"                # the quick actions' label
 THEME_PARAMETER = "carlegid-theme"                    # the interface's theme, light | dark (artifact_theme.js)
 ACTIONS = ("improve", "explain", "shorten", "translate", "ask")
 # the kinds whose pages are text a person reads and asks about (not a canvas, a chart or a picture)
-SELECTION_KINDS = frozenset({"page", "document", "code", "slides", "react"})
+SELECTION_KINDS = frozenset({"page", "document", "code", "slides", "react", "notebook"})
 
 BRIDGE_SOURCE = """(function () {
   "use strict";

@@ -7,7 +7,7 @@
 //   model.cells[i]                       {key, raw (null when changed), data (parsed on first use)}
 //   model.cell(i) / model.source(i) / model.setSource(i, text) / model.setType(i, type)
 //   model.insert(index, type, text) / model.remove(index) -> the removed cell / model.move(from, to)
-//   model.serialize()                    the notebook.ipynb text
+//   model.serialize()                    the notebook.ipynb text; model.commit() after it was saved
 //   model.draft() / model.applyDraft(d)  the unsaved changes as a small object (sources only) and back
 //   model.outOfOrder()                   true when the stored execution counts do not rise from top to bottom
 //   model.setLanguage(key)               python | julia | r, while no code cell has code (rewrites the metadata)
@@ -129,24 +129,26 @@
       var depth = model.opening.replace(/^[^\n]*\n/, "");      // the cells' own indentation in the file
       return text.split("\n").join("\n" + (depth || pad + pad));
     }
+    function gaps(count) {
+      var fallback = model.separators.length ? model.separators[0] : "," + model.opening, out = [];
+      for (var i = 0; i < count - 1; i++) out.push(i < model.separators.length && !model.structureChanged ? model.separators[i] : fallback);
+      return out;
+    }
     model.serialize = function () {
-      if (model.metaChanged) return whole();
       var texts = model.cells.map(cellText);
       if (!texts.length) return model.head + model.tail;
-      var fallback = model.separators.length ? model.separators[0] : "," + model.opening;
-      var out = model.head + model.opening;
-      for (var i = 0; i < texts.length; i++) {
-        out += texts[i];
-        if (i < texts.length - 1) out += i < model.separators.length && !model.structureChanged ? model.separators[i] : fallback;
-      }
+      var between = gaps(texts.length), out = model.head + model.opening;
+      for (var i = 0; i < texts.length; i++) out += texts[i] + (i < between.length ? between[i] : "");
       return out + model.closing + model.tail;
     };
-    function whole() {
-      var head = JSON.parse(model.head + model.tail);
-      head.cells = model.cells.map(function (cell, index) { return model.cell(index); });
-      var pad = unit(model.indent);
-      return JSON.stringify(head, null, pad === null ? undefined : pad) + (model.newline ? "\n" : "");
-    }
+    // after a save: what was written becomes the cells' exact text (the next save splices from it)
+    model.commit = function () {
+      var between = gaps(model.cells.length);
+      model.cells.forEach(function (cell, index) { cell.raw = cellText(cell, index); cell.origin = index; });
+      model.separators = between;
+      model.structureChanged = false;
+      model.metaChanged = false;
+    };
     model.codeless = function () {
       for (var i = 0; i < model.cells.length; i++) if (model.type(i) === "code" && model.source(i).trim()) return false;
       return true;
@@ -158,7 +160,8 @@
       whole_.metadata = whole_.metadata || {};
       whole_.metadata.kernelspec = JSON.parse(JSON.stringify(chosen.spec));
       whole_.metadata.language_info = JSON.parse(JSON.stringify(chosen.info));
-      var text = JSON.stringify(whole_, null, unit(model.indent) || undefined);
+      var pad = unit(model.indent);
+      var text = JSON.stringify(whole_, null, pad === null ? undefined : pad);
       var at = text.indexOf("\"cells\": [") + 10;
       model.head = text.slice(0, at);
       model.tail = text.slice(text.indexOf("]", at)) + (model.newline ? "\n" : "");
