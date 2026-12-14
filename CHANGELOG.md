@@ -7,6 +7,17 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0699 - 2026-12-14
+
+- Telegram, two more features, both off until a live check on the phone:
+  - `integrations.telegram.topics`: each CarlEgid chat gets its own topic in the chat with the bot. Writing in a
+    topic continues that chat, agent tasks report in a topic of their own, and /chats and /continue still work.
+    Confidential chats never get a topic, because their title would reach Telegram.
+  - `integrations.telegram.rich_messages`: task reports, long answers and tables arrive as rich messages, with a
+    short summary first and the rest one tap away. If Telegram refuses one, it arrives as before.
+- Action: only if you turn `integrations.telegram.topics` on: CarlEgid also switches on topic mode and the topic
+  sidebar in your bot's own settings on Telegram's side, and they stay on there if you turn the switch off again.
+
 ## G:001.0698 - 2026-12-14
 
 - The Showcase now shows every kind of AppliCE under "Create something new": 19 tiles instead of 7. The four new
