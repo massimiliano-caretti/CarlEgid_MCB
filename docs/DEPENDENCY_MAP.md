@@ -19,12 +19,12 @@ imports.
 | coding | 0 | 351 | core 153, agents 54, sandbox 39, tools 31, llm 19, domains 14, security 7, storage 5, integrations 4, formats 3, memory 3 | 12 |
 | domains | 0 | 1208 | tools 695, core 448, formats 266, coding 46, storage 36, security 31, agents 26, llm 26, sandbox 26, integrations 24, assistant 11, knowledge 8, memory 2 | 10 |
 | formats | 0 | 362 | core 27, domains 15, storage 8, knowledge 4, security 4, assistant 2, integrations 1, llm 1, sandbox 1, tools 1 | 10 |
-| integrations | 0 | 196 | core 203, security 40, coding 24, agents 23, tools 22, storage 19, assistant 15, domains 9, memory 6, formats 4, sandbox 4, knowledge 3, llm 2, app 1 | 10 |
+| integrations | 0 | 196 | core 204, security 40, coding 24, agents 23, tools 22, storage 19, assistant 15, domains 9, memory 6, formats 4, sandbox 4, knowledge 3, llm 2, app 1 | 10 |
 | knowledge | 0 | 42 | core 29, formats 28, llm 7, coding 6, agents 3, security 3, tools 3, sandbox 2, storage 2 | 9 |
 | maintenance | 0 | 47 | core 65, llm 16, storage 15, coding 6, domains 6, app 5, memory 4, formats 3, sandbox 3, security 3, tools 3, api 2, integrations 2, agents 1, assistant 1, knowledge 1 | 4 |
 | memory | 0 | 60 | core 59, llm 26, storage 15, agents 8, coding 5, assistant 4, security 2, tools 1 | 9 |
 | security | 0 | 69 | core 77, tools 10, storage 8, sandbox 7, coding 6, integrations 4, agents 3, domains 2, maintenance 2, assistant 1 | 13 |
-| tools | 0 | 248 | core 328, formats 228, coding 187, assistant 67, integrations 58, security 57, agents 43, sandbox 35, storage 32, domains 19, knowledge 12, memory 11, llm 6 | 12 |
+| tools | 0 | 248 | core 329, formats 228, coding 187, assistant 67, integrations 58, security 57, agents 43, sandbox 35, storage 32, domains 19, knowledge 12, memory 11, llm 6 | 12 |
 | llm | 1 | 182 | core 115 | 12 |
 | sandbox | 1 | 62 | core 24, security 2 ↑, storage 2 | 12 |
 | storage | 2 | 50 | core 38 | 14 |
@@ -186,7 +186,7 @@ imports.
 | browser | core 6, agents 1, security 1, storage 1, tools 1 |
 | browser_extension | core 3, agents 1, coding 1, security 1, storage 1 |
 | browsing_memory | core 2, knowledge 1, storage 1 |
-| channels | core 48, security 18, assistant 10, tools 6, agents 4, storage 1 |
+| channels | core 49, security 18, assistant 10, tools 6, agents 4, storage 1 |
 | client_check | core 1 |
 | client_configs | core 1 |
 | comfyui | core 13, storage 3 |
@@ -336,7 +336,7 @@ imports.
 
 | Part | Imports |
 |---|---|
-| artifacts | assistant 43, core 8, storage 3, security 2, coding 1 |
+| artifacts | assistant 43, core 9, storage 3, security 2, coding 1 |
 | code | coding 116, core 57, security 21, sandbox 19, domains 5, agents 4, formats 3, storage 3, integrations 2 |
 | desktop | core 14, integrations 2, security 1 |
 | files | core 40, coding 37, formats 28, security 6, knowledge 4, sandbox 4, agents 2, storage 2, llm 1 |

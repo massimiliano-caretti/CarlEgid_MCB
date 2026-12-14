@@ -34,6 +34,7 @@ import re
 from typing import Any
 
 from engine.core.i18n import msg
+from engine.core.service_views import ConversationStorage
 from engine.integrations.channels.telegram_api import TelegramApiError, thread_of
 
 logger = logging.getLogger(__name__)
@@ -202,7 +203,7 @@ class TelegramWidgets:
                 and path.rsplit(".", 1)[-1].lower() in ("md", "json", "txt", "csv")}
 
     @staticmethod
-    def _board_state(services: Any, record: dict, texts: dict[str, str]) -> list | None:
+    def _board_state(services: ConversationStorage, record: dict, texts: dict[str, str]) -> list | None:
         """The board as its viewers left it (its db document), when it was made from this version of the source (a
         state of an older one is merged by the page when it opens: the source is shown until then)."""
         from engine.assistant.artifacts.kinds import kanban

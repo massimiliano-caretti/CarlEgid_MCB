@@ -38,6 +38,7 @@ from engine.assistant.artifacts.kinds.audiosummary_text import (MAX_CHARS, PEAKS
                                                                 signature)
 from engine.assistant.factual_requests import about_news
 from engine.core.i18n import msg
+from engine.core.service_views import MediaBackends
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +89,7 @@ def _smaller(wav: bytes) -> bytes:
     return encode(np.interp(np.linspace(0, len(data) - 1, count), np.arange(len(data)), data), SMALL_RATE)
 
 
-async def _synthesized(services: Any, lines: list[str], voice: str | None, language: str,
+async def _synthesized(services: MediaBackends, lines: list[str], voice: str | None, language: str,
                        status: Any = None) -> list[bytes]:
     from engine.assistant.artifacts.runtime import speech
     from engine.assistant.speech.text_to_speech import markdown_to_speech_text
