@@ -213,6 +213,9 @@ include the duties of GPL-3.0 and AGPL-3.0 components.
 online services are provided by third parties under their own terms and privacy policies. When you use them, your
 data goes to them. Some services restrict automated access. You are responsible for respecting their terms,
 robots.txt directives and text-and-data-mining reservations. The author is not responsible for them.
+Messaging channels such as Telegram carry everything CarlEgid sends you there through their servers: answers, task
+reports, chat titles when topics are on, and, when AppliCE widgets are on, the content of your AppliCE (as a widget or
+as a picture). Do not turn these features on for content you would not give to that service.
 
 ## 8. Security
 
