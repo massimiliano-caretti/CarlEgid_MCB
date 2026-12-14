@@ -1,0 +1,842 @@
+{
+ "Crea un'AppliCE con le slide sul ciclo dell'acqua per una classe di quinta elementare": {
+  "events": [
+   [
+    "conversation"
+   ],
+   [
+    "history",
+    1,
+    true
+   ],
+   [
+    "artifact_writing"
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "message_end",
+    "assistant",
+    ""
+   ],
+   [
+    "tool_call",
+    "artifact_publish",
+    {
+     "content": "# First\n- a point\n\n---\n\n# Second\n- another point",
+     "kind": "slides",
+     "title": "Test"
+    }
+   ],
+   [
+    "attachment",
+    "artifact"
+   ],
+   [
+    "tool_result",
+    "artifact_publish",
+    true
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "I made it."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "I made it."
+   ],
+   [
+    "title",
+    "Crea un'AppliCE con le slide sul..."
+   ],
+   [
+    "done"
+   ]
+  ],
+  "sent": [
+   "297e3cdbb2c87615",
+   "1e9064aaad9ca1b4"
+  ],
+  "tools": [
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ],
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ]
+  ]
+ },
+ "Create a landing page in HTML for a small bakery, with menu and opening hours": {
+  "events": [
+   [
+    "conversation"
+   ],
+   [
+    "history",
+    1,
+    true
+   ],
+   [
+    "artifact_writing"
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "message_end",
+    "assistant",
+    ""
+   ],
+   [
+    "tool_call",
+    "artifact_publish",
+    {
+     "content": "<!doctype html><html><body><h1>Hello</h1></body></html>",
+     "kind": "page",
+     "title": "Test"
+    }
+   ],
+   [
+    "attachment",
+    "artifact"
+   ],
+   [
+    "tool_result",
+    "artifact_publish",
+    true
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "I made it."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "I made it."
+   ],
+   [
+    "title",
+    "Create a landing page in HTML..."
+   ],
+   [
+    "done"
+   ]
+  ],
+  "sent": [
+   "73fc8b0620c96ebc",
+   "4806b94d9147e934"
+  ],
+  "tools": [
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ],
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ]
+  ]
+ },
+ "Create an AppliCE dashboard of the monthly sales of a small bookshop": {
+  "events": [
+   [
+    "conversation"
+   ],
+   [
+    "history",
+    1,
+    true
+   ],
+   [
+    "artifact_writing"
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "message_end",
+    "assistant",
+    ""
+   ],
+   [
+    "tool_call",
+    "artifact_publish",
+    {
+     "content": "chart: bar x=Month y=Sales\nMonth,Sales\nJan,0\nFeb,0",
+     "kind": "dashboard",
+     "title": "Test"
+    }
+   ],
+   [
+    "attachment",
+    "artifact"
+   ],
+   [
+    "tool_result",
+    "artifact_publish",
+    true
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "I made it."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "I made it."
+   ],
+   [
+    "title",
+    "Create an AppliCE dashboard of the..."
+   ],
+   [
+    "done"
+   ]
+  ],
+  "sent": [
+   "620732f6cb11221f",
+   "afdbce843f823275"
+  ],
+  "tools": [
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ],
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ]
+  ]
+ },
+ "Disegna un diagramma di flusso del processo di reso di un ordine online": {
+  "events": [
+   [
+    "conversation"
+   ],
+   [
+    "history",
+    1,
+    true
+   ],
+   [
+    "artifact_writing"
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "message_end",
+    "assistant",
+    ""
+   ],
+   [
+    "tool_call",
+    "artifact_publish",
+    {
+     "content": "flowchart LR\n  A[Start] --> B[End]",
+     "kind": "mermaid",
+     "title": "Test"
+    }
+   ],
+   [
+    "attachment",
+    "artifact"
+   ],
+   [
+    "tool_result",
+    "artifact_publish",
+    true
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "I made it."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "I made it."
+   ],
+   [
+    "title",
+    "Disegna un diagramma di flusso del..."
+   ],
+   [
+    "done"
+   ]
+  ],
+  "sent": [
+   "f33376bf1c641d0a",
+   "621f418d4c5dccf4"
+  ],
+  "tools": [
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ],
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ]
+  ]
+ },
+ "Fammi un artefatto documento con le notizie di oggi sull'economia italiana": {
+  "events": [
+   [
+    "conversation"
+   ],
+   [
+    "history",
+    1,
+    true
+   ],
+   [
+    "artifact_writing"
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "message_end",
+    "assistant",
+    ""
+   ],
+   [
+    "tool_call",
+    "artifact_publish",
+    {
+     "content": "# Guide\n\n## Part one\n\nA short text.",
+     "kind": "document",
+     "title": "Test"
+    }
+   ],
+   [
+    "attachment",
+    "artifact"
+   ],
+   [
+    "tool_result",
+    "artifact_publish",
+    true
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "I made it."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "I made it."
+   ],
+   [
+    "title",
+    "Fammi un artefatto documento con le..."
+   ],
+   [
+    "done"
+   ]
+  ],
+  "sent": [
+   "203e96db3596f262",
+   "45547a2ec3230552"
+  ],
+  "tools": [
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ],
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ]
+  ]
+ },
+ "Fammi un artefatto documento: una guida per prepararsi all'esame teorico della patente": {
+  "events": [
+   [
+    "conversation"
+   ],
+   [
+    "history",
+    1,
+    true
+   ],
+   [
+    "artifact_writing"
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "message_end",
+    "assistant",
+    ""
+   ],
+   [
+    "tool_call",
+    "artifact_publish",
+    {
+     "content": "# Guide\n\n## Part one\n\nA short text.",
+     "kind": "document",
+     "title": "Test"
+    }
+   ],
+   [
+    "attachment",
+    "artifact"
+   ],
+   [
+    "tool_result",
+    "artifact_publish",
+    true
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "I made it."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "I made it."
+   ],
+   [
+    "title",
+    "Fammi un artefatto documento: una guida..."
+   ],
+   [
+    "done"
+   ]
+  ],
+  "sent": [
+   "09c5efd258fe86fa",
+   "eb66ea62fd33a194"
+  ],
+  "tools": [
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ],
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ]
+  ]
+ },
+ "Make an artifact: a spreadsheet to track monthly household expenses by category": {
+  "events": [
+   [
+    "conversation"
+   ],
+   [
+    "history",
+    1,
+    true
+   ],
+   [
+    "artifact_writing"
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "message_end",
+    "assistant",
+    ""
+   ],
+   [
+    "tool_call",
+    "artifact_publish",
+    {
+     "content": "Category,Amount\nFood,0\nRent,0",
+     "kind": "spreadsheet",
+     "title": "Test"
+    }
+   ],
+   [
+    "attachment",
+    "artifact"
+   ],
+   [
+    "tool_result",
+    "artifact_publish",
+    true
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "I made it."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "I made it."
+   ],
+   [
+    "title",
+    "Make an artifact: a spreadsheet to..."
+   ],
+   [
+    "done"
+   ]
+  ],
+  "sent": [
+   "dbc5c44182596fe1",
+   "83805f455587829b"
+  ],
+  "tools": [
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ],
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ]
+  ]
+ },
+ "Prepara delle slide sul riciclo della plastica per una classe di terza media": {
+  "events": [
+   [
+    "conversation"
+   ],
+   [
+    "history",
+    1,
+    true
+   ],
+   [
+    "artifact_writing"
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "message_end",
+    "assistant",
+    ""
+   ],
+   [
+    "tool_call",
+    "artifact_publish",
+    {
+     "content": "# First\n- a point\n\n---\n\n# Second\n- another point",
+     "kind": "slides",
+     "title": "Test"
+    }
+   ],
+   [
+    "attachment",
+    "artifact"
+   ],
+   [
+    "tool_result",
+    "artifact_publish",
+    true
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "I made it."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "I made it."
+   ],
+   [
+    "title",
+    "Prepara delle slide sul riciclo della..."
+   ],
+   [
+    "done"
+   ]
+  ],
+  "sent": [
+   "9de682b5a0cd17d0",
+   "5ef44f96c9360f02"
+  ],
+  "tools": [
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ],
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ]
+  ]
+ },
+ "Scrivi una relazione dettagliata sull'energia solare in Italia, con introduzione, dati e conclusioni": {
+  "events": [
+   [
+    "conversation"
+   ],
+   [
+    "history",
+    1,
+    true
+   ],
+   [
+    "artifact_writing"
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "message_end",
+    "assistant",
+    ""
+   ],
+   [
+    "tool_call",
+    "artifact_publish",
+    {
+     "content": "# Guide\n\n## Part one\n\nA short text.",
+     "kind": "document",
+     "title": "Test"
+    }
+   ],
+   [
+    "attachment",
+    "artifact"
+   ],
+   [
+    "tool_result",
+    "artifact_publish",
+    true
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "I made it."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "I made it."
+   ],
+   [
+    "title",
+    "Scrivi una relazione dettagliata sull'energia solare..."
+   ],
+   [
+    "done"
+   ]
+  ],
+  "sent": [
+   "0e53122db9c81903",
+   "7959dec7171dd4de"
+  ],
+  "tools": [
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ],
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ]
+  ]
+ },
+ "Write a cover letter for a junior data analyst position at a logistics company": {
+  "events": [
+   [
+    "conversation"
+   ],
+   [
+    "history",
+    1,
+    true
+   ],
+   [
+    "artifact_writing"
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "message_end",
+    "assistant",
+    ""
+   ],
+   [
+    "tool_call",
+    "artifact_publish",
+    {
+     "content": "# Guide\n\n## Part one\n\nA short text.",
+     "kind": "document",
+     "title": "Test"
+    }
+   ],
+   [
+    "attachment",
+    "artifact"
+   ],
+   [
+    "tool_result",
+    "artifact_publish",
+    true
+   ],
+   [
+    "context_usage"
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "I made it."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "I made it."
+   ],
+   [
+    "title",
+    "Write a cover letter for a..."
+   ],
+   [
+    "done"
+   ]
+  ],
+  "sent": [
+   "324bc6fbd63b1b0e",
+   "2f761f43fe61b872"
+  ],
+  "tools": [
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ],
+   [
+    "artifact_publish",
+    "recall_context",
+    "web_search"
+   ]
+  ]
+ }
+}
