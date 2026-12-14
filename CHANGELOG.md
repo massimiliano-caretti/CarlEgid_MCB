@@ -7,6 +7,13 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0696 - 2026-12-14
+
+- News told faithfully in the chat too, not only in AppliCE: when you ask for the news and CarlEgid answers in the
+  chat, its answer is compared with the headlines it read. A line that adds facts becomes the original headline
+  (title, outlet, time and link, written by CarlEgid's code), a line no headline supports is removed, and a sentence
+  under the answer tells you so.
+
 ## G:001.0695 - 2026-12-14
 
 - Fixed, urgent: an AppliCE made from the news now says only what the news say. In the same news AppliCE of this
