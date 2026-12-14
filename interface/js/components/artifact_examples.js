@@ -50,7 +50,8 @@ export function exampleRequest(example) {
 /** The body of the copy: the example's sources under the user's language title. */
 export function copyBody(example) {
   return { title: t(example.title || ""), description: t(example.description || ""), kind: example.kind || "page",
-    files: (example.files || []).map((file) => ({ path: file.path, content: file.content })) };
+    files: (example.files || []).map((file) => (typeof file.base64 === "string"
+      ? { path: file.path, base64: file.base64 } : { path: file.path, content: file.content })) };
 }
 
 /**

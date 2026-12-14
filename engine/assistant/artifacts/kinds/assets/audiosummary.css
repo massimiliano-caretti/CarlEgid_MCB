@@ -1,0 +1,108 @@
+/* The audio summary's page (kinds/audiosummary.py, assets/audiosummary.js): a title with the AI-voice notice always in
+   view, the player held at the top while the transcript scrolls under it, the chapters at the left (a row of chips on
+   a phone), the sentence being read lit, the ones read already softer. Light and dark from the theme's tokens. */
+.as { max-width: 1080px; margin: 0 auto; padding: 28px 24px 48px; }
+.as-top { margin-bottom: 18px; }
+.as-kind { margin: 0 0 4px; font-size: .8em; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--accent); }
+.as-top h1 { margin: 0 0 14px; font-size: clamp(1.6em, 3.4vw, 2.3em); line-height: 1.15; letter-spacing: -.015em; }
+.as-ai { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 11px 14px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--s7) 35%, var(--border));
+  background: color-mix(in srgb, var(--s7) 8%, var(--surface)); color: var(--ink-2); font-size: .92em; line-height: 1.45; }
+.as-ai strong { color: var(--ink); margin-right: .3em; }
+.as-ai-icon { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
+  background: var(--s7); color: #fff; font-weight: 700; font-size: .8em; letter-spacing: .04em; }
+
+.as-player { position: sticky; top: 0; z-index: 5; margin: 0 -10px 22px; padding: 12px 10px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+.as-row { display: flex; align-items: center; gap: 10px; }
+.as-row button, .as-dl { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+  cursor: pointer; transition: transform .12s, background .15s, border-color .15s; }
+.as-row button:hover, .as-dl:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.as-row button:active { transform: scale(.94); }
+.as-row button svg, .as-dl svg { width: 22px; height: 22px; }
+.as-row button svg text { font-size: 7px; font-weight: 700; fill: currentColor; text-anchor: middle; }
+.as-row .as-play { width: 52px; height: 52px; border: none; background: var(--accent); color: #fff;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent); }
+.as-row .as-play:hover { background: color-mix(in srgb, var(--accent) 86%, #000); }
+.as-play svg { width: 26px; height: 26px; fill: currentColor; }
+.as-i-pause, .as-playing .as-i-play { display: none; }
+.as-playing .as-i-pause { display: inline; }
+.as-dl { color: var(--ink-2); text-decoration: none; }
+
+.as-wave { position: relative; flex: 1; min-width: 80px; height: 44px; cursor: pointer; touch-action: none;
+  border-radius: 8px; outline: none; }
+.as-bars { position: absolute; inset: 0; width: 100%; height: 100%; fill: color-mix(in srgb, var(--ink-2) 32%, transparent); }
+.as-done { position: absolute; inset: 0; clip-path: inset(0 100% 0 0); }
+.as-done .as-bars { fill: var(--accent); }
+.as-tick { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px;
+  background: color-mix(in srgb, var(--s2) 70%, transparent); pointer-events: none; }
+.as-head { position: absolute; top: -4px; bottom: -4px; left: 0; width: 3px; margin-left: -1.5px; border-radius: 2px;
+  background: var(--ink); pointer-events: none; }
+.as-time { flex: none; font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: .9em; min-width: 6.5em;
+  text-align: center; }
+.as-speed { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: .85em; color: var(--muted); }
+.as-speed select { height: 34px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface);
+  color: var(--ink); font: inherit; padding: 0 .5em; }
+.as button:focus-visible, .as a:focus-visible, .as select:focus-visible, .as-wave:focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.as-note { margin: 0 0 18px; padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--border);
+  background: var(--surface); color: var(--ink-2); }
+.as-player .as-note { margin: 0 0 10px; }
+.as-stale { border-style: solid; border-color: color-mix(in srgb, var(--s4) 55%, var(--border));
+  background: color-mix(in srgb, var(--s4) 10%, var(--surface)); }
+.as-error { margin: 10px 0 0; border-color: color-mix(in srgb, var(--s8) 55%, var(--border)); }
+
+.as-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+.as-body:has(.as-toc) { grid-template-columns: 220px minmax(0, 1fr); }
+.as-toc h2, .as-foot h2 { margin: 0 0 8px; font-size: .78em; font-weight: 600; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--muted); }
+.as-toc ol { list-style: none; margin: 0; padding: 0; position: sticky; top: 100px; }
+.as-chap { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 8px; padding: 8px 10px;
+  border: none; border-left: 3px solid transparent; border-radius: 0 10px 10px 0; background: none; color: var(--ink-2);
+  font: inherit; text-align: left; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.as-chap:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); color: var(--ink); }
+.as-chap[aria-current] { border-left-color: var(--accent); color: var(--ink); font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.as-at { flex: none; font-size: .82em; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
+
+.as-text { font-size: 1.14em; line-height: 1.75; max-width: 42em; }
+.as-text h2 { margin: 1.4em 0 .4em; font-size: 1.15em; scroll-margin-top: 110px; }
+.as-chapter:first-child h2 { margin-top: 0; }
+.as-text p { margin: 0 0 1em; }
+.as-s { border-radius: 4px; padding: 1px 0; transition: background .25s, color .25s, box-shadow .25s; }
+.as-seek { cursor: pointer; }
+.as-seek:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.as-playing .as-past, .as-past { color: var(--ink-2); }
+.as-on { background: var(--mark); color: var(--ink); box-shadow: 0 0 0 3px var(--mark); }
+
+.as-foot { margin-top: 30px; padding-top: 18px; border-top: 1px solid var(--border); }
+.as-sources { margin: 0 0 14px; padding-left: 1.2em; color: var(--ink-2); overflow-wrap: anywhere; }
+.as-sources a { color: var(--accent); }
+.as-keys { margin: 0; font-size: .85em; color: var(--muted); }
+.as-keys[hidden] { display: none; }
+.as-keys kbd { display: inline-block; min-width: 1.6em; padding: 0 .35em; margin: 0 .1em; border-radius: 5px;
+  border: 1px solid var(--border); background: var(--surface); font: .9em ui-monospace, Menlo, Consolas, monospace;
+  text-align: center; }
+.as-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 720px) {
+  .as { padding: 18px 14px 40px; }
+  .as-body, .as-body:has(.as-toc) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .as-toc ol { position: static; display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .as-toc li { flex: none; }
+  .as-chap { border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; white-space: nowrap; }
+  .as-chap[aria-current] { border-color: var(--accent); }
+  .as-row { flex-wrap: wrap; gap: 8px; }
+  .as-wave { order: 5; flex-basis: 100%; height: 38px; }
+  .as-time { min-width: 0; margin-left: auto; }
+  .as-speed > span { display: none; }
+  .as-text { font-size: 1.06em; }
+  .as-keys { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .as-s, .as-chap, .as-row button { transition: none; }
+}

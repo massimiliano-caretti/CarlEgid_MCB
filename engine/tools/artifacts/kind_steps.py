@@ -5,6 +5,9 @@ step (news_check.py), on the files about to be published:
 
   projectmap     the folder projectmap.md names, read by project_scan.py when the turn may read it (the file tools'
                  rules): projectmap.json added; refused with the reason otherwise
+  audiosummary   (audio_speak.py) the script spoken by CarlEgid's own text-to-speech in one voice, the audio file
+                 marked as AI-generated and audiosummary.json (the time of each sentence) added; a summary of news
+                 with no headline read in the chat is refused
 
     files, note = await prepared(kind, files, context, current_files)
         files          the call's files with what the step made
@@ -20,7 +23,7 @@ import json
 from typing import Any
 
 PROJECT_ENTRY, PROJECT_DATA = "projectmap.md", "projectmap.json"
-NEEDS_PATHS: frozenset[str] = frozenset()
+NEEDS_PATHS = frozenset({"audiosummary"})   # the audio of the other format goes
 
 
 class Refused(Exception):
@@ -75,6 +78,12 @@ async def prepared(kind: str | None, files: list[dict], context: Any,
                    current_files: list[str] | tuple[str, ...] = ()) -> tuple[list[dict], str]:
     if kind == "projectmap":
         return await _project(files, context)
+    if kind == "audiosummary":
+        from engine.tools.artifacts import audio_speak
+        try:
+            return await audio_speak.spoken(files, context, current_files)
+        except audio_speak.Refused as refused:
+            raise Refused(str(refused)) from None
     return files, ""
 
 

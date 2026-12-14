@@ -689,7 +689,8 @@ export type ArtifactExample = {
 };
 
 export type ArtifactExampleFile = {
-  content: string;
+  base64?: string | null;
+  content?: string | null;
   path: string;
   [key: string]: any;
 };

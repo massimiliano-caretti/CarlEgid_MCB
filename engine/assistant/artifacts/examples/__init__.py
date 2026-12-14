@@ -4,8 +4,9 @@ small sources of every kind, stored next to this module (examples/<name>/...), r
 
   EXAMPLES                 the catalogue in the order the page shows it: name, kind, title, description (marked for
                            the interface's catalogs)
-  listing()                [{name, kind, title, description, frame_url, files: [{path, content}]}]: what the page
-                           draws and what "Use as a base" copies into the user's own artifacts (POST /api/artifacts)
+  listing()                [{name, kind, title, description, frame_url, files: [{path, content | base64}]}]: what
+                           the page draws and what "Use as a base" copies into the user's own artifacts (POST
+                           /api/artifacts); a binary file (the audio of an audio summary) rides as base64
   page_file(name, path)    (bytes, media type) of a rendered example's file, or None: rendered once through its kind
                            (engine/assistant/artifacts/kinds), served at /a/_example/<name>/ with the same sandbox and
                            Content-Security-Policy as a stored artifact, and no runtime bridge (no capabilities)
@@ -16,12 +17,14 @@ anything else on disk.
 
 from __future__ import annotations
 
+import base64
 import mimetypes
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
 from engine.assistant.artifacts import kinds, serving
+from engine.assistant.artifacts.limits import BINARY_TYPES
 from engine.core.i18n import mark
 
 FOLDER = Path(__file__).resolve().parent
@@ -84,6 +87,8 @@ EXAMPLES: tuple[Example, ...] = (
             mark("A kanban board: drag the cards between columns, add and edit them, with tags and due dates.")),
     Example("weather_station_map", "projectmap", mark("Weather station code map"),
             mark("The modules of a small Python and JavaScript project and their imports: fold, search, open a file.")),
+    Example("water_cycle_audio", "audiosummary", mark("The water cycle, spoken"),
+            mark("A one-minute audio summary in one AI voice: chapters, speed and a transcript that follows it.")),
 )
 BY_NAME = {example.name: example for example in EXAMPLES}
 
@@ -93,11 +98,13 @@ def frame_url(name: str) -> str:
 
 
 @cache
-def source(name: str) -> dict[str, str]:
-    """The example's source files as written ({path: text}); KeyError for a name not in EXAMPLES."""
+def source(name: str) -> dict[str, str | bytes]:
+    """The example's source files as written ({path: text, or bytes for a binary type}); KeyError for a name not in
+    EXAMPLES."""
     example = BY_NAME[name]
     folder = FOLDER / example.name
-    return {path.name: path.read_text(encoding="utf-8") for path in sorted(folder.iterdir()) if path.is_file()}
+    return {path.name: path.read_bytes() if path.suffix.lower() in BINARY_TYPES else path.read_text(encoding="utf-8")
+            for path in sorted(folder.iterdir()) if path.is_file()}
 
 
 @cache
@@ -106,15 +113,21 @@ def rendered(name: str) -> dict[str, bytes]:
     example = BY_NAME[name]
     files = source(name)
     if kinds.kind(example.kind) is None:
-        return {path: text.encode("utf-8") for path, text in files.items()}
+        return {path: text if isinstance(text, bytes) else text.encode("utf-8") for path, text in files.items()}
     return kinds.render(example.kind, files, title=example.title)
 
 
 def listing() -> list[dict]:
     return [{"name": example.name, "kind": example.kind, "title": example.title, "description": example.description,
              "frame_url": frame_url(example.name),
-             "files": [{"path": path, "content": text} for path, text in source(example.name).items()]}
+             "files": [_file(path, value) for path, value in source(example.name).items()]}
             for example in EXAMPLES]
+
+
+def _file(path: str, value: str | bytes) -> dict[str, str]:
+    if isinstance(value, bytes):
+        return {"path": path, "base64": base64.b64encode(value).decode("ascii")}
+    return {"path": path, "content": value}
 
 
 def page_file(name: str, path: str) -> tuple[bytes, str] | None:

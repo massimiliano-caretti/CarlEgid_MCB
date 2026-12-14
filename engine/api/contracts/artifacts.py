@@ -173,7 +173,8 @@ class ArtifactExport(Contract):
 
 class ArtifactExampleFile(Contract):
     path: str
-    content: str
+    content: str | None = None
+    base64: str | None = None    # a binary file (an audio summary's audio) instead of content
 
 
 class ArtifactExample(Contract):

@@ -2935,9 +2935,27 @@
    "ArtifactExampleFile": {
     "additionalProperties": true,
     "properties": {
+     "base64": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Base64"
+     },
      "content": {
-      "title": "Content",
-      "type": "string"
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Content"
      },
      "path": {
       "title": "Path",
@@ -2945,8 +2963,7 @@
      }
     },
     "required": [
-     "path",
-     "content"
+     "path"
     ],
     "title": "ArtifactExampleFile",
     "type": "object"

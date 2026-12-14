@@ -13,7 +13,7 @@ from tests.unit.api.test_web_contracts_owner_devices import _client, _ok
 
 
 def test_every_example_renders_through_its_kind_and_the_kinds_are_covered():
-    assert 10 <= len(examples.EXAMPLES) <= 27
+    assert 10 <= len(examples.EXAMPLES) <= 30
     assert len(examples.BY_NAME) == len(examples.EXAMPLES)
     covered = {example.kind for example in examples.EXAMPLES}
     assert covered == set(kinds.KINDS) | {"page"}
