@@ -11,13 +11,19 @@ Topics (integrations.telegram.topics, telegram_topics.py)
 getMe (bot_info)
   Bot API 10.5 returns a BotFullInfo instead of a User. Both are read: the same flat keys (has_topics_enabled,
   allows_users_to_create_topics...), plus has_topic_sidebar and active_usernames that only BotFullInfo has.
+
+recording() / quietly()
+  recording() collects the message ids of what is sent inside it (an answer's messages, so a reaction or a button can
+  find its answer); quietly() sends the messages inside it with disable_notification (no sound, no vibration).
 """
 
 from __future__ import annotations
 
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 import httpx
 
@@ -29,7 +35,39 @@ MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024             # getFile limit of the bot API
 THREAD_METHODS = frozenset({"sendMessage", "sendRichMessage", "sendMessageDraft", "sendRichMessageDraft",
                             "sendChatAction", "sendPhoto", "sendDocument",
                             "sendWidget"})   # take message_thread_id (9.3, 10.1, 10.4)
+SENDING_METHODS = frozenset({"sendMessage", "sendRichMessage", "sendWidget", "sendPhoto", "sendDocument", "sendVoice"})
+_SENT: ContextVar[list | None] = ContextVar("telegram_sent", default=None)
+_QUIET: ContextVar[bool] = ContextVar("telegram_quiet", default=False)
 _THREAD_GONE = re.compile(r"thread not found|topic[ _](?:deleted|not found|id[ _]invalid)|topic was deleted", re.I)
+
+
+@contextmanager
+def recording() -> Iterator[list[int]]:
+    """The ids of the messages sent inside the block, in order."""
+    sent: list[int] = []
+    token = _SENT.set(sent)
+    try:
+        yield sent
+    finally:
+        _SENT.reset(token)
+
+
+@contextmanager
+def quietly() -> Iterator[None]:
+    """The messages sent inside the block arrive without a sound (disable_notification)."""
+    token = _QUIET.set(True)
+    try:
+        yield
+    finally:
+        _QUIET.reset(token)
+
+
+def _note(method: str, result: Any) -> Any:
+    box = _SENT.get()
+    if box is not None and method in SENDING_METHODS and isinstance(result, dict) \
+            and isinstance(result.get("message_id"), int):
+        box.append(result["message_id"])
+    return result
 
 
 class TelegramApiError(ChannelApiError):
@@ -114,13 +152,15 @@ class TelegramApi:
             params["chat_id"] = int(params["chat_id"])
         if thread is not None and params.get("message_thread_id") is None:
             params["message_thread_id"] = thread
+        if method in SENDING_METHODS and _QUIET.get():
+            params.setdefault("disable_notification", True)
         try:
-            return await self._post(method, timeout_s, headers, params)
+            return _note(method, await self._post(method, timeout_s, headers, params))
         except TelegramApiError as exc:
             if thread is None or not thread_gone(exc):
                 raise
         self._gone(params["chat_id"], thread)          # the topic was deleted: once more without it (as today)
-        return await self._post(method, timeout_s, headers, {**params, "message_thread_id": None})
+        return _note(method, await self._post(method, timeout_s, headers, {**params, "message_thread_id": None}))
 
     async def _post(self, method: str, timeout_s: float | None, headers: dict | None, params: dict) -> Any:
         payload = {k: v for k, v in params.items() if v is not None}
@@ -187,6 +227,22 @@ class TelegramApi:
     async def edit_topic(self, chat_id: int, thread_id: int, name: str) -> None:
         await self.call("editForumTopic", timeout_s=15, chat_id=chat_id, message_thread_id=thread_id, name=name[:128])
 
+    async def edit_markup(self, chat_id: int, message_id: int, reply_markup: dict | None) -> None:
+        """editMessageReplyMarkup: the buttons under a message changed (None removes them)."""
+        try:
+            await self.call("editMessageReplyMarkup", timeout_s=15, chat_id=chat_id, message_id=message_id,
+                            reply_markup=reply_markup or {"inline_keyboard": []})
+        except TelegramApiError as exc:
+            if "message is not modified" not in exc.description:
+                raise
+
+    async def set_commands(self, commands: list[dict], scope: dict, language_code: str = "") -> None:
+        """setMyCommands: at most 100 BotCommand {command 1-32 of a-z 0-9 _, description 1-256} for a scope."""
+        await self.call("setMyCommands", timeout_s=15, commands=commands, scope=scope, language_code=language_code or None)
+
+    async def delete_commands(self, scope: dict, language_code: str = "") -> None:
+        await self.call("deleteMyCommands", timeout_s=15, scope=scope, language_code=language_code or None)
+
     async def answer_callback(self, callback_query_id: str, text: str = "") -> None:
         """answerCallbackQuery: ends the button's progress bar (a short notice when text is given, 0-200 characters)."""
         await self.call("answerCallbackQuery", timeout_s=15, callback_query_id=callback_query_id, text=text[:200] or None)
@@ -197,20 +253,28 @@ class TelegramApi:
     async def send_file(self, chat_id: int, name: str, data: bytes, mime: str, caption: str = "", photo: bool = False) -> dict:
         """sendPhoto (images) or sendDocument (anything else), multipart upload."""
         method, field_name = ("sendPhoto", "photo") if photo else ("sendDocument", "document")
-        form = {"chat_id": str(int(chat_id))}
-        if caption:
-            form["caption"] = caption[:1000]
+        return await self._send_upload(method, chat_id, {field_name: (name, data, mime)}, caption=caption[:1000])
+
+    async def send_voice(self, chat_id: int, data: bytes, caption: str = "", duration: int = 0) -> dict:
+        """sendVoice: an OGG file encoded with Opus shown as a voice message (caption 0-1024 characters, 50 MB)."""
+        return await self._send_upload("sendVoice", chat_id, {"voice": ("answer.ogg", data, "audio/ogg")},
+                                       caption=caption[:1024], duration=str(duration) if duration > 0 else "")
+
+    async def _send_upload(self, method: str, chat_id: int, files: dict, **fields: str) -> dict:
+        form = {"chat_id": str(int(chat_id)), **{key: value for key, value in fields.items() if value}}
+        if _QUIET.get():
+            form["disable_notification"] = "true"
         thread = thread_of(chat_id)
         if thread is not None:
             form["message_thread_id"] = str(thread)
         try:
-            return await self._upload(method, form, {field_name: (name, data, mime)})
+            return _note(method, await self._upload(method, form, files))
         except TelegramApiError as exc:
             if thread is None or not thread_gone(exc):
                 raise
         self._gone(int(chat_id), thread)
         form.pop("message_thread_id", None)
-        return await self._upload(method, form, {field_name: (name, data, mime)})
+        return _note(method, await self._upload(method, form, files))
 
     async def _upload(self, method: str, form: dict, files: dict) -> dict:
         try:

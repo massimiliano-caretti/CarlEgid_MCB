@@ -58,7 +58,7 @@ CPU_EXTRA: tuple[Trial, ...] = (
           "the engine's code (no engine started); adopt / keep_off by fixed rules",
           _command("trial_switch_checks.py", "cpu-switch-checks")),
     Trial("cpu-opt-in-checks", "switches", "the opt-in switches exercised, not assumed", CPU, 8, 2,
-          "40 opt-in switches: their focused tests and live checks (the app in-process, signed webhooks to a real "
+          "44 opt-in switches: their focused tests and live checks (the app in-process, signed webhooks to a real "
           "loopback receiver); each stays opt-in, its check is written as its result",
           _command("trial_opt_in_checks.py", "cpu-opt-in-checks")),
     Trial("cpu-matrix", "channels", "the Matrix channel against a real Conduit homeserver", CPU, 5, 2,

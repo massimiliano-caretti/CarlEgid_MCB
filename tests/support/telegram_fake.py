@@ -51,8 +51,13 @@ class BotApi(FakeTelegram):
             self.next_thread += 1
             return httpx.Response(200, json={"ok": True, "result": {"message_thread_id": self.next_thread,
                                                                     "name": body["name"], "icon_color": 7322096}})
-        if method in ("editForumTopic", "sendMessageDraft", "sendRichMessageDraft", "getUpdates"):
+        if method in ("editForumTopic", "sendMessageDraft", "sendRichMessageDraft", "getUpdates", "setMyCommands",
+                      "deleteMyCommands", "editMessageReplyMarkup", "answerCallbackQuery"):
             return httpx.Response(200, json={"ok": True, "result": [] if method == "getUpdates" else True})
+        if method == "sendVoice":                          # multipart: the form fields and the OGG kept
+            self.uploads.append((method, request.content))
+            return httpx.Response(200, json={"ok": True, "result": {"message_id": len(self.calls),
+                                                                    "voice": {"file_id": "v", "duration": 1}}})
         if method == "sendRichMessage":
             assert len(body["rich_message"]["markdown"]) <= 32768
             return httpx.Response(200, json={"ok": True, "result": {"message_id": len(self.calls)}})
@@ -95,6 +100,20 @@ async def paired_bridge(services, fake: BotApi, runner=None, **switches):
     fake.calls.clear()
     fake.sent.clear()
     return bridge
+
+
+def tap(data: str, message_id: int, sender: int, chat: int, kind: str = "private", update_id: int = 50,
+        **message) -> dict:
+    """A callback_query update: a button of message `message_id` tapped by `sender` in chat `chat`."""
+    return {"update_id": update_id, "callback_query": {
+        "id": f"q{update_id}", "from": {"id": sender, "is_bot": False, "first_name": "Ada"}, "chat_instance": "1",
+        "data": data, "message": {"message_id": message_id, "chat": {"id": chat, "type": kind}, **message}}}
+
+
+def buttons(fake: BotApi) -> list[dict]:
+    """The buttons of the last editMessageReplyMarkup."""
+    markup = fake.of("editMessageReplyMarkup")[-1]["reply_markup"]
+    return [button for row in markup["inline_keyboard"] for button in row]
 
 
 def in_topic(update_id: int, sender: int, text: str | None, thread: int, **extra) -> dict:

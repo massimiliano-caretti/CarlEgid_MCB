@@ -77,6 +77,10 @@ TESTS: dict[str, tuple[str, ...]] = {
     "integrations.telegram.rich_messages": ("tests/unit/integrations/channels/test_telegram_rich.py",),
     "integrations.telegram.applice_widgets": ("tests/unit/integrations/channels/test_telegram_widgets.py",
                                               "tests/unit/integrations/channels/test_telegram_widget_compiler.py"),
+    "integrations.telegram.voice_replies": ("tests/unit/integrations/channels/test_telegram_voice.py",),
+    "integrations.telegram.command_menu": ("tests/unit/integrations/channels/test_telegram_menu.py",),
+    "integrations.telegram.reactions_feedback": ("tests/unit/integrations/channels/test_telegram_reactions.py",),
+    "integrations.telegram.attentive_notices": ("tests/unit/integrations/channels/test_telegram_notices.py",),
 }
 
 

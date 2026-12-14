@@ -153,6 +153,10 @@ class ChannelInbound:
         if self._confidential(conversation_id):            # the turn itself read confidential files
             await self.send(address, withheld_notice())
             return
+        await self.deliver_turn(inbound, address, conversation_id, answer, before)
+
+    async def deliver_turn(self, inbound: Inbound, address: Any, conversation_id: str, answer: str, before: int) -> None:
+        """The answer of a channel turn and its files (Telegram can add a voice note, quick buttons, the reactions)."""
         await self.deliver(address, answer, self._answer_attachments(conversation_id, before))
 
     def reply_address(self, inbound: Inbound, address: Any) -> Any:

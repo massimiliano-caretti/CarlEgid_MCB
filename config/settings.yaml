@@ -2341,6 +2341,11 @@ integrations:
     topics: false                      # true = each CarlEgid chat gets its own topic in the private chat with the bot (topic mode and its sidebar are turned on for the bot when needed); agent tasks get their own topic; /chats and /continue N still work
     rich_messages: false               # true = task reports, long answers and tables are sent as Telegram rich messages: a short summary first, the rest expandable; on any error that message goes as today
     applice_widgets: false             # true = an AppliCE made or changed in a turn (and /applice) comes into the private chat as a small widget (form, quiz, list, timeline, board); too big, another kind or any error: a picture of it (PNG / PDF) with "open CarlEgid to see it"
+    voice_replies: false               # true = when you send a voice note (or /voice, /voice on) the answer also comes back as a voice note read by CarlEgid's local text-to-speech, one neutral voice, AI-marked in the file and in its caption; the text is always sent too; long answers: the first part only; no voice available: text only
+    command_menu: false                # true = the bridge's commands are listed in Telegram's menu of the paired chat, in its language (set at start, only when they change), and the follow-up suggestions of an answer come as one-tap buttons under it
+    reactions_feedback: false          # true = a 👍 / 👎 reaction on an answer is the same thumbs up / down as on the PC (taking it away takes it back); no message is sent
+    attentive_notices: false           # true = an agent task started from Telegram starts silently, posts nothing while it runs except approvals, and ends with ONE message: result, time, changes, its topic's link and a Continue button
+    quiet_hours: ""                    # with attentive_notices: "22:00-07:00" (local time) = task notices wait and come as one digest when the quiet hours end; approvals never wait; "" = no quiet hours
     tasks:                             # AGENT TASKS from this channel (engine/integrations/channels/agent_tasks.py); every
                                        # channel takes the same keys under integrations.<channel>.tasks
       enabled: false                   # true = an allow-listed sender's "@carlegid <task>" starts a turn in the task chat

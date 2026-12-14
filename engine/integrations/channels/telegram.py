@@ -19,14 +19,19 @@ What a Telegram message can do
   4096-character limit); when Telegram rejects the formatting the plain text is sent. Images and files
   of the answer are sent as photos / documents (formatting: telegram_format.py).
 
-Five switches, off by default (integrations.telegram):
+Nine switches, off by default (integrations.telegram):
   stream_drafts     the answer streams into a draft with a Stop button that stops the turn (telegram_drafts.py)
   approval_buttons  an agent task's approval request gets buttons whose friction follows its risk (telegram_buttons.py)
   topics            one topic per CarlEgid chat in the private chat; agent tasks in their own (telegram_topics.py)
   rich_messages     task reports, long answers and tables as rich messages, the detail expandable (telegram_rich.py)
   applice_widgets   the AppliCE of an answer (and /applice) as small widgets inside the chat, else a snapshot
                     (telegram_widgets/)
-  The first two add their update kind to getUpdates' allowed_updates only when on; off, the bridge is exactly as before.
+  voice_replies     an answer also comes back as an AI-marked voice note when the owner spoke or asked (telegram_voice.py)
+  command_menu      the commands in Telegram's menu, per language; the suggestions as buttons (telegram_menu.py)
+  reactions_feedback  a 👍 / 👎 on an answer is the PC's thumbs feedback (telegram_reactions.py)
+  attentive_notices   an agent task: a quiet start, one notice at its end, quiet hours with a digest (telegram_notices.py)
+  The last four are imported the first time they are used (part()). The switches that need an update kind add it to
+  getUpdates' allowed_updates only when on; off, the bridge is exactly as before.
   The Bot API calls are in telegram_api.py (getMe read in its 10.5 BotFullInfo shape and in the former User one).
 
 The bot token is never written in settings.yaml: it comes from an environment variable
@@ -36,6 +41,7 @@ This module is also importable as engine.integrations.telegram_bridge (its forme
 
 from __future__ import annotations
 
+import importlib
 import logging
 import re
 import time
@@ -54,7 +60,7 @@ from engine.integrations.channels.base import ERROR_BACKOFF_S as _DEFAULT_BACKOF
 from engine.integrations.channels.base import hash_code as _hash_code, normalize_code as _normalize_code  # noqa: F401
 from engine.integrations.channels.cards import OutgoingFile, location_card
 from engine.integrations.channels.telegram_api import (  # noqa: F401  (re-exported: tests, former telegram_bridge)
-    API_BASE, TelegramApi, TelegramApiError, TopicAddress, bot_info, thread_of,
+    API_BASE, TelegramApi, TelegramApiError, TopicAddress, bot_info, recording, thread_of,
 )
 from engine.integrations.channels.telegram_buttons import TelegramApprovalButtons
 from engine.integrations.channels.telegram_drafts import TelegramDrafts
@@ -83,6 +89,10 @@ ERROR_BACKOFF_S = _DEFAULT_BACKOFF_S
 TELEGRAM_NOTE = "[Message sent from Telegram: you cannot use the computer from here. Answer concisely.]\n\n"
 CONVERSATION_TITLE = "Telegram"
 TELEGRAM_TOOL_NAMES = CHANNEL_TOOL_NAMES
+PARTS = {"voice": "telegram_voice.TelegramVoice", "menu": "telegram_menu.TelegramMenu",   # imported when first used
+         "quick": "telegram_quick.TelegramQuick", "reactions": "telegram_reactions.TelegramReactions",
+         "notices": "telegram_notices.TelegramNotices"}
+LATER_SWITCHES = ("voice_replies", "command_menu", "reactions_feedback", "attentive_notices")
 
 
 # ---------------------------------------------------------------------------
@@ -123,6 +133,10 @@ class BridgeState(ChannelState):
     expected_username: str = ""                   # optional: only this @username may send the pairing code
     follow_pc: bool = True                        # remote control: the Telegram chat is a live replica of the PC chat
     topics: dict = field(default_factory=dict)    # chat id -> {"thread", "name"} of its topic (telegram_topics.py)
+    voice_always: bool = False                    # /voice on: every answer also as a voice note (telegram_voice.py)
+    menu: dict = field(default_factory=dict)      # the command menu set: {"sig", "chat", "languages"} (telegram_menu.py)
+    answers: dict = field(default_factory=dict)   # Telegram message id -> answer's message id (telegram_reactions.py)
+    held_notices: list = field(default_factory=list)   # task notices kept for the end of the quiet hours
 
     @property
     def paired(self) -> bool:
@@ -151,6 +165,22 @@ class TelegramBridge(ChannelAdapter):
         self.topics = TelegramTopics(self)                # integrations.telegram.topics (off by default)
         self.rich = TelegramRich(self)                    # integrations.telegram.rich_messages (off by default)
         self.widgets = TelegramWidgets(self)              # integrations.telegram.applice_widgets (off by default)
+        self._parts: dict[str, Any] = {}                  # voice_replies, command_menu, reactions_feedback, attentive_notices
+
+    def part(self, name: str) -> Any:
+        """The helper of one of the last four switches, imported the first time it is used (start-up stays lean)."""
+        found = self._parts.get(name)
+        if found is None:
+            module, _, cls = PARTS[name].partition(".")
+            found = self._parts[name] = getattr(importlib.import_module(f"engine.integrations.channels.{module}"), cls)(self)
+        return found
+
+    @property
+    def quick(self) -> Any:
+        return self.part("quick")
+
+    def on(self, switch: str) -> bool:
+        return bool(self.config.get(switch, False))
 
     # ------------------------------------------------------------------ #
     # Configuration
@@ -252,6 +282,7 @@ class TelegramBridge(ChannelAdapter):
         state.telegram_user_id = state.chat_id = None
         state.telegram_name = ""
         state.topics = {}                            # the topics belonged to that private chat
+        state.answers, state.held_notices, state.voice_always = {}, [], False
 
     def bind_peer(self, state: BridgeState, inbound: Inbound) -> None:
         sender = inbound.raw["from"]
@@ -287,11 +318,27 @@ class TelegramBridge(ChannelAdapter):
         return ERROR_BACKOFF_S                       # the module value (tests shorten it)
 
     def update_kinds(self) -> list[str]:
-        """allowed_updates of getUpdates: messages, and the button taps / the Stop of a draft only when they are on."""
-        return (["message"] + (["callback_query"] if self.buttons.enabled else [])
-                + (["stopped_message_generation"] if self.drafts.enabled else []))
+        """allowed_updates of getUpdates: messages; button taps, the Stop of a draft, reactions only when asked for."""
+        taps = self.buttons.enabled or self.on("command_menu") or self.on("attentive_notices")   # quick buttons too
+        return (["message"] + (["callback_query"] if taps else [])
+                + (["stopped_message_generation"] if self.drafts.enabled else [])
+                + (["message_reaction"] if self.on("reactions_feedback") else []))   # sent only when asked for
+
+    async def housekeeping(self, state: BridgeState) -> None:
+        """Before each poll: the command menu set (or taken away once off), the digest after the quiet hours."""
+        try:
+            if self.on("command_menu"):
+                await self.part("menu").sync(state)
+            elif state.menu:
+                await self.part("menu").remove(state)
+            if state.held_notices:
+                await self.part("notices").flush(state)
+        except Exception as exc:                     # never stops the polling
+            logger.warning("Telegram channel: menu or digest not sent: %s", exc)
 
     async def fetch(self, state: BridgeState) -> list:
+        if state.menu or state.held_notices or self.on("command_menu"):
+            await self.housekeeping(state)
         kinds = self.update_kinds()
         extra = {"kinds": kinds} if kinds != ["message"] else {}          # both switches off: the call of before
         return await self._api.get_updates(state.offset, int(self.config.get("poll_timeout_s", 50)), **extra)
@@ -311,10 +358,15 @@ class TelegramBridge(ChannelAdapter):
         if message and self.topics.enabled and self.topics.service(message, state):
             return                                   # a topic created / renamed: its name noted, never a turn
         if not message:
-            if update.get("callback_query") and self.buttons.enabled:
-                await self.buttons.on_callback(update["callback_query"], state)      # an approval button
+            tap = update.get("callback_query") or {}
+            if str(tap.get("data") or "").startswith("q:") and (self.on("command_menu") or self.on("attentive_notices")):
+                await self.quick.on_callback(tap, state)                              # a suggestion / next step
+            elif tap and self.buttons.enabled:
+                await self.buttons.on_callback(tap, state)                            # an approval button
             elif update.get("stopped_message_generation") and self.drafts.enabled:
                 self.drafts.on_stopped(update["stopped_message_generation"], state)  # the Stop of a draft
+            elif update.get("message_reaction") and self.on("reactions_feedback"):
+                self.part("reactions").on_reaction(update["message_reaction"], state)  # 👍 / 👎 = the thumbs
             return
         await self.accept(self.inbound(message), state)
 
@@ -356,7 +408,9 @@ class TelegramBridge(ChannelAdapter):
                             "computer (files, programs, desktop): I can search and read the web, use your memory, read "
                             "your calendar and set reminders. Actions that need your approval must be approved in "
                             "CarlEgid.")) + "\n" + self.say(self.chat_commands_text()) + (
-            "\n" + self.say(msg("/applice sends here the last AppliCE of this chat.")) if self.widgets.enabled else "")
+            "\n" + self.say(msg("/applice sends here the last AppliCE of this chat.")) if self.widgets.enabled else "") + (
+            "\n" + self.say(msg("/voice reads the last answer aloud; /voice on sends every answer also as a voice note, "
+                                "/voice off only when you speak.")) if self.on("voice_replies") else "")
 
     async def handle_message(self, message: dict) -> None:
         """A message of the paired account: command, or a chat turn whose answer goes back to Telegram."""
@@ -407,6 +461,9 @@ class TelegramBridge(ChannelAdapter):
         if self.widgets.enabled and command == "/applice":
             await self.widgets.command(state, address)
             return True
+        if self.on("voice_replies") and command == "/voice":
+            await self.part("voice").command(text, state, address)
+            return True
         return await super()._command(command, text, state, address)
 
     async def conversation_place(self, state: BridgeState, conversation_id: str | None, fallback: Any) -> Any:
@@ -414,6 +471,9 @@ class TelegramBridge(ChannelAdapter):
         if not self.topics.enabled or fallback is None or fallback != state.chat_id:
             return fallback
         return await self.topics.place(state, conversation_id, fallback)
+
+    def task_notices(self) -> Any:
+        return self.part("notices") if self.on("attentive_notices") else None
 
     async def task_address(self, state: BridgeState, conversation_id: str, asked: Any) -> Any:
         if not self.topics.enabled or asked is None or asked != state.chat_id:
@@ -457,6 +517,26 @@ class TelegramBridge(ChannelAdapter):
         if self.widgets.enabled:
             attachments = await self.widgets.offer(address, attachments)
         await super().send_cards(address, attachments)
+
+    async def deliver_turn(self, inbound: Inbound, address: Any, conversation_id: str, answer: str, before: int) -> None:
+        """With voice_replies, command_menu or reactions_feedback on: the answer as today, then what they add."""
+        if not any(self.on(switch) for switch in LATER_SWITCHES[:3]):
+            return await super().deliver_turn(inbound, address, conversation_id, answer, before)
+        attachments = self._answer_attachments(conversation_id, before)
+        if self.on("command_menu"):                  # the suggestions become buttons, not a text block
+            attachments = [item for item in attachments if item.get("kind") != "suggestions"]
+        with recording() as sent:
+            await self.send_answer(address, answer)
+        await self.send_cards(address, attachments)
+        if self.on("reactions_feedback"):
+            answers = [m for m in self._services.conversations.list_messages(conversation_id)[before:]
+                       if m.get("role") == "assistant" and (m.get("content") or "").strip()]
+            if answers:
+                self.part("reactions").remember(sent, answers[-1]["id"])
+        if self.on("voice_replies") and self.part("voice").wanted(inbound):
+            await self.part("voice").reply(address, answer, inbound.language)
+        if self.on("command_menu") and sent:
+            await self.part("menu").suggest(address, conversation_id, sent[-1])
 
     async def send_answer(self, chat_id: int, answer: str) -> None:
         """A rich message when it fits one (rich_messages on), else MarkdownV2 (_send_markdown)."""

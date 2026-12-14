@@ -156,6 +156,20 @@ def translations(key: str) -> tuple[str, ...]:
     return tuple(text for text in (_read(code).get(key, "") for code in catalog_codes()) if text)
 
 
+def translated_now(texts: list[Any], language: str) -> list[str]:
+    """Several texts in one language, its catalog read now and not kept: for a caller that needs a few strings of
+    every language once (the Telegram command menu), so the whole catalogs do not stay in memory."""
+    catalog = _read(language) if language and language != "en" else {}
+    found = []
+    for text in texts:
+        template = catalog.get(text.key) if isinstance(text, Localizable) else None
+        try:
+            found.append(template.format(**text.params) if template else str(text))
+        except (KeyError, IndexError, ValueError):
+            found.append(str(text))
+    return found
+
+
 def load_catalogs() -> int:
     """Every catalog's cue lists read into the cache (the start-up's turn-path warm-up, engine/app/turn_warm_up.py:
     the files are about 700 KB each, and the first answer's cue phrases read them all on the event loop); returns how

@@ -85,6 +85,11 @@ class TelegramSection(ChannelSection):
     topics: bool = False                     # one topic per chat in the private chat (telegram_topics.py)
     rich_messages: bool = False              # reports and long answers as rich messages (telegram_rich.py)
     applice_widgets: bool = False            # small AppliCE as widgets in the chat (telegram_widgets/)
+    voice_replies: bool = False              # an answer also as an AI-marked voice note (telegram_voice.py)
+    command_menu: bool = False               # the commands in the menu, the suggestions as buttons (telegram_menu.py)
+    reactions_feedback: bool = False         # a 👍 / 👎 reaction = the thumbs feedback (telegram_reactions.py)
+    attentive_notices: bool = False          # agent tasks: one notice at the end, quiet hours (telegram_notices.py)
+    quiet_hours: str = ""                    # "HH:MM-HH:MM" local time, "" = none (attentive_notices)
 
 
 @dataclass

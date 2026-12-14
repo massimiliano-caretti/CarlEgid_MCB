@@ -62,6 +62,10 @@ switches:
   integrations.telegram.topics: cpu-opt-in-checks             # its fake Bot API tests; the phone check is the owner's
   integrations.telegram.rich_messages: cpu-opt-in-checks      # its fake Bot API tests; the phone check is the owner's
   integrations.telegram.applice_widgets: cpu-opt-in-checks    # its fake Bot API and node tests; the phone check is the owner's
+  integrations.telegram.voice_replies: cpu-opt-in-checks      # its fake Bot API tests (mocked TTS, real ffmpeg); the phone check is the owner's
+  integrations.telegram.command_menu: cpu-opt-in-checks       # its fake Bot API tests; the phone check is the owner's
+  integrations.telegram.reactions_feedback: cpu-opt-in-checks # its fake Bot API tests; the phone check is the owner's
+  integrations.telegram.attentive_notices: cpu-opt-in-checks  # its fake Bot API tests; the phone check is the owner's
 
 services:
   matrix: cpu-matrix                        # a real Conduit homeserver

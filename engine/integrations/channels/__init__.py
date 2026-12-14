@@ -4,7 +4,8 @@ Remote chat channels: talk to CarlEgid from the phone through a messaging servic
   base.py           the common layer (pairing code, owner-only, restricted turns, rate limit, commands,
                     one conversation shared with the PC, cards rendered per channel, life cycle)
   cards.py          answer cards (sources, suggestions, todos, images, files...) as text / files per channel
-  telegram.py       Telegram bot (long polling)
+  telegram.py       Telegram bot (long polling); its opt-in parts in telegram_*.py (drafts, buttons, topics, rich
+                    messages, widgets, voice replies, command menu, quick buttons, reactions, attentive notices)
   discord.py        Discord bot (Gateway websocket + REST), direct messages only
   matrix.py         Matrix client-server API (/sync long polling), one direct room
   signal.py         Signal through signal-cli (when installed), `receive` polling

@@ -22,11 +22,14 @@ What comes back
   every tasks.progress_every_s), the final report shortened under tasks.report_max_chars, the answer's files as
   attachments where the channel supports them, and the branch / pull-request link when the task changed code
   (task_report.py; opening the pull request stays the owner's click). Tasks of one channel run one at a time.
+  Telegram with attentive_notices (task_notices(), telegram_notices.py): a silent start, no progress, ONE message at
+  the end (time, report, changes, topic link, a Continue button), held for a digest during its quiet hours.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import re
 import time
@@ -234,6 +237,11 @@ class ChannelTasks:
         """Where a task's messages go: where it was asked (Telegram with topics: its task chat's topic)."""
         return asked
 
+    def task_notices(self) -> Any:
+        """Telegram with attentive_notices: a quiet start, no progress, one notice at the end, quiet hours (None: as
+        today, every channel)."""
+        return None
+
     def task_folder(self, conversation_id: str) -> Path | None:
         conversation = self._services.conversations.get_conversation(conversation_id) or {}
         folder = conversation.get("code_folder")
@@ -287,14 +295,18 @@ class ChannelTasks:
         except ChatAccessError as exc:
             await self.send(address, exc.message)
             return
-        address = await self.task_address(state, conversation_id, address)   # Telegram with topics: its own topic
+        notices = self.task_notices()
+        started = time.monotonic()
         conversation = self._services.conversations.get_conversation(conversation_id) or {}
-        await self.send(address, msg("🛠 Task started in \"{title}\" (mode: {mode}). I will post the progress here.",
-                                     title=conversation.get("title") or self.label, mode=settings.permission_mode))
+        with notices.quiet() if notices is not None else contextlib.nullcontext():     # a start makes no sound
+            address = await self.task_address(state, conversation_id, address)   # Telegram with topics: its own topic
+            await self.send(address, msg("🛠 Task started in \"{title}\" (mode: {mode}). I will post the progress here.",
+                                         title=conversation.get("title") or self.label, mode=settings.permission_mode))
         relay = self.approval_relay()
         from engine.agents.prompts.identity import assistant_name
 
-        progress = TaskProgress(self, address, settings.progress_every_s, inbound.language, assistant_name())
+        progress = (TaskProgress(self, address, settings.progress_every_s, inbound.language, assistant_name())
+                    if notices is None else notices.progress())
         before = len(self._services.conversations.list_messages(conversation_id))
         answer, error = "", ""
         try:
@@ -323,6 +335,12 @@ class ChannelTasks:
             return
         title = conversation.get("title") or self.label
         report = shorten_report(answer.strip() or error or msg("(no answer)"), settings.report_max_chars, title)
+        if notices is not None:                          # one message: result, time, changes, topic, next step
+            changes = await asyncio.to_thread(change_summary, self.task_folder(conversation_id))
+            report = notices.compose(address, report, changes, not error or bool(answer.strip()), time.monotonic() - started)
+            await notices.finished(address, self._with_ai_notice(address, inbound, state, report),
+                                   self._answer_attachments(conversation_id, before))
+            return
         report = self._with_ai_notice(address, inbound, state, report)
         await self.deliver(address, report, self._answer_attachments(conversation_id, before), report=True)
         changes = await asyncio.to_thread(change_summary, self.task_folder(conversation_id))
