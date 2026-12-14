@@ -78,11 +78,14 @@ console.log(JSON.stringify({ tab: page.state.tab, scopes: SCOPES, tabs, tools, t
     assert out["tabs"] == [["All", "true"], ["Yours", "false"], ["Shared with you", "false"]]
     assert out["tools"] == ["Search", "Filter", "List view", "New"]
     assert [kind for kind, _, _ in out["tiles"]] == ["document", "slides", "spreadsheet", "design", "dashboard", "whiteboard",
-                                                           "voice"]
+                                                           "voice", "conceptmap", "timeline", "form", "board", "quiz", "infographic", "tracker", "page", "react", "mermaid", "code", "svg"]
     assert [label for _, label, _ in out["tiles"]][:2] == ["Documents", "Presentations"]
     assert {kind: off for kind, _, off in out["tiles"]} == {"document": False, "slides": False, "spreadsheet": True,
                                                             "design": False, "dashboard": False, "whiteboard": True,
-                                                            "voice": True}       # not in this engine's kinds: dim
+                                                            "voice": True, "conceptmap": True, "timeline": True, "form": True,
+                                                            "board": True, "quiz": True, "infographic": True, "tracker": True,
+                                                            "page": False, "react": True, "mermaid": True, "code": True,
+                                                            "svg": True}       # not in this engine's kinds: dim
     assert "work on them together with CarlEgid" in out["tipText"] and "The Showcase is empty" in out["emptyText"]
     assert out["posts"][0] == {"kind": "document", "title": "Untitled document", "files": [], "language": "en"}
     assert out["posts"][1]["files"] == [{"path": "index.md", "content": "# Untitled document\n\n"}]

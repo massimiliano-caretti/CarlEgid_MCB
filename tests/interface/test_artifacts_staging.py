@@ -358,7 +358,7 @@ def test_home_page_tabs_tiles_and_menus(app, context):
     tiles = page.eval_on_selector_all(".artifacts-create-tile", "(nodes) => nodes.map((node) => [node.dataset.kind, "
                                       "node.classList.contains('unavailable')])")
     assert [kind for kind, _ in tiles] == ["document", "slides", "spreadsheet", "design", "dashboard", "whiteboard",
-                                           "voice"], tiles
+                                           "voice", "conceptmap", "timeline", "form", "board", "quiz", "infographic", "tracker", "page", "react", "mermaid", "code", "svg"], tiles
     assert not any(dim for _, dim in tiles), tiles                       # every kind is stored by this engine
     for tab in ("Yours", "Shared with you", "All"):
         with page.expect_response(lambda answer: "/api/artifacts?" in answer.url) as listed:

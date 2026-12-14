@@ -170,10 +170,12 @@ export function openArtifactsPage(client, { onClose, tab = "" } = {}) {
     if (on && state.examples === null) loadExamples();
     renderEntries();
   };
-  const plusMenu = (anchor, others = false) => artifactMenu(anchor, [
-    { heading: t("New") },
-    ...NEW_KINDS.filter(([kind]) => !others || !CREATE_TILES.some(([tile]) => tile === kind)).map(([kind, label, markup]) =>
-      (state.kinds && !state.kinds.has(kind) ? null : { label: t(label), icon: markup, run: () => create(kind) })),
+  const plusMenu = (anchor, others = false) => {
+    const kinds = NEW_KINDS.filter(([kind]) => !others || !CREATE_TILES.some(([tile]) => tile === kind))
+      .filter(([kind]) => !state.kinds || state.kinds.has(kind));
+    return artifactMenu(anchor, [
+    ...(kinds.length ? [{ heading: t("New") }] : []),       // the tiles' "+": every kind already has its tile
+    ...kinds.map(([kind, label, markup]) => ({ label: t(label), icon: markup, run: () => create(kind) })),
     { heading: t("Other ways") },
     { label: t("From an example"), icon: LUCIDE.lightbulb, run: () => showExamples(true) },
     { label: t("Import a file"), hint: t("Markdown, CSV, HTML, Word, Excel, PowerPoint…"), icon: LUCIDE.upload, run: () => fileInput.click() },
@@ -181,7 +183,8 @@ export function openArtifactsPage(client, { onClose, tab = "" } = {}) {
     { label: t("Open a shared link"), icon: LUCIDE.link, run: openLink },
     { label: t("Connect a connector"), hint: t("Live data for an AppliCE"), icon: LUCIDE.plug, run: () => connect() },
     isOwner() ? { label: t("What is left in CarlEgid"), hint: t("The to-do list as a page to filter"), icon: LUCIDE.listTodo, run: whatIsLeft } : null,
-  ], t("New"));
+    ], t("New"));
+  };
 
   // ---------------------------------------------------------------- drawing
   const bar = homeBar({

@@ -3,9 +3,10 @@
  * Making an artifact from the artifacts page (artifacts_page.js), without the chat:
  *
  *   CREATE_TILES        the coloured tiles under "Create something new": Documents, Presentations, Spreadsheet,
- *                       Design, Data, Whiteboard, Voice (a text-to-speech studio) (a kind the engine does not store yet is a dim tile saying so: GET
+ *                       Design, Data, Whiteboard, Voice (a text-to-speech studio), Concept map, Timeline, Form /
+ *                       calculator, Board, Quiz, Infographic, List, Page, React, Diagram, Code, SVG: every kind (a kind the engine does not store yet is a dim tile saying so: GET
  *                       /api/artifacts/kinds), then a "+" tile with the other kinds
- *   NEW_KINDS           the "+" menu's longer list (the tiles, then Page, React, Diagram, Code, List)
+ *   NEW_KINDS           the "+" menu's kinds (the same as the tiles)
  *   createBlank(kind)   POST /api/artifacts {kind, title, language} with no files: the engine's blank of the kind (its
  *                       sample words in the interface language) where it has
  *                       one; refused (an engine without blanks), the same call with this module's minimal source
@@ -29,23 +30,22 @@ export const CREATE_TILES = [
   ["dashboard", mark("Data"), LUCIDE.chartColumn, ""],
   ["whiteboard", mark("Whiteboard"), LUCIDE.shapes, mark("Beta")],
   ["voice", mark("Voice"), LUCIDE.audioLines, mark("Beta")],
+  ["conceptmap", mark("Concept map"), LUCIDE.network, mark("New")],
+  ["timeline", mark("Timeline"), LUCIDE.history, mark("New")],
+  ["form", mark("Form / calculator"), LUCIDE.calculator, mark("New")],
+  ["board", mark("Board"), LUCIDE.squareKanban, mark("New")],
+  ["quiz", mark("Quiz"), LUCIDE.graduationCap, ""],
+  ["infographic", mark("Infographic"), LUCIDE.layoutTemplate, ""],
+  ["tracker", mark("List"), LUCIDE.listTodo, ""],
+  ["page", mark("Page (HTML)"), LUCIDE.appWindow, ""],
+  ["react", mark("React"), LUCIDE.atom, ""],
+  ["mermaid", mark("Diagram"), LUCIDE.workflow, ""],
+  ["code", mark("Code"), LUCIDE.fileCode, ""],
+  ["svg", mark("SVG"), LUCIDE.penTool, ""],
 ];
 
-/** The "+" menu: the tiles' kinds, then the others a person may start blank. */
-export const NEW_KINDS = [
-  ...CREATE_TILES.map(([kind, label, markup]) => [kind, label, markup]),
-  ["page", mark("Page (HTML)"), LUCIDE.appWindow],
-  ["react", mark("React"), LUCIDE.atom],
-  ["mermaid", mark("Diagram"), LUCIDE.workflow],
-  ["code", mark("Code"), LUCIDE.fileCode],
-  ["tracker", mark("List"), LUCIDE.listTodo],
-  ["quiz", mark("Quiz"), LUCIDE.graduationCap],
-  ["infographic", mark("Infographic"), LUCIDE.chartColumn],
-  ["conceptmap", mark("Concept map"), LUCIDE.network],
-  ["timeline", mark("Timeline"), LUCIDE.history],
-  ["form", mark("Form / calculator"), LUCIDE.calculator],
-  ["board", mark("Board"), LUCIDE.squareKanban],
-];
+/** The "+" menu's kinds: every kind has its tile, so the same list (the menu adds the other ways to start). */
+export const NEW_KINDS = CREATE_TILES.map(([kind, label, markup]) => [kind, label, markup]);
 
 export const IMPORT_ACCEPT = ".md,.markdown,.txt,.csv,.tsv,.html,.htm,.svg,.mmd,.json,.js,.ts,.py,.css,.docx,.xlsx,.xls,.pptx,.odt,.ods,.odp,.pdf";
 const OFFICE = /\.(docx|xlsx|xls|pptx|odt|ods|odp|pdf)$/i;
@@ -73,6 +73,7 @@ export function blankSource(kind, title) {
     case "react": return [{ path: "App.jsx", content: `export default function App() {\n  return <h1>${escapeHtml(heading)}</h1>;\n}\n` }];
     case "mermaid": return [{ path: "diagram.mmd", content: "flowchart LR\n  A --> B\n" }];
     case "code": return [{ path: "snippet.txt", content: "" }];
+    case "svg": return [{ path: "image.svg", content: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240"><text x="200" y="125" text-anchor="middle" font-family="sans-serif" font-size="24">${escapeHtml(heading)}</text></svg>\n` }];
     default: return null;
   }
 }
