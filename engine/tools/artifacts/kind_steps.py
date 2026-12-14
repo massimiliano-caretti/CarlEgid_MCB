@@ -8,6 +8,9 @@ step (news_check.py), on the files about to be published:
   audiosummary   (audio_speak.py) the script spoken by CarlEgid's own text-to-speech in one voice, the audio file
                  marked as AI-generated and audiosummary.json (the time of each sentence) added; a summary of news
                  with no headline read in the chat is refused
+  explainer      refused in a turn about news or real events (factual_requests.about_news on the request, and on the
+                 explanation's title and subtitle): an animation of a real event would show what nobody saw (the
+                 owner, 2026-12-14: never make up reality)
 
     files, note = await prepared(kind, files, context, current_files)
         files          the call's files with what the step made
@@ -20,9 +23,16 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from typing import Any
 
+from engine.assistant.factual_requests import about_news
+
 PROJECT_ENTRY, PROJECT_DATA = "projectmap.md", "projectmap.json"
+EXPLAINER_ENTRY = "explainer.md"
+NEWS_EXPLAINER = ("Not published: an animated explanation never shows news, current affairs or real events (drawn "
+                  "and animated they would show what nobody saw). Tell the user so in one sentence and offer the "
+                  "headlines themselves instead (a document AppliCE that quotes them, with their links)")
 NEEDS_PATHS = frozenset({"audiosummary"})   # the audio of the other format goes
 
 
@@ -74,10 +84,23 @@ async def _project(files: list[dict], context: Any) -> tuple[list[dict], str]:
     return made, note
 
 
+def _explainer(files: list[dict], context: Any) -> None:
+    """Refused in a turn about news; its title and subtitle count too ('breaking' alone does not: 'breaking down')."""
+    from engine.assistant.artifacts.kinds.explainer_text import parse
+    entry = _entry(files, EXPLAINER_ENTRY)
+    data = parse(entry["content"]) if entry else {"title": "", "subtitle": ""}
+    named = re.sub(r"\bbreaking\b(?!\s+news)", "", f"{data['title']}\n{data['subtitle']}", flags=re.I)
+    if about_news(request_of(context)) or about_news(named):
+        raise Refused(NEWS_EXPLAINER)
+
+
 async def prepared(kind: str | None, files: list[dict], context: Any,
                    current_files: list[str] | tuple[str, ...] = ()) -> tuple[list[dict], str]:
     if kind == "projectmap":
         return await _project(files, context)
+    if kind == "explainer":
+        _explainer(files, context)
+        return files, ""
     if kind == "audiosummary":
         from engine.tools.artifacts import audio_speak
         try:
@@ -87,4 +110,4 @@ async def prepared(kind: str | None, files: list[dict], context: Any,
     return files, ""
 
 
-__all__ = ["Refused", "prepared", "request_of"]
+__all__ = ["NEWS_EXPLAINER", "Refused", "prepared", "request_of"]

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 KINDS = ("page", "document", "slides", "dashboard", "design", "react", "mermaid", "svg", "code", "spreadsheet",
          "whiteboard", "voice", "tracker", "quiz", "infographic", "conceptmap",
-         "timeline", "form", "board", "projectmap", "audiosummary")
+         "timeline", "form", "board", "projectmap", "audiosummary", "explainer")
 DEFAULT_KIND = "page"
 PRIVATE, SHARED = "private", "shared"
 VISIBILITIES = (PRIVATE, SHARED)
