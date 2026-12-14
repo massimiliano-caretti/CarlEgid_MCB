@@ -2340,6 +2340,7 @@ integrations:
     approval_buttons: false            # true = a task's approval request gets Approve / Deny / Open on the PC buttons: one tap for low risk, a second Confirm for medium, the PC only for high; typed codes still work
     topics: false                      # true = each CarlEgid chat gets its own topic in the private chat with the bot (topic mode and its sidebar are turned on for the bot when needed); agent tasks get their own topic; /chats and /continue N still work
     rich_messages: false               # true = task reports, long answers and tables are sent as Telegram rich messages: a short summary first, the rest expandable; on any error that message goes as today
+    applice_widgets: false             # true = an AppliCE made or changed in a turn (and /applice) comes into the private chat as a small widget (form, quiz, list, timeline, board); too big, another kind or any error: a picture of it (PNG / PDF) with "open CarlEgid to see it"
     tasks:                             # AGENT TASKS from this channel (engine/integrations/channels/agent_tasks.py); every
                                        # channel takes the same keys under integrations.<channel>.tasks
       enabled: false                   # true = an allow-listed sender's "@carlegid <task>" starts a turn in the task chat

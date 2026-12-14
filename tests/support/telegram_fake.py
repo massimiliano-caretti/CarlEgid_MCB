@@ -1,12 +1,13 @@
 """
-A fake Bot API for the Telegram topics and rich-message tests (httpx.MockTransport): it records every call in order and
-answers the methods of Bot API 9.3-10.5 the bridge uses. Nothing reaches Telegram.
+A fake Bot API for the Telegram topics, rich-message and widget tests (httpx.MockTransport): it records every call in
+order and answers the methods of Bot API 9.3-10.5 the bridge uses. Nothing reaches Telegram.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import zlib
 
 import httpx
 
@@ -28,6 +29,7 @@ class BotApi(FakeTelegram):
         self.next_thread = 500
         self.deleted: set[int] = set()
         self.refuse: dict[str, tuple[int, str]] = {}
+        self.uploads: list[tuple[str, bytes]] = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         method = request.url.path.rsplit("/", 1)[-1]
@@ -53,6 +55,15 @@ class BotApi(FakeTelegram):
             return httpx.Response(200, json={"ok": True, "result": [] if method == "getUpdates" else True})
         if method == "sendRichMessage":
             assert len(body["rich_message"]["markdown"]) <= 32768
+            return httpx.Response(200, json={"ok": True, "result": {"message_id": len(self.calls)}})
+        if method == "sendWidget":                          # the limits the server checks (Bot API 10.4)
+            html = body["html"].encode("utf-8")
+            if not 1 <= len(html) <= 32768 or len(zlib.compress(html, 9)) > 4096:
+                return httpx.Response(400, json={"ok": False, "description": "Bad Request: INPUT_MEDIA_WIDGET_TOO_LARGE"})
+            return httpx.Response(200, json={"ok": True, "result": {"message_id": len(self.calls),
+                                                                    "widget": {"html": body["html"]}}})
+        if method in ("sendPhoto", "sendDocument"):        # multipart: the form fields and the file kept
+            self.uploads.append((method, request.content))
             return httpx.Response(200, json={"ok": True, "result": {"message_id": len(self.calls)}})
         return super().handler(request)
 

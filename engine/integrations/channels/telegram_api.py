@@ -27,7 +27,8 @@ from engine.integrations.channels.common import ChannelApiError
 API_BASE = "https://api.telegram.org"
 MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024             # getFile limit of the bot API
 THREAD_METHODS = frozenset({"sendMessage", "sendRichMessage", "sendMessageDraft", "sendRichMessageDraft",
-                            "sendChatAction", "sendPhoto", "sendDocument"})   # take message_thread_id (9.3, 10.1)
+                            "sendChatAction", "sendPhoto", "sendDocument",
+                            "sendWidget"})   # take message_thread_id (9.3, 10.1, 10.4)
 _THREAD_GONE = re.compile(r"thread not found|topic[ _](?:deleted|not found|id[ _]invalid)|topic was deleted", re.I)
 
 
@@ -152,6 +153,14 @@ class TelegramApi:
     async def send_rich(self, chat_id: int, markdown: str) -> dict:
         """sendRichMessage (Bot API 10.1): an InputRichMessage given as rich Markdown (tables, <details>...)."""
         return await self.call("sendRichMessage", chat_id=chat_id, rich_message={"markdown": markdown})
+
+    async def send_widget(self, chat_id: int, html: str, caption: str = "") -> dict:
+        """
+        sendWidget (Bot API 10.4): an HTML widget drawn inside the message (telegram_widgets/). Never with allow_queries
+        (the widget cannot ask the bot anything) nor is_shared; production servers accept it in private chats only and
+        protect its content themselves.
+        """
+        return await self.call("sendWidget", timeout_s=30, chat_id=chat_id, html=html, caption=caption or None)
 
     async def edit_message(self, chat_id: int, message_id: int, text: str, reply_markup: dict | None = None) -> None:
         try:

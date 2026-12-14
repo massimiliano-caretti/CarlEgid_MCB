@@ -75,6 +75,8 @@ TESTS: dict[str, tuple[str, ...]] = {
     "integrations.telegram.approval_buttons": ("tests/unit/integrations/channels/test_telegram_buttons.py",),
     "integrations.telegram.topics": ("tests/unit/integrations/channels/test_telegram_topics.py",),
     "integrations.telegram.rich_messages": ("tests/unit/integrations/channels/test_telegram_rich.py",),
+    "integrations.telegram.applice_widgets": ("tests/unit/integrations/channels/test_telegram_widgets.py",
+                                              "tests/unit/integrations/channels/test_telegram_widget_compiler.py"),
 }
 
 

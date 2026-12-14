@@ -19,11 +19,13 @@ What a Telegram message can do
   4096-character limit); when Telegram rejects the formatting the plain text is sent. Images and files
   of the answer are sent as photos / documents (formatting: telegram_format.py).
 
-Four switches, off by default (integrations.telegram):
+Five switches, off by default (integrations.telegram):
   stream_drafts     the answer streams into a draft with a Stop button that stops the turn (telegram_drafts.py)
   approval_buttons  an agent task's approval request gets buttons whose friction follows its risk (telegram_buttons.py)
   topics            one topic per CarlEgid chat in the private chat; agent tasks in their own (telegram_topics.py)
   rich_messages     task reports, long answers and tables as rich messages, the detail expandable (telegram_rich.py)
+  applice_widgets   the AppliCE of an answer (and /applice) as small widgets inside the chat, else a snapshot
+                    (telegram_widgets/)
   The first two add their update kind to getUpdates' allowed_updates only when on; off, the bridge is exactly as before.
   The Bot API calls are in telegram_api.py (getMe read in its 10.5 BotFullInfo shape and in the former User one).
 
@@ -58,6 +60,7 @@ from engine.integrations.channels.telegram_buttons import TelegramApprovalButton
 from engine.integrations.channels.telegram_drafts import TelegramDrafts
 from engine.integrations.channels.telegram_rich import TelegramRich
 from engine.integrations.channels.telegram_topics import TelegramTopics
+from engine.integrations.channels.telegram_widgets import TelegramWidgets
 from engine.integrations.channels.telegram_format import (  # noqa: F401  (re-exported: tests, discord.py)
     MESSAGE_LIMIT, SOURCE_CHUNK_CHARS, escape_markdown_v2, markdown_to_telegram, split_markdown, split_plain,
     telegram_messages,
@@ -147,6 +150,7 @@ class TelegramBridge(ChannelAdapter):
         self.buttons = TelegramApprovalButtons(self)      # integrations.telegram.approval_buttons (off by default)
         self.topics = TelegramTopics(self)                # integrations.telegram.topics (off by default)
         self.rich = TelegramRich(self)                    # integrations.telegram.rich_messages (off by default)
+        self.widgets = TelegramWidgets(self)              # integrations.telegram.applice_widgets (off by default)
 
     # ------------------------------------------------------------------ #
     # Configuration
@@ -272,6 +276,7 @@ class TelegramBridge(ChannelAdapter):
         self._api.on_thread_gone = self.topics.forget     # a topic the owner deleted is forgotten
         self.topics.reset()
         self.rich.reset()
+        self.widgets.reset()
 
     async def close(self) -> None:
         if self._api is not None:
@@ -350,7 +355,8 @@ class TelegramBridge(ChannelAdapter):
         return self.say(msg("Commands: /new starts a new chat, /help shows this help. From Telegram I cannot use the "
                             "computer (files, programs, desktop): I can search and read the web, use your memory, read "
                             "your calendar and set reminders. Actions that need your approval must be approved in "
-                            "CarlEgid.")) + "\n" + self.say(self.chat_commands_text())
+                            "CarlEgid.")) + "\n" + self.say(self.chat_commands_text()) + (
+            "\n" + self.say(msg("/applice sends here the last AppliCE of this chat.")) if self.widgets.enabled else "")
 
     async def handle_message(self, message: dict) -> None:
         """A message of the paired account: command, or a chat turn whose answer goes back to Telegram."""
@@ -398,6 +404,9 @@ class TelegramBridge(ChannelAdapter):
         if self.topics.enabled and command in ("/new", "/continue") \
                 and await self.topics.command(command, text, state, address):
             return True
+        if self.widgets.enabled and command == "/applice":
+            await self.widgets.command(state, address)
+            return True
         return await super()._command(command, text, state, address)
 
     async def conversation_place(self, state: BridgeState, conversation_id: str | None, fallback: Any) -> Any:
@@ -442,6 +451,12 @@ class TelegramBridge(ChannelAdapter):
     async def send_file(self, address: Any, file: OutgoingFile, caption: str = "") -> None:
         photo = file.is_image and file.size <= MAX_PHOTO_BYTES and file.mime in ("image/jpeg", "image/png", "image/webp")
         await self._api.send_file(address, file.name, file.path.read_bytes(), file.mime, caption, photo=photo)
+
+    async def send_cards(self, address: Any, attachments: list[dict]) -> None:
+        """The answer's AppliCE as widgets in the paired private chat (applice_widgets on), the rest as today."""
+        if self.widgets.enabled:
+            attachments = await self.widgets.offer(address, attachments)
+        await super().send_cards(address, attachments)
 
     async def send_answer(self, chat_id: int, answer: str) -> None:
         """A rich message when it fits one (rich_messages on), else MarkdownV2 (_send_markdown)."""

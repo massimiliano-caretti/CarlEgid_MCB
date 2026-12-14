@@ -84,6 +84,7 @@ class TelegramSection(ChannelSection):
     approval_buttons: bool = False           # approvals with buttons, friction by risk (telegram_buttons.py)
     topics: bool = False                     # one topic per chat in the private chat (telegram_topics.py)
     rich_messages: bool = False              # reports and long answers as rich messages (telegram_rich.py)
+    applice_widgets: bool = False            # small AppliCE as widgets in the chat (telegram_widgets/)
 
 
 @dataclass

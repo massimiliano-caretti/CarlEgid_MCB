@@ -1,0 +1,16 @@
+/* Every widget's few rules (telegram_widgets/compiler.py inlines them): the chat's own palette through the
+   --tg-theme-* variables, no fixed colour, no fonts, nothing that scrolls (the bubble is at most 600 px tall). */
+#r{display:flex;flex-direction:column;gap:6px}
+h3{margin:0 0 4px}
+.m,.ai{color:var(--tg-theme-hint-color);font-size:.85em}
+.ai{font-size:.75em;margin:6px 0 0}
+.w{display:flex;gap:6px;align-items:center;justify-content:space-between}
+.x{display:flex;flex-wrap:wrap;gap:4px}
+.c{background:var(--tg-theme-secondary-bg-color);border-radius:8px;padding:6px 8px}
+.k{color:var(--tg-theme-accent-text-color)}
+.n{color:var(--tg-theme-destructive-text-color)}
+.d{color:var(--tg-theme-hint-color);text-decoration:line-through}
+.s{outline:2px solid var(--tg-theme-button-color)}
+.b{height:6px;border-radius:3px;background:var(--tg-theme-secondary-bg-color)}
+.b i{display:block;height:6px;border-radius:3px;background:var(--tg-theme-button-color)}
+.v{font-weight:600;font-variant-numeric:tabular-nums}
