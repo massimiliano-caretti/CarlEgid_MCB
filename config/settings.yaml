@@ -3128,8 +3128,8 @@ interface:
                                        # accounts it is shared with) and updates in place, keeping scroll and form state
   artifact_answer_offer: true          # a long, self-contained answer gets "Open as artifact" under it (one click copies it
                                        # into an artifact of the chat); false = no button
-  artifact_proactive: false            # a request for something long and self-contained (a letter, a report, a diagram, a
-                                       # web page...) is made an artifact without the word "artifact"; off until its trial
+  artifact_proactive: true             # a request for something long and self-contained (a letter, a report, a diagram, a
+                                       # web page...) is made an artifact without the word "artifact"; on since its trial (2026-12-14)
   artifact_comment_answers: true       # a comment addressed to CarlEgid (ticked, or "@CarlEgid") by an editor is answered in
                                        # its thread and a change it asks for is made as a new version; false = notification only
   canvas_documents: false              # the old canvas documents, unified into the document artifact: false = the canvas
