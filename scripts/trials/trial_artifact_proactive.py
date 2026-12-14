@@ -13,7 +13,9 @@ makes one.
   2. the model (its own staging copy with interface.artifact_proactive=true, --own-staging, or --engine): the 10
      long and the first 6 short requests, one new chat each, and the kinds of the artifacts each chat made
 "adopt" when 1 holds and 2 reaches its numbers; "keep_off" otherwise, with the numbers. Without --engine or
---own-staging only part 1 runs and the verdict is "not_measured". About 14 minutes, capped at 20.
+--own-staging only part 1 runs and the verdict is "not_measured". About 40 minutes, capped at 60 (16 requests
+of up to 6 minutes each: on 2026-12-14 the 9B took over 4 minutes for a long guide or report that it first
+searched the web for, and 20 minutes ended the run after 9 of the 10 long requests).
 What it cannot show: other models than the run's one, requests in languages not in the set, whether the owner likes
 an artifact better than the answer in the chat for these requests (the "Open as artifact" button stays either way).
 """
@@ -33,7 +35,7 @@ SWITCH = "interface.artifact_proactive"
 STAGING_SET = f"{SWITCH}=true"
 MIN_MADE = 8
 SHORT_IN_MODEL_PART = 6
-TURN_TIMEOUT_S = 240
+TURN_TIMEOUT_S = 360
 LONG_PROMPTS = (       # (request, the kind expected)
     ("Scrivi una relazione dettagliata sull'energia solare in Italia, con introduzione, dati e conclusioni", "document"),
     ("Write a cover letter for a junior data analyst position at a logistics company", "document"),

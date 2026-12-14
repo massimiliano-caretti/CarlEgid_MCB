@@ -393,7 +393,7 @@ PLAN = PLAN[:[t.lane for t in PLAN].index(CPU)] + IF_TIME + PLAN[[t.lane for t i
 # Run only when named (--only): the five hours of the plan are full (artifacts gap 8, 2026-12-13)
 OPTIONAL: tuple[Trial, ...] = (
     Trial("gpu-artifact-proactive", "interface.artifact_proactive",
-          "long, self-contained content asked without naming an artifact is made as one", GPU, 20, 14,
+          "long, self-contained content asked without naming an artifact is made as one", GPU, 60, 40,
           "the words part (10 long requests of 5 kinds, 12 short questions / chats / coding requests) and 16 live "
           "requests on its own staging copy with the switch on: at least 8 of 10 long ones make the expected kind, "
           "no short one makes one",
