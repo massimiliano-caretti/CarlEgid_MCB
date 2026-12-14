@@ -32,9 +32,6 @@ export const OUTPUT_KINDS = Object.freeze([
   { kind: "voice", label: mark("Voice") },
 ]);
 
-/** Kinds not in the menu that a request of the interface may still choose (an example's "Customize in chat"). */
-const BY_REQUEST = ["svg", "code"];
-
 /** @type {string|null} */
 let chosen = null;
 /** @type {Set<() => void>} */
@@ -44,7 +41,7 @@ export function chosenArtifactKind() { return chosen; }
 
 /** Picks a kind (null takes the choice off); the row redraws its pills. @param {string|null} kind */
 export function chooseArtifactKind(kind) {
-  const next = OUTPUT_KINDS.some((item) => item.kind === kind) || BY_REQUEST.includes(String(kind)) ? kind : null;
+  const next = OUTPUT_KINDS.some((item) => item.kind === kind) ? kind : null;
   if (next === chosen) return;
   chosen = next;
   listeners.forEach((listener) => { try { listener(); } catch (_) { /* a closed composer */ } });
