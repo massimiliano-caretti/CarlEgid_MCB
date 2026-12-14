@@ -7,6 +7,31 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0700 - 2026-12-14
+
+- Readable text in every React AppliCE: a page that put text on a fixed light box was unreadable in the dark theme
+  (light text on a light background). Now the page itself measures the contrast of every text against the background
+  behind it and, where it does not read, gives it a dark or light colour that does. It measures again when you change
+  the theme, and it leaves charts and colours that already read well alone.
+- Three new kinds of AppliCE, each with an example in the Showcase:
+  - project map: the modules of a code folder on this computer and how they import each other, read by CarlEgid's
+    own code and never guessed; very large projects are capped, and the map says what it left out;
+  - audio summary: a summary of your sources read aloud by one neutral AI voice, with chapters, speed control and a
+    transcript that follows the voice; the audio always carries the AI mark and the player says "AI-generated voice";
+    about the news it says only what the headlines say;
+  - animated explanation: a concept explained step by step with shapes and arrows that you can play, pause and
+    scrub; it never animates news or real events.
+- Telegram: AppliCE inside the chat, off until a live check on the phone (`integrations.telegram.applice_widgets`).
+  A form or calculator, a quiz, a list, a timeline or a board that CarlEgid makes arrives as a small interactive
+  widget, with the AI notice under it; `/applice` sends the chat's last one. A bigger AppliCE, or another kind,
+  arrives as a picture marked as AI-made, with "open CarlEgid to see it".
+- The disclaimer now says plainly that a messaging channel such as Telegram carries through its servers what
+  CarlEgid sends there, including chat titles with topics and the content of your AppliCE with widgets.
+- Faster start: the kinds of AppliCE are loaded the first time they are used, not at start-up (50 fewer modules
+  loaded at start than this morning, with seven more kinds).
+- Action: only if you turn `integrations.telegram.applice_widgets` on: the picture of a big AppliCE needs Google
+  Chrome or Chromium on this computer; CarlEgid never installs it.
+
 ## G:001.0699 - 2026-12-14
 
 - Telegram, two more features, both off until a live check on the phone:
