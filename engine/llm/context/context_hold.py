@@ -69,7 +69,9 @@ class ContextHoldMixin:
         if not getattr(self.policy, "one_context", True):
             return 0
         ceiling = ceiling or self.__dict__.get("_hold_ceilings", {}).get(name, 0)
-        whole = getattr(self.policy, "whole_on_gpu", False) and self.__dict__.get("_whole_fit", {}).get(name, 0) > 0
+        limit = getattr(self, "_whole_limit", None)
+        whole = getattr(self.policy, "whole_on_gpu", False) and (
+            (limit(name) if limit is not None else self.__dict__.get("_whole_fit", {}).get(name, 0)) > 0)
         return need_floor(self.context_needs.largest(name), token_factor(name), ceiling, headroom=not whole)
 
     def _hold_ceiling(self, model) -> int:

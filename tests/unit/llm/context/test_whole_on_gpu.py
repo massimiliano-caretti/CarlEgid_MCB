@@ -217,3 +217,53 @@ def test_the_setting_reaches_the_policy():
         is False
     from engine.core.settings.models import OllamaSettings
     assert OllamaSettings().context_whole_on_gpu is True
+
+
+# --------------------------------------------------------------------------- #
+# 4. The coding rematch of 2026-12-14: a turn whose need grows mid-turn
+# --------------------------------------------------------------------------- #
+
+def steps(planner: MemoryPlanner, card: Fake8GbCard, needs: list[int]) -> list[int]:
+    """One turn whose steps need different contexts (the prompt grows as files are read)."""
+    run(planner.begin_turn(QWEN35_9B))
+    planner.turn_opened()
+    sizes = []
+    for need in needs:
+        planner._running_cache = None
+        options = run(planner.options_for(QWEN35_9B, 16384, min_ctx=need))
+        card.load(QWEN35_9B.name, options["num_ctx"])
+        planner._running_cache = None
+        sizes.append(options["num_ctx"])
+    planner.turn_closed()
+    return sizes
+
+
+def test_a_need_that_grows_mid_turn_stays_whole_on_the_gpu(tmp_path, monkeypatch):
+    # Live: 20480 whole, then the turn's need grew and the jump (x1.5, then the headroom) took it to 36864 and 40960,
+    # 1-2 of the 9B's 33 layers on the CPU while 32768 fits whole on the card
+    card = Fake8GbCard()
+    planner = planner_on(card, tmp_path, monkeypatch)
+    assert steps(planner, card, [15000, 15000, 28000, 28000]) == [20480, 20480, 28672, 28672]
+    assert steps(planner, card, [15000, 28000]) == [28672, 28672]          # the hold adds no headroom past the fit
+    assert steps(planner, card, [15000, 31000]) == [28672, 32768]          # a larger need: the need itself
+    assert all(card.fits(ctx) for ctx in card.loads) and card.loads == [20480, 28672, 32768]
+
+
+def test_a_load_measured_whole_bounds_the_ceiling_a_partial_load_gives(tmp_path, monkeypatch):
+    # Live: whole at 20480, then 88% at 36864; the partial load alone gave a ceiling of 4096
+    card = Fake8GbCard()
+    planner = planner_on(card, tmp_path, monkeypatch)
+    card.load(QWEN35_9B.name, 20480)
+    run(planner.measure(QWEN35_9B))
+    planner._running_cache = None
+    card.load(QWEN35_9B.name, 40960)
+    run(planner.measure(QWEN35_9B))
+    ceiling = planner._whole_ceiling[QWEN35_9B.name]
+    assert 20480 <= ceiling < 40960 and card.fits(ceiling)
+
+
+def test_the_growth_keeps_its_jump_when_the_rule_is_off(tmp_path, monkeypatch):
+    card = Fake8GbCard()
+    off = planner_on(card, tmp_path, monkeypatch, whole_on_gpu=False)
+    sizes = steps(off, card, [15000, 28000])
+    assert sizes[1] == 36864                     # as before: max(need x1.25, current x1.5)

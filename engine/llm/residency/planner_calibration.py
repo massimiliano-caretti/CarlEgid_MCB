@@ -188,9 +188,16 @@ class CalibrationMixin:
         much KV cache and work buffers gives back. The size of a partial load is overstated by its CPU-side buffers,
         so the ceiling errs on the safe side; a later whole load above it raises it. Live 2026-12-12: qwen3.5:9b at
         49152 tokens, 6923 MB, 85% on the GPU on an 8 GB card.
+        A whole load is remembered (the largest one): the ceiling never goes below a context MEASURED whole, and
+        between that load and a partial one the GPU took at least the partial load's size_vram, which the measured
+        whole load's size extends. Live 2026-12-14 (coding rematch): whole at 20480 (5616 MB), then 88% at 36864;
+        the partial load alone gave 4096, so the hold kept the split load for the rest of the run.
         """
         known = self._whole_ceiling.get(model.name, 0)
+        seen = self._whole_seen.get(model.name)
         if whole:
+            if not seen or ctx > seen[0]:
+                self._whole_seen[model.name] = (ctx, size_mb)
             if known and ctx > known:
                 self._whole_ceiling[model.name] = ctx
             return
@@ -201,6 +208,10 @@ class CalibrationMixin:
             return
         ceiling = max(CONTEXT_STEP, round_context_down(ctx - (size_mb - vram_mb) * MB / per_token))
         ceiling = min(ceiling, known) if known else ceiling
+        if seen and seen[0] < ctx:
+            room = max(0.0, (vram_mb - seen[1]) * MB / per_token)
+            between = min(round_context_down(seen[0] + room), round_context_down(ctx - 1))
+            ceiling = max(ceiling, seen[0], between)
         self._whole_ceiling[model.name] = ceiling
         logger.info("Context of %s: %d tokens or less keep the whole model on the GPU (measured at %d: %d%% on the "
                     "GPU)", model.name, ceiling, ctx, round(100 * vram_mb / size_mb) if size_mb else 0)

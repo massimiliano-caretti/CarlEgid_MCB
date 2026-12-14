@@ -82,6 +82,7 @@ class MemoryPlanner(CalibrationMixin, YarnMixin, TurnPinMixin, ContextHoldMixin)
         self._min_ctx: dict[str, int] = {}            # model -> context the last request needed (prompt + tools)
         self._whole_ceiling: dict[str, int] = {}      # model -> largest context a measured load allows whole on the GPU
         self._whole_fit: dict[str, int] = {}          # model -> largest whole-on-GPU context of its last plan (0 = none)
+        self._whole_seen: dict[str, tuple[int, float]] = {}   # model -> (context, MB) of its largest load seen whole
         self._init_turn_pin(overrides_file)           # one context per turn, learned warm-up need
 
     # ------------------------------------------------------------------ #
@@ -395,7 +396,7 @@ class MemoryPlanner(CalibrationMixin, YarnMixin, TurnPinMixin, ContextHoldMixin)
                 if loaded_ctx < min_ctx:
                     ceiling = self.history_ceiling(model)       # the headroom stops at the recommended maximum
                     options["num_ctx"] = self._grown(loaded_ctx, min_ctx, min(cap, max(ceiling, min_ctx)) if ceiling
-                                                     else cap)
+                                                     else cap, whole=self._whole_limit(model.name))
                     logger.info("Context of %s raised from %d to %d: prompt and tools do not fit", model.name,
                                 loaded_ctx, options["num_ctx"])
                     self._remember(model.name, options["num_ctx"], "prompt")
@@ -507,10 +508,30 @@ class MemoryPlanner(CalibrationMixin, YarnMixin, TurnPinMixin, ContextHoldMixin)
         return options
 
     @staticmethod
-    def _grown(current: int, min_ctx: int, cap: int) -> int:
-        """New context of a loaded model whose prompt does not fit: one big jump (one reload, then stable)."""
+    def _grown(current: int, min_ctx: int, cap: int, whole: int = 0) -> int:
+        """
+        New context of a loaded model whose prompt does not fit: one big jump (one reload, then stable).
+        whole: the largest context known to keep the whole model on the GPU (0 = none known, or the rule is off). The
+        jump's headroom never takes the model past it; a need beyond it gets the need itself, so the fewest layers go
+        to the CPU (live 2026-12-14, coding rematch: 20480 -> 36864 -> 40960 put 1-2 of the 9B's 33 layers on the CPU
+        while its largest prompt was 18k and 32768 fits whole on the 8 GB card).
+        """
         grown = max(round_context(min_ctx * HEADROOM_RATIO), round_context(current * GROWTH_RATIO))
+        if whole:
+            grown = min(grown, max(whole, round_context(min_ctx)))
         return max(min(grown, cap), min_ctx) if cap else grown
+
+    def _whole_limit(self, name: str) -> int:
+        """The largest context known to keep the model whole on the GPU: the ceiling measured on this machine, else
+        the larger of its last plan's estimate and its largest load seen whole (0 = none, or
+        ollama.context_whole_on_gpu off). A limit below the minimum context means none (a model that is never whole:
+        it keeps the headroom, fewer reloads), as in plan_context."""
+        if not getattr(self.policy, "whole_on_gpu", False):
+            return 0
+        seen = self._whole_seen.get(name)
+        limit = int(self._whole_ceiling.get(name) or 0) or max(int(self._whole_fit.get(name) or 0),
+                                                               int(seen[0]) if seen else 0)
+        return limit if limit >= minimum_context() else 0
 
     async def _running_entry(self, name: str) -> dict | None:
         """The /api/ps entry of the model if it is loaded (None if it is not)."""
