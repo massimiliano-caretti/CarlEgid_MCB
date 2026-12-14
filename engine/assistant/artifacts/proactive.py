@@ -14,6 +14,8 @@ self-contained (a document, a page, a diagram, a table to edit) belongs in an ar
                         Never for a request about a live fact (LIVE_REQUEST: timetables, fares, tickets; not prices
                         or opening hours, which a page of one's own also holds): its values come from a tool or not at all, never from a draft with
                         placeholders pushed into an artifact (2026-12-14, "a table of the trains from Pisa to Bologna").
+                        Nor for a request that also asks for a picture, a song, a video or a voice (MEDIA_REQUEST):
+                        an artifact turn would leave its media tools out.
                         Its intent is turn_intent's ({kind, compute, proactive}): the same short note, the same tools,
                         the same fallback after the turn.
   from_answer(answer)   the safe variant, always the user's own click ("Open as artifact" under a long answer,
@@ -46,6 +48,13 @@ MAX_REQUEST_CHARS = 4000          # a longer message is material to work on, not
 LIVE_REQUEST = re.compile(live_data_check.TIMETABLE.pattern[:-len(r")(?!\w)")] + r"|fares|tariff\w*|bigliett\w*|"
                           r"tickets?)(?!\w)",
                           re.IGNORECASE)
+
+# A request that also asks for a picture, a song, a video or a voice: its media tools come first, and an artifact turn
+# would leave them out (2026-12-14, "make a picture, a song and a report" lost generate_image).
+# Whole words only: "fotosintesi", "immaginare", "track my expenses" and "voci di spesa" are not media.
+MEDIA_REQUEST = re.compile(r"(?<!\w)(?:images?|pictures?|photos?|photographs?|illustrations?|immagine|immagini|foto|"
+                           r"fotografi[ae]|illustrazion[ei]|songs?|music|canzon[ei]|musica|brano|video|videos|audio|"
+                           r"voice|podcasts?|vocale)(?!\w)", re.IGNORECASE)
 
 # The kinds proposed without being named: long, self-contained, worth keeping and editing. Not code (a coding turn),
 # not a dashboard (data words alone are weak), not a voice or a tracker.
@@ -171,7 +180,7 @@ def request_kind(user_text: str, more: bool = False) -> str | None:
     lowered = text.lower()
     if not text or len(text) > MAX_REQUEST_CHARS or ARTIFACT_INTENT.search(lowered):
         return None
-    if SHORT.search(lowered) or HOW_TO.search(lowered) or LIVE_REQUEST.search(lowered):
+    if any(rule.search(lowered) for rule in (SHORT, HOW_TO, LIVE_REQUEST, MEDIA_REQUEST)):
         return None
     made = bool(MAKE.search(lowered))
     older = _older_kind(lowered) if made else None

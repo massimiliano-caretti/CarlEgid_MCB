@@ -95,6 +95,7 @@ def test_one_drop_with_the_server_back_completes_the_answer(services, server):
 def test_a_drop_after_a_write_keeps_the_file_and_the_partial_text(services, server, isolated_settings):
     """After a tool with side effects nothing is retried: what was written stays, the message says the rest failed."""
     content = "line one\nline two\n"
+    services.settings.interface.artifact_proactive = False    # a file written by write_file, not a proposed AppliCE
     offline_turns(services, [[tool_call_chunk("write_file", {"path": "report.txt", "content": content})],
                              [{"message": {"content": "I wrote the report and "}}, _drop]],
                   tools=("write_file",))

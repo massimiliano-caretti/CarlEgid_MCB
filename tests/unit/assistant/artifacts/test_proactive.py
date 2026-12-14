@@ -153,3 +153,12 @@ def test_a_request_about_a_live_fact_is_never_proposed_as_an_artifact():
         for more in (False, True):
             assert proactive.request_kind(text, more=more) is None, text
     assert proactive.request_kind("Prepara una guida completa per iniziare a fare trekking in montagna") == "document"
+
+
+def test_a_request_that_also_asks_for_media_keeps_its_media_tools():
+    """A picture, a song, a video or a voice in the request: no artifact turn, which would leave generate_image and the
+    other media tools out (2026-12-14, "make a picture, a song and a report")."""
+    for text in ("Make a picture, a song and a report", "Prepara una relazione con un'immagine del logo",
+                 "Write a report and record it as a voice note"):
+        for more in (False, True):
+            assert proactive.request_kind(text, more=more) is None, text
