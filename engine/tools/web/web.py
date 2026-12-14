@@ -41,6 +41,10 @@ HTTP_HEADERS = {"User-Agent": USER_AGENT, "Accept-Language": "it-IT,it;q=0.9,en;
 SEARCH_URL = "https://html.duckduckgo.com/html/"
 MAX_DOWNLOAD_BYTES = 2 * 1024 ** 3
 MAX_PAGE_BYTES = 4 * 1024 ** 2          # pages over 4 MB are truncated before parsing
+# The whole download of a page or an image, connection to last byte. httpx's timeout bounds each read only, so a
+# server that sends a little now and then held a turn for good (live 2026-12-14: a public statistics site kept
+# fetch_webpage reading for over 7 minutes, and the turns after it waited behind that turn)
+PAGE_DEADLINE_S = 90.0
 MAX_IMAGE_BYTES = 40 * 1024 ** 2        # look_at_image_url: bigger "images" are refused while downloading
 # Pages saved to file: the model sees only the first lines (it reads the rest with read_file)
 PAGE_PREVIEW_LINES = 100
@@ -459,22 +463,29 @@ class FetchWebpageTool(Tool):
 
             html = (await dump_rendered_dom(url))[:MAX_PAGE_BYTES]
             return await page_question.page_result(self._format_page, html, url, arguments, context)
-        async with httpx.AsyncClient(timeout=45, headers=HTTP_HEADERS, follow_redirects=True,
-                                          **network_limits(context)) as client:
-            async with client.stream("GET", url) as response:
-                if response.status_code >= 400:
-                    return ToolResult.failure(f"the page answered HTTP {response.status_code}; try view_webpage or another source")
-                content_type = response.headers.get("content-type", "")
-                pdf = page_reading.is_pdf(content_type, str(response.url))
-                if pdf:
-                    data, _ = await read_capped(response, page_reading.MAX_PDF_BYTES)
-                    title, text = await asyncio.to_thread(page_reading.pdf_text, data)
-                    if text:
-                        return await asyncio.to_thread(page_reading.text_page, title, text, str(response.url), context)
-                if "html" not in content_type and "text" not in content_type and "json" not in content_type:
-                    return ToolResult.failure(f"The resource is not a text page ({content_type or 'no content type'}). "
-                                              "Use download_file to save it.")
-                data, _ = await read_capped(response, MAX_PAGE_BYTES)    # never more than the cap in memory
+        try:
+            async with asyncio.timeout(PAGE_DEADLINE_S):
+                async with httpx.AsyncClient(timeout=45, headers=HTTP_HEADERS, follow_redirects=True,
+                                             **network_limits(context)) as client:
+                    async with client.stream("GET", url) as response:
+                        if response.status_code >= 400:
+                            return ToolResult.failure(f"the page answered HTTP {response.status_code}; try "
+                                                      "view_webpage or another source")
+                        content_type = response.headers.get("content-type", "")
+                        pdf = page_reading.is_pdf(content_type, str(response.url))
+                        if pdf:
+                            data, _ = await read_capped(response, page_reading.MAX_PDF_BYTES)
+                            title, text = await asyncio.to_thread(page_reading.pdf_text, data)
+                            if text:
+                                return await asyncio.to_thread(page_reading.text_page, title, text,
+                                                               str(response.url), context)
+                        if "html" not in content_type and "text" not in content_type and "json" not in content_type:
+                            return ToolResult.failure(f"The resource is not a text page ({content_type or 'no content type'}). "
+                                                      "Use download_file to save it.")
+                        data, _ = await read_capped(response, MAX_PAGE_BYTES)    # never more than the cap in memory
+        except TimeoutError:
+            return ToolResult.failure(f"the page did not finish loading in {PAGE_DEADLINE_S:g} s (a slow or stalled "
+                                      "server): use another source")
         text = decode_body(response, data)
         if "html" not in content_type:
             # Plain text / JSON: saved whole, the model gets the first lines
@@ -573,14 +584,19 @@ class LookAtImageUrlTool(Tool):
         if not url.startswith(("http://", "https://")):
             return ToolResult.failure("invalid URL")
         await context.status(msg("Downloading the image {url}", url=url))
-        async with httpx.AsyncClient(timeout=60, headers=HTTP_HEADERS, follow_redirects=True,
-                                          **network_limits(context)) as client:
-            async with client.stream("GET", url) as response:
-                content_type = response.headers.get("content-type", "")
-                if response.status_code != 200 or not content_type.startswith("image/"):
-                    return ToolResult.failure(f"it is not an image (HTTP {response.status_code}, {content_type}). "
-                                              "Look for the direct URL of the image with fetch_webpage(include_media=true).")
-                content, truncated = await read_capped(response, MAX_IMAGE_BYTES)
+        try:
+            async with asyncio.timeout(PAGE_DEADLINE_S):
+                async with httpx.AsyncClient(timeout=60, headers=HTTP_HEADERS, follow_redirects=True,
+                                             **network_limits(context)) as client:
+                    async with client.stream("GET", url) as response:
+                        content_type = response.headers.get("content-type", "")
+                        if response.status_code != 200 or not content_type.startswith("image/"):
+                            return ToolResult.failure(f"it is not an image (HTTP {response.status_code}, {content_type}). "
+                                                      "Look for the direct URL of the image with "
+                                                      "fetch_webpage(include_media=true).")
+                        content, truncated = await read_capped(response, MAX_IMAGE_BYTES)
+        except TimeoutError:
+            return ToolResult.failure(f"the image did not finish downloading in {PAGE_DEADLINE_S:g} s: try another URL")
         if truncated:
             return ToolResult.failure(f"the image is too large (over {MAX_IMAGE_BYTES // 1024 ** 2} MB)")
         subtype = content_type.split("/", 1)[1].split(";")[0].strip().lower().replace("jpeg", "jpg")

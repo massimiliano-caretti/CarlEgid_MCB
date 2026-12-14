@@ -83,6 +83,15 @@ def words_check() -> dict:
             "named_proactive": named}
 
 
+def stop_turns(client) -> None:
+    """A turn past its time is stopped before the next request (its own staging copy: only this trial's turns run
+    there). Live 2026-12-14: the first turn hung in a page download and every later turn queued behind it."""
+    try:
+        client.post("/api/chat-active/all/stop", {})
+    except Exception:                                       # noqa: BLE001 - the next row says what happened
+        pass
+
+
 def _chat(client, model: str, text: str, timeout_s: float, clock) -> dict:
     started, conversation, error = clock(), None, ""
     try:
@@ -94,6 +103,8 @@ def _chat(client, model: str, text: str, timeout_s: float, clock) -> dict:
                 break
     except Exception as exc:                                # noqa: BLE001 - a failed turn is a row, not a crash
         error = f"{type(exc).__name__}: {exc}"[:200]
+    if error:
+        stop_turns(client)
     kinds = []
     if conversation:
         try:

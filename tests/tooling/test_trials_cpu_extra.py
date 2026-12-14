@@ -464,3 +464,25 @@ def test_prepare_goes_through_the_harness(monkeypatch):
         names=names, bench=bench) or {"img": {"error": ""}})
     assert plan_cpu_extra.prepare(run=SimpleNamespace(), log=print) == {"img": {"error": ""}}
     assert seen == {"names": None, "bench": True}
+
+
+def test_artifact_proactive_stops_a_turn_past_its_time():
+    # Live 2026-12-14: the first turn hung in a page download and every later turn queued behind it
+    class Hanging:
+        posted: list = []
+
+        def stream_chat(self, body):
+            yield {"type": "conversation", "conversation": {"id": "c1"}}
+            while True:
+                yield {"type": "token"}
+
+        def get(self, path):
+            return {"artifacts": []}
+
+        def post(self, path, body=None):
+            self.posted.append(path)
+
+    ticks = iter(range(0, 10_000, 100))
+    client = Hanging()
+    row = trial_artifact_proactive._chat(client, "m", "x", 240, lambda: next(ticks))
+    assert row["error"].startswith("past 240") and client.posted == ["/api/chat-active/all/stop"]
