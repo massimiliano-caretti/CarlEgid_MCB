@@ -7,6 +7,23 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0693 - 2026-12-14
+
+- CarlEgid now makes an AppliCE by itself when you ask for something long and self-contained (a report, a letter,
+  a guide, a diagram, a web page, a table, slides), even if you do not say "AppliCE" or "artifact". It was tried for
+  real first: 9 of 10 such requests gave the right kind, and none of 6 short questions made one. You can switch it
+  off in the settings (interface.artifact_proactive).
+- New Live checks page (More > System, #/live-checks, owner only): a guided list of the features that are built
+  and tested but still wait for you to try them once for real. Mark each one works / does not work / skip, with a
+  note, and copy or download the results for the developer. Rows that cannot be tried right now (Ollama or ComfyUI
+  not answering, no GPU, no Podman or Docker, no microphone or camera) are greyed, and the page says why.
+- The 9B model stays whole on the graphics card when a turn needs more context: CarlEgid no longer grows the
+  context past what fits on the card, so no layers move to the slower processor in the middle of a task.
+- Web pages: a page that keeps sending data very slowly no longer blocks a turn. After 90 seconds CarlEgid stops
+  waiting and tries another source.
+- The CarlEgid vs OpenHands comparison can keep CarlEgid's context measures for each turn, to find where tokens go.
+  A 12-task plan is ready, but it has not been run yet.
+
 ## G:001.0692 - 2026-12-14
 
 - New names for the artifacts. Each interactive thing CarlEgid makes for you to keep is now an "Applice": a proper
