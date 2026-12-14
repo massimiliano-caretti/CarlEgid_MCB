@@ -88,6 +88,59 @@ def test_the_new_words_steal_nothing(text, kind):
     assert ti.guess_kind(text) == kind
 
 
+WAVE_TWO_WORDS = {      # 2026-12-14, wave 2: one request per interface language and kind
+    "projectmap": ["una mappa del codice di questo progetto", "a code map of ~/code/shop", "carte du code de mon appli",
+                   "mapa del código del proyecto", "mapa do código do projeto", "Codekarte für das Projekt",
+                   "codekaart van het project", "mapa kodu projektu", "harta codului proiectului",
+                   "mapa kódu projektu", "a kód térképe", "kodkarta för projektet", "χάρτης του κώδικα του έργου",
+                   "карта кода проекта", "карта коду проєкту", "项目的代码地图", "プロジェクトのコードマップ",
+                   "프로젝트 코드 맵", "the dependency graph of my repo", "mappa delle dipendenze del repository",
+                   "the code map of my app"],
+    "audiosummary": ["un riassunto audio del documento", "an audio summary of this chat", "résumé audio de l'article",
+                     "un resumen de audio del informe", "um resumo em áudio do relatório",
+                     "Audio-Zusammenfassung des Berichts", "audiosamenvatting van het rapport",
+                     "streszczenie audio raportu", "rezumat audio al raportului", "zvukové shrnutí zprávy",
+                     "hangos összefoglaló a jelentésről", "ljudsammanfattning av rapporten",
+                     "ηχητική περίληψη της αναφοράς", "аудиорезюме отчёта", "аудіорезюме звіту", "报告的音频摘要",
+                     "レポートの音声要約", "보고서 오디오 요약"],
+    "explainer": ["una spiegazione animata della fotosintesi", "an animated explanation of how DNS works",
+                  "explication animée du cycle de l'eau", "explicación animada de la fotosíntesis",
+                  "explicação animada da fotossíntese", "animierte Erklärung der Photosynthese",
+                  "geanimeerde uitleg van fotosynthese", "animowane wyjaśnienie fotosyntezy",
+                  "explicație animată a fotosintezei", "animované vysvětlení fotosyntézy",
+                  "animált magyarázat a fotoszintézisről", "animerad förklaring av fotosyntesen",
+                  "κινούμενη εξήγηση της φωτοσύνθεσης", "анимированное объяснение фотосинтеза",
+                  "анімоване пояснення фотосинтезу", "光合作用的动画讲解", "光合成のアニメーション解説",
+                  "광합성 애니메이션 설명", "spiegami il motore a scoppio con un'animazione",
+                  "an animated diagram of the heart"],
+}
+
+
+@pytest.mark.parametrize("kind, text", [(kind, text) for kind, texts in WAVE_TWO_WORDS.items() for text in texts])
+def test_the_wave_two_kinds_are_named_in_every_language(kind, text):
+    assert ti.guess_kind(text) == kind
+
+
+@pytest.mark.parametrize("text, kind", [
+    ("una mappa dei ristoranti di Roma", None), ("una mappa del progetto con le fasi", None),
+    ("a mind map of the codebase", "conceptmap"),                 # a mind map stays a concept map
+    ("un riassunto del documento", "document"),                   # a summary is not spoken unless asked
+    ("a list of my favourite podcasts", None),
+    ("a page with an animation of a bouncing ball", "page"), ("una pagina con un'animazione", "page"),
+    ("a diagram of the login flow", "mermaid"), ("the code of my app", "react"),
+])
+def test_the_wave_two_words_steal_nothing(text, kind):
+    assert ti.guess_kind(text) == kind
+
+
+def test_the_wave_two_kinds_are_read_from_the_models_words():
+    from engine.tools.artifacts.publish_args import kind_of
+    assert [kind_of(word) for word in ("projectmap", "project map", "code map", "audio", "audio summary",
+                                       "podcast", "explainer", "animation", "animated explanation")] == [
+        "projectmap", "projectmap", "projectmap", "audiosummary", "audiosummary", "audiosummary", "explainer",
+        "explainer", "explainer"]
+
+
 def test_no_intent_without_the_word_or_in_a_coding_turn():
     assert ti.for_turn("crea un foglio di calcolo excel con la spesa", coding=False) is None
     assert ti.for_turn("crea un artefatto foglio di calcolo", coding=True) is None

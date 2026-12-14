@@ -33,6 +33,42 @@ KIND_WORDS: tuple[tuple[str, re.Pattern], ...] = tuple((kind, re.compile(words))
     ("infographic", r"infografic|infographi|infograf[ií]a|инфограф|信息图|インフォグラフィック"),
     ("document", r"letter[ae] di presentazione|cover letter|lettre de (motivation|présentation)|carta de presentaci|"
                  r"carta de apresentaç|anschreiben|bewerbungsschreiben|сопроводительн\w* письм|求职信|カバーレター"),
+    # the three kinds of 2026-12-14 (wave 2), before react ("the code map of my app") and mermaid ("an animated
+    # diagram"): only their own names ("una mappa del progetto con le fasi" stays nothing, a "riassunto" a document)
+    ("projectmap", r"mapp[ae] del codice|mapp[ae] (del|della|di una?|dell')\s?(repo|repository|codebase|code ?base)\b|"
+                   r"mapp[ae] dei moduli|mapp[ae] delle dipendenze|grafo (delle dipendenze|dei moduli)|code ?maps?\b|"
+                   r"codebase maps?|(?<!mind )(?<!concept )maps? of (the|my|this|our|a) (code|codebase|repo|repository)\b|"
+                   r"repo(sitory)? maps?|"
+                   r"dependency (map|graph)|module (map|graph)|carte (du|de mon) code|carte des (modules|dépendances)|"
+                   r"graphe des dépendances|mapa del código|mapa de (módulos|dependencias)|grafo de dependencias|"
+                   r"mapa do código|mapa (de|dos) (módulos|dependências)|code-?karte|karte des codes|"
+                   r"abhängigkeitsgraph|modulkarte|codekaart|kaart van de code|afhankelijkheidsgraaf|mapa kodu|"
+                   r"mapa modułów|graf zależności|harta codului|harta modulelor|graful dependențelor|mapa kódu|"
+                   r"mapa modulů|graf závislostí|kódtérkép|a kód térképe|függőségi gráf|kodkarta|karta över koden|"
+                   r"beroendegraf|χάρτ\w* (του )?κώδικα|γράφημα εξαρτήσεων|карт\w* (кода|коду|модулей|модулів)|"
+                   r"граф (зависимостей|залежностей)|代码地图|代码结构图|依赖图|コードマップ|依存関係図|依存グラフ|"
+                   r"코드 ?맵|코드 지도|의존성 그래프"),
+    ("audiosummary", r"riassunt[oi] audio|sintesi audio|riassunt[oi] (parlat|vocal|da ascoltare)|audio ?riassunt|"
+                     r"audio ?summar|spoken summar|audio recap|audio overview|résumé (audio|parlé|oral)|"
+                     r"resumen (en |de )?audio|resumen hablado|resumo (em |de )?áudio|resumo falado|"
+                     r"audio-?zusammenfassung|gesprochene zusammenfassung|audio-?samenvatting|gesproken samenvatting|"
+                     r"(streszczenie|podsumowanie) audio|audio ?podsumowanie|rezumat (audio|vorbit)|"
+                     r"(zvukov|mluven)\w* shrnutí|audio ?shrnutí|(hangos|audio) ?összefoglal|ljudsammanfattning|"
+                     r"talad sammanfattning|ηχητικ\w* περίληψ|аудио-?резюме|аудиопересказ|"
+                     r"озвученн\w* (резюме|пересказ|конспект)|аудіо-?резюме|аудіо-?підсумок|音频摘要|语音摘要|"
+                     r"音频总结|音声要約|音声サマリー|音声での要約|오디오 요약|음성 요약"),
+    ("explainer", r"spiegazion[ei] animat|animazion[ei] (che spiega|esplicativ|didattic)|(schem|diagramm)[ai] animat|"
+                  r"spieg\w*\b.{0,40}con un'animazione|animated (explan|explain|diagram)|explainer anim|"
+                  r"(an|with an) animation (that|to) explain|explain\w* (it |this |that )?with an animation|"
+                  r"explication animée|schéma animé|"
+                  r"animation explicative|explicación animada|diagrama animado|animación explicativa|"
+                  r"explicação animada|animação explicativa|animierte (erklärung|grafik)|erklär-?animation|"
+                  r"animiertes diagramm|geanimeerde uitleg|uitleganimatie|geanimeerd diagram|animowan\w* "
+                  r"(wyjaśnieni|diagram|schemat)|animacj\w* wyjaśniając|explica[țt]i[ea] animat|diagram[aă] animat|"
+                  r"animovan\w* (vysvětlení|diagram|schéma)|animált (magyarázat|ábra)|animerad förklaring|"
+                  r"animerat diagram|κινούμεν\w* (εξήγηση|διάγραμμα)|анимированн\w* (объяснени|схем|диаграмм)|"
+                  r"объясняющ\w* анимац|анімован\w* (пояснення|схем|діаграм)|动画讲解|动画解释|动画演示|"
+                  r"アニメーションで説明|アニメーション解説|図解アニメ|애니메이션 설명|애니메이션으로 설명"),
     ("react", r"\breact\b|\bjsx\b|\btsx\b|componente|\bcomponent\b|composant|komponente|компонент|组件|コンポーネント|"
               r"\bapp\b|gioco interattiv|mini ?gioco|interactive game|jeu interactif|juego interactivo|jogo interativo|"
               r"interaktives spiel|интерактивн\w* игр|互动游戏|インタラクティブなゲーム"),
@@ -145,6 +181,12 @@ FORMATS = {
             "total_cost).",
     "board": "content = '# Title', then '## <column>' headings (To do, In progress, Done) and one "
              "'- <card> #tag @YYYY-MM-DD' line per card.",
+    "projectmap": "content = '# <project>', then 'folder: <the project's folder>' (~/code/app); optional 'exclude: "
+                  "tests, docs'. CarlEgid reads the files itself: never write the map.",
+    "audiosummary": "content = '# Title', 'source: <what it sums up>' lines, then '## <chapter>' headings and short "
+                    "paragraphs, from the sources only, for ONE narrator (no hosts, no dialogue); CarlEgid speaks it.",
+    "explainer": "content = '# Title', a subtitle, 'box: <name>' lines (or circle:, diamond:, store:), then one step "
+                 "per line: '<A> -> <B> [label] | <caption>' or '<A> | <caption>'. Shapes and words only.",
 }
 
 

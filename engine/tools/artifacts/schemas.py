@@ -10,19 +10,20 @@ ARTIFACT_ID = {"type": "string", "description": "The artifact's id (from artifac
 PUBLISH_SCHEMA = {
     "type": "object",
     "properties": {
-        "artifact_id": {**ARTIFACT_ID, "description": "The artifact to update; omit to create one"},
-        "title": {"type": "string", "description": "A short name (needed to create)"},
+        "artifact_id": {**ARTIFACT_ID, "description": "To update; omit to create"},
+        "title": {"type": "string", "description": "Short name (to create)"},
         "kind": {"type": "string", "default": "page",
                  "description": "page = HTML; document, slides ('# Title' a slide) = Markdown; spreadsheet = CSV, "
-                                "=SUM(B2:B5); dashboard = CSV after 'chart: bar x=col y=col'; whiteboard = 'note: ...', "
+                                "=SUM(B2:B5); dashboard = 'chart: bar x=col y=col', CSV; whiteboard = 'note: ...', "
                                 "'arrow: A -> B'; voice = text, 'voice: sara' first; react; mermaid; svg; code; "
                                 "quiz = '## Q?', '- [x] right'; infographic = 'stat: 72% | label'; conceptmap = "
-                                "'- idea' tree; timeline = 'date | title | text'; form = 'field:', 'out:' "
-                                "lines; board = '## Column', '- card'"},
+                                "'- idea' tree; timeline = 'date | title | text'; form = 'field:', 'out:'; board = "
+                                "'## Column', '- card'; projectmap = 'folder: path'; audiosummary = one-voice "
+                                "script; explainer = 'A -> B | caption' steps"},
         "content": {"type": "string", "description": "Its text, in the kind's simple format"},
         "edits": {"type": "array", "description": "Small changes, applied in order",
                   "items": {"type": "object", "properties": {
-                      "old": {"type": "string", "description": "Text of the file as it is now, found once"},
+                      "old": {"type": "string", "description": "Current text, found once"},
                       "new": {"type": "string", "description": "What replaces it"},
                       "path": {"type": "string", "description": "The file (the main one when omitted)"},
                   }}},                  # old / new checked by the tool: an op given here goes to ops (publish_args)
@@ -37,17 +38,17 @@ PUBLISH_SCHEMA = {
                   "additionalProperties": {"type": ["string", "null"]},
                   "items": {"type": "object", "properties": {
                       "path": {"type": "string", "description": "e.g. index.html, data.csv"},
-                      "content": {"type": ["string", "null"], "description": "The file's text; null removes it"},
-                      "from": {"type": "string", "description": "Or a picture of this chat: its path"},
+                      "content": {"type": ["string", "null"], "description": "Text; null removes the file"},
+                      "from": {"type": "string", "description": "Or a chat picture's path"},
                   }, "required": ["path"]}},
-        "description": {"type": "string", "description": "One line shown in the gallery"},
-        "icon": {"type": "string", "description": "One generic word (chart, map...)"},
+        "description": {"type": "string", "description": "A gallery line"},
+        "icon": {"type": "string", "description": "A generic word (chart, map)"},
         "label": {"type": "string", "description": "Names this version"},
         "folder": {"type": "string", "description": "Its folder"},
         "base_version": {"type": "integer",
-                         "description": "The version this update builds on"},
+                         "description": "The version it builds on"},
         "capabilities": {"type": "array", "items": {"type": "string", "enum": list(CAPABILITIES)},
-                         "description": "What the page may use (none = static)"},
+                         "description": "What the page uses (none: static)"},
     },
     "required": [],
 }

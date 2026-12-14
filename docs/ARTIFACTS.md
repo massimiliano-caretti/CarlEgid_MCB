@@ -34,8 +34,9 @@ its files:
   kind       page (HTML) · document (Markdown rendered as a styled page) · slides (a deck) · dashboard (data + charts)
              · design (a free canvas of shapes) · tracker (a long numbered list to filter) · quiz (questions and
              flashcards) · infographic (a one-page visual of numbers) · conceptmap (an idea tree) · timeline (events
-             on a time axis) · form (fields and live results) · board (a kanban) — the kinds of §5; "page" is the
-             default
+             on a time axis) · form (fields and live results) · board (a kanban) · projectmap (the modules of a
+             code folder) · audiosummary (a spoken summary) · explainer (an animated explanation) — the kinds of §5;
+             "page" is the default
   files      the entry file (index.html, or index.md for a document) plus supporting files (CSS, JS, JSON data,
              images, fonts) served next to it under relative paths
   versions   every publish is a new immutable version (number, time, author: "assistant" | "user" | "page", a short
@@ -546,6 +547,57 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              rest stay where the viewers put them, cards deleted on the page ("gone") do not come back; a state
              with no sig (written by artifact_data) is shown as it is, so CarlEgid can write its live plan there
              later. Exports .html, .md, .json, .csv.
+             The three kinds below (2026-12-14, wave 2) are completed by CODE before publishing, never by the model:
+             artifact_publish runs engine/tools/artifacts/kind_steps.py after the faithful-news step (news_check.py)
+             and before the files are stored (a kind stays pure: it never reads a folder or speaks). A step that
+             refuses stops the publish and tells the model why ("... Nothing was published.").
+  projectmap ("Mappa del progetto", kinds/projectmap.py + projectmap_text.py, assets projectmap*.js / .css) the
+             modules of a code folder on this computer, their imports and entry points. projectmap.md: '# Title',
+             'folder: <path>' (~/code/app; 'cartella:' and a bare path line too), optional 'exclude: tests, docs'.
+             The step (project_scan.py + project_imports.py) reads the files itself: Python imports with ast (a
+             line-by-line fallback for a broken file), then JavaScript / TypeScript imports by patterns (comments
+             stripped; relative paths, index files, .js -> .ts, the @/ and ~/ aliases), the packages and the
+             standard library apart; entry points from scripts (__main__, shebang), pyproject / setup console scripts,
+             package.json main / module / bin / exports, index.html scripts. It skips .git, node_modules, virtual
+             environments (pyvenv.cfg too), build outputs and hidden folders, follows the file tools' rules (only the
+             owner's chats with computer access, never a remote workspace, a hidden or secret-looking root, a deny /
+             ask path rule; secret-looking files and files under a deny / ask rule left out), caps at 1500 files, 25 s
+             and 400 KB a file, and writes projectmap.json with what was left out and why. The page draws columns by
+             imports (assets/projectmap_layout.js: back edges of a cycle dashed, long columns split), folders folded
+             on a large project, zoom and pan (wheel, drag, pinch, keys), search, a details panel (path, size, lines,
+             imports, importers, packages) that is a bottom sheet on a phone, and an outline without the script.
+             Exports .html, .md, .json, .csv.
+  audiosummary ("Riassunto audio", kinds/audiosummary.py + audiosummary_text.py, assets audiosummary.js / .css) a
+             spoken summary of a document, a chat or sources. audiosummary.md: '# Title', 'source: ...' lines,
+             'language: it' optional, '## Chapter' headings, paragraphs (links, bold and bullets forgiven). ONE
+             narrator: speaker labels of a dialogue ('Host:', 'Speaker 2:') are removed, never invented hosts. The
+             step (audio_speak.py) speaks every sentence with CarlEgid's own text-to-speech (a Piper voice of the
+             script's language, else the default one; never a saved or cloned voice) under the engine's one
+             synthesis lock (runtime/speech.py), joins them with pauses (longer after a paragraph and a chapter),
+             makes summary.mp3 (ffmpeg, 48 kb/s mono) or summary.wav, and ALWAYS writes the AI-generated mark into it
+             (engine/storage/ai_mark.py, the file is kept and may be shared): no mark, no publish. audiosummary.json
+             keeps the start and end of each sentence, the waveform and the script's signature. In a turn about
+             news the script was already held to the headlines read in the chat (faithful_news); with no headline
+             read the summary is refused. The page always shows an "AI-generated voice" notice; it plays with a
+             waveform to seek on (chapter ticks, keys), ten seconds back / forward, speed (kept for the next visit),
+             chapters, a transcript whose current sentence is lit and followed (a click plays from a sentence), the
+             media keys; it says when the text changed after the audio was made. At most 6000 characters (about
+             seven minutes). Exports .html, .md, .txt, .json, .mp3 / .wav (the stored file, marked).
+  explainer  ("Spiegazione animata", kinds/explainer.py + explainer_text.py, assets explainer.js / .css) a concept
+             explained step by step, diagrams only (never a picture, a person or a scene). explainer.md: '# Title',
+             a subtitle, 'box: | circle: | diamond: | store: Name | note' shapes (Italian, French, Spanish and
+             German words too), 'layout: flow | row | circle', then one step per line: 'A -> B [label] | caption'
+             ('A -> B -> C', '<-', '<->', '--', ':' for '|'), 'A, B | caption', '| caption' or a plain line. The
+             layout is computed in Python (columns by the arrows, a row, a circle for a loop) for a wide frame and a
+             narrow one shown on a phone. The page plays the steps: shapes appear and light up, arrows draw
+             themselves and a dot runs along them, the caption is announced; play / pause, previous / next, start
+             again, a slider, speed, the list of steps, keys; nothing moves with reduced motion; without the script
+             the whole diagram and the steps are shown. In a turn about news or real events (factual_requests
+             .about_news on the request, or the title and subtitle) the step refuses: an animation of a real event
+             would show what nobody saw. Exports .html, .md, .json, .svg (every step shown, its own styles).
+             Proactive: none of the three is proposed by itself (interface.artifact_proactive_more_kinds keeps the
+             four kinds of wave 1): a project map needs a folder, an audio summary a request to listen, an
+             animation a concept the user asked to see moving.
   Animation  (kinds/page_media.py; 2026-12-13) a page, an SVG image and an infographic export as .mp4: the
              page is opened by the headless Chrome / Chromium already on the computer (through Playwright; CarlEgid
              never installs a browser), with no network (only the page's own files, written to a private temporary

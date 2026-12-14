@@ -73,9 +73,9 @@
     root.classList.toggle("ex-start", at === 0);
     root.classList.toggle("ex-end", at === total);
     scrub.value = String(at);
-    scrub.setAttribute("aria-valuetext", kit.t("Step {n} of {total}", { n: at, total: total }));
+    scrub.setAttribute("aria-valuetext", kit.t("Step {current} of {count}", { current: at, count: total }));
     count.textContent = at + " / " + total;
-    where.textContent = at ? kit.t("Step {n} of {total}", { n: at, total: total }) : "";
+    where.textContent = at ? kit.t("Step {current} of {count}", { current: at, count: total }) : "";
     say.textContent = at ? captionOf(at) : (at === 0 ? kit.t("Press play, or go step by step.") : "");
     if (at === total && !captionOf(at)) say.textContent = kit.t("The end: every step is on the diagram.");
     items.forEach(function (item, index) {

@@ -28,6 +28,9 @@ export const SUGGESTIONS = {
   timeline: [mark("Add an event…"), mark("Group the events by category"), mark("Add the years before")],
   form: [mark("Add a field…"), mark("Add a result…"), mark("Show the results in euro")],
   board: [mark("Add a card…"), mark("Add a column…"), mark("Add due dates to the cards")],
+  projectmap: [mark("Map it again"), mark("Leave out the tests"), mark("Explain the main modules")],
+  audiosummary: [mark("Make it shorter"), mark("Add a chapter about…"), mark("Read it again")],
+  explainer: [mark("Add a step about…"), mark("Make the captions simpler"), mark("Lay it out in a circle")],
 };
 
 /** The chips of a kind (the page's when the kind has none of its own), translated. @param {string} kind */

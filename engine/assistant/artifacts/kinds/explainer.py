@@ -34,9 +34,9 @@ NARROW_SCALE = 0.84
 EMPTY = "This explanation has no steps yet: ask CarlEgid to explain a concept step by step."
 LABELS = (
     mark("Animated explanation"), mark("Play"), mark("Pause"), mark("Previous step"), mark("Next step"),
-    mark("Start again"), mark("Step"), mark("Step {n} of {total}"), mark("Steps"), mark("Speed"), mark("Start"),
-    mark("Press play, or go step by step."), mark("The end: every step is on the diagram."), mark("Keys"),
-    mark("play / pause"), mark("step"), mark("first / last"), mark("Diagram"),
+    mark("Start again"), mark("Explanation step"), mark("Step {current} of {count}"), mark("All the steps"),
+    mark("Speed"), mark("Press play, or go step by step."), mark("The end: every step is on the diagram."), mark("Keys"),
+    mark("play / pause"), mark("previous / next"), mark("first / last"), mark("Diagram"),
     mark("This explanation has no steps yet: ask CarlEgid to explain a concept step by step."),
 )
 
@@ -206,8 +206,8 @@ def render_page(source: Source, title: str = "") -> str:
     controls = (f'<div class="ex-bar" hidden>{_button("restart", "Start again", ICONS["restart"])}'
                 f'{_button("prev", "Previous step", ICONS["prev"])}{_button("play", "Play", ICONS["play"])}'
                 f'{_button("next", "Next step", ICONS["next"])}'
-                f'<input class="ex-scrub" type="range" min="0" max="{total}" value="0" step="1" data-t-label="Step" '
-                f'aria-label="Step" aria-valuetext="0 / {total}">'
+                f'<input class="ex-scrub" type="range" min="0" max="{total}" value="0" step="1" '
+                f'data-t-label="Explanation step" aria-label="Explanation step" aria-valuetext="0 / {total}">'
                 f'<span class="ex-count" aria-hidden="true">0 / {total}</span>'
                 f'<select class="ex-speed" data-t-label="Speed" aria-label="Speed">{speeds}</select></div>')
     stage = (f'<div class="ex-stage">{diagram(data, True)}{diagram(data, False)}'
@@ -216,13 +216,13 @@ def render_page(source: Source, title: str = "") -> str:
     caption = (f'<div class="ex-caption" aria-live="polite"><p class="ex-where"></p>'
                f'<p class="ex-say">{span("Press play, or go step by step.")}</p></div>')
     keys = (f'<p class="ex-keys" hidden>{span("Keys")}: <kbd>Space</kbd> {span("play / pause")} · <kbd>←</kbd>'
-            f'<kbd>→</kbd> {span("step")} · <kbd>Home</kbd><kbd>End</kbd> {span("first / last")}</p>')
+            f'<kbd>→</kbd> {span("previous / next")} · <kbd>Home</kbd><kbd>End</kbd> {span("first / last")}</p>')
     payload = {"steps": [{"focus": step["focus"], "edges": len(step["edges"]), "words": len(step["caption"].split())}
                          for step in data["steps"]]}
     body = (f'<div class="ex"><header class="ex-top"><p class="ex-kind">{span("Animated explanation")}</p>'
             f'<h1>{escape(name)}</h1>{subtitle}</header><div class="ex-main"><section class="ex-show">{stage}'
-            f'{caption}{controls}</section><nav class="ex-list" data-t-label="Steps" aria-label="Steps">'
-            f'<h2>{span("Steps")}</h2><ol>{steps}</ol></nav></div>{keys}</div>'
+            f'{caption}{controls}</section>'
+            f'<nav class="ex-list" data-t-label="All the steps" aria-label="All the steps"><h2>{span("All the steps")}</h2><ol>{steps}</ol></nav></div>{keys}</div>'
             f'<script type="application/json" id="ex-data">'
             f'{json_island(json.dumps(payload, separators=(",", ":")))}</script>' + island(LABELS, common=False))
     script = asset("applice_kit.js") + "\n" + asset("explainer.js")

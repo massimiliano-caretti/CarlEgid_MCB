@@ -27,9 +27,8 @@ class ArtifactPublishTool(Tool):
     keyword_only = True
     project_writes = ""
     description = ("Publishes an ARTIFACT (to the user an AppliCE): a page the user keeps (the Showcase, Vetrina), "
-                   "reopens, updates, may share. Create: kind, title, content (the kind's simple format). "
-                   "Update: artifact_id with ops, edits "
-                   "[{old, new}] or the whole content. Runs sandboxed and offline: inline what it needs. "
+                   "reopens, updates, may share. Create: kind, title, content. Update: artifact_id with ops, edits "
+                   "or the whole content. Runs sandboxed and offline: inline what it needs. "
                    "react: App.jsx; libs lucide-react, recharts, lodash, papaparse, xlsx, d3, mathjs; Tailwind ok.")
     input_schema = s.PUBLISH_SCHEMA
     annotations = s.PUBLISHING

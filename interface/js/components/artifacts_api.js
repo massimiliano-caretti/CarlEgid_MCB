@@ -60,6 +60,9 @@ export const KINDS = {
   timeline: { label: mark("Timeline"), icon: LUCIDE.history },
   form: { label: mark("Form / calculator"), icon: LUCIDE.calculator },
   board: { label: mark("Board"), icon: LUCIDE.squareKanban },
+  projectmap: { label: mark("Project map"), icon: LUCIDE.gitFork },
+  audiosummary: { label: mark("Audio summary"), icon: LUCIDE.audioLines },
+  explainer: { label: mark("Animated explanation"), icon: LUCIDE.squarePlay },
 };
 
 /** The kind of a record ("page" when missing or unknown). */

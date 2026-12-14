@@ -35,6 +35,8 @@ KIND_SYNONYMS = {
     "todo": "tracker", "to-do": "tracker", "to do": "tracker", "flashcards": "quiz", "flashcard": "quiz",
     "flash cards": "quiz", "questionario": "quiz", "infografica": "infographic", "infographics": "infographic",
     "concept-map": "conceptmap", "mind-map": "conceptmap", "time-line": "timeline", "calc": "form",
+    "project map": "projectmap", "project-map": "projectmap", "audio": "audiosummary", "podcast": "audiosummary",
+    "animation": "explainer", "explanation": "explainer", "animazione": "explainer",
 }
 MAX_EDITS = 50
 
