@@ -74,6 +74,10 @@ EXAMPLES: tuple[Example, ...] = (
             mark("Six questions and three flashcards, scored, all with the keyboard.")),
     Example("coffee_infographic", "infographic", mark("A day of coffee"),
             mark("An infographic of big numbers, a price split, caffeine bars and the steps from plant to cup.")),
+    Example("water_cycle_map", "conceptmap", mark("The water cycle"),
+            mark("A concept map of five branches: fold a branch, zoom, move, switch between radial and tree.")),
+    Example("space_race_timeline", "timeline", mark("The Space Race"),
+            mark("A timeline of rockets, satellites and Moon landings: filter by country, zoom, read each step.")),
 )
 BY_NAME = {example.name: example for example in EXAMPLES}
 

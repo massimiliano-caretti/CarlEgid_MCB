@@ -1,0 +1,22 @@
+# The water cycle
+- Evaporation
+  - The Sun heats seas, lakes and rivers
+  - Water turns into vapour and rises
+  - Plants give off vapour too (transpiration)
+- Condensation
+  - Vapour cools as it rises
+  - Tiny droplets form clouds and fog
+- Precipitation
+  - Rain
+  - Snow
+  - Hail
+- Collection
+  - Rivers carry water back to the sea
+  - Lakes and reservoirs store it
+  - Groundwater
+    - Water soaks into the soil
+    - Aquifers keep it for years
+- Why it matters
+  - Fresh water for life
+  - Weather and climate
+  - Shapes the landscape over time

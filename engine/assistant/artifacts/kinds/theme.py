@@ -12,6 +12,7 @@ The series colours are a validated categorical order (adjacent pairs separable u
 
 from __future__ import annotations
 
+import re
 from html import escape
 
 _LIGHT = """--bg: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #75746f;
@@ -31,6 +32,8 @@ TOKENS = f""":root {{ color-scheme: light dark; {_LIGHT} }}
 """
 
 SERIES = 8   # --s1..--s8: a ninth series folds into "Other" (dashboard)
+# The light theme's colours by name ({"bg": "#f9f9f7", "s1": ...}): a file exported without CSS writes them out
+LIGHT_COLOURS = dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", _LIGHT))
 
 BASE_CSS = """*, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }

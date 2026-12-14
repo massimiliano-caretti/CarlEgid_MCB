@@ -1,0 +1,176 @@
+"""
+The timeline kind ("Cronologia"): events on a time axis, moments and periods, coloured and filtered by category or
+tag, scrolled and zoomed; a vertical list on a phone.
+
+  timeline.md   the simple source (timeline_text.parse): '# Title', a subtitle line, then 'date | title | text' or
+                'from–to | title | text' lines, '## Category' headings, '#tag' words. JSON written as its content is
+                read forgivingly (timeline_text.normalize) and kept as timeline.md
+  render        {"index.html": the page, the source kept}: every event is drawn here, escaped, as a vertical list
+                (dates, titles, texts, categories, a break where years pass with nothing), which is the page without
+                the script and on a narrow screen. assets/timeline.js draws the axis on a wide one (assets/
+                timeline_axis.js: positions in time with long empty stretches folded, ticks, cards in rows that never
+                overlap, periods as bars): scroll or drag along it, zoom (buttons, Ctrl + wheel, pinch, + / -), the
+                arrows go from event to event, Enter shows its whole text; the chips filter by category and tag
+  EXPORTS       html (the page), md (timeline.md), json (the data), csv (one row an event)
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+from html import escape
+
+from engine.assistant.artifacts.kinds import lenient
+from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, kept_sources, size_problems,
+                                                   text_export, text_of)
+from engine.assistant.artifacts.kinds.page_text import island, span
+from engine.assistant.artifacts.kinds.theme import json_island, page
+from engine.assistant.artifacts.kinds.timeline_dates import value
+from engine.assistant.artifacts.kinds.timeline_text import normalize, parse, to_markdown
+from engine.core.i18n import mark
+
+ENTRY = "timeline.md"
+PALETTE = 8
+GAP_FACTOR = 4                       # a stretch this many times the usual one between events gets a break mark
+LABELS = (
+    mark("Timeline"), mark("Filter"), mark("All"), mark("Zoom in"), mark("Zoom out"), mark("Fit to screen"),
+    mark("{shown} of {total} events"), mark("{year} BCE"), mark("This timeline has no events yet."), mark("Keys"),
+    mark("previous / next"), mark("zoom"), mark("fit"), mark("show the text"),
+)
+
+
+def read(source: Source) -> tuple[dict, list[str]]:
+    text = lenient.strip_fences(text_of(source, ENTRY))
+    if ENTRY not in source:
+        return parse(""), [f"a timeline needs {ENTRY}: lines 'date | title | text' (1969-07-20, 1914–1918, 44 BC)"]
+    if lenient.looks_like_json(text):
+        found, problems = lenient.loads(text, ENTRY)
+        return normalize(found), problems
+    data = parse(text)
+    lines = [line for line in text.splitlines() if line.strip() and not line.lstrip().startswith(("#", "<!--"))]
+    problems = [] if data["events"] or len(lines) <= 1 else [
+        f"{ENTRY}: no event found (one per line: 'date | title | text', e.g. '1969-07-20 | Moon landing | Apollo 11')"]
+    return data, problems
+
+
+def load(source: Source) -> dict:
+    return read(source)[0]
+
+
+def colour_of(data: dict, event: dict) -> int:
+    """0 for an event with no category, else 1..8 by the category's order."""
+    return data["categories"].index(event["category"]) % PALETTE + 1 if event["category"] else 0
+
+
+def _gaps(events: list[dict]) -> set[int]:
+    """The indices of the events after a long empty stretch (a break mark before them)."""
+    times = [value(event["start"]) for event in events]
+    steps = sorted(b - a for a, b in zip(times, times[1:]) if b > a)
+    if len(steps) < 3:
+        return set()
+    usual = steps[len(steps) // 2]
+    return {index for index in range(1, len(times)) if times[index] - times[index - 1] > max(GAP_FACTOR * usual, 1)}
+
+
+def _event(data: dict, event: dict, index: int) -> str:
+    colour = colour_of(data, event)
+    tags = "".join(f'<span class="tl-tag">#{escape(tag)}</span>' for tag in event["tags"])
+    category = f'<span class="tl-cat">{escape(event["category"])}</span>' if event["category"] else ""
+    text = f'<p class="tl-text">{escape(event["text"])}</p>' if event["text"] else ""
+    when = ("≈ " if event["approx"] else "") + event["when"]
+    period = " tl-period" if event["end"] else ""
+    meta = f'<p class="tl-meta">{category}{tags}</p>' if category or tags else ""
+    return (f'<li class="tl-ev tl-c{colour}{period}" data-i="{index}"><span class="tl-dot" aria-hidden="true"></span>'
+            f'<div class="tl-card"><time>{escape(when)}</time><h2>{escape(event["title"] or when)}</h2>{text}{meta}'
+            '</div></li>')
+
+
+def _chips(data: dict) -> str:
+    tags = list(dict.fromkeys(tag for event in data["events"] for tag in event["tags"]))
+    if len(data["categories"]) + len(tags) < 2:
+        return ""
+    cats = "".join(f'<button type="button" class="tl-chip tl-c{index % PALETTE + 1}" data-cat="{escape(name)}" '
+                   f'aria-pressed="false"><span class="tl-swatch" aria-hidden="true"></span>{escape(name)}</button>'
+                   for index, name in enumerate(data["categories"]))
+    marks = "".join(f'<button type="button" class="tl-chip tl-chip-tag" data-tag="{escape(tag)}" aria-pressed="false">'
+                    f'#{escape(tag)}</button>' for tag in tags)
+    return (f'<div class="tl-filters" role="group" data-t-label="Filter" aria-label="Filter" hidden>'
+            f'<button type="button" class="tl-chip tl-all" aria-pressed="true">{span("All")}</button>{cats}{marks}</div>')
+
+
+def _payload(data: dict, name: str) -> str:
+    events = [{"i": index, "t0": value(event["start"]), "t1": value(event["end"]) if event["end"] else None,
+               "y0": event["start"]["y"], "y1": event["end"]["y"] if event["end"] else None,
+               "when": ("≈ " if event["approx"] else "") + event["when"], "title": event["title"] or event["when"],
+               "text": event["text"], "cat": event["category"], "c": colour_of(data, event), "tags": event["tags"]}
+              for index, event in enumerate(data["events"])]
+    return json_island(json.dumps({"title": name, "events": events}, ensure_ascii=False))
+
+
+def render_page(source: Source, title: str = "") -> str:
+    data = load(source)
+    name = data["title"] or title.strip() or "Timeline"
+    breaks = _gaps(data["events"])
+    items = "".join(('<li class="tl-gap" aria-hidden="true"></li>' if index in breaks else "") + _event(data, event, index)
+                    for index, event in enumerate(data["events"]))
+    subtitle = f'<p class="tl-sub">{escape(data["subtitle"])}</p>' if data["subtitle"] else ""
+    empty = "" if data["events"] else f'<p class="tl-empty">{span("This timeline has no events yet.")}</p>'
+    tool = '<button type="button" class="tl-{0}" data-t-label="{1}" data-t-title="{1}" aria-label="{1}" title="{1}">{2}</button>'
+    tools = (f'<div class="tl-tools" hidden>{tool.format("zoom-out", "Zoom out", "−")}'
+             f'{tool.format("fit", "Fit to screen", "⤢")}{tool.format("zoom-in", "Zoom in", "+")}</div>')
+    keys = (f'<p class="tl-keys" aria-hidden="true" hidden>{span("Keys")}: <kbd>←</kbd><kbd>→</kbd> '
+            f'{span("previous / next")} · <kbd>Enter</kbd> {span("show the text")} · <kbd>+</kbd><kbd>−</kbd> '
+            f'{span("zoom")} · <kbd>0</kbd> {span("fit")}</p>')
+    body = (f'<div class="tl"><header class="tl-head"><div class="tl-titles"><h1>{escape(name)}</h1>{subtitle}</div>'
+            f'{tools}</header>{_chips(data)}<p class="tl-count" aria-live="polite"></p>'
+            f'<div class="tl-axis" hidden></div><div class="tl-detail" aria-live="polite" hidden></div>'
+            f'<ol class="tl-list">{items}</ol>{empty}{keys}</div>'
+            f'<script type="application/json" id="tl-data">{_payload(data, name)}</script>'
+            + island(LABELS, common=False))
+    script = asset("applice_kit.js") + "\n" + asset("timeline_axis.js") + "\n" + asset("timeline.js")
+    return page(name, body, asset("timeline.css"), script)
+
+
+# ----- the kind ----------------------------------------------------------------------------------------------------
+
+def render(source: Source, title: str = "") -> Files:
+    files: dict = kept_sources(source)
+    if lenient.looks_like_json(lenient.strip_fences(text_of(source, ENTRY))):
+        files[ENTRY] = to_markdown(load(source)).encode("utf-8")
+    files["index.html"] = render_page(source, title).encode("utf-8")
+    return files
+
+
+def validate(source: Source) -> list[str]:
+    return size_problems(source) + read(source)[1]
+
+
+def blank(title: str = "", language: str = "") -> dict[str, str]:
+    return {ENTRY: f"# {title or 'Timeline'}\n"}
+
+
+def _csv(source: Source, title: str) -> bytes:
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["when", "start", "end", "title", "text", "category", "tags"])
+    for event in load(source)["events"]:
+        stamp = (lambda point: "-".join(str(part) for part in (point["y"], point["m"], point["d"]) if part is not None))
+        writer.writerow([event["when"], stamp(event["start"]), stamp(event["end"]) if event["end"] else "",
+                         event["title"], event["text"], event["category"], " ".join(event["tags"])])
+    return out.getvalue().encode("utf-8")
+
+
+EXPORTS = {
+    "html": text_export("html", "text/html; charset=utf-8",
+                        lambda source, title: render_page(source, title).encode("utf-8")),
+    "md": text_export("md", "text/markdown; charset=utf-8",
+                      lambda source, title: to_markdown(load(source)).encode("utf-8")),
+    "json": text_export("json", "application/json",
+                        lambda source, title: json.dumps(load(source), ensure_ascii=False, indent=1).encode("utf-8")),
+    "csv": text_export("csv", "text/csv; charset=utf-8", _csv),
+}
+
+KIND = Kind("timeline", ENTRY, render, validate, EXPORTS,
+            "a timeline: moments and periods on a time axis (BCE too), categories and tags to filter, zoom and "
+            "scroll, a vertical list on a phone (timeline.md)", blank=blank)

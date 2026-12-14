@@ -7,6 +7,8 @@ assets/office.js picks the browser's language (English when a catalog lacks a la
 scripts/i18n/extract_i18n.py collects them into interface/i18n/<code>.json like every other text.
 
   island(labels)    the escaped JSON of the translations of those labels (for theme.page's body)
+  span(label, **params)   a <span data-t> showing the English label (params filled in), which the page's script
+                    translates (assets/applice_kit.js); the params ride as data-* attributes
   COMMON            the labels of office.js (save, unsaved, ask, newer version)
 """
 
@@ -14,6 +16,7 @@ from __future__ import annotations
 
 import json
 from functools import lru_cache
+from html import escape
 
 from engine.core.i18n import _read, catalog_codes, mark
 from engine.assistant.artifacts.kinds.theme import json_island
@@ -43,3 +46,10 @@ def island(labels: tuple[str, ...], common: bool = True) -> str:
     the page has no editor)."""
     text = json_island(json.dumps(translations(tuple(labels), common), ensure_ascii=False, separators=(",", ":")))
     return f'<script type="application/json" id="carlegid-texts">{text}</script>'
+
+
+def span(label: str, **params) -> str:
+    """A label the page translates: data-t holds the English, the params ride as data-* attributes."""
+    shown = label.format(**params) if params else label
+    extra = "".join(f' data-{name}="{escape(str(value))}"' for name, value in params.items())
+    return f'<span data-t="{escape(label)}"{extra}>{escape(shown)}</span>'
