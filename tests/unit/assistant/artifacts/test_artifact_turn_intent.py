@@ -73,7 +73,10 @@ def test_tools_drop_the_code_and_file_rivals_and_add_publish():
     images = _tools("generate_image", "web_search")
     assert [t.name for t in ti.with_tools(_Catalogue(), images, {"kind": "svg", "compute": False})] == [
         "web_search", "artifact_publish"]
-    assert "generate_image" in [t.name for t in ti.with_tools(_Catalogue(), images, {"kind": "page", "compute": False})]
+    # no picture asked: no AppliCE gets generate_image (live 2026-12-14: made-up photos of real news); asked: kept
+    assert "generate_image" not in [t.name for t in ti.with_tools(_Catalogue(), images, {"kind": "page", "compute": False})]
+    assert "generate_image" in [t.name for t in ti.with_tools(_Catalogue(), images, {"kind": "page", "compute": False,
+                                                                                     "asked_pictures": True})]
     for kind in ("slides", "document", "whiteboard"):                 # live: slides -> generate_image, no artifact
         assert "generate_image" not in [t.name for t in ti.with_tools(_Catalogue(), images, {"kind": kind, "compute": False})]
 

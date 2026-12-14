@@ -146,9 +146,12 @@ def for_turn(services: ConversationStorage, request: Any) -> dict[str, Any] | No
 
 
 def pictures_of(request: Any) -> dict[str, bool]:
-    """{"pictures": True} when the message asks for pictures (turn_intent.asks_pictures), else {}."""
+    """{"pictures": True} when the message asks for pictures (turn_intent.asks_pictures), {"news": True} when it is
+    about news or real events (factual_requests.about_news: no generated picture then), else {}."""
     from engine.assistant.artifacts.turn_intent import asks_pictures
-    return {"pictures": True} if asks_pictures(str(getattr(request, "message", "") or "")) else {}
+    from engine.assistant.factual_requests import about_news
+    message = str(getattr(request, "message", "") or "")
+    return {**({"pictures": True} if asks_pictures(message) else {}), **({"news": True} if about_news(message) else {})}
 
 
 def read_role(record: dict) -> str:

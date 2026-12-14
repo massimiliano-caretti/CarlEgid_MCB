@@ -45,6 +45,7 @@ FINAL ANSWER OF THE ASSISTANT:
 
 Check: has the request been fully satisfied? Do the promised files exist? Are there unresolved errors
 or claims not supported by the actions? Be practical: report only real and important problems.
+Judge only against what the request literally says: never demand something it does not ask (pictures above all).
 Reply ONLY with JSON: {{"ok": true|false, "problems": ["concrete problem 1", ...]}}"""
 
 # Same review, asked at the end of the conversation of the turn (request and answer are already above)
@@ -59,6 +60,7 @@ FILES PRODUCED:
 
 Check: has the request been fully satisfied? Do the promised files exist? Are there unresolved errors
 or claims not supported by the actions? Be practical: report only real and important problems.
+Judge only against what the request literally says: never demand something it does not ask (pictures above all).
 Reply ONLY with JSON: {{"ok": true|false, "problems": ["concrete problem 1", ...]}}"""
 
 # Asks the main model a question at the end of the current conversation (AgentLoop.side_query)
@@ -108,6 +110,16 @@ def objective_problems(tool_log: list[tuple[str, bool]], produced_files: list[di
     return problems
 
 
+def asked_only(request: str, problems: list[str]) -> list[str]:
+    """The model's problems without the demands for pictures that the request never made (live 2026-12-14: the
+    reviewer read "impagini" as "immagini", and the turn then made up photos of real events to satisfy it)."""
+    from engine.assistant.artifacts.turn_intent import PICTURES, asks_pictures
+
+    if asks_pictures(request):
+        return problems
+    return [problem for problem in problems if not PICTURES.search(str(problem).lower())]
+
+
 class ResultVerifier:
     def __init__(self, client: OllamaClient, model: str):
         self._client = client
@@ -135,7 +147,7 @@ class ResultVerifier:
             logger.warning("Result verification failed: %s", exc)
             verdict = could_not_verify(exception_reason(exc))
         if verdict.failed:
-            problems += list(verdict.problems)[:5]
+            problems += asked_only(request, list(verdict.problems))[:5]
         if problems:                              # the objective problems hold even without the model's verdict
             return VerificationReport(FAILED, problems, verdict.reason)
         if not verdict.verified:

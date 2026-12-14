@@ -23,6 +23,7 @@ import re
 from typing import Any
 
 from engine.agents.tool_choice.tool_selector.keywords import ARTIFACT_INTENT, ARTIFACT_RIVALS
+from engine.assistant.factual_requests import about_news
 from engine.core.service_views import ToolCatalogue
 
 MAX_NOTE_CHARS = 760                      # 600 before the pictures line (a deck asked "con immagini")
@@ -152,10 +153,17 @@ def with_pictures(intent: dict[str, Any] | None) -> bool:
     return bool(intent) and bool(intent.get("pictures")) and intent.get("kind") in PICTURE_KINDS
 
 
+def generates_pictures(intent: dict[str, Any] | None) -> bool:
+    """True when generate_image may join the artifact turn: the user's own words asked for pictures and the request
+    is not about news or real events (engine/assistant/factual_requests.py). Live 2026-12-14: "le notizie di oggi
+    ... impagini dentro un'AppliCE" got four made-up photos of a brawl, an interview and a crash."""
+    return bool(intent) and bool(intent.get("pictures") or intent.get("asked_pictures")) and not intent.get("news")
+
+
 def rivals(intent: dict[str, Any]) -> frozenset[str]:
     """The tools left out of the artifact turn (the code tools apart): the file-making rivals, and generate_image
-    for the kinds that do not hold a picture of the request."""
-    kind_rivals = frozenset() if with_pictures(intent) else KIND_RIVALS.get(intent.get("kind") or "", frozenset())
+    unless the user asked for pictures (generates_pictures): an AppliCE never gets pictures nobody asked for."""
+    kind_rivals = frozenset() if generates_pictures(intent) else frozenset({"generate_image"})
     return FILE_RIVALS | kind_rivals
 
 
@@ -164,7 +172,8 @@ def picture_tools(services: ToolCatalogue, tools: list, intent: dict[str, Any] |
     if not with_pictures(intent):
         return []
     present = {tool.name for tool in tools}
-    return [found for name in PICTURE_TOOLS if name not in present for found in [services.tools.get(name)]
+    names = PICTURE_TOOLS if generates_pictures(intent) else ("download_file",)   # news: only the source's photos
+    return [found for name in names if name not in present for found in [services.tools.get(name)]
             if found is not None]
 
 
@@ -188,14 +197,16 @@ def for_turn(user_text: str, coding: bool, attachments: int = 0, kind_hint: Any 
     chosen = chosen_kind(kind_hint)
     live = {"live": True} if LIVE.search(lowered) else {}
     pictures = {"pictures": True} if asks_pictures(lowered) else {}
+    # every kind: whether the user's words asked pictures at all, and whether the request is about real events
+    facts = {**({"asked_pictures": True} if pictures else {}), **({"news": True} if about_news(lowered) else {})}
     if chosen and not plan:
         return {"kind": chosen, "compute": compute, "chosen": True, **(live if chosen == "dashboard" else {}),
-                **(pictures if chosen in PICTURE_KINDS else {})}
+                **(pictures if chosen in PICTURE_KINDS else {}), **facts}
     if coding or not ARTIFACT_INTENT.search(lowered):
         return None
     kind = guess_kind(lowered, lists)
     return {"kind": kind, "compute": compute, **(live if kind == "dashboard" else {}),
-            **(pictures if kind in PICTURE_KINDS else {})}
+            **(pictures if kind in PICTURE_KINDS else {}), **facts}
 
 
 # A change asked of the artifact open beside the chat (the reminder then names its id; nothing new is created)

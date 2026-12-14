@@ -23,6 +23,7 @@ from pathlib import Path
 from engine.integrations.comfyui.workflows import (MAX_VIDEO_FRAMES, REFERENCE_UPLOAD_NODES,
                                                    build_reference_image_workflow, build_text_to_image_workflow,
                                                    build_video_workflow, video_length)
+from engine.assistant.factual_requests import NO_FAKE_PICTURE, about_news
 from engine.core.i18n import msg
 from engine.assistant.speech.transcription_quality import QUALITY_PARAMETER, decide_async, status_text, transcribe_kwargs
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
@@ -157,6 +158,8 @@ class GenerateImageTool(Tool):
         prompt = str(arguments.get("prompt", "")).strip()
         if not prompt:
             return ToolResult.failure("empty prompt")
+        if made_up_event(context):          # news / real events: a generated picture would be a fake
+            return ToolResult.failure(NO_FAKE_PICTURE)
         width = clamp_dimension(arguments.get("width"))
         height = clamp_dimension(arguments.get("height"))
         services: SettingsView = context.services
@@ -184,6 +187,12 @@ class GenerateImageTool(Tool):
             photo_style.record_files(context, files, photo)
             text = f"Image generated ({photo.note()}): " + ", ".join(str(f) for f in files)
         return ToolResult(text, files=files)
+
+
+def made_up_event(context: ToolContext) -> bool:
+    """True when the turn's request is about news or real events (engine/assistant/factual_requests.py): nothing is
+    generated then, whatever the model believes was asked (live 2026-12-14: made-up photos beside real headlines)."""
+    return about_news(photo_style.request_of(context))
 
 
 def reference_images(arguments: dict, context: ToolContext) -> list[Path] | str:
@@ -224,6 +233,8 @@ class GenerateVideoTool(Tool):
         return msg("Generate a video (long operation, uses the GPU): {prompt}", prompt=arguments.get("prompt"))
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
+        if made_up_event(context):          # news / real events: a generated clip would be a fake
+            return ToolResult.failure(NO_FAKE_PICTURE)
         services: SettingsView = context.services
         config = services.settings.comfyui.video_model
         fps = float(config.get("fps", 24) or 24)
