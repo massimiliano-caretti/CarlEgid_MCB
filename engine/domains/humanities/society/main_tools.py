@@ -6,6 +6,7 @@ source and personal stores (engine/domains/humanities/society/tools.py) are impo
 
 from __future__ import annotations
 
+from engine.assistant import faithful_news
 from engine.domains.framework.domain_tool import DomainTool
 from engine.domains.humanities.society.tool_schemas import HEADLINES_SCHEMA, ONLINE_READ
 from engine.tools.framework.base import ToolContext, ToolResult, truncate
@@ -35,7 +36,11 @@ class NewsHeadlinesTool(DomainTool):
         limit = max(1, min(30, int(arguments.get("limit") or 10)))
         lines = [f"- {i.title} — {i.source}{' [opinion]' if i.opinion else ''}, "
                  f"{i.date.replace('T', ' ')[:16] or 'no date'}\n  {i.link}" for i in kept[:limit]]
-        text = "HEADLINES (" + (", ".join(read) or "no source read") + ")\n" + ("\n".join(lines) or "(no item)")
+        # an AppliCE made from them says only what they say (engine/assistant/faithful_news.py)
+        faithful_news.remember(context.conversation_id, [
+            faithful_news.Headline(i.title, i.source, i.date.replace("T", " ")[:16], i.link) for i in kept[:limit]])
+        text = ("HEADLINES (" + (", ".join(read) or "no source read") + ")\n" + faithful_news.READING_NOTE + "\n"
+                + ("\n".join(lines) or "(no item)"))
         if failed:
             text += "\nNot read: " + ", ".join(f"{s} ({w})" for s, w in failed)
         return ToolResult(truncate(text, tools._limit(context)))

@@ -6,7 +6,7 @@ import asyncio
 
 from engine.assistant.artifacts.service import MAX_SOURCE_CHARS
 from engine.assistant.artifacts.store import KINDS, ArtifactConflict, ArtifactError
-from engine.tools.artifacts import chat_pictures, schemas as s
+from engine.tools.artifacts import chat_pictures, news_check, schemas as s
 from engine.tools.artifacts.common import GROUP, card, service_of, summary, target_id, viewer_of
 from engine.assistant.artifacts import scope_guard
 from engine.assistant.artifacts.naming import SHOWCASE, reply_wording
@@ -79,6 +79,7 @@ class ArtifactPublishTool(Tool):
                     touched = {item["path"] for item in edited}
                     files = [item for item in files if item.get("path") not in touched] + edited
                 files = await asyncio.to_thread(scope_guard.guarded, service, viewer, current, files, message)
+                files, kept_to_sources = news_check.checked(files, context)
                 files = await asyncio.to_thread(chat_pictures.referenced, files, context)
                 before = await asyncio.to_thread(before_texts, service, viewer, current, files, read_version)
                 # edits / ops were applied on the version read: that is their base (a save meanwhile is merged)
@@ -94,8 +95,8 @@ class ArtifactPublishTool(Tool):
                     return ToolResult.failure("edits and ops change an existing artifact: give its artifact_id, or content "
                                               "to create one")
                 kind = kind or "page"
-                files = await asyncio.to_thread(chat_pictures.referenced, with_entry(files, arguments.get("content"),
-                                                                                     kind), context)
+                files, kept_to_sources = news_check.checked(with_entry(files, arguments.get("content"), kind), context)
+                files = await asyncio.to_thread(chat_pictures.referenced, files, context)
                 record = await asyncio.to_thread(
                     service.create, viewer, arguments.get("title") or "Artifact", files, kind, arguments.get("description") or "",
                     arguments.get("icon") or "", arguments.get("capabilities"), context.conversation_id, "assistant",
@@ -113,5 +114,5 @@ class ArtifactPublishTool(Tool):
         except ArtifactError as error:
             return ToolResult.failure(str(error.message))
         text = (f"{verb} the artifact {summary(record)}\nThe user opens it in {SHOWCASE}; the page is "
-                f"private unless the user shares it. {reply_wording(record)}{changed}")
+                f"private unless the user shares it. {reply_wording(record)}{changed}{kept_to_sources}")
         return ToolResult(text, cards=[card(record)])
