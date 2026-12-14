@@ -3142,7 +3142,9 @@ interface:
   artifact_proactive_more_kinds: false # with artifact_proactive: a topic to schematise, a history with stages, a calculation
                                        # to repeat, tasks to plan become a concept map, timeline, form, board; off until
                                        # its trial (gpu-artifact-proactive-more)
-  artifact_comment_answers: true       # a comment addressed to CarlEgid (ticked, or "@CarlEgid") by an editor is answered in
+  artifact_answer_first: false         # a request that makes a new AppliCE gets a short answer at once, then the AppliCE
+                                       # is built and its card comes when ready; off until its trial (gpu-artifact-answer-first)
+  artifact_comment_answers: true      # a comment addressed to CarlEgid (ticked, or "@CarlEgid") by an editor is answered in
                                        # its thread and a change it asks for is made as a new version; false = notification only
   artifact_run: true                   # "Run" on a Python / JavaScript code artifact: runs in your browser, offline, in a
                                        # sandboxed worker with no network, only when you click (Python needs the local

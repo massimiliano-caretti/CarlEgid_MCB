@@ -102,6 +102,7 @@ class TurnState:
     on_demand_note: str = ""
     artifact_context: Any = None                       # the user's artifact open beside the chat (artifacts/chat_turn.py)
     artifact_intent: Any = None                        # an artifact asked for by name (artifacts/turn_intent.py)
+    answer_first: Any = None                           # the short answer given before the build (artifacts/answer_first.py)
 
     # context: notes, packs and the budgeted dynamic sections
     available_models: list = field(default_factory=list)

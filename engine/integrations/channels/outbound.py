@@ -232,6 +232,7 @@ class ChannelOutbound:
 
         draft = self.answer_stream(state, conversation_id, address=address)   # the answer live, with Stop (None: not here)
         streamed = ""
+        early = ""                                       # the short answer of an AppliCE turn (answer_first.py)
         try:
             while True:
                 try:
@@ -267,6 +268,10 @@ class ChannelOutbound:
                                                          summary=summary[:300])))
                 elif event.type == "error":
                     errors.append(str(data.get("text") or "")[:300])
+                elif event.type == "message_end" and (data.get("message") or {}).get("answer_first") and not early:
+                    early = str(data["message"].get("content") or "").strip()     # sent at once, the AppliCE later
+                    if early and not confidential_now():
+                        await self.send_answer(address, early)
         finally:
             if draft is not None:
                 await draft.close()
@@ -282,6 +287,14 @@ class ChannelOutbound:
         _, answer, attachments = self._last_exchange(conversation_id)
         if draft is not None and draft.stopped:          # Stop pressed on the phone: the PC turn stopped there
             answer = (answer.strip() + "\n\n" if answer.strip() else "") + say(msg("⏹ Stopped."))
+        if early:                                        # the AppliCE is ready: said in a message of its own
+            from engine.assistant.artifacts.answer_first import ready_lines
+            ready = ready_lines(attachments, language)
+            if ready:
+                await self.send(address, "\n".join(ready))
+            answer = answer.strip()[len(early):].strip() if answer.strip().startswith(early) else answer   # not twice
+            if not answer:
+                await self.send_cards(address, attachments)
         if answer:
             await self.deliver(address, answer, attachments)
         elif errors:

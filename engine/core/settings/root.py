@@ -328,6 +328,11 @@ class InterfaceSettings:
     # a board (engine/assistant/artifacts/proactive.py MORE_KINDS). Off until its trial gpu-artifact-proactive-more
     # (scripts/trials/trial_artifact_proactive.py --more-kinds); off, the routing is the one before
     artifact_proactive_more_kinds: bool = False
+    # Answer now, AppliCE later: a turn that makes a new AppliCE first shows a short answer (what is being made, a
+    # gist checked to say nothing the request does not say), then builds the AppliCE in the same turn; its card comes
+    # when it is ready (engine/assistant/artifacts/answer_first.py). Off until its trial gpu-artifact-answer-first
+    # (scripts/trials/trial_artifact_answer_first.py); off, the turn is the one before
+    artifact_answer_first: bool = False
     # A comment on an artifact addressed to CarlEgid (its box ticked, or "@CarlEgid" in the text) by someone who may
     # edit the artifact is answered in its thread, and a change it asks for is made as a new version linked from the
     # answer (engine/assistant/artifacts/comment_answer.py). Runs only on that explicit mention, so on; false = only the

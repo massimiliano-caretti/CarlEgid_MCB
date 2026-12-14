@@ -67,6 +67,10 @@ def _best_of_n_split(settings, turn: TurnState, request, max_steps: int, quick: 
 async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
     services, request, emit, conversation_id = turn.services, turn.request, turn.emit, turn.conversation_id
     agent_settings = services.settings.agent
+    answer_first = None                      # interface.artifact_answer_first (off: not even imported)
+    if turn.artifact_intent and getattr(services.settings.interface, "artifact_answer_first", False) is True:
+        from engine.assistant.artifacts import answer_first
+        await answer_first.speak(services, turn)          # the short answer now, the AppliCE built below
     options = {**dict(turn.profile.options), **custom_turn.agent_options(turn.agent_def)}
     if turn.coding_task:
         # agent.family_sampling on: the vendor's sampling of the model family (unchanged when off / unknown)
@@ -192,6 +196,8 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
         turn.loop.artifact_intent = artifact_open_change(turn.user_text, turn.artifact_context)   # one reminder
     if turn.artifact_intent:                             # an artifact asked for by name: the one call to make
         turn.loop.add_note(artifact_intent_note(turn.artifact_intent))
+        if answer_first is not None:                     # after the short answer: build, and a change meanwhile
+            answer_first.attach(turn)
     if not request.restricted:
         # Hunks / files the user rejected in VS Code since the last turn (engine/integrations/editor_review/)
         from engine.integrations.editor_review import take_review_notes

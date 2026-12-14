@@ -71,6 +71,12 @@ def run_turn(services, message: str, kind: str):
 @pytest.mark.parametrize("index", range(len(REQUESTS)))
 def test_off_the_trial_requests_match_the_turn_before_the_switch(index, services, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
+    if not RECORD:                    # off, the module is never imported: an import would fail the turn here
+        import engine.assistant.artifacts as package
+
+        assert services.settings.interface.artifact_answer_first is False
+        monkeypatch.delattr(package, "answer_first", raising=False)
+        monkeypatch.setitem(sys.modules, "engine.assistant.artifacts.answer_first", None)
     message, kind, _ = REQUESTS[index]
     model, events = run_turn(services, message, kind)
     result = json.loads(json.dumps({"events": reduce(events), "sent": sent(model),
@@ -82,3 +88,120 @@ def test_off_the_trial_requests_match_the_turn_before_the_switch(index, services
         GOLDEN.write_text(json.dumps(golden, indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
         return
     assert result == golden[message]
+
+
+# --------------------------------------------------------------------------- #
+# On: the short answer first, then the same build
+# --------------------------------------------------------------------------- #
+
+GUIDE = REQUESTS[0][0]                       # a document that names an AppliCE
+NEWS = next(message for message, _, news in REQUESTS if news)
+
+
+def run_on(services, message: str, kind: str, reply: str | None = None, during=None):
+    """A turn with the switch on: (model, events, the gist calls); `reply` is the gist the model writes,
+    `during(runner)` runs inside the build's first model request."""
+    from engine.agents.chat.runner import ChatRunner
+
+    services.settings.interface.artifact_proactive = True
+    services.settings.interface.artifact_answer_first = True
+    held: dict = {}
+
+    async def inside():
+        if during is not None:
+            during(held["runner"])
+
+    first, last = build_script(kind)
+    model = offline(services, [[inside, *first], last], tools=("read_file", "web_search"))
+    asked: list = []
+
+    async def gist_call(name, messages, tools=None, think=None, options=None, **kwargs):
+        asked.append(messages)
+        return {"content": reply or ""}
+
+    services.ollama.chat = gist_call
+    runner = held["runner"] = ChatRunner(services)
+    events = asyncio.run(drain(runner.stream_turn(request(message=message))))
+    return model, events, asked
+
+
+def short_answers(events: list[dict]) -> list[dict]:
+    return [event["message"] for event in events if event["type"] == "message_end"
+            and (event.get("message") or {}).get("answer_first")]
+
+
+def test_on_the_short_answer_comes_first_then_the_applice_is_built(services, tmp_path, monkeypatch):
+    from engine.assistant.artifacts.answer_first import BUILD_NOTE
+
+    monkeypatch.chdir(tmp_path)
+    reply = "La guida avrà una parte sulla teoria e una sui quiz d'esame."
+    model, events, asked = run_on(services, GUIDE, "document", reply)
+    order = [event["type"] for event in events]
+    short = short_answers(events)
+    assert len(short) == 1 and len(asked) == 1
+    assert short[0]["content"].startswith("I am writing the document now") and short[0]["content"].endswith(reply)
+    end_of_short = order.index("message_end")
+    assert end_of_short < order.index("tool_call") < order.index("attachment")     # the card comes with the build
+    assert order[-1] == "done"
+    first_build = model.requests[0]["messages"]
+    assert any(m["role"] == "assistant" and m.get("content") == short[0]["content"] for m in first_build)
+    assert any(BUILD_NOTE in str(m.get("content")) for m in first_build)
+    assert len(model.requests) == 2                                   # the build itself is the turn as before
+
+
+def test_on_a_news_request_gets_the_template_alone_and_no_model_call(services, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _, events, asked = run_on(services, NEWS, "document", "Today the markets fell by 3%.")
+    short = short_answers(events)
+    assert asked == [] and len(short) == 1 and "\n\n" not in short[0]["content"]
+
+
+@pytest.mark.parametrize("reply", ["La guida ha 40 domande del 2025.", "La guida segue il manuale di Tizio Caio.",
+                                   "Ecco le domande:\n- segnali\n- precedenze", "Vuoi anche i quiz?"])
+def test_on_a_gist_that_says_more_than_the_request_is_not_shown(reply, services, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _, events, asked = run_on(services, GUIDE, "document", reply)
+    assert len(asked) == 1 and "\n\n" not in short_answers(events)[0]["content"]
+
+
+def test_on_a_message_written_meanwhile_reaches_the_build_with_its_note(services, tmp_path, monkeypatch):
+    from engine.assistant.artifacts.answer_first import CHANGE_NOTE
+
+    monkeypatch.chdir(tmp_path)
+
+    def interject(runner):
+        chat = next(iter(runner._active))
+        assert runner.interject(chat, "Make the title shorter")
+
+    model, events, _ = run_on(services, GUIDE, "document", "", during=interject)
+    later = json.dumps(model.requests[1]["messages"], ensure_ascii=False)
+    assert "Make the title shorter" in later and CHANGE_NOTE in later
+    assert any(event["type"] == "user_interjection" for event in events)
+
+
+def test_on_stop_while_the_gist_is_written_keeps_the_short_answer(services, tmp_path, monkeypatch):
+    from engine.agents.chat.runner import ChatRunner
+
+    monkeypatch.chdir(tmp_path)
+    services.settings.interface.artifact_proactive = True
+    services.settings.interface.artifact_answer_first = True
+    model = offline(services, build_script("document"), tools=("read_file",))
+
+    async def never(*args, **kwargs):
+        await asyncio.Event().wait()
+
+    services.ollama.chat = never
+    runner = ChatRunner(services)
+
+    async def scenario():
+        events = []
+        async for sse in runner.stream_turn(request(message=GUIDE)):
+            events.append(json.loads(sse[6:]))
+            if events[-1]["type"] == "token":
+                runner.stop(events[0]["conversation"]["id"])
+        return events[0]["conversation"]["id"]
+
+    chat = asyncio.run(scenario())
+    saved = [m for m in services.conversations.list_messages(chat) if m["role"] == "assistant"]
+    assert saved and saved[0]["content"].startswith("I am writing the document now")
+    assert model.requests == []                                        # the build never started
