@@ -8,11 +8,13 @@ from collections import OrderedDict
 
 from engine.agents.intent.detectors import LINK_OBJECT, VERIFY_DEMAND
 
-# The word "artifact" in the 8 languages (docs/ARTIFACTS.md), the name the user sees since 2026-12-14 ("Applice",
-# the same in every language: Applici, Applices, the Czech Applici / Applicí, the Hungarian Applicét / Applicék...;
-# never "applica" or "application") and the artifact tools named in a request the interface writes ("Customize")
+# The word "artifact" in the 8 languages (docs/ARTIFACTS.md), the name the user sees since 2026-12-14 ("AppliCE", the
+# same in the singular, the plural and every language; matched on the lower-cased request, also before a Korean
+# particle, AppliCE를, or a Hungarian hyphenated ending, AppliCE-t), the forms people may still type from its first
+# week (applici, applices, the Czech applicí, the Hungarian applicét / applicék...; never "applica" or "application")
+# and the artifact tools named in a request the interface writes ("Customize")
 ARTIFACT_WORDS = (r"artefatt|\bartifacts?\b|\bartefacts?\b|\bartefactos?\b|\bartefatos?\b|\bartefakte?\b|артефакт|"
-                  r"工件|アーティファクト|\bapplic(?:e|es|i|í|é\w*)\b|\bartifact_(?:read|publish|list)\b")
+                  r"工件|アーティファクト|\bapplic(?:e|es|i|í|é\w*)(?![a-zà-ÿ])|\bartifact_(?:read|publish|list)\b")
 # The place that lists them ("Vetrina", the Showcase): offers the artifact tools, never makes a turn an artifact turn
 # (a shop window is a "vetrina" too)
 SHOWCASE_WORDS = (r"\bvetrin[ae]\b|\bshowcase\b|\bvitrine\b|\bschaufenster\b|\bescaparate\b|\betalage\b|"

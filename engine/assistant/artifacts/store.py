@@ -69,7 +69,7 @@ class ArtifactConflict(ArtifactError):
 
 
 def not_found() -> ArtifactNotFound:
-    return ArtifactNotFound(msg("Applice not found"))
+    return ArtifactNotFound(msg("AppliCE not found"))
 
 
 # --------------------------------------------------------------------------- #
@@ -90,7 +90,7 @@ def clean_path(path: Any) -> str:
     if (not text or len(text) > MAX_PATH_CHARS or "\\" in text or "\x00" in text
             or any(not _SEGMENT.match(part) or part.endswith((" ", ".")) for part in segments)
             or segments[0] in RESERVED_FIRST_SEGMENTS):
-        raise ArtifactInvalid(msg("Invalid file path in the Applice: {path}", path=text[:80]))
+        raise ArtifactInvalid(msg("Invalid file path in the AppliCE: {path}", path=text[:80]))
     return text
 
 
@@ -104,7 +104,7 @@ def content_type(path: str, given: str | None = None) -> str:
     if not found and path.startswith("snippet.") and suffix:     # the code kind's source: any language, as text
         found = "text/plain"
     if not found:
-        raise ArtifactInvalid(msg("This kind of file cannot be part of an Applice: {path}", path=path[:80]))
+        raise ArtifactInvalid(msg("This kind of file cannot be part of an AppliCE: {path}", path=path[:80]))
     return found
 
 
@@ -144,7 +144,7 @@ def file_changes(files: Any, allow_remove: bool = True) -> list[FileChange]:
         mime = content_type(path, entry.get("type"))
         limit = MAX_TEXT_FILE_BYTES if is_text(mime) else MAX_BINARY_FILE_BYTES
         if len(data) > limit:
-            raise ArtifactTooLarge(msg("The file is too large for an Applice: {path}", path=path[:80]))
+            raise ArtifactTooLarge(msg("The file is too large for an AppliCE: {path}", path=path[:80]))
         changes.append(FileChange(path, data, mime))
     return changes
 
@@ -394,7 +394,7 @@ class ArtifactStore:
         rows = self._db.query("SELECT manifest FROM artifact_versions WHERE artifact_id = ? AND version = ?",
                               (artifact_id, int(version)))
         if not rows:
-            raise ArtifactNotFound(msg("Applice version not found"))
+            raise ArtifactNotFound(msg("AppliCE version not found"))
         return json.loads(rows[0]["manifest"] or "{}")
 
     def _apply(self, artifact_id: str, manifest: dict, changes: list[FileChange], kind: str, title: str = "",
@@ -421,7 +421,7 @@ class ArtifactStore:
         if len(result) > MAX_FILES_PER_VERSION:
             raise ArtifactTooLarge(msg("At most {count} files in a version", count=MAX_FILES_PER_VERSION))
         if sum(int(entry["size"]) for entry in result.values()) > MAX_VERSION_BYTES:
-            raise ArtifactTooLarge(msg("The Applice is too large (at most 256 MB per version)"))
+            raise ArtifactTooLarge(msg("The AppliCE is too large (at most 256 MB per version)"))
         if entry_path(kind, result) is None:
             raise ArtifactInvalid(msg("The entry file is missing: {path}",
                                       path=ENTRY_MARKDOWN if kind == "document" else ENTRY_HTML))
@@ -454,7 +454,7 @@ class ArtifactStore:
     def _blob_folder(self, artifact_id: str) -> Path:
         blobs = (folder := self._folder(artifact_id)) / "blobs"
         if folder.is_symlink() or blobs.is_symlink():
-            raise ArtifactNotFound(msg("Applice file not found"))
+            raise ArtifactNotFound(msg("AppliCE file not found"))
         return blobs
 
     def _write_blob(self, artifact_id: str, data: bytes) -> str:
@@ -474,7 +474,7 @@ class ArtifactStore:
     def read_blob(self, artifact_id: str, sha: str, size: int) -> bytes:
         """The bytes of one blob: never through a symbolic link, and exactly the recorded size."""
         if not _SHA256.match(str(sha)):
-            raise ArtifactNotFound(msg("Applice file not found"))
+            raise ArtifactNotFound(msg("AppliCE file not found"))
         path = self._blob_folder(artifact_id) / sha
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
         try:
@@ -482,18 +482,18 @@ class ArtifactStore:
                 raise OSError("symbolic link")
             descriptor = os.open(path, flags)
         except OSError:
-            raise ArtifactNotFound(msg("Applice file not found")) from None
+            raise ArtifactNotFound(msg("AppliCE file not found")) from None
         with os.fdopen(descriptor, "rb") as handle:
             data = handle.read(int(size) + 1)
         if len(data) != int(size):
-            raise ArtifactNotFound(msg("Applice file not found"))
+            raise ArtifactNotFound(msg("AppliCE file not found"))
         return data
 
     def read_file(self, artifact_id: str, version: int, path: str) -> tuple[bytes, str]:
         """(bytes, type) of a file of a version, looked up in its manifest only."""
         entry = self.manifest(artifact_id, version).get(path)
         if entry is None:
-            raise ArtifactNotFound(msg("Applice file not found"))
+            raise ArtifactNotFound(msg("AppliCE file not found"))
         return self.read_blob(artifact_id, entry["sha256"], entry["size"]), entry["type"]
 
     # ----- assets --------------------------------------------------------- #
@@ -502,15 +502,15 @@ class ArtifactStore:
         """One file in the artifact's asset store (image, video, audio, PDF, font), outside the versions."""
         mime = str(mime or "").split(";")[0].strip().lower()
         if not mime.startswith(ASSET_MIME_PREFIXES) or mime == "image/svg+xml":
-            raise ArtifactInvalid(msg("This kind of file cannot be an asset of an Applice"))
+            raise ArtifactInvalid(msg("This kind of file cannot be an asset of an AppliCE"))
         if len(data) > MAX_BINARY_FILE_BYTES:
-            raise ArtifactTooLarge(msg("The file is too large for an asset of an Applice"))
+            raise ArtifactTooLarge(msg("The file is too large for an asset of an AppliCE"))
         if self.get(artifact_id) is None:
             raise not_found()
         count, total = self._db.query("SELECT COUNT(*), COALESCE(SUM(size), 0) FROM artifact_assets WHERE "
                                       "artifact_id = ?", (artifact_id,))[0]
         if count >= MAX_ASSETS or total + len(data) > MAX_ASSETS_BYTES:
-            raise ArtifactTooLarge(msg("The asset store of the Applice is full"))
+            raise ArtifactTooLarge(msg("The asset store of the AppliCE is full"))
         sha, asset_id, now = self._write_blob(artifact_id, data), new_id(), utc_now_iso()
         with self._db.transaction() as conn:
             conn.execute("INSERT INTO artifact_assets (id, artifact_id, user_id, name, type, size, sha256, created_at) "

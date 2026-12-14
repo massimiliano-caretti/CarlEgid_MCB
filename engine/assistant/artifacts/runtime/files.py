@@ -64,7 +64,7 @@ def check_upload(name: Any, content_type: Any, data: bytes) -> tuple[str, str]:
     """(safe name, media type) of a file a viewer adds, else RuntimeRefused (type, signature, size)."""
     kind = media_type(content_type)
     if kind not in TEXT_TYPES and kind not in BINARY_TYPES:
-        raise RuntimeRefused(415, msg("This kind of file cannot be added to an Applice"))
+        raise RuntimeRefused(415, msg("This kind of file cannot be added to an AppliCE"))
     limit = MAX_TEXT_BYTES if kind in TEXT_TYPES else MAX_BINARY_BYTES
     if len(data) > limit:
         raise RuntimeRefused(413, msg("File too large"))

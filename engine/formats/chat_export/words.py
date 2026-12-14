@@ -18,9 +18,9 @@ NOT_SHOWN = mark("Not shown in the chat")
 EXPORTED = mark("Exported from CarlEgid on {date}")
 MESSAGES = mark("{count} messages")
 SOURCES = mark("Sources")
-# An artifact card, named as the user knows it: an Applice, or a static kind's own name (the groups of
+# An artifact card, named as the user knows it: an AppliCE, or a static kind's own name (the groups of
 # engine/assistant/artifacts/naming.py, kept here so the export does not import the artifacts' core)
-ARTIFACT = {"applice": mark("Applice: {title}"), "document": mark("Document: {title}"), "mermaid": mark("Diagram: {title}"),
+ARTIFACT = {"applice": mark("AppliCE: {title}"), "document": mark("Document: {title}"), "mermaid": mark("Diagram: {title}"),
             "code": mark("Code: {title}"), "svg": mark("SVG image: {title}")}
 OVER_CAP = mark("{name} ({size}): not embedded, over the {limit} limit of an export")
 UNAVAILABLE = mark("{name}: not embedded, the file is not available")
@@ -29,7 +29,7 @@ DOWNLOAD = mark("Download {name} ({size})")
 
 
 def artifact_words(kind) -> str:
-    """The line template of an artifact card of this kind (an Applice unless the kind keeps its own name)."""
+    """The line template of an artifact card of this kind (an AppliCE unless the kind keeps its own name)."""
     return ARTIFACT.get(str(kind or ""), ARTIFACT["applice"])
 
 

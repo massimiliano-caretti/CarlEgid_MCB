@@ -19,7 +19,7 @@ import { LUCIDE } from "../utils/lucide_icons.js";
 export const KINDS = [
   { id: "", label: mark("Everything") }, { id: "chat", label: mark("Chats") }, { id: "image", label: mark("Images") },
   { id: "video", label: mark("Videos") }, { id: "audio", label: mark("Audio") }, { id: "file", label: mark("Files") },
-  { id: "artifact", label: mark("Applices") }, { id: "document", label: mark("Documents") },
+  { id: "artifact", label: mark("AppliCE") }, { id: "document", label: mark("Documents") },
 ];
 export const PERIODS = [
   { id: "", label: mark("Any time") }, { id: "today", label: mark("Today") }, { id: "week", label: mark("Last 7 days") },

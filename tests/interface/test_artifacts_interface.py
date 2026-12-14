@@ -165,7 +165,7 @@ const failed = { call_id: "c2", ok: false, output: JSON.stringify({ artifact_id:
 turn.setToolResult(failed); showArtifactCard(turn, failed);
 const cards = byClass(turn.attachments, "artifact-card");
 console.log(JSON.stringify({ parsed, text: card.textContent, html: walk(card).filter((n) => n._html !== undefined && n.tagName !== "span").length,
-  buttons: buttonsNamed(card, "Open the Applice").length, readOnlyButtons: walk(readOnly).filter((n) => n.tagName === "button").length,
+  buttons: buttonsNamed(card, "Open the AppliCE").length, readOnlyButtons: walk(readOnly).filter((n) => n.tagName === "button").length,
   created: readOnly.textContent, turnCards: cards.map((c) => c.attrs["data-artifact-id"]) }));
 """)
     first, second, other, unsafe, failed = out["parsed"]
@@ -174,7 +174,7 @@ console.log(JSON.stringify({ parsed, text: card.textContent, html: walk(card).fi
     assert other is None and unsafe is None and failed is None
     assert "<img src=x onerror=alert(1)>" in out["text"] and "version 4" in out["text"]   # model text only as text
     assert out["buttons"] == 1 and out["readOnlyButtons"] == 0
-    assert "Applice created" in out["created"]
+    assert "AppliCE created" in out["created"]
     assert out["turnCards"] == ["a9"]                                    # a failed publish gets no card
 
 
@@ -320,7 +320,7 @@ console.log(JSON.stringify({ routes: ["#/artifacts", "#/artifacts/", "#/artifact
   rows: rows.map((r) => r.textContent), opened }));
 """)
     assert out["routes"] == [{"gallery": True}, {"gallery": True}, {"id": "a_1-B"}, None, None, None]
-    assert out["rows"] == ["One", "Untitled Applice"] and out["opened"] == ["b"]
+    assert out["rows"] == ["One", "Untitled AppliCE"] and out["opened"] == ["b"]
 
 
 def test_static_wiring_and_the_size_limits():
@@ -339,13 +339,13 @@ def test_static_wiring_and_the_size_limits():
     own = sorted((JS / "components").glob("artifact*.js")) + [ROOT / "interface" / "css" / name
                                                              for name in ("artifacts.css", "artifacts_page.css")]
     assert len(own) == 49                         # the home, collaboration (share people / embed, changes, collab menu),
-    #                                               the speech calls, Settings > Applices, the panel's keys, the writing state,
+    #                                               the speech calls, Settings > AppliCE, the panel's keys, the writing state,
     #                                               the chat inside the artifact (pane, thread, suggestions), "always allow",
     #                                               the page's Save on a newer version (conflict), the one-click Fix,
     #                                               live artifacts (preview, push, notices, select an element, visual diff),
     #                                               "Keep in the Showcase" under a long answer, the keyboard care, the Run panel,
     #                                               the interface's theme in the frame, the panel kept for a reload,
-    #                                               the noun of each kind (Applice, Document, Diagram...)
+    #                                               the noun of each kind (AppliCE, Document, Diagram...)
     for path in own:
         assert len(path.read_text(encoding="utf-8").splitlines()) <= 600, path.name
     viewer = (JS / "components" / "artifact_viewer.js").read_text(encoding="utf-8")
@@ -362,9 +362,9 @@ def test_the_strings_are_in_every_catalog():
 
     catalogs = {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in (ROOT / "interface" / "i18n").glob("??.json")}
     assert set(catalogs) == set(extract_i18n.LANGUAGES)  # one start-up catalog per interface language but English
-    assert catalogs["it"]["Open the Applice"] == "Apri l'Applice" and catalogs["it"]["Showcase"] == "Vetrina"
+    assert catalogs["it"]["Open the AppliCE"] == "Apri l'AppliCE" and catalogs["it"]["Showcase"] == "Vetrina"
     for code, catalog in catalogs.items():
-        for key in ("Open the Applice", "Showcase", "Rotate the link", "Delete the Applice?", "Version {version}"):
+        for key in ("Open the AppliCE", "Showcase", "Rotate the link", "Delete the AppliCE?", "Version {version}"):
             assert catalog.get(key), (code, key)
     for path in (ROOT / "interface" / "i18n").glob("*.json"):
         assert path.read_text(encoding="utf-8").endswith("\n"), path.name

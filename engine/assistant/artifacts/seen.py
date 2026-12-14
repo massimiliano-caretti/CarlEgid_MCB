@@ -76,7 +76,7 @@ class SharedWithMe:
         is not its owner. Anything else: ArtifactNotFound (nothing says whether the artifact exists)."""
         parsed = parse_link(link)
         if parsed is None:
-            raise ArtifactInvalid(msg("This is not the link of a shared Applice"))
+            raise ArtifactInvalid(msg("This is not the link of a shared AppliCE"))
         artifact_id, token = parsed
         record = self.store.get(artifact_id) if is_valid_id(artifact_id) else None
         if (record is None or record.get("visibility") != SHARED or not record.get("share_token")

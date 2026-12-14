@@ -47,7 +47,7 @@ export function usableConnectors(rows) {
 
 /** The request "Ask CarlEgid to use it" puts in the message box. */
 export function connectRequest(artifact, row) {
-  return t("Update the Applice \"{title}\" (id {id}) so that its page reads live data from the {connector} connector with carlegid.connectors.call(\"{name}\", operation, args): ",
+  return t("Update the AppliCE \"{title}\" (id {id}) so that its page reads live data from the {connector} connector with carlegid.connectors.call(\"{name}\", operation, args): ",
     { title: artifact.title || artifact.id, id: artifact.id, connector: row.label, name: row.name });
 }
 
@@ -71,12 +71,12 @@ export async function openConnectDialog(client, artifact = null) {
     return { close };
   }
   const state = { artifact: artifact || mine[0] || null, grants: /** @type {any[]} */ ([]) };
-  const lead = el("p.artifact-connect-lead", { text: t("The Applice can then read live data through the connector, with your account. It only reads: nothing is ever changed.") });
-  const picker = artifact ? null : el("select.artifact-connect-select", { "aria-label": t("Applice"),
+  const lead = el("p.artifact-connect-lead", { text: t("The AppliCE can then read live data through the connector, with your account. It only reads: nothing is ever changed.") });
+  const picker = artifact ? null : el("select.artifact-connect-select", { "aria-label": t("AppliCE"),
     onchange: () => { state.artifact = mine.find((item) => item.id === picker.value) || null; refresh(); } },
   mine.map((item) => el("option", { value: item.id, text: item.title || item.id })));
   const list = el("div.artifact-connect-list", { role: "list" });
-  body.replaceChildren(...[lead, picker ? el("label.artifact-connect-field", {}, [el("span", { text: t("Applice") }), picker]) : null, list]
+  body.replaceChildren(...[lead, picker ? el("label.artifact-connect-field", {}, [el("span", { text: t("AppliCE") }), picker]) : null, list]
     .filter((node) => node !== null));
   footer.append(el("button.button", { type: "button", text: t("Manage connectors"), onclick: () => { close(); openConnectorSettings(); } }),
     el("button.button.primary", { type: "button", text: t("Done"), onclick: () => close() }));
@@ -121,7 +121,7 @@ export async function openConnectDialog(client, artifact = null) {
     ]);
   };
   const refresh = async () => {
-    if (!state.artifact) { list.replaceChildren(el("p.muted", { text: t("Make an Applice first: then connect it here.") })); return; }
+    if (!state.artifact) { list.replaceChildren(el("p.muted", { text: t("Make an AppliCE first: then connect it here.") })); return; }
     if (!rows.length) { list.replaceChildren(el("p.muted", { text: t("No connector is on in CarlEgid yet: turn one on in Settings > Connectors.") })); return; }
     state.grants = declaredConnectors(state.artifact).length ? await artifactsApi.grants(client, state.artifact.id).catch(() => []) : [];
     list.replaceChildren(...rows.map(line));

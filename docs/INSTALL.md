@@ -87,7 +87,7 @@ What it does:
 - **Ollama.** When an Ollama already answers on `127.0.0.1:11434` it is used (`compose.host-ollama.yaml`: only
   `engine` and `interface` start); otherwise the `ollama` service starts beside them. `--ollama-url URL` points at
   another one. No model is downloaded: pull one yourself (the command is printed at the end).
-- **Ports.** 8780 (engine), 8781 (interface), 8782 (Applices); `--engine-port`, `--interface-port`,
+- **Ports.** 8780 (engine), 8781 (interface), 8782 (AppliCE); `--engine-port`, `--interface-port`,
   `--artifacts-port` change them. A port taken by another program stops the install before anything starts.
 - **Safe by default.** CarlEgid listens only on the server's own loopback. Open it from your computer through SSH:
   `ssh -L 8781:127.0.0.1:8781 <user>@<server>`, then http://127.0.0.1:8781. The first account created from the

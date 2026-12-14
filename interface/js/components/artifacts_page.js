@@ -50,7 +50,7 @@ let watchingChats = false;
 
 /** The request a new chat about an artifact starts with. */
 export function newArtifactRequest() {
-  return t("Create an Applice: ");
+  return t("Create an AppliCE: ");
 }
 
 /** The page's container (made in the main area when the page has none). */
@@ -179,7 +179,7 @@ export function openArtifactsPage(client, { onClose, tab = "" } = {}) {
     { label: t("Import a file"), hint: t("Markdown, CSV, HTML, Word, Excel, PowerPoint…"), icon: LUCIDE.upload, run: () => fileInput.click() },
     { label: t("Ask CarlEgid in a chat"), icon: LUCIDE.messageSquarePlus, run: () => startChatWith(newArtifactRequest()) },
     { label: t("Open a shared link"), icon: LUCIDE.link, run: openLink },
-    { label: t("Connect a connector"), hint: t("Live data for an Applice"), icon: LUCIDE.plug, run: () => connect() },
+    { label: t("Connect a connector"), hint: t("Live data for an AppliCE"), icon: LUCIDE.plug, run: () => connect() },
     isOwner() ? { label: t("What is left in CarlEgid"), hint: t("The to-do list as a page to filter"), icon: LUCIDE.listTodo, run: whatIsLeft } : null,
   ], t("New"));
 
@@ -233,7 +233,7 @@ export function openArtifactsPage(client, { onClose, tab = "" } = {}) {
   const emptyState = () => (state.tab === "shared" ? el("div.artifacts-empty", {}, [
     el("span.artifacts-empty-icon", { "aria-hidden": "true" }, [icon(LUCIDE.users)]),
     el("h2.artifacts-empty-title", { text: t("Nothing shared with you yet") }),
-    el("p.artifacts-empty-text", { text: t("When someone shares an Applice with you, open its link here: it stays in this list while it is shared.") }),
+    el("p.artifacts-empty-text", { text: t("When someone shares an AppliCE with you, open its link here: it stays in this list while it is shared.") }),
     el("button.artifacts-new", { type: "button", onclick: openLink }, [icon(LUCIDE.link), el("span", { text: t("Open a shared link") })]),
   ]) : el("div.artifacts-empty", {}, [
     el("span.artifacts-empty-icon", { "aria-hidden": "true" }, [icon(LUCIDE.layoutGrid)]),
@@ -260,11 +260,11 @@ export function openArtifactsPage(client, { onClose, tab = "" } = {}) {
     if (state.items === null) { entries.replaceChildren(notice(t("Loading..."))); return; }
     const items = arrangeArtifacts(state.items, state.sort);
     const heading = el("div.artifacts-section-top", {}, [
-      el("h2.artifacts-section-title", { text: { all: t("All Applices"), mine: t("Your Applices"), shared: t("Shared with you") }[state.tab] }),
+      el("h2.artifacts-section-title", { text: { all: t("All AppliCE"), mine: t("Your AppliCE"), shared: t("Shared with you") }[state.tab] }),
       state.tab === "shared" ? null : folderBar(state.folders, state.folder, (folder) => { state.folder = folder; load(); })]);
     if (!items.length) { entries.replaceChildren(heading, state.q || state.kind || state.pinned || state.folder !== null ? notice(t("Nothing in the Showcase matches.")) : emptyState()); return; }
     if (state.view === "list") {
-      entries.replaceChildren(heading, el("div.artifact-rows", { role: "grid", "aria-label": t("Applices") },
+      entries.replaceChildren(heading, el("div.artifact-rows", { role: "grid", "aria-label": t("AppliCE") },
         [rowsHeader(), ...items.map((item) => artifactRow(item, { onOpen: openArtifact, onMenu: cardMenu }))]));
       return;
     }

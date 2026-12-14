@@ -100,7 +100,7 @@ def test_escape_focus_trap_region_and_shortcuts():
             browser.close()
     finally:
         server.shutdown()
-    assert out["region"] == ["region", "Applices panel: Budget"]
+    assert out["region"] == ["region", "AppliCE panel: Budget"]
     assert out["arrow"] == "Two"
     assert out["menu"] == [False, True, False]                 # the menu closed, the focus back on its button
     assert out["trapBack"] == "Code" and out["trapForward"] == "artifact-panel-resizer" and out["focusBack"] is True

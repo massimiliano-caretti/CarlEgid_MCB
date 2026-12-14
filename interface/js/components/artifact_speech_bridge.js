@@ -64,7 +64,7 @@ export async function speechCall(bridge, method, params) {
         body: { voice: text(params.voice), engine: engine(params.engine) } });
     case "speech.record": {
       const info = await bridge.info();
-      if (!info?.viewer?.is_owner) throw refusal(403, t("Only the owner of the Applice can decide this"));
+      if (!info?.viewer?.is_owner) throw refusal(403, t("Only the owner of the AppliCE can decide this"));
       const recorded = await record(number(params.max_seconds) || MAX_RECORD_S);
       await keepRecording(bridge, base, recorded);
       return recorded;

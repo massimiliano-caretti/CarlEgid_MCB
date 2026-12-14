@@ -445,6 +445,6 @@ async def resolve_comment(thread_id: str, body: RuntimeResolveBody, opened: Open
     with answering():
         require_commenter(opened)
         if not commenting.may_resolve(store.thread(opened.artifact_id, thread_id), opened.viewer):
-            raise RuntimeRefused(403, msg("Only the author of the comment or the owner of the Applice can resolve it"))
+            raise RuntimeRefused(403, msg("Only the author of the comment or the owner of the AppliCE can resolve it"))
         resolved = store.resolve(opened.artifact_id, thread_id, body.resolved, opened.viewer.author)
     return comment_answer.decorated(services.database, opened.artifact_id, [resolved])[0]

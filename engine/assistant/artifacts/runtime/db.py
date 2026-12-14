@@ -249,14 +249,14 @@ class ArtifactDatabase:
         docs, used = connection.execute("SELECT COUNT(*), COALESCE(SUM(size), 0) FROM artifact_db WHERE "
                                         "artifact_id = ?", (artifact_id,)).fetchone()
         if row is None and docs >= MAX_DOCS:
-            raise RuntimeRefused(413, msg("The database of this Applice holds at most {limit} documents", limit=MAX_DOCS))
+            raise RuntimeRefused(413, msg("The database of this AppliCE holds at most {limit} documents", limit=MAX_DOCS))
         if used - (row["size"] if row else 0) + size > MAX_BYTES:
-            raise RuntimeRefused(413, msg("The database of this Applice holds at most {limit} MB",
+            raise RuntimeRefused(413, msg("The database of this AppliCE holds at most {limit} MB",
                                           limit=MAX_BYTES // (1024 * 1024)))
         if row is None and not connection.execute("SELECT 1 FROM artifact_db WHERE artifact_id = ? AND collection = ? "
                                                   "LIMIT 1", (artifact_id, collection)).fetchone():
             count = connection.execute("SELECT COUNT(DISTINCT collection) FROM artifact_db WHERE artifact_id = ?",
                                        (artifact_id,)).fetchone()[0]
             if count >= MAX_COLLECTIONS:
-                raise RuntimeRefused(413, msg("The database of this Applice holds at most {limit} collections",
+                raise RuntimeRefused(413, msg("The database of this AppliCE holds at most {limit} collections",
                                               limit=MAX_COLLECTIONS))

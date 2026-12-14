@@ -75,7 +75,7 @@ export async function openFolderDialog(client, artifact, onDone) {
     onDone?.();
   };
   input.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); save(input.value); } });
-  body.append(el("p.muted", { text: t("Folders keep related Applices together; the Showcase shows one folder at a time.") }),
+  body.append(el("p.muted", { text: t("Folders keep related AppliCE together; the Showcase shows one folder at a time.") }),
     input, el("datalist", { id: listId }, folders.map((folder) => el("option", { value: folder.name }))));
   footer.append(el("button.button", { type: "button", text: t("Cancel"), onclick: () => close() }),
     artifact.folder ? el("button.button", { type: "button", text: t("No folder"), onclick: () => save("") }) : null,

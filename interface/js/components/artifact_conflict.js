@@ -86,7 +86,7 @@ export async function chooseOnConflict(bridge, files) {
   const { openDialog } = await import("./dialog.js");
   return new Promise((resolve) => {
     let answered = false;
-    const { close, body, footer, dialog } = openDialog(/** @type {any} */ ({ title: t("Someone else changed this Applice"),
+    const { close, body, footer, dialog } = openDialog(/** @type {any} */ ({ title: t("Someone else changed this AppliCE"),
       wide: true, onClose: () => { if (!answered) resolve(null); } }));
     dialog.classList.add("artifact-conflict-dialog");
     const answer = (/** @type {string} */ choice) => { answered = true; close(); resolve(choice); };

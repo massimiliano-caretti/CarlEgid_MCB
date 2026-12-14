@@ -42,7 +42,7 @@ LABELS = (
     mark("Slide {number} of {count}"), mark("Next slide"), mark("Previous slide"), mark("End of the deck"),
     mark("Notes"), mark("No notes for this slide"), mark("Full screen"), mark("Exit"), mark("Pause"),
     mark("Resume"), mark("Reset the timer"), mark("Elapsed"), mark("Next"),
-    mark("Click to add an image"), mark("Choose an image"), mark("Images of this Applice"),
+    mark("Click to add an image"), mark("Choose an image"), mark("Images of this AppliCE"),
     mark("From this computer"), mark("Description"), mark("Insert image"), mark("Cancel"),
     mark("Remove image"), mark("The image is too large (at most {size} MB)"), mark("Not an image"),
     mark("Drag to reorder; Alt+arrows move the selected slide"), mark("Moved to position {number}"),

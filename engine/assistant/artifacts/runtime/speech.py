@@ -175,7 +175,7 @@ def check_speaker(database: Any, opened: Opened) -> None:
     the people he shares it with."""
     require(opened, SPEECH)
     if not opened.viewer.is_owner and shared_state(database, opened.artifact_id) != PERMISSION_ALLOWED:
-        raise RuntimeRefused(403, msg("The owner of the Applice has not allowed other people to generate audio"))
+        raise RuntimeRefused(403, msg("The owner of the AppliCE has not allowed other people to generate audio"))
 
 
 def max_chars(settings: Any, opened: Opened) -> int:
@@ -227,7 +227,7 @@ async def voices(services: ChatMedia, opened: Opened) -> dict[str, Any]:
 def _voice(found: list[catalogue.Voice], wanted: Any, opened: Opened) -> catalogue.Voice:
     text = str(wanted or "").strip()
     if text.startswith(catalogue.CLONED + ":") and not opened.viewer.is_owner:
-        raise RuntimeRefused(403, msg("Only the owner of the Applice can use its saved voices"))
+        raise RuntimeRefused(403, msg("Only the owner of the AppliCE can use its saved voices"))
     voice = catalogue.find(found, text)
     if voice is None:
         raise RuntimeRefused(400, msg("Unknown voice: {voice}", voice=text[:60] or "-"))
@@ -335,7 +335,7 @@ async def speak(services: ChatMedia, opened: Opened, params: dict[str, Any], lim
     if _waiting() >= MAX_QUEUED or mine >= MAX_QUEUED_PER_VIEWER:
         raise RuntimeRefused(429, msg("Too many audio generations are waiting: try again when one is finished"))
     if not (limiter or SPEAK_LIMITER).take(opened.artifact_id, opened.viewer.key):
-        raise RuntimeRefused(429, msg("Too many audio generations from this Applice: try again in a minute"))
+        raise RuntimeRefused(429, msg("Too many audio generations from this AppliCE: try again in a minute"))
     job = Job(new_id(), opened.artifact_id, opened.viewer.key, len(parts))
     JOBS[job.id] = job
     task = asyncio.get_running_loop().create_task(_run(job, services, opened, synthesizer, voice, options, parts, fmt,
@@ -417,7 +417,7 @@ async def preview(services: ChatMedia, opened: Opened, wanted: Any, limiter: Ask
         PREVIEW_CACHE.move_to_end(key)
         return cached
     if not (limiter or PREVIEW_LIMITER).take(opened.artifact_id, opened.viewer.key):
-        raise RuntimeRefused(429, msg("Too many audio generations from this Applice: try again in a minute"))
+        raise RuntimeRefused(429, msg("Too many audio generations from this AppliCE: try again in a minute"))
     try:
         async with _lock():
             wav = await synthesizer.speak(voice, voice.preview, options)

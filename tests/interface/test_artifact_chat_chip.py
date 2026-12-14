@@ -4,7 +4,7 @@ showLatest), in node with the fake DOM of test_artifacts_interface.py:
   - the chip follows the viewer's event: shown for the user's own artifact only, "×" takes it off; fields() sends the
     artifact id with each message and the selection once;
   - a selection notice puts the quote at the start of the message box;
-  - an answer with ONE code block of the source's language and no artifact card gets "Apply to the Applice" (or "to
+  - an answer with ONE code block of the source's language and no artifact card gets "Apply to the AppliCE" (or "to
     the document"... by its kind), which
     publishes it on the version read (never on its own); two blocks, another language or a card: nothing offered;
   - a new version published live moves the open viewer to it with "Updated to v4".

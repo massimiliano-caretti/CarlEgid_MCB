@@ -870,7 +870,7 @@ items:
     it: Le miniature seguono le modifiche; la finestra del relatore mostra le note; l'esportazione si apre correttamente.
 - id: ART-Q
   area: applice
-  route: settings:Applices
+  route: settings:AppliCE
   needs: []
   title:
     en: What AppliCE may do (Settings)

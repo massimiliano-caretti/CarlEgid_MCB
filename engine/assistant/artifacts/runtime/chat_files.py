@@ -34,7 +34,7 @@ def allowed(opened: Opened, declaration: Any) -> None:
     require(opened, CHAT_FILES)
     viewers = isinstance(declaration, dict) and declaration.get("viewers") is True
     if not opened.viewer.is_owner and not viewers:
-        raise RuntimeRefused(403, msg("Only the owner of the Applice can read the files of its chat"))
+        raise RuntimeRefused(403, msg("Only the owner of the AppliCE can read the files of its chat"))
 
 
 def _conversation(database: Database, opened: Opened) -> str:
@@ -42,7 +42,7 @@ def _conversation(database: Database, opened: Opened) -> str:
     rows = database.query("SELECT id FROM conversations WHERE id = ? AND user_id IS ?",
                           (conversation, opened.owner_id)) if conversation else []
     if not rows:
-        raise RuntimeRefused(404, msg("This Applice was not made in a chat"))
+        raise RuntimeRefused(404, msg("This AppliCE was not made in a chat"))
     return str(rows[0]["id"])
 
 

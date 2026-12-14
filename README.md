@@ -238,7 +238,7 @@ interface/  (port 8781, optional)  engine/  (port 8780; 3,876 Python files on 20
 
 | Process | Port | Implemented in | Needed? |
 |---|---|---|---|
-| Engine (FastAPI, one process) | 8780; Applice pages on their own origin 8782 | `engine/app/main.py` | yes |
+| Engine (FastAPI, one process) | 8780; AppliCE pages on their own origin 8782 | `engine/app/main.py` | yes |
 | Web interface (static server) | 8781 | `interface/serve_interface.py` | no |
 | `carlegid mcp-serve` | stdio, or 8789 with `--http` | `integrations/cli/carlegid_cli/mcp_serve.py` | only for MCP clients |
 | Ollama | 11434 | external program | yes, unless llama-server is used |

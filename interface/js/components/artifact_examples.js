@@ -34,7 +34,7 @@ export function filterExamples(list, { q = "", kind = "" } = {}) {
 // The request names the example's kind as the user knows it (artifact_noun.js); the kind also goes in the composer's
 // output choice (startChatWith), so a document, a diagram, code or an SVG image is still made as an artifact
 const LIKE_EXAMPLE = {
-  applice: mark("Make me an Applice like the example \"{title}\" ({description}), changed like this: "),
+  applice: mark("Make me an AppliCE like the example \"{title}\" ({description}), changed like this: "),
   document: mark("Make me a document like the example \"{title}\" ({description}), changed like this: "),
   diagram: mark("Make me a diagram like the example \"{title}\" ({description}), changed like this: "),
   code: mark("Write me code like the example \"{title}\" ({description}), changed like this: "),

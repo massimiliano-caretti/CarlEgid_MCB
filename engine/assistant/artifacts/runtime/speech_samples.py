@@ -41,7 +41,7 @@ def check(opened: Opened) -> None:
     require(opened, SPEECH)
     require_owner(opened)
     if not opened.viewer.user_id:
-        raise RuntimeRefused(403, msg("Only the owner of the Applice can decide this"))
+        raise RuntimeRefused(403, msg("Only the owner of the AppliCE can decide this"))
 
 
 def _folder(data_dir: Path, opened: Opened) -> Path:

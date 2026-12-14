@@ -215,7 +215,7 @@ export function slashCommands(context) {
     { id: "copy", label: mark("Copy"), description: mark("Copy the last answer"),
       available: () => Boolean(lastMessage("assistant")),
       run: () => { const last = lastMessage("assistant"); if (last) { context.copy(last.content); showToast(t("Last answer copied")); } } },
-    { id: "artifacts", label: mark("Showcase"), description: mark("Showcase: the Applices, documents and diagrams CarlEgid made for you, to open, share and keep"),
+    { id: "artifacts", label: mark("Showcase"), description: mark("Showcase: the AppliCE, documents and diagrams CarlEgid made for you, to open, share and keep"),
       run: () => document.dispatchEvent(new CustomEvent("carlegid:open-artifacts")) },
     { id: "library", label: mark("Library"), description: mark("Library: custom agents, saved prompts and recipes"),
       available: () => Boolean(panels.library), run: () => panels.library.open() },

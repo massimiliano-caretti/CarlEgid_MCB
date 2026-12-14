@@ -208,7 +208,7 @@
   }
   var previewAudio = new Audio();
   function preview(v, button) {
-    if (!g) { notice(t("Open this Applice in CarlEgid to generate audio.")); return; }
+    if (!g) { notice(t("Open this AppliCE in CarlEgid to generate audio.")); return; }
     var play = function (src) { previewAudio.pause(); previewAudio.src = src; previewAudio.play().catch(function () {}); };
     var key = v.id + "|" + speaksWith(v);
     if (state.previews[key]) { play(state.previews[key]); return; }
@@ -230,7 +230,7 @@
   });
 
   function loadVoices(select) {
-    if (!g) { notice(t("Open this Applice in CarlEgid to generate audio.")); generateButton.disabled = true; renderCurrent(); return; }
+    if (!g) { notice(t("Open this AppliCE in CarlEgid to generate audio.")); generateButton.disabled = true; renderCurrent(); return; }
     g.speech.voices().then(function (info) {
       state.info = info;
       state.voices = info.voices || [];

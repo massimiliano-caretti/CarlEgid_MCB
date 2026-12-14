@@ -137,7 +137,7 @@ export function importedSource(name, text) {
  */
 export async function importFile(client, file) {
   if (OFFICE.test(file.name)) {
-    startChatWith(t("Make an Applice from the attached file \"{name}\", keeping its content and structure: ", { name: file.name }));
+    startChatWith(t("Make an AppliCE from the attached file \"{name}\", keeping its content and structure: ", { name: file.name }));
     setTimeout(() => document.dispatchEvent(new CustomEvent("carlegid:attach-files", { detail: { files: [file] } })), 300);
     return null;
   }

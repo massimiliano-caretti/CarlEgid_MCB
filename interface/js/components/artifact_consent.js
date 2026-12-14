@@ -35,9 +35,9 @@ export async function askConsent(title, capability) {
   return new Promise((resolve) => {
     let answer = /** @type {"once"|"always"|""} */ ("");
     const { close, body, footer } = openDialog(/** @type {any} */ ({
-      title: t("Let this Applice use {capability}?", { capability: capabilityLabel(capability) }), onClose: () => resolve(answer) }));
-    body.append(el("p", { text: t("The page \"{title}\" wants to use {capability}. \"Always allow\" keeps the choice for this Applice: you can revoke it in Settings > Applices.",
-      { title: title || t("Applice"), capability: capabilityLabel(capability) }) }));
+      title: t("Let this AppliCE use {capability}?", { capability: capabilityLabel(capability) }), onClose: () => resolve(answer) }));
+    body.append(el("p", { text: t("The page \"{title}\" wants to use {capability}. \"Always allow\" keeps the choice for this AppliCE: you can revoke it in Settings > AppliCE.",
+      { title: title || t("AppliCE"), capability: capabilityLabel(capability) }) }));
     const pick = (value) => { answer = value; close(); };
     footer.append(
       el("button.button", { type: "button", text: t("Cancel"), onclick: () => pick("") }),

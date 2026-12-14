@@ -46,9 +46,9 @@ export function lazyAction(id) {
 
 // Fixed keys, listed in "/help" after the rebindable ones
 export const FIXED_SHORTCUTS = [
-  { keys: "Ctrl+Shift+A", description: mark("Show or hide the Applices panel") },
-  { keys: "Ctrl+.", description: mark("Applices panel: switch between Preview and Code") },
-  { keys: "Esc", description: mark("In the Applices panel: close its menu, leave full screen, then close the panel") },
+  { keys: "Ctrl+Shift+A", description: mark("Show or hide the AppliCE panel") },
+  { keys: "Ctrl+.", description: mark("AppliCE panel: switch between Preview and Code") },
+  { keys: "Esc", description: mark("In the AppliCE panel: close its menu, leave full screen, then close the panel") },
   { keys: "Esc", description: mark("Stop the answer, or cancel the edit of a message") },
   { keys: "↑", description: mark("In an empty box: edit your last message") },
   { keys: "Shift+Enter", description: mark("New line in the message") },

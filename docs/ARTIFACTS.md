@@ -1,15 +1,19 @@
-# Applices ("Applici") and the Showcase ("Vetrina") — design
+# AppliCE and the Showcase ("Vetrina") — design
 
 ## Names the user sees (2026-12-14)
 
-The owner renamed the feature for the user: one object is an **Applice** (a proper name, the same in every language;
-Italian feminine: un'Applice, l'Applice, le Applici; English plural Applices) and the place that lists them is the
+The owner renamed the feature for the user: one object is an **AppliCE**, short for "Applicazione di CarlEgid" (a
+proper name written always and only "AppliCE", with capital A, C and E, the same in the singular and the plural and in
+every language, never adapted or transliterated: Italian feminine un'AppliCE, l'AppliCE, le AppliCE; English
+an AppliCE, the AppliCE, two AppliCE; never another spelling or a plural ending; where the grammar needs a case
+ending or a particle, it follows the unchanged name: Hungarian after a hyphen, AppliCE-t, Korean as usual, AppliCE를)
+and the place that lists them is the
 **Showcase** (Italian "Vetrina"; fr Vitrine, de Schaufenster, es Escaparate, pt Vitrine, nl Etalage, sv Skyltfönster,
 pl Gablota, cs Výloha, ro Vitrina, hu Kirakat, ru Витрина, uk Вітрина, el Βιτρίνα, zh 橱窗, ja ショーケース,
 ko 쇼케이스). The static kinds keep their own name: a document is a Document, a mermaid diagram a Diagram, code is
 Code, an SVG an SVG image. One helper picks the noun from the kind: interface/js/components/artifact_noun.js
 (nounGroup, nounOf, kindText, titleOf) in the interface, engine/assistant/artifacts/naming.py (noun_group, made_line,
-updated_line, reply_wording) in the engine; where no kind is known the text says Applices.
+updated_line, reply_wording) in the engine; where no kind is known the text says AppliCE.
 
 Only the words shown to the user changed. The code, this document's technical parts, the API paths (/api/artifacts,
 /a/<id>/), the JSON fields, the settings keys (interface.artifact_*), the database tables, the tool names
@@ -278,8 +282,8 @@ page and answers its postMessage calls through the engine — never direct netwo
              characters for the owner of CarlEgid, server.network_tts_max_chars for anybody else; per viewer and
              artifact 12 a minute / 200 an hour; at most 8 jobs waiting (2 per viewer). Offline, nothing installed
 Every capability call is checked server side against the declaration and the viewer's access. The owner's global
-choice (Settings > Applices, /api/artifact-policy, runtime/policy.py, <data_dir>/artifact_policy.json): pages that
-ask CarlEgid and pages that read connectors are each "Ask me for each Applice" (the default, as before) or "Never"
+choice (Settings > AppliCE, /api/artifact-policy, runtime/policy.py, <data_dir>/artifact_policy.json): pages that
+ask CarlEgid and pages that read connectors are each "Ask me for each AppliCE" (the default, as before) or "Never"
 (refused everywhere by the engine and at once by the bridge; the per-artifact decisions are kept). A viewer who is
 not the owner is warned once per artifact before his first write to its shared db ("what you write here is visible
 to the owner and to the others"; refusing writes nothing). The bridge also takes a
@@ -628,7 +632,7 @@ create_document, generate_image for an svg...) are left out of the turn and cann
 find_tools, unless the request computes on given data (an attachment, "analizza", a file name). An answer with no
 publish gets one reminder (final_rewrites); if the turn still ends without one, CarlEgid publishes itself
 (answer_fallback.py) the answer's single fenced block of the kind (or a Markdown table / board lines), or imports
-the office file the turn produced, with the same chat card and a line "I made the Applice ..." (or "the document", "the diagram"... by its kind). With an artifact
+the office file the turn produced, with the same chat card and a line "I made the AppliCE ..." (or "the document", "the diagram"... by its kind). With an artifact
 open, a change asked of it and not published gets the same one reminder (with its id and edits); a one-sheet book is
 shown to the model as CSV with its formulas and written back as content.
 
@@ -676,7 +680,7 @@ shown to the model as CSV with its formulas and written back as content.
   artifact_publish with artifact_id and base_version and the full new file") and offers artifact_publish + artifact_read and no other artifact tool (chat_turn.py); another
   account's id is ignored. "Ask CarlEgid" over a selection puts "At this point: «…»" in the message box and sends the
   selection, so the note carries only the selected lines and 20 around them. An answer with exactly one code block of
-  the source's language (and no publish) gets "Apply to the Applice" (or "to the document"... by its kind): one
+  the source's language (and no publish) gets "Apply to the AppliCE" (or "to the document"... by its kind): one
   click publishes it on the version read
   (artifact_apply.js), never on its own.
 
@@ -719,10 +723,10 @@ shown to the model as CSV with its formulas and written back as content.
   without the click; at most 6 fixes a minute and 60 an hour per artifact. A topbar button lists the
   artifacts of the open chat (?conversation_id=). Keyboard: Escape closes the panel's open menu, then full screen,
   then the panel (with the focus in it; the chat's Escape does not also run); in full screen the focus stays inside;
-  the panel is a region named "Applices panel: <title>"; Ctrl+Shift+A hides the panel or opens the last artifact
+  the panel is a region named "AppliCE panel: <title>"; Ctrl+Shift+A hides the panel or opens the last artifact
   again, Ctrl+. switches Preview / Code (artifact_keys.js, listed in /help).
 
-  The composer's "+" > Applice picks the kind the NEXT message makes (Document, Spreadsheet, Presentation,
+  The composer's "+" > AppliCE picks the kind the NEXT message makes (Document, Spreadsheet, Presentation,
   Dashboard, Whiteboard, Page, React, Diagram, Voice; a removable pill): the message carries `artifact_kind` and
   turn_intent.py makes that kind without guessing (not in a plan turn). An artifact turn sends the stream event
   "artifact_writing" {kind, chosen} at once and the panel shows "Writing…" with the seconds going by

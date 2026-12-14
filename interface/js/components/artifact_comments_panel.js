@@ -80,7 +80,7 @@ export function mountCommentsPanel(slot, { client, artifactId, shareToken = "", 
   /** @param {any} error */
   function showError(error) {
     status.textContent = error && error.status === 403
-      ? t("Comments are not enabled for this Applice")
+      ? t("Comments are not enabled for this AppliCE")
       : String((error && error.message) || error);
   }
 
@@ -111,7 +111,7 @@ export function mountCommentsPanel(slot, { client, artifactId, shareToken = "", 
     sendOnShortcut(reply, sendReply);
     return el(`section.artifact-comments-thread${thread.resolved ? ".resolved" : ""}`, {
       "data-thread": thread.id, role: "listitem",
-      "aria-label": where ? t("Comment on {place}", { place: where }) : t("Comment on the whole Applice"),
+      "aria-label": where ? t("Comment on {place}", { place: where }) : t("Comment on the whole AppliCE"),
     }, [
       where ? el("div.artifact-comments-anchor", { text: where, title: thread.anchor?.selector || "" }) : null,
       ...thread.comments.map((comment) => el(`div.artifact-comment${comment.author_kind === "assistant" ? ".assistant" : ""}`, {}, [
@@ -182,7 +182,7 @@ export function mountCommentsPanel(slot, { client, artifactId, shareToken = "", 
     input,
     el("label.artifact-comments-assistant", {}, [forAssistant, el("span", { text: t("Ask CarlEgid to answer") })]),
     el("p.artifact-comments-hint", { id: `artifact-comments-hint-${artifactId}`,
-      text: t("Or write @CarlEgid. If you can edit this Applice, CarlEgid answers here and makes the change you ask for as a new version.") }),
+      text: t("Or write @CarlEgid. If you can edit this AppliCE, CarlEgid answers here and makes the change you ask for as a new version.") }),
     el("button.button.primary", { type: "button", text: t("Comment"), onclick: submit }),
   ]);
   slot.replaceChildren(el("div.artifact-comments", { role: "region", "aria-label": t("Comments") },

@@ -169,7 +169,7 @@ handwriting, faces or behaviour give probabilistic indications, not findings of 
 judge, classify, profile or make decisions about individuals.
 
 6.4. **AI-generated content.** By default CarlEgid writes a machine-readable "AI-generated" mark into the images,
-video, music and speech it generates, including the pictures and videos exported from Applices. Do not remove, alter or hide that mark, or the marks put in by models, to
+video, music and speech it generates, including the pictures and videos exported from AppliCE. Do not remove, alter or hide that mark, or the marks put in by models, to
 deceive anyone. If you turn the mark off for personal use, and then publish or share the content, you are
 responsible for disclosing that it is AI-generated wherever the law or the context requires it. That includes
 deep fakes under the EU Artificial Intelligence Act. Spreading AI-generated or altered content that causes unjust

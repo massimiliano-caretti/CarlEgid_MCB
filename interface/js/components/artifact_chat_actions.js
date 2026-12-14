@@ -25,7 +25,7 @@ export const MAX_ERROR_IN_MESSAGE = 1500;
 // "Customize": the request names the object as the user knows it (artifact_noun.js); artifact_read keeps it an
 // artifact turn for every kind (keywords.ARTIFACT_WORDS)
 const CHANGE_REQUEST = {
-  applice: mark("I want to change the Applice \"{title}\" (id {id}). Read it with artifact_read, then: "),
+  applice: mark("I want to change the AppliCE \"{title}\" (id {id}). Read it with artifact_read, then: "),
   document: mark("I want to change the document \"{title}\" (id {id}). Read it with artifact_read, then: "),
   diagram: mark("I want to change the diagram \"{title}\" (id {id}). Read it with artifact_read, then: "),
   code: mark("I want to change the code \"{title}\" (id {id}). Read it with artifact_read, then: "),
@@ -118,8 +118,8 @@ export function startChatArtifacts(client, { open }) {
   let items = [];
   let seq = 0;
   const count = el("span.artifact-chat-count");
-  button.replaceChildren(icon(LUCIDE.layers), el("span.chip-label", { text: t("Applices") }), count);
-  button.title = t("The Applices of this chat");
+  button.replaceChildren(icon(LUCIDE.layers), el("span.chip-label", { text: t("AppliCE") }), count);
+  button.title = t("The AppliCE of this chat");
   button.setAttribute("aria-haspopup", "menu");
   const refresh = async () => {
     const mine = seq += 1;
@@ -139,7 +139,7 @@ export function startChatArtifacts(client, { open }) {
   button.addEventListener("click", (event) => {
     event.stopPropagation?.();
     document.querySelectorAll?.(".artifact-menu").forEach((menu) => menu.remove());
-    const menu = el("div.context-menu.artifact-menu", { role: "menu", "aria-label": t("The Applices of this chat") },
+    const menu = el("div.context-menu.artifact-menu", { role: "menu", "aria-label": t("The AppliCE of this chat") },
       chatArtifactRows(items, (artifact) => { menu.remove(); open(artifact); }));
     const rect = button.getBoundingClientRect?.();
     if (rect) { menu.style.top = `${rect.bottom + 4}px`; menu.style.left = `${Math.max(8, rect.right - 300)}px`; }

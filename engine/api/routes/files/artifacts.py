@@ -317,7 +317,7 @@ async def add_artifact_asset(artifact_id: str, file: UploadFile = File(...), acc
 # --------------------------------------------------------------------------- #
 
 def _not_found() -> HTTPException:
-    return HTTPException(status_code=404, detail=msg("Applice not found"))
+    return HTTPException(status_code=404, detail=msg("AppliCE not found"))
 
 
 def _page_file(service: ArtifactService, record: dict, address: serving.PageAddress) -> tuple[bytes, str] | str:

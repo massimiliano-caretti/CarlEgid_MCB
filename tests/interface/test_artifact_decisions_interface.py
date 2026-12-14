@@ -73,7 +73,7 @@ const rows = () => walk(body).filter((n) => (n.className || "").includes("artifa
 const before = rows();
 const revoke = walk(body).find((n) => n.tagName === "BUTTON" && n.textContent === "Revoke");
 await revoke.click(); await tick(); await tick();
-console.log(JSON.stringify({ before, after: rows(), calls, empty: body.textContent.includes("No Applice is always allowed") }));
+console.log(JSON.stringify({ before, after: rows(), calls, empty: body.textContent.includes("No AppliCE is always allowed") }));
 """)
     assert out["before"] == ["Votes · its shared dataRevoke"] and out["after"] == [] and out["empty"]
     assert ["DELETE", "/api/artifact-grants/a1/db"] in out["calls"]

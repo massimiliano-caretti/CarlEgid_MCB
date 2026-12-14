@@ -65,7 +65,7 @@ LABELS = (
     mark("I have the right to use this voice: it is mine or the person has given consent"),
     mark("Cloned voices carry an inaudible audio watermark"),
     mark("A clean sample of 5 to 60 seconds: one person speaking, no music."),
-    mark("Sample: {seconds} s"), mark("Open this Applice in CarlEgid to generate audio."),
+    mark("Sample: {seconds} s"), mark("Open this AppliCE in CarlEgid to generate audio."),
     mark("The owner has not allowed generating audio from a shared link."),
     mark("People who open the shared link may generate audio (never with your voices)"),
     mark("Only in this session: the owner keeps the history"), mark("No voice matches"),

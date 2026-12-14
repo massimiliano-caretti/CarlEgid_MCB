@@ -59,9 +59,9 @@ export function outputLabel(kind) {
   return item ? t(item.label) : kind;
 }
 
-/** The pill's words: "Applice: Dashboard", or the noun alone for a kind with its own name ("Document"). @param {string} kind */
+/** The pill's words: "AppliCE: Dashboard", or the noun alone for a kind with its own name ("Document"). @param {string} kind */
 export function pillLabel(kind) {
-  return nounGroup(kind) === "applice" ? t("Applice: {kind}", { kind: outputLabel(kind) }) : nounOf(kind);
+  return nounGroup(kind) === "applice" ? t("AppliCE: {kind}", { kind: outputLabel(kind) }) : nounOf(kind);
 }
 
 /** The field of the message being sent: the choice goes with this message only. */
@@ -74,7 +74,7 @@ export function takeArtifactKind() {
 
 /** The kinds' menu over `anchor`: a command per kind, the chosen one marked, and "None" while one is chosen. */
 export function openArtifactKindMenu(anchor) {
-  return openMenu(anchor, t("Applices"), [{ title: t("Make one of these"), items: [
+  return openMenu(anchor, t("AppliCE"), [{ title: t("Make one of these"), items: [
     ...OUTPUT_KINDS.map((item) => ({ label: t(item.label), svg: KINDS[item.kind]?.icon || LUCIDE.appWindow,
       on: chosen === item.kind, run: () => chooseArtifactKind(item.kind) })),
     { label: t("None"), svg: LUCIDE.x, hidden: !chosen, run: () => chooseArtifactKind(null) },
@@ -84,7 +84,7 @@ export function openArtifactKindMenu(anchor) {
 /** The "+" menu entry. @param {{root?: HTMLElement}} composer */
 export function artifactKindItem(composer) {
   return {
-    label: chosen ? pillLabel(chosen) : t("Applice"), svg: LUCIDE.layoutTemplate,
+    label: chosen ? pillLabel(chosen) : t("AppliCE"), svg: LUCIDE.layoutTemplate,
     hint: t("Choose what CarlEgid makes with your next message"), on: Boolean(chosen),
     run: () => {
       const anchor = /** @type {HTMLElement|null} */ (composer?.root?.querySelector?.(".plus-menu-button")

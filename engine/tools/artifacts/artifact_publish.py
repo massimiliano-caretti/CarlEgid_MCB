@@ -26,7 +26,7 @@ class ArtifactPublishTool(Tool):
     group = GROUP
     keyword_only = True
     project_writes = ""
-    description = ("Publishes an ARTIFACT (to the user an Applice): a page the user keeps (the Showcase, Vetrina), "
+    description = ("Publishes an ARTIFACT (to the user an AppliCE): a page the user keeps (the Showcase, Vetrina), "
                    "opens again, updates and may share. Create: kind, title, content (the kind's simple format). "
                    "Update: artifact_id with ops, edits "
                    "[{old, new}] or the whole content. Runs sandboxed and offline: inline what it needs. "

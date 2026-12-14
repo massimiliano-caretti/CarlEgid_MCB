@@ -204,5 +204,5 @@ console.log(JSON.stringify({ frame: [frame.attrs.src, frame.attrs.sandbox], post
     assert out["body"]["kind"] == "react" and out["body"]["files"][0]["path"] == "App.jsx"
     assert out["copied"] == "new1"
     assert out["newChats"] == 1 and out["composed"][-1].startswith('Make me a diagram like the example "Sign-in flow"')
-    assert out["request"].startswith('Make me an Applice like the example "Focus timer" (A pomodoro timer.)')
+    assert out["request"].startswith('Make me an AppliCE like the example "Focus timer" (A pomodoro timer.)')
     assert out["filtered"] == [1, 1, 1, 2]           # "diagram": the kind's label is searched too

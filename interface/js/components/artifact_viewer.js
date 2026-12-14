@@ -140,7 +140,7 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
   } catch (error) {
     body.append(el("div.artifact-header", {}, [el("span.artifact-toolbar-spacer"), el("button.artifact-tool",
       { title: t("Close"), "aria-label": t("Close"), onclick: () => host.close() }, [icon(LUCIDE.x)])]),
-    el("p.error-box", { text: error.status === 404 ? t("This Applice does not exist or is not shared with you.") : error.message }));
+    el("p.error-box", { text: error.status === 404 ? t("This AppliCE does not exist or is not shared with you.") : error.message }));
     return { close: host.close };
   }
   const header = el("div.artifact-header-slot");

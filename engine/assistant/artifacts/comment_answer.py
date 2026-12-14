@@ -60,7 +60,7 @@ PROMPT = (
     'from the source>", "new": "<those lines changed>"}}]}}. Give edits ONLY when the comment asks for a change of the '
     "artifact: the smallest change that does what it asks, nothing else, never the whole file; otherwise "
     '"edits": []. When it asks for a change you cannot make from the source shown, say so in the reply. In the '
-    "reply call the page an \"Applice\" (the user's name for it, the same in every language), never an artifact.")
+    "reply call the page an \"AppliCE\" (the user's name for it, the same in every language), never an artifact.")
 NO_REPLY = "Done."
 NO_ANSWER = "I could not answer this comment."
 NOT_CHANGED = "I could not make this change: {problem}. Nothing was changed."
