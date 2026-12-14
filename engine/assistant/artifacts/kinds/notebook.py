@@ -5,11 +5,13 @@ saved untouched it is the same bytes, and an edited one keeps every untouched ce
 ipynb.py split, the page writes back only what changed).
 
   notebook.ipynb  the source: nbformat 4, one language (metadata.kernelspec: Python, Julia or R)
-  render          {"index.html": the page, the notebook kept, marked, DOMPurify, KaTeX and its fonts under _vendor/}:
+  render          {"index.html": the page, the notebook kept, marked, DOMPurify, KaTeX and its fonts, CodeMirror 6
+                  under _vendor/}:
                   the header (the kernel, always in view, and "runs nothing"), the notice that the outputs are as
                   stored, the cells' exact text in a JSON island; assets/notebook*.js draw the cells (code
-                  highlighted, Markdown with its mathematics, the stored outputs) and edit them (notebook_life.js:
-                  save, draft, comments); without a script the cells' sources are shown as text
+                  highlighted, Markdown with its mathematics, the stored outputs) and edit them (one CodeMirror view
+                  moved between cells, notebook_editor.js; notebook_life.js: save, draft, comments); without a script
+                  the cells' sources are shown as text
   validate        a notebook ipynb.parse accepts, within MAX_NOTEBOOK_BYTES (the page carries it once more)
   EXPORTS         html (the page, standalone), ipynb (the file as it is), script (.py / .jl / .r, "# %%" cells)
 The stored outputs are what the file contains: the page says so and never presents them as results CarlEgid
@@ -34,7 +36,9 @@ MAX_NOTEBOOK_BYTES = 12 * 1024 * 1024        # the page carries the notebook aga
 CAPABILITIES = {"comments": True, "storage": True, "viewer": True}   # comments on a cell, the unsaved draft, who edits
 SCRIPT_EXTENSIONS = {"python": "py", "julia": "jl", "r": "r"}
 LIBRARIES = ("marked", "dompurify", "katex")
-SCRIPTS = ("applice_kit.js", "notebook_model.js", "notebook_render.js", "notebook.js", "notebook_life.js")
+SCRIPTS = ("applice_kit.js", "notebook_model.js", "notebook_render.js", "notebook_editor.js", "notebook.js",
+           "notebook_life.js")
+EDITOR = "codemirror"           # the cell editor's bundle: a file of the version, fetched by the page after its first paint
 LANGUAGES = (("python", "Python"), ("julia", "Julia"), ("r", "R"))
 RUNS_NOTHING = mark("This CodiCEBook runs nothing: it shows and edits what the file holds.")
 STORED = mark("Outputs as stored in the file: CarlEgid has not run or checked them.")
@@ -127,7 +131,8 @@ def render_page(source: Source, title: str = "", standalone: bool = False) -> st
     held, disordered = stored_outputs(notebook.data)
     stored = (f'<div class="nb-stored" role="note">{ICON_NOTE}<div><p>{span(STORED)}</p>'
               + (f'<p>{span(OUT_OF_ORDER)}</p>' if disordered else "") + "</div></div>") if held else ""
-    body = (f'<div class="nb" data-language="{escape(ipynb.language_key(notebook.data))}">{_header(name, notebook)}'
+    editor = "" if standalone else f' data-editor="{escape(vendored.path_of(EDITOR))}"'
+    body = (f'<div class="nb" data-language="{escape(ipynb.language_key(notebook.data))}"{editor}>{_header(name, notebook)}'
             f'{stored}<p class="nb-bar nb-readonly" hidden>{span(READ_ONLY)}</p>'
             f'<div class="nb-layout"><nav class="nb-contents" data-t-label="Contents" aria-label="Contents">'
             f'<h2>{span("Contents")}</h2><ol></ol></nav>'
@@ -146,7 +151,7 @@ def render_page(source: Source, title: str = "", standalone: bool = False) -> st
 
 def render(source: Source, title: str = "") -> Files:
     files = kept_sources(source)
-    files.update(vendored.files(*LIBRARIES))
+    files.update(vendored.files(*LIBRARIES, EDITOR))
     files.update(vendored.katex_files())
     files["index.html"] = render_page(source, title).encode("utf-8")
     return files

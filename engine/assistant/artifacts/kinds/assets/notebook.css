@@ -149,6 +149,31 @@ button.nb-more { display: block; margin: .3rem 0; padding: .2rem .65rem; font-si
   resize: none; outline: none; background: transparent; color: var(--ink); font: .875rem/1.5 ui-monospace, "SF Mono", Menlo,
   Consolas, "Liberation Mono", monospace; tab-size: 4; white-space: pre; overflow-x: auto; }
 .nb-cell[data-kind="markdown"] .nb-editor textarea { font-family: ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }
+/* the CodeMirror view (notebook_editor.js): the same box, the same colours as the static cells (tk-* of theme.py) */
+.nb-cm.cm-editor { color: var(--ink); font-size: .875rem; overflow: visible; }
+.nb-cell.is-editing { content-visibility: visible; z-index: 2; }      /* the completion list may reach past the cell */
+.nb-cm.cm-editor.cm-focused { outline: none; }
+.nb-cm .cm-scroller { font: .875rem/1.5 ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+.nb-cm .cm-content { padding: .75rem 0; caret-color: var(--accent); min-height: 1.5em; }
+.nb-cm .cm-line { padding: 0 .95rem; }
+.nb-cm .cm-cursor { border-left: 2px solid var(--accent); }
+.nb-cm .cm-activeLine { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.nb-cm .cm-selectionBackground, .nb-cm.cm-focused .cm-selectionBackground { background: color-mix(in srgb, var(--accent) 24%, transparent) !important; }
+.nb-cm .cm-selectionMatch { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.nb-cm .cm-matchingBracket { background: color-mix(in srgb, var(--tk-fn) 22%, transparent); outline: 1px solid color-mix(in srgb, var(--tk-fn) 45%, transparent); }
+.nb-cm .cm-nonmatchingBracket { color: var(--nb-warn); }
+.nb-cm .cm-tooltip { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .18); overflow: hidden; }
+.nb-cm .cm-tooltip-autocomplete > ul { font: .82rem/1.4 ui-monospace, Menlo, Consolas, monospace; max-height: 14em; }
+.nb-cm .cm-tooltip-autocomplete > ul > li { padding: .15rem .6rem; }
+.nb-cm .cm-tooltip-autocomplete > ul > li[aria-selected] { background: var(--accent); color: #fff; }
+.nb-cm .cm-completionMatchedText { text-decoration: none; font-weight: 700; }
+.nb-cm .cm-panels { background: var(--surface); color: var(--ink); border-color: var(--border); }
+.tok-keyword, .tok-operatorKeyword, .tok-controlKeyword, .tok-definitionKeyword, .tok-moduleKeyword { color: var(--tk-key); }
+.tok-string, .tok-string2 { color: var(--tk-str); } .tok-number, .tok-bool, .tok-atom { color: var(--tk-num); }
+.tok-comment { color: var(--tk-com); font-style: italic; } .tok-meta { color: var(--tk-fn); }
+.tok-variableName.tok-definition, .tok-function, .tok-className, .tok-macroName { color: var(--tk-fn); }
+.cm-magic, .cm-magic span { color: var(--tk-fn); font-weight: 600; }
 
 /* ----- comments on a cell ----- */
 .nb-threads { margin: .45rem 0 0; display: grid; gap: .35rem; }

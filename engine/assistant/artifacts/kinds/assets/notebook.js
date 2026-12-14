@@ -189,6 +189,7 @@
     var box = null, area = null, callbacks = null;
     function grow() { area.style.height = "auto"; area.style.height = area.scrollHeight + 2 + "px"; }
     return {
+      plain: true,
       attach: function (where, text, options, given) {
         callbacks = given;
         box = R.el("div", "nb-editor");
@@ -224,7 +225,7 @@
     selected = index;
     var section = viewOf(index), input = section.querySelector(".nb-input");
     input.textContent = "";
-    editor = editor || adapter();
+    if (!editor || (editor.plain && root.CodiCEBookEditor && root.CodiCEBookEditor.ready())) editor = adapter();
     var kind = model.type(index);
     editor.attach(input, model.source(index), { kind: kind, language: kind === "code" ? model.language : "markdown",
                                                 label: t("Cell {n}", { n: index + 1 }), at: at, words: words },
@@ -380,7 +381,12 @@
   api.edit = edit;
   api.leave = function () { leave(0, true); };
   api.editing = function () { return editing; };
-  api.setEditable = function (value) { api.editable = !!value; page.classList.toggle("is-readonly", !value); if (!value) leave(0, true); };
+  api.setEditable = function (value) {
+    api.editable = !!value;
+    page.classList.toggle("is-readonly", !value);
+    if (!value) leave(0, true);
+    else if (root.CodiCEBookEditor) root.CodiCEBookEditor.load();     // the editor's bundle, only for who edits
+  };
   root.CodiCEBook = api;
   page.classList.add("is-readonly");
   firstDraw();

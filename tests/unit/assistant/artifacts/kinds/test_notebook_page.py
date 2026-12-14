@@ -1,6 +1,7 @@
 """
 The CodiCEBook page in a real headless Chromium (skipped when none starts): the cells drawn with their mathematics and
-stored outputs, no error, an edit marks the output it no longer matches, and Save without the bridge (the page opened
+stored outputs, no error, one CodeMirror editor moved between cells with IPython's magics coloured as magics, an
+edit marks the output it no longer matches, and Save without the bridge (the page opened
 alone) downloads the notebook: only the edited cell changes (untouched, the page writes the same bytes).
 """
 
@@ -17,7 +18,8 @@ from engine.formats import ipynb
 playwright = pytest.importorskip("playwright.sync_api")
 
 GROWTH = Path(__file__).resolve().parents[4] / "fixtures" / "notebooks" / "growth.ipynb"
-READY = "performance.getEntriesByName('codicebook-all-cells').length > 0 && window.CodiCEBook && CodiCEBook.editable"
+READY = ("performance.getEntriesByName('codicebook-all-cells').length > 0 && window.CodiCEBook && CodiCEBook.editable"
+         " && !!window.CodeMirror6")
 
 
 def _browser(p):
@@ -62,10 +64,15 @@ def test_the_page_draws_edits_and_saves_the_notebook(tmp_path):
             untouched = page.evaluate("CodiCEBook.model.serialize()")
             assert untouched == GROWTH.read_text(encoding="utf-8")              # untouched: the same bytes
 
+            page.locator('.nb-cell[data-cell="c0000005"] pre.nb-code').click()          # "!ls data": a magic
+            assert page.locator('.nb-cell[data-cell="c0000005"] .cm-magic').inner_text() == "!ls data"
+            page.keyboard.press("Escape")
             page.locator('.nb-cell[data-cell="c0000002"] pre.nb-code').click()
+            assert page.locator(".cm-editor").count() == 1                      # one editor, moved between cells
             page.keyboard.press("End")
             page.keyboard.type(" * 2")
             page.keyboard.press("Escape")
+            assert page.locator(".cm-editor").count() == 0
             assert page.locator('.nb-cell[data-cell="c0000002"].is-stale').count() == 1
             text = _saved(page, tmp_path)
             data = json.loads(GROWTH.read_text("utf-8"))

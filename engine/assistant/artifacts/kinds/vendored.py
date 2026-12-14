@@ -1,8 +1,9 @@
 """
 The libraries the kinds ship with their pages (vendor/, listed in vendor/VENDOR.md): React, ReactDOM, Babel
 (standalone), Mermaid, the libraries a React component may import (react_libs.py: lucide-react, recharts with
-react-is, lodash, papaparse, xlsx, d3, mathjs) and the notebook kind's marked, DOMPurify and KaTeX. They are pinned, kept offline and never fetched from a CDN when a page
-is viewed. A new version of a library gets a new file name (the served files are cached as immutable, serving.py).
+react-is, lodash, papaparse, xlsx, d3, mathjs) and the notebook kind's marked, DOMPurify, KaTeX and CodeMirror 6 (built
+by scripts/vendor/codemirror/build.sh). They are pinned, kept offline and never fetched from a CDN when a page is
+viewed. A new version of a library gets a new file name (the served files are cached as immutable, serving.py).
 
   PREFIX                     "_vendor/": where a version keeps them; a page loads them with a relative <script src>
                              (allowed by the artifact CSP as the artifact's own files)
@@ -35,7 +36,9 @@ FILES = {"react": "react.production.min.js", "react-dom": "react-dom.production.
          "recharts": "recharts-3.10.1.js", "lodash": "lodash-4.18.1.min.js", "papaparse": "papaparse-5.7.0.min.js",
          "xlsx": "xlsx-0.20.3.full.min.js", "d3": "d3-7.9.0.min.js", "mathjs": "mathjs-15.2.0.js",
          # the notebook kind (CodiCEBook): Markdown, its sanitiser and the mathematics (copies of interface/vendor/)
-         "marked": "marked-12.0.2.min.js", "dompurify": "purify-3.1.6.min.js", "katex": "katex-0.16.11.min.js"}
+         "marked": "marked-12.0.2.min.js", "dompurify": "purify-3.1.6.min.js", "katex": "katex-0.16.11.min.js",
+         # its cell editor: CodeMirror 6, built (not downloaded) by scripts/vendor/codemirror/build.sh
+         "codemirror": "codemirror-6.44.2.min.js"}
 # KaTeX's style sheet and fonts, beside its script (the style sheet names the fonts by a relative address)
 KATEX_DIR = "katex-0.16.11"
 KATEX_STYLE = f"{KATEX_DIR}/katex.min.css"
@@ -60,6 +63,7 @@ SHA256 = {
     "marked-12.0.2.min.js": "15fabce5b65898b32b03f5ed25e9f891a729ad4c0d6d877110a7744aa847a894",
     "purify-3.1.6.min.js": "c0845096a7c4a6741f362ac506c94c1c7d27dc603bcc1bf64a587f76f2dbe3a1",
     "katex-0.16.11.min.js": "e6bfe5deebd4c7ccd272055bab63bd3ab2c73b907b6e6a22d352740a81381fd4",
+    "codemirror-6.44.2.min.js": "3cf243fef2c22ea905fb6fcd294b154c7b2a469dc34d5b84155900db5c38e774",
     "katex-0.16.11/katex.min.css": "717bc9ae7853b61f0f76455dddf0ecd4f527a783f42de2ac24684899c1c46258",
     "katex-0.16.11/fonts/KaTeX_AMS-Regular.woff2": "0cdd387c9590a1a9f9794560022dbb59654a7d86f187aa0c81495ad42d3a7308",
     "katex-0.16.11/fonts/KaTeX_Caligraphic-Bold.woff2": "de7701e42cf1f4cf0b766c03fb27977207eee2f4fd5d76fa82188406da43ea4c",

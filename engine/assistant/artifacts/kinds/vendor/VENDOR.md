@@ -87,3 +87,29 @@ reads woff2 never asks for the others).
 | katex-0.16.11/fonts/KaTeX_Size4-Regular.woff2 | KaTeX fonts | 0.16.11 | 4,928 | `interface/vendor/katex/fonts/KaTeX_Size4-Regular.woff2` | a4af7d414440a1c1790825cfb700cf9cf43b0f2c4b04f0ebc523011ad9853ec0 | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
 | katex-0.16.11/fonts/KaTeX_Typewriter-Regular.woff2 | KaTeX fonts | 0.16.11 | 13,568 | `interface/vendor/katex/fonts/KaTeX_Typewriter-Regular.woff2` | 71d517d67827787cfabdf186914cc3358eda539e37931941f2b2fd4a21f68c0b | SIL OFL 1.1 (katex-0.16.11/fonts/OFL.txt) |
 
+## The notebook kind's cell editor: CodeMirror 6, built here (CodiCEBook)
+
+CodeMirror 6 ships no single browser file, so this one is BUILT, not downloaded (the owner accepted the build step on
+2026-12-14): `scripts/vendor/codemirror/` holds the inputs (`package.json` with exact versions, `package-lock.json`
+with each package's published integrity hash, `entry.js` naming what the page uses, `rollup.config.mjs`) and
+`build.sh`, which copies them into an empty folder outside the repository, installs exactly the locked tree with
+`npm ci --ignore-scripts` (no package runs anything), bundles it with Rollup 4.69.0 into one IIFE (the global
+`CodeMirror6`) minified by terser, builds twice and refuses two different outputs. Every package was resolved with
+`npm install --before=2026-11-30`, so each version was at least two weeks old on 2026-12-14. The check replaces the
+two-CDN comparison of a downloaded file: rebuild and compare the sha256 below. Built on 2026-12-14 with Node 22.22.1
+and npm 9.2.0: the same bytes four times out of four, two of them from a separate, empty npm cache (a real download
+from the registry). Bundled, all MIT (NOTICE-codemirror-bundled.txt):
+  @codemirror/state 6.7.6, view 6.44.2, commands 6.11.2, language 6.13.1, autocomplete 6.20.4, search 6.7.3,
+  lang-python 6.2.1, legacy-modes 6.5.5 (Julia, R and shell modes), streamparser 6.0.0;
+  @lezer/common 1.5.7, highlight 1.2.5, lr 1.4.13, python 1.1.20;
+  @marijn/find-cluster-break 1.0.4, crelt 1.0.7, style-mod 4.1.5, w3c-keyname 2.2.8. The page fetches it only for who may edit, after its first
+paint (assets/notebook_editor.js); the file name carries @codemirror/view's version.
+
+| File | Package | Version | Size | Built by | sha256 | License |
+|---|---|---|---|---|---|---|
+| codemirror-6.44.2.min.js | CodeMirror 6 (17 packages, above) | view 6.44.2 | 444,614 | `scripts/vendor/codemirror/build.sh` | 3cf243fef2c22ea905fb6fcd294b154c7b2a469dc34d5b84155900db5c38e774 | MIT (LICENSE-codemirror; bundled: NOTICE-codemirror-bundled.txt) |
+
+To update it: change the versions in `package.json` (each at least two weeks old), run `npm install --before=<date two
+weeks ago> --ignore-scripts` in an empty folder to make the new lock, copy the lock back, run `build.sh` into another
+empty folder, then give the file a NEW name and update this table, `FILES` / `SHA256` in `kinds/vendored.py`, the
+notice and docs/THIRD_PARTY_NOTICES.md.

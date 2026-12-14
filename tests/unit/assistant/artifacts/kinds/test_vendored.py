@@ -13,13 +13,13 @@ LICENSES = {"react": "LICENSE-react", "react-dom": "LICENSE-react-dom", "babel":
             "mermaid": "LICENSE-mermaid", "react-is": "LICENSE-react-is", "lucide-react": "LICENSE-lucide-react",
             "recharts": "LICENSE-recharts", "lodash": "LICENSE-lodash", "papaparse": "LICENSE-papaparse",
             "xlsx": "LICENSE-xlsx", "d3": "LICENSE-d3", "mathjs": "LICENSE-mathjs", "marked": "LICENSE-marked",
-            "dompurify": "LICENSE-dompurify", "katex": "LICENSE-katex"}
+            "dompurify": "LICENSE-dompurify", "katex": "LICENSE-katex", "codemirror": "LICENSE-codemirror"}
 # the license each one is published under, and words of its text
 LICENSE_TEXT = {"MIT": ("Permission is hereby granted",), "ISC": ("ISC", "Permission to use, copy, modify"),
                 "Apache-2.0": ("Apache License", "Version 2.0")}
 KIND_OF_LICENSE = {"lucide-react": "ISC", "d3": "ISC", "xlsx": "Apache-2.0", "mathjs": "Apache-2.0",
                    "dompurify": "Apache-2.0"}
-NOTICES = {"NOTICE-recharts-bundled.txt", "NOTICE-mathjs-bundled.txt"}
+NOTICES = {"NOTICE-recharts-bundled.txt", "NOTICE-mathjs-bundled.txt", "NOTICE-codemirror-bundled.txt"}
 
 
 @pytest.mark.parametrize("name", sorted(vendored.FILES))

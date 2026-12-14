@@ -85,6 +85,8 @@ def test_the_page_says_it_runs_nothing_and_that_outputs_are_as_stored():
     for name in notebook.LIBRARIES:                                    # the libraries are files of the page
         assert f'<script src="{vendored.path_of(name)}"></script>' in html and vendored.path_of(name) in files
     assert "_vendor/katex-0.16.11/fonts/KaTeX_Main-Regular.woff2" in files and "url(_vendor/katex-0.16.11/fonts/" in html
+    editor = vendored.path_of(notebook.EDITOR)                         # fetched by the page, never a <script src>
+    assert editor in files and f'data-editor="{editor}"' in html and f'<script src="{editor}"' not in html
     swapped = json.loads(GROWTH.read_text(encoding="utf-8"))
     swapped["cells"][1]["execution_count"], swapped["cells"][2]["execution_count"] = 9, 2
     assert span(notebook.OUT_OF_ORDER) in notebook.render_page({"notebook.ipynb": ipynb.dumps(swapped)})
@@ -95,6 +97,7 @@ def test_the_page_says_it_runs_nothing_and_that_outputs_are_as_stored():
 def test_the_html_export_is_one_file_with_mathematics_as_mathml():
     page = kinds.export("notebook", "html", source(), "Growth").content.decode("utf-8")
     assert "<html data-standalone" in page and "_vendor/" not in page and "@font-face" not in page
+    assert 'data-editor="' not in page                                # alone, a plain text box edits
     assert span(notebook.STORED) in page and "marked" in page and "DOMPurify" in page
 
 
