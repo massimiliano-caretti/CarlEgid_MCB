@@ -321,10 +321,6 @@ export class EngineClient {
   videoJob(jobId) { return this.request(`/api/videos/jobs/${jobId}`); }
   resumeVideoJob(jobId) { return this.request(`/api/videos/jobs/${jobId}/resume`, { method: "POST" }); }
 
-  // ------------------------------------------------------- old canvas documents
-  /** The document artifact an old canvas document was copied into: {artifact_id} (null: none the caller may open). */
-  canvasCopy(id) { return this.request(`/api/artifacts/canvas/${encodeURIComponent(id)}`); }
-
   // ------------------------------------------------------------------ voice
   /** conversationId: the chat dictated into (its project's symbols and the custom words fix the text). */
   async transcribe(audioBlob, conversationId = null) {

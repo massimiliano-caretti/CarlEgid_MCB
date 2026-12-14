@@ -30,7 +30,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import re
 import shutil
 import threading
 from pathlib import Path
@@ -42,6 +41,8 @@ from engine.assistant.speech.speech_to_text import ACCURATE, FAST
 from engine.domains.everyday.cameras import lease
 from engine.storage import media_places
 from engine.core.service_views import Recordings
+from engine.assistant.speech.recording_text import (action_items, speaker_transcript_markdown,  # noqa: F401
+                                                    transcript_markdown)
 
 logger = logging.getLogger(__name__)
 
@@ -79,11 +80,6 @@ four Markdown sections, in this order, each a "## " heading:
 Write "- none" under a section that has nothing. Do not invent names, dates or speakers that are not in the transcript:
 a speaker without a name stays "Speaker N"."""
 
-ACTION_HEADING = re.compile(r"action|azion|to.?do|compit|t[aâ]che|aufgab|tarea|a[cç][aã]o|задач|待办|行动", re.IGNORECASE)
-NONE_ITEM = re.compile(r"^(none|nessun[oa]?|nothing|niente|aucune?|ninguna?|keine|nenhum[a]?|нет|无|-)\W*$", re.IGNORECASE)
-MAX_ACTION_ITEMS = 30
-
-
 class RecordingError(ValueError):
     """The request cannot be carried out on this recording (the text is shown to the user)."""
 
@@ -91,60 +87,6 @@ class RecordingError(ValueError):
 def localized(name: str, text: Any) -> dict[str, Any]:
     """A stored text field with its translation key (the interface translates msg() texts; plain texts stay as they are)."""
     return {name: str(text or ""), f"{name}_key": None, f"{name}_params": None, **localization_fields(text, f"{name}_")}
-
-
-# --------------------------------------------------------------------------- #
-# Notes text
-# --------------------------------------------------------------------------- #
-
-def action_items(notes: str) -> list[str]:
-    """Bullets of the "Action items" section of the notes (the third "## " section when its title is translated)."""
-    sections: list[tuple[str, list[str]]] = []
-    for line in notes.splitlines():
-        heading = re.match(r"^\s*#{1,4}\s+(.*)$", line)
-        if heading:
-            sections.append((heading.group(1).strip(), []))
-        elif sections:
-            sections[-1][1].append(line)
-    chosen = next((body for title, body in sections if ACTION_HEADING.search(title)), None)
-    if chosen is None and len(sections) >= 4:
-        chosen = sections[2][1]
-    items = []
-    for line in chosen or []:
-        bullet = re.match(r"^\s*(?:[-*•]|\d+[.)])\s+(?:\[[ xX]\]\s*)?(.*\S)\s*$", line)
-        if bullet and not NONE_ITEM.match(bullet.group(1).strip()):
-            items.append(bullet.group(1).strip()[:300])
-    return items[:MAX_ACTION_ITEMS]
-
-
-def transcript_markdown(chunks: list[dict], chunk_s: float) -> str:
-    """The transcript as Markdown, one "## mm:ss" section per chunk (the reader cites the positions)."""
-    parts = []
-    for chunk in chunks:
-        text = (chunk.get("text") or "").strip()
-        if not text:
-            continue
-        start = int(chunk["index"] * chunk_s)
-        parts.append(f"## {start // 3600:02d}:{start // 60 % 60:02d}:{start % 60:02d}\n\n{text}")
-    return "\n\n".join(parts)
-
-
-def speaker_transcript_markdown(transcript, chunk_starts: list[float]) -> str:
-    """The speaker transcript as Markdown: one "## hh:mm:ss" section per chunk, "**Name** [hh:mm:ss]: text" paragraphs."""
-    from engine.assistant.speech.diarization.exports import clock
-
-    sections: dict[int, list[list]] = {}             # chunk position -> [[start, speaker id, texts]]
-    for utterance in transcript.utterances:
-        position = max((i for i, begin in enumerate(chunk_starts) if begin <= utterance.start + 1e-6), default=0)
-        paragraphs = sections.setdefault(position, [])
-        if paragraphs and paragraphs[-1][1] == utterance.speaker:
-            paragraphs[-1][2].append(utterance.text)
-        else:
-            paragraphs.append([utterance.start, utterance.speaker, [utterance.text]])
-    return "\n\n".join(
-        f"## {clock(chunk_starts[i] if i < len(chunk_starts) else 0)}\n\n" + "\n\n".join(
-            f"**{transcript.shown(speaker)}** [{clock(start)}]: {' '.join(texts)}" for start, speaker, texts in paragraphs)
-        for i, paragraphs in sorted(sections.items()))
 
 
 # --------------------------------------------------------------------------- #

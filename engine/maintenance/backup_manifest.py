@@ -107,6 +107,8 @@ STORES: tuple[Store, ...] = (
           "owner's knowledge base, written by hand or by the model, not re-creatable"),
     Store("argus", INCLUDE, "Argus's saved analyses per user (engine/domains/humanities/argus/store.py): reports the "
           "users asked for, not re-creatable without the model run"),
+    Store("live_checks", INCLUDE, "the owner's answers to the Live checks page (works / does not work / skip, a note, "
+          "time and version: engine/maintenance/live_checks.py), small and not kept anywhere else"),
     Store("artifacts", INCLUDE, "the accounts' artifacts: every version's files (content-addressed blobs), the assets "
           "and the key that signs the owners' page addresses (engine/assistant/artifacts/store.py)"),
     Store("artifact_policy.json", INCLUDE, "the owner's Settings > Artifacts choices (pages asking CarlEgid, pages "

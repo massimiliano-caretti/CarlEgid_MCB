@@ -28,6 +28,7 @@
  *   setLink    PUT    /api/artifacts/{id}/link {shared_version?, embed?, embed_origins?}
  *   setFolder  PUT    /api/artifacts/{id}/folder {folder};  folders  GET /api/artifacts/folders
  *   copy       POST   /api/artifacts/{id}/copy {title, key?}   "Save a copy" (key: the share link's token)
+ *   canvasCopy GET    /api/artifacts/canvas/{document_id}     the artifact an old canvas document was copied into
  *   diffStats  the diff answer itself ({added, removed, diff}): the "n lines changed" note
  * The page itself is served at /a/<id>/ (a version at /a/<id>/v/<n>/), framed in a sandboxed iframe, from the
  * artifacts origin (runtime-config artifacts_url, docs/ARTIFACTS.md §2) when it is on: artifactAddress, frameSandbox.
@@ -218,6 +219,8 @@ export const artifactsApi = {
   copy: (client, id, title, key = "") => client.request(`/api/artifacts/${enc(id)}/copy`, { method: "POST", body: key ? { title, key } : { title } }),
   publishCapabilities: (client, id, capabilities, label = "") => client.request(`/api/artifacts/${enc(id)}`,
     { method: "PUT", body: { files: [], capabilities, label } }),
+  /** The document artifact an old canvas document was copied into: {artifact_id} (null: none the caller may open). */
+  canvasCopy: (client, id) => client.request(`/api/artifacts/canvas/${enc(id)}`),
   /** The owner's "What is left" page: TODO_LIST.md published again -> {artifact, changed, created, items}. */
   refreshTodo: (client, language = "") => client.request("/api/artifact-todo", { method: "POST", body: { language } }),
 };

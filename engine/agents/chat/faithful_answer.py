@@ -18,10 +18,11 @@ from engine.assistant import faithful_news
 from engine.assistant.factual_requests import about_news
 from engine.core import stream_events
 from engine.core.i18n import localized, msg
+from engine.core.service_views import ConversationStorage
 from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 
-async def after_answer(services: Any, turn: Any) -> str:
+async def after_answer(services: ConversationStorage, turn: Any) -> str:
     text = str(turn.final_text or "")
     if not text or turn.coding_task or not about_news(turn.user_text):
         return text

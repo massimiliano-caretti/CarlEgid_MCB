@@ -10,6 +10,7 @@
 
 import { t } from "../i18n/index.js";
 import { openArtifact } from "./artifact_card.js";
+import { artifactsApi } from "./artifacts_api.js";
 import { showToast } from "./toast.js";
 
 /**
@@ -22,7 +23,7 @@ export function isCanvasDocument(preview) {
 
 /**
  * Opens the document artifact a canvas document was copied into; a notice when there is none.
- * @param {{canvasCopy: (id: string) => Promise<any>}} client
+ * @param {{request: (path: string, options?: any) => Promise<any>}} client the engine client
  * @param {{document_id: string}} preview
  * @param {(client: any, id: string) => any} [open] opens an artifact in the panel (artifact_card.js openArtifact)
  * @param {(text: string) => any} [notify] tells the user the document is not there (a toast)
@@ -30,7 +31,7 @@ export function isCanvasDocument(preview) {
  */
 export async function openRetiredDocument(client, preview, open = openArtifact, notify = (text) => showToast(text, { error: true })) {
   try {
-    const copy = await client.canvasCopy(preview.document_id);
+    const copy = await artifactsApi.canvasCopy(client, preview.document_id);
     if (copy?.artifact_id) {
       await open(client, String(copy.artifact_id));
       return true;
