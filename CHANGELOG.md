@@ -7,6 +7,23 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0694 - 2026-12-14
+
+- Fixed, urgent: CarlEgid no longer makes up pictures of real events. Asked for today's news laid out in an AppliCE, it
+  had generated photos of scenes that never existed (a brawl, an interview, a car crash) and put them beside the real
+  headlines. The automatic check of the result had read "impagini" (lay out) as "immagini" (pictures). Now:
+  - for news, current affairs and real events, no image or video is ever generated: CarlEgid uses only a photo the
+    source itself published, with the source named, or no picture at all;
+  - an AppliCE gets generated pictures only when your own words ask for them;
+  - the automatic check can no longer ask for pictures your request does not mention.
+- Privacy fix: a web search never sends a path of your computer (such as a folder with your user name) to a search
+  engine; the search is refused before it leaves.
+- The name is now always "AppliCE", the same in the singular and the plural and in every language (un'AppliCE,
+  le AppliCE; an AppliCE, two AppliCE), as it stands for "Applicazione di CarlEgid". The interface, the
+  documentation and the words CarlEgid uses in its answers follow.
+- A study of what the leading assistants offer, with proposals for new AppliCE and a better remote use through
+  Telegram (docs/research/2026-12-14-applice-and-telegram-study.md). Nothing in it is built yet.
+
 ## G:001.0693 - 2026-12-14
 
 - CarlEgid now makes an AppliCE by itself when you ask for something long and self-contained (a report, a letter,
