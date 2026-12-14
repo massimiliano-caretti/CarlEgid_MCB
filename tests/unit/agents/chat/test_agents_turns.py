@@ -236,6 +236,12 @@ def test_delegation_on_by_default_changes_nothing_without_custom_agents(services
     ids = (off_chat["id"], on_chat["id"])
     assert on["schemas"] == off["schemas"]
     assert stable(on["messages"][0]["content"], *ids) == stable(off["messages"][0]["content"], *ids)
+    follow_up = "and now a short summary of it"            # the next turn works the same way, delegation on or off
+    services.settings.agent.custom_agents_delegate = False  # (its own tools: the first turn may be an AppliCE one,
+    start = len(seen)                                       # interface.artifact_proactive, on since 2026-12-14)
+    turn(services, runner, fake, off_chat, follow_up)
+    off_next = first_request(seen, start)
+    services.settings.agent.custom_agents_delegate = True
     start = len(seen)
-    turn(services, runner, fake, on_chat, "and now a short summary of it")    # the next turn works the same way
-    assert first_request(seen, start)["schemas"] == off["schemas"]
+    turn(services, runner, fake, on_chat, follow_up)
+    assert first_request(seen, start)["schemas"] == off_next["schemas"]

@@ -11,6 +11,9 @@ self-contained (a document, a page, a diagram, a table to edit) belongs in an ar
                         With interface.artifact_proactive_more_kinds (off until gpu-artifact-proactive-more) it also
                         proposes the concept map, timeline, form and board kinds (MORE_KINDS, checked first); off, the
                         routing is exactly the one before they existed.
+                        Never for a request about a live fact (LIVE_REQUEST: timetables, fares, tickets; not prices
+                        or opening hours, which a page of one's own also holds): its values come from a tool or not at all, never from a draft with
+                        placeholders pushed into an artifact (2026-12-14, "a table of the trains from Pisa to Bologna").
                         Its intent is turn_intent's ({kind, compute, proactive}): the same short note, the same tools,
                         the same fallback after the turn.
   from_answer(answer)   the safe variant, always the user's own click ("Open as artifact" under a long answer,
@@ -27,6 +30,7 @@ import re
 import threading
 from typing import Any
 
+import engine.agents.loop.live_data_check as live_data_check
 from engine.assistant.artifacts import answer_fallback
 from engine.assistant.artifacts.turn_intent import ARTIFACT_INTENT, KIND_WORDS
 from engine.core.service_views import ConversationStorage
@@ -36,6 +40,12 @@ OFFER_MIN_LINES = 30
 MOSTLY = 0.6                      # one fenced block this share of the answer: the artifact is that block
 TABLE_SHARE = 0.8                 # one table this share of the answer's characters: a spreadsheet
 MAX_REQUEST_CHARS = 4000          # a longer message is material to work on, not a request to classify
+
+# A request about a live fact (module doc): live_data_check.TIMETABLE plus fares and tickets.
+# Not live_data_check.LIVE_FACT as it is: its "fare" also matches the Italian verb ("fare trekking").
+LIVE_REQUEST = re.compile(live_data_check.TIMETABLE.pattern[:-len(r")(?!\w)")] + r"|fares|tariff\w*|bigliett\w*|"
+                          r"tickets?)(?!\w)",
+                          re.IGNORECASE)
 
 # The kinds proposed without being named: long, self-contained, worth keeping and editing. Not code (a coding turn),
 # not a dashboard (data words alone are weak), not a voice or a tracker.
@@ -161,7 +171,7 @@ def request_kind(user_text: str, more: bool = False) -> str | None:
     lowered = text.lower()
     if not text or len(text) > MAX_REQUEST_CHARS or ARTIFACT_INTENT.search(lowered):
         return None
-    if SHORT.search(lowered) or HOW_TO.search(lowered):
+    if SHORT.search(lowered) or HOW_TO.search(lowered) or LIVE_REQUEST.search(lowered):
         return None
     made = bool(MAKE.search(lowered))
     older = _older_kind(lowered) if made else None

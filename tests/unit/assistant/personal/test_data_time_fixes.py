@@ -576,7 +576,10 @@ def test_telegram_poller_survives_unexpected_errors(services, monkeypatch):
 
     monkeypatch.setattr(telegram_bridge, "ERROR_BACKOFF_S", (0,))
     bridge = telegram_bridge.TelegramBridge(services, None, api_factory=lambda token: None)
-    state = SimpleNamespace(enabled=True, paired=True, pairing_pending=False, offset=0, last_error=None)
+    # menu and held_notices: the fields fetch() reads since the command menu and the held task notices (2026-12-14);
+    # without them every poll failed before get_updates and, with no backoff, the loop never ended
+    state = SimpleNamespace(enabled=True, paired=True, pairing_pending=False, offset=0, last_error=None,
+                            menu={}, held_notices=[])
     monkeypatch.setattr(bridge, "load_state", lambda: state)
     recorded = []
     monkeypatch.setattr(bridge, "save_state", lambda s: recorded.append(s.last_error))

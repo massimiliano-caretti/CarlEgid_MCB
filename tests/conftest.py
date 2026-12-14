@@ -11,6 +11,7 @@ from __future__ import annotations
 import atexit
 import contextlib
 import functools
+import gc
 import json
 import os
 import shutil
@@ -133,6 +134,10 @@ def _isolated_config_template() -> tuple[str, tuple[tuple[str, str], ...]]:
     # No turn-path warm-up (engine/app/turn_warm_up.py): a start-up of a test engine never imports a few hundred
     # modules in a thread while the test runs (tests/unit/app/test_turn_warm_up.py turns it on)
     config.setdefault("performance", {})["warm_turn_path"] = False
+    # No heap freeze at the end of a start-up (engine/app/warm_up.py, gc.freeze): a session starts hundreds of test
+    # engines in one process, and each freeze moved the running test's engine into the permanent generation, never
+    # collected after the test (15-25 MB each; on 2026-12-14 the suite reached 48 GB and the kernel killed it)
+    config["performance"]["gc_freeze"] = False
     # Offline for real (tests/support/network_guard.py): Ollama is a loopback port where nothing listens (every call
     # meets "Ollama stopped" at once, whatever runs on this machine) and the location is never looked up online
     config.setdefault("ollama", {})["base_url"] = network_guard.stopped_ollama_url()
@@ -223,6 +228,15 @@ def _short_basetemp(config):
         return
     config.option.basetemp = tempfile.mkdtemp(prefix="carlegid-pytest-", dir=short)
     atexit.register(shutil.rmtree, config.option.basetemp, True)
+
+
+def pytest_runtest_teardown(item, nextitem):
+    """
+    A heap frozen during the test (a test engine built with settings of its own, gc_freeze on) is thawed after it:
+    what the freeze moved into the permanent generation is collectable again, so no test keeps its engine alive.
+    """
+    if gc.get_freeze_count():
+        gc.unfreeze()
 
 
 def run_slow(config) -> bool:

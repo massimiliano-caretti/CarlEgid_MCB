@@ -143,3 +143,13 @@ def test_the_more_kinds_switch_on_routes_the_new_kinds_and_keeps_the_rest():
 ])
 def test_the_more_kinds_rules_leave_older_kinds_and_plain_turns_alone(text, kind):
     assert proactive.request_kind(text, more=True) == kind
+
+
+def test_a_request_about_a_live_fact_is_never_proposed_as_an_artifact():
+    """Trains, flights, tickets: their values come from a tool or not at all, never from a draft with placeholders
+    (2026-12-14: "a table of the trains" became a spreadsheet nudge that pushed past the honest "I do not have them")."""
+    for text in ("mi fai una tabella dei treni da pisa a bologna?", "Prepara una tabella degli orari dei voli per Parigi",
+                 "Write a table of the ticket fares for the museum"):
+        for more in (False, True):
+            assert proactive.request_kind(text, more=more) is None, text
+    assert proactive.request_kind("Prepara una guida completa per iniziare a fare trekking in montagna") == "document"
