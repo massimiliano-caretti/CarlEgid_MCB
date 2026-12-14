@@ -17,7 +17,12 @@ What a Telegram message can do
   Voice notes go through the speech-to-text of CarlEgid, photos and documents into the chat, a shared
   location becomes a location card. Answers are converted to MarkdownV2 (escaped, split under the
   4096-character limit); when Telegram rejects the formatting the plain text is sent. Images and files
-  of the answer are sent as photos / documents.
+  of the answer are sent as photos / documents (formatting: telegram_format.py).
+
+Two switches, off by default (integrations.telegram):
+  stream_drafts     the answer streams into a draft with a Stop button that stops the turn (telegram_drafts.py)
+  approval_buttons  an agent task's approval request gets buttons whose friction follows its risk (telegram_buttons.py)
+  Each one adds its update kind to getUpdates' allowed_updates only when on; off, the bridge is exactly as before.
 
 The bot token is never written in settings.yaml: it comes from an environment variable
 (integrations.telegram.token_env_var) or from a protected file (data/secrets, mode 600).
@@ -44,8 +49,13 @@ from engine.integrations.channels.base import (  # noqa: F401  (re-exported name
 )
 from engine.integrations.channels.base import ERROR_BACKOFF_S as _DEFAULT_BACKOFF_S
 from engine.integrations.channels.base import hash_code as _hash_code, normalize_code as _normalize_code  # noqa: F401
-from engine.integrations.channels.base import split_plain as _split_plain
 from engine.integrations.channels.cards import OutgoingFile, location_card
+from engine.integrations.channels.telegram_buttons import TelegramApprovalButtons
+from engine.integrations.channels.telegram_drafts import TelegramDrafts
+from engine.integrations.channels.telegram_format import (  # noqa: F401  (re-exported: tests, discord.py)
+    MESSAGE_LIMIT, SOURCE_CHUNK_CHARS, escape_markdown_v2, markdown_to_telegram, split_markdown, split_plain,
+    telegram_messages,
+)
 from engine.core.platform.http_client import make_client
 from engine.core.service_views import Channels, ToolCatalogue
 
@@ -59,8 +69,6 @@ STATE_KEY = "telegram_bridge"                    # row of the meta table with th
 TOKEN_FILE_NAME = "telegram_bot_token"
 TOKEN_PATTERN = re.compile(r"^\d{5,16}:[A-Za-z0-9_-]{30,64}$")
 USERNAME_PATTERN = re.compile(r"^[a-z0-9_]{5,32}$")       # a Telegram @username, lower case, without @
-MESSAGE_LIMIT = 4096                              # Telegram limit of one message
-SOURCE_CHUNK_CHARS = 3000                         # markdown chunk before escaping (escaping makes it longer)
 MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024             # getFile limit of the bot API
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024               # sendDocument limit of the bot API
 MAX_PHOTO_BYTES = 10 * 1024 * 1024                # sendPhoto limit of the bot API
@@ -68,132 +76,6 @@ ERROR_BACKOFF_S = _DEFAULT_BACKOFF_S
 TELEGRAM_NOTE = "[Message sent from Telegram: you cannot use the computer from here. Answer concisely.]\n\n"
 CONVERSATION_TITLE = "Telegram"
 TELEGRAM_TOOL_NAMES = CHANNEL_TOOL_NAMES
-
-
-# ---------------------------------------------------------------------------
-# Markdown -> Telegram MarkdownV2
-# ---------------------------------------------------------------------------
-
-_SPECIAL = re.compile(r"([_*\[\]()~`>#+\-=|{}.!\\])")
-_CODE_SPECIAL = re.compile(r"([`\\])")
-_LINK_SPECIAL = re.compile(r"([)\\])")
-_INLINE = re.compile(
-    r"`(?P<code>[^`\n]+)`"
-    r"|\[(?P<label>[^\]\n]+)\]\((?P<url>https?://[^)\s]+)\)"
-    r"|\*\*(?P<bold>[^*\n]+?)\*\*"
-    r"|__(?P<bold2>[^_\n]+?)__"
-    r"|~~(?P<strike>[^~\n]+?)~~"
-    r"|(?<![\w*])\*(?P<italic>[^*\s](?:[^*\n]*?[^*\s])?)\*(?![\w*])"
-    r"|(?<![\w_])_(?P<italic2>[^_\s](?:[^_\n]*?[^_\s])?)_(?![\w_])"
-)
-_HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$")
-_BULLET = re.compile(r"^(\s*)[-*+]\s+(.*)$")
-
-
-def escape_markdown_v2(text: str) -> str:
-    """Plain text safe for parse_mode=MarkdownV2 (every reserved character escaped)."""
-    return _SPECIAL.sub(r"\\\1", text)
-
-
-def _escape_code(text: str) -> str:
-    return _CODE_SPECIAL.sub(r"\\\1", text)
-
-
-def _inline(text: str) -> str:
-    out, position = [], 0
-    for match in _INLINE.finditer(text):
-        out.append(escape_markdown_v2(text[position:match.start()]))
-        groups = match.groupdict()
-        if groups["code"] is not None:
-            out.append(f"`{_escape_code(groups['code'])}`")
-        elif groups["url"] is not None:
-            url = _LINK_SPECIAL.sub(r"\\\1", groups["url"])
-            out.append(f"[{escape_markdown_v2(groups['label'])}]({url})")
-        elif groups["bold"] is not None or groups["bold2"] is not None:
-            out.append(f"*{escape_markdown_v2(groups['bold'] or groups['bold2'])}*")
-        elif groups["strike"] is not None:
-            out.append(f"~{escape_markdown_v2(groups['strike'])}~")
-        else:
-            out.append(f"_{escape_markdown_v2(groups['italic'] or groups['italic2'])}_")
-        position = match.end()
-    out.append(escape_markdown_v2(text[position:]))
-    return "".join(out)
-
-
-def markdown_to_telegram(text: str) -> str:
-    """
-    Converts the Markdown of the answers to MarkdownV2. Only well-formed constructs become
-    formatting (code blocks, inline code, bold, italic, strikethrough, links, headings, bullets);
-    everything else is escaped, so the result is always valid for Telegram.
-    """
-    out: list[str] = []
-    code: list[str] | None = None
-    language = ""
-    for line in text.split("\n"):
-        stripped = line.strip()
-        if stripped.startswith("```"):
-            if code is None:
-                code, language = [], re.sub(r"[^A-Za-z0-9_+-]", "", stripped[3:])[:20]
-            else:
-                out.append(f"```{language}\n{_escape_code(chr(10).join(code))}\n```")
-                code = None
-            continue
-        if code is not None:
-            code.append(line)
-            continue
-        heading = _HEADING.match(line)
-        bullet = _BULLET.match(line)
-        if heading:
-            out.append(f"*{escape_markdown_v2(heading.group(1).replace('**', ''))}*")
-        elif bullet:
-            out.append(f"{bullet.group(1)}• {_inline(bullet.group(2))}")
-        else:
-            out.append(_inline(line))
-    if code is not None:                                   # unterminated block: closed here
-        out.append(f"```{language}\n{_escape_code(chr(10).join(code))}\n```")
-    return "\n".join(out)
-
-
-def split_markdown(text: str, limit: int = SOURCE_CHUNK_CHARS) -> list[str]:
-    """
-    Splits a long answer at line boundaries into chunks of at most about `limit` characters.
-    A code block cut in two is closed at the end of a chunk and reopened in the next one.
-    """
-    chunks: list[str] = []
-    current: list[str] = []
-    size = 0
-    fence: str | None = None                       # opening line of the code block in progress
-    step = max(1, limit // 2)
-    for line in text.split("\n"):
-        for piece in [line[i:i + step] for i in range(0, len(line), step)] or [""]:
-            if current and size + len(piece) + 1 > limit:
-                chunks.append("\n".join(current) + ("\n```" if fence else ""))
-                current = [fence] if fence else []
-                size = sum(len(part) + 1 for part in current)
-            current.append(piece)
-            size += len(piece) + 1
-        if line.strip().startswith("```"):
-            fence = None if fence else line.strip()[:24]
-    if current and "".join(current).strip():
-        chunks.append("\n".join(current))
-    return chunks or [""]
-
-
-def split_plain(text: str, limit: int = MESSAGE_LIMIT) -> list[str]:
-    """Plain text in pieces under the Telegram limit (at newlines when possible)."""
-    return _split_plain(text, limit)
-
-
-def telegram_messages(answer: str) -> list[tuple[str, str | None]]:
-    """(text, parse_mode) of the messages that carry an answer."""
-    messages: list[tuple[str, str | None]] = []
-    for chunk in split_markdown(answer):
-        converted = markdown_to_telegram(chunk)
-        if len(converted) <= MESSAGE_LIMIT:
-            messages.append((converted, "MarkdownV2"))
-        else:
-            messages += [(piece, None) for piece in split_plain(chunk)]
-    return messages
 
 
 # ---------------------------------------------------------------------------
@@ -249,23 +131,33 @@ class TelegramApi:
     async def get_me(self) -> dict:
         return await self.call("getMe")
 
-    async def get_updates(self, offset: int, timeout_s: int) -> list[dict]:
+    async def get_updates(self, offset: int, timeout_s: int, kinds: list[str] | None = None) -> list[dict]:
         # A fresh connection for every long poll: a kept-alive connection that a router dropped silently during the
         # previous poll made every second getUpdates hang until its timeout (messages arrived minutes late)
         return await self.call("getUpdates", timeout_s=timeout_s + 15, headers={"Connection": "close"}, offset=offset,
-                               timeout=timeout_s, allowed_updates=["message"]) or []
+                               timeout=timeout_s, allowed_updates=kinds or ["message"]) or []
 
-    async def send_message(self, chat_id: int, text: str, parse_mode: str | None = None) -> dict:
+    async def send_message(self, chat_id: int, text: str, parse_mode: str | None = None,
+                           reply_markup: dict | None = None) -> dict:
         return await self.call("sendMessage", chat_id=chat_id, text=text, parse_mode=parse_mode,
-                               link_preview_options={"is_disabled": True})
+                               link_preview_options={"is_disabled": True}, reply_markup=reply_markup)
 
-    async def edit_message(self, chat_id: int, message_id: int, text: str) -> None:
+    async def edit_message(self, chat_id: int, message_id: int, text: str, reply_markup: dict | None = None) -> None:
         try:
             await self.call("editMessageText", chat_id=chat_id, message_id=message_id, text=text,
-                            link_preview_options={"is_disabled": True})
+                            link_preview_options={"is_disabled": True}, reply_markup=reply_markup)
         except TelegramApiError as exc:
             if "message is not modified" not in exc.description:
                 raise
+
+    async def send_draft(self, chat_id: int, draft_id: int, text: str, can_stop: bool = True) -> None:
+        """sendMessageDraft (Bot API 9.3, can_stop 10.3): the answer so far, a 30-second preview; "" = "Thinking…"."""
+        await self.call("sendMessageDraft", timeout_s=15, chat_id=chat_id, draft_id=draft_id, text=text,
+                        can_stop=can_stop or None)
+
+    async def answer_callback(self, callback_query_id: str, text: str = "") -> None:
+        """answerCallbackQuery: ends the button's progress bar (a short notice when text is given, 0-200 characters)."""
+        await self.call("answerCallbackQuery", timeout_s=15, callback_query_id=callback_query_id, text=text[:200] or None)
 
     async def send_chat_action(self, chat_id: int, action: str = "typing") -> None:
         await self.call("sendChatAction", chat_id=chat_id, action=action)
@@ -346,6 +238,8 @@ class TelegramBridge(ChannelAdapter):
         self.tokens = TelegramTokenStore(services.settings.paths.data_dir / "secrets",
                                          self.config.get("token_env_var") or "CARLEGID_TELEGRAM_TOKEN")
         self._api: TelegramApi | None = None
+        self.drafts = TelegramDrafts(self)                # integrations.telegram.stream_drafts (off by default)
+        self.buttons = TelegramApprovalButtons(self)      # integrations.telegram.approval_buttons (off by default)
 
     # ------------------------------------------------------------------ #
     # Configuration
@@ -433,7 +327,7 @@ class TelegramBridge(ChannelAdapter):
         """Telegram keeps the messages of the last 24 hours: those sent while the remote control was off are skipped."""
         api = self._api_factory(self.tokens.token())
         try:
-            last = await api.call("getUpdates", timeout_s=15, offset=-1, timeout=0, allowed_updates=["message"]) or []
+            last = await api.call("getUpdates", timeout_s=15, offset=-1, timeout=0, allowed_updates=self.update_kinds()) or []
         except Exception as exc:
             logger.warning("Telegram channel: old messages not skipped: %s", exc)
             return
@@ -475,8 +369,15 @@ class TelegramBridge(ChannelAdapter):
     def backoff_steps(self) -> tuple:
         return ERROR_BACKOFF_S                       # the module value (tests shorten it)
 
+    def update_kinds(self) -> list[str]:
+        """allowed_updates of getUpdates: messages, and the button taps / the Stop of a draft only when they are on."""
+        return (["message"] + (["callback_query"] if self.buttons.enabled else [])
+                + (["stopped_message_generation"] if self.drafts.enabled else []))
+
     async def fetch(self, state: BridgeState) -> list:
-        return await self._api.get_updates(state.offset, int(self.config.get("poll_timeout_s", 50)))
+        kinds = self.update_kinds()
+        extra = {"kinds": kinds} if kinds != ["message"] else {}          # both switches off: the call of before
+        return await self._api.get_updates(state.offset, int(self.config.get("poll_timeout_s", 50)), **extra)
 
     # ------------------------------------------------------------------ #
     # Incoming updates
@@ -491,6 +392,10 @@ class TelegramBridge(ChannelAdapter):
             self.save_state(state)
         message = update.get("message") or {}
         if not message:
+            if update.get("callback_query") and self.buttons.enabled:
+                await self.buttons.on_callback(update["callback_query"], state)      # an approval button
+            elif update.get("stopped_message_generation") and self.drafts.enabled:
+                self.drafts.on_stopped(update["stopped_message_generation"], state)  # the Stop of a draft
             return
         await self.accept(self.inbound(message), state)
 
@@ -557,6 +462,18 @@ class TelegramBridge(ChannelAdapter):
 
     async def send_text(self, address: Any, text: str) -> None:
         await self._api.send_message(address, text)
+
+    def answer_stream(self, state: BridgeState, conversation_id: str, prefix: str = "") -> Any:
+        return self.drafts.stream(state.chat_id, conversation_id, prefix) if self.drafts.enabled else None
+
+    def approval_buttons_on(self) -> bool:
+        return self.buttons.enabled
+
+    async def send_approval(self, address: Any, pending: Any, text: str) -> bool:
+        return await self.buttons.send(address, pending, text)
+
+    async def approval_closed(self, pending: Any, outcome: str) -> None:
+        await self.buttons.closed(pending, outcome)
 
     async def send_status(self, address: Any, text: str) -> Any:
         sent = await self._api.send_message(address, text[:MESSAGE_LIMIT])

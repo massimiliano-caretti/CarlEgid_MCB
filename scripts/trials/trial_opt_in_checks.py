@@ -71,6 +71,8 @@ TESTS: dict[str, tuple[str, ...]] = {
     "agent.escalation_cloud": ("tests/unit/agents/strategy/test_cloud_step_parts.py",
                                "tests/unit/agents/strategy/test_cloud_step_turn.py"),
     "agent.learn_from_user_edits": ("tests/unit/coding/knowledge/test_user_edit_learning.py",),
+    "integrations.telegram.stream_drafts": ("tests/unit/integrations/channels/test_telegram_drafts.py",),
+    "integrations.telegram.approval_buttons": ("tests/unit/integrations/channels/test_telegram_buttons.py",),
 }
 
 

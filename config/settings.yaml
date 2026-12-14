@@ -2336,6 +2336,8 @@ integrations:
     model: auto                        # model of the answers (auto = CarlEgid chooses)
     max_messages_per_minute: 6         # rate limit of the paired account
     poll_timeout_s: 50                 # long polling (getUpdates): CarlEgid only calls out, nothing listens for Telegram
+    stream_drafts: false               # true = the answer streams into a Telegram draft (at most one update a second) with a Stop button that stops the turn; the final message is sent as today
+    approval_buttons: false            # true = a task's approval request gets Approve / Deny / Open on the PC buttons: one tap for low risk, a second Confirm for medium, the PC only for high; typed codes still work
     tasks:                             # AGENT TASKS from this channel (engine/integrations/channels/agent_tasks.py); every
                                        # channel takes the same keys under integrations.<channel>.tasks
       enabled: false                   # true = an allow-listed sender's "@carlegid <task>" starts a turn in the task chat

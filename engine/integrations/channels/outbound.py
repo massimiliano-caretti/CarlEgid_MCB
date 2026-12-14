@@ -132,6 +132,24 @@ class ChannelOutbound:
     async def edit_status(self, address: Any, handle: Any, text: str) -> None:
         """Changes the status message (only adapters with supports_edit)."""
 
+    def answer_stream(self, state: Any, conversation_id: str, prefix: str = "") -> Any:
+        """
+        The live draft of an answer while its turn runs: an object with feed(text_so_far), close() and stopped (the
+        owner pressed Stop there). None where the channel has none (the default; Telegram with stream_drafts on).
+        """
+        return None
+
+    # Approval buttons (approval_relay.py): channels without them get the typed "approve CODE" only
+    def approval_buttons_on(self) -> bool:
+        return False
+
+    async def send_approval(self, address: Any, pending: Any, text: str) -> bool:
+        """Sends a permission request with its buttons; False = not sent (the relay sends the text alone)."""
+        return False
+
+    async def approval_closed(self, pending: Any, outcome: str) -> None:
+        """The request ended (approved | denied | expired | elsewhere): its buttons are disabled."""
+
     async def replicate_turn(self, conversation_id: str, request: Any, events: asyncio.Queue) -> None:
         """
         Live replica of a PC turn: the question, ONE status message changed while CarlEgid works (the steps, a
@@ -202,35 +220,46 @@ class ChannelOutbound:
             except Exception as exc:                     # the replica never disturbs the turn
                 logger.debug("%s replica: status not updated: %s", self.label, exc)
 
-        while True:
-            try:
-                event = await asyncio.wait_for(events.get(), timeout=max(0.5, REPLICA_EDIT_EVERY_S))
-            except asyncio.TimeoutError:
-                if dirty:
-                    await show(force=True)
-                continue
-            if event is None:
-                break
-            data = event.data if isinstance(event.data, dict) else {}
-            if event.type == "resume":                    # the replay follows (first one, or after a resync)
-                steps.clear()
-                current = ""
-            elif event.type == "tool_call":
-                steps.append(replica_step(str(data.get("name") or ""), data.get("arguments")))
-                current = ""
-                await show()
-            elif event.type == "status":
-                text = event_text(data, "", language)
-                current = f"… {text}"[:200] if text else ""
-                await show()
-            elif event.type == "permission_request" and data.get("request_id") not in asked:
-                asked.add(data.get("request_id"))
-                summary = event_text(data, "summary_", language) or str(data.get("tool") or "")
-                if not confidential_now():
-                    await self.send(address, say(msg("⚠️ Waiting for your approval on the PC: {summary}",
-                                                     summary=summary[:300])))
-            elif event.type == "error":
-                errors.append(str(data.get("text") or "")[:300])
+        draft = self.answer_stream(state, conversation_id)     # the answer live, with Stop (None: not here)
+        streamed = ""
+        try:
+            while True:
+                try:
+                    event = await asyncio.wait_for(events.get(), timeout=max(0.5, REPLICA_EDIT_EVERY_S))
+                except asyncio.TimeoutError:
+                    if dirty:
+                        await show(force=True)
+                    continue
+                if event is None:
+                    break
+                data = event.data if isinstance(event.data, dict) else {}
+                if event.type in ("resume", "message_start"):
+                    streamed = ""
+                elif event.type == "token" and draft is not None:
+                    streamed += str(data.get("text") or "")
+                    draft.feed(streamed)
+                if event.type == "resume":                    # the replay follows (first one, or after a resync)
+                    steps.clear()
+                    current = ""
+                elif event.type == "tool_call":
+                    steps.append(replica_step(str(data.get("name") or ""), data.get("arguments")))
+                    current = ""
+                    await show()
+                elif event.type == "status":
+                    text = event_text(data, "", language)
+                    current = f"… {text}"[:200] if text else ""
+                    await show()
+                elif event.type == "permission_request" and data.get("request_id") not in asked:
+                    asked.add(data.get("request_id"))
+                    summary = event_text(data, "summary_", language) or str(data.get("tool") or "")
+                    if not confidential_now():
+                        await self.send(address, say(msg("⚠️ Waiting for your approval on the PC: {summary}",
+                                                         summary=summary[:300])))
+                elif event.type == "error":
+                    errors.append(str(data.get("text") or "")[:300])
+        finally:
+            if draft is not None:
+                await draft.close()
         confidential = confidential_now()                # the turn itself may have made the chat confidential
         if sent_status and handle is not None:
             try:                                         # the steps already shown give way to the notice
@@ -241,6 +270,8 @@ class ChannelOutbound:
             await self.send(address, say(withheld_notice()))
             return
         _, answer, attachments = self._last_exchange(conversation_id)
+        if draft is not None and draft.stopped:          # Stop pressed on the phone: the PC turn stopped there
+            answer = (answer.strip() + "\n\n" if answer.strip() else "") + say(msg("⏹ Stopped."))
         if answer:
             await self.deliver(address, answer, attachments)
         elif errors:

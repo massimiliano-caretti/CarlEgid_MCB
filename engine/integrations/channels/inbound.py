@@ -295,21 +295,32 @@ class ChannelInbound:
         except ChatAccessError as exc:
             return exc.message
         answer, error, refused = "", "", False
-        async for sse in self._runner.stream_turn(request):
-            event = stream_events.from_sse(sse)
-            kind = event.get("type")
-            if kind == "permission_request":
-                if paired_to_owner and event.get("tool") in OWNER_AUTO_TOOLS and not event.get("warning"):
-                    self._services.permissions.resolve(event["request_id"], ALLOW_ONCE)   # the owner's own reminder
-                    continue
-                self._services.permissions.resolve(event["request_id"], DENY)    # nobody can approve from here
-                refused = True
-            elif kind == "message_start":
-                answer = ""
-            elif kind == "token":
-                answer += event.get("text", "")
-            elif kind == "error":
-                error = event.get("text", "")
+        notice = ai_disclosure.shown_to(getattr(self._services, "settings", None), paired_to_owner)
+        draft = self.answer_stream(state, conversation_id,          # the answer live (None: not here)
+                                   ai_disclosure.notice_text(language) + "\n\n" if notice else "")
+        try:
+            async for sse in self._runner.stream_turn(request):
+                event = stream_events.from_sse(sse)
+                kind = event.get("type")
+                if kind == "permission_request":
+                    if paired_to_owner and event.get("tool") in OWNER_AUTO_TOOLS and not event.get("warning"):
+                        self._services.permissions.resolve(event["request_id"], ALLOW_ONCE)   # the owner's own reminder
+                        continue
+                    self._services.permissions.resolve(event["request_id"], DENY)    # nobody can approve from here
+                    refused = True
+                elif kind == "message_start":
+                    answer = ""
+                elif kind == "token":
+                    answer += event.get("text", "")
+                    if draft is not None:
+                        draft.feed(answer)
+                elif kind == "error":
+                    error = event.get("text", "")
+        finally:
+            if draft is not None:
+                await draft.close()
+        if draft is not None and draft.stopped:            # Stop pressed on the draft: what was written, then why
+            answer = (answer.strip() + "\n\n" if answer.strip() else "") + self.say(msg("⏹ Stopped."), language)
         answer = answer.strip() or error or msg("(no answer)")
         if refused:
             answer += "\n\n" + msg("Some actions need your approval: open CarlEgid to approve them.")

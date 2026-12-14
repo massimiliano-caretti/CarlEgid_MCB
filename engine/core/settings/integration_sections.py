@@ -80,6 +80,8 @@ class ChannelSection:
 class TelegramSection(ChannelSection):
     token_env_var: str = "CARLEGID_TELEGRAM_TOKEN"
     poll_timeout_s: float = 50
+    stream_drafts: bool = False              # the answer streams into a draft with Stop (telegram_drafts.py)
+    approval_buttons: bool = False           # approvals with buttons, friction by risk (telegram_buttons.py)
 
 
 @dataclass

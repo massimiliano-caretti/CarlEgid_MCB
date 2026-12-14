@@ -11,14 +11,21 @@ A task turn is unattended: nobody is at the window. Each of its permission reque
 Only the paired owner's own account, in its direct chat, can answer (ChannelAdapter.is_owner). A package install is
 refused at once (the unattended resolvers never approve one) and a destructive action can only be confirmed on the
 PC (its explicit confirmation); the channel can refuse both.
+
+Buttons (a channel whose approval_buttons_on() is true: Telegram with integrations.telegram.approval_buttons): the
+request also gets Approve / Deny / Open on the PC buttons, with a friction that follows its risk (approval_risk.py):
+low = one tap, medium = a second "Confirm" after the command or change is shown, high = no Approve at all (the PC
+only, typed approvals included). The buttons carry a one-time random token of the request (PendingApproval.token),
+which ends with it; the typed "approve CODE" keeps working.
 """
 
 from __future__ import annotations
 
 import asyncio
+import hmac
 import logging
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from engine.core.i18n import msg
@@ -31,6 +38,11 @@ CODE_LENGTH = 4
 APPROVE_WORDS = frozenset({"approve", "approved", "allow", "yes", "ok", "si", "sì", "oui", "ja", "sí", "да", "是"})
 DENY_WORDS = frozenset({"deny", "denied", "refuse", "reject", "no", "non", "nein", "нет", "否"})
 SUMMARY_CHARS = 300
+TOKEN_BYTES = 16                                  # the buttons' one-time token: 128 random bits
+
+
+def new_token() -> str:
+    return secrets.token_urlsafe(TOKEN_BYTES)
 
 
 @dataclass
@@ -44,6 +56,13 @@ class PendingApproval:
     destructive: bool
     summary: str
     timer: asyncio.Task | None = None
+    risk: str = "medium"                          # low | medium | high (approval_risk.py): the buttons' friction
+    detail: str = ""                              # the command or the change, shown before a medium "Confirm"
+    pc_only: bool = False                         # approved only on the PC (destructive, or high with the buttons)
+    token: str = field(default_factory=new_token)  # one-time token of the buttons (renewed at each step)
+    confirming: bool = False                      # medium: the first tap was given, "Confirm" is shown
+    handle: Any = None                            # the approver's message with the buttons (its own data)
+    deciding: bool = False                        # decide() runs: it closes the buttons itself
 
 
 def parse_answer(text: str) -> tuple[str, str] | None:
@@ -114,6 +133,14 @@ class ApprovalRelay:
         approver = self.approver_for(origin, settings.approval_channel)
         pending = PendingApproval(self._code(), request_id, conversation_id, origin, origin_address, approver,
                                   bool(event.get("destructive")), summary)
+        pending.pc_only = pending.destructive
+        buttons = approver is not None and bool(getattr(approver, "approval_buttons_on", lambda: False)())
+        if buttons:
+            from engine.integrations.channels import approval_risk
+
+            folder = getattr(origin, "task_folder", lambda _: None)(conversation_id)
+            pending.risk, pending.detail = approval_risk.risk_of(event, folder), approval_risk.detail_of(event)
+            pending.pc_only = pending.destructive or pending.risk == approval_risk.HIGH
         self._pending[pending.code] = pending
         timeout = min(float(settings.approval_timeout_s), PERMISSION_TIMEOUT_S - 5)
         minutes = max(1, round(timeout / 60))
@@ -123,12 +150,18 @@ class ApprovalRelay:
                 text = msg("🔐 A task from {channel} ({sender}) wants a DESTRUCTIVE action: {summary}\nIt can be "
                            "confirmed only in CarlEgid. Reply \"deny {code}\" to refuse it.", channel=origin.label,
                            sender=sender, summary=summary, code=pending.code)
+            elif pending.pc_only:
+                text = msg("🔐 A task from {channel} ({sender}) wants a high-risk action: {tool}: {summary}\nIt can be "
+                           "approved only in CarlEgid. Reply \"deny {code}\" to refuse it.", channel=origin.label,
+                           sender=sender, tool=tool, summary=summary, code=pending.code)
             else:
                 text = msg("🔐 A task from {channel} ({sender}) asks: {tool}: {summary}\nReply \"approve {code}\" or "
                            "\"deny {code}\" within {minutes} min (no answer = denied). It is also waiting in CarlEgid.",
                            channel=origin.label, sender=sender, tool=tool, summary=summary, code=pending.code,
                            minutes=minutes)
-            await approver.send(approver.address(approver.load_state()), text)
+            address = approver.address(approver.load_state())
+            if not (buttons and await approver.send_approval(address, pending, text)):
+                await approver.send(address, text)       # no buttons (or the service refused them): the text as before
         if approver is not origin:
             await origin.send(origin_address, msg("⏸ Waiting for the owner's approval: {summary}", summary=summary))
         pending.timer = asyncio.get_running_loop().create_task(self._expire(pending.code, timeout))
@@ -153,8 +186,18 @@ class ApprovalRelay:
         if pending is None:
             return
         self._services.permissions.resolve(pending.request_id, DENY)
+        await self._closed(pending, "expired")
         text = msg("⌛ No answer in time: denied ({summary}).", summary=pending.summary)
         await self._tell(pending, text)
+
+    async def _closed(self, pending: PendingApproval, outcome: str) -> None:
+        """The buttons of an ended request are disabled with its outcome (approved | denied | expired | elsewhere)."""
+        if pending.handle is None or pending.approver is None:
+            return
+        try:
+            await pending.approver.approval_closed(pending, outcome)
+        except Exception as exc:
+            logger.warning("Approval buttons not closed: %s", exc)
 
     async def _tell(self, pending: PendingApproval, text: str) -> None:
         try:
@@ -180,9 +223,35 @@ class ApprovalRelay:
         pending = self._pending.pop(code, None)
         if pending is not None and pending.timer is not None and not pending.timer.done():
             pending.timer.cancel()
+        if pending is not None and pending.handle is not None and not pending.deciding:
+            try:                                      # answered on the PC, or the turn ended: the buttons go grey
+                asyncio.get_running_loop().create_task(self._closed(pending, "elsewhere"))
+            except RuntimeError:
+                pass
 
     def waiting(self) -> list[PendingApproval]:
         return list(self._pending.values())
+
+    def by_token(self, adapter: Any, token: str) -> PendingApproval | None:
+        """The request waiting on this adapter whose buttons carry this token (None: unknown, used or expired)."""
+        for pending in self._pending.values():
+            if pending.approver is adapter and hmac.compare_digest(pending.token.encode(), str(token).encode()):
+                return pending
+        return None
+
+    async def decide(self, pending: PendingApproval, allow: bool) -> bool:
+        """The owner's decision (typed or a button); False when the request was no longer waiting."""
+        from engine.security.permissions.permission_manager import ALLOW_ONCE, DENY
+
+        pending.deciding = True
+        self._drop(pending.code)
+        if not self._services.permissions.resolve(pending.request_id, ALLOW_ONCE if allow else DENY):
+            await self._closed(pending, "elsewhere")
+            return False
+        await self._closed(pending, "approved" if allow else "denied")
+        await self._tell(pending, msg("✔ Approved: {summary}", summary=pending.summary) if allow
+                         else msg("✖ Denied: {summary}", summary=pending.summary))
+        return True
 
     # ------------------------------------------------------------------ #
     # The owner's answer
@@ -190,8 +259,6 @@ class ApprovalRelay:
 
     async def answer(self, adapter: Any, inbound: Inbound, state: ChannelState) -> bool:
         """True when the message was the owner's approval reply (handled here, never a chat turn)."""
-        from engine.security.permissions.permission_manager import ALLOW_ONCE, DENY
-
         parsed = parse_answer(inbound.text)
         if parsed is None or not state.paired or not inbound.direct or not adapter.is_owner(inbound, state):
             return False
@@ -214,10 +281,9 @@ class ApprovalRelay:
         if decision == "allow" and chosen.destructive:
             await adapter.send(address, msg("A destructive action can be confirmed only in CarlEgid."))
             return True
-        self._drop(chosen.code)
-        if not self._services.permissions.resolve(chosen.request_id, ALLOW_ONCE if decision == "allow" else DENY):
-            await adapter.send(address, msg("That request is no longer waiting."))
+        if decision == "allow" and chosen.pc_only:
+            await adapter.send(address, msg("This action can be approved only in CarlEgid."))
             return True
-        await self._tell(chosen, msg("✔ Approved: {summary}", summary=chosen.summary) if decision == "allow"
-                         else msg("✖ Denied: {summary}", summary=chosen.summary))
+        if not await self.decide(chosen, decision == "allow"):
+            await adapter.send(address, msg("That request is no longer waiting."))
         return True
