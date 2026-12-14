@@ -41,6 +41,10 @@ export const NEW_KINDS = [
   ["tracker", mark("List"), LUCIDE.listTodo],
   ["quiz", mark("Quiz"), LUCIDE.graduationCap],
   ["infographic", mark("Infographic"), LUCIDE.chartColumn],
+  ["conceptmap", mark("Concept map"), LUCIDE.network],
+  ["timeline", mark("Timeline"), LUCIDE.history],
+  ["form", mark("Form / calculator"), LUCIDE.calculator],
+  ["board", mark("Board"), LUCIDE.squareKanban],
 ];
 
 export const IMPORT_ACCEPT = ".md,.markdown,.txt,.csv,.tsv,.html,.htm,.svg,.mmd,.json,.js,.ts,.py,.css,.docx,.xlsx,.xls,.pptx,.odt,.ods,.odp,.pdf";

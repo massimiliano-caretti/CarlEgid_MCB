@@ -33,7 +33,9 @@ its files:
 
   kind       page (HTML) · document (Markdown rendered as a styled page) · slides (a deck) · dashboard (data + charts)
              · design (a free canvas of shapes) · tracker (a long numbered list to filter) · quiz (questions and
-             flashcards) · infographic (a one-page visual of numbers) — the kinds of §5; "page" is the default
+             flashcards) · infographic (a one-page visual of numbers) · conceptmap (an idea tree) · timeline (events
+             on a time axis) · form (fields and live results) · board (a kanban) — the kinds of §5; "page" is the
+             default
   files      the entry file (index.html, or index.md for a document) plus supporting files (CSS, JS, JSON data,
              images, fonts) served next to it under relative paths
   versions   every publish is a new immutable version (number, time, author: "assistant" | "user" | "page", a short
@@ -490,6 +492,60 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              script: a header on the accent colour, the blocks as cards that rise in one after the other (none with
              reduced motion or in print), bars scaled to the largest value; light and dark from the shared tokens.
              Exports .html, .png (the whole page, below), .pdf, .mp4 (its entrance as a video), .json, .md.
+             The four kinds below (2026-12-14) share assets/applice_kit.js (labels translated in the page, the
+             viewer's language for numbers and dates, reduced motion, one save at a time, announcements for screen
+             readers); each has a lenient one-line-per-element source the local model writes reliably, read by a
+             *_text.py module that is tested with sloppy input (bullets, extra spaces, missing parts, Italian words).
+  conceptmap ("Mappa concettuale", kinds/conceptmap.py + conceptmap_text.py + conceptmap_layout.py) an idea tree.
+             conceptmap.md: '# Topic', then '- branch' lines nested by indentation ('*', numbers, no bullet, '##'
+             headings forgiven; 'layout: radial | tree' optional). The layout is computed in Python and, the same to
+             the decimal, in assets/conceptmap_layout.js: radial (leaf-weighted angles, rings pushed out until no two
+             boxes overlap) for a wide shallow tree, else left to right (subtree extents); colours by branch. The page
+             is an SVG drawn by the kind (it reads without the script) plus an outline list; with the script: fold
+             and unfold (a "+3" badge on a folded node), zoom and pan with wheel, drag, pinch and keys (+ - 0,
+             arrows), fit to screen, radial / tree switch; nodes are a roving-tabindex ARIA tree (arrows, Home / End,
+             Enter or Space folds). Exports .html, .svg and .png (colours written out, no CSS variables), .md, .json.
+  timeline   ("Cronologia", kinds/timeline.py + timeline_text.py + timeline_dates.py) events and periods.
+             timeline.md: '# Title', a subtitle line, then 'date | title | text' or 'from–to | title | text' lines,
+             '## Category' headings and '#tag' words. Dates as people write them (timeline_dates.when): years, BCE in
+             many languages (44 BC, 44 a.C., -44), months and days (1969-07-20, 20/07/1969, 20 luglio 1969),
+             'c. 1500', centuries (XV secolo), decades, ranges (1914–1918, 1914-18). The page is a vertical list drawn
+             by the kind (a phone, no script); on a wide window assets/timeline.js draws an axis (timeline_axis.js):
+             long empty stretches folded with a break mark, ticks from a month up, cards above in at most three rows
+             that never overlap, periods as bars below; scroll and drag, zoom (buttons, Ctrl + wheel, pinch, + / -),
+             arrows from event to event with a detail panel; chips filter by category and tag. Exports .html, .md,
+             .json, .csv.
+  form       ("Modulo / calcolatrice", kinds/form.py + form_text.py + form_formula.py) fields and live results.
+             form.md: '# Title', 'field: name | label | number|text|select(a, b)|slider(min, max, step)|date|check |
+             default | hint' and 'out: label | formula | number|integer|euro|percent|date|text' lines ('field:' /
+             'out:' may be left out, 'Label = formula' is a result, Italian words read, a select option may be
+             'Label=value'). A result is named by its label (Monthly payment: monthly_payment) and may use other
+             results. Formulas: + - * / ^, 5%, comparisons, and / or / not, min max sum avg round floor ceil pow sqrt
+             abs ln log exp mod today, if(test, a, b); before publishing form_formula.check reads them with the same
+             grammar as the page and validate reports unknown names (with the nearest one), syntax errors and loops;
+             repair() writes '×' '÷' ';' and labels as the grammar wants. In the page assets/form_eval.js reads each
+             formula into a tree once (no eval, no Function, names read only from the fields and results) and
+             assets/form.js computes on every change, writing currency, percent (the value with %) and dates (days
+             since 1970, what a date field gives) in the viewer's language; numbers typed as 3,5 or 3.5. Values are
+             kept per viewer in the storage capability (key "form": {sig, values}; other fields, other sig, not
+             applied). Two columns with the results in view; on a phone the first result stays in a bar at the
+             bottom. Exports .html, .md, .json.
+  board      ("Bacheca", kinds/kanban.py + kanban_text.py; entry kanban.md, assets kanban*.js / kanban.css: the
+             whiteboard keeps board.*) a kanban. kanban.md: '# Title', '## Column' headings, '- card #tag @date'
+             lines; no columns gives To do / In progress / Done ('- [x]' cards to Done); 'columns: A, B, C' names
+             empty ones. The page is drawn by the kind (a readable board without the script); assets/kanban.js
+             redraws it from the state, kanban_drag.js drags a card with the mouse (from anywhere) or a finger / pen
+             (from its grip), with a landing line and sideways scrolling; keys on a card: arrows move between cards,
+             Space picks it up (arrows move it, Space drops, Escape puts it back, every step announced), Enter edits,
+             Delete removes (Undo in a note); '+ Add a card' adds with the same '#tag @date' syntax. The state is
+             shared by every viewer in the artifact's db (the "db" capability): collection "board", document "state",
+             {columns: [{id, title, cards: [{id, text, tags, due}]}], sig, gone}; source cards have ids "s" + a hash
+             of their text, page cards "u" + random; a write names the version it read (a refused one reads the board
+             again), and the page reads it again every 5 s while in view. When a new version of the source is
+             published (sig differs) the page merges by card id: source cards no longer there go, new ones come, the
+             rest stay where the viewers put them, cards deleted on the page ("gone") do not come back; a state
+             with no sig (written by artifact_data) is shown as it is, so CarlEgid can write its live plan there
+             later. Exports .html, .md, .json, .csv.
   Animation  (kinds/page_media.py; 2026-12-13) a page, an SVG image and an infographic export as .mp4: the
              page is opened by the headless Chrome / Chromium already on the computer (through Playwright; CarlEgid
              never installs a browser), with no network (only the page's own files, written to a private temporary

@@ -56,6 +56,10 @@ export const KINDS = {
   tracker: { label: mark("List"), icon: LUCIDE.listTodo },
   quiz: { label: mark("Quiz"), icon: LUCIDE.graduationCap },
   infographic: { label: mark("Infographic"), icon: LUCIDE.chartColumn },
+  conceptmap: { label: mark("Concept map"), icon: LUCIDE.network },
+  timeline: { label: mark("Timeline"), icon: LUCIDE.history },
+  form: { label: mark("Form / calculator"), icon: LUCIDE.calculator },
+  board: { label: mark("Board"), icon: LUCIDE.squareKanban },
 };
 
 /** The kind of a record ("page" when missing or unknown). */

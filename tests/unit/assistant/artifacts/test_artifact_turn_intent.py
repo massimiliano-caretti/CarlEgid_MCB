@@ -42,6 +42,52 @@ def test_the_kind_is_guessed_from_the_words(text, kind):
     assert intent is not None and intent["kind"] == kind
 
 
+NEW_KIND_WORDS = {      # 2026-12-14: one request per interface language and kind (English source + 17 catalogs)
+    "conceptmap": ["mappa concettuale della fotosintesi", "a mind map of my ideas", "carte mentale du projet",
+                   "mapa conceptual de la célula", "mapa conceitual da água", "Mindmap zum Thema Energie",
+                   "conceptkaart over klimaat", "mapa myśli o historii", "hartă conceptuală despre apă",
+                   "myšlenková mapa o vodě", "fogalomtérkép a vízről", "tankekarta om klimat",
+                   "εννοιολογικός χάρτης για το νερό", "ментальная карта по истории", "ментальна карта з історії",
+                   "关于水的思维导图", "水についてのマインドマップ", "물에 관한 마인드맵"],
+    "timeline": ["linea del tempo della Seconda guerra mondiale", "a timeline of the Roman empire",
+                 "frise chronologique de la Révolution", "línea de tiempo de la conquista",
+                 "linha do tempo do Brasil", "Zeitleiste der Raumfahrt", "tijdlijn van de Gouden Eeuw",
+                 "oś czasu Polski", "axa timpului României", "časová osa českých dějin", "idővonal a honfoglalásról",
+                 "tidslinje över Sveriges historia", "χρονολόγιο της αρχαίας Αθήνας", "хронология СССР",
+                 "хронологія України", "罗马帝国的时间线", "江戸時代のタイムライン", "조선의 타임라인"],
+    "form": ["calcolatrice del mutuo", "a loan calculator", "calculatrice de TVA", "calculadora de propinas",
+             "calculadora de juros", "Zinsrechner für ein Sparbuch", "rekenmachine voor btw", "kalkulator kredytu",
+             "calculator de dobândă", "kalkulačka hypotéky", "kalkulátor a hitelhez", "kalkylator för lån",
+             "αριθμομηχανή δανείου", "калькулятор ипотеки", "калькулятор кредиту", "房贷计算器", "ローンの計算機",
+             "대출 계산기", "un modulo di iscrizione al corso"],
+    "board": ["bacheca kanban del trasloco", "a kanban board for the launch", "tableau kanban du sprint",
+              "tablero de tareas del equipo", "quadro de tarefas da obra", "Kanban für das Projekt",
+              "takenbord voor de verhuizing", "tablica zadań zespołu", "panou de sarcini pentru echipă",
+              "nástěnka úkolů týmu", "feladattábla a csapatnak", "uppgiftstavla för flytten",
+              "πίνακας εργασιών της ομάδας", "доска задач команды", "дошка завдань команди", "项目看板",
+              "かんばん で作業管理", "팀 작업 보드"],
+}
+
+
+@pytest.mark.parametrize("kind, text", [(kind, text) for kind, texts in NEW_KIND_WORDS.items() for text in texts])
+def test_the_new_kinds_are_named_in_every_language(kind, text):
+    assert ti.guess_kind(text) == kind
+
+
+@pytest.mark.parametrize("text, kind", [
+    ("una mappa dei ristoranti di Roma", None),                   # a map is not a concept map
+    ("una mappa del progetto con le fasi", None),
+    ("un modulo python per leggere i csv", None),                 # nor a Python module a form
+    ("explain it in the form of a story", None),
+    ("a board game for kids", None), ("a white board of ideas", None),
+    ("tablero de control de ventas", None), ("tablero de ajedrez", None),
+    ("le notizie in ordine cronologico", None),                   # an order, not a timeline
+    ("a dashboard of sales", "dashboard"), ("a keyboard shortcut list", None),
+])
+def test_the_new_words_steal_nothing(text, kind):
+    assert ti.guess_kind(text) == kind
+
+
 def test_no_intent_without_the_word_or_in_a_coding_turn():
     assert ti.for_turn("crea un foglio di calcolo excel con la spesa", coding=False) is None
     assert ti.for_turn("crea un artefatto foglio di calcolo", coding=True) is None

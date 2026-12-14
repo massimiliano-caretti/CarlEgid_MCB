@@ -28,12 +28,13 @@ KIND_SYNONYMS = {
     "documento": "document", "doc": "document", "docx": "document", "markdown": "document", "md": "document",
     "text": "document", "testo": "document", "presentazione": "slides", "slide": "slides", "deck": "slides",
     "presentation": "slides", "pptx": "slides", "cruscotto": "dashboard", "grafico": "dashboard", "chart": "dashboard",
-    "data": "dashboard", "lavagna": "whiteboard", "board": "whiteboard", "diagramma": "mermaid", "diagram": "mermaid",
+    "data": "dashboard", "lavagna": "whiteboard", "diagramma": "mermaid", "diagram": "mermaid",
     "flowchart": "mermaid", "image": "svg", "immagine": "svg", "logo": "svg", "codice": "code", "snippet": "code",
     "pagina": "page", "html": "page", "web": "page", "jsx": "react", "app": "react", "component": "react",
     "componente": "react", "lista": "tracker", "list": "tracker", "elenco": "tracker", "checklist": "tracker",
     "todo": "tracker", "to-do": "tracker", "to do": "tracker", "flashcards": "quiz", "flashcard": "quiz",
     "flash cards": "quiz", "questionario": "quiz", "infografica": "infographic", "infographics": "infographic",
+    "concept-map": "conceptmap", "mind-map": "conceptmap", "time-line": "timeline", "calc": "form",
 }
 MAX_EDITS = 50
 

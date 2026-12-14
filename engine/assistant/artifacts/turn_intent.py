@@ -36,6 +36,28 @@ KIND_WORDS: tuple[tuple[str, re.Pattern], ...] = tuple((kind, re.compile(words))
     ("react", r"\breact\b|\bjsx\b|\btsx\b|componente|\bcomponent\b|composant|komponente|компонент|组件|コンポーネント|"
               r"\bapp\b|gioco interattiv|mini ?gioco|interactive game|jeu interactif|juego interactivo|jogo interativo|"
               r"interaktives spiel|интерактивн\w* игр|互动游戏|インタラクティブなゲーム"),
+    # the four kinds of 2026-12-14: only their own names ("mappa" alone stays a map, "modulo python" code, "in the
+    # form of" nothing, "board game" and "white board" not a board, "tablero de control" a dashboard)
+    ("conceptmap", r"mapp[ae] (concettual|mental)|schem[ai] concettual|concept ?maps?|mind ?maps?|"
+                   r"carte (conceptuelle|mentale)|mapa (conceptual|conceitual|mental|myśli|pojęć|koncepcyjn)|"
+                   r"begriffslandkarte|gedankenkarte|mindmap|conceptkaart|begrippenkaart|hart[aă] (conceptual|mental)|"
+                   r"myšlenkov\w* map|pojmov\w* map|fogalomtérkép|gondolattérkép|elmetérkép|begreppskarta|"
+                   r"tankekarta|εννοιολογικ\w* χάρτ|νοητικ\w* χάρτ|(ментальн|концептуальн)\w* (карт|мап)|"
+                   r"интеллект-карт|інтелект-карт|思维导图|概念图|マインドマップ|コンセプトマップ|마인드 ?맵|개념도"),
+    ("timeline", r"linea del tempo|linea temporale|cronologi[ae]\b|cronolog[ií]a\b|cronistori|time ?lines?|"
+                 r"chronolog(y|ies|ie)\b|frise chronologique|ligne (du|de) temps|l[ií]nea (de|del) tiempo|"
+                 r"linha do tempo|zeitleiste|zeitstrahl|zeittafel|tijdlijn|oś czasu|axa timpului|časov\w* os[ay]\b|"
+                 r"idővonal|tidslinje|kronologi\b|χρονολόγιο|χρονογραμμ|хронологи[яюие]\b|хронологі[яюї]|"
+                 r"(временн|часов)\w* шкал|лент\w* времени|стрічк\w* часу|时间线|时间轴|年表|タイムライン|타임라인|연표"),
+    ("form", r"calcolatric|calcolatore|\bmodul[oi]\b(?! (di |del )?(python|npm|node|js|javascript|java|kernel|rust|"
+             r"go|perl|ruby|php)\b)|calculator|(?<!in the )(?<!the )\bforms?\b(?! of\b)|calculatrice|calculateur|"
+             r"formulaire|calculadora|formulario|formulário|\w+rechner\b|\bformular\b|rekenmachine|formulier|kalkulator|"
+             r"formularz|kalkulačk|formulář|számológép|kalkulátor|űrlap|kalkylator|\w*räknare\b|formulär|"
+             r"αριθμομηχαν|калькулятор|计算器|表单|計算機|電卓|計算ツール|フォーム|계산기"),
+    ("board", r"kanban|канбан|bachec[ae]|task ?board|(?<!white )(?<!black )(?<!on )(?<!key )\bboards?\b"
+              r"(?! game| of )|tableau des tâches|tablero de (tareas|proyecto)|quadro de tarefas|aufgabenboard|"
+              r"takenbord|tablic\w* zadań|(tablă|panou) de sarcini|nástěnk|tabule úkolů|feladattábla|uppgiftstavla|"
+              r"πίνακα\w* εργασιών|доск\w* задач|дошк\w* завдань|看板|任务板|かんばん|タスクボード|작업 보드"),
     ("mermaid", r"mermaid|diagramm[ai] di flusso|flowchart|flow chart|diagramm[ai]\b|\bdiagrams?\b|diagramme de flux|"
                 r"organigramme|diagrama|fluxograma|flussdiagramm|ablaufdiagramm|блок-схем|диаграмм|流程图|フローチャート"),
     ("svg", r"\bsvg\b|illustrazion|illustration|ilustraci|ilustraç|\blogo\b|\bicona\b|\bicon\b|логотип|иллюстрац|"
@@ -113,6 +135,16 @@ FORMATS = {
     "infographic": "content = '# Title', a subtitle line, then lines 'stat: <value> | <label>', 'bar: <label> | "
                    "<number>', 'share: <label> | <number>', 'step: <title> | <text>', 'fact: <text>', "
                    "'quote: <words> | <who>', '## <heading>', 'source: <where>'.",
+    "conceptmap": "content = '# <topic>', then one '- <idea>' line per branch and its sub-ideas indented under it "
+                  "('  - <sub-idea>'); a few words each.",
+    "timeline": "content = '# Title', then one event per line: '<date> | <title> | <short text>' (1969-07-20, 1914-1918, "
+                "44 BC); optional '## <category>' headings and '#tag' words.",
+    "form": "content = '# Title', lines 'field: <name> | <label> | number|text|select(a, b)|slider(min, max, step)|date|"
+            "check | <default>', then 'out: <label> | <formula> | number|euro|percent|date'; a formula uses the names, "
+            "+ - * / ^, min max round pow sqrt abs, if(test, a, b); a result is named by its label (Total cost: "
+            "total_cost).",
+    "board": "content = '# Title', then '## <column>' headings (To do, In progress, Done) and one "
+             "'- <card> #tag @YYYY-MM-DD' line per card.",
 }
 
 

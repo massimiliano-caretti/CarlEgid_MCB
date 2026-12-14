@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from engine.assistant.artifacts.store import CAPABILITIES, KINDS
+from engine.assistant.artifacts.store import CAPABILITIES
 from engine.tools.framework.definition import ToolAnnotations
 
 ARTIFACT_ID = {"type": "string", "description": "The artifact's id (from artifact_list or an earlier publish)"}
@@ -13,13 +13,13 @@ PUBLISH_SCHEMA = {
         "artifact_id": {**ARTIFACT_ID, "description": "The artifact to update; omit to create one"},
         "title": {"type": "string", "description": "A short name (needed to create)"},
         "kind": {"type": "string", "default": "page",
-                 "description": "page = HTML; document = Markdown; slides = Markdown, '# Title' starts a slide; "
-                                "spreadsheet = CSV, =SUM(B2:B5) formulas; dashboard = CSV with a line "
-                                "'chart: bar x=col y=col'; whiteboard = lines 'note: ...', 'box: ...', 'arrow: A -> B'; "
-                                "voice = text read aloud, first line 'voice: sara'; react = App.jsx; mermaid = diagram; "
-                                "svg = image; code = the code; quiz = '## Q?', '- [x] right'; infographic = "
-                                "'stat: 72% | label' lines"},
-        "content": {"type": "string", "description": "The artifact's text, in its kind's simple format"},
+                 "description": "page = HTML; document, slides ('# Title' a slide) = Markdown; spreadsheet = CSV, "
+                                "=SUM(B2:B5); dashboard = CSV after 'chart: bar x=col y=col'; whiteboard = 'note: ...', "
+                                "'arrow: A -> B'; voice = text, 'voice: sara' first; react; mermaid; svg; code; "
+                                "quiz = '## Q?', '- [x] right'; infographic = 'stat: 72% | label'; conceptmap = "
+                                "'- idea' tree; timeline = 'date | title | text'; form = 'field:', 'out:' "
+                                "lines; board = '## Column', '- card'"},
+        "content": {"type": "string", "description": "Its text, in the kind's simple format"},
         "edits": {"type": "array", "description": "Small changes, applied in order",
                   "items": {"type": "object", "properties": {
                       "old": {"type": "string", "description": "Text of the file as it is now, found once"},
@@ -68,7 +68,8 @@ LIST_SCHEMA = {
     "properties": {
         "scope": {"type": "string", "enum": ["mine", "shared", "all"], "default": "mine",
                   "description": "mine / all = all the user's artifacts; shared = shared by link"},
-        "kind": {"type": "string", "enum": list(KINDS), "description": "Only this kind"},
+        # no enum: the list of kinds grows; a kind's other names are read by publish_args.kind_of
+        "kind": {"type": "string", "description": "Only this kind (document, slides...)"},
         "query": {"type": "string", "description": "Words in the title or description"},
     },
     "required": [],

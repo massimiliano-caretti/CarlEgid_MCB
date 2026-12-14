@@ -72,10 +72,7 @@
    "tokens": 756,
    "owner_ok": "2026-11-15 owner: Artifacts ('Artefatti', docs/ARTIFACTS.md §6): all five artifact tools approved explicitly (\"Sì, approvo tutti\"); keyword-only"
   },
-  "artifact_list": {
-   "tokens": 222,
-   "owner_ok": "2026-11-15 owner: Artifacts ('Artefatti', docs/ARTIFACTS.md §6): all five artifact tools approved explicitly (\"Sì, approvo tutti\"); keyword-only; 204 -> 214 for the kinds react, mermaid, svg, code; 214 -> 222 for the kinds spreadsheet, whiteboard (same approval, 2026-11-15)"
-  },
+  "artifact_list": 182,
   "artifact_publish": {
    "tokens": 897,
    "owner_ok": "2026-11-15 owner: Artifacts ('Artefatti', docs/ARTIFACTS.md §6): all five artifact tools approved explicitly (\"Sì, approvo tutti\"); keyword-only; 623 -> 650 for the kinds react, mermaid, svg, code; 650 -> 672 for the kinds spreadsheet, whiteboard; 672 -> 716 for the React libraries line and the chat_files capability (same approval, 2026-11-15); 716 -> 736 for the kind voice and the capability speech (same approval, 2026-11-15); 736 -> 756 for lenient arguments (kind synonyms, files as dict) and partial edits (same approval, 2026-11-15); 756 -> 897 for the kind-aware edit ops `ops` [{op, at, text}] and `cells` (their fields described, as the description lint asks) (art-chat: the artifact tools' tokens approved by the owner 2026-11-15 \"Sì, approvo tutti\")"
@@ -745,7 +742,7 @@
   "writing_wordpress": 397
  },
  "sets": {
-  "default_tools": 49300,
+  "default_tools": 49257,
   "domain:academic": {
    "tokens": 8369,
    "owner_ok": "2026-11-06 owner: ask_user v2 (recommended option, one line per option, multi-select, up to 3 more questions; \"voglio che carlegid abbia anche questa feature\")"
