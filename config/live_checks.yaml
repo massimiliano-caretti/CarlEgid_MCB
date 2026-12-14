@@ -1,0 +1,1830 @@
+# The live checks (#/live-checks): one row per built feature that still waits for a person to try it once in
+# the real browser or with real models. Each item: id (the TODO id; a suffix after the dot splits one TODO item),
+# area, route ("#/..." an address of the interface, "settings:<text>" Settings searched for that text,
+# "click:<#id or .class>" the element clicked), needs (keys of `needs`: those with `detect` are checked at
+# start-up and grey the row out when missing), title / steps / expected in English and Italian. Interface
+# labels are between “ ” (tests/unit/api/test_live_checks_routes.py checks them). Never personal data.
+version: 1
+areas:
+- id: chat
+  title:
+    en: Chat
+    it: Chat
+- id: applice
+  title:
+    en: AppliCE and Showcase
+    it: AppliCE e Vetrina
+- id: training
+  title:
+    en: Training and models
+    it: Addestramento e modelli
+- id: media
+  title:
+    en: Media
+    it: Media
+- id: documents
+  title:
+    en: Documents, memory and RAG
+    it: Documenti, memoria e RAG
+- id: coding
+  title:
+    en: Coding
+    it: Programmazione
+- id: agents
+  title:
+    en: Agents and MCP
+    it: Agenti e MCP
+- id: settings
+  title:
+    en: Settings and system
+    it: Impostazioni e sistema
+needs:
+  chat_model:
+    detect: ollama
+    label:
+      en: a chat model (Ollama running)
+      it: un modello di chat (Ollama attivo)
+  vision_model:
+    label:
+      en: a vision model in Ollama (e.g. qwen3.5)
+      it: un modello con la vista in Ollama (es. qwen3.5)
+  comfyui:
+    detect: comfyui
+    label:
+      en: ComfyUI running
+      it: ComfyUI attivo
+  gpu:
+    detect: gpu
+    label:
+      en: an NVIDIA GPU
+      it: una GPU NVIDIA
+  container:
+    detect: container
+    label:
+      en: Docker or Podman installed
+      it: Docker o Podman installato
+  microphone:
+    detect: audioinput
+    label:
+      en: a microphone
+      it: un microfono
+  camera:
+    detect: videoinput
+    label:
+      en: a camera
+      it: una fotocamera
+  internet:
+    label:
+      en: Internet access
+      it: accesso a Internet
+  llamacpp:
+    label:
+      en: llama.cpp (llama-server) installed
+      it: llama.cpp (llama-server) installato
+  code_project:
+    label:
+      en: a code project folder (a git repository)
+      it: una cartella di progetto (un repository git)
+  second_account:
+    label:
+      en: a second account (another browser or a private window)
+      it: un secondo account (un altro browser o una finestra privata)
+  sample_files:
+    label:
+      en: sample files of that kind
+      it: file di esempio di quel tipo
+  training_run:
+    label:
+      en: a finished training run
+      it: un addestramento concluso
+  speech_models:
+    label:
+      en: the speech models (Piper, Whisper)
+      it: i modelli vocali (Piper, Whisper)
+  music_model:
+    label:
+      en: the music model (ACE-Step)
+      it: il modello musicale (ACE-Step)
+  blender:
+    label:
+      en: Blender or FreeCAD with its MCP add-on
+      it: Blender o FreeCAD con il suo add-on MCP
+  mcp_test_server:
+    label:
+      en: an MCP server that asks questions (e.g. the reference "everything" server)
+      it: un server MCP che fa domande (es. il server di riferimento "everything")
+  feature_media:
+    detect: feature:media
+    label:
+      en: the Media feature on
+      it: la funzione Media attiva
+  feature_voice:
+    detect: feature:voice
+    label:
+      en: the Voice feature on
+      it: la funzione Voce attiva
+  feature_coding:
+    detect: feature:coding
+    label:
+      en: the Coding feature on
+      it: la funzione Programmazione attiva
+  feature_knowledge:
+    detect: feature:knowledge
+    label:
+      en: the Documents feature on
+      it: la funzione Documenti attiva
+  feature_memory:
+    detect: feature:memory
+    label:
+      en: the Memory feature on
+      it: la funzione Memoria attiva
+  feature_finetuning:
+    detect: feature:finetuning
+    label:
+      en: the Fine-tuning feature on
+      it: la funzione Fine-tuning attiva
+  feature_backends:
+    detect: feature:backends
+    label:
+      en: the Optional backends feature on
+      it: la funzione Backend opzionali attiva
+  feature_browser:
+    detect: feature:browser
+    label:
+      en: the Browser feature on
+      it: la funzione Browser attiva
+  feature_api:
+    detect: feature:api
+    label:
+      en: the /v1 API feature on
+      it: la funzione API /v1 attiva
+  feature_automations:
+    detect: feature:automations
+    label:
+      en: the Automations feature on
+      it: la funzione Automazioni attiva
+  feature_cameras:
+    detect: feature:cameras
+    label:
+      en: the Cameras feature on
+      it: la funzione Telecamere attiva
+  feature_desktop:
+    detect: feature:desktop
+    label:
+      en: the Desktop control feature on
+      it: la funzione Controllo del desktop attiva
+  feature_documents:
+    detect: feature:documents
+    label:
+      en: the Documents and formats feature on
+      it: la funzione Documenti e formati attiva
+items:
+- id: UNS-13
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  title:
+    en: Chat options of a model
+    it: Opzioni della chat di un modello
+  steps:
+    en:
+    - Open the model menu at the top and choose “Chat options”.
+    - 'Tick “Preserve reasoning: the earlier answers go back to the model with their reasoning”, close, open it again.'
+    - 'Look at the “Sampling” section: where temperature, top-p and top-k come from.'
+    it:
+    - Apri il menu del modello in alto e scegli “Opzioni della chat”.
+    - 'Spunta “Conserva il ragionamento: le risposte precedenti tornano al modello con il loro ragionamento”, chiudi e riapri.'
+    - 'Guarda la sezione “Campionamento”: da dove vengono temperature, top-p e top-k.'
+  expected:
+    en: The dialog opens at once, the tick is kept, the model shows its quantisation (and the fine-tuned badge when it is
+      one).
+    it: La finestra si apre subito, la spunta resta, il modello mostra la sua quantizzazione (e il segno di fine-tuning
+      se lo è).
+- id: UNS-13.template
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  title:
+    en: Own chat template on a real Ollama model
+    it: Template della chat proprio su un modello Ollama vero
+  steps:
+    en:
+    - In “Chat options” open “Chat template”, change one line and press “Save as a new version”.
+    - Send one message in a chat with that model.
+    - Press “Back to default”, then “Remove” the copy listed under “Copies in Ollama”.
+    it:
+    - In “Opzioni della chat” apri “Template della chat”, cambia una riga e premi “Salva come nuova versione”.
+    - Manda un messaggio in una chat con quel modello.
+    - Premi “Torna al predefinito”, poi “Rimuovi” sulla copia elencata in “Copie in Ollama”.
+  expected:
+    en: A local copy of the model is made and answers; the original model is never touched; the copy goes away when removed.
+    it: Si crea una copia locale del modello che risponde; il modello originale non viene toccato; la copia sparisce quando
+      la rimuovi.
+- id: UNS-14
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  - internet
+  title:
+    en: Deep research with its plan first
+    it: Ricerca approfondita con il piano prima
+  steps:
+    en:
+    - Type /research and a question, then send.
+    - In the “Research plan” card edit one search, remove one, and add a site to “Never these sites”.
+    - Press “Run this plan” (or “Run as it is”).
+    it:
+    - Scrivi /research e una domanda, poi invia.
+    - Nella scheda “Piano della ricerca” modifica una ricerca, togline una e aggiungi un sito a “Mai questi siti”.
+    - Premi “Avvia questo piano” (o “Avvia così com'è”).
+  expected:
+    en: The run follows your plan, the blocked site never appears among the sources, the report cites its sources.
+    it: La ricerca segue il tuo piano, il sito bloccato non compare mai tra le fonti, il rapporto cita le sue fonti.
+- id: UNS-19
+  area: chat
+  route: click:#new-chat
+  needs: []
+  title:
+    en: Command palette and pinned chats order
+    it: Tavolozza dei comandi e ordine delle chat fissate
+  steps:
+    en:
+    - Press Ctrl+P (Cmd+P on a Mac) and type a few letters of a page, e.g. "arena"; press Enter.
+    - Pin two chats, then drag one above the other with the mouse.
+    - Reload the page.
+    it:
+    - Premi Ctrl+P (Cmd+P su Mac) e scrivi qualche lettera di una pagina, es. "arena"; premi Invio.
+    - Fissa due chat, poi trascinane una sopra l'altra con il mouse.
+    - Ricarica la pagina.
+  expected:
+    en: The palette finds the page and opens it; the dragged order of the pinned chats is kept after the reload.
+    it: La tavolozza trova la pagina e la apre; l'ordine trascinato delle chat fissate resta dopo il ricaricamento.
+- id: UNS-26
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  - internet
+  - feature_browser
+  title:
+    en: Browser pane beside the chat
+    it: Pannello del browser accanto alla chat
+  steps:
+    en:
+    - Type /browser and an address (e.g. /browser example.org) and send.
+    - Ask CarlEgid to read something on that page; watch the pane.
+    - Press “Take over”, click a link yourself, then “Hand back”.
+    it:
+    - Scrivi /browser e un indirizzo (es. /browser example.org) e invia.
+    - Chiedi a CarlEgid di leggere qualcosa su quella pagina; guarda il pannello.
+    - Premi “Prendi il controllo”, clicca tu un link, poi “Restituisci”.
+  expected:
+    en: The pane shows the page live with each step; while you hold it CarlEgid only looks; after Hand back it goes on.
+    it: Il pannello mostra la pagina dal vivo con ogni passo; mentre la tieni tu CarlEgid guarda soltanto; dopo Restituisci
+      continua.
+- id: F060
+  area: chat
+  route: click:#new-chat
+  needs:
+  - vision_model
+  title:
+    en: A photo reaches the vision model
+    it: Una foto arriva al modello con la vista
+  steps:
+    en:
+    - In a new chat use “Add files or photos” (the + menu) to attach a photo.
+    - 'Ask: "what is in this picture?"'
+    it:
+    - In una chat nuova usa “Aggiungi file o foto” (menu +) per allegare una foto.
+    - 'Chiedi: "cosa c''è in questa foto?"'
+  expected:
+    en: The answer describes the real content of the photo; if the model cannot see it, a clear note says so (no invented
+      description).
+    it: La risposta descrive il contenuto vero della foto; se il modello non la vede, una nota chiara lo dice (nessuna descrizione
+      inventata).
+- id: F064
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  - comfyui
+  - feature_media
+  title:
+    en: An image made in the chat
+    it: Un'immagine creata in chat
+  steps:
+    en:
+    - 'Ask: "make an image of a lighthouse at sunset".'
+    - Wait for the generation; open the image.
+    it:
+    - 'Chiedi: "crea un''immagine di un faro al tramonto".'
+    - Aspetta la generazione; apri l'immagine.
+  expected:
+    en: A valid image appears in the chat and opens; if a model file or node is missing, the message names it.
+    it: Nella chat compare un'immagine valida che si apre; se manca un file del modello o un nodo, il messaggio lo nomina.
+- id: F057
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  - microphone
+  - speech_models
+  - feature_voice
+  title:
+    en: A voice round trip
+    it: Un giro completo a voce
+  steps:
+    en:
+    - Press the “Voice conversation” button in the chat box and speak a short question.
+    - Listen to the spoken answer; then speak over it.
+    it:
+    - Premi il pulsante “Conversazione vocale” nella casella della chat e fai a voce una breve domanda.
+    - Ascolta la risposta parlata; poi parlaci sopra.
+  expected:
+    en: Your words are transcribed correctly, the answer is read aloud with the chosen voice, talking over it stops the
+      reading.
+    it: Le tue parole vengono trascritte bene, la risposta viene letta con la voce scelta, parlarci sopra ferma la lettura.
+- id: F150
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  title:
+    en: The WEB button blocks the Internet
+    it: Il pulsante WEB blocca Internet
+  steps:
+    en:
+    - 'Press the WEB chip next to the chat box: it turns red.'
+    - Ask something that needs a web search.
+    - Press WEB again to unblock.
+    it:
+    - 'Premi il chip WEB accanto alla casella della chat: diventa rosso.'
+    - Chiedi qualcosa che richiede una ricerca sul web.
+    - Premi di nuovo WEB per sbloccare.
+  expected:
+    en: While red, CarlEgid says the Internet is blocked and makes no web request; it stays red after a reload until pressed
+      again.
+    it: Mentre è rosso, CarlEgid dice che Internet è bloccato e non fa richieste web; resta rosso anche dopo un ricaricamento
+      finché non lo premi di nuovo.
+- id: F076
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  - feature_desktop
+  title:
+    en: Desktop control asks before acting
+    it: Il controllo del desktop chiede prima di agire
+  steps:
+    en:
+    - 'Ask: "take a screenshot of my screen and tell me what is open".'
+    - Then ask it to click on a visible button; answer the permission dialog.
+    - Say "stop".
+    it:
+    - 'Chiedi: "fai uno screenshot dello schermo e dimmi cosa è aperto".'
+    - Poi chiedigli di cliccare un pulsante visibile; rispondi alla finestra dei permessi.
+    - Di' "fermati".
+  expected:
+    en: Every action asks permission first; the click lands where the screenshot shows the button; it stops when told.
+    it: Ogni azione chiede prima il permesso; il clic arriva dove lo screenshot mostra il pulsante; si ferma quando glielo
+      dici.
+- id: T47
+  area: chat
+  route: click:#new-chat
+  needs: []
+  title:
+    en: Slash commands in the real interface
+    it: I comandi / nell'interfaccia vera
+  steps:
+    en:
+    - Type / in the chat box and scroll the menu.
+    - Run /help.
+    - Try two commands you rarely use (e.g. /context, /stats).
+    it:
+    - Scrivi / nella casella della chat e scorri il menu.
+    - Esegui /help.
+    - Prova due comandi che usi poco (es. /context, /stats).
+  expected:
+    en: The menu lists the commands with a description, /help shows commands and shortcuts, each command opens its dialog.
+    it: Il menu elenca i comandi con una descrizione, /help mostra comandi e scorciatoie, ogni comando apre la sua finestra.
+- id: T48.tabs
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  title:
+    en: Two tabs on two chats
+    it: Due schede su due chat
+  steps:
+    en:
+    - Open CarlEgid in a second browser tab and a different chat there.
+    - Send a message in each tab, one right after the other.
+    it:
+    - Apri CarlEgid in una seconda scheda del browser e lì una chat diversa.
+    - Manda un messaggio in ogni scheda, uno subito dopo l'altro.
+  expected:
+    en: Each tab keeps its own chat and answer; nothing from one chat shows up in the other.
+    it: Ogni scheda tiene la sua chat e la sua risposta; niente di una chat compare nell'altra.
+- id: T48.btw
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  title:
+    en: A side question during an answer
+    it: Una domanda a parte durante una risposta
+  steps:
+    en:
+    - Ask something long (e.g. "write a 600-word story").
+    - While it answers, type /btw and a short question.
+    it:
+    - Chiedi qualcosa di lungo (es. "scrivi una storia di 600 parole").
+    - Mentre risponde, scrivi /btw e una breve domanda.
+  expected:
+    en: The side question is answered apart; the long answer goes on unchanged.
+    it: La domanda a parte riceve una risposta separata; la risposta lunga prosegue senza cambiare.
+- id: T49.loop
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  title:
+    en: /loop until a condition holds
+    it: /loop finché una condizione è vera
+  steps:
+    en:
+    - Type /loop with a prompt and a condition (the menu explains the form).
+    - Let it run two or three rounds, then type /loop stop.
+    it:
+    - Scrivi /loop con un prompt e una condizione (il menu spiega la forma).
+    - Lascialo girare due o tre volte, poi scrivi /loop stop.
+  expected:
+    en: The prompt repeats in the chat until the condition holds; /loop stop ends it at once.
+    it: Il prompt si ripete nella chat finché la condizione è vera; /loop stop lo ferma subito.
+- id: T50
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  title:
+    en: A huge paste on a small-context model
+    it: Un incollato enorme su un modello con contesto piccolo
+  steps:
+    en:
+    - Choose a small model in the model menu.
+    - Paste a very long text (tens of pages) and ask for a summary.
+    it:
+    - Scegli un modello piccolo nel menu del modello.
+    - Incolla un testo molto lungo (decine di pagine) e chiedi un riassunto.
+  expected:
+    en: 'No error page: CarlEgid folds what does not fit, says so in a notice, and still answers.'
+    it: 'Nessuna pagina di errore: CarlEgid ripiega ciò che non ci sta, lo dice con un avviso, e risponde comunque.'
+- id: T51.screen
+  area: chat
+  route: click:#new-chat
+  needs:
+  - vision_model
+  - feature_cameras
+  title:
+    en: Screen sharing and highlight boxes
+    it: Condivisione dello schermo e riquadri evidenziati
+  steps:
+    en:
+    - Start “Screen sharing” from the chat box's controls and share a window.
+    - Ask "where is the save button?".
+    it:
+    - Avvia “Condivisione dello schermo” dai controlli della casella della chat e condividi una finestra.
+    - Chiedi "dov'è il pulsante salva?".
+  expected:
+    en: The answer refers to the shared screen; with highlight boxes on (Settings > Camera) the button is marked on the
+      frozen frame.
+    it: La risposta parla dello schermo condiviso; con i riquadri attivi (Impostazioni > Fotocamera) il pulsante è segnato
+      sul fotogramma fermo.
+- id: T19.camera
+  area: chat
+  route: click:#new-chat
+  needs:
+  - vision_model
+  - camera
+  - feature_cameras
+  title:
+    en: Camera mode
+    it: Modalità fotocamera
+  steps:
+    en:
+    - Turn the camera on from the chat box and allow it in the browser.
+    - Hold an object in view and ask "what am I holding?"; try “Snapshot” too.
+    - Turn the camera off.
+    it:
+    - Accendi la fotocamera dalla casella della chat e consentila nel browser.
+    - Tieni un oggetto in vista e chiedi "cosa ho in mano?"; prova anche “Istantanea”.
+    - Spegni la fotocamera.
+  expected:
+    en: The preview shows, the answer names the object, the privacy light is on only while the camera is on.
+    it: L'anteprima si vede, la risposta nomina l'oggetto, la spia della privacy è accesa solo mentre la fotocamera è accesa.
+- id: T19.wake
+  area: chat
+  route: click:#new-chat
+  needs:
+  - microphone
+  - feature_voice
+  title:
+    en: The wake word
+    it: La parola di attivazione
+  steps:
+    en:
+    - Turn on the "Ehi CarlEgid" switch among the chat's modes.
+    - Say "Ehi CarlEgid" and then a request.
+    it:
+    - Accendi l'interruttore "Ehi CarlEgid" tra le modalità della chat.
+    - Di' "Ehi CarlEgid" e poi una richiesta.
+  expected:
+    en: A notice says it is listening; after the wake word your request is sent; while it speaks, the wake word interrupts
+      it.
+    it: Un avviso dice che sta ascoltando; dopo la parola di attivazione la richiesta viene inviata; mentre parla, la parola
+      lo interrompe.
+- id: T19.plan
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  title:
+    en: Plan first
+    it: Prima il piano
+  steps:
+    en:
+    - Type /plan to turn “Plan first” on.
+    - Ask for a small multi-step task.
+    - Approve or change the plan.
+    it:
+    - Scrivi /plan per accendere “Prima il piano”.
+    - Chiedi un piccolo compito in più passi.
+    - Approva o modifica il piano.
+  expected:
+    en: CarlEgid only explores and proposes a plan; nothing changes until you approve it.
+    it: CarlEgid esplora e propone soltanto un piano; niente cambia finché non lo approvi.
+- id: T51.record
+  area: chat
+  route: click:#new-chat
+  needs:
+  - microphone
+  - speech_models
+  - feature_voice
+  title:
+    en: A long recording
+    it: Una registrazione lunga
+  steps:
+    en:
+    - Type /record and let it record a few minutes of speech (a video playing aloud is fine).
+    - Stop the recording.
+    it:
+    - Scrivi /record e lascia registrare qualche minuto di parlato (va bene un video che parla ad alta voce).
+    - Ferma la registrazione.
+  expected:
+    en: A live transcript grows while recording; at the end come notes and action items.
+    it: Durante la registrazione cresce una trascrizione dal vivo; alla fine arrivano appunti e cose da fare.
+- id: T51.goal
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  - code_project
+  - feature_coding
+  title:
+    en: /goal with a check that proves it
+    it: /goal con una verifica che lo dimostra
+  steps:
+    en:
+    - In a chat on a code project type /goal and an objective with a check (e.g. "the tests pass").
+    - Let it work.
+    it:
+    - In una chat su un progetto di codice scrivi /goal e un obiettivo con una verifica (es. "i test passano").
+    - Lascialo lavorare.
+  expected:
+    en: It works over several turns within its budget and stops when the check passes (or says why it stopped).
+    it: Lavora su più turni dentro il suo budget e si ferma quando la verifica passa (o dice perché si è fermato).
+- id: T51.briefing
+  area: chat
+  route: click:#activity-bell
+  needs:
+  - chat_model
+  - feature_automations
+  title:
+    en: The morning briefing
+    it: Il riepilogo del mattino
+  steps:
+    en:
+    - Open “Activity and notifications” (the bell) and choose “Activate the briefing”.
+    - Next morning, look at the notifications.
+    it:
+    - Apri “Attività e notifiche” (la campanella) e scegli “Attiva il briefing”.
+    - La mattina dopo, guarda le notifiche.
+  expected:
+    en: A short briefing appears in the notifications with today's appointments, reminders and news on your topics.
+    it: Nelle notifiche compare un breve riepilogo con gli appuntamenti di oggi, i promemoria e le notizie sui tuoi temi.
+- id: T52.thumbs
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  title:
+    en: Thumbs on an answer
+    it: Pollice su una risposta
+  steps:
+    en:
+    - Under an answer press the thumbs up, then on another the thumbs down.
+    it:
+    - Sotto una risposta premi il pollice su, poi su un'altra il pollice giù.
+  expected:
+    en: A toast thanks you (“Thanks for the feedback!”) and the thumbs down is saved.
+    it: Un avviso ringrazia (“Grazie per il feedback!”) e il pollice giù viene salvato.
+- id: T52.fork
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  title:
+    en: Fork a chat
+    it: Diramare una chat
+  steps:
+    en:
+    - In a chat with a few answers type /fork.
+    - Write in the new chat.
+    it:
+    - In una chat con qualche risposta scrivi /fork.
+    - Scrivi nella chat nuova.
+  expected:
+    en: A new chat continues from the last answer; the old one stays as it was.
+    it: Una chat nuova continua dall'ultima risposta; quella vecchia resta com'era.
+- id: F104
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  - sample_files
+  - feature_documents
+  title:
+    en: An e-book or a mail archive read
+    it: Un e-book o un archivio di posta letto
+  steps:
+    en:
+    - Attach an .epub (or a .pst / .mbox) with “Add files or photos”.
+    - Ask for a summary of its first chapter (or of its messages).
+    it:
+    - Allega un .epub (o un .pst / .mbox) con “Aggiungi file o foto”.
+    - Chiedi un riassunto del primo capitolo (o dei messaggi).
+  expected:
+    en: The content is read and summarised; anything active in the file is never run.
+    it: Il contenuto viene letto e riassunto; niente di attivo nel file viene mai eseguito.
+- id: T41
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  - sample_files
+  - feature_documents
+  title:
+    en: New formats from their own programs
+    it: Nuovi formati dai loro programmi
+  steps:
+    en:
+    - 'Attach one real file made by its program: draw.io, DXF, KiCad, a FIT track or MuseScore.'
+    - Ask what it contains.
+    it:
+    - 'Allega un file vero fatto dal suo programma: draw.io, DXF, KiCad, una traccia FIT o MuseScore.'
+    - Chiedi cosa contiene.
+  expected:
+    en: The description matches the file (shapes, layers, parts, track or notes); an unsupported file gets a clear answer.
+    it: La descrizione corrisponde al file (forme, livelli, componenti, traccia o note); un file non supportato riceve una
+      risposta chiara.
+- id: T42
+  area: chat
+  route: click:#new-chat
+  needs:
+  - chat_model
+  - feature_media
+  title:
+    en: MIDI listened to
+    it: MIDI ascoltato
+  steps:
+    en:
+    - 'Ask: "write a short MIDI melody in C major".'
+    - Press play on the file in the chat.
+    it:
+    - 'Chiedi: "scrivi una breve melodia MIDI in do maggiore".'
+    - Premi play sul file nella chat.
+  expected:
+    en: The MIDI plays with a real instrument sound (FluidSynth and a SoundFont), not silence or an error.
+    it: Il MIDI suona con un vero timbro di strumento (FluidSynth e un SoundFont), non silenzio o un errore.
+- id: ART-A
+  area: applice
+  route: click:#new-chat
+  needs:
+  - chat_model
+  title:
+    en: An AppliCE made from the chat
+    it: Un'AppliCE creata dalla chat
+  steps:
+    en:
+    - 'Ask: "make me an AppliCE: a tip calculator".'
+    - Open the card that appears in the chat.
+    it:
+    - 'Chiedi: "fammi un''AppliCE: un calcolatore di mance".'
+    - Apri la scheda che compare nella chat.
+  expected:
+    en: The AppliCE opens in its panel and works (it is served apart, in a sandbox); it is listed in the Showcase.
+    it: L'AppliCE si apre nel suo pannello e funziona (servita a parte, in una sandbox); è elencata nella Vetrina.
+- id: ART-B
+  area: applice
+  route: '#/artifacts'
+  needs: []
+  title:
+    en: The Showcase and its viewer
+    it: La Vetrina e il suo visore
+  steps:
+    en:
+    - Open the Showcase; search by name and try the sort menu.
+    - 'Open an AppliCE: “Pin” it, open “Versions” and “Compare with the previous”, then “Restore this version”.'
+    - Try “Open in a new tab” and “Delete” on a test one.
+    it:
+    - Apri la Vetrina; cerca per nome e prova il menu di ordinamento.
+    - 'Apri un''AppliCE: “Fissa”, apri “Versioni” e “Confronta con la precedente”, poi “Ripristina questa versione”.'
+    - Prova “Apri in una nuova scheda” e “Elimina” su una di prova.
+  expected:
+    en: Pinned ones come first; the comparison shows the changes; the restore makes a new version; delete asks first.
+    it: Le fissate vengono prima; il confronto mostra le modifiche; il ripristino crea una versione nuova; l'eliminazione
+      chiede conferma.
+- id: ART-E
+  area: applice
+  route: '#/artifacts'
+  needs:
+  - chat_model
+  title:
+    en: 'Kinds: React, Mermaid, SVG and code'
+    it: 'Tipi: React, Mermaid, SVG e codice'
+  steps:
+    en:
+    - From “Browse the examples” open one example of each kind.
+    - On one press “Customize in chat” and ask a small change.
+    it:
+    - Da “Sfoglia gli esempi” apri un esempio per ogni tipo.
+    - Su uno premi “Personalizza in chat” e chiedi una piccola modifica.
+  expected:
+    en: Each kind renders (React offline, Mermaid diagram, SVG image, highlighted code); the change makes a new version.
+    it: Ogni tipo si vede (React offline, diagramma Mermaid, immagine SVG, codice evidenziato); la modifica crea una versione
+      nuova.
+- id: ART-F
+  area: applice
+  route: '#/artifacts'
+  needs: []
+  title:
+    en: 'Office kinds: spreadsheet, document, whiteboard'
+    it: 'Tipi da ufficio: foglio, documento, lavagna'
+  steps:
+    en:
+    - Under “Create something new” open a “Spreadsheet”, then a “Whiteboard”.
+    - Type a few cells / draw two shapes; use “Export as” on one; “Import a file” with a real .xlsx or .docx.
+    it:
+    - In “Crea qualcosa di nuovo” apri un “Foglio di calcolo”, poi una “Lavagna”.
+    - Scrivi qualche cella / disegna due forme; usa “Esporta come” su uno; “Importa un file” con un .xlsx o .docx vero.
+  expected:
+    en: Edits are saved as versions; the export opens in LibreOffice; the import keeps the content.
+    it: Le modifiche si salvano come versioni; l'esportazione si apre in LibreOffice; l'importazione conserva il contenuto.
+- id: ART-G
+  area: applice
+  route: '#/artifacts'
+  needs:
+  - chat_model
+  title:
+    en: Chat and AppliCE together
+    it: Chat e AppliCE insieme
+  steps:
+    en:
+    - Open an AppliCE with its chat beside it.
+    - Select an element on the page and ask a change about it in the chat.
+    it:
+    - Apri un'AppliCE con la sua chat accanto.
+    - Seleziona un elemento della pagina e chiedi nella chat una modifica su di esso.
+  expected:
+    en: The page refreshes live with the change; the chat knows which element you meant.
+    it: La pagina si aggiorna dal vivo con la modifica; la chat sa quale elemento intendevi.
+- id: ART-H
+  area: applice
+  route: '#/artifacts'
+  needs:
+  - speech_models
+  title:
+    en: The voice studio
+    it: Lo studio vocale
+  steps:
+    en:
+    - Under “Create something new” open “Voice”.
+    - Write a sentence, choose a voice and generate it.
+    it:
+    - In “Crea qualcosa di nuovo” apri “Voce”.
+    - Scrivi una frase, scegli una voce e generala.
+  expected:
+    en: The sentence is spoken with the chosen voice and can be played and downloaded.
+    it: La frase viene detta con la voce scelta e si può ascoltare e scaricare.
+- id: ART-N
+  area: applice
+  route: '#/artifacts'
+  needs:
+  - second_account
+  title:
+    en: Sharing with accounts and fixed-version links
+    it: Condivisione con account e link a versione fissa
+  steps:
+    en:
+    - Open an AppliCE, press “Share”, add a person under “People” with “Can edit”.
+    - Make a link that shows this version only and “Copy the link”.
+    - Open it from the second account.
+    it:
+    - Apri un'AppliCE, premi “Condividi”, aggiungi una persona in “Persone” con “Può modificare”.
+    - Crea un link che mostra solo questa versione e “Copia il link”.
+    - Aprilo dal secondo account.
+  expected:
+    en: The other account sees it under shared items and can edit; the fixed link keeps showing that version.
+    it: L'altro account la vede tra le condivise e può modificarla; il link fisso continua a mostrare quella versione.
+- id: ART-P
+  area: applice
+  route: '#/artifacts'
+  needs: []
+  title:
+    en: The slide editor
+    it: L'editor di diapositive
+  steps:
+    en:
+    - Under “Create something new” open “Presentations”.
+    - Add two slides with different layouts, change the theme, write a note.
+    - Start the presentation, then export it as pptx or pdf.
+    it:
+    - In “Crea qualcosa di nuovo” apri “Presentazioni”.
+    - Aggiungi due diapositive con layout diversi, cambia il tema, scrivi una nota.
+    - Avvia la presentazione, poi esportala in pptx o pdf.
+  expected:
+    en: Thumbnails follow the edits; the presenter window shows the notes; the export opens correctly.
+    it: Le miniature seguono le modifiche; la finestra del relatore mostra le note; l'esportazione si apre correttamente.
+- id: ART-Q
+  area: applice
+  route: settings:Applices
+  needs: []
+  title:
+    en: What AppliCE may do (Settings)
+    it: Cosa possono fare le AppliCE (Impostazioni)
+  steps:
+    en:
+    - In Settings find the section about AppliCE.
+    - Look at the choices for pages that ask CarlEgid or read your connectors; revoke one permission if listed.
+    it:
+    - Nelle Impostazioni trova la sezione sulle AppliCE.
+    - Guarda le scelte per le pagine che chiedono a CarlEgid o leggono i tuoi connettori; revoca un permesso se ce n'è uno.
+  expected:
+    en: The section explains each choice in plain words; a revoked page asks again the next time.
+    it: La sezione spiega ogni scelta a parole semplici; una pagina revocata chiede di nuovo la volta dopo.
+- id: UNS-1
+  area: training
+  route: '#/training'
+  needs:
+  - feature_finetuning
+  title:
+    en: The Training page
+    it: La pagina Addestramento
+  steps:
+    en:
+    - Open the page and walk through “Model”, “Dataset”, “Parameters” and “Run”.
+    - Press “Check the plan” with a small model and a small dataset.
+    it:
+    - Apri la pagina e passa per “Modello”, “Dataset”, “Parametri” e “Esegui”.
+    - Premi “Verifica il piano” con un modello piccolo e un dataset piccolo.
+  expected:
+    en: The page opens fast, nothing jumps; the plan says memory, time and disk, or why it cannot run.
+    it: La pagina si apre in fretta, niente salta; il piano indica memoria, tempo e disco, o perché non può partire.
+- id: UNS-28
+  area: training
+  route: '#/training'
+  needs:
+  - feature_finetuning
+  title:
+    en: Training types
+    it: Tipi di addestramento
+  steps:
+    en:
+    - Open the “Type” section and pick, one after the other, the chat, embedding and voice types.
+    it:
+    - Apri la sezione “Tipo” e scegli, uno dopo l'altro, i tipi chat, embedding e voce.
+  expected:
+    en: The form changes with the type; a missing library is named with its install command; nothing is installed by itself.
+    it: Il modulo cambia con il tipo; una libreria mancante viene nominata con il suo comando di installazione; niente si
+      installa da solo.
+- id: UNS-10
+  area: training
+  route: '#/training'
+  needs:
+  - feature_finetuning
+  title:
+    en: Training logs choice
+    it: Scelta dei log di addestramento
+  steps:
+    en:
+    - In “Parameters” find “Training logs” and look at the choices.
+    - On a finished run press “Open logs”.
+    it:
+    - In “Parametri” trova “Log di addestramento” e guarda le scelte.
+    - Su un addestramento concluso premi “Apri i log”.
+  expected:
+    en: None is the default; TensorBoard / W&B offline say what they need; the logs of a run open.
+    it: Nessuno è il predefinito; TensorBoard / W&B offline dicono cosa serve; i log di un addestramento si aprono.
+- id: FEAT-1
+  area: training
+  route: '#/training'
+  needs:
+  - gpu
+  - feature_finetuning
+  title:
+    en: Live charts of a run
+    it: Grafici dal vivo di un addestramento
+  steps:
+    en:
+    - Start a short run of a small model (a few minutes).
+    - Open the run and press “Charts”.
+    it:
+    - Avvia un addestramento breve di un modello piccolo (pochi minuti).
+    - Apri l'addestramento e premi “Grafici”.
+  expected:
+    en: Loss, speed and GPU charts appear and grow every few seconds, without the page slowing down.
+    it: Compaiono i grafici di loss, velocità e GPU e crescono ogni pochi secondi, senza rallentare la pagina.
+- id: UNS-7
+  area: training
+  route: '#/training'
+  needs:
+  - training_run
+  - feature_finetuning
+  title:
+    en: Export with the checkpoint picker
+    it: Esportazione con la scelta del checkpoint
+  steps:
+    en:
+    - Open a finished run and its “Export”.
+    - Pick a checkpoint and press “Plan the export” (do not run it).
+    it:
+    - Apri un addestramento concluso e la sua “Esporta”.
+    - Scegli un checkpoint e premi “Pianifica l'esportazione” (senza avviarla).
+  expected:
+    en: The checkpoints are listed with their step; the plan says the route, the quantisation and the disk it needs.
+    it: I checkpoint sono elencati con il loro passo; il piano indica il percorso, la quantizzazione e il disco necessario.
+- id: UNS-5
+  area: training
+  route: '#/data-builder'
+  needs:
+  - chat_model
+  - feature_finetuning
+  title:
+    en: 'Synthetic data: a short preview'
+    it: 'Dati sintetici: una breve anteprima'
+  steps:
+    en:
+    - Open the example recipe.
+    - Press “Validate”, then “Check and try” for a few “Preview rows”.
+    it:
+    - Apri la ricetta di esempio.
+    - Premi “Valida”, poi “Verifica e prova” per qualche “Anteprima delle righe”.
+  expected:
+    en: Validation lists problems or none; the preview rows come from the chat model, each kept or dropped with its reason.
+    it: La validazione elenca i problemi o nessuno; le righe di anteprima vengono dal modello di chat, ognuna tenuta o scartata
+      con il motivo.
+- id: UNS-6
+  area: training
+  route: '#/model-arena'
+  needs:
+  - chat_model
+  title:
+    en: Two models side by side
+    it: Due modelli fianco a fianco
+  steps:
+    en:
+    - Choose “Model A” and “Model B”, write a prompt, press “Compare”.
+    - Answer “Which answer is better?”.
+    it:
+    - Scegli “Modello A” e “Modello B”, scrivi un prompt, premi “Confronta”.
+    - Rispondi a “Quale risposta è migliore?”.
+  expected:
+    en: Both answers stream with time to first token, tokens per second and VRAM; on a small GPU they load one after the
+      other.
+    it: Le due risposte arrivano con tempo al primo token, token al secondo e VRAM; su una GPU piccola si caricano una dopo
+      l'altra.
+- id: PCC-32
+  area: training
+  route: '#/model-arena'
+  needs:
+  - chat_model
+  title:
+    en: The Arena leaderboard
+    it: La classifica dell'Arena
+  steps:
+    en:
+    - After a few votes open “Leaderboard”.
+    - Switch “Blind votes only” on and off.
+    it:
+    - Dopo qualche voto apri “Classifica”.
+    - Accendi e spegni “Solo voti alla cieca”.
+  expected:
+    en: Models with enough votes get a rating with its 95% interval; the others are listed as not rated yet.
+    it: I modelli con abbastanza voti hanno un punteggio con il suo intervallo al 95%; gli altri sono elencati come non
+      ancora valutati.
+- id: UNS-9
+  area: training
+  route: '#/model-hub'
+  needs:
+  - internet
+  title:
+    en: The Model Hub
+    it: L'Hub dei modelli
+  steps:
+    en:
+    - Type a model name in “Search models or datasets” and press “Search”.
+    - 'Open a result: look at the quantisations and whether they fit this computer.'
+    - 'Optional: download one small file; its consent dialog comes first.'
+    it:
+    - Scrivi il nome di un modello in “Cerca modelli o dataset” e premi “Cerca”.
+    - 'Apri un risultato: guarda le quantizzazioni e se stanno su questo computer.'
+    - 'Facoltativo: scarica un file piccolo; prima arriva la sua finestra di consenso.'
+  expected:
+    en: Nothing is asked to Hugging Face before Search; the fit is shown per GPU; a download starts only after you allow
+      it.
+    it: Niente viene chiesto a Hugging Face prima di Cerca; l'adattamento è mostrato per GPU; uno scaricamento parte solo
+      dopo il tuo consenso.
+- id: OWN-3
+  area: training
+  route: '#/model-hub'
+  needs: []
+  title:
+    en: Move a downloaded model to the Trash
+    it: Spostare nel Cestino un modello scaricato
+  steps:
+    en:
+    - Open “On this computer”.
+    - On a model the Hub downloaded press “Move to the Trash” and read the confirmation.
+    it:
+    - Apri “Su questo computer”.
+    - Su un modello scaricato dall'Hub premi “Sposta nel Cestino” e leggi la conferma.
+  expected:
+    en: The confirmation names the files and their size; the shared models folder and Ollama's store are never offered.
+    it: La conferma nomina i file e la loro dimensione; la cartella condivisa dei modelli e l'archivio di Ollama non vengono
+      mai proposti.
+- id: FEAT-3
+  area: training
+  route: '#/model-hub'
+  needs:
+  - training_run
+  title:
+    en: Chat with a fine-tuned model
+    it: Chattare con un modello addestrato
+  steps:
+    en:
+    - Open “Fine-tuned” and press “Chat with it” on a run's adapter.
+    - Choose it in the model menu and ask something it learned.
+    it:
+    - Apri “Addestrati” e premi “Chatta con il modello” sull'adapter di un addestramento.
+    - Sceglilo nel menu del modello e chiedi qualcosa che ha imparato.
+  expected:
+    en: It appears in the model list with its own name and answers as the tuned model, not as the base.
+    it: Compare nell'elenco dei modelli con il suo nome e risponde come il modello addestrato, non come quello di base.
+- id: UNS-11.speak
+  area: media
+  route: '#/media-studio/audio'
+  needs:
+  - speech_models
+  - feature_media
+  title:
+    en: 'Media studio: speak a text'
+    it: 'Studio multimediale: leggere un testo'
+  steps:
+    en:
+    - In “Audio” choose “Speak”, write a sentence, choose a voice, press “Start”.
+    it:
+    - In “Audio” scegli “Parla”, scrivi una frase, scegli una voce, premi “Avvia”.
+  expected:
+    en: A playable audio file appears under the results; a missing engine is named, nothing downloads by itself.
+    it: Tra i risultati compare un file audio da ascoltare; un motore mancante viene nominato, niente si scarica da solo.
+- id: UNS-11.transcribe
+  area: media
+  route: '#/media-studio/audio'
+  needs:
+  - speech_models
+  - feature_media
+  title:
+    en: 'Media studio: transcribe'
+    it: 'Studio multimediale: trascrivere'
+  steps:
+    en:
+    - In “Audio” choose “Transcribe”, upload a short recording, press “Start”.
+    it:
+    - In “Audio” scegli “Trascrivi”, carica una breve registrazione, premi “Avvia”.
+  expected:
+    en: The text matches what is said; the language is detected.
+    it: Il testo corrisponde a ciò che si dice; la lingua viene riconosciuta.
+- id: UNS-11.music
+  area: media
+  route: '#/media-studio/audio'
+  needs:
+  - gpu
+  - music_model
+  - feature_media
+  title:
+    en: 'Media studio: music'
+    it: 'Studio multimediale: musica'
+  steps:
+    en:
+    - In “Audio” choose “Music”, write a style (e.g. acoustic folk), leave the lyrics empty, press “Start”.
+    it:
+    - In “Audio” scegli “Musica”, scrivi uno stile (es. acoustic folk), lascia vuoto il testo, premi “Avvia”.
+  expected:
+    en: An instrumental piece in that style is made and plays; it waits if a chat answer is running.
+    it: Viene creato un brano strumentale in quello stile e si ascolta; aspetta se è in corso una risposta in chat.
+- id: UNS-11.separate
+  area: media
+  route: '#/media-studio/audio'
+  needs:
+  - feature_media
+  title:
+    en: 'Media studio: separate and convert'
+    it: 'Studio multimediale: separare e convertire'
+  steps:
+    en:
+    - 'In “Audio” choose “Separate” on a song: vocals and backing track.'
+    - Then “Convert” one result to another format.
+    it:
+    - 'In “Audio” scegli “Separa” su una canzone: voce e base.'
+    - Poi “Converti” un risultato in un altro formato.
+  expected:
+    en: Two files come out (voice, backing); the converted file plays.
+    it: Escono due file (voce, base); il file convertito si ascolta.
+- id: UNS-11.clone
+  area: media
+  route: '#/media-studio/audio'
+  needs:
+  - speech_models
+  - feature_media
+  title:
+    en: 'Media studio: clone a voice'
+    it: 'Studio multimediale: clonare una voce'
+  steps:
+    en:
+    - In “Audio” choose “Clone a voice” with a short recording of your own voice; tick the consent.
+    - Then “Speak” a sentence with that saved voice.
+    it:
+    - In “Audio” scegli “Clona una voce” con una breve registrazione della tua voce; spunta il consenso.
+    - Poi “Parla” una frase con quella voce salvata.
+  expected:
+    en: Without the consent tick nothing starts; the saved voice is listed and sounds like the sample.
+    it: Senza la spunta di consenso non parte niente; la voce salvata è elencata e somiglia al campione.
+- id: UNS-11.translate
+  area: media
+  route: '#/media-studio/translate'
+  needs:
+  - feature_media
+  title:
+    en: 'Media studio: translate'
+    it: 'Studio multimediale: tradurre'
+  steps:
+    en:
+    - In “Translate” write a paragraph, choose the languages, press “Start”.
+    it:
+    - In “Traduci” scrivi un paragrafo, scegli le lingue, premi “Avvia”.
+  expected:
+    en: A correct translation appears; a missing language pair is said in plain words.
+    it: Compare una traduzione corretta; una coppia di lingue mancante viene detta a parole semplici.
+- id: UNS-11.video
+  area: media
+  route: '#/media-studio/video'
+  needs:
+  - comfyui
+  - gpu
+  - feature_media
+  title:
+    en: 'Media studio: video'
+    it: 'Studio multimediale: video'
+  steps:
+    en:
+    - In “Video” choose “Generate”, describe a scene in English, press “Start”.
+    - On the result try “Subtitles” or “Soundtrack”.
+    it:
+    - In “Video” scegli “Genera”, descrivi una scena in inglese, premi “Avvia”.
+    - Sul risultato prova “Sottotitoli” o “Colonna sonora”.
+  expected:
+    en: A short clip is made and plays; the progress is shown live; it waits while a chat answer runs.
+    it: Viene creata una breve clip che si guarda; l'avanzamento si vede dal vivo; aspetta mentre è in corso una risposta
+      in chat.
+- id: T20
+  area: media
+  route: '#/media-studio/video'
+  needs:
+  - comfyui
+  - gpu
+  - feature_media
+  title:
+    en: Video extend and soundtrack
+    it: Estendere un video e colonna sonora
+  steps:
+    en:
+    - On a generated clip choose “Extend”, then “Soundtrack”.
+    - Stop ComfyUI during a job, start it again.
+    it:
+    - Su una clip generata scegli “Estendi”, poi “Colonna sonora”.
+    - Ferma ComfyUI durante un lavoro, poi riavvialo.
+  expected:
+    en: The clip gets longer and gets music; after the crash the job resumes or says clearly that it failed.
+    it: La clip si allunga e riceve la musica; dopo l'arresto il lavoro riprende o dice chiaramente che è fallito.
+- id: UNS-12
+  area: media
+  route: '#/gallery'
+  needs: []
+  title:
+    en: The Gallery
+    it: La Galleria
+  steps:
+    en:
+    - Open the Gallery; filter by kind (images, videos, files) and by period.
+    - Open an image and a chat from it.
+    it:
+    - Apri la Galleria; filtra per tipo (immagini, video, file) e per periodo.
+    - Apri un'immagine e una chat da lì.
+  expected:
+    en: Newest first, thumbnails load as you scroll, filters are instant, the viewer opens the media.
+    it: Prima i più recenti, le miniature si caricano mentre scorri, i filtri sono immediati, il visore apre i media.
+- id: P32
+  area: documents
+  route: click:#open-memory
+  needs:
+  - feature_memory
+  title:
+    en: Memory history
+    it: Cronologia della memoria
+  steps:
+    en:
+    - In the Memory panel edit one memory, then open its “History”.
+    - Compare two versions and restore the older one; look at “Deleted memories”.
+    it:
+    - Nel pannello Memoria modifica un ricordo, poi apri la sua “Cronologia”.
+    - Confronta due versioni e ripristina la più vecchia; guarda “Ricordi eliminati”.
+  expected:
+    en: Each version says who changed it; the restore is itself a new version; deleted memories can be brought back.
+    it: Ogni versione dice chi l'ha cambiata; il ripristino è a sua volta una versione nuova; i ricordi eliminati si possono
+      riportare.
+- id: P33
+  area: documents
+  route: click:#open-memory
+  needs:
+  - feature_memory
+  title:
+    en: Memory map
+    it: Mappa della memoria
+  steps:
+    en:
+    - In the Memory panel open “Map”.
+    - Click a node, then a memory, then its original chat.
+    it:
+    - Nel pannello Memoria apri “Mappa”.
+    - Clicca un nodo, poi un ricordo, poi la sua chat d'origine.
+  expected:
+    en: People, places, events and concepts are linked; how many memories name nothing and wrong kinds can be noted here.
+    it: Persone, luoghi, eventi e concetti sono collegati; puoi annotare qui quanti ricordi non nominano nulla e i tipi
+      sbagliati.
+- id: UNS-15
+  area: documents
+  route: click:#open-memory
+  needs: []
+  title:
+    en: The skills editor
+    it: L'editor delle abilità
+  steps:
+    en:
+    - In the Memory panel open “Learned skills” and press “Edit” on one.
+    - Change its description; read the right side (what the model sees); save.
+    it:
+    - Nel pannello Memoria apri “Abilità apprese” e premi “Modifica” su una.
+    - Cambiane la descrizione; leggi il lato destro (cosa vede il modello); salva.
+  expected:
+    en: The preview follows your typing; the save keeps the old version under Versions.
+    it: L'anteprima segue ciò che scrivi; il salvataggio tiene la vecchia versione in Versioni.
+- id: FEAT-6
+  area: documents
+  route: click:#open-documents
+  needs:
+  - chat_model
+  - feature_knowledge
+  title:
+    en: Reading a whole document
+    it: Leggere un documento intero
+  steps:
+    en:
+    - Index a real document of a few pages in a collection.
+    - 'In a chat on that collection ask: "read the whole document X and list its sections".'
+    it:
+    - Indicizza un documento vero di qualche pagina in una collezione.
+    - 'In una chat su quella collezione chiedi: "leggi tutto il documento X ed elenca le sue sezioni".'
+  expected:
+    en: CarlEgid reads it in full (in parts if long) and lists every section, not only the passages a search finds.
+    it: CarlEgid lo legge per intero (a pezzi se lungo) ed elenca tutte le sezioni, non solo i passaggi trovati da una ricerca.
+- id: T18
+  area: coding
+  route: click:#new-chat
+  needs:
+  - chat_model
+  - code_project
+  - feature_coding
+  title:
+    en: Several approaches on a real task
+    it: Più approcci su un compito vero
+  steps:
+    en:
+    - Open a chat on a code project; in the + menu set “Approaches” to “Try 2 approaches”.
+    - Ask a small fix; when the card is ready press “Apply this attempt” on the best one.
+    it:
+    - Apri una chat su un progetto di codice; nel menu + imposta “Approcci” su “Prova 2 approcci”.
+    - Chiedi una piccola correzione; quando la scheda è pronta premi “Applica questo tentativo” sulla migliore.
+  expected:
+    en: The attempts run in isolated copies and are compared on a card; nothing changes in the project until you apply one.
+    it: I tentativi girano in copie isolate e sono confrontati su una scheda; niente cambia nel progetto finché non ne applichi
+      uno.
+- id: T52.chatmd
+  area: coding
+  route: click:#new-chat
+  needs:
+  - chat_model
+  - code_project
+  - feature_coding
+  title:
+    en: Draft CarlEgid.chat.md
+    it: Bozza di CarlEgid.chat.md
+  steps:
+    en:
+    - In a chat on a code project type /init-chat.
+    - Read the diff; confirm or decline.
+    it:
+    - In una chat su un progetto di codice scrivi /init-chat.
+    - Leggi le differenze; conferma o rifiuta.
+  expected:
+    en: The draft is shown as a diff and the file is written only if you confirm.
+    it: La bozza appare come differenze e il file viene scritto solo se confermi.
+- id: T52.worktree
+  area: coding
+  route: click:#new-chat
+  needs:
+  - chat_model
+  - code_project
+  - feature_coding
+  title:
+    en: An isolated worktree and its delete
+    it: Un worktree isolato e la sua eliminazione
+  steps:
+    en:
+    - In a chat on a git project type /worktree and ask a small change.
+    - At the end choose to discard; then delete the chat.
+    it:
+    - In una chat su un progetto git scrivi /worktree e chiedi una piccola modifica.
+    - Alla fine scegli di scartare; poi elimina la chat.
+  expected:
+    en: The change stays in the worktree until you merge or discard; your main folder is untouched.
+    it: La modifica resta nel worktree finché non unisci o scarti; la tua cartella principale non viene toccata.
+- id: T25
+  area: coding
+  route: settings:Container runtime
+  needs:
+  - container
+  - feature_coding
+  title:
+    en: The session container
+    it: Il contenitore di sessione
+  steps:
+    en:
+    - 'In Settings > “Programming” read the session container part: “Container runtime” and the image.'
+    - With it turned on in the settings file, run a command in a coding chat.
+    it:
+    - 'In Impostazioni > “Programmazione” leggi la parte del contenitore di sessione: “Runtime dei container” e l''immagine.'
+    - Con il contenitore acceso nel file delle impostazioni, esegui un comando in una chat di programmazione.
+  expected:
+    en: The state is said in plain words (on and ready, off, or why not); the command runs inside the container.
+    it: Lo stato è detto a parole semplici (acceso e pronto, spento, o perché no); il comando gira dentro il contenitore.
+- id: T49.packages
+  area: coding
+  route: settings:Packages
+  needs:
+  - internet
+  title:
+    en: Package catalog from a public git repository
+    it: Catalogo di pacchetti da un repository git pubblico
+  steps:
+    en:
+    - In Settings > “Packages” open “Package catalog”.
+    - Paste the address of a public git repository, confirm the download, review its items, install one.
+    it:
+    - In Impostazioni > “Pacchetti” apri “Catalogo dei pacchetti”.
+    - Incolla l'indirizzo di un repository git pubblico, conferma lo scaricamento, rivedi le voci, installane una.
+  expected:
+    en: The download is asked first; everything is reviewed before it is installed; secrets are never imported.
+    it: Lo scaricamento viene chiesto prima; tutto viene rivisto prima di installarlo; i segreti non vengono mai importati.
+- id: AGM-1
+  area: agents
+  route: click:#new-chat
+  needs:
+  - chat_model
+  title:
+    en: The agents map
+    it: La mappa degli agenti
+  steps:
+    en:
+    - Ask a task that starts sub-agents (e.g. "compare these three libraries in parallel").
+    - 'Click the count on the “Agents-L” pill: “Open the agents map”.'
+    - Open an agent's card, send it a message, then “Stop all” and “Clear finished”.
+    it:
+    - Chiedi un compito che avvia dei sotto-agenti (es. "confronta queste tre librerie in parallelo").
+    - 'Clicca il numero sulla pillola “Agenti-L”: “Apri la mappa degli agenti”.'
+    - Apri la scheda di un agente, mandagli un messaggio, poi “Ferma tutti” e “Togli i finiti”.
+  expected:
+    en: Every agent is a card with its status dot, time and tokens, linked to who started it; stop and clear act at once.
+    it: Ogni agente è una scheda con il suo pallino di stato, tempo e token, collegata a chi l'ha avviato; ferma e togli
+      agiscono subito.
+- id: MCPP-C1
+  area: agents
+  route: settings:Connectors
+  needs:
+  - chat_model
+  - mcp_test_server
+  title:
+    en: An MCP server that asks you something
+    it: Un server MCP che ti chiede qualcosa
+  steps:
+    en:
+    - In Settings > “Connectors” press “Add a connector” and add a server that samples or asks (elicitation).
+    - In a chat use its tool that asks a question.
+    it:
+    - In Impostazioni > “Connettori” premi “Aggiungi un connettore” e aggiungi un server che campiona o fa domande (elicitation).
+    - In una chat usa il suo strumento che fa una domanda.
+  expected:
+    en: The question comes as a form in the permission dialog; your answer is checked and sent; nothing is answered without
+      you.
+    it: La domanda arriva come modulo nella finestra dei permessi; la tua risposta viene controllata e inviata; niente risponde
+      senza di te.
+- id: FEAT-5
+  area: agents
+  route: settings:Native connectors
+  needs:
+  - internet
+  title:
+    en: Tools from an OpenAPI specification
+    it: Strumenti da una specifica OpenAPI
+  steps:
+    en:
+    - In Settings > “Native connectors” press “Import from OpenAPI…”.
+    - Give the address of a real public spec, press “Read the specification”, choose two operations, “Import”.
+    - Turn it on and ask CarlEgid to use it.
+    it:
+    - In Impostazioni > “Connettori nativi” premi “Importa da OpenAPI…”.
+    - Dai l'indirizzo di una specifica pubblica vera, premi “Leggi la specifica”, scegli due operazioni, “Importa”.
+    - Accendilo e chiedi a CarlEgid di usarlo.
+  expected:
+    en: The operations are listed with their arguments; the connector starts off; writes are asked one by one.
+    it: Le operazioni sono elencate con i loro argomenti; il connettore parte spento; le scritture vengono chieste una per
+      una.
+- id: OWN-4
+  area: agents
+  route: settings:Connectors
+  needs:
+  - blender
+  title:
+    en: Live bridge to Blender or FreeCAD
+    it: Ponte dal vivo con Blender o FreeCAD
+  steps:
+    en:
+    - Start Blender (or FreeCAD) with its MCP add-on.
+    - In Settings > “Connectors” add it from the catalogue and turn it on.
+    - Ask CarlEgid to add a cube.
+    it:
+    - Avvia Blender (o FreeCAD) con il suo add-on MCP.
+    - In Impostazioni > “Connettori” aggiungilo dal catalogo e accendilo.
+    - Chiedi a CarlEgid di aggiungere un cubo.
+  expected:
+    en: Every command is shown and confirmed before it runs inside the program; there is no "always allow".
+    it: Ogni comando viene mostrato e confermato prima di girare dentro il programma; non c'è "consenti sempre".
+- id: FEAT-7
+  area: agents
+  route: click:#activity-bell
+  needs:
+  - feature_automations
+  title:
+    en: Automation history
+    it: Cronologia di un'automazione
+  steps:
+    en:
+    - Open “Activity and notifications” (the bell) > “Scheduled” and “Edit” an automation; save a change.
+    - Press “History” and restore the older version.
+    it:
+    - Apri “Attività e notifiche” (la campanella) > “Pianificate” e “Modifica” un'automazione; salva una modifica.
+    - Premi “Cronologia” e ripristina la versione più vecchia.
+  expected:
+    en: Each change is listed with who and when; the restore goes through the normal edit with its checks.
+    it: Ogni modifica è elencata con chi e quando; il ripristino passa per la modifica normale con i suoi controlli.
+- id: T19.automation
+  area: agents
+  route: click:#activity-bell
+  needs:
+  - chat_model
+  - feature_automations
+  title:
+    en: An automation that runs
+    it: Un'automazione che gira
+  steps:
+    en:
+    - 'Ask in a chat: "every day at 8 send me a summary of the weather"; accept the proposal.'
+    - In “Activity and notifications” > “Scheduled” press “Run now”.
+    it:
+    - 'Chiedi in una chat: "ogni giorno alle 8 mandami un riassunto del meteo"; accetta la proposta.'
+    - In “Attività e notifiche” > “Pianificate” premi “Esegui ora”.
+  expected:
+    en: The automation is listed, runs on demand and its result arrives as a notification.
+    it: L'automazione è elencata, gira a richiesta e il suo risultato arriva come notifica.
+- id: T15
+  area: agents
+  route: click:#new-chat
+  needs:
+  - chat_model
+  - internet
+  title:
+    en: The browser agent on a real site
+    it: L'agente browser su un sito vero
+  steps:
+    en:
+    - 'Ask: "open the site X, find Y and tell me the price" (a public site).'
+    - Watch the steps; answer any permission asked.
+    it:
+    - 'Chiedi: "apri il sito X, trova Y e dimmi il prezzo" (un sito pubblico).'
+    - Guarda i passi; rispondi a ogni permesso richiesto.
+  expected:
+    en: It navigates the real site, reports what it found with the page it read; buying, logging in or submitting always
+      asks.
+    it: Naviga il sito vero, riporta ciò che ha trovato con la pagina letta; comprare, accedere o inviare chiede sempre.
+- id: UNS-17
+  area: settings
+  route: settings:llama.cpp switches
+  needs:
+  - llamacpp
+  - feature_backends
+  title:
+    en: llama.cpp switches
+    it: Interruttori di llama.cpp
+  steps:
+    en:
+    - In Settings > “Models” open “llama.cpp switches”.
+    - Change mmap or the RAM cache for one model; chat with it.
+    it:
+    - In Impostazioni > “Modelli” apri “Interruttori di llama.cpp”.
+    - Cambia mmap o la cache in RAM per un modello; chatta con lui.
+  expected:
+    en: The switches replace hand-written arguments; the model restarts with them and answers.
+    it: Gli interruttori sostituiscono gli argomenti scritti a mano; il modello riparte con essi e risponde.
+- id: OWN-2
+  area: settings
+  route: settings:Models
+  needs:
+  - llamacpp
+  - internet
+  - feature_backends
+  title:
+    en: Update llama.cpp (asks first)
+    it: Aggiornare llama.cpp (chiede prima)
+  steps:
+    en:
+    - In Settings > “Models” press “Check for an update” under llama.cpp.
+    - Read what it offers; decline, or allow it if you want the update.
+    it:
+    - In Impostazioni > “Modelli” premi “Controlla aggiornamenti” sotto llama.cpp.
+    - Leggi cosa propone; rifiuta, o consenti se vuoi l'aggiornamento.
+  expected:
+    en: It shows the installed and the latest release, size and licence; nothing downloads without your OK.
+    it: Mostra la versione installata e l'ultima, dimensione e licenza; niente si scarica senza il tuo OK.
+- id: UNS-27
+  area: settings
+  route: settings:Model folders (Hugging Face, MLX)
+  needs:
+  - feature_backends
+  title:
+    en: Model folders and remote providers
+    it: Cartelle dei modelli e provider remoti
+  steps:
+    en:
+    - In Settings > “Models” open “Model folders (Hugging Face, MLX)”.
+    - Open “Remote providers (leave this computer)” and read it (no key needed).
+    it:
+    - In Impostazioni > “Modelli” apri “Cartelle dei modelli (Hugging Face, MLX)”.
+    - Apri “Provider remoti (escono da questo computer)” e leggilo (non serve una chiave).
+  expected:
+    en: The safetensors folders are listed with their parameters and a conversion plan; remote providers stay off until
+      you turn them on.
+    it: Le cartelle safetensors sono elencate con i loro parametri e un piano di conversione; i provider remoti restano
+      spenti finché non li accendi.
+- id: T24.llamacpp
+  area: settings
+  route: settings:Models
+  needs:
+  - llamacpp
+  - gpu
+  - feature_backends
+  title:
+    en: A big model on llama.cpp
+    it: Un modello grande su llama.cpp
+  steps:
+    en:
+    - In Settings > “Models” enable llama.cpp for one large (MoE) model.
+    - Chat with it; then disable it again.
+    it:
+    - In Impostazioni > “Modelli” abilita llama.cpp per un modello grande (MoE).
+    - Chatta con lui; poi disabilitalo di nuovo.
+  expected:
+    en: It answers through llama.cpp when it applies, otherwise Ollama is used as before; turning it off goes back.
+    it: Risponde tramite llama.cpp quando serve, altrimenti si usa Ollama come prima; spegnendolo si torna indietro.
+- id: T24.steering
+  area: settings
+  route: settings:Steering
+  needs:
+  - gpu
+  - feature_backends
+  title:
+    en: Directional steering
+    it: Steering direzionale
+  steps:
+    en:
+    - In Settings > “Steering” choose a local Hugging Face model and a direction.
+    - Chat with the steered model.
+    it:
+    - In Impostazioni > “Steering” scegli un modello Hugging Face locale e una direzione.
+    - Chatta con il modello orientato.
+  expected:
+    en: The answers change in the chosen direction; off, the model answers as usual.
+    it: Le risposte cambiano nella direzione scelta; spento, il modello risponde come sempre.
+- id: UNS-20
+  area: settings
+  route: settings:Appearance
+  needs: []
+  title:
+    en: Appearance editor
+    it: Editor dell'aspetto
+  steps:
+    en:
+    - Open “Appearance” (Settings or the user menu).
+    - Change theme, accent, font and text size; upload your own wallpaper picture.
+    - Reload the page.
+    it:
+    - Apri “Aspetto” (Impostazioni o il menu utente).
+    - Cambia tema, accento, carattere e dimensione del testo; carica una tua immagine di sfondo.
+    - Ricarica la pagina.
+  expected:
+    en: Changes apply at once and survive the reload without a white flash; the picture is shown behind a readable backing.
+    it: Le modifiche si applicano subito e restano dopo il ricaricamento senza lampo bianco; l'immagine appare dietro uno
+      sfondo leggibile.
+- id: UNS-22
+  area: settings
+  route: settings:Invite codes and phone set-up (QR code)
+  needs: []
+  title:
+    en: Invite codes
+    it: Codici d'invito
+  steps:
+    en:
+    - In Settings > “Users and network” open “Invite codes and phone set-up (QR code)”.
+    - “Make a code” for one use, then “Revoke the code”.
+    it:
+    - In Impostazioni > “Utenti e rete” apri “Codici d'invito e configurazione del telefono (codice QR)”.
+    - “Crea un codice” per un uso, poi “Revoca il codice”.
+  expected:
+    en: The code is shown once with its QR; after revoking it stays listed as revoked.
+    it: Il codice si vede una volta con il suo QR; dopo la revoca resta in elenco come revocato.
+- id: FEAT-19
+  area: settings
+  route: settings:Groups
+  needs:
+  - second_account
+  title:
+    en: Groups and what they may use
+    it: Gruppi e cosa possono usare
+  steps:
+    en:
+    - In Settings > “Users and network” open “Groups” and “Add a group” with one model allowed.
+    - Put the second account in it and open its model menu.
+    it:
+    - In Impostazioni > “Utenti e rete” apri “Gruppi” e “Aggiungi un gruppo” con un solo modello consentito.
+    - Metti il secondo account nel gruppo e apri il suo menu dei modelli.
+  expected:
+    en: The grouped account sees only the allowed model; the owner is never limited.
+    it: L'account nel gruppo vede solo il modello consentito; il proprietario non è mai limitato.
+- id: T35
+  area: settings
+  route: click:#new-chat
+  needs:
+  - second_account
+  - chat_model
+  title:
+    en: Two users on two models
+    it: Due utenti su due modelli
+  steps:
+    en:
+    - From two accounts, start at the same time two chats on two models that do not fit together in memory.
+    it:
+    - Da due account, avvia insieme due chat su due modelli che non stanno insieme in memoria.
+  expected:
+    en: 'Both get an answer: the second waits in the model queue and says so, nothing crashes.'
+    it: 'Entrambi ricevono una risposta: il secondo aspetta nella coda dei modelli e lo dice, niente si blocca.'
+- id: FEAT-21
+  area: settings
+  route: settings:Usage statistics
+  needs: []
+  title:
+    en: Usage statistics and prices
+    it: Statistiche di utilizzo e prezzi
+  steps:
+    en:
+    - In Settings press “Usage statistics”.
+    - Under “Prices of remote models” set a price and “Save prices”; try “Export CSV”.
+    it:
+    - Nelle Impostazioni premi “Statistiche di utilizzo”.
+    - In “Prezzi dei modelli remoti” imposta un prezzo e “Salva i prezzi”; prova “Esporta CSV”.
+  expected:
+    en: Tokens per model and per account are shown; costs appear only for the models you priced; the CSV opens.
+    it: Sono mostrati i token per modello e per account; i costi compaiono solo per i modelli con un prezzo; il CSV si apre.
+- id: FEAT-2
+  area: settings
+  route: settings:Updates
+  needs:
+  - internet
+  title:
+    en: Updates from GitHub
+    it: Aggiornamenti da GitHub
+  steps:
+    en:
+    - In Settings > “Updates” press “Check for updates”.
+    - Read the list of changes (do not update unless you want to).
+    it:
+    - In Impostazioni > “Aggiornamenti” premi “Controlla aggiornamenti”.
+    - Leggi l'elenco delle modifiche (non aggiornare se non vuoi).
+  expected:
+    en: It says up to date, or lists the new changes with the manual steps; the notice in the interface matches.
+    it: Dice che è aggiornato, o elenca le novità con i passi manuali; l'avviso nell'interfaccia corrisponde.
+- id: FEAT-18
+  area: settings
+  route: '#/channels'
+  needs:
+  - chat_model
+  - second_account
+  title:
+    en: Team channels
+    it: Canali del team
+  steps:
+    en:
+    - Create a “New channel” with the second account as member.
+    - Write a message, reply in its thread, and write @CarlEgid with a question.
+    it:
+    - Crea un “Nuovo canale” con il secondo account come membro.
+    - Scrivi un messaggio, rispondi nel suo thread e scrivi @CarlEgid con una domanda.
+  expected:
+    en: The member sees the channel, replies go to the thread, CarlEgid answers in the thread.
+    it: Il membro vede il canale, le risposte vanno nel thread, CarlEgid risponde nel thread.
+- id: UNS-21
+  area: settings
+  route: '#/api-monitor'
+  needs:
+  - feature_api
+  title:
+    en: The API monitor
+    it: Il monitor API
+  steps:
+    en:
+    - Open the page.
+    - Make one /v1 call from any OpenAI-compatible client (an editor, a script).
+    it:
+    - Apri la pagina.
+    - Fai una chiamata /v1 da un qualsiasi client compatibile OpenAI (un editor, uno script).
+  expected:
+    en: The request appears live with its endpoint, model, time to first token and any error.
+    it: La richiesta compare dal vivo con endpoint, modello, tempo al primo token ed eventuale errore.
+- id: UNS-25
+  area: settings
+  route: '#/cache-cleanup'
+  needs: []
+  title:
+    en: Cache cleanup
+    it: Pulizia cache
+  steps:
+    en:
+    - Open the page and wait for the sizes.
+    - Tick one cache and press “Move the chosen to the Trash...”; read the plan, then cancel or confirm.
+    it:
+    - Apri la pagina e aspetta le dimensioni.
+    - Spunta una cache e premi “Sposta i selezionati nel Cestino...”; leggi il piano, poi annulla o conferma.
+  expected:
+    en: Sizes arrive item by item; models are shown but never freeable; everything moved can be restored from the Trash.
+    it: Le dimensioni arrivano voce per voce; i modelli sono mostrati ma mai liberabili; tutto ciò che si sposta si può
+      ripristinare dal Cestino.

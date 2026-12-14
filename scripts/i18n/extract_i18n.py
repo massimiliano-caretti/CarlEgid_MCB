@@ -93,7 +93,9 @@ PAGE_CATALOGS = {"training": ("interface/js/components/training_",),
                  "collection_groups": ("interface/js/components/documents_groups",   # collections shared with groups
                                        "engine/knowledge/index_collection_groups"),  # (PC-4.3)
                  "models_engines": ("interface/js/components/models_engines_", "engine/api/models_engines.py",
-                                    "engine/api/routes/system/models_engines.py")}   # Settings > Models and engines (E3a)
+                                    "engine/api/routes/system/models_engines.py"),   # Settings > Models and engines (E3a)
+                 "live_checks": ("interface/js/components/live_checks_", "engine/maintenance/live_checks",
+                                 "engine/api/routes/system/live_checks.py")}       # the Live checks page
 
 JS_CALL = re.compile(r"""(?<![\w$.])(?:t|mark)\(\s*("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\$]|\\.)*`)""")
 PLACEHOLDER = re.compile(r"\{(\w+)\}")

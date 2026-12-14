@@ -449,6 +449,12 @@ export function startCacheCleanupEntry(sidebar) {
     load: (client, options) => import("./cache_cleanup_page.js").then((m) => m.openCacheCleanupPage(client, options)) });
 }
 
+/** More > System > Live checks: live_checks_page.js at the first click (or #/live-checks); the owner's only. */
+export function startLiveChecksEntry(sidebar) {
+  startPageEntry(sidebar, { id: "open-live-checks", hash: "#/live-checks",
+    load: (client, options) => import("./live_checks_page.js").then((m) => m.openLiveChecksPage(client, options)) });
+}
+
 /** More > System > Admin panel (PC-4.4): admin_panel.js at the first click (or #/admin, #/admin/<tab>); owner only. */
 export function startAdminEntry(sidebar) {
   startPageEntry(sidebar, { id: "open-admin", hash: "#/admin", owns: /^#\/admin(\/[a-z]+)?\/?$/,
@@ -473,5 +479,6 @@ export function startAppShell(sidebar) {
   startMediaStudioEntry(sidebar);
   startModelHubEntry(sidebar);
   startCacheCleanupEntry(sidebar);
+  startLiveChecksEntry(sidebar);
   startAdminEntry(sidebar);
 }

@@ -140,7 +140,7 @@ export class ActivityPanel {
     this.onOpenConversation = onOpenConversation;
     this.seenNotificationIds = new Set();
     this.firstPoll = true;
-    this.bell = el("button.icon-button.bell-button", { title: t("Activity and notifications"), "aria-label": t("Activity and notifications"), onclick: () => this.open() },
+    this.bell = el("button.icon-button.bell-button#activity-bell", { title: t("Activity and notifications"), "aria-label": t("Activity and notifications"), onclick: () => this.open() },
       [icon(BELL_ICON), el("span.bell-badge", { hidden: true })]);
     this.bell.onclick = () => this.open(this.unread ? "notifications" : "jobs");   // unread: straight to them
     document.getElementById("toolbar").before(this.bell);

@@ -410,6 +410,12 @@ export type AnswerArtifact = {
   [key: string]: any;
 };
 
+export type AnswerBody = {
+  note?: string;
+  state?: "works" | "fails" | "skip" | "";
+  [key: string]: any;
+};
+
 /** The versions of the answer to a user message (conversation_store variants_info), 1-based. */
 export type AnswerVariants = {
   current: number;
@@ -3613,6 +3619,26 @@ export type LearnedSkill = {
   updated_at: string;
   use_count: number;
   user_id: string | null;
+  [key: string]: any;
+};
+
+/** One answer as stored: state works | fails | skip ("" = cleared), the note, when and on which version. */
+export type LiveCheckAnswer = {
+  at?: string | null;
+  id: string;
+  note?: string | null;
+  state: string;
+  version?: string | null;
+  [key: string]: any;
+};
+
+/** GET /api/live-checks: config/live_checks.yaml, the owner's answers and which needs are missing right now. */
+export type LiveChecksView = {
+  answers: Record<string, any>;
+  areas: Array<Record<string, any>>;
+  items: Array<Record<string, any>>;
+  needs: Record<string, any>;
+  version: string;
   [key: string]: any;
 };
 

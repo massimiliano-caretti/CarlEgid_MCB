@@ -35,7 +35,7 @@ const STYLE_ID = "metrics-page-style";
 export const ENDPOINT = "/api/system/metrics-live?requests=50";
 export const INTERVALS = [1, 2, 5];
 const INTERVAL_KEY = "carlegid.metrics.interval";
-const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-training, #open-model-arena, #open-data-builder, #open-gallery, #open-media-studio, #open-media-audio, #open-media-translate, #open-media-video, #open-model-hub, #open-cache-cleanup, #open-team-channels, #open-api-monitor";
+const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-training, #open-model-arena, #open-data-builder, #open-gallery, #open-media-studio, #open-media-audio, #open-media-translate, #open-media-video, #open-model-hub, #open-cache-cleanup, #open-team-channels, #open-api-monitor, #open-live-checks";
 
 let active = null;
 let watchingChats = false;

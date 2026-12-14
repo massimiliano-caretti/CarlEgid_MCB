@@ -1752,6 +1752,29 @@
     "title": "AnswerArtifact",
     "type": "object"
    },
+   "AnswerBody": {
+    "properties": {
+     "note": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Note",
+      "type": "string"
+     },
+     "state": {
+      "default": "",
+      "enum": [
+       "works",
+       "fails",
+       "skip",
+       ""
+      ],
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "title": "AnswerBody",
+    "type": "object"
+   },
    "AnswerVariants": {
     "additionalProperties": true,
     "description": "The versions of the answer to a user message (conversation_store variants_info), 1-based.",
@@ -15624,6 +15647,110 @@
      "updated_at"
     ],
     "title": "LearnedSkill",
+    "type": "object"
+   },
+   "LiveCheckAnswer": {
+    "additionalProperties": true,
+    "description": "One answer as stored: state works | fails | skip (\"\" = cleared), the note, when and on which version.",
+    "properties": {
+     "at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "At"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
+     }
+    },
+    "required": [
+     "id",
+     "state"
+    ],
+    "title": "LiveCheckAnswer",
+    "type": "object"
+   },
+   "LiveChecksView": {
+    "additionalProperties": true,
+    "description": "GET /api/live-checks: config/live_checks.yaml, the owner's answers and which needs are missing right now.",
+    "properties": {
+     "answers": {
+      "additionalProperties": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Answers",
+      "type": "object"
+     },
+     "areas": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Areas",
+      "type": "array"
+     },
+     "items": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "needs": {
+      "additionalProperties": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Needs",
+      "type": "object"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version",
+     "areas",
+     "needs",
+     "items",
+     "answers"
+    ],
+    "title": "LiveChecksView",
     "type": "object"
    },
    "LiveMetrics": {
@@ -54545,6 +54672,137 @@
     "summary": "Learning Counts",
     "tags": [
      "memory"
+    ]
+   }
+  },
+  "/api/live-checks": {
+   "get": {
+    "operationId": "view_api_live_checks_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LiveChecksView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "View",
+    "tags": [
+     "live checks"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/live-checks/export": {
+   "get": {
+    "operationId": "export_api_live_checks_export_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "format",
+      "required": false,
+      "schema": {
+       "default": "markdown",
+       "enum": [
+        "markdown",
+        "json"
+       ],
+       "title": "Format",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export",
+    "tags": [
+     "live checks"
+    ]
+   }
+  },
+  "/api/live-checks/{item_id}": {
+   "put": {
+    "operationId": "answer_api_live_checks__item_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "title": "Item Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AnswerBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LiveCheckAnswer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Answer",
+    "tags": [
+     "live checks"
     ]
    }
   },

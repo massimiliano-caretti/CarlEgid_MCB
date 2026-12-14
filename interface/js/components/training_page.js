@@ -42,7 +42,7 @@ export const PAGE_HASH = /^#\/training(?:\/?|\/guided(?:\?[^#]*)?)$/;
 const GUIDED_HASH = /^#\/training\/guided(?:\?[^#]*)?$/;
 const STYLE_ID = "training-page-style";
 const POLL_MS = 2000;
-const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-model-arena, #open-api-monitor, #open-data-builder, #open-gallery, #open-media-studio, #open-media-audio, #open-media-translate, #open-media-video, #open-model-hub, #open-cache-cleanup, #open-team-channels, #open-metrics";
+const LEAVING = "#new-chat, .conversation-title, #open-artifacts, #open-model-arena, #open-api-monitor, #open-data-builder, #open-gallery, #open-media-studio, #open-media-audio, #open-media-translate, #open-media-video, #open-model-hub, #open-cache-cleanup, #open-team-channels, #open-metrics, #open-live-checks";
 
 let active = null;           // the page shown: {close}
 let watchingChats = false;

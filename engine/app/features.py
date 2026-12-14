@@ -142,6 +142,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("core", "engine.api.routes.system.model_hub:router"),             # the Model Hub page (UNS-9, UNS-23)
     ("core", "engine.api.routes.system.appearance:router"),            # each user's look of the interface (UNS-20)
     ("core", "engine.api.routes.system.cache_cleanup:router"),         # the Cache cleanup page (UNS-25)
+    ("core", "engine.api.routes.system.live_checks:router"),           # the Live checks page (#/live-checks)
     ("browser", "engine.api.routes.integrations.browser_pane:router"),  # the browser pane beside the chat (UNS-26)
     ("core", "engine.api.routes.chat.agent_map:router"),              # the chat's agents map (AGM-1)
     ("core", "engine.api.routes.chat.agent_sessions:router"),         # the agents board (PC-3.5)
