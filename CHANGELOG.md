@@ -7,6 +7,18 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0695 - 2026-12-14
+
+- Fixed, urgent: an AppliCE made from the news now says only what the news say. In the same news AppliCE of this
+  morning the text itself had distorted some headlines: "the government is stuck" for a news item about the
+  opposition, a quarrel and an accusation added to a match report. Now, before the AppliCE is published, every line
+  is compared with the headlines CarlEgid read:
+  - a line that adds facts to a headline is replaced by the headline itself: the original title, the outlet, the
+    time and the link, written by CarlEgid's code and not by the model;
+  - a line that no headline supports is removed;
+  - CarlEgid tells you in its answer when it set lines back to the sources.
+- When CarlEgid reads the headlines it is also told to report them with their own words only.
+
 ## G:001.0694 - 2026-12-14
 
 - Fixed, urgent: CarlEgid no longer makes up pictures of real events. Asked for today's news laid out in an AppliCE, it
