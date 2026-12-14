@@ -2,7 +2,7 @@
 The libraries the kinds ship with their pages (vendor/, listed in vendor/VENDOR.md): React, ReactDOM, Babel
 (standalone), Mermaid, the libraries a React component may import (react_libs.py: lucide-react, recharts with
 react-is, lodash, papaparse, xlsx, d3, mathjs) and the notebook kind's marked, DOMPurify, KaTeX and CodeMirror 6 (built
-by scripts/vendor/codemirror/build.sh). They are pinned, kept offline and never fetched from a CDN when a page is
+by scripts/dev/vendor_codemirror/build.sh). They are pinned, kept offline and never fetched from a CDN when a page is
 viewed. A new version of a library gets a new file name (the served files are cached as immutable, serving.py).
 
   PREFIX                     "_vendor/": where a version keeps them; a page loads them with a relative <script src>
@@ -37,7 +37,7 @@ FILES = {"react": "react.production.min.js", "react-dom": "react-dom.production.
          "xlsx": "xlsx-0.20.3.full.min.js", "d3": "d3-7.9.0.min.js", "mathjs": "mathjs-15.2.0.js",
          # the notebook kind (CodiCEBook): Markdown, its sanitiser and the mathematics (copies of interface/vendor/)
          "marked": "marked-12.0.2.min.js", "dompurify": "purify-3.1.6.min.js", "katex": "katex-0.16.11.min.js",
-         # its cell editor: CodeMirror 6, built (not downloaded) by scripts/vendor/codemirror/build.sh
+         # its cell editor: CodeMirror 6, built (not downloaded) by scripts/dev/vendor_codemirror/build.sh
          "codemirror": "codemirror-6.44.2.min.js"}
 # KaTeX's style sheet and fonts, beside its script (the style sheet names the fonts by a relative address)
 KATEX_DIR = "katex-0.16.11"

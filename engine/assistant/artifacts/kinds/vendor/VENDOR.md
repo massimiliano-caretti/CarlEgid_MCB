@@ -90,7 +90,7 @@ reads woff2 never asks for the others).
 ## The notebook kind's cell editor: CodeMirror 6, built here (CodiCEBook)
 
 CodeMirror 6 ships no single browser file, so this one is BUILT, not downloaded (the owner accepted the build step on
-2026-12-14): `scripts/vendor/codemirror/` holds the inputs (`package.json` with exact versions, `package-lock.json`
+2026-12-14): `scripts/dev/vendor_codemirror/` holds the inputs (`package.json` with exact versions, `package-lock.json`
 with each package's published integrity hash, `entry.js` naming what the page uses, `rollup.config.mjs`) and
 `build.sh`, which copies them into an empty folder outside the repository, installs exactly the locked tree with
 `npm ci --ignore-scripts` (no package runs anything), bundles it with Rollup 4.69.0 into one IIFE (the global
@@ -107,7 +107,7 @@ paint (assets/notebook_editor.js); the file name carries @codemirror/view's vers
 
 | File | Package | Version | Size | Built by | sha256 | License |
 |---|---|---|---|---|---|---|
-| codemirror-6.44.2.min.js | CodeMirror 6 (17 packages, above) | view 6.44.2 | 444,614 | `scripts/vendor/codemirror/build.sh` | 3cf243fef2c22ea905fb6fcd294b154c7b2a469dc34d5b84155900db5c38e774 | MIT (LICENSE-codemirror; bundled: NOTICE-codemirror-bundled.txt) |
+| codemirror-6.44.2.min.js | CodeMirror 6 (17 packages, above) | view 6.44.2 | 444,614 | `scripts/dev/vendor_codemirror/build.sh` | 3cf243fef2c22ea905fb6fcd294b154c7b2a469dc34d5b84155900db5c38e774 | MIT (LICENSE-codemirror; bundled: NOTICE-codemirror-bundled.txt) |
 
 To update it: change the versions in `package.json` (each at least two weeks old), run `npm install --before=<date two
 weeks ago> --ignore-scripts` in an empty folder to make the new lock, copy the lock back, run `build.sh` into another

@@ -1,4 +1,4 @@
-codemirror-6.44.2.min.js bundles these packages (scripts/vendor/codemirror/package-lock.json), each under
+codemirror-6.44.2.min.js bundles these packages (scripts/dev/vendor_codemirror/package-lock.json), each under
 the MIT license below with its own copyright notice:
 
   @codemirror/autocomplete 6.20.4 (MIT): Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others

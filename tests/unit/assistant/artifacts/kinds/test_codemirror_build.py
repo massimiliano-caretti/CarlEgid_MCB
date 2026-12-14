@@ -1,5 +1,5 @@
 """
-The notebook kind's cell editor is a bundle BUILT from pinned npm packages (scripts/vendor/codemirror/, VENDOR.md): the
+The notebook kind's cell editor is a bundle BUILT from pinned npm packages (scripts/dev/vendor_codemirror/, VENDOR.md): the
 inputs pin exact versions, the lock carries each package's published integrity, the install runs no package script,
 every bundled package is named with its licence, and the page's adapter uses only what the bundle exports. The rebuild
 itself (a download from the registry) runs only when asked: CARLEGID_REBUILD_CODEMIRROR=1.
@@ -20,7 +20,7 @@ import pytest
 from engine.assistant.artifacts.kinds import vendored
 from engine.assistant.artifacts.kinds.base import ASSETS
 
-BUILD = Path(__file__).resolve().parents[5] / "scripts" / "vendor" / "codemirror"
+BUILD = Path(__file__).resolve().parents[5] / "scripts" / "dev" / "vendor_codemirror"
 
 
 def _lock() -> dict:

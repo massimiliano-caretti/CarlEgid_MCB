@@ -1,5 +1,5 @@
 // The notebook kind (CodiCEBook), the cell editor: ONE CodeMirror 6 view (kinds/vendor/codemirror-*.min.js, the
-// global CodeMirror6, built by scripts/vendor/codemirror/build.sh) moved to the cell being edited and taken away when
+// global CodeMirror6, built by scripts/dev/vendor_codemirror/build.sh) moved to the cell being edited and taken away when
 // it is left, never one per cell. An unfocused cell stays static highlighted text (notebook_render.js).
 //
 //   CodiCEBookEditor.load()      fetches the bundle once, off the first paint (the .nb element's data-editor names

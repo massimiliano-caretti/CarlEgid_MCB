@@ -619,7 +619,7 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              comment): a click or Enter edits a cell, Esc leaves it, Shift+Enter goes on, A / B add a cell, D D deletes
              it (Undo), M / Y switch code and text, a cell's tools move it; one editor moved between cells, never one
              per cell: CodeMirror 6 (kinds/vendor/codemirror-6.44.2.min.js, BUILT from pinned npm packages by
-             scripts/vendor/codemirror/build.sh, reproducible to the byte, VENDOR.md), fetched after the first paint
+             scripts/dev/vendor_codemirror/build.sh, reproducible to the byte, VENDOR.md), fetched after the first paint
              and only by who may edit; Python by its real grammar with IPython's magics coloured as magics, a
              %%bash cell as shell, Julia and R by their modes; completion from the language's words and the words of
              the notebook, never in a string or a comment (the kernel's own completion is a later phase). Save (Ctrl+S, the button, by itself 20 s after the last change) publishes a new version

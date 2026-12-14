@@ -35348,6 +35348,7 @@
   },
   "/api/artifacts/kinds": {
    "get": {
+    "description": "The kinds a user may create here: those this engine stores, less a kind its setting turns off.",
     "operationId": "artifact_kinds_api_artifacts_kinds_get",
     "responses": {
      "200": {

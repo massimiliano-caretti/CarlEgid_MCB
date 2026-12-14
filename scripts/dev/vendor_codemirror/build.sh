@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds kinds/vendor/codemirror-<version>.min.js for the notebook kind (docs/ARTIFACTS.md §5 "notebook",
 # kinds/vendor/VENDOR.md). Run it in an EMPTY folder outside the repository:
-#     scripts/vendor/codemirror/build.sh <empty folder>
+#     scripts/dev/vendor_codemirror/build.sh <empty folder>
 # It copies package.json, package-lock.json, entry.js and rollup.config.mjs there, installs exactly the locked tree
 # (npm ci --ignore-scripts: no package runs anything), builds twice and checks the two outputs are the same bytes,
 # then prints the sha256 to compare with VENDOR.md. Node 22.22.1 and npm 9.2.0 made the vendored file.
