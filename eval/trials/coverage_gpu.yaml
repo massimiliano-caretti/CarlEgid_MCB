@@ -43,6 +43,8 @@ agent.gate_auto_delegate: screens-chat
 agent.gate_tie_break: screens-chat
 agent.gender_agreement_fix: screens-chat
 agent.helper_tools: screens-code
+agent.hook_extra_events: screens-code
+agent.hook_mcp_handler: screens-code
 agent.impasse_rule: screens-code
 agent.localization_refactor: screens-code
 agent.one_plan_per_turn: screens-code

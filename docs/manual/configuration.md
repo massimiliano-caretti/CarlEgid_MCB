@@ -226,6 +226,29 @@ Where it shows: each command's tool card has a badge (Session container and its 
 Programming has the state, the runtime found and the projects' images; the Machine group of the live metrics and
 `carlegid monitor` list the containers running now. Code: `engine/sandbox/session/`.
 
+## Hooks: the opt-in events and MCP handlers
+
+Hooks (commands run at fixed moments of a turn) are declared in `CarlEgid.md`, the project dialog, `agent.hooks` or
+the project's `.claude/settings.json`; the events and the JSON protocol are described at the top of
+`engine/coding/workspace/project_hooks.py` and `hook_protocol.py`. Two parts are off by default, and with them off the
+entries that use them are ignored exactly as before (same commands asked, same approvals, nothing more read in a turn):
+
+```yaml
+agent:
+  hook_extra_events: true    # post_compact, subagent_start, model_request
+  hook_mcp_handler: true     # a hook whose action calls a tool of a connected MCP server
+```
+
+- `post_compact` runs after a compaction (a report only); `subagent_start` when a delegated agent starts (its
+  context lines become that agent's notes, a block ends its run with the reason); `model_request` before each model
+  request: it sees the model, the request's number and its size, never its text, and may block (the turn ends with
+  the reason). Nothing a `model_request` hook prints is added to the request.
+- An MCP handler is written `{mcp_tool: mcp__<server>__<tool>, arguments: {...}}` in place of `command`. It is asked
+  with the rest of the hooks (the dialog shows the tool and its arguments), then the call goes through the tool's own
+  permission, like a call of the model. Only tools of a connected MCP server, never in events nobody can answer
+  (session_end, notification, /compact); its "allow" is ignored, its "block" and its rewritten arguments are checked
+  like any hook's. Code: `engine/coding/workspace/hook_mcp.py`.
+
 ## Accounts, groups and the company sign-in
 
 Several people can use one CarlEgid (`server.lan_access`). The owner (an administrator account, or this computer with

@@ -18,6 +18,18 @@ Project hooks: commands the project wants run at fixed moments of a coding turn.
   pre_compact    before a compaction of the conversation (/compact, or the trim in the middle of a turn)
   session_end    when the chat is deleted (only hooks already approved run: nobody is there to ask)
   notification   when a permission dialog or an ask_user question waits for the user (approved hooks only)
+  post_compact   after a compaction (/compact, or the trim in the middle of a turn): informational
+  subagent_start when a delegated agent starts its run: context lines become its step notes, a block ends it
+  model_request  before each model request of a turn: it observes (model, step, message count, never the prompt
+                 text) and may block, which ends the turn with the reason; it never changes the request
+                 The last three are read and run only with agent.hook_extra_events on (off by default: with it off
+                 such entries are ignored as before and nothing more is loaded or run).
+
+An MCP handler (engine/coding/workspace/hook_mcp.py, agent.hook_mcp_handler, off by default) is a hook whose action
+calls a tool of a connected MCP server instead of a shell command ({mcp_tool: mcp__server__tool, arguments: {...}}):
+it is authorized with the rest of the set (the dialog shows the tool and its arguments) and then runs through the
+normal permission path of a tool call; its JSON decision is read like a command's, except "allow" (a handler only
+narrows what may run).
 
 The hooks of the tool and message events get what they act on in environment variables: CARLEGID_HOOK_EVENT,
 CARLEGID_TOOL_NAME, CARLEGID_TOOL_INPUT (JSON arguments), CARLEGID_TOOL_OK / CARLEGID_TOOL_OUTPUT (after_tool),
@@ -70,7 +82,6 @@ import json
 import logging
 import re
 import shlex
-import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -78,10 +89,11 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from engine.coding.workspace import hook_protocol
+from engine.coding.workspace.hook_approvals import CHAT_DECISION_DAYS, HookApprovals, approvals_for  # noqa: F401
+from engine.coding.workspace.hook_mcp import mcp_hook, run_mcp_hook, switched_on
 from engine.coding.workspace.hook_protocol import HookDecision
 from engine.core.i18n import msg
 from engine.core.platform.os_support import sandboxed_shell_argv
-from engine.core.ids import utc_now_iso
 from engine.core.service_views import ConversationStorage, SettingsView, ToolTurn
 
 if TYPE_CHECKING:
@@ -93,11 +105,13 @@ AFTER_EDIT, BEFORE_FINISH = "after_edit", "before_finish"
 BEFORE_TOOL, AFTER_TOOL = "before_tool", "after_tool"
 PROMPT_SUBMIT, TURN_STOP, CHAT_START = "prompt_submit", "turn_stop", "chat_start"
 SUBAGENT_STOP, PRE_COMPACT, SESSION_END, NOTIFICATION = "subagent_stop", "pre_compact", "session_end", "notification"
+POST_COMPACT, SUBAGENT_START, MODEL_REQUEST = "post_compact", "subagent_start", "model_request"
+EXTRA_EVENTS = (POST_COMPACT, SUBAGENT_START, MODEL_REQUEST)     # agent.hook_extra_events (off: ignored as before)
 EVENTS = (AFTER_EDIT, BEFORE_FINISH, BEFORE_TOOL, AFTER_TOOL, PROMPT_SUBMIT, TURN_STOP, CHAT_START, SUBAGENT_STOP,
-          PRE_COMPACT, SESSION_END, NOTIFICATION)
+          PRE_COMPACT, SESSION_END, NOTIFICATION, *EXTRA_EVENTS)
 DEFAULT_TIMEOUT_S = {AFTER_EDIT: 60, BEFORE_FINISH: 600, BEFORE_TOOL: 30, AFTER_TOOL: 60, PROMPT_SUBMIT: 30,
                      TURN_STOP: 120, CHAT_START: 60, SUBAGENT_STOP: 120, PRE_COMPACT: 60, SESSION_END: 60,
-                     NOTIFICATION: 30}
+                     NOTIFICATION: 30, POST_COMPACT: 60, SUBAGENT_START: 30, MODEL_REQUEST: 10}
 GLOBAL_SOURCE = "global settings"
 MAX_TIMEOUT_S = 1800
 MAX_HOOKS_PER_EVENT = 5
@@ -120,6 +134,8 @@ class Hook:
     source: str = ""                      # CarlEgid.md | project settings | global settings | .claude/settings.json
     claude_format: bool = False           # Claude Code's exit codes (only 2 blocks; hook_protocol.py)
     plugin_root: str = ""                 # a plugin's hook: its folder (CLAUDE_PLUGIN_ROOT, readable in the sandbox)
+    mcp_tool: str = ""                    # an MCP handler: the tool it calls (hook_mcp.py; "" = a shell command)
+    mcp_arguments: str = ""               # its arguments (JSON text)
 
     def matches(self, relative_path: str) -> bool:
         if not self.pattern:
@@ -141,7 +157,8 @@ class HookSet:
     @property
     def signature(self) -> str:
         """Identity of the exact set of commands (a changed command needs a new approval)."""
-        payload = json.dumps([str(self.root)] + [[h.event, h.command, h.timeout_s, h.pattern] for h in self.hooks])
+        payload = json.dumps([str(self.root)] + [[h.event, h.command, h.timeout_s, h.pattern]
+                                                 + ([h.mcp_tool, h.mcp_arguments] if h.mcp_tool else []) for h in self.hooks])
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     def describe(self) -> str:
@@ -179,6 +196,10 @@ def hooks_from_mapping(raw: Any, source: str) -> list[Hook]:
             if isinstance(entry, str):
                 entry = {"command": entry}
             if not isinstance(entry, dict):
+                continue
+            if entry.get("mcp_tool") and not entry.get("command"):       # an MCP handler (hook_mcp.py)
+                handler = mcp_hook(entry, event, _timeout(entry.get("timeout"), event), source)
+                hooks += [handler] if handler else []
                 continue
             command = " ".join(str(entry.get("command") or "").split("\n")).strip()
             if command:
@@ -316,6 +337,7 @@ def load_hooks(services: ConversationStorage, context: "ToolContext") -> HookSet
     except Exception as exc:                          # the hooks are a help: never break the turn
         logger.warning("Plugin hooks not read: %s", exc)
     if not hooks_allowed(context):
+        common = switched_on(services, common)
         return HookSet(Path(context.workspace), common, project=False) if common else None
     root = Path(context.project_root)
     hooks: list[Hook] = []
@@ -334,71 +356,13 @@ def load_hooks(services: ConversationStorage, context: "ToolContext") -> HookSet
         hooks += claude_hooks(services, root)
     except Exception as exc:                          # the hooks are a help: never break the turn
         logger.warning("Claude Code hooks not read: %s", exc)
-    hooks += common
+    hooks = switched_on(services, hooks + common)
     return HookSet(root, hooks) if hooks else None
 
 
 # --------------------------------------------------------------------------- #
 # Approvals
 # --------------------------------------------------------------------------- #
-
-CHAT_DECISION_DAYS = 90                               # a chat's own hook decisions are kept this long
-
-
-class HookApprovals:
-    """
-    Hook sets approved "always" for a project folder, and allowed or denied for one chat: both in the database, so a
-    restart of the engine asks nothing again (a known limitation until 2026-11-14: the chat's were in memory only).
-    """
-
-    def __init__(self, database):
-        self._db = database
-        self._forgot_old = False
-
-    def _decision(self, conversation_id: str, signature: str) -> str:
-        if not self._forgot_old:
-            self._forgot_old = True
-            with self._db.transaction() as conn:
-                conn.execute("DELETE FROM project_hook_chat_decisions WHERE decided_at < ?",
-                             (time.time() - CHAT_DECISION_DAYS * 86400,))
-        rows = self._db.query("SELECT decision FROM project_hook_chat_decisions WHERE conversation_id = ? AND "
-                              "signature = ?", (conversation_id, signature))
-        return rows[0]["decision"] if rows else ""
-
-    def _decide(self, conversation_id: str, signature: str, decision: str) -> None:
-        with self._db.transaction() as conn:
-            conn.execute("INSERT OR REPLACE INTO project_hook_chat_decisions (conversation_id, signature, decision, "
-                         "decided_at) VALUES (?, ?, ?, ?)", (conversation_id, signature, decision, time.time()))
-
-    def is_denied(self, conversation_id: str, signature: str) -> bool:
-        return self._decision(conversation_id, signature) == "deny"
-
-    def deny_for_chat(self, conversation_id: str, signature: str) -> None:
-        self._decide(conversation_id, signature, "deny")
-
-    def is_approved(self, root: Path, signature: str, conversation_id: str) -> bool:
-        if self._decision(conversation_id, signature) == "allow":
-            return True
-        rows = self._db.query("SELECT 1 FROM project_hook_approvals WHERE root = ? AND signature = ?", (str(root), signature))
-        return bool(rows)
-
-    def approve_for_chat(self, conversation_id: str, signature: str) -> None:
-        self._decide(conversation_id, signature, "allow")
-
-    def approve_for_project(self, root: Path, signature: str, user_id: str | None) -> None:
-        with self._db.transaction() as conn:
-            conn.execute("INSERT OR REPLACE INTO project_hook_approvals (root, signature, user_id, approved_at) "
-                         "VALUES (?, ?, ?, ?)", (str(root), signature, user_id, utc_now_iso()))
-
-
-def approvals_for(services: ConversationStorage) -> HookApprovals:
-    """One store per engine (kept on the services object)."""
-    store = getattr(services, "_project_hook_approvals", None)
-    if store is None:
-        store = HookApprovals(services.database)
-        setattr(services, "_project_hook_approvals", store)
-    return store
-
 
 async def authorize(services: ToolTurn, context: "ToolContext", hook_set: HookSet,
                     summary: str | None = None) -> str | None:
@@ -479,7 +443,10 @@ class HookOutcome:
 
     @property
     def ok(self) -> bool:
-        """Passed: a CarlEgid hook exited with 0; a Claude Code hook did not block (other codes are errors only)."""
+        """Passed: a CarlEgid hook exited with 0; a Claude Code hook did not block (other codes are errors only); an
+        MCP handler's call succeeded and did not block."""
+        if getattr(self.hook, "mcp_tool", ""):
+            return self.code == 0 and not self.decision.block
         return not self.decision.block if self.hook.claude_format else self.code == 0
 
     @property
@@ -508,6 +475,9 @@ async def run_hook(services: SettingsView, context: "ToolContext", hook: Hook, r
     """
     from engine.sandbox.core import PURPOSE_HOOK, plan_for
 
+    if getattr(hook, "mcp_tool", ""):                  # an MCP handler: a tool call, not a process
+        code, report, decision = await run_mcp_hook(services, context, hook)
+        return HookOutcome(hook, hook.command, code, report, decision)
     command = substitute_file(hook.command, file) if file is not None else hook.command
     plugin_root = getattr(hook, "plugin_root", "")
     plugin = {"CLAUDE_PLUGIN_ROOT": plugin_root} if plugin_root else {}

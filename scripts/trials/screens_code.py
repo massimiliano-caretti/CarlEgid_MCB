@@ -72,6 +72,11 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("agent.review_adversarial", "elsewhere", "measured by its own pre-registered run, "
                 "eval/plans/rg7-adversarial-review.yaml (scripts/bench/review_adversarial.py on CA-4's 108 seeded "
                 "cases, about 1.5-3.5 h of GPU): far beyond a screen's slot; the owner decides when"),
+    NotTrialled("agent.hook_extra_events", "elsewhere", "opt-in hook events (post_compact, subagent_start, "
+                "model_request): a project's own hooks, nothing changes without one; checked by "
+                "tests/unit/coding/workspace/test_hook_extra_events.py"),
+    NotTrialled("agent.hook_mcp_handler", "elsewhere", "opt-in MCP handlers of the hooks: they need a project's hook "
+                "and a connected MCP server; checked by tests/unit/coding/workspace/test_hook_extra_events.py"),
 )
 # agent.fresh_restart and agent.forked_skills: synthetic triggers in the chat screens (screens_chat.py, a chat with a
 # scratch folder: a small window; a project skill declared context: fork); agent.yarn: the engine screens (a qwen3 GGUF

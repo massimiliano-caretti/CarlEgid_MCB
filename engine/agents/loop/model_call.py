@@ -53,6 +53,8 @@ class ModelCallMixin:
                                      options: dict) -> tuple[ModelTurn, str]:
         """_call_model_parsed, with the turn's one retry of a call the model server failed (model_stall.py); a step
         stopped by the thinking budget (thinking_budget.py) is asked again with thinking off."""
+        if (refused := await self._model_request_hooks(messages, options)):     # agent.hook_extra_events, off: nothing
+            return await self._refused_request(refused, message_id)
         try:
             turn, message_id = await self._call_model_parsed(messages, message_id, options)
         except Exception as exc:

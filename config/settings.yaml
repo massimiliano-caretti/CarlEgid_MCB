@@ -1154,6 +1154,11 @@ agent:
   claude_hooks: true                   # the project's .claude/settings.json "hooks" (Claude Code's format) join its hooks,
                                        # asked like CarlEgid.md's (always asked in a cloned / downloaded project)
   stop_hook_continuations: 2           # times per run a Stop / SubagentStop hook's "block" makes the agent go on
+  hook_extra_events: false             # the post_compact, subagent_start and model_request hook events (model_request
+                                       # observes each model request and may block it, never changes it); off = their
+                                       # entries are ignored as before and a turn reads nothing more
+  hook_mcp_handler: false              # hooks whose action calls a tool of a connected MCP server ({mcp_tool, arguments}):
+                                       # asked with the hook set, then through the tool's own permission; off = ignored
   file_commands: true                  # .claude/commands, .carlegid/commands (project, then home) *.md as "/" commands
                                        # ($ARGUMENTS, $1..$9, @file); !`command` lines are never run by themselves
   project_mcp: true                    # the open folder's .mcp.json (Claude Code's format): its servers are offered,

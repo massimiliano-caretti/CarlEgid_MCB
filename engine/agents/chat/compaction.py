@@ -46,7 +46,8 @@ async def compact_chat(services: ChatContext, conversation: dict, owner: bool = 
     """
     Compacts the chat now. The result for the interface: compacted (bool), summary (the current summary, also when
     nothing changed), folded (messages folded now), model, message (a localizable notice to show). owner: the
-    chat's approved pre_compact hooks run first (engine/coding/workspace/hook_events.py; informational).
+    chat's approved pre_compact hooks run first, its post_compact ones after a compaction (engine/coding/workspace/
+    hook_events.py; informational).
     """
     conversation_id = conversation["id"]
     from engine.coding.workspace.hook_events import outside_turn
@@ -70,6 +71,9 @@ async def compact_chat(services: ChatContext, conversation: dict, owner: bool = 
                 "message": msg("Nothing to compact yet: the conversation is already at its last request.")}
     logger.info("Chat %s compacted on demand with %s: %d messages folded, summary of %d characters",
                 conversation_id, model, folded, len(summary))
+    from engine.coding.workspace.hook_mcp import extra_events_on
+    if extra_events_on(services):                    # post_compact hooks (agent.hook_extra_events; off: nothing read)
+        await outside_turn(services, conversation, owner, "post_compact", {"trigger": "manual", "folded": folded})
     return {"compacted": True, "fallback": False, "model": model, "folded": folded, "summary": summary,
             "message": msg("Conversation compacted: {count} older messages folded into the summary. They stay in "
                            "the chat history.", count=folded)}

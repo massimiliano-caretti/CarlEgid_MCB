@@ -469,7 +469,8 @@ class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, Permis
     domain_checks: bool = False
     # Global hooks (engine/coding/workspace/project_hooks.py), merged with the hooks of the open project: {event: [command |
     # {command, pattern, timeout}]} for after_edit, before_finish, before_tool, after_tool (pattern = tool-name glob),
-    # prompt_submit, turn_stop, chat_start. Owner's chats with computer access only; asked like run_shell. {} = none
+    # prompt_submit, turn_stop, chat_start (the other events: project_hooks.py). Owner's chats with computer access only;
+    # asked like run_shell. {} = none
     hooks: dict[str, Any] = field(default_factory=dict)
     # Agentic notices (with each one off the prompts are byte-identical; background_exit_notes and save_long_outputs
     # are on by default, wrap_up_note stays off).

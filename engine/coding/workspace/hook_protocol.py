@@ -3,10 +3,11 @@ The protocol between CarlEgid and a hook command, compatible with Claude Code's 
 project_hooks.py runs them).
 
   stdin   a JSON object: session_id / conversation_id, cwd, hook_event_name in Claude Code's naming (PreToolUse,
-          PostToolUse, UserPromptSubmit, Stop, SessionStart, SessionEnd, SubagentStop, PreCompact, Notification; the
-          CarlEgid-only events after_edit / before_finish keep their own name), carlegid_event, and what the event
-          acts on (tool_name, tool_input, tool_response, prompt, message, file_path, trigger, reason,
-          stop_hook_active). The CARLEGID_* environment variables are still set.
+          PostToolUse, UserPromptSubmit, Stop, SessionStart, SessionEnd, SubagentStop, PreCompact, Notification,
+          and with agent.hook_extra_events PostCompact, SubagentStart; the CarlEgid-only events after_edit /
+          before_finish / model_request keep their own name), carlegid_event, and what the event acts on (tool_name,
+          tool_input, tool_response, prompt, message, file_path, trigger, reason, stop_hook_active, agent_type,
+          model, step, message_count). The CARLEGID_* environment variables are still set.
   stdout  optionally ONE JSON object (the whole output, or its last line):
             {"decision": "block" | "approve", "reason": "..."}
             {"continue": false, "stopReason": "..."}
@@ -38,6 +39,7 @@ CLAUDE_EVENTS = {
     "before_tool": "PreToolUse", "after_tool": "PostToolUse", "prompt_submit": "UserPromptSubmit",
     "turn_stop": "Stop", "chat_start": "SessionStart", "session_end": "SessionEnd", "subagent_stop": "SubagentStop",
     "pre_compact": "PreCompact", "notification": "Notification",
+    "post_compact": "PostCompact", "subagent_start": "SubagentStart",       # read only with agent.hook_extra_events
 }
 CARLEGID_EVENTS = {claude: carlegid for carlegid, claude in CLAUDE_EVENTS.items()}
 BLOCK_EXIT_CODE = 2

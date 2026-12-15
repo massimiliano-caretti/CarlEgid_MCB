@@ -10,6 +10,11 @@ engine/coding/workspace/hook_events.py):
                 makes it go on with the reason as a note, at most agent.stop_hook_continuations times per run
   notification  when a call's permission dialog or an ask_user question waits for the user (approved hooks only,
                 never awaited)
+  post_compact / subagent_start / model_request   only with agent.hook_extra_events (off: not even the hook set is
+                read for them): after a mid-turn compaction (a report); when a delegated agent starts (context lines
+                become its notes, a block ends its run); before each model request (it observes the model and the
+                size of the request, never its text, and may block: the turn ends with the reason; nothing it says
+                is added to the request)
 
 additionalContext lines become step notes (AgentLoop.add_note: appended, never an edit of an earlier message);
 "continue": false ends the turn with the hook's reason.
@@ -241,3 +246,91 @@ class ToolHooksMixin:
         """An ask_user question now waits for the user: the Notification hooks (approved ones only)."""
         if call["name"] == "ask_user":
             self._notify((result.output or "")[:2000], "ask_user")
+
+    # ------------------------------------------------------------------ #
+    # PostCompact, SubagentStart, model_request (agent.hook_extra_events, off by default)
+    # ------------------------------------------------------------------ #
+
+    async def _extra_event(self, event: str, data: dict):
+        """The hooks of an opt-in event: None when the switch is off (nothing read), none is configured or they failed."""
+        from engine.coding.workspace.hook_mcp import extra_events_on
+
+        if not extra_events_on(self._services):
+            return None
+        hook_set = self._tool_hook_set()
+        if hook_set is None or not hook_set.for_event(event):
+            return None
+        from engine.coding.workspace.hook_events import run_event
+        from engine.core import stream_events
+        try:
+            outcome = await run_event(self._services, self._ctx, hook_set, event, None, data)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:                          # the hooks are a help: never break the turn
+            logger.warning("%s hooks failed: %s", event, exc)
+            return None
+        if outcome.report and getattr(self._config, "stream_to_user", False):
+            await self._ctx.emit(stream_events.status(outcome.report[:600]))
+        return outcome
+
+    @staticmethod
+    def _refusal_of(outcome) -> str:
+        """Why the hooks of an event stopped what follows ("" = they did not)."""
+        if outcome is None or (outcome.passed and not outcome.blocked):
+            return ""
+        return (outcome.stop or outcome.blocked or outcome.failure or outcome.report or "blocked by a hook")[:2000]
+
+    async def _post_compact_hooks(self, summary_chars: int) -> None:
+        """post_compact hooks after the mid-turn compaction (informational: the report is a status)."""
+        from engine.coding.workspace.project_hooks import POST_COMPACT
+        await self._extra_event(POST_COMPACT, {"trigger": "auto", "summary_chars": int(summary_chars)})
+
+    async def _subagent_start_hooks(self) -> str:
+        """
+        subagent_start hooks when a delegated agent starts its run: their context lines become its step notes; a block
+        ("decision": "block", exit code 2, "continue": false, a failing CarlEgid hook) ends the run before its first
+        step, with the reason as its answer. "" = the run goes on (always for the chat's own loop).
+        """
+        if int(getattr(self._ctx, "delegation_depth", 0) or 0) <= 0:
+            return ""
+        from engine.coding.workspace.project_hooks import SUBAGENT_START
+        outcome = await self._extra_event(SUBAGENT_START, {"agent_type": str(getattr(self._config, "agent_label", "") or "")})
+        if outcome is None:
+            return ""
+        refusal = self._refusal_of(outcome)
+        if refusal:
+            self.stop_reason = "hook"
+            return msg("Stopped by a hook: {reason}", reason=refusal)
+        for line in outcome.context:
+            self.add_note(f"Context from a project hook: {line}")
+        return ""
+
+    async def _model_request_hooks(self, messages: list[dict], options: dict) -> str:
+        """
+        model_request hooks before a model request: they see the model, the request's number in this run, how many
+        messages it holds and its context size, never its text; what they print is a report only (their context
+        lines are not added: the request is never changed). A block: the reason ("" = the request goes out).
+        """
+        from engine.coding.workspace.hook_mcp import extra_events_on
+        from engine.coding.workspace.project_hooks import MODEL_REQUEST
+
+        if not extra_events_on(self._services):
+            return ""                                     # off (the default): nothing read, nothing counted
+        self._model_requests = int(getattr(self, "_model_requests", 0) or 0) + 1
+        model = getattr(getattr(self._config, "model", None), "name", "")
+        outcome = await self._extra_event(MODEL_REQUEST, {"model": str(model or ""), "step": self._model_requests,
+                                                          "message_count": len(messages),
+                                                          "num_ctx": (options or {}).get("num_ctx")})
+        return self._refusal_of(outcome)
+
+    async def _refused_request(self, reason: str, message_id: str):
+        """The step of a request a model_request hook blocked: a notice as its answer, and the turn ends there."""
+        from engine.agents.loop.common import ModelTurn
+        from engine.core import stream_events
+
+        notice = msg("Stopped by a hook: {reason}", reason=reason)
+        if getattr(self._config, "stream_to_user", False):
+            await self._ctx.emit(stream_events.token(notice))
+        self._call_failures = max(int(getattr(self, "_call_failures", 0) or 0), 1)   # the next failed step closes
+        logger.info("Model request blocked by a model_request hook: %s", reason[:200])
+        return ModelTurn(content=notice, done_reason="hook", call_failed=True), message_id

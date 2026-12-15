@@ -10,7 +10,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from engine.coding.workspace import project_hooks
+from engine.coding.workspace import hook_approvals, project_hooks
 from engine.coding.workspace.project_hooks import HookApprovals
 
 
@@ -36,5 +36,5 @@ def test_a_later_decision_replaces_the_earlier_one(services):
 def test_old_decisions_are_forgotten(services, monkeypatch):
     HookApprovals(services.database).approve_for_chat("chat-old", "sig")
     later = time.time() + (project_hooks.CHAT_DECISION_DAYS + 1) * 86400
-    monkeypatch.setattr(project_hooks.time, "time", lambda: later)
+    monkeypatch.setattr(hook_approvals.time, "time", lambda: later)
     assert not HookApprovals(services.database).is_approved(Path("/p"), "sig", "chat-old")

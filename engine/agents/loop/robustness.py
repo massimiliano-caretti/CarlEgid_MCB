@@ -164,6 +164,7 @@ class RobustnessMixin:
         logger.info("Mid-turn compaction: task state of %d characters inserted at the trim point", len(summary))
         self._trace.event("compaction", f"task state of {len(summary)} characters", problem=False,
                           summary=state.task_state)
+        await self._post_compact_hooks(len(summary))     # agent.hook_extra_events (off: nothing read or run)
         return await rebuild()
 
     async def _model_task_state(self, previous: list[dict], tail: list[dict], options: dict, structured: bool,

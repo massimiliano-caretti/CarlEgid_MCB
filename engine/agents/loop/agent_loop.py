@@ -249,7 +249,7 @@ class AgentLoop(PromptMixin, ThinkingMixin, ProgressMixin, RecallMixin, ModelCal
         label = getattr(self._config, "agent_label", None)
         tokens = log_context.bind(agent=label) if label else []      # a sub-agent's lines carry its name ("a=")
         try:
-            return await self._run_steps()
+            return await self._subagent_start_hooks() or await self._run_steps()   # a hook may end a sub-agent first
         except asyncio.CancelledError:
             file_answer.on_stop(self)                        # files made, no answer yet: a short one (agent.files_answer)
             raise

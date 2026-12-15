@@ -7,8 +7,9 @@ and runs them; hook_protocol.py reads their JSON decisions).
   run_after_tool    PostToolUse: a report after the result, feedback ("block" + reason) and context for the model
   run_event         UserPromptSubmit, SessionStart, Stop, SubagentStop, PreCompact: passed or not, the report, the
                     context lines, a block reason (Stop: the turn goes on), a stop reason
-  run_unattended    SessionEnd, Notification, the /compact PreCompact: nobody can answer a dialog, so only a hook set
-                    the owner already approved (in this chat, or always for the folder) runs
+  run_unattended    SessionEnd, Notification, the /compact PreCompact and PostCompact: nobody can answer a dialog,
+                    so only a hook set the owner already approved (in this chat, or always for the folder) runs, and
+                    never an MCP handler (its tool's own permission could need a dialog: hook_mcp.py)
 
 What the callers do with a decision never goes past the permission system (tool_hooks.py, permission_manager.py).
 """
@@ -195,7 +196,7 @@ async def run_unattended(services: ConversationStorage, context: "ToolContext", 
     """The hooks of an event nobody can answer a dialog for: only an already approved set runs (no dialog ever)."""
     try:
         hook_set = load_hooks(services, context)
-        hooks = hook_set.for_event(event) if hook_set is not None else []
+        hooks = [hook for hook in hook_set.for_event(event) if not hook.mcp_tool] if hook_set is not None else []
         if not hooks:
             return EventResult()
         if not _approved(services, context, hook_set):

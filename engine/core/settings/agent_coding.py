@@ -326,6 +326,12 @@ class CodingReviewSettings:
     # file_commands lists .claude/commands and .carlegid/commands (project and home) as "/" commands. False = not read
     claude_hooks: bool = True
     stop_hook_continuations: int = 2
+    # The opt-in parts of the hooks (engine/coding/workspace/hook_mcp.py), off = configurations and turns as before.
+    # hook_extra_events: the post_compact, subagent_start and model_request events (model_request: before each model
+    # request, observes and may block, never changes it). hook_mcp_handler: a hook whose action calls a tool of a
+    # connected MCP server ({mcp_tool, arguments}), authorized with its set and then through the tool's permission path
+    hook_extra_events: bool = False
+    hook_mcp_handler: bool = False
     file_commands: bool = True
     # project_mcp: the open folder's .mcp.json servers are offered after the owner approves that list once (engine/
     # integrations/mcp_project.py; a changed file asks again). read_claude_home: the owner's ~/.claude/CLAUDE.md
