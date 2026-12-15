@@ -1,5 +1,5 @@
 """
-Callable roles (PC-7.3, docs/PLAN_PREFERRED_CHOICE.md point 7): planner, bug reproducer, patch integrator, tester,
+Callable roles (PC-7.3, docs/documenti_di_piano/PLAN_PREFERRED_CHOICE.md point 7): planner, bug reproducer, patch integrator, tester,
 reviewer, frontend QA, performance analyst, release reviewer. Job names, never characters.
 
   registry.py     the role files (builtin/<name>.md) as agent definitions: "@name", /agents, `carlegid ... --agent`,

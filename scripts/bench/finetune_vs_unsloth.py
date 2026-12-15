@@ -1,5 +1,5 @@
 """
-PC-1.1 (docs/PLAN_PREFERRED_CHOICE.md), plan eval/plans/t55-finetune-200.yaml: CarlEgid's own fine-tuning engine
+PC-1.1 (docs/documenti_di_piano/PLAN_PREFERRED_CHOICE.md), plan eval/plans/t55-finetune-200.yaml: CarlEgid's own fine-tuning engine
 against Unsloth (a black box in its own Python) and peft (the loss reference), on the same fixed batches, in passes
 of alternate order, with the plan's sequential stopping rule.
 

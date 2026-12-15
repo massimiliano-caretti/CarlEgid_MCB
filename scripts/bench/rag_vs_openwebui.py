@@ -1,5 +1,5 @@
 """
-PC-1.2 (docs/PLAN_PREFERRED_CHOICE.md), plan eval/plans/l7-documents-v2.yaml: the private-document questions of
+PC-1.2 (docs/documenti_di_piano/PLAN_PREFERRED_CHOICE.md), plan eval/plans/l7-documents-v2.yaml: the private-document questions of
 bench/rag_qa, CarlEgid against Open WebUI on the same answer and embedding models, with the plan's sequential
 stopping rule.
 

@@ -1,4 +1,4 @@
-# G2.5 of docs/PLAN_CODING_BEAT_OPENHANDS.md: the fair, larger comparison of CarlEgid against OpenHands Agent Canvas
+# G2.5 of docs/documenti_di_piano/PLAN_CODING_BEAT_OPENHANDS.md: the fair, larger comparison of CarlEgid against OpenHands Agent Canvas
 # 1.46.0 on suite v2. What changes from ca0-reduced (docs/BENCH_OPENHANDS.md, "Fairness"): the same starting context
 # for both arms (frozen.num_ctx, recorded per call), both graded on the working copy as it was at the cap (writes
 # after it are put back and listed), every model call's prompt-reading and decoding seconds kept for both, OpenHands'
@@ -16,7 +16,7 @@
 # counted; less when tasks end before the cap or the rule stops at look 1 or 2.
 # Harness: scripts/bench/coding_vs_openhands.py --plan ca0-fair23.
 id: ca0-fair23
-item: G2.5 (docs/PLAN_CODING_BEAT_OPENHANDS.md), the fair 23-task comparison at 600 s per task
+item: G2.5 (docs/documenti_di_piano/PLAN_CODING_BEAT_OPENHANDS.md), the fair 23-task comparison at 600 s per task
 fixed_at: "2026-12-13T12:00:00+01:00"
 hypothesis: >-
   On the same local model (qwen3.5:9b, Ollama, RTX 3070 Laptop 8 GB), the same 23 tasks, 600 s per task, the same

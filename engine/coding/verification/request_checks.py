@@ -1,5 +1,5 @@
 """
-The request's requirements turned into deterministic checks (docs/PLAN_CODING_BEAT_OPENHANDS.md, G2.2): what can be
+The request's requirements turned into deterministic checks (docs/documenti_di_piano/PLAN_CODING_BEAT_OPENHANDS.md, G2.2): what can be
 decided by reading the project and the record of the turn is decided that way, never by a model's judgement.
 
   rename       "rename Customer to Client", "load_customers diventa load_clients": the new name is in the project

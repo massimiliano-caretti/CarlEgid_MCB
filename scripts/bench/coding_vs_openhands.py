@@ -24,7 +24,7 @@ the bench run from it while the working checkout may change). What a run does, i
 DIR/state.json says where it is (phase, block, tasks done, the last look); DIR/campaign.log is the full log.
 --smoke runs one task on both arms with its own budget and records nothing in the ledger.
 The arms are the plan's conditions: carlegid and openhands (ca0-*), or with carlegid_lean, the lean coding mode
-(G2.1, docs/PLAN_CODING_BEAT_OPENHANDS.md) on the same staging copy, asked per turn (--coding-lean-mode on; the full arm
+(G2.1, docs/documenti_di_piano/PLAN_CODING_BEAT_OPENHANDS.md) on the same staging copy, asked per turn (--coding-lean-mode on; the full arm
 then sends off): eval/plans/ca0-lean3.yaml. Without an openhands arm no proxy or container is started and the image is
 not checked. The analysis compares the first condition that is not the baseline with the baseline (the stopping rule's
 interval); every other pair is described beside it.

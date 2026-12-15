@@ -7,6 +7,8 @@
 /config/private_words.local.txt
 # The owner's list of what is left: kept on this computer only, never published
 /TODO_LIST.md
+# The owner's list of what is to be studied (what code alone cannot close): same rule
+/TOSTUDY_LIST.md
 # Copies of it kept by hand (e.g. settings.local.yaml.bak-<date>): they hold the same paths and integrations
 /config/settings.local.yaml.*
 /config/*.bak*

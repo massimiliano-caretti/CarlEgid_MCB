@@ -1,5 +1,5 @@
 """
-Warm test runner (agent.warm_test_runner; docs/PLAN_CODING_BEAT_OPENHANDS.md G2.3): a pytest run of the coding loop
+Warm test runner (agent.warm_test_runner; docs/documenti_di_piano/PLAN_CODING_BEAT_OPENHANDS.md G2.3): a pytest run of the coding loop
 answered by a server that keeps the interpreter, pytest and its plugins imported, instead of a fresh
 `python -m pytest` that imports them again every time (bench 2026-12-12: ~1 s of a run in the agent's environment is
 the plugins' imports, 6-11 runs a task).

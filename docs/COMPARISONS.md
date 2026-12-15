@@ -1,7 +1,7 @@
 # CarlEgid against other tools — method and raw results
 
 This page gives the method and the raw numbers behind the comparisons of [docs/CLAIMS.md](CLAIMS.md) (PC-1.4 of
-docs/PLAN_PREFERRED_CHOICE.md). The claims themselves, with their intervals, are only those of CLAIMS.md; this page
+docs/documenti_di_piano/PLAN_PREFERRED_CHOICE.md). The claims themselves, with their intervals, are only those of CLAIMS.md; this page
 adds nothing to them. Every number below is copied from a recorded result: the public record in `eval/results/`
 (committed) and, where marked, the run's full record (`data/results/<plan>/<run>.json`, written by the same run on the
 same computer, kept out of git like all of `data/`).
@@ -197,5 +197,5 @@ may change its results. Both systems shared one Ollama, so their answer times ar
 ## Reproducing
 
 The harness named in each plan runs it (its module docstring gives the command); a run needs the GPU free and the
-owner's word (docs/PLAN_PREFERRED_CHOICE.md). The plan's digest is checked when a result is recorded and again by CI
+owner's word (docs/documenti_di_piano/PLAN_PREFERRED_CHOICE.md). The plan's digest is checked when a result is recorded and again by CI
 (`engine/maintenance/evaluation/claims.py`), so a result recorded under a changed plan is no longer quoted.

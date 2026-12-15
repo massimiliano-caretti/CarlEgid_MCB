@@ -1,6 +1,6 @@
 """
-The accessibility fixes of the interface audit of 27 November (docs/UI_AUDIT_2026-11-27.md, step 2), the chat bar
-left as it is:
+The accessibility fixes of the interface audit of 27 November (step 2; the audit file is closed, its last item is
+UI-26 in TODO_LIST.md), the chat bar left as it is:
   - the sidebar's hand-built menus move with the arrows, Home and End and close on Tab (js/utils/menu_keys.js);
   - the start language follows the browser's languages before the keyboard layout (browserLanguage);
   - the JavaScript motion asks js/utils/motion.js (smooth scroll, the memory map's animated layout);

@@ -1,5 +1,5 @@
 """
-What a small model's coding turn leaves out around its steps (docs/PLAN_CODING_BEAT_OPENHANDS.md, the coding-turn
+What a small model's coding turn leaves out around its steps (docs/documenti_di_piano/PLAN_CODING_BEAT_OPENHANDS.md, the coding-turn
 overhead bench of 2026-12-13, scripts/bench/coding_turn_overhead.py): the side questions and the extra rounds whose
 work the deterministic final gate (final_gate.py) or the turn's own evidence already does, and the checks a 9B pays
 for in seconds without a gain. Every correctness guard stays: the final gate, the claim check, the no-change gate,

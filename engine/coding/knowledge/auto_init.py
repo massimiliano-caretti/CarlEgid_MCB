@@ -1,7 +1,7 @@
 """
 CarlEgid.md drafted by CarlEgid itself (agent.auto_carlegid_md, the owner's decision of 2026-11-21: "lo scrive da
 solo", as Claude Code's /init writes CLAUDE.md), PROPOSED, never written during a turn (G1.7 of
-docs/PLAN_CODING_BEAT_OPENHANDS.md).
+docs/documenti_di_piano/PLAN_CODING_BEAT_OPENHANDS.md).
 
 At the end of a coding turn that changed files of a project with no CarlEgid.md (nor CLAUDE.md / AGENTS.md, which
 CarlEgid already reads), the /init draft (init_draft.py: commands, layout, conventions, critical modules and the

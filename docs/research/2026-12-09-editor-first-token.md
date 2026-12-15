@@ -1,6 +1,6 @@
 # The first token in the editors (PC-2.4, 2026-12-09 / 2026-12-10)
 
-Item PC-2.4 of docs/PLAN_PREFERRED_CHOICE.md: the latency of the first token in VS Code, the JetBrains IDEs and the
+Item PC-2.4 of docs/documenti_di_piano/PLAN_PREFERRED_CHOICE.md: the latency of the first token in VS Code, the JetBrains IDEs and the
 ACP editors (Zed, Neovim, Emacs, JetBrains over ACP). Measure, then cut: pre-warm on panel open, streaming of the first
 step.
 

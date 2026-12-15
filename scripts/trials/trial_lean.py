@@ -1,6 +1,6 @@
 """
 Trial lean-mode (scripts/trials/run_all.py, the "if time remains" block, after the OpenHands comparison):
-agent.coding_lean_mode, the lean coding mode of G2.1 (docs/PLAN_CODING_BEAT_OPENHANDS.md: terminal, editor and finish
+agent.coding_lean_mode, the lean coding mode of G2.1 (docs/documenti_di_piano/PLAN_CODING_BEAT_OPENHANDS.md: terminal, editor and finish
 over CarlEgid's guarded tools, a short static method). Its lean arm alone, reduced: the 4 tasks of the OpenHands
 comparison (eval/plans/ca0-trials4.yaml) on a staging copy with that comparison's settings (escalation off,
 qwen3.5:9b everywhere), each turn asking for the lean mode (run_coding_bench.py --coding-lean-mode on), 240 s a task:

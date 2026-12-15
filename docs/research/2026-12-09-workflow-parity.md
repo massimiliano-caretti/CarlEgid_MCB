@@ -1,6 +1,6 @@
 # Workflow parity: CarlEgid, Claude Code and Codex CLI (PC-2.2, 2026-12-09)
 
-Item PC-2.2 of docs/PLAN_PREFERRED_CHOICE.md: one row per workflow feature, how Claude Code and Codex CLI do it (from
+Item PC-2.2 of docs/documenti_di_piano/PLAN_PREFERRED_CHOICE.md: one row per workflow feature, how Claude Code and Codex CLI do it (from
 their public docs, read on 2026-12-09), and where CarlEgid stands. CarlEgid's column was checked in the code, not in
 the docs: each "present" names the file that does the work. A setting that exists but does nothing, or a feature
 that one of CarlEgid's clients cannot reach, is "partial".

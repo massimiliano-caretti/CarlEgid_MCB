@@ -1,6 +1,6 @@
 """
 The lean coding mode (agent.coding_lean_mode: off | auto = models of size class small, <= 14B | on; the request's
-coding_lean_mode field for one turn: the bench's lean arm). Plan 2026-12-13 G2.1, docs/PLAN_CODING_BEAT_OPENHANDS.md.
+coding_lean_mode field for one turn: the bench's lean arm). Plan 2026-12-13 G2.1, docs/documenti_di_piano/PLAN_CODING_BEAT_OPENHANDS.md.
 
 A small model loses tasks to the harness around it (bench 2026-12-12: the same 9B, 1/4 in CarlEgid against 3/4 in
 OpenHands; a November A/B: a minimal loop 4/4 at 179 s against the full harness 2/4 at 421 s). The lean mode keeps

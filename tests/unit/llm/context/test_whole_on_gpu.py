@@ -1,5 +1,5 @@
 """
-G1.2 of docs/PLAN_CODING_BEAT_OPENHANDS.md: the context is chosen so that the model stays WHOLE on the GPU
+G1.2 of docs/documenti_di_piano/PLAN_CODING_BEAT_OPENHANDS.md: the context is chosen so that the model stays WHOLE on the GPU
 (ollama.context_whole_on_gpu, on by default; engine/llm/context/context_plan.py, memory_planner, planner_calibration).
 
 Live 2026-12-12 (trial, qwen3.5:9b on an 8 GB card): every task ran at 49152 tokens, 6923 MB, 85% on the GPU, 31.9

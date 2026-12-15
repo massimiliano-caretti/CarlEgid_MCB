@@ -230,7 +230,7 @@ class CodingReviewSettings:
     # coding_lean_tools_small: that lean base for the models of size class small (model_profile: <= assist_small_max_b)
     # even with coding_lean_tools off (plan 2026-12-13 G1.11: 18 of 27 base tools never used, ~5k tokens of schemas)
     coding_lean_tools_small: bool = True
-    # Small models in the coding loop (docs/PLAN_CODING_BEAT_OPENHANDS.md, Group 1): off | auto (size class small,
+    # Small models in the coding loop (docs/documenti_di_piano/PLAN_CODING_BEAT_OPENHANDS.md, Group 1): off | auto (size class small,
     # model_profile.on_for_size) | on.
     # coding_direct_start: no model call before step 1: the requirements from the deterministic split, no no-tool
     # analysis call (step 1 thinks and plans), the deterministic localization (no model picks, no spec inference).

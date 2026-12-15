@@ -679,7 +679,7 @@ agent:
                                        # the rest stays callable by name. Off: the paired benchmark must show no lost tasks
   coding_lean_tools_small: true        # coding: that lean base for models of size class small (<= assist_small_max_b, 14B)
                                        # even with coding_lean_tools off (plan 2026-12-13 G1.11; false = as before)
-  # Small models in the coding loop (docs/PLAN_CODING_BEAT_OPENHANDS.md, Group 1): off | auto (size class small) | on
+  # Small models in the coding loop (docs/documenti_di_piano/PLAN_CODING_BEAT_OPENHANDS.md, Group 1): off | auto (size class small) | on
   coding_direct_start: auto            # no model call before step 1: requirements listed by the deterministic split, no
                                        # no-tool analysis call (step 1 thinks and plans), the deterministic localization
                                        # (no model picks, no spec inference); off = those calls as before

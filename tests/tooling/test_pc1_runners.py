@@ -1,5 +1,5 @@
 """
-PC-1 runners (docs/PLAN_PREFERRED_CHOICE.md point 1), without GPU, Docker or models: the plans' sequential stopping
+PC-1 runners (docs/documenti_di_piano/PLAN_PREFERRED_CHOICE.md point 1), without GPU, Docker or models: the plans' sequential stopping
 rule, Open WebUI's citation numbering, the OpenAI proxy over Ollama, the OpenHands arm's polling and the coding
 campaign's blocks and analysis.
 """

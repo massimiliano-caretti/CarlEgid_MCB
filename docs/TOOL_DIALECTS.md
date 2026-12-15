@@ -121,7 +121,7 @@ keeps the same name, so a call with patchText is refused by the argument check w
 ## The lean set (`lean.py`, the lean coding mode)
 
 Not a harness to imitate and not in `DIALECTS`: the tool set of the lean coding mode (`agent.coding_lean_mode`,
-G2.1 of `docs/PLAN_CODING_BEAT_OPENHANDS.md`, `engine/agents/loop/lean_mode.py`), chosen by the turn, never by
+G2.1 of `docs/documenti_di_piano/PLAN_CODING_BEAT_OPENHANDS.md`, `engine/agents/loop/lean_mode.py`), chosen by the turn, never by
 `agent.tool_dialect`, always standard-only, with no framing note.
 
 | Lean tool | CarlEgid tool | Arguments |
