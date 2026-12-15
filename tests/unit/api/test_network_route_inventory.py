@@ -535,9 +535,11 @@ NETWORK_REACHABLE = {
         "DELETE /api/record/{recording_id}",
     },
     # A63-04: the /v1 key rules (check_api_key); stored responses only with their switch on, the caller's OWN only
-    # (account folder + a scoped key sees only its own: another account's or key's id answers 404)
+    # (account folder + a scoped key sees only its own: another account's or key's id answers 404). A63-06: compact
+    # only with integrations.openai_api.compaction on (404 off); its item is signed and bound to the caller's account
     "compat.responses": {
-        "POST /v1/responses", "GET /v1/responses/{response_id}", "POST /v1/responses/{response_id}/cancel",
+        "POST /v1/responses", "POST /v1/responses/compact", "GET /v1/responses/{response_id}",
+        "POST /v1/responses/{response_id}/cancel",
     },
     # UNS-21: the /v1 key rules (common.check_api_key), raw-model scope check, network limits (network_limits.py)
     "compat.completions": {"POST /v1/completions", "POST /v1/embeddings"},

@@ -2369,6 +2369,7 @@ integrations:
                                        # keep_alive; llama-server and the agent: in_memory), else a 400 naming what it can;
                                        # residency and engine never change; reported apart from the cache hits
                                        # (engine/llm/engines/cache_retention.py); false = the field is forwarded as before
+    compaction: false                  # true = POST /v1/responses/compact (A63-06): an opaque signed item to continue from
   browser_extension:                   # "Explain with CarlEgid" (integrations/browser-carlegid); token from Settings > Integrations
     enabled: true
     model: auto                        # model of the answers (auto = CarlEgid chooses)

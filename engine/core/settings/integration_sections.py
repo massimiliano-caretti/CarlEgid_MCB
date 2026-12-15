@@ -41,6 +41,7 @@ class OpenAiApiSection:
     stored_responses_days: float = 30    # retention of a stored response
     stored_responses_max: int = 200      # stored responses per account (the oldest finished make room)
     prompt_cache_retention: bool = False  # /v1 chat: a client's prompt_cache_retention checked against its engine (A63-08)
+    compaction: bool = False             # POST /v1/responses/compact and its item (A63-06, compat/responses_compaction.py)
 
 
 @dataclass

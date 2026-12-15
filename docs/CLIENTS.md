@@ -154,6 +154,19 @@ first response to a repeated request. Another account's id, or another key's id 
 response still running when the engine stopped is reported `failed` with the error code `interrupted`.
 `conversation` stays unsupported. Codex with `store = false` is unaffected by the switch.
 
+Context compaction is another opt-in (`integrations.openai_api.compaction: true`, off by default; off, the
+operation answers 404). `POST /v1/responses/compact` with `model`, `input` (or `previous_response_id` when stored
+responses are on) and the same `tools` the conversation uses runs the chat compactor once and answers with one item
+`{"type": "compaction", "id": ..., "encrypted_content": ...}`. Put that item at the head of the next request's
+`input`, followed by the new items: the server replaces it with the summary, the last user message and every tool
+call still waiting for its output (unresolved checks, pending permissions). The item is signed by the server (a key
+in the data folder), bound to the caller's account, the model and the tool list, and valid for 7 days; it is
+readable, not encrypted. A changed, foreign, expired or mismatched item is refused with 400 and the code
+`compaction_invalid`, `compaction_foreign`, `compaction_expired`, `compaction_model_mismatch` or
+`compaction_tools_mismatch`; an item that is not at the head of `input` gets `compaction_position`. The item is the
+only trim point: every continuation from the same item sends the model the same prefix, byte for byte. A request
+without the item is unchanged and makes no compaction call.
+
 ## Claude Code (Anthropic Messages API)
 
 ```bash

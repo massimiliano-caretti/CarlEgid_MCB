@@ -399,6 +399,10 @@ class ShortTermMemory:
             chunks.append(current)
         return chunks
 
+    async def summarize_messages(self, messages: list[dict], model: str | None = None) -> str:
+        """One summary of `messages` (role/content dicts) from nothing: the compactor of /v1/responses/compact (A63-06)."""
+        return await self._summarize("", messages, model)
+
     async def _summarize(self, previous: str, messages: list[dict], model: str | None = None, options: dict | None = None) -> str:
         return (await self._summary_reply(previous, messages, model, options) or previous).strip()
 

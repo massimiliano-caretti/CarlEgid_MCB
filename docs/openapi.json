@@ -75883,6 +75883,26 @@
     ]
    }
   },
+  "/v1/responses/compact": {
+   "post": {
+    "description": "A63-06: one opaque compaction item for the input (404 with integrations.openai_api.compaction off).",
+    "operationId": "compact_response_v1_responses_compact_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Compact Response",
+    "tags": [
+     "OpenAI Responses compatibility"
+    ]
+   }
+  },
   "/v1/responses/{response_id}": {
    "get": {
     "description": "A stored response of the caller (404 for anything else, also with stored responses off).",

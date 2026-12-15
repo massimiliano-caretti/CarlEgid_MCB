@@ -57,8 +57,8 @@ from engine.core.ids import new_id
 from engine.llm.catalogue.model_registry import runs_locally
 from engine.llm.context.context_builder import CHARS_PER_TOKEN, estimate_text_tokens
 from engine.core.service_views import CompatApi, CompatStored, ModelAccess
-from engine.api.compat import responses_state
-from engine.api.compat.responses_store import StoreSettings, store_settings
+from engine.api.compat import responses_compaction, responses_state
+from engine.api.compat.responses_store import StoreSettings, store_for, store_settings
 
 logger = logging.getLogger(__name__)
 
@@ -249,6 +249,16 @@ async def create_response(request: Request, services: CompatStored = Depends(get
         return error_response(400, "invalid JSON body")
     if not isinstance(body, dict):
         return error_response(400, "invalid request body")
+    if responses_compaction.compaction_on(services) and responses_compaction.has_item(body):
+        try:
+            items = input_items(body)
+            if items[0].get("type") != responses_compaction.ITEM_TYPE:
+                raise responses_compaction.CompactionError("compaction item: only at the head of input",
+                                                           "compaction_position")
+            body = {**body, "input": responses_compaction.expand(services, responses_state.request_caller(request)
+                                                                 .account, body, items)}
+        except responses_compaction.CompactionError as exc:
+            return error_response(exc.status, exc.message, param=exc.param, code=exc.code)
     state = store_settings(services)
     if state.enabled:
         return await stateful_response(request, services, runner, body, state)
@@ -299,6 +309,34 @@ async def stateful_response(request: Request, services: CompatStored, runner: Ch
     if run is not None:
         run.conversation_in = input_items(body)
     return await answer(request, services, runner, body, run)
+
+
+@router.post("/responses/compact")
+async def compact_response(request: Request, services: CompatStored = Depends(get_services)):
+    """A63-06: one opaque compaction item for the input (404 with integrations.openai_api.compaction off)."""
+    try:
+        check_api_key(request, services)
+    except HTTPException as exc:
+        return error_response(exc.status_code, exc.detail)
+    if not responses_compaction.compaction_on(services):
+        return error_response(404, "Not found: context compaction is off on this server.", code="not_found")
+    try:
+        body = await request.json()
+        caller = responses_state.request_caller(request)
+        if not isinstance(body, dict):
+            raise ValueError("invalid request body")
+        items = input_items(body)
+        if body.get("previous_response_id") and store_settings(services).enabled:
+            record = responses_state.visible(store_for(services), caller, str(body["previous_response_id"]))
+            if record is None:
+                return error_response(404, "Previous response not found.", param="previous_response_id",
+                                      code="previous_response_not_found")
+            items = list(record.get("conversation") or []) + items
+        return JSONResponse(await responses_compaction.compact(services, caller.account, body, items))
+    except responses_compaction.CompactionError as exc:
+        return error_response(exc.status, exc.message, param=exc.param, code=exc.code)
+    except MALFORMED_ERRORS as exc:
+        return error_response(400, f"malformed request: {exc}")
 
 
 @router.get("/responses/{response_id}")
