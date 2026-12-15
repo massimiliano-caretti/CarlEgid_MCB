@@ -31,6 +31,30 @@ FALSE_ALARMS = ("none", "shadow", "leaves", "rain", "snow", "insect", "light cha
 # Words that would identify a person: never kept in a description (the prompt forbids them already)
 IDENTITY = re.compile(r"\b(?:looks like|resembles|identified as|recogni[sz]ed as|is probably|named|whose name)\b[^.;]*",
                       re.IGNORECASE)
+# A capitalised word as the subject of "is at the door" / "arrives" ("John is at the door", "Marco entra"): a name,
+# replaced by "a person" unless it is an ordinary first word of a sentence (an article, a pronoun, a subject word)
+NAMED_SUBJECT = re.compile(
+    r"(?:(?<=^)|(?<=[.;,!?]\s)|(?<=\b[Tt]hen\s)|(?<=\band\s)|(?<=\b[Pp]oi\s)|(?<=\se\s))([A-Z\u00c0-\u00de][a-z\u00df-\u00ff']+)(?=\s+(?:is|was|are|walks|arrives|enters|leaves|"
+    r"stands|comes|goes|rings|opens|picks|drops|è|sta|arriva|entra|esce|suona|apre|lascia|prende)\b)")
+ORDINARY_STARTS = {"a", "an", "the", "one", "two", "someone", "somebody", "nobody", "no", "nothing", "it", "this",
+                   "that", "there", "he", "she", "they", "un", "una", "uno", "il", "lo", "la", "le", "gli", "i",
+                   "qualcuno", "nessuno", "niente", "lui", "lei", "questo", "questa", "c'è", "someone's", "everything",
+                   "man", "woman", "child", "kid", "boy", "girl", "people", "persona", "uomo", "donna", "bambino",
+                   "bambina", "corriere", "postino", "postman", "mailman", "visitor", "neighbour", "neighbor",
+                   *ALLOWED_SUBJECTS, *(f"{s}s" for s in ALLOWED_SUBJECTS)}
+
+
+def without_identity(text: str) -> str:
+    """A description with no identity phrase and no name as the subject of a sentence."""
+    text = IDENTITY.sub("", text)
+
+    def replace(match: re.Match) -> str:
+        if match.group(1).lower() in ORDINARY_STARTS:
+            return match.group(1)
+        head = match.string[:match.start()].rstrip()
+        return "A person" if not head or head[-1] in ".;!?" else "a person"
+
+    return NAMED_SUBJECT.sub(replace, text)
 
 PROMPT = (
     "You check a frame (or frames) of a home security camera. {focus}"
@@ -90,14 +114,14 @@ def parse_verdict(text: str, model: str = "") -> Verdict:
     except ValueError:
         data = {}
     if not isinstance(data, dict) or not data:
-        cleaned = IDENTITY.sub("", " ".join(str(text or "").split()))[:300]
+        cleaned = without_identity(" ".join(str(text or "").split()))[:300]
         return Verdict(None, [], cleaned.strip(), "", model)
     subjects = [str(s).strip().lower() for s in data.get("subjects") or [] if isinstance(s, str)]
     subjects = [s for s in dict.fromkeys(subjects) if s in ALLOWED_SUBJECTS and s != "nothing"]
     alarm = str(data.get("false_alarm") or "").strip().lower()
     relevant = data.get("relevant")
     relevant = relevant if isinstance(relevant, bool) else None
-    description = IDENTITY.sub("", " ".join(str(data.get("description") or "").split()))[:300].strip()
+    description = without_identity(" ".join(str(data.get("description") or "").split()))[:300].strip()
     return Verdict(relevant, subjects, description, alarm if alarm in FALSE_ALARMS else "", model)
 
 
