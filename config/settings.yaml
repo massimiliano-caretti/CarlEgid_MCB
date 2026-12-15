@@ -3177,7 +3177,7 @@ interface:
                                        # the page; it runs nothing); false = the kind is not offered nor created
   notebook_kernel: false               # CodiCEBook cells run on this machine: a Jupyter kernel per notebook (the agent's
                                        # environment, python_session's sandbox: no network, its own folder data/codicebook/<id>),
-                                       # only on the owner's click, per notebook he allowed; off until his live check
+                                       # only on the owner's click, per notebook the owner allowed; off until the owner's live check
   notebook_kernel_memory_mb: 4096      # the kernel's memory limit (at least 512)
   notebook_kernel_cell_minutes: 120    # a cell running longer is interrupted (its variables stay); 0 = no limit
   notebook_kernel_idle_minutes: 30     # a kernel that ran nothing this long closes by itself (24 h while it holds results not yet seen)

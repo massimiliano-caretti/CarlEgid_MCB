@@ -73,6 +73,8 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
                 "the model already loaded instead of his own (sharing the GPU against his choice of model)"),
     NotTrialled("agent.run_model_may_evict", "deployer", "a deployer's choice: whether a delegated run may swap out "
                 "the chat's loaded model (one GPU)"),
+    NotTrialled("web.page_reader_cpu", "elsewhere", "its own GPU run (RG-4: fetch_webpage on 300 KB pages read on "
+                "the CPU beside qwen3.5:9b, the turn within 5 % of the chat's model reading them)"),
     NotTrialled("llamacpp.mlock", "deployer", "a deployer's choice: keeping the model in RAM helps only a machine "
                 "that swaps under memory pressure; a short run on an idle machine cannot show it"),
     # agent.run_model_by_reliability, llamacpp.self_calibration and engines.selector: trials of their own, if time

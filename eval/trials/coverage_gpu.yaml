@@ -84,6 +84,7 @@ audio.describe_audio_uploads: screens-media
 engines.selector: engine-selector
 interface.camera_frame_labels: gpu-benches
 interface.camera_highlight_boxes: screens-media
+interface.notebook_kernel: screens-chat
 knowledge.granite_docling: screens-media
 knowledge.grounding_regenerate: screens-chat
 legaldocs.describe_attachments: screens-media
@@ -130,3 +131,4 @@ video.scene_frames: screens-media
 video.sound_events: screens-media
 video.timed_transcript: screens-media
 virtual_context.situation_model: screens-chat
+web.page_reader_cpu: screens-engine

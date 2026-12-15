@@ -236,6 +236,9 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("agent.ask_user_previews", "deployer", "a deployer's choice: a code or layout preview under each "
                 "option of a question, paid in schema tokens on every turn; whether the richer card is worth it is a "
                 "preference, not a measurable gain"),
+    NotTrialled("interface.notebook_kernel", "elsewhere", "the owner's own live check (CodiCEBook phase 2: a cell runs "
+                "from the click, Stop keeps the variables, one kernel at a time); a screen of chat turns cannot run a "
+                "notebook"),
     NotTrialled("memory.label_meanings", "deployer", "a deployer's choice: a card proposes the meaning of a word of "
                 "yours and saves it only when you confirm; whether to be offered such cards is a preference"),
 )

@@ -211,11 +211,14 @@ NETWORK_REACHABLE = {
         "GET /api/artifacts/{artifact_id}/runtime/kernel/output",
         "POST /api/artifacts/{artifact_id}/runtime/kernel/ack",
         "POST /api/artifacts/{artifact_id}/runtime/kernel/close",
+        "POST /api/artifacts/{artifact_id}/runtime/kernel/complete",
         "POST /api/artifacts/{artifact_id}/runtime/kernel/exec",
         "POST /api/artifacts/{artifact_id}/runtime/kernel/graph",
         "POST /api/artifacts/{artifact_id}/runtime/kernel/interrupt",
         "POST /api/artifacts/{artifact_id}/runtime/kernel/open",
+        "PUT /api/artifacts/{artifact_id}/runtime/kernel/folder",
         "PUT /api/artifacts/{artifact_id}/runtime/permissions/kernel",
+        "PUT /api/artifacts/{artifact_id}/runtime/permissions/kernel-network",
     },
     "routes.files.artifact_runtime": {
         "DELETE /api/artifacts/{artifact_id}/runtime/db/{collection}/{doc_id}",
@@ -571,9 +574,8 @@ NETWORK_REACHABLE = {
     },
     "routes.integrations.shared": {
         "GET /api/shared/{token}",
-        # GRK-20 "Make a copy": a chat of the CALLER's own from what the link shows (its exclusions, no file); a
-        # revoked or expired link copies nothing (tests/unit/api/test_shared_copy.py)
-        "POST /api/share-links/{token}/copy",
+        # links_router (/api/share-links: the caller's own links; GRK-20 "Make a copy", a chat of the CALLER's own
+        # from what the link shows, tests/unit/api/test_shared_copy.py) is not this module's `router`: not listed here
     },
     "routes.devices.speech": {
         "POST /api/speech/transcribe",
