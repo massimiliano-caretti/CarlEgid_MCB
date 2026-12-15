@@ -119,6 +119,8 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("finetuning", "engine.api.routes.system.training_guided:router"),  # its guided path's data step (PC-5.4)
     ("core", "engine.api.routes.system.model_arena:router"),           # the Model Arena page (UNS-6)
     ("core", "engine.api.routes.knowledge.skill_editor:router"),       # the skills editor (UNS-15)
+    ("core", "engine.api.routes.knowledge.skill_creator:router"),      # the Skill Creator, import, export (SKC-1)
+    ("core", "engine.api.routes.integrations.skill_catalog:router"),   # the official skill catalogs (SKC-1)
     ("api", "engine.api.compat.completions:router"),                   # /v1 beyond chat (UNS-21)
     ("api", "engine.api.compat.images:router"), ("api", "engine.api.compat.audio:router"),
     ("api", "engine.api.compat.image_edits:router"),                   # /v1/images/edits (colibri C3)

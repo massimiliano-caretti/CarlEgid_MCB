@@ -21,6 +21,7 @@
   "GET /api/runs/{conversation_id}/run/{run_id}/bundle": "a file (the diagnostic bundle, a JSON download)",
   "GET /api/runs/{conversation_id}/run/{run_id}/export": "a file (the run record, a JSON download)",
   "GET /api/runs/{conversation_id}/run/{run_id}/task-state": "a file (the task state handoff, a JSON download read back by POST /api/runs/import)",
+  "GET /api/skill-editor/export": "a file (a skill folder as the standard .zip / .skill archive)",
   "GET /api/skills/{skill_id}/export": "a file (the skill folder as a ZIP download)",
   "POST /api/arena/{arena_id}/apply": "Server-Sent Events (the permission dialog, then arena_update and done)",
   "POST /api/chat/{conversation_id}/terminal/run": "Server-Sent Events (the permission dialog, then terminal_result and done)",

@@ -39,4 +39,33 @@
 .skill-versions-head .actions { margin-left: auto; display: flex; gap: 6px; }
 .skill-folder-row .memory-item-meta { font-family: var(--font-mono); overflow-wrap: anywhere; }
 .skill-folder-error { color: var(--danger); font-size: 12px; }
+/* SKC-1: the Skill Creator, the import, the Skills page (installed skills and the official catalogs) */
+.skill-creator-status { margin: 0; font-weight: 600; min-height: 1.2em; }
+.skill-creator-status.ok { color: var(--success); }
+.skill-creator-files-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--text-soft); }
+.skill-creator-files { display: flex; flex-direction: column; gap: 8px; }
+.skill-creator-file { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--border-soft); border-radius: var(--radius-sm); }
+.skill-creator-file-head { display: flex; gap: 8px; }
+.skill-creator-file-head input { flex: 1; min-width: 0; font-family: var(--font-mono); }
+.skill-creator-file textarea { font: 12px/1.45 var(--font-mono); }
+.skill-import { display: flex; flex-direction: column; gap: 10px; }
+.skill-import .form-field { display: flex; flex-direction: column; gap: 4px; }
+.skill-import-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.skill-import-files { margin: 0; padding-left: 18px; max-height: 180px; overflow: auto; font: 12px/1.5 var(--font-mono); color: var(--text-soft); }
+.skill-license { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; overflow-wrap: anywhere; }
+.skill-license.open { background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--text); }
+.skill-license.restricted { background: color-mix(in srgb, var(--warning) 20%, transparent); color: var(--text); font-weight: 600; }
+.skill-license-link { text-decoration: none; }
+.skill-spec { padding: 1px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
+.skill-spec.ok { background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--text); }
+.skill-spec.ok.advice { background: color-mix(in srgb, var(--warning) 14%, transparent); }
+.skill-spec.bad { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--text); }
+.skill-folders-actions { display: flex; gap: 8px; margin: 4px 0 8px; }
+.skill-page-tabs { padding: 0; margin: -4px 0 12px; }
+.skill-page-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.skill-search { flex: 1; min-width: 200px; }
+.skill-list { display: flex; flex-direction: column; }
+.skill-row .memory-item-header { flex-wrap: wrap; gap: 6px; }
+.skill-row .memory-item-meta { font-family: var(--font-mono); overflow-wrap: anywhere; }
+.skill-row[hidden] { display: none; }
 @media (max-width: 760px) { .skill-editor { grid-template-columns: minmax(0, 1fr); } }

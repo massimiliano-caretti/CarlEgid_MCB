@@ -444,10 +444,10 @@ class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, Permis
     # Recipes (engine/agents/recipes/runner.py): run the sub_recipes before the prompt's turn, each step cached so an
     # interrupted run resumes; off = sub_recipes reported as not run (as before). No sub_recipes: nothing changes
     recipe_sub_recipes: bool = True
-    # Portable Agent Skills (engine/memory/agent_skills.py): SKILL.md folders of .agents/skills, .claude/skills,
-    # .github/skills (project and home) join the relevance search of the learned skills (name + description; the body
-    # only for the best match). Untrusted data, never for network users; without a skills folder prompts are unchanged
+    # Portable Agent Skills (memory/agent_skills.py): SKILL.md folders of .agents|.claude|.github/skills (project, home)
+    # join the learned skills' search (body only for the best match); untrusted, never for network users, no folder = same
     portable_skills: bool = True
+    skill_catalog_sources: list[str] = field(default_factory=lambda: ["anthropics/skills"])  # Skills page catalog, on Load
     # Project review checks (.agents/checks/*.md, goose-review compatible): extra criteria of the independent
     # reviewer; without the folder the reviewer's prompt is unchanged
     review_checks: bool = True

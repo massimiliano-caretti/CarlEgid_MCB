@@ -53,7 +53,11 @@ PAGE_CATALOGS = {"training": ("interface/js/components/training_",),
                              "engine/app/update_apply", "engine/api/routes/system/updates.py"),   # Settings > Updates
                  "model_arena": ("interface/js/components/model_arena_", "engine/llm/model_arena/",
                                  "engine/api/routes/system/model_arena.py"),
-                 "skills": ("interface/js/components/skill_editor",),          # the skills editor (UNS-15)
+                 "skills": ("interface/js/components/skill_editor",            # the skills editor (UNS-15)
+                            "engine/memory/skill_spec.py", "engine/memory/skill_editor/portable.py",   # the Skills
+                            "engine/memory/skill_editor/creator.py",                 # page, creator, import (SKC-1)
+                            "engine/integrations/skill_catalog.py", "engine/api/routes/knowledge/skill_creator.py",
+                            "engine/api/routes/integrations/skill_catalog.py"),
                  "llamacpp": ("interface/js/components/llamacpp_switches",
                               "interface/js/components/llamacpp_accelerator",      # accelerator and builds (UNS-29)
                               "interface/js/components/llamacpp_drafter"),         # the drafter rule (INF-6)

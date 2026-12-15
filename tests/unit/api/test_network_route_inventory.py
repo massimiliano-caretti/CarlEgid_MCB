@@ -780,3 +780,14 @@ def test_interface_mods_routes_stay_owner_only():
             ("POST", "/api/interface-mods/{name}/enable"), ("POST", "/api/interface-mods/{name}/disable"),
             ("DELETE", "/api/interface-mods/{name}"),
             ("GET", "/api/interface-mods/{name}/data/{collection}")} <= set(owner_only)   # what a panel reads
+
+
+def test_skill_creator_and_catalog_routes_stay_owner_only():
+    """SKC-1: creating, importing and exporting skill folders writes and reads the owner's home and projects, and the
+    official catalogs reach GitHub as the owner's work: require_owner on every one, never a network user's."""
+    reachable, owner_only = inventory()
+    assert "routes.knowledge.skill_creator" not in reachable and "routes.integrations.skill_catalog" not in reachable
+    assert {("GET", "/api/skill-editor/locations"), ("POST", "/api/skill-editor/draft"),
+            ("POST", "/api/skill-editor/create"), ("POST", "/api/skill-editor/import"),
+            ("GET", "/api/skill-editor/export"), ("GET", "/api/skill-catalog"),
+            ("POST", "/api/skill-catalog/install")} <= set(owner_only)

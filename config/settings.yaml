@@ -999,6 +999,8 @@ agent:
   portable_skills: true                # SKILL.md folders (.agents/skills, .claude/skills, .github/skills; project + home):
                                        # only the relevant ones (name + description) join the skills of the turn, the body
                                        # only for the best match; untrusted data; no skills folder = prompts unchanged
+  skill_catalog_sources: [anthropics/skills]   # GitHub repositories (owner/name) the Skills page's "Official
+                                       # repositories" tab lists; read only when the owner presses Load (no token sent)
   review_checks: true                  # .agents/checks/*.md of the project: extra criteria of the independent reviewer
   review_guidelines: true              # "## Review guidelines" of the nearest CarlEgid.md / AGENTS.md of each changed file:
                                        # extra criteria of the reviewer; no such section = prompt unchanged; left out

@@ -60,3 +60,61 @@ class SkillTest(Contract):
     inline_similarity: float
     candidates: list[dict]
     notes: list[str]
+
+
+class SkillLocations(Contract):
+    """Where the Skill Creator can write a new skill (SKC-1), and the starting instructions of one."""
+
+    locations: list[dict]        # {id, source, path, exists, default}
+    template: str
+
+
+class SkillDraftCheck(Contract):
+    """The strict check of a new skill's draft (engine/memory/skill_editor/creator.py check_draft)."""
+
+    errors: list[dict]
+    warnings: list[dict]
+    name: str
+    suggested_name: str
+    path: str                    # the folder it would be written to
+    exists: bool
+    text: str                    # the SKILL.md it would write
+    files: list[dict]
+    line: str
+    block: str
+    section: str
+    tokens: int
+
+
+class SkillCreated(Contract):
+    path: str                    # the new SKILL.md
+    folder: str
+    name: str
+    files: list[dict]
+    warnings: list[dict]
+
+
+class SkillImport(Contract):
+    """A skill brought in (a local folder or archive, an official catalog's): what it holds, its check, where it goes."""
+
+    name: str
+    description: str
+    license: str
+    files: list[dict]            # {path, size}
+    total_bytes: int
+    errors: list[dict]
+    warnings: list[dict]
+    target: str
+    exists: bool
+    imported: bool
+    path: str                    # the new SKILL.md ("" until imported)
+
+
+class SkillCatalog(Contract):
+    """The official skill catalogs (engine/integrations/skill_catalog.py): every configured source's skills."""
+
+    sources: list[str]
+    skills: list[dict]           # {source, path, name, folder, description, license, license_file, license_url,
+                                 #  files, total_bytes, url, installable}
+    errors: list[dict]           # {source, text, key, params, retry_at}
+    checked_at: float | None

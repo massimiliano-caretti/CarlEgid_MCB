@@ -32,7 +32,7 @@ export const SOURCE_LABELS = {
 };
 
 /** The stylesheet, inserted once (a failure leaves the editor unstyled, never broken). */
-function loadStyle() {
+export function loadStyle() {
   if (document.getElementById(STYLE_ID)) return Promise.resolve();
   return new Promise((resolve) => {
     document.head.append(el("link", { id: STYLE_ID, rel: "stylesheet", href: "css/skill_editor.css", onload: resolve, onerror: resolve }));

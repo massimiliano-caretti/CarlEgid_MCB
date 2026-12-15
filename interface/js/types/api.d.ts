@@ -3263,12 +3263,6 @@ export type ImportApplied = {
   [key: string]: any;
 };
 
-export type ImportBody = {
-  conversation_id?: string | null;
-  state: Record<string, any>;
-  [key: string]: any;
-};
-
 export type ImportGroup = {
   action: string;
   digest: string;
@@ -4590,6 +4584,16 @@ export type NewInviteBody = {
   expires_in_hours?: number;
   max_uses?: number;
   note?: string;
+};
+
+export type NewSkillBody = {
+  body?: string;
+  conversation_id?: string | null;
+  description?: string;
+  files?: Record<string, any>;
+  location?: string;
+  name?: string;
+  [key: string]: any;
 };
 
 export type NewUserBody = {
@@ -6450,6 +6454,15 @@ export type SitesBody = {
   [key: string]: any;
 };
 
+/** The official skill catalogs (engine/integrations/skill_catalog.py): every configured source's skills. */
+export type SkillCatalog = {
+  checked_at: number | null;
+  errors: Array<Record<string, any>>;
+  skills: Array<Record<string, any>>;
+  sources: Array<string>;
+  [key: string]: any;
+};
+
 /** A draft's errors and warnings and the model's view of it (the turn's own prompt functions). */
 export type SkillCheck = {
   block: string;
@@ -6457,6 +6470,15 @@ export type SkillCheck = {
   line: string;
   section: string;
   tokens: number;
+  warnings: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
+export type SkillCreated = {
+  files: Array<Record<string, any>>;
+  folder: string;
+  name: string;
+  path: string;
   warnings: Array<Record<string, any>>;
   [key: string]: any;
 };
@@ -6481,6 +6503,23 @@ export type SkillDraft = {
   [key: string]: any;
 };
 
+/** The strict check of a new skill's draft (engine/memory/skill_editor/creator.py check_draft). */
+export type SkillDraftCheck = {
+  block: string;
+  errors: Array<Record<string, any>>;
+  exists: boolean;
+  files: Array<Record<string, any>>;
+  line: string;
+  name: string;
+  path: string;
+  section: string;
+  suggested_name: string;
+  text: string;
+  tokens: number;
+  warnings: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
 export type SkillFields = {
   body?: string;
   conversation_id?: string | null;
@@ -6497,6 +6536,29 @@ export type SkillFields = {
 export type SkillFolders = {
   enabled: boolean;
   skills: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
+/** A skill brought in (a local folder or archive, an official catalog's): what it holds, its check, where it goes. */
+export type SkillImport = {
+  description: string;
+  errors: Array<Record<string, any>>;
+  exists: boolean;
+  files: Array<Record<string, any>>;
+  imported: boolean;
+  license: string;
+  name: string;
+  path: string;
+  target: string;
+  total_bytes: number;
+  warnings: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
+/** Where the Skill Creator can write a new skill (SKC-1), and the starting instructions of one. */
+export type SkillLocations = {
+  locations: Array<Record<string, any>>;
+  template: string;
   [key: string]: any;
 };
 
@@ -7825,6 +7887,12 @@ export type EngineApiRoutesChatLoopsStopBody = {
   [key: string]: any;
 };
 
+export type EngineApiRoutesChatRunsImportBody = {
+  conversation_id?: string | null;
+  state: Record<string, any>;
+  [key: string]: any;
+};
+
 export type EngineApiRoutesChatTasksEnabledBody = {
   enabled: boolean;
   [key: string]: any;
@@ -8037,6 +8105,16 @@ export type EngineApiRoutesIntegrationsProjectMcpConsentBody = {
   [key: string]: any;
 };
 
+export type EngineApiRoutesIntegrationsSkillCatalogInstallBody = {
+  confirm_bytes: number;
+  conversation_id?: string | null;
+  location?: string;
+  name?: string;
+  path: string;
+  source: string;
+  [key: string]: any;
+};
+
 export type EngineApiRoutesIntegrationsWebhooksEndpointBody = {
   allow_lan?: boolean;
   include_report?: boolean;
@@ -8067,6 +8145,15 @@ export type EngineApiRoutesKnowledgeMemoryHistoryRestoreBody = {
 
 export type EngineApiRoutesKnowledgeProposalsConfirmBody = {
   text?: string | null;
+  [key: string]: any;
+};
+
+export type EngineApiRoutesKnowledgeSkillCreatorImportBody = {
+  conversation_id?: string | null;
+  dry_run?: boolean;
+  location?: string;
+  name?: string;
+  path: string;
   [key: string]: any;
 };
 

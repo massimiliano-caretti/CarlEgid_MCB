@@ -14052,31 +14052,6 @@
     "title": "ImportApplied",
     "type": "object"
    },
-   "ImportBody": {
-    "properties": {
-     "conversation_id": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Conversation Id"
-     },
-     "state": {
-      "additionalProperties": true,
-      "title": "State",
-      "type": "object"
-     }
-    },
-    "required": [
-     "state"
-    ],
-    "title": "ImportBody",
-    "type": "object"
-   },
    "ImportGroup": {
     "additionalProperties": true,
     "properties": {
@@ -19906,6 +19881,50 @@
      }
     },
     "title": "NewInviteBody",
+    "type": "object"
+   },
+   "NewSkillBody": {
+    "properties": {
+     "body": {
+      "default": "",
+      "title": "Body",
+      "type": "string"
+     },
+     "conversation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Id"
+     },
+     "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+     },
+     "files": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Files",
+      "type": "object"
+     },
+     "location": {
+      "default": "home_agents",
+      "title": "Location",
+      "type": "string"
+     },
+     "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "title": "NewSkillBody",
     "type": "object"
    },
    "NewUserBody": {
@@ -27693,6 +27712,54 @@
     "title": "SitesBody",
     "type": "object"
    },
+   "SkillCatalog": {
+    "additionalProperties": true,
+    "description": "The official skill catalogs (engine/integrations/skill_catalog.py): every configured source's skills.",
+    "properties": {
+     "checked_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Checked At"
+     },
+     "errors": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Errors",
+      "type": "array"
+     },
+     "skills": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Skills",
+      "type": "array"
+     },
+     "sources": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Sources",
+      "type": "array"
+     }
+    },
+    "required": [
+     "sources",
+     "skills",
+     "errors",
+     "checked_at"
+    ],
+    "title": "SkillCatalog",
+    "type": "object"
+   },
    "SkillCheck": {
     "additionalProperties": true,
     "description": "A draft's errors and warnings and the model's view of it (the turn's own prompt functions).",
@@ -27739,6 +27806,48 @@
      "tokens"
     ],
     "title": "SkillCheck",
+    "type": "object"
+   },
+   "SkillCreated": {
+    "additionalProperties": true,
+    "properties": {
+     "files": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Files",
+      "type": "array"
+     },
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "warnings": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Warnings",
+      "type": "array"
+     }
+    },
+    "required": [
+     "path",
+     "folder",
+     "name",
+     "files",
+     "warnings"
+    ],
+    "title": "SkillCreated",
     "type": "object"
    },
    "SkillDraft": {
@@ -27826,6 +27935,88 @@
     "title": "SkillDraft",
     "type": "object"
    },
+   "SkillDraftCheck": {
+    "additionalProperties": true,
+    "description": "The strict check of a new skill's draft (engine/memory/skill_editor/creator.py check_draft).",
+    "properties": {
+     "block": {
+      "title": "Block",
+      "type": "string"
+     },
+     "errors": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Errors",
+      "type": "array"
+     },
+     "exists": {
+      "title": "Exists",
+      "type": "boolean"
+     },
+     "files": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Files",
+      "type": "array"
+     },
+     "line": {
+      "title": "Line",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "section": {
+      "title": "Section",
+      "type": "string"
+     },
+     "suggested_name": {
+      "title": "Suggested Name",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "tokens": {
+      "title": "Tokens",
+      "type": "integer"
+     },
+     "warnings": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Warnings",
+      "type": "array"
+     }
+    },
+    "required": [
+     "errors",
+     "warnings",
+     "name",
+     "suggested_name",
+     "path",
+     "exists",
+     "text",
+     "files",
+     "line",
+     "block",
+     "section",
+     "tokens"
+    ],
+    "title": "SkillDraftCheck",
+    "type": "object"
+   },
    "SkillFields": {
     "properties": {
      "body": {
@@ -27900,6 +28091,107 @@
      "skills"
     ],
     "title": "SkillFolders",
+    "type": "object"
+   },
+   "SkillImport": {
+    "additionalProperties": true,
+    "description": "A skill brought in (a local folder or archive, an official catalog's): what it holds, its check, where it goes.",
+    "properties": {
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "errors": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Errors",
+      "type": "array"
+     },
+     "exists": {
+      "title": "Exists",
+      "type": "boolean"
+     },
+     "files": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Files",
+      "type": "array"
+     },
+     "imported": {
+      "title": "Imported",
+      "type": "boolean"
+     },
+     "license": {
+      "title": "License",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "target": {
+      "title": "Target",
+      "type": "string"
+     },
+     "total_bytes": {
+      "title": "Total Bytes",
+      "type": "integer"
+     },
+     "warnings": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Warnings",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name",
+     "description",
+     "license",
+     "files",
+     "total_bytes",
+     "errors",
+     "warnings",
+     "target",
+     "exists",
+     "imported",
+     "path"
+    ],
+    "title": "SkillImport",
+    "type": "object"
+   },
+   "SkillLocations": {
+    "additionalProperties": true,
+    "description": "Where the Skill Creator can write a new skill (SKC-1), and the starting instructions of one.",
+    "properties": {
+     "locations": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Locations",
+      "type": "array"
+     },
+     "template": {
+      "title": "Template",
+      "type": "string"
+     }
+    },
+    "required": [
+     "locations",
+     "template"
+    ],
+    "title": "SkillLocations",
     "type": "object"
    },
    "SkillRestoreBody": {
@@ -33638,6 +33930,31 @@
     "title": "StopBody",
     "type": "object"
    },
+   "engine__api__routes__chat__runs__ImportBody": {
+    "properties": {
+     "conversation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Id"
+     },
+     "state": {
+      "additionalProperties": true,
+      "title": "State",
+      "type": "object"
+     }
+    },
+    "required": [
+     "state"
+    ],
+    "title": "ImportBody",
+    "type": "object"
+   },
    "engine__api__routes__chat__tasks__EnabledBody": {
     "properties": {
      "enabled": {
@@ -34482,6 +34799,50 @@
     "title": "ConsentBody",
     "type": "object"
    },
+   "engine__api__routes__integrations__skill_catalog__InstallBody": {
+    "properties": {
+     "confirm_bytes": {
+      "title": "Confirm Bytes",
+      "type": "integer"
+     },
+     "conversation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Id"
+     },
+     "location": {
+      "default": "home_agents",
+      "title": "Location",
+      "type": "string"
+     },
+     "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "source",
+     "path",
+     "confirm_bytes"
+    ],
+    "title": "InstallBody",
+    "type": "object"
+   },
    "engine__api__routes__integrations__webhooks__EndpointBody": {
     "properties": {
      "allow_lan": {
@@ -34611,6 +34972,45 @@
      }
     },
     "title": "ConfirmBody",
+    "type": "object"
+   },
+   "engine__api__routes__knowledge__skill_creator__ImportBody": {
+    "properties": {
+     "conversation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Id"
+     },
+     "dry_run": {
+      "default": true,
+      "title": "Dry Run",
+      "type": "boolean"
+     },
+     "location": {
+      "default": "home_agents",
+      "title": "Location",
+      "type": "string"
+     },
+     "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "title": "ImportBody",
     "type": "object"
    },
    "engine__api__routes__knowledge__workflow_recording__StopBody": {
@@ -68658,7 +69058,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/ImportBody"
+        "$ref": "#/components/schemas/engine__api__routes__chat__runs__ImportBody"
        }
       }
      },
@@ -69685,6 +70085,96 @@
     "web"
    ]
   },
+  "/api/skill-catalog": {
+   "get": {
+    "operationId": "skill_catalog_api_skill_catalog_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "refresh",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Refresh",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillCatalog"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Skill Catalog",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-catalog/install": {
+   "post": {
+    "operationId": "install_from_catalog_api_skill_catalog_install_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/engine__api__routes__integrations__skill_catalog__InstallBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillImport"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Install From Catalog",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
   "/api/skill-editor/check": {
    "post": {
     "operationId": "check_skill_api_skill_editor_check_post",
@@ -69721,6 +70211,164 @@
      }
     },
     "summary": "Check Skill",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-editor/create": {
+   "post": {
+    "operationId": "create_skill_api_skill_editor_create_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewSkillBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillCreated"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Create Skill",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-editor/draft": {
+   "post": {
+    "operationId": "check_new_skill_api_skill_editor_draft_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewSkillBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillDraftCheck"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Check New Skill",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-editor/export": {
+   "get": {
+    "description": "A skill folder as the standard archive (<name>/SKILL.md...): .zip or .skill, the same bytes.",
+    "operationId": "export_skill_api_skill_editor_export_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "title": "Path",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "conversation_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Conversation Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "format",
+      "required": false,
+      "schema": {
+       "default": "zip",
+       "title": "Format",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export Skill",
     "tags": [
      "memory"
     ]
@@ -69773,6 +70421,102 @@
      }
     },
     "summary": "Skill Folders",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-editor/import": {
+   "post": {
+    "operationId": "import_skill_api_skill_editor_import_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/engine__api__routes__knowledge__skill_creator__ImportBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillImport"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Import Skill",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-editor/locations": {
+   "get": {
+    "operationId": "skill_locations_api_skill_editor_locations_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "conversation_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Conversation Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillLocations"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Skill Locations",
     "tags": [
      "memory"
     ]

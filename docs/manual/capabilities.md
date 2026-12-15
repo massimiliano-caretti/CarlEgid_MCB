@@ -622,6 +622,34 @@ later. Everywhere else one agent stays the default; `--report FILE` prints the d
 Built-in domain agents (science, engineering, humanities...) exist in `engine/domains/` but are **off by default**
 (`agent.domain_agents: false`): kept for later revision, not part of the current product.
 
+## Skills (the Agent Skills standard)
+
+A skill is a folder with a `SKILL.md` file: a short frontmatter (`name`, `description`) and Markdown instructions,
+plus optional `references/`, `scripts/` and `assets/`. It is the open format that Claude Code, claude.ai, Codex and
+Copilot also read, so a skill made here works there unchanged, and theirs work here. CarlEgid looks for skills in
+`.agents/skills`, `.claude/skills` and `.github/skills` of the open project and of your home folder; only the name and
+description of each are compared with your request, the instructions enter the prompt only for the best match.
+
+The **Skills** entry of the sidebar (under Memory) opens a page with two tabs:
+
+- **Installed**: every skill CarlEgid can use (learned ones, your folders, plugins', built-in ones) with a search box
+  and a badge that says whether it follows the standard. **New skill** asks where to save it (`~/.agents/skills` by
+  default), a name, a description of what it does and when to use it, the instructions (a template is filled in) and
+  optional extra files; it checks the draft as you type, shows what the model will see, and creates a new folder,
+  never over an existing one. **Import a skill** takes a folder or a `.skill` / `.zip` archive from a local path, shows
+  its files, size and problems first, and writes it only when you confirm. **Export** gives the standard archive.
+- **Official repositories**: the skills published on GitHub in the repositories of `agent.skill_catalog_sources`
+  (default `anthropics/skills`). Nothing is downloaded until you press Load; the list is kept for a day. Each skill
+  shows its license as it is: some official skills (for example the document ones) are source-available under a
+  proprietary license, not open source. Install shows the files, the size and the license, then asks.
+
+Imported and installed skills are untrusted data: they are checked strictly, unsafe paths and symbolic links are
+refused, and their scripts are written but never run until the agent runs them through its normal, permission-checked
+tools. In a chat, the built-in skill `skill-creator` (or `/skill-creator`) interviews you, drafts the files, checks
+them and proposes test requests. Code: `engine/memory/skill_spec.py` (the validator; `python -m
+engine.memory.skill_spec <folder>` prints its report), `engine/memory/skill_editor/`, `engine/integrations/skill_catalog.py`.
+Importing from a URL or a git repository other than the official catalogs is not available yet.
+
 ## Web, research, automations
 
 `web_search`, `fetch_webpage` and `deep_research` (plan, parallel searches, report with citations) reach the

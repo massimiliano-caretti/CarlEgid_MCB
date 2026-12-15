@@ -512,6 +512,10 @@ async function main() {
   enableWakeWord(client, controller);
 
   document.getElementById("open-memory").addEventListener("click", () => memoryPanel.open());
+  // The Skills page (SKC-1): installed skills, the Skill Creator, import / export, official catalogs; loaded on click
+  document.getElementById("open-skills").addEventListener("click", () => import("./components/skill_editor_page.js")
+    .then(({ openSkillsPage }) => openSkillsPage(client, { conversationId: appState.get("currentConversationId") || null }))
+    .catch((error) => showToast(error.message, { error: true })));
   document.getElementById("open-documents").addEventListener("click", () => documentsPanel.open());
   const userActionsPanel = new UserActionsPanel(client);     // "To do for you (N)": the user's own to-do list
   const changesPanel = new ChangesPanel(client, () => appState.get("currentConversationId"));
