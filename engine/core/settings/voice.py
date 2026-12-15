@@ -105,3 +105,11 @@ class AudioSettings:
     separation_models_dir: str = ""          # holds BS-RoFormer-vocals/ and htdemucs/; "" = paths.models_dir
     separation_device: str = "auto"          # auto = the GPU when it is free and has room, else the CPU | cpu | cuda
     separation_timeout_s: float = 3600       # time limit of one separation (slow on a CPU)
+    # A63-11 direct audio input (engine/llm/context/audio_input.py): an audio attachment sent to the chat model as an
+    # input_audio part, only for the models listed here by the owner (never guessed), on llama.cpp or an
+    # OpenAI-compatible server; every other turn keeps the transcription path. Off = the messages as before
+    native_input: bool = False               # audio attachments heard directly by the listed models (off: transcription path)
+    native_input_models: list[str] = field(default_factory=list)
+    native_input_max_s: float = 300          # longest decoded recording sent as audio (longer: transcript)
+    native_input_max_mb: float = 25          # largest file sent as audio
+    native_input_cloud: bool = False         # the owner's word that a model off this computer may receive recordings

@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**239 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 100 opt-in by design, 34 waiting for its A/B, 14 waiting for its GPU run, 25 waiting for its live check.
+**241 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 102 opt-in by design, 34 waiting for its A/B, 14 waiting for its GPU run, 25 waiting for its live check.
 
 ## server
 
@@ -295,6 +295,8 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `audio.describe_audio_uploads` | `false` | uploaded audio files too (off: the prompt of transcription turns stays as it is) | not evaluated yet |  |  |
+| `audio.native_input` | `false` | audio attachments heard directly by the listed models (off: transcription path) | opt-in by design | the fixed listening set (speech, overlapping voices, silence, background sounds) with a real model is a later live check | the owner has a local audio-capable model (an audio projector on llama.cpp) and lists it |
+| `audio.native_input_cloud` | `false` | the owner's word that a model off this computer may receive recordings | opt-in by design | TODO_LIST.md A63-11: the owner's word that a model off this computer may receive recordings (the remote-model gate still checks every request) | the owner wants recordings sent to a listed cloud model |
 
 ## legaldocs
 

@@ -277,6 +277,7 @@
   cursor: zoom-in;
 }
 .attachment-video video, .attachment-audio audio { max-width: min(100%, 520px); border-radius: var(--radius-md); }
+.attachment-audio-path { display: block; margin-top: 4px; font-size: 0.8em; color: var(--text-muted); }
 .attachment-midi { display: flex; flex-direction: column; gap: 6px; }
 .attachment-midi audio { max-width: min(100%, 520px); }
 .attachment-file {
@@ -487,7 +488,7 @@ body.shared-mode .video-actions { display: none; }
 /* Shared (read-only) chat opened from a link */
 body.shared-mode .sidebar, body.shared-mode .composer-area, body.shared-mode .topbar, body.shared-mode .message-actions,
 body.shared-mode #scroll-bottom { display: none !important; }
-.chat-note { padding: 6px 4px; color: var(--text-muted, inherit); font-size: 13px; text-align: center; }
+.chat-note { padding: 6px 4px; color: var(--text-muted); font-size: 13px; text-align: center; }
 /* The line between two days of the chat (components/chat_view.js): weekday, date and time of the first message */
 .day-divider { display: flex; align-items: center; gap: 10px; margin: 18px 0 14px; color: var(--text-muted); font-size: 12px; }
 .day-divider::before, .day-divider::after { content: ""; flex: 1; min-width: 16px; height: 1px; background: var(--border); }

@@ -57,8 +57,9 @@ def _with_images(original: list[dict], converted: list[dict]) -> list[dict]:
         if message["role"] not in ("assistant", "tool"):
             source = next(users, {})
             if source.get("images"):
-                message = {**message, "content": [{"type": "text", "text": message.get("content") or ""},
-                                                  *(_image_part(str(image)) for image in source["images"])]}
+                content = message.get("content")        # a list already: native audio parts (audio_input.py)
+                head = content if isinstance(content, list) else [{"type": "text", "text": content or ""}]
+                message = {**message, "content": [*head, *(_image_part(str(image)) for image in source["images"])]}
         out.append(message)
     return out
 

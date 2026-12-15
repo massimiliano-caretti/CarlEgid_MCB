@@ -35,6 +35,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from engine.agents.chat.runner import ChatRunner
+from engine.api.compat import responses_audio
 from engine.api.compat.common import (
     AGENT_MODEL_ID,
     DEFAULT_MAX_TOKENS,
@@ -383,6 +384,10 @@ async def forward_to_model(body: dict, services: ModelAccess, run: responses_sta
         raise HTTPException(status_code=404, detail=msg("Model not available: {model}. Import it or choose another one.",
                                                          model=requested))
     messages = to_ollama_messages(body)
+    try:                                             # A63-11 input_audio parts (audio.native_input off: ignored)
+        await responses_audio.attach(body, messages, services.settings.audio, model)
+    except responses_audio.AudioInputError as exc:
+        return error_response(400, str(exc), param="input", code="audio_input_unavailable")
     tools, custom = to_ollama_tools(body) if model.has_tools else (None, set())
     max_tokens = int(body.get("max_output_tokens") or DEFAULT_MAX_TOKENS)
     sampling = {"temperature": body.get("temperature"), "top_p": body.get("top_p")}

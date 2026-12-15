@@ -9,6 +9,7 @@ from typing import Any
 
 from engine.llm.backends.llamacpp.server_args import OPTION_NAMES
 from engine.llm.backends.schema_subset import LLAMACPP, provider_tools
+from engine.llm.context.audio_input import with_audio
 
 # A later system message told to a template that allows one system message only, at the start (the Qwen 3.5+
 # templates raise "System message must be at the beginning"): the note reaches the model as a user-side note
@@ -76,7 +77,7 @@ def to_openai_messages(messages: list[dict], images: bool = False) -> list[dict]
             converted.append({"role": role, "content": image_parts(message.get("content") or "", message["images"])})
         else:
             converted.append({"role": role, "content": message.get("content") or ""})
-    return converted
+    return with_audio(messages, converted)             # audio.native_input (off: unchanged)
 
 
 def one_leading_system(messages: list[dict]) -> list[dict]:

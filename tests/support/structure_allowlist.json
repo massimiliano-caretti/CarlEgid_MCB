@@ -11,7 +11,7 @@
   "interface/js/components/camera_mode.js": 749,
   "interface/js/components/media_player.js": 766,
   "interface/js/components/settings_panel.js": 767,
-  "interface/js/components/turn_views.js": 841,
+  "interface/js/components/turn_views.js": 836,
   "scripts/bench/profile_runs.py": 815,
   "scripts/bench/run_rag_bench.py": 661,
   "scripts/eval/run_agent_eval.py": 706,

@@ -28,6 +28,7 @@ import { renderTeamCard } from "./team_card.js";
 import { renderGitCard } from "./git_card.js";
 import { renderPlanCard } from "./plan_card.js";
 import { renderReviewAttachment } from "./review_comments.js";
+import { isMidiFileName, renderAudioAttachment } from "./audio_attachment.js";
 import { COMMAND_SYMBOLS, commandLabel } from "./media_player.js";
 import { TodoPanel } from "./todo_panel.js";
 import { renderVerificationCard } from "./verification_card.js";
@@ -239,7 +240,7 @@ export function renderAttachment(file, client, onImageClick, onOpenPreview, onCh
   // A MIDI file (uploaded or made by create_midi): the browser cannot play it, so a download plus "Play", which
   // asks the server for a WAV rendering (GET /api/files/{id}/midi.wav, per user)
   if (file.id && isMidiFileName(file.name)) return renderMidiAttachment(file, client);
-  if (file.kind === "audio") return el("div.attachment-audio", {}, [el("audio", { src: url, controls: true, preload: "metadata" })]);
+  if (file.kind === "audio") return renderAudioAttachment(file, url);
   // An attachment of a kind this page does not know yet (newer engine) may have no name: never break the turn
   const extension = (String(file.name || "").split(".").pop() || "file").slice(0, 4);
   const link = el("a.attachment-file", { href: client.fileUrl(file, true), download: file.name, title: file.path }, [
@@ -252,12 +253,6 @@ export function renderAttachment(file, client, onImageClick, onOpenPreview, onCh
     text: t("Open in 3D viewer"),
     onclick: () => onOpenPreview(model3dPreview({ file_id: file.id, file_name: file.name, name: file.name })),
   })]);
-}
-
-const MIDI_EXTENSIONS = new Set(["mid", "midi", "kar", "rmi"]);
-
-export function isMidiFileName(name) {
-  return MIDI_EXTENSIONS.has(String(name || "").split(".").pop().toLowerCase());
 }
 
 /** Download link + "Play": the server renders the MIDI file to WAV, played in an audio element under the link. */

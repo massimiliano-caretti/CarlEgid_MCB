@@ -2196,6 +2196,14 @@ audio:                                 # audio files, playlists, cue sheets, tra
   separation_models_dir: ""            # folder holding BS-RoFormer-vocals/ and htdemucs/; "" = paths.models_dir
   separation_device: auto              # auto = the GPU when no generation holds it and it has room, else the CPU | cpu | cuda
   separation_timeout_s: 3600           # time limit of one separation (a CPU takes about the song's length or more)
+  # A63-11 direct audio input (engine/llm/context/audio_input.py): an audio attachment (wav, mp3, flac, ogg/opus,
+  # m4a) checked by ffprobe and sent as an input_audio part ONLY to the models listed here by the owner, on llama.cpp
+  # or an OpenAI-compatible server; every other turn keeps the transcription path, and the chat shows the path used
+  native_input: false                  # audio attachments heard directly by the listed models (off: transcription path)
+  native_input_models: []              # the owner's audio-capable models, e.g. ["qwen2.5-omni-7b@llamacpp"]; never guessed
+  native_input_max_s: 300              # longest decoded recording sent as audio (longer: transcription path)
+  native_input_max_mb: 25              # largest file sent as audio
+  native_input_cloud: false            # the owner's word that a model off this computer may receive recordings
 
 signatures:                            # digital signatures (.p7m/.p7s/.tsd/.m7m/.tsr, signed PDF / XML), PEC, PCT: digital_signature, pec_mail, pct_check
   max_file_mb: 512                     # larger signed files / PEC messages are not read

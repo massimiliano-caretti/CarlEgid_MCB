@@ -107,6 +107,7 @@ class ContextBuilder:
         # container); None or 0 = the context the request is sent with is the budget (as before)
         self.history_ceiling: Callable[[ModelInfo], int] | None = None
         self.frame_labeler: FrameLabeler | None = None       # None (off): user messages rendered as before
+        self.audio_input = None              # A63-11 audio_input.AudioInput (audio.native_input); None (off): as before
 
     def context_window(self, model: ModelInfo) -> int:
         if model.context_length:
@@ -310,8 +311,10 @@ class ContextBuilder:
 
         if role == "user":
             if frame_labels:
-                return await self._convert_user(stored, image_ids_to_send, frame_labels)
-            return await self._convert_user(stored, image_ids_to_send)
+                message = await self._convert_user(stored, image_ids_to_send, frame_labels)
+            else:
+                message = await self._convert_user(stored, image_ids_to_send)
+            return await self.audio_input.apply(message, stored, model) if self.audio_input is not None else message
 
         if role == "assistant":
             return self._convert_assistant(stored, model, preserve_reasoning)
