@@ -43,6 +43,7 @@ from typing import TYPE_CHECKING, Any, Callable
 from engine.memory.long_term_memory.helpers import normalize_type, slugify
 
 if TYPE_CHECKING:
+    from engine.core.service_views import MemoryKnowledge
     from engine.memory.long_term_memory.memory import LongTermMemory
     from engine.memory.proposals import ProposalStore
 
@@ -456,7 +457,7 @@ def is_file_deletion(proposal: dict | None) -> bool:
     return bool(proposal) and proposal.get("kind") == KIND_FILE_DELETED
 
 
-def confirm_file_deletion(services: Any, proposal_id: str, user_id: str | None) -> dict:
+def confirm_file_deletion(services: MemoryKnowledge, proposal_id: str, user_id: str | None) -> dict:
     """Delete: the memory goes (its history keeps it: Restore brings it and its file back)."""
     from engine.core.i18n import msg
     from engine.memory.long_term_memory.history import ACTOR_USER
@@ -473,7 +474,7 @@ def confirm_file_deletion(services: Any, proposal_id: str, user_id: str | None) 
     return resolved
 
 
-def install(services: Any) -> MemoryFiles:
+def install(services: MemoryKnowledge) -> MemoryFiles:
     """memory.memory_files on: the engine's long-term memory gets its files (nothing is read or written until used)."""
     from engine.memory.proposals import proposal_store
 
