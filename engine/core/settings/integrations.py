@@ -67,6 +67,9 @@ class BrowserAgentSettings:
     max_text_chars: int = 3000               # visible text of the page given with each snapshot
     navigation_timeout_s: float = 30
     action_timeout_s: float = 15
+    # Site-provided tools (WebMCP, A63-18: engine/integrations/browser/webmcp.py): discovered only on request, bound to
+    # the page's origin and address, every call revalidated and checked by the MCP permission rules; off = never read
+    webmcp: bool = False
     # The user's own browser through the CarlEgid extension (target user_browser): only while the user switched it on in
     # the extension's popup; off = never. Sites: blocked always wins, allowed overrides the denied categories
     user_browser: str = "auto"

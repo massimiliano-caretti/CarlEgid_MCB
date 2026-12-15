@@ -85,6 +85,7 @@ agent.wrap_up_note: screens-code
 agent.yarn: screens-engine
 argus.argument_pass: screens-chat
 audio.describe_audio_uploads: screens-media
+browser_agent.webmcp: screens-chat
 engines.selector: engine-selector
 integrations.browser_extension.annotations: screens-chat
 integrations.telegram.continue_on_phone: screens-chat

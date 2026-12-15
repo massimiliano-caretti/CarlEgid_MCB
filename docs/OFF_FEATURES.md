@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**234 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 95 opt-in by design, 34 waiting for its A/B, 14 waiting for its GPU run, 25 waiting for its live check.
+**235 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 96 opt-in by design, 34 waiting for its A/B, 14 waiting for its GPU run, 25 waiting for its live check.
 
 ## server
 
@@ -261,6 +261,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `browser_agent.allow_private_network` | `false` | true = local / private addresses (router, NAS, localhost) may be opened | opt-in by design | local network exposure |  |
+| `browser_agent.webmcp` | `false` | (no description: add one in settings.yaml) | opt-in by design | TODO_LIST.md A63-18: tools a web page offers (WebMCP) are the site's code and text: discovered only on request, origin-bound, revalidated and permission-checked at every call; not wired into the browser tool yet (its schema would change) | the owner approves the browser tool's schema change and wants site tools |
 
 ## model3d
 

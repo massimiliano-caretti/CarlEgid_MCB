@@ -71,6 +71,7 @@ model_folders.scan: {status: opt-in by design, item: "TODO_LIST.md UNS-27 (the c
 model_folders.mlx: {status: "opt-in by design", item: "TODO_LIST.md UNS-27: MLX folders as chat models need macOS on Apple silicon with mlx-lm installed by the deployer; not possible on this Linux computer", on_when: "a Mac with mlx-lm runs CarlEgid"}
 backup.encrypt: {status: opt-in by design, item: needs a passphrase the owner keeps}
 browser_agent.allow_private_network: {status: opt-in by design, item: local network exposure}
+browser_agent.webmcp: {status: "opt-in by design", item: "TODO_LIST.md A63-18: tools a web page offers (WebMCP) are the site's code and text: discovered only on request, origin-bound, revalidated and permission-checked at every call; not wired into the browser tool yet (its schema would change)", on_when: the owner approves the browser tool's schema change and wants site tools}
 graphics.gimp_allow_snap: {status: opt-in by design, item: runs outside CarlEgid's sandbox}
 garmin.usb_auto_import: {status: opt-in by design, item: acts by itself when a device is plugged in}
 cameras.hls_transcode: {status: opt-in by design, item: "I142: only an H.265 camera needs it (copying keeps the camera's own H.264 video; encoding uses the CPU for every view)", on_when: the owner has a camera that sends H.265}
