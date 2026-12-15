@@ -7,6 +7,57 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0705 - 2026-12-15
+
+- New in CodiCEBook (the cells still run only once you switch them on, `interface.notebook_kernel`):
+  - completion while you type comes from the Python that is running (your variables, the functions of the libraries
+    you loaded), with the language's words when nothing runs;
+  - a notebook can use the network only after you allow it for that notebook; it stays closed otherwise;
+  - you can give a notebook one folder to read (never to change);
+  - a cell that ends while no page is open is written into the notebook as a new version, so no result is lost;
+  - backups keep the notebooks' files up to 100 MB each (`interface.notebook_backup_max_mb`); larger ones are listed
+    by name.
+- New: readable charts. Dashboards and infographics check contrast and colours that people with weak colour vision
+  can tell apart; the light theme's chart colours 3 to 6 are darker. A new `chart_check` tool does the same check
+  on request.
+- New: a PDF toolkit (`pdf_ops`, `pdf_info`): merge, split, rotate, watermark, password, fill forms, read the pages
+  and fields, and make a scanned PDF searchable.
+- New: "Copy table" on a table of an answer copies it for Excel, LibreOffice or Word (with its columns) and as
+  plain text.
+- New: "Make a copy" on a chat shared with you by a link: it becomes your own chat, which you can continue. The
+  shared chat is not changed.
+- New: a skill from a demonstration in the browser pane. While a recording runs, what you click and type in the pane
+  becomes steps of the skill, named by the element ("the button «Accedi»"); what you type is never kept, only a
+  placeholder, and a password field is marked secret.
+- New: "Listen with the transcript" at the end of a recording plays it with the transcript lit word by word; a click
+  on a word plays from there, at the speed you choose. Recordings made before this version are lit chunk by chunk.
+- New: a question about a web page is answered by a small separate model when one fits beside the chat's model, so
+  the chat does not have to re-read its whole conversation afterwards; when none fits, the chat's model reads it as
+  before and the answer says why. Long pages are cut to the parts about the question; PDFs and plain-text pages can
+  be asked questions too. A page opened again within 15 minutes comes from memory, unless its site says it changes
+  more often.
+- New, off by default: your memories as plain Markdown files you can edit in any editor (`memory.memory_files`).
+  Each memory is a file in your account's `memory_files/` folder and `MEMORY.md` lists them. A changed file is used
+  from your next message, a new file becomes a memory, and a deleted file makes CarlEgid ask once, in the memory
+  panel, whether to delete the memory too. Deleting an account also deletes its memory files.
+- New, off by default: an action-risk check for the Auto mode (`agent.action_risk`). It lets through only reversible
+  changes inside the project, asks about anything irreversible, outward-facing, touching passwords or keys or done in
+  bulk, and refuses administrator rights, wiping system folders, sending keys off the computer and running downloaded
+  scripts. Every decision is written in the action log. A small local model (`agent.action_risk_reviewer`, empty by
+  default) can review the requests no rule decides; it can never widen a permission or skip a required confirmation.
+- New: a built-in guide for building apps on CarlEgid. When you ask for a program that uses CarlEgid's API or its MCP
+  server, the agent gets the addresses, the sign-in rules and working Python and JavaScript examples, with the models
+  installed on this computer and their context lengths. It is loaded only when a request is about it and shows in
+  Settings > Skills as "Built into CarlEgid (read-only)"; nothing about your computer is saved in it.
+- New switches, all off: `web.page_reader_cpu` (read pages on the processor when the graphics card is full),
+  `web.save_binary` (keep a file that is not a page in the chat's files, up to 100 MB), `memory.memory_files`,
+  `agent.action_risk`.
+- Action: optional, for searchable scanned PDFs: install `tesseract-ocr` (with the language packs you need) and
+  `poppler-utils` from your system's packages. Nothing in `requirements/` changed.
+- Action: optional, to try memory files: set `memory: memory_files: true` in `config/settings.local.yaml` and restart
+  CarlEgid; the first time every memory is written to the folder. The database does not change, so going back to
+  the previous version is safe.
+
 ## G:001.0704 - 2026-12-15
 
 - New, switched OFF until you try it: CodiCEBook can run its Python cells on this computer (phase 2).
