@@ -112,13 +112,15 @@ def conda_env_prefix(name: str) -> Path | None:
 
 
 def local_opt_dirs() -> list[Path]:
-    """~/.local/opt/<program>/bin folders (programs unpacked without installation), sorted by name."""
+    """~/.local/opt/<program>/bin folders (programs unpacked without installation), sorted by name; a <name>.app
+    folder without bin is searched itself (Fiji.app keeps ImageJ-linux64 at its top)."""
     root = Path(os.path.expanduser(LOCAL_OPT))
     try:
         entries = sorted(entry for entry in root.iterdir() if entry.is_dir())
     except OSError:
         return []
-    return [entry / "bin" for entry in entries[:LOCAL_OPT_MAX] if (entry / "bin").is_dir()]
+    return [entry / "bin" if (entry / "bin").is_dir() else entry for entry in entries[:LOCAL_OPT_MAX]
+            if (entry / "bin").is_dir() or entry.suffix.lower() == ".app"]
 
 
 def own_program_dirs() -> list[Path]:

@@ -352,6 +352,19 @@ def test_real_pyreadstat_reads_a_sav_in_the_agent_environment(tmp_path):
 # ~/.local/opt programs (LilyPond...), more programs and modules in the doctor
 # --------------------------------------------------------------------------- #
 
+def test_an_app_folder_without_bin_is_searched_itself(tmp_path, monkeypatch):
+    """Agent review: Fiji unpacked as ~/.local/opt/Fiji.app keeps ImageJ-linux64 at its top, never in bin."""
+    opt = tmp_path / "opt"
+    program = _tool(opt / "Fiji.app", "ImageJ-linux64")
+    (opt / "no-bin-here").mkdir()
+    monkeypatch.setattr(program_paths, "LOCAL_OPT", str(opt))
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    _settings(monkeypatch, conda_env="")
+    monkeypatch.setenv("CARLEGID_PROGRAM_AUTODETECT", "1")
+    assert program_paths.local_opt_dirs() == [opt / "Fiji.app"]
+    assert program_paths.which("ImageJ-linux64") == str(program.resolve())
+
+
 def test_local_opt_bin_folders_are_searched_after_the_path(tmp_path, monkeypatch):
     from engine.formats.common import programs as format_programs
 
