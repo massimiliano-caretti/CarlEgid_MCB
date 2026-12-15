@@ -284,6 +284,38 @@ page and answers its postMessage calls through the engine — never direct netwo
              default, never with his saved voices), download(asset, wav|mp3) (saved by the interface). Limits: 50 000
              characters for the owner of CarlEgid, server.network_tts_max_chars for anybody else; per viewer and
              artifact 12 a minute / 200 an hour; at most 8 jobs waiting (2 per viewer). Offline, nothing installed
+  kernel     a CodiCEBook's Python cells run on this machine (2026-12-15, phase 2 of docs/PLAN_NOTEBOOK.md; the
+             notebook kind declares it): carlegid.kernel.state() / open({code, language, ask}) / run(cellId, code) /
+             interrupt() / close(holder) / ack(runs) / graph(cells) / save(file, name) / on(listener). OFF unless
+             interface.notebook_kernel; then only the OWNER, and only for a notebook he allowed (artifact_permissions
+             "kernel", asked in the interface's own dialog at the first run, a "no" kept; "Allow running on this
+             machine" asks again). Anybody else gets {can_run: false, reason} and the page shows no control. Nothing
+             runs on open, ever: only the owner's click or key runs a cell. Routes engine/api/routes/files/
+             artifact_kernel.py under /api/artifacts/{id}/runtime: GET kernel, PUT permissions/kernel, POST
+             kernel/open | exec | interrupt | close | ack | graph, GET kernel/events (a long poll, at most 20 s;
+             after=-1 or a page too far behind gets a resync with every run kept) and kernel/output?file= (the whole
+             text of a cut output). The kernel (engine/tools/code/notebook_kernel.py): ipykernel through jupyter_client,
+             both in the AGENT's environment (agent.python_executable; the engine never imports them): the engine starts
+             engine/sandbox/helpers/notebook_kernel.py there, which starts the kernel as its child over ipc sockets
+             and relays the protocol as JSON lines. Helper and kernel run under python_session's sandbox plan
+             (plan_for, purpose "script"): network off, no secret environment variables, HOME hidden, the
+             environment read-only, the memory limit (interface.notebook_kernel_memory_mb, a cgroup on this
+             machine), the notebook's own working folder data/codicebook/<artifact id>/ the only writable one and
+             the cells' working directory (a saved CSV or model goes there; backed up). A cell the destructive-action
+             guard flags runs only after the owner confirms it in the interface's dialog (the page cannot send the
+             confirmation). Limits: a cell over interface.notebook_kernel_cell_minutes is interrupted (closed 15 s
+             later if it does not stop); a kernel idle interface.notebook_kernel_idle_minutes closes by itself (only
+             runs count, not an open page); the budget interface.notebook_kernel_budget (1 on this 8 GB machine): a
+             further notebook is refused with the name of the one holding it, and the owner may close that one from
+             the refused page; at most 240 runs a minute and 6 starts a minute per notebook. A page closed while a
+             cell runs (decided 2026-12-15): nothing stops; the kernel and its queue go on, each run's outputs are
+             kept in the engine until a page of the notebook writes them in and saves (ack), and a kernel holding
+             results nobody has seen waits 24 h for the owner instead of its idle timeout; stopping the engine ends
+             every kernel. Output: streams capped at 200 000 characters per run at the source (the rest, whole, in
+             the folder's codicebook_outputs/, saved from the page by "Save the whole output", the cut said), an
+             output over interface.notebook_output_mb (1 MB) moves its parts of 64 KB or more (except text/plain) to
+             the artifact's assets (metadata.codicebook.assets: the page draws them from their address), smaller ones
+             stay base64 in the file; an output too large to send (48 MB) stays a file in the folder and the page says so.
 Every capability call is checked server side against the declaration and the viewer's access. The owner's global
 choice (Settings > AppliCE, /api/artifact-policy, runtime/policy.py, <data_dir>/artifact_policy.json): pages that
 ask CarlEgid and pages that read connectors are each "Ask me for each AppliCE" (the default, as before) or "Never"
@@ -600,7 +632,8 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              animation a concept the user asked to see moving.
   notebook   ("CodiCEBook", always that spelling, in every language; kinds/notebook.py, the format in
              engine/formats/ipynb.py, assets notebook_model.js, notebook_render.js, notebook.js, notebook_life.js,
-             notebook.css; 2026-12-14, phase 1 of the plan: it RUNS NOTHING) a Jupyter notebook kept as a plain
+             notebook.css, notebook_kernel.js; 2026-12-14 phase 1: it runs nothing; 2026-12-15 phase 2: the owner
+             runs its Python cells on this machine, the `kernel` capability of §4, OFF by default) a Jupyter notebook kept as a plain
              notebook.ipynb (nbformat 4, Python, Julia or R by its kernelspec), the one source of truth: Jupyter reads
              it and writes it back, and saved untouched it is the same bytes. The format is read without nbformat:
              ipynb.split keeps each cell's exact text, so the page writes back only the cells that changed, each in
@@ -633,8 +666,28 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              the notebook's JSON). Exports .ipynb (the file as it is), a "# %%" script (.py / .jl / .r, the format
              editors and Jupytext read) and .html (one file, the mathematics as MathML). interface.notebook: false
              turns the kind off (not in GET /api/artifacts/kinds, refused when created by the API or the tool).
-             No kernel, no Pyodide, no execution in this phase: running cells is a later phase with its own switch
-             and permission.
+             Running (phase 2, notebook_kernel.js; §4 kernel for the engine's side): for the owner, with the switch
+             on, the header gains Run all / Stop / Restart / Shut down (Restart and Shut down ask a second click:
+             the variables are lost) and the kernel's state is always there in words, never a tooltip: "Python
+             3.12 · This machine · Idle | Running | Starting… | <why it closed>", with the disclaimer "Runs on this
+             machine only when you click Run ... A computed value is not a measurement", the limits, the memory in
+             use and the working folder. Each code cell gets a run button (Stop while it runs or waits) and "Run all
+             above"; keys: Shift+Enter runs and goes on, Ctrl+Enter runs, Ctrl+Shift+Enter runs every cell down to
+             the selected one, I I interrupts (the variables stay), 0 0 restarts. Output streams into the cell as
+             the kernel produces it (one redraw per frame; measured live in Chrome: a stream event on screen 10-11
+             ms after it reaches the page, the first line of a printing loop 0.21 s after the click, a first run 0.8 s
+             after "Allow" with the kernel's start, Stop of an endless cell 0.25 s with its variables kept, 5 000
+             table rows and a 2.3 MB printout: longest task 93-98 ms), under "Running · n s", then "Ran [n] · s · this machine" / "Error [n] ..." (the traceback whole,
+             never rephrased) / "Not run: an earlier cell failed or was stopped" (stop on error) / "Stopped by the
+             time limit" / "Not finished: the kernel stopped". A finished run is written into notebook.ipynb: its
+             outputs, its execution count, metadata.codicebook {kernel: "machine", session, cut} on the cell and
+             metadata.codicebook.kernel {where, name, implementation, language_version, ipykernel, session} on the
+             notebook; then the usual save. Honesty about state (reactive awareness, never re-execution): the engine
+             reads each cell's names with Python's ast (magics stripped, a %% cell opaque) and a cell that ran is
+             marked "Depends on cell N, which changed after this ran" or "... which ran again after this ran"; a
+             result from a kernel since restarted says "Ran on the owner's machine [n], in an earlier kernel
+             session". Nothing is ever run by the page on open, on a mark or on a resync. Julia and R are refused
+             ("comes later"): phase 3.
   Animation  (kinds/page_media.py; 2026-12-13) a page, an SVG image and an infographic export as .mp4: the
              page is opened by the headless Chrome / Chromium already on the computer (through Playwright; CarlEgid
              never installs a browser), with no network (only the page's own files, written to a private temporary
@@ -995,7 +1048,9 @@ The merge of saves made at the same time (§1) is ON: it is a fix of a data loss
 because it only runs when the user clicks it; interface.artifact_fix_attempts: 0 turns it off. Run (§7) is ON for the
 same reason (interface.artifact_run: false turns it off); Python needs the one manual download of Pyodide.
 The notebook kind (CodiCEBook, §5) is ON (`interface.notebook`): it shows and edits a file and runs nothing, so it adds
-no capability that needs consent; false hides its tile and refuses to create one.
+no capability that needs consent; false hides its tile and refuses to create one. Running its cells on this machine
+(`interface.notebook_kernel`, §4 kernel) is OFF: it runs code, so the owner turns it on after a live check, and even
+then each notebook runs only after he allowed it (docs/OFF_FEATURES.md).
 Comment answers (engine/assistant/artifacts/comment_answer.py) are ON (`interface.artifact_comment_answers`): they
 run only when an editor addresses a comment to CarlEgid by hand. Bounded: one model call per comment, no tools, only
 the artifact's own text can change (the edits are applied by CarlEgid's code, never run), at most 4 answers a minute
