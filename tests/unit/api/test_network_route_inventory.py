@@ -205,18 +205,24 @@ NETWORK_REACHABLE = {
     # its link) and that the artifact declared the capability; storage is the viewer's own, ask and publish the owner's
     # a CodiCEBook's kernel (runtime/kernel.py): every call checks the switch, the notebook kind and that the viewer
     # is the artifact's OWNER (403 with the reason otherwise; GET tells any other viewer only that it cannot be run there), and
-    # running needs the owner's decision for that notebook (tests/unit/api/test_artifact_kernel_access_routes.py)
+    # running needs the owner's decision for that notebook (tests/unit/api/test_artifact_kernel_access_routes.py);
+    # the run records (runs, redo) and the per-notebook environment (environment, its build: the owner's one
+    # approval of the declared list) go through the same owner check, kernel.check
     "routes.files.artifact_kernel": {
         "GET /api/artifacts/{artifact_id}/runtime/kernel",
+        "GET /api/artifacts/{artifact_id}/runtime/kernel/environment",
         "GET /api/artifacts/{artifact_id}/runtime/kernel/events",
+        "GET /api/artifacts/{artifact_id}/runtime/kernel/runs",
         "GET /api/artifacts/{artifact_id}/runtime/kernel/output",
         "POST /api/artifacts/{artifact_id}/runtime/kernel/ack",
         "POST /api/artifacts/{artifact_id}/runtime/kernel/close",
         "POST /api/artifacts/{artifact_id}/runtime/kernel/complete",
+        "POST /api/artifacts/{artifact_id}/runtime/kernel/environment/build",
         "POST /api/artifacts/{artifact_id}/runtime/kernel/exec",
         "POST /api/artifacts/{artifact_id}/runtime/kernel/graph",
         "POST /api/artifacts/{artifact_id}/runtime/kernel/interrupt",
         "POST /api/artifacts/{artifact_id}/runtime/kernel/open",
+        "POST /api/artifacts/{artifact_id}/runtime/kernel/redo",
         "PUT /api/artifacts/{artifact_id}/runtime/kernel/folder",
         "PUT /api/artifacts/{artifact_id}/runtime/permissions/kernel",
         "PUT /api/artifacts/{artifact_id}/runtime/permissions/kernel-network",
