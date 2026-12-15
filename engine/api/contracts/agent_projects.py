@@ -22,11 +22,13 @@ class AgentProjectSummary(Contract):
     waiting_s: Number = 0                  # seconds the tasks waited for the model (never charged to the budget)
     integration: dict[str, Any]
     outcome: dict[str, Any] = {}           # what the evidence supports (outcome.py): level, label, why, evidence
+    long_run: dict[str, Any] = {}          # a long run's progress (long_run.view: state, deadline, checkpoint...); {}
     updated_at: str
 
 
 class AgentProjectList(Contract):
     projects: list[AgentProjectSummary]
+    long_runs: dict[str, Any] = {}         # {enabled, default_hours, max_hours}: may a project be a long run (A63-01)
 
 
 class AgentProjectView(AgentProjectSummary):

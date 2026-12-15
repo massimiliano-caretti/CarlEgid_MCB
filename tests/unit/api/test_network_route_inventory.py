@@ -316,6 +316,7 @@ NETWORK_REACHABLE = {
     "routes.chat.agent_projects": {
         "GET /api/projects/agents", "POST /api/projects/agents", "GET /api/projects/agents/{project_id}",
         "POST /api/projects/agents/{project_id}/run", "POST /api/projects/agents/{project_id}/stop",
+        "POST /api/projects/agents/{project_id}/cancel",           # a long run only (A63-01), the caller's own
         "POST /api/projects/agents/{project_id}/tasks/{task_id}/stop",
         "POST /api/projects/agents/{project_id}/tasks/{task_id}/reopen",
         "POST /api/projects/agents/{project_id}/tasks/{task_id}/rebase",

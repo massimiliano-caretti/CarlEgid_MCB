@@ -109,6 +109,11 @@ class SchedulerService:
     def attach_runner(self, runner: "ChatRunner") -> None:
         self._runner = runner
 
+    @property
+    def runner(self) -> "ChatRunner | None":
+        """The chat runner (system jobs that start background work: a long project run resumed)."""
+        return self._runner
+
     def add_system_job(self, name: str, interval_s: float, action: Callable[[], Awaitable[None]], run_soon: bool = False) -> None:
         """A periodic system job. Its name is its id (TM6): a second registration of a name updates that job (interval
         and action; its metrics, its schedule and a run in progress are kept), it never adds a second one."""

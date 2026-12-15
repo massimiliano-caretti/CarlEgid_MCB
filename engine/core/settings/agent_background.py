@@ -36,6 +36,13 @@ class BackgroundWorkSettings:
     # created: the folder's commit plus its local changes, kept under refs/carlegid/projects/<id> (engine/agents/
     # projects/base.py). False = each worker copies the folder as it finds it when it starts
     project_fixed_base: bool = True
+    # project_long_runs (A63-01): a project may be created as a LONG RUN (engine/agents/projects/long_run.py): a
+    # wall-clock deadline, a checkpoint after every safe point (goal, evidence, budget left, pending decisions, the
+    # next step), Pause / Resume / Cancel on the board, new tasks wait while a chat turn runs, and a run cut by a
+    # restart resumes by itself after its folder and its account are checked again. False = no long run (as before)
+    project_long_runs: bool = False
+    # project_long_run_hours: a long run's deadline when its project names none (clamped to 24 hours)
+    project_long_run_hours: float = 4.0
     # Finished sub-agent runs kept on disk for delegate_task(continue=<run>) in later turns (agent.delegation_resume,
     # engine/agents/delegation/run_records.py): dropped after this many hours, the newest N per chat, none over N KB
     delegation_resume_max_age_hours: float = 24

@@ -18,6 +18,9 @@
  *             earlier one's changes
  *   log       the last decisions that changed the plan, with who and why
  *   new       a goal, an optional code folder, read-only, start now: the planner splits it when it runs
+ *   long run  (A63-01, only when the engine offers it: agent.project_long_runs) a project made as a long run shows its
+ *             window as a meter (the time to its deadline), its last checkpoint, the evidence kept and the tasks that
+ *             need reconciliation; Stop becomes Pause (Resume goes on within the same deadline) and Cancel ends it
  * The board's look (one request at a time while it is open) also reads GET /api/projects/agents, and the project of
  * every open card; an engine without the route (404) hides the section.
  */
@@ -77,6 +80,34 @@ export function waitingText(seconds) {
   return waited ? t("waited {seconds} s for the model (not counted)", { seconds: waited }) : "";
 }
 
+/** "3 h 12 min", "12 min", "40 s" @param {any} seconds */
+export function durationText(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  if (hours) return t("{hours} h {minutes} min", { hours, minutes });
+  return minutes ? t("{minutes} min", { minutes }) : t("{seconds} s", { seconds: total });
+}
+
+/** A long run's state in words @param {string} state */
+export function longRunState(state) {
+  return ({ planned: t("planned"), active: t("running"), paused: t("paused"), cancelled: t("cancelled"),
+    deadline: t("deadline reached"), quota: t("budget spent"), waiting: t("needs you"), ended: t("done") })[state]
+    || state;
+}
+
+/** The facts of a long run under its meter: deadline, checkpoint, evidence kept @param {any} longRun */
+export function longRunFacts(longRun) {
+  const left = longRun?.seconds_left;
+  const deadline = left === null || left === undefined || !longRun?.deadline_at ? ""
+    : left > 0 ? t("deadline in {time}", { time: durationText(left) }) : t("deadline passed");
+  const at = longRun?.checkpoint_at ? new Date(longRun.checkpoint_at) : null;
+  const checkpoint = at && !Number.isNaN(at.getTime())
+    ? t("checkpoint at {time}", { time: at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }) : "";
+  const evidence = longRun?.evidence ? t("{count} evidence kept", { count: longRun.evidence }) : "";
+  return [deadline, checkpoint, evidence].filter(Boolean).join(" · ");
+}
+
 /** @param {string} status */
 function statusText(status) {
   return ({ planned: t("planned"), running: t("running"), stopped: t("stopped"), blocked: t("needs you"),
@@ -95,6 +126,7 @@ export class ProjectsPanel {
     this.evidence = new Set();
     this.reopening = "";
     this.creating = false;
+    this.longRuns = /** @type {any} */ (null);       // {enabled, default_hours, max_hours} when the engine offers them
     // The open form and the reopen note are kept across the board's looks: what is typed is never wiped
     this.formNode = /** @type {any} */ (null);
     this.reopenNode = /** @type {any} */ (null);
@@ -108,6 +140,7 @@ export class ProjectsPanel {
     try {
       const data = await this.client.request(PROJECTS_ROUTE);
       this.projects = Array.isArray(data?.projects) ? data.projects : [];
+      this.longRuns = data?.long_runs?.enabled ? data.long_runs : null;
     } catch (error) {
       if (/** @type {any} */ (error)?.status === 404) this.available = false;
       return;
@@ -142,6 +175,8 @@ export class ProjectsPanel {
         : el("span.agp-meter-bar", {}, [
           el("span.agp-meter-fill", { style: `width: ${Math.round(part.ratio * 100)}%` })])]));
     const running = project.running || project.status === "running";
+    const long = project.long_run?.state ? project.long_run : null;
+    const fresh = long && ["deadline", "cancelled", "ended"].includes(long.state);
     return el(`article.agp-project.${project.status}`, { "data-project": project.id,
       "aria-label": `${project.title}: ${statusText(project.status)}` }, [
       el("header.agp-project-head", {}, [
@@ -156,24 +191,53 @@ export class ProjectsPanel {
       outcomeView(project),
       project.note ? el("p.agb-note", { text: project.note }) : null,
       el("div.agp-meters", { "aria-label": t("Budget used") }, meters),
+      long ? this.longRun(long) : null,
       waitingText(project.waiting_s) ? el("p.agb-note.agp-waiting", { text: waitingText(project.waiting_s) }) : null,
       open && detail ? baseView(detail) : null,
       open && detail ? this.lanes(detail) : null,
       open && detail ? this.patch(detail) : null,
       open && detail ? this.log(detail) : null,
       el("div.agb-actions", {}, [
-        running ? el("button.agm-button.danger", { type: "button", text: t("Stop"),
-          title: t("Stop the project: its running tasks stop and are saved"),
+        running ? el(`button.agm-button${long ? "" : ".danger"}`, { type: "button", text: long ? t("Pause") : t("Stop"),
+          title: long ? t("Pause the long run: its running tasks stop and are saved; Resume goes on within its deadline")
+            : t("Stop the project: its running tasks stop and are saved"),
           onclick: () => this.act(project.id, "stop") })
           : project.status !== "done" ? el("button.agm-button.primary", { type: "button",
             text: project.status === "planned" ? t("Run") : t("Resume"),
-            title: t("Done tasks are never run again"), onclick: () => this.act(project.id, "run") }) : null,
+            title: fresh ? t("A new window opens, with a new deadline; done tasks are never run again")
+              : t("Done tasks are never run again"), onclick: () => this.act(project.id, "run") }) : null,
+        long && !fresh ? el("button.agm-button.danger", { type: "button", text: t("Cancel"),
+          title: t("Cancel the long run: its running tasks stop and it never resumes by itself"),
+          onclick: () => this.act(project.id, "cancel") }) : null,
         el("button.agm-button", { type: "button", text: open ? t("Hide the tasks") : t("Show the tasks"),
           onclick: () => this.toggle(project.id) }),
         project.conversation_id ? el("button.agm-button", { type: "button", text: t("Open its chat"),
           title: t("The workers' agents map and permissions are in the project's chat"),
           onclick: () => this.options.openChat?.(project.conversation_id) }) : null,
       ]),
+    ]);
+  }
+
+  /** A long run's window, checkpoint, evidence and what needs reconciliation (A63-01) @param {any} longRun */
+  longRun(longRun) {
+    const hours = Number(longRun.hours) || 0;
+    const left = Number(longRun.seconds_left);
+    const ratio = hours && longRun.deadline_at && Number.isFinite(left)
+      ? Math.min(1, Math.max(0, 1 - left / (hours * 3600))) : null;
+    const pending = Array.isArray(longRun.pending) ? longRun.pending : [];
+    const unknown = pending.filter((item) => item.kind === "reconcile").map((item) => item.task);
+    const facts = longRunFacts(longRun);
+    return el(`div.agp-long.${longRun.state}`, { role: "group", "aria-label": t("Long run") }, [
+      el("div.agp-long-head", {}, [
+        el("span.agb-chip.agp-long-chip", { text: `${t("Long run")} · ${longRunState(longRun.state)}` }),
+        ratio === null ? null : el(`span.agp-meter.${ratio >= 1 ? "spent" : "ok"}`, {}, [
+          el("span.agp-meter-bar", { role: "progressbar", "aria-label": t("Long run"), "aria-valuemin": "0",
+            "aria-valuemax": "100", "aria-valuenow": String(Math.round(ratio * 100)) }, [
+            el("span.agp-meter-fill", { style: `width: ${Math.round(ratio * 100)}%` })])]),
+      ]),
+      facts ? el("p.agb-facts", { text: facts }) : null,
+      unknown.length ? el("p.agp-reconcile", { text: t("needs reconciliation: {tasks}", { tasks: unknown.join(", ") }) })
+        : null,
     ]);
   }
 
@@ -266,18 +330,30 @@ export class ProjectsPanel {
     const local = el("input", { type: "checkbox" });
     const checked = (node) => Boolean(/** @type {any} */ (node).checked);
     const start = el("input", { type: "checkbox", checked: true });
+    const longRuns = this.longRuns;
+    const most = Number(longRuns?.max_hours) || 24;
+    const long = el("input", { type: "checkbox" });
+    const hours = el("input.agp-input.agp-hours", { type: "number", min: "0.05", step: "0.5", max: String(most),
+      value: String(longRuns?.default_hours || 4), "aria-label": t("Deadline in hours (at most {hours})", { hours: most }),
+      title: t("Deadline in hours (at most {hours})", { hours: most }) });
     const value = (node) => String(/** @type {any} */ (node).value || "").trim();
     return el("form.agp-form", { onsubmit: (/** @type {any} */ event) => {
       event.preventDefault();
       if (!value(goal)) return;
       this.create({ goal: value(goal), folder: value(folder), run: Boolean(/** @type {any} */ (start).checked),
         permissions: { mode: checked(readOnly) ? "read_only" : "isolated",
-          ...(checked(offline) ? { network: "off" } : {}), ...(checked(local) ? { remote_model: "off" } : {}) } });
+          ...(checked(offline) ? { network: "off" } : {}), ...(checked(local) ? { remote_model: "off" } : {}) },
+        ...(longRuns && checked(long) ? { long_run: true,
+          long_run_hours: Math.min(most, Math.max(0.05, Number(value(hours)) || Number(longRuns.default_hours) || 4)) }
+          : {}) });
     } }, [goal, folder,
       el("label.agp-check", {}, [readOnly, el("span", { text: t("Read only: the roles only read") })]),
       el("label.agp-check", {}, [offline, el("span", { text: t("No web tools for the workers") })]),
       el("label.agp-check", {}, [local, el("span", { text: t("Nothing leaves this computer (no remote model)") })]),
       el("label.agp-check", {}, [start, el("span", { text: t("Start now") })]),
+      longRuns ? el("div.agp-long-form", {}, [el("label.agp-check", {}, [long, el("span", {
+        text: t("Long run: a deadline, a checkpoint after every step, resumed after a restart once checked again") })]),
+      hours]) : null,
       el("button.agm-button.primary", { type: "submit", text: t("Create the project") })]);
   }
 
@@ -304,6 +380,7 @@ export class ProjectsPanel {
       if (detail?.id) this.details.set(id, detail);
       if (action === "run") showToast(t("The project runs: done tasks are never run again"));
       if (action === "checks") showToast(t("Checking: the project's tests run on exactly this combination"));
+      if (action === "cancel") showToast(t("The long run is cancelled: it never resumes by itself"));
     } catch (error) {
       showToast(String(/** @type {any} */ (error)?.message || error), { error: true });
     }

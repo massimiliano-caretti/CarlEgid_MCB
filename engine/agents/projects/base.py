@@ -19,6 +19,7 @@ the SAME effective snapshot, whatever happens to the folder meanwhile (a branch 
                             logged once per new tree
   release(folder, id)       the ref removed (the project is deleted)
   describe(base)            one line: "commit 1a2b3c4 + 2 local changes (a.py, notes.txt)"
+  unchanged(project)        read only: "" when the folder and the base are still as recorded, else why not
 
 Where it is kept: project.integration["base"] (the project's JSON column: no new table or column, so a previous
 version reads the project as before and ignores the key). A project made before this has no base: its workers start
@@ -204,6 +205,21 @@ def probe(project: Project) -> tuple[dict, str] | None:
         return {**base, "tree": tree, "at": utc_now_iso()}, ("the folder (not a git repository) changed since the "
                                                             "project's base was recorded")
     return None
+
+
+def unchanged(project: Project) -> str:
+    """Read only (a long run's re-check after a restart, long_run_resume.py): "" when the project's folder and its
+    fixed base are still as recorded, else why not. Nothing is pinned, saved or written."""
+    if not project.folder:
+        return ""
+    if not Path(project.folder).is_dir():
+        return f"its folder {project.folder} no longer exists"
+    base = dict(project.integration.get("base") or {})
+    if base.get("kind") == GIT and not _present(project.folder, str(base.get("commit") or "")):
+        return f"its fixed base {str(base.get('commit'))[:10]} is no longer in the repository"
+    if base.get("kind") == FOLDER and base.get("tree") and _tree_id(Path(project.folder)) != base.get("tree"):
+        return "its folder (not a git repository) changed since its base was recorded"
+    return ""
 
 
 def settle(store: "ProjectStore", project: Project, found: tuple[dict, str] | None, task_id: str = "") -> dict:

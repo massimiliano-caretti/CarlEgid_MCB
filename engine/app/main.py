@@ -367,6 +367,13 @@ def register_system_jobs(services: EngineServices) -> None:
 
     if on("coding"):
         services.scheduler.add_system_job(mark("Arena worktree cleanup"), 3600, clean_arena_worktrees, run_soon=True)
+    if getattr(services.settings.agent, "project_long_runs", False) is True:    # A63-01, off: no job
+        from engine.agents.projects.long_run_resume import resume_interrupted
+
+        async def resume_long_runs() -> None:
+            await resume_interrupted(services, services.scheduler.runner)
+
+        services.scheduler.add_system_job(mark("Resume long project runs"), 60, resume_long_runs)
     # Already existing chats become searchable a little at a time (48 exchanges every 10 minutes)
     if on("memory") and services.recall is not None:
         services.scheduler.add_system_job(mark("Conversation indexing"), 600,

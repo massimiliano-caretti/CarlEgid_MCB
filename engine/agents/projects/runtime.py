@@ -9,6 +9,8 @@ The coordinators running in this engine, one per project at most, and what a res
   stop(project_id)                   the project stops: its running tasks are stopped and saved, then it ends (or its
                                      checks stop: the patch stays unverified)
   stop_task(project_id, task_id)     one worker stops; the others go on
+  pause / cancel                     a long run (long_run.py, A63-01) stops as stop() does, its state "paused" (a
+                                     Run resumes it in the same window) or "cancelled" (never resumed by itself)
   reconcile(store, project)          a project the database says is running but no coordinator here runs (the
                                      engine stopped meanwhile): its running tasks become stopped (run again by the
                                      next run) or, with side effects, blocked until the user reopens them; the project
@@ -88,12 +90,21 @@ def _ancestors(tasks: list[Task]) -> dict[str, list[str]]:
 def coordinator_for(services: "AgentJobs", store: ProjectStore, project: Project, executor: Executor, *,
                     known: Callable[[str], bool] | None = None, room: Callable[[], Awaitable[int]] | None = None,
                     verify: Verify | None = None) -> Coordinator:
-    """The coordinator of a project, with the integrated patch kept in the Arena store (and checked by `verify`)."""
+    """The coordinator of a project, with the integrated patch kept in the Arena store (and checked by `verify`); a
+    long run's (long_run.py) with its checkpoints, its deadline and the chat turns first."""
+    from engine.agents.projects import long_run
+
+    run = long_run.controller(getattr(services, "settings", None), store.database, project.id)
     return Coordinator(
         store, project.id, executor, gate=Gate(generations(services.settings)), room=room, known=known,
         changes=lambda current, task, changes: integration.save_changes(services, current, task, changes),
         integrate=lambda current, tasks: integration.prepare(services, current, tasks, _ancestors(tasks)),
-        verify=verify)
+        verify=verify, long_run=run, yield_to=None if run is None else _chat_turn_running(services))
+
+
+def _chat_turn_running(services: "AgentJobs") -> Callable[[], bool]:
+    """True while a chat turn runs (the residency policy's count): a long run starts no new task meanwhile."""
+    return lambda: bool(getattr(getattr(services, "residency", None), "turn_active", False))
 
 
 async def start(services: "AgentJobs", runner: Any, store: ProjectStore, project: Project,
@@ -159,6 +170,10 @@ async def _run(store: ProjectStore, coordinator: Coordinator) -> None:
         if project is not None:
             project.status, project.note = P_FAILED, f"the coordinator failed: {type(exc).__name__}: {exc}"[:500]
             store.save_project(project)
+        if coordinator.long_run is not None:       # a decision of the user, never an automatic resume
+            from engine.agents.projects.long_run import WAITING
+
+            coordinator.long_run.mark(WAITING, f"the coordinator failed: {type(exc).__name__}")
     finally:
         entry = _RUNNING.get(coordinator.project_id)
         if entry is not None and entry[1] is coordinator:
@@ -172,6 +187,34 @@ async def stop(project_id: str) -> bool:
         return False
     job.cancel()
     await asyncio.gather(job, return_exceptions=True)
+    return True
+
+
+async def pause(store: ProjectStore, project: Project, cancel: bool = False) -> bool:
+    """A long run pauses (Run resumes it in its window) or is cancelled: its running tasks stop and are saved, as
+    stop() does, under the pause's or the cancel's note. False when the project is not a long run."""
+    from engine.agents.projects import long_run
+    from engine.agents.projects.model import CANCEL_NOTE, PAUSE_NOTE
+
+    note, kind = (CANCEL_NOTE, long_run.CANCELLED) if cancel else (PAUSE_NOTE, long_run.PAUSED)
+    coordinator = coordinator_of(project.id)
+    run = coordinator.long_run if coordinator is not None else None
+    if run is None:
+        rows = long_run.LongRunStore(store.database)
+        state = rows.get(project.id)
+        if state is None:
+            return False
+        run = long_run.LongRun(rows, state)
+    if not cancel and coordinator is None and run.state.state != long_run.ACTIVE:
+        return True                                 # nothing runs nor waits to resume: nothing to pause
+    run.mark(kind, note)
+    if coordinator is not None:
+        coordinator.stop_note = note
+        await stop(project.id)
+    elif cancel and project.status != P_FAILED:
+        project.status, project.note = P_STOPPED, note
+        store.save_project(project)
+    store.log(project.id, "you", "cancel" if cancel else "pause", "long run cancelled" if cancel else "long run paused")
     return True
 
 

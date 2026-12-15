@@ -68,6 +68,7 @@ def _task_values(task: Task) -> tuple:
 class ProjectStore:
     def __init__(self, database: Any):
         self.database = database
+        self.long_runs: Any = None          # the long runs' rows (long_run.LongRunStore) when the switch is on: views
 
     # ------------------------------------------------------------------ projects
     def create(self, project: Project, tasks: list[Task]) -> Project:
@@ -128,6 +129,9 @@ class ProjectStore:
             for table in ("agent_project_tasks", "agent_project_decisions"):
                 connection.execute(f"DELETE FROM {table} WHERE project_id = ?", (project_id,))
             connection.execute("DELETE FROM agent_projects WHERE id = ?", (project_id,))
+            from engine.agents.projects.long_run import forget
+
+            forget(connection, project_id)                  # a long run's checkpoint (A63-01) goes with it
 
     # ------------------------------------------------------------------ tasks
     def tasks(self, project_id: str) -> list[Task]:

@@ -1,7 +1,8 @@
 """
 What the board, the CLI and the editors show of a project (the JSON of /api/projects/agents...): the tasks grouped by
 state with their role, files, budget used, evidence and the session working on them, the shared budget (with the
-seconds the tasks waited for the model, shown apart: waiting_s), the integrated patch (its conflicts and the clashes
+seconds the tasks waited for the model, shown apart: waiting_s), a long run's progress (long_run.view: deadline,
+checkpoint, evidence kept, pending decisions), the integrated patch (its conflicts and the clashes
 "Rebase and retry" fixes, its integration checks: integration.checks, checks.py), its outcome as the evidence
 supports it (outcome.py), the base its workers start from (base.py), the decisions log and the "delivery" (coding/
 verification/delivery_state.py: the same shape as a coding turn's, for the web, VS Code and the terminal). Read only.
@@ -58,7 +59,8 @@ def summary_view(store: ProjectStore, project: Project) -> dict[str, Any]:
     """One project in a list."""
     project = runtime.reconcile(store, project)
     tasks = store.tasks(project.id)
-    return {"id": project.id, "title": project.title, "goal": _cut(project.goal, 400), "status": project.status,
+    view: dict[str, Any] = {
+            "id": project.id, "title": project.title, "goal": _cut(project.goal, 400), "status": project.status,
             "note": project.note, "folder": project.folder, "conversation_id": project.conversation_id,
             "model": project.model, "running": runtime.is_running(project.id), "counts": counts_of(tasks),
             "total": len(tasks), "budget": budget.view(project), "waiting_s": project.spent.waiting,
@@ -67,6 +69,11 @@ def summary_view(store: ProjectStore, project: Project) -> dict[str, Any]:
                             "checks": (project.integration.get("checks") or {}).get("state", "")},
             "outcome": outcome.of(project, tasks),
             "created_at": project.created_at, "updated_at": project.updated_at}
+    if store.long_runs is not None:                 # the switch off: no read, the view as before (A63-01)
+        from engine.agents.projects import long_run
+
+        view["long_run"] = long_run.view(store.long_runs.get(project.id))
+    return view
 
 
 def project_view(store: ProjectStore, project: Project) -> dict[str, Any]:

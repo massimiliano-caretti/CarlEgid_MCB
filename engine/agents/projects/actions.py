@@ -2,7 +2,8 @@
 What the user decides on a project (the routes, the CLI and the board call these; nothing runs a model here):
 
   create    a project from a goal: the plan the user gives, or one planner task that splits the request when it
-            runs (a planner task nobody waits for adds its plan to the project). Its own chat unless one is given
+            runs (a planner task nobody waits for adds its plan to the project); with long_run (and
+            agent.project_long_runs on) a long run of long_run_hours (long_run.py, A63-01). Its own chat unless one is given
             (the workers' agents map, model and permissions), the folder's commit as its snapshot and its fixed base
             (base.py: that commit plus the local changes, which every worker starts from), logged
   reopen    a blocked, failed or stopped task waits again (with the user's note added to its goal)
@@ -29,7 +30,7 @@ import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from engine.agents.projects import base, integration, ordering, plan, runtime
+from engine.agents.projects import base, integration, long_run, ordering, plan, runtime
 from engine.agents.projects.model import (DONE, P_STOPPED, PLANNED, REOPENABLE, WAITING, Permissions, Project, Task,
                                           budget_of)
 from engine.agents.projects.roles import PLANNER
@@ -75,6 +76,9 @@ def create(services: "ChatWorkspace", user_id: str | None, data: dict[str, Any])
     if not goal:
         raise ProjectError("a project needs a goal")
     title = " ".join(str(data.get("title") or goal).split())[:120]
+    settings = getattr(services, "settings", None)
+    if data.get("long_run") and not long_run.enabled(settings):
+        raise ProjectError("long runs are off: turn on agent.project_long_runs in the settings")
     folder = folder_of(str(data.get("folder") or ""))
     permissions = Permissions.from_dict(data.get("permissions"))
     raw_plan = data.get("plan")
@@ -104,6 +108,10 @@ def create(services: "ChatWorkspace", user_id: str | None, data: dict[str, Any])
                                                        if permissions.tools else ""))
     _pin(services, store, project)
     ordering.record(store, project.id, ordered)
+    if data.get("long_run"):
+        state = long_run.create(settings, services.database, project.id, data.get("long_run_hours"))
+        store.log(project.id, YOU, "long run", f"a long run of at most {state.hours:g} h once it starts",
+                  why="checkpoints at every safe point; resumed after a restart once checked again")
     return project
 
 

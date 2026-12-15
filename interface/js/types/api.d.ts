@@ -259,6 +259,8 @@ export type AgentProjectBody = {
   conversation_id?: string;
   folder?: string;
   goal: string;
+  long_run?: boolean;
+  long_run_hours?: number;
   model?: string;
   permissions?: Record<string, any>;
   plan?: Array<Record<string, any>> | null;
@@ -273,6 +275,7 @@ export type AgentProjectDeleted = {
 };
 
 export type AgentProjectList = {
+  long_runs?: Record<string, any>;
   projects: Array<AgentProjectSummary>;
   [key: string]: any;
 };
@@ -292,6 +295,7 @@ export type AgentProjectSummary = {
   goal: string;
   id: string;
   integration: Record<string, any>;
+  long_run?: Record<string, any>;
   note: string;
   outcome?: Record<string, any>;
   running: boolean;
@@ -320,6 +324,7 @@ export type AgentProjectView = {
   goal: string;
   id: string;
   integration: Record<string, any>;
+  long_run?: Record<string, any>;
   note: string;
   outcome?: Record<string, any>;
   permissions: Record<string, any>;

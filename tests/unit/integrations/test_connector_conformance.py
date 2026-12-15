@@ -583,6 +583,7 @@ SYSTEM_JOBS = {
     "Session containers": None,               # engine/sandbox/session: stops idle containers, off by default
     "Engine calibration": None,               # engine/llm/engines: engines.selector off by default, local engines only
     "Expire API Python sessions": None,       # engine/api/compat: integrations.openai_api.python_sessions, off by default
+    "Resume long project runs": None,         # engine/agents/projects: agent.project_long_runs (A63-01), off by default
 }
 
 

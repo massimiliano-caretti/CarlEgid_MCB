@@ -1051,6 +1051,18 @@
       "title": "Goal",
       "type": "string"
      },
+     "long_run": {
+      "default": false,
+      "title": "Long Run",
+      "type": "boolean"
+     },
+     "long_run_hours": {
+      "default": 0,
+      "maximum": 24.0,
+      "minimum": 0.0,
+      "title": "Long Run Hours",
+      "type": "number"
+     },
      "model": {
       "default": "",
       "maxLength": 200,
@@ -1113,6 +1125,12 @@
    "AgentProjectList": {
     "additionalProperties": true,
     "properties": {
+     "long_runs": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Long Runs",
+      "type": "object"
+     },
      "projects": {
       "items": {
        "$ref": "#/components/schemas/AgentProjectSummary"
@@ -1205,6 +1223,12 @@
      "integration": {
       "additionalProperties": true,
       "title": "Integration",
+      "type": "object"
+     },
+     "long_run": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Long Run",
       "type": "object"
      },
      "note": {
@@ -1357,6 +1381,12 @@
      "integration": {
       "additionalProperties": true,
       "title": "Integration",
+      "type": "object"
+     },
+     "long_run": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Long Run",
       "type": "object"
      },
      "note": {
@@ -64715,6 +64745,48 @@
      }
     },
     "summary": "Apply Patch",
+    "tags": [
+     "agent projects"
+    ]
+   }
+  },
+  "/api/projects/agents/{project_id}/cancel": {
+   "post": {
+    "operationId": "cancel_project_api_projects_agents__project_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentProjectView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Cancel Project",
     "tags": [
      "agent projects"
     ]

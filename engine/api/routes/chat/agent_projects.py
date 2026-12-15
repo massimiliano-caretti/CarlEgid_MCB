@@ -5,10 +5,14 @@ Projects run by several agents over sessions and days (PC-7.1, engine/agents/pro
   GET    /api/projects/agents                               the caller's projects (newest first)
   POST   /api/projects/agents                               {goal, title?, folder?, conversation_id?, model?,
                                                             permissions?: {mode, tools}, budget?: {seconds, tokens,
-                                                            attempts}, plan?: [tasks], run?}: a new project
+                                                            attempts}, plan?: [tasks], run?, long_run?,
+                                                            long_run_hours?}: a new project (a long run: A63-01,
+                                                            agent.project_long_runs)
   GET    /api/projects/agents/{id}                          the project: tasks, budget, patch, decisions log
   POST   /api/projects/agents/{id}/run                      the coordinator starts (or resumes) the project
-  POST   /api/projects/agents/{id}/stop                     the project stops (its running tasks too)
+  POST   /api/projects/agents/{id}/stop                     the project stops (its running tasks too); a long run
+                                                            pauses (Run resumes it within its deadline)
+  POST   /api/projects/agents/{id}/cancel                   a long run is cancelled: stopped, never resumed by itself
   POST   /api/projects/agents/{id}/tasks/{task}/stop        one worker stops
   POST   /api/projects/agents/{id}/tasks/{task}/reopen      {note?}: a blocked, failed or stopped task waits again
   POST   /api/projects/agents/{id}/tasks/{task}/rebase      {note?}: "Rebase and retry" a conflict of the patch: the
@@ -45,7 +49,7 @@ from engine.api.contracts.agent_projects import (AgentProjectApplied, AgentProje
                                                  AgentProjectPatch, AgentProjectUndone, AgentProjectView)
 from engine.api.dependencies import get_access, get_chat_runner, get_services, owned_conversation
 from engine.core.i18n import msg
-from engine.core.service_views import AgentJobs, ChatWorkspace, ConversationStorage
+from engine.core.service_views import AgentJobs, ChatWorkspace, ConversationStorage, SettingsView
 from engine.security.auth.access_policy import Access
 
 if TYPE_CHECKING:
@@ -67,6 +71,8 @@ class AgentProjectBody(BaseModel):
     budget: dict[str, int] = Field(default_factory=dict)
     plan: list[dict[str, Any]] | None = Field(None, max_length=40)
     run: bool = False
+    long_run: bool = False                  # a long run (A63-01): deadline, checkpoints, resumed after a restart
+    long_run_hours: float = Field(0, ge=0, le=24)       # 0 = agent.project_long_run_hours
 
 
 class AgentNoteBody(BaseModel):
@@ -91,7 +97,18 @@ def _owner(access: Access) -> None:
 def _store(services: ConversationStorage) -> ProjectStore:
     from engine.agents.projects.store import ProjectStore
 
-    return ProjectStore(services.database)
+    store = ProjectStore(services.database)
+    if _long_runs_on(services):                         # a long run's progress in the views (A63-01)
+        from engine.agents.projects.long_run import LongRunStore
+
+        store.long_runs = LongRunStore(services.database)
+    return store
+
+
+def _long_runs_on(services: SettingsView) -> bool:
+    from engine.agents.projects.long_run import enabled
+
+    return enabled(getattr(services, "settings", None))
 
 
 def _project(store: ProjectStore, project_id: str, access: Access) -> Project:
@@ -112,8 +129,15 @@ def _refused(exc: Exception) -> HTTPException:
 async def list_projects(access: Access = Depends(get_access), services: ChatWorkspace = Depends(get_services)):
     from engine.agents.projects import views
 
+    from engine.agents.projects import long_run
+
     store = _store(services)
-    return {"projects": [views.summary_view(store, project) for project in store.list(access.user_id)]}
+    listed = {"projects": [views.summary_view(store, project) for project in store.list(access.user_id)]}
+    if store.long_runs is not None:                     # off: the answer as before
+        settings = getattr(services, "settings", None)
+        listed["long_runs"] = {"enabled": True, "default_hours": long_run.default_hours(settings),
+                               "max_hours": long_run.MAX_HOURS}
+    return listed
 
 
 @router.post("", **typed(AgentProjectView))
@@ -123,6 +147,9 @@ async def create_project(body: AgentProjectBody, access: Access = Depends(get_ac
 
     if body.folder or body.run:
         _owner(access)
+    if body.long_run and not _long_runs_on(services):
+        raise HTTPException(status_code=400, detail=msg("Long runs are off: turn them on in the settings "
+                                                        "(agent.project_long_runs)"))
     if body.conversation_id:
         owned_conversation(services, body.conversation_id, access.user_id)   # type: ignore[arg-type]
     try:
@@ -172,9 +199,23 @@ async def stop_project(project_id: str, access: Access = Depends(get_access),
 
     store = _store(services)
     project = _project(store, project_id, access)
-    if await runtime.stop(project.id):
+    if store.long_runs is not None and store.long_runs.get(project.id) is not None:
+        await runtime.pause(store, project)             # a long run pauses: Run resumes it in its window
+    elif await runtime.stop(project.id):
         store.log(project.id, actions.YOU, "stop", "project stopped")
-    return views.project_view(store, project)
+    return views.project_view(store, store.load(project.id) or project)     # as the stop left it
+
+
+@router.post("/{project_id}/cancel", **typed(AgentProjectView))
+async def cancel_project(project_id: str, access: Access = Depends(get_access),
+                         services: ChatWorkspace = Depends(get_services)):
+    from engine.agents.projects import runtime, views
+
+    store = _store(services)
+    project = _project(store, project_id, access)
+    if store.long_runs is None or not await runtime.pause(store, project, cancel=True):
+        raise HTTPException(status_code=409, detail=msg("Only a long run can be cancelled: stop the project instead"))
+    return views.project_view(store, store.load(project.id) or project)
 
 
 @router.post("/{project_id}/tasks/{task_id}/stop", **typed(AgentProjectView))

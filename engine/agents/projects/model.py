@@ -37,6 +37,13 @@ MODES = (READ_ONLY, ISOLATED)
 # Why a task stopped (the start of its note): the next run starts again only the ones the user or a restart stopped
 BUDGET_NOTE = "budget: "
 USER_NOTE = "stopped by the user"
+# A long run (long_run.py): its deadline passed, the user paused or cancelled it; a task with side effects cut in the
+# middle: what it did outside its worktree is not known, so it waits for the user and is never run again by itself
+DEADLINE_NOTE = "deadline: "
+PAUSE_NOTE = "paused by the user"
+CANCEL_NOTE = "cancelled by the user"
+RECONCILE_NOTE = ("needs reconciliation: it stopped while it may have acted outside its worktree; check what it did, "
+                  "then reopen it (never run again by itself)")
 
 
 def _known(cls: type, data: dict[str, Any]) -> dict[str, Any]:

@@ -23,6 +23,9 @@ hardware allows, and keeps the project's state in the database after every chang
   log          every change of the plan goes to the decisions log with who and why
   checks       at the end, a ready integrated patch gets its integration checks (verify, checks.py: the project's
                tests on exactly the combined change, in a scratch worktree); stopped or broken = unverified, logged
+  long run     with a LongRun (long_run.py, A63-01, off by default): a checkpoint at every safe point, the deadline
+               (the running tasks stop and are saved), no new task while yield_to() says a chat turn runs, and a task
+               with side effects cut in the middle blocked as "needs reconciliation". Without one: as before
 
 Nothing here applies a change to the user's project: the done tasks' changes wait in the integrated patch
 (integration.py) for the user's decision.
@@ -33,14 +36,15 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import replace
-from typing import Awaitable, Callable
+from typing import TYPE_CHECKING, Awaitable, Callable
 
 from engine.agents.projects import base, budget, ordering, perimeter, plan, usage
 from engine.agents.projects.briefs import brief_of
 from engine.agents.projects.concurrency import Gate
 from engine.agents.projects.handoff import RoleResult, TaskBrief
-from engine.agents.projects.model import (BLOCKED, BUDGET_NOTE, DONE, FAILED, P_BLOCKED, P_DONE, P_FAILED, P_RUNNING,
-                                          P_STOPPED, READY, RUNNING, STOPPED, USER_NOTE, WAITING, Project, Task)
+from engine.agents.projects.model import (BLOCKED, BUDGET_NOTE, DEADLINE_NOTE, DONE, FAILED, P_BLOCKED, P_DONE,
+                                          P_FAILED, P_RUNNING, P_STOPPED, READY, RECONCILE_NOTE, RUNNING, STOPPED,
+                                          USER_NOTE, WAITING, Project, Task)
 from engine.agents.projects.roles import (EMPTY_DIFF_NOTE, PLANNER, Assignment, Execution, Executor, TaskRun, assign,
                                           empty_done)
 from engine.agents.projects.store import ProjectStore
@@ -49,11 +53,15 @@ from engine.agents.workflows.runner import AgentResult, WorkflowRunner
 from engine.agents.workflows.state import DONE as STEP_DONE, RunState
 from engine.core.ids import utc_now_iso
 
+if TYPE_CHECKING:
+    from engine.agents.projects.long_run import LongRun
+
 logger = logging.getLogger(__name__)
 
 MARKER = "project-task"                 # the step's own text: the brief is the executor's, never a template
 MAX_REPLANS = 1                         # a branch is replanned by the planner at most once (then the user decides)
 NOTE_CHARS = 600
+YIELD_POLL_S = 2.0                      # a long run yielding to a chat turn looks again this often
 Room = Callable[[], Awaitable[int]]
 
 
@@ -78,7 +86,8 @@ class Coordinator:
                  room: Room | None = None, known: Callable[[str], bool] | None = None,
                  changes: Callable[[Project, Task, list], list[str]] | None = None,
                  integrate: Callable[[Project, list[Task]], None] | None = None, auto_replan: bool = True,
-                 verify: Callable[[Project, list[Task]], Awaitable[dict]] | None = None):
+                 verify: Callable[[Project, list[Task]], Awaitable[dict]] | None = None,
+                 long_run: LongRun | None = None, yield_to: Callable[[], bool] | None = None):
         self.store, self.project_id, self.executor = store, project_id, executor
         self.gate = gate or Gate()
         self._room = room
@@ -91,6 +100,9 @@ class Coordinator:
         self.user_stops: set[str] = set()
         self.wake = asyncio.Event()
         self.project: Project | None = None
+        self.long_run = long_run
+        self._yield_to = yield_to
+        self.stop_note = USER_NOTE              # why the running tasks stop when the run is cancelled (pause...)
 
     # ------------------------------------------------------------------ control from the routes
     def stop_task(self, task_id: str) -> bool:
@@ -112,17 +124,48 @@ class Coordinator:
         if project is None:
             raise LookupError(self.project_id)
         self.project = project
+        if self.long_run is not None:
+            self.long_run.begin(project)
         requeue(self.store, project, self.store.tasks(project.id))
         project.status, project.note = P_RUNNING, ""
         self.store.save_project(project)
+        self._safe_point()
         try:
             await self._loop()
         except asyncio.CancelledError:
             await self._land()
-            project.status, project.note = P_STOPPED, USER_NOTE
+            project.status, project.note = P_STOPPED, self.stop_note
             self.store.save_project(project)
+            self._safe_point()
             raise
         return await self._finish()
+
+    def _safe_point(self) -> None:
+        """A long run's checkpoint (long_run.py); a write that fails is logged, the run goes on."""
+        if self.long_run is None:
+            return
+        try:
+            self.long_run.safe_point(self.project, self.store.tasks(self.project.id))
+        except Exception as exc:
+            logger.warning("Project %s: long-run checkpoint not written: %s", self.project_id, exc)
+
+    def _yielding(self) -> bool:
+        """A long run gives way to interactive work: no new task while a chat turn runs."""
+        if self.long_run is None or self._yield_to is None:
+            return False
+        try:
+            return bool(self._yield_to())
+        except Exception:
+            return False
+
+    async def _deadline(self) -> None:
+        """The long run's deadline passed: its running tasks stop and are saved, nothing new starts."""
+        hours = self.long_run.state.hours
+        self.stop_note = DEADLINE_NOTE + f"the long run's {hours:g} h are over"
+        await self._land()
+        self.project.note = self.stop_note
+        self.store.log(self.project.id, "coordinator", "deadline", "the long run reached its deadline",
+                       why=f"{hours:g} h after its window opened")
 
     async def _room_now(self) -> int:
         """How many tasks may work at once now: the first always starts; the others as the hardware allows."""
@@ -146,16 +189,23 @@ class Coordinator:
                 self.store.log(project.id, "coordinator", "budget", "no further task starts: the project's budget "
                                "is spent", why=", ".join(spent))
                 break
-            while ready and not spent and len(self.flights) < await self._room_now():
+            if self.long_run is not None and self.long_run.expired():
+                await self._deadline()
+                break
+            holding = bool(ready) and not spent and self._yielding()
+            while ready and not spent and not holding and len(self.flights) < await self._room_now():
                 task = ready.pop(0)
                 self.flights[task.id] = asyncio.create_task(self._flight(task), name=f"project-{task.id}")
-            if not self.flights:
+            if not self.flights and not holding:
                 break
             self.wake.clear()
             waker = asyncio.create_task(self.wake.wait())
+            look = None if self.long_run is None else max(0.05, self.long_run.seconds_left())
+            if holding:
+                look = min(look or YIELD_POLL_S, YIELD_POLL_S)
             try:
-                finished, _ = await asyncio.wait({*self.flights.values(), waker},
-                                                 return_when=asyncio.FIRST_COMPLETED)
+                await asyncio.wait({*self.flights.values(), waker}, timeout=look,
+                                   return_when=asyncio.FIRST_COMPLETED)
             finally:
                 waker.cancel()
             for task_id, flight in list(self.flights.items()):
@@ -179,7 +229,7 @@ class Coordinator:
         statuses = {task.status for task in tasks}
         if tasks and statuses == {DONE}:
             project.status, project.note = P_DONE, ""
-        elif project.note.startswith(BUDGET_NOTE):
+        elif project.note.startswith((BUDGET_NOTE, DEADLINE_NOTE)):
             project.status = P_STOPPED
         elif statuses & {BLOCKED, STOPPED}:
             project.status = P_BLOCKED
@@ -195,6 +245,8 @@ class Coordinator:
                 logger.warning("Project %s: integrated patch not prepared: %s", project.id, exc)
                 project.integration = {**project.integration, "status": "error", "error": _one_line(str(exc))}
         self.store.save_project(project)
+        if self.long_run is not None:
+            self.long_run.finish(project, tasks)
         if self._verify is not None and project.integration.get("status") == "ready":
             from engine.agents.projects import checks
 
@@ -210,6 +262,7 @@ class Coordinator:
         task.status, task.note, task.ended_at = status, _one_line(note), utc_now_iso()
         self.store.save_task(task)
         self.store.save_project(self.project)
+        self._safe_point()
 
     async def _flight(self, task: Task) -> None:
         project = self.project
@@ -224,6 +277,7 @@ class Coordinator:
         task.status, task.started_at, task.ended_at, task.note = RUNNING, utc_now_iso(), None, ""
         task.assignee, task.brief, task.result = f"{assignment.agent} · {run_id}", brief.to_dict(), {}
         self.store.save_task(task)
+        self._safe_point()                      # a long run: the earlier attempt's evidence is already in its ledger
         workflow = definition.build({"name": "project-task", "steps": [
             {"id": task.id, "agent": "worker", "task": MARKER,
              "retries": min(definition.MAX_RETRIES, max(0, share.attempts - 1))}]}, "project-task")
@@ -245,6 +299,7 @@ class Coordinator:
             task.result = result.to_dict()
             self.store.save_task(task)
             self.store.save_project(project)
+            self._safe_point()
             return AgentResult(text=result.summary, ok=result.status != "failed", run_id=execution.run_id,
                                error=_one_line(result.summary or execution.error, 300) or "failed",
                                seconds=execution.seconds, steps=execution.steps, tool_calls=execution.tool_calls)
@@ -257,8 +312,15 @@ class Coordinator:
         except budget.BudgetSpent as exc:
             return self._stopped_by_budget(task, str(exc))
         except asyncio.CancelledError:
-            self._end(task, STOPPED, USER_NOTE)
-            self.store.log(project.id, "you", "stop", f"{task.id} stopped", task_id=task.id)
+            if task.side_effects and self.long_run is not None:     # its outside effect is unknown: never again
+                self._end(task, BLOCKED, RECONCILE_NOTE)            # by itself
+                self.store.log(project.id, "coordinator", "reconcile", f"{task.id} needs reconciliation",
+                               why=self.stop_note, task_id=task.id)
+            else:
+                self._end(task, STOPPED, self.stop_note)
+                self.store.log(project.id, "you" if self.stop_note == USER_NOTE else "coordinator", "stop",
+                               f"{task.id} stopped", why="" if self.stop_note == USER_NOTE else self.stop_note,
+                               task_id=task.id)
             if task.id in self.user_stops:
                 self.user_stops.discard(task.id)
                 return None
