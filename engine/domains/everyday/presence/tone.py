@@ -102,8 +102,15 @@ def _wav_for(path: Path, scratch: Path) -> Path:
     scratch.mkdir(parents=True, exist_ok=True)
     # a NEW file (never an existing one: -n refuses to overwrite, the name is free when chosen)
     target = free_file(scratch, f"{path.stem}_tone", ".wav", mkdir=False)
-    processes.run([ffmpeg, "-n", "-loglevel", "error", "-i", str(path), "-ac", "1", "-ar", "16000", str(target)],
-                   check=True, timeout=120)
+    import subprocess
+
+    try:
+        processes.run([ffmpeg, "-n", "-loglevel", "error", "-i", str(path), "-ac", "1", "-ar", "16000", str(target)],
+                      check=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        raise ValueError("FFmpeg did not convert the recording within 120 s") from None
+    except (subprocess.CalledProcessError, OSError) as exc:
+        raise ValueError(f"FFmpeg could not convert the recording ({type(exc).__name__})") from None
     return target
 
 

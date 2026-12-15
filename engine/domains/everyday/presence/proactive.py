@@ -130,6 +130,7 @@ class Nudge:
     title: str
     body: str
     conversation_id: str | None = None
+    also: tuple[str, ...] = ()                # the keys of the nudges merged into this one (announced with it)
 
     def to_dict(self) -> dict:
         return {"key": self.key, "title": self.title, "body": self.body}
@@ -188,6 +189,10 @@ def due(services: Presence, user_id: str | None, now: datetime | None = None, ru
         return []
     announced = set(state.get("announced") or [])
     fresh = [nudge for nudge in candidates(services, user_id, now) if nudge.key not in announced]
+    if len(fresh) > 1:          # events close together: one notification for all (the next gap may come too late)
+        first = fresh[0]
+        return [Nudge(first.key, first.title, "\n".join(n.body for n in fresh), first.conversation_id,
+                      tuple(n.key for n in fresh[1:]))]
     return fresh[:1]
 
 
@@ -202,7 +207,7 @@ def send(services: Presence, user_id: str | None, nudges: list[Nudge], now_ts: f
     announced = list(state.user(key).get("announced") or [])
     for nudge in nudges:
         tasks.notify(user_id, nudge.title, nudge.body, nudge.conversation_id)
-        announced.append(nudge.key)
+        announced.extend([nudge.key, *nudge.also])
     state.change(key, announced=announced, last_nudge_at=time.time() if now_ts is None else now_ts)
     return len(nudges)
 
