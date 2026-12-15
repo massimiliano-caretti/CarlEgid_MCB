@@ -72,6 +72,11 @@ last one `data: [DONE]`. A chat chunk carries `choices[0].delta.content` (a piec
 | POST | `/v1/images/edits` | Images Edits | |
 | POST | `/v1/images/generations` | Images Generations | |
 | GET | `/v1/models` | List Models | |
+| POST | `/v1/python_sessions` | Create Session | |
+| DELETE | `/v1/python_sessions/{session_id}` | Delete Session | |
+| GET | `/v1/python_sessions/{session_id}` | Get Session | |
+| POST | `/v1/python_sessions/{session_id}/files` | Upload File | |
+| GET | `/v1/python_sessions/{session_id}/files/{file_id}` | Download File | |
 | GET | `/v1/vector_stores` | List Stores | |
 | POST | `/v1/vector_stores` | Create Store | |
 | GET | `/v1/vector_stores/{store_id}` | Get Store | |

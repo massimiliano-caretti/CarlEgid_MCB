@@ -569,6 +569,12 @@ NETWORK_REACHABLE = {
     # (account folder + a scoped key sees only its own: another account's or key's id answers 404)
     "compat.batches": {"POST /v1/batches", "GET /v1/batches", "GET /v1/batches/{batch_id}",
                        "GET /v1/batches/{batch_id}/output", "POST /v1/batches/{batch_id}/cancel"},
+    # A63-10: opt-in (404 when off); the /v1 key rules, an agent-only key refused (check_raw_model_access); the
+    # caller's OWN sessions only (account folder + a scoped key sees only its own: another account's id answers 404);
+    # files read and written without following a link (python_session_store.py), downloads never rendered as a page
+    "compat.python_sessions": {"POST /v1/python_sessions", "GET /v1/python_sessions/{session_id}",
+                               "DELETE /v1/python_sessions/{session_id}", "POST /v1/python_sessions/{session_id}/files",
+                               "GET /v1/python_sessions/{session_id}/files/{file_id}"},
     "routes.chat.resume": {
         "GET /api/chat-interrupted",
         "GET /api/chat/{conversation_id}/interrupted",

@@ -326,6 +326,13 @@ def register_system_jobs(services: EngineServices) -> None:
 
     if on("coding"):                                   # the code tools' sessions (run_python, Julia, terminals)
         services.scheduler.add_system_job(mark("Close idle Python sessions"), 300, services.kernels.close_idle)
+        if (services.settings.integrations.get("openai_api") or {}).get("python_sessions") is True:   # A63-10, off: no job
+            from engine.api.compat.python_session_store import sweep as expire_api_sessions
+
+            async def expire_api_python_sessions() -> None:
+                await expire_api_sessions(services)
+
+            services.scheduler.add_system_job(mark("Expire API Python sessions"), 60, expire_api_python_sessions)
         from engine.domains.computing.julia.session import idle_seconds as julia_idle_s
         from engine.domains.computing.julia.session import manager as julia_sessions
 

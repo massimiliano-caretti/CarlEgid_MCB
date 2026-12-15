@@ -11,6 +11,8 @@ GET /v1/responses/{id} and POST /v1/responses/{id}/cancel read and stop it (engi
   model "carlegid"  runs the CarlEgid agent (its own tools; the conversation appears in the history)
   other models      a local Ollama model answers with the CLIENT's tools: function tools, and "custom"
                     (freeform) tools mapped to a function with a single "input" string
+                    (+ with integrations.openai_api.python_sessions, off by default, a "code_interpreter" tool
+                    run here in a sandboxed Python session of the caller: engine/api/compat/responses_python.py)
 
 Input items: message (roles user / assistant / system / developer, content string or input_text /
 output_text / input_image parts), function_call, function_call_output, custom_tool_call(_output),
@@ -57,8 +59,8 @@ from engine.core.i18n import msg
 from engine.core.ids import new_id
 from engine.llm.catalogue.model_registry import runs_locally
 from engine.llm.context.context_builder import CHARS_PER_TOKEN, estimate_text_tokens
-from engine.core.service_views import CompatApi, CompatStored, ModelAccess
-from engine.api.compat import responses_compaction, responses_state
+from engine.core.service_views import CompatApi, CompatStored
+from engine.api.compat import responses_compaction, responses_python, responses_state
 from engine.api.compat.responses_store import StoreSettings, store_for, store_settings
 
 logger = logging.getLogger(__name__)
@@ -283,7 +285,7 @@ async def answer(request: Request, services: CompatApi, runner: ChatRunner, body
             made = run_agent(body, request, services, runner, run)
         else:
             check_raw_model_access(request)
-            made = forward_to_model(body, services, run)
+            made = forward_to_model(body, services, run, request)
         return await made if run is not None and run.background else await answer_unless_disconnected(request, made)
     except HTTPException as exc:
         return error_response(exc.status_code, exc.detail, param="model" if exc.status_code == 404 else None)
@@ -375,7 +377,8 @@ async def deliver(builder: "ResponseBuilder", fragments, body: dict, run: respon
     return builder.final()
 
 
-async def forward_to_model(body: dict, services: ModelAccess, run: responses_state.StatefulRun | None = None):
+async def forward_to_model(body: dict, services: CompatApi, run: responses_state.StatefulRun | None = None,
+                           request: Request | None = None):
     requested = str(body.get("model") or "")
     available = {m.name for m in await services.models.list_models() if runs_locally(m)}
     model_name = resolve_forward_model(services, requested, available)
@@ -383,7 +386,11 @@ async def forward_to_model(body: dict, services: ModelAccess, run: responses_sta
     if model is None:
         raise HTTPException(status_code=404, detail=msg("Model not available: {model}. Import it or choose another one.",
                                                          model=requested))
-    messages = to_ollama_messages(body)
+    try:                                             # A63-10 code_interpreter (python_sessions off: None, as before)
+        python = responses_python.prepare(request, services, body) if request is not None and model.has_tools else None
+    except responses_python.PythonToolError as exc:
+        return error_response(exc.status, exc.message, param=exc.param, code=exc.code)
+    messages = to_ollama_messages(responses_python.replayed_body(body) if python else body)
     try:                                             # A63-11 input_audio parts (audio.native_input off: ignored)
         await responses_audio.attach(body, messages, services.settings.audio, model)
     except responses_audio.AudioInputError as exc:
@@ -391,8 +398,10 @@ async def forward_to_model(body: dict, services: ModelAccess, run: responses_sta
     tools, custom = to_ollama_tools(body) if model.has_tools else (None, set())
     max_tokens = int(body.get("max_output_tokens") or DEFAULT_MAX_TOKENS)
     sampling = {"temperature": body.get("temperature"), "top_p": body.get("top_p")}
-    options = await model_options(services, model, messages, tools, max_tokens, sampling)
-    fragments = stream_local_model(services, model.name, messages, tools, thinking_flag(body, model), options)
+    options = await model_options(services, model, messages, python.with_tool(tools) if python else tools, max_tokens,
+                                  sampling)
+    fragments = (python.fragments(model.name, messages, tools, thinking_flag(body, model), options) if python else
+                 stream_local_model(services, model.name, messages, tools, thinking_flag(body, model), options))
     builder = ResponseBuilder(run.response_id if run else f"resp_{new_id()}", requested, body, custom,
                               run.extra() if run else None)
     return await deliver(builder, fragments, body, run)
@@ -498,6 +507,10 @@ class ResponseBuilder:
                     continue
                 if "tool_call" in fragment:
                     for event in self._close() + self._tool_call(fragment["tool_call"]):
+                        yield event
+                    continue
+                if "hosted_item" in fragment:              # A63-10: a code_interpreter run (responses_python.py)
+                    for event in self._close() + fragment["hosted_item"].events(self):
                         yield event
                     continue
                 kind = "reasoning" if "thinking" in fragment else "message"

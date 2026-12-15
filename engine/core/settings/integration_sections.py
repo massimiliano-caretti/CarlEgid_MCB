@@ -48,6 +48,10 @@ class OpenAiApiSection:
     batches_max: int = 20                # batches kept per account (the oldest finished make room)
     batches_max_requests: int = 500      # requests in one batch
     event_webhooks: list[str] = field(default_factory=list)   # webhook endpoints (ids or names) of the /v1 events
+    python_sessions: bool = False        # /v1/python_sessions and the code_interpreter tool (A63-10, compat/python_sessions.py)
+    python_sessions_expire_minutes: float = 20   # a session unused this long: its kernel closed, its folder removed
+    python_sessions_max: int = 4         # live sessions per account
+    python_sessions_upload_mb: int = 50  # largest upload into a session
 
 
 @dataclass

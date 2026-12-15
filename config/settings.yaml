@@ -2398,6 +2398,14 @@ integrations:
                                        # get the signed batch.* and background response.* events of the owner's own
                                        # batches and responses: status and opaque ids only (engine/api/compat/
                                        # event_outbox.py); needs webhooks.enabled; [] = nothing is ever written
+    python_sessions: false             # true = /v1/python_sessions and the code_interpreter tool of /v1/responses (A63-10):
+                                       # an API client's model runs Python in a sandboxed kernel of the caller's account
+                                       # (python_session's kernel, limits and idle reaper; network off; needs bubblewrap
+                                       # or a container backend), with uploads and downloadable result files
+                                       # (engine/api/compat/python_sessions.py)
+    python_sessions_expire_minutes: 20 # a session unused this long is released: its kernel closed, its folder removed
+    python_sessions_max: 4             # live sessions per account (429 past it)
+    python_sessions_upload_mb: 50      # largest file uploaded into a session
   browser_extension:                   # "Explain with CarlEgid" (integrations/browser-carlegid); token from Settings > Integrations
     enabled: true
     model: auto                        # model of the answers (auto = CarlEgid chooses)

@@ -1406,6 +1406,11 @@ export type BodyUploadDatasetApiTrainingGuidedDatasetUploadPost = {
   [key: string]: any;
 };
 
+export type BodyUploadFileV1PythonSessionsSessionIdFilesPost = {
+  file: string;
+  [key: string]: any;
+};
+
 export type BodyUploadFrameApiCameraFramePost = {
   conversation_id: string;
   file: string;

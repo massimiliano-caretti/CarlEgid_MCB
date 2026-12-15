@@ -565,6 +565,28 @@ passages with their citation (`file_id`, `filename`, `score`, `attributes.locati
 on every call: a group with read access searches, its owner or a writing group adds files, and an account outside it
 (or a reader just removed from the group) gets 404, as for a store that does not exist. Off, every route answers 404.
 
+### Python sessions and code_interpreter (`integrations.openai_api.python_sessions`, off by default)
+
+With the switch on, a local model answering `/v1/responses` can run Python on this computer: add `{"type":
+"code_interpreter", "container": {"type": "auto"}}` to `tools` and the model is offered one function,
+`code_interpreter {code}`. Each call it makes runs in a persistent kernel of the caller's account (the chat's
+`python_session` kernel, with its sandbox, memory and CPU limits, the time limit of one call `agent.command_timeout_s`
+and its 30-minute idle reaper; network off, no GPU) and its result goes back to the model, at most 8 runs per
+response. Each run is an output item `{"type": "code_interpreter_call", "status", "code", "container_id", "outputs":
+[{"type": "logs", "logs"}, {"type": "image", "url"}], "files": [...]}`: the logs are the kernel's own words, `files`
+lists what the run wrote in the working folder. Pass `"container": "<container_id>"` (or send the earlier
+`code_interpreter_call` back in `input`, or continue with `previous_response_id`) and the next request finds the same
+variables. `POST /v1/python_sessions` makes a session first; `POST /v1/python_sessions/{id}/files` (multipart `file`,
+at most `python_sessions_upload_mb`, 50 MB) puts a file in its working folder; `GET /v1/python_sessions/{id}` lists
+its files; `GET /v1/python_sessions/{id}/files/{file_id}` downloads one (always as an attachment); `DELETE
+/v1/python_sessions/{id}` releases it now. A session unused for `python_sessions_expire_minutes` (20) is released: its
+kernel closed and its folder removed; at most `python_sessions_max` (4) per account (429 past it). A session runs only
+when the sandbox isolates it (bubblewrap or a container backend), otherwise nothing runs and the run's item is
+`failed` with the reason in its logs; the engine reads and writes the session's folder only through descriptors that
+never follow a link (Linux and macOS: elsewhere the routes stay off). Another account's session or file, and an
+expired one, answer 404; a key bound to a project or a collection is refused. The `carlegid` model keeps its own
+`python_session` and ignores the tool. Off, every route answers 404 and the tool reaches no model, as before.
+
 ## Continue
 
 `~/.continue/config.yaml`:
