@@ -104,6 +104,14 @@ def _files(folder: Path, store: Store) -> dict[str, Path]:
     return found
 
 
+def _too_large(manifest: dict, name: str) -> frozenset[str]:
+    """The paths of a store the archive only listed (over its size limit): a restore leaves them as they are."""
+    for entry in manifest.get("stores") or []:
+        if isinstance(entry, dict) and entry.get("name") == name:
+            return frozenset(str(item.get("path")) for item in entry.get("too_large") or [] if isinstance(item, dict))
+    return frozenset()
+
+
 def _copy_atomic(source: Path, target: Path) -> None:
     """Copies through a temporary sibling then os.replace: a crash never leaves a half-written file."""
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -209,7 +217,9 @@ class BackupManager:
         logger.info("Backup created: %s", target.name)
         return {"name": target.name, "size_bytes": target.stat().st_size, "encrypted": encrypt,
                 "stores": [entry["name"] for entry in manifest["stores"]], "left_out": left_out,
-                "unclassified": manifest["unclassified"]}
+                "unclassified": manifest["unclassified"],
+                "too_large": [{"store": entry["name"], **item} for entry in manifest["stores"]
+                              for item in entry.get("too_large") or []]}
 
     def _reserve_name(self, encrypt: bool) -> tuple[str, Path, Path]:
         """(stamp, target, partial) of a free name, its partial file created EXCLUSIVELY: a second backup in the same
@@ -262,9 +272,24 @@ class BackupManager:
                 encrypt_file(plain, target, passphrase)          # the plain archive stays in the temporary folder
         return manifest
 
+    def _size_limit(self, store: Store) -> int | None:
+        """The bytes above which a file of the store is only listed (its size_setting, in MB), None = no limit."""
+        if not store.size_setting:
+            return None
+        section, name = store.size_setting.split(".", 1)
+        value = getattr(getattr(self._settings, section, None), name, None)
+        try:
+            return max(0, int(float(value) * 1024 * 1024)) if value is not None else None
+        except (TypeError, ValueError):
+            return None
+
     def _archive_store(self, archive: zipfile.ZipFile, store: Store, path: Path, scratch: Path) -> dict:
-        """Writes one store into the archive; SQLite files through the backup API. Returns its manifest entry."""
+        """Writes one store into the archive; SQLite files through the backup API. Returns its manifest entry (a file
+        over the store's size limit listed in "too_large" with its size, not archived)."""
         entry: dict = {"name": store.name, "policy": store.policy, "kind": "file", "sqlite": []}
+        limit = self._size_limit(store)
+        if limit is not None:
+            entry.update(too_large=[], limit_bytes=limit)
 
         def add(file: Path, member: str) -> None:
             if manifest_rules.is_sqlite(file):
@@ -285,7 +310,14 @@ class BackupManager:
         elif path.is_dir():
             entry["kind"] = "dir"
             for relative, file in _files(path, store).items():
+                size = file.stat().st_size if limit is not None else 0
+                if limit is not None and size > limit:
+                    entry["too_large"].append({"path": relative, "bytes": size})
+                    continue
                 add(file, f"{store.name}/{relative}")
+            if entry.get("too_large"):
+                logger.info("Backup: %d file(s) of %s over %d MB listed in the manifest, not archived",
+                            len(entry["too_large"]), store.name, limit // 1048576)
         else:
             add(path, store.name)
         return entry
@@ -343,7 +375,8 @@ class BackupManager:
                 if store.name != DATABASE_NAME:
                     # Replaced only when the safety backup holds the current state of the store (credentials: only
                     # an encrypted one; all_stores off: only the fixed list), otherwise only missing files are added
-                    self._restore_store(store, extracted / store.name, replace=store.name in safety["stores"])
+                    self._restore_store(store, extracted / store.name, replace=store.name in safety["stores"],
+                                        kept=_too_large(manifest, store.name))
             from engine.core import persons, stand_in_chats   # storage.legacy_persons: a first session's archive
             if persons.legacy():
                 stand_in_chats.restore_into_main(self._settings.paths.data_dir, self._settings.paths.person_id, extracted)
@@ -371,11 +404,12 @@ class BackupManager:
                         raise BackupArchiveError(f"The backup copy of {file.relative_to(extracted)} is damaged: {problem}")
         return stores, skipped
 
-    def _restore_store(self, store: Store, source: Path, replace: bool) -> None:
+    def _restore_store(self, store: Store, source: Path, replace: bool, kept: frozenset[str] = frozenset()) -> None:
         """
         Puts one store back. replace = what the archive holds wins and the files it does not hold are removed (they
         are in the safety backup just made); otherwise only missing files are added (nothing existing is touched).
-        SQLite files are written through the backup API; skipped sub-folders and SQLite files are never removed.
+        SQLite files are written through the backup API; skipped sub-folders, SQLite files and the files the archive
+        only listed as too large (`kept`) are never removed.
         """
         target = self._store_path(store.name)
         if target.exists() and source.is_file() != target.is_file():
@@ -399,5 +433,5 @@ class BackupManager:
                 protect_secret_file(destination)
         if replace:
             for relative, file in target_files.items():
-                if relative not in archived and not manifest_rules.is_sqlite(file):
+                if relative not in archived and relative not in kept and not manifest_rules.is_sqlite(file):
                     file.unlink(missing_ok=True)

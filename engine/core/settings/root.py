@@ -359,6 +359,9 @@ class InterfaceSettings:
     notebook_kernel_idle_minutes: int = 30
     notebook_kernel_budget: int = 1
     notebook_output_mb: float = 1.0
+    # the backups copy data/codicebook/ (the notebooks' working folders) up to this size per file; a larger file is
+    # listed by its name and size in the backup's manifest, not copied (engine/maintenance/backup_manager.py)
+    notebook_backup_max_mb: float = 100.0
     earth_live: bool = True                  # the Earth wallpaper's live data: the ISS's orbit, today's clouds (earth_live.py)
     # A status line from the owner's own script (engine/coding/workspace/status_line.py, like Claude Code's
     # statusLine): run through the hooks' sandbox with a JSON on stdin at every turn end and every interval while a

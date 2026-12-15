@@ -3163,6 +3163,8 @@ interface:
   notebook_kernel_idle_minutes: 30     # a kernel that ran nothing this long closes by itself (24 h while it holds results not yet seen)
   notebook_kernel_budget: 1            # notebooks holding a kernel at once; one more is refused with the reason, never queued
   notebook_output_mb: 1.0              # one output larger than this leaves the .ipynb and becomes an asset of the CodiCEBook
+  notebook_backup_max_mb: 100          # the backups copy a CodiCEBook's working-folder files up to this size; a larger one is
+                                       # listed by name and size in the backup's manifest, not copied
   earth_live: true                     # "Earth from orbit" wallpaper: the engine fetches the ISS's real orbit (Celestrak, every 6 h)
                                        # and today's clouds and snow (NASA GIBS, 5 satellites, once a day, about 10-20 MB);
                                        # false = no request: its own orbit over Italy and its own clouds

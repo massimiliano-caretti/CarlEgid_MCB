@@ -328,3 +328,29 @@ def test_two_backups_in_the_same_second_take_two_names(services, monkeypatch):
     folder = services.backups.backup_dir
     assert all((folder / item["name"]).is_file() for item in results)
     assert not list(folder.glob("*.partial"))
+
+
+def test_codicebook_files_over_the_limit_are_listed_not_copied_and_never_removed_by_a_restore(services):
+    """NB-13: data/codicebook/ (the notebooks' working folders and kernel settings) is backed up up to
+    interface.notebook_backup_max_mb per file; a larger file is listed by name and size in the manifest."""
+    assert services.settings.interface.notebook_backup_max_mb == 100              # the default
+    services.settings.interface.notebook_backup_max_mb = 0.004                    # about 4 KB, for the test
+    folder = Path(services.settings.paths.data_dir) / "codicebook"
+    (folder / "a1" / "codicebook_outputs").mkdir(parents=True)
+    (folder / "a1" / "results.csv").write_text("day,count\n0,100\n", encoding="utf-8")
+    (folder / "a1" / "codicebook_outputs" / "r1.txt").write_text("y" * 1000, encoding="utf-8")
+    (folder / "a1" / "model.bin").write_bytes(b"\0" * 9000)
+    (folder / "a1.kernel.json").write_text('{"read_only_folder": ""}', encoding="utf-8")
+    created = services.backups.create_backup()
+    members, manifest = _members(services, created["name"])
+    assert {"codicebook/a1/results.csv", "codicebook/a1/codicebook_outputs/r1.txt",
+            "codicebook/a1.kernel.json"} <= members
+    assert "codicebook/a1/model.bin" not in members
+    entry = next(store for store in manifest["stores"] if store["name"] == "codicebook")
+    assert entry["too_large"] == [{"path": "a1/model.bin", "bytes": 9000}] and entry["limit_bytes"] == 4194
+    assert created["too_large"] == [{"store": "codicebook", "path": "a1/model.bin", "bytes": 9000}]
+
+    (folder / "a1" / "results.csv").write_text("changed", encoding="utf-8")
+    services.backups.restore_backup(created["name"])
+    assert (folder / "a1" / "results.csv").read_text(encoding="utf-8").startswith("day,count")
+    assert (folder / "a1" / "model.bin").stat().st_size == 9000                  # listed only: never removed

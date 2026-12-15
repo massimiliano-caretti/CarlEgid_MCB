@@ -40,6 +40,9 @@ class Store:
     skip: tuple[str, ...] = ()   # sub-folders of a folder store left out (large media), kept as they are on restore
     skip_any: tuple[str, ...] = ()   # folder names left out at any depth (regenerable), kept as they are on restore
     skip_suffixes: tuple[str, ...] = ()   # file types left out anywhere in the store (regenerable)
+    # "section.name" of a setting in MB: a file of the store larger than it is not archived, only listed by its path
+    # and size in the manifest (the store's entry, "too_large"), and a restore never removes it
+    size_setting: str = ""
 
 
 def _stores(policy: str, reason: str, *names: str) -> tuple[Store, ...]:
@@ -112,7 +115,10 @@ STORES: tuple[Store, ...] = (
     Store("artifacts", INCLUDE, "the accounts' artifacts: every version's files (content-addressed blobs), the assets "
           "and the key that signs the owners' page addresses (engine/assistant/artifacts/store.py)"),
     Store("codicebook", INCLUDE, "the working folders of the CodiCEBook notebooks' machine kernels: the files their "
-          "cells write and the whole text of a cut output (engine/assistant/artifacts/runtime/kernel.py)"),
+          "cells write and the whole text of a cut output (engine/assistant/artifacts/runtime/kernel.py), and each "
+          "notebook's kernel settings (<id>.kernel.json: the folder it reads); a file over "
+          "interface.notebook_backup_max_mb (100 MB) is only listed in the manifest",
+          size_setting="interface.notebook_backup_max_mb"),
     Store("artifact_policy.json", INCLUDE, "the owner's Settings > Artifacts choices (pages asking CarlEgid, pages "
           "reading connectors: ask per artifact or never; engine/assistant/artifacts/runtime/policy.py)"),
     Store("artifact_todo.json", INCLUDE, "which artifact is each account's \"What is left\" page (engine/assistant/"
