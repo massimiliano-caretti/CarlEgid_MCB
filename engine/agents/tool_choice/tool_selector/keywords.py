@@ -8,18 +8,8 @@ from collections import OrderedDict
 
 from engine.agents.intent.detectors import LINK_OBJECT, VERIFY_DEMAND
 
-# The word "artifact" in the 8 languages (docs/ARTIFACTS.md), the name the user sees since 2026-12-14 ("AppliCE", the
-# same in the singular, the plural and every language; matched on the lower-cased request, also before a Korean
-# particle, AppliCE를, or a Hungarian hyphenated ending, AppliCE-t), the forms people may still type from its first
-# week (applici, applices, the Czech applicí, the Hungarian applicét / applicék...; never "applica" or "application")
-# and the artifact tools named in a request the interface writes ("Customize")
-ARTIFACT_WORDS = (r"artefatt|\bartifacts?\b|\bartefacts?\b|\bartefactos?\b|\bartefatos?\b|\bartefakte?\b|артефакт|"
-                  r"工件|アーティファクト|\bapplic(?:e|es|i|í|é\w*)(?![a-zà-ÿ])|\bartifact_(?:read|publish|list)\b")
-# The place that lists them ("Vetrina", the Showcase): offers the artifact tools, never makes a turn an artifact turn
-# (a shop window is a "vetrina" too)
-SHOWCASE_WORDS = (r"\bvetrin[ae]\b|\bshowcase\b|\bvitrine\b|\bschaufenster\b|\bescaparate\b|\betalage\b|"
-                  r"\bskyltfönst\w*|\bgablot\w*|\bvýloh\w*|\bvitrin[aeă]\b|\bkirakat\w*|витрин|вітрин|βιτρίν|"
-                  r"橱窗|ショーケース|쇼케이스")
+from engine.agents.tool_choice.tool_selector.artifact_words import (  # noqa: F401 - re-exported
+    ARTIFACT_INTENT, ARTIFACT_RIVALS, ARTIFACT_WORDS, SHOWCASE_WORDS)
 
 
 # Keywords -> tools: they cover the cases where the embedding alone can get it wrong.
@@ -548,11 +538,6 @@ KEYWORD_TOOLS: list[tuple[str, tuple[str, ...]]] = [
      r"berechtigung\w*|risorse|resources)|\b(permess\w*|permissions?|manifest) .{0,40}\b(apk|aab)\b",
      ("inspect_binary",)),
 ]
-# An artifact asked for by name (the owner, 2026-11-15: work in artifacts as in the big chat assistants): the tools
-# that would make a FILE instead step aside for that turn, so a small local model publishes the artifact
-ARTIFACT_INTENT = re.compile(ARTIFACT_WORDS)
-ARTIFACT_RIVALS = frozenset({"create_spreadsheet", "create_document", "create_svg", "create_diagram",
-                             "compile_latex", "write_file", "text_to_audio", "speak_with_voice"})   # voice: the studio
 # Tools offered ONLY through a keyword match (never as a semantic extra): an unrelated request never sees them, so
 # its prompt stays byte-identical to the one sent before they existed
 KEYWORD_ONLY_TOOLS = frozenset({

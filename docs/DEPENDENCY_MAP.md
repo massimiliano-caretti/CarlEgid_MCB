@@ -12,7 +12,7 @@ imports.
 |---|---|---|---|---|
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
-| agents | 0 | 390 | core 348, coding 213, llm 120, tools 106, assistant 58, security 47, storage 39, memory 38, domains 28, integrations 12, sandbox 10, knowledge 7, formats 4, maintenance 3 | 11 |
+| agents | 0 | 391 | core 348, coding 213, llm 120, tools 106, assistant 58, security 47, storage 39, memory 38, domains 28, integrations 12, sandbox 10, knowledge 7, formats 4, maintenance 3 | 11 |
 | api | 0 | 255 | core 354, security 124, assistant 101, integrations 87, agents 86, llm 64, formats 51, domains 38, tools 37, coding 32, storage 31, memory 24, app 19, maintenance 16, sandbox 12, knowledge 8 | 3 |
 | app | 0 | 19 | core 47, integrations 31, assistant 20, llm 20, agents 18, storage 14, memory 13, domains 10, security 9, coding 8, api 6, sandbox 6, maintenance 4, formats 3, tools 3, knowledge 2 | 5 |
 | assistant | 0 | 294 | core 200, tools 35, agents 25, storage 24, memory 21, llm 14, domains 13, formats 13, security 12, integrations 8, coding 7, sandbox 3, api 1, knowledge 1 | 11 |
