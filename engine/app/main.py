@@ -167,6 +167,8 @@ async def shutdown_services(services: EngineShutdown, chat_runner: ChatRunner | 
     await step("background tasks", lambda: background_tasks.cancel_all(BACKGROUND_TASKS_TIMEOUT_S))
     await step("Garmin live session", method(getattr(services, "garmin_live", None), "stop"))
     await step("Python kernels", method(services.kernels, "shutdown"))
+    if (notebook_kernels := sys.modules.get("engine.tools.code.notebook_kernel")) is not None:
+        await step("CodiCEBook kernels", notebook_kernels.shutdown_all)        # loaded only once a notebook ran
 
     async def stop_julia() -> None:
         from engine.domains.computing.julia.session import shutdown_all
@@ -314,6 +316,13 @@ def register_system_jobs(services: EngineServices) -> None:
     if on("agents"):
         from engine.domains.everyday.garmin.auto_import import register as register_garmin_import
         register_garmin_import(services)
+
+    if getattr(services.settings.interface, "notebook_kernel", False):      # CodiCEBook's machine kernels
+        async def close_idle_notebook_kernels() -> None:
+            if (kernels := sys.modules.get("engine.tools.code.notebook_kernel")) is not None:
+                await kernels.close_idle()
+
+        services.scheduler.add_system_job(mark("Close idle CodiCEBook kernels"), 60, close_idle_notebook_kernels)
 
     if on("coding"):                                   # the code tools' sessions (run_python, Julia, terminals)
         services.scheduler.add_system_job(mark("Close idle Python sessions"), 300, services.kernels.close_idle)

@@ -111,6 +111,8 @@ STORES: tuple[Store, ...] = (
           "time and version: engine/maintenance/live_checks.py), small and not kept anywhere else"),
     Store("artifacts", INCLUDE, "the accounts' artifacts: every version's files (content-addressed blobs), the assets "
           "and the key that signs the owners' page addresses (engine/assistant/artifacts/store.py)"),
+    Store("codicebook", INCLUDE, "the working folders of the CodiCEBook notebooks' machine kernels: the files their "
+          "cells write and the whole text of a cut output (engine/assistant/artifacts/runtime/kernel.py)"),
     Store("artifact_policy.json", INCLUDE, "the owner's Settings > Artifacts choices (pages asking CarlEgid, pages "
           "reading connectors: ask per artifact or never; engine/assistant/artifacts/runtime/policy.py)"),
     Store("artifact_todo.json", INCLUDE, "which artifact is each account's \"What is left\" page (engine/assistant/"

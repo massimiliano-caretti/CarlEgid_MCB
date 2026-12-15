@@ -1,0 +1,229 @@
+"""
+The machine kernel of a CodiCEBook (engine/tools/code/notebook_kernel.py), run in the agent's environment and inside
+the sandbox plan, never in the engine: it starts ipykernel through jupyter_client (both live in the agent's
+environment, not in the engine's) and relays the Jupyter protocol to the engine as JSON lines. The kernel is its
+child, in the same sandbox: the protocol's sockets are Unix sockets in a private temporary folder, so they work in a
+sandbox without network.
+
+    python notebook_kernel.py <working folder> <stream cap in characters>
+
+stdin, one JSON object per line:
+    {"op": "exec", "run": "<id>", "code": "..."}    queued in the kernel (stop_on_error: a failure aborts the rest)
+    {"op": "interrupt"}                              SIGINT to the running cell: the variables stay
+    {"op": "shutdown"}
+stdout, one MARKER line per event:
+    ready    {session, implementation, implementation_version, ipykernel, language, language_version, python,
+              pid}
+    busy     {run}                       the kernel started running it
+    stream   {run, name, text}           stdout / stderr as the kernel sent it, up to the cap per run
+    cut      {run, shown, file}          the cap was reached: the whole text goes on into <folder>/<file>
+    output   {run, output}               display_data / execute_result / error, as nbformat outputs
+    update   {run, display_id, output}   update_display_data
+    clear    {run, wait}                 clear_output
+    done     {run, status, count, seconds, total}   status ok | error | aborted; total: characters of the streams
+    dead     {reason}                    the kernel process ended
+Nothing here runs code of its own in the kernel except one silent line at start that sets its stream flush interval
+to 50 ms (ipykernel's default, 200 ms, would hold a printed line back that long).
+"""
+
+import asyncio
+import json
+import os
+import sys
+import tempfile
+import time
+
+MARKER = "@@CodiCEBook@@"
+OUTPUT_FOLDER = "codicebook_outputs"        # the full text of a cut output, in the kernel's own folder
+MAX_LINE_BYTES = 48 * 1024 * 1024           # one output larger than this is kept as a file, not sent
+FLUSH = ("import sys as _s\nfor _o in (_s.stdout, _s.stderr):\n    try:\n        _o.flush_interval = 0.05\n"
+         "    except Exception:\n        pass\ndel _s, _o")
+
+
+def emit(event, **fields):
+    line = json.dumps({"ev": event, **fields}, ensure_ascii=False, default=str)
+    sys.stdout.write(MARKER + line + "\n")
+    sys.stdout.flush()
+
+
+class Relay:
+    def __init__(self, folder, cap):
+        self.folder, self.cap = folder, cap
+        self.runs = {}                       # msg_id -> {run, shown, total, file, reply, idle, started}
+
+    def output_file(self, entry):
+        os.makedirs(os.path.join(self.folder, OUTPUT_FOLDER), exist_ok=True)
+        name = os.path.join(OUTPUT_FOLDER, "".join(c for c in entry["run"] if c.isalnum() or c in "-_") + ".txt")
+        entry["file"] = name
+        entry["handle"] = open(os.path.join(self.folder, name), "w", encoding="utf-8", errors="replace")
+        entry["handle"].write("".join(entry["kept"]))
+        entry["kept"] = []
+        return name
+
+    def stream(self, entry, name, text):
+        entry["total"] += len(text)
+        if entry["file"]:
+            entry["handle"].write(text)
+            return
+        room = self.cap - entry["shown"]
+        if len(text) <= room:
+            entry["shown"] += len(text)
+            entry["kept"].append(text)
+            emit("stream", run=entry["run"], name=name, text=text)
+            return
+        if room > 0:
+            entry["shown"] += room
+            entry["kept"].append(text[:room])
+            emit("stream", run=entry["run"], name=name, text=text[:room])
+        entry["kept"].append(text[room:] if room > 0 else text)
+        emit("cut", run=entry["run"], shown=entry["shown"], file=self.output_file(entry))
+
+    def output(self, event, entry, output, **extra):
+        line = json.dumps(output, default=str)
+        if len(line) > MAX_LINE_BYTES:
+            os.makedirs(os.path.join(self.folder, OUTPUT_FOLDER), exist_ok=True)
+            name = os.path.join(OUTPUT_FOLDER, f"{entry['run']}-{int(time.time() * 1000)}.json")
+            with open(os.path.join(self.folder, name), "w", encoding="utf-8") as handle:
+                handle.write(line)
+            data = output.get("data") or {}
+            output = {**output, "data": {"text/plain": data.get("text/plain", "")},
+                      "metadata": {"codicebook": {"too_large": len(line), "file": name}}}
+        emit(event, run=entry["run"], output=output, **extra)
+
+    def finish(self, msg_id):
+        entry = self.runs.get(msg_id)
+        if not entry or entry["reply"] is None or not entry["idle"]:
+            return
+        if entry["handle"]:
+            entry["handle"].close()
+        reply = entry["reply"]
+        emit("done", run=entry["run"], status=reply.get("status", "error"), count=reply.get("execution_count"),
+             seconds=round(time.monotonic() - entry["started"], 3) if entry["started"] else 0.0, total=entry["total"])
+        del self.runs[msg_id]
+
+    def iopub(self, message):
+        parent = (message.get("parent_header") or {}).get("msg_id")
+        entry = self.runs.get(parent)
+        if entry is None:
+            return
+        kind, content = message["header"]["msg_type"], message.get("content") or {}
+        if kind == "status":
+            if content.get("execution_state") == "busy" and not entry["started"]:
+                entry["started"] = time.monotonic()
+                emit("busy", run=entry["run"])
+            elif content.get("execution_state") == "idle":
+                entry["idle"] = True
+                self.finish(parent)
+        elif kind == "stream":
+            self.stream(entry, content.get("name", "stdout"), content.get("text", ""))
+        elif kind in ("display_data", "execute_result"):
+            output = {"output_type": kind, "data": content.get("data") or {}, "metadata": content.get("metadata") or {}}
+            if kind == "execute_result":
+                output["execution_count"] = content.get("execution_count")
+            display = (content.get("transient") or {}).get("display_id")
+            self.output("output", entry, output, **({"display_id": display} if display else {}))
+        elif kind == "update_display_data":
+            display = (content.get("transient") or {}).get("display_id")
+            output = {"output_type": "display_data", "data": content.get("data") or {},
+                      "metadata": content.get("metadata") or {}}
+            self.output("update", entry, output, display_id=display)
+        elif kind == "error":
+            self.output("output", entry, {"output_type": "error", "ename": content.get("ename", ""),
+                                          "evalue": content.get("evalue", ""), "traceback": content.get("traceback") or []})
+        elif kind == "clear_output":
+            emit("clear", run=entry["run"], wait=bool(content.get("wait")))
+
+
+async def main(folder, cap):
+    from jupyter_client.manager import AsyncKernelManager
+
+    private = tempfile.mkdtemp(prefix="codicebook-")
+    env = {name: value for name, value in os.environ.items() if name not in ("MPLBACKEND", "JPY_PARENT_PID")}
+    env.update({"JUPYTER_RUNTIME_DIR": private, "IPYTHONDIR": os.path.join(private, "ipython"),
+                "JUPYTER_PLATFORM_DIRS": "1", "PYDEVD_DISABLE_FILE_VALIDATION": "1", "PYTHONUNBUFFERED": "1"})
+    os.environ.update({"JUPYTER_RUNTIME_DIR": private, "JUPYTER_PLATFORM_DIRS": "1"})
+    manager = AsyncKernelManager(kernel_name="python3", transport="ipc", ip=os.path.join(private, "kernel"))
+    await manager.start_kernel(extra_arguments=["--HistoryManager.enabled=False", "--Application.log_level=CRITICAL"],
+                               env=env, cwd=folder)
+    client = manager.client()
+    client.start_channels()
+    await client.wait_for_ready(timeout=60)
+    client.kernel_info()
+    info = (await client.get_shell_msg(timeout=30))["content"]
+    client.execute(FLUSH, silent=True, store_history=False)
+    relay = Relay(folder, cap)
+    language = info.get("language_info") or {}
+    try:
+        import ipykernel
+        kernel_version = ipykernel.__version__
+    except ImportError:
+        kernel_version = ""
+    emit("ready", session=client.session.session, implementation=info.get("implementation", ""),
+         implementation_version=info.get("implementation_version", ""), ipykernel=kernel_version,
+         language=language.get("name", ""),
+         language_version=language.get("version", ""), python=sys.executable,
+         pid=getattr(getattr(manager, "provisioner", None), "pid", None))
+
+    async def iopub():
+        while True:
+            relay.iopub(await client.get_iopub_msg())
+
+    async def shell():
+        while True:
+            message = await client.get_shell_msg()
+            parent = (message.get("parent_header") or {}).get("msg_id")
+            entry = relay.runs.get(parent)
+            if entry is not None and message["header"]["msg_type"] == "execute_reply":
+                entry["reply"] = message.get("content") or {}
+                if entry["reply"].get("status") == "aborted":
+                    entry["idle"] = True              # never started: no status message will come
+                relay.finish(parent)
+
+    async def alive():
+        while await manager.is_alive():
+            await asyncio.sleep(1.0)
+        emit("dead", reason="the kernel process ended")
+        os._exit(0)
+
+    async def commands():
+        loop = asyncio.get_running_loop()
+        reader = asyncio.StreamReader(limit=64 * 1024 * 1024)
+        await loop.connect_read_pipe(lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)
+        while True:
+            line = await reader.readline()
+            if not line:
+                return
+            try:
+                command = json.loads(line)
+            except ValueError:
+                continue
+            op = command.get("op")
+            if op == "exec":
+                msg_id = client.execute(str(command.get("code", "")), store_history=True, allow_stdin=False,
+                                        stop_on_error=True)
+                entry = {"run": str(command.get("run", "")), "shown": 0, "total": 0, "file": "", "handle": None,
+                         "kept": [], "reply": None, "idle": False, "started": 0.0}
+                relay.runs[msg_id] = entry
+            elif op == "interrupt":
+                await manager.interrupt_kernel()
+            elif op == "shutdown":
+                return
+
+    tasks = [asyncio.ensure_future(job()) for job in (iopub, shell, alive)]
+    try:
+        await commands()
+    finally:
+        for task in tasks:
+            task.cancel()
+        client.stop_channels()
+        try:
+            await asyncio.wait_for(manager.shutdown_kernel(now=False), timeout=5)
+        except Exception:
+            await manager.shutdown_kernel(now=True)
+
+
+if __name__ == "__main__":
+    target = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+    os.makedirs(target, exist_ok=True)
+    os.chdir(target)
+    asyncio.run(main(target, int(sys.argv[2]) if len(sys.argv) > 2 else 200_000))

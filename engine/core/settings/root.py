@@ -347,6 +347,18 @@ class InterfaceSettings:
     # CodiCEBook, the notebook kind (engine/assistant/artifacts/kinds/notebook.py): a plain .ipynb read, edited and
     # commented in the page, running nothing; false = not offered in the Vetrina and refused when created
     notebook: bool = True
+    # CodiCEBook cells run on this machine (engine/tools/code/notebook_kernel.py): a Jupyter kernel per notebook in the
+    # agent's environment, under python_session's sandbox plan (no network, no secret variables, its own folder
+    # data/codicebook/<id>/ the only writable one), started only by the owner's click on a notebook he allowed. Off
+    # until the owner's live check. Its limits: the kernel's memory (512+ MB), a cell's time (minutes, 0 = none; then
+    # interrupted), the idle minutes before it closes, how many notebooks may hold a kernel at once (a further one is
+    # refused, never queued), and the size above which one output leaves the .ipynb and becomes an asset (MB)
+    notebook_kernel: bool = False
+    notebook_kernel_memory_mb: int = 4096
+    notebook_kernel_cell_minutes: int = 120
+    notebook_kernel_idle_minutes: int = 30
+    notebook_kernel_budget: int = 1
+    notebook_output_mb: float = 1.0
     earth_live: bool = True                  # the Earth wallpaper's live data: the ISS's orbit, today's clouds (earth_live.py)
     # A status line from the owner's own script (engine/coding/workspace/status_line.py, like Claude Code's
     # statusLine): run through the hooks' sandbox with a JSON on stdin at every turn end and every interval while a

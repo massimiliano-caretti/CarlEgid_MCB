@@ -3155,6 +3155,14 @@ interface:
   artifact_run_memory_mb: 1024         # a Python run is stopped above this much memory (128-4000 MB)
   notebook: true                       # CodiCEBook, the notebook AppliCE (a plain .ipynb read, edited and commented in
                                        # the page; it runs nothing); false = the kind is not offered nor created
+  notebook_kernel: false               # CodiCEBook cells run on this machine: a Jupyter kernel per notebook (the agent's
+                                       # environment, python_session's sandbox: no network, its own folder data/codicebook/<id>),
+                                       # only on the owner's click, per notebook he allowed; off until his live check
+  notebook_kernel_memory_mb: 4096      # the kernel's memory limit (at least 512)
+  notebook_kernel_cell_minutes: 120    # a cell running longer is interrupted (its variables stay); 0 = no limit
+  notebook_kernel_idle_minutes: 30     # a kernel that ran nothing this long closes by itself (24 h while it holds results not yet seen)
+  notebook_kernel_budget: 1            # notebooks holding a kernel at once; one more is refused with the reason, never queued
+  notebook_output_mb: 1.0              # one output larger than this leaves the .ipynb and becomes an asset of the CodiCEBook
   earth_live: true                     # "Earth from orbit" wallpaper: the engine fetches the ISS's real orbit (Celestrak, every 6 h)
                                        # and today's clouds and snow (NASA GIBS, 5 satellites, once a day, about 10-20 MB);
                                        # false = no request: its own orbit over Italy and its own clouds
