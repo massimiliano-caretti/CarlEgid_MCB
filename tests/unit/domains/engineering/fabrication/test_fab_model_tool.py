@@ -178,6 +178,7 @@ def _stand_in(monkeypatch, mesh: BoxMesh, heals: bool):
     trimesh.intersections = types.SimpleNamespace(slice_mesh_plane=slice_mesh_plane)
     monkeypatch.setitem(sys.modules, "trimesh", trimesh)
     monkeypatch.setitem(sys.modules, "pymeshfix", types.SimpleNamespace(MeshFix=MeshFix))
+    monkeypatch.setitem(sys.modules, "mapbox_earcut", types.ModuleType("mapbox_earcut"))   # closes the cut faces
     return loaded
 
 
@@ -230,3 +231,16 @@ def test_split_of_a_model_that_fits_writes_one_piece(context, tmp_path, librarie
     _stand_in(monkeypatch, BoxMesh([0, 0, 0], [20, 20, 20]), heals=True)
     result = run(context, action="split", path=str(stl), build_volume_mm=[100, 100, 100])
     assert result.ok and json.loads(result.output)["total_pieces"] == 1 and len(result.files) == 1
+
+
+def test_split_without_a_triangulation_engine_says_so(context, tmp_path, libraries, monkeypatch):
+    """Agent review I181: trimesh needs mapbox_earcut / manifold3d / triangle to close the cut faces."""
+    from engine.domains.engineering.fabrication.tools import model
+
+    libraries.add("trimesh")
+    stl = _box_stl(tmp_path / "beam.stl", 300, 100, 100)
+    _stand_in(monkeypatch, BoxMesh([0, 0, 0], [300, 100, 100]), heals=True)
+    monkeypatch.delitem(sys.modules, "mapbox_earcut")
+    monkeypatch.setattr(model, "CAP_ENGINES", ("carlegid_no_such_engine",))
+    result = run(context, action="split", path=str(stl))
+    assert not result.ok and "Nothing was written" in result.output and not result.files

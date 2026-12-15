@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import importlib.util
+import sys
 from pathlib import Path
 
 from engine.domains.framework.operation_specs import obj
@@ -11,6 +13,13 @@ from engine.tools.framework.operations import OperationSpec
 
 from engine.domains.engineering.fabrication.tools.common import _FabTool, _json, _machine, _output, _path, _require
 from engine.core.service_views import SettingsView
+
+
+CAP_ENGINES = ("mapbox_earcut", "manifold3d", "triangle")    # trimesh's triangulation engines (cut faces closed)
+
+
+def cap_engine_installed() -> bool:
+    return any(name in sys.modules or importlib.util.find_spec(name) is not None for name in CAP_ENGINES)
 
 
 MESH_FOR_PRINT = (".stl", ".3mf", ".obj", ".ply", ".off", ".glb", ".gltf")
@@ -98,6 +107,11 @@ class FabModelTool(_FabTool):
         problem = _require(context, ["trimesh"])
         if problem:
             return ToolResult.failure(problem)
+        if action == "split" and not cap_engine_installed():
+            # trimesh closes each cut face with a triangulation engine it does not bring itself
+            return ToolResult.failure("Cutting the model needs one of the Python packages " + ", ".join(CAP_ENGINES)
+                                      + " (none is installed), so trimesh can close the cut faces. Nothing was "
+                                      "written. The cut planes from the sizes alone: fab_compute split_plan.")
         import numpy as np
         import trimesh
 
