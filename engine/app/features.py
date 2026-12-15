@@ -59,6 +59,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("backends", "engine.api.routes.integrations.steering:router"),
     ("backends", "engine.api.routes.integrations.steering:live_router"),
     ("api", "engine.api.compat.anthropic:router"), ("api", "engine.api.compat.responses:router"),
+    ("api", "engine.api.compat.responses_ws:router"),                  # WS /v1/responses, opt-in (A63-05)
     ("memory", "engine.api.routes.knowledge.project_memory:router"),
     ("channels", "engine.api.routes.integrations.telegram:router"),
     ("channels", "engine.api.routes.integrations.channels:router"),

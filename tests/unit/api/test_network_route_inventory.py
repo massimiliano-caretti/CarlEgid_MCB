@@ -541,6 +541,9 @@ NETWORK_REACHABLE = {
         "POST /v1/responses", "POST /v1/responses/compact", "GET /v1/responses/{response_id}",
         "POST /v1/responses/{response_id}/cancel",
     },
+    # A63-05: the /v1 key rules at the handshake (check_api_key, an Origin refused); only with its switch on; every
+    # stream id checked against the caller (same account AND key: another one's stream is not_found)
+    "compat.responses_ws": {"WS /v1/responses"},
     # UNS-21: the /v1 key rules (common.check_api_key), raw-model scope check, network limits (network_limits.py)
     "compat.completions": {"POST /v1/completions", "POST /v1/embeddings"},
     "compat.images": {"POST /v1/images/generations"},

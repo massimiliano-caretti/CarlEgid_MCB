@@ -7,6 +7,8 @@ store = false). previous_response_id and conversation are refused with 400: noth
 With integrations.openai_api.stored_responses (off by default) "store": true keeps the response under an
 opaque id, previous_response_id continues it, "background": true runs it as a task, and
 GET /v1/responses/{id} and POST /v1/responses/{id}/cancel read and stop it (engine/api/compat/responses_state.py).
+With integrations.openai_api.responses_websocket (off by default) the same responses also run multiplexed on a
+WebSocket (engine/api/compat/responses_streams.py): respond() below is shared, only the delivery differs.
 
   model "carlegid"  runs the CarlEgid agent (its own tools; the conversation appears in the history)
   other models      a local Ollama model answers with the CLIENT's tools: function tools, and "custom"
@@ -252,6 +254,12 @@ async def create_response(request: Request, services: CompatStored = Depends(get
         return error_response(400, "invalid JSON body")
     if not isinstance(body, dict):
         return error_response(400, "invalid request body")
+    return await respond(request, services, runner, body)
+
+
+async def respond(request: Request, services: CompatStored, runner: ChatRunner, body: dict, stream=None):
+    """A parsed request body to its response. stream: a WebSocket stream (responses_streams.Stream) that delivers
+    the events itself, None for the HTTP route."""
     if responses_compaction.compaction_on(services) and responses_compaction.has_item(body):
         try:
             items = input_items(body)
@@ -264,7 +272,7 @@ async def create_response(request: Request, services: CompatStored = Depends(get
             return error_response(exc.status, exc.message, param=exc.param, code=exc.code)
     state = store_settings(services)
     if state.enabled:
-        return await stateful_response(request, services, runner, body, state)
+        return await stateful_response(request, services, runner, body, state, stream)
     for name in STATEFUL_FIELDS:
         if body.get(name):
             return error_response(400, f"{name} is not supported: this server is stateless, send the full input "
@@ -275,7 +283,9 @@ async def create_response(request: Request, services: CompatStored = Depends(get
         items = []
     if not items:
         return error_response(400, "input: at least one item is required", param="input")
-    return await answer(request, services, runner, body)
+    if stream is not None:
+        stream.attach_stored(None, items)
+    return await answer(request, services, runner, body, stream)
 
 
 async def answer(request: Request, services: CompatApi, runner: ChatRunner, body: dict,
@@ -295,7 +305,7 @@ async def answer(request: Request, services: CompatApi, runner: ChatRunner, body
 
 
 async def stateful_response(request: Request, services: CompatStored, runner: ChatRunner, body: dict,
-                            state: StoreSettings):
+                            state: StoreSettings, stream=None):
     """The route with stored responses on: previous_response_id, store, background, Idempotency-Key."""
     try:
         new_items = input_items(body)
@@ -311,6 +321,9 @@ async def stateful_response(request: Request, services: CompatStored, runner: Ch
         return JSONResponse(duplicate)
     if run is not None:
         run.conversation_in = input_items(body)
+    if stream is not None:                           # the WebSocket stream delivers, the stored run records
+        stream.attach_stored(run, input_items(body))
+        run = stream
     return await answer(request, services, runner, body, run)
 
 
@@ -423,11 +436,12 @@ class ResponseBuilder:
         self.status = "in_progress"
         self._sequence = 0
         self._open: dict | None = None          # item being streamed: {"kind", "id", "index", "parts"} (joined at close)
+        self.encode = sse_event                  # a WebSocket stream takes the event objects themselves
 
     def _event(self, kind: str, **payload) -> str:
         event = {"type": kind, "sequence_number": self._sequence, **payload}
         self._sequence += 1
-        return sse_event(kind, event)
+        return self.encode(kind, event)
 
     def final(self) -> dict:
         return response_object(self.response_id, self.model, self.created, self.status, self.output, self.body, self.usage,
@@ -568,7 +582,7 @@ async def run_agent(body: dict, request: Request, services: CompatApi, runner: C
 
     async def fragments():
         written = 0
-        async for piece in agent_text_events(services, runner, turn):
+        async for piece in agent_text_events(services, runner, turn, observe=getattr(run, "observe", None)):
             written += len(piece)
             yield {"text": piece}
         yield {"done": {"input_tokens": input_tokens, "output_tokens": int(written / CHARS_PER_TOKEN)}}

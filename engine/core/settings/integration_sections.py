@@ -42,6 +42,9 @@ class OpenAiApiSection:
     stored_responses_max: int = 200      # stored responses per account (the oldest finished make room)
     prompt_cache_retention: bool = False  # /v1 chat: a client's prompt_cache_retention checked against its engine (A63-08)
     compaction: bool = False             # POST /v1/responses/compact and its item (A63-06, compat/responses_compaction.py)
+    responses_websocket: bool = False    # WS /v1/responses, multiplexed and steerable (A63-05, compat/responses_streams.py)
+    responses_websocket_streams: int = 4  # streams running at once per caller
+    responses_websocket_resume_s: float = 600  # how long a stream without a connection waits for a reconnect
     vector_stores: bool = False          # /v1/vector_stores and file search over the collections (compat/vector_stores.py)
     batches: bool = False                # /v1/batches (A63-07, engine/api/compat/batches.py): off = 404
     batches_days: float = 30             # retention of a finished batch

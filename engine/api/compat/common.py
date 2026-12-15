@@ -69,6 +69,10 @@ def check_browser_request(request: Request, allow_form: bool = False) -> None:
     """
     if request.headers.get("sec-fetch-site") == "cross-site" or request.headers.get("origin") == "null":
         raise HTTPException(status_code=403, detail=msg("Requests from web pages are not accepted by this API"))
+    if request.scope.get("type") == "websocket":    # a page's WebSocket always names its Origin, a program's never
+        if request.headers.get("origin") is not None:
+            raise HTTPException(status_code=403, detail=msg("Requests from web pages are not accepted by this API"))
+        return
     # A DELETE has no body to type (DELETE /v1/videos/{id}); a page never sends one cross-site without a preflight
     if request.method not in ("GET", "HEAD", "OPTIONS", "DELETE"):
         content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
@@ -337,7 +341,8 @@ def validate_turn(runner: "ChatRunner", turn: "ChatTurnRequest") -> None:
         raise HTTPException(status_code=exc.status_code, detail=exc.message, headers=exc.headers) from exc
 
 
-async def agent_text_events(services: PermissionsSandbox, runner: "ChatRunner", turn: "ChatTurnRequest") -> AsyncIterator[str]:
+async def agent_text_events(services: PermissionsSandbox, runner: "ChatRunner", turn: "ChatTurnRequest",
+                            observe=None) -> AsyncIterator[str]:
     """
     Engine events of an agent turn turned into text (answer + notes about the tools used).
     A turn can stream several assistant messages (steps, a restart after a failed call, a nudge): the tokens of each
@@ -345,6 +350,7 @@ async def agent_text_events(services: PermissionsSandbox, runner: "ChatRunner", 
     (restart, nothing saved) must not reach the client and sent text cannot be taken back. Streaming clients thus get
     the text one message at a time; back-to-back messages are separated by a blank line. Tokens outside a
     message_start/message_end pair are sent at once; a message cut without its message_end is sent as it is.
+    observe: called with each user_interjection event (a WebSocket stream acknowledges its steers with it).
     """
     pending: list[str] | None = None                # tokens of the open message (None = no message open)
     after_text = False                              # the last output was message text (a separator is needed)
@@ -377,6 +383,8 @@ async def agent_text_events(services: PermissionsSandbox, runner: "ChatRunner", 
                 after_text = False
                 yield event["text"]
             continue
+        if kind == "user_interjection" and observe is not None:
+            observe(event)
         if kind == "error" and pending:             # the turn failed inside a message: what it had, then the error
             yield message_text_out("".join(pending))
             pending = None

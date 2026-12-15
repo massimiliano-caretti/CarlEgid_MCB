@@ -166,6 +166,8 @@ class StatefulRun:
 
 
 def _idempotency_key(request: Request) -> str | None:
+    if request.scope.get("type") == "websocket":    # a handshake header would name every stream of the connection
+        return None
     value = request.headers.get(IDEMPOTENCY_HEADER, "").strip()
     if len(value) > MAX_IDEMPOTENCY_KEY:
         raise StatefulError(400, f"Idempotency-Key: at most {MAX_IDEMPOTENCY_KEY} characters", code="invalid_value")

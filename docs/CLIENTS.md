@@ -185,6 +185,31 @@ on), the owner's batches and background responses send a signed `batch.completed
 event id, type, time and `data` `{"id", "status"}` only. A failed delivery is retried at most 5 times, from 30 s to
 1 h apart, also after a restart, and re-sends the same stored event: a retry never runs the model again.
 
+A WebSocket transport is another opt-in (`integrations.openai_api.responses_websocket: true`, off by default; off,
+the handshake is closed with code 4404). A program (no `Origin` header, the same key rules as HTTP) connects to
+`wss://127.0.0.1:8780/v1/responses` and sends one JSON object per text frame:
+
+| Message | Effect |
+|---|---|
+| `{"type": "response.create", "request_id": "r1", ...}` | a new stream; the other fields are the `POST /v1/responses` body |
+| `{"type": "response.fork", "stream_id": ..., "input": ...}` | a new stream from an own stream's input and finished output, then the new input |
+| `{"type": "response.steer", "stream_id": ..., "text": ...}` | a message for an agent (`carlegid`) turn, taken in at its next safe point |
+| `{"type": "response.cancel", "stream_id": ...}` | stops that stream only; idempotent |
+| `{"type": "stream.resume", "stream_id": ..., "cursor": n}` | after a reconnect: the events after `n` (`-1`: all those kept) |
+
+Every frame of a stream carries `stream_id` and `cursor` (0, 1, 2 ... without gaps). A stream starts with
+`stream.created` (echoing `request_id`), then sends the SSE route's events with the same types, fields and order,
+and always ends with `stream.ended` (`status`: completed, failed, cancelled or incomplete). A steer is acknowledged
+with `response.steer.accepted`, then `response.steer.applied` when the turn took it in, or
+`response.steer.not_applied` when the turn ended first (the chat keeps it as a message); a local model's stream has
+no safe point (`steer_unsupported`). A dropped stream keeps running: reconnect and resume from the last cursor you
+read, nothing runs twice. Bounds: `responses_websocket_streams` (4) streams running at once per caller (account and
+key), 32 kept, 4,096 events kept per stream (an older cursor gets a `stream.snapshot` of the response so far), 8
+steers waiting per stream; a stream with no connection for `responses_websocket_resume_s` (600) seconds is cancelled
+or forgotten. Only the same account and key can resume, steer, cancel or fork a stream: for anybody else it is
+`not_found`. Errors come as `{"type": "error", "error": {"code": ..., "message": ...}}`. `background` is refused (a
+stream already runs on its own); `store` works as on HTTP when stored responses are on.
+
 ## Claude Code (Anthropic Messages API)
 
 ```bash

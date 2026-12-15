@@ -2385,6 +2385,12 @@ integrations:
                                        # residency and engine never change; reported apart from the cache hits
                                        # (engine/llm/engines/cache_retention.py); false = the field is forwarded as before
     compaction: false                  # true = POST /v1/responses/compact (A63-06): an opaque signed item to continue from
+    # WS /v1/responses (A63-05): several responses multiplexed on one WebSocket, with stream ids, ordered events,
+    # reconnect cursors, steering of an agent turn and forks (engine/api/compat/responses_streams.py)
+    responses_websocket: false         # false = no WebSocket transport: the HTTP route (SSE) only, as before
+    responses_websocket_streams: 4     # streams running at once per caller (account and key)
+    responses_websocket_resume_s: 600  # a stream nobody is connected to is kept this long for a reconnect, then
+                                       # cancelled (still running) or forgotten (finished)
     vector_stores: false               # true = /v1/vector_stores: an API client adds files to a document collection of
                                        # its account, follows their indexing and searches it (file_search); the
                                        # collection's sharing and groups apply on every call (engine/api/compat/vector_stores.py)
