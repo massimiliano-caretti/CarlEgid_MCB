@@ -40,6 +40,21 @@ FEED_TIMEOUT_S = 30
 # A DOCTYPE without an internal subset (no "["): only names an external DTD, which expat never loads
 PLAIN_DOCTYPE = re.compile(rb"<!DOCTYPE[^\[>]*>", re.IGNORECASE)
 DTD_MARKUP = re.compile(rb"<!(DOCTYPE|ENTITY)", re.IGNORECASE)
+# HTML named entities many feeds write without declaring them (&nbsp;, &egrave;): each one becomes its numeric
+# character reference, so one &nbsp; no longer makes the whole feed unreadable (nothing is expanded but one character)
+HTML_ENTITY = re.compile(rb"&([A-Za-z][A-Za-z0-9]{1,31});")
+XML_ENTITIES = {b"amp", b"lt", b"gt", b"quot", b"apos"}
+
+
+def _numeric_entities(data: bytes) -> bytes:
+    from html.entities import name2codepoint
+
+    def replace(match: re.Match) -> bytes:
+        name = match.group(1)
+        code = name2codepoint.get(name.decode("ascii"))
+        return match.group(0) if name in XML_ENTITIES or code is None else b"&#%d;" % code
+
+    return HTML_ENTITY.sub(replace, data)
 FEED_HEADERS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) CarlEgid feed reader",
                 "Accept": "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5"}
 
@@ -179,6 +194,7 @@ def parse_feed(document: str | bytes) -> Feed:
     data = PLAIN_DOCTYPE.sub(b"", data, count=1)
     if DTD_MARKUP.search(data):                              # the whole document, not only its start
         raise FeedError("feeds that declare a DTD or XML entities are not accepted")
+    data = _numeric_entities(data)
     try:
         root = ElementTree.fromstring(data)
     except ElementTree.ParseError as exc:

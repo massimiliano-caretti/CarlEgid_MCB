@@ -147,7 +147,7 @@ class NewsDigestTool(DomainTool):
         wanted = {topic_id(t) or t for t in _strings(arguments.get("topics"))}
         if wanted:
             kept = [i for i in kept if i.topic in wanted or i.subtopic in wanted]
-        remember(context.conversation_id, kept, failed, items)
+        remember(context.conversation_id, kept, failed, items, window)
         digest = make_digest(kept, read, failed, muted, window)
         text = render_weekly(digest) if weekly else render_markdown(digest)
         if arguments.get("local_only") and local_area_note(context):
@@ -188,7 +188,8 @@ class NewsCompareTool(DomainTool):
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         # story numbers (and their listing) are the digest's; a query searches everything the digest read, not
         # its topic / preference filter (review 2026-10-29)
-        cached = recalled(context.conversation_id, everything=bool(str(arguments.get("query") or "").strip()))
+        cached = recalled(context.conversation_id, everything=bool(str(arguments.get("query") or "").strip()),
+                          hours=float(arguments.get("hours") or 0))
         if cached is not None:
             items, failed = cached
         else:

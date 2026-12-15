@@ -96,6 +96,8 @@ def build_items(pairs: list[tuple[Source, Feed]], hours: float = 24, per_source:
             when = _parse_date(entry.date)
             if since and when and when < since:
                 continue
+            if since and when is None and entry.date.strip():
+                continue                  # an unreadable date: its age is unknown, never inside a time window
             if not entry.title.strip() or (entry.link and entry.link in seen_links):
                 continue
             seen_links.add(entry.link)

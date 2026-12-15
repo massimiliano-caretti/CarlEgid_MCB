@@ -59,11 +59,14 @@ class Strike:
 
 
 def _date(text: str) -> date | None:
-    match = re.search(r"(\d{1,2})/(\d{1,2})/(\d{4})", text or "")
-    if not match:
+    """dd/mm/yyyy (also with "-" or "."), or ISO yyyy-mm-dd."""
+    iso = re.search(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b", text or "")
+    match = None if iso else re.search(r"\b(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})\b", text or "")
+    if not (iso or match):
         return None
+    year, month, day = (iso.groups() if iso else (match.group(3), match.group(2), match.group(1)))
     try:
-        return date(int(match.group(3)), int(match.group(2)), int(match.group(1)))
+        return date(int(year), int(month), int(day))
     except ValueError:
         return None
 

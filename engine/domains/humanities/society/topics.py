@@ -65,7 +65,8 @@ KEYWORDS: dict[str, tuple[str, ...]] = {
     "world": ("ucraina", "russia", "gaza", "israele", "onu", "nato", "casa bianca", "trump", "putin", "cina",
               "ukraine", "united nations"),
     "economy": ("inflazione", "pil", "spread", "borsa", "istat", "salari", "stipendi", "pensioni", "bonus", "tasse",
-                "irpef", "bce", "inflation", "wages", "taxes", "sciopero", "sindacati", "occupazione"),
+                "irpef", "bce", "inflation", "wages", "taxes", "sciopero", "sindacati", "occupazione",
+                "partita iva", "partite iva"),
     "crime": ("arrestato", "arrestata", "arresto", "indagato", "indagata", "procura", "tribunale", "omicidio",
               "rapina", "processo", "sentenza", "carabinieri", "polizia", "arrested", "trial", "murder"),
     "consumer": ("truffa", "truffe", "phishing", "richiamo", "richiamati", "antitrust", "codacons", "consumatori",
@@ -121,6 +122,8 @@ def _category_words(categories: list[str]) -> list[str]:
     return words
 
 
+# Phrases where a sport keyword means something else ("partita IVA" is a VAT number, not a match)
+NOT_SPORT = re.compile(r"\bpartit[ae] (?:iva|doppia)\b")
 _KEYWORD_PATTERNS = {topic: re.compile(r"\b(" + "|".join(re.escape(fold(w)) for w in words) + r")\b")
                      for topic, words in KEYWORDS.items()}
 
@@ -148,7 +151,7 @@ def scores(title: str, summary: str, url: str = "", categories: list[str] | None
         add(hint, 1.0)
     text = fold(f"{title} {title} {summary}")                      # the title counts twice
     for topic, pattern in _KEYWORD_PATTERNS.items():
-        hits = len(pattern.findall(text))
+        hits = len(pattern.findall(NOT_SPORT.sub(" ", text) if topic == "sport" else text))
         if hits:
             add(topic, min(hits, 3) * 0.75)
     return found

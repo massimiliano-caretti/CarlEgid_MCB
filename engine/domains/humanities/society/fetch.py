@@ -124,17 +124,22 @@ CACHE_SECONDS = 30 * 60
 _recent: dict[str, tuple[float, list, list]] = {}
 
 
-def remember(conversation_id: str, items: list, errors: list, everything: list | None = None) -> None:
+def remember(conversation_id: str, items: list, errors: list, everything: list | None = None,
+             hours: float = 0) -> None:
     """items: what the digest showed (its story numbers); everything: all that was read, before the topic and
     preference filters (news_compare searches it, not a filtered digest) (review 2026-10-29)."""
     if len(_recent) > 50:
         for key in sorted(_recent, key=lambda k: _recent[k][0])[:25]:
             _recent.pop(key, None)
-    _recent[conversation_id] = (time.time(), items, errors, items if everything is None else everything)
+    _recent[conversation_id] = (time.time(), items, errors, items if everything is None else everything,
+                                float(hours or 0))
 
 
-def recalled(conversation_id: str, everything: bool = False) -> tuple[list, list] | None:
+def recalled(conversation_id: str, everything: bool = False, hours: float = 0) -> tuple[list, list] | None:
+    """The last digest's items; None when there is none, it is old, or a wider window (hours) is asked than it read
+    (0 = any window; a digest with no limit covers every window)."""
     entry = _recent.get(conversation_id)
-    if entry and time.time() - entry[0] < CACHE_SECONDS:
+    covered = not hours or not entry or not entry[4] or float(hours) <= entry[4]
+    if entry and covered and time.time() - entry[0] < CACHE_SECONDS:
         return entry[3] if everything else entry[1], entry[2]
     return None
