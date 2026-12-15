@@ -667,14 +667,14 @@ A skill folder (`SKILL.md`) can be tested before you trust it. The Skill Creator
   wait. Nobody can answer a permission request during a run, so it is refused and named in the results.
 - **Review.** Per iteration: pass rate, time and tokens per configuration (mean and standard deviation over the
   repetitions) and the difference the skill makes; per case the outputs side by side (answer, text files, pictures),
-  every check with its verdict and evidence, and a note you write. "Blind comparison" asks a judge model to pick the
-  better of two outputs without knowing which is which, then explains why. "Improve the skill" drafts a new
+  every check with its verdict and evidence, and a note you write. "Blind comparison" asks a judge model to choose one
+  of two outputs without knowing which is which, then explains why. "Improve the skill" drafts a new
   `SKILL.md` from your notes and the failed checks; it is saved only when you click Apply, through the skills editor
   (the old version stays in its Versions), and a new iteration starts.
 - **Trigger.** Whether a turn would offer the skill is measured on CarlEgid's real trigger (the turn's own
   embedding search), not on a model's guess. The model writes about 20 requests (half should offer the skill, half
-  are near misses); you edit them; "Measure now" scores the description. The description loop uses 60% of the
-  requests to propose better descriptions (up to 5 rounds) and keeps the one that does best on the other 40%; you
+  are near misses); you edit them; "Measure now" scores the description. The description loop uses six requests in ten
+  to propose new descriptions (up to 5 rounds) and keeps the one that scores highest on the other four; you
   see before and after and apply it with a click (1024 characters at most, no angle brackets).
 
 "Download .skill" packs the folder (without `evals/`, caches and hidden files) as a zip with the folder at its root.
