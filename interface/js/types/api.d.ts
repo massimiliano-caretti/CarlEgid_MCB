@@ -5418,6 +5418,13 @@ export type RecordNode = {
   [key: string]: any;
 };
 
+/** GET /api/record/{id}/timeline (engine/assistant/speech/record_timeline.py): per chunk {index, status, audio, segments: [{start, end, text, words: [[start, end, word]]}]}, times from the chunk's own start. */
+export type RecordTimeline = {
+  chunk_s: number;
+  chunks: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
 export type RecordVersion = {
   action: string;
   actor: string;

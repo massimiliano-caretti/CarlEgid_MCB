@@ -293,6 +293,7 @@ class RecordingService:
         path = self.store.chunk_path(recording, index, Path(chunk["file"]).suffix)
         stt = self._services.stt
         timed = self.speakers_on and hasattr(stt, "transcribe_words")       # word times for the speaker labels
+        plain = None
         try:
             data = path.read_bytes()
             async with self._stt_lock:
@@ -300,13 +301,18 @@ class RecordingService:
                     segments = await asyncio.to_thread(stt.transcribe_words, data, recording.get("language") or None,
                                                        quality)
                     text = " ".join(segment[2] for segment in segments)
+                elif hasattr(stt, "transcribe_segments"):     # the same pass, its times kept (the player, GRK-15)
+                    plain = await asyncio.to_thread(stt.transcribe_segments, data, recording.get("language") or None,
+                                                    quality)
+                    text = " ".join(segment[2] for segment in plain)
                 else:
                     text = await asyncio.to_thread(stt.transcribe, data, recording.get("language") or None, quality)
         except Exception as exc:                      # one bad chunk never stops the recording
             logger.warning("Recording chunk %s not transcribed: %s", index, exc)
             self.store.set_chunk(recording_id, index, status="error")
             return ""
-        extra = {"segments": [[s[0], s[1], s[2], [list(w) for w in s[3]]] for s in segments]} if timed else {}
+        extra = {"segments": [[s[0], s[1], s[2], [list(w) for w in s[3]]] for s in segments]} if timed else \
+            ({"timed": [[s[0], s[1], s[2]] for s in plain]} if plain is not None else {})
         self.store.set_chunk(recording_id, index, status="done", text=text.strip(), quality=quality, **extra)
         return text
 

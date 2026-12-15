@@ -28,6 +28,14 @@ class Recording(Contract):
     chunks: list[RecordedChunk]
 
 
+class RecordTimeline(Contract):
+    """GET /api/record/{id}/timeline (engine/assistant/speech/record_timeline.py): per chunk {index, status, audio,
+    segments: [{start, end, text, words: [[start, end, word]]}]}, times from the chunk's own start."""
+
+    chunk_s: Number
+    chunks: list[dict[str, Any]]
+
+
 class RecordingStarted(Recording):
     max_minutes: Number
 

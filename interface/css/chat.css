@@ -525,6 +525,13 @@ mark.unsupported-claim { color: inherit; border-bottom: 1px dotted var(--danger)
   border: 1px solid var(--border); overflow-wrap: anywhere; }
 .record-chunk { margin: 0 0 6px; }
 .record-chunk.pending, .record-chunk.error { opacity: 0.6; }
+/* Listen with the transcript (record_player.js): the word being played is lit, every word plays from there */
+.record-player-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.record-player-bar audio { flex: 1 1 280px; }
+.record-player-speed { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.record-piece { cursor: pointer; border-radius: 4px; transition: background 0.12s; }
+.record-piece:hover, .record-piece:focus-visible { background: var(--bg-hover); outline: none; }
+.record-piece.playing { background: var(--accent-soft, rgba(80, 140, 255, 0.25)); color: var(--text); }
 .record-action { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0;
   border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 .record-action-buttons { display: flex; gap: 6px; }

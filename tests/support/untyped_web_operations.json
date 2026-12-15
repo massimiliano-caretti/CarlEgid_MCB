@@ -16,6 +16,7 @@
   "GET /api/media-studio/stream": "Server-Sent Events (the media jobs' progress)",
   "GET /api/medimaging/volumes/{token}/slice.png": "a file (one slice of a volume, PNG)",
   "GET /api/model-hub/downloads/stream": "Server-Sent Events (the downloads' progress)",
+  "GET /api/record/{recording_id}/chunks/{index}/audio": "a file (one chunk of the user's own recording, as it was recorded: the player)",
   "GET /api/record/{recording_id}/transcript": "a file (the transcript as a Markdown download)",
   "GET /api/runs/{conversation_id}/run/{run_id}/bundle": "a file (the diagnostic bundle, a JSON download)",
   "GET /api/runs/{conversation_id}/run/{run_id}/export": "a file (the run record, a JSON download)",

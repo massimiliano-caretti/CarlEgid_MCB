@@ -23207,6 +23207,37 @@
     "title": "RecordNode",
     "type": "object"
    },
+   "RecordTimeline": {
+    "additionalProperties": true,
+    "description": "GET /api/record/{id}/timeline (engine/assistant/speech/record_timeline.py): per chunk {index, status, audio,\nsegments: [{start, end, text, words: [[start, end, word]]}]}, times from the chunk's own start.",
+    "properties": {
+     "chunk_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Chunk S"
+     },
+     "chunks": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Chunks",
+      "type": "array"
+     }
+    },
+    "required": [
+     "chunk_s",
+     "chunks"
+    ],
+    "title": "RecordTimeline",
+    "type": "object"
+   },
    "RecordVersion": {
     "additionalProperties": true,
     "properties": {
@@ -66452,6 +66483,58 @@
     "web"
    ]
   },
+  "/api/record/{recording_id}/chunks/{index}/audio": {
+   "get": {
+    "operationId": "chunk_audio_api_record__recording_id__chunks__index__audio_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "recording_id",
+      "required": true,
+      "schema": {
+       "title": "Recording Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "index",
+      "required": true,
+      "schema": {
+       "title": "Index",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Chunk Audio",
+    "tags": [
+     "record"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
   "/api/record/{recording_id}/stop": {
    "post": {
     "operationId": "stop_api_record__recording_id__stop_post",
@@ -66506,6 +66589,51 @@
      }
     },
     "summary": "Stop",
+    "tags": [
+     "record"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/record/{recording_id}/timeline": {
+   "get": {
+    "operationId": "timeline_api_record__recording_id__timeline_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "recording_id",
+      "required": true,
+      "schema": {
+       "title": "Recording Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecordTimeline"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Timeline",
     "tags": [
      "record"
     ]

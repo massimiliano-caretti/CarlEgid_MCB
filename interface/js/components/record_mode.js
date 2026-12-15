@@ -235,6 +235,9 @@ export function openRecordMode({ client, ensureConversation, onOpenPreview }) {
       } }));
     }
     buttons.push(
+      el("button.choice-chip", { text: t("Listen with the transcript"), onclick: () => {
+        import("./record_player.js").then((m) => m.openRecordPlayer(client, recording.id)).catch(() => {});
+      } }),
       el("button.choice-chip", { text: t("Download the transcript"), onclick: () => downloadTranscript() }),
       el("button.choice-chip", { text: t("Delete the recording"), onclick: () => deleteRecording() }),
     );

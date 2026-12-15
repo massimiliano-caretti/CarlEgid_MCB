@@ -525,6 +525,8 @@ NETWORK_REACHABLE = {
         "GET /api/record/{recording_id}",
         "POST /api/record/{recording_id}/stop",
         "GET /api/record/{recording_id}/transcript",
+        "GET /api/record/{recording_id}/timeline",
+        "GET /api/record/{recording_id}/chunks/{index}/audio",
         "POST /api/record/{recording_id}/actions/{number}",
         "DELETE /api/record/{recording_id}",
     },

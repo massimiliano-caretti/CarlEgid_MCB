@@ -6,6 +6,8 @@ Record mode routes (engine/assistant/speech/recording.py): a long recording of a
   GET    /api/record/{id}                        state, live transcript, notes document, action items
   POST   /api/record/{id}/stop                   stops it: accurate pass (only if on disk), then the notes
   GET    /api/record/{id}/transcript             the transcript as a Markdown file
+  GET    /api/record/{id}/timeline               each chunk's timed segments (and words): the player (GRK-15)
+  GET    /api/record/{id}/chunks/{n}/audio       the audio of one chunk, as it was recorded (the player)
   POST   /api/record/{id}/actions/{n}            an action item -> reminder or calendar event (confirmed in a dialog)
   DELETE /api/record/{id}                        deletes the audio and the transcript (the user's own request)
   GET    /api/record/conversation/{chat_id}      the recordings of a chat
@@ -19,11 +21,11 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 from engine.api.contracts import typed
-from engine.api.contracts.devices import ActionScheduled, ChunkReceived, Recording, RecordingStarted
+from engine.api.contracts.devices import ActionScheduled, ChunkReceived, RecordTimeline, Recording, RecordingStarted
 from engine.api.contracts.records import Deleted
 from engine.api.dependencies import get_access, get_services, owned_conversation, read_upload
 from engine.security.auth.access_policy import Access
@@ -122,6 +124,34 @@ async def transcript(recording_id: str, access: Access = Depends(get_access), se
     text = transcript_markdown(recording["chunks"], float(recording.get("chunk_s") or 30))
     return Response(content=text, media_type="text/markdown; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="transcript-{recording_id[:8]}.md"'})
+
+
+@router.get("/{recording_id}/timeline", **typed(RecordTimeline))
+async def timeline(recording_id: str, access: Access = Depends(get_access), services: Recordings = Depends(get_services)):
+    from engine.assistant.speech.record_timeline import timeline as chunks_timeline
+    recording = _owned(services, recording_id, access.user_id)
+    return {"chunk_s": float(recording.get("chunk_s") or 30),
+            "chunks": chunks_timeline(recording["chunks"], float(recording.get("chunk_s") or 30))}
+
+
+AUDIO_TYPES = {".webm": "audio/webm", ".ogg": "audio/ogg", ".m4a": "audio/mp4", ".mp4": "audio/mp4",
+               ".wav": "audio/wav", ".mp3": "audio/mpeg"}
+
+
+@router.get("/{recording_id}/chunks/{index}/audio")
+async def chunk_audio(recording_id: str, index: int, access: Access = Depends(get_access),
+                      services: Recordings = Depends(get_services)):
+    from pathlib import Path
+
+    recording = _owned(services, recording_id, access.user_id)
+    chunk = next((c for c in recording["chunks"] if c["index"] == index and c.get("file")), None)
+    if chunk is None:
+        raise HTTPException(status_code=404, detail=msg("Recording not found"))
+    suffix = Path(chunk["file"]).suffix.lower()
+    path = recording_service(services).store.chunk_path(recording, index, suffix)
+    if suffix not in AUDIO_TYPES or not path.is_file():
+        raise HTTPException(status_code=404, detail=msg("Recording not found"))
+    return FileResponse(path, media_type=AUDIO_TYPES[suffix], headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.post("/{recording_id}/actions/{number}", **typed(ActionScheduled))

@@ -87,6 +87,7 @@
     "js/components/artifact_settings.js",
     "js/components/artifact_keys.js",
     "js/components/artifact_kernel_bridge.js",
+    "js/components/record_player.js",
     "js/components/artifact_writing.js",
     "js/components/artifact_live.js",
     "js/components/artifact_live_notice.js",
