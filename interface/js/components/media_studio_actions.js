@@ -199,6 +199,16 @@ export const ACTIONS = {
       ],
       submit: (v) => ({ operation: "video_soundtrack", files: one(v),
         args: pick({ ...v, keep_original_audio: v.keep_original_audio || "" }, "audio", "narration_text", "audio_style", "keep_original_audio") }) },
+    { id: "video_resize", label: mark("Resolution"), ops: ["video_resize"],
+      hint: mark("A copy of a video at another resolution: audio and length unchanged, the original kept."),
+      fields: [
+        { name: "file", kind: "file", accept: "video", label: mark("Video"), required: true },
+        { name: "resolution", kind: "select", label: mark("Resolution"), value: "1080p",
+          options: [["480p", "480p"], ["720p", "720p (HD)"], ["1080p", "1080p (Full HD)"], ["1440p", "1440p"], ["2160p", "2160p (4K)"]] },
+        { name: "fit", kind: "select", label: mark("Proportions"), options: [["keep", mark("Keep them (no bars)")],
+          ["pad", mark("16:9 frame with bars")], ["crop", mark("16:9 frame, edges cut")]] },
+      ],
+      submit: (v) => ({ operation: "video_resize", args: pick(v, "resolution", "fit"), files: one(v) }) },
     { id: "video_subtitles", label: mark("Subtitles"), ops: ["video_subtitles"], hint: mark("Timed subtitles from the speech of a video."),
       fields: [
         { name: "file", kind: "file", accept: "media", label: mark("Video"), required: true },

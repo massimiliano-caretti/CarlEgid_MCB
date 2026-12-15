@@ -61,6 +61,9 @@ KEYWORD_TOOLS: list[tuple[str, tuple[str, ...]]] = [
      r"(video|filmato|clip).{0,40}(estendi|prolung|allung|continua|extend|continue|lengthen)", ("extend_video",)),
     (r"colonna sonora|sottofondo|narrazion|voce fuori campo|audio (al|nel|sul) video|soundtrack|background music|"
      r"narrat|voice-?over|(add|with) (audio|music|sound)", ("add_audio_to_video",)),
+    (r"(ridimension|risoluzion|resiz|resolution|rescal|riscal|downscal|upscal)\w*.{0,40}(video|filmato|clip|\.mp4|\.mov|"
+     r"\.mkv|\.webm)|(video|filmato|clip|\.mp4|\.mov|\.mkv|\.webm).{0,40}(ridimension|risoluzion|resiz|resolution|"
+     r"rescal|riscal|downscal|upscal|\b(480|720|1080|1440|2160)p\b|\b4k\b)", ("resize_video",)),
     (r"voce|vocale|parla|leggi ad alta|audio|mp3|podcast|voice|\bspeak|read (it |this |that )?(aloud|out loud)",
      ("text_to_audio", "speak_with_voice", "list_voices", "save_voice", "transcribe_audio")),
     (r"trascri|registrazione|\bwav\b|\.wav|\bm4a\b|transcri|recording", ("transcribe_audio",)),
@@ -550,7 +553,7 @@ KEYWORD_ONLY_TOOLS = frozenset({
     "pec_mail", "pct_check", "word_revisions", "pdf_redaction_check", "science_db", "math", "edit_notebook",
     "remember_where", "recall_where", "list_agents", "check_links", "send_to_phone", "find_mcp_servers", "add_mcp_server",
     "mcp_resources", "investigation", "run_workflow", "edit_document", "artifact_publish", "artifact_read",
-    "artifact_list", "sh3d_edit", "separate_audio", "chart_check", "pdf_ops", "pdf_info"})
+    "artifact_list", "sh3d_edit", "separate_audio", "chart_check", "pdf_ops", "pdf_info", "resize_video"})
 # Keyword tools registered only when their setting is on (engine/tools/personal/photo_memory.py): a name is added only
 # while the registry has it, so with the setting off the selection (and the sticky list of the chat) is unchanged
 OPTIONAL_KEYWORD_TOOLS = [

@@ -596,6 +596,10 @@
   "remember": 234,
   "replace_symbol": 210,
   "reset_python_session": 62,
+  "resize_video": {
+   "tokens": 184,
+   "owner_ok": "2026-12-15 owner: resize_video approved explicitly (\"Sì, approvo\"); GRK-19 a copy of a video at another resolution: keyword-only, never over the original"
+  },
   "review_changes": {
    "tokens": 178,
    "owner_ok": "2026-11-06 owner: T27/T33 review_changes, the review / security review of the slash commands as a tool the model calls mid-turn (new tool, keyword-only)"

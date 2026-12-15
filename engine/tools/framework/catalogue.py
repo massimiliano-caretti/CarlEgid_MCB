@@ -170,6 +170,7 @@ TOOLS: tuple[tuple[str, str], ...] = (
     ("media", "engine.tools.media.generation:GenerateVideoTool"),
     ("media", "engine.tools.media.video:ExtendVideoTool"),
     ("media", "engine.tools.media.video:AddAudioToVideoTool"),
+    ("media", "engine.tools.media.video_resize:ResizeVideoTool"),   # GRK-19 a copy at another resolution
     ("media", "engine.tools.media.generation:GenerateMusicTool"),
     ("media", "engine.tools.media.generation:TextToAudioTool"),
     ("media", "engine.tools.media.separation:SeparateAudioTool"),       # vocals / stems (owner, 2026-12-08)

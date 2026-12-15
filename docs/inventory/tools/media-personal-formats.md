@@ -155,6 +155,7 @@ Tokens: main / first rewrite / now. Lint: findings on main -> now.
 | summarize_document | media (understanding) | 246 / 350 / 245 | 0 -> 0 | - | code fix: `detail` lower-cased |
 | add_audio_to_video | media (video) | 316 / 508 / 294 | 3 -> 0 | - | `audio` enum removed (aliases sfx / voiceover pass) |
 | extend_video | media (video) | 446 / 701 / 410 | 4 -> 0 | - | as generate_video |
+| resize_video | media (video_resize) | new 2026-12-15, 184 | - | keyword-only | GRK-19 a copy of a video at 480p-2160p (short side), keep / pad / crop, audio copied, never over the original; Media studio > Video > Resolution |
 | analyze_image | media (vision) | 146 / 225 / 142 | 0 -> 0 | - | description and property texts shortened |
 | ask_model | media (vision) | 160 / 218 / 160 | 0 -> 0 | - | description and property texts shortened |
 | speak_replies | media (voice_reply) | 188 / 213 / 180 | 0 -> 0 | - | description and property texts shortened |

@@ -110,6 +110,8 @@ OPERATIONS: dict[str, Operation] = {op.id: op for op in (
     Operation("video_soundtrack", VIDEO, "add_audio_to_video",
               fields={**SOUNDTRACK, "voice": ("voice", TEXT), "keep_original_audio": ("keep_original_audio", BOOL)},
               files={"file": "path"}, gpu=GENERATION, needs=("ffmpeg", "music_model")),
+    Operation("video_resize", VIDEO, "resize_video", fields=_same("resolution", "fit"), files={"file": "path"},
+              needs=("ffmpeg",)),
     Operation("video_subtitles", VIDEO, "subtitles", fixed={"action": "transcribe"},
               fields=_same("format", "language", "quality"), files={"file": "path"}, gpu=RECOGNITION,
               needs=("speech_model",)),
