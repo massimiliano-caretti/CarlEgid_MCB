@@ -98,8 +98,17 @@ export function kindLabel(kind) {
  * @param {any} client
  * @param {string} kind
  */
+/**
+ * A kind's name as a word inside a sentence: lower case, except a name with a capital past its first letter
+ * (CodiCEBook, AppliCE, SVG), which is a proper name or an acronym and keeps its exact spelling.
+ * @param {string} label
+ */
+export function inSentence(label) {
+  return /[A-Z]/.test(label.slice(1)) ? label : label.toLowerCase();
+}
+
 export async function createBlank(client, kind) {
-  const named = t("Untitled {kind}", { kind: (KINDS[kind] ? t(KINDS[kind].label) : kindLabel(kind)).toLowerCase() });
+  const named = t("Untitled {kind}", { kind: inSentence(KINDS[kind] ? t(KINDS[kind].label) : kindLabel(kind)) });
   const title = named.charAt(0).toUpperCase() + named.slice(1);
   let created;
   try {

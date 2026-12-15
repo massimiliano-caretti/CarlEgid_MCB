@@ -29,7 +29,7 @@ from engine.assistant.artifacts.limits import (  # noqa: F401  (re-exported: cal
     RUNTIME_TABLES, MAX_TEXT_FILE_BYTES, MAX_BINARY_FILE_BYTES, MAX_FILES_PER_PUBLISH, MAX_FILES_PER_VERSION,
     MAX_VERSION_BYTES, MAX_ASSETS, MAX_ASSETS_BYTES, MAX_PATH_CHARS, MAX_TITLE_CHARS, MAX_DESCRIPTION_CHARS,
     MAX_ICON_CHARS, MAX_LABEL_CHARS, MAX_CAPABILITIES_CHARS, MAX_LISTED, VIEW_KEY_SECONDS, RESERVED_FIRST_SEGMENTS,
-    VIEW_KEY_STEP_SECONDS, TEXT_TYPES, BINARY_TYPES, TEXT_MIME, BINARY_MIME, ASSET_MIME_PREFIXES)
+    VIEW_KEY_STEP_SECONDS, TEXT_TYPES, BINARY_TYPES, TEXT_MIME, BINARY_MIME, ASSET_MIME_PREFIXES, spelled)
 from engine.assistant.artifacts import live_versions
 from engine.core.i18n import msg
 from engine.core.ids import is_valid_id, new_id, utc_now_iso
@@ -182,7 +182,7 @@ def entry_path(kind: str, manifest: dict) -> str | None:
 
 
 def _text(value: Any, limit: int) -> str:
-    return " ".join(str(value or "").split())[:limit]
+    return spelled(" ".join(str(value or "").split())[:limit])
 
 
 # --------------------------------------------------------------------------- #
@@ -190,7 +190,7 @@ def _text(value: Any, limit: int) -> str:
 # --------------------------------------------------------------------------- #
 
 def _record(row) -> dict[str, Any]:
-    record = {key: row[key] for key in row.keys()}
+    record = {key: spelled(row[key]) if key in ("title", "description") else row[key] for key in row.keys()}
     try:
         record["capabilities"] = json.loads(record["capabilities"]) if record["capabilities"] else {}
     except ValueError:

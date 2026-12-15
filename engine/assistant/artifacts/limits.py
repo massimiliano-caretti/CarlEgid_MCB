@@ -5,6 +5,8 @@ file types an artifact may hold. store.py imports them from here (and they stay 
 
 from __future__ import annotations
 
+import re
+
 KINDS = ("page", "document", "slides", "dashboard", "design", "react", "mermaid", "svg", "code", "spreadsheet",
          "whiteboard", "voice", "tracker", "quiz", "infographic", "conceptmap",
          "timeline", "form", "board", "projectmap", "audiosummary", "explainer", "notebook")
@@ -12,6 +14,19 @@ DEFAULT_KIND = "page"
 # A kind a setting turns off (interface.<switch>: false): not offered by GET /api/artifacts/kinds, refused when created
 KIND_SWITCHES = {"notebook": "notebook"}
 KIND_NAMES = {"notebook": "CodiCEBook"}
+# The project's own names keep their exact capitals in titles and descriptions, whoever wrote them (a model, a
+# lower-cased label): "codicebook", "Codice Book", "applice" -> CodiCEBook, AppliCE. Whole words only.
+_NAMES = ((re.compile(r"(?<![\w/.-])codice[ -]?book(s?)(?![\w/.-])", re.IGNORECASE), r"CodiCEBook\1"),
+          (re.compile(r"(?<![\w/.-])applice(?![\w/.-])", re.IGNORECASE), "AppliCE"))
+
+
+def spelled(text):
+    """`text` with CodiCEBook and AppliCE spelled exactly; anything that is not a string is returned as it is."""
+    if not isinstance(text, str):
+        return text
+    for pattern, name in _NAMES:
+        text = pattern.sub(name, text)
+    return text
 
 
 def switched_off(settings: object, kind: str) -> str:
