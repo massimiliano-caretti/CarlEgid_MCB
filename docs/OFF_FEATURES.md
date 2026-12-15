@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**242 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 103 opt-in by design, 34 waiting for its A/B, 14 waiting for its GPU run, 25 waiting for its live check.
+**243 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 103 opt-in by design, 35 waiting for its A/B, 14 waiting for its GPU run, 25 waiting for its live check.
 
 ## server
 
@@ -114,6 +114,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `agent.fix_rounds_adaptive` | `false` | coding: more fix rounds after the checks while the failures keep decreasing | not evaluated yet |  |  |
 | `agent.helper_tools` | `false` | coding: the agent may write helper scripts (run_helper) run in the sandbox with the project READ-ONLY and no network (never tests / logs / verification); off = prompts unchanged | not evaluated yet |  |  |
 | `agent.code_mode` | `false` | experiment: one short script batching read / search / test calls (code_mode), every inner call through the normal permission path; off until the A/B on the bench | waiting for its A/B | an experiment of the coding loop | L3's paired coding benchmark shows a gain |
+| `agent.code_mode_programs` | `false` | code mode scripts as programs: tools declared first (uses), parallel() up to 4 calls at once, writers of one resource in turn, only the printed text comes back | waiting for its A/B | TODO_LIST.md A63-09 (code mode scripts as programs: declared tools, bounded parallel calls, a wall clock; an extension of agent.code_mode) | agent.code_mode is adopted, then a paired coding benchmark with code mode on in both arms shows no lower pass rate and fewer model steps |
 | `agent.run_model_by_reliability` | `false` | a delegated run (agent without a fixed model) runs on the candidate model with the best MEASURED tool-call reliability (chat's model, loaded models, today's choice: loaded first, never evicting the chat's model unless run_model_may_evict); off until the owner's A/B = today's choice unchanged | not evaluated yet |  |  |
 | `agent.run_model_may_evict` | `false` | the chosen model may replace the chat's loaded model (one GPU: a model swap) | opt-in by design | the trial's screen writes it not_measured, with this reason (scripts/trials/screens_*.py NOT_TRIALLED) |  |
 | `agent.delegation_step_thinking` | `false` | the first step of a turn that asks for an agent (explicit request, Agent Gate tier A) thinks, on models with thinking: a request option, the messages are identical; off until its A/B | not evaluated yet |  |  |

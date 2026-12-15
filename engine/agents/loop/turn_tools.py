@@ -22,6 +22,10 @@ run_inner_call() is code mode's door into the loop: an inner call is checked aga
 then executed by the loop's own _run_tool_safely (restrictions, injection caution, path rules, permission dialog;
 the destructive guard runs inside the tools) and recorded like a direct call in the audit log and the turn trace.
 A run_tests record it produces is CarlEgid's own run and counts as verification evidence; the script's text never does.
+InnerCalls is that door as code mode sees it (ctx.call_tool): the call itself, and for a program (agent.code_mode_programs,
+engine/tools/code/code_program.py) the same refusal before anything runs, the resources a call writes (the tool and its
+target paths: two writers of one resource run one after the other) and the chat's open approval dialogs (the program's
+clock stops while one is open). With programs on, the first turn of a chat that offers code mode gets PROGRAM_NOTE.
 """
 
 from __future__ import annotations
@@ -55,6 +59,7 @@ THINK_NOTE = (
 )
 MAX_THINK_NOTED_CHATS = 256
 _think_noted: OrderedDict[str, None] = OrderedDict()    # chats that already got THINK_NOTE (most recent last)
+_program_noted: OrderedDict[str, None] = OrderedDict()  # chats that already got code_program.PROGRAM_NOTE
 
 
 def think_tool_wanted(agent, config, services: SettingsView, fitted: bool = False) -> bool:
@@ -77,20 +82,22 @@ def think_tool_wanted(agent, config, services: SettingsView, fitted: bool = Fals
     return profile_of(config.model, agent).size_class in (SMALL, MEDIUM)
 
 
-def _first_think_offer(conversation_id: str) -> bool:
-    """True the first time the think tool is offered in this chat (the note goes with it, once)."""
+def _first_think_offer(conversation_id: str, noted: OrderedDict | None = None) -> bool:
+    """True the first time the think tool (or code mode's programs) is offered in this chat (its note goes once)."""
+    noted = _think_noted if noted is None else noted
     key = conversation_id or ""
-    first = key not in _think_noted
-    _think_noted[key] = None
-    _think_noted.move_to_end(key)
-    while len(_think_noted) > MAX_THINK_NOTED_CHATS:
-        _think_noted.popitem(last=False)
+    first = key not in noted
+    noted[key] = None
+    noted.move_to_end(key)
+    while len(noted) > MAX_THINK_NOTED_CHATS:
+        noted.popitem(last=False)
     return first
 
 
 def forget_think_notes() -> None:
-    """Tests: no chat has been given THINK_NOTE."""
+    """Tests: no chat has been given THINK_NOTE (nor the programs note)."""
     _think_noted.clear()
+    _program_noted.clear()
 
 
 def offer_turn_tools(loop) -> None:
@@ -120,11 +127,13 @@ def offer_turn_tools(loop) -> None:
         if getattr(agent, "code_mode", False) is True and CODE_MODE_TOOL not in loop._tools:
             from engine.tools.code.code_mode import CodeModeTool
 
-            async def call_tool(name: str, arguments: dict) -> ToolResult:
-                return await run_inner_call(loop, name, arguments)
-            ctx.call_tool = call_tool
+            ctx.call_tool = InnerCalls(loop)
             loop._tools[CODE_MODE_TOOL] = CodeModeTool()
             added = True
+            if getattr(agent, "code_mode_programs", False) is True and _first_think_offer(ctx.conversation_id,
+                                                                                          _program_noted):
+                from engine.tools.code.code_program import PROGRAM_NOTE, max_seconds
+                loop.add_note(PROGRAM_NOTE.format(seconds=max_seconds(agent)))   # once per chat, like THINK_NOTE
         fitted = getattr(ctx, "tool_budget", None) is not None          # tools fitted to a small context this turn
         if THINK_TOOL not in loop._tools and think_tool_wanted(agent, config, loop._services, fitted):
             from engine.tools.orchestration.turn_control import ThinkTool
@@ -161,6 +170,40 @@ def offer_skill_tool(loop) -> None:
         ctx.active_tools = list(loop._tools)
     except Exception as exc:
         logger.warning("run_skill not offered: %s", exc)
+
+
+class InnerCalls:
+    """Code mode's door into the loop (ctx.call_tool; module docstring)."""
+
+    def __init__(self, loop):
+        self._loop = loop
+
+    async def __call__(self, name: str, arguments: dict) -> ToolResult:
+        return await run_inner_call(self._loop, name, arguments)
+
+    def refusal(self, name: str) -> str:
+        return inner_call_allowed(self._loop, name)
+
+    def resources(self, name: str, arguments: dict) -> list[str] | None:
+        """What the call writes: None for a read-only tool, else the tool itself and each target path it names."""
+        tool = self._loop._tools.get(name)
+        if tool is None or tool.read_only:
+            return None
+        keys = [f"tool:{name}"]                          # its own files (run_tests: the chat's one test report)
+        try:
+            from engine.tools.framework.call_paths import call_target_paths
+            keys += [f"path:{path}" for path in call_target_paths(tool, arguments, self._loop._ctx)]
+        except Exception as exc:                         # a malformed path: the tool's own lock still holds
+            logger.debug("Targets of %s not resolved for the program's locks: %s", name, exc)
+        return keys
+
+    def waiting(self) -> int:
+        """Approval dialogs of the chat open now (PermissionManager.waiting)."""
+        waiting = getattr(getattr(self._loop._services, "permissions", None), "waiting", None)
+        try:
+            return len(waiting(self._loop._ctx.conversation_id)) if callable(waiting) else 0
+        except Exception:
+            return 0
 
 
 def inner_call_allowed(loop, name: str) -> str:

@@ -16,6 +16,7 @@ agent.best_of_n: screens-code
 agent.blueprints: screens-code
 agent.bug_reproducer_first: screens-code
 agent.code_mode: screens-code
+agent.code_mode_programs: screens-code
 agent.coding_lean_mode: lean-mode
 agent.coding_lean_tools: screens-code
 agent.coding_short_method: screens-code

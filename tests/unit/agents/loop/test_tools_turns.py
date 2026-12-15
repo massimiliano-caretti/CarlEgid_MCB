@@ -4,7 +4,9 @@ I4 / I16 through the real ChatRunner (two turns of the same chat, fake model, no
   - agent.helper_tools on: run_helper is offered from the FIRST request of a coding turn and its schema never changes
     inside the turn (helpers are listed in results), a helper is created and run, the next turn starts clean;
   - agent.code_mode on: one code_mode call batches inner calls, each through the permission path (a denied inner call
-    is denied, an edit inside the script is refused and nothing is written), one tool result in the transcript.
+    is denied, an edit inside the script is refused and nothing is written), one tool result in the transcript;
+  - agent.code_mode_programs on (A63-09): the same code_mode schema, one note per chat, a declared program's parallel
+    calls through the permission path, an undeclared script refused.
 """
 
 from __future__ import annotations
@@ -238,6 +240,43 @@ def test_code_mode_on_batches_through_the_permission_path(services, tmp_path):
     assert refused and (project / "pkg" / "lib.py").read_text() == "def parse(text):\n    return text\n"
     # one tool result per code_mode call in the transcript (the inner calls are not separate messages)
     assert len([m for m in turn_1[-1]["messages"] if m["role"] == "tool"]) == 2
+
+
+def test_code_mode_programs_keep_the_schema_and_take_the_permission_path(services, tmp_path):
+    """A63-09: agent.code_mode_programs adds no tool schema (code_mode's own, byte-identical), one note per chat."""
+    from engine.tools.code.code_program import PROGRAM_NOTE
+
+    services.settings.agent.code_mode = True
+    project = make_project(tmp_path)
+    plain_steps = [tool_call("read_file", path="pkg/lib.py"), {"message": {"content": "Looked."}, "done": True}]
+    _, _, plain_1, _, _ = two_turns(services, project, plain_steps, [])
+    services.settings.agent.code_mode_programs = True
+    asked = []
+    original = services.permissions.request
+
+    async def request(conversation_id, tool_name, arguments, summary, emit, **kwargs):
+        asked.append(tool_name)
+        return await original(conversation_id, tool_name, arguments, summary, emit, **kwargs)
+
+    services.permissions.request = request
+    program = ("uses('read_file', 'search_code')\n"
+               "src, hits = parallel([read_file(path='pkg/lib.py'), search_code(pattern='parse')])\n"
+               "print('def parse' in src, hits.ok)\n")
+    steps = [tool_call("code_mode", script=program), tool_call("code_mode", script="print(read_file(path='x'))"),
+             {"message": {"content": "Read it."}, "done": True}]
+    first, second, turn_1, turn_2, _ = two_turns(services, project, steps, [])
+    assert_clean(first) and assert_clean(second)
+    schema = [tool for tool in turn_1[0]["tools"] if tool["function"]["name"] == "code_mode"]
+    assert schema == [tool for tool in plain_1[0]["tools"] if tool["function"]["name"] == "code_mode"]
+    assert len({json.dumps(r["tools"]) for r in turn_1}) == 1
+    note = PROGRAM_NOTE.format(seconds=900)
+    assert note in json.dumps(turn_1[0]["messages"]) and note not in json.dumps(plain_1)
+    assert json.dumps(turn_2[-1]["messages"]).count(note) <= 1                  # once per chat
+    assert "read_file" in asked and "search_code" in asked                       # every inner call asked its policy
+    results = [m["content"] for m in turn_1[-1]["messages"] if m["role"] == "tool"]
+    batch = next(text for text in results if text.startswith("Code mode: 2 tool call(s)"))
+    assert batch.endswith("--- printed ---\nTrue True") and "return text" not in batch
+    assert any("starts with uses(" in text for text in results)                # undeclared: refused
 
 
 def test_plan_mode_and_non_coding_turns_get_neither_tool():

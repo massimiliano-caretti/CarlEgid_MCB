@@ -364,10 +364,11 @@ class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, Permis
     # removed at the next turn or proposed as a skill. Off by default: with it off the prompts are unchanged
     helper_tools: bool = False
     helper_max_per_turn: int = 8
-    # Code mode experiment (code_mode, engine/tools/code/code_mode.py): one short script batching several
-    # read / search / test calls, every inner call through the normal permission path. Off until the A/B on the bench
+    # Code mode experiment (engine/tools/code/code_mode.py): read / search / test calls in one script; off until A/B
     code_mode: bool = False
     code_mode_max_calls: int = 12
+    code_mode_programs: bool = False     # scripts as programs (code_program.py): declared tools, parallel(), wall clock
+    code_mode_max_seconds: float = 900   # a program's wall clock, approval dialogs not counted (one run_tests: 900 s)
     # Custom agents (engine/agents/custom): agent files of .agents/agents, .claude/agents, .goose/agents (project and
     # home) and the custom assistants, used when the user invokes one ("@name", the composer, a recipe). Their tools can
     # only restrict, their verification can only raise. custom_agents_delegate also offers them to delegate_task:

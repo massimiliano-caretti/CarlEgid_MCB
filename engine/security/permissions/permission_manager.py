@@ -560,10 +560,12 @@ class PermissionManager:
         logger.info("Destructive action %s: %s (%s)", outcome, tool_name, decision)
         return outcome
 
+    def waiting(self, conversation_id: str) -> list[PendingRequest]:   # a chat's open dialogs (code-mode clock)
+        return [p for p in list(self._pending.values()) if p.conversation_id == conversation_id and not p.future.done()]
+
     def conversation_of(self, request_id: str) -> str | None:
         """Chat a pending request belongs to (to check who may decide it)."""
-        pending = self._pending.get(request_id)
-        return pending.conversation_id if pending else None
+        return getattr(self._pending.get(request_id), "conversation_id", None)
 
     def resolve(self, request_id: str, decision: str, by: str = "user", content: dict | None = None) -> bool:
         """
@@ -594,7 +596,6 @@ class PermissionManager:
 
     def cancel_conversation(self, conversation_id: str) -> None:
         """Denies every pending request of a chat (e.g. when the user stops the answer)."""
-        for pending in list(self._pending.values()):
-            if pending.conversation_id == conversation_id and not pending.future.done():
-                self._unanswered.add(pending.request_id)
-                pending.future.set_result(DENY)
+        for pending in self.waiting(conversation_id):
+            self._unanswered.add(pending.request_id)
+            pending.future.set_result(DENY)

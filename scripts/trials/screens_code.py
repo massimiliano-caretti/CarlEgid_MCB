@@ -80,6 +80,9 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("agent.delivery_tour", "elsewhere", "a view of the delivery report (GRK-02 tour of a change): it changes "
                 "no turn the coding bench grades, so its checks are tests/unit/agents/review/test_delivery_tour.py and "
                 "the interface tests, its cost the start-up and turn-end measurement (scripts/dev/profile_budget.py)"),
+    NotTrialled("agent.code_mode_programs", "elsewhere", "a refinement of agent.code_mode (A63-09: declared tools, "
+                "parallel calls, a wall clock) that changes nothing while code mode is off: judged after code mode's "
+                "own A/B (L3), with code mode on in both arms"),
 )
 # agent.fresh_restart and agent.forked_skills: synthetic triggers in the chat screens (screens_chat.py, a chat with a
 # scratch folder: a small window; a project skill declared context: fork); agent.yarn: the engine screens (a qwen3 GGUF

@@ -910,6 +910,10 @@ agent:
   code_mode: false                     # experiment: one short script batching read / search / test calls (code_mode), every
                                        # inner call through the normal permission path; off until the A/B on the bench
   code_mode_max_calls: 12              # inner tool calls at most per code_mode script
+  code_mode_programs: false            # code mode scripts as programs: tools declared first (uses), parallel() up to 4
+                                       # calls at once, writers of one resource in turn, only the printed text comes back
+  code_mode_max_seconds: 900           # code mode programs: wall-clock bound (approval dialogs not counted; as long
+                                       # as one run_tests may take)
   custom_agents: true                  # agent files (.agents/agents, .claude/agents, .goose/agents; project + home) and
                                        # custom assistants, used only when invoked ("@name", the composer, a recipe);
                                        # their tools can only restrict, their verification can only raise

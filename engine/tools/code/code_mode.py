@@ -27,6 +27,11 @@ directly). Code mode is therefore never a way around a permission or a confirmat
 
 Prompt-cache contract: one tool with a fixed description, added at the first request of a coding turn when the
 setting is on (the list of callable tools is in its error results, not in the schema). Off: prompts unchanged.
+
+Programs (agent.code_mode_programs, off by default; engine/tools/code/code_program.py): the same interpreter, with a
+script that declares its tools first (uses(...); any other call refused before anything runs), parallel(...) for a
+bounded fan-out, a wall-clock bound that cancels the calls in flight, one lock per written resource, and only what
+the script prints given back. Off: nothing here changes.
 """
 
 from __future__ import annotations
@@ -64,6 +69,9 @@ class ToolOutput(str):
         value = super().__new__(cls, text)
         value.ok = ok
         return value
+
+
+UNFINISHED = ToolOutput("(not finished: the script stopped first)", False)   # a program's call still in flight
 
 
 class _Break(Exception):
@@ -111,9 +119,12 @@ COMPARE_OPS = {
 class Interpreter:
     """Evaluates the whitelisted subset (see the module docstring); tool functions are awaited through call_tool."""
 
-    def __init__(self, call_tool: Callable[[str, dict], Awaitable[ToolResult]], max_calls: int = DEFAULT_MAX_CALLS):
-        self._call_tool = call_tool
-        self._max_calls = max(1, int(max_calls or DEFAULT_MAX_CALLS))
+    def __init__(self, call_tool: Callable[[str, dict], Awaitable[ToolResult]], max_calls: int = DEFAULT_MAX_CALLS,
+                 program: Any = None):
+        self.call_tool = call_tool
+        self.max_calls = max(1, int(max_calls or DEFAULT_MAX_CALLS))
+        self.program = program                 # code_program.Program (agent.code_mode_programs), None = plain code mode
+        self.started = 0                       # tool calls started (a program's parallel calls finish in any order)
         self.vars: dict[str, Any] = {}
         self.printed: list[str] = []
         self.calls: list[tuple[str, dict, ToolOutput]] = []
@@ -148,8 +159,9 @@ class Interpreter:
         except SyntaxError as exc:
             self.line = exc.lineno or 0
             raise ScriptError(f"syntax error: {exc.msg}") from None
+        body = tree.body if self.program is None else tree.body[self.program.check(tree, BUILTINS):]
         try:
-            await self._block(tree.body)
+            await self._block(body)
         except (_Break, _Continue):
             raise ScriptError("break / continue outside a loop") from None
 
@@ -324,9 +336,10 @@ class Interpreter:
             return await self._call(node)
         raise ScriptError(f"{type(node).__name__} is not allowed in code mode")
 
-    async def _comprehension(self, element: ast.expr, generators: list[ast.comprehension], level: int, out: list) -> None:
+    async def _comprehension(self, element: ast.expr, generators: list[ast.comprehension], level: int, out: list,
+                             leaf: Callable[[ast.expr], Awaitable[Any]] | None = None) -> None:
         if level == len(generators):
-            out.append(await self._eval(element))
+            out.append(await (leaf or self._eval)(element))
             self._sized(out)
             return
         generator = generators[level]
@@ -336,7 +349,7 @@ class Interpreter:
             self._iterate()
             self._assign(generator.target, item)
             if all([await self._eval(condition) for condition in generator.ifs]):
-                await self._comprehension(element, generators, level + 1, out)
+                await self._comprehension(element, generators, level + 1, out, leaf)
 
     async def _call(self, node: ast.Call) -> Any:
         if any(isinstance(a, ast.Starred) for a in node.args):
@@ -361,19 +374,10 @@ class Interpreter:
                 raise
             except Exception as exc:
                 raise ScriptError(f"{func.id}(): {type(exc).__name__}: {exc}") from None
+        if isinstance(func, ast.Name) and self.program is not None and func.id == "parallel":
+            return await self.program.parallel(self, node)
         if isinstance(func, ast.Name):
-            if node.args:
-                raise ScriptError(f"call tools with keyword arguments only, e.g. {func.id}(path='...')")
-            arguments: dict = {}
-            for keyword in node.keywords:
-                value = await self._eval(keyword.value)
-                if keyword.arg is None:
-                    if not isinstance(value, dict):
-                        raise ScriptError("** needs a dict")
-                    arguments.update(value)
-                else:
-                    arguments[keyword.arg] = value
-            return await self._tool(func.id, arguments)
+            return await self._tool(func.id, await self.tool_arguments(node))
         if isinstance(func, ast.Attribute):
             owner = await self._eval(func.value)
             kind = next((t for t in METHODS if isinstance(owner, t)), None)
@@ -392,11 +396,29 @@ class Interpreter:
             return self._sized(result)
         raise ScriptError("only tool functions, builtins and string / list / dict methods can be called")
 
+    async def tool_arguments(self, node: ast.Call) -> dict:
+        """The keyword arguments of a tool call, evaluated (a program's parallel() plans its calls with them)."""
+        if node.args:
+            raise ScriptError(f"call tools with keyword arguments only, e.g. {getattr(node.func, 'id', 'tool')}(path='...')")
+        arguments: dict = {}
+        for keyword in node.keywords:
+            value = await self._eval(keyword.value)
+            if keyword.arg is None:
+                if not isinstance(value, dict):
+                    raise ScriptError("** needs a dict")
+                arguments.update(value)
+            else:
+                arguments[keyword.arg] = value
+        return arguments
+
     async def _tool(self, name: str, arguments: dict) -> ToolOutput:
-        if len(self.calls) >= self._max_calls:
-            raise ScriptError(f"at most {self._max_calls} tool calls per script")
+        if self.started >= self.max_calls:
+            raise ScriptError(f"at most {self.max_calls} tool calls per script")
+        if self.program is not None:
+            return await self.program.call(self, name, arguments)
+        self.started += 1
         try:
-            result = await self._call_tool(name, arguments)
+            result = await self.call_tool(name, arguments)
         except InnerCallRefused as exc:
             raise ScriptError(str(exc)) from None
         output = ToolOutput(result.output or "", bool(result.ok))
@@ -452,23 +474,36 @@ class CodeModeTool(Tool):
             return ToolResult.failure("code mode is not active in this turn: call the tools directly")
         services: SettingsView = context.services
         settings = services.settings.agent
-        interpreter = Interpreter(context.call_tool, int(getattr(settings, "code_mode_max_calls", DEFAULT_MAX_CALLS) or 0))
+        program = None
+        if getattr(settings, "code_mode_programs", False) is True:      # off: the plain code mode, unchanged
+            from engine.tools.code.code_program import program_for
+            program = program_for(context.call_tool, settings)
+        interpreter = Interpreter(context.call_tool, int(getattr(settings, "code_mode_max_calls", DEFAULT_MAX_CALLS) or 0),
+                                  program)
         error = ""
         try:
-            await interpreter.run(script)
+            await (interpreter.run(script) if program is None else program.run(interpreter.run(script)))
         except ScriptError as exc:
             error = f"Script stopped at line {interpreter.line}: {exc}"
         return ToolResult(truncate(compose(interpreter, error), settings.max_tool_output_chars), ok=not error)
 
 
 def compose(interpreter: Interpreter, error: str = "") -> str:
-    """The single result of a script: the call list, then what it printed (or every call's output)."""
+    """
+    The single result of a script: the call list, then what it printed (or every call's output). A program gives back
+    only what it printed: the intermediate outputs never reach the model.
+    """
     failed = sum(1 for _, _, output in interpreter.calls if not output.ok)
     lines = [f"Code mode: {len(interpreter.calls)} tool call(s), {failed} failed."]
-    lines += [f"  {i}. {_call_label(name, args)} -> {'ok' if out.ok else 'FAILED'}, {len(out)} chars"
+    lines += [f"  {i}. {_call_label(name, args)} -> "
+              f"{'not finished' if out is UNFINISHED else 'ok' if out.ok else 'FAILED'}, {len(out)} chars"
               for i, (name, args, out) in enumerate(interpreter.calls, 1)]
+    if interpreter.program is not None:
+        lines += interpreter.program.summary_lines()
     if interpreter.printed:
         lines += ["--- printed ---", "\n".join(interpreter.printed)]
+    elif interpreter.program is not None:
+        lines.append("Nothing printed: a program gives back only what it prints.")
     else:
         for i, (name, args, out) in enumerate(interpreter.calls, 1):
             lines += [f"--- [{i}] {_call_label(name, args)} ---", str(out)]
