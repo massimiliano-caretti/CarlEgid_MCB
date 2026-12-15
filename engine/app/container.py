@@ -531,8 +531,7 @@ def _build_core_services(settings: Settings) -> EngineServices:
     comfy, comfy_server = _comfyui(settings)
 
     services = EngineServices(
-        settings=settings,
-        database=database,
+        settings=settings, database=database,
         conversations=conversations,
         # Injection taint survives restarts: rebuilt from the stored transcript of the chat
         guard=InjectionGuardStore(loader=conversations.list_messages, notes_loader=lambda conversation_id: list(
