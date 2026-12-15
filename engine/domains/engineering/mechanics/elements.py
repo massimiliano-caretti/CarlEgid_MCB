@@ -132,8 +132,13 @@ def lewis_y(teeth: float) -> float:
 
 def gear_pair(module: Any, z1: int, z2: int, pressure_angle: float = 20.0, helix_angle: float = 0.0,
               face_width: Any = None, torque: Any = None, speed: Any = None, E: Any = "210 GPa", nu: float = 0.3,
-              profile_shift: Sequence[float] = (0.0, 0.0), velocity_factor: str = "hobbed") -> dict:
-    """Spur / helical pair geometry (standard addendum 1 m, dedendum 1.25 m), contact ratio, forces and stresses."""
+              profile_shift: Sequence[float] = (0.0, 0.0), velocity_factor: str = "hobbed", power: Any = None) -> dict:
+    """Spur / helical pair geometry (standard addendum 1 m, dedendum 1.25 m), contact ratio, forces and stresses.
+    power (with speed, instead of torque): the pinion's torque is power / angular speed."""
+    if power is not None and torque is None:
+        if speed is None:
+            raise ElementError("power needs the pinion's speed (e.g. \"1450 rpm\") to give the torque")
+        torque = q(power, "power", "power") / q(speed, "angular_velocity", "speed")
     mn = q(module, "length", "module") * 1e3                      # mm
     z1, z2 = int(z1), int(z2)
     if min(z1, z2) < 5:
