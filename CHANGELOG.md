@@ -7,6 +7,20 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0703 - 2026-12-15
+
+- New: reminders without a time. Write "ricordami ogni tanto che ...", "ricordami di ..." or "remind me now and then
+  to ..." (also in French, Spanish, German, Portuguese and Dutch) and CarlEgid saves it at once in "To do for you",
+  before it answers, so its "I will remind you" is always true.
+  - It shows it again by itself, as a "Reminder" card under one of its answers, with Done / Snooze / Dismiss:
+    every 6 hours at most (`memory.user_action_remind_hours`), or every day / every week when the message says so.
+  - If you do not write for a day, one notification arrives instead (bell and phone), at most once a day.
+  - It stops when you mark it done or dismiss it. A reminder with a time ("ricordamelo alle 17", "domani") stays a
+    timed callback as before. "Ricordati che ..." is still a memory, not a reminder.
+  - A temporary chat keeps nothing: CarlEgid says so instead of promising. A scheduled turn never shows a reminder.
+- Fixed: the code check (`ruff check engine`) read the example CodiCEBook notebook as Python and failed; notebooks are
+  now left out of it.
+
 ## G:001.0702 - 2026-12-14
 
 - New AppliCE: CodiCEBook, a notebook of code, text and results, in the Vetrina with the "New" mark and an example
