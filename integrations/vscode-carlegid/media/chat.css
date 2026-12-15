@@ -94,8 +94,6 @@ button { font: inherit; color: inherit; }
 .message.assistant > .assistant-avatar { width: 24px; height: 24px; flex-shrink: 0; margin-top: 3px; cursor: pointer; object-fit: contain; }
 .message.assistant > .assistant-avatar:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
 .message.assistant > .assistant-body { flex: 1; min-width: 0; }
-/* "CarlEgid.SYSTEM:" / the user's "First.Last:" above a message (lib/speaker_label.js): never selected with the text */
-.speaker-label { margin-bottom: 2px; font-size: 11px; font-weight: 600; color: var(--vscode-descriptionForeground); user-select: none; }
 .message.assistant .copy { position: absolute; top: -4px; right: -6px; opacity: 0; transition: opacity 0.15s; }
 .message.assistant:hover .copy { opacity: 1; }
 .message.assistant .delete { position: absolute; top: -4px; right: 18px; opacity: 0; transition: opacity 0.15s; }

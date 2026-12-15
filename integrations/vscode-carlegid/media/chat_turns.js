@@ -61,11 +61,6 @@ function dayDivider(date) {
   return line;
 }
 
-/** "CarlEgid.SYSTEM:" / the user's "First.Last:" above a message: drawn only, never in the text that is copied. */
-function speakerLine(label) {
-  return L && label ? el("div", "speaker-label", L.labelText(label)) : null;
-}
-
 /** A chat drawn from the start (or emptied): its first message opens no day line. */
 function resetDays() {
   if (D) days = new D.DayTracker();
@@ -77,8 +72,6 @@ function userBubble(text, extra = {}) {
   const node = el("div", `message user${extra.interjection ? " interjection" : ""}${origin ? " from-chat" : ""}`);
   if (extra.messageId) node.dataset.messageId = extra.messageId;
   const content = extra.planApproved ? t("Approved plan: run it") : origin ? origin.text : text;
-  const speaker = origin ? null : speakerLine(speakerLabels && speakerLabels.user);      // another chat's message is not yours
-  if (speaker) node.append(speaker);
   if (content) node.append(el("div", "user-text", content));
   if (origin) node.append(el("div", "from-chat-label", origin.label));
   stamp(node, extra.at || historyTime);
@@ -163,8 +156,7 @@ function newTurn() {
   const cards = el("div", "cards");
   const footer = el("div", "turn-footer");
   const copy = iconButton("copy", t("Copy the answer"), () => vscode.postMessage({ type: "copy", text: turnText(root) }), "copy");
-  const speaker = speakerLine(L && L.assistantLabel(speakerLabels, null));       // VS Code talks only to CarlEgid.SYSTEM
-  column.append(...[speaker, body, cards, footer].filter(Boolean));               // the label inside the body column
+  column.append(body, cards, footer);
   root.append(...[faceAvatar(), column, copy].filter(Boolean));
   log.append(root);
   turn = { root, body, cards, footer, text: "", answer: null, thinking: null };

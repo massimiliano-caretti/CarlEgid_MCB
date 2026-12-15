@@ -10,7 +10,6 @@ const path = require("path");
 const vm = require("vm");
 const R = require("../lib/render");
 const Days = require("../lib/day_divider");
-const Labels = require("../lib/speaker_label");
 
 const SOURCE = require("../lib/webview_scripts").CHAT_SCRIPTS
   .map((name) => fs.readFileSync(path.join(__dirname, "..", "media", name), "utf8")).join("\n");
@@ -93,7 +92,7 @@ function loadWebview({ lang = "en", face = "" } = {}) {
   document.querySelectorAll = (selector) => document.body.querySelectorAll(selector);   // the menus (chat_base.js menu)
   const window = {
     CarlEgidRender: R, CarlEgidMentions: { parseMentions: () => [] }, CarlEgidToolRows: { rowsFromMessages: () => [] },
-    CarlEgidCodeRender: {}, CarlEgidDayDivider: Days, CarlEgidSpeakerLabel: Labels, CarlEgidIcons: new Proxy({}, { get: () => "<svg></svg>" }),
+    CarlEgidCodeRender: {}, CarlEgidDayDivider: Days, CarlEgidIcons: new Proxy({}, { get: () => "<svg></svg>" }),
     innerHeight: 800, innerWidth: 600, addEventListener: (type, handler) => { (windowListeners[type] = windowListeners[type] || []).push(handler); },
   };
   const context = {

@@ -29,7 +29,7 @@ const { ChatCommands } = require("./chat_commands"), { engineSelectorOn } = requ
 const { ChatLinks } = require("./chat_links"), { webSwitches } = require("./web_switches");
 const { agentsBlock, askSideQuestion, deleteConversation, deleteMessage, exitPlanMode, queuedMessage } = require("./chat_message_requests");
 const { mentionLabel } = require("./app"), { chatMode, modeOptions } = require("../lib/permission_mode");
-const { chatLabels } = require("../lib/speaker_label"), { prewarm } = require("./prewarm");
+const { prewarm } = require("./prewarm");
 const OWN_COMMANDS = { reviewDiff: "carlegid.reviewDiff", initProject: "carlegid.initProject", companion: "carlegid.openCompanion" };
 
 const EFFORTS = ["auto", "fast", "normal", "deep", "heavy"];
@@ -303,7 +303,7 @@ ${scripts}
     if (!this.drawing) return;
     const id = this.app.conversationId;
     if (!id) {
-      this.post({ type: "history", messages: [], conversationId: null, labels: this.labels || null }, true);   // a new chat: the last ones
+      this.post({ type: "history", messages: [], conversationId: null }, true);   // a new chat: the last ones
       return;
     }
     try {
@@ -327,8 +327,8 @@ ${scripts}
         const index = messages.map((m) => m.role === "user" && m.content === queuedUser.text).lastIndexOf(true);
         if (index >= 0) messages = messages.slice(0, index);
       }
-      this.post({ type: "history", messages, conversationId: id, title: conversation.title || "", pinned: Boolean(conversation.pinned),
-        labels: (this.labels = chatLabels(conversation)) }, true);   // "CarlEgid.SYSTEM:" and the user's (null: none, as before)
+      this.post({ type: "history", messages, conversationId: id, title: conversation.title || "", pinned: Boolean(conversation.pinned) },
+        true);
     } catch (error) {
       if (error.status === 404) await this.app.setConversation(null);
       else this.post({ type: "notice", level: "error", text: error.message }, true);

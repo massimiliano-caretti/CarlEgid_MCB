@@ -376,7 +376,6 @@ window.addEventListener("message", ({ data }) => {
       promptBox.replaceChildren();
       promptBox.hidden = true;
       pinned = Boolean(data.pinned);
-      speakerLabels = data.labels || null;
       renderHistory(data.messages || [], data.title || "");
       break;
     case "user": {
