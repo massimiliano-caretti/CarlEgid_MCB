@@ -746,9 +746,11 @@ def test_invite_routes_stay_owner_only():
 
 
 def test_interface_mods_routes_stay_owner_only():
-    """RG-9: the interface mods (a theme changes the owner's interface) are the owner's alone."""
+    """RG-9: the interface mods (a theme changes the owner's interface, a panel reads the to-do list) are the owner's
+    alone; a panel's page is served by GET /a/_mod/... (the artifacts' page route: its signed key or 404)."""
     reachable, owner_only = inventory()
     assert "routes.system.interface_mods" not in reachable
     assert {("GET", "/api/interface-mods"), ("PUT", "/api/interface-mods"),
             ("POST", "/api/interface-mods/{name}/enable"), ("POST", "/api/interface-mods/{name}/disable"),
-            ("DELETE", "/api/interface-mods/{name}")} <= set(owner_only)
+            ("DELETE", "/api/interface-mods/{name}"),
+            ("GET", "/api/interface-mods/{name}/data/{collection}")} <= set(owner_only)   # what a panel reads

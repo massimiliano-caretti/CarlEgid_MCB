@@ -74,7 +74,7 @@ def test_save_enable_one_theme_at_a_time_disable_remove(tmp_path, monkeypatch):
         store.set_enabled(settings, "u1", "../etc", True)
 
 
-@pytest.mark.parametrize("manifest", [{**MANIFEST, "kind": "panel"}, {**MANIFEST, "name": "Bad Name"},
+@pytest.mark.parametrize("manifest", [{**MANIFEST, "kind": "widget"}, {**MANIFEST, "name": "Bad Name"},
                                       {**MANIFEST, "version": "x"}, "not an object"])
 def test_bad_manifests_are_refused(tmp_path, manifest):
     with pytest.raises(ValueError):

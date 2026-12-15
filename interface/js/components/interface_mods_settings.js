@@ -1,32 +1,70 @@
 // @ts-check
 /**
  * Settings > Mods (RG-9, /api/interface-mods, owner only): the interface mods of the account, shown only while
- * interface.mods is on. Each mod: its title, kind and version, a preview card drawn with its own tokens (the page is
- * not changed by a preview), Enable (one theme at a time), Disable, Remove (to the Trash, after a confirmation). Below,
- * a mod is added from its manifest and its theme (":root { --token: value; }", the interface's design tokens only).
- * The chat bar is never changed by a mod (interface_mods_theme.js).
+ * interface.mods is on. Each mod: its title, kind and version, a preview (a theme: a card drawn with its own tokens,
+ * the page is not changed; a panel: its page in a sandboxed frame, on demand; a command: "/name" and its template),
+ * Enable (one theme at a time, a few panels), Disable, Remove (to the Trash, after a confirmation). Below, a mod is
+ * added: its kind, its manifest and its content (a theme's tokens, a panel's page, a command's prompt template).
+ * The chat bar is never changed by a mod (interface_mods_theme.js, interface_mods_panels.js, interface_mods_commands.js).
  *
  *  renderModsSettings(place, client)
  */
 
-import { t } from "../i18n/index.js";
+import { mark, t } from "../i18n/index.js";
 import { el } from "../utils/dom.js";
 import { confirmDialog } from "./dialog.js";
-import { applyModTheme, previewStyle } from "./interface_mods_theme.js";
+import { applyMods } from "./interface_mods_apply.js";
+import { previewStyle } from "./interface_mods_theme.js";
 import { showToast } from "./toast.js";
 
 const PATH = "/api/interface-mods";
-const EXAMPLE_MANIFEST = '{"name": "green-contrast", "kind": "theme", "version": "1.0", '
-  + '"title": "Green, high contrast"}';
+/** kind -> [the manifest's example, the content's example, the content's label] */
+const KINDS = {
+  theme: ['{"name": "green-contrast", "kind": "theme", "version": "1.0", "title": "Green, high contrast"}',
+    ":root {\n  --bg-app: #000000;\n  --text: #39ff14;\n}", mark("Theme")],
+  panel: ['{"name": "today", "kind": "panel", "version": "1.0", "title": "Today\'s to-dos", "reads": ["todos"]}',
+    '<ul id="list"></ul>\n<script>carlegid.db.list("todos").then((r) => ...)</script>', mark("Panel page (HTML)")],
+  command: ['{"name": "standup", "kind": "command", "version": "1.0", "command": "standup"}',
+    "Write my stand-up for {date} in {language}: {selection}", mark("Prompt template")],
+};
 
-/** A small card drawn with the mod's tokens: a surface, text, softer text and an accent button. @param {any} mod */
-function preview(mod) {
+/** A theme's card drawn with its own tokens: a surface, text, softer text and an accent button. @param {any} mod */
+function themePreview(mod) {
   return el("div.mods-preview", { style: previewStyle(mod.tokens || {}), "aria-hidden": "true" }, [
     el("span.mods-preview-text", { text: "Aa" }), el("span.mods-preview-soft", { text: "Aa" }),
     el("span.mods-preview-accent", { text: "Aa" })]);
 }
 
-/** @param {HTMLElement} place @param {{request: (path: string, options?: any) => Promise<any>}} client */
+/**
+ * A panel's page on demand (its frame and bridge stop when hidden, or when the list is drawn again: `running`).
+ * @param {any} client @param {any} mod @param {Set<() => void>} running
+ */
+function panelPreview(client, mod, running) {
+  const box = el("div.mods-panel-preview", { hidden: true });
+  /** @type {(() => void) | null} */
+  let stop = null;
+  const button = el("button.button.small", { type: "button", text: t("Preview"), onclick: async () => {
+    if (stop) {
+      stop();
+      running.delete(stop);
+      stop = null;
+      box.replaceChildren();
+      box.hidden = true;
+      button.textContent = t("Preview");
+      return;
+    }
+    const { panelFrame } = await import("./interface_mods_panels.js");
+    const shown = panelFrame(client, mod);
+    stop = shown.stop;
+    running.add(stop);
+    box.replaceChildren(shown.frame);
+    box.hidden = false;
+    button.textContent = t("Hide the preview");
+  } });
+  return [button, box];
+}
+
+/** @param {HTMLElement} place @param {any} client */
 export async function renderModsSettings(place, client) {
   let view;
   try {
@@ -37,6 +75,8 @@ export async function renderModsSettings(place, client) {
   }
   if (!view?.on) { place.remove(); return; }
   const list = el("ul.mods-list");
+  /** @type {Set<() => void>} the bridges of the panels previewed */
+  const running = new Set();
   const send = async (path, options, done) => {
     try {
       render(await client.request(path, options));
@@ -55,33 +95,51 @@ export async function renderModsSettings(place, client) {
       if (await confirmDialog(t("Remove the mod?"), t("\"{title}\" goes to the Trash; it can be restored from there.",
         { title: mod.title }), t("Remove"), true)) send(`${PATH}/${name}`, { method: "DELETE" }, t("Removed"));
     } });
-    return el(`li.mods-item${mod.enabled ? ".enabled" : ""}`, {}, [preview(mod),
+    const [previewButton, previewBox] = mod.kind === "panel" ? panelPreview(client, mod, running) : [null, null];
+    return el(`li.mods-item${mod.enabled ? ".enabled" : ""}`, {}, [
+      mod.kind === "theme" ? themePreview(mod) : el("code.mods-kind", { text: mod.kind === "command" ? `/${mod.command}` : "▤" }),
       el("div.mods-item-text", {}, [el("strong", { text: mod.title }),
         el("span.muted", { text: ` · ${mod.kind} ${mod.version}${mod.enabled ? ` · ${t("enabled")}` : ""}` }),
-        mod.description ? el("div.muted", { text: mod.description }) : null]),
-      el("div.mods-item-actions", {}, [toggle, remove])]);
+        mod.description ? el("div.muted", { text: mod.description }) : null,
+        mod.kind === "command" ? el("div.muted.mods-template", { text: mod.template }) : null, previewBox]),
+      el("div.mods-item-actions", {}, [toggle, previewButton, remove])]);
   };
   /** @param {any} next */
   const render = (next) => {
     view = next;
-    applyModTheme(view.on ? view.theme : null);
+    for (const stop of running) stop();
+    running.clear();
+    applyMods(client, view);
     list.replaceChildren(...(view.mods.length ? view.mods.map(item)
       : [el("li.muted", { text: t("No mods yet.") })]));
   };
+  const kind = /** @type {HTMLSelectElement} */ (el("select.mods-kind-choice", { "aria-label": t("Kind") }, [
+    el("option", { value: "theme", text: t("Theme") }), el("option", { value: "panel", text: t("Panel") }),
+    el("option", { value: "command", text: t("Command") })]));
   const manifest = /** @type {HTMLTextAreaElement} */ (el("textarea.mods-manifest", { rows: 2, spellcheck: "false",
-    "aria-label": t("Manifest (JSON)"), placeholder: EXAMPLE_MANIFEST }));
-  const css = /** @type {HTMLTextAreaElement} */ (el("textarea.mods-css", { rows: 5, spellcheck: "false",
-    "aria-label": t("Theme"), placeholder: ":root {\n  --bg-app: #000000;\n  --text: #39ff14;\n}" }));
+    "aria-label": t("Manifest (JSON)") }));
+  const content = /** @type {HTMLTextAreaElement} */ (el("textarea.mods-css", { rows: 5, spellcheck: "false" }));
+  const examples = () => {
+    const [manifestExample, contentExample, label] = KINDS[kind.value] || KINDS.theme;
+    manifest.placeholder = manifestExample;
+    content.placeholder = contentExample;
+    content.setAttribute("aria-label", t(label));
+  };
+  kind.addEventListener("change", examples);
+  examples();
   const save = el("button.button.small", { type: "button", text: t("Save the mod"), onclick: () => {
-    let body;
-    try { body = { manifest: JSON.parse(manifest.value || "{}"), css: css.value }; } catch (_) {
+    let given;
+    try { given = { ...JSON.parse(manifest.value || "{}"), kind: kind.value }; } catch (_) {
       showToast(t("The manifest is not valid JSON"), { error: true });
       return;
     }
+    const body = kind.value === "theme" ? { manifest: given, css: content.value }
+      : kind.value === "panel" ? { manifest: given, html: content.value }
+        : { manifest: { ...given, template: content.value } };
     send(PATH, { method: "PUT", body }, t("Saved"));
   } });
   place.append(el("h3", { text: t("Mods") }),
-    el("p.muted", { text: t("Themes made for this interface: only its design tokens, text readable on every surface (4.5:1). One theme at a time; the chat bar never changes.") }),
-    list, el("details.mods-add", {}, [el("summary", { text: t("Add a mod") }), manifest, css, save]));
+    el("p.muted", { text: t("Made for this interface: themes of its design tokens (text readable on every surface), panels beside the chat that read only what they declare, \"/\" commands that send a prompt. The chat bar never changes.") }),
+    list, el("details.mods-add", {}, [el("summary", { text: t("Add a mod") }), kind, manifest, content, save]));
   render(view);
 }

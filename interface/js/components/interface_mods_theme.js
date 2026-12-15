@@ -1,14 +1,13 @@
 // @ts-check
 /**
  * The enabled theme mod (RG-9, GET /api/interface-mods, owner only, interface.mods): its design tokens become one
- * <style> of :root custom properties, read when the browser is idle after start-up (appearance_sync.js).
+ * <style> of :root custom properties, applied by interface_mods_apply.js (when the browser is idle after start-up).
  * The chat bar is never changed by a mod: the same <style> gives the message box's area (.composer-area) the values
  * every token of the page had before the mod (the derived --cmp-*, --art-* included) and the text colour and font it
  * inherited, so the box keeps its look; a change of theme or contrast (data-theme, data-scheme, data-contrast,
  * data-accent on <html>) draws it again.
  *
  *  applyModTheme(tokens)   tokens {"--bg-app": "#000000", ...} or null (the mod's style removed)
- *  loadModTheme(client)    reads the enabled theme and applies it
  *  previewStyle(tokens)    the same tokens as an inline style, for a preview card (never on the page itself)
  */
 
@@ -88,16 +87,6 @@ export function applyModTheme(tokens) {
   } else if (!current && watcher) {
     watcher.disconnect();
     watcher = null;
-  }
-}
-
-/** @param {{request: (path: string, options?: any) => Promise<any>}} client */
-export async function loadModTheme(client) {
-  try {
-    const view = await client.request("/api/interface-mods");
-    applyModTheme(view?.on ? view.theme : null);
-  } catch (_) {
-    applyModTheme(null);                       // not the owner, or an engine without it
   }
 }
 

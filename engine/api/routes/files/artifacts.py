@@ -40,6 +40,7 @@ Artifacts (docs/ARTIFACTS.md §2-3): the typed API of the gallery and the viewer
   GET    /a/_vendor/{file}                       a vendored library (public code, no key): one address for every page
                                                  of the artifacts origin (serving.shared_vendor)
   GET    /a/_run/{file}, /a/_pyodide/{v}/{file}  the Run panel's runner page and the local Pyodide (artifact_run.py)
+  GET    /a/_mod/{account}/{name}/@key/          an interface mod's panel (RG-9, interface_mods/panel.py): opaque
 
 Every /api/artifacts route acts on the caller's own artifacts, or on one shared with his account within his role
 (members.py: viewer reads, editor also publishes and restores; only the owner shares and deletes): anybody else 404.
@@ -411,6 +412,8 @@ async def page(artifact_id: str, rest: str, request: Request, access: Access = D
                                 serving.VENDOR_PREFIX + rest, False)
     if artifact_id in artifact_run.PREFIXES:                           # the Run panel's runner and Pyodide: public code
         return await artifact_run.serve(artifact_id, rest, request, services, origin.ancestor)
+    if artifact_id == "_mod":                                          # an interface mod's panel (RG-9): key or 404
+        return await _mod_panel(rest, request, services, origin)
     address = serving.parse_address(rest)
     if address is None:
         raise _not_found()
@@ -516,6 +519,18 @@ def _cached_response(request: Request, data: bytes, mime: str, policy: str, path
         headers["Content-Encoding"] = "gzip"
         return Response(content=serving.gzipped(data, tag), media_type=serving.media_type(mime), headers=headers)
     return Response(content=data, media_type=serving.media_type(mime), headers=headers)
+
+
+async def _mod_panel(rest: str, request: Request, services: ConversationStorage, origin: _Origin) -> Response:
+    """/a/_mod/<account>/<name>/@<key>/: an interface mod's panel with the policy of an artifact's page, always
+    sandboxed (opaque) and window.carlegid first (interface_mods/panel.py); anything else 404."""
+    from engine.assistant.interface_mods import panel           # only when asked: not at the engine's start
+    if origin.base:
+        return RedirectResponse(origin.base + f"/a/{panel.PREFIX}/{rest}" + origin.query(), status_code=307)
+    found = await asyncio.to_thread(panel.page, services.settings, rest)
+    if found is None:
+        raise _not_found()
+    return _cached_response(request, found[0].encode("utf-8"), "text/html", origin.policy(found[1], True), "", False)
 
 
 async def _example_page(rest: str, request: Request, services: ConversationStorage, origin: _Origin) -> Response:

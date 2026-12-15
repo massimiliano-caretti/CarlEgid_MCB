@@ -106,6 +106,8 @@ class AppState {
       roleAgents: [],             // CarlEgid's callable roles (planner, tester...): "@name", after the domain agents
       savedPrompts: [],           // the user's saved prompts, "/name" in the message box (library_panel.js)
       chatCommands: [],           // the chat's skills and file commands, "/name args" (file_commands.js)
+      modCommands: null,          // (reservedIds, send) => the "/" entries of the enabled command mods (RG-9,
+                                  // interface_mods_commands.js, loaded only with interface.mods on)
       outputStyles: [],           // output styles the user can choose (built-in and their own)
       currentProjectId: null,     // project open in the sidebar (null = normal history)
       temporaryChat: false,       // the next new chat will be temporary

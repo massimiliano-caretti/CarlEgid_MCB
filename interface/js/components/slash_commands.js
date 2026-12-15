@@ -416,6 +416,9 @@ export function slashCommands(context) {
     commands.push(...promptCommands(context.savedPrompts(), commands.map((command) => command.id),
       (prompt) => openPromptForm(prompt, (text) => composer.setText(text))));
   }
+  // The owner's command mods (RG-9, interface_mods_commands.js): the template sent as the message; built-in names win
+  const modCommands = appState.get("modCommands");
+  if (modCommands) commands.push(...modCommands(commands.map((command) => command.id), (text) => controller.send({ text })));
   // The chat's skills and file commands (file_commands.js): "/name arguments" goes to the engine as a message
   watchChatCommands(context.client);
   if ((appState.get("chatCommands") || []).some((item) => item && item.name === "board")) {

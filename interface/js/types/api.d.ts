@@ -3378,10 +3378,14 @@ export type InterfaceConfig = {
 
 /** One mod of the account (engine/assistant/interface_mods/store.py). */
 export type InterfaceMod = {
+  command?: string | null;
   description: string;
   enabled: boolean;
+  frame_url?: string | null;
   kind: string;
   name: string;
+  reads?: Array<string> | null;
+  template?: string | null;
   title: string;
   tokens: Record<string, any>;
   updated_at?: string | null;
@@ -4328,7 +4332,8 @@ export type MessageDeleted = {
 };
 
 export type ModBody = {
-  css: string;
+  css?: string;
+  html?: string;
   manifest: Record<string, any>;
   [key: string]: any;
 };
@@ -4795,6 +4800,13 @@ export type PairingCode = {
   label: string;
   name: string;
   running: boolean;
+  [key: string]: any;
+};
+
+/** What a panel reads through window.carlegid.db.list (interface_mods_bridge.js): read only. */
+export type PanelData = {
+  documents: Array<Record<string, any>>;
+  next?: string | null;
   [key: string]: any;
 };
 

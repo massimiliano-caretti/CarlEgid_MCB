@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from engine.api.contracts import Contract
 
 
@@ -9,13 +11,17 @@ class InterfaceMod(Contract):
     """One mod of the account (engine/assistant/interface_mods/store.py)."""
 
     name: str
-    kind: str                          # "theme" (the only kind for now)
+    kind: str                          # "theme", "panel" or "command"
     version: str
     title: str
     description: str
     enabled: bool
     updated_at: str | None = None
     tokens: dict[str, str]             # a theme's design tokens: {"--bg-app": "#0b1f12", ...}
+    reads: list[str] | None = None     # a panel: the data it reads ("todos")
+    frame_url: str | None = None       # a panel: its page's address (/a/_mod/<account>/<name>/@<key>/)
+    command: str | None = None         # a command: its name in the "/" menu
+    template: str | None = None        # a command: the prompt template ({selection}, {date}, {language})
 
 
 class InterfaceModsView(Contract):
@@ -25,3 +31,10 @@ class InterfaceModsView(Contract):
     mods: list[InterfaceMod]
     theme: dict[str, str] | None
     tokens: list[str]                  # the design tokens a theme may set
+
+
+class PanelData(Contract):
+    """What a panel reads through window.carlegid.db.list (interface_mods_bridge.js): read only."""
+
+    documents: list[dict[str, Any]]    # {collection, id, data: {title, details, priority, due, due_ts, status, ...}}
+    next: str | None = None

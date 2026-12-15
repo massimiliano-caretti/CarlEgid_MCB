@@ -163,7 +163,7 @@ async def interface_config(services: ModelMedia = Depends(get_services), access:
         and bool(getattr(settings.server, "artifacts_port", 0)),
         # RG-10: the chat menu offers "Continue on the phone" (integrations.telegram.continue_on_phone, the owner only)
         "continue_on_phone": access.owner and bool((settings.integrations.get("telegram") or {}).get("continue_on_phone")),
-        # RG-9: the owner's interface mods (interface.mods): Settings > Mods and the enabled theme read at start
+        # RG-9: the owner's interface mods (interface.mods): Settings > Mods and the enabled mods read at start
         "mods": access.owner and getattr(settings.interface, "mods", False) is True,
     }
 

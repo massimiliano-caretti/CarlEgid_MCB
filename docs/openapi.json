@@ -14592,6 +14592,17 @@
     "additionalProperties": true,
     "description": "One mod of the account (engine/assistant/interface_mods/store.py).",
     "properties": {
+     "command": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Command"
+     },
      "description": {
       "title": "Description",
       "type": "string"
@@ -14600,6 +14611,17 @@
       "title": "Enabled",
       "type": "boolean"
      },
+     "frame_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Frame Url"
+     },
      "kind": {
       "title": "Kind",
       "type": "string"
@@ -14607,6 +14629,31 @@
      "name": {
       "title": "Name",
       "type": "string"
+     },
+     "reads": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reads"
+     },
+     "template": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Template"
      },
      "title": {
       "title": "Title",
@@ -18683,8 +18730,15 @@
    "ModBody": {
     "properties": {
      "css": {
+      "default": "",
       "maxLength": 20000,
       "title": "Css",
+      "type": "string"
+     },
+     "html": {
+      "default": "",
+      "maxLength": 200000,
+      "title": "Html",
       "type": "string"
      },
      "manifest": {
@@ -18694,8 +18748,7 @@
      }
     },
     "required": [
-     "manifest",
-     "css"
+     "manifest"
     ],
     "title": "ModBody",
     "type": "object"
@@ -20535,6 +20588,36 @@
      "code"
     ],
     "title": "PairingCode",
+    "type": "object"
+   },
+   "PanelData": {
+    "additionalProperties": true,
+    "description": "What a panel reads through window.carlegid.db.list (interface_mods_bridge.js): read only.",
+    "properties": {
+     "documents": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Documents",
+      "type": "array"
+     },
+     "next": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next"
+     }
+    },
+    "required": [
+     "documents"
+    ],
+    "title": "PanelData",
     "type": "object"
    },
    "ParameterBody": {
@@ -54362,6 +54445,60 @@
      "system"
     ]
    }
+  },
+  "/api/interface-mods/{name}/data/{collection}": {
+   "get": {
+    "operationId": "panel_data_api_interface_mods__name__data__collection__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "collection",
+      "required": true,
+      "schema": {
+       "title": "Collection",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PanelData"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Panel Data",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
   },
   "/api/interface-mods/{name}/disable": {
    "post": {

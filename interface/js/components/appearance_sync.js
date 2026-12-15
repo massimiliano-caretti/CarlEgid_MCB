@@ -172,7 +172,7 @@ export function startSync(client, { welcome = false } = {}) {
       appState.on("preferences", onPreferences);
       let user = userKey();
       appState.on("user", () => { if (userKey() !== user) { user = userKey(); pull(); } });
-      if (appState.get("config")?.mods) import("./interface_mods_theme.js").then((m) => m.loadModTheme(engine));   // RG-9
+      if (appState.get("config")?.mods) import("./interface_mods_apply.js").then((m) => m.loadMods(engine));   // RG-9
       return view;
     });
   }
