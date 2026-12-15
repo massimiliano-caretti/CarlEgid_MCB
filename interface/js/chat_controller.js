@@ -39,7 +39,8 @@ export class ChatController {
       }
     });
     // RG-10: a turn started on the phone in the chat on screen (phone_handoff.js) is followed as after a reload
-    window.addEventListener("carlegid:turn-elsewhere", (event) => this.reattachIfBusy(event.detail?.conversationId, this.openSeq, true));
+    globalThis.window?.addEventListener?.("carlegid:turn-elsewhere",
+      (event) => this.reattachIfBusy(event.detail?.conversationId, this.openSeq, true));
     this.pendingInterjections = [];
     this.abortController = null;
     this.voiceMode = false;
