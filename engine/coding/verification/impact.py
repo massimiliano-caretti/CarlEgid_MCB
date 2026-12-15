@@ -376,33 +376,11 @@ def select_tests(root: Path, changed: list[str], framework: str = "", go_module:
 
     python = framework in ("pytest", "unittest") or not framework
     js = framework in ("node", "jest", "vitest") or not framework
-    files: list[str] = []
-    if python and any(c.endswith(".py") for c in changed):
-        files += _project_files(root, PY_SUFFIXES)
-    if js and any(Path(c).suffix in JS_SUFFIXES for c in changed):
-        files += _project_files(root, JS_SUFFIXES)
-    test_files = [f for f in files if is_test_file(f)]
-    py_graph = python_reverse_graph(root, [f for f in files if f.endswith(".py")]) if python and files else {}
-    js_graph = js_reverse_graph(root, [f for f in files if Path(f).suffix in JS_SUFFIXES]) if js and files else {}
+    test_files, py_graph, js_graph = _graphs(root, changed, python, js)
     chosen: dict[str, str] = {}
     for relative in changed:
-        suffix = Path(relative).suffix
-        if suffix == ".py" and not python or suffix in JS_SUFFIXES and not js:
-            continue
-        if is_test_file(relative) and (root / relative).exists():
-            chosen.setdefault(relative, "changed test file")
-            continue
-        if Path(relative).name == "conftest.py":
-            folder = Path(relative).parent.as_posix()
-            for test in test_files:
-                if folder in (".", "") or test.startswith(folder + "/"):
-                    chosen.setdefault(test, f"below the changed {relative}")
-            continue
-        for test in sorted(_named_tests(relative, test_files)):
-            chosen.setdefault(test, f"named after {relative}")
-        graph = py_graph if suffix == ".py" else js_graph
-        for test in sorted(_closure_tests(relative, graph)):
-            chosen.setdefault(test, f"imports {relative}")
+        for test, reason in _file_tests(root, relative, test_files, py_graph, js_graph, python, js).items():
+            chosen.setdefault(test, reason)
     sources = [c for c in changed if not is_test_file(c) and Path(c).name != "conftest.py"
                and (Path(c).suffix == ".py" and python or Path(c).suffix in JS_SUFFIXES and js)]
     if sources and test_files:
@@ -413,6 +391,59 @@ def select_tests(root: Path, changed: list[str], framework: str = "", go_module:
     selection.files = sorted(chosen)
     selection.reasons.update(chosen)
     return selection
+
+
+def _graphs(root: Path, changed: list[str], python: bool, js: bool) -> tuple[list[str], dict, dict]:
+    """(test files, Python importers, JS importers) of the project, built only for the languages changed."""
+    files: list[str] = []
+    if python and any(c.endswith(".py") for c in changed):
+        files += _project_files(root, PY_SUFFIXES)
+    if js and any(Path(c).suffix in JS_SUFFIXES for c in changed):
+        files += _project_files(root, JS_SUFFIXES)
+    test_files = [f for f in files if is_test_file(f)]
+    py_graph = python_reverse_graph(root, [f for f in files if f.endswith(".py")]) if python and files else {}
+    js_graph = js_reverse_graph(root, [f for f in files if Path(f).suffix in JS_SUFFIXES]) if js and files else {}
+    return test_files, py_graph, js_graph
+
+
+def _file_tests(root: Path, relative: str, test_files: list[str], py_graph: dict, js_graph: dict, python: bool,
+                js: bool) -> dict[str, str]:
+    """Test file -> reason for ONE changed file: itself, below a conftest, named after it, importing it."""
+    chosen: dict[str, str] = {}
+    suffix = Path(relative).suffix
+    if suffix == ".py" and not python or suffix in JS_SUFFIXES and not js:
+        return chosen
+    if is_test_file(relative) and (root / relative).exists():
+        return {relative: "changed test file"}
+    if Path(relative).name == "conftest.py":
+        folder = Path(relative).parent.as_posix()
+        return {test: f"below the changed {relative}" for test in test_files
+                if folder in (".", "") or test.startswith(folder + "/")}
+    for test in sorted(_named_tests(relative, test_files)):
+        chosen.setdefault(test, f"named after {relative}")
+    graph = py_graph if suffix == ".py" else js_graph
+    for test in sorted(_closure_tests(relative, graph)):
+        chosen.setdefault(test, f"imports {relative}")
+    return chosen
+
+
+def tests_by_file(root: Path, changed: list[str]) -> dict[str, dict[str, str]]:
+    """
+    The tests covering EACH changed file (Python / JS / TS, paths relative to root): {file: {test: reason}}, the
+    graphs built once (the delivery tour, engine/agents/review/tour.py). The same signals as select_tests but the
+    co-change history: a file's own tests, not the whole selection.
+    """
+    changed = [c for c in dict.fromkeys(changed) if c]
+    test_files, py_graph, js_graph = _graphs(root, changed, True, True)
+    found: dict[str, dict[str, str]] = {}
+    for relative in changed:
+        tests = _file_tests(root, relative, test_files, py_graph, js_graph, True, True)
+        if test_files and not is_test_file(relative) and Path(relative).suffix in PY_SUFFIXES | JS_SUFFIXES \
+                and Path(relative).name != "conftest.py":
+            for test, reason in _index_linked_tests(root, [relative], test_files).items():
+                tests.setdefault(test, reason)
+        found[relative] = tests
+    return found
 
 
 def count_test_files(root: Path, framework: str) -> int:

@@ -53,6 +53,11 @@ class CodingReviewSettings:
     # note and, after the turn, one side call that turns the style delta into a Decisions knowledge proposal; an undone
     # change named again gives an Incidents proposal. Confirm-only. False = nothing stored, every turn as before
     learn_from_user_edits: bool = False
+    # GRK-02 tour of a change (engine/agents/review/tour.py): the delivery report of a turn that changed files also
+    # groups its diff by dependency (imports, calls) or by kind and folder, each group with its hunks, its diff, the
+    # tests covering it and its checks, with the base and head commit; a newer delivery of the same chat marks the
+    # earlier tour superseded. No model call. False = the report exactly as before, nothing of it runs
+    delivery_tour: bool = False
     # edit_file / multi_edit result (engine/tools/files/edit.py edit_excerpt): unchanged lines shown AFTER each changed
     # region of the numbered excerpt (the lines before are at most 5, never more than this). 8 = the excerpt as always
     edit_result_context_lines: int = 8

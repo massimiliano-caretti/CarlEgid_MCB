@@ -557,6 +557,11 @@ agent:
                                        # difference into a Decisions knowledge proposal; a change you undid and asked
                                        # about again gives an Incidents proposal. Proposals are written only when you
                                        # confirm them. false = nothing stored, every turn as before
+  delivery_tour: false                 # coding: tour of a change in the delivery report (engine/agents/review/tour.py).
+                                       # The diff grouped by dependency (imports, calls) or by kind and folder: each
+                                       # group opens its hunks and lists the tests covering it, with the base and head
+                                       # commit; a newer delivery of the same chat marks the earlier tour superseded.
+                                       # No model call. false = the report exactly as before
   heavy_candidates: 3                  # effort "heavy": independent answers compared by a judge pass (generated one after another)
   heavy_max_seconds: 600               # heavy mode uses fewer candidates (or none) when the estimate exceeds this
   parallel_tools: 4                    # calls of one answer that may run together do so, at most N at a time (1 = off;

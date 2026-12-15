@@ -11,6 +11,9 @@ here shows what the other clients show.
                                                                (POST /api/chat/{id}/environment-records/{record}/rerun)
     carlegid delivery undo [--chat ID] [--run ID] [--yes]       the whole turn undone from its restore point (POST
                                                                /api/editor/changes/{id}/undo, the Undo of the chat)
+    carlegid delivery tour [--group N] [--chat ID] [--run ID]   GRK-02: the tour of the change as a text tree (with
+                                                               agent.delivery_tour; carlegid_cli/tour.py); --group:
+                                                               that step's own diff
 
 Without --chat: the last chat of the terminal (the one --continue resumes); without --run: its last turn. recheck and
 undo ask first (y/N on the terminal) unless --yes. A project's patch is `carlegid project show / apply / undo`.
@@ -24,6 +27,7 @@ import argparse
 import json
 from typing import Any, TextIO
 
+from carlegid_cli import tour as tour_view
 from carlegid_cli.client import EngineClient, EngineError, load_cli_config
 
 COMMAND = "delivery"
@@ -85,16 +89,20 @@ def render(view: dict) -> str:
         lines.append(f"  run the checks again: carlegid delivery recheck --chat {chat}")
     if (delivery.get("undo") or {}).get("checkpoint"):
         lines.append(f"  undo the turn: carlegid delivery undo --chat {chat}")
+    tour = tour_view.of_view(view)
+    if tour and tour.get("groups"):
+        lines.append(f"  tour of the change ({len(tour['groups'])} steps): carlegid delivery tour --chat {chat}")
     return "\n".join(lines)
 
 
 def add_parser(commands) -> None:
     parser = commands.add_parser(COMMAND, help="what a coding turn delivered: files, checks to run again, undo",
                                  description="The delivery of a coding turn as the web interface and VS Code show it.")
-    parser.add_argument("action", nargs="?", default="show", choices=("show", "recheck", "undo"))
+    parser.add_argument("action", nargs="?", default="show", choices=("show", "recheck", "undo", "tour"))
     parser.add_argument("--chat", default="", help="the chat id (default: the last chat of the terminal)")
     parser.add_argument("--run", default="", help="the run id (default: the chat's last turn)")
     parser.add_argument("--yes", action="store_true", help="do not ask before re-checking or undoing")
+    parser.add_argument("--group", default="", help="tour: the step (number or id) whose diff to print")
     parser.add_argument("--json", action="store_true", help="print the engine's delivery JSON")
     parser.add_argument("--engine", metavar="URL", help="engine address (default: from config/settings.yaml)")
 
@@ -122,6 +130,13 @@ def cmd_delivery(client: EngineClient, args: argparse.Namespace, out: TextIO, er
             raise ValueError("no chat: give --chat ID (or start one with carlegid ask / run / chat)")
         view = _view(client, chat, args.run)
         delivery = view.get("delivery") or {}
+        if args.action == "tour":
+            tour = tour_view.of_view(view)
+            if not tour:
+                raise ValueError("this turn has no tour (Settings: agent.delivery_tour)")
+            out.write((json.dumps(tour, ensure_ascii=False, indent=1) if args.json
+                       else "\n".join(tour_view.lines(tour, getattr(args, "group", "") or ""))) + "\n")
+            return EXIT_OK
         if args.action == "show":
             out.write((json.dumps(delivery, ensure_ascii=False, indent=1) if args.json else render(view)) + "\n")
             return EXIT_OK

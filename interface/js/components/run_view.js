@@ -11,7 +11,8 @@
  *       A turn that did not finish: what is missing and how to resume (resume_section.js), Continue in the same chat.
  *       Its Proof section adds the delivery state (delivery_rows.js, PC-8.13): the checks to run again, the undo.
  *   renderDeliveryReport(card, context)   collapsible "Delivery report" under the final answer; its repositories
- *       (renderRepositories, also the review dialog) each with branch, status and a diff one can comment line by line
+ *       (renderRepositories, also the review dialog) each with branch, status and a diff one can comment line by line;
+ *       with agent.delivery_tour the tour of the change (delivery_tour.js)
  *   openTraceDialog(client, conversation) per-chat trace mode (chat menu): default / off / errors / always
  *   importTaskStateDialog(client, onImported)  handoff: import a task state exported elsewhere
  */
@@ -28,6 +29,7 @@ import { renderTurnPhases } from "./turn_phases_bar.js";
 import { environmentRows } from "./environment_record.js";
 import { proofEvidenceRows } from "./proof_evidence.js";
 import { deliveryRows, undoButton } from "./delivery_rows.js";
+import { renderTour } from "./delivery_tour.js";
 
 const FILTERS = [
   ["model_call", mark("Model calls")], ["tool", mark("Tools")], ["decision", mark("Decisions")],
@@ -307,6 +309,7 @@ export function renderDeliveryReport(card, context = {}) {
       ...(card.goal?.requirements || []).map((item) => el(`div.verification-row${item.status === "met" ? ".ok" : item.status === "unmet" ? ".bad" : ".muted"}`, { text: `${item.id}. ${item.text}` }))]),
     cardSection(t("Files changed"), files.map(fileRow)),
     cardSection(t("Repositories"), renderRepositories(card.repos)),
+    renderTour(card.tour),                     // GRK-02: the diff by dependency / kind, each step its hunks and tests
     cardSection(t("Key decisions"), (card.decisions || []).map((item) => el("div.verification-row", { text: item.text }))),
     cardSection(t("Tests"), [el(`div.verification-row${tone}`, { text: t(testLabel) }),
       ...(tests.runs || []).map((run) => el(`div.verification-row${run.ok ? ".ok" : ".bad"}`, {

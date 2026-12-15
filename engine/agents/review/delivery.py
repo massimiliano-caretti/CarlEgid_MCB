@@ -18,6 +18,9 @@ turn recorded, never from what the model says:
              status and the diff (engine/coding/workspace/repo_changes.py)
   undo       the restore point of the turn (Undo button / undo_changes) and git commands per repository
   try        run/test commands detected from the project
+  tour       agent.delivery_tour (off by default): the diff grouped by dependency or by kind, each group with its
+             hunks, its diff, the tests covering it, base and head commit, superseded by a newer delivery
+             (engine/agents/review/tour.py)
   resume     when the turn did not finish: what is missing and how to resume (engine/agents/review/resume_report.py);
              a coding turn that changed no file but did not finish gets the card for this section alone
 
@@ -34,7 +37,7 @@ Attachment shape (kind "delivery_report"):
              "truncated"}],
   "undo": {"checkpoint": n | None, "git": bool, "commands": [...]},
   "try": [{"kind": "test|run", "command"}],
-  "resume": {...} | None }
+  "resume": {...} | None, "tour": {...} (only with agent.delivery_tour) }
 Labels are translated by the interface (interface/js/components/run_view.js renderDeliveryReport).
 """
 
@@ -423,6 +426,9 @@ async def attach_delivery_report(services: TurnReview, loop, context, user_text:
             if recorder is not None:
                 recorder.set_part("proof", report["proof"])
                 recorder.set_part("proof_root", str(_report_root(context) or ""))   # read again by the Run API
+        from engine.agents.review import tour
+        if report["files"] and tour.enabled(services):   # GRK-02 agent.delivery_tour (off: the report as before)
+            await tour.attach(services, loop, context, report, recorder)
         from engine.agents.review.coordinator import attach_card
         await attach_card(services, context.conversation_id, report, emit)
         if recorder is not None:

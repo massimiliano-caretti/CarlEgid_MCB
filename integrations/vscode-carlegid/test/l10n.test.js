@@ -8,7 +8,7 @@ const L = require("../lib/l10n");
 const R = require("../lib/render");
 
 const ROOT = path.join(__dirname, "..");
-const SOURCES = ["extension.js", ...fs.readdirSync(path.join(ROOT, "src")).map((f) => `src/${f}`), "lib/render.js", "lib/question_cards.js", "lib/delivery_lines.js", "lib/delivery_view.js", ...require("../lib/webview_scripts").CHAT_SCRIPTS.map((name) => `media/${name}`)];
+const SOURCES = ["extension.js", ...fs.readdirSync(path.join(ROOT, "src")).map((f) => `src/${f}`), "lib/render.js", "lib/question_cards.js", "lib/delivery_lines.js", "lib/delivery_view.js", "lib/tour_view.js", ...require("../lib/webview_scripts").CHAT_SCRIPTS.map((name) => `media/${name}`)];
 const placeholders = (text) => [...String(text).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
 function literalKeys() {
@@ -27,6 +27,8 @@ test("every runtime string is translated in every language with the same placeho
   for (const value of Object.values(require("../lib/completion").REASON_TEXTS)) keys.add(value);   // t(variable)
   for (const kind of require("../lib/mentions").KINDS) keys.add(kind.description);
   for (const value of Object.values(require("../lib/delivery_view").CHECKS)) keys.add(value);   // t(CHECKS[state])
+  const tourView = require("../lib/tour_view");
+  for (const value of [...Object.values(tourView.KINDS), ...Object.values(tourView.STATUS)]) keys.add(value);   // t(KINDS[kind])
   assert.ok(keys.size > 100);
   const english = JSON.parse(fs.readFileSync(path.join(ROOT, "l10n", "it.json"), "utf8"));
   for (const language of L.LANGUAGES) {

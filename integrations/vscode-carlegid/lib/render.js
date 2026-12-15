@@ -19,11 +19,11 @@
 
 (function (root, factory) {
   const node = typeof module === "object" && module.exports;
-  const api = node ? factory(require("./markdown_lite.js"), require("./question_cards.js"), require("./agent_lists.js"))
-    : factory(root.CarlEgidMarkdown, root.CarlEgidQuestionCards, root.CarlEgidAgentLists);
+  const api = node ? factory(require("./markdown_lite.js"), require("./question_cards.js"), require("./agent_lists.js"),
+    require("./tour_view.js")) : factory(root.CarlEgidMarkdown, root.CarlEgidQuestionCards, root.CarlEgidAgentLists, root.CarlEgidTourView);
   if (node) module.exports = api;
   else root.CarlEgidRender = api;
-}(typeof self !== "undefined" ? self : this, (Markdown, Cards, AgentLists) => {
+}(typeof self !== "undefined" ? self : this, (Markdown, Cards, AgentLists, Tour) => {
   "use strict";
 
   const CONTEXT_WARNING = 0.8;
@@ -328,6 +328,7 @@
       + (files ? `<ul class="files">${files}</ul>` : "")
       + (limits ? `<details><summary>${escapeHtml(t("Known limits"))}</summary><ul>${limits}</ul></details>` : "")
       + (tries ? `<details><summary>${escapeHtml(t("Try it"))}</summary><ul>${tries}</ul></details>` : "")
+      + (Tour ? Tour.tourHtml(report.tour, t) : "")          // GRK-02 (lib/tour_view.js): agent.delivery_tour
       + `<div class="card-actions">${actions}</div>`
       + "</div>";
   }

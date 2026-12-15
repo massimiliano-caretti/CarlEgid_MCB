@@ -12,7 +12,7 @@ imports.
 |---|---|---|---|---|
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
-| agents | 0 | 389 | core 346, coding 211, llm 120, tools 106, assistant 58, security 47, storage 39, memory 38, domains 28, integrations 11, sandbox 10, knowledge 7, formats 4, maintenance 3 | 11 |
+| agents | 0 | 390 | core 348, coding 213, llm 120, tools 106, assistant 58, security 47, storage 39, memory 38, domains 28, integrations 12, sandbox 10, knowledge 7, formats 4, maintenance 3 | 11 |
 | api | 0 | 255 | core 354, security 124, assistant 101, integrations 87, agents 86, llm 64, formats 51, domains 38, tools 37, coding 32, storage 31, memory 24, app 19, maintenance 16, sandbox 12, knowledge 8 | 3 |
 | app | 0 | 19 | core 47, integrations 31, assistant 20, llm 20, agents 18, storage 14, memory 13, domains 10, security 9, coding 8, api 6, sandbox 6, maintenance 4, formats 3, tools 3, knowledge 2 | 5 |
 | assistant | 0 | 294 | core 200, tools 35, agents 25, storage 24, memory 21, llm 14, domains 13, formats 13, security 12, integrations 8, coding 7, sandbox 3, api 1, knowledge 1 | 11 |
@@ -55,7 +55,7 @@ imports.
 | projects | coding 10, core 4, integrations 1, sandbox 1, tools 1 |
 | prompts | core 7, llm 2, memory 2, coding 1, storage 1 |
 | recipes | core 4, coding 1, llm 1, tools 1 |
-| review | coding 20, core 15, assistant 1, llm 1, memory 1, tools 1 |
+| review | coding 22, core 17, assistant 1, integrations 1, llm 1, memory 1, tools 1 |
 | roles | coding 5, domains 1, tools 1 |
 | runs | core 32, llm 8, coding 7, storage 4, tools 2, security 1 |
 | specialists | core 28, coding 23, tools 15, llm 6, domains 4, security 3, assistant 1, integrations 1, knowledge 1, sandbox 1, storage 1 |

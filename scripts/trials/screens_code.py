@@ -77,6 +77,9 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
                 "tests/unit/coding/workspace/test_hook_extra_events.py"),
     NotTrialled("agent.hook_mcp_handler", "elsewhere", "opt-in MCP handlers of the hooks: they need a project's hook "
                 "and a connected MCP server; checked by tests/unit/coding/workspace/test_hook_extra_events.py"),
+    NotTrialled("agent.delivery_tour", "elsewhere", "a view of the delivery report (GRK-02 tour of a change): it changes "
+                "no turn the coding bench grades, so its checks are tests/unit/agents/review/test_delivery_tour.py and "
+                "the interface tests, its cost the start-up and turn-end measurement (scripts/dev/profile_budget.py)"),
 )
 # agent.fresh_restart and agent.forked_skills: synthetic triggers in the chat screens (screens_chat.py, a chat with a
 # scratch folder: a small window; a project skill declared context: fork); agent.yarn: the engine screens (a qwen3 GGUF
