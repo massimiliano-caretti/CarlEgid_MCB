@@ -11,6 +11,9 @@
 // A viewer who is not the owner gets no control at all: the page shows the engine's reason and stays as phase 1.
 // The kernel's completion is offered to the cell editor (nb.complete) only while the kernel runs and is idle; what the
 // owner opened to the notebook (network, a folder read-only) is notebook_access.js, told by the "kernel" event.
+// A Julia or R notebook (interface.notebook_julia_r) runs the same way: the header names its language and kernel
+// package; with that switch off, or its kernel missing, the engine's reason is shown and no control is drawn. Julia
+// stops a cell only where it allocates or waits: a Stop that does not end it says so and points to Restart.
 (function (root) {
   "use strict";
   var g = root.carlegid && root.carlegid.kernel ? root.carlegid : null;
@@ -21,7 +24,9 @@
   var nameNode = pill && pill.querySelector(".nb-kernel-name"), stateNode = pill && pill.querySelector(".nb-state");
   var sub = document.querySelector(".nb-sub");
   var DISCLAIMER = "Runs on this machine only when you click Run: a sandbox with no network and no secrets, its own folder only. A computed value is not a measurement.";
-  var STATE_POLL_MS = 15000, ARMED_MS = 3000, COMPLETE_MS = 3500;
+  var STATE_POLL_MS = 15000, ARMED_MS = 3000, COMPLETE_MS = 3500, STOP_CHECK_MS = 3000;
+  var NAMES = { python: "Python", julia: "Julia", r: "R" };     // proper names, never translated
+  var JULIA_STOP = "Julia did not stop yet: it stops a cell only where the code allocates or waits, and a tight loop inside a function never does. Restart ends it (the variables are lost).";
   var state = null, kernel = null, phase = "off", reason = "", control = false;
   var runs = {}, latest = {}, pendingKey = {}, dirty = {}, frame = 0, ticker = 0, opening = null, chain = Promise.resolve();
   var requests = 0, cancelled = 0, unacked = [], poller = 0, bar = null, tools = null;
@@ -50,7 +55,7 @@
   function header() {
     if (!pill) return;
     pill.setAttribute("data-state", phase);
-    var where = kernel && kernel.language_version ? "Python " + kernel.language_version : null;
+    var where = kernel && kernel.language_version ? engineName(kernel) : null;
     if (where && nameNode) nameNode.textContent = where;
     var said = { off: t("Not running"), starting: t("Starting…"), idle: t("Idle"), busy: t("Running"),
                  closed: reason || t("Not running") }[phase];
@@ -70,6 +75,13 @@
       bar.querySelector(".nb-run-folder").textContent = t("Folder") + ": " + (state.folder || "");
     }
     nb.emit("kernel", { state: state, kernel: kernel, phase: phase, control: control });
+  }
+
+  // the language and its version; for Julia and R the kernel package too (Python's header stays "Python 3.x")
+  function engineName(found) {
+    var language = String(found.language || "python").toLowerCase();
+    var text = (NAMES[language] || found.language) + " " + found.language_version;
+    return language !== "python" && found.kernel_package ? text + " · " + found.kernel_package : text;
   }
 
   function arm(node, act) {           // a click that loses the variables asks for a second click
@@ -330,9 +342,14 @@
       if (run.cut) mark.cut = { shown: run.cut.shown, total: run.total, file: run.cut.file };
       model.setOutputs(index, run.outputs, run.status === "dead" ? null : run.count, mark);
       if (kernel) {
-        model.setNotebookMeta("codicebook", { kernel: { where: "machine", name: kernel.name || "python3",
+        var used = { where: "machine", name: kernel.name || "python3",
           implementation: kernel.implementation || "", language_version: kernel.language_version || "",
-          ipykernel: kernel.ipykernel || "", session: kernel.session || "" } });
+          ipykernel: kernel.ipykernel || "", session: kernel.session || "" };
+        if (String(kernel.language || "python").toLowerCase() !== "python") {     // Julia, R: which kernel package
+          used.language = kernel.language;
+          used.kernel_package = kernel.kernel_package || "";
+        }
+        model.setNotebookMeta("codicebook", { kernel: used });
       }
       unacked.push(run.id);
     } else g.kernel.ack([run.id]).catch(function () { return null; });
@@ -391,7 +408,15 @@
   function runRange(from, to) {
     for (var i = from; i <= to; i++) if (model.type(i) === "code") runCell(i);
   }
-  function interrupt() { g.kernel.interrupt().catch(report); }
+  function interrupt() {
+    var running = Object.keys(runs).filter(function (id) { return runs[id].status === "running"; });
+    g.kernel.interrupt().then(function () {
+      if (!kernel || String(kernel.language || "").toLowerCase() !== "julia" || !running.length) return;
+      setTimeout(function () {                      // still the same cell running: Julia's Stop did not reach it
+        if (running.some(function (id) { return runs[id] && runs[id].status === "running"; })) nb.toast(t(JULIA_STOP));
+      }, STOP_CHECK_MS);
+    }, report);
+  }
   function shutdown() {
     return g.kernel.close("").then(function () { kernel = null; phase = "off"; reason = ""; header(); relabel(); }, report);
   }
@@ -444,9 +469,11 @@
   // ----- start: what this viewer may do (the engine says), and nothing run -----------------------------------
   function start(found) {
     state = found || {};
-    control = !!(state.is_owner && state.enabled && !state.reason);
+    var language = (state.languages || {})[model.language];   // Julia, R: their switch off or their kernel missing
+    control = !!(state.is_owner && state.enabled && !state.reason && !language);
     if (!control) {                               // not the owner, the switch off, another kind: phase 1 as it was
-      if (state.reason && state.is_owner && sub) sub.appendChild(R.el("span", "nb-run-why", " " + state.reason));
+      var why = state.reason || language;
+      if (why && state.is_owner && sub) sub.appendChild(R.el("span", "nb-run-why", " " + why));
       nb.emit("state", state);                    // notebook_assist.js: the assistant does not need the kernel
       return;
     }

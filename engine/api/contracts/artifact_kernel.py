@@ -14,8 +14,10 @@ class KernelInfo(Contract):
     alive: bool
     busy: bool
     where: str                        # machine (the browser kernel is a later phase)
-    name: str                         # the Jupyter kernel's name: python3
+    name: str                         # the Jupyter kernel's name: python3, julia-1.12, ir
     seq: int                          # the last event's number (the long poll's `after`)
+    language: str = "python"          # python | julia | R (the kernel's own word)
+    kernel_package: str = ""          # the kernel and its version: "ipykernel 6.29.5", "IJulia 1.34.5", "IRkernel 1.3.2"
 
 
 class KernelState(Contract):
@@ -35,6 +37,8 @@ class KernelState(Contract):
     ro_folder: str = ""               # the folder the owner opened read-only to this notebook ("" = none)
     assistant: bool = False           # interface.notebook_assistant for the owner: the model's suggestions, the code actions
     environments: bool = False        # interface.notebook_environments: the notebook's own packages (kernel/environment)
+    languages: dict[str, str] = {}    # python, julia, r -> "" when its cells may run here, else why not (the switch
+                                      # interface.notebook_julia_r, or the program / kernel package missing, named)
 
 
 class KernelRun(Contract):

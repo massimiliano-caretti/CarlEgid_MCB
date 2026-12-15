@@ -14,8 +14,10 @@ purpose "script") for a kernel working in the notebook's own folder, plus what i
     environment   the notebook's own environment (interface.notebook_environments; runtime/kernel_env.py): its cache
                   folder bound READ-ONLY, its venv first on the PATH (VIRTUAL_ENV); the kernel's interpreter is that
                   venv's. Nothing installs into it at run time, and the agent's environment stays read-only under it.
+    language      a Julia or R kernel (interface.notebook_julia_r; notebook_languages.py): its program, its kernel
+                  package's folder and Julia's depot bound READ-ONLY, nothing else of it; every rule above unchanged.
 
-    sandbox_plan(services, folder, limits, user_id, code, access)   the plan (plan.refusal: nothing may start)
+    sandbox_plan(services, folder, limits, user_id, code, access, language)   the plan (plan.refusal: nothing starts)
     masks_of(folder)              the entries to mask, or None when the folder is too large to check
 """
 
@@ -59,7 +61,7 @@ class KernelAccess:
 # --------------------------------------------------------------------------- #
 
 def sandbox_plan(services: SettingsView, folder: Path, limits: Any, user_id: str | None, code: str = "",
-                 access: KernelAccess | None = None) -> Any:
+                 access: KernelAccess | None = None, language: Any = None) -> Any:
     """python_session's plan (purpose "script") for a kernel working in `folder`: that folder the only writable one
     besides the sandbox's own /tmp, the agent's environment read-only, the memory limit the notebook's own; the
     network and a read-only folder only as `access` says. No chat: the folder stands for the working folder of one."""
@@ -75,7 +77,8 @@ def sandbox_plan(services: SettingsView, folder: Path, limits: Any, user_id: str
     context = _PlanContext(view, folder, user_id)
     python = Path(os.path.expanduser(str(settings.agent.python_executable)))
     readable = [python_prefix(python), HELPER.parent, *([access.folder] if access.folder else []),
-                *([access.environment] if access.environment else [])]
+                *([access.environment] if access.environment else []),
+                *(getattr(language, "readable", None) or ())]
     plan = plan_for(context, purpose=PURPOSE_SCRIPT, writable=[folder], readable=readable, cwd=folder,
                     network=bool(access.network), network_reason=NETWORK_REASON if access.network else "",
                     gpu=gpu_wanted(agent, None, code), timeout_s=CPU_WINDOW_S, include_project=False)

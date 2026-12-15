@@ -5,7 +5,11 @@ environment, not in the engine's) and relays the Jupyter protocol to the engine 
 child, in the same sandbox: the protocol's sockets are Unix sockets in a private temporary folder, so they work in a
 sandbox without network.
 
-    python notebook_kernel.py <working folder> <stream cap in characters>
+    python notebook_kernel.py <working folder> <stream cap in characters> [<kernel spec, JSON>]
+
+The kernel spec (Julia, R: engine/tools/code/notebook_languages.py builds it from the settings, never from a user's
+kernelspec) gives {name, language, display_name, argv, env, interrupt_mode, package, version}; "{private}" in its env
+stands for this helper's private temporary folder. Without it the kernel is ipykernel, as always.
 
 stdin, one JSON object per line:
     {"op": "exec", "run": "<id>", "code": "..."}    queued in the kernel (stop_on_error: a failure aborts the rest)
@@ -14,18 +18,20 @@ stdin, one JSON object per line:
     {"op": "shutdown"}
 stdout, one MARKER line per event:
     ready    {session, implementation, implementation_version, ipykernel, language, language_version, python,
-              pid}
+              kernel_name, kernel_package, pid}
     busy     {run}                       the kernel started running it
     stream   {run, name, text}           stdout / stderr as the kernel sent it, up to the cap per run
     cut      {run, shown, file}          the cap was reached: the whole text goes on into <folder>/<file>
     output   {run, output}               display_data / execute_result / error, as nbformat outputs
     update   {run, display_id, output}   update_display_data
     clear    {run, wait}                 clear_output
-    done     {run, status, count, seconds, total, files}   status ok | error | aborted; total: characters of the
-                                         streams; files: {read, wrote, more} the paths the cell opened (None: not known)
+    done     {run, status, count, seconds, total, files, interrupted}   status ok | error | aborted; total: characters
+                                         of the streams; files: {read, wrote, more} the paths the cell opened (None: not
+                                         known); interrupted: a Stop reached it while it ran
     completion {id, matches, start, end, types}   the kernel's answer to a complete (at most MAX_MATCHES names)
     dead     {reason}                    the kernel process ended
-Nothing here runs code of its own in the kernel except two silent cells at start: one sets its stream flush interval
+Nothing here runs code of its own in the kernel except, for Python only, two silent cells at start (a Julia or R
+kernel runs nothing of ours: its files are not noted, files is None): one sets its stream flush interval
 to 50 ms (ipykernel's default, 200 ms, would hold a printed line back that long); the other (FILES) adds an audit hook
 (sys.addaudithook, Python's own "open" events) that notes which files each cell opens, outside the environment's own
 folders, for the run record (engine/assistant/artifacts/runtime/provenance.py). The notes are taken after each cell
@@ -178,9 +184,11 @@ class Relay:
         if entry["handle"]:
             entry["handle"].close()
         reply = entry["reply"]
-        emit("done", run=entry["run"], status=reply.get("status", "error"), count=reply.get("execution_count"),
+        status = reply.get("status", "error")
+        status = status if status in ("ok", "error", "aborted") else "error"     # IRkernel says "abort" when interrupted
+        emit("done", run=entry["run"], status=status, count=reply.get("execution_count"),
              seconds=round(time.monotonic() - entry["started"], 3) if entry["started"] else 0.0, total=entry["total"],
-             files=files_of(reply))
+             files=files_of(reply), interrupted=bool(entry.get("interrupted")))
         del self.runs[msg_id]
 
     def iopub(self, message):
@@ -216,7 +224,20 @@ class Relay:
             emit("clear", run=entry["run"], wait=bool(content.get("wait")))
 
 
-async def main(folder, cap):
+def start_options(spec, private, env):
+    """(kernel_name, extra_arguments) and, for a Julia or R spec, its KernelSpec with "{private}" resolved in env."""
+    if not spec:
+        return "python3", ["--HistoryManager.enabled=False", "--Application.log_level=CRITICAL"], None
+    from jupyter_client.kernelspec import KernelSpec
+
+    env.update({str(name): str(value).replace("{private}", private) for name, value in (spec.get("env") or {}).items()})
+    kernel = KernelSpec(argv=[str(part) for part in spec["argv"]], display_name=str(spec.get("display_name") or ""),
+                        language=str(spec.get("language") or ""),
+                        interrupt_mode=str(spec.get("interrupt_mode") or "signal"), env={})
+    return str(spec.get("name") or spec.get("language") or "kernel"), [], kernel
+
+
+async def main(folder, cap, spec=None):
     from jupyter_client.manager import AsyncKernelManager
 
     private = tempfile.mkdtemp(prefix="codicebook-")
@@ -224,28 +245,34 @@ async def main(folder, cap):
     env.update({"JUPYTER_RUNTIME_DIR": private, "IPYTHONDIR": os.path.join(private, "ipython"),
                 "JUPYTER_PLATFORM_DIRS": "1", "PYDEVD_DISABLE_FILE_VALIDATION": "1", "PYTHONUNBUFFERED": "1"})
     os.environ.update({"JUPYTER_RUNTIME_DIR": private, "JUPYTER_PLATFORM_DIRS": "1"})
-    manager = AsyncKernelManager(kernel_name="python3", transport="ipc", ip=os.path.join(private, "kernel"))
-    await manager.start_kernel(extra_arguments=["--HistoryManager.enabled=False", "--Application.log_level=CRITICAL"],
-                               env=env, cwd=folder)
+    name, extra, kernel_spec = start_options(spec, private, env)
+    manager = AsyncKernelManager(kernel_name=name, transport="ipc", ip=os.path.join(private, "kernel"))
+    if kernel_spec is not None:
+        manager._kernel_spec = kernel_spec   # never a kernelspec found on disk: the engine's command line
+    await manager.start_kernel(extra_arguments=extra, env=env, cwd=folder)
     client = manager.client()
     client.start_channels()
     await client.wait_for_ready(timeout=60)
     client.kernel_info()
     info = (await client.get_shell_msg(timeout=30))["content"]
-    client.execute(FLUSH, silent=True, store_history=False)
-    client.execute(FILES, silent=True, store_history=False)
+    python = kernel_spec is None
+    if python:
+        client.execute(FLUSH, silent=True, store_history=False)
+        client.execute(FILES, silent=True, store_history=False)
     relay = Relay(folder, cap)
     completions = {}                         # complete_request msg_id -> the engine's request id
     language = info.get("language_info") or {}
     try:
         import ipykernel
-        kernel_version = ipykernel.__version__
+        kernel_version = ipykernel.__version__ if python else ""
     except ImportError:
         kernel_version = ""
     emit("ready", session=client.session.session, implementation=info.get("implementation", ""),
          implementation_version=info.get("implementation_version", ""), ipykernel=kernel_version,
-         language=language.get("name", ""),
-         language_version=language.get("version", ""), python=sys.executable,
+         language=language.get("name", "") or (spec or {}).get("language", ""),
+         language_version=language.get("version", "") or (spec or {}).get("version", ""),
+         python=sys.executable if python else "", kernel_name=name,
+         kernel_package=(spec or {}).get("package", "") or (f"ipykernel {kernel_version}" if kernel_version else ""),
          pid=getattr(getattr(manager, "provisioner", None), "pid", None))
 
     async def iopub():
@@ -303,9 +330,9 @@ async def main(folder, cap):
             op = command.get("op")
             if op == "exec":
                 msg_id = client.execute(str(command.get("code", "")), store_history=True, allow_stdin=False,
-                                        stop_on_error=True, user_expressions={"files": FILES_TAKE})
+                                        stop_on_error=True, user_expressions={"files": FILES_TAKE} if python else {})
                 entry = {"run": str(command.get("run", "")), "shown": 0, "total": 0, "file": "", "handle": None,
-                         "kept": [], "reply": None, "idle": False, "started": 0.0}
+                         "kept": [], "reply": None, "idle": False, "started": 0.0, "interrupted": False}
                 relay.runs[msg_id] = entry
             elif op == "complete":
                 code = str(command.get("code", ""))
@@ -314,6 +341,8 @@ async def main(folder, cap):
                     completions.pop(next(iter(completions)))
                 completions[client.complete(code, position)] = str(command.get("id", ""))
             elif op == "interrupt":
+                for entry in relay.runs.values():
+                    entry["interrupted"] = entry["interrupted"] or bool(entry["started"])
                 await manager.interrupt_kernel()
             elif op == "shutdown":
                 return
@@ -335,4 +364,5 @@ if __name__ == "__main__":
     target = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
     os.makedirs(target, exist_ok=True)
     os.chdir(target)
-    asyncio.run(main(target, int(sys.argv[2]) if len(sys.argv) > 2 else 200_000))
+    asyncio.run(main(target, int(sys.argv[2]) if len(sys.argv) > 2 else 200_000,
+                     json.loads(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] else None))

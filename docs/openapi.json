@@ -15679,6 +15679,16 @@
       "title": "Busy",
       "type": "boolean"
      },
+     "kernel_package": {
+      "default": "",
+      "title": "Kernel Package",
+      "type": "string"
+     },
+     "language": {
+      "default": "python",
+      "title": "Language",
+      "type": "string"
+     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -16040,6 +16050,14 @@
         "type": "null"
        }
       ]
+     },
+     "languages": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "default": {},
+      "title": "Languages",
+      "type": "object"
      },
      "limits": {
       "additionalProperties": true,

@@ -27,7 +27,11 @@ The environment (environment()): the Python version, the platform, the GPUs the 
 installed in the agent's environment (its dist-info names: nothing imported, nothing run), read by the engine, the
 same way now and later, so "redo this" compares like with like. A kernel started in the notebook's own environment
 (runtime/kernel_env.py, interface.notebook_environments) records environment_of(): its venv's packages over the
-agent's, and notebook_environment {key, requirements}, so "redo this" names a different environment.
+agent's, and notebook_environment {key, requirements}, so "redo this" names a different environment. A Julia or R
+kernel (interface.notebook_julia_r; engine/tools/code/notebook_languages.py) records language_environment(): the
+language and its version, the kernel package and its version (IJulia, IRkernel), and the packages of the kernel's own
+Julia project or R library, read from their files; its runs record the same in their kernel. Its cells' files are not
+noted (the audit hook is Python's): files_known is false.
 """
 
 from __future__ import annotations
@@ -285,6 +289,13 @@ def environment_of(python: Path | str, notebook: dict | None = None) -> dict[str
                                      "requirements": [str(line) for line in notebook.get("requirements") or []]}}
 
 
+def language_environment(kernel: Any) -> dict[str, Any]:
+    """The environment of a Julia or R kernel (notebook_languages.LanguageKernel): read from its files, nothing run."""
+    return {"language": kernel.language, "language_version": kernel.version, "kernel_package": kernel.package,
+            "python": "", "platform": f"{platform.system()} {platform.release()}", "machine": platform.machine(),
+            "gpus": _gpus(), "packages": dict(kernel.packages)}
+
+
 def environment_id(found: dict) -> str:
     return _sha(json.dumps(found, sort_keys=True, ensure_ascii=False))[:16]
 
@@ -424,7 +435,7 @@ class Recorder:
         error = next((str(output.get("ename") or "") for output in run.outputs
                       if isinstance(output, dict) and output.get("output_type") == "error"), "")
         status = run.status
-        if status == "error" and (run.limited or error == "KeyboardInterrupt"):
+        if status == "error" and (run.limited or error == "KeyboardInterrupt" or getattr(run, "interrupted", False)):
             status = "interrupted"
         if run.status in ("ok", "error") and len(self.providers) < MAX_PROVIDERS:
             for name in code["defines"]:
@@ -452,7 +463,9 @@ class Recorder:
     def _record(self, snapshot: dict, outputs: list, files: dict | None) -> None:
         items = []
         if not self.environment:
-            found = environment_of(self.python, getattr(self.kernel, "notebook_environment", None))
+            language = getattr(self.kernel, "language_kernel", None)      # Julia, R: their own, not Python's
+            found = language_environment(language) if language is not None else \
+                environment_of(self.python, getattr(self.kernel, "notebook_environment", None))
             self.environment = environment_id(found)
             items.append({"type": "environment", "id": self.environment, "captured": round(time.time(), 3), **found})
         info = getattr(self.kernel, "info", None) or {}
@@ -463,7 +476,11 @@ class Recorder:
                   "kernel": {"implementation": str(info.get("implementation") or ""),
                              "implementation_version": str(info.get("implementation_version") or ""),
                              "ipykernel": str(info.get("ipykernel") or ""),
-                             "python": str(info.get("language_version") or "")},
+                             "language": str(info.get("language") or "python"),
+                             "language_version": str(info.get("language_version") or ""),
+                             "kernel_package": str(info.get("kernel_package") or ""),
+                             "python": str(info.get("language_version") or "")
+                             if str(info.get("language") or "python") == "python" else ""},
                   "backend": {"where": "machine", "sandbox": str(described.get("sandbox") or ""),
                               "isolated": bool(described.get("isolated")),
                               "network": str(described.get("network") or "off"), "gpu": bool(described.get("gpu")),

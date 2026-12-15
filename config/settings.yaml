@@ -3297,6 +3297,13 @@ interface:
                                        # recorded), CarlEgid builds a venv for it once, the network open to the package
                                        # registries only while it builds; its kernel runs there. CarlEgid's own environment
                                        # is never installed into, and a cell's !pip install is never run (declare instead)
+  notebook_julia_r: false              # Julia and R CodiCEBooks run their cells too (with notebook_kernel): IJulia / IRkernel
+                                       # through the same kernel host, sandbox and permission per notebook as Python; a
+                                       # missing program or kernel package is named in the notebook. Off = they run nothing
+  notebook_julia: ~/.juliaup/bin/julia # Julia (juliaup's launcher is resolved to its default channel's binary)
+  notebook_julia_project: ~/.local/share/carlegid/julia-kernel   # the Julia project holding IJulia
+  notebook_r: /usr/bin/R               # R
+  notebook_r_library: ~/.local/share/carlegid/r-library          # the R library holding IRkernel
   share_target: false                  # the phone's share sheet offers CarlEgid (a link, text or files land in a card
                                        # above a new chat's box, never sent by themselves); off until the live check
   applice_install: false               # "Install as an app" on an AppliCE: its own manifest and service worker on the

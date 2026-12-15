@@ -2,11 +2,11 @@
 The machine kernels of CodiCEBook notebooks (docs/ARTIFACTS.md §5 "notebook", the `kernel` capability): one Jupyter
 kernel per notebook, started only after a human click, kept while the notebook works and closed by itself when idle.
 
-The kernel speaks the Jupyter protocol (jupyter_client + ipykernel), and both live in the AGENT's environment, not in
-the engine's: the engine starts engine/sandbox/helpers/notebook_kernel.py there, and that helper starts ipykernel as its
-child and relays the protocol as JSON lines. The engine never imports jupyter_client. Helper and kernel run under the
-SAME sandbox plan as python_session (plan_for, purpose "script"): the network off, the resource limits (memory: the
-notebook's own setting), no secret environment variables, the HOME hidden, the agent's environment read-only, the
+The kernel speaks the Jupyter protocol (jupyter_client; ipykernel, or IJulia / IRkernel: notebook_languages.py), all
+in the AGENT's environment, not the engine's: the engine starts engine/sandbox/helpers/notebook_kernel.py there, which
+starts the kernel as its child and relays the protocol as JSON lines; the engine never imports jupyter_client. Both run
+under the SAME sandbox plan as python_session (plan_for, purpose "script"): the network off, the resource limits (memory:
+the notebook's own setting), no secret environment variables, the HOME hidden, the agent's environment read-only, the
 notebook's own working folder the only writable one (sandbox_plan below). Kernels never run in the engine's process.
 
     host().open(key, ...)        the notebook's kernel, started under plan_factory() (KernelRefused: budget, refusal)
@@ -33,6 +33,7 @@ thrashing; the owner may close that one from the refused notebook.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import time
@@ -125,6 +126,7 @@ class Run:
     clear_next: bool = False
     started: float = 0.0
     limited: bool = False               # interrupted by the cell time limit
+    interrupted: bool = False           # a Stop (or the time limit) reached it while it ran
     finished_at: float = 0.0            # wall time of its end
     unwatched: bool = False             # it finished while no page followed the kernel
     files: dict | None = None           # {read, wrote, more}: the paths the cell opened (the helper's audit hook)
@@ -192,9 +194,10 @@ class NotebookKernel:
         running = next((run for run in self.runs.values() if run.status == "running"), None)
         plan = self.plan.describe() if self.plan is not None else {}
         return {"key": self.key, "session": self.info.get("session", ""), "alive": self.alive, "busy": self.busy,
-                "closed": self.closed, "where": "machine", "name": "python3",
+                "closed": self.closed, "where": "machine", "name": self.info.get("kernel_name") or "python3",
                 "implementation": self.info.get("implementation", ""),
                 "implementation_version": self.info.get("implementation_version", ""),
+                "kernel_package": self.info.get("kernel_package", ""),
                 "ipykernel": self.info.get("ipykernel", ""), "language": self.info.get("language", "python"),
                 "language_version": self.info.get("language_version", ""), "python": self.info.get("python", ""),
                 "folder": str(self.folder), "network": plan.get("network", "off"),
@@ -365,7 +368,8 @@ class NotebookKernel:
             out.update(wait=bool(event.get("wait")))
         elif kind == "done":
             run.status = str(event.get("status") or "error")
-            run.count, run.seconds = event.get("count"), float(event.get("seconds") or 0)
+            run.count, run.seconds, run.interrupted = event.get("count"), float(event.get("seconds") or 0), bool(
+                event.get("interrupted"))
             run.total, run.files = int(event.get("total") or 0), event.get("files")
             run.finished_at, run.unwatched = time.time(), not self.watched()
             self.last_active = time.monotonic()
@@ -463,10 +467,8 @@ class NotebookKernel:
             except (KernelRefused, asyncio.TimeoutError):
                 pass
         if self.process.returncode is None:
-            try:
+            with contextlib.suppress(ProcessLookupError):
                 kill_tree(self.process.pid)
-            except ProcessLookupError:
-                pass
             await self.process.wait()
         await self._died(reason)
         for task in [*self._tasks, *([self._writing] if self._writing else [])]:
@@ -499,7 +501,8 @@ class KernelHost:
 
     async def open(self, key: str, *, owner: str | None, title: str, python: Path, folder: Path, limits: KernelLimits,
                    plan_factory: Callable[[], Any], on_output: OutputHook | None = None, access: Any = None,
-                   on_unseen: UnseenHook | None = None) -> NotebookKernel:
+                   on_unseen: UnseenHook | None = None, spec: dict | None = None) -> NotebookKernel:
+        """`spec`: a Julia or R kernel (notebook_languages.LanguageKernel.spec()); None: ipykernel."""
         async with self._lock:
             found = self.kernels.get(key)
             if found is not None and found.alive:
@@ -517,8 +520,8 @@ class KernelHost:
             env = {**plan.environment(), "PYTHONUNBUFFERED": "1"}
             try:
                 process = await spawn.start(*plan.prefix, str(python), str(HELPER), str(folder), str(STREAM_CHARS),
-                                            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-                                            stderr=asyncio.subprocess.PIPE, cwd=folder, start_new_session=True,
+                                            *([json.dumps(spec)] if spec else []), stdin=asyncio.subprocess.PIPE,
+                                            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, cwd=folder, start_new_session=True,
                                             limit=LINE_LIMIT_BYTES, env=env)
             except OSError as exc:
                 raise KernelRefused(503, msg("The kernel could not start: {error}", error=str(exc)[:200])) from exc
@@ -529,7 +532,7 @@ class KernelHost:
             except (asyncio.TimeoutError, ValueError, OSError) as exc:
                 await kernel.stop("not started")
                 tail = " ".join(list(kernel.stderr)[-3:])[-300:]
-                missing = "No module named" in tail
+                missing = not spec and "No module named" in tail
                 raise KernelRefused(503, msg("The kernel could not start: install ipykernel in the agent's "
                                              "environment") if missing else
                                     msg("The kernel could not start: {error}", error=tail or type(exc).__name__)) from exc

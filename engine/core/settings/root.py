@@ -377,6 +377,15 @@ class InterfaceSettings:
     # network reaches the package registries only while it builds) and its kernel runs there; CarlEgid's own
     # environment is never installed into. Off: the kernel runs in the agent's environment, read-only, as before
     notebook_environments: bool = False
+    # CodiCEBook phase 3 (engine/tools/code/notebook_languages.py, with notebook_kernel only): a Julia or R notebook
+    # runs its cells through the same kernel host, sandbox and rules as Python, in IJulia / IRkernel started from the
+    # programs and folders below (never from a user's kernelspec); a missing one is named, never a crash. Off: a Julia
+    # or R notebook runs nothing, as before
+    notebook_julia_r: bool = False
+    notebook_julia: str = "~/.juliaup/bin/julia"
+    notebook_julia_project: str = "~/.local/share/carlegid/julia-kernel"
+    notebook_r: str = "/usr/bin/R"
+    notebook_r_library: str = "~/.local/share/carlegid/r-library"
     # Installable apps (RG-11). share_target: the interface's manifest offers CarlEgid in the phone's share sheet (a
     # link, text or files land in a card above a new chat's message box, never sent by themselves; the interface
     # server, interface/pwa_manifest.py). applice_install: "Install as an app" on an AppliCE (its own manifest and

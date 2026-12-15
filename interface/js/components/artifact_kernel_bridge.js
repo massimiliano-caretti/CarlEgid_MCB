@@ -17,7 +17,7 @@
  *   kernel.runs       {run?}: the notebook's run records (one whole with `run`); kernel.redo {run}: what "redo this"
  *                     would run, the environment then and now, the inputs hashed again. Both only read: the redo
  *                     itself is the page's kernel.exec calls, after the owner's click
- *   kernel.network    {open}: opening asks the OWNER in the interface's dialog (the page cannot decide it); closing
+ *   kernel.network    {open, language}: opening asks the OWNER in the interface's dialog (the page cannot decide it); closing
  *                     needs no question (revoking is always allowed) and shuts down a kernel that has the network
  *   kernel.folder     {choose}: the OWNER types the folder in the interface's dialog (the page never names a path);
  *                     {choose: false} removes it
@@ -86,7 +86,7 @@ export async function kernelCall(bridge, info, method, params) {
     case "kernel.complete":
       return bridge.call(`${base}/kernel/complete`, { method: "POST",
         body: { code: text(params.code).slice(0, 200000), pos: Math.max(0, Math.floor(Number(params.pos) || 0)) } });
-    case "kernel.network": return network(bridge, info, !!params.open);
+    case "kernel.network": return network(bridge, info, !!params.open, text(params.language));
     case "kernel.runs": {
       const run = text(params.run).slice(0, 80);
       return bridge.call(`${base}/kernel/runs${run ? `?run=${encodeURIComponent(run)}` : ""}`);
@@ -112,7 +112,7 @@ async function open(bridge, info, params) {
   const state = await bridge.call(`${base}/kernel`);
   if (state.reason) throw refusal(403, state.reason);              // off, not a notebook, not the owner
   if (state.permission === "unset" || (state.permission === "denied" && params.ask)) {
-    const allowed = await (bridge.confirmKernel || askOwnerKernel)(bridge.title);
+    const allowed = await (bridge.confirmKernel || askOwnerKernel)(bridge.title, text(params.language) || "python");
     await bridge.call(`${base}/permissions/kernel`, { method: "PUT", body: { allowed } });
     if (!allowed) throw refusal(403, t("You did not allow this CodiCEBook to run code on this machine"));
   }
@@ -138,10 +138,13 @@ async function suggest(bridge, info, params) {
            reason: text(answer && answer.reason), from: "model" };
 }
 
-/** The owner opens (after his dialog) or closes the notebook's network. @param {any} bridge @param {any} info @param {boolean} open */
-async function network(bridge, info, open) {
+/**
+ * The owner opens (after his dialog) or closes the notebook's network.
+ * @param {any} bridge @param {any} info @param {boolean} open @param {string} [language] the notebook's: python, julia, r
+ */
+async function network(bridge, info, open, language = "python") {
   if (!info.viewer.is_owner) throw refusal(403, t("Only the owner runs this CodiCEBook, on the owner's own machine"));
-  if (open && !(await (bridge.confirmNetwork || askOwnerNetwork)(bridge.title))) {
+  if (open && !(await (bridge.confirmNetwork || askOwnerNetwork)(bridge.title, language || "python"))) {
     throw refusal(403, t("The network stays closed"));
   }
   return bridge.call(`${root(bridge)}/permissions/kernel-network`, { method: "PUT", body: { allowed: open } });
@@ -232,17 +235,34 @@ export function follow(bridge, after, opened = false) {
   })();
 }
 
-/** The owner's decision for this notebook, at its first run (the dialog is loaded only then). @param {string} title */
-async function askOwnerKernel(title) {
+/** The names of a notebook's languages, as the dialogs say them (proper names: never translated). */
+const LANGUAGE_NAMES = { python: "Python", julia: "Julia", r: "R" };
+
+/**
+ * The owner's decision for this notebook, at its first run (the dialog is loaded only then). A Julia or R notebook
+ * says that it runs on this machine only: there is no browser kernel for it.
+ * @param {string} title @param {string} [language] python, julia, r
+ */
+async function askOwnerKernel(title, language = "python") {
   const { confirmDialog } = await import("./dialog.js");
-  return confirmDialog(t("Let this CodiCEBook run code on this machine?"),
-    t("\"{title}\" will run its Python cells on this computer, only when you click Run, in a sandbox: no network, no secrets, its own folder only. Run only code you trust. What it computes is not a measurement. You can change this later.", { title: title || t("CodiCEBook") }),
-    t("Allow"));
+  const name = title || t("CodiCEBook");
+  const said = language === "julia" || language === "r"
+    ? t("\"{title}\" will run its {language} cells on this computer, only when you click Run, in a sandbox: no network, no secrets, its own folder only. A {language} notebook runs only on this machine, never in the browser, so it always needs your permission here. Run only code you trust. What it computes is not a measurement. You can change this later.", { title: name, language: LANGUAGE_NAMES[language] })
+    : t("\"{title}\" will run its Python cells on this computer, only when you click Run, in a sandbox: no network, no secrets, its own folder only. Run only code you trust. What it computes is not a measurement. You can change this later.", { title: name });
+  return confirmDialog(t("Let this CodiCEBook run code on this machine?"), said, t("Allow"));
 }
 
-/** The owner's decision to open this notebook's network (the dialog is loaded only then). @param {string} title */
-async function askOwnerNetwork(title) {
+/**
+ * The owner's decision to open this notebook's network (the dialog is loaded only then).
+ * @param {string} title @param {string} [language] python, julia, r
+ */
+async function askOwnerNetwork(title, language = "python") {
   const { confirmDialog } = await import("./dialog.js");
+  if (language === "julia" || language === "r") {
+    return confirmDialog(t("Open the network to this CodiCEBook?"),
+      t("The {language} cells of \"{title}\" will reach the Internet and your local network from this computer, until you close it again. Code with network can send your data and files out and download other code: open it only for code you trust. Nothing else changes: still no secrets, still writing only in its own folder. The kernel running now keeps no network until it restarts.", { title: title || t("CodiCEBook"), language: LANGUAGE_NAMES[language] }),
+      t("Open the network"), true);
+  }
   return confirmDialog(t("Open the network to this CodiCEBook?"),
     t("The Python cells of \"{title}\" will reach the Internet and your local network from this computer, until you close it again. Code with network can send your data and files out and download other code: open it only for code you trust. Nothing else changes: still no secrets, still writing only in its own folder. The kernel running now keeps no network until it restarts.", { title: title || t("CodiCEBook") }),
     t("Open the network"), true);

@@ -1,8 +1,9 @@
 """
 The notebook kind (visible name "CodiCEBook"): a Jupyter notebook kept as a plain notebook.ipynb, read, edited and
 commented in the page; its Python cells run on this machine only when its owner, who allowed it, clicks Run
-(the `kernel` capability, interface.notebook_kernel, off by default; docs/ARTIFACTS.md §5, "notebook"); for anybody
-else, and with the switch off, it runs nothing. The file stays the one source of truth:
+(the `kernel` capability, interface.notebook_kernel, off by default; docs/ARTIFACTS.md §5, "notebook"), and its Julia
+and R cells too with interface.notebook_julia_r (off by default); for anybody else, and with the switch off, it runs
+nothing. The file stays the one source of truth:
 saved untouched it is the same bytes, and an edited one keeps every untouched cell byte for byte (engine/formats/
 ipynb.py split, the page writes back only what changed).
 
@@ -91,6 +92,8 @@ KERNEL_LABELS = (
     mark("Save the whole output"), mark("Close that kernel"), mark("Lost touch with the kernel: {reason}"),
     mark("Depends on cell {n}, which changed after this ran"), mark("Depends on cell {n}, which ran again after this ran"),
     mark("Ran on this machine [{n}] at {time}, written in by CarlEgid while no page was open"),
+    mark("Julia did not stop yet: it stops a cell only where the code allocates or waits, and a tight loop inside a "
+         "function never does. Restart ends it (the variables are lost)."),
 )
 # what the owner opened to the notebook's kernel, in the header (notebook_access.js)
 ACCESS_LABELS = (
@@ -144,6 +147,9 @@ PROVENANCE_LABELS = (
     mark("Cell {n} changed since: its code as it is now would run"), mark("Environment then and now: the same"),
     mark("Environment then and now: what differs"), mark("and {count} more"), mark("the same"), mark("changed since"),
     mark("Missing"), mark("Not checked"),
+    mark("Kernel: {language} {version} · {package} · sandbox {sandbox} · network {network}"),
+    mark("Environment {id}: {language} {version}, {count} packages"),
+    mark("Not noted: CarlEgid notes the files a cell opens in Python cells only"),
 )
 # its own packages (notebook_packages.js, runtime/kernel_env.py): declared, approved once, built once, never from a cell
 PACKAGES_LABELS = (

@@ -3641,6 +3641,8 @@ export type KernelGraphBody = {
 export type KernelInfo = {
   alive: boolean;
   busy: boolean;
+  kernel_package?: string;
+  language?: string;
   name: string;
   seq: number;
   session: string;
@@ -3731,6 +3733,7 @@ export type KernelState = {
   holder?: Record<string, any> | null;
   is_owner: boolean;
   kernel?: KernelInfo | null;
+  languages?: Record<string, any>;
   limits?: Record<string, any>;
   network?: string;
   permission: string;

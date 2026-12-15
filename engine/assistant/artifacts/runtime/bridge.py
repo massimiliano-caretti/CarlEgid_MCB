@@ -33,7 +33,7 @@ Protocol (version PROTOCOL):
            KERNEL_METHODS, and interface -> page {carlegid: 1, nonce, event: "kernel", payload} for each event of the
            kernel (queued, busy, stream, output, update, clear, cut, done, closed; resync with every run kept), which
            carlegid.kernel.on(listener) receives. Only the owner of a notebook he allowed runs it (the engine checks).
-           kernel.complete(code, pos): the running kernel's completion; kernel.network(open) / kernel.folder(choose):
+           kernel.complete(code, pos): the running kernel's completion; kernel.network(open, language) / kernel.folder(choose):
            the owner's own dialogs in the interface, the page only asks for them (runtime/kernel_access.py).
            kernel.runs(run?) / kernel.redo(run): the run records and what "redo this" would run (they run nothing:
            runtime/provenance_view.py). kernel.environment(build?): the notebook's own environment
@@ -354,7 +354,7 @@ BRIDGE_SOURCE = """(function () {
       graph: function (cells) { return call("kernel.graph", { cells: cells || [] }); },
       save: function (file, name) { return call("kernel.save", { file: String(file), name: String(name || "") }); },
       complete: function (code, pos) { return call("kernel.complete", { code: String(code), pos: Number(pos) || 0 }); },
-      network: function (open) { return call("kernel.network", { open: !!open }, ASK_TIMEOUT); },
+      network: function (open, language) { return call("kernel.network", { open: !!open, language: String(language || "python") }, ASK_TIMEOUT); },
       folder: function (choose) { return call("kernel.folder", { choose: !!choose }, ASK_TIMEOUT); },
       runs: function (run) { return call("kernel.runs", { run: String(run || "") }); },
       redo: function (run) { return call("kernel.redo", { run: String(run || "") }); },

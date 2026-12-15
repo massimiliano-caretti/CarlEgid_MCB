@@ -738,7 +738,22 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              with "Applies when the kernel restarts" and a second click when the running kernel would be shut down;
              the disclaimer under the header says when the network is OPEN and which folder is read. A result the
              engine wrote while no page was open reads "Ran on this machine [n] at <time>, written in by CarlEgid
-             while no page was open". Julia and R are refused ("comes later"): phase 3.
+             while no page was open".
+             Julia and R (phase 3, NB-3; tools/code/notebook_languages.py; interface.notebook_julia_r, OFF): the
+             notebook's kernelspec / language picks the kernel, run by the same host, helper and protocol as Python,
+             under the same rules (the owner's per-notebook permission, never started on open, the same sandbox with
+             the network closed unless the notebook's network permission opens it, the same memory and time limits,
+             no secrets in the environment, the destructive-action check of security/guards/destructive_julia_r.py,
+             Stop, Restart, idle reaping, one kernel at a time). Julia is IJulia started as `julia --project=<the
+             kernel project> -e "import IJulia; IJulia.run_kernel()"` (interface.notebook_julia, _julia_project; the
+             depot read-only, a private writable depot first, Pkg offline); R is IRkernel started as `R -e
+             "IRkernel::main()"` with the library of interface.notebook_r_library (interface.notebook_r). The
+             launch command is built by CarlEgid, never read from a user kernelspec. A missing Julia, R, IJulia or
+             IRkernel refuses the kernel naming what is missing and how to install it. The header shows the engine
+             ("Julia 1.12.6 · IJulia 1.34.5", "R 4.5.2 · IRkernel 1.3.2"); the run record keeps the language, its
+             version and the kernel package. Stop is an interrupt that keeps the variables; a Julia loop that never
+             allocates (inside a function) does not see it, so after 3 s the page says so and Restart or the time
+             limit ends it. Python-only: the names graph and the files a cell opens (not noted for Julia and R).
              The assistant (phase 5, notebook_assist.js; interface.notebook_assistant, OFF): for the owner, with the
              kernel switch on. Ctrl+Space shows three headed groups: the notebook's words, "In the kernel's memory now"
              (green, reported by the kernel) and "Suggested by the model: invented, not checked" (violet, dashed,
@@ -767,8 +782,8 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              it defines, by the code now and by the records) and "Redo this" (the known subgraph of a run, the
              environment then and now with what differs named, the input files hashed again: same, changed since,
              missing) first say what would run and about how long; only "Run them" runs, through the kernel's usual
-             run. The header says when the environment installed now differs from the last recorded run's. Julia is
-             not followed: Pluto's ExpressionExplorer is not installed, so phase 3 decides. notebook_runs (MCP) returns
+             run. The header says when the environment installed now differs from the last recorded run's. Julia and R
+             names are not followed (Pluto's ExpressionExplorer is not installed): their records have no names graph. notebook_runs (MCP) returns
              the records.
              Packages (phase 4, NB-4; runtime/kernel_env.py, notebook_packages.js; interface.notebook_environments,
              OFF): the notebook DECLARES its Python packages in its own metadata (codicebook_environment.requirements:
@@ -790,7 +805,7 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              refuses the kernel, saying what is missing; a build shuts down a kernel running in another environment.
              The run record carries the environment's key, its list and its venv's packages, so "Redo this" names a
              different environment. Julia's Project.toml / Manifest.toml and R's renv.lock / DESCRIPTION are watched
-             by engine/sandbox/core/dependency_watch.py (their kernels are phase 3).
+             by engine/sandbox/core/dependency_watch.py (their packages are not installed by CarlEgid).
   Animation  (kinds/page_media.py; 2026-12-13) a page, an SVG image and an infographic export as .mp4: the
              page is opened by the headless Chrome / Chromium already on the computer (through Playwright; CarlEgid
              never installs a browser), with no network (only the page's own files, written to a private temporary
@@ -1185,6 +1200,8 @@ the completion model and shows text the model invented, so it is the owner's cho
 A notebook's own packages (`interface.notebook_environments`, §4 kernel) are OFF: a build downloads code written by
 others, so it is the owner's choice, and each list still needs his approval; off, the kernel runs in the agent's
 environment read-only as before (a cell's `!pip install` is refused either way).
+Julia and R cells (`interface.notebook_julia_r`, §4 kernel) are OFF: they run code through the same kernel switch,
+so the owner turns them on after a live check (Julia, IJulia, R and IRkernel are installed by him).
 Comment answers (engine/assistant/artifacts/comment_answer.py) are ON (`interface.artifact_comment_answers`): they
 run only when an editor addresses a comment to CarlEgid by hand. Bounded: one model call per comment, no tools, only
 the artifact's own text can change (the edits are applied by CarlEgid's code, never run), at most 4 answers a minute

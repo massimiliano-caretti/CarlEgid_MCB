@@ -1,6 +1,8 @@
 """
 The `kernel` capability: a CodiCEBook (the notebook kind) runs its Python cells on this machine, in a Jupyter kernel
-of the agent's environment under python_session's sandbox plan (engine/tools/code/notebook_kernel.py).
+of the agent's environment under python_session's sandbox plan (engine/tools/code/notebook_kernel.py); its Julia and R
+cells too, with interface.notebook_julia_r on (off by default), through the same host, helper and rules (IJulia,
+IRkernel: engine/tools/code/notebook_languages.py builds their command from the settings).
 
 OFF unless ALL hold, checked on every call:
   - interface.notebook_kernel is on (off by default: a feature that runs code; the owner turns it on after a live
@@ -10,10 +12,13 @@ OFF unless ALL hold, checked on every call:
     again from the notebook (permissions in artifact_permissions, ask.Permissions);
   - the viewer IS the owner: a viewer who is not never runs it, and his page never shows the control (state() tells
     it so, without the kernel's details);
-  - the notebook's language is Python (Julia and R: phase 3).
+  - the notebook's language (metadata.kernelspec / language_info, one per notebook) picks the kernel: Python, or
+    Julia / R with interface.notebook_julia_r on and their kernel installed (what is missing is said by name, state()
+    ["languages"], and the kernel is refused with it); a running kernel of another language is closed first.
 Nothing runs on open, ever: a run starts only from the page's Run, the owner's click. A cell whose code the
 destructive-action guard flags (deletes, overwrites, git, kill...) is not run until the owner confirms it in the
-interface's own dialog (needs_confirmation; a page can never confirm it itself).
+interface's own dialog (needs_confirmation; a page can never confirm it itself); Julia and R cells are read by
+engine/security/guards/destructive_julia_r.py.
 
 Output: streamed (the events of the kernel, a long poll), capped at the source (the helper: STREAM_CHARS per run, the
 rest kept whole in the notebook's folder, codicebook_outputs/, and saved with output_text()); a single output above
@@ -61,13 +66,14 @@ from engine.assistant.artifacts.runtime import KERNEL
 from engine.assistant.artifacts.runtime.access import Opened, RuntimeRefused, core, require
 from engine.assistant.artifacts.runtime.ask import (PERMISSION_ALLOWED, PERMISSION_DENIED, PERMISSION_UNSET, AskLimiter,
                                                     Permissions)
-from engine.core.i18n import msg
+from engine.core.i18n import mark, msg
 from engine.core.service_views import ConversationStorage
 
 logger = logging.getLogger(__name__)
 
 FOLDER = "codicebook"
-LANGUAGES = ("python",)
+LANGUAGES = ("python", "julia", "r")
+JULIA_R_OFF = mark("Running Julia and R CodiCEBook cells is off on this CarlEgid (Settings: interface.notebook_julia_r)")
 EXEC_PER_MINUTE, EXEC_PER_HOUR = 240, 5000
 OPEN_PER_MINUTE, OPEN_PER_HOUR = 6, 60
 COMPLETE_PER_MINUTE, COMPLETE_PER_HOUR = 600, 20000
@@ -93,6 +99,39 @@ def _interface(services: ConversationStorage) -> Any:
 
 def enabled(services: ConversationStorage) -> bool:
     return bool(getattr(_interface(services), "notebook_kernel", False))
+
+
+def julia_r(services: ConversationStorage) -> bool:
+    return bool(getattr(_interface(services), "notebook_julia_r", False))
+
+
+def languages(services: ConversationStorage) -> dict[str, str]:
+    """{python, julia, r: "" when its cells may run here, else why not (the switch, or what is missing, by name)}."""
+    if not julia_r(services):
+        return {"python": "", "julia": msg(JULIA_R_OFF), "r": msg(JULIA_R_OFF)}
+    from engine.tools.code.notebook_languages import available
+    return {"python": "", **available(_interface(services))}
+
+
+def language_kernel(services: ConversationStorage, language: str) -> Any:
+    """None for Python; the Julia or R kernel to start (notebook_languages.LanguageKernel), else RuntimeRefused."""
+    if language not in LANGUAGES:
+        raise RuntimeRefused(403, msg("CodiCEBook runs Python, Julia and R cells: {language} is not one of them",
+                                      language=str(language)[:40]))
+    if language == "python":
+        return None
+    if not julia_r(services):
+        raise RuntimeRefused(403, msg(JULIA_R_OFF))
+    from engine.tools.code.notebook_languages import KernelMissing, kernel_for
+    try:
+        return kernel_for(language, _interface(services))
+    except KernelMissing as missing:
+        raise RuntimeRefused(503, missing.message) from missing
+
+
+def language_of(kernel: Any) -> str:
+    found = getattr(kernel, "language_kernel", None)
+    return found.language if found is not None else "python"
 
 
 def assistant(services: ConversationStorage, opened: Opened) -> bool:
@@ -164,6 +203,7 @@ def state(services: ConversationStorage, opened: Opened) -> dict[str, Any]:
     found["limits"] = {"memory_mb": limits.memory_mb, "cell_s": limits.cell_s, "idle_s": limits.idle_s,
                        "budget": limits.budget, "output_bytes": limits.output_bytes}
     found["folder"] = str(folder_of(services, opened.artifact_id))
+    found["languages"] = languages(services)
     from engine.assistant.artifacts.runtime.kernel_access import describe
     from engine.assistant.artifacts.runtime.kernel_env import enabled as environments
     found.update(describe(services, opened.artifact_id))
@@ -215,34 +255,38 @@ async def open_kernel(services: ConversationStorage, opened: Opened, code: str =
     """The notebook's kernel, started now if none runs (`code`: the notebook's code, only to know if it wants the GPU,
     as python_session decides it)."""
     check_allowed(services, opened)
-    if language not in LANGUAGES:
-        raise RuntimeRefused(403, msg("Running Julia and R CodiCEBooks comes later: this one runs nothing"))
+    chosen = await asyncio.to_thread(language_kernel, services, language)     # None: Python
     from engine.tools.code import notebook_kernel as nk
     found = nk.host().get(opened.artifact_id)
-    if found is not None and found.alive:
+    if found is not None and found.alive and language_of(found) == language:
         return found.describe()
+    if found is not None and found.alive:                    # the notebook's language changed (it had no code)
+        await nk.host().close(opened.artifact_id, msg("The notebook's language changed: its kernel was closed"))
     if not OPEN_LIMITER.take(opened.artifact_id, opened.viewer.key):
         raise RuntimeRefused(429, msg("Too many kernel starts for this CodiCEBook: try again in a minute"))
     from engine.assistant.artifacts.runtime.kernel_access import access_for
     from engine.assistant.artifacts.runtime.kernel_results import results_writer
+    from engine.tools.code.notebook_sandbox import sandbox_plan
     limits, folder = _limits(services), folder_of(services, opened.artifact_id)
     access = access_for(services, opened.artifact_id)
     python = Path(str(services.settings.agent.python_executable)).expanduser()
     from engine.assistant.artifacts.runtime.kernel_env import enabled as packages_on, kernel_environment
     environment = (await asyncio.to_thread(kernel_environment, services, opened.artifact_id)
-                   if packages_on(services) else None)     # None: the agent's environment, read-only
+                   if packages_on(services) and chosen is None else None)   # None: the agent's, read-only
     if environment is not None:
         access, python = replace(access, environment=environment.cache), environment.python
     try:
         kernel = await nk.host().open(
             opened.artifact_id, owner=opened.viewer.user_id, title=str(opened.artifact.get("title") or ""),
-            python=python, folder=folder, limits=limits,
-            plan_factory=lambda: nk.sandbox_plan(services, folder, limits, opened.viewer.user_id, code[:MAX_CODE_CHARS],
-                                                 access),
+            python=python, folder=folder, limits=limits, spec=chosen.spec() if chosen is not None else None,
+            plan_factory=lambda: sandbox_plan(services, folder, limits, opened.viewer.user_id, code[:MAX_CODE_CHARS],
+                                              access, chosen),
             on_output=large_outputs(services, opened, limits.output_bytes), access=access,
             on_unseen=results_writer(services, opened.artifact_id, opened.viewer.user_id))
     except nk.KernelRefused as refused:
         raise RuntimeRefused(refused.status, refused.message) from refused
+    if not hasattr(kernel, "language_kernel"):              # Julia, R: their versions (provenance), their guard
+        kernel.language_kernel = chosen
     if not hasattr(kernel, "notebook_environment"):         # the environment it started in (runtime/kernel_env.py)
         kernel.notebook_environment = environment.record() if environment is not None else None
     if getattr(kernel, "recorder", None) is None:          # its runs recorded (runtime/provenance.py)
@@ -259,15 +303,18 @@ def _kernel(opened: Opened) -> Any:
     return kernel
 
 
-async def _assess(services: ConversationStorage, folder: Path, code: str) -> dict | None:
+async def _assess(services: ConversationStorage, folder: Path, code: str, language: str = "python") -> dict | None:
     """The destructive-action guard on the cell (as python_session and edit_notebook): None, or what to confirm."""
     from engine.security.guards.destructive_guard import Assessment, Finding, GuardEnv, T_GENERIC, assess_candidates
+    from engine.security.guards.destructive_julia_r import language_candidates
     from engine.security.guards.destructive_notebook import notebook_candidates
     from engine.security.guards.user_files import guard_enabled
 
     env = GuardEnv(cwd=folder, workspace=folder, services=services, deletion_guard=guard_enabled(services))
+    found = (lambda: notebook_candidates([code])) if language == "python" else \
+        (lambda: language_candidates(language, [code]))
     try:
-        assessment = await asyncio.to_thread(lambda: assess_candidates(notebook_candidates([code]), env))
+        assessment = await asyncio.to_thread(lambda: assess_candidates(found(), env))
     except Exception as exc:                          # fail closed: an analysis error is not "nothing destructive"
         logger.warning("Destructive guard failed on a CodiCEBook cell: %s", exc)
         assessment = Assessment([Finding("unknown", code[:120], msg(T_GENERIC, command=code[:120]))])
@@ -282,7 +329,7 @@ async def execute(services: ConversationStorage, opened: Opened, cell_id: str, c
     from engine.assistant.artifacts.runtime.kernel_env import refuse_install
     refuse_install(services, code)                          # never a silent !pip install: declare it instead
     kernel = _kernel(opened)
-    if not confirmed and (found := await _assess(services, kernel.folder, code)) is not None:
+    if not confirmed and (found := await _assess(services, kernel.folder, code, language_of(kernel))) is not None:
         return {"needs_confirmation": True, "confirm": found, "cell": str(cell_id)[:80]}
     if not EXEC_LIMITER.take(opened.artifact_id, opened.viewer.key):
         raise RuntimeRefused(429, msg("Too many runs from this CodiCEBook: try again in a minute"))

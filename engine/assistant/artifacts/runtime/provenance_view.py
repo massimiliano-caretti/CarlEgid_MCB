@@ -46,6 +46,8 @@ def _notebook(services: ConversationStorage, artifact_id: str) -> str:
 
 def _summary(environment: dict) -> dict[str, Any]:
     return {"id": environment.get("id"), "captured": environment.get("captured"), "python": environment.get("python"),
+            "language": environment.get("language") or "python", "language_version": environment.get("language_version"),
+            "kernel_package": environment.get("kernel_package"),
             "platform": environment.get("platform"), "machine": environment.get("machine"),
             "gpus": environment.get("gpus") or [], "packages": len(environment.get("packages") or {})}
 
@@ -99,20 +101,37 @@ def read(services: ConversationStorage, artifact_id: str, run: str = "") -> dict
         if found is None:
             raise RuntimeRefused(404, msg("No record of that run is kept any more"))
         return {"record": found, "environment": environments.get(str(found.get("environment") or ""))}
+    text = _notebook(services, artifact_id)
     return {"records": [_compact(item, previous) for item, previous in _with_previous(runs)],
             "environments": {key: _summary(item) for key, item in environments.items()},
-            "cells": file_cells(_notebook(services, artifact_id), runs), "limit": records.limit_of(services),
-            "environment_now": records.environment_id(_present(services, artifact_id))}
+            "cells": file_cells(text, runs), "limit": records.limit_of(services),
+            "environment_now": records.environment_id(_present(services, artifact_id, _language(text)))}
 
 
 def _python(services: ConversationStorage) -> Path:
     return Path(os.path.expanduser(str(services.settings.agent.python_executable)))
 
 
-def _present(services: ConversationStorage, artifact_id: str) -> dict[str, Any]:
+def _language(text: str) -> str:
+    """The language of a notebook's text ("python" when it has none or does not parse)."""
+    from engine.formats import ipynb
+    try:
+        return ipynb.language_key(ipynb.parse(text).data) if text else "python"
+    except ipynb.NotebookError:
+        return "python"
+
+
+def _present(services: ConversationStorage, artifact_id: str, language: str = "python") -> dict[str, Any]:
     """The environment a kernel of this notebook would have now: the agent's, or the notebook's own one
-    (runtime/kernel_env.py, interface.notebook_environments)."""
+    (runtime/kernel_env.py, interface.notebook_environments); a Julia or R notebook's, its language's
+    (engine/tools/code/notebook_languages.py: what is missing gives an empty one)."""
     from engine.assistant.artifacts.runtime.kernel_env import enabled, present
+    if language != "python":
+        from engine.tools.code.notebook_languages import KernelMissing, kernel_for
+        try:
+            return records.language_environment(kernel_for(language, getattr(services.settings, "interface", None)))
+        except KernelMissing:
+            return {"language": language}
     return present(services, artifact_id) if enabled(services) else records.environment(_python(services))
 
 
@@ -138,7 +157,8 @@ def compare(recorded: dict | None, present: dict) -> dict[str, Any]:
     if not recorded:
         return {"known": False, "same": False, "differences": [], "changed": [], "added": [], "removed": []}
     differences = [{"what": key, "was": recorded.get(key), "now": present.get(key)}
-                   for key in ("python", "platform", "machine", "gpus") if recorded.get(key) != present.get(key)]
+                   for key in ("language", "language_version", "kernel_package", "python", "platform", "machine",
+                               "gpus") if recorded.get(key) != present.get(key)]
     if _label(recorded) != _label(present):                 # the notebook's own environment (runtime/kernel_env.py)
         differences.append({"what": "notebook environment", "was": _label(recorded), "now": _label(present)})
     was, now = recorded.get("packages") or {}, present.get("packages") or {}
@@ -214,8 +234,8 @@ def plan_redo(services: ConversationStorage, artifact_id: str, run_id: str) -> d
     if run is None:
         raise RuntimeRefused(404, msg("No record of that run is kept any more"))
     steps, missing = subgraph(run, runs_kept)
-    present = _present(services, artifact_id)
     recorded = environments.get(str(run.get("environment") or ""))
+    present = _present(services, artifact_id, str((recorded or {}).get("language") or "python"))
     by_id = {str(item.get("run")): item for item in runs_kept}
     return {"run": run_id, "steps": steps, "missing": missing, "seconds": round(sum(step["seconds"] for step in steps), 2),
             "environment": compare(recorded, present), "recorded_at": recorded.get("captured") if recorded else None,
@@ -262,7 +282,9 @@ def mcp_lines(services: ConversationStorage, artifact_id: str, text: str, number
         lines.append(line)
     for key, environment in environments.items():
         found = _summary(environment)
-        lines.append(f"Environment {key}: Python {found['python']}, {found['platform']} {found['machine']}, "
+        runtime = f"Python {found['python']}" if found["language"] == "python" else \
+            f"{found['language']} {found['language_version']} ({found['kernel_package']})"
+        lines.append(f"Environment {key}: {runtime}, {found['platform']} {found['machine']}, "
                      f"{found['packages']} packages" + (f", {', '.join(found['gpus'])}" if found["gpus"] else ""))
     for anchor_, state in file_cells(text, kept).items():
         said = ("outputs stored in the file: no run record on this machine" if not state["recorded"]

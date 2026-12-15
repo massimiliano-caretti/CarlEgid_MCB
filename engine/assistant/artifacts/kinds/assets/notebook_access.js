@@ -55,7 +55,7 @@
       if (!node || !last) return;
       var act = node.getAttribute("data-access"), state = last.state || {};
       if (act === "network") {
-        if (state.network !== "allowed") { g.kernel.network(true).then(reload, report); return; }
+        if (state.network !== "allowed") { g.kernel.network(true, nb.model.language).then(reload, report); return; }
         confirmIf(node, live(last) && last.kernel.network === "on", function () { g.kernel.network(false).then(reload, report); });
       } else if (act === "folder") {
         confirmIf(node, live(last) && !!last.kernel.ro_folder, function () { g.kernel.folder(true).then(reload, report); });

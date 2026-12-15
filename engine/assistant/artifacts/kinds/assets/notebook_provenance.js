@@ -21,6 +21,7 @@
   if (!g || !nb) return;                                // the exported page, or no bridge: no records
   var kit = root.CarlEgidKit, t = kit.t, R = root.CodiCEBookRender, model = nb.model;
   var RELOAD_MS = 900, RETRIES = 4, SHOWN = 8;
+  var NAMES = { python: "Python", julia: "Julia", r: "R" };     // proper names, never translated
   var on = false, records = [], latest = {}, byRun = {}, cellsSaved = {}, environments = {}, now = "";
   var reloadTimer = 0, waiting = {}, plan = null;
   var ICON_SOURCE = '<path d="M12 8v4l2.5 1.5"/><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4h4"/>';
@@ -121,10 +122,15 @@
 
   // ----- where this came from ------------------------------------------------------------------------------------
   function line(parent, cls, text) { var node = R.el("p", cls, text); parent.appendChild(node); return node; }
-  function files(parent, title, list, known) {
+  function files(parent, title, list, known, python) {
     var box = R.el("div", "nb-prov-files");
     box.appendChild(R.el("h4", "", title));
-    if (!known) { box.appendChild(R.el("p", "nb-prov-muted", t("Not known: the cell failed before its files were noted"))); parent.appendChild(box); return; }
+    if (!known) {
+      box.appendChild(R.el("p", "nb-prov-muted", python ? t("Not known: the cell failed before its files were noted")
+        : t("Not noted: CarlEgid notes the files a cell opens in Python cells only")));
+      parent.appendChild(box);
+      return;
+    }
     if (!list.length) box.appendChild(R.el("p", "nb-prov-muted", t("None seen (files opened by compiled code are not seen)")));
     var ul = R.el("ul", "");
     list.forEach(function (entry) {
@@ -195,17 +201,24 @@
     g.kernel.runs(record.run).then(function (answer) {
       var full = (answer && answer.record) || {}, env = (answer && answer.environment) || {}, k = full.kernel || {}, b = full.backend || {};
       detail.textContent = "";
-      line(detail, "nb-prov-kernel", t("Kernel: Python {python} · IPython {ipython} · ipykernel {ipykernel} · sandbox {sandbox} · network {network}",
-        { python: k.python || "?", ipython: k.implementation_version || "?", ipykernel: k.ipykernel || "?",
-          sandbox: (b.sandbox || "?") + (b.gpu ? " · GPU" : ""), network: b.network || "off" }));
+      var python = String(k.language || "python").toLowerCase() === "python", sandbox = (b.sandbox || "?") + (b.gpu ? " · GPU" : "");
+      line(detail, "nb-prov-kernel", python ? t("Kernel: Python {python} · IPython {ipython} · ipykernel {ipykernel} · sandbox {sandbox} · network {network}",
+        { python: k.python || "?", ipython: k.implementation_version || "?", ipykernel: k.ipykernel || "?", sandbox: sandbox, network: b.network || "off" })
+        : t("Kernel: {language} {version} · {package} · sandbox {sandbox} · network {network}",     // Julia, R
+          { language: NAMES[String(k.language).toLowerCase()] || k.language, version: k.language_version || "?",
+            package: k.kernel_package || "?", sandbox: sandbox, network: b.network || "off" }));
       if (env.id) {
-        line(detail, "nb-prov-env-line", t("Environment {id}: Python {python}, {count} packages",
-          { id: env.id, python: env.python || "?", count: Object.keys(env.packages || {}).length }) + (env.gpus && env.gpus.length ? " · " + env.gpus.join(", ") : ""));
+        var count = Object.keys(env.packages || {}).length;
+        line(detail, "nb-prov-env-line", (env.language && env.language !== "python"
+          ? t("Environment {id}: {language} {version}, {count} packages", { id: env.id, language: NAMES[env.language] || env.language,
+            version: env.language_version || "?", count: count })
+          : t("Environment {id}: Python {python}, {count} packages", { id: env.id, python: env.python || "?", count: count }))
+          + (env.gpus && env.gpus.length ? " · " + env.gpus.join(", ") : ""));
         line(detail, env.id === now ? "nb-prov-ok" : "nb-prov-warn", env.id === now ? t("Installed now: the same environment")
           : t("Installed now: a different environment (Redo this names what differs)"));
       }
-      files(detail, t("Files read"), full.inputs || [], full.files_known !== false);
-      files(detail, t("Files written"), full.written || [], full.files_known !== false);
+      files(detail, t("Files read"), full.inputs || [], full.files_known !== false, python);
+      files(detail, t("Files written"), full.written || [], full.files_known !== false, python);
       line(detail, "nb-prov-code", "sha256 " + short(full.code_sha256) + " · " + (full.run || ""));
     }, function (error) { detail.textContent = error && error.message ? error.message : ""; });
   }
