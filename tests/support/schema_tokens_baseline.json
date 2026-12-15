@@ -762,7 +762,10 @@
   "writing_wordpress": 397
  },
  "sets": {
-  "default_tools": 49241,
+  "default_tools": {
+   "tokens": 50505,
+   "owner_ok": "2026-12-15 owner: the five keyword-only tools approved one by one today (chart_check 203, pdf_ops 570, pdf_info 108 \"Sì, tutti e 3\"; resize_video 184 \"Sì, approvo\"; inspect_binary 198 \"Sì, approvo\"); the total is their sum, none is sent unless the request names it"
+  },
   "domain:academic": {
    "tokens": 8369,
    "owner_ok": "2026-11-06 owner: ask_user v2 (recommended option, one line per option, multi-select, up to 3 more questions; \"voglio che carlegid abbia anche questa feature\")"
