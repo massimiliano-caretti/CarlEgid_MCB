@@ -166,3 +166,14 @@ def test_the_path_used_is_stored_once_on_the_message(tmp_path):
     assert calls and calls[0][0] == "m1" and calls[0][1][0]["input_path"] == NATIVE
     asyncio.run(hook.apply({"role": "user", "content": "x"}, stored, LOCAL))
     assert len(calls) == 1                                              # unchanged: not written again
+
+
+def test_history_audio_is_probed_once(tmp_path, monkeypatch):
+    clip = _make(tmp_path, "clip", source="tone")
+    calls = []
+    real = audio_input.probe
+    monkeypatch.setattr(audio_input, "probe", lambda *args: calls.append(args) or real(*args))
+    hook = AudioInput(lambda: _on())
+    for _ in range(3):
+        asyncio.run(hook.apply({"role": "user", "content": "x"}, _stored(clip), LOCAL))
+    assert len(calls) == 1

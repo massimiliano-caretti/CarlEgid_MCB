@@ -22,6 +22,8 @@ import base64
 import json
 import logging
 import subprocess
+import threading
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Callable
 
@@ -36,6 +38,7 @@ _DECODED_AS = {".wav": "wav", ".mp3": "mp3", ".flac": "flac", ".ogg": "ogg", ".o
 # backends whose request takes input_audio parts (Ollama's API has no audio field)
 _AUDIO_SOURCES = ("llamacpp", "remote")
 PROBE_TIMEOUT_S = 20
+_CACHE_LOCK = threading.Lock()
 
 
 class AudioRejected(ValueError):
@@ -102,6 +105,33 @@ def _is_audio(attachment: dict) -> bool:
     return attachment.get("kind") == "audio" and bool(attachment.get("path"))
 
 
+_CACHE: "OrderedDict[tuple, tuple[dict, str]]" = OrderedDict()   # (path, size, mtime, limits) -> (probe, base64)
+MAX_CACHED = 8                            # the history's audio is re-sent at every step: probed and read once
+
+
+def _checked_audio(path: str, max_s: float, max_mb: float, ffprobe: str) -> tuple[dict, str]:
+    """(probe(...), the file's base64), cached by path, size, modification time and limits; raises AudioRejected."""
+    try:
+        info = Path(path).stat()
+    except OSError as exc:
+        raise AudioRejected("the file cannot be read") from exc
+    key = (str(path), info.st_size, info.st_mtime_ns, max_s, max_mb)
+    with _CACHE_LOCK:
+        if key in _CACHE:
+            _CACHE.move_to_end(key)
+            return _CACHE[key]
+    meta = probe(path, max_s, max_mb, ffprobe)
+    try:
+        encoded = base64.b64encode(Path(path).read_bytes()).decode("ascii")
+    except OSError as exc:
+        raise AudioRejected("the file cannot be read") from exc
+    with _CACHE_LOCK:
+        _CACHE[key] = (meta, encoded)
+        while len(_CACHE) > MAX_CACHED:
+            _CACHE.popitem(last=False)
+    return meta, encoded
+
+
 class AudioInput:
     """The context builder's hook (ContextBuilder.audio_input): None there = off, the messages as before."""
 
@@ -128,15 +158,14 @@ class AudioInput:
             chosen, reason = path, why
             if chosen == NATIVE:
                 try:
-                    meta = await asyncio.to_thread(probe, attachment["path"], float(audio.native_input_max_s),
-                                                   float(audio.native_input_max_mb), self._ffprobe)
-                    data = await asyncio.to_thread(Path(attachment["path"]).read_bytes)
-                except (AudioRejected, OSError) as exc:
+                    meta, data = await asyncio.to_thread(_checked_audio, attachment["path"],
+                                                         float(audio.native_input_max_s),
+                                                         float(audio.native_input_max_mb), self._ffprobe)
+                except AudioRejected as exc:
                     chosen, reason = TRANSCRIPT, str(exc)
                 else:
                     attachment["duration_s"] = meta["duration_s"]
-                    parts.append({"data": base64.b64encode(data).decode("ascii"), "format": meta["format"],
-                                  "duration_s": meta["duration_s"]})
+                    parts.append({"data": data, "format": meta["format"], "duration_s": meta["duration_s"]})
                     notes.append(f"[Audio {attachment.get('name') or Path(attachment['path']).name} heard directly "
                                  f"({meta['duration_s']:.1f} s): it is the recording itself, not a transcript]")
             attachment["input_path"] = chosen
