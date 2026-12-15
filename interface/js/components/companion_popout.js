@@ -1,5 +1,5 @@
 /**
- * Her window out of the browser (the owner, 2026-11-16: "spostarla anche al di fuori della finestra del browser").
+ * The avatar's window out of the browser (the owner, 2026-11-16: "spostarla anche al di fuori della finestra del browser").
  *
  * The companion's own node (never a copy) moves into a real OS window the user can drag anywhere on the desktop and
  * resize: a Document Picture-in-Picture window (Chrome / Edge 116+, always on top), else a small popup window
@@ -7,9 +7,9 @@
  * attributes are copied over and kept in step. When that window closes (by the user or popIn()) the node goes back
  * exactly where it was. Opening needs a user gesture: call popOut() straight from a click, before any await.
  *
- * Maximised on the screen she is on (the owner, 2026-11-16: "massimizzare la finestra anche nello schermo dove viene
+ * Maximised on the screen it is on (the owner, 2026-11-16: "massimizzare la finestra anche nello schermo dove viene
  * posizionata"): Chrome keeps a Picture-in-Picture window at most half its screen each way, ignores moveTo() there
- * and refuses fullscreen (measured, Chrome 157), so maximise moves the node into a normal window opened by her own
+ * and refuses fullscreen (measured, Chrome 157), so maximise moves the node into a normal window opened by its own
  * window (Chrome keeps a new window on its opener's screen without the Window Management permission) that fills
  * that screen's work area; the system can maximise or fullscreen it too. Restore asks for a Picture-in-Picture window
  * of the previous size again (Chrome picks its place), else that window shrinks back to its previous size and place.
@@ -22,31 +22,31 @@ const MIN_SIZE = { width: 240, height: 300 };
 const MIRRORED = ["data-theme", "style", "lang", "class", "dir", "data-scheme", "data-contrast", "data-accent", "data-font",
   "data-text-size", "data-motion"];
 
-/** Which separate window this browser can give her: "pip", "popup" or "" (none). */
+/** Which separate window this browser can give it: "pip", "popup" or "" (none). */
 export function popoutKind(view = window) {
   if (view.documentPictureInPicture?.requestWindow) return "pip";
   return typeof view.open === "function" ? "popup" : "";
 }
 
 export class CompanionPopout {
-  /** `onMove(win, keep)`: after each move (her window, or null back in the page; `keep`: not the user's choice, she
-   *  was closed or the page left); `onResize`: her window resized. */
+  /** `onMove(win, keep)`: after each move (its window, or null back in the page; `keep`: not the user's choice, it
+   *  was closed or the page left); `onResize`: its window resized. */
   constructor(node, { onMove = () => {}, onResize = () => {}, title = "" } = {}) {
     Object.assign(this, { node, onMove, onResize, title });
     this.win = null;
-    this.kind = "";                                     // "pip" or "popup": the window hosting her now
-    this.saved = null;                                  // her window before it was maximised
+    this.kind = "";                                     // "pip" or "popup": the window hosting it now
+    this.saved = null;                                  // the window before it was maximised
     this.page = null;
     this.anchor = null;
     this.observer = null;
-    this.restore = () => this.popIn();                  // her window closed by the user
+    this.restore = () => this.popIn();                  // the window closed by the user
     this.leave = () => this.popIn(true);                // the page goes away
     this.resized = () => this.onResize();
   }
 
   get open() { return Boolean(this.win); }
 
-  /** Moves her node into a separate window; resolves to true when it went, false when the browser refused. */
+  /** Moves the node into a separate window; resolves to true when it went, false when the browser refused. */
   popOut() {
     if (this.win) return Promise.resolve(true);
     this.pending = this.pending || this.moveOut().finally(() => { this.pending = null; });   // a double click: one window
@@ -74,12 +74,12 @@ export class CompanionPopout {
     this.node.before(this.anchor);
     this.node.classList.add("popped-out");
     this.adopt(win, kind);
-    page.addEventListener("pagehide", this.leave);       // the tab closes or reloads: her window too
+    page.addEventListener("pagehide", this.leave);       // the tab closes or reloads: the window too
     this.onMove(win);
     return true;
   }
 
-  /** Her node into `win` (moved, never cloned) with the page's look; the window she leaves closes. */
+  /** The node into `win` (moved, never cloned) with the page's look; the window it leaves closes. */
   adopt(win, kind) {
     const old = this.win;
     if (old) this.release(old);
@@ -115,11 +115,11 @@ export class CompanionPopout {
     this.onMove(null, keep);
   }
 
-  // ------------------------------------------------------------ maximised on her screen
-  /** True while her window fills the screen it is on. */
+  // ------------------------------------------------------------ maximised on its screen
+  /** True while the window fills the screen it is on. */
   get maximized() { return Boolean(this.win && this.saved); }
 
-  /** From a click in her window (a new window needs the gesture): maximised, or back to the size it had. */
+  /** From a click in the window (a new window needs the gesture): maximised, or back to the size it had. */
   toggleMaximize() {
     if (!this.win) return Promise.resolve(false);
     return this.maximized ? this.restoreSize() : Promise.resolve(this.maximize());
@@ -127,13 +127,13 @@ export class CompanionPopout {
 
   maximize() {
     const win = this.win;
-    const { screen } = win;                              // the screen her window is on now
+    const { screen } = win;                              // the screen the window is on now
     const area = { left: screen.availLeft ?? 0, top: screen.availTop ?? 0,
                    width: screen.availWidth, height: screen.availHeight };
     const before = { kind: this.kind, left: win.screenX, top: win.screenY, width: win.outerWidth,
                      height: win.outerHeight, inner: { width: win.innerWidth, height: win.innerHeight } };
     if (this.kind === "pip") {
-      // her own window opens it, so it starts on her screen; the page as the opener only when that is refused
+      // its own window opens it, so it starts on its screen; the page as the opener only when that is refused
       const big = this.openPopup(win, area) || this.openPopup(this.page, area);
       if (!big) return false;
       this.adopt(big, "popup");
@@ -150,7 +150,7 @@ export class CompanionPopout {
     if (before.kind === "pip" && popoutKind(this.page) === "pip") {
       try {
         const pip = await this.page.documentPictureInPicture.requestWindow(before.inner);   // first: keeps the gesture
-        if (this.win !== win) { pip.close(); return false; }          // her window closed meanwhile
+        if (this.win !== win) { pip.close(); return false; }          // the window closed meanwhile
         this.adopt(pip, "pip");
         this.onMove(pip);
         return true;
@@ -183,7 +183,7 @@ export class CompanionPopout {
     return win;
   }
 
-  /** Her stylesheets, theme and base address in the new document, kept in step with the page. */
+  /** The stylesheets, theme and base address in the new document, kept in step with the page. */
   prepare(source, target) {
     if (!target.querySelector("base")) target.head.append(Object.assign(target.createElement("base"), { href: source.baseURI }));
     target.title = this.title || source.title;

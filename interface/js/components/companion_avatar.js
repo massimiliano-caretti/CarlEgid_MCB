@@ -99,13 +99,13 @@ export class CompanionAvatar {
     this.offsetY = (this.canvas.height - SIZE * this.scale) / 2;
   }
 
-  /** The window showing the canvas (the page, or her own window out of the browser): its frames, never a hidden page's. */
+  /** The window showing the canvas (the page, or its own window out of the browser): its frames, never a hidden page's. */
   get view() { return this.canvas.ownerDocument?.defaultView || window; }
 
   start() {
     if (this.frame) return;
     const view = (this.frameView = this.view);
-    // the page's clock, not the frame's time: her own window's frames count from another origin
+    // the page's clock, not the frame's time: its own window's frames count from another origin
     const tick = () => { this.renderOnce(); this.frame = view.requestAnimationFrame(tick); };
     this.frame = view.requestAnimationFrame(tick);
   }

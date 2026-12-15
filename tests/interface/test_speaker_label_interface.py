@@ -1,12 +1,9 @@
 """
-Speaker labels in the web chat (the owner, 2026-11-21):
-  - every message of an open chat starts with its speaker's label, drawn by interface/js/components/chat_view.js with
-    the shared interface/js/utils/speaker_label.js (the VS Code copy: tests/clients/test_shared_speaker_label.py): the
-    chat's interlocutor for the answers ("CarlEgid.SYSTEM:"), the account's "user_label" for the user's own messages
-    (not for what another chat sent); never in the text that is copied;
-  - no persons in CarlEgid: no side to choose, no group chat speaker, no GET /api/interlocutors; a new chat is created
-    without an interlocutor;
-  - an engine that names no interlocutor: no label, as before.
+No speaker line in the web chat (UI-26, the owner 2026-12-15: the persons code deleted; in CarlEgid there is only the
+Entity): interface/js/components/chat_view.js draws no "First.Last:" / "CarlEgid.SYSTEM:" label above a message, even
+when an older or imported chat names an interlocutor; the message text is untouched; no side to choose, no group chat
+speaker, no GET /api/interlocutors; a new chat is created without an interlocutor. (The VS Code chat keeps its own
+label for such a chat: tests/clients/test_shared_speaker_label.py.)
 """
 
 from __future__ import annotations
@@ -49,13 +46,13 @@ const chat = [
 
 @needs_node
 def test_javascript_syntax():
-    for name in ("utils/speaker_label.js", "components/chat_view.js", "chat_controller.js"):
+    for name in ("components/chat_view.js", "chat_controller.js"):
         result = subprocess.run(["node", "--check", str(JS / name)], capture_output=True, text=True, timeout=30)
         assert result.returncode == 0, result.stderr
 
 
 @needs_node
-def test_no_interlocutor_from_the_engine_draws_the_chat_as_before():
+def test_no_interlocutor_draws_no_label_and_asks_nothing():
     out = run_node(SETUP + """
 appState.set({ currentConversationId: "c1", currentConversation: { id: "c1" } });
 view.renderMessages(chat);
@@ -64,15 +61,15 @@ appState.set({ currentConversationId: null, currentConversation: null });
 view.showWelcome();
 await tick();
 const select = walk(column).find((n) => n.tagName === "SELECT");
-console.log(JSON.stringify({ stored, asked, select: Boolean(select), home: view.labels() }));
+console.log(JSON.stringify({ stored, asked, select: Boolean(select) }));
 """)
     assert out["stored"] == []                         # no label at all
     assert out["asked"] == []                          # nobody to ask who may answer
-    assert out["select"] is False and out["home"] is None
+    assert out["select"] is False
 
 
 @needs_node
-def test_every_message_gets_its_speaker_label_but_not_another_chats():
+def test_no_speaker_line_even_when_the_chat_names_an_interlocutor():
     out = run_node(SETUP + """
 appState.set({ currentConversationId: "c1", currentConversation: { id: "c1",
   interlocutor: { id: "carlegid", label: "CarlEgid.SYSTEM" }, user_label: "First.Last" } });
@@ -85,22 +82,21 @@ view.appendAssistantTurn();
 console.log(JSON.stringify({ stored, first: first.classList.contains("turn-speaker"), all: speakers(),
   bubble: walk(live.root).find((n) => n.classList.contains("user-bubble")).textContent }));
 """)
-    # switched off (state/entity_only.js, UI audit 27/11 step 4): the Entity, no "First.Last:" line, even when the
-    # engine names an interlocutor; the message's text is untouched
+    # the Entity: no "First.Last:" line, even when the chat names an interlocutor; the message's text is untouched
     assert out["stored"] == [] and out["all"] == []
     assert out["first"] is False
     assert out["bubble"] == "more"
 
 
 @needs_node
-def test_carlegid_chat_labels_its_answers_in_caps():
+def test_carlegid_answers_carry_no_speaker_line():
     out = run_node(SETUP + """
 appState.set({ currentConversationId: "c2", currentConversation: { id: "c2",
   interlocutor: { id: "carlegid", label: "CarlEgid.SYSTEM" }, user_label: "First.Last" } });
 view.renderMessages(chat.slice(0, 2));
 console.log(JSON.stringify({ all: speakers() }));
 """)
-    assert out["all"] == []                            # switched off: the Entity has no speaker line
+    assert out["all"] == []                            # the Entity has no speaker line
 
 
 @needs_node

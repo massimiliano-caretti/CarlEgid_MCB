@@ -34,7 +34,6 @@ import { ModelSelector, contextCostText } from "./components/model_selector.js";
 import { SteeringSlider } from "./components/steering_slider.js";
 import { PermissionDialog } from "./components/permission_dialog.js";
 import { maybeOpenFirstRunGuide } from "./components/model_guide.js";
-import { maybeAskGender } from "./components/gender_choice.js";
 import { WebActivity } from "./components/web_activity.js";
 import { MCP_OAUTH_PENDING, SettingsPanel } from "./components/settings_panel.js"; import { afterStartAppearance, appearanceEngine, startAppearance } from "./state/appearance.js";
 import { CONNECTOR_OAUTH_PENDING, completeConnectorSignIn } from "./components/connectors_dialog.js";
@@ -253,7 +252,7 @@ function enableWakeWord(client, controller) {
       listener.stop();
     }
   };
-  for (const key of ["preferences", "config", "companionMicOff"]) appState.on(key, apply);   // her mic off: none
+  for (const key of ["preferences", "config", "companionMicOff"]) appState.on(key, apply);   // the avatar's mic off: none
 }
 
 /** "Temporary" button: the next chat is neither saved in the history nor used for the memories. Returns the toggle. */
@@ -569,7 +568,6 @@ async function main() {
     // several chats open at once: this tab reports its chat (a callback CarlEgid wrote here redraws it)
     startChatLinks({ client, chatView, onCallback: (conversationId) => controller.reloadConversation(conversationId) });
     maybeOpenFirstRunGuide(client);       // first start without any chat model: the model guide (never downloads)
-    maybeAskGender(client);               // first start: how CarlEgid speaks of itself, asked once
     afterStartAppearance(client);         // the look kept per user (read when idle) and its first-start step
     const linked = location.hash.match(CONVERSATION_HASH_PATTERN);
     const hashCommand = location.hash.match(COMMAND_HASH_PATTERN)?.[1];

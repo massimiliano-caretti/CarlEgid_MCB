@@ -23,7 +23,6 @@ import { BargeInMonitor } from "./components/barge_in.js";
 import { ChatEventMethods } from "./chat_events.js";
 import { ChatVoiceMethods } from "./chat_voice.js";
 import { ChatMessageMethods } from "./chat_message_actions.js";
-import { ENTITY_ONLY } from "./state/entity_only.js";
 
 const READING_GAP_MS = 1500;            // pause after a piece read aloud before the barge-in watch is released
 // Message sent to the model on behalf of the user: plain English, not translated
@@ -58,7 +57,7 @@ export class ChatController {
     this.lastActivity = null;
     this.statusLine = document.getElementById("status-line");
     this.baseTitle = document.title;
-    this.watchCompanionVoice();           // her window's voice switch drives the voice conversation (chat_voice.js)
+    this.watchCompanionVoice();           // the avatar window's voice switch drives the voice conversation (chat_voice.js)
     // The research plan card's Run / Plan again (research_plan_card.js): a turn that carries the plan (UNS-14)
     globalThis.document?.addEventListener?.("carlegid:research", (event) => this.sendResearch(event.detail || {}));
   }
@@ -101,7 +100,6 @@ export class ChatController {
       history.replaceState(null, "", `#/c/${conversationId}`);
       if (conversation.model && this.modelSelector?.isInstalled(conversation.model)) appState.setPreference("model", conversation.model);
       if (conversation.profile) appState.setPreference("profile", conversation.profile);
-      if (conversation.persona && !ENTITY_ONLY) appState.setPreference("persona", conversation.persona);
       setMode(conversationMode(conversation));     // permission mode of this chat (Plan first, Accept edits)
       appState.setPreference("hintsMode", Boolean(conversation.hints_mode));   // "Explain my choices" switch of this chat
       appState.setPreference("documentsOnly", Boolean(conversation.documents_only));   // "Documents only" switch of this chat
@@ -151,7 +149,7 @@ export class ChatController {
     // Another chat opened meanwhile, or a turn already followed (e.g. a message sent right away): no second stream
     if (seq !== this.openSeq || appState.get("currentConversationId") !== conversationId || appState.get("busy")) return;
     this.beginTurn({ isNewConversation: false, rerenderOnHistory: false });
-    // Followed again (the chat reopened while she answers): read like a turn sent here (17/11: never read before)
+    // Followed again (the chat reopened while CarlEgid answers): read like a turn sent here (17/11: never read before)
     this.speechStreaming = this.readsAloud();
     if (this.speechStreaming) this.voiceOutput.beginStream();
     this.setStatus(t("CarlEgid is still working on this chat..."));
@@ -159,8 +157,8 @@ export class ChatController {
     await this.activeRun;
   }
 
-  /** True when the answer followed now is read while it arrives: "read aloud" on, the voice conversation, or her
-   *  window shown (her speaker green: aloud; grey: on her lips). */
+  /** True when the answer followed now is read while it arrives: "read aloud" on, the voice conversation, or the
+   *  avatar window shown (its speaker green: aloud; grey: on its lips). */
   readsAloud() {
     return Boolean(appState.get("preferences").autoSpeak || this.voiceMode || this.voiceOutput.silent || this.voiceOutput.aloud);
   }
@@ -276,7 +274,6 @@ export class ChatController {
       effort: preferences.effort || "auto",
       language: currentLanguage(),
       profile: preferences.profile,
-      persona: ENTITY_ONLY ? null : preferences.persona || null,   // the Entity: no persona (state/entity_only.js)
       // how the answers are written; the default style is not sent (the request stays as it always was)
       ...(preferences.outputStyle && preferences.outputStyle !== "default" ? { output_style: preferences.outputStyle } : {}),
       // "Preserve reasoning" (chat options): sent only when on, the request stays as it always was otherwise

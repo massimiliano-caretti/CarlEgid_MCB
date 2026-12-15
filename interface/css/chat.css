@@ -542,6 +542,3 @@ mark.unsupported-claim { color: inherit; border-bottom: 1px dotted var(--danger)
 .pick-up-text { min-width: 0; flex: 1 1 220px; overflow-wrap: anywhere; }
 .pick-up-buttons { display: flex; align-items: center; gap: 4px; }
 .pick-up-buttons .icon-button.active { color: var(--accent); }
-
-/* The speaker's label above a message (chat_view.js speakerLine) */
-.turn-speaker { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 2px; user-select: none; }

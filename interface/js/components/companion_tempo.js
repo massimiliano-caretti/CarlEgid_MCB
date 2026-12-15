@@ -1,8 +1,8 @@
 /**
  * The voice's pace, under the picture (the owner, 2026-11-17: a slider to vary the voice's speed): 0.5x-2x,
  * 1x = the natural pace. The choice is the user's, kept by the engine
- * (GET / POST /api/speech/tempo, engine/assistant/speech/voice_tempo.py) and used from the next sentence she says,
- * her cloned voice included; a double click goes back to 1x.
+ * (GET / POST /api/speech/tempo, engine/assistant/speech/voice_tempo.py) and used from the next sentence CarlEgid says,
+ * a cloned voice included; a double click goes back to 1x.
  */
 
 import { t } from "../i18n/index.js";

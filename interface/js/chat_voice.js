@@ -113,8 +113,8 @@ export class ChatVoiceMethods {
   }
 
   /**
-   * The composer's voice conversation button: the whole conversation, so both her switches follow it (owner,
-   * 2026-11-12): on = her speaker and microphone green; off while her window is open = both grey.
+   * The composer's voice conversation button: the whole conversation, so both avatar switches follow it (owner,
+   * 2026-11-12): on = its speaker and microphone green; off while its window is open = both grey.
    */
   toggleVoiceMode() {
     const on = !this.voiceMode;
@@ -126,8 +126,8 @@ export class ChatVoiceMethods {
   }
 
   /**
-   * Voice conversation: listens, sends, the answer comes (aloud or on her lips: her speaker switch), listens again.
-   * It is her microphone switch's listening (owner, 2026-11-16): on turns it green, off turns it grey.
+   * Voice conversation: listens, sends, the answer comes (aloud or on the avatar's lips: its speaker switch), listens again.
+   * It is the avatar's microphone switch's listening (owner, 2026-11-16): on turns it green, off turns it grey.
    */
   setVoiceMode(on) {
     if (on === this.voiceMode) return;
@@ -141,15 +141,15 @@ export class ChatVoiceMethods {
     } else {
       this.bargeIn.stop();
       this.voiceInput.cancel();                           // ended: what was being said is never sent
-      // Her window open: only the listening ends (her microphone grey), the answer under way still reaches her,
-      // aloud or on her lips as her speaker says (17/11: her microphone turned off while she thought silenced the
-      // whole answer, lips included). Without her window the reading ends with the conversation, as before.
+      // The avatar window open: only the listening ends (its microphone grey), the answer under way still reaches it,
+      // aloud or on its lips as its speaker says (17/11: its microphone turned off while CarlEgid thought silenced the
+      // whole answer, lips included). Without the window the reading ends with the conversation, as before.
       if (!appState.get("preferences").companion) this.voiceOutput.stop();
     }
   }
 
   /**
-   * Her microphone switch drives the voice conversation (owner, 2026-11-16, independent of her speaker): her window
+   * The avatar's microphone switch drives the voice conversation (owner, 2026-11-16, independent of its speaker): its window
    * open with the microphone green starts it (also at page load), the microphone turned grey ends it. Only on a
    * change, so a microphone that fails never makes it retry in a loop.
    */
@@ -165,7 +165,7 @@ export class ChatVoiceMethods {
     };
     appState.on("preferences", follow);
     appState.on("config", follow);
-    appState.on("voiceRequest", () => this.setVoiceMode(true));     // her microphone pressed green again
+    appState.on("voiceRequest", () => this.setVoiceMode(true));     // the avatar's microphone pressed green again
   }
 
   async listenAndSend() {
@@ -186,7 +186,7 @@ export class ChatVoiceMethods {
       this.voiceMode = false;
       this.composer.setVoiceModeState(false);
       appState.set({ voiceMode: false });
-      if (!silent) {                                           // her microphone turned off: it simply ends
+      if (!silent) {                                           // the avatar's microphone turned off: it simply ends
         showToast(t("Microphone not available: {error}", { error: error.message }), { error: true });
         if (appState.get("preferences").companionMic) appState.setPreference("companionMic", false);   // grey: press again
       }

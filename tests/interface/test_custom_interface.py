@@ -274,6 +274,6 @@ def test_wiring():
     commands = read("components/slash_commands.js")
     assert 'id: "style"' in commands and "shortcutRows(appState.get(\"preferences\").keybindings)" in commands
     settings = read("components/settings_panel.js")
-    assert "renderInterfaceSettings(body)" in settings and "renderOutputStyleSettings(body, this.client, owner)" in settings
+    assert "renderInterfaceSettings(body)" in settings and "renderOutputStyleSettings(body, this.client)" in settings
     client = read("api/engine_client.js")
     assert '"/api/output-styles"' in client

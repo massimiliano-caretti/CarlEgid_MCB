@@ -1,8 +1,9 @@
 /**
  * The speaker label before every message of a chat ("First.Last:", CarlEgid's "CarlEgid.SYSTEM:"), drawn by the
- * interfaces from the chat's interlocutor (the owner, 2026-11-21): never written into the message text, never sent
- * to the model, never copied with a message. Shared by the web chat (components/chat_view.js) and the VS Code chat
- * panel (media/chat_turns.js):
+ * VS Code chat panel (media/chat_turns.js) from the chat's interlocutor (the owner, 2026-11-21): never written into
+ * the message text, never sent to the model, never copied with a message. The engine no longer names an
+ * interlocutor, so only an older or imported chat that has one is labelled; the web chat draws no label at all
+ * (UI-26, the Entity: its copy of this file was deleted on 2026-12-15).
  *
  *   chatLabels(conversation)        {assistant, user} from the conversation's "interlocutor": {id, label} and
  *                                   "user_label" fields; null when the engine sends no interlocutor (chat spaces
@@ -11,10 +12,8 @@
  *                                   "name") or the chat's interlocutor; "" when there are no labels
  *   labelText(label)                "First.Last:" ("" for no label)
  *
- * Pure module (no DOM). The file is a UMD script: an ES module import (web interface) or a <script> (VS Code webview)
- * sets globalThis.CarlEgidSpeakerLabel; node's require() also returns it. The copies (interface/js/utils/
- * speaker_label.js, the canonical one, and integrations/vscode-carlegid/lib/speaker_label.js) must stay
- * byte-identical: a test checks it.
+ * Pure module (no DOM). The file is a UMD script: a <script> (VS Code webview) sets globalThis.CarlEgidSpeakerLabel;
+ * node's require() also returns it.
  */
 
 (function (root, factory) {

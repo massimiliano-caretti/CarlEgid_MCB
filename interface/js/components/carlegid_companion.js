@@ -1,19 +1,19 @@
 /**
- * CarlEgid's own companion window for VS Code (the owner, 2026-11-21: a click on his face in the editor's chat opens
- * his animated photograph with his voice). The page interface/companion.html shows only this window; the extension
+ * CarlEgid's own companion window for VS Code (the owner, 2026-11-21: a click on its face in the editor's chat opens
+ * its animated photograph with its voice). The page interface/companion.html shows only this window; the extension
  * opens it in a small window of its own (integrations/vscode-carlegid/src/companion.js).
  *
- *  - always CarlEgid's face (CompanionPhoto with face "carlegid": the engine shows his photograph whatever the self,
- *    with blinking, gaze, 2.5D / 3D and the lips' shapes of his clips); the drawn companion when his photograph cannot
+ *  - always CarlEgid's face (CompanionPhoto with face "carlegid": the engine shows its photograph whatever the self,
+ *    with blinking, gaze, 2.5D / 3D and the lips' shapes of its clips); the drawn companion when its photograph cannot
  *    be shown (avatar_photo off, the avatar app not running)
- *  - his answers in the editor reach it through the engine (companion_feed.js) and are read aloud with his own voice
- *    (VoiceOutput speaker "carlegid"), sentence by sentence while they are written, his lips on his voice and his face
- *    on his words (companion_mood.js); his speaker grey: his lips say the words, no voice
+ *  - its answers in the editor reach it through the engine (companion_feed.js) and are read aloud with its own voice
+ *    (VoiceOutput speaker "carlegid"), sentence by sentence while they are written, its lips on its voice and its face
+ *    on its words (companion_mood.js); its speaker grey: its lips say the words, no voice
  *  - over every window: on Linux the extension opens this page in its own X11 app window and asks the window manager to
  *    keep it above the others (?ontop=1: one window, no float button); elsewhere the float button, and only it, moves
  *    the window into a Document Picture-in-Picture window (else a popup), and pressed again brings it back: never two
- *  - his microphone (companion_ear.js): a click and he talks to CarlEgid's chat open in VS Code, the answer read aloud
- *  - owner only, as his photograph: anybody else gets a short notice and nothing listens
+ *  - its microphone (companion_ear.js): a click and the user talks to CarlEgid's chat open in VS Code, the answer read aloud
+ *  - owner only, as its photograph: anybody else gets a short notice and nothing listens
  */
 
 import { mark, t } from "../i18n/index.js";
@@ -28,7 +28,7 @@ import { CompanionPopout, popoutKind } from "./companion_popout.js";
 import { RATE, textLevels } from "./silent_speech.js";
 
 export const FACE = "carlegid";
-const SPEAKER_KEY = "carlegid.companion.vscode.speaker";       // "0": his speaker grey (remembered in this browser)
+const SPEAKER_KEY = "carlegid.companion.vscode.speaker";       // "0": its speaker grey (remembered in this browser)
 const EXPRESSION_HOLD_MS = 6000;
 const STATE_LABELS = { idle: mark("Ready"), listening: mark("Listening..."), thinking: mark("Thinking..."),
   speaking: mark("Speaking...") };
@@ -46,18 +46,18 @@ export class CarlEgidCompanion {
     this.thinking = false;
     this.avatar = null;
     this.mouthTimer = null;
-    voiceOutput.speaker = FACE;                                  // his own voice, whatever the self
+    voiceOutput.speaker = FACE;                                  // its own voice, whatever the self
     voiceOutput.events.addEventListener("play", (event) => this.onPlay(event.detail));
     voiceOutput.events.addEventListener("end", () => this.onSpeechEnd());
     voiceOutput.events.addEventListener("stop", () => this.onSpeechEnd());
     this.feed = new CompanionFeed(client, (event) => this.onFeed(event), { onState: (state) => this.onFeedState(state) });
   }
 
-  /** Builds the window (his photograph when the engine can show it) and starts listening to the editor. */
+  /** Builds the window (its photograph when the engine can show it) and starts listening to the editor. */
   async start() {
     const view = await CompanionPhoto.view(this.client, FACE);
     if (!view) return this.refuse();                             // not the owner (or an engine without it)
-    // his photograph only when the engine shows HIS face (without his photograph it would show hers): else drawn
+    // its photograph only when the engine shows CarlEgid's face (without it another face would show): else drawn
     this.photo = view.enabled && view.reachable && view.who === FACE ? view : null;
     this.build();
     this.avatar.start();
@@ -92,7 +92,7 @@ export class CarlEgidCompanion {
     const modes = this.photo ? [this.avatar.modeButtons()] : [];
     const buttons = el("div.companion-buttons", {}, [...modes,
       el("div.companion-modes.companion-window", { role: "group" }, [this.speakerButton, this.micButton])]);
-    this.note = el("p.companion-float-hint", { hidden: true, "aria-live": "polite" });     // what his microphone did
+    this.note = el("p.companion-float-hint", { hidden: true, "aria-live": "polite" });     // what its microphone did
     this.status = el("div.companion-status", { "aria-live": "polite" });
     this.panel = el("div.companion-panel.companion-carlegid", {}, [header, frame, buttons, this.note, this.status]);
     this.root.append(this.panel);
@@ -100,7 +100,7 @@ export class CarlEgidCompanion {
       onResize: () => this.avatar?.resize() });
     this.applySpeaker();
     this.markFloat();
-    // his window closed by the system (its X, the window manager): the avatar app's webcam is released all the same
+    // its window closed by the system (its X, the window manager): the avatar app's webcam is released all the same
     window.addEventListener("pagehide", () => this.releaseWebcam());
   }
 
@@ -124,7 +124,7 @@ export class CarlEgidCompanion {
     this.applySpeaker();
   }
 
-  /** Green: his answers read aloud; grey: his lips say them without a voice (a reading in progress goes quiet). */
+  /** Green: its answers read aloud; grey: its lips say them without a voice (a reading in progress goes quiet). */
   applySpeaker() {
     const on = this.speakerOn;
     if (!on && this.voiceOutput.speaking) this.voiceOutput.hush();
@@ -150,7 +150,7 @@ export class CarlEgidCompanion {
     this.note.hidden = !text;
   }
 
-  /** His microphone: green while it listens; what happened to his words under the picture. */
+  /** Its microphone: green while it listens; what happened to the user's words under the picture. */
   onEar(state, text = "") {
     this.listening = state === "listening";
     this.micButton.classList.toggle("on", this.listening);
@@ -188,11 +188,11 @@ export class CarlEgidCompanion {
     setTimeout(() => this.panel.replaceChildren(el("p.companion-page-notice", { text: t("You can close this tab") })), 300);
   }
 
-  // ------------------------------------------------------------ his answers in the editor
+  // ------------------------------------------------------------ its answers in the editor
   onFeed(event) {
     const output = this.voiceOutput;
     if (event.kind === "start") {
-      output.beginStream();                                   // a new turn: what he was still saying stops
+      output.beginStream();                                   // a new turn: what it was still saying stops
       this.thinking = true;
     } else if (event.kind === "text") {
       if (!output.stream) output.beginStream();               // opened in the middle of a turn: from here on
@@ -235,7 +235,7 @@ export class CarlEgidCompanion {
       if (this.avatar.speakText) this.avatar.speakText(text);
       else this.drawnMouth(() => textLevels(text), true);
     } else if (this.avatar.speakAudio) {
-      this.avatar.speakAudio(audio);                          // his photograph: its mouth on his voice
+      this.avatar.speakAudio(audio);                          // its photograph: its mouth on its voice
     } else {
       this.drawnMouth(() => null, false, audio);
     }

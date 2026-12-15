@@ -14,7 +14,6 @@ import { mark, t } from "../i18n/index.js";
 import { appState } from "../state/app_state.js";
 import { clear, copyToClipboard, el } from "../utils/dom.js";
 import { openDialog } from "./dialog.js";
-import { renderGenderSection } from "./gender_choice.js";
 import { showToast } from "./toast.js";
 
 const USE_LABELS = {
@@ -111,7 +110,6 @@ export async function openModelGuide(client, { firstRun = false } = {}) {
     content,
   );
   import("./llamacpp_accelerator.js").then(({ renderFirstBuild }) => renderFirstBuild(client, engine)).catch(() => {});
-  if (firstRun) renderGenderSection(body, client);       // the welcome also asks how she speaks of herself
   const render = async () => {
     clear(content);
     content.append(el("p.muted", { text: t("Checking...") }));

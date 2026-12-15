@@ -2,8 +2,9 @@
 UNS-24: the pronunciation dictionary editor (interface/js/components/pronunciation_editor.js, pronunciation_rows.js)
 in node with the fake DOM and engine client of test_artifacts_interface.py:
 
-  - nothing of the editor loads at start-up (the index's static module graph, the start-up catalog): the voice
-    section imports it when its section first opens, and the existing persona controls stay;
+  - nothing of the editor loads at start-up (the index's static module graph, the start-up catalog): Settings > Voice
+    (voice_settings.js, itself loaded when Settings opens) imports it when its section first opens, next to "Try the
+    voice" (the persona editor went with UI-26);
   - a user edits only their own entries (the shared ones are read-only, no pattern switch); adding, typing, "listen"
     (the usual /api/speech/synthesize with the unsaved entries), the sentence preview and Save send the exact bodies;
   - removing a word asks first; the owner gets the shared entries with the pattern switch.
@@ -40,9 +41,12 @@ def module_graph():
 
 def test_nothing_of_the_editor_loads_at_start_up():
     assert not [name for name in module_graph() if "pronunciation_" in name]
-    voice = (ROOT / "interface" / "js" / "components" / "persona_settings.js").read_text(encoding="utf-8")
+    assert not [name for name in module_graph() if "voice_settings" in name]
+    voice = (ROOT / "interface" / "js" / "components" / "voice_settings.js").read_text(encoding="utf-8")
     assert re.search(r'import\("\./pronunciation_editor\.js"\)', voice) and 'from "./pronunciation' not in voice
-    assert "Try the voice" in voice and "Customise a copy" in voice          # the persona controls stay
+    assert "Try the voice" in voice                                           # CarlEgid's own voice stays
+    settings = (ROOT / "interface" / "js" / "components" / "settings_panel.js").read_text(encoding="utf-8")
+    assert 'if (on("voice")) mountLater(body, "div.voice-settings", () => import("./voice_settings.js")' in settings
     start_up = json.loads((ROOT / "interface" / "i18n" / "it.json").read_text(encoding="utf-8"))
     page = json.loads((ROOT / "interface" / "i18n" / "pages" / "pronunciation" / "it.json").read_text(encoding="utf-8"))
     assert page and not set(page) & set(start_up) and "Pronunciation dictionary" in start_up

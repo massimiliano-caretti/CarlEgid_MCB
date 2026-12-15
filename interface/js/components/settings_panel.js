@@ -19,7 +19,7 @@ import { showToast } from "./toast.js";
 import { renderCameraSettings } from "./camera_mode.js";
 import { renderBrowserExtensionSettings } from "./browser_extension_settings.js";
 import { renderApiKeysSettings } from "./api_keys_settings.js";
-import { renderPersonaSettings, samplingFields } from "./persona_settings.js";
+import { samplingFields } from "./sampling_fields.js";
 import { renderPermissionRules } from "./permission_rules.js";
 import { renderSandboxNetworkSettings } from "./sandbox_network_settings.js";
 import { renderLlamaCppSettings } from "./llamacpp_settings.js";
@@ -31,7 +31,6 @@ import { openMcpWeb } from "./mcp_web_dialog.js";
 import { renderHealthSettings } from "./health_settings.js";
 import { renderInterfaceSettings, renderOutputStyleSettings, settingsFilterBox } from "./interface_settings.js";
 import { openPackageCatalog, renderPackageReview } from "./package_catalog.js";
-import { ENTITY_ONLY } from "../state/entity_only.js";
 
 /** sessionStorage key: the connector whose OAuth sign-in this tab started (main.js completes it on return). */
 export const MCP_OAUTH_PENDING = "carlegid.mcpOAuthPending";
@@ -60,8 +59,8 @@ export class SettingsPanel {
     if (on("channels")) this.renderPush(body);
     if (owner) this.renderUsersAndNetwork(body);
     this.renderProfiles(body, owner);
-    renderOutputStyleSettings(body, this.client, owner);   // how the answers are written (+ her gender, owner)
-    if (on("voice") && !ENTITY_ONLY) renderPersonaSettings(body, this.client);   // personas: off, the Entity only
+    renderOutputStyleSettings(body, this.client);         // how the answers are written
+    if (on("voice")) mountLater(body, "div.voice-settings", () => import("./voice_settings.js"), (m, place) => m.renderVoiceSettings(place, this.client));   // CarlEgid's voice: try it, the pronunciation dictionary
     if (owner) { this.renderConnectors(body); renderNativeConnectors(body, this.client); }   // MCP, then the native ones
     if (owner) this.renderPackages(body);
     if (on("browser")) renderBrowserExtensionSettings(body, this.client);
@@ -631,7 +630,7 @@ export class SettingsPanel {
     const label = el("input", { value: profile?.label || "", placeholder: t("Name, e.g. Maths tutor") });
     const description = el("input", { value: profile?.description || "" });
     const directives = el("textarea", { value: profile?.directives || "", placeholder: t("Style/role instructions added to the prompt") });
-    const sampling = samplingFields(profile?.options);           // temperature, top-p, top-k (persona_settings.js)
+    const sampling = samplingFields(profile?.options);           // temperature, top-p, top-k (sampling_fields.js)
     // Custom assistant: its own model, a limited set of tools, conversation starters
     const models = appState.get("models").filter((m) => m.source === "ollama");
     const model = el("select", {}, [el("option", { value: "", text: t("The model chosen in the chat") }),

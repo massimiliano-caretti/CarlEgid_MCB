@@ -18,7 +18,6 @@ import { ACTIONS, comboFromEvent, effectiveBindings, findConflicts, normalizeCom
 import { clear, el, icon } from "../utils/dom.js";
 import { ICONS } from "../utils/icons.js";
 import { confirmDialog, openDialog } from "./dialog.js";
-import { renderGenderSection } from "./gender_choice.js";
 import { statusItems } from "./status_bar.js";
 import { showToast } from "./toast.js";
 
@@ -151,12 +150,11 @@ function renderOptions(section) {
 
 // --------------------------------------------------------------------------- output styles
 
-export async function renderOutputStyleSettings(body, client, owner = false) {
+export async function renderOutputStyleSettings(body, client) {
   const section = el("div");
   body.append(el("h3", { text: t("Output styles") }),
     el("p.muted", { text: t("An output style changes how the answers are written (explanations, exercises, structure), on top of the behaviour profile. The default style leaves the answers as they always were.") }),
     section);
-  if (owner) renderGenderSection(body, client);       // feminine / masculine / neutral (machine), next to the style
   const refresh = async () => {
     let styles;
     try {

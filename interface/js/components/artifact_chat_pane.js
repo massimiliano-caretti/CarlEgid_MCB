@@ -69,9 +69,9 @@ export function turnPayload({ chatId, text, attachmentIds, artifactId, selection
   return {
     conversation_id: chatId, message: text, attachment_ids: attachmentIds, model, think: false,
     effort: preferences.effort || "auto", language: currentLanguage(), profile: preferences.profile,
-    persona: preferences.persona || null, computer_access: preferences.computerAccess, full_access: preferences.fullAccess,
+    computer_access: preferences.computerAccess, full_access: preferences.fullAccess,
     permission_mode: modeOf(preferences), artifact_id: artifactId,
-    self_note: false,              // the persona's self off for the pane's turns only (the engine checks it too)
+    self_note: false,              // the self note off for the pane's turns only (the engine checks it too)
     ...(selection ? { artifact_selection: selection.slice(0, MAX_SELECTION_CHARS) } : {}),
     ...(selection && action ? { artifact_action: action } : {}),
     ...(element ? { artifact_element: element } : {}),

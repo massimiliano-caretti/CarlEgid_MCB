@@ -336,7 +336,7 @@ export class EngineClient {
   /** The owner's OK to the one-time download of the speech recognition model (D80): then voice input is offline. */
   downloadSpeechModel() { return this.request("/api/speech/model/download", { method: "POST" }); }
   async synthesize(text, voice, { persona = null, language = null, speed = null, pitch = null, expressiveness = null, conversationId = null, speaker = null } = {}) {
-    // conversation_id: the chat read (its "speak slower / faster" override); speaker "carlegid": his voice whatever the self
+    // conversation_id: the chat read (its "speak slower / faster" override); speaker "carlegid": CarlEgid's own voice whatever the self
     const body = { text, voice, persona, language, speed, pitch, expressiveness, ...(conversationId ? { conversation_id: conversationId } : {}), ...(speaker ? { speaker } : {}) };
     const response = await this.request("/api/speech/synthesize", { method: "POST", body });
     return response.blob();
@@ -575,11 +575,8 @@ export class EngineClient {
   validateRecipe(recipe) { return this.request("/api/recipes/validate", { method: "POST", body: { recipe } }); }
   startRecipe(body) { return this.request("/api/recipes/start", { method: "POST", body }); }
 
-  // -------------------------------------------------------------- personas (voice personalities, companions)
+  // -------------------------------------------------------------- CarlEgid's voice settings and avatar (the default persona)
   personas() { return this.request("/api/personas"); }
-  personaVoices() { return this.request("/api/personas/voices"); }
-  savePersona(persona) { return this.request("/api/personas", { method: "POST", body: persona }); }
-  deletePersona(id) { return this.request(`/api/personas/${encodeURIComponent(id)}`, { method: "DELETE" }); }
 
   // -------------------------------------------------------------- output styles (how the answers are written)
   outputStyles() { return this.request("/api/output-styles"); }

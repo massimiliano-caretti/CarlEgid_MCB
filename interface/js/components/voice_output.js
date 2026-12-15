@@ -55,9 +55,9 @@ export class VoiceOutput {
     this.events = new EventTarget();
     this.getPersona = () => null;
     this.getConversationId = () => null;
-    this.silent = false;       // her speaker off: her mouth says the words, no voice (silent_speech.js)
-    this.aloud = false;        // her speaker on while her window shows: every answer is read aloud
-    this.speaker = null;       // "carlegid": CarlEgid's own voice whatever the self (his companion window, companion.html)
+    this.silent = false;       // the avatar's speaker off: its mouth says the words, no voice (silent_speech.js)
+    this.aloud = false;        // the avatar's speaker on while its window shows: every answer is read aloud
+    this.speaker = null;       // "carlegid": CarlEgid's own voice whatever the self (its companion window, companion.html)
   }
 
   /** Synthesis of one piece of text with the current voice (and persona, if any). */
@@ -164,7 +164,7 @@ export class VoiceOutput {
     stream.pending += 1;
     const { segment } = stream;
     const current = () => stream.generation === this.generation && stream.segment === segment;
-    if (this.silent) {                                   // her mouth only: the sentences in order, no synthesis
+    if (this.silent) {                                   // the avatar's mouth only: the sentences in order, no synthesis
       stream.chain = stream.chain.then(async () => {
         if (current()) await this.mime(spoken, stream.generation);
         stream.pending -= 1;
@@ -176,13 +176,13 @@ export class VoiceOutput {
     stream.chain = stream.chain.then(async () => {
       const blob = await audio;
       if (!current()) { stream.pending -= 1; return; }
-      if (this.silent) await this.mime(spoken, stream.generation);     // her speaker turned off meanwhile: her lips
+      if (this.silent) await this.mime(spoken, stream.generation);     // the speaker turned off meanwhile: the lips
       else if (blob) await this.play(blob, spoken);
       stream.pending -= 1;
     });
   }
 
-  /** Her speaker turned off mid-reading: the voice stops at once, the rest of the answer goes on her lips. */
+  /** The avatar's speaker turned off mid-reading: the voice stops at once, the rest of the answer goes on its lips. */
   hush() {
     if (!this.audio) return;
     this.audio.pause();                                  // play() resolves on "pause": the next sentence follows

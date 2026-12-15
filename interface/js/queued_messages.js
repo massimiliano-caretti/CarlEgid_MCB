@@ -1,5 +1,5 @@
 /**
- * A message written while she works waits in the engine's queue (chat_controller.interject): next to it the bin takes
+ * A message written while CarlEgid works waits in the engine's queue (chat_controller.interject): next to it the bin takes
  * it back, and "send now" takes it back, stops the answer in progress and sends it as the next turn at once (the
  * owner, 2026-11-06, as in Codex). Once a safe point of the turn has read it, it is part of the answer: nothing to take.
  */

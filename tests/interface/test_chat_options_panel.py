@@ -135,15 +135,15 @@ console.log(JSON.stringify({ listed, asked, afterNo, removed }));
 @needs_node
 def test_top_k_beside_temperature_and_top_p():
     out = run_node("""
-const { samplingFields } = await import("__JS__/components/persona_settings.js");
+const { samplingFields } = await import("__JS__/components/sampling_fields.js");
 const fields = samplingFields({ temperature: 0.4, top_k: 30 });
 const values = Object.fromEntries(Object.entries(fields.inputs).map(([k, input]) => [k, input.value]));
 fields.inputs.top_k.value = "25.6"; fields.inputs.top_p.value = "";
-const persona = samplingFields({}, ["temperature", "top_k"]);
+const subset = samplingFields({}, ["temperature", "top_k"]);
 console.log(JSON.stringify({ values, read: fields.read(), labels: fields.labels.map((l) => l.textContent.trim()),
-  persona: Object.keys(persona.inputs), empty: persona.read() }));
+  subset: Object.keys(subset.inputs), empty: subset.read() }));
 """)
     assert out["values"] == {"temperature": 0.4, "top_p": "", "top_k": 30}
     assert out["read"] == {"temperature": 0.4, "top_k": 26}
     assert out["labels"] == ["Temperature", "Top-p", "Top-k"]
-    assert out["persona"] == ["temperature", "top_k"] and out["empty"] == {}
+    assert out["subset"] == ["temperature", "top_k"] and out["empty"] == {}

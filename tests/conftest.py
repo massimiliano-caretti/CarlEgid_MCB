@@ -148,7 +148,7 @@ def _isolated_config_template() -> tuple[str, tuple[tuple[str, str], ...]]:
     config.setdefault("location", {})["lookup"] = "off"
     config.setdefault("agent", {})["apply_model"] = "off"    # a failed edit never asks a real apply model (fast_apply)
     config["agent"]["trajectory_labels"] = False             # the versioned default, whatever this machine's overlay says
-    # the owner's Agent Gate choice and how she speaks of herself (assistant_identity.py): tests see the defaults
+    # the owner's Agent Gate choice and how CarlEgid speaks of itself (assistant_identity.py): tests see the defaults
     for key in ("gate_auto_delegate", "gate_auto_certainty", "assistant_gender", "personal_identity",
                 "present_world_rule", "own_actions_rule", "conversation_continuity", "conversation_continuity_minutes",
                 "trim_repeat_greeting", "gender_agreement_fix", "recover_args_only_calls", "plain_conversation",

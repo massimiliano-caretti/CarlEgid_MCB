@@ -251,23 +251,29 @@ def test_the_help_key_never_steals_typing():
     assert out == [True, True, False, False, False]          # the page and a button yes; a field, a dialog, Ctrl+? no
 
 
-def test_the_entity_only_switch():
-    """Step 4 (UI audit 27/11), switched off before the code goes: no persona to choose or sent, no question of how
-    CarlEgid speaks of itself, no "First.Last:" line, no she/her/his in the interface outside the chat bar."""
+def test_the_persons_code_is_gone():
+    """Step 4 (UI audit 27/11), switched off on 27/11 by state/entity_only.js and deleted on 2026-12-15 (UI-26, the
+    owner: "yes, delete it"): no persona to choose, edit or send, no question of how CarlEgid speaks of itself (nor its
+    /api/assistant/gender routes), no "First.Last:" line, no she/her/his in the interface outside the chat bar. The
+    account's own gender (the real user's) is not a persona and stays; CarlEgid's voice keeps "Try the voice" and the
+    pronunciation dictionary (components/voice_settings.js)."""
     import re
-    assert "export const ENTITY_ONLY = true;" in (JS / "state" / "entity_only.js").read_text(encoding="utf-8")
-    companion = (JS / "components" / "companion_panel.js").read_text(encoding="utf-8")
-    assert "(!ENTITY_ONLY && appState.get(\"preferences\").persona) || DEFAULT_PERSONA_ID" in companion
-    assert "return ENTITY_ONLY ? [null, chip] : [select, chip];" in companion
+    for gone in ("state/entity_only.js", "components/gender_choice.js", "components/persona_settings.js",
+                 "utils/speaker_label.js"):
+        assert not (JS / gone).exists(), gone
+    sources = {path: path.read_text(encoding="utf-8") for path in JS.rglob("*.js")}
+    for path, text in sources.items():
+        for word in ("ENTITY_ONLY", 'setPreference("persona"', "preferences.persona", "/api/assistant/gender",
+                     "savePersona", "deletePersona", "personaVoices", "CarlEgidSpeakerLabel"):
+            assert word not in text, (path.name, word)
     controller = (JS / "chat_controller.js").read_text(encoding="utf-8")
-    assert "persona: ENTITY_ONLY ? null : preferences.persona || null" in controller
-    assert 'if (conversation.persona && !ENTITY_ONLY) appState.setPreference("persona"' in controller
-    assert 'if (on("voice") && !ENTITY_ONLY) renderPersonaSettings' in (JS / "components" / "settings_panel.js").read_text(encoding="utf-8")
-    gender = (JS / "components" / "gender_choice.js").read_text(encoding="utf-8")
-    assert gender.count("if (ENTITY_ONLY) return;") == 2
-    assert "if (ENTITY_ONLY) return null;" in (JS / "components" / "chat_view.js").read_text(encoding="utf-8")
-    chat_bar = ("model_selector", "remote_control", "composer", "gender_choice")
-    gendered = re.compile(r'(?:\bt|\bmark)\("[^"]*\b(?:[Hh]er|[Ss]he|herself|[Hh]is|[Hh]im)\b[^"]*"')
-    for path in JS.rglob("*.js"):
+    assert "persona:" not in controller
+    settings = (JS / "components" / "settings_panel.js").read_text(encoding="utf-8")
+    assert 'import("./voice_settings.js")' in settings and "renderPersonaSettings" not in settings
+    companion = (JS / "components" / "companion_panel.js").read_text(encoding="utf-8")
+    assert "export function companionChip()" in companion and "persona-select" not in companion
+    chat_bar = ("model_selector", "remote_control", "composer")
+    gendered = re.compile(r'(?:\bt|\bmark)\("[^"]*\b(?:[Hh]ers?|[Ss]he|[Hh]erself|[Hh]is|[Hh]im|[Hh]imself)\b[^"]*"')
+    for path, text in sources.items():
         if not any(word in path.name for word in chat_bar):
-            assert not gendered.search(path.read_text(encoding="utf-8")), path.name
+            assert not gendered.search(text), path.name

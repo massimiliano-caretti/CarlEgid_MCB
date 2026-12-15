@@ -1,8 +1,7 @@
 """
-Response contracts of the owner's maintenance pages: the trash, the sandbox's limited network, CarlEgid's gender, the
-llama.cpp backend, API keys, the operations view, the terminal's live monitor, the model catalogue, the client
-configurations and the release of idle components (engine/api/routes/system/{trash,sandbox_network,identity,llamacpp,
-api_keys,health}.py).
+Response contracts of the owner's maintenance pages: the trash, the sandbox's limited network, the llama.cpp backend,
+API keys, the operations view, the terminal's live monitor, the model catalogue, the client configurations and the
+release of idle components (engine/api/routes/system/{trash,sandbox_network,llamacpp,api_keys,health}.py).
 """
 
 from __future__ import annotations
@@ -46,12 +45,6 @@ class SandboxNetwork(Contract):
     allowlist: list[str]
     enforced: dict[str, bool]    # bubblewrap, https
     max_hosts: int
-
-
-class AssistantGender(Contract):
-    gender: str
-    chosen: bool                 # chosen in the interface
-    choices: list[str]
 
 
 class LlamaCppUpdateOffer(Contract):

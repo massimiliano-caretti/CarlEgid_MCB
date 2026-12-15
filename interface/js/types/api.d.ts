@@ -917,13 +917,6 @@ export type AskAnswer = {
   [key: string]: any;
 };
 
-export type AssistantGender = {
-  choices: Array<string>;
-  chosen: boolean;
-  gender: string;
-  [key: string]: any;
-};
-
 /** What deleting a chat asks about (engine/api/chat_deletion.py attached). */
 export type AttachedToChat = {
   recordings: Array<Record<string, any>>;
@@ -2925,11 +2918,6 @@ export type GazeBody = {
   active?: boolean;
   device?: number | null;
   gaze: string;
-  [key: string]: any;
-};
-
-export type GenderBody = {
-  gender: string;
   [key: string]: any;
 };
 

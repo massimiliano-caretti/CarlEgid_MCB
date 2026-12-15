@@ -4,30 +4,30 @@
  *
  *  - the picture is the avatar app's own avatar-only page in an <iframe> (http://127.0.0.1 is a secure context, so the
  *    HTTPS interface may frame it on this computer)
- *  - every command goes through the engine (owner only): the face follows HER state (POST /api/avatar-photo/
+ *  - every command goes through the engine (owner only): the face follows CarlEgid's state (POST /api/avatar-photo/
  *    expression, at every change of state and every REFRESH_MS while shown), never the words of the answer; the
- *    mouth talks while her voice plays (POST /api/avatar-photo/speech)
- *  - her voice's loudness (levels(): RMS every 1 / RATE s of the decoded audio, scaled to its loud end) drives the
- *    avatar's lip_sync from the moment the audio is at, so the mouth follows her own voice; when it cannot be decoded
+ *    mouth talks while its voice plays (POST /api/avatar-photo/speech)
+ *  - the voice's loudness (levels(): RMS every 1 / RATE s of the decoded audio, scaled to its loud end) drives the
+ *    avatar's lip_sync from the moment the audio is at, so the mouth follows its own voice; when it cannot be decoded
  *    the mouth talks procedurally. The clip is also named (clipId(): its SHA-1) with that moment, so the engine adds
- *    the lips' shapes of what she says (integrations.avatar_photo.visemes, engine/integrations/lipsync)
+ *    the lips' shapes of what it says (integrations.avatar_photo.visemes, engine/integrations/lipsync)
  *  - a call that fails changes nothing on the page: the picture simply keeps its last face
- *  - two buttons under the picture (owner 2026-11-11): her animated photograph (the default) or her 3D head
+ *  - two buttons under the picture (owner 2026-11-11): the animated photograph (the default) or the 3D head
  *    (POST /api/avatar-photo/mode); 3D is disabled while the avatar app has no 3D head
- *  - two gaze buttons: her eyes follow the pointer (its position, at most every LOOK_MS, POST /api/avatar-photo/look)
- *    or the speaker's face from this computer's webcam (the avatar app's eye contact); neither pressed: she looks ahead.
+ *  - two gaze buttons: the eyes follow the pointer (its position, at most every LOOK_MS, POST /api/avatar-photo/look)
+ *    or the speaker's face from this computer's webcam (the avatar app's eye contact); neither pressed: it looks ahead.
  *    The webcam is released whenever the window closes and taken again when it opens. With more than one webcam a
  *    choice under the buttons (remembered in this browser by its name: the numbers change when one is plugged in).
  *  - whose face: always CarlEgid's own (face=carlegid, engine/integrations/avatar_faces.py).
- *    His face follows the words he says (setExpression: companion_mood.js's cue), he has no felt state; his 3D
- *    button is enabled only when his own 3D head was built
+ *    Its face follows the words it says (setExpression: companion_mood.js's cue), it has no felt state; its 3D
+ *    button is enabled only when its own 3D head was built
  */
 
 import { mark, t } from "../i18n/index.js";
 import { el, icon } from "../utils/dom.js";
 import { textLevels } from "./silent_speech.js";
 
-const REFRESH_MS = 30000;            // her mood drifts slowly: a new face at most this often while nothing happens
+const REFRESH_MS = 30000;            // the mood drifts slowly: a new face at most this often while nothing happens
 const RATE = 100;                    // levels a second (engine/integrations/avatar_photo.py RATE)
 const FLOOR = 0.06;                  // quieter than this (of the loud end) is a closed mouth: breaths, pauses
 const LOUD_END = 0.95;               // the quantile taken as a fully open mouth (one loud peak never sets the scale)
@@ -75,7 +75,7 @@ const GAZE_ICONS = {
 };
 const MODES = [["2d", mark("2.5D"), mark("Show the animated photograph"), mark("Show the animated photograph")],
   ["3d", mark("3D"), mark("Show the 3D head"), mark("Show the 3D head")]];
-/** The tooltip of a button for whose face is shown (index 2 hers, 3 CarlEgid's). */
+/** The tooltip of a button for whose face is shown (index 2 another face's, 3 CarlEgid's). */
 const titleOf = (entry, who) => entry[who === "carlegid" ? 3 : 2];
 
 export class CompanionPhoto {
@@ -98,7 +98,7 @@ export class CompanionPhoto {
     this.onPointer = (event) => this.follow(event);
   }
 
-  /** The buttons under the picture: her photograph or her 3D head; her eyes on the pointer or on the speaker. */
+  /** The buttons under the picture: the photograph or the 3D head; the eyes on the pointer or on the speaker. */
   modeButtons() {
     this.buttons = MODES.map(([mode, label]) => el("button.toggle-chip", {
       type: "button", text: t(label), onclick: () => this.choose(mode),
@@ -155,7 +155,7 @@ export class CompanionPhoto {
     this.markMode();
   }
 
-  /** The pointer followed in the window that shows her (the page, or her own window out of the browser). */
+  /** The pointer followed in the window that shows it (the page, or its own window out of the browser). */
   listenPointer() {
     this.pointerView?.removeEventListener("pointermove", this.onPointer);
     this.pointerView = null;
@@ -169,7 +169,7 @@ export class CompanionPhoto {
     if (this.pointerView) this.listenPointer();
   }
 
-  /** The pointer, [-1, 1] each way from her face (the picture's centre, eyes a little above it). */
+  /** The pointer, [-1, 1] each way from the face (the picture's centre, eyes a little above it). */
   follow(event) {
     const now = performance.now();
     if (this.lastLook && now - this.lastLook.at < LOOK_MS) return;
@@ -206,7 +206,7 @@ export class CompanionPhoto {
 
   start() {
     this.refresh();
-    this.chooseGaze(this.gaze);       // her gaze again (the webcam taken again when she follows the speaker)
+    this.chooseGaze(this.gaze);       // the gaze again (the webcam taken again when it follows the speaker)
     clearInterval(this.timer);
     this.timer = setInterval(() => this.refresh(), REFRESH_MS);
   }
@@ -230,7 +230,7 @@ export class CompanionPhoto {
     this.client.request("/api/avatar-photo/speech", { method: "POST", body: { active } }).catch(() => {});
   }
 
-  /** Her voice starts: the avatar's mouth follows its levels from where the audio is now (and, named by its SHA-1,
+  /** The voice starts: the avatar's mouth follows its levels from where the audio is now (and, named by its SHA-1,
    *  the engine adds the lips' shapes of that clip from the same moment). */
   async speakAudio(audio) {
     try {
@@ -248,7 +248,7 @@ export class CompanionPhoto {
     }
   }
 
-  /** Silent (her window's switch): the mouth says `text` from its syllables, no voice (silent_speech.js). */
+  /** Silent (the window's switch): the mouth says `text` from its syllables, no voice (silent_speech.js). */
   speakText(text) {
     this.client.request("/api/avatar-photo/speech", { method: "POST",
       body: { active: true, levels: textLevels(text), delay: 0 } }).catch(() => {});
@@ -256,14 +256,14 @@ export class CompanionPhoto {
 
   setState(state) {
     if (state === this.state) return;
-    if (this.state === "speaking") this.speech(false);    // her voice ended (its start is speakAudio)
+    if (this.state === "speaking") this.speech(false);    // the voice ended (its start is speakAudio)
     this.state = state;
-    this.refresh();                   // a new moment: her face as she is now
+    this.refresh();                   // a new moment: the face as it is now
   }
 
-  // The drawn companion's other methods: the photograph's face comes from her state, its mouth from her voice
+  // The drawn companion's other methods: the photograph's face comes from the state, its mouth from the voice
   setLook() {}
-  setExpression(expression) { this.refresh(expression); }   // her face ignores it (her state); his follows it
+  setExpression(expression) { this.refresh(expression); }   // another face ignores it (its state); CarlEgid's follows it
   setLevel() {}
   attachAnalyser() {}
   setMouth() {}

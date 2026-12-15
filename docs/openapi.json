@@ -3827,33 +3827,6 @@
     "title": "AskAnswer",
     "type": "object"
    },
-   "AssistantGender": {
-    "additionalProperties": true,
-    "properties": {
-     "choices": {
-      "items": {
-       "type": "string"
-      },
-      "title": "Choices",
-      "type": "array"
-     },
-     "chosen": {
-      "title": "Chosen",
-      "type": "boolean"
-     },
-     "gender": {
-      "title": "Gender",
-      "type": "string"
-     }
-    },
-    "required": [
-     "gender",
-     "chosen",
-     "choices"
-    ],
-    "title": "AssistantGender",
-    "type": "object"
-   },
    "AttachedToChat": {
     "additionalProperties": true,
     "description": "What deleting a chat asks about (engine/api/chat_deletion.py attached).",
@@ -12823,19 +12796,6 @@
      "gaze"
     ],
     "title": "GazeBody",
-    "type": "object"
-   },
-   "GenderBody": {
-    "properties": {
-     "gender": {
-      "title": "Gender",
-      "type": "string"
-     }
-    },
-    "required": [
-     "gender"
-    ],
-    "title": "GenderBody",
     "type": "object"
    },
    "GitSettingsBody": {
@@ -40304,79 +40264,6 @@
     "web"
    ]
   },
-  "/api/assistant/gender": {
-   "get": {
-    "operationId": "get_gender_api_assistant_gender_get",
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/AssistantGender"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "4XX": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorBody"
-        }
-       }
-      },
-      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
-     }
-    },
-    "summary": "Get Gender",
-    "tags": [
-     "system"
-    ]
-   },
-   "put": {
-    "operationId": "set_gender_api_assistant_gender_put",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/GenderBody"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/AssistantGender"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "4XX": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ErrorBody"
-        }
-       }
-      },
-      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
-     }
-    },
-    "summary": "Set Gender",
-    "tags": [
-     "system"
-    ]
-   },
-   "x-clients": [
-    "web"
-   ]
-  },
   "/api/audit": {
    "get": {
     "operationId": "audit_log_api_audit_get",
@@ -62876,10 +62763,7 @@
     "tags": [
      "personas"
     ]
-   },
-   "x-clients": [
-    "web"
-   ]
+   }
   },
   "/api/personas/{persona_id}": {
    "delete": {
@@ -62921,10 +62805,7 @@
     "tags": [
      "personas"
     ]
-   },
-   "x-clients": [
-    "web"
-   ]
+   }
   },
   "/api/plans/{message_id}/{attachment_id}": {
    "patch": {

@@ -47,7 +47,7 @@ export const ICONS = {
   maximize: '<rect x="4" y="4" width="16" height="16" rx="2"/>',
   restore: '<rect x="4" y="8" width="12" height="12" rx="2"/><path d="M8 8V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-3"/>',
   minimize: '<path d="M5 19h14"/>',
-  // her window out of the browser (a small window lifted off a large one) and back in (an arrow into the large one)
+  // the avatar's window out of the browser (a small window lifted off a large one) and back in (an arrow into the large one)
   popOut: '<path d="M21 10V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/><rect x="12" y="13" width="10" height="7" rx="2"/>',
   popIn: '<path d="M21 10V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/><path d="M8 8l5 5M13 9v4H9"/>',
   chevronDown: '<path d="M6 9l6 6 6-6"/>',

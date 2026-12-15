@@ -6,7 +6,7 @@ label, and, only when the export asks for them, the kept earlier versions placed
                                     (the engine no longer sends them: an imported or older chat may); None without them
   speaker(message, labels)          "First.Last" of one message ("" without labels): the user's own label, a group
                                     chat's speaker card, else the chat's interlocutor; the same rule as the
-                                    interfaces' utils/speaker_label.js
+                                    VS Code chat's lib/speaker_label.js
   build(conversation, messages, hidden=())   [Turn | EarlierVersion] in reading order
 
 An earlier version is a group of hidden rows (ConversationStore.hidden_messages): a regenerated answer (its group is

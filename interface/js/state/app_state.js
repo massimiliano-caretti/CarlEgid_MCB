@@ -37,9 +37,9 @@ export const DEFAULT_PREFERENCES = {
   documentsOnly: false,   // "Documents only": answers from the documents with citations, not-found enforced (per chat)
   autoSpeak: false,
   wakeWord: false,
-  companionSpeaker: true, // her window's speaker: answers read aloud (off: her lips still say the words, no voice)
-  companionMic: true,     // her window's microphone: she listens (off: no dictation, wake word or voice conversation)
-  companionSize: "normal", // her window: "normal" | "max" | "min" (docked in the bar)
+  companionSpeaker: true, // the avatar window's speaker: answers read aloud (off: its lips still say the words, no voice)
+  companionMic: true,     // the avatar window's microphone: CarlEgid listens (off: no dictation, wake word or voice conversation)
+  companionSize: "normal", // the avatar window: "normal" | "max" | "min" (docked in the bar)
   voiceInterrupt: "off",  // voice conversation: talking over the reading stops it ("off" | "reading" | "turn": the answer too)
   voiceHeadphones: false, // headphones: the interruption by voice is more sensitive (no echo from the speakers)
   voiceCommands: false,   // "speak slower / faster / shorter" said in a voice conversation changes the chat's reading
@@ -62,7 +62,7 @@ function currentProfileId(id) {
   return LEGACY_PROFILE_IDS.get(id) || id;
 }
 
-/** Her one voice switch of before (companionSilent) becomes her two switches, both as it was. */
+/** The avatar's one voice switch of before (companionSilent) becomes its two switches, both as it was. */
 export function migrateCompanionSilent(stored) {
   if (!("companionSilent" in stored)) return stored;
   const on = !stored.companionSilent;

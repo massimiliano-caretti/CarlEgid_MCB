@@ -4,7 +4,7 @@
  * When the computer shut down or the engine stopped while CarlEgid was working on a chat,
  * the engine finds the interrupted turn at its next start. The chat then ends with this card:
  *   "CarlEgid was interrupted at HH:MM while working ... [Continue] [Dismiss]"
- * Continue starts a resume turn with the same options (model, effort, persona, plan mode...);
+ * Continue starts a resume turn with the same options (model, effort, plan mode...);
  * writing "continue" / "continua" in the composer does the same.
  * Background jobs cut by the stop (video extension, soundtrack) are listed too, each with its own Resume button: an
  * extension continues from its first missing step (the steps already done are kept), a soundtrack starts again.

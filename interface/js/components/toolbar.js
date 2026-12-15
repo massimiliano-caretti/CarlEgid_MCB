@@ -1,7 +1,7 @@
 /**
  * Switches at the top right (since 8e grouped in the "Modes" menu, components/modes_menu.js; Settings > Interface >
  * Classic controls puts them back on the bar):
- *   behaviour profile, output style (only when not the default), answer effort, voice personality and companion, the
+ *   behaviour profile, output style (only when not the default), answer effort, the animated companion, the
  *   permission mode (permission_mode.js: Ask, Accept edits, Plan first, Approve everything), Computer access, Reading
  *   the answers aloud.
  * The computer access switches are shown only to the owner.
@@ -13,7 +13,7 @@ import { DEFAULT_PREFERENCES, appState } from "../state/app_state.js";
 import { EFFORT_LEVELS } from "../state/effort_levels.js";
 import { clear, el, icon } from "../utils/dom.js";
 import { ICONS } from "../utils/icons.js";
-import { personaControls } from "./companion_panel.js";
+import { companionChip } from "./companion_panel.js";
 import { PERMISSION_MODES, modeOf, modeSelect, setMode } from "./permission_mode.js";
 import { choiceRow, closeModesPanel, compactControls, modesControls, switchRow } from "./modes_menu.js";
 
@@ -50,7 +50,7 @@ export class Toolbar {
     }
   }
 
-  /** The controls of the bar: {answer: [select...], persona: [select, companion chip], toggles: [{spec, on, element}]}. */
+  /** The controls of the bar: {answer: [select...], companion: chip or null, toggles: [{spec, on, element}]}. */
   controls(compact) {
     const preferences = appState.get("preferences");
     const answer = [];
@@ -102,8 +102,8 @@ export class Toolbar {
           onclick: () => appState.setPreference(toggle.key, !on),
         }, [icon(ICONS[toggle.iconName]), el("span.chip-label", { text: t(toggle.label) })]) };
       });
-    // persona: voice personality and companion switch; mode: Ask / Accept edits / Plan first / Approve everything
-    return { answer, persona: personaControls(), toggles, mode: modeSelect(owner) };
+    // companion: the animated avatar's switch; mode: Ask / Accept edits / Plan first / Approve everything
+    return { answer, companion: companionChip(), toggles, mode: modeSelect(owner) };
   }
 
   render() {
@@ -111,13 +111,12 @@ export class Toolbar {
     closeModesPanel();
     const compact = compactControls();
     document.body.classList.toggle("compact-controls", compact);
-    const { answer, persona, toggles, mode } = this.controls(compact);
+    const { answer, companion, toggles, mode } = this.controls(compact);
     if (!compact) {                                               // Settings > Interface > Classic controls
-      this.root.append(...answer.map((item) => item.control), mode, ...persona.filter(Boolean), ...toggles.map((item) => item.element));
+      this.root.append(...answer.map((item) => item.control), mode, ...(companion ? [companion] : []), ...toggles.map((item) => item.element));
       return;
     }
     const preferences = appState.get("preferences");
-    const [personaSelect, companionChip] = persona;
     const named = answer.filter((item) => item.control.selectedIndex >= 0 && !isDefault(item))
       .map((item) => item.control.options[item.control.selectedIndex].text);
     // in the Modes panel a switch says what it does (UI audit 27/11, the owner's B1): its panelLabel when it has one
@@ -135,20 +134,19 @@ export class Toolbar {
       chips.unshift({ label: t(current.label), title: t(current.title), danger: current.danger,
         iconName: current.value === "full" ? "bolt" : current.value === "plan" ? "plan" : "edit", off: () => setMode("ask") });
     }
-    if (companionChip && companionOn) {
-      chips.push({ label: t("Animated avatar"), title: companionChip.title, iconName: "brain", off: () => appState.setPreference("companion", false) });
+    if (companion && companionOn) {
+      chips.push({ label: t("Animated avatar"), title: companion.title, iconName: "brain", off: () => appState.setPreference("companion", false) });
     }
     this.root.append(...modesControls({
       label: [t("Modes"), ...named].join(" · "),
       chips,
       mcp: document.getElementById("mcp-web"),
       sections: () => [
-        { title: t("Answer"), rows: [...answer.map((item) => choiceRow(item.label, item.control)),
-          ...(personaSelect ? [choiceRow(t("Personality"), personaSelect)] : [])] },
+        { title: t("Answer"), rows: answer.map((item) => choiceRow(item.label, item.control)) },
         // the computer's switch inside "How it works": no section of one row named like its switch (owner's B1)
         { title: t("How it works"), rows: [choiceRow(t("Permissions"), mode), ...group(["hintsMode", "documentsOnly", "computerAccess"])] },
-        { title: t("Voice"), rows: [...group(["autoSpeak", "wakeWord"]), ...(companionChip ? [switchRow({
-          label: t("Animated avatar"), title: companionChip.title, on: companionOn, iconName: "brain",
+        { title: t("Voice"), rows: [...group(["autoSpeak", "wakeWord"]), ...(companion ? [switchRow({
+          label: t("Animated avatar"), title: companion.title, on: companionOn, iconName: "brain",
           onToggle: (value) => appState.setPreference("companion", value) })] : [])] },
       ],
     }));

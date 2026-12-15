@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Settings > Voice personalities > Pronunciation dictionary (UNS-24): how the voice says words, names and acronyms.
+ * Settings > Voice > Pronunciation dictionary (UNS-24): how the voice says words, names and acronyms.
  * Loaded with its translations (i18n/pages/pronunciation) the first time the section opens: nothing at start-up.
  *
  *   GET / PUT /api/speech/pronunciation       the shared entries (the owner edits them) and the reader's own
@@ -169,7 +169,7 @@ class PronunciationEditor {
     const preferences = appState.get("preferences") || {};
     const config = appState.get("config") || {};
     const known = LANGUAGES.some((item) => item.code === language);
-    const body = { text, voice: preferences.voice || config.default_voice || null, persona: preferences.persona || null,
+    const body = { text, voice: preferences.voice || config.default_voice || null,
       language: known ? language : currentLanguage(), pronunciation: this.draft() };
     if (this.audio) this.audio.pause();
     try {

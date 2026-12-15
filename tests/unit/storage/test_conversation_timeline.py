@@ -1,6 +1,6 @@
 """
 The timeline of a chat export (engine/storage/conversation_timeline.py): the "First.Last" speaker of every message
-(the same rule as the interfaces' speaker_label.js), and the kept earlier versions placed after the turn they belong
+(the same rule as the VS Code chat's speaker_label.js), and the kept earlier versions placed after the turn they belong
 to, only when they are given. The Markdown export keeps its old output when the chat has no labels.
 """
 

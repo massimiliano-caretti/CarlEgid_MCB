@@ -2,7 +2,7 @@
  * The "Modes" menu of the top bar (TODO 8e, approved by the owner 2026-10-24; research and pictures in
  * data/proposals/8e/). The switches and choices that were a row of chips at the top right (4-7 rows on a laptop,
  * off-screen on a phone) live in one popover, grouped like ChatGPT's and LibreChat's tools menus:
- *   Answer        behaviour profile, effort, output style, documents collection, voice personality
+ *   Answer        behaviour profile, effort, output style, documents collection
  *   How it works  Plan first, Explain choices (only in a chat with a code folder), Documents only
  *   Computer      Computer access, Approve everything (red: it skips every permission request)
  *   Voice         read aloud, the wake word, the companion

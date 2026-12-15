@@ -19,7 +19,6 @@ from engine.core.features import FEATURES, PROFILES, Feature, active, problems, 
 # The HTTP routers in registration order (the order of before: a full profile builds the same OpenAPI document)
 ROUTERS: tuple[tuple[str, str], ...] = (
     ("core", "engine.api.routes.system.system:router"), ("core", "engine.api.routes.system.auth:router"),
-    ("core", "engine.api.routes.system.identity:router"),
     ("core", "engine.api.routes.system.network_activity:router"),
     ("core", "engine.api.routes.system.network_block:router"),
     ("core", "engine.api.routes.system.models:router"), ("core", "engine.api.routes.chat.conversations:router"),

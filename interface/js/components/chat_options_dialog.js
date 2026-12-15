@@ -5,7 +5,7 @@
  *
  *   Preserve reasoning   a browser preference sent with each request (preserve_reasoning, only when on): the earlier
  *                        answers go back to the model with their reasoning. Off = stripped, as always
- *   Sampling             where temperature / top-p / top-k are set (behaviour profiles, personas) and, for the owner,
+ *   Sampling             where temperature / top-p / top-k are set (behaviour profiles) and, for the owner,
  *                        what the model card's family defaults would add (agent.family_sampling_chat, off until an A/B)
  *   Base instructions    owner only: chat_options_overrides.js (versioned, back to default)
  *   Chat template        owner only: the same, applied where the backend allows it
@@ -33,7 +33,7 @@ function reasoningSection() {
 const valuesText = (options) => Object.entries(options || {}).map(([key, value]) => `${key} ${value}`).join(" · ");
 
 function samplingSection(info) {
-  const rows = [el("p.muted", { text: t("Temperature, top-p and top-k are set in the behaviour profiles and the personas (Settings). An empty field leaves the model's own value.") })];
+  const rows = [el("p.muted", { text: t("Temperature, top-p and top-k are set in the behaviour profiles (Settings). An empty field leaves the model's own value.") })];
   const family = info?.family_sampling;
   if (family) {
     rows.push(el("p", { text: family.enabled

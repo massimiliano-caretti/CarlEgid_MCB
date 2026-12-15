@@ -1,6 +1,6 @@
 /**
- * Her silent speech (owner 2026-11-12): with the companion window's "silent" switch on, the answer is never read
- * aloud and the microphone never listens, but her mouth still says the words. The mouth's openness comes from the
+ * The avatar's silent speech (owner 2026-11-12): with the companion window's "silent" switch on, the answer is never read
+ * aloud and the microphone never listens, but its mouth still says the words. The mouth's openness comes from the
  * text itself: each vowel group a syllable that opens and closes the mouth, at a speaking pace, with a pause at a
  * comma and a longer one at the end of a sentence. Pure functions (exported for the tests).
  */

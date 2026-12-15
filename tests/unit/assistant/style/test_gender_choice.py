@@ -1,11 +1,12 @@
 """
-The gender CarlEgid uses about herself, chosen in the interface (the owner's request 2026-10-23: Masculine, Feminine,
-Neutral-machine at the first start; his own is feminine): saved in <data_dir>/assistant_identity.json, laid over the
-configuration at start and at once; feminine switches the Italian agreement fix on; no file = the configuration.
+The gender CarlEgid uses about itself, as once chosen in the interface (the question and its routes were deleted with
+UI-26, 2026-12-15): a choice already saved in <data_dir>/assistant_identity.json is still laid over the configuration at
+start; feminine switches the Italian agreement fix on; no file = the configuration.
 """
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -25,21 +26,17 @@ def test_no_file_leaves_the_configuration(tmp_path):
 
 
 @pytest.mark.parametrize("gender", ["feminine", "masculine", "machine"])
-def test_a_choice_is_saved_applied_and_loaded_at_start(tmp_path, gender):
-    settings = _settings(tmp_path)
-    gender_choice.save(tmp_path, settings.agent, gender)
-    assert settings.agent.assistant_gender == gender
-    assert settings.agent.gender_agreement_fix is (gender == "feminine")
+def test_a_saved_choice_is_loaded_at_start(tmp_path, gender):
+    (tmp_path / gender_choice.FILE_NAME).write_text(json.dumps({"gender": gender}), encoding="utf-8")
     fresh = _settings(tmp_path)
     assert gender_choice.load_saved(fresh) and fresh.agent.assistant_gender == gender
+    assert fresh.agent.gender_agreement_fix is (gender == "feminine")
     assert gender_line(SimpleNamespace(settings=fresh)) == GENDER_LINES[gender]
-    assert (tmp_path / gender_choice.FILE_NAME).stat().st_mode & 0o077 == 0        # 0600
 
 
-def test_an_unknown_value_is_refused_and_a_broken_file_ignored(tmp_path):
-    with pytest.raises(ValueError):
-        gender_choice.save(tmp_path, _settings(tmp_path).agent, "robot")
-    (tmp_path / gender_choice.FILE_NAME).write_text("{not json", encoding="utf-8")
+@pytest.mark.parametrize("content", ['{"gender": "robot"}', "{not json"])
+def test_an_unknown_value_or_a_broken_file_is_ignored(tmp_path, content):
+    (tmp_path / gender_choice.FILE_NAME).write_text(content, encoding="utf-8")
     settings = _settings(tmp_path, "masculine")
     assert gender_choice.load_saved(settings) is False and settings.agent.assistant_gender == "masculine"
 
@@ -49,12 +46,10 @@ def test_the_machine_line_asks_for_no_gendered_self_words():
     assert gender_line(SimpleNamespace(settings=_settings(None, "neutral"))) == ""          # neutral: as before
 
 
-def test_the_route_reads_and_saves(services, tmp_path):
-    import asyncio
+def test_the_routes_are_gone():
+    import importlib.util
 
-    from engine.api.routes.system import identity
+    from engine.app.features import ROUTERS
 
-    services.settings.paths.data_dir = tmp_path
-    assert asyncio.run(identity.get_gender(services))["chosen"] is False
-    saved = asyncio.run(identity.set_gender(identity.GenderBody(gender="machine"), services))
-    assert saved == {"gender": "machine", "chosen": True, "choices": list(gender_choice.CHOICES)}
+    assert importlib.util.find_spec("engine.api.routes.system.identity") is None
+    assert not [path for _, path in ROUTERS if path.endswith(".identity:router")]

@@ -3,7 +3,7 @@
  * to CarlEgid from the window as in the browser's companion, and the request goes to CarlEgid's chat open in VS Code.
  *
  *  - a click listens (VoiceInput: it stops by itself after the pause that follows his words, or at a second click);
- *    while it listens CarlEgid stops reading, so he never hears himself
+ *    while it listens CarlEgid stops reading, so it never hears itself
  *  - the words, transcribed by the engine, go to POST /api/companion-feed/ask (engine/integrations/companion_asks.py):
  *    the VS Code window that opened the companion sends them as a message of its CarlEgid chat, and the answer comes
  *    back read aloud through the feed (companion_feed.js)

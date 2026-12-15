@@ -77,7 +77,7 @@ export class VoiceInput {
 
     await stopped;
     this.cleanup();
-    if (this.discard) return "";               // her microphone turned off: what was recorded is never sent
+    if (this.discard) return "";               // the avatar's microphone turned off: what was recorded is never sent
     const blob = new Blob(chunks, { type: this.recorder.mimeType });
     if (blob.size < 2000) return "";
     const { text } = await this.transcribeAsking(blob);

@@ -1,7 +1,6 @@
 """
-The owner's maintenance and device routes typed by AR-13 wave 4 that the other tests do not reach with a 200 (CarlEgid's
-gender, the trash, the client configurations and their check, the release of idle components, the packages' item list
-and review, Web Push, camera settings, security cameras, Home Assistant, the speech model download and voice
+The owner's maintenance and device routes typed by AR-13 wave 4 that the other tests do not reach with a 200 (the
+trash, the client configurations and their check, the release of idle components, the packages' item list and review, Web Push, camera settings, security cameras, Home Assistant, the speech model download and voice
 commands): called through the real engine under the response-contract guard (tests/support/response_contract_guard.py),
 so a model that would change an answer, or an answer its model rejects, fails the test at teardown.
 """
@@ -26,12 +25,9 @@ def _client():
     return TestClient(create_app(), client=("127.0.0.1", 50000))        # the owner, from this computer
 
 
-def test_gender_and_trash_answer_unchanged(isolated_settings):
+def test_trash_answers_unchanged(isolated_settings):
     with _client() as client:
-        view = _ok(client.get("/api/assistant/gender"))
-        assert view["chosen"] is False and "machine" in view["choices"]
-        assert _ok(client.put("/api/assistant/gender", json={"gender": "machine"})) == \
-            {**view, "gender": "machine", "chosen": True}
+        assert client.get("/api/assistant/gender").status_code == 404           # UI-26: the routes are gone
         assert _ok(client.get("/api/trash"))["entries"] == []
         assert _ok(client.post("/api/trash/empty")) == {"removed": 0}
 

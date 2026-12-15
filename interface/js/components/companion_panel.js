@@ -1,16 +1,15 @@
 /**
- * Voice personalities ("personas") and the animated companion window.
+ * CarlEgid's animated companion window (the Entity: no persona to choose, CLAUDE.md).
  *
- *  - loads the personas of the user (built-in + custom) into appState.personas
- *  - the persona of the chat is the "persona" preference: the chat sends it with every message
- *    (directives, sampling) and the voice reading uses its voice, speed and pitch
- *  - the companion is a floating, draggable window with the persona's animated avatar: it lip-syncs with the
+ *  - loads the built-in voice settings and avatar ("personas" of the engine) into appState.personas: the chat and the
+ *    voice reading use only the default one, CarlEgid's own (currentPersona())
+ *  - the companion is a floating, draggable window with CarlEgid's animated avatar: it lip-syncs with the
  *    TTS audio (WebAudio AnalyserNode), listens while the microphone records, thinks while CarlEgid works,
  *    and changes expression from what it is saying (companion_mood.js)
  *  - for the owner, with integrations.avatar_photo on and the avatar app running, CarlEgid's own animated face takes the
  *    drawn character's place (companion_photo.js, avatar_faces.py), its name on the window
- *  - her window can leave the browser (companion_popout.js): the same node in a Picture-in-Picture or popup window
- *  - personaControls(): persona selector and companion switch for the top toolbar
+ *  - the window can leave the browser (companion_popout.js): the same node in a Picture-in-Picture or popup window
+ *  - companionChip(): the companion switch for the top toolbar
  */
 
 import { featureOn } from "../state/features.js";
@@ -25,11 +24,10 @@ import { tempoControl } from "./companion_tempo.js";
 import { showToast } from "./toast.js";
 import { detectExpression } from "./companion_mood.js";
 import { RATE, textLevels } from "./silent_speech.js";
-import { ENTITY_ONLY } from "../state/entity_only.js";
 
-export const DEFAULT_PERSONA_ID = "assistant";
+export const DEFAULT_PERSONA_ID = "assistant";      // CarlEgid's own voice settings and avatar
 const POSITION_KEY = "carlegid.companion.position";
-const POPOUT_KEY = "carlegid.companion.popout";     // "1": her window was out of the browser (reopened on a click)
+const POPOUT_KEY = "carlegid.companion.popout";     // "1": the window was out of the browser (reopened on a click)
 const EXPRESSION_HOLD_MS = 6000;          // an expression fades back to neutral after a while
 const ANALYSER_FFT = 1024;
 const STATE_LABELS = {
@@ -39,38 +37,20 @@ const STATE_LABELS = {
   speaking: mark("Speaking..."),
 };
 
-/** The persona chosen for the chat (falls back to the default one). */
+/** CarlEgid's own voice settings and avatar: the default persona of the engine (null until loaded). */
 export function currentPersona() {
-  const personas = appState.get("personas") || [];
-  const id = (!ENTITY_ONLY && appState.get("preferences").persona) || DEFAULT_PERSONA_ID;   // the Entity: no persona
-  return personas.find((p) => p.id === id) || personas.find((p) => p.id === DEFAULT_PERSONA_ID) || null;
+  return (appState.get("personas") || []).find((p) => p.id === DEFAULT_PERSONA_ID) || null;
 }
 
-/** Label of a persona: built-in ones translated, custom as typed. */
-export function personaLabel(persona) {
-  return persona.builtin ? t(persona.label) : persona.label;
-}
-
-/** Persona selector and companion switch for the toolbar (empty until the personas are loaded). */
-export function personaControls() {
-  const personas = appState.get("personas") || [];
-  if (!personas.length) return [];
-  const preferences = appState.get("preferences");
-  const chosen = currentPersona();
-  const select = el("select.profile-select.persona-select", { "data-feature": "voice",
-    title: t("Voice personality of the chat (character, voice and companion)") },
-    personas.map((p) => el("option", {
-      value: p.id, text: `${p.emoji ? `${p.emoji} ` : ""}${personaLabel(p)}`,
-      selected: chosen && p.id === chosen.id,
-    })));
-  select.addEventListener("change", () => appState.setPreference("persona", select.value));
-  const on = Boolean(preferences.companion);
-  const chip = el(`button.toggle-chip${on ? ".on" : ""}`, {
+/** The companion switch for the toolbar (null until the voice settings are loaded). */
+export function companionChip() {
+  if (!(appState.get("personas") || []).length) return null;
+  const on = Boolean(appState.get("preferences").companion);
+  return el(`button.toggle-chip${on ? ".on" : ""}`, {
     title: t("Shows CarlEgid's animated avatar"),
     "aria-pressed": String(on),
     onclick: () => appState.setPreference("companion", !on),
   }, [icon(ICONS.waves), el("span.chip-label", { text: t("Animated avatar") })]);
-  return ENTITY_ONLY ? [null, chip] : [select, chip];             // the Entity: no persona to choose
 }
 
 export class CompanionController {
@@ -163,8 +143,8 @@ export class CompanionController {
   }
 
   /**
-   * In its default corner her window never lies over the Send button: an empty chat centres the message box, and at
-   * 1280x900 her window covered Send (T19's first use). It then moves up above the box, and goes back to its corner
+   * In its default corner the window never lies over the Send button: an empty chat centres the message box, and at
+   * 1280x900 the window covered Send (T19's first use). It then moves up above the box, and goes back to its corner
    * once the box is at the bottom again; a place the user dragged it to is kept as it is.
    */
   avoidComposer() {
@@ -186,16 +166,16 @@ export class CompanionController {
       : el("canvas.companion-canvas", { role: "img", "aria-label": t("Animated companion") });
     const status = el("div.companion-status", { "aria-live": "polite" });
     const button = (key, onclick) => el(`button.icon-button.small.companion-${key}`, { type: "button", onclick });
-    // her speaker and her microphone (owner, 2026-11-16): two buttons bordered like the others, each on and off by
-    // itself; green = on, grey = off; they keep her window open
+    // its speaker and its microphone (owner, 2026-11-16): two buttons bordered like the others, each on and off by
+    // itself; green = on, grey = off; they keep the window open
     this.speakerButton = el("button.toggle-chip.companion-voice.companion-speaker", { type: "button",
       onclick: () => this.toggleSpeaker() }, [icon(ICONS.speaker)]);
     this.micButton = el("button.toggle-chip.companion-voice.companion-mic", { type: "button",
       onclick: () => this.toggleMic() }, [icon(ICONS.mic)]);
-    // large in the page; out of the browser it maximises her window on the screen it is on (owner, 2026-11-16)
+    // large in the page; out of the browser it maximises the window on the screen it is on (owner, 2026-11-16)
     this.sizeButton = button("size", () => (this.poppedOut ? this.toggleMaximize()
       : this.setSize(this.size === "max" ? "normal" : "max")));
-    // out of the browser (owner, 2026-11-16): her window becomes an OS window, movable anywhere on the desktop
+    // out of the browser (owner, 2026-11-16): the window becomes an OS window, movable anywhere on the desktop
     this.popButton = popoutKind() ? button("popout", () => this.togglePopout()) : null;
     const minimize = el("button.icon-button.small", { type: "button", title: t("Send the avatar's window to the bar"),
       "aria-label": t("Send the avatar's window to the bar"), onclick: () => this.setSize("min") }, [icon(ICONS.minimize)]);
@@ -213,11 +193,11 @@ export class CompanionController {
     ]);
     this.avatar = this.photo ? new CompanionPhoto(canvas, this.client, this.photo, { face: "carlegid" })
       : new CompanionAvatar(canvas);
-    const modes = this.photo ? [this.avatar.modeButtons()] : [];       // her photograph or her 3D head
-    // every button under her picture on one row as far as it goes, the rest on the next (owner, 2026-11-17)
-    const buttons = el("div.companion-buttons", {}, [...modes, own, tempoControl(this.client)]);   // + her pace
+    const modes = this.photo ? [this.avatar.modeButtons()] : [];       // the photograph or the 3D head
+    // every button under the picture on one row as far as it goes, the rest on the next (owner, 2026-11-17)
+    const buttons = el("div.companion-buttons", {}, [...modes, own, tempoControl(this.client)]);   // + the voice's pace
     this.panel = el("div.companion-panel", { hidden: true }, [header, canvas, buttons, status]);
-    // her window in the bar (owner, 2026-11-12): her name; a click brings the window back
+    // the window in the bar (owner, 2026-11-12): its name; a click brings the window back
     this.dock = el("button.companion-dock", { type: "button", hidden: true, title: t("Show the avatar's window again"),
       onclick: () => this.setSize("normal") }, [icon(ICONS.waves), el("span.companion-name")]);
     document.body.append(this.panel, this.dock);
@@ -225,7 +205,7 @@ export class CompanionController {
       onMove: (win, keep) => this.onPopoutMove(win, keep), onResize: () => this.avatar?.resize() });
     this.restorePosition();
     this.enableDragging(header);
-    header.addEventListener("dblclick", (event) => {          // out: a double click on her title bar, as on any window
+    header.addEventListener("dblclick", (event) => {          // out: a double click on its title bar, as on any window
       if (this.poppedOut && !event.target.closest("button")) this.toggleMaximize();
     });
   }
@@ -243,23 +223,23 @@ export class CompanionController {
     return appState.get("preferences").companionSize || "normal";
   }
 
-  /** Her speaker green: her answers are read aloud. */
+  /** The speaker green: the answers are read aloud. */
   get speakerOn() {
     return appState.get("preferences").companionSpeaker !== false;
   }
 
-  /** Her microphone green: she listens (dictation, wake word, the voice conversation). */
+  /** The microphone green: CarlEgid listens (dictation, wake word, the voice conversation). */
   get micOn() {
     return appState.get("preferences").companionMic !== false;
   }
 
-  /** Her speaker: on and off by itself; her window stays open. */
+  /** The speaker: on and off by itself; the window stays open. */
   toggleSpeaker() {
     this.keepOpen();
     appState.setPreference("companionSpeaker", !this.speakerOn);
   }
 
-  /** Her microphone: green starts the voice conversation, grey ends it (chat_voice.js follows the preference). */
+  /** The microphone: green starts the voice conversation, grey ends it (chat_voice.js follows the preference). */
   toggleMic() {
     const on = this.micOn;
     this.keepOpen();
@@ -271,7 +251,7 @@ export class CompanionController {
     if (!appState.get("preferences").companion) appState.setPreference("companion", true);
   }
 
-  /** Her window: "normal", "max" (large, centred) or "min" (docked in the bar). */
+  /** The window: "normal", "max" (large, centred) or "min" (docked in the bar). */
   setSize(size) {
     appState.setPreference("companionSize", size);
   }
@@ -279,7 +259,7 @@ export class CompanionController {
   // ------------------------------------------------------------ out of the browser
   get poppedOut() { return Boolean(this.popout?.open); }
 
-  /** Her window out of the browser, or back in the page (from a click: opening a window needs the gesture). */
+  /** The window out of the browser, or back in the page (from a click: opening a window needs the gesture). */
   togglePopout() {
     if (this.poppedOut) {
       this.popout.popIn();
@@ -290,20 +270,20 @@ export class CompanionController {
     });
   }
 
-  /** Out of the browser: her window fills the screen it is on, or goes back to its size (from a click). */
+  /** Out of the browser: the window fills the screen it is on, or goes back to its size (from a click). */
   toggleMaximize() {
     this.popout.toggleMaximize().then((ok) => {
-      if (!ok) showToast(t("The browser did not open the larger window: hers stays as it is"));
+      if (!ok) showToast(t("The browser did not open the larger window: the avatar's window stays as it is"));
     });
   }
 
-  /** Shown again (from a click) after she was out of the browser: out again; never without a gesture. */
+  /** Shown again (from a click) after it was out of the browser: out again; never without a gesture. */
   popOutAgain() {
     if (this.poppedOut || !rememberedOut() || !navigator.userActivation?.isActive) return;
     this.popout.popOut().catch(() => {});
   }
 
-  /** `win`: her own window, null back in the page; `keep`: back only because she was closed or the page left. */
+  /** `win`: its own window, null back in the page; `keep`: back only because it was closed or the page left. */
   onPopoutMove(win, keep = false) {
     if (win || !keep) rememberOut(Boolean(win));
     if (win) win.document.title = this.panel.querySelector(".companion-name").textContent || win.document.title;
@@ -343,8 +323,8 @@ export class CompanionController {
   }
 
   /**
-   * Her two switches (owner, 2026-11-16), while her window is shown. Speaker grey: an answer is never read aloud, her
-   * lips say the words (a reading in progress goes on her lips); green: every answer is read aloud. Microphone grey:
+   * Its two switches (owner, 2026-11-16), while the window is shown. Speaker grey: an answer is never read aloud, the
+   * lips say the words (a reading in progress goes on the lips); green: every answer is read aloud. Microphone grey:
    * it never records (dictation, wake word, voice conversation), a recording stops at once and is thrown away.
    */
   syncSilent() {
@@ -378,7 +358,7 @@ export class CompanionController {
 
   enableDragging(handle) {
     handle.addEventListener("pointerdown", (event) => {
-      if (this.poppedOut || event.target.closest("button")) return;      // out: the system moves her window
+      if (this.poppedOut || event.target.closest("button")) return;      // out: the system moves the window
       const rect = this.panel.getBoundingClientRect();
       const dx = event.clientX - rect.left;
       const dy = event.clientY - rect.top;
@@ -428,12 +408,12 @@ export class CompanionController {
     this.refreshState();
     if (text) this.setExpression(detectExpression(text));
     if (!this.visible) return;
-    if (silent) {                                      // her lips on the words, no voice (silent_speech.js)
+    if (silent) {                                      // the lips on the words, no voice (silent_speech.js)
       if (this.avatar?.speakText) this.avatar.speakText(text);
       else this.mouthFromText(text);
       return;
     }
-    if (this.avatar?.speakAudio) {                     // her photograph: its mouth follows her voice (companion_photo.js)
+    if (this.avatar?.speakAudio) {                     // the photograph: its mouth follows the voice (companion_photo.js)
       this.avatar.speakAudio(audio);
       return;
     }
@@ -475,7 +455,7 @@ export class CompanionController {
     }
   }
 
-  /** A mouth timer on the clock of the window that shows her (a hidden page's timers are throttled). */
+  /** A mouth timer on the clock of the window that shows it (a hidden page's timers are throttled). */
   mouthTimer(tick, ms) {
     this.stopMouthTimer();
     this.timerView = this.panel?.ownerDocument.defaultView || window;
@@ -483,7 +463,7 @@ export class CompanionController {
   }
 
   stopMouthTimer() {
-    try { this.timerView?.clearInterval(this.fallbackTimer); } catch (_) { /* her window is gone with it */ }
+    try { this.timerView?.clearInterval(this.fallbackTimer); } catch (_) { /* its window is gone with it */ }
     this.fallbackTimer = null;
   }
 
@@ -528,7 +508,7 @@ export class CompanionController {
   }
 }
 
-/** One of her switches: green and pressed when on, its tooltip and label the state and what a click does. */
+/** One of its switches: green and pressed when on, its tooltip and label the state and what a click does. */
 function markChip(button, on, titleOn, titleOff) {
   button.classList.toggle("on", on);
   button.setAttribute("aria-pressed", String(on));

@@ -10,13 +10,9 @@ import { welcomeMark } from "../utils/icons.js";
 import { AssistantTurnView, UserTurnView } from "./turn_views.js";
 import { showArtifactAttachment, showArtifactCard } from "./artifact_card.js";
 import { greetingText, homeChips, renderHomeChips } from "./home_greeting.js";
-import { userMessageOrigin } from "./user_origin.js";
 import "../utils/day_divider.js";
-import "../utils/speaker_label.js";
-import { ENTITY_ONLY } from "../state/entity_only.js";
 
 const Days = globalThis.CarlEgidDayDivider;       // the line between two days, shared with VS Code (utils/day_divider.js)
-const Labels = globalThis.CarlEgidSpeakerLabel;   // "First.Last:" before every message, shared with VS Code (utils/speaker_label.js)
 
 const SCROLL_STICK_THRESHOLD_PX = 140;
 // A long chat opens on its latest turns at once; the older ones follow in short chunks above them (I219-19: 1000
@@ -44,18 +40,6 @@ function timeBefore(messages, index) {
   return null;
 }
 
-/** The speaker's "First.Last:" above a message: drawn here only, never part of its text (not selected with it). */
-function speakerLine(label) {
-  return el("div.turn-speaker", { text: Labels.labelText(label) });
-}
-
-/** The user's own label above their message; none for what another chat, a callback or a background task sent. */
-function labelUserTurn(view, message, labels) {
-  if (!labels?.user) return;
-  const origin = userMessageOrigin(message);
-  if (!origin.fromChat && !origin.callback && !origin.background) view.root.prepend(speakerLine(labels.user));
-}
-
 /** The line across the chat where a new local day starts: weekday, date and time of its first message. */
 export function dayDivider(date) {
   const label = Days.dayLabel(date, currentLocale());
@@ -70,7 +54,7 @@ export class ChatView {
   constructor(turnContext, handlers) {
     // "Correct" on the intent card prefills the composer (never sends); not in views without a composer
     // (a shared chat has no onChoice): there the card is read-only
-    // never a spread: it would read the avatar's getter once, before sign-in (live 2026-11-06: her shield lost)
+    // never a spread: it would read the avatar's getter once, before sign-in (live 2026-11-06: the shield lost)
     this.turnContext = turnContext.onCorrect || !turnContext.onChoice || !handlers?.onSuggestion ? turnContext
       : Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(turnContext),
         onCorrect: { value: (text) => handlers.onSuggestion(text), enumerable: true } });
@@ -232,19 +216,8 @@ export class ChatView {
     if (drawing.assistantTurn) drawing.assistantTurn.showActions({ canRegenerate: false });
   }
 
-  /**
-   * The open chat's speaker labels ({assistant, user}: utils/speaker_label.js); null when the engine names no
-   * interlocutor: no label.
-   */
-  labels() {
-    if (ENTITY_ONLY) return null;                         // the Entity: no "First.Last:" line (state/entity_only.js)
-    const conversation = appState.get("currentConversation");
-    return conversation ? Labels.chatLabels(conversation) : null;
-  }
-
   /** Draws saved messages into `target`; `drawing` carries the open assistant turn and the tool calls' owners. */
   appendMessages(messages, target, drawing) {
-    const labels = this.labels();
     const toolCallOwners = drawing.toolCallOwners;
     let assistantTurn = drawing.assistantTurn;
     for (const message of messages) {
@@ -260,12 +233,11 @@ export class ChatView {
           onSelectBranch: this.turnContext.onSelectBranch, onOpenPreview: this.turnContext.onOpenPreview,
         });
         view.root.dayBefore = dayBefore;
-        labelUserTurn(view, message, labels);
         target.append(view.root);
         continue;
       }
       if (!assistantTurn) {
-        assistantTurn = this.assistantTurn(labels);
+        assistantTurn = new AssistantTurnView(this.turnContext);
         if (newDay) target.append(dayDivider(newDay));
         target.append(assistantTurn.root);
       } else if (newDay) {
@@ -354,7 +326,6 @@ export class ChatView {
       queued,
     });
     view.root.dayBefore = this.days.last;
-    labelUserTurn(view, message, this.labels());
     this.liveDay(message.created_at);
     this.column.append(view.root);
     this.scrollToBottom(true);
@@ -363,7 +334,7 @@ export class ChatView {
 
   /** A new assistant turn. */
   appendAssistantTurn() {
-    const view = this.assistantTurn();
+    const view = new AssistantTurnView(this.turnContext);
     this.liveDay();
     this.column.append(view.root);
     this.scrollToBottom(true);
@@ -374,13 +345,5 @@ export class ChatView {
   liveDay(when = new Date()) {
     const newDay = this.days.next(when || new Date());
     if (newDay) this.column.append(dayDivider(newDay));
-  }
-
-  /** An assistant turn; with speaker labels every answer starts with its "First.Last:". */
-  assistantTurn(labels = this.labels()) {
-    const label = Labels.assistantLabel(labels, null);
-    const view = new AssistantTurnView(this.turnContext);
-    if (label) view.body.prepend(speakerLine(label));
-    return view;
   }
 }

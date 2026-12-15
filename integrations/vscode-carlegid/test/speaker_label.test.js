@@ -1,7 +1,7 @@
 "use strict";
 // Chat spaces (the owner, 2026-11-21): VS Code talks only to CarlEgid.SYSTEM. Every message of its chat starts with
 // the speaker's label, "CarlEgid.SYSTEM:" for the answers and the account's "First.Last:" for the user's own
-// messages (lib/speaker_label.js, a byte-identical copy of the browser's interface/js/utils/speaker_label.js).
+// messages (lib/speaker_label.js; the browser's copy went with UI-26: the web chat draws no label).
 // Drawn only: never in the copied text. An engine that names no interlocutor (chat spaces off, older): no label.
 
 const test = require("node:test");
