@@ -74,7 +74,7 @@ AGENT_LABEL = "mcp"
 SETTINGS_SECTION = "mcp_serve"
 # Offered when `tools` is empty: local, read-only, useful to an editor or another agent
 DEFAULT_TOOLS = ("read_file", "list_directory", "find_files", "search_code", "file_outline", "inspect_file",
-                 "git_status", "git_diff", "git_log", "search_documents", "chart_check")
+                 "git_status", "git_diff", "git_log", "search_documents", "chart_check", "pdf_info")
 # Never offered, even when named: they belong to a model's turn, not to a single call from outside
 NEVER_EXPOSED = frozenset(CODE_MODE_EXCLUDED | {"code_mode", "run_helper", "show_to_user", "show_data",
                                                  "speak_replies", "wait_for"})

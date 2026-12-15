@@ -1600,6 +1600,8 @@ agent:
     pdf_redaction_check: auto           # PDF redaction / metadata check; cleaned NEW copies into the outputs folder (originals untouched)
     word_revisions: auto                # .docx tracked changes / comments / redline read; tracked copies into the outputs folder (originals untouched)
     edit_document: auto                 # Pages / Word / ODT edits: a NEW _edited.docx next to the source (never over it); the folder's write rules apply
+    pdf_ops: auto                       # RG-2 PDF merge/split/rotate/watermark/encrypt/forms/OCR: a NEW file beside the input; replacing one asks
+    pdf_info: auto                      # RG-2 a PDF's pages, encryption, bookmarks, form fields, scanned pages; read-only
     sh3d_edit: auto                     # Sweet Home 3D edits: a NEW '<name> (CarlEgid n).sh3d' next to the source (never over it); the folder's write rules apply
     artifact_publish: auto              # artifacts (docs/ARTIFACTS.md): writes only the user's own artifact store, private by default
     artifact_read: auto

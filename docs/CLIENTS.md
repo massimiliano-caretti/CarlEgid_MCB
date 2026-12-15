@@ -735,7 +735,7 @@ JetBrains (`~/.jetbrains/acp.json`): the same `agent_servers` entry without `"ty
 `carlegid mcp-serve` offers a subset of CarlEgid's tools to an MCP client over stdio (JSON-RPC, one message per line,
 standard library only). It runs only while a client has started it. The tools come from `integrations.mcp_serve` in
 settings.yaml: by default a read-only set (read_file, list_directory, find_files, search_code, file_outline,
-inspect_file, git_status / git_diff / git_log, search_documents); a tool that can change something is offered only
+inspect_file, git_status / git_diff / git_log, search_documents, chart_check, pdf_info); a tool that can change something is offered only
 when it is also named in `allow_modifying`. Fine-tuning (D116): name `finetune_read` (plan, status, list, compare, checkpoints) and
 `finetune_run` (start, resume, stop; also in `allow_modifying`, start / resume confirmed by the client's dialog), e.g.
 `tools: [finetune_read, finetune_run]`, `allow_modifying: [finetune_run]`; both return structuredContent. Every call runs through CarlEgid's own permission path (policies, path

@@ -521,6 +521,18 @@ KEYWORD_TOOLS: list[tuple[str, tuple[str, ...]]] = [
      r"infogra\w*|leggibil\w*|readab\w*|accessib\w*|contrast\w*)|\b(charts?|graphs?|grafic[oi]|dashboards?|"
      r"infogra\w*)\b.{0,40}\bcontrast\w*|\bcontrast\w*\b.{0,40}\b(charts?|graphs?|grafic[oi]|dashboards?|infogra\w*)\b",
      ("chart_check",)),
+    # The PDF toolkit (RG-2): a PDF operation named with the word pdf (either order), or a PDF form / OCR request
+    (r"\b(merge|combin\w*|join|split|rotat\w*|watermark\w*|encrypt\w*|decrypt\w*|password|unlock|protect\w*|flatten\w*|"
+     r"ocr|searchable|unisc\w*|unir\w*|fond\w*|dividi\w*|separa\w*|ruota\w*|ruot\w*|gira\w*|filigran\w*|cifra\w*|"
+     r"critt\w*|decifra\w*|sblocc\w*|protegg\w*|appiattisc\w*|ricercabil\w*|fusionn\w*|diviser|pivot\w*|"
+     r"chiffr\w*|d[ée]chiffr\w*|filigrane|zusammenf\w*|teil\w*|dreh\w*|wasserzeichen|verschl\w*|entschl\w*|"
+     r"durchsuchbar|combinar|dividir|rotar|girar|marca de agua|cifrar|descifrar)\b.{0,40}\bpdfs?\b|"
+     r"\bpdfs?\b.{0,40}\b(merge|split|rotat\w*|watermark\w*|encrypt\w*|decrypt\w*|password|flatten\w*|ocr|"
+     r"searchable|unit[oi]|divis[oi]|ruotat\w*|filigran\w*|cifrat\w*|criptat\w*|protett\w*|ricercabil\w*|"
+     r"scansionat\w*|scann\w*)\b|"
+     r"\b(fill|complet\w*|compil\w*|riempi\w*|rempli\w*|ausf[üu]ll\w*|rellen\w*)\b.{0,40}\b(pdf|form|modul\w*|formulaire|"
+     r"formular\w*)\b|\b(form fields?|campi del modulo|campi modulo|pdf form|modulo pdf|formulaire pdf)\b",
+     ("pdf_ops", "pdf_info")),
 ]
 # An artifact asked for by name (the owner, 2026-11-15: work in artifacts as in the big chat assistants): the tools
 # that would make a FILE instead step aside for that turn, so a small local model publishes the artifact
@@ -538,7 +550,7 @@ KEYWORD_ONLY_TOOLS = frozenset({
     "pec_mail", "pct_check", "word_revisions", "pdf_redaction_check", "science_db", "math", "edit_notebook",
     "remember_where", "recall_where", "list_agents", "check_links", "send_to_phone", "find_mcp_servers", "add_mcp_server",
     "mcp_resources", "investigation", "run_workflow", "edit_document", "artifact_publish", "artifact_read",
-    "artifact_list", "sh3d_edit", "separate_audio", "chart_check"})
+    "artifact_list", "sh3d_edit", "separate_audio", "chart_check", "pdf_ops", "pdf_info"})
 # Keyword tools registered only when their setting is on (engine/tools/personal/photo_memory.py): a name is added only
 # while the registry has it, so with the setting off the selection (and the sticky list of the chat) is unchanged
 OPTIONAL_KEYWORD_TOOLS = [

@@ -18,13 +18,13 @@ imports.
 | assistant | 0 | 291 | core 196, tools 35, agents 25, storage 23, memory 21, domains 13, formats 13, llm 13, security 12, integrations 8, coding 3, sandbox 3, api 1, knowledge 1 | 10 |
 | coding | 0 | 351 | core 153, agents 54, sandbox 39, tools 31, llm 19, domains 14, security 7, storage 5, integrations 4, formats 3, memory 3 | 12 |
 | domains | 0 | 1208 | tools 695, core 448, formats 266, coding 46, storage 36, security 31, agents 26, llm 26, sandbox 26, integrations 24, assistant 11, knowledge 8, memory 2 | 10 |
-| formats | 0 | 363 | core 27, domains 15, storage 8, knowledge 4, security 4, assistant 2, integrations 1, llm 1, sandbox 1, tools 1 | 10 |
+| formats | 0 | 368 | core 28, domains 15, storage 8, knowledge 4, security 4, assistant 2, integrations 1, llm 1, sandbox 1, tools 1 | 10 |
 | integrations | 0 | 201 | core 208, security 41, agents 24, coding 24, tools 22, storage 21, assistant 20, domains 10, memory 6, formats 4, sandbox 4, knowledge 3, llm 2, app 1 | 10 |
 | knowledge | 0 | 42 | core 29, formats 28, llm 7, coding 6, agents 3, security 3, tools 3, sandbox 2, storage 2 | 9 |
 | maintenance | 0 | 47 | core 65, llm 16, storage 15, coding 6, domains 6, app 5, memory 4, formats 3, sandbox 3, security 3, tools 3, api 2, integrations 2, agents 1, assistant 1, knowledge 1 | 4 |
 | memory | 0 | 61 | core 62, llm 26, storage 15, agents 8, assistant 5, coding 5, security 2, tools 1 | 9 |
 | security | 0 | 69 | core 77, tools 10, storage 8, sandbox 7, coding 6, integrations 4, agents 3, domains 2, maintenance 2, assistant 1 | 13 |
-| tools | 0 | 252 | core 333, formats 229, coding 187, assistant 71, integrations 58, security 57, agents 43, sandbox 36, storage 32, domains 19, knowledge 12, memory 11, llm 6 | 12 |
+| tools | 0 | 254 | core 335, formats 234, coding 190, assistant 71, integrations 58, security 57, agents 43, sandbox 36, storage 33, domains 19, knowledge 12, memory 11, llm 6 | 12 |
 | llm | 1 | 182 | core 115 | 12 |
 | sandbox | 1 | 63 | core 24, security 2 ↑, storage 2 | 12 |
 | storage | 2 | 50 | core 38 | 14 |
@@ -170,6 +170,7 @@ imports.
 | mesh3d | core 1 |
 | midi | core 2 |
 | notation | core 2 |
+| pdf_ops | core 1 |
 | photos | core 1, llm 1 |
 | pim | knowledge 2 |
 | scientific_files | domains 14, core 1, storage 1 |
@@ -340,7 +341,7 @@ imports.
 | code | coding 116, core 61, security 21, sandbox 20, domains 5, agents 4, formats 3, storage 3, integrations 2 |
 | desktop | core 14, integrations 2, security 1 |
 | files | core 40, coding 37, formats 29, security 6, knowledge 4, sandbox 4, agents 2, storage 2, llm 1 |
-| formats | formats 78, core 38, coding 8, security 8, storage 2 |
+| formats | formats 83, core 40, coding 11, security 8, storage 3 |
 | framework | core 7, storage 4, coding 2, security 2, llm 1 |
 | git | integrations 20, core 15, sandbox 4, coding 3, security 2 |
 | media | formats 119, core 76, assistant 19, storage 15, coding 13, integrations 7, sandbox 6, security 5, llm 4, agents 2, domains 2, knowledge 2 |

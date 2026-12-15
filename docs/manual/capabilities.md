@@ -414,6 +414,32 @@ fused order while the server goes on starting for the next search). A failing se
 fused order; a search never fails because of the reranker. Checks: `scripts/bench/reranker_live_check.py` (timings
 on this computer) and `scripts/bench/rag_rerank_ab.py` (the document benchmark with and without the reranker).
 
+### PDF toolkit
+
+Two tools, offered when a request names a PDF operation ("unisci questi PDF", "fill in the form", "make the scan
+searchable"); `engine/formats/pdf_ops` does the work on pypdf, no extra package:
+
+- `pdf_ops` (asks like any write): `merge` (bookmarks kept on their new pages; `bookmark_files` adds one per file),
+  `split` (page ranges such as `1-3, 5, 8-` or `every` n pages; each part keeps the bookmarks of its pages), `rotate`,
+  `watermark` (a text, Latin characters, or the first page of another PDF, over or under the content, with its
+  opacity), `encrypt` (AES-256, an open password, an owner password, what readers may do) / `decrypt`, `fill_form`
+  (text, check box, radio, list fields; a name not in the form, a value outside the options, a read-only or signature
+  field is reported, never guessed; `flatten` draws the values into the pages and removes the fields), `flatten`, and
+  `ocr` (a searchable text layer on the scanned pages: Poppler's `pdftoppm` renders each page at 300 dpi, Tesseract
+  writes an invisible text layer, pypdf lays it over the page; the page image is not touched). Every result is a NEW
+  file next to the input (`name_merged.pdf`, `name_filled.pdf`...) unless `output` names one; replacing an existing
+  file asks first and is undone with the turn's restore point. Every result is read back before it is reported
+  (pages, bookmarks, the form's values, the OCR text). An encrypted input is refused until it is decrypted.
+- `pdf_info` (read-only, on `carlegid mcp-serve` by default): pages, size, encryption, bookmarks, form fields with
+  their kinds, values and options, an XFA form, and the pages that have no text layer.
+
+What it is not: the OCR text is machine-read and can hold misread characters (the page image stays the reference);
+`encrypt` protects against casual opening, not against someone who has the password or forensic tools; a watermark
+can be removed by anyone with a PDF editor; flattening or filling a signed PDF invalidates its signature; XFA forms
+are not filled. OCR needs `tesseract` (with the language packs, e.g. `tesseract-ocr-ita`) and `pdftoppm`
+(poppler-utils) on PATH: without them `ocr` says what to install. Passwords never reach the permission dialog, the
+logs or the chat history. A 100-page merge takes about 0.03 s.
+
 ## Images, video, music, speech
 
 ```text

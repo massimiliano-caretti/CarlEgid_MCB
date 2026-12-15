@@ -21,7 +21,7 @@ The client's configuration (Claude Desktop, Claude Code `.mcp.json`, or any clie
 ```
 
 The client then sees, by default, a read-only set: `read_file`, `list_directory`, `find_files`, `search_code`,
-`file_outline`, `inspect_file`, `git_status`, `git_diff`, `git_log`, `search_documents`. A tool that can change
+`file_outline`, `inspect_file`, `git_status`, `git_diff`, `git_log`, `search_documents`, `chart_check`, `pdf_info`. A tool that can change
 something is offered only when it is also named in `integrations.mcp_serve.allow_modifying`.
 
 Every call runs through the same path as a chat turn: argument check against the tool's schema (always strict for

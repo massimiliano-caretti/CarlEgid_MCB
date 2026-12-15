@@ -540,6 +540,14 @@
   "open_path": 84,
   "open_project": 110,
   "pct_check": 229,
+  "pdf_info": {
+   "tokens": 108,
+   "owner_ok": "2026-12-15 owner: chart_check, pdf_ops and pdf_info approved explicitly (\"Sì, tutti e 3\"); RG-2 pdf_info: read-only, keyword-only, on MCP by default"
+  },
+  "pdf_ops": {
+   "tokens": 570,
+   "owner_ok": "2026-12-15 owner: chart_check, pdf_ops and pdf_info approved explicitly (\"Sì, tutti e 3\"); RG-2 pdf_ops: merge, split, rotate, watermark, encrypt, decrypt, forms, OCR in one keyword-only tool"
+  },
   "pdf_redaction_check": 559,
   "pec_mail": 241,
   "phys_analyze": 338,
