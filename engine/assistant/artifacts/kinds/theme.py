@@ -7,7 +7,9 @@ The shared look of every artifact kind: CSS colour tokens (light and dark), the 
 
 Dark mode follows prefers-color-scheme unless the page carries data-theme="light"; data-theme="dark" forces it.
 In CarlEgid's viewer the runtime bridge (runtime/bridge.py) sets data-theme to the interface's own theme.
-The series colours are a validated categorical order (adjacent pairs separable under colour-vision deficiency).
+The series colours are a validated categorical order: every one at least 3:1 on --bg and --surface, neighbours told
+apart for normal vision and under protanopia, deuteranopia and tritanopia (engine/assistant/artifacts/charts/, tested
+by tests/unit/assistant/artifacts/charts/test_chart_palette.py).
 """
 
 from __future__ import annotations
@@ -15,9 +17,9 @@ from __future__ import annotations
 import re
 from html import escape
 
-_LIGHT = """--bg: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #75746f;
+_LIGHT = """--bg: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #73726d;
   --border: #dedcd6; --grid: #ebe9e4; --accent: #2a78d6; --code-bg: #f0efec; --mark: #fff3c4;
-  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #6250d6;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #06a571; --s4: #bf8100; --s5: #b64e78; --s6: #21931e; --s7: #6250d6;
   --s8: #e34948;
   --tk-key: #6250d6; --tk-str: #008300; --tk-num: #c25400; --tk-com: #75746f; --tk-fn: #1c5cab;"""
 _DARK = """--bg: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #9a998f;
@@ -34,6 +36,7 @@ TOKENS = f""":root {{ color-scheme: light dark; {_LIGHT} }}
 SERIES = 8   # --s1..--s8: a ninth series folds into "Other" (dashboard)
 # The light theme's colours by name ({"bg": "#f9f9f7", "s1": ...}): a file exported without CSS writes them out
 LIGHT_COLOURS = dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", _LIGHT))
+DARK_COLOURS = dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", _DARK))
 
 BASE_CSS = """*, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }

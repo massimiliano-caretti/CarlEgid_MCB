@@ -515,6 +515,12 @@ KEYWORD_TOOLS: list[tuple[str, tuple[str, ...]]] = [
      r"仪表盘|ダッシュボード|\bpagin[ae] (web|html|interattiv)|\b(web|html|interactive) ?pages?\b|page web|"
      r"p[aá]gina (web|html|interactiva|interativa)|webseite|html-seite|веб-страниц|网页|ウェブページ",
      ("artifact_publish", "artifact_read", "artifact_list")),
+    # Readable chart colours (RG-1): colour-blind / contrast words, or a palette named with a chart word
+    (r"colou?r[- ]?blind|daltoni\w*|deuteranop\w*|protanop\w*|tritanop\w*|farbenblind|дальтони\w*|色盲|色覚|"
+     r"\bpalett[ea]s?\b.{0,40}\b(charts?|graphs?|grafic[oi]|graphiques?|gráficos?|diagramm\w*|dashboards?|"
+     r"infogra\w*|leggibil\w*|readab\w*|accessib\w*|contrast\w*)|\b(charts?|graphs?|grafic[oi]|dashboards?|"
+     r"infogra\w*)\b.{0,40}\bcontrast\w*|\bcontrast\w*\b.{0,40}\b(charts?|graphs?|grafic[oi]|dashboards?|infogra\w*)\b",
+     ("chart_check",)),
 ]
 # An artifact asked for by name (the owner, 2026-11-15: work in artifacts as in the big chat assistants): the tools
 # that would make a FILE instead step aside for that turn, so a small local model publishes the artifact
@@ -532,7 +538,7 @@ KEYWORD_ONLY_TOOLS = frozenset({
     "pec_mail", "pct_check", "word_revisions", "pdf_redaction_check", "science_db", "math", "edit_notebook",
     "remember_where", "recall_where", "list_agents", "check_links", "send_to_phone", "find_mcp_servers", "add_mcp_server",
     "mcp_resources", "investigation", "run_workflow", "edit_document", "artifact_publish", "artifact_read",
-    "artifact_list", "sh3d_edit", "separate_audio"})
+    "artifact_list", "sh3d_edit", "separate_audio", "chart_check"})
 # Keyword tools registered only when their setting is on (engine/tools/personal/photo_memory.py): a name is added only
 # while the registry has it, so with the setting off the selection (and the sticky list of the chat) is unchanged
 OPTIONAL_KEYWORD_TOOLS = [

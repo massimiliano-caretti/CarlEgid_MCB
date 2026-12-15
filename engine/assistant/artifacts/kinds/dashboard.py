@@ -7,13 +7,17 @@ The dashboard kind: data files (CSV / JSON) plus chart specs, drawn by CarlEgid'
                    "title", "data": "figures/sales.csv" | "collection": "sales" | "source": "<id of sources>",
                    "x": column, "y": column or [columns], "agg": sum | avg | count | min | max | last (rows grouped
                    by x; a KPI's value), "stacked": true (bar), "trend": true (scatter), "unit" (kpi),
-                   "columns": [...] (table), "wide": true}],
+                   "columns": [...] (table), "wide": true, "colors": ["#hex", ...] (its series, in order)}],
+                   "colors": [...]   the series colours of every chart without its own
                    "sources": [{"id", "connector", "operation", "args", "path"}]   connector READS (the `connectors`
                    capability, each allowed by the owner per artifact), "path" = the list inside the answer,
                    "filters": [{"type": date | category, "column", "label"}]   applied to every chart with that column,
                    "refresh": seconds (the auto-refresh preselected; 0 / none = off)}
   data files       every *.csv / *.json of the source other than dashboard.json
   render           {"index.html": the static dashboard (inline SVG, readable without script), the sources kept}
+  colours          given colours are used only when they pass the chart checks (engine/assistant/artifacts/charts:
+                   contrast on the light and the dark card, neighbours told apart with normal and colour-blind
+                   vision, red / green never alone); else the theme's checked --s1..--s8 and a small note
   page script      assets/dashboard_draw.js + dashboard.js draw every chart again at its real width, apply the
                    filters, read a "collection" from the artifact's db (a 5 s poll while visible) and a "source"
                    through carlegid.connectors.call: the last answer is kept in the db (collection CACHE, one
@@ -38,17 +42,18 @@ from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, j
 from engine.assistant.artifacts.kinds.dashboard_data import (DATA_SUFFIXES, check_spec, filters_of, read_rows,
                                                              sources_of)
 from engine.assistant.artifacts.kinds.dashboard_hints import normalize
-from engine.assistant.artifacts.kinds.dashboard_svg import cell, chart_figure
+from engine.assistant.artifacts.kinds.dashboard_svg import cell, chart_figure, series_shape
 from engine.assistant.artifacts.kinds.lenient import short
 from engine.assistant.artifacts.kinds.page_text import island as island_of
 from engine.assistant.artifacts.kinds.theme import json_island, page
+from engine.assistant.artifacts.charts.check import NOTE
 from engine.core.i18n import mark
 
 LABELS = (mark("Data"), mark("Filter rows"), mark("{shown} of {total} rows"), mark("Sort by this column"),
           mark("Source"), mark("Updated at {time}"), mark("Refresh"), mark("Refreshing…"), mark("Auto refresh"),
           mark("Off"), mark("Every minute"), mark("Every 5 minutes"), mark("Every 15 minutes"), mark("Every hour"),
           mark("From"), mark("To"), mark("All"), mark("Clear filters"), mark("No data yet"),
-          mark("Could not refresh: {error}"), mark("Last saved data, from {time}"), mark("Other"))
+          mark("Could not refresh: {error}"), mark("Last saved data, from {time}"), mark("Other"), NOTE)
 
 ENTRY = "dashboard.json"
 CACHE = "_dashboard_cache"          # the db collection with the last answer of each source
@@ -72,6 +77,29 @@ def data_files(source: Source) -> dict[str, list[dict]]:
 def charts_of(spec: dict) -> list[dict]:
     charts = spec.get("charts", [])
     return [chart for chart in charts if isinstance(chart, dict)][:MAX_CHARTS] if isinstance(charts, list) else []
+
+
+def colours_of(entry: dict) -> list | None:
+    """The colours a chart (or the whole dashboard) gives its series: "colors", "colours" or "palette"."""
+    for key in ("colors", "colours", "palette"):
+        value = entry.get(key)
+        if isinstance(value, str) and value.strip():
+            value = [part for part in value.replace(";", ",").split(",") if part.strip()]
+        if isinstance(value, list) and value:
+            return value
+    return None
+
+
+def checked_colours(spec: dict, chart: dict, rows: list[dict]) -> tuple[list[str] | None, str]:
+    """(the chart's own colours when they pass the checks, else None; the note saying they were replaced)."""
+    from engine.assistant.artifacts.charts.check import note_html, readable_palette
+
+    given = colours_of(chart) or colours_of(spec)
+    if not given or chart.get("type") in ("table", "kpi"):
+        return None, ""
+    count, ring = series_shape(chart, rows)
+    decision = readable_palette(given, count, wrap=ring)
+    return decision.colours, note_html(decision.reasons)
 
 
 def data_tables(files: dict[str, list[dict]]) -> str:
@@ -117,8 +145,11 @@ def render_dashboard(source: Source, title: str = "") -> str:
     charts = charts_of(spec)
     sources = sources_of(spec)
     name = title.strip() or str(spec.get("title") or "") or "Dashboard"
-    figures = [(chart.get("type") == "kpi", chart_figure(chart, files.get(str(chart.get("data") or ""), []), index,
-                                                          sources)) for index, chart in enumerate(charts)]
+    figures = []
+    for index, chart in enumerate(charts):
+        rows = files.get(str(chart.get("data") or ""), [])
+        colours, note = checked_colours(spec, chart, rows)
+        figures.append((chart.get("type") == "kpi", chart_figure(chart, rows, index, sources, colours, note)))
     tiles = "".join(figure for kpi, figure in figures if kpi)
     grid = "".join(figure for kpi, figure in figures if not kpi)
     description = f'<p class="muted">{escape(str(spec["description"]))}</p>' if spec.get("description") else ""

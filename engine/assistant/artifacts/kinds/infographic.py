@@ -11,6 +11,10 @@ The infographic kind ("Infographic"): a single-page visual built from numbers an
                     big numbers, bar charts and a 100% bar scaled from the values, a numbered timeline, facts, a
                     quotation, text, the source; the blocks rise in one after the other (none with reduced motion), so
                     the page exports as a short video too}
+  colours           the accent (a theme name or #hex) is checked in both modes (accent_problems): >= 3:1 as big
+                    numbers, bars and marks on the card and the page, white text >= 4.5:1 on the hero's lightest
+                    stop; a failing #hex is replaced by blue with a small note. A share block keeps 7 parts and
+                    "Other" (the theme's 8 colours, never cycled)
   EXPORTS           html, png (the whole page, page_media.py), pdf (pdf.py), mp4 (its entrance as a video), json,
                     md (infographic.md)
 """
@@ -28,6 +32,7 @@ from engine.assistant.artifacts.kinds.theme import page
 
 ENTRY = "infographic.json"
 SIMPLE = "infographic.md"
+HERO_BLACK, HERO_GLOW = 0.30, 0.08    # assets/infographic.css: the hero's lightest stop and its glow
 SERIES = {"blue": "var(--s1)", "orange": "var(--s2)", "green": "var(--s3)", "amber": "var(--s4)",
           "pink": "var(--s5)", "teal": "var(--s6)", "violet": "var(--s7)", "red": "var(--s8)"}
 
@@ -72,13 +77,42 @@ def _bars(block: dict) -> str:
     return f'<div class="ig-bars" role="list">{rows}</div>'
 
 
+def share_items(items: list[dict]) -> list[dict]:
+    """At most 8 parts: past the 8th, the 7 first and "Other" (their sum), so no colour is used twice."""
+    if len(items) <= len(SERIES):
+        return items
+    return [*items[:len(SERIES) - 1], {"label": "Other", "value": sum(item["value"] for item in items[len(SERIES) - 1:])}]
+
+
+def accent_problems(accent: str) -> list[str]:
+    """Why the accent (a theme name or #hex) is not readable in the light or the dark theme ([] = it is)."""
+    from engine.assistant.artifacts.charts import check, colour, palette
+
+    slot = list(SERIES).index(accent) if accent in SERIES else None
+    problems: list[str] = []
+    for mode in palette.MODES:
+        tokens = palette.surfaces(mode)
+        value = palette.categorical(mode)[slot] if slot is not None else accent
+        try:
+            fill = colour.over(value, tokens["surface"])
+        except colour.ColourError as error:
+            return [str(error)]
+        hero = colour.mix(colour.mix(fill, (0, 0, 0), HERO_BLACK), (255, 255, 255), HERO_GLOW)
+        verdict = check.check([colour.hex_of(fill)], tokens["surface"], mode=mode,
+                              text=[("#ffffff", colour.hex_of(hero), False)])
+        verdict.problems += check.check([colour.hex_of(fill)], tokens["bg"], mode=mode).problems
+        problems += [f"{mode} theme: {problem}" for problem in verdict.problems]
+    return list(dict.fromkeys(problems))
+
+
 def _share(block: dict) -> str:
-    total = sum(item["value"] for item in block["items"]) or 1
+    items = share_items(block["items"])
+    total = sum(item["value"] for item in items) or 1
     colours = list(SERIES.values())
     parts = "".join(f'<span style="--w:{100 * item["value"] / total:.2f}%;--c:{colours[index % len(colours)]}" '
-                    f'title="{escape(item["label"])}"></span>' for index, item in enumerate(block["items"]))
+                    f'title="{escape(item["label"])}"></span>' for index, item in enumerate(items))
     legend = "".join(f'<li><i style="--c:{colours[index % len(colours)]}"></i>{escape(item["label"])} '
-                     f'<b>{round(100 * item["value"] / total)}%</b></li>' for index, item in enumerate(block["items"]))
+                     f'<b>{round(100 * item["value"] / total)}%</b></li>' for index, item in enumerate(items))
     return f'<div class="ig-share" aria-hidden="true">{parts}</div><ul class="ig-legend">{legend}</ul>'
 
 
@@ -110,12 +144,17 @@ def _block(block: dict, index: int) -> str:
 def render_page(source: Source, title: str = "") -> str:
     data = load(source)
     name = data["title"] or title.strip() or "Infographic"
-    colour = SERIES.get(data["accent"], data["accent"] if data["accent"].startswith("#") else "var(--s1)")
+    from engine.assistant.artifacts.charts.check import note_html
+
+    accent = data["accent"] if data["accent"] in SERIES or data["accent"].startswith("#") else "blue"
+    problems = accent_problems(accent)
+    colour = SERIES["blue"] if problems else SERIES.get(accent, accent)
     subtitle = f'<p class="ig-sub">{escape(data["subtitle"])}</p>' if data["subtitle"] else ""
     blocks = "".join(_block(block, index + 1) for index, block in enumerate(data["blocks"]))
     footer = f'<footer class="ig-foot"><p>{escape(data["source"])}</p></footer>' if data["source"] else ""
     body = (f'<article class="ig" style="--ig-accent:{escape(colour)}"><header class="ig-hero">'
-            f'<h1>{escape(name)}</h1>{subtitle}</header><div class="ig-body">{blocks}</div>{footer}</article>')
+            f'<h1>{escape(name)}</h1>{subtitle}</header>{note_html(problems)}<div class="ig-body">{blocks}</div>{footer}'
+            "</article>")
     return page(name, body, asset("infographic.css"))
 
 

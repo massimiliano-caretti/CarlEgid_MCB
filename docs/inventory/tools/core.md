@@ -185,6 +185,7 @@ derived).
 | artifact_publish | registry, keyword-only (artifact / web page / dashboard words; `engine/tools/artifacts/artifact_publish.py`, docs/ARTIFACTS.md §6) | added 2026-11-15 (ART-A): destructive false, idempotent false, openWorld false (declared); creates an artifact (private) or a new version by id; `content` = the entry file; a stale `base_version` is refused naming the current one; emits a `kind: artifact` chat card; policy auto (the user's own artifact store only) |
 | artifact_read | registry, keyword-only (`engine/tools/artifacts/artifact_read.py`) | added 2026-11-15 (ART-A): readOnly, idempotent, openWorld false (declared); record, versions, files of a version, the text of one file (20,000 characters) |
 | artifact_list | registry, keyword-only (`engine/tools/artifacts/artifact_list.py`) | added 2026-11-15 (ART-A): readOnly, idempotent, openWorld false (declared); the turn user's artifacts, pinned first; scope / kind / query |
+| chart_check | registry, keyword-only (`engine/tools/artifacts/chart_check.py`) | added 2026-12-15 (RG-1): readOnly, idempotent, openWorld false (declared); colours + background (+ mode, pairs) -> contrast, colour-blind pairs, categories, red/green, a checked palette; in mcp_server.DEFAULT_TOOLS |
 
 ## Incompatible changes (visible to MCP clients)
 

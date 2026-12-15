@@ -64,7 +64,22 @@
     if (how === "last") return values[values.length - 1];
     return values.reduce(function (a, b) { return a + b; }, 0);
   }
+  function fold(shaped, kind) {           // more than SERIES value columns: 7 and "Other" (dashboard_data.fold_series)
+    var ys = shaped.ys;
+    if (ys.length <= SERIES || ["bar", "line", "area"].indexOf(kind) < 0) return shaped;
+    var kept = ys.slice(0, SERIES - 1), rest = ys.slice(SERIES - 1);
+    var other = kept.indexOf("Other") < 0 ? "Other" : "Other (" + rest.length + ")";
+    return { ys: kept.concat([other]), rows: shaped.rows.map(function (r) {
+      var made = {}, values = rest.map(function (c) { return num(r[c]); }).filter(function (v) { return v !== null; });
+      Object.keys(r).forEach(function (k) { if (rest.indexOf(k) < 0) made[k] = r[k]; });
+      made[other] = values.length ? values.reduce(function (a, b) { return a + b; }, 0) : null;
+      return made;
+    }) };
+  }
   function aggregate(rows, spec) {
+    return fold(grouped(rows, spec), spec.type);
+  }
+  function grouped(rows, spec) {
     var how = spec.agg, ys = list(spec.y);
     if (AGGREGATES.indexOf(how) < 0 || ["table", "scatter", "kpi"].indexOf(spec.type) >= 0) return { rows: rows, ys: ys };
     var x = spec.x ? String(spec.x) : "", groups = {}, order = [];
@@ -168,10 +183,12 @@
     var lo = ty[0], hi = ty[ty.length - 1];
     yAxis(svg, ty, y, W);
     tx.forEach(function (v) { svg.appendChild(text(x(v), H - B + 18, fmt(v))); });
+    var many = ys.length > SERIES;            // past the 7th series: slot 8, one legend entry "Other"
+    function slot(s) { return css(many ? Math.min(s, SERIES - 1) : s); }
     series.forEach(function (vals, s) {
       vals.forEach(function (v, i) {
         if (v === null || xs[i] === null) return;
-        svg.appendChild(el("circle", { "class": "dot " + css(s), cx: x(xs[i]), cy: y(v), r: 4 }, ys[s] + ": " + xc + " " + fmt(xs[i]) + ", " + fmt(v)));
+        svg.appendChild(el("circle", { "class": "dot " + slot(s), cx: x(xs[i]), cy: y(v), r: 4 }, ys[s] + ": " + xc + " " + fmt(xs[i]) + ", " + fmt(v)));
       });
       var line = spec.trend ? trendLine(xs, vals) : null, a = tx[0], b = tx[tx.length - 1];
       if (line && line[0]) {                    // the part of the line inside the plot
@@ -179,11 +196,11 @@
         b = Math.min(b, Math.max((lo - line[1]) / line[0], (hi - line[1]) / line[0]));
       }
       if (line && a <= b && (line[0] || (line[1] >= lo && line[1] <= hi))) {
-        svg.appendChild(el("line", { "class": "trend " + css(s), x1: x(a), y1: y(line[0] * a + line[1]),
+        svg.appendChild(el("line", { "class": "trend " + slot(s), x1: x(a), y1: y(line[0] * a + line[1]),
           x2: x(b), y2: y(line[0] * b + line[1]) }, ys[s] + ": trend"));
       }
     });
-    return ys;
+    return many ? ys.slice(0, SERIES - 1).concat([t("Other")]) : ys;
   }
   function pie(svg, spec, rows, ys, W) {
     var lc = String(spec.x || ""), vc = ys[0] || "";
@@ -230,9 +247,14 @@
     body.appendChild(p);
     if (value !== null && previous !== null && previous !== value) {
       var delta = document.createElement("span"), up = value > previous;
+      var arrow = document.createElement("span");          // the arrow carries the colour, the text stays ink
       delta.className = "kpi-delta " + (up ? "up" : "down");
-      delta.textContent = (up ? "▲ " : "▼ ") + fmt(Math.abs(value - previous)) +
-        (previous ? " (" + (value > previous ? "+" : "") + Math.round((value - previous) / Math.abs(previous) * 100) + "%)" : "");
+      arrow.className = "kpi-arrow";
+      arrow.textContent = up ? "▲" : "▼";
+      delta.appendChild(arrow);
+      delta.appendChild(document.createTextNode(" "));
+      delta.append(fmt(Math.abs(value - previous)) +
+        (previous ? " (" + (value > previous ? "+" : "") + Math.round((value - previous) / Math.abs(previous) * 100) + "%)" : ""));
       body.appendChild(delta);
     }
   }

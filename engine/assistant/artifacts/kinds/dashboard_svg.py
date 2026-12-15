@@ -211,8 +211,9 @@ def _scatter(rows: list[dict], x_column: str, ys: list[str], trend: bool = False
     parts = _y_axis(y_ticks, y, width)
     parts += [f'<text class="tick" x="{x(tick):.1f}" y="{HEIGHT - BOTTOM + 18}" text-anchor="middle">'
               f"{escape(fmt(tick))}</text>" for tick in x_ticks]
+    many = len(ys) > SERIES                    # past the 7th series: slot 8, one legend entry "Other"
     for s, (column, values) in enumerate(zip(ys, series)):
-        css = f"series-{s % SERIES + 1}"
+        css = f"series-{min(s, SERIES - 1) + 1 if many else s % SERIES + 1}"
         parts += [f'<circle class="dot {css}" cx="{x(px):.1f}" cy="{y(py):.1f}" r="4"><title>{escape(column)}: '
                   f"{escape(x_column)} {escape(fmt(px))}, {escape(fmt(py))}</title></circle>"
                   for px, py in zip(xs, values) if px is not None and py is not None]
@@ -275,7 +276,8 @@ def chart_svg(spec: dict, rows: list[dict], width: int = WIDTH) -> tuple[str, li
         slices = pie_slices(rows, x_column, ys[0] if ys else "")
         parts, names = _pie(slices, width), [f"{label} ({fmt(value)})" for label, value in slices]
     elif kind == "scatter":
-        parts, names = _scatter(rows, x_column, ys, bool(spec.get("trend")), width), ys
+        parts = _scatter(rows, x_column, ys, bool(spec.get("trend")), width)
+        names = [*ys[:SERIES - 1], "Other"] if len(ys) > SERIES else ys
     else:
         parts, names = _bar_or_line(str(kind), rows, x_column, ys, bool(spec.get("stacked")), width), ys
     if not rows:
@@ -293,8 +295,8 @@ def kpi_body(spec: dict, rows: list[dict]) -> str:
     if value is not None and previous is not None and previous != value:
         up = value > previous
         change = f" ({(value - previous) / abs(previous):+.0%})" if previous else ""
-        delta = (f'<span class="kpi-delta {"up" if up else "down"}">{"▲" if up else "▼"} '
-                 f"{escape(fmt(abs(value - previous)))}{escape(change)}</span>")
+        delta = (f'<span class="kpi-delta {"up" if up else "down"}"><span class="kpi-arrow">{"▲" if up else "▼"}'
+                 f"</span> {escape(fmt(abs(value - previous)))}{escape(change)}</span>")
     unit = f'<span class="kpi-unit">{escape(str(spec["unit"]))}</span>' if spec.get("unit") else ""
     return f'<p class="kpi-value">{shown}{unit}</p>{delta}'
 
@@ -324,7 +326,18 @@ def where_from(spec: dict, sources: dict[str, dict]) -> str:
     return str(spec.get("data") or "")
 
 
-def chart_figure(spec: dict, rows: list[dict], index: int, sources: dict[str, dict] | None = None) -> str:
+def series_shape(spec: dict, rows: list[dict]) -> tuple[int, bool]:
+    """(how many colours the chart draws, whether they close a ring: a pie's last slice touches its first)."""
+    shown, ys = aggregate(rows, spec)
+    if spec.get("type") == "pie":
+        return max(1, len(pie_slices(shown, str(spec.get("x") or ""), ys[0] if ys else ""))), True
+    return max(1, min(len(ys), SERIES)), False
+
+
+def chart_figure(spec: dict, rows: list[dict], index: int, sources: dict[str, dict] | None = None,
+                 colours: list[str] | None = None, note: str = "") -> str:
+    """The chart's card; `colours`: checked colours for its series (charts/check.readable_palette), set as the
+    card's own --s1..--s8 so the page script's redraws keep them; `note`: why given colours were replaced."""
     title = escape(str(spec.get("title") or ""))
     caption = f"<figcaption>{title}</figcaption>" if title else ""
     kind = spec.get("type")
@@ -334,5 +347,7 @@ def chart_figure(spec: dict, rows: list[dict], index: int, sources: dict[str, di
     source = (f'<details class="chart-source"><summary data-t="Source">Source</summary><code>{escape(origin)}'
               f"{escape(extra)}</code></details>") if origin else ""
     width = WIDE_WIDTH if wide else WIDTH
-    return (f'<figure class="card chart{wide}{" kpi" if kind == "kpi" else ""}" data-chart="{index}">{caption}'
-            f'<div class="chart-body">{chart_body(spec, rows, width)}</div>{source}</figure>')
+    style = (' style="' + ";".join(f"--s{slot}:{_a(value)}" for slot, value in enumerate(colours, 1)) + '"'
+             if colours else "")
+    return (f'<figure class="card chart{wide}{" kpi" if kind == "kpi" else ""}" data-chart="{index}"{style}>{caption}'
+            f'<div class="chart-body">{chart_body(spec, rows, width)}</div>{note}{source}</figure>')

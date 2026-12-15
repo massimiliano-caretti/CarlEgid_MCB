@@ -58,9 +58,17 @@ def load(source: Source) -> dict:
     return read(source)[0]
 
 
+def slot(index: int, count: int) -> int:
+    """The colour (1..8) of the index-th of `count` categories: never cycled, past the 7th of more than 8 they share
+    the 8th (the "Other" colour); the names keep telling them apart."""
+    return min(index, PALETTE - 1) + 1 if count > PALETTE else index + 1
+
+
 def colour_of(data: dict, event: dict) -> int:
     """0 for an event with no category, else 1..8 by the category's order."""
-    return data["categories"].index(event["category"]) % PALETTE + 1 if event["category"] else 0
+    if not event["category"]:
+        return 0
+    return slot(data["categories"].index(event["category"]), len(data["categories"]))
 
 
 def _gaps(events: list[dict]) -> set[int]:
@@ -90,7 +98,7 @@ def _chips(data: dict) -> str:
     tags = list(dict.fromkeys(tag for event in data["events"] for tag in event["tags"]))
     if len(data["categories"]) + len(tags) < 2:
         return ""
-    cats = "".join(f'<button type="button" class="tl-chip tl-c{index % PALETTE + 1}" data-cat="{escape(name)}" '
+    cats = "".join(f'<button type="button" class="tl-chip tl-c{slot(index, len(data["categories"]))}" data-cat="{escape(name)}" '
                    f'aria-pressed="false"><span class="tl-swatch" aria-hidden="true"></span>{escape(name)}</button>'
                    for index, name in enumerate(data["categories"]))
     marks = "".join(f'<button type="button" class="tl-chip tl-chip-tag" data-tag="{escape(tag)}" aria-pressed="false">'

@@ -6,7 +6,9 @@ The data of the dashboard kind: CSV / JSON files of the source as rows, and the 
   number(value)             the value as a float, or None
   check_spec(spec, files)   the problems of one chart spec (type, data file, columns)
   aggregate(rows, spec)     (rows, value columns) of a chart with "agg": the rows grouped by x, each value column
-                            summed / averaged / counted... (dashboard_svg.py and assets/dashboard_draw.js agree)
+                            summed / averaged / counted... (dashboard_svg.py and assets/dashboard_draw.js agree);
+                            a bar / line / area chart of more than 8 value columns keeps 7 and sums the rest into
+                            "Other" (fold_series: colours are never cycled)
   kpi_value(rows, spec)     (value, previous value or None) of a KPI tile
   sources_of(spec)          the connector queries of the spec [{id, connector, operation, args, path}], checked
 """
@@ -27,6 +29,8 @@ MAX_FILTERS = 6
 SOURCE_ID = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 MAX_ROWS = 5000                 # a chart of more rows says so and shows the first ones
 DATA_SUFFIXES = (".csv", ".json")
+MAX_SERIES = 8                  # the theme's --s1..--s8 (kinds/theme.py SERIES)
+OTHER = "Other"
 
 
 def number(value) -> float | None:
@@ -139,7 +143,7 @@ def aggregate(rows: list[dict], spec: dict) -> tuple[list[dict], list[str]]:
     column reduced (count needs no column: its value column is "count"); without agg the rows as given."""
     how, ys = spec.get("agg"), as_list(spec.get("y"))
     if how not in AGGREGATES or spec.get("type") in ("table", "scatter", "kpi"):
-        return rows, ys
+        return fold_series(rows, ys, spec.get("type"))
     x = str(spec.get("x") or "")
     ys = ys or ["count"]
     groups: dict[str, list[dict]] = {}
@@ -152,7 +156,23 @@ def aggregate(rows: list[dict], spec: dict) -> tuple[list[dict], list[str]]:
             values = [value for row in members if (value := number(row.get(column))) is not None]
             made[column] = _reduce(values if how != "count" else [0.0] * len(members), how)
         out.append(made)
-    return out, ys
+    return fold_series(out, ys, spec.get("type"))
+
+
+def fold_series(rows: list[dict], ys: list[str], kind) -> tuple[list[dict], list[str]]:
+    """A bar / line / area chart of more than MAX_SERIES value columns: the first 7 and "Other", the sum of the rest
+    per row (None where none of them has a number); other charts and shorter lists unchanged."""
+    if len(ys) <= MAX_SERIES or kind not in ("bar", "line", "area"):
+        return rows, ys
+    kept, rest = ys[:MAX_SERIES - 1], ys[MAX_SERIES - 1:]
+    other = OTHER if OTHER not in kept else f"{OTHER} ({len(rest)})"
+    out = []
+    for row in rows:
+        values = [value for column in rest if (value := number(row.get(column))) is not None]
+        made = {key: value for key, value in row.items() if key not in rest}
+        made[other] = sum(values) if values else None
+        out.append(made)
+    return out, [*kept, other]
 
 
 def kpi_value(rows: list[dict], spec: dict) -> tuple[float | None, float | None]:

@@ -1,14 +1,16 @@
 /* The infographic kind's page (kinds/infographic.py): no script; light and dark from the theme tokens, one accent
    colour (--ig-accent), the blocks rising in one after the other (none with reduced motion or in print). */
 .ig { max-width: 980px; margin: 0 auto; padding: 0 0 36px; }
+/* The hero's white text is checked (kinds/infographic.py accent_problems): its lightest stop is the accent with 30%
+   black, under the 8% glow, so white stays >= 4.5:1 on every theme accent in both modes. */
 .ig-hero { position: relative; overflow: hidden; padding: 56px 40px 48px; margin: 0 0 8px; color: #fff;
-  background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--ig-accent) 85%, #fff 15%) 0%,
-    var(--ig-accent) 45%, color-mix(in srgb, var(--ig-accent) 70%, #000 30%) 100%);
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--ig-accent) 70%, #000 30%) 0%,
+    color-mix(in srgb, var(--ig-accent) 58%, #000 42%) 50%, color-mix(in srgb, var(--ig-accent) 45%, #000 55%) 100%);
   border-radius: 0 0 28px 28px; }
 .ig-hero::after { content: ""; position: absolute; right: -80px; top: -80px; width: 280px; height: 280px;
-  border-radius: 50%; background: rgb(255 255 255 / .12); }
+  border-radius: 50%; background: rgb(255 255 255 / .08); }
 .ig-hero h1 { margin: 0; font-size: clamp(2em, 5vw, 3.2em); letter-spacing: -.02em; line-height: 1.08; max-width: 18em; }
-.ig-sub { margin: .7em 0 0; font-size: 1.15em; opacity: .92; max-width: 40em; }
+.ig-sub { margin: .7em 0 0; font-size: 1.15em; max-width: 40em; }
 .ig-body { display: grid; gap: 18px; padding: 18px 20px 0; }
 .ig-block { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 24px 26px;
   animation: ig-rise .6s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 140ms); }
@@ -23,7 +25,8 @@
 .ig-bars { display: grid; gap: 10px; }
 .ig-row { display: grid; grid-template-columns: minmax(90px, 30%) 1fr auto; align-items: center; gap: 12px; }
 .ig-label { font-weight: 500; }
-.ig-track { height: 14px; border-radius: 99px; background: var(--grid); overflow: hidden; }
+.ig-track { height: 14px; border-radius: 99px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border);
+  overflow: hidden; }
 .ig-fill { display: block; height: 100%; width: var(--w); border-radius: inherit; background: var(--ig-accent);
   transform-origin: left; animation: ig-grow .9s cubic-bezier(.2, .7, .2, 1) both;
   animation-delay: calc(var(--i, 0) * 140ms + 200ms + var(--d, 0ms)); }
@@ -39,7 +42,7 @@
 .ig-steps li { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: start; position: relative; }
 .ig-steps p { margin: .25em 0 0; color: var(--ink-2); }
 .ig-n { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-weight: 700;
-  color: #fff; background: var(--ig-accent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--ig-accent) 18%, transparent); }
+  color: #fff; background: color-mix(in srgb, var(--ig-accent) 70%, #000 30%); box-shadow: 0 0 0 5px color-mix(in srgb, var(--ig-accent) 18%, transparent); }
 .ig-steps:not(.ig-steps-row) li:not(:last-child)::after { content: ""; position: absolute; left: 18px; top: 44px;
   bottom: -14px; width: 2px; background: var(--border); }
 @media (min-width: 760px) {
@@ -60,6 +63,7 @@
 .ig-quote blockquote::before { content: "“"; display: block; font-size: 2.6em; line-height: .6; color: var(--ig-accent); }
 .ig-quote figcaption { margin-top: 12px; color: var(--muted); }
 .ig-text { margin: 0; font-size: 1.05em; }
+.chart-note { margin: 10px 26px 0; font-size: .85em; color: var(--muted); }
 .ig-foot { padding: 18px 26px 0; color: var(--muted); font-size: .88em; }
 .ig-foot p { margin: 0; }
 @media (max-width: 600px) {

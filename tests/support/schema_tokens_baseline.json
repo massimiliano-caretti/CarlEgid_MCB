@@ -173,6 +173,10 @@
   "camera_watch": 403,
   "cancel_scheduled_task": 72,
   "changelog_entry": 140,
+  "chart_check": {
+   "tokens": 203,
+   "owner_ok": "2026-12-15 owner: chart_check, pdf_ops and pdf_info approved explicitly (\"Sì, tutti e 3\"); RG-1 readable charts: read-only, keyword-only, on MCP by default"
+  },
   "check_app": 149,
   "check_links": 140,
   "chem_analyze": 430,

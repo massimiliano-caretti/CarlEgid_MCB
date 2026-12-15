@@ -1533,6 +1533,7 @@
  "Colour scale",
  "Colour the notes by topic",
  "Colours",
+ "Colours replaced by a checked palette: the given ones failed the contrast or colour-blind check",
  "Column {number}",
  "Combine the workers' patches in the project (restore point first, all undone if a check fails)",
  "Combine them: \"python last month\".",

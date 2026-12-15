@@ -1604,6 +1604,7 @@ agent:
     artifact_publish: auto              # artifacts (docs/ARTIFACTS.md): writes only the user's own artifact store, private by default
     artifact_read: auto
     artifact_list: auto
+    chart_check: auto                   # RG-1: a chart's colours checked (contrast, colour-blind vision); read-only
     artifact_data: auto                 # an artifact's own database (owner, 2026-11-15: automatic; changes stay in its versions)
     artifact_comments: auto             # read / answer an artifact's comments (owner, 2026-11-15: automatic)
     compile_latex: auto

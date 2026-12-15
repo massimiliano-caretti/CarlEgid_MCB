@@ -55,8 +55,10 @@ main.dashboard header p { margin: 0 0 1rem; }
 .card.kpi figcaption { font-weight: 500; color: var(--ink-2); font-size: .9em; margin-bottom: .25rem; }
 .kpi-value { margin: 0; font-size: 2em; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .kpi-unit { font-size: .5em; font-weight: 500; color: var(--muted); margin-left: .3em; }
-.kpi-delta { font-size: .85em; font-variant-numeric: tabular-nums; }
-.kpi-delta.up { color: var(--s3); } .kpi-delta.down { color: var(--s2); }
+.kpi-delta { font-size: .85em; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.kpi-delta.up .kpi-arrow { color: var(--s3); } .kpi-delta.down .kpi-arrow { color: var(--s2); }
+.chart-note { margin: .4rem 0 0; font-size: .8em; color: var(--muted); }
+.chart-note::before { content: "\24D8\00A0"; }
 .chart-source { margin-top: .35rem; font-size: .8em; color: var(--muted); }
 .chart-source summary { cursor: pointer; }
 .chart-source code { display: block; margin-top: .25rem; white-space: pre-wrap; word-break: break-word; }

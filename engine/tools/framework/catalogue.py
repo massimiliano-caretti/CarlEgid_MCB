@@ -218,6 +218,7 @@ TOOLS: tuple[tuple[str, str], ...] = (
     ("core", "engine.tools.artifacts.artifact_list:ArtifactListTool"),
     ("core", "engine.tools.artifacts.artifact_data:ArtifactDataTool"),       # an artifact's shared database
     ("core", "engine.tools.artifacts.artifact_comments:ArtifactCommentsTool"),   # an artifact's comment threads
+    ("core", "engine.tools.artifacts.chart_check:ChartCheckTool"),      # RG-1 readable chart colours (read-only)
 )
 
 

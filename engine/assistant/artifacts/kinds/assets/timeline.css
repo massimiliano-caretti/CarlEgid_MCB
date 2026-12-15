@@ -1,5 +1,6 @@
 /* The timeline's page (kinds/timeline.py, assets/timeline.js): a vertical list of events along a line (a phone, no
-   script) or, on a wide window, an axis with cards above and periods below. Category colours from --s1..--s8. */
+   script) or, on a wide window, an axis with cards above and periods below. Category colours from --s1..--s8 on
+   borders and dots (a 9th category and later share --s8); text keeps the theme's inks (engine/assistant/artifacts/charts). */
 .tl { max-width: 1180px; margin: 0 auto; padding: 26px 22px 36px; }
 .tl.tl-wide { max-width: none; }
 .tl-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
@@ -32,11 +33,11 @@
 .tl-card { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--c);
   border-radius: 12px; padding: 12px 16px; box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 10px 26px -20px rgb(0 0 0 / .35); }
 .tl-card time, .tl-detail time { display: block; font-size: .82em; font-weight: 700; letter-spacing: .02em;
-  color: var(--c); font-variant-numeric: tabular-nums; }
+  color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .tl-card h2 { margin: .15em 0 .2em; font-size: 1.12em; }
 .tl-text { margin: 0; color: var(--ink-2); }
 .tl-meta { margin: .45em 0 0; display: flex; flex-wrap: wrap; gap: 6px; font-size: .82em; color: var(--muted); }
-.tl-cat { color: var(--c); font-weight: 600; }
+.tl-cat { color: var(--ink-2); font-weight: 600; }
 .tl-gap { height: 26px; margin: -6px 0 10px -30px; background:
   radial-gradient(circle, var(--muted) 1.5px, transparent 2px) 8px 0 / 4px 9px repeat-y; opacity: .7; }
 .tl-empty { color: var(--muted); }
@@ -61,7 +62,7 @@
   gap: 2px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--border); border-top: 3px solid var(--c);
   background: var(--surface); box-shadow: 0 8px 22px -16px rgb(0 0 0 / .45); overflow: hidden;
   transition: transform .15s, box-shadow .15s, border-color .15s; }
-.tl-pt time { font-size: .76em; font-weight: 700; color: var(--c); font-variant-numeric: tabular-nums; }
+.tl-pt time { font-size: .76em; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .tl-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3;
   font-size: .92em; font-weight: 600; }
 .tl-pt:hover, .tl-pt.tl-on { transform: translateY(-2px); border-color: var(--c); box-shadow: 0 14px 28px -16px rgb(0 0 0 / .5); }

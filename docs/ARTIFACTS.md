@@ -387,7 +387,12 @@ declared) and `window.fs.readFile(name, {encoding})` is carlegid.files.read (whe
              last answer kept in the db (collection _dashboard_cache, written by the owner) so the page opens with
              it and then refreshes; each chart's Source (file, collection or connector query) on demand, "Updated at
              hh:mm", Refresh and an auto-refresh choice (off by default, remembered in the browser when it can);
-             under the charts every data file as a table to sort and filter
+             under the charts every data file as a table to sort and filter. "colors" (on a chart, or on the
+             dashboard for every chart without its own; also "colours" / "palette") gives the series' colours: used
+             only when they pass the chart checks (readable charts, below) on BOTH the light and the dark card, else
+             the theme's checked --s1..--s8 draw the chart and a small note under it says the colours were replaced
+             (the reasons in its tooltip). A bar / line / area chart of more than 8 value columns keeps 7 and sums
+             the rest into "Other"; a scatter's 8th colour is "Other" for the series past the 7th
   spreadsheet  sheet.json ({sheets: [{name, cells: {"A1": {v | f, fmt, dec, b, i, u, align, c, bg, wrap, bd, note}},
              colWidths, freeze, freezeCols, merges, hiddenRows, hiddenCols, rowHeights, cf, validation, charts,
              filter}], active}; kinds/sheet_model.py + sheet_extras.py) or a .csv, edited in the page: a grid of
@@ -543,11 +548,14 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              (a 100% bar with a legend of the percentages), 'step: Plan | text' (a numbered timeline, in a row when
              it has five steps or fewer), 'fact: ...' (a list of facts), 'quote: words | who', '## Heading' (the title
              of the next block; plain lines under it are text), 'source: ...' (the footer), 'accent: green' (blue,
-             green, orange, violet, pink, teal, red, amber or #hex, checked). infographic.json {title, subtitle,
+             green, orange, violet, pink, teal, red, amber or #hex; a #hex that fails the chart checks in either
+             theme is replaced by blue with a small note). infographic.json {title, subtitle,
              accent, source, blocks [{type, title, unit, items | text, by}]} is read forgivingly. The page has no
              script: a header on the accent colour, the blocks as cards that rise in one after the other (none with
              reduced motion or in print), bars scaled to the largest value; light and dark from the shared tokens.
              Exports .html, .png (the whole page, below), .pdf, .mp4 (its entrance as a video), .json, .md.
+             A share block keeps 7 parts and "Other" (never a repeated colour). The header's white text sits on
+             the accent darkened by 30-55% black (>= 4.5:1 on every theme accent in both modes, measured).
              The four kinds below (2026-12-14) share assets/applice_kit.js (labels translated in the page, the
              viewer's language for numbers and dates, reduced motion, one save at a time, announcements for screen
              readers); each has a lenient one-line-per-element source the local model writes reliably, read by a
@@ -739,6 +747,30 @@ artifact's own files, allowed by the CSP). They are the same bytes at every publ
 keeps one blob per artifact, and the core never reads them back as sources.
 Each kind is a template the assistant fills with data; the template's own files are fixed.
 
+Readable charts (RG-1, 2026-12-15; engine/assistant/artifacts/charts/, pure): every chart colour is MEASURED, never
+taken on trust.
+  palette.py   the palettes come from the theme's own tokens (kinds/theme.py): categorical --s1..--s8 in a fixed
+               order (light and dark), sequential (--s1's hue, the smallest value nearest the background), diverging
+               (--s1 and --s8's hues around a neutral grey, --border). The light slots 3-6 were re-stepped on
+               2026-12-15 (#06a571, #bf8100, #b64e78, #21931e: hue and chroma kept, lightness lowered) so every
+               series is >= 3:1 on --bg and --surface; the light --muted is #73726d (4.5:1 on --bg).
+  check.py     marks >= 3:1 and text >= 4.5:1 (3:1 large) against the real background (WCAG 2.x); neighbouring pairs
+               (pairs="all" for a scatter; a pie's ring closed) told apart: OKLab Delta E x 100 >= 15 with normal
+               vision (a hard floor) and >= 8 under protanopia, deuteranopia and tritanopia simulated with the
+               Machado, Oliveira, Fernandes (2009) matrices at severity 1.0 (6-8 is a warning: a legend or labels
+               must carry the difference; below 6 a failure); at most 8 categories, then "Other"; never a red
+               against a green told apart by hue alone. readable_palette(): the given colours when they pass on
+               both themes' cards, else None (the theme's slots) and the reasons for the note.
+  where        the dashboard ("colors"), the infographic (its accent), the timeline (categories past the 8th share
+               the 8th colour; dates and category names in the theme's inks, the colour on borders and dots); the
+               React kind keeps its run-time text guard (kinds/assets/contrast_guard.js, 0700) for HTML text.
+  chart_check  the same verdict as a tool (read-only, keyword-only, on `carlegid mcp-serve` by default): colours +
+               background (+ mode, pairs) -> contrast per colour, the worst pair per vision, problems, warnings and
+               the theme's checked palette with its sequential and diverging ramps. It says it is a model of vision,
+               not a test with readers.
+  Measured: a chart (8 colours, every pair, 4 visions) is checked in ~0.16 ms; tests in
+  tests/unit/assistant/artifacts/charts/ (every Vetrina dashboard, infographic and timeline passes as shipped).
+
 ## 6. Tools for the model (canonical tool model, one tool per file)
 
   artifact_publish   create or update (by id) with files; returns the url and the version
@@ -746,6 +778,7 @@ Each kind is a template the assistant fills with data; the template's own files 
   artifact_list      the user's artifacts (scope, kind, query)
   artifact_data      the artifact database: get / list / query / set / update / delete / batch
   artifact_comments  read / reply to the comments of an artifact
+  chart_check        a chart's colours checked (readable charts, §5): read-only, offered by keyword
   Deleting is never a model tool: only the user deletes, from the interface.
 
 Large artifacts (assistant/artifacts/outline.py; 2026-12-13): a long page, document or program is not handed to the
