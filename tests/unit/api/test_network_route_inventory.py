@@ -202,6 +202,21 @@ NETWORK_REACHABLE = {
     "routes.files.artifact_offer": {"POST /api/conversations/{conversation_id}/messages/{message_id}/artifact"},
     # the artifacts' runtime: each call checks that the viewer may open the artifact (its owner, or a shared one with
     # its link) and that the artifact declared the capability; storage is the viewer's own, ask and publish the owner's
+    # a CodiCEBook's kernel (runtime/kernel.py): every call checks the switch, the notebook kind and that the viewer
+    # is the artifact's OWNER (403 with the reason otherwise; GET tells any other viewer only that it cannot be run there), and
+    # running needs the owner's decision for that notebook (tests/unit/api/test_artifact_kernel_access_routes.py)
+    "routes.files.artifact_kernel": {
+        "GET /api/artifacts/{artifact_id}/runtime/kernel",
+        "GET /api/artifacts/{artifact_id}/runtime/kernel/events",
+        "GET /api/artifacts/{artifact_id}/runtime/kernel/output",
+        "POST /api/artifacts/{artifact_id}/runtime/kernel/ack",
+        "POST /api/artifacts/{artifact_id}/runtime/kernel/close",
+        "POST /api/artifacts/{artifact_id}/runtime/kernel/exec",
+        "POST /api/artifacts/{artifact_id}/runtime/kernel/graph",
+        "POST /api/artifacts/{artifact_id}/runtime/kernel/interrupt",
+        "POST /api/artifacts/{artifact_id}/runtime/kernel/open",
+        "PUT /api/artifacts/{artifact_id}/runtime/permissions/kernel",
+    },
     "routes.files.artifact_runtime": {
         "DELETE /api/artifacts/{artifact_id}/runtime/db/{collection}/{doc_id}",
         "DELETE /api/artifacts/{artifact_id}/runtime/storage/item",
