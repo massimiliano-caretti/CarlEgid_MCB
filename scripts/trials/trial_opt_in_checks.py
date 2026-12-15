@@ -50,6 +50,7 @@ TESTS: dict[str, tuple[str, ...]] = {
     "llm_wiki.user_wikis": (f"{WIKI}/tools/test_wiki_tools.py",),
     "llm_wiki.record_corrections": (f"{WIKI}/tools/test_wiki_tools.py",),
     "integrations.openai_api.auto_approve": (f"{PERMISSIONS}/test_guard_and_learning.py",),
+    "integrations.openai_api.prompt_cache_retention": ("tests/unit/api/compat/test_prompt_cache_retention.py",),
     "integrations.browser_extension.computer_access": (
         f"{LIVE}/test_live_opt_in.py::test_browser_extension_computer_access",),
     "integrations.browser_extension.browsing_memory": ("tests/unit/app/test_browser_browsing_memory.py",),

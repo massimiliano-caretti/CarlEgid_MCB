@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**236 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 97 opt-in by design, 34 waiting for its A/B, 14 waiting for its GPU run, 25 waiting for its live check.
+**237 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 98 opt-in by design, 34 waiting for its A/B, 14 waiting for its GPU run, 25 waiting for its live check.
 
 ## server
 
@@ -405,6 +405,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 |---|---|---|---|---|---|
 | `integrations.openai_api.auto_approve` | `false` | true = sensitive actions requested by VS Code do not ask for permission | opt-in by design | live check: trial cpu-opt-in-checks (scripts/trials/trial_opt_in_checks.py) |  |
 | `integrations.openai_api.stored_responses` | `false` | false = the route stays stateless (the full input every time, as Codex sends it) | opt-in by design | tests/unit/api/compat/test_responses_stateful.py through the real routes | the owner wants API clients that continue a stored response or poll a background one |
+| `integrations.openai_api.prompt_cache_retention` | `false` | true = /v1/chat/completions honors a client's "prompt_cache_retention" (in_memory, 5m, 30m, 1h, 12h, 24h) only when the engine serving it can (Ollama: up to its keep_alive; llama-server and the agent: in_memory), else a 400 naming what it can; residency and engine never change; reported apart from the cache hits (engine/llm/engines/cache_retention.py); false = the field is forwarded as before | opt-in by design | live check: trial cpu-opt-in-checks (scripts/trials/trial_opt_in_checks.py) |  |
 | `integrations.browser_extension.computer_access` | `false` | explanations need only the web: no shell/code/desktop tools from the browser | opt-in by design | live check: trial cpu-opt-in-checks (scripts/trials/trial_opt_in_checks.py) |  |
 | `integrations.browser_extension.browsing_memory` | `false` | true = offer each user a switch (Settings > Integrations, off by default) that keeps the pages they ask about, with their text and date, in their own "Browsing" document collection, searchable later ("the article about X I read last week"); costs only the embeddings; false = never stored | opt-in by design | live check: trial cpu-opt-in-checks (scripts/trials/trial_opt_in_checks.py) |  |
 | `integrations.browser_extension.annotations` | `false` | "Annotate an element" (A63-18): a picked element + comment reaches the model | opt-in by design | TODO_LIST.md A63-18: the extension's "Annotate an element" sends a picked element's locator and the text around it (page content, fenced as untrusted) with the user's comment; the extension's own menu item is off too | the owner wants to comment on page elements from the browser |

@@ -16,6 +16,9 @@ selector on) and kept on the services: nothing is probed or imported at the engi
   pack(model)          the Strata run config declared another file of the model (remote_models.strata.same_as, e.g.
                        a Strata pack in another quantisation): that model's Strata engine, said so in plain words
   today(model)         the engine today's code uses for it (llama.cpp when its backend handles the model)
+
+With integrations.openai_api.prompt_cache_retention on, each row of engines() also lists the prompt-cache retentions
+that engine can honor as configured (cache_retention.supported, A63-08).
 """
 
 from __future__ import annotations
@@ -28,7 +31,7 @@ from typing import Any
 
 from engine.core.service_views import ModelAccess
 from engine.llm.engines import COLIBRI, ENGINES, LABELS, LLAMACPP, OLLAMA, SERVERS, STRATA, VLLM
-from engine.llm.engines import identity
+from engine.llm.engines import cache_retention, identity
 from engine.llm.engines.lifecycle import EngineLifecycle
 from engine.llm.engines.preferences import EnginePreferences
 
@@ -344,6 +347,9 @@ class EngineSelector:
         vram = await self._vram_by_pid()
         for engine in SERVERS:
             rows.append(await self._server_row(engine, vram))
+        if cache_retention.enabled(self._services.settings):   # A63-08: what a /v1 opt-in can ask of each engine
+            for row in rows:
+                row[cache_retention.FIELD] = cache_retention.supported(row["name"], self._services.settings)
         return rows
 
     async def _ollama_row(self) -> dict[str, Any]:

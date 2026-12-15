@@ -2362,6 +2362,11 @@ integrations:
     stored_responses: false            # false = the route stays stateless (the full input every time, as Codex sends it)
     stored_responses_days: 30          # a stored response is removed after this many days (0 = kept until the quota)
     stored_responses_max: 200          # at most this many per account: the oldest finished ones make room
+    prompt_cache_retention: false      # true = /v1/chat/completions honors a client's "prompt_cache_retention" (in_memory,
+                                       # 5m, 30m, 1h, 12h, 24h) only when the engine serving it can (Ollama: up to its
+                                       # keep_alive; llama-server and the agent: in_memory), else a 400 naming what it can;
+                                       # residency and engine never change; reported apart from the cache hits
+                                       # (engine/llm/engines/cache_retention.py); false = the field is forwarded as before
   browser_extension:                   # "Explain with CarlEgid" (integrations/browser-carlegid); token from Settings > Integrations
     enabled: true
     model: auto                        # model of the answers (auto = CarlEgid chooses)

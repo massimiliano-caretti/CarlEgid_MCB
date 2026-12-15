@@ -13,7 +13,7 @@ imports.
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
 | agents | 0 | 391 | core 348, coding 213, llm 120, tools 106, assistant 58, security 47, storage 39, memory 38, domains 28, integrations 12, sandbox 10, knowledge 7, formats 4, maintenance 3 | 11 |
-| api | 0 | 257 | core 356, security 124, assistant 101, integrations 87, agents 86, llm 64, formats 51, domains 38, tools 37, coding 32, storage 31, memory 24, app 19, maintenance 16, sandbox 12, knowledge 8 | 3 |
+| api | 0 | 257 | core 356, security 124, assistant 101, integrations 87, agents 86, llm 66, formats 51, domains 38, tools 37, coding 32, storage 31, memory 24, app 19, maintenance 16, sandbox 12, knowledge 8 | 3 |
 | app | 0 | 19 | core 47, integrations 31, assistant 20, llm 20, agents 18, storage 14, memory 13, domains 10, security 9, coding 8, api 6, sandbox 6, maintenance 4, formats 3, tools 3, knowledge 2 | 5 |
 | assistant | 0 | 294 | core 200, tools 35, agents 25, storage 24, memory 21, llm 14, domains 13, formats 13, security 12, integrations 8, coding 7, sandbox 3, api 1, knowledge 1 | 11 |
 | coding | 0 | 357 | core 160, agents 57, sandbox 39, tools 32, llm 19, domains 14, security 8, integrations 6, storage 5, formats 3, memory 3, assistant 1, maintenance 1 | 12 |
@@ -25,7 +25,7 @@ imports.
 | memory | 0 | 63 | core 64, llm 27, storage 16, agents 8, assistant 5, coding 5, security 2, tools 1 | 10 |
 | security | 0 | 74 | core 77, tools 10, storage 8, sandbox 7, coding 6, integrations 4, agents 3, domains 2, maintenance 2, assistant 1, memory 1 | 13 |
 | tools | 0 | 259 | core 340, formats 238, coding 192, assistant 71, security 59, integrations 58, agents 44, sandbox 36, storage 35, domains 19, knowledge 12, llm 11, memory 11 | 12 |
-| llm | 1 | 182 | core 115 | 12 |
+| llm | 1 | 183 | core 115 | 12 |
 | sandbox | 1 | 63 | core 24, security 2 ↑, storage 2 | 12 |
 | storage | 2 | 50 | core 38 | 14 |
 | core | 3 | 98 | coding 1 ↑ | 16 |
@@ -72,7 +72,7 @@ imports.
 | chat_export | core 3, storage 3, formats 1 |
 | chat_export_pdf | assistant 2, core 2, tools 2 |
 | coding_model_proposal | core 2, llm 2 |
-| compat | core 36, llm 15, domains 9, agents 8, tools 7, security 6, storage 6, integrations 3, assistant 1 |
+| compat | core 36, llm 17, domains 9, agents 8, tools 7, security 6, storage 6, integrations 3, assistant 1 |
 | dependencies | core 3, agents 1, app 1, integrations 1, security 1 |
 | errors | core 1 |
 | media_studio | core 8, tools 4, integrations 2, agents 1, domains 1, security 1, storage 1 |

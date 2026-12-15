@@ -40,6 +40,7 @@ class OpenAiApiSection:
     stored_responses: bool = False       # /v1/responses stays stateless (A63-04, engine/api/compat/responses_state.py)
     stored_responses_days: float = 30    # retention of a stored response
     stored_responses_max: int = 200      # stored responses per account (the oldest finished make room)
+    prompt_cache_retention: bool = False  # /v1 chat: a client's prompt_cache_retention checked against its engine (A63-08)
 
 
 @dataclass

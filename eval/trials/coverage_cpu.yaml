@@ -26,6 +26,7 @@ switches:
   llm_wiki.user_wikis: cpu-opt-in-checks
   llm_wiki.record_corrections: cpu-opt-in-checks
   integrations.openai_api.auto_approve: cpu-opt-in-checks
+  integrations.openai_api.prompt_cache_retention: cpu-opt-in-checks
   integrations.browser_extension.computer_access: cpu-opt-in-checks
   integrations.browser_extension.browsing_memory: cpu-opt-in-checks
   integrations.forge.verified_commits: cpu-opt-in-checks

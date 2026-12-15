@@ -38,6 +38,7 @@ from engine.api.compat.common import (  # noqa: F401 - re-exported: older import
     TOOL_NOTE_PREFIX,
     agent_text_events,
     agent_turn,
+    api_caller,
     check_api_key,
     check_fits_model,
     check_raw_model_access,
@@ -55,6 +56,7 @@ from engine.core.ids import new_id
 from engine.core.service_views import ChatModels, CompatApi, ModelAccess
 from engine.api.compat.local_forward import forward_to_local, is_local_alias, served_by_llamacpp
 from engine.llm.catalogue.model_registry import runs_locally
+from engine.llm.engines import LLAMACPP, OLLAMA, cache_retention
 
 logger = logging.getLogger(__name__)
 
@@ -96,16 +98,52 @@ async def chat_completions(request: Request, services: CompatApi = Depends(get_s
                            runner: ChatRunner = Depends(get_chat_runner)):
     check_api_key(request, services)
     body = await json_object_body(request)
+    retention = cache_retention.enabled(services.settings) and cache_retention.FIELD in body
     try:
         if body.get("model") != AGENT_MODEL_ID:
             check_raw_model_access(request)
             if served_by_llamacpp(services, body):         # CarlEgid's llama-server (local_forward.py)
+                if retention:
+                    return await _with_retention(request, body, services, LLAMACPP, _to_llamacpp)
                 return await answer_unless_disconnected(request, _to_llamacpp(body, services))
+            if retention:
+                return await _with_retention(request, body, services, OLLAMA, forward_to_ollama)
             return await answer_unless_disconnected(request, forward_to_ollama(body, services))
+        if retention:
+            return await _with_retention(request, body, services, cache_retention.AGENT,
+                                         lambda b, s: run_carlegid_agent(b, request, s, runner))
         return await answer_unless_disconnected(request, run_carlegid_agent(body, request, services, runner))
     except MALFORMED_ERRORS as exc:                  # fields of the wrong type: the client's mistake, not a 500
         logger.warning("Malformed /v1/chat/completions request: %s", exc, exc_info=True)
         raise HTTPException(status_code=400, detail=msg("Malformed request body")) from exc
+
+
+async def _with_retention(request: Request, body: dict, services: CompatApi, engine: str, answer):
+    """
+    The client asked for a prompt-cache retention (A63-08, integrations.openai_api.prompt_cache_retention on): checked
+    for the engine that serves the request (a 400 when it cannot be honored: residency and engine never change), the
+    field taken out of the body, and the retention reported apart from the backend's measured hits.
+    """
+    try:
+        asked = cache_retention.check(cache_retention.take(body), engine, services.settings)
+    except cache_retention.RetentionError as exc:
+        return JSONResponse(exc.body(), status_code=400)
+    report = cache_retention.LEDGER.open(cache_retention.account_of(api_caller(request)), str(body.get("model") or ""),
+                                         asked)
+    response = await answer_unless_disconnected(request, answer(body, services))
+    if isinstance(response, dict):                       # the agent's JSON answer
+        response = JSONResponse(response)
+    if isinstance(response, JSONResponse) and response.status_code < 400:
+        try:
+            payload = json.loads(bytes(response.body))
+        except ValueError:
+            payload = None
+        if isinstance(payload, dict) and isinstance(payload.get("usage"), dict):
+            payload["usage"][cache_retention.FIELD] = report
+            response = JSONResponse(payload, status_code=response.status_code)
+    if hasattr(response, "headers"):
+        response.headers[cache_retention.HEADER] = cache_retention.header_value(report)
+    return response
 
 
 # ---------------------------------------------------------------------------

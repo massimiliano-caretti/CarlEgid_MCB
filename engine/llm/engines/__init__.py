@@ -30,6 +30,8 @@ config of it are one model when their files match; vLLM reads other files and is
                    (data/engines/owned.json); a Strata of its own gives the GPU back with POST /unload first
   ollama_owners.py which models Ollama holds are CarlEgid's own (the only ones it unloads) and which another
                    program's (never unloaded: the calibration waits, a colibrì / vLLM start is refused)
+  cache_retention.py  the prompt-cache retention each engine can honor as configured (A63-08): a /v1 client's
+                   opt-in checked against it, never changing residency or the engine (off by default)
   preferences.py   the per-user choice of each model (data/engine_preferences.json, versioned, migrated in place)
   routing.py       a chat turn's engine: a manual choice is honoured (the engine started when needed, else the turn
                    goes on the default path with a status event); "auto" asks choose_engine, which is today's choice
