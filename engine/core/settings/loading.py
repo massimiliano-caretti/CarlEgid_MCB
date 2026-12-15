@@ -192,7 +192,7 @@ INTEGRATION_DEFAULTS: dict[str, dict[str, Any]] = {
     # Browser extension (engine/api/routes/integrations/browser.py). browsing_memory: the pages sent with their text can be kept in
     # a "Browsing" document collection of each user who turns it on (engine/integrations/browsing_memory.py); off =
     # the switch is not offered and nothing is ever stored
-    "browser_extension": {"browsing_memory": False},
+    "browser_extension": {"browsing_memory": False, "annotations": False},
     # Forge watcher (engine/integrations/forge/watcher.py): local review of the new PRs of the repositories the owner
     # watches, as drafts posted only on the owner's click; off = nothing is polled or reviewed
     "forge_watch": {"enabled": False, "interval_s": 900, "min_severity": "high", "review_drafts": False,

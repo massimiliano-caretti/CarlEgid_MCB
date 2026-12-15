@@ -258,5 +258,14 @@
   },
   "agentBadgeTitle": {
     "message": "CarlEgid がこのブラウザーを使用中です：停止するにはこのメニューを開いてください"
+  },
+  "menuAnnotate": {
+    "message": "要素に注釈を付ける"
+  },
+  "labelAnnotate": {
+    "message": "要素への注釈"
+  },
+  "annotatePrompt": {
+    "message": "注釈を付ける要素をクリックし（Esc で取消）、コメントを書いてください:"
   }
 }

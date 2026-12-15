@@ -258,5 +258,14 @@
   },
   "agentBadgeTitle": {
     "message": "CarlEgid verwendet diesen Browser: Öffnen Sie dieses Menü, um es zu stoppen"
+  },
+  "menuAnnotate": {
+    "message": "Element kommentieren"
+  },
+  "labelAnnotate": {
+    "message": "Kommentar zu einem Element"
+  },
+  "annotatePrompt": {
+    "message": "Klicken Sie auf das Element (Esc bricht ab) und schreiben Sie dann Ihren Kommentar:"
   }
 }

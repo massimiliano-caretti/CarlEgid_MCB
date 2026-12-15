@@ -258,5 +258,14 @@
   },
   "agentBadgeTitle": {
     "message": "CarlEgid 正在使用此浏览器：打开此菜单即可停止"
+  },
+  "menuAnnotate": {
+    "message": "标注一个元素"
+  },
+  "labelAnnotate": {
+    "message": "元素标注"
+  },
+  "annotatePrompt": {
+    "message": "点击要标注的元素（Esc 取消），然后写下评论："
   }
 }

@@ -14,7 +14,7 @@ const { api, message } = G;
 const ACTION_LABELS = {
   explain: "labelExplain", summarize: "labelSummarize", translate: "labelTranslate", ask: "labelAsk",
   describe_image: "labelDescribeImage", summarize_page: "labelSummarizePage", page_question: "labelPageQuestion",
-  followup: "labelFollowup",
+  followup: "labelFollowup", annotate: "labelAnnotate",
 };
 const SNIPPET_CHARS = 400;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;

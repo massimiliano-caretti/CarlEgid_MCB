@@ -9,6 +9,7 @@ const { message } = G;
 const MENU_LABELS = {
   explain: "menuExplain", summarize: "menuSummarize", translate: "menuTranslate", ask: "menuAsk",
   describe_image: "menuDescribeImage", summarize_page: "menuSummarizeLink", summarize_tab: "menuSummarizeTab",
+  annotate: "menuAnnotate",
 };
 const $ = (id) => document.getElementById(id);
 

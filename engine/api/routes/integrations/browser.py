@@ -109,6 +109,7 @@ class AskBody(BaseModel):
     page_text: str = ""                    # readable text (or selection) of the page in the tab, read on the user's click
     page_text_kind: str = "page"           # "page" or "selection"
     page_image_data: str | None = None     # capture of the visible part of the tab (with page_text only)
+    element: dict | None = None            # "annotate": the element the user picked (annotate_page.js), bounded here
 
 
 @router.get("/api/browser/ping", **typed(BrowserPing))
@@ -131,7 +132,9 @@ async def ask(body: AskBody, paired: ExtensionAccess = Depends(extension_access)
     language = normalize_language(body.language) or paired.language or normalize_language(body.fallback_language)
     request = BrowserRequest(action=body.action, text=body.text, question=body.question, page_title=body.page_title,
                              page_url=body.page_url, link_url=body.link_url, image_url=body.image_url, language=language,
-                             page_text=body.page_text, page_text_kind=body.page_text_kind)
+                             page_text=body.page_text, page_text_kind=body.page_text_kind, element=body.element)
+    if request.action == "annotate" and not extension_settings(services).get("annotations", False):
+        raise HTTPException(status_code=403, detail=msg("Element annotations are turned off in CarlEgid"))
     problem = request.problem()
     if problem:
         raise HTTPException(status_code=400, detail=msg(problem))

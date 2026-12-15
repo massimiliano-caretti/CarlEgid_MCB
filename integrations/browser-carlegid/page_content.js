@@ -86,6 +86,7 @@
       body.page_text_kind = request.page_text_kind === "selection" ? "selection" : "page";
       if (request.page_image_data) body.page_image_data = request.page_image_data;
     }
+    if (request.action === "annotate" && request.element) body.element = request.element;   // annotate_page.js
     return body;
   }
 

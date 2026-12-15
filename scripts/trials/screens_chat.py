@@ -244,6 +244,9 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("interface.notebook_kernel", "elsewhere", "the owner's own live check (CodiCEBook phase 2: a cell runs "
                 "from the click, Stop keeps the variables, one kernel at a time); a screen of chat turns cannot run a "
                 "notebook"),
+    NotTrialled("integrations.browser_extension.annotations", "elsewhere", "an opt-in of the browser extension "
+                "(A63-18): a picked element and the user's comment; checked by tests/unit/integrations/"
+                "test_browser_annotation.py and the extension's node tests, not a measurable gain of a chat turn"),
     NotTrialled("memory.label_meanings", "deployer", "a deployer's choice: a card proposes the meaning of a word of "
                 "yours and saves it only when you confirm; whether to be offered such cards is a preference"),
     NotTrialled("integrations.telegram.continue_on_phone", "elsewhere", "the owner's live phone check (RG-10): a "

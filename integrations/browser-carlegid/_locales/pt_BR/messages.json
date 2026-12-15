@@ -258,5 +258,14 @@
   },
   "agentBadgeTitle": {
     "message": "O CarlEgid está usando este navegador: abra este menu para pará-lo"
+  },
+  "menuAnnotate": {
+    "message": "Anotar um elemento"
+  },
+  "labelAnnotate": {
+    "message": "Anotação de um elemento"
+  },
+  "annotatePrompt": {
+    "message": "Clique no elemento a anotar (Esc cancela) e escreva seu comentário:"
   }
 }

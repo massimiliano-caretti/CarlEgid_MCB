@@ -11,7 +11,9 @@
 (function () {
   const api = globalThis.browser || globalThis.chrome;
 
-  const MENU_ITEMS = ["explain", "summarize", "translate", "ask", "describe_image", "summarize_page", "summarize_tab"];
+  const MENU_ITEMS = ["explain", "summarize", "translate", "ask", "describe_image", "summarize_page", "summarize_tab",
+    "annotate"];
+  const OFF_BY_DEFAULT = new Set(["annotate"]);     // "Annotate an element": the user switches it on in the options
   const DEFAULTS = {
     engineUrl: "https://127.0.0.1:8780",   // the engine serves HTTPS (its own local authority: docs/LOCAL_CERTIFICATE.md)
     interfaceUrl: "",                 // empty = engine host + interface port reported by the engine
@@ -20,7 +22,7 @@
     sendImageData: true,
     sendPageText: true,               // a question about the page sends its text, read on the click
     sendScreenshot: false,            // ... and a capture of the visible part of the tab (vision model)
-    menus: Object.fromEntries(MENU_ITEMS.map((item) => [item, true])),
+    menus: Object.fromEntries(MENU_ITEMS.map((item) => [item, !OFF_BY_DEFAULT.has(item)])),
   };
   // Answer languages (names in their own language: they need no translation)
   const LANGUAGES = [

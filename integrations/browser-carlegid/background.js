@@ -35,6 +35,7 @@ const MENU_DEFINITIONS = {
   describe_image: { contexts: ["image"], title: "menuDescribeImage" },
   summarize_page: { contexts: ["link"], title: "menuSummarizeLink" },
   summarize_tab: { contexts: ["page"], title: "menuSummarizeTab" },
+  annotate: { contexts: ["all"], title: "menuAnnotate" },      // opt-in (options page), off by default
 };
 // Menu items that ask about the page in the tab: its text is read for them
 const PAGE_ITEMS = new Set(["summarize_tab"]);
@@ -78,12 +79,34 @@ api.contextMenus.onClicked.addListener((info, tab) => {
   if (!MENU_DEFINITIONS[info.menuItemId]) return;
   // The view is opened first, inside the user gesture (the side panel requires it)
   openAnswerView(tab);
+  if (info.menuItemId === "annotate") {
+    annotate(tab).catch((error) => console.warn("CarlEgid: annotation not taken", error));
+    return;
+  }
   const request = requestFor(info, tab);
   // Reading the page failed (settings not readable...): the request still goes, without the page text, as for the
   // popup's question; the answer view is already open and waits for it
   const queued = PAGE_ITEMS.has(info.menuItemId) ? queueWithPage(request, tab).catch(() => queueRequest(request)) : queueRequest(request);
   queued.catch((error) => console.warn("CarlEgid: request not queued", error));
 });
+
+/**
+ * "Annotate an element": the user picks one element of this tab (annotate_page.js, injected only now, activeTab) and
+ * writes a comment; the comment and a bounded locator + context of the element go to CarlEgid, which fences them as
+ * page content. Nothing is sent when the user cancels (Escape, empty comment).
+ */
+async function annotate(tab) {
+  if (!tab || typeof tab.id !== "number") return;
+  const target = { tabId: tab.id };
+  await api.scripting.executeScript({ target, files: ["annotate_page.js"] });
+  const [result] = await api.scripting.executeScript({
+    target, func: (text) => globalThis.CarlEgidAnnotate.pick(text), args: [message("annotatePrompt")],
+  });
+  const picked = result && result.result;
+  if (!picked || !picked.comment) return;
+  await queueRequest({ action: "annotate", question: picked.comment, element: picked.element,
+    page_title: tab.title || "", page_url: tab.url || "", window_id: tab.windowId });
+}
 
 // The toolbar popup's question: the popup opened the answer view in its click and closes right after,
 // so the page is read and the request queued here

@@ -86,6 +86,7 @@ agent.yarn: screens-engine
 argus.argument_pass: screens-chat
 audio.describe_audio_uploads: screens-media
 engines.selector: engine-selector
+integrations.browser_extension.annotations: screens-chat
 integrations.telegram.continue_on_phone: screens-chat
 interface.applice_install: screens-chat
 interface.camera_frame_labels: gpu-benches

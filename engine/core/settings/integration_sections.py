@@ -47,6 +47,7 @@ class BrowserExtensionSection:
     computer_access: bool = False
     allowed_origins: list[str] = field(default_factory=list)
     browsing_memory: bool = False
+    annotations: bool = False          # "Annotate an element" (A63-18): a picked element + comment reaches the model
 
 
 @dataclass

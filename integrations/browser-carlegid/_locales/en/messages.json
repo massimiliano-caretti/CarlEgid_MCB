@@ -260,5 +260,15 @@
   },
   "agentBadgeTitle": {
     "message": "CarlEgid is using this browser: open this menu to stop it"
+  },
+  "menuAnnotate": {
+    "message": "Annotate an element",
+    "description": "Context menu item: pick one element of the page and comment on it"
+  },
+  "labelAnnotate": {
+    "message": "Annotation of an element"
+  },
+  "annotatePrompt": {
+    "message": "Click the element to annotate (Escape cancels), then write your comment:"
   }
 }
