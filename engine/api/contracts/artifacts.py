@@ -199,6 +199,15 @@ class ArtifactTodo(Contract):
     items: int
 
 
+class ArtifactApp(Contract):
+    """"Install as an app" (engine/assistant/artifacts/install_app.py): the AppliCE's install page on the artifacts
+    origin, with a key that outlives the viewer's 12-hour one."""
+
+    url: str                     # absolute: /a/<id>/@<key>/_app/ at the artifacts origin
+    expires_at: str              # when that address stops working (ISO, UTC)
+    offline: str                 # full: the whole AppliCE works offline (the owner's); page: only its page (a member's)
+
+
 class ArtifactPage(Contract):
     """A version's page as served (engine/assistant/artifacts/live_pages.py): what a viewer changes in place."""
 

@@ -13,5 +13,13 @@
     { "src": "assets/carlegid-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "assets/carlegid-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "assets/carlegid-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "New chat", "url": "/#/command/new",
+      "icons": [{ "src": "assets/carlegid-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "To do for you", "url": "/#/command/todo",
+      "icons": [{ "src": "assets/carlegid-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Showcase", "url": "/#/artifacts",
+      "icons": [{ "src": "assets/carlegid-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

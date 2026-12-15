@@ -613,6 +613,14 @@ export type Artifact = {
   [key: string]: any;
 };
 
+/** "Install as an app" (engine/assistant/artifacts/install_app.py): the AppliCE's install page on the artifacts origin, with a key that outlives the viewer's 12-hour one. */
+export type ArtifactApp = {
+  expires_at: string;
+  offline: string;
+  url: string;
+  [key: string]: any;
+};
+
 export type ArtifactAsset = {
   artifact_id: string;
   created_at: string;
@@ -3335,6 +3343,7 @@ export type InstructionsLint = {
 /** GET /api/config: what the web interface needs at start (version, access, the person, voices, features). */
 export type InterfaceConfig = {
   access: ConfigAccess;
+  applice_install?: boolean;
   artifact_answer_offer?: boolean;
   artifact_live_preview?: boolean;
   artifact_live_push?: boolean;

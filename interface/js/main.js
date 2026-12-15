@@ -64,15 +64,16 @@ import { setEngineBaseUrl, setHtmlPreviewHandler, setPreviewHandler, setTokenDec
 import { importTaskStateDialog, openRunView, openTraceDialog } from "./components/run_view.js";
 import { openChatToolboxDialog } from "./components/project_toolbox.js";
 import { chatTabUrl, startChatLinks } from "./components/chat_links.js";
-import { escapeTaken } from "./utils/escape_owner.js";
+import { escapeTaken } from "./utils/escape_owner.js"; import { registerAppWorker, startInstallableApp } from "./components/installable_app.js";
 import { isHelpKey, openShortcutsHelp } from "./components/shortcuts_help.js";
 
 const HEALTH_CHECK_INTERVAL_MS = 15000;
 const CONVERSATION_HASH_PATTERN = /^#\/c\/([A-Za-z0-9_-]+)/;
 // "#/c/<id>/command/<name>" (or "#/command/<name>"): the VS Code extension opens one of these "/" commands in the
-// browser for the dialogs it does not have. Only commands that open a dialog: nothing runs or changes by itself.
+// browser for the dialogs it does not have; the manifest's shortcuts open "new" and "todo". Only commands that open a
+// dialog or an empty new chat: nothing runs or changes by itself.
 const COMMAND_HASH_PATTERN = /\/command\/([a-z-]+)$/;
-const HASH_COMMANDS = ["context", "status", "doctor", "permissions", "hooks", "stats", "export", "rewind", "remote", "library"];
+const HASH_COMMANDS = ["context", "status", "doctor", "permissions", "hooks", "stats", "export", "rewind", "remote", "library", "new", "todo"];   // + the manifest shortcuts
 
 // ---------------------------------------------------------------------------
 // Interface utilities
@@ -582,6 +583,7 @@ async function main() {
       const command = composer.handlers.commands().find((item) => item.id === hashCommand);
       if (command && (!command.available || command.available())) command.run("");
     }
+    startInstallableApp({ newChat: () => controller.newChat(), composer, runtime });   // RG-11: a share from the phone (#/share/<id>)
   } catch (error) {
     // the certificate help only when the engine is another address than the page (never a loop on any TypeError)
     if (runtime.engine_url.startsWith("https:") && error instanceof TypeError && !runtime.engine_url.startsWith(location.origin)) explainEngineCertificate(runtime.engine_url);
@@ -589,9 +591,6 @@ async function main() {
   }
 }
 
-// Installable app: the service worker lets the interface be opened as an application
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("service-worker.js").catch(() => { /* not essential */ });
-}
+registerAppWorker();          // installable app: the service worker lets the interface be opened as an application
 
 main();

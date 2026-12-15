@@ -11,9 +11,20 @@
  * (GET /api/artifacts/{id}/live) was read on by cache.put after its page closed, holding one of the browser's six
  * connections to this address each: the seventh artifact opened hung (live check 2026-12-13); its answers (the
  * user's data, artifact pages with their key in the address) were also kept in the Cache Storage.
+ *
+ * Share target (RG-11, interface.share_target; the manifest offers it only when on, interface/pwa_manifest.py): the
+ * phone's share sheet POSTs a link, a text or files to /share-target. The worker keeps them in this browser only
+ * (SHARE_CACHE: never sent anywhere by itself) and opens #/share/<id>, where js/components/share_inbox.js shows them in
+ * a card above the message box of a new chat, to a signed-in user, never sent by itself. At most SHARE_KEPT items and
+ * SHARE_MAX_BYTES of files are kept; an item older than SHARE_MAX_AGE_MS is dropped.
  */
 
 const CACHE_NAME = "carlegid-interface-v20";      // v20: no engine answer kept (the v19 cache may hold some)
+const SHARE_CACHE = "carlegid-share-inbox";      // what was shared to CarlEgid, until it is used or discarded
+const SHARE_PATH = "/share-target";
+const SHARE_KEPT = 5;
+const SHARE_MAX_BYTES = 50 * 1024 * 1024;
+const SHARE_MAX_AGE_MS = 24 * 3600 * 1000;
 
 function isEngineCall(url) {
   return url.pathname.startsWith("/api/") || url.pathname.startsWith("/a/");
@@ -21,7 +32,8 @@ function isEngineCall(url) {
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => {
-  event.waitUntil(caches.keys().then((names) => Promise.all(names.filter((n) => n !== CACHE_NAME).map((n) => caches.delete(n)))));
+  event.waitUntil(caches.keys().then((names) => Promise.all(names.filter((n) => n !== CACHE_NAME && n !== SHARE_CACHE)
+    .map((n) => caches.delete(n)))));
   self.clients.claim();
 });
 
@@ -60,8 +72,53 @@ async function networkFirst(cache, request, url) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Share target: what the phone's share sheet sends, kept here until the page shows it
+// ---------------------------------------------------------------------------
+
+/** Drops the items older than SHARE_MAX_AGE_MS and the oldest beyond `keep`. */
+async function pruneShared(cache, keep) {
+  const items = new Map();
+  for (const request of await cache.keys()) {
+    const id = new URL(request.url).pathname.split("/")[2];
+    if (!items.has(id)) items.set(id, []);
+    items.get(id).push(request);
+  }
+  const ordered = [...items.keys()].sort();                  // ids start with the time they were received
+  const now = Date.now();
+  const dropped = ordered.filter((id, index) => index < ordered.length - keep
+    || now - parseInt(id.split("-")[0], 36) > SHARE_MAX_AGE_MS);
+  await Promise.all(dropped.flatMap((id) => items.get(id).map((request) => cache.delete(request))));
+}
+
+async function receiveShare(request) {
+  let form;
+  try { form = await request.formData(); } catch (_) { return Response.redirect(`${self.location.origin}/#/share/unavailable`, 303); }
+  const cache = await caches.open(SHARE_CACHE);
+  await pruneShared(cache, SHARE_KEPT - 1);
+  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const text = (name) => String(form.get(name) || "").slice(0, 20000);
+  const files = [];
+  const skipped = [];
+  let total = 0;
+  for (const file of form.getAll("files")) {
+    if (!(file instanceof File) || !file.size) continue;
+    if (total + file.size > SHARE_MAX_BYTES) { skipped.push(file.name); continue; }
+    total += file.size;
+    await cache.put(`/share-inbox/${id}/file/${files.length}`, new Response(file, { headers: { "Content-Type": file.type || "application/octet-stream" } }));
+    files.push({ name: file.name || "file", type: file.type || "", size: file.size });
+  }
+  const meta = { title: text("title"), text: text("text"), url: text("url"), files, skipped, received_at: new Date().toISOString() };
+  await cache.put(`/share-inbox/${id}/meta`, new Response(JSON.stringify(meta), { headers: { "Content-Type": "application/json" } }));
+  return Response.redirect(`${self.location.origin}/#/share/${id}`, 303);
+}
+
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
+  if (event.request.method === "POST" && url.origin === self.location.origin && url.pathname === SHARE_PATH) {
+    event.respondWith(receiveShare(event.request));
+    return;
+  }
   if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname === "/runtime-config.json"
       || isEngineCall(url)) return;
   event.respondWith(caches.open(CACHE_NAME).then((cache) => (

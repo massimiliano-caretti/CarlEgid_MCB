@@ -3206,6 +3206,11 @@ interface:
   notebook_output_mb: 1.0              # one output larger than this leaves the .ipynb and becomes an asset of the CodiCEBook
   notebook_backup_max_mb: 100          # the backups copy a CodiCEBook's working-folder files up to this size; a larger one is
                                        # listed by name and size in the backup's manifest, not copied
+  share_target: false                  # the phone's share sheet offers CarlEgid (a link, text or files land in a card
+                                       # above a new chat's box, never sent by themselves); off until the live check
+  applice_install: false               # "Install as an app" on an AppliCE: its own manifest and service worker on the
+                                       # artifacts origin, usable offline (a saved copy is labelled as such); off until
+                                       # the live check on the phone
   earth_live: true                     # "Earth from orbit" wallpaper: the engine fetches the ISS's real orbit (Celestrak, every 6 h)
                                        # and today's clouds and snow (NASA GIBS, 5 satellites, once a day, about 10-20 MB);
                                        # false = no request: its own orbit over Italy and its own clouds

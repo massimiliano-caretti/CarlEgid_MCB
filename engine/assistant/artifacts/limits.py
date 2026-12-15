@@ -67,8 +67,9 @@ MAX_LISTED = 200
 VIEW_KEY_SECONDS = 12 * 3600                    # the owner's signed key in a page address (serving.py)
 VIEW_KEY_STEP_SECONDS = 3600                    # its expiry rounded up to the hour: one address (one cache entry) per hour
 
-# First segments a file may not use: /a/<id>/v/<n>/ names a version, /a/<id>/_assets/<asset> an asset, "@..." a key
-RESERVED_FIRST_SEGMENTS = frozenset({"v", "_assets"})
+# First segments a file may not use: /a/<id>/v/<n>/ names a version, /a/<id>/_assets/<asset> an asset, /a/<id>/@<key>/
+# _app/ the install page of the AppliCE as an app (install_app.py), "@..." a key
+RESERVED_FIRST_SEGMENTS = frozenset({"v", "_assets", "_app"})
 
 TEXT_TYPES = {
     ".html": "text/html", ".htm": "text/html", ".css": "text/css", ".js": "text/javascript",

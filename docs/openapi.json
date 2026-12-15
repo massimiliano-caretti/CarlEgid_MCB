@@ -2648,6 +2648,31 @@
     "title": "Artifact",
     "type": "object"
    },
+   "ArtifactApp": {
+    "additionalProperties": true,
+    "description": "\"Install as an app\" (engine/assistant/artifacts/install_app.py): the AppliCE's install page on the artifacts\norigin, with a key that outlives the viewer's 12-hour one.",
+    "properties": {
+     "expires_at": {
+      "title": "Expires At",
+      "type": "string"
+     },
+     "offline": {
+      "title": "Offline",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url",
+     "expires_at",
+     "offline"
+    ],
+    "title": "ArtifactApp",
+    "type": "object"
+   },
    "ArtifactAsset": {
     "additionalProperties": true,
     "properties": {
@@ -14374,6 +14399,11 @@
     "properties": {
      "access": {
       "$ref": "#/components/schemas/ConfigAccess"
+     },
+     "applice_install": {
+      "default": false,
+      "title": "Applice Install",
+      "type": "boolean"
      },
      "artifact_answer_offer": {
       "default": true,
@@ -36321,6 +36351,52 @@
      }
     },
     "summary": "Publish Artifact",
+    "tags": [
+     "artifacts"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/artifacts/{artifact_id}/app": {
+   "get": {
+    "description": "\"Install as an app\" (install_app.py): for the owner or an account it is shared with, the install page's address\non the artifacts origin with a key of install_app.APP_KEY_DAYS days.",
+    "operationId": "artifact_app_api_artifacts__artifact_id__app_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ArtifactApp"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Artifact App",
     "tags": [
      "artifacts"
     ]

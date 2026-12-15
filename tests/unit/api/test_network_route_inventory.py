@@ -165,6 +165,7 @@ NETWORK_REACHABLE = {
         "POST /api/artifacts/{artifact_id}/pin",
         "POST /api/artifacts/{artifact_id}/unpin",
         "POST /api/artifacts/{artifact_id}/share",
+        "GET /api/artifacts/{artifact_id}/app",              # "Install as an app": the owner or a member (get_as)
         "GET /api/artifacts/{artifact_id}/files",
         "GET /api/artifacts/{artifact_id}/source",
         "GET /api/artifacts/{artifact_id}/export",

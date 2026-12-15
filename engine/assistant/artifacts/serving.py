@@ -4,6 +4,8 @@ every served file, a Markdown document rendered into a styled page.
 
   /a/<id>/[@<key>/][v/<n>/]<path>        a file of the current (or the given) version; "" = the entry file
   /a/<id>/[@<key>/]_assets/<asset id>    a file of the asset store
+  /a/<id>/@<key>/_app/<name>             the AppliCE installed as an app: CarlEgid's install page, manifest and
+                                         service worker (install_app.py; interface.applice_install, off by default)
 
 The key is the share token of a shared artifact or the owner's signed key (store.ArtifactStore.view_key): it sits in
 the path so the page's relative files carry it too. The policy sandboxes the page (an opaque origin: no cookie, no
@@ -37,6 +39,7 @@ from engine.assistant.artifacts.store import ENTRY_HTML, entry_path, is_text
 
 CDN_SOURCES = ("https://cdnjs.cloudflare.com", "https://cdn.jsdelivr.net/npm/", "https://unpkg.com")
 SANDBOX = "sandbox allow-scripts allow-popups allow-modals allow-downloads"     # never allow-same-origin
+APP_SEGMENT = "_app"                    # /a/<id>/@<key>/_app/: the AppliCE installed as an app (install_app.py)
 
 
 @dataclass(frozen=True)
@@ -45,6 +48,7 @@ class PageAddress:
     version: int | None = None
     path: str = ""
     asset: str | None = None
+    app: str | None = None              # a file of the install page (install_app.py): "" = the page itself
 
 
 def parse_address(rest: str) -> PageAddress | None:
@@ -60,6 +64,8 @@ def parse_address(rest: str) -> PageAddress | None:
         version, parts = int(parts[1]), parts[2:]
     if parts and parts[0] == "_assets":
         return PageAddress(key, version, "", parts[1]) if len(parts) == 2 and version is None else None
+    if parts and parts[0] == APP_SEGMENT:
+        return PageAddress(key, None, "", None, parts[1]) if len(parts) == 2 and version is None and key else None
     return PageAddress(key, version, "/".join(parts))
 
 

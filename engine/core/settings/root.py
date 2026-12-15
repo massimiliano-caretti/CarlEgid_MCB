@@ -363,6 +363,13 @@ class InterfaceSettings:
     # the backups copy data/codicebook/ (the notebooks' working folders) up to this size per file; a larger file is
     # listed by its name and size in the backup's manifest, not copied (engine/maintenance/backup_manager.py)
     notebook_backup_max_mb: float = 100.0
+    # Installable apps (RG-11). share_target: the interface's manifest offers CarlEgid in the phone's share sheet (a
+    # link, text or files land in a card above a new chat's message box, never sent by themselves; the interface
+    # server, interface/pwa_manifest.py). applice_install: "Install as an app" on an AppliCE (its own manifest and
+    # service worker on the artifacts origin, offline: engine/assistant/artifacts/install_app.py). Off until the
+    # owner's live check on the phone
+    share_target: bool = False
+    applice_install: bool = False
     earth_live: bool = True                  # the Earth wallpaper's live data: the ISS's orbit, today's clouds (earth_live.py)
     # A status line from the owner's own script (engine/coding/workspace/status_line.py, like Claude Code's
     # statusLine): run through the hooks' sandbox with a JSON on stdin at every turn end and every interval while a

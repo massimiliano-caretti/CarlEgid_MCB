@@ -47,6 +47,7 @@ class InterfaceConfig(Contract):
     artifact_answer_offer: bool = True       # interface.artifact_answer_offer: "Open as artifact" under a long answer
     # interface.artifact_run*: {on, seconds, memory_mb, python (the local Pyodide is there)}
     artifact_run: dict[str, Any] | None = None
+    applice_install: bool = False            # interface.applice_install with the artifacts origin on: "Install as an app"
 
 
 class OllamaTuning(Contract):

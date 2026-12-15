@@ -29,11 +29,14 @@ Artifacts (docs/ARTIFACTS.md §2-3): the typed API of the gallery and the viewer
   POST   /api/artifacts/{id}/pin | /unpin
   POST   /api/artifacts/{id}/share               {visibility, rotate}: rotating the token revokes the old link
   DELETE /api/artifacts/{id}                     permanent, files removed (the interface confirms first)
+  GET    /api/artifacts/{id}/app                 "Install as an app": the install page's address on the artifacts origin
+                                                 with a key of 90 days (install_app.py; interface.applice_install)
   GET    /api/artifacts/{id}/files               ?version=: the files of a version
   GET    /api/artifacts/{id}/source              ?path=&version=: one file's text as stored (the panel's Code view)
   POST   /api/artifacts/{id}/assets              upload an image / video / audio / PDF / font to the asset store
   GET    /a/{id}/[@key/][v/{n}/]{path}           the page and its files (engine/assistant/artifacts/serving.py)
   GET    /a/_example/{name}/{path}               a shipped example's page: same sandbox and policy, no runtime bridge
+  GET    /a/{id}/@key/_app/{name}                the AppliCE installed as an app: install page, manifest, worker
   GET    /a/_vendor/{file}                       a vendored library (public code, no key): one address for every page
                                                  of the artifacts origin (serving.shared_vendor)
   GET    /a/_run/{file}, /a/_pyodide/{v}/{file}  the Run panel's runner page and the local Pyodide (artifact_run.py)
@@ -49,6 +52,7 @@ from __future__ import annotations
 
 import asyncio
 import mimetypes
+from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlencode
 
@@ -57,7 +61,7 @@ from fastapi.responses import RedirectResponse, Response
 from pydantic import BaseModel, Field
 
 from engine.api.contracts import typed
-from engine.api.contracts.artifacts import Artifact, ArtifactAsset, ArtifactDeleted, ArtifactDiff, \
+from engine.api.contracts.artifacts import Artifact, ArtifactApp, ArtifactAsset, ArtifactDeleted, ArtifactDiff, \
     ArtifactExampleList, ArtifactExport, ArtifactFiles, ArtifactFix, ArtifactKinds, ArtifactList, ArtifactSource, \
     CanvasCopy, SharedArtifact, SharedForgotten
 from engine.api.dependencies import get_access, get_services, read_upload
@@ -299,6 +303,29 @@ async def delete_artifact(artifact_id: str, access: Access = Depends(get_access)
     return {"deleted": await _run(_service(services).delete, artifact_id, _viewer(access))}
 
 
+@router.get("/api/artifacts/{artifact_id}/app", **typed(ArtifactApp))
+async def artifact_app(artifact_id: str, request: Request, access: Access = Depends(get_access),
+                       services: ConversationStorage = Depends(get_services)):
+    """"Install as an app" (install_app.py): for the owner or an account it is shared with, the install page's address
+    on the artifacts origin with a key of install_app.APP_KEY_DAYS days."""
+    from engine.assistant.artifacts import install_app            # only when asked: not at the engine's start
+    settings = services.settings
+    if not install_app.enabled(settings.interface):
+        raise HTTPException(status_code=404, detail=msg("Installing an AppliCE as an app is off "
+                                                        "(interface.applice_install)"))
+    base = artifacts_origin.artifacts_base(request.url.hostname, settings.server)
+    if not base:
+        raise HTTPException(status_code=409, detail=msg("Installing an AppliCE as an app needs the separate "
+                                                        "AppliCE address (server.artifacts_port)"))
+    service, viewer = _service(services), _viewer(access)
+    record = await _run(service.get_as, artifact_id, viewer)            # the owner or an account it is shared with
+    member = None if service.role(record, viewer) == "owner" else viewer.user_id
+    key = await asyncio.to_thread(install_app.app_key, service.store, record, member)
+    expires = datetime.fromtimestamp(install_app.key_expiry(key) or 0, tz=timezone.utc)
+    return {"url": base + serving.page_prefix(record["id"], key) + serving.APP_SEGMENT + "/",
+            "expires_at": expires.isoformat(), "offline": "page" if member else "full"}
+
+
 @router.get("/api/artifacts/{artifact_id}/files", **typed(ArtifactFiles))
 async def artifact_files(artifact_id: str, version: int | None = None, access: Access = Depends(get_access),
                          services: ConversationStorage = Depends(get_services)):
@@ -395,7 +422,8 @@ async def page(artifact_id: str, rest: str, request: Request, access: Access = D
     viewer = Viewer(key=address.key, local=False) if origin.here else _viewer(access, address.key)
     try:
         record = await asyncio.to_thread(service.viewable, artifact_id, viewer)
-        tail = f"_assets/{address.asset}" if address.asset else address.path
+        tail = f"_assets/{address.asset}" if address.asset else \
+            f"{serving.APP_SEGMENT}/{address.app}" if address.app is not None else address.path
         if not service.store.key_matches(record, address.key):
             # the owner by his session: on to the address with his key (the page's relative files carry it)
             key = service.store.view_key(record)
@@ -406,6 +434,8 @@ async def page(artifact_id: str, rest: str, request: Request, access: Access = D
             # the artifacts origin (old links keep working)
             return RedirectResponse(origin.base + serving.page_prefix(record["id"], address.key, address.version)
                                     + tail + origin.query(), status_code=307)
+        if address.app is not None:                              # the AppliCE installed as an app (RG-11)
+            return await _app_file(service, record, address, origin)
         by_link = service.store.is_share_key(record, address.key)
         if by_link and record.get("shared_version"):            # the owner fixed the version the link shows
             if address.version not in (None, int(record["shared_version"])):
@@ -427,6 +457,21 @@ async def page(artifact_id: str, rest: str, request: Request, access: Access = D
         data = (page_html if sandboxed else serving.shared_vendor(isolation.inject(page_html))).encode("utf-8")
     return _cached_response(request, data, mime, origin.policy(record["id"], sandboxed), address.path,
                             bool(address.asset))
+
+
+async def _app_file(service: ArtifactService, record: dict, address: serving.PageAddress, origin: "_Origin") -> Response:
+    """A file of the install page (install_app.py): only on the artifacts origin with interface.applice_install on."""
+    from engine.assistant.artifacts import install_app            # only when asked: not at the engine's start
+    if not (origin.here and install_app.enabled(origin.services.settings.interface)):
+        raise _not_found()
+    request = origin.request
+    shared = record.get("shared_version") if service.store.is_share_key(record, address.key) else None
+    found = await asyncio.to_thread(install_app.app_file, service.store, record, address.key, address.app,
+                                    f"{request.url.scheme}://{request.url.netloc}",
+                                    request.headers.get("accept-language"), int(shared) if shared else None)
+    if found is None:
+        raise _not_found()
+    return Response(content=found.body, media_type=found.mime, headers=found.headers)
 
 
 class _Origin:

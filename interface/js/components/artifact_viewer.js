@@ -40,6 +40,7 @@ import { askToFix, customize } from "./artifact_chat_actions.js";
 import { isPhone, openArtifactHost } from "./artifact_panel.js";
 import { changeCount, changeText, lineDiff, renderChanges, showChangeNote } from "./artifact_changes.js";
 import { collabMenuItems } from "./artifact_collab_menu.js";
+import { installMenuItem } from "./artifact_install.js";
 import { mountChatPane } from "./artifact_chat_pane.js";
 import { mountAutoFix } from "./artifact_autofix.js";
 import { createLive } from "./artifact_push.js";
@@ -345,7 +346,7 @@ export async function openArtifactViewer(client, target, { onChanged, mode = "pr
     copy,
     download,
     share: () => import("./artifact_share.js").then((m) => m.openArtifactShareDialog(client, state.artifact, () => changed(), { version: state.shown })),
-    menu: (anchor) => artifactMenu(anchor, [...moreItems(state, menuActions), ...collabMenuItems(client, state.artifact, {
+    menu: (anchor) => artifactMenu(anchor, [...moreItems(state, menuActions), installMenuItem(client, state.artifact), ...collabMenuItems(client, state.artifact, {
       shareToken: "", onCompare: previous() !== null ? compareWithPrevious : null, onChanged: async () => { await reload(); renderAll(); changed(); } })],
     t("More actions")),
     fullscreen: () => { state.fullscreen = host.setFullscreen(!host.isFullscreen()); renderAll(); },

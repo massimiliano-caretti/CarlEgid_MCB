@@ -158,6 +158,9 @@ async def interface_config(services: ModelMedia = Depends(get_services), access:
         "update_notice": _update_notice(settings) if access.owner else None,
         # the engine of each chat model (engines.selector, engine/llm/engines/): the model menu offers the choice
         "engine_selector": bool(getattr(getattr(settings, "engines", None), "selector", False)),
+        # RG-11 "Install as an app" on an AppliCE: its switch, and the artifacts origin it needs (install_app.py)
+        "applice_install": getattr(settings.interface, "applice_install", False) is True
+        and bool(getattr(settings.server, "artifacts_port", 0)),
     }
 
 

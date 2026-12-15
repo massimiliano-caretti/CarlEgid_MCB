@@ -115,7 +115,7 @@ race with another save is merged again, at most three times.
   so the page's relative files carry it; the key is the share token (while shared) or the owner's signed key (bound to
   the artifact and its owner, 12 h; `view_url` = `frame_url` of the record). The owner's session (or ?view=<key>) is
   sent on to that form; the session token never stays in a page address. Assets: /a/<id>/@<key>/_assets/<asset id>.
-  Reserved first path segments of a file: `v`, `_assets`, `@...`. The CSP header carries `sandbox allow-scripts
+  Reserved first path segments of a file: `v`, `_assets`, `_app`, `@...`. The CSP header carries `sandbox allow-scripts
   allow-popups allow-modals allow-downloads`, so a page opened in its own tab has an opaque origin too — except the
   owner's own page on the artifacts origin, below.
 
@@ -162,6 +162,18 @@ race with another save is merged again, at most three times.
     is "" and ignores writes, a BroadcastChannel is private to the page load. No honest page ever writes to the
     origin's real storage, so there is nothing of one artifact for another to read. The persistent per-artifact store
     is the runtime `storage` capability (§4), kept by the engine.
+  - Installed as an app (RG-11, engine/assistant/artifacts/install_app.py; `interface.applice_install`, off by
+    default; only on this origin): "…" > Install as an app opens /a/<id>/@<key>/_app/, CarlEgid's own install page
+    (its own policy: manifest-src and worker-src for its two files, frame-ancestors 'none', no inline script), with
+    the AppliCE's manifest (scope = start_url = /a/<id>/@<key>/) and its service worker (app_shell/worker.js,
+    Service-Worker-Allowed: that address; its own policy lets it reach that address and /a/_vendor/ only). The
+    AppliCE's pages are served exactly as before (sandbox, policy, isolation script); the worker answers them with the
+    bytes and headers the engine sent, keeps one cache per AppliCE and key (named without the key) holding only that
+    AppliCE's files and the public libraries, network first; a saved copy shown while CarlEgid cannot be reached gets
+    a banner with its date. The key: GET /api/artifacts/{id}/app gives the owner (or a member) a key of the same kind
+    valid 90 days; a share link is used as it is. A shared page keeps its opaque sandbox, and a sandboxed document's
+    own files do not pass through a worker: offline only its page opens (the install page says so). `_app` is a
+    reserved first segment of a file's path.
 
   Measured (2026-11-15, headless Chrome, a React dashboard with recharts + lucide-react framed by the interface,
   scratchpad measure_artifact_cache.py; median of 7): an open again 1 339 580 -> 1 078 bytes, chart drawn 128 -> 82 ms

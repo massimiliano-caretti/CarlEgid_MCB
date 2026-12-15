@@ -51,6 +51,7 @@ INTERFACE_DIR = Path(__file__).resolve().parent
 if str(INTERFACE_DIR) not in sys.path:               # loaded by path (tests, launchers): its sibling module
     sys.path.insert(0, str(INTERFACE_DIR))
 from interface_network import VPN_ACCESS, host_allowed, is_local_network, is_vpn_peer  # noqa: E402
+import pwa_manifest  # noqa: E402
 PROJECT_DIR = INTERFACE_DIR.parent
 # Same configuration file as the engine (CARLEGID_CONFIG overrides it, e.g. for a staging copy)
 CONFIG_FILE = Path(os.environ.get("CARLEGID_CONFIG") or PROJECT_DIR / "config" / "settings.yaml")
@@ -267,8 +268,9 @@ class InterfaceRequestHandler(SimpleHTTPRequestHandler):
     file_cache: _FileCache | None = None
 
     def __init__(self, *args, engine_port: int, scheme: str, host_check: bool = True, extra_host_names=(),
-                 single_address: bool = False, artifacts_port: int = 0, **kwargs):
+                 single_address: bool = False, artifacts_port: int = 0, share_target: bool = False, **kwargs):
         self.engine_port = engine_port
+        self.share_target = share_target                # interface.share_target: the manifest's share_target (RG-11)
         self.artifacts_port = artifacts_port            # server.artifacts_port: the artifact pages' own origin (0 = off)
         self.scheme = scheme
         self.single_address = single_address            # server.single_address: /api/ forwarded to the engine
@@ -302,6 +304,9 @@ class InterfaceRequestHandler(SimpleHTTPRequestHandler):
         self._serve(head_only=True)
 
     def do_POST(self):
+        if self.command == "POST" and urlsplit(self.path).path == pwa_manifest.SHARE_PATH:
+            self._share_without_worker()
+            return
         self._forwarded() or self.send_error(405)
 
     do_PUT = do_PATCH = do_DELETE = do_OPTIONS = do_POST
@@ -317,6 +322,23 @@ class InterfaceRequestHandler(SimpleHTTPRequestHandler):
         if self._allowed():
             self._proxy()
         return True
+
+    def _share_without_worker(self) -> None:
+        """A share that reached this server: the page's service worker was not there to keep it (pwa_manifest.py). Its
+        body is read and dropped (never kept), and the page says so (#/share/unavailable)."""
+        if not self._allowed():
+            return
+        length = int(self.headers.get("Content-Length") or 0)
+        if 0 < length <= pwa_manifest.DRAINED_BYTES:
+            while length > 0 and (chunk := self.rfile.read(min(length, 65536))):
+                length -= len(chunk)
+        else:
+            self.close_connection = True
+        self.send_response(303)
+        self.send_header("Location", pwa_manifest.SHARE_UNAVAILABLE)
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
 
     def _allowed(self) -> bool:
         try:
@@ -405,8 +427,14 @@ class InterfaceRequestHandler(SimpleHTTPRequestHandler):
         parts = urlsplit(self.path)
         if parts.path == "/runtime-config.json":
             body = json.dumps({"engine_url": self.origin() if self.single_address else self.engine_url(),
-                               "engine_direct_url": self.engine_url(), "artifacts_url": self.artifacts_url()}).encode()
+                               "engine_direct_url": self.engine_url(), "artifacts_url": self.artifacts_url(),
+                               "share_target": self.share_target}).encode()
             self._send(200, body, "application/json", {"Cache-Control": "no-store"}, head_only)
+            return
+        if parts.path == "/manifest.webmanifest":     # shortcuts in the browser's language, the share target when on
+            body = pwa_manifest.manifest(self.share_target, self.headers.get("Accept-Language"))
+            self._send(200, body, CONTENT_TYPES[".webmanifest"], {"Cache-Control": "no-cache", "Vary": "Accept-Language"},
+                       head_only)
             return
         path = Path(self.translate_path(parts.path))
         if path.is_dir():
@@ -542,7 +570,8 @@ def main() -> None:
                       host_check=bool(server_settings.get("interface_host_check", True)),
                       extra_host_names=tuple(server_settings.get("allowed_hosts") or ()),
                       single_address=bool(server_settings.get("single_address", False)),
-                      artifacts_port=int(server_settings.get("artifacts_port", 8782) or 0))
+                      artifacts_port=int(server_settings.get("artifacts_port", 8782) or 0),
+                      share_target=pwa_manifest.share_target_on(settings))
     server = InterfaceServer((host, port), handler)
     if use_tls:
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

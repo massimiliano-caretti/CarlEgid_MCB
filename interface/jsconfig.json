@@ -192,6 +192,9 @@
     "js/components/canvas_retired.js",
     "js/components/artifact_noun.js",
     "js/components/artifact_offer.js",
-    "js/components/artifact_access.js"
+    "js/components/artifact_access.js",
+    "js/components/installable_app.js",
+    "js/components/share_inbox.js",
+    "js/components/artifact_install.js"
   ]
 }
