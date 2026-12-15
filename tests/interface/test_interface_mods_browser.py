@@ -21,6 +21,8 @@ COMPOSER = """() => { const area = document.querySelector(".composer-area"); con
 GREEN = {"--bg-app": "#000000", "--bg-sidebar": "#000000", "--bg-elevated": "#0a0a0a", "--bg-input": "#0a0a0a",
          "--text": "#39ff14", "--text-soft": "#39ff14", "--text-muted": "#2ecc40", "--accent": "#39ff14",
          "--on-accent": "#000000", "--border": "#39ff14"}
+# a theme or scheme change fades the colours (CSS transitions): read them once nothing runs, never mid-fade
+SETTLED = "() => document.getAnimations().every((a) => !(a instanceof CSSTransition) || a.playState !== 'running')"
 APPLY = """async (tokens) => { const m = await import("/js/components/interface_mods_theme.js"); m.applyModTheme(tokens);
   return document.getElementById("interface-mod-theme")?.textContent || ""; }"""
 
@@ -28,17 +30,21 @@ APPLY = """async (tokens) => { const m = await import("/js/components/interface_
 def test_a_theme_changes_the_page_and_never_the_chat_bar(site):  # noqa: F811
     context, page = _open(site, {"theme": "dark"})
     try:
+        page.wait_for_function(SETTLED)
         before = page.evaluate(COMPOSER)
         css = page.evaluate(APPLY, GREEN)
+        page.wait_for_function(SETTLED)
         after = page.evaluate(COMPOSER)
         assert "--bg-app: #000000" in css and ".composer-area" in css
         assert after["body"] == "rgb(0, 0, 0)" != before["body"]
         assert after["composer"] == before["composer"]
         page.evaluate("""async () => { const { appState } = await import("/js/state/app_state.js");
           appState.setPreference("theme", "light"); }""")
-        page.wait_for_timeout(200)
+        page.wait_for_timeout(50)
+        page.wait_for_function(SETTLED)
         light = page.evaluate(COMPOSER)
         page.evaluate(APPLY, None)
+        page.wait_for_function(SETTLED)
         assert page.evaluate(COMPOSER)["composer"] == light["composer"]      # the light chat bar, untouched by the mod
         assert page.evaluate(APPLY, {"--bg-app": "red; } body { display: none", "--text": "url(x)"}) == ""
         assert page.evaluate(COMPOSER)["body"] != "rgb(0, 0, 0)"
