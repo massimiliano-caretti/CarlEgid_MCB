@@ -17,7 +17,7 @@ The census is every descriptor CarlEgid can show a model or an MCP client:
   channel         the remote channels' own tool (schedule_reminder, engine/integrations/channels/common.py)
   assistant       the project assistant's tool (remember_for_project, engine/agents/specialists/project_assistant.py)
   mcp             tools only `carlegid mcp-serve` offers (ask_agent and its ask_agent_status / ask_agent_stop,
-                  engine/integrations/mcp_agents.py)
+                  engine/integrations/mcp_agents.py; the CodiCEBook tools, engine/integrations/mcp_notebooks.py)
   specialist / domain agent   the agent descriptors (engine/domains/framework/descriptor.py)
   role            the callable roles (engine/agents/roles/builtin/*.md: planner, tester, reviewer...)
 
@@ -98,6 +98,7 @@ def census() -> dict[str, Entry]:
     from engine.integrations.channels.common import ScheduleReminderTool
     from engine.integrations.mcp_agents import COMPANIONS as ASK_AGENT_COMPANIONS, TOOL_NAME as ASK_AGENT
     from engine.integrations.mcp_server import NEVER_EXPOSED
+    from engine.integrations.mcp_notebooks import CHANGE_TOOLS as NOTEBOOK_CHANGE, READ_TOOLS as NOTEBOOK_READ
     from engine.tools.framework.registry import default_tools
 
     entries: dict[str, Entry] = {}
@@ -126,6 +127,8 @@ def census() -> dict[str, Entry]:
     add(ASK_AGENT, "mcp", mcp=True)
     for companion in ASK_AGENT_COMPANIONS:
         add(companion, "mcp", mcp=True)
+    for name in (*NOTEBOOK_READ, *NOTEBOOK_CHANGE):        # CodiCEBooks over MCP (integrations.mcp_serve.codicebook)
+        add(name, "mcp", mcp=True)
     for name in SPECIALISTS:
         add(name, "specialist", kind="agent")
     for agent in all_agents():

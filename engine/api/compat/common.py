@@ -69,7 +69,7 @@ def check_browser_request(request: Request, allow_form: bool = False) -> None:
     """
     if request.headers.get("sec-fetch-site") == "cross-site" or request.headers.get("origin") == "null":
         raise HTTPException(status_code=403, detail=msg("Requests from web pages are not accepted by this API"))
-    if request.scope.get("type") == "websocket":    # a page's WebSocket always names its Origin, a program's never
+    if (getattr(request, "scope", None) or {}).get("type") == "websocket":    # a page's WebSocket always names its Origin, a program's never
         if request.headers.get("origin") is not None:
             raise HTTPException(status_code=403, detail=msg("Requests from web pages are not accepted by this API"))
         return
