@@ -40,5 +40,8 @@ class WritingOnixTool(DomainTool):
         except (PublishingError, ValueError, TypeError) as exc:
             return ToolResult.failure(str(exc))
         output = _outputs(context, f"onix_{product.title[:40]}", ".xml")
-        output.write_text(content, encoding="utf-8")
+        try:
+            output.write_text(content, encoding="utf-8")
+        except OSError as exc:
+            return ToolResult.failure(f"could not write {output.name}: {exc.strerror or exc}")
         return ToolResult(f"Written {output} (ONIX 3.0).\n\n" + truncate(content, 3000), files=[output])

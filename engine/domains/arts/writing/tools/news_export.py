@@ -35,5 +35,8 @@ class WritingNewsExportTool(DomainTool):
         except PublishingError as exc:
             return ToolResult.failure(str(exc))
         output = _outputs(context, story.slugline or story.headline[:40], ".nitf.xml" if fmt == "nitf" else ".newsml.xml")
-        output.write_text(content, encoding="utf-8")
+        try:
+            output.write_text(content, encoding="utf-8")
+        except OSError as exc:
+            return ToolResult.failure(f"could not write {output.name}: {exc.strerror or exc}")
         return ToolResult(f"Written {output} ({fmt.upper()}).\n\n" + truncate(content, 3000), files=[output])

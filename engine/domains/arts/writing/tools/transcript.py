@@ -30,7 +30,7 @@ class WritingTranscriptTool(DomainTool):
             return ToolResult.failure("transcript too large (over 20 MB)")
         try:
             turns = parse_transcript(path.read_text(encoding="utf-8", errors="replace"))
-        except ValueError as exc:
+        except (ValueError, OSError) as exc:
             return ToolResult.failure(str(exc))
         if not turns:
             return ToolResult.failure("no speech turns found in the file")
@@ -42,7 +42,10 @@ class WritingTranscriptTool(DomainTool):
         text = render(edited, str(arguments.get("style") or "qa"), interviewer, str(arguments.get("title") or ""),
                       bool(arguments.get("timestamps", True)))
         target = _outputs(context, f"{path.stem}_edited", ".md")
-        target.write_text(text, encoding="utf-8")
+        try:
+            target.write_text(text, encoding="utf-8")
+        except OSError as exc:
+            return ToolResult.failure(f"could not write {target.name}: {exc.strerror or exc}")
         return ToolResult(f"Written {target}\nChanges: {json.dumps(report.to_dict(), ensure_ascii=False)}\n"
                           "Quotes are the speakers' own words (only the edits listed above were made).\n\n"
                           + truncate(text, 6000), files=[target])
