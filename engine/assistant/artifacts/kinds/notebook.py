@@ -1,6 +1,8 @@
 """
 The notebook kind (visible name "CodiCEBook"): a Jupyter notebook kept as a plain notebook.ipynb, read, edited and
-commented in the page; it runs nothing (docs/ARTIFACTS.md §5, "notebook"). The file stays the one source of truth:
+commented in the page; its Python cells run on this machine only when its owner, who allowed it, clicks Run
+(the `kernel` capability, interface.notebook_kernel, off by default; docs/ARTIFACTS.md §5, "notebook"); for anybody
+else, and with the switch off, it runs nothing. The file stays the one source of truth:
 saved untouched it is the same bytes, and an edited one keeps every untouched cell byte for byte (engine/formats/
 ipynb.py split, the page writes back only what changed).
 
@@ -10,7 +12,8 @@ ipynb.py split, the page writes back only what changed).
                   the header (the kernel, always in view, and "runs nothing"), the notice that the outputs are as
                   stored, the cells' exact text in a JSON island; assets/notebook*.js draw the cells (code
                   highlighted, Markdown with its mathematics, the stored outputs) and edit them (one CodeMirror view
-                  moved between cells, notebook_editor.js; notebook_life.js: save, draft, comments); without a script
+                  moved between cells, notebook_editor.js; notebook_life.js: save, draft, comments;
+                  notebook_kernel.js: the owner's runs on this machine, streamed in, written back); without a script
                   the cells' sources are shown as text
   validate        a notebook ipynb.parse accepts, within MAX_NOTEBOOK_BYTES (the page carries it once more)
   EXPORTS         html (the page, standalone), ipynb (the file as it is), script (.py / .jl / .r, "# %%" cells)
@@ -39,7 +42,7 @@ CAPABILITIES = {"comments": True, "storage": True, "viewer": True, "kernel": Tru
 SCRIPT_EXTENSIONS = {"python": "py", "julia": "jl", "r": "r"}
 LIBRARIES = ("marked", "dompurify", "katex")
 SCRIPTS = ("applice_kit.js", "notebook_model.js", "notebook_render.js", "notebook_editor.js", "notebook.js",
-           "notebook_life.js")
+           "notebook_life.js", "notebook_kernel.js")
 EDITOR = "codemirror"           # the cell editor's bundle: a file of the version, fetched by the page after its first paint
 LANGUAGES = (("python", "Python"), ("julia", "Julia"), ("r", "R"))
 RUNS_NOTHING = mark("This CodiCEBook runs nothing: it shows and edits what the file holds.")
@@ -56,7 +59,26 @@ LABELS = (
     mark("Scripts in this output are not run"), mark("Switch between code and text"), mark("Cell deleted"),
     mark("Code"), mark("Text"), mark("Move up"), mark("Move down"), mark("Delete"), mark("Contents"),
     mark("Language"), mark("Restore"), mark("Discard"), mark("Write a comment"), mark("Send"), mark("Cancel"),
-    mark("Write here"),
+    mark("Write here"), mark("Show {count} more rows"), mark("Not kept ({mime}, {size}): {reason}"),
+    mark("{mime}, {size}: kept as a file of this CodiCEBook, not in the notebook"),
+    mark("Too large to show ({size}): kept in the notebook's folder as {file}"),
+)
+# running on this machine (notebook_kernel.js): the owner's controls, the state in the header, each run's label
+RUNS_HERE = mark("Runs on this machine only when you click Run: a sandbox with no network and no secrets, its own "
+                 "folder only. A computed value is not a measurement.")
+KERNEL_LABELS = (
+    RUNS_HERE, mark("This machine"), mark("Starting…"), mark("Idle"), mark("Running"), mark("Run all"), mark("Stop"),
+    mark("Restart"), mark("Shut down"), mark("Allow running on this machine"), mark("Click again: the variables are lost"),
+    mark("Memory {memory} MB · a cell stops after {minutes} min · closes after {idle} min idle"), mark("Folder"),
+    mark("Shift+Enter runs a cell and goes on, Ctrl+Enter runs it, Ctrl+Shift+Enter runs every cell down to it, "
+         "I I stops, 0 0 restarts"),
+    mark("Run this cell"), mark("Run all above"), mark("Queued"), mark("Running · {seconds} s"),
+    mark("Ran [{n}] · {seconds} s · this machine"), mark("Error [{n}] · {seconds} s · this machine"),
+    mark("Stopped by the time limit"), mark("Not run: an earlier cell failed or was stopped"),
+    mark("Not finished: the kernel stopped"), mark("Ran on the owner's machine [{n}], in an earlier kernel session"),
+    mark("Output cut at {shown} of {total} characters: the whole text is in the notebook's folder"),
+    mark("Save the whole output"), mark("Close that kernel"), mark("Lost touch with the kernel: {reason}"),
+    mark("Depends on cell {n}, which changed after this ran"), mark("Depends on cell {n}, which ran again after this ran"),
 )
 ICON_NOTE = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
              'stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/>'
@@ -142,7 +164,7 @@ def render_page(source: Source, title: str = "", standalone: bool = False) -> st
             f'<p class="nb-keys">{span(KEYS)}</p></div>'
             f'<script type="application/json" id="nb-data">'
             f'{json_island(json.dumps(payload(text, notebook), ensure_ascii=False, separators=(",", ":")))}</script>'
-            + island(LABELS) + vendored.script_tags(*LIBRARIES))
+            + island(LABELS + KERNEL_LABELS) + vendored.script_tags(*LIBRARIES))
     style = asset("notebook.css") if standalone else vendored.katex_style() + asset("notebook.css")
     html = page(name, body, style,
                 "\n".join(asset(script) for script in SCRIPTS))
@@ -204,4 +226,6 @@ EXPORTS = {
 
 KIND = Kind("notebook", ENTRY, render, validate, EXPORTS,
             "a Jupyter notebook (CodiCEBook): code, Markdown and stored outputs in a plain notebook.ipynb, read, "
-            "edited and commented in the page; it runs nothing", blank=blank, capabilities=CAPABILITIES)
+            "edited and commented in the page; its owner may run its Python cells on this machine (the kernel "
+            "capability, off unless interface.notebook_kernel and his permission)", blank=blank,
+            capabilities=CAPABILITIES)

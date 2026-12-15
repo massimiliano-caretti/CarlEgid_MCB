@@ -11,6 +11,9 @@
 //   model.draft() / model.applyDraft(d)  the unsaved changes as a small object (sources only) and back
 //   model.outOfOrder()                   true when the stored execution counts do not rise from top to bottom
 //   model.setLanguage(key)               python | julia | r, while no code cell has code (rewrites the metadata)
+//   model.setOutputs(i, outputs, count, mark)   a code cell's outputs and execution count after a run on this machine,
+//                                        mark (or null) in its metadata.codicebook: {kernel, session}
+//   model.setNotebookMeta(name, value)   one key of the notebook's own metadata (metadata.codicebook: the kernel used)
 //   CodiCEBookModel.lines(text)          the nbformat list form of a source
 (function (root) {
   "use strict";
@@ -153,21 +156,48 @@
       for (var i = 0; i < model.cells.length; i++) if (model.type(i) === "code" && model.source(i).trim()) return false;
       return true;
     };
-    model.setLanguage = function (key) {
-      var chosen = KERNELS[key];
-      if (!chosen || key === model.language || !model.codeless()) return false;
+    // the notebook's metadata changed, its head and tail written again (the cells keep their exact text)
+    function rewrite(change) {
       var whole_ = JSON.parse(model.head + model.tail);
       whole_.metadata = whole_.metadata || {};
-      whole_.metadata.kernelspec = JSON.parse(JSON.stringify(chosen.spec));
-      whole_.metadata.language_info = JSON.parse(JSON.stringify(chosen.info));
+      change(whole_.metadata);
       var pad = unit(model.indent);
       var text = JSON.stringify(whole_, null, pad === null ? undefined : pad);
       var at = text.indexOf("\"cells\": [") + 10;
       model.head = text.slice(0, at);
       model.tail = text.slice(text.indexOf("]", at)) + (model.newline ? "\n" : "");
+      model.metaChanged = true;
+    }
+    model.setNotebookMeta = function (name, value) {
+      var now = JSON.parse(model.head + model.tail).metadata || {};
+      if (JSON.stringify(now[name]) === JSON.stringify(value)) return false;
+      rewrite(function (metadata) { if (value === undefined) delete metadata[name]; else metadata[name] = value; });
+      return true;
+    };
+    model.setOutputs = function (index, outputs, count, mark) {
+      var data = model.cell(index);
+      if (!data || data.cell_type !== "code") return false;
+      data.outputs = outputs.map(function (output) {
+        var copy = JSON.parse(JSON.stringify(output));
+        delete copy.transient;
+        if (copy.output_type === "stream" && typeof copy.text === "string") copy.text = lines(copy.text);
+        return copy;
+      });
+      data.execution_count = typeof count === "number" ? count : null;
+      data.metadata = data.metadata || {};
+      if (mark) data.metadata.codicebook = mark; else delete data.metadata.codicebook;
+      model.cells[index].raw = null;
+      return true;
+    };
+    model.setLanguage = function (key) {
+      var chosen = KERNELS[key];
+      if (!chosen || key === model.language || !model.codeless()) return false;
+      rewrite(function (metadata) {
+        metadata.kernelspec = JSON.parse(JSON.stringify(chosen.spec));
+        metadata.language_info = JSON.parse(JSON.stringify(chosen.info));
+      });
       model.language = key;
       model.kernel = { name: chosen.spec.name, display_name: chosen.spec.display_name, language: chosen.spec.language };
-      model.metaChanged = true;
       return true;
     };
     model.outOfOrder = function () {

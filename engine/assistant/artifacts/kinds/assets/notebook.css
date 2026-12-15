@@ -197,6 +197,56 @@ button.nb-more { display: block; margin: .3rem 0; padding: .2rem .65rem; font-si
 .nb-plain { margin: .5rem 0; } .nb-plain-text { margin: .5rem 0; white-space: pre-wrap; }
 .office-ask { position: absolute; z-index: 60; }
 
+/* ----- running on this machine (notebook_kernel.js): the state in the header, never a tooltip ----- */
+.nb-kernel[data-state="idle"] .nb-dot { background: var(--s6); box-shadow: 0 0 0 3px color-mix(in srgb, var(--s6) 25%, transparent); }
+.nb-kernel[data-state="busy"] .nb-dot { background: var(--accent); animation: nb-pulse 1.1s ease-in-out infinite; }
+.nb-kernel[data-state="starting"] .nb-dot { background: var(--nb-warn); animation: nb-pulse 1.1s ease-in-out infinite; }
+.nb-kernel[data-state="closed"] .nb-dot { background: var(--nb-err); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nb-err) 20%, transparent); }
+.nb-kernel[data-state="idle"], .nb-kernel[data-state="busy"] { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+.nb-kernel[data-state="idle"] .nb-state, .nb-kernel[data-state="busy"] .nb-state { color: var(--ink-2); }
+@keyframes nb-pulse { 0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 0%, transparent); } }
+.nb-run { display: inline-flex; flex-wrap: wrap; gap: .3rem; }
+.nb-run button { height: 1.9rem; padding: 0 .75rem; border-radius: 999px; font-size: .82rem; }
+.nb-run button.primary, .nb-run .nb-run-all { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.nb-run button:disabled { opacity: .45; cursor: default; }
+.nb-run button.is-armed { background: var(--nb-warn-bg); border-color: var(--nb-warn); color: var(--nb-warn); }
+.nb-run-bar { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin: .45rem 0 0; font-size: .8rem; color: var(--muted); }
+.nb-run-say { flex: 1 1 100%; color: var(--ink-2); }
+.nb-run-limits, .nb-run-folder { font: .76rem/1.5 ui-monospace, Menlo, Consolas, monospace; min-width: 0; overflow-wrap: anywhere; }
+.nb-run-why { color: var(--nb-warn); }
+.nb-run-keys { white-space: normal; }
+.nb-play { display: none; position: absolute; left: .55rem; top: .5rem; z-index: 3; width: 1.75rem; height: 1.75rem; padding: 0;
+  align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 50%; background: var(--surface);
+  color: var(--accent); opacity: .55; transition: opacity .12s, transform .12s, background .12s; }
+.nb.can-run .nb-play { display: inline-flex; }
+.nb-play[hidden] { display: none !important; }
+.nb-cell:hover .nb-play, .nb-cell.is-selected .nb-play, .nb-play:focus-visible, .nb-play.is-live { opacity: 1; }
+.nb-play:hover { background: var(--accent); color: #fff; transform: scale(1.06); }
+.nb-play svg { width: .95rem; height: .95rem; fill: currentColor; }
+.nb-play .i-stop, .nb-play.is-live .i-run { display: none; }
+.nb-play.is-live .i-stop { display: inline; }
+.nb-play.is-live { color: var(--nb-err); border-color: color-mix(in srgb, var(--nb-err) 50%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nb-err) 14%, transparent); }
+.nb.can-run .nb-cell[data-kind="code"] .nb-gutter { padding-top: 2.45rem; }
+.nb-cell.is-running::before { background: var(--accent); animation: nb-run 1.2s ease-in-out infinite; }
+.nb-cell.is-queued::before { background: repeating-linear-gradient(180deg, var(--accent) 0 4px, transparent 4px 8px); opacity: .6; }
+@keyframes nb-run { 50% { opacity: .35; } }
+.nb-out-head.is-running, .nb-out-head.is-queued, .nb-out-head.is-ran, .nb-out-head.is-error, .nb-out-head.is-earlier {
+  text-transform: none; letter-spacing: .02em; font-size: .76rem; }
+.nb-out-head.is-running, .nb-out-head.is-queued { color: var(--accent); }
+.nb-out-head.is-ran { color: var(--s6); }
+.nb-out-head.is-error { color: var(--nb-err); }
+.nb-out-head.is-earlier { color: var(--muted); font-style: italic; }
+.nb-dep { display: flex; gap: .4rem; align-items: center; margin: .35rem 0 0; padding: .25rem .6rem; border-radius: 6px;
+  background: var(--nb-warn-bg); color: var(--nb-warn); font-size: .8rem; width: fit-content; max-width: 100%; }
+.nb-dep::before { content: "↻"; font-weight: 700; }
+.nb-cell.is-dep-stale .nb-output { opacity: .55; filter: saturate(.6); }
+.nb-cut { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; margin: .35rem 0 0; font-size: .8rem; color: var(--nb-warn); }
+.nb-cut button.nb-more { margin: 0; }
+.nb-holder { border-color: var(--nb-warn); background: var(--nb-warn-bg); }
+.nb-above svg { fill: none; }
+
 /* ----- narrow windows: the gutter becomes a line above the cell, the tools stay reachable ----- */
 @media (max-width: 1100px) { .nb.has-contents .nb-layout { grid-template-columns: minmax(0, 1fr); } .nb-contents { display: none; } }
 @media (max-width: 560px) {
@@ -211,8 +261,13 @@ button.nb-more { display: block; margin: .3rem 0; padding: .2rem .65rem; font-si
   .nb-tools { top: -.1rem; right: 0; opacity: 1; pointer-events: auto; transform: none; box-shadow: none; }
   .nb-cell:not(.is-selected) .nb-tools { display: none; }
   .nb-output { padding-left: .6rem; }
+  .nb-run { order: 5; flex-basis: 100%; } .nb-run button { height: 1.75rem; padding: 0 .6rem; font-size: .78rem; }
+  .nb-play { left: auto; right: 0; top: -.15rem; width: 1.6rem; height: 1.6rem; opacity: 1; }
+  .nb.can-run .nb-cell[data-kind="code"] .nb-gutter { padding-top: 0; }
+  .nb-cell.is-selected .nb-play { right: auto; left: 3.2rem; }
 }
-@media (prefers-reduced-motion: reduce) { .nb-tools, .nb-gap, .nb-cell::before { transition: none; } }
-@media print { .nb-top { position: static; } .nb-tools, .nb-gap, .nb-keys, .nb-save, .nb-contents { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .nb-tools, .nb-gap, .nb-cell::before { transition: none; }
+  .nb-kernel .nb-dot, .nb-cell.is-running::before { animation: none; } }
+@media print { .nb-top { position: static; } .nb-tools, .nb-gap, .nb-keys, .nb-save, .nb-contents, .nb-run, .nb-play { display: none !important; }
   .nb-cell { content-visibility: visible; } }
 .nb:not(.has-contents) .nb-contents { display: none; }

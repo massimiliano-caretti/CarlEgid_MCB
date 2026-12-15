@@ -1,0 +1,512 @@
+// The notebook kind (CodiCEBook), running its cells on this machine: the OWNER's controls, the kernel's state in the
+// header, the outputs streamed into the cells as the kernel produces them, the execution counts and outputs written
+// back into notebook.ipynb, and the marks that say which results no longer follow from the code (reactive awareness,
+// never reactive execution). Everything goes through carlegid.kernel (runtime/bridge.py), checked again by the engine
+// (runtime/kernel.py): the switch, the owner, his decision for this notebook.
+//
+// NOTHING runs on open, ever: a cell runs only from a click or a key of the owner (runCell). Opening the page asks
+// only kernel.state; a kernel still alive from an earlier visit is followed (its runs come back as a resync) and what
+// it finished meanwhile is written into the cells, never run again.
+// A viewer who is not the owner gets no control at all: the page shows the engine's reason and stays as phase 1.
+(function (root) {
+  "use strict";
+  var g = root.carlegid && root.carlegid.kernel ? root.carlegid : null;
+  var nb = root.CodiCEBook;
+  if (!g || !nb) return;                              // the exported page, or no bridge: it runs nothing
+  var kit = root.CarlEgidKit, t = kit.t, R = root.CodiCEBookRender, model = nb.model;
+  var page = document.querySelector(".nb"), pill = document.querySelector(".nb-kernel");
+  var nameNode = pill && pill.querySelector(".nb-kernel-name"), stateNode = pill && pill.querySelector(".nb-state");
+  var sub = document.querySelector(".nb-sub");
+  var DISCLAIMER = "Runs on this machine only when you click Run: a sandbox with no network and no secrets, its own folder only. A computed value is not a measurement.";
+  var STATE_POLL_MS = 15000, GRAPH_MS = 700, ARMED_MS = 3000;
+  var state = null, kernel = null, phase = "off", reason = "", control = false;
+  var runs = {}, latest = {}, pendingKey = {}, dirty = {}, frame = 0, ticker = 0, opening = null, chain = Promise.resolve();
+  var requests = 0, cancelled = 0, unacked = [], tick = 0, ranAt = {}, changedAt = {}, names = {}, graphTimer = 0, poller = 0, bar = null, tools = null;
+
+  function hashOf(text) { return kit.hash(text); }
+  function indexOfKey(key) {
+    for (var i = 0; i < model.cells.length; i++) if (model.cells[i].key === key) return i;
+    return -1;
+  }
+  function viewOfKey(key) { return document.querySelector('.nb-cell[data-key="' + key + '"]'); }
+  function seconds(value) { var s = Number(value) || 0; return s < 10 ? s.toFixed(1) : String(Math.round(s)); }
+  function report(error) {
+    var text = error && error.message ? error.message : String(error || "");
+    if (text) nb.toast(text);
+  }
+  function button(cls, label, text, act) {
+    var node = R.el("button", cls, text || null);
+    node.type = "button";
+    node.setAttribute("aria-label", label);
+    node.title = label;
+    if (act) node.setAttribute("data-kernel", act);
+    return node;
+  }
+
+  // ----- the header: the kernel, where it runs, its state; never a tooltip ------------------------------------
+  function header() {
+    if (!pill) return;
+    pill.setAttribute("data-state", phase);
+    var where = kernel && kernel.language_version ? "Python " + kernel.language_version : null;
+    if (where && nameNode) nameNode.textContent = where;
+    var said = { off: t("Not running"), starting: t("Starting…"), idle: t("Idle"), busy: t("Running"),
+                 closed: reason || t("Not running") }[phase];
+    if (stateNode) stateNode.textContent = (kernel || phase === "starting" ? "· " + t("This machine") + " · " : "· ") + said;
+    if (tools) {
+      var alive = phase === "idle" || phase === "busy";
+      tools.querySelector('[data-kernel="stop"]').disabled = phase !== "busy";
+      tools.querySelector('[data-kernel="restart"]').disabled = !alive;
+      tools.querySelector('[data-kernel="shutdown"]').disabled = !alive;
+      tools.querySelector('[data-kernel="all"]').disabled = phase === "starting";
+    }
+    if (bar) {
+      var limits = state.limits || {};
+      var memory = kernel && typeof kernel.memory_mb === "number" ? kernel.memory_mb + " / " : "";
+      bar.querySelector(".nb-run-limits").textContent = t("Memory {memory} MB · a cell stops after {minutes} min · closes after {idle} min idle",
+        { memory: memory + (limits.memory_mb || "?"), minutes: Math.round((limits.cell_s || 0) / 60), idle: Math.round((limits.idle_s || 0) / 60) });
+      bar.querySelector(".nb-run-folder").textContent = t("Folder") + ": " + (state.folder || "");
+    }
+  }
+
+  function arm(node, act) {           // a click that loses the variables asks for a second click
+    if (node.classList.contains("is-armed")) { node.classList.remove("is-armed"); node.textContent = node.getAttribute("data-label"); act(); return; }
+    node.setAttribute("data-label", node.textContent);
+    node.classList.add("is-armed");
+    node.textContent = t("Click again: the variables are lost");
+    setTimeout(function () { if (node.classList.contains("is-armed")) { node.classList.remove("is-armed"); node.textContent = node.getAttribute("data-label"); } }, ARMED_MS);
+  }
+
+  function drawControls() {
+    var row = pill.parentNode;
+    tools = R.el("div", "nb-run");
+    tools.setAttribute("role", "toolbar");
+    tools.setAttribute("aria-label", t("This machine"));
+    if (state.permission === "denied") {
+      var allow = tools.appendChild(button("primary", t("Allow running on this machine"), t("Allow running on this machine"), "allow"));
+      allow.addEventListener("click", function () { ensure(true).then(header, report); });
+    }
+    tools.appendChild(button("nb-run-all", t("Run all"), t("Run all"), "all"));
+    tools.appendChild(button("", t("Stop"), t("Stop"), "stop"));
+    tools.appendChild(button("", t("Restart"), t("Restart"), "restart"));
+    tools.appendChild(button("", t("Shut down"), t("Shut down"), "shutdown"));
+    row.insertBefore(tools, pill.nextSibling);
+    tools.addEventListener("click", function (event) {
+      var node = event.target.closest("[data-kernel]");
+      if (!node || node.disabled) return;
+      var act = node.getAttribute("data-kernel");
+      if (act === "all") runRange(0, model.cells.length - 1);
+      else if (act === "stop") interrupt();
+      else if (act === "restart") arm(node, restart);
+      else if (act === "shutdown") arm(node, shutdown);
+    });
+    bar = R.el("p", "nb-run-bar");
+    bar.appendChild(R.el("span", "nb-run-say", t(DISCLAIMER)));
+    bar.appendChild(R.el("span", "nb-run-limits"));
+    bar.appendChild(R.el("span", "nb-run-folder"));
+    if (sub) { sub.hidden = true; sub.parentNode.insertBefore(bar, sub.nextSibling); }
+    var keys = document.querySelector(".nb-keys");
+    if (keys) keys.appendChild(R.el("span", "nb-run-keys", " · " + t("Shift+Enter runs a cell and goes on, Ctrl+Enter runs it, Ctrl+Shift+Enter runs every cell down to it, I I stops, 0 0 restarts")));
+  }
+
+  // ----- each code cell: its run button, its dependency mark -----------------------------------------------------
+  function decorate(section, index) {
+    if (model.type(index) !== "code" || section.querySelector(".nb-play")) return;
+    var play = button("nb-play", t("Run this cell"), null, "run");
+    play.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-run" d="M8 5.5v13l10.5-6.5z"/><rect class="i-stop" x="7" y="7" width="10" height="10" rx="1.5"/></svg>';
+    section.appendChild(play);
+    var above = button("nb-edit-only nb-above", t("Run all above"), null, "above");
+    above.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>';
+    var toolbar = section.querySelector(".nb-tools");
+    if (toolbar) toolbar.insertBefore(above, toolbar.firstChild);
+    var body = section.querySelector(".nb-body"), dep = R.el("p", "nb-dep");
+    dep.hidden = true;
+    body.insertBefore(dep, section.querySelector(".nb-outputs"));
+    paint(model.cells[index].key);
+  }
+
+  document.addEventListener("click", function (event) {
+    var node = event.target.closest && event.target.closest(".nb-cell [data-kernel]");
+    if (!node || !control) return;
+    event.stopPropagation();
+    var index = nb.indexOf(node);
+    if (index < 0) return;
+    var run = runs[latest[model.cells[index].key]];
+    if (node.getAttribute("data-kernel") === "above") runRange(0, index);
+    else if (run && (run.status === "running" || run.status === "queued")) interrupt();
+    else runCell(index);
+  }, true);
+
+  // the label over a cell's outputs (notebook.js drawOutputs), and what follows them
+  function headOf(index) {
+    var cell = model.cells[index], run = cell ? runs[latest[cell.key]] : null, data = model.cell(index);
+    if (!run) {
+      var mark = data.metadata && data.metadata.codicebook;
+      if (mark && mark.kernel === "machine" && (!kernel || mark.session !== kernel.session) && (data.outputs || []).length) {
+        return { text: t("Ran on the owner's machine [{n}], in an earlier kernel session", { n: data.execution_count === null ? " " : data.execution_count }),
+                 cls: "is-earlier", after: cutNote(mark.cut, index) };
+      }
+      return null;
+    }
+    var n = typeof run.count === "number" ? run.count : " ", took = seconds(run.seconds);
+    var told = run.status === "queued" ? { text: t("Queued"), cls: "is-queued" }
+      : run.status === "running" ? { text: t("Running · {seconds} s", { seconds: seconds((Date.now() - run.started) / 1000) }), cls: "is-running" }
+      : run.limited ? { text: t("Stopped by the time limit"), cls: "is-error" }
+      : run.status === "ok" ? { text: t("Ran [{n}] · {seconds} s · this machine", { n: n, seconds: took }), cls: "is-ran" }
+      : run.status === "error" ? { text: t("Error [{n}] · {seconds} s · this machine", { n: n, seconds: took }), cls: "is-error" }
+      : run.status === "aborted" ? { text: t("Not run: an earlier cell failed or was stopped"), cls: "is-error" }
+      : { text: t("Not finished: the kernel stopped"), cls: "is-error" };
+    told.after = cutNote(run.cut && { shown: run.cut.shown, total: run.total, file: run.cut.file }, index);
+    return told;
+  }
+  function cutNote(cut, index) {
+    if (!cut || !cut.file) return null;
+    var note = R.el("p", "nb-cut");
+    note.appendChild(R.el("span", "", t("Output cut at {shown} of {total} characters: the whole text is in the notebook's folder",
+      { shown: cut.shown, total: cut.total || "…" })));
+    if (control) {
+      var save = button("nb-more", t("Save the whole output"), t("Save the whole output"));
+      save.addEventListener("click", function () {
+        g.kernel.save(cut.file, "cell-" + (index + 1) + "-output.txt").catch(report);
+      });
+      note.appendChild(save);
+    }
+    return note;
+  }
+
+  // ----- live outputs: a frame redraws only the cells that changed ---------------------------------------------
+  function touch(key) {
+    dirty[key] = true;
+    if (!frame) frame = root.requestAnimationFrame(flush);
+  }
+  function flush() {
+    frame = 0;
+    var keys = Object.keys(dirty);
+    dirty = {};
+    keys.forEach(paint);
+  }
+  function paint(key) {
+    var section = viewOfKey(key), run = runs[latest[key]];
+    if (!section) return;
+    var live = run && (run.status === "running" || run.status === "queued");
+    section.classList.toggle("is-running", !!run && run.status === "running");
+    section.classList.toggle("is-queued", !!run && run.status === "queued");
+    var play = section.querySelector(".nb-play");
+    if (play) {
+      play.hidden = !control;
+      play.classList.toggle("is-live", !!live);
+      var label = live ? t("Stop") : t("Run this cell");
+      play.setAttribute("aria-label", label);
+      play.title = label;
+    }
+    var gutter = section.querySelector(".nb-gutter");
+    if (gutter && run && run.status !== "aborted") gutter.textContent = live ? "[*]" : "[" + (typeof run.count === "number" ? run.count : " ") + "]";
+    if (!live) return;
+    var box = section.querySelector(".nb-outputs"), told = headOf(indexOfKey(key));
+    box.textContent = "";
+    box.appendChild(R.el("p", "nb-out-head " + told.cls, told.text));
+    R.outputs({ outputs: run.outputs }).forEach(function (node) { box.appendChild(node); });
+    if (told.after) box.appendChild(told.after);
+  }
+  function tickRunning() {
+    var any = false;
+    Object.keys(runs).forEach(function (id) {
+      var run = runs[id];
+      if (run.status !== "running") return;
+      any = true;
+      var head = viewOfKey(run.key) && viewOfKey(run.key).querySelector(".nb-out-head");
+      if (head) head.textContent = t("Running · {seconds} s", { seconds: seconds((Date.now() - run.started) / 1000) });
+    });
+    if (!any) { clearInterval(ticker); ticker = 0; }
+  }
+
+  // ----- the kernel's events (artifact_kernel_bridge.js follows them while the page is open) ----------------------
+  function track(id, anchor, hash) {
+    if (runs[id]) return runs[id];
+    var key = pendingKey[anchor + "|" + hash];
+    if (!key) {                       // a run from an earlier visit: the cell by its anchor and code, else by its code
+      for (var i = 0; i < model.cells.length && !key; i++) if (nb.anchorOf(i) === anchor && hashOf(model.source(i)) === hash) key = model.cells[i].key;
+      for (var k = 0; k < model.cells.length && !key; k++) if (model.type(k) === "code" && hashOf(model.source(k)) === hash) key = model.cells[k].key;
+    }
+    if (!key) return null;
+    var run = { id: id, key: key, hash: hash, status: "queued", outputs: [], displays: {}, clearNext: false, count: null,
+                seconds: 0, total: 0, cut: null, limited: false, started: Date.now() };
+    runs[id] = run;
+    latest[key] = id;
+    return run;
+  }
+  function clearIfWaiting(run) { if (run.clearNext) { run.outputs = []; run.displays = {}; run.clearNext = false; } }
+
+  function apply(event) {
+    var kind = event.kind;
+    if (kind === "resync") { resync(event); return; }
+    if (kind === "closed" || kind === "lost") {
+      if (kind === "closed" && event.session && kernel && kernel.session && event.session !== kernel.session) return;   // the kernel before a restart
+      closed(event.reason || "", kind === "lost");
+      return;
+    }
+    var run = kind === "queued" ? track(event.run, event.cell, event.code_hash) : runs[event.run];
+    if (!run) return;
+    if (kind === "busy") { run.status = "running"; run.started = Date.now(); run.outputs = []; run.displays = {}; if (!ticker) ticker = setInterval(tickRunning, 1000); }
+    else if (kind === "stream") {
+      clearIfWaiting(run);
+      var last = run.outputs[run.outputs.length - 1];
+      if (last && last.output_type === "stream" && last.name === event.name) last.text += event.text;
+      else run.outputs.push({ output_type: "stream", name: event.name, text: event.text });
+    } else if (kind === "output" || kind === "update") {
+      if (kind === "update") (run.displays[event.display_id] || []).forEach(function (at) { run.outputs[at] = event.output; });
+      else {
+        clearIfWaiting(run);
+        if (event.display_id) (run.displays[event.display_id] = run.displays[event.display_id] || []).push(run.outputs.length);
+        run.outputs.push(event.output);
+      }
+    } else if (kind === "clear") {
+      if (event.wait) run.clearNext = true; else { run.outputs = []; run.displays = {}; }
+    } else if (kind === "cut") run.cut = { shown: event.shown, file: event.file };
+    else if (kind === "done") {
+      run.status = event.status; run.count = event.count; run.seconds = event.seconds; run.total = event.total; run.limited = !!event.limited;
+      finish(run);
+    }
+    setPhase();
+    touch(run.key);
+  }
+
+  function resync(event) {
+    if (event.kernel) kernel = event.kernel;
+    (event.runs || []).forEach(function (kept) {
+      var run = track(kept.run, kept.cell, kept.code_hash);
+      if (!run || run.finished) return;
+      run.status = kept.status === "dead" ? "dead" : kept.status;
+      run.outputs = kept.outputs || []; run.count = kept.count; run.seconds = kept.seconds; run.total = kept.total;
+      run.cut = kept.cut; run.limited = !!kept.limited;
+      if (run.status === "running" && !ticker) ticker = setInterval(tickRunning, 1000);
+      if (run.status !== "queued" && run.status !== "running") finish(run); else touch(run.key);
+    });
+    setPhase();
+  }
+
+  function closed(why, lost) {
+    Object.keys(runs).forEach(function (id) {
+      var run = runs[id];
+      if (run.status === "queued" || run.status === "running") { run.status = "dead"; finish(run); touch(run.key); }
+    });
+    phase = "closed";
+    reason = lost ? t("Lost touch with the kernel: {reason}", { reason: why }) : why || reason;
+    if (!lost) kernel = null;
+    header();
+  }
+
+  function setPhase() {
+    if (phase === "closed" || phase === "off" || phase === "starting") { if (!kernel) return; }
+    var busy = Object.keys(runs).some(function (id) { return runs[id].status === "running" || runs[id].status === "queued"; });
+    phase = busy ? "busy" : "idle";
+    header();
+  }
+
+  // a finished run written into the notebook: its outputs, its count, the kernel that produced them
+  function finish(run) {
+    var index = indexOfKey(run.key), section = viewOfKey(run.key);
+    run.finished = true;
+    if (index < 0) return;
+    ranAt[run.key] = ++tick;
+    if (run.status !== "aborted") {
+      var mark = { kernel: "machine", session: kernel ? kernel.session : "" };
+      if (run.cut) mark.cut = { shown: run.cut.shown, total: run.total, file: run.cut.file };
+      model.setOutputs(index, run.outputs, run.status === "dead" ? null : run.count, mark);
+      if (kernel) {
+        model.setNotebookMeta("codicebook", { kernel: { where: "machine", name: kernel.name || "python3",
+          implementation: kernel.implementation || "", language_version: kernel.language_version || "",
+          ipykernel: kernel.ipykernel || "", session: kernel.session || "" } });
+      }
+      unacked.push(run.id);
+    } else g.kernel.ack([run.id]).catch(function () { return null; });
+    nb.refresh(index);
+    if (section) section.classList.toggle("is-stale", run.status !== "aborted" && run.hash !== hashOf(model.source(index)));
+    if (run.status !== "aborted") nb.emit("changed", { index: index, ran: true });
+    scheduleGraph();
+  }
+
+  // ----- running ---------------------------------------------------------------------------------------------
+  function ensure(ask) {
+    if (!ask && (phase === "idle" || phase === "busy")) return Promise.resolve(kernel);
+    if (opening) return opening;
+    phase = "starting";
+    reason = "";
+    header();
+    var code = [];
+    for (var i = 0; i < model.cells.length; i++) if (model.type(i) === "code") code.push(model.source(i));
+    opening = g.kernel.open({ code: code.join("\n\n").slice(0, 1000000), language: model.language, ask: !!ask }).then(function (found) {
+      opening = null;
+      var refused = document.querySelector(".nb-holder");
+      if (refused) refused.remove();
+      kernel = found;
+      state.permission = "allowed";
+      var allow = tools && tools.querySelector('[data-kernel="allow"]');
+      if (allow) allow.remove();
+      setPhase();
+      relabel();
+      return found;
+    }, function (error) {
+      opening = null;
+      phase = kernel ? "idle" : "off";
+      header();
+      if (error && error.status === 409) holderBar(error.message);
+      throw error;
+    });
+    return opening;
+  }
+
+  // one cell queued after the ones before it; a refusal (not allowed, not confirmed, the budget) drops the cells
+  // queued with it, so "Run all" asks once and never runs past a "no"
+  function runCell(index) {
+    if (!control || index < 0 || model.type(index) !== "code") return chain;
+    var key = model.cells[index].key, code = model.source(index), anchor = nb.anchorOf(index), mine = ++requests;
+    if (!code.trim()) return chain;
+    chain = chain.then(function () {
+      if (mine <= cancelled) return null;
+      return ensure(false).then(function () {
+        pendingKey[anchor + "|" + hashOf(code)] = key;
+        return g.kernel.run(anchor, code);
+      }).then(function (answer) {
+        if (answer && answer.run) touch((track(answer.run, anchor, answer.code_hash) || {}).key || key);
+      }, function (error) { cancelled = requests; report(error); });
+    });
+    return chain;
+  }
+  function runRange(from, to) {
+    for (var i = from; i <= to; i++) if (model.type(i) === "code") runCell(i);
+  }
+  function interrupt() { g.kernel.interrupt().catch(report); }
+  function shutdown() {
+    return g.kernel.close("").then(function () { kernel = null; phase = "off"; reason = ""; header(); relabel(); }, report);
+  }
+  function restart() { return shutdown().then(function () { return ensure(false); }).then(header, report); }
+
+  function holderBar(message) {
+    var old = document.querySelector(".nb-holder");
+    if (old) old.remove();
+    g.kernel.state().then(function (now) {
+      var holder = now && now.holder;
+      var note = R.el("div", "nb-bar nb-holder");
+      note.setAttribute("role", "alert");
+      note.appendChild(R.el("span", "", message));
+      if (holder) {
+        var close = note.appendChild(button("", t("Close that kernel"), t("Close that kernel")));
+        close.addEventListener("click", function () {
+          g.kernel.close(holder.key).then(function () { note.remove(); return ensure(false); }).then(header, report);
+        });
+      }
+      page.insertBefore(note, page.querySelector(".nb-layout"));
+    }).catch(function () { return null; });
+  }
+
+  // cells whose label depends on the kernel's session, drawn again (after a start, a restart, a shut down)
+  function relabel() {
+    for (var i = 0; i < model.cells.length; i++) {
+      var data = model.cell(i);
+      if (data.cell_type === "code" && data.metadata && data.metadata.codicebook && !latest[model.cells[i].key]) nb.refresh(i);
+    }
+  }
+
+  // ----- honesty about state: what depends on what (the engine reads the code; nothing is ever run from here) ----
+  function scheduleGraph() { clearTimeout(graphTimer); graphTimer = setTimeout(graph, GRAPH_MS); }
+  function graph() {
+    if (!Object.keys(ranAt).length) return;
+    var asked = [], seen = {};
+    for (var i = 0; i < model.cells.length; i++) {
+      if (model.type(i) !== "code") continue;
+      var hash = hashOf(model.source(i));
+      if (!names[hash] && !seen[hash]) { seen[hash] = true; asked.push({ id: hash, code: model.source(i) }); }
+    }
+    (asked.length ? g.kernel.graph(asked) : Promise.resolve({ cells: {} })).then(function (answer) {
+      var found = (answer && answer.cells) || {};
+      Object.keys(found).forEach(function (hash) { names[hash] = found[hash]; });
+      staleMarks();
+    }).catch(function () { return null; });
+  }
+  function definer(name, index) {
+    for (var up = index - 1; up >= 0; up--) if (defines(up, name)) return up;
+    for (var down = index + 1; down < model.cells.length; down++) if (defines(down, name)) return down;
+    return -1;
+  }
+  function defines(index, name) {
+    var found = model.type(index) === "code" ? names[hashOf(model.source(index))] : null;
+    return !!found && found.defines.indexOf(name) >= 0;
+  }
+  function staleMarks() {
+    for (var i = 0; i < model.cells.length; i++) {
+      var key = model.cells[i].key, section = viewOfKey(key), dep = section && section.querySelector(".nb-dep");
+      if (!dep) continue;
+      var said = "", mine = ranAt[key], found = mine ? names[hashOf(model.source(i))] : null;
+      (found ? found.uses : []).some(function (name) {
+        var from = definer(name, i), other = from >= 0 ? model.cells[from].key : null;
+        if (!other) return false;
+        if ((changedAt[other] || 0) > mine) said = t("Depends on cell {n}, which changed after this ran", { n: from + 1 });
+        else if ((ranAt[other] || 0) > mine) said = t("Depends on cell {n}, which ran again after this ran", { n: from + 1 });
+        return !!said;
+      });
+      dep.textContent = said;
+      dep.hidden = !said;
+      section.classList.toggle("is-dep-stale", !!said);
+    }
+  }
+  nb.on("changed", function (change) {
+    if (!change || change.ran || change.index === undefined) return;
+    changedAt[model.cells[change.index].key] = ++tick;
+    if (Object.keys(ranAt).length) scheduleGraph();
+  });
+
+  // ----- the keys: Shift / Ctrl+Enter come through notebook.js (runKey); the rest here ------------------------
+  var lastKey = "", lastAt = 0;
+  document.addEventListener("keydown", function (event) {
+    if (!control || nb.editing() >= 0 || event.defaultPrevented) return;
+    var target = event.target;
+    if (target && target.closest && target.closest("textarea, input, select, [contenteditable='true']")) return;
+    var index = nb.selected();
+    if (event.key === "Enter" && event.shiftKey && (event.ctrlKey || event.metaKey)) { event.preventDefault(); if (index >= 0) runRange(0, index); return; }
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); if (index >= 0) runCell(index); return; }
+    if (event.ctrlKey || event.metaKey || event.altKey || (event.key !== "i" && event.key !== "0")) { lastKey = ""; return; }
+    var twice = lastKey === event.key && Date.now() - lastAt < 600;
+    lastKey = twice ? "" : event.key;
+    lastAt = Date.now();
+    if (!twice) return;
+    event.preventDefault();
+    if (event.key === "i") interrupt(); else if (phase === "idle" || phase === "busy") restart();
+  });
+
+  // ----- start: what this viewer may do (the engine says), and nothing run -----------------------------------
+  function start(found) {
+    state = found || {};
+    control = !!(state.is_owner && state.enabled && !state.reason);
+    if (!control) {                               // not the owner, the switch off, another kind: phase 1 as it was
+      if (state.reason && state.is_owner && sub) sub.appendChild(R.el("span", "nb-run-why", " " + state.reason));
+      return;
+    }
+    page.classList.add("can-run");
+    kernel = state.kernel && state.kernel.alive ? state.kernel : null;
+    phase = kernel ? (kernel.busy ? "busy" : "idle") : "off";
+    drawControls();
+    nb.decorate = decorate;
+    nb.headOf = headOf;
+    nb.runKey = function (index) { runCell(index); };
+    for (var i = 0; i < model.cells.length; i++) { var section = viewOfKey(model.cells[i].key); if (section) decorate(section, i); }
+    relabel();
+    header();
+    poller = setInterval(function () {
+      if (document.hidden || !(phase === "idle" || phase === "busy")) return;
+      g.kernel.state().then(function (now) { if (now && now.kernel && now.kernel.alive) { kernel = now.kernel; header(); } }).catch(function () { return null; });
+    }, STATE_POLL_MS);
+  }
+
+  g.kernel.on(apply);
+  nb.headOf = headOf;                             // an earlier session's results are said even before the state comes
+  nb.on("saved", function () {
+    if (!unacked.length) return;
+    var done = unacked.splice(0);
+    g.kernel.ack(done).catch(function () { unacked = done.concat(unacked); });
+  });
+  nb.on("built", function () {
+    relabel();
+    g.kernel.state().then(start, function () { start(null); });
+  });
+  root.CodiCEBookKernel = { runs: runs, state: function () { return { phase: phase, kernel: kernel, control: control }; } };
+})(window);

@@ -53,6 +53,7 @@
       base = kit.hash(text);
       markDirty(false);
       if (pending) { var heard = pending; pending = 0; newer(heard); }
+      nb.emit("saved", answer);                                         // notebook_kernel.js: its runs are kept now
       say(lastSaved ? t("Saved as version {version}", { version: lastSaved }) : t("Saved"));
       if (g.storage) Promise.resolve(g.storage.delete(DRAFT_KEY)).catch(function () { return null; });
       return answer;
@@ -267,6 +268,7 @@
     showLanguage();
     if (editable) offerDraft();
   }
+  nb.save = save;
   nb.on("built", function () {
     setTimeout(baseHash, 1500);                         // off the first paint; frees the copy of the text
     drawContents();

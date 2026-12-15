@@ -10,7 +10,8 @@
 // Python by its real grammar with IPython's magics (%line, %%cell, !shell, ?help) coloured as magics, not errors, and
 // a %%bash / %%sh cell as shell; Julia, R and shell by their modes; Markdown and raw cells as plain text. Completion,
 // first layer: the language's words and the words already written in the notebook, never inside a string or a
-// comment. Esc leaves the cell, Shift+Enter goes to the next one, Tab indents.
+// comment. Esc leaves the cell, Shift+Enter goes to the next one (running it, when the notebook runs), Ctrl+Enter
+// runs it and stays, Tab indents.
 (function (root) {
   "use strict";
   var loading = null;
@@ -101,7 +102,8 @@
         // leaves the cell, also while a completion is still being looked up
         CM.Prec.highest(CM.keymap.of([
           { key: "Escape", run: function (v) { if (CM.completionStatus(v.state) === "active" || !callbacks) return false; callbacks.leave(0); return true; } },
-          { key: "Shift-Enter", run: function () { if (callbacks) callbacks.leave(1); return true; } }
+          { key: "Shift-Enter", run: function () { if (callbacks) callbacks.leave(1); return true; } },
+          { key: "Mod-Enter", run: function () { if (callbacks) callbacks.leave(2); return true; } }
         ])),
         CM.autocompletion({ override: [completions(options)], icons: false, activateOnTyping: code }),
         CM.keymap.of([].concat(CM.closeBracketsKeymap, CM.searchKeymap, CM.historyKeymap, CM.defaultKeymap, [CM.indentWithTab])),

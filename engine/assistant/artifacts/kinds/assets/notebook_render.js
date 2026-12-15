@@ -8,12 +8,15 @@
 //                                              is not loaded (the page is offline) and its text is shown instead
 //   CodiCEBookRender.outputs(cell)             the stored outputs as elements: streams and errors with their ANSI
 //                                              colours, long text cut to its head and tail, pictures, HTML tables
+//                                              (past MAX_ROWS rows the rest one click away); a part kept as an asset of
+//                                              the CodiCEBook (metadata.codicebook.assets: a run's output over the
+//                                              threshold) drawn from its address, or said, never left blank
 //   CodiCEBookRender.headings(element)         [{level, text, id}] of a rendered Markdown cell (the contents list)
 (function (root) {
   "use strict";
   var kit = root.CarlEgidKit;
   var t = kit ? kit.t : function (text) { return text; };
-  var MAX_LINES = 60, HEAD = 30, TAIL = 10, MAX_CHARS = 200000;
+  var MAX_LINES = 60, HEAD = 30, TAIL = 10, MAX_CHARS = 200000, MAX_ROWS = 200;
   var IMAGE = { "image/png": 1, "image/jpeg": 1, "image/gif": 1, "image/webp": 1 };
 
   function el(tag, cls, text) {
@@ -242,8 +245,46 @@
     return img;
   }
 
+  function size(bytes) { return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB"; }
+
+  // the parts of a run's output kept beside the notebook (kernel.py large_outputs), and one too large to send
+  function keptAside(holder, metadata) {
+    var own = metadata.codicebook || {}, assets = own.assets || {};
+    Object.keys(assets).forEach(function (mime) {
+      var asset = assets[mime] || {};
+      if (asset.url && IMAGE[mime] || asset.url && mime === "image/svg+xml") {
+        var img = el("img", "nb-picture");
+        img.loading = "lazy";
+        img.alt = "";
+        img.src = asset.url;
+        holder.appendChild(img);
+      }
+      holder.appendChild(note(asset.error ? t("Not kept ({mime}, {size}): {reason}", { mime: mime, size: size(asset.bytes || 0), reason: asset.error })
+        : t("{mime}, {size}: kept as a file of this CodiCEBook, not in the notebook", { mime: mime, size: size(asset.bytes || 0) })));
+    });
+    if (own.too_large) holder.appendChild(note(t("Too large to show ({size}): kept in the notebook's folder as {file}", { size: size(own.too_large), file: own.file || "" })));
+    return Object.keys(assets).length > 0 || !!own.too_large;
+  }
+
+  function foldRows(box) {
+    Array.prototype.forEach.call(box.querySelectorAll("table"), function (table) {
+      var rows = table.tBodies.length ? table.tBodies[0].rows : null;
+      if (!rows || rows.length <= MAX_ROWS) return;
+      var hidden = Array.prototype.slice.call(rows, MAX_ROWS);
+      hidden.forEach(function (row) { row.hidden = true; });
+      var more = el("button", "nb-more", t("Show {count} more rows", { count: hidden.length }));
+      more.type = "button";
+      more.addEventListener("click", function () { hidden.forEach(function (row) { row.hidden = false; }); more.remove(); });
+      table.parentNode.insertBefore(more, table.nextSibling);
+    });
+  }
+
   function richOutput(output) {
     var data = output.data || {}, metadata = output.metadata || {}, holder = el("div", "nb-rich");
+    if (keptAside(holder, metadata)) {
+      if (data["text/plain"] !== undefined) holder.appendChild(textBlock(joined(data["text/plain"]), "nb-text"));
+      return holder;
+    }
     var mimes = Object.keys(data);
     var image = mimes.filter(function (mime) { return IMAGE[mime]; })[0] || (data["image/svg+xml"] ? "image/svg+xml" : "");
     if (data["application/vnd.jupyter.widget-view+json"]) {
@@ -257,6 +298,7 @@
       var box = el("div", "nb-html");
       box.innerHTML = purify(html);
       offlineImages(box);
+      foldRows(box);
       holder.appendChild(box);
       if (/<script\b/i.test(joined(data["text/html"]))) holder.appendChild(note(t("Scripts in this output are not run")));
       return holder;
@@ -295,5 +337,5 @@
   }
 
   root.CodiCEBookRender = { code: code, tokens: tokens, ansi: ansi, markdown: markdown, outputs: outputs, headings: headings,
-                            el: el, joined: joined };
+                            el: el, joined: joined, textBlock: textBlock, size: size };
 })(window);

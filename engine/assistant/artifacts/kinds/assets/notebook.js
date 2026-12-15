@@ -1,11 +1,15 @@
 // The notebook kind (CodiCEBook), the page: the cells drawn from the model (notebook_model.js) a few at a time, so
 // the first screen paints at once on a long notebook; one cell selected, one cell edited by ONE editor moved from
 // cell to cell (CodiCEBookEditor when the editor's bundle is there, a plain text box otherwise); cells added,
-// removed, moved and switched between code and text; the keys of a notebook. Nothing runs, ever: there is no run
-// button and no kernel. Saving, the draft, comments and the newer-version notice are in notebook_life.js.
+// removed, moved and switched between code and text; the keys of a notebook. Nothing runs from here: running a cell
+// on this machine is notebook_kernel.js (the owner, on his click), through the hooks below. Saving, the draft,
+// comments and the newer-version notice are in notebook_life.js.
 //
 //   window.CodiCEBook   {model, editable, cellOf(anchor), anchorOf(index), refresh(index), rebuild(), on(name, fn),
-//                        emit(name, value), select(index), toast(text, action)}
+//                        emit(name, value), select(index), selected(), toast(text, action)}
+//   hooks               decorate(section, index) on every cell drawn, headOf(index) -> {text, cls, after} the label
+//                        over a cell's outputs (else "Stored [n]") and a node after them, runKey(index) a code cell
+//                        left with Shift / Ctrl+Enter
 //   events              "changed" (a cell or the order changed), "built" (every cell drawn), "edit" / "leave"
 (function (root) {
   "use strict";
@@ -69,11 +73,15 @@
   function drawOutputs(section, index) {
     var box = section.querySelector(".nb-outputs"), data = model.cell(index);
     box.textContent = "";
-    if (data.cell_type !== "code" || !(data.outputs || []).length) return;
-    var head = R.el("p", "nb-out-head", t("Stored") + (typeof data.execution_count === "number" ? " [" + data.execution_count + "]" : ""));
+    if (data.cell_type !== "code") return;
+    var told = api.headOf ? api.headOf(index) : null;
+    if (!(data.outputs || []).length && !told) return;
+    var head = R.el("p", "nb-out-head" + (told && told.cls ? " " + told.cls : ""),
+                    told ? told.text : t("Stored") + (typeof data.execution_count === "number" ? " [" + data.execution_count + "]" : ""));
     box.appendChild(head);
     box.appendChild(R.el("p", "nb-stale", t("The code changed after this output was stored")));
     R.outputs(data).forEach(function (node) { box.appendChild(node); });
+    if (told && told.after) box.appendChild(told.after);
   }
 
   function tools(index) {
@@ -109,6 +117,7 @@
     drawInput(section, index);
     drawOutputs(section, index);
     label(section, index);
+    if (api.decorate) api.decorate(section, index);
     return section;
   }
   function label(section, index) { section.setAttribute("aria-label", t("Cell {n}", { n: index + 1 })); }
@@ -204,6 +213,7 @@
         area.addEventListener("keydown", function (event) {
           if (event.key === "Tab" && !event.shiftKey) { event.preventDefault(); area.setRangeText("    ", area.selectionStart, area.selectionEnd, "end"); callbacks.change(area.value); }
           else if (event.key === "Escape") { event.preventDefault(); callbacks.leave(0); }
+          else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); callbacks.leave(2); }
           else if (event.key === "Enter" && event.shiftKey) { event.preventDefault(); callbacks.leave(1); }
         });
         area.focus();
@@ -244,7 +254,8 @@
     mark();
     emit("leave", index);
     if (quiet) return;
-    if (step > 0) {
+    if (step > 0 && api.runKey && model.type(index) === "code") api.runKey(index);     // Shift / Ctrl+Enter: run it
+    if (step === 1) {
       if (index + 1 >= model.cells.length) insert(model.cells.length, model.type(index) === "markdown" ? "markdown" : "code", true);
       else select(index + 1);
     } else select(index, false);
@@ -354,7 +365,11 @@
     var key = event.key, index = selected;
     if (key === "ArrowDown" || key === "j") { event.preventDefault(); select(Math.min(index + 1, model.cells.length - 1)); }
     else if (key === "ArrowUp" || key === "k") { event.preventDefault(); select(Math.max(index - 1, 0)); }
-    else if (key === "Enter" && event.shiftKey) { event.preventDefault(); select(index + 1); }
+    else if (key === "Enter" && event.shiftKey) {
+      event.preventDefault();
+      if (api.runKey && index >= 0 && model.type(index) === "code") api.runKey(index);
+      select(index + 1);
+    }
     else if (key === "Enter" && index >= 0) { event.preventDefault(); edit(index); }
     else if (!api.editable) return;
     else if (key === "a") { event.preventDefault(); insert(Math.max(index, 0), "code", true); }
@@ -377,6 +392,7 @@
   api.on = on;
   api.emit = emit;
   api.select = select;
+  api.selected = function () { return selected; };
   api.toast = toast;
   api.edit = edit;
   api.leave = function () { leave(0, true); };
