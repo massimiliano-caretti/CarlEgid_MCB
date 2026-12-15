@@ -10,6 +10,9 @@ pane's first use: nothing at start-up).
   user_input(page, kind, values)  the user's own click (x, y as fractions of the picture), text, key, scroll, back,
                                 forward or reload, while they hold the page; the page's request filter (the address
                                 rules, the WEB button) applies to whatever it opens, exactly as for the agent
+  describe_target(page, kind, values)  what a click or a typed text acts on: the element's role and accessible name,
+                                and whether it is a secret field (password, card, one-time code) - never its value;
+                                {} when nothing can be said (GRK-07: the steps of a demonstration)
 """
 
 from __future__ import annotations
@@ -133,6 +136,50 @@ def _fraction(values: dict, name: str) -> float:
     if not 0.0 <= value <= 1.0:
         raise BrowserError(f"{name} must be a number between 0 and 1")
     return value
+
+
+# The element under the point (a click) or the focused one (a text): role, accessible name, secret field or not.
+# Read in the page: its own value never leaves it.
+_DESCRIBE_JS = """([x, y, focused]) => {
+  let e = focused ? document.activeElement : document.elementFromPoint(x, y);
+  if (!e || e === document.body) return {};
+  const pick = e.closest('a,button,input,select,textarea,[role],label,summary') || e;
+  const tag = pick.tagName.toLowerCase();
+  const type = (pick.getAttribute('type') || '').toLowerCase();
+  const role = pick.getAttribute('role') || ({a: 'link', button: 'button', select: 'list', textarea: 'text box',
+    summary: 'button'}[tag]) || (tag === 'input' ? (['submit', 'button'].includes(type) ? 'button' :
+    ['checkbox', 'radio'].includes(type) ? type : 'text box') : '');
+  let name = pick.getAttribute('aria-label') || '';
+  if (!name && pick.labels && pick.labels.length) name = pick.labels[0].innerText;
+  if (!name) name = pick.getAttribute('placeholder') || pick.getAttribute('title') || pick.getAttribute('alt') || '';
+  if (!name && tag !== 'input' && tag !== 'textarea') name = pick.innerText || '';
+  if (!name && type === 'submit') name = pick.value || '';
+  const auto = (pick.getAttribute('autocomplete') || '').toLowerCase();
+  const field = (pick.getAttribute('name') || pick.id || '').toLowerCase();
+  const secret = type === 'password' || /^cc-|password|one-time-code/.test(auto) ||
+    /pass|pwd|otp|cvv|cvc|card|iban|token|secret|pin/.test(field);
+  return {role, name: name.replace(/\\s+/g, ' ').trim().slice(0, 80), secret};
+}"""
+
+
+async def describe_target(page: Any, kind: str, values: dict) -> dict:
+    target = target_of(page)
+    if target is None or kind not in ("click", "text"):
+        return {}
+    try:
+        if kind == "click":
+            width, height = _viewport(target)
+            point = [_fraction(values, "x") * width, _fraction(values, "y") * height, False]
+        else:
+            point = [0, 0, True]
+        found = await target.evaluate(_DESCRIBE_JS, point)
+    except Exception as exc:                           # a page that refuses scripts, a closing tab: nothing to say
+        logger.debug("No description of the pane's target: %s", exc)
+        return {}
+    if not isinstance(found, dict):
+        return {}
+    return {"role": str(found.get("role") or "")[:30], "name": str(found.get("name") or "")[:80],
+            "secret": bool(found.get("secret"))}
 
 
 async def user_input(page: Any, kind: str, values: dict) -> None:

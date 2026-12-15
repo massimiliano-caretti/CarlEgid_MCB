@@ -14,7 +14,10 @@ What the user does from the browser pane (UNS-26), on the same browser session t
   hold(...)         take over / hand back: while the user holds the page the agent's browser tool only looks at it
                     (engine/tools/web/browser.py WHILE_HELD); handing back gives the tool a fresh snapshot
   user_input(...)   a click, text, key, scroll, back, forward or reload, only while the user holds the page, one at a
-                    time with the agent's actions (the session's lock); typed text is logged only as its length
+                    time with the agent's actions (the session's lock); typed text is logged only as its length.
+                    A click or a text names what it acts on (the element's role and accessible name, never a value),
+                    and while the chat records a workflow ("Record a workflow into a skill") every action of the
+                    user here becomes a step of that recording (GRK-07: a skill from a demonstration)
   close(...)        closes the chat's browser (its feed forgets every step and picture)
 
 Only the owner reaches these (the routes' require_owner): network users never get a browser of CarlEgid's.
@@ -178,6 +181,7 @@ async def open_url(services: BrowserAccess, user_id: str | None, conversation_id
             raise PaneRefused(msg("The page went on to {url}, refused: {problem}", url=landed[:160], problem=problem))
         session.snapshot = await session.page.snapshot()
         session.record(f"the user opened {url} in the browser pane", by="user")
+        _demonstrated(services, user_id, conversation_id, {"action": "open", "url": landed or url})
     finally:
         session.lock.release()
     return await state(services, user_id, conversation_id)
@@ -212,10 +216,23 @@ async def hold(services: BrowserAccess, user_id: str | None, conversation_id: st
     return await state(services, user_id, conversation_id)
 
 
-def describe_input(kind: str, values: dict) -> str:
+def describe_input(kind: str, values: dict, target: dict | None = None) -> str:
+    target = target or {}
+    where = f" «{target['name']}» ({target.get('role') or 'element'})" if target.get("name") else ""
     if kind == "text":
-        return f"the user typed {len(str(values.get('text') or ''))} characters on the page"
+        secret = " (a secret field)" if target.get("secret") else ""
+        return f"the user typed {len(str(values.get('text') or ''))} characters{' into' + where if where else ' on the page'}{secret}"
+    if kind == "click" and where:
+        return f"the user clicked{where}"
     return "the user " + INPUT_NAMES.get(kind, kind).format(key=str(values.get("key") or ""))
+
+
+def _demonstrated(services: BrowserAccess, user_id: str | None, conversation_id: str, step: dict) -> None:
+    """One step of the user's own in a workflow being recorded in this chat (nothing when none is)."""
+    recorder = getattr(services, "workflow_recorder", None)          # created by the first recording only
+    recording = recorder.get(conversation_id, user_id) if recorder is not None else None
+    if recording is not None:
+        recording.add_browser_step(step)
 
 
 async def user_input(services: BrowserAccess, user_id: str | None, conversation_id: str, kind: str, values: dict) -> dict:
@@ -226,6 +243,7 @@ async def user_input(services: BrowserAccess, user_id: str | None, conversation_
         raise PaneRefused(msg("Take over the page first: CarlEgid is using it"))
     await _locked(session)
     try:
+        target = await session.page.describe_target(kind, values)
         await session.page.user_input(kind, values)
     except BrowserError as exc:
         raise PaneRefused(msg("Not sent to the page: {problem}", problem=str(exc)), status=400) from exc
@@ -234,7 +252,13 @@ async def user_input(services: BrowserAccess, user_id: str | None, conversation_
     finally:
         session.lock.release()
     blocked = session.page.take_blocked()
-    session.record(describe_input(kind, values), by="user")
+    session.record(describe_input(kind, values, target), by="user")
+    snapshot = getattr(session, "snapshot", None)
+    _demonstrated(services, user_id, conversation_id, {
+        "action": kind, "role": target.get("role", ""), "name": target.get("name", ""),
+        "secret": bool(target.get("secret")), "key": str(values.get("key") or "") if kind == "key" else "",
+        "chars": len(str(values.get("text") or "")) if kind == "text" else 0,
+        "url": getattr(snapshot, "url", "") or ""})
     return {**await state(services, user_id, conversation_id), "blocked": blocked[:3]}
 
 

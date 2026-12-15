@@ -211,6 +211,10 @@ class BrowserPage(ABC):
         """The user's own click / text / key / scroll / back / reload from the pane, while they hold the page."""
         raise BrowserError("this browser cannot be driven from the pane")
 
+    async def describe_target(self, kind: str, values: dict) -> dict:
+        """What a click or a text from the pane acts on (role, name, secret field): {} when nothing can be said."""
+        return {}
+
     def note_console(self, line: str) -> None:
         """One console line of the page (bounded: the newest MAX_CONSOLE are kept)."""
         console = self.__dict__.setdefault("console", [])
@@ -532,6 +536,10 @@ class PlaywrightPage(BrowserPage):
     async def user_input(self, kind: str, values: dict) -> None:
         from engine.integrations.browser import pane_page
         await pane_page.user_input(self, kind, values)
+
+    async def describe_target(self, kind: str, values: dict) -> dict:
+        from engine.integrations.browser import pane_page
+        return await pane_page.describe_target(self, kind, values)
 
     async def close(self) -> None:
         for closer in (getattr(self._context, "close", None), getattr(self._browser, "close", None),

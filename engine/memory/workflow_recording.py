@@ -8,8 +8,13 @@ in ~/.agents/skills/<name>/; an existing folder is never overwritten.
 What a recording collects between start and stop (deterministic, no model call):
   - the owner's requests of the chat (its user messages),
   - the tool calls of the turns (commands run, files read and changed, tests, git...),
-  - the commands typed in a terminal panel, when the client has one and sends them with the stop.
-The concrete values become placeholders: the project folder is {project}, every file is {file_1}, {file_2}...
+  - the commands typed in a terminal panel, when the client has one and sends them with the stop,
+  - the owner's own actions in the chat's browser pane (GRK-07, a skill from a demonstration: engine/integrations/
+    browser/pane_actions.py): the pages opened, the clicks and the texts, each named by the element's role and
+    accessible name, in the order they happened among the chat's steps.
+The concrete values become placeholders: the project folder is {project}, every file is {file_1}, {file_2}..., every
+text typed on a page is {text_1}, {text_2}... and a secret field's (password, card, one-time code) is {secret_1}...:
+what was typed is never kept, only that something was. A page keeps its address without the query string.
 
 Recordings live in memory (one per chat and user; a restart forgets a recording in progress).
 """
@@ -34,6 +39,7 @@ KIND_RECORDED_SKILL = "recorded_skill"
 MAX_STEPS = 60
 MAX_STEP_CHARS = 300
 MAX_TERMINAL_COMMANDS = 200
+MAX_BROWSER_STEPS = 200
 NAME_WORDS = 5
 SKILLS_FOLDER = ".agents/skills"
 # How a tool call reads as a step (the argument it shows); the others are "Use <tool>"
@@ -59,6 +65,11 @@ class Recording:
     user_id: str | None
     started_at: str                          # ISO time: the messages created from then on are the workflow
     project_root: str | None = None
+    browser_steps: list[dict] = field(default_factory=list)   # the owner's own actions in the browser pane
+
+    def add_browser_step(self, step: dict) -> None:
+        if len(self.browser_steps) < MAX_BROWSER_STEPS:
+            self.browser_steps.append({**step, "at": utc_now_iso()})
 
 
 class WorkflowRecorder:
@@ -103,6 +114,16 @@ class Placeholders:
     """Concrete values -> {project}, {file_1}, ... (the same value always gets the same placeholder)."""
     project_root: str | None = None
     files: dict[str, str] = field(default_factory=dict)
+    texts: int = 0
+    secrets: int = 0
+
+    def typed(self, secret: bool) -> str:
+        """A new placeholder for a text typed on a page (its content is never recorded)."""
+        if secret:
+            self.secrets += 1
+            return f"{{secret_{self.secrets}}}"
+        self.texts += 1
+        return f"{{text_{self.texts}}}"
 
     def path(self, value: str) -> str:
         text = str(value or "").strip()
@@ -165,9 +186,33 @@ def _tool_step(name: str, arguments: dict, holders: Placeholders) -> str | None:
     return f"Use {name}"
 
 
+def _page(url: str) -> str:
+    """A page's address without its query string and fragment (they carry the values of one run)."""
+    return str(url or "").split("#", 1)[0].split("?", 1)[0]
+
+
+def _browser_step(step: dict, holders: Placeholders) -> str | None:
+    action = step.get("action")
+    what = f"the {step.get('role') or 'element'} «{step['name']}»" if step.get("name") else ""
+    if action == "open":
+        return f"In the browser, open {_page(step.get('url', ''))}" if step.get("url") else None
+    if action == "click":
+        return f"In the browser, click {what}" if what else "In the browser, click (the recording could not name the element: check it)"
+    if action == "text":
+        value = holders.typed(bool(step.get("secret")))
+        return f"In the browser, type {value} into {what or 'the focused field'}"
+    if action == "key":
+        return f"In the browser, press {step.get('key')}" if step.get("key") else None
+    if action in ("back", "forward", "reload"):
+        return f"In the browser, {'go ' + action if action != 'reload' else 'reload the page'}"
+    return None
+
+
 def collect_steps(messages: list[dict], started_at: str, project_root: str | None,
-                  terminal_commands: list[str] | None = None) -> tuple[list[str], list[str], Placeholders]:
-    """(requests, steps, placeholders) of the messages created since started_at (consecutive repeats merged)."""
+                  terminal_commands: list[str] | None = None,
+                  browser_steps: list[dict] | None = None) -> tuple[list[str], list[str], Placeholders]:
+    """(requests, steps, placeholders) of the messages created since started_at and of the owner's own actions in
+    the browser pane, in the order they happened (consecutive repeats merged)."""
     holders = Placeholders(project_root)
     requests, steps = [], []
     recorded = [message for message in messages if str(message.get("created_at") or "") >= started_at]
@@ -176,7 +221,14 @@ def collect_steps(messages: list[dict], started_at: str, project_root: str | Non
             arguments = call.get("arguments") if isinstance(call.get("arguments"), dict) else {}
             for path in _paths_of(arguments):
                 holders.path(path)
-    for message in recorded:
+    events = [(str(message.get("created_at") or ""), 0, message) for message in recorded]
+    events += [(str(step.get("at") or ""), 1, step) for step in (browser_steps or [])]
+    for _, source, message in sorted(events, key=lambda event: (event[0], event[1])):
+        if source == 1:
+            step = _browser_step(message, holders)
+            if step and (not steps or steps[-1] != step or "type {" in step):
+                steps.append(step)
+            continue
         if message.get("role") == "user" and str(message.get("content") or "").strip():
             requests.append(_clip(holders.text(message["content"])))
             steps.append(f"Ask: {requests[-1]}")
@@ -211,11 +263,18 @@ def skill_markdown(name: str, description: str, steps: list[str], holders: Place
                           width=10_000).strip()
     inputs = (["- `{project}`: the project folder"] if holders.project_root else []) + [
         f"- `{placeholder}`: a file of the task (recorded: `{relative}`)" for relative, placeholder in holders.files.items()]
+    inputs += [f"- `{{text_{n}}}`: a value to type on the page (what was typed is not recorded)"
+               for n in range(1, holders.texts + 1)]
+    inputs += [f"- `{{secret_{n}}}`: a secret to ask the user for at run time (never written anywhere)"
+               for n in range(1, holders.secrets + 1)]
     body = [f"# {name}", "", description, ""]
     if inputs:
         body += ["## Inputs", "", *inputs, ""]
     body += ["## Steps", "", *(f"{number}. {step}" for number, step in enumerate(steps, 1)), "",
              "Replace the placeholders with the values of the task; check each result before the next step."]
+    if holders.texts or holders.secrets or any(step.startswith("In the browser") for step in steps):
+        body += ["In the browser: when an element a step names is not on the page, stop at that step and say which "
+                 "element is missing; never guess another one."]
     return f"---\n{head}\n---\n\n" + "\n".join(body) + "\n"
 
 
@@ -223,7 +282,8 @@ async def propose_recorded_skill(services: ChatMemory, recording: Recording, ter
                                  emit=None) -> dict | None:
     """The proposal card of the recorded workflow (None when nothing was recorded); never writes the skill."""
     messages = services.conversations.list_messages(recording.conversation_id)
-    requests, steps, holders = collect_steps(messages, recording.started_at, recording.project_root, terminal_commands)
+    requests, steps, holders = collect_steps(messages, recording.started_at, recording.project_root, terminal_commands,
+                                             recording.browser_steps)
     if not steps:
         return None
     name = skill_name_of(requests)
