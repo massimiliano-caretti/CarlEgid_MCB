@@ -284,7 +284,7 @@ page and answers its postMessage calls through the engine — never direct netwo
              default, never with his saved voices), download(asset, wav|mp3) (saved by the interface). Limits: 50 000
              characters for the owner of CarlEgid, server.network_tts_max_chars for anybody else; per viewer and
              artifact 12 a minute / 200 an hour; at most 8 jobs waiting (2 per viewer). Offline, nothing installed
-  kernel     a CodiCEBook's Python cells run on this machine (2026-12-15, phase 2 of docs/PLAN_NOTEBOOK.md; the
+  kernel     a CodiCEBook's Python cells run on this machine (2026-12-15, phase 2 of docs/documenti_di_piano/PLAN_NOTEBOOK.md; the
              notebook kind declares it): carlegid.kernel.state() / open({code, language, ask}) / run(cellId, code) /
              interrupt() / close(holder) / ack(runs) / graph(cells) / save(file, name) / on(listener). OFF unless
              interface.notebook_kernel; then only the OWNER, and only for a notebook he allowed (artifact_permissions

@@ -7,6 +7,36 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0704 - 2026-12-15
+
+- New, switched OFF until you try it: CodiCEBook can run its Python cells on this computer (phase 2).
+  - Only the owner, only on a notebook the owner allows (once, from the notebook), never on opening: a cell runs when you
+    press Run (Shift+Enter, Ctrl+Enter, Run all above). The first result arrives in under a second; output streams
+    live under the cell; a long table shows its first rows with "Show more"; a picture over 1 MB is kept beside
+    the file, smaller ones inside it.
+  - Stop gives control back in a quarter of a second and keeps the variables; Restart and Shut down ask a second
+    click because the variables are lost.
+  - The same protections as Python in the chat: no network, no passwords or keys visible, memory and time limits,
+    only the notebook's own folder writable, and a question before a destructive command.
+  - One notebook at a time keeps a Python engine on (memory is limited); an idle one closes by itself after 30
+    minutes. The header always says where the code runs.
+  - When a cell runs again, the cells that use its results are marked "depends on cell N, which ran again", and
+    results from an earlier session say so. Nothing is ever re-run by itself.
+  - Switch: `interface.notebook_kernel` (off). Reading and editing notebooks (`interface.notebook`) stays on.
+- New: a deeper web search. When a fact is rare or recent, CarlEgid can search the question as written, its key
+  words and its names in quotes at the same time (and the news, for something recent), then merge the pages: each
+  result says how many of the searches found it, so a page found only once is shown as a single source. Ordinary
+  searches are unchanged.
+- Fixed: CodiCEBook and AppliCE are always spelled exactly so in titles and descriptions, also in the ones saved
+  before (a new blank notebook was called "Codicebook senza titolo").
+- Changed: every plan document now lives in `docs/documenti_di_piano/`; the interface audit of 2026-11-27 is closed
+  and its working file removed.
+- Action: none to install. To try the cells, set `interface.notebook_kernel: true` in `config/settings.local.yaml`
+  and restart; `agent.python_executable` must point to an environment with `ipykernel` and `jupyter_client` (the
+  agent environment has them), and `bubblewrap` must be installed (it already is when Python runs in the chat).
+- Action: none for data. The folder `data/codicebook/` is created the first time a notebook runs, and it is in the
+  backups.
+
 ## G:001.0703 - 2026-12-15
 
 - New: reminders without a time. Write "ricordami ogni tanto che ...", "ricordami di ..." or "remind me now and then
