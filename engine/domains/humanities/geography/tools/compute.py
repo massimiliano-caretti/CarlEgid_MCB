@@ -186,6 +186,28 @@ class GeoComputeTool(DomainTool):
         return _result(f"geo {operation}", result, context, read_notes + list(notes))
 
 
+def polygon_centroid(rings) -> tuple[float, float]:
+    """The area-weighted centroid of the outer rings of a (multi)polygon, every part counted, the closing vertex
+    once (a degenerate ring: the mean of its distinct vertices)."""
+    total = cx = cy = 0.0
+    points = []
+    for ring in rings:
+        ring = [tuple(map(float, c[:2])) for c in ring]
+        if len(ring) > 1 and ring[0] == ring[-1]:
+            ring = ring[:-1]
+        points += ring
+        for (x0, y0), (x1, y1) in zip(ring, ring[1:] + ring[:1]):
+            cross = x0 * y1 - x1 * y0
+            total += cross
+            cx += (x0 + x1) * cross
+            cy += (y0 + y1) * cross
+    if abs(total) < 1e-15:
+        if not points:
+            raise ValueError("a polygon without vertices")
+        return sum(p[0] for p in points) / len(points), sum(p[1] for p in points) / len(points)
+    return cx / (3 * total), cy / (3 * total)
+
+
 def _read_points(path: Path, attribute: str | None, polygons: bool, context: ToolContext,
                  notes: list[str] | None = None):
     """The polygons of a geographic file (each [outer ring, holes...] of (lon, lat)), or the (xs, ys, values) of its
@@ -222,8 +244,8 @@ def _read_points(path: Path, attribute: str | None, polygons: bool, context: Too
         if feature.kind == "Point":
             x, y = feature.coords[0], feature.coords[1]
         elif feature.kind in ("Polygon", "MultiPolygon"):
-            ring = feature.coords[0] if feature.kind == "Polygon" else feature.coords[0][0]
-            x, y = sum(c[0] for c in ring) / len(ring), sum(c[1] for c in ring) / len(ring)
+            outer = [feature.coords[0]] if feature.kind == "Polygon" else [part[0] for part in feature.coords]
+            x, y = polygon_centroid(outer)
         else:
             continue
         xs.append(float(x))

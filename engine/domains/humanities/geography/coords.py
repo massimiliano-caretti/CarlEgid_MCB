@@ -72,6 +72,10 @@ def parse_angle(text) -> float:
     if (minutes and float(minutes.replace(",", ".")) >= 60) or (seconds and float(seconds.replace(",", ".")) >= 60):
         raise GeographyError(f"minutes and seconds must be below 60: {text!r}")
     hemisphere = (suffix or prefix or "").upper()
+    limit = 90 if hemisphere in ("N", "S") else 180 if hemisphere in ("E", "W", "O") else None
+    if limit is not None and value > limit:
+        raise GeographyError(f"{text!r} is out of range: a {'latitude' if limit == 90 else 'longitude'} is at most "
+                             f"{limit}°")
     negative = degrees.startswith("-") or hemisphere in ("S", "W", "O")
     return -value if negative else value
 
