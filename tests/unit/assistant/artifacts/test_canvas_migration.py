@@ -197,9 +197,13 @@ def test_an_old_database_is_left_alone_and_the_start_up_step_says_what_it_did(se
     assert canvas_migration.artifact_for(services.database, "x") is None
 
 
-def test_the_route_names_the_artifact_of_an_old_canvas_document(isolated_settings):
+def test_the_route_names_the_artifact_of_an_old_canvas_document(isolated_settings, monkeypatch):
     from tests.unit.api.test_web_contracts_owner_devices import _client, _ok
 
+    async def no_start_up_copy(services):
+        return ""                             # the start-up step could copy the document first on a slow machine
+
+    monkeypatch.setattr(canvas_migration, "at_start", no_start_up_copy)
     with _client() as client:
         services = client.app.state.services
         chat = services.conversations.create_conversation()
