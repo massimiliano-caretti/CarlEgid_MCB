@@ -19,7 +19,7 @@ user-invocable: false
 - Agent actions that need a permission are denied over the API unless the owner turned on auto-approve.
 
 ## Endpoints
-`GET /v1/models`, `POST /v1/chat/completions`, `POST /v1/completions`, `POST /v1/embeddings`, `POST /v1/responses`, `POST /v1/messages`; also `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/files`, `/v1/fine_tuning/jobs`, `/v1/images/edits`, `/v1/images/generations`, `/v1/messages/count_tokens`, `/v1/triggers`, `/v1/videos`. Shapes and every route: reference/api.md; full OpenAPI: GET /openapi.json.
+`GET /v1/models`, `POST /v1/chat/completions`, `POST /v1/completions`, `POST /v1/embeddings`, `POST /v1/responses`, `POST /v1/messages`; also `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/files`, `/v1/fine_tuning/jobs`, `/v1/images/edits`, `/v1/images/generations`, `/v1/messages/count_tokens`, `/v1/responses`, `/v1/responses/compact`, `/v1/triggers`, `/v1/vector_stores`, `/v1/videos`. Shapes and every route: reference/api.md; full OpenAPI: GET /openapi.json.
 
 ## MCP server
 `carlegid mcp-serve` (stdio), or `--http` at http://127.0.0.1:8789/mcp with an owner's API key. Default tools (read only): `read_file`, `list_directory`, `find_files`, `search_code`, `file_outline`, `inspect_file`, `git_status`, `git_diff`, `git_log`, `search_documents`, `chart_check`, `pdf_info`. Details: reference/mcp.md.

@@ -38,7 +38,6 @@ from engine.assistant.vision_service import VisionService
 from engine.core.awareness.location_awareness import LocationAwareness
 from engine.core.settings import PROJECT_ROOT, Settings
 from engine.llm.context.context_builder import ContextBuilder
-from engine.llm.context.audio_input import AudioInput
 from engine.llm.residency.memory_planner import ContextPolicy, MemoryPlanner
 from engine.llm.catalogue.model_router import ModelRouter
 from engine.maintenance.audit_log import AuditLog
@@ -369,7 +368,8 @@ def build_services(settings: Settings) -> EngineServices:
         domain_agents.install(services)       # main-loop tools of the domain agents (keyword-only); none = no change
     services.context_builder.history_ceiling = services.memory_planner.history_ceiling   # grow before compaction
     services.context_builder.frame_labeler = _frame_labeler(lambda: services.settings)   # interface.camera_frame_labels (off: {})
-    if services.settings.audio.native_input:            # A63-11 direct audio input (off: messages as before)
+    if services.settings.audio.native_input:            # A63-11 direct audio input (off: not imported)
+        from engine.llm.context.audio_input import AudioInput
         services.context_builder.audio_input = AudioInput(lambda: services.settings.audio,
                                                           record=services.conversations.set_attachments)
     if services.memory_planner.policy.one_context:        # one context per loaded model (llm/context/context_hold.py)

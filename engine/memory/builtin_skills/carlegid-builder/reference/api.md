@@ -72,6 +72,13 @@ last one `data: [DONE]`. A chat chunk carries `choices[0].delta.content` (a piec
 | POST | `/v1/images/edits` | Images Edits | |
 | POST | `/v1/images/generations` | Images Generations | |
 | GET | `/v1/models` | List Models | |
+| GET | `/v1/vector_stores` | List Stores | |
+| POST | `/v1/vector_stores` | Create Store | |
+| GET | `/v1/vector_stores/{store_id}` | Get Store | |
+| GET | `/v1/vector_stores/{store_id}/files` | List Files | |
+| POST | `/v1/vector_stores/{store_id}/files` | Add File | |
+| GET | `/v1/vector_stores/{store_id}/files/{file_id}` | Get File | |
+| POST | `/v1/vector_stores/{store_id}/search` | Search | |
 | GET | `/v1/videos` | List Videos | |
 | POST | `/v1/videos` | Create Video | |
 | DELETE | `/v1/videos/{video_id}` | Delete Video | |
@@ -91,6 +98,9 @@ last one `data: [DONE]`. A chat chunk carries `choices[0].delta.content` (a piec
 | Method | Path | Summary | Query parameters |
 |---|---|---|---|
 | POST | `/v1/responses` | Create Response | |
+| POST | `/v1/responses/compact` | Compact Response | |
+| GET | `/v1/responses/{response_id}` | Get Response | |
+| POST | `/v1/responses/{response_id}/cancel` | Cancel Response | |
 
 ### automation trigger
 
