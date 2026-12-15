@@ -360,8 +360,7 @@ class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, Permis
     trace_max_events: int = 400
     trace_max_seconds: float = 60
     # Agent-written helper tools of a coding turn (run_helper, engine/tools/code/helpers.py): the model writes small
-    # scripts (log parser, targeted runner) and runs them in the sandbox with the project READ-ONLY and no network;
-    # removed at the next turn or proposed as a skill. Off by default: with it off the prompts are unchanged
+    # scripts (log parser, targeted runner), sandboxed, project READ-ONLY, no network; dropped next turn or a skill. Off
     helper_tools: bool = False
     helper_max_per_turn: int = 8
     # Code mode experiment (engine/tools/code/code_mode.py): read / search / test calls in one script; off until A/B

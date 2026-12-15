@@ -563,8 +563,7 @@ class PermissionManager:
     def waiting(self, conversation_id: str) -> list[PendingRequest]:   # a chat's open dialogs (code-mode clock)
         return [p for p in list(self._pending.values()) if p.conversation_id == conversation_id and not p.future.done()]
 
-    def conversation_of(self, request_id: str) -> str | None:
-        """Chat a pending request belongs to (to check who may decide it)."""
+    def conversation_of(self, request_id: str) -> str | None:   # the chat of a pending request (who may decide it)
         return getattr(self._pending.get(request_id), "conversation_id", None)
 
     def resolve(self, request_id: str, decision: str, by: str = "user", content: dict | None = None) -> bool:
