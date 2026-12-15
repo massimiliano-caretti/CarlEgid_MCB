@@ -12,8 +12,10 @@ Stateful and background responses of /v1/responses (A63-04), on only with integr
                          "interrupted". The turn journal's rows need a chat (a foreign key): a "carlegid" agent
                          response keeps its chat's id, the runner journals that turn itself, and the interrupted
                          answer then says the chat holds the interrupted turn (Continue resumes it in CarlEgid);
-                         a local model's response has no chat and no journal row
-  Idempotency-Key        a second request with the same header, account and key gets the first response back as it
+                         a local model's response has no chat and no journal row. At its end an owner's background
+                         response writes a response.<status> webhook event when integrations.openai_api
+                         .event_webhooks names endpoints (A63-07, event_outbox.py: its id and status only)
+  Idempotency-Key       a second request with the same header, account and key gets the first response back as it
                          is now (completed, or still in progress), never a second run
 
 With the setting off nothing here runs: the route is the stateless one, byte for byte.
@@ -25,7 +27,7 @@ import asyncio
 import logging
 import time
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, AsyncIterator
+from typing import TYPE_CHECKING, Any, AsyncIterator, Callable
 
 from fastapi import Request
 from fastapi.responses import StreamingResponse
@@ -34,7 +36,7 @@ from engine.api.compat.common import api_caller
 from engine.api.compat.gpu_admission import caller_access
 from engine.api.compat.responses_store import (RUNNING, Caller, ResponseStore, StoreSettings, new_response_id,
                                                store_for)
-from engine.core.service_views import SettingsView
+from engine.core.service_views import Scheduling, SettingsView
 
 if TYPE_CHECKING:
     from engine.agents.runs.turn_journal import TurnJournal
@@ -89,6 +91,7 @@ class StatefulRun:
     idempotency_key: str | None
     conversation_in: list[dict] = field(default_factory=list)
     conversation_id: str | None = None          # the chat of a "carlegid" agent response (journaled by the runner)
+    on_end: Callable[[str], None] | None = None  # a background run's end (its status): the webhook event (A63-07)
 
     def extra(self) -> dict:
         """Fields of the response object that differ from the stateless one."""
@@ -151,6 +154,15 @@ class StatefulRun:
             self._save({**builder.final(), "status": "failed", "error": error}, "failed")
         finally:
             LIVE.pop(self.response_id, None)
+            self._ended()
+
+    def _ended(self) -> None:
+        record = self.store.get(self.caller, self.response_id) if self.on_end is not None else None
+        if record is not None:
+            try:
+                self.on_end(str(record.get("status") or ""))
+            except Exception:                     # the event is a notice: the response is stored either way
+                logger.exception("Event of the background response %s not written", self.response_id)
 
 
 def _idempotency_key(request: Request) -> str | None:
@@ -160,7 +172,7 @@ def _idempotency_key(request: Request) -> str | None:
     return value or None
 
 
-def prepare(request: Request, services: SettingsView, journal: "TurnJournal | None", body: dict,
+def prepare(request: Request, services: Scheduling, journal: "TurnJournal | None", body: dict,
             settings: StoreSettings, new_items: list[dict]) -> tuple[dict, StatefulRun | None, dict | None]:
     """
     (body to run, the stored run or None when nothing is to be stored, the stored response of a duplicate request).
@@ -201,7 +213,19 @@ def prepare(request: Request, services: SettingsView, journal: "TurnJournal | No
     run = StatefulRun(store=store, caller=caller, user_id=key.user_id if key else None,
                       response_id=new_response_id(), background=background, previous_response_id=previous_id,
                       idempotency_key=idempotency_key)
+    if background:
+        run.on_end = end_event(services, run.response_id, bool(caller_access(request).owner))
     return body, run, None
+
+
+def end_event(services: Scheduling, response_id: str, owner: bool) -> Callable[[str], None] | None:
+    """The webhook event of a background response's end (event_outbox.py): None when nothing is opted in."""
+    from engine.api.compat import event_outbox
+
+    if not owner or not event_outbox.opted_in(services):
+        return None
+    return lambda status: event_outbox.enqueue(services, event_outbox.RESPONSE_EVENTS.get(status, ""), response_id,
+                                               status, owner)
 
 
 def retrieve(request: Request, services: SettingsView, journal: "TurnJournal | None", response_id: str) -> dict:

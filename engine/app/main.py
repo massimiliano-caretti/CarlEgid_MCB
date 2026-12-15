@@ -415,6 +415,13 @@ def register_system_jobs(services: EngineServices) -> None:
         services.scheduler.add_system_job(mark("Nightly batch jobs"), services.settings.batch_jobs.check_interval_s,
                                           services.batch_jobs.tick)
 
+    # /v1 batches left by a stop go on, the API's webhook events due are sent (A63-07: no job while both are off)
+    if on("api"):
+        from engine.api.compat import batch_worker
+        if batch_worker.wanted(services.settings):
+            services.scheduler.add_system_job(mark("API batches and events"), 30,
+                                              lambda: batch_worker.system_tick(services), run_soon=True)
+
     # "To do for you": the owner's pending commands seeded once; due items reminded at most once a day each
     from engine.memory.user_actions import seed_owner_actions, send_due_reminders
     try:

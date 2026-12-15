@@ -167,6 +167,24 @@ readable, not encrypted. A changed, foreign, expired or mismatched item is refus
 only trim point: every continuation from the same item sends the model the same prefix, byte for byte. A request
 without the item is unchanged and makes no compaction call.
 
+Batches are an opt-in too (`integrations.openai_api.batches: true`, off by default; off, every batch route answers
+404). `POST /v1/batches` takes `endpoint` (`/v1/chat/completions` or `/v1/responses`), `completion_window: "24h"`
+and the requests as `input`, the JSONL text (or the same lines as a JSON list), or as a multipart upload with `file`
+and `endpoint`; `input_file_id` is refused, because `/v1/files` keeps fine-tuning files only. Each line is
+`{"custom_id", "method": "POST", "url", "body"}` with a local model (not `carlegid`, and without `stream`,
+`background`, `store` or `previous_response_id`); a wrong line refuses the whole batch with its line number. The
+requests run one at a time, after any chat turn in progress or /v1 request waiting for one, and are kept on disk:
+after a restart the finished results stay, a request with a result never runs again, and one cut by the stop runs
+again (twice at most, then it fails with the code `interrupted`). `GET /v1/batches/{id}` gives the status and
+`request_counts`; `GET /v1/batches/{id}/output` gives one JSONL line per finished request, in the input's order,
+also while the batch runs; `POST /v1/batches/{id}/cancel` keeps the finished results and fails the rest with
+`batch_cancelled`. Another account's id, or another key's id for a scoped key, answers 404. With
+`integrations.openai_api.event_webhooks` naming webhook endpoints of Settings > Integrations > Webhooks (and webhooks
+on), the owner's batches and background responses send a signed `batch.completed`, `batch.failed`, `batch.expired`,
+`batch.cancelled` or `response.completed` (`.failed`, `.cancelled`, `.incomplete`) event when they end: its stable
+event id, type, time and `data` `{"id", "status"}` only. A failed delivery is retried at most 5 times, from 30 s to
+1 h apart, also after a restart, and re-sends the same stored event: a retry never runs the model again.
+
 ## Claude Code (Anthropic Messages API)
 
 ```bash

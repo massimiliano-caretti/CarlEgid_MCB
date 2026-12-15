@@ -43,6 +43,11 @@ class OpenAiApiSection:
     prompt_cache_retention: bool = False  # /v1 chat: a client's prompt_cache_retention checked against its engine (A63-08)
     compaction: bool = False             # POST /v1/responses/compact and its item (A63-06, compat/responses_compaction.py)
     vector_stores: bool = False          # /v1/vector_stores and file search over the collections (compat/vector_stores.py)
+    batches: bool = False                # /v1/batches (A63-07, engine/api/compat/batches.py): off = 404
+    batches_days: float = 30             # retention of a finished batch
+    batches_max: int = 20                # batches kept per account (the oldest finished make room)
+    batches_max_requests: int = 500      # requests in one batch
+    event_webhooks: list[str] = field(default_factory=list)   # webhook endpoints (ids or names) of the /v1 events
 
 
 @dataclass

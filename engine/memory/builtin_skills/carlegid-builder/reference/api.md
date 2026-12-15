@@ -86,6 +86,16 @@ last one `data: [DONE]`. A chat chunk carries `choices[0].delta.content` (a piec
 | GET | `/v1/videos/{video_id}/content` | Video Content | |
 | POST | `/v1/videos/{video_id}/remix` | Remix Video | |
 
+### OpenAI Batch compatibility
+
+| Method | Path | Summary | Query parameters |
+|---|---|---|---|
+| GET | `/v1/batches` | List Batches | `limit`, `after` |
+| POST | `/v1/batches` | Create Batch | |
+| GET | `/v1/batches/{batch_id}` | Get Batch | |
+| POST | `/v1/batches/{batch_id}/cancel` | Cancel Batch | |
+| GET | `/v1/batches/{batch_id}/output` | Batch Output | |
+
 ### Anthropic compatibility
 
 | Method | Path | Summary | Query parameters |

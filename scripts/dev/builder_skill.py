@@ -94,7 +94,7 @@ def endpoints_line(routes: list[dict]) -> str:
     core = ", ".join(f"`{m} {p}`" for m, p in CORE_ROUTES)
     core_paths = {p for _, p in CORE_ROUTES}
     families = sorted({"/".join(route["path"].split("/")[2:4]).split("/{")[0] for route in routes
-                       if route["path"] not in core_paths})
+                       if route["path"] not in core_paths} - {p.removeprefix("/v1/") for p in core_paths})
     return f"{core}; also {', '.join(f'`/v1/{family}`' for family in families)}."
 
 

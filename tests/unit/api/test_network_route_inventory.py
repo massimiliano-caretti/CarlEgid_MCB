@@ -565,6 +565,10 @@ NETWORK_REACHABLE = {
                              "POST /v1/vector_stores/{store_id}/files", "GET /v1/vector_stores/{store_id}/files",
                              "GET /v1/vector_stores/{store_id}/files/{file_id}",
                              "POST /v1/vector_stores/{store_id}/search"},
+    # A63-07: opt-in (404 when off), the /v1 key rules and the raw-model scope check; the caller's OWN batches only
+    # (account folder + a scoped key sees only its own: another account's or key's id answers 404)
+    "compat.batches": {"POST /v1/batches", "GET /v1/batches", "GET /v1/batches/{batch_id}",
+                       "GET /v1/batches/{batch_id}/output", "POST /v1/batches/{batch_id}/cancel"},
     "routes.chat.resume": {
         "GET /api/chat-interrupted",
         "GET /api/chat/{conversation_id}/interrupted",

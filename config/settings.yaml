@@ -2388,6 +2388,16 @@ integrations:
     vector_stores: false               # true = /v1/vector_stores: an API client adds files to a document collection of
                                        # its account, follows their indexing and searches it (file_search); the
                                        # collection's sharing and groups apply on every call (engine/api/compat/vector_stores.py)
+    # /v1/batches (A63-07, engine/api/compat/batches.py): JSONL requests for /v1/chat/completions or /v1/responses
+    # on a local model, run one at a time below every person's chat turn, kept across restarts
+    batches: false                     # false = the /v1/batches routes answer 404 and nothing is written
+    batches_days: 30                   # a finished batch is removed after this many days (0 = kept until the quota)
+    batches_max: 20                    # at most this many per account: the oldest finished ones make room
+    batches_max_requests: 500          # requests in one batch
+    event_webhooks: []                 # webhook endpoints (their ids or names, Settings > Integrations > Webhooks) that
+                                       # get the signed batch.* and background response.* events of the owner's own
+                                       # batches and responses: status and opaque ids only (engine/api/compat/
+                                       # event_outbox.py); needs webhooks.enabled; [] = nothing is ever written
   browser_extension:                   # "Explain with CarlEgid" (integrations/browser-carlegid); token from Settings > Integrations
     enabled: true
     model: auto                        # model of the answers (auto = CarlEgid chooses)
