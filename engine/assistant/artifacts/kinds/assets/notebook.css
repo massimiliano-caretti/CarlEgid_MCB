@@ -211,7 +211,9 @@ button.nb-more { display: block; margin: .3rem 0; padding: .2rem .65rem; font-si
 .nb-run button.primary, .nb-run .nb-run-all { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .nb-run button:disabled { opacity: .45; cursor: default; }
 .nb-run button.is-armed { background: var(--nb-warn-bg); border-color: var(--nb-warn); color: var(--nb-warn); }
-.nb-run-bar { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin: .45rem 0 0; font-size: .8rem; color: var(--muted); }
+.nb-run-bar { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin: -.4rem 0 1.1rem; padding: .55rem .8rem;
+  border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--nb-radius);
+  background: var(--surface); font-size: .8rem; color: var(--muted); }
 .nb-run-say { flex: 1 1 100%; color: var(--ink-2); }
 .nb-run-limits, .nb-run-folder { font: .76rem/1.5 ui-monospace, Menlo, Consolas, monospace; min-width: 0; overflow-wrap: anywhere; }
 .nb-run-why { color: var(--nb-warn); }

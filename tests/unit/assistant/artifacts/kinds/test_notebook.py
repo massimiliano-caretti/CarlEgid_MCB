@@ -92,6 +92,10 @@ def test_the_page_says_it_runs_nothing_and_that_outputs_are_as_stored():
     assert span(notebook.OUT_OF_ORDER) in notebook.render_page({"notebook.ipynb": ipynb.dumps(swapped)})
     empty = notebook.render_page(kinds.blank("notebook", "Empty"))
     assert span(notebook.STORED) not in empty and span(notebook.RUNS_NOTHING) in empty
+    for cell in swapped["cells"]:                  # every output from a run on the owner's machine: never "not run"
+        cell.setdefault("metadata", {})["codicebook"] = {"kernel": "machine", "session": "s1"}
+    ran = notebook.render_page({"notebook.ipynb": ipynb.dumps(swapped)})
+    assert span(notebook.STORED) not in ran and span(notebook.OUT_OF_ORDER) in ran
 
 
 def test_the_html_export_is_one_file_with_mathematics_as_mathml():

@@ -125,11 +125,18 @@ def _fallback(notebook: ipynb.Notebook) -> str:
     return "<noscript>" + "\n".join(cells) + "</noscript>"
 
 
+def ran_here(cell: dict) -> bool:
+    """The cell's outputs come from a run on the owner's machine (notebook_kernel.js marks them), not from the file."""
+    mark = (cell.get("metadata") or {}).get("codicebook")
+    return isinstance(mark, dict) and mark.get("kernel") == "machine"
+
+
 def stored_outputs(data: dict) -> tuple[bool, bool]:
-    """(some code cell holds outputs, the stored execution counts do not rise from top to bottom)."""
-    counts = [cell.get("execution_count") for cell in data["cells"] if cell.get("cell_type") == "code"]
-    numbers = [count for count in counts if isinstance(count, int)]
-    held = any(cell.get("outputs") for cell in data["cells"] if cell.get("cell_type") == "code")
+    """(some code cell holds outputs that did not come from a run of CarlEgid's, the stored execution counts do not
+    rise from top to bottom)."""
+    code = [cell for cell in data["cells"] if cell.get("cell_type") == "code"]
+    numbers = [cell.get("execution_count") for cell in code if isinstance(cell.get("execution_count"), int)]
+    held = any(cell.get("outputs") and not ran_here(cell) for cell in code)
     return held, any(later < earlier for earlier, later in zip(numbers, numbers[1:]))
 
 
@@ -153,8 +160,9 @@ def render_page(source: Source, title: str = "", standalone: bool = False) -> st
     notebook = ipynb.parse(text)
     name = title.strip() or "CodiCEBook"
     held, disordered = stored_outputs(notebook.data)
-    stored = (f'<div class="nb-stored" role="note">{ICON_NOTE}<div><p>{span(STORED)}</p>'
-              + (f'<p>{span(OUT_OF_ORDER)}</p>' if disordered else "") + "</div></div>") if held else ""
+    lines = ([f'<p>{span(STORED)}</p>'] if held else []) + ([f'<p>{span(OUT_OF_ORDER)}</p>'] if disordered else [])
+    stored = (f'<div class="nb-stored" role="note">{ICON_NOTE}<div>{"".join(lines)}</div></div>'
+              if held or (disordered and any(c.get("outputs") for c in notebook.data["cells"])) else "")
     editor = "" if standalone else f' data-editor="{escape(vendored.path_of(EDITOR))}"'
     body = (f'<div class="nb" data-language="{escape(ipynb.language_key(notebook.data))}"{editor}>{_header(name, notebook)}'
             f'{stored}<p class="nb-bar nb-readonly" hidden>{span(READ_ONLY)}</p>'

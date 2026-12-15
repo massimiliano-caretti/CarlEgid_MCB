@@ -103,7 +103,9 @@
     bar.appendChild(R.el("span", "nb-run-say", t(DISCLAIMER)));
     bar.appendChild(R.el("span", "nb-run-limits"));
     bar.appendChild(R.el("span", "nb-run-folder"));
-    if (sub) { sub.hidden = true; sub.parentNode.insertBefore(bar, sub.nextSibling); }
+    var top = document.querySelector(".nb-top");              // under the sticky header, not in it: the header stays short
+    if (sub) sub.hidden = true;
+    if (top) top.parentNode.insertBefore(bar, top.nextSibling);
     var keys = document.querySelector(".nb-keys");
     if (keys) keys.appendChild(R.el("span", "nb-run-keys", " · " + t("Shift+Enter runs a cell and goes on, Ctrl+Enter runs it, Ctrl+Shift+Enter runs every cell down to it, I I stops, 0 0 restarts")));
   }
@@ -289,6 +291,7 @@
       var run = runs[id];
       if (run.status === "queued" || run.status === "running") { run.status = "dead"; finish(run); touch(run.key); }
     });
+    if (!lost && !why && phase === "off") { header(); return; }     // shut down here: "Not running", nothing to explain
     phase = "closed";
     reason = lost ? t("Lost touch with the kernel: {reason}", { reason: why }) : why || reason;
     if (!lost) kernel = null;
@@ -436,17 +439,16 @@
     for (var i = 0; i < model.cells.length; i++) {
       var key = model.cells[i].key, section = viewOfKey(key), dep = section && section.querySelector(".nb-dep");
       if (!dep) continue;
-      var said = "", mine = ranAt[key], found = mine ? names[hashOf(model.source(i))] : null;
-      (found ? found.uses : []).some(function (name) {
+      var said = "", changed = false, mine = ranAt[key], found = mine ? names[hashOf(model.source(i))] : null;
+      (found ? found.uses : []).forEach(function (name) {
         var from = definer(name, i), other = from >= 0 ? model.cells[from].key : null;
-        if (!other) return false;
-        if ((changedAt[other] || 0) > mine) said = t("Depends on cell {n}, which changed after this ran", { n: from + 1 });
-        else if ((ranAt[other] || 0) > mine) said = t("Depends on cell {n}, which ran again after this ran", { n: from + 1 });
-        return !!said;
+        if (!other || changed) return;
+        if ((changedAt[other] || 0) > mine) { changed = true; said = t("Depends on cell {n}, which changed after this ran", { n: from + 1 }); }
+        else if (!said && (ranAt[other] || 0) > mine) said = t("Depends on cell {n}, which ran again after this ran", { n: from + 1 });
       });
       dep.textContent = said;
       dep.hidden = !said;
-      section.classList.toggle("is-dep-stale", !!said);
+      section.classList.toggle("is-dep-stale", changed);          // its code changed: the outputs fade; ran again: said only
     }
   }
   nb.on("changed", function (change) {
