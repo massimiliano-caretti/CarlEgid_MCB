@@ -11,6 +11,9 @@ purpose "script") for a kernel working in the notebook's own folder, plus what i
               and the names that look like secrets inside it are masked (an empty read-only tmpfs over a folder,
               /dev/null over a file: listed, never readable), as the rest of CarlEgid never reads them unasked. It needs
               bubblewrap: without it (the sandbox off, limits only, a container backend) the plan is refused.
+    environment   the notebook's own environment (interface.notebook_environments; runtime/kernel_env.py): its cache
+                  folder bound READ-ONLY, its venv first on the PATH (VIRTUAL_ENV); the kernel's interpreter is that
+                  venv's. Nothing installs into it at run time, and the agent's environment stays read-only under it.
 
     sandbox_plan(services, folder, limits, user_id, code, access)   the plan (plan.refusal: nothing may start)
     masks_of(folder)              the entries to mask, or None when the folder is too large to check
@@ -44,9 +47,11 @@ SECRET_NAME = re.compile(
 
 @dataclass(frozen=True)
 class KernelAccess:
-    """What the owner opened for one notebook's kernel: the network, a folder read-only (None = none)."""
+    """What the owner opened for one notebook's kernel: the network, a folder read-only (None = none); environment:
+    the cache folder of the notebook's own environment (None = the agent's environment, read-only)."""
     network: bool = False
     folder: Path | None = None
+    environment: Path | None = None
 
 
 # --------------------------------------------------------------------------- #
@@ -69,10 +74,14 @@ def sandbox_plan(services: SettingsView, folder: Path, limits: Any, user_id: str
     view = _PlanServices(_PlanSettings(agent, getattr(settings, "sandbox", None)))
     context = _PlanContext(view, folder, user_id)
     python = Path(os.path.expanduser(str(settings.agent.python_executable)))
-    readable = [python_prefix(python), HELPER.parent, *([access.folder] if access.folder else [])]
+    readable = [python_prefix(python), HELPER.parent, *([access.folder] if access.folder else []),
+                *([access.environment] if access.environment else [])]
     plan = plan_for(context, purpose=PURPOSE_SCRIPT, writable=[folder], readable=readable, cwd=folder,
                     network=bool(access.network), network_reason=NETWORK_REASON if access.network else "",
                     gpu=gpu_wanted(agent, None, code), timeout_s=CPU_WINDOW_S, include_project=False)
+    if access.environment is not None:
+        from engine.sandbox.environments.runtime import runtime_variables
+        plan = replace(plan, injected_env={**plan.injected_env, **runtime_variables(access.environment)})
     if access.folder is None or getattr(plan, "refusal", ""):
         return plan
     return _with_masks(plan, access.folder)

@@ -3288,6 +3288,10 @@ interface:
                                        # the files it read and wrote and their hashes, the outputs' hashes, time, kernel,
                                        # sandbox, status and the cells it depended on; the environment once per kernel.
                                        # Kept in data/codicebook/<id>.runs.jsonl, this many per notebook; 0 = none recorded
+  notebook_environments: false        # a CodiCEBook's own packages: it declares them, you approve them once (who, when, what is
+                                       # recorded), CarlEgid builds a venv for it once, the network open to the package
+                                       # registries only while it builds; its kernel runs there. CarlEgid's own environment
+                                       # is never installed into, and a cell's !pip install is never run (declare instead)
   share_target: false                  # the phone's share sheet offers CarlEgid (a link, text or files land in a card
                                        # above a new chat's box, never sent by themselves); off until the live check
   applice_install: false               # "Install as an app" on an AppliCE: its own manifest and service worker on the

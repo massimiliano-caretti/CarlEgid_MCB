@@ -67,7 +67,7 @@ export const METHODS = Object.freeze({
   "speech.record": "speech", "speech.clone": "speech", "speech.delete": "speech", "speech.share": "speech",
   "speech.download": "speech", "speech.samples": "speech", "speech.sample": "speech",
   "kernel.state": "kernel", "kernel.open": "kernel", "kernel.exec": "kernel", "kernel.interrupt": "kernel",   // artifact_kernel_bridge.js
-  "kernel.close": "kernel", "kernel.ack": "kernel", "kernel.graph": "kernel", "kernel.save": "kernel",
+  "kernel.close": "kernel", "kernel.ack": "kernel", "kernel.graph": "kernel", "kernel.save": "kernel", "kernel.environment": "kernel",
   "kernel.complete": "kernel", "kernel.network": "kernel", "kernel.folder": "kernel", "assist.complete": "kernel", "kernel.runs": "kernel", "kernel.redo": "kernel",
 });
 

@@ -36,7 +36,8 @@ Protocol (version PROTOCOL):
            kernel.complete(code, pos): the running kernel's completion; kernel.network(open) / kernel.folder(choose):
            the owner's own dialogs in the interface, the page only asks for them (runtime/kernel_access.py).
            kernel.runs(run?) / kernel.redo(run): the run records and what "redo this" would run (they run nothing:
-           runtime/provenance_view.py).
+           runtime/provenance_view.py). kernel.environment(build?): the notebook's own environment
+           (runtime/kernel_env.py); building asks the OWNER in the interface's dialog first (the page never approves).
   assist   assist.complete(prefix, suffix, language): the completion MODEL's suggestion for the owner's cell editor
            (interface.notebook_assistant; the interface's bridge calls POST /api/editor/complete): invented text, never
            what the kernel holds, and the page shows it apart (notebook_editor.js).
@@ -88,7 +89,7 @@ METHODS: dict[str, str | None] = {
     # complete: the running kernel's completion; network / folder: only open the interface's own dialogs (the page
     # never decides the network nor names a folder: kernel_access.py)
     **{f"kernel.{name}": KERNEL for name in ("state", "open", "exec", "interrupt", "close", "ack", "graph", "save",
-                                             "complete", "network", "folder", "runs", "redo")},
+                                             "complete", "network", "folder", "runs", "redo", "environment")},
     "assist.complete": KERNEL,                        # the completion model's suggestion, not the kernel's
 }
 
@@ -357,6 +358,7 @@ BRIDGE_SOURCE = """(function () {
       folder: function (choose) { return call("kernel.folder", { choose: !!choose }, ASK_TIMEOUT); },
       runs: function (run) { return call("kernel.runs", { run: String(run || "") }); },
       redo: function (run) { return call("kernel.redo", { run: String(run || "") }); },
+      environment: function (build) { return call("kernel.environment", { build: !!build }, build ? ASK_TIMEOUT : undefined); },
       on: function (listener) { if (typeof listener === "function") kernelListeners.push(listener); }
     },
     assist: {

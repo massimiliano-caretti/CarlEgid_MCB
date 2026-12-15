@@ -15348,6 +15348,138 @@
     "title": "KernelCompletion",
     "type": "object"
    },
+   "KernelEnvironment": {
+    "additionalProperties": true,
+    "description": "A CodiCEBook's own environment (engine/assistant/artifacts/runtime/kernel_env.py): the packages the SAVED\nnotebook declares, its setup key, whether it is built or building, what CarlEgid's environment lacks (missing:\ndownloaded from the package registries by the build) or has (present: used read-only), the owner's recorded\napproval of this key {key, requirements, missing, by, at}, the key of the running kernel's environment (\"\" = the\nagent's, None = no kernel) and, while building or after a failure, the build's log. Off: enabled false and why.",
+    "properties": {
+     "approvals": {
+      "default": 0,
+      "title": "Approvals",
+      "type": "integer"
+     },
+     "approved": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approved"
+     },
+     "building": {
+      "default": false,
+      "title": "Building",
+      "type": "boolean"
+     },
+     "built": {
+      "default": false,
+      "title": "Built",
+      "type": "boolean"
+     },
+     "declared": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Declared",
+      "type": "array"
+     },
+     "detail": {
+      "default": "",
+      "title": "Detail",
+      "type": "string"
+     },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "key": {
+      "default": "",
+      "title": "Key",
+      "type": "string"
+     },
+     "log": {
+      "default": "",
+      "title": "Log",
+      "type": "string"
+     },
+     "missing": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Missing",
+      "type": "array"
+     },
+     "network": {
+      "default": "",
+      "title": "Network",
+      "type": "string"
+     },
+     "ok": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ok"
+     },
+     "present": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Present",
+      "type": "array"
+     },
+     "reason": {
+      "default": "",
+      "title": "Reason",
+      "type": "string"
+     },
+     "refused": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Refused",
+      "type": "array"
+     },
+     "running": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Running"
+     },
+     "seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seconds"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "KernelEnvironment",
+    "type": "object"
+   },
    "KernelEvents": {
     "additionalProperties": true,
     "description": "The events after `after` (a long poll), or a resync with every run kept when the page was too far behind.",
@@ -15799,6 +15931,11 @@
      },
      "enabled": {
       "title": "Enabled",
+      "type": "boolean"
+     },
+     "environments": {
+      "default": false,
+      "title": "Environments",
       "type": "boolean"
      },
      "folder": {
@@ -39142,6 +39279,90 @@
      }
     },
     "summary": "Kernel Complete",
+    "tags": [
+     "artifacts"
+    ]
+   }
+  },
+  "/api/artifacts/{artifact_id}/runtime/kernel/environment": {
+   "get": {
+    "operationId": "kernel_environment_api_artifacts__artifact_id__runtime_kernel_environment_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KernelEnvironment"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Kernel Environment",
+    "tags": [
+     "artifacts"
+    ]
+   }
+  },
+  "/api/artifacts/{artifact_id}/runtime/kernel/environment/build": {
+   "post": {
+    "operationId": "kernel_environment_build_api_artifacts__artifact_id__runtime_kernel_environment_build_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KernelEnvironment"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Kernel Environment Build",
     "tags": [
      "artifacts"
     ]

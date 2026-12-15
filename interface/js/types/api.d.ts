@@ -3560,6 +3560,28 @@ export type KernelCompletion = {
   [key: string]: any;
 };
 
+/** A CodiCEBook's own environment (engine/assistant/artifacts/runtime/kernel_env.py): the packages the SAVED notebook declares, its setup key, whether it is built or building, what CarlEgid's environment lacks (missing: downloaded from the package registries by the build) or has (present: used read-only), the owner's recorded approval of this key {key, requirements, missing, by, at}, the key of the running kernel's environment ("" = the agent's, None = no kernel) and, while building or after a failure, the build's log. Off: enabled false and why. */
+export type KernelEnvironment = {
+  approvals?: number;
+  approved?: Record<string, any> | null;
+  building?: boolean;
+  built?: boolean;
+  declared?: Array<string>;
+  detail?: string;
+  enabled: boolean;
+  key?: string;
+  log?: string;
+  missing?: Array<string>;
+  network?: string;
+  ok?: boolean | null;
+  present?: Array<string>;
+  reason?: string;
+  refused?: Array<string>;
+  running?: string | null;
+  seconds?: number | null;
+  [key: string]: any;
+};
+
 /** The events after `after` (a long poll), or a resync with every run kept when the page was too far behind. */
 export type KernelEvents = {
   closed: boolean;
@@ -3683,6 +3705,7 @@ export type KernelState = {
   assistant?: boolean;
   can_run: boolean;
   enabled: boolean;
+  environments?: boolean;
   folder?: string;
   holder?: Record<string, any> | null;
   is_owner: boolean;

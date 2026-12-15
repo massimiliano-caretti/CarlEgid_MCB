@@ -770,6 +770,27 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              run. The header says when the environment installed now differs from the last recorded run's. Julia is
              not followed: Pluto's ExpressionExplorer is not installed, so phase 3 decides. notebook_runs (MCP) returns
              the records.
+             Packages (phase 4, NB-4; runtime/kernel_env.py, notebook_packages.js; interface.notebook_environments,
+             OFF): the notebook DECLARES its Python packages in its own metadata (codicebook_environment.requirements:
+             a name, extras and versions; a URL, a path or an option is refused), so somebody else's notebook says
+             what it needs and what this machine lacks when it opens. The owner approves that list once in the
+             interface's own dialog (recorded in data/codicebook/<id>.environment/approvals.json: who, when, which
+             packages, what was missing); CarlEgid then builds the notebook's own environment once with
+             engine/sandbox/environments (base host, the setup key hashing the list: a changed list is a new key,
+             built once and cached in ~/.cache/carlegid/environments/, the older keys' folders removed): a venv over
+             the agent's interpreter (--system-site-packages, so what CarlEgid's environment has is read, not
+             downloaded again) into which pip installs the list, in the task sandbox whose only writable place is that
+             cache, with the `registries` network policy for the build's process only. The kernel then starts with
+             the venv's interpreter, the cache read-only, offline again. CarlEgid's own environment is NEVER
+             installed into: refused in code before anything runs when the target would lie in a protected
+             environment, pip run only from the venv with --require-virtualenv, PIP_USER=0, PYTHONNOUSERSITE=1, and
+             the agent's environment bound read-only in the build and in the kernel. A cell's `!pip install` /
+             `%pip install` (and conda, mamba, uv, a subprocess pip) is never run, switch on or off: the engine
+             refuses it naming the packages, and the panel offers to declare them. A declared but unbuilt environment
+             refuses the kernel, saying what is missing; a build shuts down a kernel running in another environment.
+             The run record carries the environment's key, its list and its venv's packages, so "Redo this" names a
+             different environment. Julia's Project.toml / Manifest.toml and R's renv.lock / DESCRIPTION are watched
+             by engine/sandbox/core/dependency_watch.py (their kernels are phase 3).
   Animation  (kinds/page_media.py; 2026-12-13) a page, an SVG image and an infographic export as .mp4: the
              page is opened by the headless Chrome / Chromium already on the computer (through Playwright; CarlEgid
              never installs a browser), with no network (only the page's own files, written to a private temporary
@@ -1161,6 +1182,9 @@ then each notebook runs only after he allowed it (docs/OFF_FEATURES.md). Its run
 ride on that switch: only a kernel that runs records anything (`interface.notebook_run_records`, 0 = none).
 The assistant inside the notebook (`interface.notebook_assistant`) is OFF: it sends the code around the cursor to
 the completion model and shows text the model invented, so it is the owner's choice.
+A notebook's own packages (`interface.notebook_environments`, §4 kernel) are OFF: a build downloads code written by
+others, so it is the owner's choice, and each list still needs his approval; off, the kernel runs in the agent's
+environment read-only as before (a cell's `!pip install` is refused either way).
 Comment answers (engine/assistant/artifacts/comment_answer.py) are ON (`interface.artifact_comment_answers`): they
 run only when an editor addresses a comment to CarlEgid by hand. Bounded: one model call per comment, no tools, only
 the artifact's own text can change (the edits are applied by CarlEgid's code, never run), at most 4 answers a minute

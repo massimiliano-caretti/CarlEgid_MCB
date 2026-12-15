@@ -372,6 +372,11 @@ class InterfaceSettings:
     # kernel. Kept beside the working folder (data/codicebook/<id>.runs.jsonl), at most this many per notebook (the
     # oldest go first); 0 = none recorded
     notebook_run_records: int = 200
+    # a CodiCEBook's own environment (engine/assistant/artifacts/runtime/kernel_env.py, with notebook_kernel only): the
+    # notebook declares its packages, its owner approves them once (recorded), CarlEgid builds a venv for it once (the
+    # network reaches the package registries only while it builds) and its kernel runs there; CarlEgid's own
+    # environment is never installed into. Off: the kernel runs in the agent's environment, read-only, as before
+    notebook_environments: bool = False
     # Installable apps (RG-11). share_target: the interface's manifest offers CarlEgid in the phone's share sheet (a
     # link, text or files land in a card above a new chat's message box, never sent by themselves; the interface
     # server, interface/pwa_manifest.py). applice_install: "Install as an app" on an AppliCE (its own manifest and

@@ -23,6 +23,10 @@ its owner (403, with the reason); running needs the owner's decision for this no
   GET    .../runtime/kernel/runs?run=            the run records (runtime/provenance_view.py), or one whole
   POST   .../runtime/kernel/redo                 {run}: what "redo this" would run, the environment then and now, the
                                                  input files hashed again; it runs nothing
+  GET    .../runtime/kernel/environment          the notebook's own environment (runtime/kernel_env.py,
+                                                 interface.notebook_environments): declared, built, missing, approved
+  POST   .../runtime/kernel/environment/build    the owner's approval of the declared packages (recorded: who, when,
+                                                 what; the interface asks him first) and their build, in the background
 """
 
 from __future__ import annotations
@@ -33,10 +37,10 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from engine.api.contracts import typed
-from engine.api.contracts.artifact_kernel import (KernelAcknowledged, KernelClosed, KernelCompletion, KernelEvents,
-                                                  KernelGraph, KernelInfo, KernelNetworkDecision, KernelOutputText,
-                                                  KernelReadOnlyFolder, KernelRedoPlan, KernelRun, KernelRunRecords,
-                                                  KernelState)
+from engine.api.contracts.artifact_kernel import (KernelAcknowledged, KernelClosed, KernelCompletion, KernelEnvironment,
+                                                  KernelEvents, KernelGraph, KernelInfo, KernelNetworkDecision,
+                                                  KernelOutputText, KernelReadOnlyFolder, KernelRedoPlan, KernelRun,
+                                                  KernelRunRecords, KernelState)
 from engine.api.contracts.artifact_runtime import PermissionState
 from engine.api.dependencies import get_services
 from engine.api.routes.files.artifact_runtime import answering, runtime_artifact
@@ -192,3 +196,19 @@ async def kernel_redo(body: KernelRedoBody, opened: Opened = Depends(runtime_art
     from engine.assistant.artifacts.runtime import provenance_view
     with answering():
         return await provenance_view.redo(services, opened, body.run)
+
+
+@router.get("/kernel/environment", **typed(KernelEnvironment))
+async def kernel_environment(opened: Opened = Depends(runtime_artifact),
+                             services: ConversationStorage = Depends(get_services)):
+    from engine.assistant.artifacts.runtime import kernel_env
+    with answering():
+        return await kernel_env.state(services, opened)
+
+
+@router.post("/kernel/environment/build", **typed(KernelEnvironment))
+async def kernel_environment_build(opened: Opened = Depends(runtime_artifact),
+                                   services: ConversationStorage = Depends(get_services)):
+    from engine.assistant.artifacts.runtime import kernel_env
+    with answering():
+        return await kernel_env.build(services, opened)

@@ -252,8 +252,9 @@ async def _container_setup(spec: EnvironmentSpec, project_root: Path, key: str, 
 # --------------------------------------------------------------------------- #
 
 def host_setup_argv(spec: EnvironmentSpec, project_root: Path, folder: Path, agent: Any,
-                    endpoint: Any = None) -> list[str]:
-    """The sandboxed command of a host setup: the cache folder its only writable place, the project read-only."""
+                    endpoint: Any = None, readable: list[Path] | None = None) -> list[str]:
+    """The sandboxed command of a host setup: the cache folder its only writable place, the project read-only (and
+    `readable`, read-only too: a CodiCEBook's setup reads the agent's interpreter to make its venv, never writes it)."""
     from engine.sandbox.core import limits as limits_module, mounts
     from engine.sandbox.core.limits import ResourceLimits
     from engine.sandbox.core.profiles import PROFILE_TASK
@@ -262,7 +263,8 @@ def host_setup_argv(spec: EnvironmentSpec, project_root: Path, folder: Path, age
     view = RunEnvironment(spec).agent_view(agent)
     limits = RunEnvironment(spec).adjust_limits(ResourceLimits.from_settings(view, spec.setup_timeout_s))
     prefix = mounts.sandbox_prefix(PROFILE_TASK, folder, extra_writable=[folder], cwd=Path(project_root),
-                                   network=False, readable=[Path(project_root)], agent=view, limits=limits,
+                                   network=False, readable=[Path(project_root), *(readable or [])], agent=view,
+                                   limits=limits,
                                    limited=endpoint.folder if endpoint is not None else None)
     if not prefix:
         from engine.sandbox.core.detection import install_hint
@@ -276,7 +278,7 @@ def host_setup_argv(spec: EnvironmentSpec, project_root: Path, folder: Path, age
 
 
 async def _host_setup(spec: EnvironmentSpec, project_root: Path, key: str, agent: Any, log: Path,
-                      runner: CommandRunner, force: bool) -> SetupResult:
+                      runner: CommandRunner, force: bool, readable: list[Path] | None = None) -> SetupResult:
     result = SetupResult(False, False, key, log=log)
     if not spec.setup:
         result.ok, result.cached = True, True
@@ -292,7 +294,7 @@ async def _host_setup(spec: EnvironmentSpec, project_root: Path, key: str, agent
         from engine.sandbox.network.proxy import endpoint_for
 
         endpoint = endpoint_for(spec.hosts())
-    argv = host_setup_argv(spec, project_root, folder, agent, endpoint)
+    argv = host_setup_argv(spec, project_root, folder, agent, endpoint, readable)
     shutil.rmtree(folder, ignore_errors=True)           # CarlEgid's own cache folder, never a user folder
     folder.mkdir(parents=True, exist_ok=True)
     env = {**clean_environment(spec), "CARLEGID_ENV_CACHE": str(folder)}
@@ -328,8 +330,10 @@ def container_engine(agent: Any) -> str:
 
 
 async def ensure_setup(spec: EnvironmentSpec, project_root: Path, *, agent: Any, log_dir: Path,
-                       runner: CommandRunner | None = None, force: bool = False, pull: bool = False) -> SetupResult:
-    """The environment ready to run (cached when its key did not change); raises EnvironmentUnusable when it cannot."""
+                       runner: CommandRunner | None = None, force: bool = False, pull: bool = False,
+                       readable: list[Path] | None = None) -> SetupResult:
+    """The environment ready to run (cached when its key did not change); raises EnvironmentUnusable when it cannot.
+    readable: more folders a host setup reads (read-only)."""
     started = time.monotonic()
     key = setup_key(spec, project_root)
     log = log_path(log_dir, project_root, spec)
@@ -337,7 +341,7 @@ async def ensure_setup(spec: EnvironmentSpec, project_root: Path, *, agent: Any,
     if spec.uses_container:
         result = await _container_setup(spec, Path(project_root), key, container_engine(agent), log, run, force, pull)
     else:
-        result = await _host_setup(spec, Path(project_root), key, agent, log, run, force)
+        result = await _host_setup(spec, Path(project_root), key, agent, log, run, force, readable)
     result.seconds = time.monotonic() - started
     if not result.cached and result.log is not None and result.log.exists():
         _append(result.log, f"[setup {'done' if result.ok else 'failed'} in {result.seconds:.1f} s"

@@ -21,6 +21,9 @@
  *                     needs no question (revoking is always allowed) and shuts down a kernel that has the network
  *   kernel.folder     {choose}: the OWNER types the folder in the interface's dialog (the page never names a path);
  *                     {choose: false} removes it
+ *   kernel.environment  {build}: the notebook's own environment (interface.notebook_environments); building asks the
+ *                     OWNER in the interface's dialog, with the engine's list of the saved notebook's packages (never
+ *                     the page's words), unless he approved that exact list already; the engine records his approval
  *   assist.complete   {prefix, suffix, language}: the completion MODEL's suggestion (POST /api/editor/complete, the
  *                     same engine route as the VS Code extension's), only for the owner while the engine's last
  *                     kernel.state said `assistant` (interface.notebook_assistant): invented text, never the kernel's
@@ -91,6 +94,7 @@ export async function kernelCall(bridge, info, method, params) {
     case "kernel.redo": return bridge.call(`${base}/kernel/redo`, { method: "POST", body: { run: text(params.run).slice(0, 80) } });
     case "assist.complete": return suggest(bridge, info, params);
     case "kernel.folder": return folder(bridge, info, !!params.choose);
+    case "kernel.environment": return environment(bridge, info, !!params.build);
     case "kernel.save": {
       const found = await bridge.call(`${base}/kernel/output?file=${encodeURIComponent(text(params.file))}`);
       const name = text(params.name).replace(/[\\/:*?"<>|]+/g, "-").slice(0, 120) || found.name;
@@ -152,6 +156,22 @@ async function folder(bridge, info, choose) {
     if (!path) throw refusal(400, t("No folder chosen"));
   }
   return bridge.call(`${root(bridge)}/kernel/folder`, { method: "PUT", body: { path } });
+}
+
+/**
+ * The notebook's own environment: its state, or the owner's approval (his dialog, the engine's list) and the build.
+ * @param {any} bridge @param {any} info @param {boolean} build
+ */
+async function environment(bridge, info, build) {
+  const base = root(bridge);
+  const state = await bridge.call(`${base}/kernel/environment`);
+  if (!build) return state;
+  if (!info.viewer.is_owner) throw refusal(403, t("Only the owner runs this CodiCEBook, on the owner's own machine"));
+  if (!state.enabled || state.building) return state;
+  if (!state.approved && !(await (bridge.confirmEnvironment || askOwnerEnvironment)(bridge.title, state))) {
+    throw refusal(403, t("Nothing was installed"));
+  }
+  return bridge.call(`${base}/kernel/environment/build`, { method: "POST" });
 }
 
 /** @param {any} bridge @param {Record<string, any>} params */
@@ -226,6 +246,20 @@ async function askOwnerNetwork(title) {
   return confirmDialog(t("Open the network to this CodiCEBook?"),
     t("The Python cells of \"{title}\" will reach the Internet and your local network from this computer, until you close it again. Code with network can send your data and files out and download other code: open it only for code you trust. Nothing else changes: still no secrets, still writing only in its own folder. The kernel running now keeps no network until it restarts.", { title: title || t("CodiCEBook") }),
     t("Open the network"), true);
+}
+
+/**
+ * The owner's one approval of the packages a notebook declares (the dialog is loaded only then).
+ * @param {string} title @param {{declared?: string[], missing?: string[]}} state
+ */
+async function askOwnerEnvironment(title, state) {
+  const { confirmDialog } = await import("./dialog.js");
+  const declared = (state.declared || []).join(", "), missing = (state.missing || []).join(", ");
+  const lines = [t("\"{title}\" declares these packages: {packages}.", { title: title || t("CodiCEBook"), packages: declared }),
+    missing ? t("Not in CarlEgid's environment, so downloaded from the package registries: {packages}.", { packages: missing })
+      : t("CarlEgid's environment already has all of them: nothing should be downloaded."),
+    t("CarlEgid builds a separate environment for this notebook once, in a sandbox that reaches only the package registries while it builds; then the network closes again. CarlEgid's own environment is never changed. Packages are code written by others and run with this notebook's cells: approve only what you trust. Your approval is recorded: who, when, which packages.")];
+  return confirmDialog(t("Build this CodiCEBook's own environment?"), lines.join(" "), t("Approve and build"), true);
 }
 
 /** The folder the owner opens read-only to this notebook, typed by him. @param {string} title */

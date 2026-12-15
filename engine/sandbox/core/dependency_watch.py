@@ -1,4 +1,5 @@
-"""Dependency changes made by a run (site-packages, node_modules, manifests)."""
+"""Dependency changes made by a run (site-packages, node_modules, manifests of Python, Node, Rust, Go, Java, Ruby, PHP,
+Swift, Dart, Elixir, Julia and R)."""
 
 from __future__ import annotations
 
@@ -22,7 +23,10 @@ MANIFESTS = ("requirements.txt", "requirements-dev.txt", "dev-requirements.txt",
              "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "Cargo.toml", "Cargo.lock",
              "go.mod", "go.sum", "pom.xml", "build.gradle", "build.gradle.kts", "gradle.lockfile", "packages.lock.json",
              "Gemfile", "Gemfile.lock", "composer.json", "composer.lock", "conanfile.txt", "vcpkg.json", "mix.exs",
-             "mix.lock", "Package.swift", "Package.resolved", "pubspec.yaml", "pubspec.lock", "deno.json", "deno.lock")
+             "mix.lock", "Package.swift", "Package.resolved", "pubspec.yaml", "pubspec.lock", "deno.json", "deno.lock",
+             # Julia (Project.toml + Manifest.toml: the full record of an environment, also under their Julia* names)
+             # and R (renv.lock; a package's DESCRIPTION): a CodiCEBook environment notices its own changes too
+             "Project.toml", "Manifest.toml", "JuliaProject.toml", "JuliaManifest.toml", "renv.lock", "DESCRIPTION")
 VENV_NAMES = (".venv", "venv", "env", ".env")
 MAX_LISTED_PACKAGES = 5000
 

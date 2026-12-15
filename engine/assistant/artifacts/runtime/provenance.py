@@ -25,7 +25,9 @@ kind, a file hashed only up to MAX_HASH_BYTES (and MAX_HASH_TOTAL per run): a la
 Files are read by descriptor, never through a link, only inside the notebook's folder and its read-only folder.
 The environment (environment()): the Python version, the platform, the GPUs the driver reports and every package
 installed in the agent's environment (its dist-info names: nothing imported, nothing run), read by the engine, the
-same way now and later, so "redo this" compares like with like.
+same way now and later, so "redo this" compares like with like. A kernel started in the notebook's own environment
+(runtime/kernel_env.py, interface.notebook_environments) records environment_of(): its venv's packages over the
+agent's, and notebook_environment {key, requirements}, so "redo this" names a different environment.
 """
 
 from __future__ import annotations
@@ -271,6 +273,18 @@ def environment(python: Path | str) -> dict[str, Any]:
     return found
 
 
+def environment_of(python: Path | str, notebook: dict | None = None) -> dict[str, Any]:
+    """The environment a kernel runs in: the agent's (environment()); in a CodiCEBook's own environment (notebook:
+    {key, requirements, venv}) its venv's packages over the agent's, and notebook_environment {key, requirements}."""
+    found = environment(python)
+    if not notebook:
+        return found
+    packages = {**(found.get("packages") or {}), **_packages(_sites(Path(str(notebook.get("venv") or ""))))}
+    return {**found, "packages": dict(sorted(packages.items())),
+            "notebook_environment": {"key": str(notebook.get("key") or ""),
+                                     "requirements": [str(line) for line in notebook.get("requirements") or []]}}
+
+
 def environment_id(found: dict) -> str:
     return _sha(json.dumps(found, sort_keys=True, ensure_ascii=False))[:16]
 
@@ -438,7 +452,7 @@ class Recorder:
     def _record(self, snapshot: dict, outputs: list, files: dict | None) -> None:
         items = []
         if not self.environment:
-            found = environment(self.python)
+            found = environment_of(self.python, getattr(self.kernel, "notebook_environment", None))
             self.environment = environment_id(found)
             items.append({"type": "environment", "id": self.environment, "captured": round(time.time(), 3), **found})
         info = getattr(self.kernel, "info", None) or {}

@@ -34,6 +34,7 @@ class KernelState(Contract):
     network: str = ""                 # unset | allowed | denied: the owner's decision on this notebook's network
     ro_folder: str = ""               # the folder the owner opened read-only to this notebook ("" = none)
     assistant: bool = False           # interface.notebook_assistant for the owner: the model's suggestions, the code actions
+    environments: bool = False        # interface.notebook_environments: the notebook's own packages (kernel/environment)
 
 
 class KernelRun(Contract):
@@ -134,3 +135,29 @@ class KernelRedoPlan(Contract):
     environment: dict[str, Any]
     recorded_at: float | None = None
     inputs: list[dict[str, Any]] = []
+
+
+class KernelEnvironment(Contract):
+    """A CodiCEBook's own environment (engine/assistant/artifacts/runtime/kernel_env.py): the packages the SAVED
+    notebook declares, its setup key, whether it is built or building, what CarlEgid's environment lacks (missing:
+    downloaded from the package registries by the build) or has (present: used read-only), the owner's recorded
+    approval of this key {key, requirements, missing, by, at}, the key of the running kernel's environment ("" = the
+    agent's, None = no kernel) and, while building or after a failure, the build's log. Off: enabled false and why."""
+
+    enabled: bool
+    reason: str = ""
+    declared: list[str] = []
+    refused: list[str] = []                       # declared lines that are not package lines (never built)
+    key: str = ""
+    built: bool = False
+    building: bool = False
+    ok: bool | None = None                        # the last build of this key (None: none, or still running)
+    detail: str = ""
+    seconds: float | None = None
+    missing: list[str] = []
+    present: list[str] = []
+    approved: dict[str, Any] | None = None
+    approvals: int = 0
+    running: str | None = None
+    network: str = ""                             # the build's network policy: registries (the kernel stays offline)
+    log: str = ""

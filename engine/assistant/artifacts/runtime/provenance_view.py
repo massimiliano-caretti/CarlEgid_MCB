@@ -102,11 +102,25 @@ def read(services: ConversationStorage, artifact_id: str, run: str = "") -> dict
     return {"records": [_compact(item, previous) for item, previous in _with_previous(runs)],
             "environments": {key: _summary(item) for key, item in environments.items()},
             "cells": file_cells(_notebook(services, artifact_id), runs), "limit": records.limit_of(services),
-            "environment_now": records.environment_id(records.environment(_python(services)))}
+            "environment_now": records.environment_id(_present(services, artifact_id))}
 
 
 def _python(services: ConversationStorage) -> Path:
     return Path(os.path.expanduser(str(services.settings.agent.python_executable)))
+
+
+def _present(services: ConversationStorage, artifact_id: str) -> dict[str, Any]:
+    """The environment a kernel of this notebook would have now: the agent's, or the notebook's own one
+    (runtime/kernel_env.py, interface.notebook_environments)."""
+    from engine.assistant.artifacts.runtime.kernel_env import enabled, present
+    return present(services, artifact_id) if enabled(services) else records.environment(_python(services))
+
+
+def _label(environment: dict | None) -> str:
+    found = (environment or {}).get("notebook_environment")
+    if not isinstance(found, dict):
+        return "-"
+    return f"{found.get('key') or '?'} ({', '.join(found.get('requirements') or []) or '-'})"
 
 
 async def runs(services: ConversationStorage, opened: Opened, run: str = "") -> dict[str, Any]:
@@ -125,6 +139,8 @@ def compare(recorded: dict | None, present: dict) -> dict[str, Any]:
         return {"known": False, "same": False, "differences": [], "changed": [], "added": [], "removed": []}
     differences = [{"what": key, "was": recorded.get(key), "now": present.get(key)}
                    for key in ("python", "platform", "machine", "gpus") if recorded.get(key) != present.get(key)]
+    if _label(recorded) != _label(present):                 # the notebook's own environment (runtime/kernel_env.py)
+        differences.append({"what": "notebook environment", "was": _label(recorded), "now": _label(present)})
     was, now = recorded.get("packages") or {}, present.get("packages") or {}
     changed = [{"name": name, "was": was[name], "now": now[name]} for name in sorted(was) if name in now and was[name] != now[name]]
     added = [{"name": name, "now": now[name]} for name in sorted(now) if name not in was]
@@ -198,7 +214,7 @@ def plan_redo(services: ConversationStorage, artifact_id: str, run_id: str) -> d
     if run is None:
         raise RuntimeRefused(404, msg("No record of that run is kept any more"))
     steps, missing = subgraph(run, runs_kept)
-    present = records.environment(_python(services))
+    present = _present(services, artifact_id)
     recorded = environments.get(str(run.get("environment") or ""))
     by_id = {str(item.get("run")): item for item in runs_kept}
     return {"run": run_id, "steps": steps, "missing": missing, "seconds": round(sum(step["seconds"] for step in steps), 2),

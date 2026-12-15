@@ -18,7 +18,9 @@ ipynb.py split, the page writes back only what changed).
                   the owner's assistant, interface.notebook_assistant, the completion model on Ctrl+Space through
                   the VS Code extension's own lib/completion.js, carried in unchanged, and a cell's code actions;
                   notebook_provenance.js: the run records, the stale marks from their dependency graph, "where this
-                  came from", "run what depends on this" and "redo this", each said before a click runs it);
+                  came from", "run what depends on this" and "redo this", each said before a click runs it;
+                  notebook_packages.js: the packages it declares, its own environment built once after the owner's
+                  approval, interface.notebook_environments);
                   without a script the cells' sources are shown as text
   validate        a notebook ipynb.parse accepts, within MAX_NOTEBOOK_BYTES (the page carries it once more)
   EXPORTS         html (the page, standalone), ipynb (the file as it is), script (.py / .jl / .r, "# %%" cells)
@@ -48,7 +50,8 @@ CAPABILITIES = {"comments": True, "storage": True, "viewer": True, "kernel": Tru
 SCRIPT_EXTENSIONS = {"python": "py", "julia": "jl", "r": "r"}
 LIBRARIES = ("marked", "dompurify", "katex")
 SCRIPTS = ("applice_kit.js", "notebook_model.js", "notebook_render.js", "notebook_editor.js", "notebook.js",
-           "notebook_life.js", "notebook_kernel.js", "notebook_access.js", "notebook_assist.js", "notebook_provenance.js")
+           "notebook_life.js", "notebook_kernel.js", "notebook_access.js", "notebook_assist.js", "notebook_provenance.js",
+           "notebook_packages.js")
 # the VS Code extension's pure completion module (no VS Code import), the same file in the page: CarlEgidCompletion
 COMPLETION = Path(__file__).resolve().parents[4] / "integrations" / "vscode-carlegid" / "lib" / "completion.js"
 EDITOR = "codemirror"           # the cell editor's bundle: a file of the version, fetched by the page after its first paint
@@ -142,6 +145,20 @@ PROVENANCE_LABELS = (
     mark("Environment then and now: what differs"), mark("and {count} more"), mark("the same"), mark("changed since"),
     mark("Missing"), mark("Not checked"),
 )
+# its own packages (notebook_packages.js, runtime/kernel_env.py): declared, approved once, built once, never from a cell
+PACKAGES_LABELS = (
+    mark("Packages"), mark("Packages · {count}"), mark("Packages of this CodiCEBook"),
+    mark("No packages declared: the cells run in CarlEgid's environment, read-only"),
+    mark("Its own environment is built and ready"), mark("Not built yet"),
+    mark("Building… the network reaches only the package registries"), mark("The build failed: {detail}"),
+    mark("Add"), mark("Remove {name}"), mark("A package and its versions, e.g. numpy>=1.26"),
+    mark("Not a package line: {line}. A name, extras and versions only"), mark("Cells ask to install: {names}"),
+    mark("Declare them"), mark("Downloaded when it builds: {names}"), mark("Taken from CarlEgid's environment: {names}"),
+    mark("Build the environment"), mark("Approved by {who} on {when}"), mark("Unsaved: the list is saved before it builds"),
+    mark("Not valid, never built: {lines}"), mark("Build log"),
+    mark("Packages are code written by others and run with these cells: declare only what you trust. CarlEgid's own "
+         "environment is never changed, and a cell never installs anything: declare packages here instead."),
+)
 ICON_NOTE = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
              'stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/>'
              '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>')
@@ -234,7 +251,7 @@ def render_page(source: Source, title: str = "", standalone: bool = False) -> st
             f'<p class="nb-keys">{span(KEYS)}</p></div>'
             f'<script type="application/json" id="nb-data">'
             f'{json_island(json.dumps(payload(text, notebook), ensure_ascii=False, separators=(",", ":")))}</script>'
-            + island(LABELS + KERNEL_LABELS + ACCESS_LABELS + ASSIST_LABELS + PROVENANCE_LABELS)
+            + island(LABELS + KERNEL_LABELS + ACCESS_LABELS + ASSIST_LABELS + PROVENANCE_LABELS + PACKAGES_LABELS)
             + vendored.script_tags(*LIBRARIES))
     style = asset("notebook.css") if standalone else vendored.katex_style() + asset("notebook.css")
     html = page(name, body, style,

@@ -30,6 +30,10 @@ recorded by the engine (code, files, outputs, environment, the runs it depended 
 notebook; the page reads them for its stale marks, "where this came from" and "redo this", which only say what would
 run: the owner's click runs it, through execute, as any run.
 
+Packages (runtime/kernel_env.py, interface.notebook_environments): a notebook that declares its packages runs in its
+own environment, built once after the owner's approval; CarlEgid's own environment is never installed into, and a
+cell's `!pip install` is never run (switch on or off: execute refuses it, naming the packages to declare).
+
 Completion (complete): the kernel's own (IPython's, jedi) for the owner's cell editor, only while a kernel of this
 notebook runs (never starts one), never while a cell runs (the kernel would answer only after it), within
 COMPLETE_TIMEOUT_S; the page keeps its word list meanwhile and drops an answer older than its cursor.
@@ -49,6 +53,7 @@ import builtins
 import json
 import logging
 import re
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -160,7 +165,9 @@ def state(services: ConversationStorage, opened: Opened) -> dict[str, Any]:
                        "budget": limits.budget, "output_bytes": limits.output_bytes}
     found["folder"] = str(folder_of(services, opened.artifact_id))
     from engine.assistant.artifacts.runtime.kernel_access import describe
+    from engine.assistant.artifacts.runtime.kernel_env import enabled as environments
     found.update(describe(services, opened.artifact_id))
+    found["environments"] = environments(services)
     return found
 
 
@@ -221,6 +228,11 @@ async def open_kernel(services: ConversationStorage, opened: Opened, code: str =
     limits, folder = _limits(services), folder_of(services, opened.artifact_id)
     access = access_for(services, opened.artifact_id)
     python = Path(str(services.settings.agent.python_executable)).expanduser()
+    from engine.assistant.artifacts.runtime.kernel_env import enabled as packages_on, kernel_environment
+    environment = (await asyncio.to_thread(kernel_environment, services, opened.artifact_id)
+                   if packages_on(services) else None)     # None: the agent's environment, read-only
+    if environment is not None:
+        access, python = replace(access, environment=environment.cache), environment.python
     try:
         kernel = await nk.host().open(
             opened.artifact_id, owner=opened.viewer.user_id, title=str(opened.artifact.get("title") or ""),
@@ -231,6 +243,8 @@ async def open_kernel(services: ConversationStorage, opened: Opened, code: str =
             on_unseen=results_writer(services, opened.artifact_id, opened.viewer.user_id))
     except nk.KernelRefused as refused:
         raise RuntimeRefused(refused.status, refused.message) from refused
+    if not hasattr(kernel, "notebook_environment"):         # the environment it started in (runtime/kernel_env.py)
+        kernel.notebook_environment = environment.record() if environment is not None else None
     if getattr(kernel, "recorder", None) is None:          # its runs recorded (runtime/provenance.py)
         from engine.assistant.artifacts.runtime.provenance import attach
         attach(services, opened.artifact_id, kernel)
@@ -265,6 +279,8 @@ async def execute(services: ConversationStorage, opened: Opened, cell_id: str, c
     check_allowed(services, opened)
     if not isinstance(code, str) or len(code) > MAX_CODE_CHARS:
         raise RuntimeRefused(413, msg("The cell is longer than {limit} characters", limit=MAX_CODE_CHARS))
+    from engine.assistant.artifacts.runtime.kernel_env import refuse_install
+    refuse_install(services, code)                          # never a silent !pip install: declare it instead
     kernel = _kernel(opened)
     if not confirmed and (found := await _assess(services, kernel.folder, code)) is not None:
         return {"needs_confirmation": True, "confirm": found, "cell": str(cell_id)[:80]}
