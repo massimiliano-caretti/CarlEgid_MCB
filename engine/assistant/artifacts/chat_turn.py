@@ -19,6 +19,10 @@ MAX_NOTE_SOURCE_CHARS, and with a selection only the selected lines and SELECTIO
 never exceeds MAX_NOTE_CHARS. The rest of the file is one artifact_read away. Of the artifact tools only the two the
 work needs are offered (fewer tools: a better choice by a small model); the turn's other tools stay as selected.
 
+A CodiCEBook (notebook_turn.py) shows its cells numbered instead of the notebook.ipynb JSON, the cell ops of
+artifact_publish and one short rule: the code goes into its cells, a cell has no desktop window (ipywidgets for
+controls, matplotlib for charts); the loop steers a turn that only writes workspace scripts back to the notebook.
+
 The note is read fresh at every turn, so a version saved meanwhile by the user's own edits (author "user" / "page")
 or restored from the history is what the model sees. The text is the user's artifact, but a page may carry text
 written by others (a pasted e-mail), so it is fenced as data, never instructions.
@@ -31,7 +35,7 @@ import io
 import logging
 from typing import Any
 
-from engine.assistant.artifacts import element_target, outline
+from engine.assistant.artifacts import element_target, notebook_turn, outline
 from engine.assistant.artifacts.service import MAX_SOURCE_CHARS, Viewer, artifact_service
 from engine.assistant.artifacts.store import ArtifactError
 from engine.core.ids import is_valid_id
@@ -149,13 +153,17 @@ def for_turn(services: ConversationStorage, request: Any) -> dict[str, Any] | No
     shown = near if found else text
     large = None if found or as_csv is not None else outline.large_view(read.get("path", ""), text)   # §6 its outline
     shown = large or shown
-    return {"id": record.get("id", artifact_id), "kind": record.get("kind", "page"), "title": record.get("title", ""),
-            "version": int(record.get("current_version") or read.get("version") or 1), "path": read.get("path", ""),
-            "source": shown[:MAX_NOTE_SOURCE_CHARS] if isinstance(shown, str) else None,
-            "truncated": isinstance(text, str) and (found or len(text) > MAX_NOTE_SOURCE_CHARS or bool(read.get("truncated"))),
-            "selection": selection, "excerpt": found, "as_csv": as_csv is not None, "outline": large is not None,
-            "action": action_of(request) if selection else "", "can_edit": read_role(record) != "viewer",
-            **pictures_of(request), **element_target.of(request)}
+    context = {"id": record.get("id", artifact_id), "kind": record.get("kind", "page"), "title": record.get("title", ""),
+               "version": int(record.get("current_version") or read.get("version") or 1), "path": read.get("path", ""),
+               "source": shown[:MAX_NOTE_SOURCE_CHARS] if isinstance(shown, str) else None,
+               "truncated": isinstance(text, str) and (found or len(text) > MAX_NOTE_SOURCE_CHARS or bool(read.get("truncated"))),
+               "selection": selection, "excerpt": found, "as_csv": as_csv is not None, "outline": large is not None,
+               "action": action_of(request) if selection else "", "can_edit": read_role(record) != "viewer",
+               **pictures_of(request), **element_target.of(request)}
+    if context["kind"] == notebook_turn.KIND:     # a CodiCEBook: its cells numbered (a whole file only), its rule
+        context.update(notebook_turn.context_of(getattr(services, "settings", None),
+                                                None if read.get("truncated") else text, selection))
+    return context
 
 
 def pictures_of(request: Any) -> dict[str, bool]:
@@ -241,7 +249,9 @@ def turn_note(context: dict[str, Any] | None) -> str:
         return ""
     if context.get("state"):
         return "\n".join([state_note(context), *element_target.lines(context)])
-    path = "the sheet as CSV" if context.get("as_csv") else context["path"] or "its source file"
+    path = ("the sheet as CSV" if context.get("as_csv") else "its cells" if context.get("cells") else
+            context["path"] or "its source file")
+    notebook = context.get("kind") == notebook_turn.KIND
     change = ("content = the whole new sheet as CSV (formulas as =...)" if context.get("as_csv") else
               f"for a small change edits=[{{\"old\": <text copied from the source>, \"new\": ...}}], else the full "
               f"new {path} as content")
@@ -249,11 +259,13 @@ def turn_note(context: dict[str, Any] | None) -> str:
              f'version {context["version"]}). The message is about it.']
     if context.get("can_edit") is False:
         lines.append("The user may only view it: answer in the chat, never publish.")
-    elif not context.get("plan_complete"):
+    elif not context.get("plan_complete") and not notebook:
         lines.append(f'To change it call artifact_publish with artifact_id="{context["id"]}", '
                      f'base_version={context["version"]} and {change}. Do the change now: never ask for confirmation.'
                      + (f" {RAW_OPS[context['kind']]}" if context.get("kind") in RAW_OPS and not context.get(
                          "selection") else "") + source_ops_line(context))
+    if notebook:                             # its cell ops and the rule (no desktop window, widgets, charts)
+        lines += notebook_turn.note_lines(context)
     lines += plan_lines(context) + picture_lines(context) + element_target.lines(context)
     if context.get("selection"):
         lines.append(f"The user selected: \"{_fenced(context['selection'])}\"")

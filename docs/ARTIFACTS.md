@@ -993,6 +993,16 @@ version read, a wrong one publishes nothing and answers one line ("op 2 (delete)
                "arrow: #2 -> #3" (arrows read from their ends' geometry)
   dashboard    add / replace / delete a chart line ("line x=mese y=costi"), rename (title), the data file's add_row /
                delete_row / cells; the note lists "Chart 1: bar x=... y=..." and the data under column letters
+  notebook     a CodiCEBook's cells (edits/notebook_ops.py, 2026-12-15): replace (text = the cell's whole code;
+               "type": "markdown" for a text cell) / add (after cell n, 0 = first, no at = at the end) / delete, each
+               through runtime/notebook_cells.change (the MCP notebook_edit path: only that cell rewritten, a changed
+               code cell loses its stale outputs, a Python syntax error refused); the note lists "--- cell 1 [code]"
+               with the source and a short line per output instead of the notebook.ipynb JSON, and one rule
+               (assistant/artifacts/notebook_turn.py): the code goes into the cells, never workspace scripts; a cell
+               has no display (no tkinter / Qt / pygame window): ipywidgets for controls (or the setting that turns
+               them on), matplotlib for charts. In that turn the loop counts the workspace calls (run_python,
+               write_file, run_shell...) made while the notebook is unchanged: the third gets a note naming the
+               artifact_publish call, from the sixth they are NOT RUN until a publish of the notebook succeeds
 A document's note (the owner, 2026-11-16) is its raw Markdown with `edits` (83% live against 67% for the numbered
 sections); the section ops stay an option named in one line of the note.
 The hybrid plan (assistant/artifacts/plans/, request_plan.py; the owner, 2026-11-16: "per non perdere niente"):

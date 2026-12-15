@@ -37,7 +37,8 @@ stdout, one MARKER line per event:
     comm_output {comm, output}           widgets only: an output of a widget's callback no Output widget captured
 With CODICEBOOK_WIDGETS set (interface.notebook_widgets: the folder holding ipywidgets, bound read-only by the
 sandbox) a Python kernel gets that folder on its PYTHONPATH and the comms are relayed (Comms below); without it the
-comms are dropped, as before.
+comms are dropped, as before. A Python kernel gets MPLBACKEND=INLINE_BACKEND (ipykernel's own default, set explicitly):
+the sandbox has no display, so plt.show() draws an image/png output, never a window.
 Nothing here runs code of its own in the kernel except, for Python only, two silent cells at start (a Julia or R
 kernel runs nothing of ours: its files are not noted, files is None): one sets its stream flush interval
 to 50 ms (ipykernel's default, 200 ms, would hold a printed line back that long); the other (FILES) adds an audit hook
@@ -58,6 +59,7 @@ import tempfile
 import time
 
 MARKER = "@@CodiCEBook@@"
+INLINE_BACKEND = "module://matplotlib_inline.backend_inline"     # matplotlib in a Python kernel (ipykernel's own)
 OUTPUT_FOLDER = "codicebook_outputs"        # the full text of a cut output, in the kernel's own folder
 MAX_LINE_BYTES = 48 * 1024 * 1024           # one output larger than this is kept as a file, not sent
 MAX_MATCHES = 200                           # names of one completion sent to the engine
@@ -370,6 +372,8 @@ async def main(folder, cap, spec=None):
                 "JUPYTER_PLATFORM_DIRS": "1", "PYDEVD_DISABLE_FILE_VALIDATION": "1", "PYTHONUNBUFFERED": "1"})
     os.environ.update({"JUPYTER_RUNTIME_DIR": private, "JUPYTER_PLATFORM_DIRS": "1"})
     name, extra, kernel_spec = start_options(spec, private, env)
+    if kernel_spec is None:                  # no display here: plt.show() draws an inline image/png, never a window
+        env["MPLBACKEND"] = INLINE_BACKEND
     widgets = os.environ.get("CODICEBOOK_WIDGETS", "") if kernel_spec is None else ""
     if widgets:                              # ipywidgets from its own folder; one front end: no echo of its updates
         env["PYTHONPATH"] = os.pathsep.join(part for part in (widgets, env.get("PYTHONPATH", "")) if part)

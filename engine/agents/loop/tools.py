@@ -271,6 +271,9 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
         probes = getattr(self, "probes", None)          # absent where the loop is not built (mcp DirectCall)
         if probes is not None and not denied:            # print-only debug scripts: nudge, never progress (probe_scripts.py)
             probes.after_call(self, call, edited, progress_before)
+        steer = getattr(self, "notebook_steer", None)
+        if steer is not None:                            # a CodiCEBook turn: scripts instead of cells (notebook_turn.py)
+            steer.after_call(self, call, result, denied)
         procedure = getattr(self, "procedure", None)
         if procedure is not None and not denied:         # the gates' counters (coding/strategies/procedure_gates.py)
             procedure.after_call(call["name"], call.get("arguments") or {}, result.ok, result.output or "", edited)
@@ -396,6 +399,10 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
         probes = getattr(self, "probes", None)
         refusal = probes.refuse(self, call) if probes is not None else ""
         if refusal:                                      # probe cap (coding/probe_scripts.py): not run until an edit / test run
+            return ToolResult.failure(refusal), True
+        steer = getattr(self, "notebook_steer", None)    # a CodiCEBook turn: workspace calls past the cap not run
+        refusal = steer.refuse(self, call) if steer is not None else ""
+        if refusal:                                      # (artifacts/notebook_turn.py): until the notebook changes
             return ToolResult.failure(refusal), True
         procedure = getattr(self, "procedure", None)     # plan / missing library / untested edits (procedure_gates.py)
         refusal = procedure.refuse(self, call) if procedure is not None else ""

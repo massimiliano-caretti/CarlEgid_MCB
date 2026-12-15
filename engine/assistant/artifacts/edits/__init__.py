@@ -19,6 +19,7 @@ ops address (view), and one line on how to call (HOWTO); artifact_publish applie
   page, svg    html_ops.py     replace / replace_inner / add / delete ONE element by selector (#id, tag.class...)
   react, code  code_ops.py     replace / add / delete a named function, React component or class
   mermaid      mermaid_ops.py  replace / add / delete a node's line or an edge (A --> B)
+  notebook     notebook_ops.py replace / add / delete a CodiCEBook cell by number (the note shows the cells numbered)
 The last three (source_ops.py: SOURCE_KINDS) keep their raw source in the note: `edits` (old -> new, placed by
 anchored.py, whitespace-tolerant but never ambiguous) stay their main way, the ops a targeted alternative.
 Other kinds: only `edits` or the whole content.
@@ -81,6 +82,8 @@ def source_paths(kind: str, paths: list[str]) -> list[str]:
     if kind in SOURCE_KINDS:
         found = source_path(kind, paths)
         return [found] if found else []
+    if kind == "notebook":
+        return ["notebook.ipynb"] if "notebook.ipynb" in names else []
     return []
 
 
@@ -161,9 +164,14 @@ def apply(kind: str, files: dict[str, str], ops: list[dict], cells: dict | None 
         if path is None or not isinstance(files.get(path), str):
             raise Problem(f"this {kind} has no source file the ops can change: use edits or give content")
         return [{"path": path, "content": source_ops.apply(kind, path, files[path], ops)}]
+    if kind == "notebook":                      # a CodiCEBook's cells by number (notebook_ops.py)
+        from engine.assistant.artifacts.edits import notebook_ops
+        if cells or not isinstance(files.get(notebook_ops.ENTRY), str):
+            raise Problem("a CodiCEBook takes ops [{op, at, text}] on its cells, never cells={...}")
+        return [{"path": notebook_ops.ENTRY, "content": notebook_ops.apply(files[notebook_ops.ENTRY], ops)}]
     if kind not in KINDS:
-        raise Problem(f"ops change slides, spreadsheet, document, whiteboard, dashboard, page, svg, react, code or "
-                      f"mermaid; for a {kind} use edits [{{old, new}}] or content")
+        raise Problem(f"ops change slides, spreadsheet, document, whiteboard, dashboard, page, svg, react, code, "
+                      f"mermaid or notebook; for a {kind} use edits [{{old, new}}] or content")
     if not ops and not cells:
         raise Problem("give ops (or cells)")
     if cells and kind not in ("spreadsheet", "dashboard"):

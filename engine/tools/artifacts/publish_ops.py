@@ -36,7 +36,7 @@ def ops_files(service: Any, viewer: Any, record: dict, arguments: dict, given: l
     except edits.Problem as problem:
         return [], str(problem)
     if all(_same(kind, path, texts.get(path, ""), item["content"]) for item in changed for path in [item["path"]]):
-        if kind in edits.SOURCE_KINDS:
+        if kind in edits.SOURCE_KINDS or kind == "notebook":
             return [], "these ops change nothing: give the new text of what the message asks to change"
         return [], ("these ops change nothing (an empty column or row at the end is not a change): write the new "
                     "values too (cells for a sheet), or the ops that change what the message asks")

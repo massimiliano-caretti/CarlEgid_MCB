@@ -207,6 +207,9 @@ WIDGET_LABELS = (
     mark("This HTML widget needs JavaScript that is not inside the output ({sources}): a CodiCEBook page loads nothing "
          "from the network, so it cannot be shown here"),
     mark("HTML widget"),
+    # notebook_render.js: under an error of a desktop window that cannot open (tkinter, Qt, pygame: no display)
+    mark("A notebook has no desktop window: use ipywidgets for buttons and controls, and matplotlib for charts "
+         "(plt.show())."),
     mark("An HTML widget of this output, drawn in a closed frame: its scripts reach neither this page nor the network. "
          "A drawn value is not a measurement."),
 )

@@ -177,6 +177,7 @@
  "A newer delivery replaced this tour",
  "A newer delivery replaced this tour (head {head})",
  "A note for the role (optional)",
+ "A notebook has no desktop window: use ipywidgets for buttons and controls, and matplotlib for charts (plt.show()).",
  "A numbered list of twelve jobs in three phases, with statuses you can filter and search.",
  "A one-minute audio summary in one AI voice: chapters, speed and a transcript that follows it.",
  "A package and its versions, e.g. numpy>=1.26",

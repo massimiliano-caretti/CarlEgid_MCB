@@ -14,6 +14,7 @@ from engine.agents.loop.agent_loop import AgentConfig, AgentLoop, analysis_worth
 from engine.assistant.media_player import state_note
 from engine.assistant.artifacts.chat_turn import TOOLS as open_artifact_tools, turn_note as open_artifact_note, \
     withholds as open_artifact_withholds
+from engine.assistant.artifacts.notebook_turn import NotebookSteer
 from engine.assistant.artifacts.turn_intent import for_open as artifact_open_change, turn_note as artifact_intent_note, \
     withheld as artifact_withheld
 from engine.agents.modes.intent_enforcement import (intent_card, wants_intent_card)
@@ -194,6 +195,7 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
                                                          turn.tools) | (frozenset(open_artifact_tools) if
                                                                         turn.artifact_context.get("plan_complete") else frozenset())
         turn.loop.artifact_intent = artifact_open_change(turn.user_text, turn.artifact_context)   # one reminder
+        turn.loop.notebook_steer = NotebookSteer.for_turn(turn.artifact_context)   # a CodiCEBook: code into its cells
     if turn.artifact_intent:                             # an artifact asked for by name: the one call to make
         turn.loop.add_note(artifact_intent_note(turn.artifact_intent))
         if answer_first is not None:                     # after the short answer: build, and a change meanwhile

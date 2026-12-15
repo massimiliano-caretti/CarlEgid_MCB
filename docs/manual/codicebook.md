@@ -62,6 +62,75 @@ defined, attributes after a dot, the modules' own names), next to the words of t
 no kernel, or while a cell runs, only the words are offered. Never inside a string or a comment. A reply that arrives
 after you typed further is dropped, never shown for the wrong place.
 
+## Buttons and charts
+
+A cell runs in a Jupyter kernel inside a sandbox with **no display**: a desktop window (tkinter, Qt, pygame,
+`cv2.imshow`, matplotlib with a window backend) cannot open there. Such an error gets one plain line under it in the
+page: a notebook has no desktop window, use ipywidgets for buttons and controls and matplotlib for charts. When you ask
+the chat beside a CodiCEBook for a program, CarlEgid writes it into the notebook's cells in that form, never as a
+script in its own workspace.
+
+**Buttons and controls** are ipywidgets, drawn by the page itself. They need `interface.notebook_widgets: true` (off by
+default) besides `interface.notebook_kernel`. A calculator:
+
+```python
+import ast
+import operator
+
+import ipywidgets as widgets
+from IPython.display import display
+
+OPERATIONS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
+
+
+def evaluate(node):
+    """Numbers and + - * / only: never eval() of what was typed."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+        return node.value
+    if isinstance(node, ast.BinOp) and type(node.op) in OPERATIONS:
+        return OPERATIONS[type(node.op)](evaluate(node.left), evaluate(node.right))
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        return -evaluate(node.operand)
+    raise ValueError("not a calculation")
+
+
+screen = widgets.Text(value="", disabled=True)
+
+
+def press(button):
+    key = button.description
+    if key == "C" or screen.value == "Error":
+        screen.value = ""
+    if key == "=":
+        try:
+            screen.value = str(evaluate(ast.parse(screen.value, mode="eval").body))
+        except (SyntaxError, ValueError, ZeroDivisionError):
+            screen.value = "Error"
+    elif key != "C":
+        screen.value += key
+
+
+rows = []
+for keys in ("789/", "456*", "123-", "0.=+", "C"):
+    buttons = [widgets.Button(description=key) for key in keys]
+    for button in buttons:
+        button.on_click(press)
+    rows.append(widgets.HBox(buttons))
+display(widgets.VBox([screen, *rows]))
+```
+
+**Charts** are matplotlib: a Python kernel draws inline (`MPLBACKEND=module://matplotlib_inline.backend_inline`), so
+`plt.show()`, or a figure as the cell's last expression, becomes a picture under the cell:
+
+```python
+import matplotlib.pyplot as plt
+
+xs = list(range(10))
+plt.plot(xs, [x * x for x in xs], marker="o")
+plt.title("Squares")
+plt.show()
+```
+
 ## What is protected
 
 The kernel runs in the sandbox CarlEgid uses for scripts (bubblewrap on Linux):
@@ -122,6 +191,7 @@ it. Restoring a backup never deletes such a file from the computer.
 | `interface.notebook_kernel_cell_minutes` | `120` | a cell running longer is interrupted (0: no limit) |
 | `interface.notebook_kernel_idle_minutes` | `30` | an idle kernel closes by itself (24 h while it holds results not yet written) |
 | `interface.notebook_kernel_budget` | `1` | notebooks holding a kernel at once |
+| `interface.notebook_widgets` | `false` | ipywidgets (buttons, sliders, text, boxes) drawn in the page, with `notebook_kernel` |
 | `interface.notebook_output_mb` | `1.0` | a larger output leaves the `.ipynb` and becomes an asset of the CodiCEBook |
 | `interface.notebook_backup_max_mb` | `100` | files of `data/codicebook/` larger than this are listed in the backup, not copied |
 

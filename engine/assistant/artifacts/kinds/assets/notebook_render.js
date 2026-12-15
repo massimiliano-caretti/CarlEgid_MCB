@@ -10,7 +10,9 @@
 //                                              colours, long text cut to its head and tail, pictures, HTML tables
 //                                              (past MAX_ROWS rows the rest one click away); a part kept as an asset of
 //                                              the CodiCEBook (metadata.codicebook.assets: a run's output over the
-//                                              threshold) drawn from its address, or said, never left blank
+//                                              threshold) drawn from its address, or said, never left blank; an error
+//                                              of a desktop window that cannot open (no display) gets one plain line
+//                                              naming ipywidgets and matplotlib (NO_DISPLAY_HINT)
 //   CodiCEBookRender.headings(element)         [{level, text, id}] of a rendered Markdown cell (the contents list)
 (function (root) {
   "use strict";
@@ -325,17 +327,29 @@
     return holder;
   }
 
+  // A desktop window cannot open in a cell's kernel (a sandbox with no display): tkinter's TclError, Qt's platform
+  // plugin, pygame's video device, matplotlib's GUI backend or "non-interactive" warning get one plain line under them
+  var NO_DISPLAY = /couldn't connect to display|no display name and no \$DISPLAY|could not connect to display|cannot open display|could not load the qt platform plugin|qt\.qpa\.(?:xcb|plugin)|no available video device|video system not initiali[sz]ed|non-interactive, and thus cannot be shown|interactive framework, as 'headless' is currently running|gtk couldn't be initiali[sz]ed/i;
+  var NO_DISPLAY_HINT = "A notebook has no desktop window: use ipywidgets for buttons and controls, and matplotlib for charts (plt.show()).";
+  function noDisplay(text) {
+    return NO_DISPLAY.test(String(text || "").replace(/\u001b\[[0-9;]*m/g, "")) ? el("p", "nb-note nb-hint", t(NO_DISPLAY_HINT)) : null;
+  }
+
   function outputs(cell) {
     var list = [];
     (cell.outputs || []).forEach(function (output) {
-      var kind = output.output_type, item = el("div", "nb-output");
+      var kind = output.output_type, item = el("div", "nb-output"), hint = null;
       item.setAttribute("data-type", kind || "");
-      if (kind === "stream") item.appendChild(textBlock(joined(output.text), output.name === "stderr" ? "nb-text nb-stderr" : "nb-text"));
-      else if (kind === "error") {
+      if (kind === "stream") {
+        item.appendChild(textBlock(joined(output.text), output.name === "stderr" ? "nb-text nb-stderr" : "nb-text"));
+        if (output.name === "stderr") hint = noDisplay(joined(output.text));
+      } else if (kind === "error") {
         var trace = (output.traceback || []).join("\n") || (output.ename + ": " + output.evalue);
         item.appendChild(textBlock(trace, "nb-text nb-error"));
+        hint = noDisplay(output.ename + ": " + output.evalue + "\n" + trace);
       } else if (kind === "execute_result" || kind === "display_data") item.appendChild(richOutput(output));
       else item.appendChild(note(String(kind || "")));
+      if (hint) item.appendChild(hint);
       list.push(item);
     });
     return list;
