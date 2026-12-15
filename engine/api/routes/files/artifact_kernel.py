@@ -20,6 +20,9 @@ its owner (403, with the reason); running needs the owner's decision for this no
   POST   .../runtime/kernel/graph                {cells: [{id, code}]}: the names each cell binds and reads
   POST   .../runtime/kernel/complete             {code, pos}: the running kernel's completion at the cursor
   GET    .../runtime/kernel/output?file=         the whole text of a cut output, to save
+  GET    .../runtime/kernel/runs?run=            the run records (runtime/provenance_view.py), or one whole
+  POST   .../runtime/kernel/redo                 {run}: what "redo this" would run, the environment then and now, the
+                                                 input files hashed again; it runs nothing
 """
 
 from __future__ import annotations
@@ -32,7 +35,8 @@ from pydantic import BaseModel
 from engine.api.contracts import typed
 from engine.api.contracts.artifact_kernel import (KernelAcknowledged, KernelClosed, KernelCompletion, KernelEvents,
                                                   KernelGraph, KernelInfo, KernelNetworkDecision, KernelOutputText,
-                                                  KernelReadOnlyFolder, KernelRun, KernelState)
+                                                  KernelReadOnlyFolder, KernelRedoPlan, KernelRun, KernelRunRecords,
+                                                  KernelState)
 from engine.api.contracts.artifact_runtime import PermissionState
 from engine.api.dependencies import get_services
 from engine.api.routes.files.artifact_runtime import answering, runtime_artifact
@@ -78,6 +82,10 @@ class KernelCompleteBody(BaseModel):
 
 class KernelFolderBody(BaseModel):
     path: str = ""
+
+
+class KernelRedoBody(BaseModel):
+    run: str
 
 
 @router.get("/kernel", **typed(KernelState))
@@ -168,3 +176,19 @@ async def kernel_complete(body: KernelCompleteBody, opened: Opened = Depends(run
                           services: ConversationStorage = Depends(get_services)):
     with answering():
         return await kernels.complete(services, opened, body.code, body.pos)
+
+
+@router.get("/kernel/runs", **typed(KernelRunRecords))
+async def kernel_runs(run: str = "", opened: Opened = Depends(runtime_artifact),
+                      services: ConversationStorage = Depends(get_services)):
+    from engine.assistant.artifacts.runtime import provenance_view
+    with answering():
+        return await provenance_view.runs(services, opened, run)
+
+
+@router.post("/kernel/redo", **typed(KernelRedoPlan))
+async def kernel_redo(body: KernelRedoBody, opened: Opened = Depends(runtime_artifact),
+                      services: ConversationStorage = Depends(get_services)):
+    from engine.assistant.artifacts.runtime import provenance_view
+    with answering():
+        return await provenance_view.redo(services, opened, body.run)

@@ -104,3 +104,33 @@ class KernelReadOnlyFolder(Contract):
 
     folder: str
     closed: bool
+
+
+class KernelRunRecords(Contract):
+    """The run records of a CodiCEBook (engine/assistant/artifacts/runtime/provenance_view.py): every record kept,
+    compact, oldest first ({run, cell, code_hash, status, error, started, finished, seconds, count, session,
+    environment, depends, files_known, inputs, written, outputs, same_as_before}), the environments summarised by id,
+    and per code cell of the saved notebook {run, recorded, matches}; with ?run=, that record whole (record) and its
+    environment."""
+
+    records: list[dict[str, Any]] = []
+    environments: dict[str, Any] = {}
+    cells: dict[str, Any] = {}
+    limit: int = 0
+    environment_now: str = ""                     # the id the environment installed now would have
+    record: dict[str, Any] | None = None
+    environment: dict[str, Any] | None = None
+
+
+class KernelRedoPlan(Contract):
+    """What "redo this" would run, said before anything runs: the steps (one per cell, in the order they ran), the
+    runs no longer kept, the seconds they took, the recorded environment against the installed one, the input files
+    hashed again ({path, root, cell, state: same | changed | missing | not checked})."""
+
+    run: str
+    steps: list[dict[str, Any]]
+    missing: int
+    seconds: float
+    environment: dict[str, Any]
+    recorded_at: float | None = None
+    inputs: list[dict[str, Any]] = []

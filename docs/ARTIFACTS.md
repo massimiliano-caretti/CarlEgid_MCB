@@ -299,7 +299,7 @@ page and answers its postMessage calls through the engine — never direct netwo
   kernel     a CodiCEBook's Python cells run on this machine (2026-12-15, phase 2 of docs/documenti_di_piano/PLAN_NOTEBOOK.md; the
              notebook kind declares it): carlegid.kernel.state() / open({code, language, ask}) / run(cellId, code) /
              interrupt() / close(holder) / ack(runs) / graph(cells) / save(file, name) / complete(code, pos) / network(open) /
-             folder(choose) / on(listener). OFF unless
+             folder(choose) / runs(run?) / redo(run) / on(listener). OFF unless
              interface.notebook_kernel; then only the OWNER, and only for a notebook he allowed (artifact_permissions
              "kernel", asked in the interface's own dialog at the first run, a "no" kept; "Allow running on this
              machine" asks again). Anybody else gets {can_run: false, reason} and the page shows no control. Nothing
@@ -307,7 +307,8 @@ page and answers its postMessage calls through the engine — never direct netwo
              artifact_kernel.py under /api/artifacts/{id}/runtime: GET kernel, PUT permissions/kernel, POST
              kernel/open | exec | interrupt | close | ack | graph | complete, PUT permissions/kernel-network and
              kernel/folder, GET kernel/events (a long poll, at most 20 s; after=-1 or a page too far behind gets a
-             resync with every run kept) and kernel/output?file= (the whole text of a cut output). The kernel (engine/tools/code/notebook_kernel.py): ipykernel through jupyter_client,
+             resync with every run kept), kernel/output?file= (the whole text of a cut output) and kernel/runs?run=
+             (the run records), POST kernel/redo (what "redo this" would run; it runs nothing). The kernel (engine/tools/code/notebook_kernel.py): ipykernel through jupyter_client,
              both in the AGENT's environment (agent.python_executable; the engine never imports them): the engine starts
              engine/sandbox/helpers/notebook_kernel.py there, which starts the kernel as its child over ipc sockets
              and relays the protocol as JSON lines. Helper and kernel run under python_session's sandbox plan
@@ -727,8 +728,10 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              outputs, its execution count, metadata.codicebook {kernel: "machine", session, cut} on the cell and
              metadata.codicebook.kernel {where, name, implementation, language_version, ipykernel, session} on the
              notebook; then the usual save. Honesty about state (reactive awareness, never re-execution): the engine
-             reads each cell's names with Python's ast (magics stripped, a %% cell opaque) and a cell that ran is
-             marked "Depends on cell N, which changed after this ran" or "... which ran again after this ran"; a
+             reads each cell's names with Python's ast (magics stripped, a %% cell opaque) and records, for each run,
+             the earlier run of the same kernel that last defined each name it read (provenance, below); a cell is
+             marked "Depends on cell N, which changed after this ran" (its outputs fade) or "... which ran again
+             after this ran" from that recorded graph against the code as it is now, also after a reload; a
              result from a kernel since restarted says "Ran on the owner's machine [n], in an earlier kernel
              session". Nothing is ever run by the page on open, on a mark or on a resync. The header's "What this CodiCEBook may reach"
              (notebook_access.js) shows the network (on / off) and the read-only folder, each a button for the owner,
@@ -744,6 +747,29 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              are never under one heading. A cell's sparkle menu puts explain / refactor / tests / bugs / "fix this
              error" (with the cell's error) into the chat's message box: nothing is sent and nothing changes the
              notebook until the user sends it.
+             Provenance (phase 6, NB-6; runtime/provenance.py writes, provenance_view.py reads, notebook_provenance.js
+             shows; with the kernel switch, nothing more to turn on): every run of the machine kernel (the page's and
+             an MCP client's alike) gets a record, made by the engine without the researcher doing anything: the
+             code's hashes, started / finished / seconds, count, status (ok, error, interrupted, dead), the error's
+             name, the kernel (session, IPython, ipykernel, Python), the backend (sandbox, network, GPU, read-only
+             folder), the files the cell opened through Python (an audit hook in the kernel, sys.addaudithook "open",
+             taken after each cell through the execute request's user_expressions, so no extra round trip; a library
+             reading in C is not seen and a failed cell's files are "not known") hashed by the engine by descriptor,
+             never through a link, only inside the notebook's folder and its read-only folder (256 MB per file, 1 GB
+             per run), the outputs' hashes (the same for the kernel's run and the .ipynb the page wrote), the names
+             it defined and read and the runs it depended on. The environment (Python, platform, GPUs, every package
+             of the agent's environment by its dist-info name: nothing imported) is kept once per kernel and
+             referenced. Stored beside the working folder, never inside it: data/codicebook/<id>.runs.jsonl,
+             interface.notebook_run_records per notebook (200; 0 = none), 8 MB, 48 KB per record. A code cell's
+             "Where this came from" shows the run, the files with their hashes, the kernel, the environment and
+             whether the saved outputs still hash as the run produced them; outputs no run recorded say "Stored in
+             the file: ... CarlEgid has not run or checked them". "Run what depends on this" (the cells reading what
+             it defines, by the code now and by the records) and "Redo this" (the known subgraph of a run, the
+             environment then and now with what differs named, the input files hashed again: same, changed since,
+             missing) first say what would run and about how long; only "Run them" runs, through the kernel's usual
+             run. The header says when the environment installed now differs from the last recorded run's. Julia is
+             not followed: Pluto's ExpressionExplorer is not installed, so phase 3 decides. notebook_runs (MCP) returns
+             the records.
   Animation  (kinds/page_media.py; 2026-12-13) a page, an SVG image and an infographic export as .mp4: the
              page is opened by the headless Chrome / Chromium already on the computer (through Playwright; CarlEgid
              never installs a browser), with no network (only the page's own files, written to a private temporary
@@ -1131,7 +1157,8 @@ same reason (interface.artifact_run: false turns it off); Python needs the one m
 The notebook kind (CodiCEBook, §5) is ON (`interface.notebook`): it shows and edits a file and runs nothing, so it adds
 no capability that needs consent; false hides its tile and refuses to create one. Running its cells on this machine
 (`interface.notebook_kernel`, §4 kernel) is OFF: it runs code, so the owner turns it on after a live check, and even
-then each notebook runs only after he allowed it (docs/OFF_FEATURES.md).
+then each notebook runs only after he allowed it (docs/OFF_FEATURES.md). Its run records (provenance, §4 kernel)
+ride on that switch: only a kernel that runs records anything (`interface.notebook_run_records`, 0 = none).
 The assistant inside the notebook (`interface.notebook_assistant`) is OFF: it sends the code around the cursor to
 the completion model and shows text the model invented, so it is the owner's choice.
 Comment answers (engine/assistant/artifacts/comment_answer.py) are ON (`interface.artifact_comment_answers`): they

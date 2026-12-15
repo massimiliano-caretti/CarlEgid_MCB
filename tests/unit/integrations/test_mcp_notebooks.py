@@ -116,7 +116,7 @@ def test_a_client_lists_and_reads_a_notebook_with_where_its_outputs_come_from(se
     missing = call(5, "notebook_read", {"notebook": "nope"})
     assert missing["isError"] is True and "notebook_list gives the ids" in missing["content"][0]["text"]
     runs = call(6, "notebook_runs", {"notebook": record["id"]})["content"][0]["text"]
-    assert "Live kernel: not shown" in runs                              # the kernel switch is off
+    assert "Live kernel and run records: not shown" in runs                             # the kernel switch is off
     assert "cell 1 (id c1): stored in the file" in runs
 
 

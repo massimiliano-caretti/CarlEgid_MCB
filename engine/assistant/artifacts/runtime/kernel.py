@@ -25,6 +25,11 @@ Where a cell's files go: data/codicebook/<artifact id>/, the kernel's working fo
 for one notebook (the network, a folder read-only) is runtime/kernel_access.py; the results of runs that finished
 with no page open are written into the notebook by runtime/kernel_results.py.
 
+The run records (runtime/provenance.py, read by runtime/provenance_view.py): every run of a kernel started here is
+recorded by the engine (code, files, outputs, environment, the runs it depended on), interface.notebook_run_records per
+notebook; the page reads them for its stale marks, "where this came from" and "redo this", which only say what would
+run: the owner's click runs it, through execute, as any run.
+
 Completion (complete): the kernel's own (IPython's, jedi) for the owner's cell editor, only while a kernel of this
 notebook runs (never starts one), never while a cell runs (the kernel would answer only after it), within
 COMPLETE_TIMEOUT_S; the page keeps its word list meanwhile and drops an answer older than its cursor.
@@ -226,6 +231,9 @@ async def open_kernel(services: ConversationStorage, opened: Opened, code: str =
             on_unseen=results_writer(services, opened.artifact_id, opened.viewer.user_id))
     except nk.KernelRefused as refused:
         raise RuntimeRefused(refused.status, refused.message) from refused
+    if getattr(kernel, "recorder", None) is None:          # its runs recorded (runtime/provenance.py)
+        from engine.assistant.artifacts.runtime.provenance import attach
+        attach(services, opened.artifact_id, kernel)
     return kernel.describe()
 
 
@@ -262,7 +270,9 @@ async def execute(services: ConversationStorage, opened: Opened, cell_id: str, c
         return {"needs_confirmation": True, "confirm": found, "cell": str(cell_id)[:80]}
     if not EXEC_LIMITER.take(opened.artifact_id, opened.viewer.key):
         raise RuntimeRefused(429, msg("Too many runs from this CodiCEBook: try again in a minute"))
+    from engine.assistant.artifacts.runtime.provenance import expect
     from engine.tools.code.notebook_kernel import KernelRefused
+    expect(kernel, code)                                    # its hashes and names, for its run's record
     try:
         run = await kernel.execute(str(cell_id), code)
     except KernelRefused as refused:

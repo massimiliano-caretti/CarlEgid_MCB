@@ -3284,6 +3284,10 @@ interface:
                                        # (POST /api/editor/complete), its suggestion shown apart from the kernel's names and
                                        # labelled as invented; a cell's "Ask CarlEgid" menu (explain, refactor, tests, bugs,
                                        # fix this error) puts the code in the chat's message box. Off = neither is shown
+  notebook_run_records: 200            # the run records of a CodiCEBook (with notebook_kernel only): per run the code's hash,
+                                       # the files it read and wrote and their hashes, the outputs' hashes, time, kernel,
+                                       # sandbox, status and the cells it depended on; the environment once per kernel.
+                                       # Kept in data/codicebook/<id>.runs.jsonl, this many per notebook; 0 = none recorded
   share_target: false                  # the phone's share sheet offers CarlEgid (a link, text or files land in a card
                                        # above a new chat's box, never sent by themselves); off until the live check
   applice_install: false               # "Install as an app" on an AppliCE: its own manifest and service worker on the

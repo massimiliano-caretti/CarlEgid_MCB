@@ -366,6 +366,12 @@ class InterfaceSettings:
     # the model in the CodiCEBook cell editor (Ctrl+Space: a suggestion of the completion model, labelled as invented
     # and shown apart from the kernel's names) and a cell's "Ask CarlEgid" menu of code actions; off: neither is shown
     notebook_assistant: bool = False
+    # the run records of a CodiCEBook's machine kernel (engine/assistant/artifacts/runtime/provenance.py, with
+    # notebook_kernel only): per run the code's hash, the files it read and wrote with their hashes, the outputs'
+    # hashes, the time, the kernel, the sandbox, the status and the cells it depended on; the environment once per
+    # kernel. Kept beside the working folder (data/codicebook/<id>.runs.jsonl), at most this many per notebook (the
+    # oldest go first); 0 = none recorded
+    notebook_run_records: int = 200
     # Installable apps (RG-11). share_target: the interface's manifest offers CarlEgid in the phone's share sheet (a
     # link, text or files land in a card above a new chat's message box, never sent by themselves; the interface
     # server, interface/pwa_manifest.py). applice_install: "Install as an app" on an AppliCE (its own manifest and

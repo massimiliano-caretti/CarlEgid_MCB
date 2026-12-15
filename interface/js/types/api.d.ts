@@ -3638,6 +3638,23 @@ export type KernelReadOnlyFolder = {
   [key: string]: any;
 };
 
+export type KernelRedoBody = {
+  run: string;
+  [key: string]: any;
+};
+
+/** What "redo this" would run, said before anything runs: the steps (one per cell, in the order they ran), the runs no longer kept, the seconds they took, the recorded environment against the installed one, the input files hashed again ({path, root, cell, state: same | changed | missing | not checked}). */
+export type KernelRedoPlan = {
+  environment: Record<string, any>;
+  inputs?: Array<Record<string, any>>;
+  missing: number;
+  recorded_at?: number | null;
+  run: string;
+  seconds: number;
+  steps: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
 /** A cell queued in the kernel, or the destructive-action guard's question (needs_confirmation). */
 export type KernelRun = {
   cell: string;
@@ -3646,6 +3663,18 @@ export type KernelRun = {
   needs_confirmation?: boolean;
   run?: string;
   session?: string;
+  [key: string]: any;
+};
+
+/** The run records of a CodiCEBook (engine/assistant/artifacts/runtime/provenance_view.py): every record kept, compact, oldest first ({run, cell, code_hash, status, error, started, finished, seconds, count, session, environment, depends, files_known, inputs, written, outputs, same_as_before}), the environments summarised by id, and per code cell of the saved notebook {run, recorded, matches}; with ?run=, that record whole (record) and its environment. */
+export type KernelRunRecords = {
+  cells?: Record<string, any>;
+  environment?: Record<string, any> | null;
+  environment_now?: string;
+  environments?: Record<string, any>;
+  limit?: number;
+  record?: Record<string, any> | null;
+  records?: Array<Record<string, any>>;
   [key: string]: any;
 };
 

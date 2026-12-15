@@ -14,6 +14,9 @@
  *   kernel.interrupt | close | ack | graph       as the routes
  *   kernel.save       the whole text of a cut output, saved as a file by the interface (the frame cannot save files)
  *   kernel.complete   the running kernel's completion at the cursor (the owner's editor; never starts a kernel)
+ *   kernel.runs       {run?}: the notebook's run records (one whole with `run`); kernel.redo {run}: what "redo this"
+ *                     would run, the environment then and now, the inputs hashed again. Both only read: the redo
+ *                     itself is the page's kernel.exec calls, after the owner's click
  *   kernel.network    {open}: opening asks the OWNER in the interface's dialog (the page cannot decide it); closing
  *                     needs no question (revoking is always allowed) and shuts down a kernel that has the network
  *   kernel.folder     {choose}: the OWNER types the folder in the interface's dialog (the page never names a path);
@@ -81,6 +84,11 @@ export async function kernelCall(bridge, info, method, params) {
       return bridge.call(`${base}/kernel/complete`, { method: "POST",
         body: { code: text(params.code).slice(0, 200000), pos: Math.max(0, Math.floor(Number(params.pos) || 0)) } });
     case "kernel.network": return network(bridge, info, !!params.open);
+    case "kernel.runs": {
+      const run = text(params.run).slice(0, 80);
+      return bridge.call(`${base}/kernel/runs${run ? `?run=${encodeURIComponent(run)}` : ""}`);
+    }
+    case "kernel.redo": return bridge.call(`${base}/kernel/redo`, { method: "POST", body: { run: text(params.run).slice(0, 80) } });
     case "assist.complete": return suggest(bridge, info, params);
     case "kernel.folder": return folder(bridge, info, !!params.choose);
     case "kernel.save": {

@@ -1,8 +1,9 @@
 // The notebook kind (CodiCEBook), running its cells on this machine: the OWNER's controls, the kernel's state in the
 // header, the outputs streamed into the cells as the kernel produces them, the execution counts and outputs written
-// back into notebook.ipynb, and the marks that say which results no longer follow from the code (reactive awareness,
-// never reactive execution). Everything goes through carlegid.kernel (runtime/bridge.py), checked again by the engine
-// (runtime/kernel.py): the switch, the owner, his decision for this notebook.
+// back into notebook.ipynb. The marks that say which results no longer follow from the code (reactive awareness,
+// never reactive execution) come from the run records' dependency graph: notebook_provenance.js fills each code
+// cell's .nb-dep line drawn here. Everything goes through carlegid.kernel (runtime/bridge.py), checked again by the
+// engine (runtime/kernel.py): the switch, the owner, his decision for this notebook.
 //
 // NOTHING runs on open, ever: a cell runs only from a click or a key of the owner (runCell). Opening the page asks
 // only kernel.state; a kernel still alive from an earlier visit is followed (its runs come back as a resync) and what
@@ -20,10 +21,10 @@
   var nameNode = pill && pill.querySelector(".nb-kernel-name"), stateNode = pill && pill.querySelector(".nb-state");
   var sub = document.querySelector(".nb-sub");
   var DISCLAIMER = "Runs on this machine only when you click Run: a sandbox with no network and no secrets, its own folder only. A computed value is not a measurement.";
-  var STATE_POLL_MS = 15000, GRAPH_MS = 700, ARMED_MS = 3000, COMPLETE_MS = 3500;
+  var STATE_POLL_MS = 15000, ARMED_MS = 3000, COMPLETE_MS = 3500;
   var state = null, kernel = null, phase = "off", reason = "", control = false;
   var runs = {}, latest = {}, pendingKey = {}, dirty = {}, frame = 0, ticker = 0, opening = null, chain = Promise.resolve();
-  var requests = 0, cancelled = 0, unacked = [], tick = 0, ranAt = {}, changedAt = {}, names = {}, graphTimer = 0, poller = 0, bar = null, tools = null;
+  var requests = 0, cancelled = 0, unacked = [], poller = 0, bar = null, tools = null;
 
   function hashOf(text) { return kit.hash(text); }
   function indexOfKey(key) {
@@ -113,7 +114,7 @@
     if (keys) keys.appendChild(R.el("span", "nb-run-keys", " · " + t("Shift+Enter runs a cell and goes on, Ctrl+Enter runs it, Ctrl+Shift+Enter runs every cell down to it, I I stops, 0 0 restarts")));
   }
 
-  // ----- each code cell: its run button, its dependency mark -----------------------------------------------------
+  // ----- each code cell: its run button, its dependency mark (filled by notebook_provenance.js) ------------------
   function decorate(section, index) {
     if (model.type(index) !== "code" || section.querySelector(".nb-play")) return;
     var play = button("nb-play", t("Run this cell"), null, "run");
@@ -324,7 +325,6 @@
     if (index < 0) return;
     var held = (model.cell(index).metadata || {}).codicebook;
     if (held && held.run === run.id) { g.kernel.ack([run.id]).catch(function () { return null; }); return; }  // written in already
-    ranAt[run.key] = ++tick;
     if (run.status !== "aborted") {
       var mark = { kernel: "machine", session: kernel ? kernel.session : "", run: run.id };
       if (run.cut) mark.cut = { shown: run.cut.shown, total: run.total, file: run.cut.file };
@@ -338,8 +338,7 @@
     } else g.kernel.ack([run.id]).catch(function () { return null; });
     nb.refresh(index);
     if (section) section.classList.toggle("is-stale", run.status !== "aborted" && run.hash !== hashOf(model.source(index)));
-    if (run.status !== "aborted") nb.emit("changed", { index: index, ran: true });
-    scheduleGraph();
+    if (run.status !== "aborted") nb.emit("changed", { index: index, ran: true, run: run.id });
   }
 
   // ----- running ---------------------------------------------------------------------------------------------
@@ -423,53 +422,6 @@
       if (data.cell_type === "code" && data.metadata && data.metadata.codicebook && !latest[model.cells[i].key]) nb.refresh(i);
     }
   }
-
-  // ----- honesty about state: what depends on what (the engine reads the code; nothing is ever run from here) ----
-  function scheduleGraph() { clearTimeout(graphTimer); graphTimer = setTimeout(graph, GRAPH_MS); }
-  function graph() {
-    if (!Object.keys(ranAt).length) return;
-    var asked = [], seen = {};
-    for (var i = 0; i < model.cells.length; i++) {
-      if (model.type(i) !== "code") continue;
-      var hash = hashOf(model.source(i));
-      if (!names[hash] && !seen[hash]) { seen[hash] = true; asked.push({ id: hash, code: model.source(i) }); }
-    }
-    (asked.length ? g.kernel.graph(asked) : Promise.resolve({ cells: {} })).then(function (answer) {
-      var found = (answer && answer.cells) || {};
-      Object.keys(found).forEach(function (hash) { names[hash] = found[hash]; });
-      staleMarks();
-    }).catch(function () { return null; });
-  }
-  function definer(name, index) {
-    for (var up = index - 1; up >= 0; up--) if (defines(up, name)) return up;
-    for (var down = index + 1; down < model.cells.length; down++) if (defines(down, name)) return down;
-    return -1;
-  }
-  function defines(index, name) {
-    var found = model.type(index) === "code" ? names[hashOf(model.source(index))] : null;
-    return !!found && found.defines.indexOf(name) >= 0;
-  }
-  function staleMarks() {
-    for (var i = 0; i < model.cells.length; i++) {
-      var key = model.cells[i].key, section = viewOfKey(key), dep = section && section.querySelector(".nb-dep");
-      if (!dep) continue;
-      var said = "", changed = false, mine = ranAt[key], found = mine ? names[hashOf(model.source(i))] : null;
-      (found ? found.uses : []).forEach(function (name) {
-        var from = definer(name, i), other = from >= 0 ? model.cells[from].key : null;
-        if (!other || changed) return;
-        if ((changedAt[other] || 0) > mine) { changed = true; said = t("Depends on cell {n}, which changed after this ran", { n: from + 1 }); }
-        else if (!said && (ranAt[other] || 0) > mine) said = t("Depends on cell {n}, which ran again after this ran", { n: from + 1 });
-      });
-      dep.textContent = said;
-      dep.hidden = !said;
-      section.classList.toggle("is-dep-stale", changed);          // its code changed: the outputs fade; ran again: said only
-    }
-  }
-  nb.on("changed", function (change) {
-    if (!change || change.ran || change.index === undefined) return;
-    changedAt[model.cells[change.index].key] = ++tick;
-    if (Object.keys(ranAt).length) scheduleGraph();
-  });
 
   // ----- the keys: Shift / Ctrl+Enter come through notebook.js (runKey); the rest here ------------------------
   var lastKey = "", lastAt = 0;

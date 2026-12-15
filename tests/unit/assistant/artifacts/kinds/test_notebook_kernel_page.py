@@ -4,7 +4,8 @@ that records every call and lets the test send the kernel's events: nothing is c
 owner, for a viewer, with a kernel still alive); a viewer who is not the owner gets no control; the owner's click
 opens the kernel and runs the cell; streamed output reaches the screen within a frame; the result, its count and the
 kernel that produced it are written into notebook.ipynb; the cut output can be saved; the runs are acknowledged after
-a save; a cell whose input ran again is marked, never run again.
+a save; a cell whose input ran again is never run again by itself (its mark comes from the run records:
+test_notebook_provenance_page.py).
 """
 
 from __future__ import annotations
@@ -203,10 +204,8 @@ def test_the_owner_runs_a_cell_and_the_result_is_written_into_the_notebook(tmp_p
             page.locator('.nb-cell[data-cell="c1"] .nb-play').click()
             page.wait_for_function("window.__calls.filter((c) => c[0] === 'run').length === 3")
             _done(page, "r3", "c1", 9)
-            dep = page.locator('.nb-cell[data-cell="c2"] .nb-dep')
-            dep.wait_for(state="visible", timeout=5000)
-            assert "Depends on cell 1, which ran again" in dep.inner_text()
-            assert [call[0] for call in _calls(page)].count("run") == 3           # marked, never run again
+            page.wait_for_timeout(300)
+            assert [call[0] for call in _calls(page)].count("run") == 3           # never run again by itself
 
             page.evaluate("window.__emit({kind: 'closed', reason: 'Closed after 30 minutes idle', session: 's1'})")
             assert page.locator(".nb-kernel").get_attribute("data-state") == "closed"

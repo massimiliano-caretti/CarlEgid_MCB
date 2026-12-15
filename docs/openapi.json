@@ -15601,6 +15601,79 @@
     "title": "KernelReadOnlyFolder",
     "type": "object"
    },
+   "KernelRedoBody": {
+    "properties": {
+     "run": {
+      "title": "Run",
+      "type": "string"
+     }
+    },
+    "required": [
+     "run"
+    ],
+    "title": "KernelRedoBody",
+    "type": "object"
+   },
+   "KernelRedoPlan": {
+    "additionalProperties": true,
+    "description": "What \"redo this\" would run, said before anything runs: the steps (one per cell, in the order they ran), the\nruns no longer kept, the seconds they took, the recorded environment against the installed one, the input files\nhashed again ({path, root, cell, state: same | changed | missing | not checked}).",
+    "properties": {
+     "environment": {
+      "additionalProperties": true,
+      "title": "Environment",
+      "type": "object"
+     },
+     "inputs": {
+      "default": [],
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Inputs",
+      "type": "array"
+     },
+     "missing": {
+      "title": "Missing",
+      "type": "integer"
+     },
+     "recorded_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recorded At"
+     },
+     "run": {
+      "title": "Run",
+      "type": "string"
+     },
+     "seconds": {
+      "title": "Seconds",
+      "type": "number"
+     },
+     "steps": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Steps",
+      "type": "array"
+     }
+    },
+    "required": [
+     "run",
+     "steps",
+     "missing",
+     "seconds",
+     "environment"
+    ],
+    "title": "KernelRedoPlan",
+    "type": "object"
+   },
    "KernelRun": {
     "additionalProperties": true,
     "description": "A cell queued in the kernel, or the destructive-action guard's question (needs_confirmation).",
@@ -15646,6 +15719,69 @@
      "cell"
     ],
     "title": "KernelRun",
+    "type": "object"
+   },
+   "KernelRunRecords": {
+    "additionalProperties": true,
+    "description": "The run records of a CodiCEBook (engine/assistant/artifacts/runtime/provenance_view.py): every record kept,\ncompact, oldest first ({run, cell, code_hash, status, error, started, finished, seconds, count, session,\nenvironment, depends, files_known, inputs, written, outputs, same_as_before}), the environments summarised by id,\nand per code cell of the saved notebook {run, recorded, matches}; with ?run=, that record whole (record) and its\nenvironment.",
+    "properties": {
+     "cells": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Cells",
+      "type": "object"
+     },
+     "environment": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Environment"
+     },
+     "environment_now": {
+      "default": "",
+      "title": "Environment Now",
+      "type": "string"
+     },
+     "environments": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Environments",
+      "type": "object"
+     },
+     "limit": {
+      "default": 0,
+      "title": "Limit",
+      "type": "integer"
+     },
+     "record": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Record"
+     },
+     "records": {
+      "default": [],
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Records",
+      "type": "array"
+     }
+    },
+    "title": "KernelRunRecords",
     "type": "object"
    },
    "KernelState": {
@@ -39369,6 +39505,110 @@
      }
     },
     "summary": "Kernel Output",
+    "tags": [
+     "artifacts"
+    ]
+   }
+  },
+  "/api/artifacts/{artifact_id}/runtime/kernel/redo": {
+   "post": {
+    "operationId": "kernel_redo_api_artifacts__artifact_id__runtime_kernel_redo_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KernelRedoBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KernelRedoPlan"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Kernel Redo",
+    "tags": [
+     "artifacts"
+    ]
+   }
+  },
+  "/api/artifacts/{artifact_id}/runtime/kernel/runs": {
+   "get": {
+    "operationId": "kernel_runs_api_artifacts__artifact_id__runtime_kernel_runs_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "run",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Run",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KernelRunRecords"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Kernel Runs",
     "tags": [
      "artifacts"
     ]

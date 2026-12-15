@@ -16,7 +16,9 @@ ipynb.py split, the page writes back only what changed).
                   notebook_kernel.js: the owner's runs on this machine, streamed in, written back;
                   notebook_access.js: the network and the read-only folder he opened to it; notebook_assist.js:
                   the owner's assistant, interface.notebook_assistant, the completion model on Ctrl+Space through
-                  the VS Code extension's own lib/completion.js, carried in unchanged, and a cell's code actions);
+                  the VS Code extension's own lib/completion.js, carried in unchanged, and a cell's code actions;
+                  notebook_provenance.js: the run records, the stale marks from their dependency graph, "where this
+                  came from", "run what depends on this" and "redo this", each said before a click runs it);
                   without a script the cells' sources are shown as text
   validate        a notebook ipynb.parse accepts, within MAX_NOTEBOOK_BYTES (the page carries it once more)
   EXPORTS         html (the page, standalone), ipynb (the file as it is), script (.py / .jl / .r, "# %%" cells)
@@ -46,7 +48,7 @@ CAPABILITIES = {"comments": True, "storage": True, "viewer": True, "kernel": Tru
 SCRIPT_EXTENSIONS = {"python": "py", "julia": "jl", "r": "r"}
 LIBRARIES = ("marked", "dompurify", "katex")
 SCRIPTS = ("applice_kit.js", "notebook_model.js", "notebook_render.js", "notebook_editor.js", "notebook.js",
-           "notebook_life.js", "notebook_kernel.js", "notebook_access.js", "notebook_assist.js")
+           "notebook_life.js", "notebook_kernel.js", "notebook_access.js", "notebook_assist.js", "notebook_provenance.js")
 # the VS Code extension's pure completion module (no VS Code import), the same file in the page: CarlEgidCompletion
 COMPLETION = Path(__file__).resolve().parents[4] / "integrations" / "vscode-carlegid" / "lib" / "completion.js"
 EDITOR = "codemirror"           # the cell editor's bundle: a file of the version, fetched by the page after its first paint
@@ -111,6 +113,34 @@ ASSIST_LABELS = (
     mark("No installed model supports fill-in-the-middle: install a small one, e.g. ollama pull qwen2.5-coder:1.5b"),
     mark("Paused: the completion model would evict the model CarlEgid is using"),
     mark("Paused while the GPU is busy with an answer or a generation"),
+)
+# provenance (notebook_provenance.js): the run records, where an output came from, what depends on what, redo this
+PROVENANCE_LABELS = (
+    mark("Where this came from"), mark("Run what depends on this"), mark("Redo this"), mark("Run them"), mark("Close"),
+    mark("Stored in the file: no run on this machine recorded these outputs. CarlEgid has not run or checked them."),
+    mark("No run of this cell is recorded on this machine yet"),
+    mark("Ran on this machine {time} · {seconds} s · {status}"), mark("completed"), mark("error"),
+    mark("interrupted: Stop or the time limit"), mark("the kernel stopped"),
+    mark("The outputs in the file match this run"), mark("The outputs in the file differ from what this run produced"),
+    mark("The code changed after this run"), mark("Same outputs as the run before of this code"),
+    mark("Different outputs from the run before of this code"), mark("Depends on"),
+    mark("Depends on a cell no longer in this notebook"),
+    mark("Kernel: Python {python} · IPython {ipython} · ipykernel {ipykernel} · sandbox {sandbox} · network {network}"),
+    mark("Environment {id}: Python {python}, {count} packages"), mark("Installed now: the same environment"),
+    mark("Installed now: a different environment (Redo this names what differs)"),
+    mark("The environment installed now differs from the one of the last recorded run"),
+    mark("Files read"), mark("Files written"), mark("Not known: the cell failed before its files were noted"),
+    mark("None seen (files opened by compiled code are not seen)"),
+    mark("A record says what ran and with what. A computed value is not a measurement."),
+    mark("Runs cell {n} and the cells that depend on it: {cells}"),
+    mark("No other cell depends on cell {n}: only it would run"), mark("About {seconds} s, from their last runs"),
+    mark("Time not known: some of them never ran here"), mark("Nothing runs until you click."),
+    mark("Redo the run of cell {n}: cells {cells}, in the order they ran"),
+    mark("A cell of this run is no longer in the notebook: it cannot be repeated"),
+    mark("{count} earlier runs it depended on are no longer kept: the redo may be incomplete"),
+    mark("Cell {n} changed since: its code as it is now would run"), mark("Environment then and now: the same"),
+    mark("Environment then and now: what differs"), mark("and {count} more"), mark("the same"), mark("changed since"),
+    mark("Missing"), mark("Not checked"),
 )
 ICON_NOTE = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
              'stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/>'
@@ -204,7 +234,8 @@ def render_page(source: Source, title: str = "", standalone: bool = False) -> st
             f'<p class="nb-keys">{span(KEYS)}</p></div>'
             f'<script type="application/json" id="nb-data">'
             f'{json_island(json.dumps(payload(text, notebook), ensure_ascii=False, separators=(",", ":")))}</script>'
-            + island(LABELS + KERNEL_LABELS + ACCESS_LABELS + ASSIST_LABELS) + vendored.script_tags(*LIBRARIES))
+            + island(LABELS + KERNEL_LABELS + ACCESS_LABELS + ASSIST_LABELS + PROVENANCE_LABELS)
+            + vendored.script_tags(*LIBRARIES))
     style = asset("notebook.css") if standalone else vendored.katex_style() + asset("notebook.css")
     html = page(name, body, style,
                 "\n".join([completion_script()] + [asset(script) for script in SCRIPTS]))

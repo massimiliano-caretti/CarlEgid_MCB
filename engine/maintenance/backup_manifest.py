@@ -116,7 +116,8 @@ STORES: tuple[Store, ...] = (
           "and the key that signs the owners' page addresses (engine/assistant/artifacts/store.py)"),
     Store("codicebook", INCLUDE, "the working folders of the CodiCEBook notebooks' machine kernels: the files their "
           "cells write and the whole text of a cut output (engine/assistant/artifacts/runtime/kernel.py), and each "
-          "notebook's kernel settings (<id>.kernel.json: the folder it reads); a file over "
+          "notebook's kernel settings (<id>.kernel.json: the folder it reads) and run records (<id>.runs.jsonl: "
+          "what ran, with which files and versions, runtime/provenance.py); a file over "
           "interface.notebook_backup_max_mb (100 MB) is only listed in the manifest",
           size_setting="interface.notebook_backup_max_mb"),
     Store("v1_responses", INCLUDE, "the /v1/responses an API client asked to store (A63-04, engine/api/compat/"

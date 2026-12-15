@@ -8,7 +8,9 @@ chat's tools, so the schema a chat's model receives is unchanged. The calls take
   notebook_list   the owner's CodiCEBooks: id, title, version, last change (reads only)
   notebook_read   the cells numbered from 1 with their ids, the outputs summarised, and where each cell's outputs come
                   from: run on this machine by CarlEgid, or only stored in the file (reads only; runtime/notebook_cells.py)
-  notebook_runs   what ran: the runs the notebook's live kernel still keeps and the run marks written in the cells
+  notebook_runs   what ran: the run records of this machine (runtime/provenance_view.py: code hash, the files read
+                  and written with their hashes, the environment, the cells each run depended on, whether a cell's
+                  saved outputs still match their run), the runs the live kernel still keeps and the cells' run marks
   notebook_edit   edit / insert / delete ONE cell: a new version of the notebook by "assistant" (the version before
                   stays restorable in its history), only that cell written again; a changed code cell loses its stale
                   outputs. Changes something: offered only when allow_modifying names it, and it asks by default
@@ -180,9 +182,9 @@ class NotebookReadTool(_NotebookTool):
 class NotebookRunsTool(_NotebookTool):
     name = "notebook_runs"
     read_only = True
-    description = ("The runs of a CodiCEBook on this machine: those its running kernel still keeps (cell, status, "
-                   "count, seconds) and the run written into each cell (session, run, time, who wrote it in). "
-                   "Local, reads only.")
+    description = ("The run records of a CodiCEBook on this machine: per run the cell, status, time, code hash, the "
+                   "files read and written with their hashes, the environment and the cells it depended on; whether "
+                   "each cell's saved outputs match their run; the live kernel's runs. Local, reads only.")
     input_schema = {"type": "object", "properties": {"notebook": ID}, "required": ["notebook"],
                     "additionalProperties": False}
     annotations = READING
@@ -198,8 +200,9 @@ class NotebookRunsTool(_NotebookTool):
         try:
             runtime.check(services, _opened(context, record["id"]))
             kernel = runtime.running(record["id"])
+            lines += await asyncio.to_thread(self._records, services, record["id"], text)
         except RuntimeRefused as refused:
-            kernel, lines = None, lines + [f"Live kernel: not shown ({refused.message})"]
+            kernel, lines = None, lines + [f"Live kernel and run records: not shown ({refused.message})"]
         if kernel is not None:
             info = kernel.describe()
             lines.append(f"Live kernel: session {info.get('session')}, {'busy' if info.get('busy') else 'idle'}, "
@@ -214,7 +217,15 @@ class NotebookRunsTool(_NotebookTool):
                    if cell.get("cell_type") == "code" and cell.get("outputs")]
         lines.append(f"In the file: {len(written)} code cell(s) with outputs")
         lines += [f"- cell {index + 1} (id {cells.anchor(cell, index)}): {cells.origin(cell)}" for index, cell in written]
-        return ToolResult("\n".join(lines))
+        return ToolResult("\n".join(lines + [NOT_MEASURED]))
+
+    @staticmethod
+    def _records(services: ConversationStorage, artifact_id: str, text: str) -> list[str]:
+        from engine.assistant.artifacts.runtime.provenance_view import mcp_lines
+        from engine.formats import ipynb
+
+        numbers = {cells.anchor(cell, index): index + 1 for index, cell in enumerate(ipynb.parse(text).data["cells"])}
+        return mcp_lines(services, artifact_id, text, lambda anchor: numbers.get(anchor))
 
 
 # --------------------------------------------------------------------------- #

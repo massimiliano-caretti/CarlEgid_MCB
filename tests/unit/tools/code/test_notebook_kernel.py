@@ -220,3 +220,59 @@ def test_the_kernel_completes_from_its_live_names_never_while_a_cell_runs(isolat
     assert unicode["matches"] == ["experiment_rate"] and unicode["start"] == 6
     assert busy["matches"] == [] and busy["busy"] is True and busy_took < 0.2       # never queued behind a run
     assert pending == 0
+
+
+def test_the_files_a_cell_opens_reach_its_run_record(isolated_settings, tmp_path):
+    """The helper's audit hook notes the files a cell reads and writes (a failed cell's: not known, and not given to
+    the next one); the engine records the run with their hashes (runtime/provenance.py). Prints the time per run."""
+    from types import SimpleNamespace
+
+    from engine.assistant.artifacts.runtime import provenance
+
+    settings = _settings(isolated_settings)
+    settings.paths.data_dir = tmp_path / "data"
+    folder = tmp_path / "data" / "codicebook" / "p1"
+    folder.mkdir(parents=True)
+    (folder / "input.csv").write_text("a,b\n1,2\n")
+    limits = nk.KernelLimits(memory_mb=1536, cell_s=0, idle_s=60, budget=1)
+    services = SimpleNamespace(settings=settings)
+
+    async def run(kernel, cell, code, after):
+        provenance.expect(kernel, code)
+        queued = await kernel.execute(cell, code)
+        events, after = await _until_done(kernel, queued.run_id, after)
+        return kernel.runs[queued.run_id], after
+
+    async def scenario():
+        host = nk.KernelHost()
+        try:
+            kernel = await _open(host, "p1", settings, folder, limits)
+            provenance.attach(services, "p1", kernel)
+            read, after = await run(kernel, "c1", "rows = open('input.csv').read().splitlines()", 0)
+            wrote, after = await run(kernel, "c2", "open('output.txt', 'w').write(str(len(rows)))", after)
+            failed, after = await run(kernel, "c3", "open('input.csv').read()\n1/0", after)
+            quiet, after = await run(kernel, "c4", "x = 1", after)
+            timings = []
+            for number in range(20):
+                began = time.monotonic()
+                await run(kernel, f"t{number}", "x = 1", after)
+                timings.append(time.monotonic() - began)
+                after = kernel.seq
+            await kernel.recorder._chain
+            return read, wrote, failed, quiet, sorted(timings)[len(timings) // 2]
+        finally:
+            await host.shutdown_all()
+
+    read, wrote, failed, quiet, median = asyncio.run(scenario())
+    print(f"\na cell run, queued to recorded: median {median * 1000:.1f} ms")
+    assert read.files["read"] == [str(folder / "input.csv")] and read.files["wrote"] == []
+    assert wrote.files["wrote"] == [str(folder / "output.txt")]
+    assert failed.status == "error" and failed.files is None                    # not known
+    assert quiet.files == {"read": [], "wrote": [], "more": 0}                  # the failed cell's file not carried on
+    records, environments = provenance.load(provenance.store_path(SimpleNamespace(settings=settings), "p1"))
+    by_cell = {record["cell"]: record for record in records}
+    assert by_cell["c1"]["inputs"][0]["path"] == "input.csv" and len(by_cell["c1"]["inputs"][0]["sha256"]) == 64
+    assert by_cell["c2"]["written"][0]["path"] == "output.txt"
+    assert by_cell["c2"]["depends"][0]["cell"] == "c1"                          # rows, from c1's run
+    assert by_cell["c3"]["files_known"] is False and len(environments) == 1
+    assert next(iter(environments.values()))["python"].startswith("3.")

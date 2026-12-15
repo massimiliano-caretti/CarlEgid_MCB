@@ -10,7 +10,7 @@ notebook's own setting), no secret environment variables, the HOME hidden, the a
 notebook's own working folder the only writable one (sandbox_plan below). Kernels never run in the engine's process.
 
     host().open(key, ...)        the notebook's kernel, started under plan_factory() (KernelRefused: budget, refusal)
-    kernel.execute(run, cell, code)   queued in the kernel; its events stream to the waiters
+    kernel.execute(run, cell, code)   queued in the kernel; its events stream to the waiters and to on_event
     kernel.wait(after, timeout)  the events after a sequence number (a long poll), or a resync with every run kept
     kernel.complete(code, pos)   the kernel's own completion at the cursor (never while a cell runs; bounded wait)
     kernel.interrupt() / host().close(key, reason) / host().close_idle() / shutdown_all()
@@ -62,8 +62,7 @@ UNSEEN_KEEP_S = 24 * 3600               # a kernel holding results nobody has se
 INTERRUPT_GRACE_S = 15                  # a cell over its time limit is interrupted; still running this long after: closed
 FOLLOW_GRACE_S = 45.0                   # a page that long polled within this is following the kernel (polls <= 20 s)
 WRITE_DELAY_S = 2.0                     # results of unwatched runs written this long after the last one finished
-COMPLETE_TIMEOUT_S = 3.0                # a completion the kernel did not answer by then is answered empty
-                                        # (the first one loads jedi: about 1 s on this machine)
+COMPLETE_TIMEOUT_S = 3.0                # a completion not answered by then is answered empty (jedi loads in ~1 s)
 MAX_PENDING_COMPLETIONS = 8
 FINISHED = ("ok", "error", "aborted", "dead")
 
@@ -128,11 +127,16 @@ class Run:
     limited: bool = False               # interrupted by the cell time limit
     finished_at: float = 0.0            # wall time of its end
     unwatched: bool = False             # it finished while no page followed the kernel
+    files: dict | None = None           # {read, wrote, more}: the paths the cell opened (the helper's audit hook)
 
     def public(self) -> dict[str, Any]:
         return {"run": self.run_id, "cell": self.cell_id, "code_hash": self.code_hash, "status": self.status,
                 "count": self.count, "seconds": self.seconds, "total": self.total, "outputs": self.outputs,
                 "cut": self.cut, "limited": self.limited, "finished_at": self.finished_at}
+
+    def clear_if_waiting(self) -> None:
+        if self.clear_next:
+            self.outputs, self.displays, self.clear_next = [], {}, False
 
 
 OutputHook = Callable[[dict], Awaitable[dict]]
@@ -141,6 +145,7 @@ UnseenHook = Callable[["NotebookKernel", list], Awaitable[list]]     # the runs 
 
 class NotebookKernel:
     """One notebook's kernel: the helper process, its runs and the event stream of its page."""
+    on_event: Callable[[dict], None] | None = None      # each event, as pushed (the run record: runtime/provenance.py)
 
     def __init__(self, key: str, owner: str | None, title: str, process: Any, plan: Any, folder: Path,
                  limits: KernelLimits, on_output: OutputHook | None = None, access: Any = None,
@@ -156,13 +161,11 @@ class NotebookKernel:
         self.seq = 0
         self.runs: dict[str, Run] = {}
         self.order: list[str] = []
-        self.started_at = time.time()
-        self.last_active = time.monotonic()
+        self.started_at, self.last_active = time.time(), time.monotonic()
         self.closed = ""                                    # the reason, once closed
         self.closing = ""                                   # the reason a stop gave, before the process ends
         self.stderr: deque = deque(maxlen=40)
-        self._changed = asyncio.Condition()
-        self._tasks: list[asyncio.Task] = []
+        self._changed, self._tasks = asyncio.Condition(), []
 
     # ----- state -----------------------------------------------------------------------------------------------
     @property
@@ -208,6 +211,8 @@ class NotebookKernel:
         self.seq += 1
         event["seq"] = self.seq
         self.events.append(event)
+        if self.on_event is not None:
+            self.on_event(event)
         while len(self.events) > MAX_EVENTS:
             self.events.popleft()
         async with self._changed:
@@ -328,7 +333,7 @@ class NotebookKernel:
             run.status, run.started = "running", time.monotonic()
         elif kind == "stream":
             name, text = str(event.get("name", "stdout")), str(event.get("text", ""))
-            self._clear_if_waiting(run)
+            run.clear_if_waiting()
             last = run.outputs[-1] if run.outputs else None
             if last and last.get("output_type") == "stream" and last.get("name") == name:
                 last["text"] += text
@@ -347,7 +352,7 @@ class NotebookKernel:
                 for index in run.displays.get(display, []):
                     run.outputs[index] = output
             else:
-                self._clear_if_waiting(run)
+                run.clear_if_waiting()
                 if display:
                     run.displays.setdefault(display, []).append(len(run.outputs))
                 run.outputs.append(output)
@@ -361,7 +366,7 @@ class NotebookKernel:
         elif kind == "done":
             run.status = str(event.get("status") or "error")
             run.count, run.seconds = event.get("count"), float(event.get("seconds") or 0)
-            run.total = int(event.get("total") or 0)
+            run.total, run.files = int(event.get("total") or 0), event.get("files")
             run.finished_at, run.unwatched = time.time(), not self.watched()
             self.last_active = time.monotonic()
             if run.unwatched:
@@ -394,11 +399,6 @@ class NotebookKernel:
             logger.exception("CodiCEBook kernel %s: its results could not be written into the notebook", self.key)
             return 0
         return self.acknowledge(handled)
-
-    @staticmethod
-    def _clear_if_waiting(run: Run) -> None:
-        if run.clear_next:
-            run.outputs, run.displays, run.clear_next = [], {}, False
 
     async def _died(self, reason: str) -> None:
         if self.closed:

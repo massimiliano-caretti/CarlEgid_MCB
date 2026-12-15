@@ -21,13 +21,20 @@ stdout, one MARKER line per event:
     output   {run, output}               display_data / execute_result / error, as nbformat outputs
     update   {run, display_id, output}   update_display_data
     clear    {run, wait}                 clear_output
-    done     {run, status, count, seconds, total}   status ok | error | aborted; total: characters of the streams
+    done     {run, status, count, seconds, total, files}   status ok | error | aborted; total: characters of the
+                                         streams; files: {read, wrote, more} the paths the cell opened (None: not known)
     completion {id, matches, start, end, types}   the kernel's answer to a complete (at most MAX_MATCHES names)
     dead     {reason}                    the kernel process ended
-Nothing here runs code of its own in the kernel except one silent line at start that sets its stream flush interval
-to 50 ms (ipykernel's default, 200 ms, would hold a printed line back that long).
+Nothing here runs code of its own in the kernel except two silent cells at start: one sets its stream flush interval
+to 50 ms (ipykernel's default, 200 ms, would hold a printed line back that long); the other (FILES) adds an audit hook
+(sys.addaudithook, Python's own "open" events) that notes which files each cell opens, outside the environment's own
+folders, for the run record (engine/assistant/artifacts/runtime/provenance.py). The notes are taken after each cell
+through the execute request's user_expressions, in the same round trip. A library that opens files in C is not seen:
+the record says "the files Python opened", never more. A cell that fails gets no user_expressions (ipykernel's rule):
+its files are not known.
 """
 
+import ast
 import asyncio
 import json
 import os
@@ -39,6 +46,51 @@ MARKER = "@@CodiCEBook@@"
 OUTPUT_FOLDER = "codicebook_outputs"        # the full text of a cut output, in the kernel's own folder
 MAX_LINE_BYTES = 48 * 1024 * 1024           # one output larger than this is kept as a file, not sent
 MAX_MATCHES = 200                           # names of one completion sent to the engine
+MAX_FILES = 256                             # paths per run and per kind sent to the engine
+FILES_TAKE = "__import__('__codicebook__').take()"
+FILES = r"""
+def _codicebook_files(limit=4096):
+    import json, os, sys, types
+    shell, seen, busy = get_ipython(), {}, [False]
+    skip = tuple(sorted({path.rstrip(os.sep) + os.sep for path in (sys.prefix, sys.base_prefix, sys.exec_prefix)
+                         if path} | {"/proc/", "/sys/", "/dev/", "/usr/", "/etc/", "/run/"}))
+    writing = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
+
+    def hook(event, args):
+        if event != "open" or busy[0] or len(seen) >= limit:
+            return
+        busy[0] = True
+        try:
+            path, mode, flags = (tuple(args) + (None, None, None))[:3]
+            if path is None or isinstance(path, int):
+                return
+            path = os.path.abspath(os.fsdecode(path))
+            if path.startswith(skip) or "__pycache__" in path or "/ipykernel_" in path:
+                return
+            wrote = any(c in mode for c in "wax+") if isinstance(mode, str) else bool((flags or 0) & writing)
+            seen[path] = seen.get(path, False) or wrote
+        except Exception:
+            pass
+        finally:
+            busy[0] = False
+
+    def take():
+        mine = list(seen.items())
+        seen.clear()
+        read, wrote = [p for p, w in mine if not w], [p for p, w in mine if w]
+        return json.dumps({"read": read[:LIMIT], "wrote": wrote[:LIMIT],
+                           "more": max(0, len(read) - LIMIT) + max(0, len(wrote) - LIMIT)})
+
+    module = types.ModuleType("__codicebook__")
+    module.take = take
+    sys.modules["__codicebook__"] = module
+    shell.events.register("pre_run_cell", lambda *info: seen.clear())     # a failed cell's files go with it
+    sys.addaudithook(hook)
+
+
+_codicebook_files()
+del _codicebook_files
+""".replace("LIMIT", str(MAX_FILES))
 FLUSH = ("import sys as _s\nfor _o in (_s.stdout, _s.stderr):\n    try:\n        _o.flush_interval = 0.05\n"
          "    except Exception:\n        pass\ndel _s, _o")
 
@@ -53,6 +105,20 @@ def completion(request, content):
     emit("completion", id=request, matches=matches, start=int(content.get("cursor_start") or 0),
          end=int(content.get("cursor_end") or 0), types=[kinds.get(match, "") for match in matches],
          status=str(content.get("status") or "ok"))
+
+
+def files_of(reply):
+    """The files the cell opened, from the reply's user_expressions (None when the cell failed or the hook is gone)."""
+    found = (reply.get("user_expressions") or {}).get("files") or {}
+    text = (found.get("data") or {}).get("text/plain") if found.get("status") == "ok" else None
+    try:
+        value = json.loads(ast.literal_eval(text)) if isinstance(text, str) else None
+    except (ValueError, SyntaxError, TypeError):
+        return None
+    if not isinstance(value, dict):
+        return None
+    return {"read": [str(path) for path in (value.get("read") or [])][:MAX_FILES],
+            "wrote": [str(path) for path in (value.get("wrote") or [])][:MAX_FILES], "more": int(value.get("more") or 0)}
 
 
 def emit(event, **fields):
@@ -113,7 +179,8 @@ class Relay:
             entry["handle"].close()
         reply = entry["reply"]
         emit("done", run=entry["run"], status=reply.get("status", "error"), count=reply.get("execution_count"),
-             seconds=round(time.monotonic() - entry["started"], 3) if entry["started"] else 0.0, total=entry["total"])
+             seconds=round(time.monotonic() - entry["started"], 3) if entry["started"] else 0.0, total=entry["total"],
+             files=files_of(reply))
         del self.runs[msg_id]
 
     def iopub(self, message):
@@ -166,6 +233,7 @@ async def main(folder, cap):
     client.kernel_info()
     info = (await client.get_shell_msg(timeout=30))["content"]
     client.execute(FLUSH, silent=True, store_history=False)
+    client.execute(FILES, silent=True, store_history=False)
     relay = Relay(folder, cap)
     completions = {}                         # complete_request msg_id -> the engine's request id
     language = info.get("language_info") or {}
@@ -235,7 +303,7 @@ async def main(folder, cap):
             op = command.get("op")
             if op == "exec":
                 msg_id = client.execute(str(command.get("code", "")), store_history=True, allow_stdin=False,
-                                        stop_on_error=True)
+                                        stop_on_error=True, user_expressions={"files": FILES_TAKE})
                 entry = {"run": str(command.get("run", "")), "shown": 0, "total": 0, "file": "", "handle": None,
                          "kept": [], "reply": None, "idle": False, "started": 0.0}
                 relay.runs[msg_id] = entry
