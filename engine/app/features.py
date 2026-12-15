@@ -107,6 +107,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("core", "engine.api.routes.files.artifact_live:router"),          # new versions pushed, a page, the visual diff
     ("core", "engine.api.routes.files.artifact_runtime:router"),
     ("core", "engine.api.routes.files.artifact_speech:router"),
+    ("core", "engine.api.routes.files.artifact_kernel:router"),        # a CodiCEBook's cells run on this machine
     ("core", "engine.api.routes.files.artifact_policy:router"),
     ("core", "engine.api.routes.files.artifact_policy:grants_router"),
     ("core", "engine.api.routes.files.artifact_chat:router"),

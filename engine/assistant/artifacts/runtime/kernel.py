@@ -1,0 +1,359 @@
+"""
+The `kernel` capability: a CodiCEBook (the notebook kind) runs its Python cells on this machine, in a Jupyter kernel
+of the agent's environment under python_session's sandbox plan (engine/tools/code/notebook_kernel.py).
+
+OFF unless ALL hold, checked on every call:
+  - interface.notebook_kernel is on (off by default: a feature that runs code; the owner turns it on after a live
+    check), and the artifact is a CodiCEBook (only the notebook kind's own page code calls it);
+  - the artifact declared `kernel` (the notebook kind always does) AND its owner allowed it for THIS notebook, exactly
+    as `ask`: he decides at the first run (artifact_kernel_bridge.js asks him), "no" is kept too, and he may decide
+    again from the notebook (permissions in artifact_permissions, ask.Permissions);
+  - the viewer IS the owner: a viewer who is not never runs it, and his page never shows the control (state() tells
+    it so, without the kernel's details);
+  - the notebook's language is Python (Julia and R: phase 3).
+Nothing runs on open, ever: a run starts only from the page's Run, the owner's click. A cell whose code the
+destructive-action guard flags (deletes, overwrites, git, kill...) is not run until the owner confirms it in the
+interface's own dialog (needs_confirmation; a page can never confirm it itself).
+
+Output: streamed (the events of the kernel, a long poll), capped at the source (the helper: STREAM_CHARS per run, the
+rest kept whole in the notebook's folder, codicebook_outputs/, and saved with output_text()); a single output above
+interface.notebook_output_mb leaves the .ipynb: its large parts become assets of the artifact (large_outputs) and the
+output keeps their addresses in metadata.codicebook.assets; a smaller one stays base64 in the file.
+
+Where a cell's files go: data/codicebook/<artifact id>/, the kernel's working folder and the only one it can write
+(a saved CSV, a trained model); kept by the backups, shown to the owner in the notebook's header.
+
+Rate limits, in memory: EXEC_PER_MINUTE runs and OPEN_PER_MINUTE kernel starts per notebook.
+"""
+
+from __future__ import annotations
+
+import ast
+import asyncio
+import base64
+import builtins
+import json
+import logging
+import re
+from pathlib import Path
+from typing import Any
+
+from engine.assistant.artifacts.runtime import KERNEL
+from engine.assistant.artifacts.runtime.access import Opened, RuntimeRefused, core, require
+from engine.assistant.artifacts.runtime.ask import (PERMISSION_ALLOWED, PERMISSION_DENIED, PERMISSION_UNSET, AskLimiter,
+                                                    Permissions)
+from engine.core.i18n import msg
+from engine.core.service_views import ConversationStorage
+
+logger = logging.getLogger(__name__)
+
+FOLDER = "codicebook"
+LANGUAGES = ("python",)
+EXEC_PER_MINUTE, EXEC_PER_HOUR = 240, 5000
+OPEN_PER_MINUTE, OPEN_PER_HOUR = 6, 60
+MAX_CODE_CHARS = 1_000_000
+MAX_GRAPH_CHARS = 4_000_000
+MAX_WAIT_S = 20.0
+MAX_OUTPUT_TEXT = 32 * 1024 * 1024
+KEPT_INLINE = 64 * 1024                 # a part of a large output under this stays in the file
+BINARY = ("image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf")
+EXTENSIONS = {"image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp",
+              "application/pdf": "pdf", "image/svg+xml": "svg", "text/html": "html", "application/json": "json"}
+EXEC_LIMITER = AskLimiter(EXEC_PER_MINUTE, EXEC_PER_HOUR)
+OPEN_LIMITER = AskLimiter(OPEN_PER_MINUTE, OPEN_PER_HOUR)
+MAGIC = re.compile(r"^\s*(?:[%!]|\?|[\w.]+\?\??\s*$)")
+BUILTINS = frozenset(dir(builtins)) | {"display", "get_ipython", "In", "Out", "_", "__", "___"}
+
+
+def _interface(services: ConversationStorage) -> Any:
+    return getattr(services.settings, "interface", None)
+
+
+def enabled(services: ConversationStorage) -> bool:
+    return bool(getattr(_interface(services), "notebook_kernel", False))
+
+
+def check(services: ConversationStorage, opened: Opened) -> None:
+    """RuntimeRefused unless the notebook may run at all for this viewer (the switch, the kind, the owner)."""
+    require(opened, KERNEL)
+    if str(opened.artifact.get("kind") or "") != "notebook":
+        raise RuntimeRefused(403, msg("Only a CodiCEBook runs cells on this machine"))
+    if not enabled(services):
+        raise RuntimeRefused(403, msg("Running CodiCEBook cells is off on this CarlEgid (Settings: interface.notebook_kernel)"))
+    if not opened.viewer.is_owner:
+        raise RuntimeRefused(403, msg("Only the owner runs this CodiCEBook, on his own machine"))
+
+
+def check_allowed(services: ConversationStorage, opened: Opened) -> None:
+    check(services, opened)
+    state = Permissions(services.database).state(opened.artifact_id, KERNEL)
+    if state == PERMISSION_UNSET:
+        raise RuntimeRefused(403, msg("You have not allowed this CodiCEBook to run code on this machine yet"))
+    if state == PERMISSION_DENIED:
+        raise RuntimeRefused(403, msg("You did not allow this CodiCEBook to run code on this machine"))
+
+
+def decide(services: ConversationStorage, opened: Opened, allowed: bool) -> str:
+    check(services, opened)
+    return Permissions(services.database).decide(opened.artifact_id, allowed, opened.viewer.author, KERNEL)
+
+
+def folder_of(services: ConversationStorage, artifact_id: str) -> Path:
+    return Path(services.settings.paths.data_dir) / FOLDER / artifact_id
+
+
+def _limits(services: ConversationStorage) -> Any:
+    from engine.tools.code.notebook_kernel import KernelLimits
+    return KernelLimits.from_settings(_interface(services))
+
+
+def _loaded():
+    """The kernel host's module, None while no notebook ever ran (nothing kernel-related imported until then)."""
+    import sys
+    return sys.modules.get("engine.tools.code.notebook_kernel")
+
+
+def state(services: ConversationStorage, opened: Opened) -> dict[str, Any]:
+    """What the page shows: whether it may run, why not, and the kernel when one runs. A viewer who is not the owner
+    learns only that he cannot run it, and why."""
+    found = {"enabled": enabled(services), "is_owner": opened.viewer.is_owner, "can_run": False, "reason": "",
+             "permission": PERMISSION_UNSET, "kernel": None, "holder": None}
+    try:
+        check(services, opened)
+    except RuntimeRefused as refusal:
+        return {**found, "reason": refusal.message}
+    found["permission"] = Permissions(services.database).state(opened.artifact_id, KERNEL)
+    found["can_run"] = found["permission"] != PERMISSION_DENIED
+    module = _loaded()
+    kernel = module.host().get(opened.artifact_id) if module else None
+    if kernel is not None:
+        found["kernel"] = kernel.describe()
+    holders = module.host().holders(opened.artifact_id) if module else []
+    limits = _limits(services)
+    if len(holders) >= limits.budget:
+        found["holder"] = {"key": holders[0].key, "title": holders[0].title, "busy": holders[0].busy}
+    found["limits"] = {"memory_mb": limits.memory_mb, "cell_s": limits.cell_s, "idle_s": limits.idle_s,
+                       "budget": limits.budget, "output_bytes": limits.output_bytes}
+    found["folder"] = str(folder_of(services, opened.artifact_id))
+    return found
+
+
+def large_outputs(services: ConversationStorage, opened: Opened, limit: int):
+    """The hook that moves the large parts of an output above `limit` bytes into the artifact's assets."""
+    async def hook(output: dict) -> dict:
+        data = output.get("data") or {}
+        sizes = {mime: len(value if isinstance(value, str) else json.dumps(value)) for mime, value in data.items()}
+        if sum(sizes.values()) <= limit:
+            return output
+        backend, kept, moved = core(services), {}, {}
+        for mime, value in data.items():
+            if mime == "text/plain" or sizes[mime] < KEPT_INLINE:
+                kept[mime] = value
+                continue
+            text = "".join(value) if isinstance(value, list) else value if isinstance(value, str) else json.dumps(value)
+            try:
+                payload = base64.b64decode(text) if mime in BINARY else text.encode("utf-8")
+                name = f"output-{len(moved) + 1}.{EXTENSIONS.get(mime, 'txt')}"
+                asset = await asyncio.to_thread(backend.add_asset, opened.artifact, name, payload, mime,
+                                                opened.viewer.user_id)
+                moved[mime] = {"id": asset["id"], "url": asset["url"], "bytes": len(payload)}
+            except Exception as exc:                  # the asset store full, a bad payload: said, never silent
+                logger.warning("CodiCEBook output not kept as an asset: %s", exc)
+                moved[mime] = {"bytes": sizes[mime], "error": str(getattr(exc, "message", exc))[:200]}
+        metadata = {**(output.get("metadata") or {}), "codicebook": {"assets": moved}}
+        return {**output, "data": kept, "metadata": metadata}
+    return hook
+
+
+async def open_kernel(services: ConversationStorage, opened: Opened, code: str = "",
+                      language: str = "python") -> dict[str, Any]:
+    """The notebook's kernel, started now if none runs (`code`: the notebook's code, only to know if it wants the GPU,
+    as python_session decides it)."""
+    check_allowed(services, opened)
+    if language not in LANGUAGES:
+        raise RuntimeRefused(403, msg("Running Julia and R CodiCEBooks comes later: this one runs nothing"))
+    from engine.tools.code import notebook_kernel as nk
+    found = nk.host().get(opened.artifact_id)
+    if found is not None and found.alive:
+        return found.describe()
+    if not OPEN_LIMITER.take(opened.artifact_id, opened.viewer.key):
+        raise RuntimeRefused(429, msg("Too many kernel starts for this CodiCEBook: try again in a minute"))
+    limits, folder = _limits(services), folder_of(services, opened.artifact_id)
+    python = Path(str(services.settings.agent.python_executable)).expanduser()
+    try:
+        kernel = await nk.host().open(
+            opened.artifact_id, owner=opened.viewer.user_id, title=str(opened.artifact.get("title") or ""),
+            python=python, folder=folder, limits=limits,
+            plan_factory=lambda: nk.sandbox_plan(services, folder, limits, opened.viewer.user_id, code[:MAX_CODE_CHARS]),
+            on_output=large_outputs(services, opened, limits.output_bytes))
+    except nk.KernelRefused as refused:
+        raise RuntimeRefused(refused.status, refused.message) from refused
+    return kernel.describe()
+
+
+def _kernel(opened: Opened) -> Any:
+    module = _loaded()
+    kernel = module.host().get(opened.artifact_id) if module else None
+    if kernel is None or not kernel.alive:
+        raise RuntimeRefused(409, msg("The kernel is not running: run the cell again to start it"))
+    return kernel
+
+
+async def _assess(services: ConversationStorage, folder: Path, code: str) -> dict | None:
+    """The destructive-action guard on the cell (as python_session and edit_notebook): None, or what to confirm."""
+    from engine.security.guards.destructive_guard import Assessment, Finding, GuardEnv, T_GENERIC, assess_candidates
+    from engine.security.guards.destructive_notebook import notebook_candidates
+    from engine.security.guards.user_files import guard_enabled
+
+    env = GuardEnv(cwd=folder, workspace=folder, services=services, deletion_guard=guard_enabled(services))
+    try:
+        assessment = await asyncio.to_thread(lambda: assess_candidates(notebook_candidates([code]), env))
+    except Exception as exc:                          # fail closed: an analysis error is not "nothing destructive"
+        logger.warning("Destructive guard failed on a CodiCEBook cell: %s", exc)
+        assessment = Assessment([Finding("unknown", code[:120], msg(T_GENERIC, command=code[:120]))])
+    return assessment.preview() if assessment.requires_confirmation else None
+
+
+async def execute(services: ConversationStorage, opened: Opened, cell_id: str, code: Any,
+                  confirmed: bool = False) -> dict[str, Any]:
+    check_allowed(services, opened)
+    if not isinstance(code, str) or len(code) > MAX_CODE_CHARS:
+        raise RuntimeRefused(413, msg("The cell is longer than {limit} characters", limit=MAX_CODE_CHARS))
+    kernel = _kernel(opened)
+    if not confirmed and (found := await _assess(services, kernel.folder, code)) is not None:
+        return {"needs_confirmation": True, "confirm": found, "cell": str(cell_id)[:80]}
+    if not EXEC_LIMITER.take(opened.artifact_id, opened.viewer.key):
+        raise RuntimeRefused(429, msg("Too many runs from this CodiCEBook: try again in a minute"))
+    from engine.tools.code.notebook_kernel import KernelRefused
+    try:
+        run = await kernel.execute(str(cell_id), code)
+    except KernelRefused as refused:
+        raise RuntimeRefused(refused.status, refused.message) from refused
+    return {"run": run.run_id, "cell": run.cell_id, "code_hash": run.code_hash, "session": kernel.info.get("session", "")}
+
+
+async def interrupt(services: ConversationStorage, opened: Opened) -> dict[str, Any]:
+    check(services, opened)
+    kernel = _kernel(opened)
+    await kernel.interrupt()
+    return kernel.describe()
+
+
+async def close(services: ConversationStorage, opened: Opened, holder: str = "") -> dict[str, Any]:
+    """The notebook's kernel closed (Shut down / Restart), or the one that holds the budget (`holder`: the owner's,
+    from the notebook it refused)."""
+    check(services, opened)
+    module = _loaded()
+    if module is None:
+        return {"closed": False}
+    key = str(holder or opened.artifact_id)
+    other = module.host().get(key)
+    if other is None or (other.owner != opened.viewer.user_id and key != opened.artifact_id):
+        return {"closed": False}
+    return {"closed": await module.host().close(key, msg("Shut down by the owner"))}
+
+
+async def events(services: ConversationStorage, opened: Opened, after: int, wait: float) -> dict[str, Any]:
+    check(services, opened)
+    module = _loaded()
+    kernel = module.host().get(opened.artifact_id) if module else None
+    if kernel is None:
+        return {"resync": False, "events": [], "seq": 0, "closed": True}
+    answer = await kernel.wait(int(after), max(0.0, min(float(wait), MAX_WAIT_S)))
+    return {**answer, "closed": not kernel.alive, "reason": kernel.closed}
+
+
+def acknowledge(services: ConversationStorage, opened: Opened, runs: list[str]) -> dict[str, Any]:
+    check(services, opened)
+    module = _loaded()
+    kernel = module.host().get(opened.artifact_id) if module else None
+    return {"acknowledged": kernel.acknowledge([str(run) for run in runs][:1000]) if kernel else 0}
+
+
+def output_text(services: ConversationStorage, opened: Opened, file: str) -> dict[str, Any]:
+    """The whole text of a cut output (a file of the notebook's folder named by the kernel)."""
+    check(services, opened)
+    from engine.sandbox.helpers.notebook_kernel import OUTPUT_FOLDER
+    folder = folder_of(services, opened.artifact_id)
+    path = (folder / str(file)).resolve()
+    if path.parent != (folder / OUTPUT_FOLDER).resolve() or not path.is_file():
+        raise RuntimeRefused(404, msg("That output is no longer kept"))
+    size = path.stat().st_size
+    if size > MAX_OUTPUT_TEXT:
+        raise RuntimeRefused(413, msg("The output is larger than {limit} MB: open it in the notebook's folder",
+                                      limit=MAX_OUTPUT_TEXT // 1048576))
+    return {"name": path.name, "text": path.read_text(encoding="utf-8", errors="replace"), "size": size}
+
+
+# ----- the dependency graph (reactive awareness: the page marks, nothing re-runs) ------------------------------------
+
+SCOPES = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp, ast.Lambda)
+
+
+def _walk(node: ast.AST):
+    """ast.walk without entering a comprehension or a lambda (their names are their own)."""
+    yield node
+    for child in ast.iter_child_nodes(node):
+        if not isinstance(child, SCOPES):
+            yield from _walk(child)
+
+
+def _local(node: ast.AST) -> set[str]:
+    """The names a comprehension, a lambda or a function's parameters bind for themselves."""
+    names = {arg.arg for arg in ast.walk(node) if isinstance(arg, ast.arg)}
+    for scope in ast.walk(node):
+        if isinstance(scope, SCOPES):
+            names |= {child.id for child in ast.walk(scope) if isinstance(child, ast.Name) and isinstance(child.ctx, ast.Store)}
+    return names
+
+
+def _stores(node: ast.AST) -> set[str]:
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return {node.name}
+    if isinstance(node, (ast.Import, ast.ImportFrom)):
+        return {(alias.asname or alias.name).split(".")[0] for alias in node.names if alias.name != "*"}
+    names: set[str] = set()
+    for child in _walk(node):
+        if isinstance(child, ast.Name) and isinstance(child.ctx, (ast.Store, ast.Del)):
+            names.add(child.id)
+        elif isinstance(child, (ast.Global, ast.Nonlocal)):
+            names.update(child.names)
+    return names
+
+
+def _loads(node: ast.AST) -> set[str]:
+    found = {child.id for child in ast.walk(node) if isinstance(child, ast.Name) and isinstance(child.ctx, ast.Load)}
+    return found - _local(node)
+
+
+def cell_names(code: str) -> dict[str, Any]:
+    """{defines, uses, parsed}: the top-level names a Python cell binds, and the ones it reads before binding them
+    (IPython's magics and shell lines left out; a %% cell magic is opaque)."""
+    if code.lstrip().startswith("%%"):
+        return {"defines": [], "uses": [], "parsed": False}
+    text = "\n".join("" if MAGIC.match(line) else line for line in code.split("\n"))
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return {"defines": [], "uses": [], "parsed": False}
+    defined: set[str] = set()
+    used: set[str] = set()
+    for statement in tree.body:
+        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            inner = set().union(*(_stores(child) for child in statement.body)) if statement.body else set()
+            used |= {name for name in _loads(statement) - inner if name not in defined}
+        else:
+            used |= {name for name in _loads(statement) if name not in defined}
+        defined |= _stores(statement)
+    return {"defines": sorted(defined), "uses": sorted(used - BUILTINS), "parsed": True}
+
+
+def graph(services: ConversationStorage, opened: Opened, cells: list[dict]) -> dict[str, Any]:
+    check(services, opened)
+    if sum(len(str(cell.get("code") or "")) for cell in cells) > MAX_GRAPH_CHARS:
+        raise RuntimeRefused(413, msg("The notebook is too large to follow its dependencies"))
+    return {"cells": {str(cell.get("id"))[:80]: cell_names(str(cell.get("code") or "")) for cell in cells[:5000]}}
+
+
+__all__ = ["KERNEL", "PERMISSION_ALLOWED", "check", "check_allowed", "decide", "events", "execute", "graph",
+           "interrupt", "open_kernel", "output_text", "state"]

@@ -33,7 +33,9 @@ from engine.formats import ipynb
 
 ENTRY = "notebook.ipynb"
 MAX_NOTEBOOK_BYTES = 12 * 1024 * 1024        # the page carries the notebook again (16 MB per file in the store)
-CAPABILITIES = {"comments": True, "storage": True, "viewer": True}   # comments on a cell, the unsaved draft, who edits
+# comments on a cell, the unsaved draft, who edits; kernel: its cells run on this machine (runtime/kernel.py: off
+# unless interface.notebook_kernel is on AND the owner allowed this notebook; only he runs it)
+CAPABILITIES = {"comments": True, "storage": True, "viewer": True, "kernel": True}
 SCRIPT_EXTENSIONS = {"python": "py", "julia": "jl", "r": "r"}
 LIBRARIES = ("marked", "dompurify", "katex")
 SCRIPTS = ("applice_kit.js", "notebook_model.js", "notebook_render.js", "notebook_editor.js", "notebook.js",

@@ -65,6 +65,8 @@ export const METHODS = Object.freeze({
   "speech.voices": "speech", "speech.speak": "speech", "speech.job": "speech", "speech.preview": "speech",
   "speech.record": "speech", "speech.clone": "speech", "speech.delete": "speech", "speech.share": "speech",
   "speech.download": "speech", "speech.samples": "speech", "speech.sample": "speech",
+  "kernel.state": "kernel", "kernel.open": "kernel", "kernel.exec": "kernel", "kernel.interrupt": "kernel",   // artifact_kernel_bridge.js
+  "kernel.close": "kernel", "kernel.ack": "kernel", "kernel.graph": "kernel", "kernel.save": "kernel",
 });
 
 /** Notices the page sends without waiting for an answer (bridge.py NOTICES). */
@@ -406,7 +408,9 @@ export class ArtifactBridge {
       case "comments.resolve":
         return this.call(`/api/artifacts/${a}/runtime/comments/${encodeURIComponent(text(params.thread_id))}/resolve`, {
           method: "POST", body: { resolved: params.resolved !== false } });
-      default: throw refusal(400, t("Unknown call"));
+      default:
+        if (method.startsWith("kernel.")) return (await import("./artifact_kernel_bridge.js")).kernelCall(this, info, method, params);
+        throw refusal(400, t("Unknown call"));
     }
   }
 

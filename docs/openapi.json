@@ -15019,6 +15019,373 @@
     "title": "JobBody",
     "type": "object"
    },
+   "KernelAckBody": {
+    "properties": {
+     "runs": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Runs",
+      "type": "array"
+     }
+    },
+    "required": [
+     "runs"
+    ],
+    "title": "KernelAckBody",
+    "type": "object"
+   },
+   "KernelAcknowledged": {
+    "additionalProperties": true,
+    "properties": {
+     "acknowledged": {
+      "title": "Acknowledged",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "acknowledged"
+    ],
+    "title": "KernelAcknowledged",
+    "type": "object"
+   },
+   "KernelCloseBody": {
+    "properties": {
+     "holder": {
+      "default": "",
+      "title": "Holder",
+      "type": "string"
+     }
+    },
+    "title": "KernelCloseBody",
+    "type": "object"
+   },
+   "KernelClosed": {
+    "additionalProperties": true,
+    "properties": {
+     "closed": {
+      "title": "Closed",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "closed"
+    ],
+    "title": "KernelClosed",
+    "type": "object"
+   },
+   "KernelEvents": {
+    "additionalProperties": true,
+    "description": "The events after `after` (a long poll), or a resync with every run kept when the page was too far behind.",
+    "properties": {
+     "closed": {
+      "title": "Closed",
+      "type": "boolean"
+     },
+     "events": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Events",
+      "type": "array"
+     },
+     "reason": {
+      "default": "",
+      "title": "Reason",
+      "type": "string"
+     },
+     "resync": {
+      "title": "Resync",
+      "type": "boolean"
+     },
+     "runs": {
+      "default": [],
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Runs",
+      "type": "array"
+     },
+     "seq": {
+      "title": "Seq",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "resync",
+     "events",
+     "seq",
+     "closed"
+    ],
+    "title": "KernelEvents",
+    "type": "object"
+   },
+   "KernelExecBody": {
+    "properties": {
+     "cell_id": {
+      "title": "Cell Id",
+      "type": "string"
+     },
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "confirmed": {
+      "default": false,
+      "title": "Confirmed",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "cell_id",
+     "code"
+    ],
+    "title": "KernelExecBody",
+    "type": "object"
+   },
+   "KernelGraph": {
+    "additionalProperties": true,
+    "description": "Per cell id: {defines, uses, parsed} (the names a cell binds and reads; parsed false = not followed).",
+    "properties": {
+     "cells": {
+      "additionalProperties": true,
+      "title": "Cells",
+      "type": "object"
+     }
+    },
+    "required": [
+     "cells"
+    ],
+    "title": "KernelGraph",
+    "type": "object"
+   },
+   "KernelGraphBody": {
+    "properties": {
+     "cells": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Cells",
+      "type": "array"
+     }
+    },
+    "required": [
+     "cells"
+    ],
+    "title": "KernelGraphBody",
+    "type": "object"
+   },
+   "KernelInfo": {
+    "additionalProperties": true,
+    "description": "A notebook's machine kernel (engine/tools/code/notebook_kernel.py NotebookKernel.describe).",
+    "properties": {
+     "alive": {
+      "title": "Alive",
+      "type": "boolean"
+     },
+     "busy": {
+      "title": "Busy",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "seq": {
+      "title": "Seq",
+      "type": "integer"
+     },
+     "session": {
+      "title": "Session",
+      "type": "string"
+     },
+     "where": {
+      "title": "Where",
+      "type": "string"
+     }
+    },
+    "required": [
+     "session",
+     "alive",
+     "busy",
+     "where",
+     "name",
+     "seq"
+    ],
+    "title": "KernelInfo",
+    "type": "object"
+   },
+   "KernelOpenBody": {
+    "properties": {
+     "code": {
+      "default": "",
+      "title": "Code",
+      "type": "string"
+     },
+     "language": {
+      "default": "python",
+      "title": "Language",
+      "type": "string"
+     }
+    },
+    "title": "KernelOpenBody",
+    "type": "object"
+   },
+   "KernelOutputText": {
+    "additionalProperties": true,
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "text",
+     "size"
+    ],
+    "title": "KernelOutputText",
+    "type": "object"
+   },
+   "KernelPermissionBody": {
+    "properties": {
+     "allowed": {
+      "title": "Allowed",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "allowed"
+    ],
+    "title": "KernelPermissionBody",
+    "type": "object"
+   },
+   "KernelRun": {
+    "additionalProperties": true,
+    "description": "A cell queued in the kernel, or the destructive-action guard's question (needs_confirmation).",
+    "properties": {
+     "cell": {
+      "title": "Cell",
+      "type": "string"
+     },
+     "code_hash": {
+      "default": "",
+      "title": "Code Hash",
+      "type": "string"
+     },
+     "confirm": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confirm"
+     },
+     "needs_confirmation": {
+      "default": false,
+      "title": "Needs Confirmation",
+      "type": "boolean"
+     },
+     "run": {
+      "default": "",
+      "title": "Run",
+      "type": "string"
+     },
+     "session": {
+      "default": "",
+      "title": "Session",
+      "type": "string"
+     }
+    },
+    "required": [
+     "cell"
+    ],
+    "title": "KernelRun",
+    "type": "object"
+   },
+   "KernelState": {
+    "additionalProperties": true,
+    "description": "Whether this viewer may run the notebook, why not, and its kernel. A viewer who is not the owner gets the\nfirst four fields only.",
+    "properties": {
+     "can_run": {
+      "title": "Can Run",
+      "type": "boolean"
+     },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "folder": {
+      "default": "",
+      "title": "Folder",
+      "type": "string"
+     },
+     "holder": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Holder"
+     },
+     "is_owner": {
+      "title": "Is Owner",
+      "type": "boolean"
+     },
+     "kernel": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/KernelInfo"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "limits": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Limits",
+      "type": "object"
+     },
+     "permission": {
+      "title": "Permission",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "enabled",
+     "is_owner",
+     "can_run",
+     "reason",
+     "permission"
+    ],
+    "title": "KernelState",
+    "type": "object"
+   },
    "KeyBody": {
     "properties": {
      "key": {
@@ -37662,6 +38029,463 @@
     "web"
    ]
   },
+  "/api/artifacts/{artifact_id}/runtime/kernel": {
+   "get": {
+    "operationId": "kernel_state_api_artifacts__artifact_id__runtime_kernel_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KernelState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Kernel State",
+    "tags": [
+     "artifacts"
+    ]
+   }
+  },
+  "/api/artifacts/{artifact_id}/runtime/kernel/ack": {
+   "post": {
+    "operationId": "kernel_ack_api_artifacts__artifact_id__runtime_kernel_ack_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KernelAckBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KernelAcknowledged"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Kernel Ack",
+    "tags": [
+     "artifacts"
+    ]
+   }
+  },
+  "/api/artifacts/{artifact_id}/runtime/kernel/close": {
+   "post": {
+    "operationId": "kernel_close_api_artifacts__artifact_id__runtime_kernel_close_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KernelCloseBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KernelClosed"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Kernel Close",
+    "tags": [
+     "artifacts"
+    ]
+   }
+  },
+  "/api/artifacts/{artifact_id}/runtime/kernel/events": {
+   "get": {
+    "operationId": "kernel_events_api_artifacts__artifact_id__runtime_kernel_events_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "after",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "title": "After",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "wait",
+      "required": false,
+      "schema": {
+       "default": 0.0,
+       "title": "Wait",
+       "type": "number"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KernelEvents"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Kernel Events",
+    "tags": [
+     "artifacts"
+    ]
+   }
+  },
+  "/api/artifacts/{artifact_id}/runtime/kernel/exec": {
+   "post": {
+    "operationId": "kernel_exec_api_artifacts__artifact_id__runtime_kernel_exec_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KernelExecBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KernelRun"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Kernel Exec",
+    "tags": [
+     "artifacts"
+    ]
+   }
+  },
+  "/api/artifacts/{artifact_id}/runtime/kernel/graph": {
+   "post": {
+    "operationId": "kernel_graph_api_artifacts__artifact_id__runtime_kernel_graph_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KernelGraphBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KernelGraph"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Kernel Graph",
+    "tags": [
+     "artifacts"
+    ]
+   }
+  },
+  "/api/artifacts/{artifact_id}/runtime/kernel/interrupt": {
+   "post": {
+    "operationId": "kernel_interrupt_api_artifacts__artifact_id__runtime_kernel_interrupt_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KernelInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Kernel Interrupt",
+    "tags": [
+     "artifacts"
+    ]
+   }
+  },
+  "/api/artifacts/{artifact_id}/runtime/kernel/open": {
+   "post": {
+    "operationId": "kernel_open_api_artifacts__artifact_id__runtime_kernel_open_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KernelOpenBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KernelInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Kernel Open",
+    "tags": [
+     "artifacts"
+    ]
+   }
+  },
+  "/api/artifacts/{artifact_id}/runtime/kernel/output": {
+   "get": {
+    "operationId": "kernel_output_api_artifacts__artifact_id__runtime_kernel_output_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "file",
+      "required": true,
+      "schema": {
+       "title": "File",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KernelOutputText"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Kernel Output",
+    "tags": [
+     "artifacts"
+    ]
+   }
+  },
   "/api/artifacts/{artifact_id}/runtime/permissions/ask": {
    "put": {
     "description": "The owner's decision for this artifact (only the artifact's owner).",
@@ -37782,6 +38606,58 @@
    "x-clients": [
     "web"
    ]
+  },
+  "/api/artifacts/{artifact_id}/runtime/permissions/kernel": {
+   "put": {
+    "operationId": "decide_kernel_api_artifacts__artifact_id__runtime_permissions_kernel_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KernelPermissionBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PermissionState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Decide Kernel",
+    "tags": [
+     "artifacts"
+    ]
+   }
   },
   "/api/artifacts/{artifact_id}/runtime/permissions/speech": {
    "put": {

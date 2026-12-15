@@ -28,6 +28,10 @@ Protocol (version PROTOCOL):
            MAX_SELECTION_NOTICES per load.
   live     a page changed in place to a new version ("morph" -> "morphed") and the "Select an element" mode ("pick"):
            bridge_live.py, carried only by the kinds that use them.
+  kernel   a CodiCEBook's machine kernel (runtime/kernel.py, the interface's artifact_kernel_bridge.js): the calls of
+           KERNEL_METHODS, and interface -> page {carlegid: 1, nonce, event: "kernel", payload} for each event of the
+           kernel (queued, busy, stream, output, update, clear, cut, done, closed; resync with every run kept), which
+           carlegid.kernel.on(listener) receives. Only the owner of a notebook he allowed runs it (the engine checks).
   theme    the interface's theme (docs/ARTIFACTS.md §7 "Theme"): "#carlegid-theme=light|dark" in the address (read at
            the bridge's first run, before the page's own scripts and its first paint), then
            interface -> page {carlegid: 1, nonce, event: "theme", theme: "light" | "dark" | ""} when the user changes
@@ -46,7 +50,8 @@ from __future__ import annotations
 import json
 import re
 
-from engine.assistant.artifacts.runtime import ASK, CHAT_FILES, COMMENTS, CONNECTORS, DB, FILES, SPEECH, STORAGE, VIEWER
+from engine.assistant.artifacts.runtime import (ASK, CHAT_FILES, COMMENTS, CONNECTORS, DB, FILES, KERNEL, SPEECH, STORAGE,
+                                                VIEWER)
 
 PROTOCOL = 1
 NONCE_PARAMETER = "carlegid-bridge"
@@ -71,6 +76,8 @@ METHODS: dict[str, str | None] = {
     "speech.voices": SPEECH, "speech.speak": SPEECH, "speech.job": SPEECH, "speech.preview": SPEECH,
     "speech.record": SPEECH, "speech.clone": SPEECH, "speech.delete": SPEECH, "speech.share": SPEECH,
     "speech.download": SPEECH, "speech.samples": SPEECH, "speech.sample": SPEECH,
+    # a CodiCEBook's cells on this machine (runtime/kernel.py): its owner only, each notebook allowed by him
+    **{f"kernel.{name}": KERNEL for name in ("state", "open", "exec", "interrupt", "close", "ack", "graph", "save")},
 }
 
 # notices the page sends without waiting for an answer
@@ -172,7 +179,7 @@ BRIDGE_SOURCE = """(function () {
     var told = early.splice(0);               // notices of that time: an error thrown while the page loaded
     for (var j = 0; j < told.length; j++) notify(told[j][0], told[j][1]);
   }
-  var waiting = [], early = [], WAIT_FOR_NONCE = 5000;
+  var waiting = [], early = [], WAIT_FOR_NONCE = 5000, kernelListeners = [];
   adopt();
   window.addEventListener("hashchange", adopt);
   if (themeDoc) themeDoc.addEventListener("DOMContentLoaded", function () { if (theme) restyle(); });   // the page's styles are in
@@ -182,6 +189,10 @@ BRIDGE_SOURCE = """(function () {
     if (event.source !== window.parent || window.parent === window) return;
     var data = event.data;
     if (data && data.carlegid === PROTOCOL && data.event === "theme" && nonce && data.nonce === nonce) { setTheme(data.theme); return; }
+    if (data && data.carlegid === PROTOCOL && data.event === "kernel" && nonce && data.nonce === nonce) {
+      kernelListeners.slice().forEach(function (listener) { try { listener(data.payload); } catch (error) { reportError(error); } });
+      return;
+    }
     if (!data || data.carlegid !== PROTOCOL || typeof data.id !== "number" || !pending[data.id]) return;
     var call = pending[data.id];
     delete pending[data.id];
@@ -319,6 +330,17 @@ BRIDGE_SOURCE = """(function () {
       sample: function (id) { return call("speech.sample", { id: id }, ASK_TIMEOUT); },
       download: function (assetId, format, name) { return call("speech.download", { asset_id: assetId, format: format || "wav", name: name || "" }, ASK_TIMEOUT); }
     },
+    kernel: {
+      state: function () { return call("kernel.state"); },
+      open: function (options) { options = options || {}; return call("kernel.open", { code: String(options.code || ""), language: String(options.language || "python"), ask: !!options.ask }, ASK_TIMEOUT); },
+      run: function (cellId, code) { return call("kernel.exec", { cell_id: String(cellId), code: String(code) }, ASK_TIMEOUT); },
+      interrupt: function () { return call("kernel.interrupt"); },
+      close: function (holder) { return call("kernel.close", { holder: String(holder || "") }); },
+      ack: function (runs) { return call("kernel.ack", { runs: runs || [] }); },
+      graph: function (cells) { return call("kernel.graph", { cells: cells || [] }); },
+      save: function (file, name) { return call("kernel.save", { file: String(file), name: String(name || "") }); },
+      on: function (listener) { if (typeof listener === "function") kernelListeners.push(listener); }
+    },
     comments: {
       list: function (options) { return call("comments.list", { include_resolved: !(options && options.open) }); },
       create: function (body, options) {
@@ -330,7 +352,7 @@ BRIDGE_SOURCE = """(function () {
     }
   };
   Object.freeze(api.storage); Object.freeze(api.db); Object.freeze(api.files); Object.freeze(api.comments);
-  Object.freeze(api.connectors); Object.freeze(api.speech);
+  Object.freeze(api.connectors); Object.freeze(api.speech); Object.freeze(api.kernel);
   Object.defineProperty(window, "carlegid", { value: Object.freeze(api), writable: false, configurable: false });
 })();
 """ % {"protocol": PROTOCOL, "timeout": CALL_TIMEOUT_MS, "ask_timeout": ASK_TIMEOUT_MS,

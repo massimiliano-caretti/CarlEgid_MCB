@@ -3483,6 +3483,109 @@ export type JobBody = {
   [key: string]: any;
 };
 
+export type KernelAckBody = {
+  runs: Array<string>;
+  [key: string]: any;
+};
+
+export type KernelAcknowledged = {
+  acknowledged: number;
+  [key: string]: any;
+};
+
+export type KernelCloseBody = {
+  holder?: string;
+  [key: string]: any;
+};
+
+export type KernelClosed = {
+  closed: boolean;
+  [key: string]: any;
+};
+
+/** The events after `after` (a long poll), or a resync with every run kept when the page was too far behind. */
+export type KernelEvents = {
+  closed: boolean;
+  events: Array<Record<string, any>>;
+  reason?: string;
+  resync: boolean;
+  runs?: Array<Record<string, any>>;
+  seq: number;
+  [key: string]: any;
+};
+
+export type KernelExecBody = {
+  cell_id: string;
+  code: string;
+  confirmed?: boolean;
+  [key: string]: any;
+};
+
+/** Per cell id: {defines, uses, parsed} (the names a cell binds and reads; parsed false = not followed). */
+export type KernelGraph = {
+  cells: Record<string, any>;
+  [key: string]: any;
+};
+
+export type KernelGraphBody = {
+  cells: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
+/** A notebook's machine kernel (engine/tools/code/notebook_kernel.py NotebookKernel.describe). */
+export type KernelInfo = {
+  alive: boolean;
+  busy: boolean;
+  name: string;
+  seq: number;
+  session: string;
+  where: string;
+  [key: string]: any;
+};
+
+export type KernelOpenBody = {
+  code?: string;
+  language?: string;
+  [key: string]: any;
+};
+
+export type KernelOutputText = {
+  name: string;
+  size: number;
+  text: string;
+  [key: string]: any;
+};
+
+export type KernelPermissionBody = {
+  allowed: boolean;
+  [key: string]: any;
+};
+
+/** A cell queued in the kernel, or the destructive-action guard's question (needs_confirmation). */
+export type KernelRun = {
+  cell: string;
+  code_hash?: string;
+  confirm?: Record<string, any> | null;
+  needs_confirmation?: boolean;
+  run?: string;
+  session?: string;
+  [key: string]: any;
+};
+
+/** Whether this viewer may run the notebook, why not, and its kernel. A viewer who is not the owner gets the first four fields only. */
+export type KernelState = {
+  can_run: boolean;
+  enabled: boolean;
+  folder?: string;
+  holder?: Record<string, any> | null;
+  is_owner: boolean;
+  kernel?: KernelInfo | null;
+  limits?: Record<string, any>;
+  permission: string;
+  reason: string;
+  [key: string]: any;
+};
+
 export type KeyBody = {
   key: string;
   [key: string]: any;

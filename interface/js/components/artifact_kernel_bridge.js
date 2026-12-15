@@ -1,0 +1,170 @@
+// @ts-check
+/**
+ * The `kernel` calls of a CodiCEBook's page (carlegid.kernel, engine/assistant/artifacts/runtime/bridge.py), answered
+ * for artifact_bridge.js through the engine's routes (engine/api/routes/files/artifact_kernel.py), where every call is
+ * checked again: the switch interface.notebook_kernel, the notebook kind, the OWNER only, his decision for this
+ * notebook. The cells run on this machine; nothing here ever runs one by itself.
+ *
+ *   kernel.state      may this viewer run it, why not, the kernel; a kernel still alive is followed again (a resync
+ *                     brings what ran while the page was closed)
+ *   kernel.open       the owner's decision at the first run (or again, {ask: true}, after a "no"): HIS dialog here in
+ *                     the interface, never the page's; then the kernel, and its events followed
+ *   kernel.exec       one cell queued; a cell the destructive-action guard flags is run only after the owner confirms
+ *                     it in the interface's dialog (the page cannot send `confirmed`)
+ *   kernel.interrupt | close | ack | graph       as the routes
+ *   kernel.save       the whole text of a cut output, saved as a file by the interface (the frame cannot save files)
+ * The events: a long poll (GET .../kernel/events?after=&wait=) while the page is open, each event sent to the page as
+ * {event: "kernel", payload} (bridge.command); it stops when the page goes (the bridge's nonce changes) or the kernel
+ * closes. The kernel itself does not depend on the page: a closed page leaves it running (notebook_kernel.py).
+ */
+
+import { t } from "../i18n/index.js";
+
+export const POLL_WAIT_S = 15;
+const MAX_FAILURES = 6;
+/** @type {WeakMap<object, {seq: number, running: boolean, nonce: string, reopened: boolean}>} */
+const followed = new WeakMap();
+
+/** @param {any} value */
+function text(value) {
+  return value === undefined || value === null ? "" : String(value);
+}
+
+/** @param {number} status @param {string} message */
+function refusal(status, message) {
+  const error = /** @type {Error & {status?: number}} */ (new Error(message));
+  error.status = status;
+  return error;
+}
+
+/** @param {any} bridge */
+function root(bridge) {
+  return `/api/artifacts/${encodeURIComponent(bridge.artifactId)}/runtime`;
+}
+
+/**
+ * One kernel call of the page.
+ * @param {any} bridge the ArtifactBridge
+ * @param {any} info its RuntimeInfo
+ * @param {string} method
+ * @param {Record<string, any>} params
+ */
+export async function kernelCall(bridge, info, method, params) {
+  const base = root(bridge);
+  switch (method) {
+    case "kernel.state": {
+      const state = await bridge.call(`${base}/kernel`);
+      if (state.kernel && state.kernel.alive) follow(bridge, -1);           // -1: a resync with every run kept
+      return state;
+    }
+    case "kernel.open": return open(bridge, info, params);
+    case "kernel.exec": return run(bridge, params);
+    case "kernel.interrupt": return bridge.call(`${base}/kernel/interrupt`, { method: "POST" });
+    case "kernel.close": return bridge.call(`${base}/kernel/close`, { method: "POST", body: { holder: text(params.holder) } });
+    case "kernel.ack":
+      return bridge.call(`${base}/kernel/ack`, { method: "POST", body: { runs: (Array.isArray(params.runs) ? params.runs : []).map(text) } });
+    case "kernel.graph":
+      return bridge.call(`${base}/kernel/graph`, { method: "POST", body: { cells: Array.isArray(params.cells) ? params.cells : [] } });
+    case "kernel.save": {
+      const found = await bridge.call(`${base}/kernel/output?file=${encodeURIComponent(text(params.file))}`);
+      const name = text(params.name).replace(/[\\/:*?"<>|]+/g, "-").slice(0, 120) || found.name;
+      bridge.save(new Blob([found.text], { type: "text/plain" }), name);
+      return { name, size: found.size };
+    }
+    default: throw refusal(400, t("Unknown call"));
+  }
+}
+
+/** @param {any} bridge @param {any} info @param {Record<string, any>} params */
+async function open(bridge, info, params) {
+  const base = root(bridge);
+  if (!info.viewer.is_owner) throw refusal(403, t("Only the owner runs this CodiCEBook, on his own machine"));
+  const state = await bridge.call(`${base}/kernel`);
+  if (state.reason) throw refusal(403, state.reason);              // off, not a notebook, not the owner
+  if (state.permission === "unset" || (state.permission === "denied" && params.ask)) {
+    const allowed = await (bridge.confirmKernel || askOwnerKernel)(bridge.title);
+    await bridge.call(`${base}/permissions/kernel`, { method: "PUT", body: { allowed } });
+    if (!allowed) throw refusal(403, t("You did not allow this CodiCEBook to run code on this machine"));
+  }
+  const kernel = await bridge.call(`${base}/kernel/open`, { method: "POST",
+    body: { code: text(params.code).slice(0, 1000000), language: text(params.language) || "python" } });
+  follow(bridge, Number.isInteger(kernel.seq) ? kernel.seq : -1, true);
+  return kernel;
+}
+
+/** @param {any} bridge @param {Record<string, any>} params */
+async function run(bridge, params) {
+  const base = root(bridge);
+  const body = { cell_id: text(params.cell_id).slice(0, 80), code: text(params.code) };      // never `confirmed`
+  const answer = await bridge.call(`${base}/kernel/exec`, { method: "POST", body });
+  if (!answer.needs_confirmation) return answer;
+  if (!(await (bridge.confirmCell || confirmCell)(bridge.title, answer.confirm || {}))) {
+    throw refusal(403, t("Not run: you did not confirm it"));
+  }
+  return bridge.call(`${base}/kernel/exec`, { method: "POST", body: { ...body, confirmed: true } });
+}
+
+/**
+ * Follows the kernel's events and sends each one to the page, while the page is the same (the bridge's nonce).
+ * @param {any} bridge
+ * @param {number} after the last event the page has (-1: none, a resync first)
+ * @param {boolean} [opened] a kernel was just opened: a loop still following the one before it (a restart) goes on
+ *                           with the new one instead of stopping at the old one's end
+ */
+export function follow(bridge, after, opened = false) {
+  const known = followed.get(bridge);
+  if (known && known.running && known.nonce === bridge.nonce) {
+    if (opened) known.reopened = true;
+    return;
+  }
+  const state = { seq: after, running: true, nonce: bridge.nonce, reopened: false };
+  followed.set(bridge, state);
+  const send = (/** @type {object} */ payload) => bridge.command("kernel", { payload });
+  (async () => {
+    let failures = 0;
+    while (state.running && bridge.nonce && bridge.nonce === state.nonce) {
+      try {
+        const answer = await bridge.call(`${root(bridge)}/kernel/events?after=${state.seq}&wait=${POLL_WAIT_S}`);
+        failures = 0;
+        if (bridge.nonce !== state.nonce) break;
+        if (answer.resync) send({ kind: "resync", runs: answer.runs || [], kernel: answer.kernel || null });
+        for (const event of answer.events || []) send(event);
+        state.seq = Number(answer.seq) || 0;
+        if (answer.closed && state.reopened) {
+          state.reopened = false;
+          state.seq = -1;                                     // the new kernel, from a resync
+        } else if (answer.closed) {
+          if (!(answer.events || []).some((/** @type {any} */ event) => event.kind === "closed")) send({ kind: "closed", reason: text(answer.reason) });
+          state.running = false;
+        }
+      } catch (error) {
+        failures += 1;
+        if (failures >= MAX_FAILURES) {
+          state.running = false;
+          send({ kind: "lost", reason: text(/** @type {Error} */ (error).message) });
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 500 * failures));
+      }
+    }
+  })();
+}
+
+/** The owner's decision for this notebook, at its first run (the dialog is loaded only then). @param {string} title */
+async function askOwnerKernel(title) {
+  const { confirmDialog } = await import("./dialog.js");
+  return confirmDialog(t("Let this CodiCEBook run code on this machine?"),
+    t("\"{title}\" will run its Python cells on this computer, only when you click Run, in a sandbox: no network, no secrets, its own folder only. Run only code you trust. What it computes is not a measurement. You can change this later.", { title: title || t("CodiCEBook") }),
+    t("Allow"));
+}
+
+/**
+ * The destructive-action guard's question on a cell (its findings, in the engine's words).
+ * @param {string} title
+ * @param {{warning?: string, items?: Array<{title?: string, command?: string}>}} found
+ */
+async function confirmCell(title, found) {
+  const { confirmDialog } = await import("./dialog.js");
+  const items = (found.items || []).slice(0, 6).map((item) => `• ${text(item.title || item.command)}`).join("\n");
+  return confirmDialog(t("Run this cell?"), `${text(found.warning)}\n${items}`.trim(), t("Run"), true);
+}

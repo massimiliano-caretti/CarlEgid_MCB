@@ -28,7 +28,8 @@ def offered_kinds(settings: object) -> list[str]:
 PRIVATE, SHARED = "private", "shared"
 VISIBILITIES = (PRIVATE, SHARED)
 AUTHORS = ("assistant", "user", "page")
-CAPABILITIES = ("storage", "db", "viewer", "ask", "files", "comments", "connectors", "chat_files", "speech")   # §4, served by ART-C
+CAPABILITIES = ("storage", "db", "viewer", "ask", "files", "comments", "connectors", "chat_files", "speech",
+                "kernel")   # §4, served by ART-C (kernel: a CodiCEBook only, runtime/kernel.py)
 ENTRY_HTML, ENTRY_MARKDOWN = "index.html", "index.md"
 RUNTIME_TABLES = ("artifact_kv", "artifact_db", "artifact_comments", "artifact_permissions", "artifact_seen",
                   "artifact_members", "artifact_grants")  # 15, 16, 17, 19

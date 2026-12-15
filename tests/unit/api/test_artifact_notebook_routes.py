@@ -32,7 +32,8 @@ def test_create_save_share_and_comment_on_cell_7(isolated_settings):
     with _client() as client:
         assert "notebook" in _ok(client.get("/api/artifacts/kinds"))["kinds"]
         blank = _ok(client.post("/api/artifacts", json={"title": "Analysis", "kind": "notebook"}))
-        assert blank["kind"] == "notebook" and blank["capabilities"] == {"comments": True, "storage": True, "viewer": True}
+        assert blank["kind"] == "notebook" and blank["capabilities"] == {"comments": True, "storage": True, "viewer": True,
+                                                                  "kernel": True}
         source = _ok(client.get(f"/api/artifacts/{blank['id']}/source"))
         assert source["path"] == "notebook.ipynb" and ipynb.parse(source["content"]).data["cells"]
 

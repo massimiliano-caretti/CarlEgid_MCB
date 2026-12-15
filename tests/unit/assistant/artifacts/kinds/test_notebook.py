@@ -55,11 +55,11 @@ def test_the_size_limit_is_said(monkeypatch):
     assert "at most 0 MB for now" in notebook.validate(source())[0] and "MB: a CodiCEBook holds" in notebook.validate(source())[0]
 
 
-def test_blank_is_an_empty_python_notebook_and_declares_comments_storage_viewer():
+def test_blank_is_an_empty_python_notebook_and_declares_comments_storage_viewer_kernel():
     made = kinds.blank("notebook", "Analysis")
     data = ipynb.parse(made["notebook.ipynb"]).data
     assert data["metadata"]["kernelspec"]["name"] == "python3" and len(data["cells"]) == 1
-    assert kinds.declared("notebook", None) == {"comments": True, "storage": True, "viewer": True}
+    assert kinds.declared("notebook", None) == {"comments": True, "storage": True, "viewer": True, "kernel": True}
     assert kinds.render("notebook", made, "Analysis")["index.html"]
 
 
@@ -182,7 +182,7 @@ def test_the_store_keeps_the_notebook_byte_for_byte(tmp_path):
         assert service.store.read_file(again["id"], again["current_version"], "notebook.ipynb")[0] == GROWTH.read_bytes()
         blank = service.create("u1", "Empty", [], kind="notebook")
         assert ipynb.parse(service.store.read_file(blank["id"], 1, "notebook.ipynb")[0].decode("utf-8"))
-        assert blank["capabilities"] == {"comments": True, "storage": True, "viewer": True}
+        assert blank["capabilities"] == {"comments": True, "storage": True, "viewer": True, "kernel": True}
         try:
             service.create("u1", "Bad", [{"path": "notebook.ipynb", "content": "{"}], kind="notebook")
             raise AssertionError("a malformed notebook was stored")
