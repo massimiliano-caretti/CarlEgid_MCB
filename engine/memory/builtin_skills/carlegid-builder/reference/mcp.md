@@ -29,6 +29,8 @@ the client as MCP elicitation: no answer is a refusal.
 | `git_diff` | Uncommitted changes of a Git repository (stat + patch), or only the staged ones; untracked files: git_status. |
 | `git_log` | Latest commits (hash, date, author, subject) and the branches. |
 | `search_documents` | Searches the USER'S DOCUMENTS AND PROJECTS already indexed (code, PDF, Word, slides, notes, email...) and returns the most relevant excerpts with file and po... |
+| `chart_check` | Checks a chart's colours: contrast on the background, colour-blind distinguishability, at most 8 categories, no red/green alone. |
+| `pdf_info` | A PDF's pages, encryption, bookmarks, form fields (names, kinds, values, options) and scanned pages. |
 
 ## Offered only when the owner names them
 

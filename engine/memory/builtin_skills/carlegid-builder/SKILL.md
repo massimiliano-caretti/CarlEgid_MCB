@@ -22,7 +22,7 @@ user-invocable: false
 `GET /v1/models`, `POST /v1/chat/completions`, `POST /v1/completions`, `POST /v1/embeddings`, `POST /v1/responses`, `POST /v1/messages`; also `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/files`, `/v1/fine_tuning/jobs`, `/v1/images/edits`, `/v1/images/generations`, `/v1/messages/count_tokens`, `/v1/triggers`, `/v1/videos`. Shapes and every route: reference/api.md; the whole OpenAPI document: GET /openapi.json.
 
 ## MCP server
-`carlegid mcp-serve` (stdio), or `--http` at http://127.0.0.1:8789/mcp with an owner's API key. Default tools (read only): `read_file`, `list_directory`, `find_files`, `search_code`, `file_outline`, `inspect_file`, `git_status`, `git_diff`, `git_log`, `search_documents`. Details: reference/mcp.md.
+`carlegid mcp-serve` (stdio), or `--http` at http://127.0.0.1:8789/mcp with an owner's API key. Default tools (read only): `read_file`, `list_directory`, `find_files`, `search_code`, `file_outline`, `inspect_file`, `git_status`, `git_diff`, `git_log`, `search_documents`, `chart_check`, `pdf_info`. Details: reference/mcp.md.
 
 ## Examples
 examples/chat.py (Python standard library) and examples/chat.mjs (Node 18+ fetch): list the models, ask once, stream. Run `python examples/chat.py "question"` / `node examples/chat.mjs "question"`; optional environment: `CARLEGID_URL`, `CARLEGID_API_KEY`, `CARLEGID_MODEL`. Copy and adapt them in the user's project.
