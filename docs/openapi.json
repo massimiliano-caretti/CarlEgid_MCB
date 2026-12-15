@@ -26231,6 +26231,97 @@
     "title": "SharedConversation",
     "type": "object"
    },
+   "SharedCopy": {
+    "additionalProperties": true,
+    "description": "POST /api/share-links/{token}/copy (GRK-20): the reader's own chat made from what the link shows.",
+    "properties": {
+     "archived": {
+      "title": "Archived",
+      "type": "boolean"
+     },
+     "copied": {
+      "title": "Copied",
+      "type": "integer"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "files_left": {
+      "title": "Files Left",
+      "type": "integer"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "pinned": {
+      "title": "Pinned",
+      "type": "boolean"
+     },
+     "project_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Project Id"
+     },
+     "temporary": {
+      "title": "Temporary",
+      "type": "boolean"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+     },
+     "user_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Id"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "model",
+     "archived",
+     "pinned",
+     "user_id",
+     "project_id",
+     "temporary",
+     "created_at",
+     "updated_at",
+     "copied",
+     "files_left"
+    ],
+    "title": "SharedCopy",
+    "type": "object"
+   },
    "SharedForgotten": {
     "additionalProperties": true,
     "properties": {
@@ -67335,6 +67426,51 @@
      }
     },
     "summary": "My Share Links",
+    "tags": [
+     "shared"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/share-links/{token}/copy": {
+   "post": {
+    "operationId": "copy_shared_conversation_api_share_links__token__copy_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "token",
+      "required": true,
+      "schema": {
+       "title": "Token",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SharedCopy"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Copy Shared Conversation",
     "tags": [
      "shared"
     ]

@@ -10,6 +10,7 @@ from typing import Any
 
 from engine.api.contracts import Contract, Number
 from engine.api.contracts.conversation_tools import ShareLink
+from engine.api.contracts.conversations import Conversation
 from engine.api.contracts.memory import UserAction
 
 
@@ -150,6 +151,13 @@ class SharedConversation(Contract):
 
 class ShareLinks(Contract):
     links: list[ShareLink]
+
+
+class SharedCopy(Conversation):
+    """POST /api/share-links/{token}/copy (GRK-20): the reader's own chat made from what the link shows."""
+
+    copied: int                        # messages copied
+    files_left: int                    # files of the shared chat not copied (they stay its owner's)
 
 
 class NewsSource(Contract):

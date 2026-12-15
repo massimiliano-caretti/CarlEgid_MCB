@@ -17,6 +17,32 @@ import { showToast } from "./toast.js";
 
 export const SHARED_HASH_PATTERN = /^#\/s\/([A-Za-z0-9_-]{16,64})/;
 
+/**
+ * "Make a copy" on a shared chat's page (GRK-20): a chat of the reader's own with what the link shows (the link's
+ * exclusions kept, no file), opened at once; the shared chat itself is only read. A reader who is not signed in is
+ * told to sign in; a revoked or expired link answers so.
+ */
+export function copySharedButton(client, token) {
+  const button = el("button.button.small", { type: "button", text: t("Make a copy"),
+    title: t("Continue this chat in a copy of your own: the shared chat does not change") });
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    try {
+      const copy = await client.copySharedConversation(token);
+      if (copy.files_left) {                              // said before the page reloads on the copy
+        showToast(t("{count} files of the shared chat were not copied", { count: copy.files_left }));
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+      }
+      location.replace(`${location.pathname}#/c/${copy.id}`);
+      location.reload();
+    } catch (error) {
+      showToast(error.status === 401 ? t("Sign in to make a copy of this chat") : error.message, { error: true });
+      button.disabled = false;
+    }
+  });
+  return button;
+}
+
 function linkFor(token) {
   return `${location.origin}${location.pathname}#/s/${token}`;
 }

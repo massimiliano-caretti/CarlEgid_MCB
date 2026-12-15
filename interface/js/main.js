@@ -54,7 +54,7 @@ import { arrangeComposer } from "./components/composer_menus.js";
 import { CameraMode, ScreenMode } from "./components/camera_mode.js";
 import { MediaPlayer } from "./components/media_player.js";
 import { interruptedChatToReopen } from "./components/resume_card.js";
-import { SHARED_HASH_PATTERN, openShareDialog } from "./components/share_dialog.js";
+import { SHARED_HASH_PATTERN, copySharedButton, openShareDialog } from "./components/share_dialog.js";
 import { loadRuntimeConfig } from "./config.js";
 import { chooseLanguage, setLanguage, t, tEngine, translateStaticPage } from "./i18n/index.js";
 import { appState } from "./state/app_state.js";
@@ -294,6 +294,7 @@ async function showSharedConversation(client, token) {
     column.prepend(el("div.shared-banner", {}, [
       el("strong", { text: shared.title }),
       el("span.muted", { text: shared.shared_by ? t("Chat shared by {name} (read only)", { name: shared.shared_by }) : t("Shared chat (read only)") }),
+      copySharedButton(client, token),
     ]));
   } catch (error) {
     column.replaceChildren(el("div.welcome", {}, [el("h1", { text: t("Shared chat not available") }), el("p", { text: error.message })]));

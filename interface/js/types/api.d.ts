@@ -6111,6 +6111,23 @@ export type SharedConversation = {
   [key: string]: any;
 };
 
+/** POST /api/share-links/{token}/copy (GRK-20): the reader's own chat made from what the link shows. */
+export type SharedCopy = {
+  archived: boolean;
+  copied: number;
+  created_at: string;
+  files_left: number;
+  id: string;
+  model: string | null;
+  pinned: boolean;
+  project_id: string | null;
+  temporary: boolean;
+  title: string;
+  updated_at: string;
+  user_id: string | null;
+  [key: string]: any;
+};
+
 export type SharedForgotten = {
   forgotten: boolean;
   [key: string]: any;

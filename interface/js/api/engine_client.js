@@ -194,6 +194,7 @@ export class EngineClient {
   myShareLinks() { return this.request("/api/share-links"); }
   deleteShareLink(id) { return this.request(`/api/conversations/${id}/share`, { method: "DELETE" }); }
   sharedConversation(token) { return this.request(`/api/shared/${encodeURIComponent(token)}`); }
+  copySharedConversation(token) { return this.request(`/api/share-links/${encodeURIComponent(token)}/copy`, { method: "POST" }); }
   exportUrl(id, format, query = "") { return this.withToken(this.url(`/api/conversations/${id}/export?format=${format}${query}`)); }
   sendFeedback(messageId, rating, comment) {
     return this.request(`/api/messages/${messageId}/feedback`, { method: "POST", body: { rating, comment } });

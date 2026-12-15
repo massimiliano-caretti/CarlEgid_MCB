@@ -569,6 +569,9 @@ NETWORK_REACHABLE = {
     },
     "routes.integrations.shared": {
         "GET /api/shared/{token}",
+        # GRK-20 "Make a copy": a chat of the CALLER's own from what the link shows (its exclusions, no file); a
+        # revoked or expired link copies nothing (tests/unit/api/test_shared_copy.py)
+        "POST /api/share-links/{token}/copy",
     },
     "routes.devices.speech": {
         "POST /api/speech/transcribe",
