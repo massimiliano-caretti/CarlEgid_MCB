@@ -291,7 +291,7 @@ class ToolHooksMixin:
         ("decision": "block", exit code 2, "continue": false, a failing CarlEgid hook) ends the run before its first
         step, with the reason as its answer. "" = the run goes on (always for the chat's own loop).
         """
-        if int(getattr(self._ctx, "delegation_depth", 0) or 0) <= 0:
+        if int(getattr(getattr(self, "_ctx", None), "delegation_depth", 0) or 0) <= 0:
             return ""
         from engine.coding.workspace.project_hooks import SUBAGENT_START
         outcome = await self._extra_event(SUBAGENT_START, {"agent_type": str(getattr(self._config, "agent_label", "") or "")})

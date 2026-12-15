@@ -263,7 +263,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `browser_agent.allow_private_network` | `false` | true = local / private addresses (router, NAS, localhost) may be opened | opt-in by design | local network exposure |  |
-| `browser_agent.webmcp` | `false` | (no description: add one in settings.yaml) | opt-in by design | TODO_LIST.md A63-18: tools a web page offers (WebMCP) are the site's code and text: discovered only on request, origin-bound, revalidated and permission-checked at every call; not wired into the browser tool yet (its schema would change) | the owner approves the browser tool's schema change and wants site tools |
+| `browser_agent.webmcp` | `false` | site-provided tools (WebMCP, A63-18): read only on request, bound to the page, each call checked by the MCP rules; false = never read | opt-in by design | TODO_LIST.md A63-18: tools a web page offers (WebMCP) are the site's code and text: discovered only on request, origin-bound, revalidated and permission-checked at every call; not wired into the browser tool yet (its schema would change) | the owner approves the browser tool's schema change and wants site tools |
 
 ## model3d
 

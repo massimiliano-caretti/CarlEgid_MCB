@@ -1462,6 +1462,7 @@ agent:
     generate_video: ask
     extend_video: ask
     add_audio_to_video: ask
+    resize_video: ask                   # GRK-19: a NEW video at another resolution next to the source (ffmpeg; long encodes)
     generate_music: ask
     save_voice: ask
     list_voices: auto
@@ -1638,6 +1639,7 @@ agent:
     artifact_read: auto
     artifact_list: auto
     chart_check: auto                   # RG-1: a chart's colours checked (contrast, colour-blind vision); read-only
+    inspect_binary: auto                # RG-12: a program or app examined read-only, offline, in the sandbox; never executed
     artifact_data: auto                 # an artifact's own database (owner, 2026-11-15: automatic; changes stay in its versions)
     artifact_comments: auto             # read / answer an artifact's comments (owner, 2026-11-15: automatic)
     compile_latex: auto
@@ -1919,6 +1921,7 @@ browser_agent:                         # the `browser` tool: open pages, click, 
   max_text_chars: 3000                 # visible text of the page returned with each snapshot
   navigation_timeout_s: 30
   action_timeout_s: 15
+  webmcp: false                        # site-provided tools (WebMCP, A63-18): read only on request, bound to the page, each call checked by the MCP rules; false = never read
   user_browser: auto                   # the user's own browser through the CarlEgid extension, only while they switch it on there; off = never
   user_browser_allowed_sites: []       # always usable in the user's browser (also in a denied category); confirmations still apply
   user_browser_blocked_sites: []       # never used in the user's browser (subdomains included)

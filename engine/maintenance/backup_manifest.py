@@ -119,6 +119,12 @@ STORES: tuple[Store, ...] = (
           "notebook's kernel settings (<id>.kernel.json: the folder it reads); a file over "
           "interface.notebook_backup_max_mb (100 MB) is only listed in the manifest",
           size_setting="interface.notebook_backup_max_mb"),
+    Store("v1_responses", INCLUDE, "the /v1/responses an API client asked to store (A63-04, engine/api/compat/"
+          "responses_store.py): per account, with their own retention and quota"),
+    Store("vector_stores", INCLUDE, "the files API clients uploaded into their vector stores (FEAT-22b, engine/api/"
+          "compat/vector_stores.py); their index is the usual one and is rebuilt from them"),
+    Store("deep_review", INCLUDE, "the night's deep review results and which change each project had then (RG-7, "
+          "engine/assistant/scheduler/deep_review.py): small, and costly to make again"),
     Store("artifact_policy.json", INCLUDE, "the owner's Settings > Artifacts choices (pages asking CarlEgid, pages "
           "reading connectors: ask per artifact or never; engine/assistant/artifacts/runtime/policy.py)"),
     Store("artifact_todo.json", INCLUDE, "which artifact is each account's \"What is left\" page (engine/assistant/"
@@ -172,6 +178,7 @@ STORES: tuple[Store, ...] = (
     # Credentials: only inside an encrypted archive
     Store("secrets", CREDENTIALS, "API keys, channel tokens, master keys"),
     Store("ssh", CREDENTIALS, "the remote workspace's known_hosts: the host keys the owner accepted"),
+    Store("v1_compaction.key", CREDENTIALS, "the key that signs the /v1 compacted context items (A63-06)"),
     Store("mcp_servers.json", CREDENTIALS, "MCP server configuration: may hold tokens in env / client_secret"),
     Store("mcp_oauth_tokens.json", CREDENTIALS, "OAuth tokens of the connectors (sealed with a key in secrets/)"),
     Store("mcp_authorization.json", CREDENTIALS, "the OAuth grants of mcp-serve --http: clients, refresh and access "

@@ -108,7 +108,7 @@ console.log(JSON.stringify({ chips, required, languageShown, videoChips, blocked
 """)
     assert out["chips"] == ["Speak", "Clone a voice", "Music", "Transcribe", "Edit", "Separate", "Convert"]
     assert out["required"] == "Fill in: Text"
-    assert out["videoChips"] == ["Generate", "Extend", "Soundtrack", "Subtitles"]
+    assert out["videoChips"] == ["Generate", "Extend", "Soundtrack", "Resolution", "Subtitles"]
     assert out["blocked"] and out["startDisabled"] and out["languageShown"]
     speak, saved, status = out["runs"]
     assert speak == {"operation": "speak", "args": {"text": "Good morning", "format": "mp3"}, "files": {},
@@ -212,7 +212,7 @@ page.close();
 console.log(JSON.stringify({ first, chips, same: same === page, switched, again, clicked, after: selected(), hashes, closed,
   catalogs: client.calls.filter((c) => c.path.startsWith("/api/media-studio/catalog")).length }));
 """)
-    assert out["first"] == ["Video"] and out["chips"] == ["Generate", "Extend", "Soundtrack", "Subtitles"]
+    assert out["first"] == ["Video"] and out["chips"] == ["Generate", "Extend", "Soundtrack", "Resolution", "Subtitles"]
     assert out["same"] and out["switched"] == ["Translate"] and out["again"] == ["Audio"]
     assert out["clicked"] == [["Video"], "#/media-studio/video"]          # the address follows the tab
     assert out["hashes"] == [True, True, True, False, False]

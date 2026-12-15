@@ -571,6 +571,7 @@ SHUTDOWN_STEPS = {
 SYSTEM_JOBS = {
     "Pull request reviews": "forge_watch",
     "@carlegid bot": "forge_watch",           # the same watched repositories and forge CLIs, its own poll
+    "Deep review": None,                      # RG-7: local projects only, no connector
     "Daily backup": None, "Database checkpoint": None, "Document index refresh": None, "Document index upgrade": None,
     "Close idle Python sessions": None, "Close idle Julia sessions": None, "Close idle CodiCEBook kernels": None, "Close idle terminals": None,
     "Close idle browser sessions": None, "Arena worktree cleanup": None, "Conversation indexing": None,

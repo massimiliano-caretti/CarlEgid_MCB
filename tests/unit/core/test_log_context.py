@@ -124,8 +124,11 @@ def test_a_sub_agent_loop_carries_its_name_then_restores_the_context(lines):
         log.info("sub-agent step")
         return "report"
 
+    async def no_hook():
+        return ""                                          # no subagent_start hook blocks the run
+
     loop = SimpleNamespace(_services=None, _config=SimpleNamespace(agent_label="researcher", stream_to_user=False),
-                           _notify_safe_point_hook=lambda name: None, _run_steps=steps,
+                           _notify_safe_point_hook=lambda name: None, _run_steps=steps, _subagent_start_hooks=no_hook,
                            _trace=SimpleNamespace(flush=lambda: None, event=lambda *a, **k: None))
 
     async def scenario():

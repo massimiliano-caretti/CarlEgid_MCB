@@ -337,7 +337,8 @@ def test_interface_runtime_config_errors_and_traversal(interface_server):
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
     response, body = fetch(connection, "/runtime-config.json", {"Host": "192.168.1.10:8781"})
     assert json.loads(body) == {"engine_url": "http://192.168.1.10:8780", "engine_direct_url": "http://192.168.1.10:8780",
-                                 "artifacts_url": ""}          # the handler made without artifacts_port: off
+                                 "artifacts_url": "",          # the handler made without artifacts_port: off
+                                 "share_target": False}        # interface.share_target off (RG-11)
     assert response.getheader("Cache-Control") == "no-store"
     connection.close()
     for path in ("/missing.js", "/../config/settings.yaml", "/%2e%2e/config/settings.yaml"):

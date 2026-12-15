@@ -322,7 +322,8 @@ def test_chat_shows_midi_as_download_and_play():
     from tests.unit.formats.mesh3d.test_viewer3d_interface import run_node
 
     out = run_node("""
-const { renderAttachment, isMidiFileName } = await import("__JS__/components/turn_views.js");
+const { renderAttachment } = await import("__JS__/components/turn_views.js");
+const { isMidiFileName } = await import("__JS__/components/audio_attachment.js");
 const asked = [];
 const client = {
   fileUrl: (info, download) => `${info.url}${download ? "?download=true" : ""}`,
