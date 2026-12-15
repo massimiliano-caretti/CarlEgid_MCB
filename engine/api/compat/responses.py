@@ -2,8 +2,11 @@
 OpenAI Responses-compatible API (POST /v1/responses) for clients that speak the Responses protocol,
 first of all Codex CLI with a custom provider (wire_api = "responses"; see docs/CLIENTS.md).
 
-The route is STATELESS: the client sends the whole conversation every time (as Codex does with
+The route is STATELESS by default: the client sends the whole conversation every time (as Codex does with
 store = false). previous_response_id and conversation are refused with 400: nothing is stored here.
+With integrations.openai_api.stored_responses (off by default) "store": true keeps the response under an
+opaque id, previous_response_id continues it, "background": true runs it as a task, and
+GET /v1/responses/{id} and POST /v1/responses/{id}/cancel read and stop it (engine/api/compat/responses_state.py).
 
   model "carlegid"  runs the CarlEgid agent (its own tools; the conversation appears in the history)
   other models      a local Ollama model answers with the CLIENT's tools: function tools, and "custom"
@@ -53,7 +56,9 @@ from engine.core.i18n import msg
 from engine.core.ids import new_id
 from engine.llm.catalogue.model_registry import runs_locally
 from engine.llm.context.context_builder import CHARS_PER_TOKEN, estimate_text_tokens
-from engine.core.service_views import CompatApi, ModelAccess
+from engine.core.service_views import CompatApi, CompatStored, ModelAccess
+from engine.api.compat import responses_state
+from engine.api.compat.responses_store import StoreSettings, store_settings
 
 logger = logging.getLogger(__name__)
 
@@ -189,8 +194,9 @@ def thinking_flag(body: dict, model) -> bool | None:
 # ---------------------------------------------------------------------------
 
 def response_object(response_id: str, model: str, created: int, status: str, output: list[dict], body: dict,
-                    use: dict | None) -> dict:
-    return {
+                    use: dict | None, extra: dict | None = None) -> dict:
+    """extra: the fields of a stored response (store, previous_response_id, background); None = stateless."""
+    answer = {
         "id": response_id, "object": "response", "created_at": created, "status": status, "model": model,
         "output": output, "parallel_tool_calls": bool(body.get("parallel_tool_calls", True)),
         "tool_choice": body.get("tool_choice", "auto"), "tools": body.get("tools") or [],
@@ -200,6 +206,7 @@ def response_object(response_id: str, model: str, created: int, status: str, out
         "reasoning": body.get("reasoning") or {"effort": None, "summary": None}, "metadata": body.get("metadata") or {},
         "text": {"format": {"type": "text"}}, "usage": use,
     }
+    return {**answer, **extra} if extra else answer
 
 
 def usage(input_tokens: int, output_tokens: int, reasoning_tokens: int = 0) -> dict:
@@ -230,7 +237,7 @@ def call_item(item_id: str, call_id: str, name: str, arguments: dict, custom: bo
 # ---------------------------------------------------------------------------
 
 @router.post("/responses")
-async def create_response(request: Request, services: CompatApi = Depends(get_services),
+async def create_response(request: Request, services: CompatStored = Depends(get_services),
                           runner: ChatRunner = Depends(get_chat_runner)):
     try:
         check_api_key(request, services)
@@ -242,6 +249,9 @@ async def create_response(request: Request, services: CompatApi = Depends(get_se
         return error_response(400, "invalid JSON body")
     if not isinstance(body, dict):
         return error_response(400, "invalid request body")
+    state = store_settings(services)
+    if state.enabled:
+        return await stateful_response(request, services, runner, body, state)
     for name in STATEFUL_FIELDS:
         if body.get(name):
             return error_response(400, f"{name} is not supported: this server is stateless, send the full input "
@@ -252,11 +262,18 @@ async def create_response(request: Request, services: CompatApi = Depends(get_se
         items = []
     if not items:
         return error_response(400, "input: at least one item is required", param="input")
+    return await answer(request, services, runner, body)
+
+
+async def answer(request: Request, services: CompatApi, runner: ChatRunner, body: dict,
+                 run: responses_state.StatefulRun | None = None):
     try:
         if body.get("model") == AGENT_MODEL_ID:
-            return await answer_unless_disconnected(request, run_agent(body, request, services, runner))
-        check_raw_model_access(request)
-        return await answer_unless_disconnected(request, forward_to_model(body, services))
+            made = run_agent(body, request, services, runner, run)
+        else:
+            check_raw_model_access(request)
+            made = forward_to_model(body, services, run)
+        return await made if run is not None and run.background else await answer_unless_disconnected(request, made)
     except HTTPException as exc:
         return error_response(exc.status_code, exc.detail, param="model" if exc.status_code == 404 else None)
     except MALFORMED_ERRORS as exc:                  # fields of the wrong type: the client's mistake, not a 500
@@ -264,7 +281,62 @@ async def create_response(request: Request, services: CompatApi = Depends(get_se
         return error_response(400, f"malformed request: {exc}")
 
 
-async def forward_to_model(body: dict, services: ModelAccess):
+async def stateful_response(request: Request, services: CompatStored, runner: ChatRunner, body: dict,
+                            state: StoreSettings):
+    """The route with stored responses on: previous_response_id, store, background, Idempotency-Key."""
+    try:
+        new_items = input_items(body)
+    except MALFORMED_ERRORS:
+        new_items = []
+    if not new_items:
+        return error_response(400, "input: at least one item is required", param="input")
+    try:
+        body, run, duplicate = responses_state.prepare(request, services, services.turn_journal, body, state, new_items)
+    except responses_state.StatefulError as exc:
+        return error_response(exc.status, exc.message, param=exc.param, code=exc.code)
+    if duplicate is not None:
+        return JSONResponse(duplicate)
+    if run is not None:
+        run.conversation_in = input_items(body)
+    return await answer(request, services, runner, body, run)
+
+
+@router.get("/responses/{response_id}")
+async def get_response(response_id: str, request: Request, services: CompatStored = Depends(get_services)):
+    """A stored response of the caller (404 for anything else, also with stored responses off)."""
+    return stored_call(request, services, response_id, responses_state.retrieve)
+
+
+@router.post("/responses/{response_id}/cancel")
+async def cancel_response(response_id: str, request: Request, services: CompatStored = Depends(get_services)):
+    """Stops a background response of the caller; idempotent (a cancelled response is returned as it is)."""
+    return stored_call(request, services, response_id, responses_state.cancel)
+
+
+def stored_call(request: Request, services: CompatStored, response_id: str, action):
+    try:
+        check_api_key(request, services)
+    except HTTPException as exc:
+        return error_response(exc.status_code, exc.detail)
+    if not store_settings(services).enabled:
+        return error_response(404, f"Response with id '{response_id}' not found.", code="not_found")
+    try:
+        return JSONResponse(action(request, services, services.turn_journal, response_id))
+    except responses_state.StatefulError as exc:
+        return error_response(exc.status, exc.message, param=exc.param, code=exc.code)
+
+
+async def deliver(builder: "ResponseBuilder", fragments, body: dict, run: responses_state.StatefulRun | None):
+    if run is not None:
+        return await run.deliver(builder, fragments, bool(body.get("stream")))
+    if body.get("stream"):
+        return StreamingResponse(builder.stream(fragments), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+    async for _ in builder.stream(fragments):
+        pass
+    return builder.final()
+
+
+async def forward_to_model(body: dict, services: ModelAccess, run: responses_state.StatefulRun | None = None):
     requested = str(body.get("model") or "")
     available = {m.name for m in await services.models.list_models() if runs_locally(m)}
     model_name = resolve_forward_model(services, requested, available)
@@ -278,19 +350,18 @@ async def forward_to_model(body: dict, services: ModelAccess):
     sampling = {"temperature": body.get("temperature"), "top_p": body.get("top_p")}
     options = await model_options(services, model, messages, tools, max_tokens, sampling)
     fragments = stream_local_model(services, model.name, messages, tools, thinking_flag(body, model), options)
-    builder = ResponseBuilder(f"resp_{new_id()}", requested, body, custom)
-    if body.get("stream"):
-        return StreamingResponse(builder.stream(fragments), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
-    async for _ in builder.stream(fragments):
-        pass
-    return builder.final()
+    builder = ResponseBuilder(run.response_id if run else f"resp_{new_id()}", requested, body, custom,
+                              run.extra() if run else None)
+    return await deliver(builder, fragments, body, run)
 
 
 class ResponseBuilder:
     """Builds the output items from the model fragments, as streaming events and as the final response object."""
 
-    def __init__(self, response_id: str, model: str, body: dict, custom_tools: set[str] | None = None):
+    def __init__(self, response_id: str, model: str, body: dict, custom_tools: set[str] | None = None,
+                 extra: dict | None = None):
         self.response_id = response_id
+        self.extra = extra
         self.model = model
         self.body = body
         self.custom = custom_tools or set()
@@ -307,7 +378,8 @@ class ResponseBuilder:
         return sse_event(kind, event)
 
     def final(self) -> dict:
-        return response_object(self.response_id, self.model, self.created, self.status, self.output, self.body, self.usage)
+        return response_object(self.response_id, self.model, self.created, self.status, self.output, self.body, self.usage,
+                               self.extra)
 
     def _start(self, kind: str) -> list[str]:
         item_id = f"{'rs' if kind == 'reasoning' else 'msg'}_{new_id()}"
@@ -424,7 +496,8 @@ def plain_history(body: dict) -> list[dict]:
     return history
 
 
-async def run_agent(body: dict, request: Request, services: CompatApi, runner: ChatRunner):
+async def run_agent(body: dict, request: Request, services: CompatApi, runner: ChatRunner,
+                    run: responses_state.StatefulRun | None = None):
     history = plain_history(body)
     last = input_items(body)[-1]
     if not history or history[-1].get("role") != "user" or (last.get("type") or "message") != "message" or not history[-1]["content"]:
@@ -433,6 +506,8 @@ async def run_agent(body: dict, request: Request, services: CompatApi, runner: C
     suggested = {"high": "deep", "minimal": "fast", "low": "fast"}.get(effort, "normal")
     turn = agent_turn(services, request, history, requested_effort(request, suggested))
     validate_turn(runner, turn)
+    if run is not None:
+        run.conversation_id = turn.conversation_id
     input_tokens = estimate_text_tokens(history[-1]["content"])
 
     async def fragments():
@@ -442,9 +517,6 @@ async def run_agent(body: dict, request: Request, services: CompatApi, runner: C
             yield {"text": piece}
         yield {"done": {"input_tokens": input_tokens, "output_tokens": int(written / CHARS_PER_TOKEN)}}
 
-    builder = ResponseBuilder(f"resp_{new_id()}", AGENT_MODEL_ID, body)
-    if body.get("stream"):
-        return StreamingResponse(builder.stream(fragments()), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
-    async for _ in builder.stream(fragments()):
-        pass
-    return builder.final()
+    builder = ResponseBuilder(run.response_id if run else f"resp_{new_id()}", AGENT_MODEL_ID, body, None,
+                              run.extra() if run else None)
+    return await deliver(builder, fragments(), body, run)

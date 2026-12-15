@@ -59,6 +59,12 @@ class CompatMedia(CompatApi, MediaBackends, Protocol):
 
 
 @runtime_checkable
+class CompatStored(CompatApi, Scheduling, Protocol):
+    """/v1/responses with stored and background responses (A63-04): the compatible API plus the turn journal that
+    records a background response while it runs."""
+
+
+@runtime_checkable
 class EngineReadiness(ModelAccess, MediaBackends, McpAccess, Scheduling, Protocol):
     """What /api/ready reports on: the start-up steps and cached probes, the models, ComfyUI, the MCP connectors and
     the scheduler."""

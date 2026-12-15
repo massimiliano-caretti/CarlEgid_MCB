@@ -534,8 +534,10 @@ NETWORK_REACHABLE = {
         "POST /api/record/{recording_id}/actions/{number}",
         "DELETE /api/record/{recording_id}",
     },
+    # A63-04: the /v1 key rules (check_api_key); stored responses only with their switch on, the caller's OWN only
+    # (account folder + a scoped key sees only its own: another account's or key's id answers 404)
     "compat.responses": {
-        "POST /v1/responses",
+        "POST /v1/responses", "GET /v1/responses/{response_id}", "POST /v1/responses/{response_id}/cancel",
     },
     # UNS-21: the /v1 key rules (common.check_api_key), raw-model scope check, network limits (network_limits.py)
     "compat.completions": {"POST /v1/completions", "POST /v1/embeddings"},

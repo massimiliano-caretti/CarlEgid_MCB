@@ -37,6 +37,9 @@ class OpenAiApiSection:
     model_aliases: dict[str, str] = field(default_factory=dict)
     monitor_size: int = 500              # the API monitor's kept /v1 requests (engine/api/compat/monitor.py); 0 = off
     gpu_wait_s: float = 600              # longest wait of a /v1 GPU request for the chat turns (compat/gpu_admission.py)
+    stored_responses: bool = False       # /v1/responses stays stateless (A63-04, engine/api/compat/responses_state.py)
+    stored_responses_days: float = 30    # retention of a stored response
+    stored_responses_max: int = 200      # stored responses per account (the oldest finished make room)
 
 
 @dataclass

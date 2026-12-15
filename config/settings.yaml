@@ -2357,6 +2357,11 @@ integrations:
                                        # memory, never their prompt or answer (engine/api/compat/monitor.py); 0 = off
     gpu_wait_s: 600                    # /v1 completions, images and the like wait at most this long for a person's chat
                                        # turn before a 503 (engine/api/compat/gpu_admission.py)
+    # /v1/responses with "store": true, previous_response_id, "background": true, GET /v1/responses/{id} and its
+    # cancel (engine/api/compat/responses_state.py)
+    stored_responses: false            # false = the route stays stateless (the full input every time, as Codex sends it)
+    stored_responses_days: 30          # a stored response is removed after this many days (0 = kept until the quota)
+    stored_responses_max: 200          # at most this many per account: the oldest finished ones make room
   browser_extension:                   # "Explain with CarlEgid" (integrations/browser-carlegid); token from Settings > Integrations
     enabled: true
     model: auto                        # model of the answers (auto = CarlEgid chooses)

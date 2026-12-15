@@ -75542,6 +75542,88 @@
     ]
    }
   },
+  "/v1/responses/{response_id}": {
+   "get": {
+    "description": "A stored response of the caller (404 for anything else, also with stored responses off).",
+    "operationId": "get_response_v1_responses__response_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "response_id",
+      "required": true,
+      "schema": {
+       "title": "Response Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Response",
+    "tags": [
+     "OpenAI Responses compatibility"
+    ]
+   }
+  },
+  "/v1/responses/{response_id}/cancel": {
+   "post": {
+    "description": "Stops a background response of the caller; idempotent (a cancelled response is returned as it is).",
+    "operationId": "cancel_response_v1_responses__response_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "response_id",
+      "required": true,
+      "schema": {
+       "title": "Response Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel Response",
+    "tags": [
+     "OpenAI Responses compatibility"
+    ]
+   }
+  },
   "/v1/triggers/{task_id}": {
    "post": {
     "operationId": "trigger_automation_v1_triggers__task_id__post",

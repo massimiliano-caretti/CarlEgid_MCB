@@ -141,9 +141,18 @@ wire_api = "responses"
 # env_key = "CARLEGID_API_KEY"     # only when integrations.openai_api.api_key is set
 ```
 
-The route is stateless: Codex sends the whole conversation each time. `previous_response_id` and
+The route is stateless by default: Codex sends the whole conversation each time. `previous_response_id` and
 `conversation` are refused with HTTP 400. Function tools and Codex's freeform (`custom`) tools such as
 `apply_patch` are supported.
+
+Stored responses are an opt-in (`integrations.openai_api.stored_responses: true`, off by default): a request with
+`"store": true` is kept under an opaque random id for `stored_responses_days` (30) days, at most
+`stored_responses_max` (200) per account; `previous_response_id` continues it; `"background": true` (with
+`"store": true`, not with `stream`) answers at once with `"status": "queued"`, and `GET /v1/responses/{id}` and
+`POST /v1/responses/{id}/cancel` (a JSON body, also `{}`) read and stop it. An `Idempotency-Key` header returns the
+first response to a repeated request. Another account's id, or another key's id for a scoped key, answers 404. A
+response still running when the engine stopped is reported `failed` with the error code `interrupted`.
+`conversation` stays unsupported. Codex with `store = false` is unaffected by the switch.
 
 ## Claude Code (Anthropic Messages API)
 

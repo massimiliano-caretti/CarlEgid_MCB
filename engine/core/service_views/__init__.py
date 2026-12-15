@@ -21,7 +21,7 @@ from engine.core.service_views.groups import (SettingsView, ModelAccess, Convers
     PermissionsSandbox, MediaBackends, ToolCatalogue, Scheduling, McpAccess, AgentCatalogue, Presence, BrowserAccess,
     EditorAccess, BackupAccess, ChatActivity, MessagingChannels, ForgeAccess)
 from engine.core.service_views.unions import (ModelTools, ChatMemory, ChatModels, ChatContext, ChatAgenda,  # noqa: F401
-    ToolTurn, CompatApi, CompatMedia, EngineReadiness, GateTurn, TurnReview, ChatWorkspace, McpTools, Channels,
+    ToolTurn, CompatApi, CompatMedia, CompatStored, EngineReadiness, GateTurn, TurnReview, ChatWorkspace, McpTools, Channels,
     UserExtensions, PresenceMemory, ChannelChats, ChannelBridges, ModelMemory, EditorWork, BrowserChats, ChatTools,
     ChatMedia, ChatAgents, SpokenAnswer, ModelMedia, SandboxJobs, ChatProcesses, ChatRemoval, SandboxMedia,
     ChatPresence, FeedbackTurn, UnattendedRun, ProjectSetup, AccountData, AgentTools, PresenceMedia, BackgroundWork,
@@ -39,6 +39,6 @@ VIEWS = (SettingsView, ModelAccess, ConversationStorage, MemoryKnowledge, Permis
          ChatPresence, FeedbackTurn, UnattendedRun, AccountData, ModelMemory, ChatMedia, ChatAgents, ModelMedia,
          SandboxJobs, ChatProcesses, SandboxMedia, ProjectSetup, ForgeAccess, BackgroundWork, ChatWake, MemoryTools,
          BatchWork, Recordings, SideQuestion, EngineHealth, IdleComponents, IdlePresence, ForgeWork,
-         ChatSettings, ModelJobs, CompatMedia, AgentTools, PresenceMedia,
+         ChatSettings, ModelJobs, CompatMedia, CompatStored, AgentTools, PresenceMedia,
          ToolJobs, McpCall, ChatDeletion, MediaToolTurn, MediaJobs, ForgeReviews, TaskEngines, CommentAnswers,
          TurnServices, ChatTurns, ScheduledWork, EngineStartup, ResidencyWiring, EngineShutdown)
