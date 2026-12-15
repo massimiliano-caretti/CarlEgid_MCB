@@ -7764,6 +7764,7 @@ export type EngineApiRoutesIntegrationsBriefingFeedbackBody = {
 export type EngineApiRoutesIntegrationsBrowserAskBody = {
   action: string;
   conversation_id?: string | null;
+  element?: Record<string, any> | null;
   fallback_language?: string | null;
   image_data?: string | null;
   image_url?: string;

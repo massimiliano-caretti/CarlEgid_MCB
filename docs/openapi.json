@@ -33261,6 +33261,18 @@
       ],
       "title": "Conversation Id"
      },
+     "element": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Element"
+     },
      "fallback_language": {
       "anyOf": [
        {
