@@ -154,6 +154,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("core", "engine.api.routes.system.metrics:router"),               # GET /metrics for Prometheus (off: 404)
     ("coding", "engine.api.routes.system.cloud_step:router"),          # the cloud step's spend and budget (PC-2.1)
     ("coding", "engine.api.routes.system.session_container:router"),   # the session container's state (PC-3.1)
+    ("core", "engine.api.routes.system.desktop_capture:router"),       # the desktop app capture here (A63-17)
     ("api", "engine.api.compat.batches:router"),                       # /v1/batches, opt-in (A63-07)
 )
 

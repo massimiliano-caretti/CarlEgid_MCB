@@ -3,7 +3,9 @@ Tools to see and control the desktop (X11 session on Linux; Wayland, Windows and
 
   - take_screenshot  captures the screen (or only the frontmost window: window_capture.py) and has the vision model
                      describe it; action="tree": the focused window's accessibility tree (Linux AT-SPI) with element
-                     refs a1, a2... (accessible_actions.py)
+                     refs a1, a2... (accessible_actions.py); action="capture" (agent.desktop_app_capture, off by
+                     default): ONE window chosen by app=, alone, with the text its program exposes, its refs acting in
+                     the background (app_capture.py, background_input.py)
   - mouse_click      mouse click at pixel coordinates (xdotool), or on an element of the tree (ref)
   - keyboard_type    types some text (xdotool), or into an element of the tree (ref)
   - keyboard_key     presses key combinations, e.g. "ctrl+s" (xdotool)
@@ -65,15 +67,20 @@ async def run_xdotool(*args: str, timeout_s: float = XDOTOOL_TIMEOUT_S) -> tuple
 class TakeScreenshotTool(Tool):
     name = "take_screenshot"
     group = "computer"
-    description = ("Desktop or front-window screenshot (outputs/) described by vision (pixel coordinates for "
-                   "mouse_click). action=tree: the window's elements as refs. Webcam: look_through_camera.")
+    description = "Screenshot described by vision (pixels for mouse_click). Webcam: look_through_camera."
     input_schema = {"type": "object", "properties": {
         "question": {"type": "string", "description": "What to look for"},
         "window": {"type": "boolean", "description": "Front window only"},
-        "action": {"type": "string", "enum": ["screenshot", "tree"], "description": "tree: element refs"}}}
+        "action": {"type": "string", "enum": ["screenshot", "tree", "capture"],
+                   "description": "tree: element refs; capture: app window+text"},
+        "app": {"type": "string", "description": "Window title/app"}}}
     annotations = ToolAnnotations(destructive_hint=False, idempotent_hint=False)
 
     def permission_summary(self, arguments: dict) -> str:
+        if arguments.get("action") == "capture":
+            from engine.tools.desktop.app_capture import permission_summary
+
+            return permission_summary(arguments)
         if arguments.get("action") == "tree":
             return msg("Read the accessibility tree of the focused window (its buttons, fields and texts).")
         if arguments.get("window"):
@@ -83,6 +90,10 @@ class TakeScreenshotTool(Tool):
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         if arguments.get("action") == "tree":
             return await accessible_actions.run_tree(context)
+        if arguments.get("action") == "capture":
+            from engine.tools.desktop.app_capture import run_capture
+
+            return await run_capture(arguments, context)
         if arguments.get("window"):
             return await self._front_window(arguments, context)
         try:

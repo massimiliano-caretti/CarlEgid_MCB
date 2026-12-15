@@ -1162,6 +1162,11 @@ agent:
   resume_equivalent_actions: true      # a resumed turn also asks before an action done before the crash that the model
                                        # spells differently ("./app.py" for "app.py"; git_push without its branch)
                                        # (false = only exact repeats ask, as before)
+  desktop_app_capture: false           # take_screenshot(action="capture", app=...): ONE window the user names, alone,
+                                       # with the text its program exposes (AT-SPI), fenced as untrusted (A63-17; Linux;
+                                       # macOS / Windows: "not verified on this system"); false = refused, as before
+  desktop_background_input: false      # a captured window's refs act in the background (the element's own action or
+                                       # text, never the pointer or the focus; needs desktop_app_capture); false = read only
   forked_skills: false                 # SKILL.md with `context: fork` / `agent:` runs as a sub-agent (run_skill) with a
                                        # fresh context and returns only its result; other skills unchanged
   claude_hooks: true                   # the project's .claude/settings.json "hooks" (Claude Code's format) join its hooks,

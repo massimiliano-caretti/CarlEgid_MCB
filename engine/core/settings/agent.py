@@ -15,13 +15,13 @@ from engine.core.settings.agent_forge_bot import ForgeBotSettings
 from engine.core.settings.agent_permissions import PermissionRuleSettings
 from engine.core.settings.agent_program import ProgramRequestSettings
 from engine.core.settings.agent_tool_dialects import ToolDialectSettings
-from engine.core.settings.agent_tool_runs import ToolRunSettings
+from engine.core.settings.agent_tool_runs import DesktopAppSettings, ToolRunSettings
 
 
 @dataclass
 class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, PermissionRuleSettings,
                     BackgroundWorkSettings, ToolRunSettings, ForgeBotSettings, ToolDialectSettings, DelegationSettings,
-                    ProgramRequestSettings, CloudStepSettings):
+                    ProgramRequestSettings, CloudStepSettings, DesktopAppSettings):
     max_steps: int = 15
     # D85: the stable system prompt is a per-chat snapshot; memory index / language / complex-task / project-notes
     # changes go in the turn note (engine/agents/prompts/prompt_snapshot.py). False = rebuilt every turn (old behaviour)

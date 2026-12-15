@@ -202,6 +202,7 @@
     "js/components/artifact_access.js",
     "js/components/installable_app.js",
     "js/components/share_inbox.js",
-    "js/components/artifact_install.js"
+    "js/components/artifact_install.js",
+    "js/components/desktop_capture_settings.js"
   ]
 }

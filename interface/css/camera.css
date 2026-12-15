@@ -112,3 +112,47 @@
 .security-camera-blink { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border-soft); }
 .security-camera-live { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .security-camera-image { max-width: 100%; border-radius: 6px; background: #000; }
+
+/* Settings: "App window capture" (desktop_capture_settings.js, A63-17). The two switches as a dot that lights up when
+   on, then one row per part with a pill: success hue when available here, the plain surface when not, the warning hue
+   when it was never verified on this system. Theme colours only, so light and dark read the same. */
+.desktop-capture { display: grid; gap: 8px; margin: 6px 0 14px; }
+.desktop-capture-switches { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.desktop-capture-switch { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; }
+.desktop-capture-switch strong { font-weight: 600; color: var(--text-muted); }
+.desktop-capture-switch[data-on="true"] strong { color: var(--text); }
+.desktop-capture-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border);
+  box-shadow: 0 0 0 3px var(--border-soft); transition: background .25s ease, box-shadow .25s ease; }
+.desktop-capture-switch[data-on="true"] .desktop-capture-dot { background: var(--success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 25%, transparent); }
+.desktop-capture-system { margin: 0; font-size: 12.5px; }
+.desktop-capture-parts { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.desktop-capture-part {
+  display: grid; grid-template-columns: minmax(150px, max-content) max-content 1fr; align-items: baseline;
+  gap: 4px 12px; padding: 8px 12px; font-size: 13px; border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md); background: var(--bg-elevated);
+}
+.desktop-capture-name { font-weight: 600; }
+.desktop-capture-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; font-size: 11.5px; line-height: 20px;
+  white-space: nowrap; color: var(--text-soft); border: 1px solid var(--border); border-radius: 999px;
+}
+.desktop-capture-part[data-status="available"] { border-color: color-mix(in srgb, var(--success) 40%, var(--border-soft)); }
+.desktop-capture-part[data-status="available"] .desktop-capture-pill {
+  color: var(--text); border-color: color-mix(in srgb, var(--success) 55%, var(--border));
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+}
+.desktop-capture-part[data-status="not_verified"] .desktop-capture-pill {
+  border-color: color-mix(in srgb, var(--warning) 60%, var(--border));
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+}
+.desktop-capture-detail { font-size: 12px; overflow-wrap: anywhere; }
+.desktop-capture-note {
+  margin: 0; padding: 8px 12px; font-size: 12.5px; border-left: 3px solid var(--warning);
+  border-radius: var(--radius-sm); background: color-mix(in srgb, var(--warning) 9%, var(--bg-elevated));
+}
+@media (max-width: 640px) {
+  .desktop-capture-part { grid-template-columns: 1fr max-content; }
+  .desktop-capture-detail { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .desktop-capture-dot { transition: none; } }

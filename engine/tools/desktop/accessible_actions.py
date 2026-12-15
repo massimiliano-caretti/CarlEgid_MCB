@@ -20,6 +20,7 @@ from engine.core.service_views import PermissionsSandbox
 from engine.integrations.browser.safety import provided_by_user, sensitive_text
 from engine.tools.desktop import accessibility
 from engine.tools.desktop import backends as desktop_backends
+from engine.tools.desktop import background_input
 from engine.tools.framework.base import PermissionPlan, ToolContext, ToolResult, truncate
 from engine.tools.web.browser_views import CONFIRM_TITLES
 
@@ -96,11 +97,16 @@ def _click_summary(node, window: str) -> str:
                window=window)
 
 
+def _background_summary(snapshot, summary: str) -> str:
+    """A captured window's ref acts in the background: the dialog says so first."""
+    return f"{msg(background_input.SUMMARY_NOTE)}\n\n{summary}" if snapshot.background else summary
+
+
 def click_plan(arguments: dict, context: ToolContext) -> PermissionPlan | None:
     snapshot, node = _lookup(arguments, context)
-    if node is None:
+    if node is None or background_input.refusal(context, snapshot):
         return PermissionPlan(skip=True)              # run() refuses without acting
-    summary = _click_summary(node, snapshot.window)
+    summary = _background_summary(snapshot, _click_summary(node, snapshot.window))
     if accessibility.commit_kind(node, snapshot.window):
         return PermissionPlan(confirms_itself=True, summary=summary)
     return PermissionPlan(summary=summary)
@@ -143,12 +149,16 @@ async def run_click(tool_name: str, arguments: dict, context: ToolContext) -> To
     snapshot, node = _lookup(arguments, context)
     if node is None:
         return ToolResult.failure(NO_TREE.format(ref=arguments.get("ref")))
+    if background_input.refusal(context, snapshot):
+        return ToolResult.failure(background_input.refusal(context, snapshot))
     kind = accessibility.commit_kind(node, snapshot.window)
     if kind:
         refusal = await _confirmed(tool_name, arguments, context, kind, node, snapshot.window)
         if refusal:
             return ToolResult.failure(refusal)
     confirmed = f" The user confirmed: {kind}." if kind else ""
+    if snapshot.background:                           # a captured window: its own action only (background_input.py)
+        return await background_input.click(context, snapshot, node, confirmed)
     action = node.click_action
     if action:
         # The element's own action. When it fails it is never repeated by position: the first attempt may have acted
@@ -190,10 +200,10 @@ def _type_summary(node, window: str, text: str) -> str:
 
 def type_plan(arguments: dict, context: ToolContext) -> PermissionPlan | None:
     snapshot, node = _lookup(arguments, context)
-    if node is None:
+    if node is None or background_input.refusal(context, snapshot):
         return PermissionPlan(skip=True)
     text = str(arguments.get("text") or "")
-    summary = _type_summary(node, snapshot.window, text)
+    summary = _background_summary(snapshot, _type_summary(node, snapshot.window, text))
     return PermissionPlan(confirms_itself=True, summary=summary) if _secret(node, text) else PermissionPlan(summary=summary)
 
 
@@ -214,6 +224,8 @@ async def run_type(tool_name: str, arguments: dict, context: ToolContext) -> Too
     snapshot, node = _lookup(arguments, context)
     if node is None:
         return ToolResult.failure(NO_TREE.format(ref=arguments.get("ref")))
+    if background_input.refusal(context, snapshot):
+        return ToolResult.failure(background_input.refusal(context, snapshot))
     text = str(arguments.get("text") or "")
     if not node.editable and node.role not in TEXT_ROLES:
         return ToolResult.failure(f"{node.ref} is a {node.role}, not a text field: use mouse_click(ref)")
@@ -230,6 +242,8 @@ async def run_type(tool_name: str, arguments: dict, context: ToolContext) -> Too
         if not allowed:
             return ToolResult.failure("the user DENIED the permission for this action. Do not retry it.")
     shown = SECRET_MASK if _secret(node, text) else f"\"{text[:80]}\""
+    if snapshot.background:                           # a captured window: its text contents only, never the focus
+        return await background_input.type_into(context, snapshot, node, text, shown)
     try:
         if node.editable and await _blocking(snapshot.backend.set_text, node.handle, text):
             return ToolResult(f"Typed {shown} into {node.ref} ({node.role} \"{node.name}\").")

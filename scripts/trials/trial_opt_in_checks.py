@@ -78,6 +78,8 @@ TESTS: dict[str, tuple[str, ...]] = {
     "interface.notebook_environments": ("tests/unit/assistant/artifacts/runtime/test_kernel_env.py",
                                         "tests/unit/api/test_artifact_kernel_environment_routes.py",
                                         "tests/unit/assistant/artifacts/kinds/test_notebook_packages_page.py"),
+    "agent.desktop_app_capture": ("tests/unit/tools/desktop/test_app_capture.py",),
+    "agent.desktop_background_input": ("tests/unit/tools/desktop/test_background_input.py",),
     "integrations.mcp_bridge.destructive_hint_confirms": ("tests/unit/integrations/test_mcp_bridge_protocol.py",),
     "integrations.avatar_photo.enabled": ("tests/unit/integrations/test_avatar_photo.py",),
     "agent.escalation_cloud": ("tests/unit/agents/strategy/test_cloud_step_parts.py",

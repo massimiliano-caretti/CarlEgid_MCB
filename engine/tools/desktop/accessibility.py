@@ -99,6 +99,9 @@ class TreeSnapshot:
     total: int = 0                 # elements worth listing that were found (the list may be capped)
     complete: bool = True          # False when the walk stopped at MAX_VISITS / MAX_DEPTH
     backend: Any = field(default=None, repr=False, compare=False)     # the backend whose handles the nodes hold
+    # A window captured by take_screenshot(action="capture") (app_capture.py): its refs act only in the background
+    # (background_input.py: the element's own action or text, never the pointer or the focus)
+    background: bool = False
 
     def node(self, ref: str) -> AccessibleNode | None:
         return next((node for node in self.nodes if node.ref == ref), None)

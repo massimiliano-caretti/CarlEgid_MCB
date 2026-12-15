@@ -40,7 +40,6 @@ const LEGACY_OUTCOMES = { eseguito: "ok", errore: "error", negato: "denied" };
 const OUTCOME_LABELS = { ok: mark("ok"), error: mark("error"), denied: mark("denied") };
 
 const mountLater = (body, tag, load, render) => { const place = body.appendChild(el(tag)); load().then((m) => render(m, place)).catch(() => place.remove()); };   // a section loaded when Settings opens, in its place
-
 export class SettingsPanel {
   constructor(client, onProfilesChanged) {
     this.client = client;
@@ -56,6 +55,7 @@ export class SettingsPanel {
     renderInterfaceSettings(body);                    // shortcuts, vim mode of the box, status line
     this.renderProgramming(body);
     if (on("cameras")) renderCameraSettings(body, this.client);
+    if (owner) mountLater(body, "div.desktop-capture-settings", () => import("./desktop_capture_settings.js"), (m, place) => m.renderDesktopCaptureSettings(place, this.client));   // one app window + its text (A63-17)
     if (on("channels")) this.renderPush(body);
     if (owner) this.renderUsersAndNetwork(body);
     this.renderProfiles(body, owner);

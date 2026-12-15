@@ -56,6 +56,9 @@ UNTRUSTED_TOOLS.update({"news_digest", "news_compare", "news_article", "news_hea
 # Content sent by the browser extension (selection, page title/address, links, images): treated like a web page
 BROWSER_EXTENSION_SOURCE = "browser_extension"
 UNTRUSTED_TOOLS.add(BROWSER_EXTENSION_SOURCE)
+# The text and picture of another program's window taken by take_screenshot(action="capture") (A63-17)
+DESKTOP_APP_SOURCE = "desktop_app"
+UNTRUSTED_TOOLS.add(DESKTOP_APP_SOURCE)
 # Online sources of the domain agents and other readers of text written by others, outside the "web" group
 UNTRUSTED_TOOLS.update({"julia_search",                                   # Julia package registry / docs search
                         "chem_pubchem", "aero_metar", "space_online",     # public online databases

@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**250 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 110 opt-in by design, 35 waiting for its A/B, 14 waiting for its GPU run, 25 waiting for its live check.
+**252 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 112 opt-in by design, 35 waiting for its A/B, 14 waiting for its GPU run, 25 waiting for its live check.
 
 ## server
 
@@ -36,6 +36,8 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
+| `agent.desktop_app_capture` | `false` | take_screenshot(action="capture", app=...): ONE window the user names, alone, with the text its program exposes (AT-SPI), fenced as untrusted (A63-17; Linux; macOS / Windows: "not verified on this system"); false = refused, as before | opt-in by design | live check: trial cpu-opt-in-checks (scripts/trials/trial_opt_in_checks.py): tests/unit/tools/desktop/test_app_capture.py, fake AT-SPI and fake programs |  |
+| `agent.desktop_background_input` | `false` | a captured window's refs act in the background (the element's own action or text, never the pointer or the focus; needs desktop_app_capture); false = read only | opt-in by design | live check: trial cpu-opt-in-checks (scripts/trials/trial_opt_in_checks.py): tests/unit/tools/desktop/test_background_input.py, fake AT-SPI |  |
 | `agent.escalation_cloud` | `off` | off / on: the LAST entry of escalation_models may be a remote model "<model>@<provider>": the owner's choice (2026-12-10) is OpenRouter, a model as "<model>@openrouter" with Settings > Models > Remote providers > OpenRouter (remote_models.openrouter); <model>@anthropic or an own endpoint work too; its key in data/secrets/ or the environment, never here. Reached only after every local step failed or is stuck, never first; owner's turns only; what is sent is shown on a card, masked and logged in data/expert_calls.jsonl | opt-in by design | live check: trial cpu-opt-in-checks (scripts/trials/trial_opt_in_checks.py) (the cloud step's code with a fake remote model) |  |
 | `agent.never_leaves` | `false` | true = nothing of any chat leaves this computer: it wins over the cloud step, expert calls and their roles, remote models. Per project: the project dialog, or `never_leaves: true` in the front matter of the project's CarlEgid.md | opt-in by design | PC-2.1 (nothing leaves this computer: no cloud step, expert call or remote model; per project in the project dialog or CarlEgid.md too) | the owner wants no request of any chat to leave this computer |
 | `agent.program_context_one_system` | `false` | a program turn: one leading system message, the turn context as a user-side "[System note]" (as CarlEgid's llama-server bridge); false = as before (A/B first) | not evaluated yet |  |  |

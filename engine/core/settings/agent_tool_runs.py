@@ -33,3 +33,16 @@ class ToolRunSettings:
             return int(value or 0)
         except (TypeError, ValueError):
             return 0
+
+
+@dataclass
+class DesktopAppSettings:
+    # desktop_app_capture (A63-17): take_screenshot(action="capture", app=...) attaches ONE window the user names, alone
+    # (its picture where a program captures that window by itself, never a region or the whole screen) with the text
+    # its program exposes through AT-SPI, fenced as another program's untrusted data (engine/tools/desktop/
+    # app_capture.py). Linux only; macOS / Windows say "not verified on this system". False = refused, as before
+    desktop_app_capture: bool = False
+    # desktop_background_input: the refs of a captured window act in the background through the element's own
+    # AT-SPI action or text (background_input.py); a click or a typing that would need the pointer or the focus is
+    # refused. The existing approvals apply. Needs desktop_app_capture. False = the refs are for reading only
+    desktop_background_input: bool = False

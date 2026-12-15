@@ -2554,6 +2554,27 @@ export type DeletedConversation = {
   [key: string]: any;
 };
 
+/** One part of the desktop app capture on this computer: available | unavailable | not_verified, and why. */
+export type DesktopCapturePart = {
+  backend?: string;
+  detail: string;
+  status: string;
+  [key: string]: any;
+};
+
+/** GET /api/system/desktop-capture (engine/tools/desktop/app_capture.py capability(), A63-17): the switches and what this computer offers now, checked here; macOS / Windows answer not_verified (no real check on them). */
+export type DesktopCaptureState = {
+  background: boolean;
+  background_input: DesktopCapturePart;
+  capture: boolean;
+  image: DesktopCapturePart;
+  session: string;
+  system: string;
+  text: DesktopCapturePart;
+  verified: boolean;
+  [key: string]: any;
+};
+
 export type Diagnostics = {
   card_id: any;
   diagnostics: Array<Record<string, any>>;

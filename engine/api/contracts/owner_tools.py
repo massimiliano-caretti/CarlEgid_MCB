@@ -338,3 +338,25 @@ class UpdateStatus(Contract):
     # {text, key, params} while config/allowed_signers lists no release key: the signature is not checked (a note,
     # never a blocker); None once a key is listed (engine/app/updates.py signature_note)
     signature_note: dict[str, Any] | None = None
+
+
+class DesktopCapturePart(Contract):
+    """One part of the desktop app capture on this computer: available | unavailable | not_verified, and why."""
+
+    status: str
+    detail: str
+    backend: str = ""                        # the image part: xdotool+import | xdotool+maim | ""
+
+
+class DesktopCaptureState(Contract):
+    """GET /api/system/desktop-capture (engine/tools/desktop/app_capture.py capability(), A63-17): the switches and
+    what this computer offers now, checked here; macOS / Windows answer not_verified (no real check on them)."""
+
+    system: str                              # Linux | macOS | Windows
+    session: str                             # x11 | wayland | "" (Linux only)
+    verified: bool                           # False = this system's support was never checked: not_verified
+    capture: bool                            # agent.desktop_app_capture
+    background: bool                         # agent.desktop_background_input (and capture on)
+    image: DesktopCapturePart
+    text: DesktopCapturePart
+    background_input: DesktopCapturePart

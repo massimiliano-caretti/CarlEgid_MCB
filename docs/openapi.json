@@ -11173,6 +11173,78 @@
     "title": "DeletedConversation",
     "type": "object"
    },
+   "DesktopCapturePart": {
+    "additionalProperties": true,
+    "description": "One part of the desktop app capture on this computer: available | unavailable | not_verified, and why.",
+    "properties": {
+     "backend": {
+      "default": "",
+      "title": "Backend",
+      "type": "string"
+     },
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status",
+     "detail"
+    ],
+    "title": "DesktopCapturePart",
+    "type": "object"
+   },
+   "DesktopCaptureState": {
+    "additionalProperties": true,
+    "description": "GET /api/system/desktop-capture (engine/tools/desktop/app_capture.py capability(), A63-17): the switches and\nwhat this computer offers now, checked here; macOS / Windows answer not_verified (no real check on them).",
+    "properties": {
+     "background": {
+      "title": "Background",
+      "type": "boolean"
+     },
+     "background_input": {
+      "$ref": "#/components/schemas/DesktopCapturePart"
+     },
+     "capture": {
+      "title": "Capture",
+      "type": "boolean"
+     },
+     "image": {
+      "$ref": "#/components/schemas/DesktopCapturePart"
+     },
+     "session": {
+      "title": "Session",
+      "type": "string"
+     },
+     "system": {
+      "title": "System",
+      "type": "string"
+     },
+     "text": {
+      "$ref": "#/components/schemas/DesktopCapturePart"
+     },
+     "verified": {
+      "title": "Verified",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "system",
+     "session",
+     "verified",
+     "capture",
+     "background",
+     "image",
+     "text",
+     "background_input"
+    ],
+    "title": "DesktopCaptureState",
+    "type": "object"
+   },
    "Diagnostics": {
     "additionalProperties": true,
     "properties": {
@@ -71369,6 +71441,40 @@
      }
     },
     "summary": "Cloud Step State",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/system/desktop-capture": {
+   "get": {
+    "operationId": "desktop_capture_state_api_system_desktop_capture_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopCaptureState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Desktop Capture State",
     "tags": [
      "system"
     ]
