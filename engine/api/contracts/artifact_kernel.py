@@ -33,6 +33,7 @@ class KernelState(Contract):
     folder: str = ""                  # the kernel's working folder (the owner only)
     network: str = ""                 # unset | allowed | denied: the owner's decision on this notebook's network
     ro_folder: str = ""               # the folder the owner opened read-only to this notebook ("" = none)
+    assistant: bool = False           # interface.notebook_assistant for the owner: the model's suggestions, the code actions
 
 
 class KernelRun(Contract):

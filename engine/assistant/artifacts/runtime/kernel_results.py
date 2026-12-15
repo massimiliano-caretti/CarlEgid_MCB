@@ -106,7 +106,7 @@ def apply_runs(text: str, runs: list, session: str) -> tuple[str, list[str], flo
     if not changed:
         return text, handled, ended
     layout = ipynb.layout_of(text)
-    texts = [_cell_text(cells[at], layout.indent, pieces.opening) if at in changed else raw
+    texts = [cell_text(cells[at], layout.indent, pieces.opening) if at in changed else raw
              for at, raw in enumerate(pieces.cells)]
     body = "".join(texts[at] + (pieces.separators[at] if at < len(pieces.separators) else "")
                    for at in range(len(texts)))
@@ -140,7 +140,7 @@ def _output(output: dict) -> dict:
     return kept
 
 
-def _cell_text(cell: dict, indent: int | str | None, opening: str) -> str:
+def cell_text(cell: dict, indent: int | str | None, opening: str) -> str:
     """A cell written as the page writes it (notebook_model.js cellText): the file's indent, at the cells' depth."""
     if indent is None:
         return json.dumps(cell, ensure_ascii=False, separators=(",", ":"))

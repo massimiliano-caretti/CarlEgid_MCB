@@ -736,6 +736,14 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              the disclaimer under the header says when the network is OPEN and which folder is read. A result the
              engine wrote while no page was open reads "Ran on this machine [n] at <time>, written in by CarlEgid
              while no page was open". Julia and R are refused ("comes later"): phase 3.
+             The assistant (phase 5, notebook_assist.js; interface.notebook_assistant, OFF): for the owner, with the
+             kernel switch on. Ctrl+Space shows three headed groups: the notebook's words, "In the kernel's memory now"
+             (green, reported by the kernel) and "Suggested by the model: invented, not checked" (violet, dashed,
+             marked "not checked"; lib/completion.js of the VS Code extension over the bridge method assist.complete
+             onto POST /api/editor/complete). The model is asked only on Ctrl+Space, never while typing, and the two
+             are never under one heading. A cell's sparkle menu puts explain / refactor / tests / bugs / "fix this
+             error" (with the cell's error) into the chat's message box: nothing is sent and nothing changes the
+             notebook until the user sends it.
   Animation  (kinds/page_media.py; 2026-12-13) a page, an SVG image and an infographic export as .mp4: the
              page is opened by the headless Chrome / Chromium already on the computer (through Playwright; CarlEgid
              never installs a browser), with no network (only the page's own files, written to a private temporary
@@ -1124,6 +1132,8 @@ The notebook kind (CodiCEBook, §5) is ON (`interface.notebook`): it shows and e
 no capability that needs consent; false hides its tile and refuses to create one. Running its cells on this machine
 (`interface.notebook_kernel`, §4 kernel) is OFF: it runs code, so the owner turns it on after a live check, and even
 then each notebook runs only after he allowed it (docs/OFF_FEATURES.md).
+The assistant inside the notebook (`interface.notebook_assistant`) is OFF: it sends the code around the cursor to
+the completion model and shows text the model invented, so it is the owner's choice.
 Comment answers (engine/assistant/artifacts/comment_answer.py) are ON (`interface.artifact_comment_answers`): they
 run only when an editor addresses a comment to CarlEgid by hand. Bounded: one model call per comment, no tools, only
 the artifact's own text can change (the edits are applied by CarlEgid's code, never run), at most 4 answers a minute

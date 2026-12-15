@@ -238,6 +238,22 @@ class NotebookKernel:
                 pass
         return {"resync": False, "events": [event for event in self.events if event["seq"] > after], "seq": self.seq}
 
+    def unfollowed(self) -> None:
+        """Started for an agent (notebook_run), not a page: nobody follows it, its results are written by the engine."""
+        self.followed_at = time.monotonic() - FOLLOW_GRACE_S
+
+    async def settled(self, run_ids: list[str], timeout: float) -> bool:
+        """Whether every run of `run_ids` finished (or is gone) within `timeout`. An agent waiting here (notebook_run,
+        engine/integrations/mcp_notebooks.py) is not a page following the kernel: the engine still writes the results in."""
+        def done() -> bool:
+            return not self.alive or all(self.runs[key].status in FINISHED for key in run_ids if key in self.runs)
+        try:
+            async with self._changed:
+                await asyncio.wait_for(self._changed.wait_for(done), timeout)
+        except asyncio.TimeoutError:
+            return done()
+        return True
+
     def acknowledge(self, run_ids: list[str]) -> int:
         """The runs a page has written into the notebook: no longer kept here."""
         gone = 0

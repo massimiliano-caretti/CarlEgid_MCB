@@ -3646,6 +3646,7 @@ export type KernelRun = {
 
 /** Whether this viewer may run the notebook, why not, and its kernel. A viewer who is not the owner gets the first four fields only. */
 export type KernelState = {
+  assistant?: boolean;
   can_run: boolean;
   enabled: boolean;
   folder?: string;

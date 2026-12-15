@@ -495,6 +495,7 @@
     control = !!(state.is_owner && state.enabled && !state.reason);
     if (!control) {                               // not the owner, the switch off, another kind: phase 1 as it was
       if (state.reason && state.is_owner && sub) sub.appendChild(R.el("span", "nb-run-why", " " + state.reason));
+      nb.emit("state", state);                    // notebook_assist.js: the assistant does not need the kernel
       return;
     }
     page.classList.add("can-run");
@@ -516,6 +517,7 @@
       if (document.hidden || !(phase === "idle" || phase === "busy")) return;
       g.kernel.state().then(function (now) { if (now && now.kernel && now.kernel.alive) { kernel = now.kernel; header(); } }).catch(function () { return null; });
     }, STATE_POLL_MS);
+    nb.emit("state", state);
   }
 
   g.kernel.on(apply);

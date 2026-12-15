@@ -38,6 +38,8 @@ Nothing here runs unless the user starts `carlegid mcp-serve`: the engine only a
                    offered calls that serve their status and their cancellation: the CLI answers those operations
                    with a 2026-07-28 task when the client declares the tasks extension (carlegid_cli/mcp_tasks.py).
   resources        I213 M4: resources/list and resources/read of the runs' results: engine/integrations/mcp_resources.py.
+  codicebook       off by default (integrations.mcp_serve.codicebook): the owner's notebooks, notebook_list / read / runs,
+                   and notebook_edit / notebook_run when allow_modifying names them (engine/integrations/mcp_notebooks.py)
 
   ask_agent       off by default (integrations.mcp_serve.ask_agent): one custom or domain agent works on a task, read-only
                    unless allowed, without nested delegation, and with every dialog refused (engine/integrations/
@@ -182,6 +184,9 @@ def exposed_tools(services: McpTools, read_only: bool = False) -> dict[str, Tool
         from engine.assistant.llm_wiki.register import mcp_tools     # the LLM Wiki's tools (LW1), off = untouched
         # the same rule as every other tool: one that changes something (wiki_add) only when allow_modifying names it
         offered.update({name: tool for name, tool in mcp_tools(services).items() if tool.read_only or name in modifying})
+    from engine.integrations.mcp_notebooks import mcp_tools as notebook_tools   # CodiCEBook (codicebook, off = none)
+    offered.update({name: tool for name, tool in notebook_tools(services, options).items()
+                    if tool.read_only or name in modifying})
     return {name: tool for name, tool in offered.items() if tool.read_only} if read_only else offered
 
 

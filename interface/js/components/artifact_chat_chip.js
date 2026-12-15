@@ -41,8 +41,9 @@ export function selectionQuote(text) {
   return cut ? t("At this point: «{text}» ", { text: cut }) : "";
 }
 
-/** The quick actions that put an instruction in the box (ask keeps "At this point"). */
-export const QUICK_ACTIONS = Object.freeze(["improve", "explain", "shorten", "translate"]);
+/** The quick actions that put an instruction in the box (ask keeps "At this point"); the last four: a CodiCEBook
+ * cell's code actions (notebook_assist.js), answered in the chat (engine/assistant/artifacts/chat_turn.py ACTIONS). */
+export const QUICK_ACTIONS = Object.freeze(["improve", "explain", "shorten", "translate", "refactor", "tests", "bugs", "fix"]);
 
 /**
  * The message box's text for a quick action on a selection ("" for ask or an unknown action).
@@ -57,6 +58,10 @@ export function actionText(action, text, language = currentLanguage()) {
   if (action === "improve") return t("Improve this passage: «{text}»", { text: cut });
   if (action === "explain") return t("Explain this passage: «{text}»", { text: cut });
   if (action === "shorten") return t("Shorten this passage: «{text}»", { text: cut });
+  if (action === "refactor") return t("Refactor this notebook code, same behaviour: «{text}»", { text: cut });
+  if (action === "tests") return t("Write tests for this notebook code: «{text}»", { text: cut });
+  if (action === "bugs") return t("Find the bugs in this notebook code: «{text}»", { text: cut });
+  if (action === "fix") return t("Fix this error of a notebook cell: «{text}»", { text: cut });
   if (action === "translate") {
     const target = String(language || "").startsWith("en") ? t("Italian") : t("English");
     return t("Translate this passage into {language}: «{text}»", { language: target, text: cut });

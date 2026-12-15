@@ -53,7 +53,7 @@ class ChatTurnRequest:
     media_state: dict | None = None          # player panel of the interface: title, position, playing... (media_player.py)
     artifact_id: str | None = None           # the artifact open beside the chat (engine/assistant/artifacts/chat_turn.py)
     artifact_selection: str | None = None    # text the user selected in it and asks about (its lines go in the note)
-    artifact_action: str | None = None       # a quick action on that selection: improve | explain | shorten | translate
+    artifact_action: str | None = None       # a quick action on that selection: improve | explain | shorten | translate | refactor | tests | bugs | fix
     artifact_element: dict | None = None     # the element pointed at in it: {selector, id, tag, html, text} (element_target.py)
     artifact_kind: str | None = None         # the composer's "Artifact" choice: make this kind (turn_intent.py)
     client: str | None = None                # interface sending the turn: "vscode" | None (web interface)

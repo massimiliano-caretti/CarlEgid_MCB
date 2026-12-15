@@ -836,7 +836,7 @@ settings.yaml: by default a read-only set (read_file, list_directory, find_files
 inspect_file, git_status / git_diff / git_log, search_documents, chart_check, pdf_info); a tool that can change something is offered only
 when it is also named in `allow_modifying`. Fine-tuning (D116): name `finetune_read` (plan, status, list, compare, checkpoints) and
 `finetune_run` (start, resume, stop; also in `allow_modifying`, start / resume confirmed by the client's dialog), e.g.
-`tools: [finetune_read, finetune_run]`, `allow_modifying: [finetune_run]`; both return structuredContent. Every call runs through CarlEgid's own permission path (policies, path
+`tools: [finetune_read, finetune_run]`, `allow_modifying: [finetune_run]`; both return structuredContent. CodiCEBooks (`codicebook: true`, off by default): `notebook_list`, `notebook_read` (cells with their outputs, each output saying whether it ran on this machine or was only stored in the file) and `notebook_runs`; `notebook_edit` and `notebook_run` only when `allow_modifying` names them, each asked every time; `notebook_run` keeps the notebook's rules (`interface.notebook_kernel` on, the notebook allowed by the owner, a cell the destructive guard flags stops the run). Every call runs through CarlEgid's own permission path (policies, path
 rules, destructive guard, deletion guard, protected paths, audit log, secret masking). Permission dialogs are asked to
 the client with MCP elicitation; a client without elicitation, or no answer, means a refusal. The calls of a session
 share one CarlEgid chat ("MCP: <client>") whose code folder is the folder the server was started in (`--folder`).

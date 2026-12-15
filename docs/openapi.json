@@ -15622,6 +15622,11 @@
     "additionalProperties": true,
     "description": "Whether this viewer may run the notebook, why not, and its kernel. A viewer who is not the owner gets the\nfirst four fields only.",
     "properties": {
+     "assistant": {
+      "default": false,
+      "title": "Assistant",
+      "type": "boolean"
+     },
      "can_run": {
       "title": "Can Run",
       "type": "boolean"
@@ -51481,7 +51486,8 @@
     ]
    },
    "x-clients": [
-    "vscode"
+    "vscode",
+    "web"
    ]
   },
   "/api/editor/complete/status": {

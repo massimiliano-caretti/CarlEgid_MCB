@@ -14,8 +14,10 @@ ipynb.py split, the page writes back only what changed).
                   highlighted, Markdown with its mathematics, the stored outputs) and edit them (one CodeMirror view
                   moved between cells, notebook_editor.js; notebook_life.js: save, draft, comments;
                   notebook_kernel.js: the owner's runs on this machine, streamed in, written back;
-                  notebook_access.js: the network and the read-only folder he opened to it); without a script
-                  the cells' sources are shown as text
+                  notebook_access.js: the network and the read-only folder he opened to it; notebook_assist.js:
+                  the owner's assistant, interface.notebook_assistant, the completion model on Ctrl+Space through
+                  the VS Code extension's own lib/completion.js, carried in unchanged, and a cell's code actions);
+                  without a script the cells' sources are shown as text
   validate        a notebook ipynb.parse accepts, within MAX_NOTEBOOK_BYTES (the page carries it once more)
   EXPORTS         html (the page, standalone), ipynb (the file as it is), script (.py / .jl / .r, "# %%" cells)
 The stored outputs are what the file contains: the page says so and never presents them as results CarlEgid
@@ -26,6 +28,7 @@ from __future__ import annotations
 
 import json
 from html import escape
+from pathlib import Path
 
 from engine.assistant.artifacts.kinds import vendored
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
@@ -43,7 +46,9 @@ CAPABILITIES = {"comments": True, "storage": True, "viewer": True, "kernel": Tru
 SCRIPT_EXTENSIONS = {"python": "py", "julia": "jl", "r": "r"}
 LIBRARIES = ("marked", "dompurify", "katex")
 SCRIPTS = ("applice_kit.js", "notebook_model.js", "notebook_render.js", "notebook_editor.js", "notebook.js",
-           "notebook_life.js", "notebook_kernel.js", "notebook_access.js")
+           "notebook_life.js", "notebook_kernel.js", "notebook_access.js", "notebook_assist.js")
+# the VS Code extension's pure completion module (no VS Code import), the same file in the page: CarlEgidCompletion
+COMPLETION = Path(__file__).resolve().parents[4] / "integrations" / "vscode-carlegid" / "lib" / "completion.js"
 EDITOR = "codemirror"           # the cell editor's bundle: a file of the version, fetched by the page after its first paint
 LANGUAGES = (("python", "Python"), ("julia", "Julia"), ("r", "R"))
 RUNS_NOTHING = mark("This CodiCEBook runs nothing: it shows and edits what the file holds.")
@@ -92,6 +97,20 @@ ACCESS_LABELS = (
     mark("Reads {name}"), mark("No folder to read"), mark("Read-only: {path}. Click to choose another folder"),
     mark("Choose a folder this CodiCEBook may read, read-only"), mark("Remove the folder"),
     mark("Applies when the kernel restarts"),
+)
+# the assistant in the cells (notebook_assist.js, notebook_editor.js): where each completion comes from, said on screen
+ASSIST_LABELS = (
+    mark("Words of this notebook"), mark("In the kernel's memory now"),
+    mark("Suggested by the model: invented, not checked"), mark("not checked"),
+    mark("Invented by the model from the code around the cursor: read it before you run it. It is not what the kernel "
+         "holds."), mark("Model: {model}"), mark("Ask CarlEgid about this cell"), mark("Explain"), mark("Refactor"),
+    mark("Write tests"), mark("Find bugs"), mark("Fix this error"),
+    mark("It goes into the chat's message box: nothing is sent until you send it."),
+    mark("Ctrl+Space: the kernel's names and the model's suggestion, each under its own heading"),
+    mark("Inline completion is disabled in the engine settings (editor_completion.enabled)"),
+    mark("No installed model supports fill-in-the-middle: install a small one, e.g. ollama pull qwen2.5-coder:1.5b"),
+    mark("Paused: the completion model would evict the model CarlEgid is using"),
+    mark("Paused while the GPU is busy with an answer or a generation"),
 )
 ICON_NOTE = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
              'stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/>'
@@ -185,13 +204,23 @@ def render_page(source: Source, title: str = "", standalone: bool = False) -> st
             f'<p class="nb-keys">{span(KEYS)}</p></div>'
             f'<script type="application/json" id="nb-data">'
             f'{json_island(json.dumps(payload(text, notebook), ensure_ascii=False, separators=(",", ":")))}</script>'
-            + island(LABELS + KERNEL_LABELS + ACCESS_LABELS) + vendored.script_tags(*LIBRARIES))
+            + island(LABELS + KERNEL_LABELS + ACCESS_LABELS + ASSIST_LABELS) + vendored.script_tags(*LIBRARIES))
     style = asset("notebook.css") if standalone else vendored.katex_style() + asset("notebook.css")
     html = page(name, body, style,
-                "\n".join(asset(script) for script in SCRIPTS))
+                "\n".join([completion_script()] + [asset(script) for script in SCRIPTS]))
     if standalone:              # one file: the libraries inlined, the mathematics as MathML (no KaTeX fonts)
         html = vendored.inline(html, *LIBRARIES).replace("<html lang=", "<html data-standalone lang=", 1)
     return html
+
+
+def completion_script() -> str:
+    """lib/completion.js as it is (CommonJS) made the page's window.CarlEgidCompletion; "" when that folder is missing
+    (the page then offers the kernel's names and the words only)."""
+    try:
+        text = COMPLETION.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    return "(function () {\nvar module = { exports: {} };\n" + text + "\nwindow.CarlEgidCompletion = module.exports;\n})();"
 
 
 def render(source: Source, title: str = "") -> Files:

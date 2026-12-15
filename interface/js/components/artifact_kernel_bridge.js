@@ -18,6 +18,9 @@
  *                     needs no question (revoking is always allowed) and shuts down a kernel that has the network
  *   kernel.folder     {choose}: the OWNER types the folder in the interface's dialog (the page never names a path);
  *                     {choose: false} removes it
+ *   assist.complete   {prefix, suffix, language}: the completion MODEL's suggestion (POST /api/editor/complete, the
+ *                     same engine route as the VS Code extension's), only for the owner while the engine's last
+ *                     kernel.state said `assistant` (interface.notebook_assistant): invented text, never the kernel's
  * The events: a long poll (GET .../kernel/events?after=&wait=) while the page is open, each event sent to the page as
  * {event: "kernel", payload} (bridge.command); it stops when the page goes (the bridge's nonce changes) or the kernel
  * closes. The kernel itself does not depend on the page: a closed page leaves it running (notebook_kernel.py).
@@ -29,6 +32,9 @@ export const POLL_WAIT_S = 15;
 const MAX_FAILURES = 6;
 /** @type {WeakMap<object, {seq: number, running: boolean, nonce: string, reopened: boolean}>} */
 const followed = new WeakMap();
+/** @type {WeakMap<object, boolean>} the engine's `assistant` for the page of this bridge (its last kernel.state) */
+const assisted = new WeakMap();
+export const MAX_SUGGEST_CHARS = 8000;
 
 /** @param {any} value */
 function text(value) {
@@ -59,6 +65,7 @@ export async function kernelCall(bridge, info, method, params) {
   switch (method) {
     case "kernel.state": {
       const state = await bridge.call(`${base}/kernel`);
+      assisted.set(bridge, !!state.assistant && !!info.viewer.is_owner);
       if (state.kernel && state.kernel.alive) follow(bridge, -1);           // -1: a resync with every run kept
       return state;
     }
@@ -74,6 +81,7 @@ export async function kernelCall(bridge, info, method, params) {
       return bridge.call(`${base}/kernel/complete`, { method: "POST",
         body: { code: text(params.code).slice(0, 200000), pos: Math.max(0, Math.floor(Number(params.pos) || 0)) } });
     case "kernel.network": return network(bridge, info, !!params.open);
+    case "assist.complete": return suggest(bridge, info, params);
     case "kernel.folder": return folder(bridge, info, !!params.choose);
     case "kernel.save": {
       const found = await bridge.call(`${base}/kernel/output?file=${encodeURIComponent(text(params.file))}`);
@@ -100,6 +108,22 @@ async function open(bridge, info, params) {
     body: { code: text(params.code).slice(0, 1000000), language: text(params.language) || "python" } });
   follow(bridge, Number.isInteger(kernel.seq) ? kernel.seq : -1, true);
   return kernel;
+}
+
+/**
+ * The completion model's suggestion at the cursor: the owner's, the assistant on; the engine picks the model and
+ * pauses it when it would evict the main model or the GPU is busy (its `reason` then, an empty completion).
+ * @param {any} bridge @param {any} info @param {Record<string, any>} params
+ */
+async function suggest(bridge, info, params) {
+  if (!info.viewer.is_owner || !assisted.get(bridge)) {
+    throw refusal(403, t("The CodiCEBook assistant is off (Settings: interface.notebook_assistant)"));
+  }
+  const body = { prefix: text(params.prefix).slice(-MAX_SUGGEST_CHARS), suffix: text(params.suffix).slice(0, MAX_SUGGEST_CHARS),
+                 language: text(params.language).slice(0, 32) || "python", path: "", related: [] };
+  const answer = await bridge.call("/api/editor/complete", { method: "POST", body });
+  return { completion: text(answer && answer.completion), model: text(answer && answer.model),
+           reason: text(answer && answer.reason), from: "model" };
 }
 
 /** The owner opens (after his dialog) or closes the notebook's network. @param {any} bridge @param {any} info @param {boolean} open */

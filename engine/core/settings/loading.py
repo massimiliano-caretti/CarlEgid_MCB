@@ -149,12 +149,13 @@ INTEGRATION_DEFAULTS: dict[str, dict[str, Any]] = {
     # agents, through one ask_agent tool (off = not offered); agents = names offered (empty = every active one); agents_modifying =
     # agents that keep their tools that change something (the others run with their read-only tools only). Every
     # call's arguments and structured result are always checked strictly (MCP requires it; docs/TOOL_MODEL.md).
+    # codicebook = also the owner's CodiCEBooks (notebook_list / read / runs; notebook_edit / run need allow_modifying).
     # revision_2026 = also serve the stateless protocol revision 2026-07-28 (server/discover, per-request _meta,
     # permission dialogs as input_required results); off = server/discover is unknown, clients use initialize.
     # http = also the Streamable HTTP transport (`carlegid mcp-serve --http`, off: stdio only) on http_host:http_port
     # (loopback only unless http_allow_network), an owner's API key per request, http_origins = browser origins
     # allowed besides none, http_sessions = open sessions at most
-    "mcp_serve": {"tools": [], "allow_modifying": [], "ask_agent": False, "agents": [], "agents_modifying": [],
+    "mcp_serve": {"tools": [], "allow_modifying": [], "ask_agent": False, "codicebook": False, "agents": [], "agents_modifying": [],
                   "prompts": True, "revision_2026": True, "http": False, "http_host": "127.0.0.1", "http_port": 8789,
                   "http_origins": [], "http_allow_network": False, "http_sessions": 8},
     # MCP connectors (engine/integrations/mcp_bridge.py): reconnect = a connected server that stops is started again

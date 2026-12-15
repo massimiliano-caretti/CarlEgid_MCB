@@ -10,7 +10,8 @@
 //   hooks               decorate(section, index) on every cell drawn, headOf(index) -> {text, cls, after} the label
 //                        over a cell's outputs (else "Stored [n]") and a node after them, runKey(index) a code cell
 //                        left with Shift / Ctrl+Enter, complete(code, pos) the running kernel's completion (a promise,
-//                        or null when none runs)
+//                        or null when none runs), suggest(index, code, pos) the completion MODEL's suggestion on
+//                        Ctrl+Space (notebook_assist.js, a promise or null)
 //   events              "changed" (a cell or the order changed), "built" (every cell drawn), "edit" / "leave"
 (function (root) {
   "use strict";
@@ -240,7 +241,8 @@
     var kind = model.type(index);
     editor.attach(input, model.source(index), { kind: kind, language: kind === "code" ? model.language : "markdown",
                                                 label: t("Cell {n}", { n: index + 1 }), at: at, words: words,
-                                                complete: function (code, pos) { return api.complete ? api.complete(code, pos) : null; } },
+                                                complete: function (code, pos) { return api.complete ? api.complete(code, pos) : null; },
+                                                suggest: function (code, pos) { return api.suggest ? api.suggest(index, code, pos) : null; } },
                   { change: function (text) { changed(index, text); }, leave: function (step) { leave(step); } });
     mark();
     emit("edit", index);
@@ -399,6 +401,7 @@
   api.edit = edit;
   api.leave = function () { leave(0, true); };
   api.editing = function () { return editing; };
+  api.selectedText = function () { return editing >= 0 && editor && editor.selection ? editor.selection() : ""; };
   api.setEditable = function (value) {
     api.editable = !!value;
     page.classList.toggle("is-readonly", !value);

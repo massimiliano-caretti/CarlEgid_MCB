@@ -363,6 +363,9 @@ class InterfaceSettings:
     # the backups copy data/codicebook/ (the notebooks' working folders) up to this size per file; a larger file is
     # listed by its name and size in the backup's manifest, not copied (engine/maintenance/backup_manager.py)
     notebook_backup_max_mb: float = 100.0
+    # the model in the CodiCEBook cell editor (Ctrl+Space: a suggestion of the completion model, labelled as invented
+    # and shown apart from the kernel's names) and a cell's "Ask CarlEgid" menu of code actions; off: neither is shown
+    notebook_assistant: bool = False
     # Installable apps (RG-11). share_target: the interface's manifest offers CarlEgid in the phone's share sheet (a
     # link, text or files land in a card above a new chat's message box, never sent by themselves; the interface
     # server, interface/pwa_manifest.py). applice_install: "Install as an app" on an AppliCE (its own manifest and

@@ -25,7 +25,8 @@ Protocol (version PROTOCOL):
            the small "Ask CarlEgid" button the bridge shows over a selection in the kinds of SELECTION_KINDS, whose
            menu offers the quick actions of ACTIONS: improve, explain, shorten, translate, ask); the interface puts
            the instruction and the quote in the message box. At most MAX_SELECTION_CHARS of text,
-           MAX_SELECTION_NOTICES per load.
+           MAX_SELECTION_NOTICES per load. A CodiCEBook's cells also send the code actions of CODE_ACTIONS (refactor,
+           tests, bugs, fix: notebook_assist.js), never offered by the button's menu.
   live     a page changed in place to a new version ("morph" -> "morphed") and the "Select an element" mode ("pick"):
            bridge_live.py, carried only by the kinds that use them.
   kernel   a CodiCEBook's machine kernel (runtime/kernel.py, the interface's artifact_kernel_bridge.js): the calls of
@@ -34,6 +35,9 @@ Protocol (version PROTOCOL):
            carlegid.kernel.on(listener) receives. Only the owner of a notebook he allowed runs it (the engine checks).
            kernel.complete(code, pos): the running kernel's completion; kernel.network(open) / kernel.folder(choose):
            the owner's own dialogs in the interface, the page only asks for them (runtime/kernel_access.py).
+  assist   assist.complete(prefix, suffix, language): the completion MODEL's suggestion for the owner's cell editor
+           (interface.notebook_assistant; the interface's bridge calls POST /api/editor/complete): invented text, never
+           what the kernel holds, and the page shows it apart (notebook_editor.js).
   theme    the interface's theme (docs/ARTIFACTS.md §7 "Theme"): "#carlegid-theme=light|dark" in the address (read at
            the bridge's first run, before the page's own scripts and its first paint), then
            interface -> page {carlegid: 1, nonce, event: "theme", theme: "light" | "dark" | ""} when the user changes
@@ -83,6 +87,7 @@ METHODS: dict[str, str | None] = {
     # never decides the network nor names a folder: kernel_access.py)
     **{f"kernel.{name}": KERNEL for name in ("state", "open", "exec", "interrupt", "close", "ack", "graph", "save",
                                              "complete", "network", "folder")},
+    "assist.complete": KERNEL,                        # the completion model's suggestion, not the kernel's
 }
 
 # notices the page sends without waiting for an answer
@@ -96,6 +101,7 @@ LABEL_PARAMETER = "carlegid-ask"                      # the button's label, in t
 ACTIONS_PARAMETER = "carlegid-actions"                # the quick actions' labels, "|" separated, in ACTIONS order
 THEME_PARAMETER = "carlegid-theme"                    # the interface's theme, light | dark (artifact_theme.js)
 ACTIONS = ("improve", "explain", "shorten", "translate", "ask")
+CODE_ACTIONS = ("refactor", "tests", "bugs", "fix")   # sent by a CodiCEBook cell's own menu, not by the button
 # the kinds whose pages are text a person reads and asks about (not a canvas, a chart or a picture)
 SELECTION_KINDS = frozenset({"page", "document", "code", "slides", "react", "notebook"})
 
@@ -105,7 +111,7 @@ BRIDGE_SOURCE = """(function () {
   var PROTOCOL = %(protocol)d, TIMEOUT = %(timeout)d, ASK_TIMEOUT = %(ask_timeout)d;
   var MAX_NOTICES = %(max_notices)d, MAX_CHARS = %(max_chars)d;
   var MAX_SELECTION = %(max_selection)d, MAX_SELECTIONS = %(max_selections)d, selections = 0, lastSelection = 0;
-  var nonce = "", askLabel = "", askActions = [], ACTIONS = %(actions)s;
+  var nonce = "", askLabel = "", askActions = [], ACTIONS = %(actions)s, CODE_ACTIONS = %(code_actions)s;
   // the interface's theme ("light" / "dark"; "" = the system's, untouched): the page's [data-theme] rules, its
   // prefers-color-scheme rules (their media text rewritten, the original kept) and its color-scheme when it offers
   // both follow it. A page whose root element names its own data-theme keeps it. Only the page's own look changes.
@@ -249,7 +255,7 @@ BRIDGE_SOURCE = """(function () {
       if (typeof anchor.offset === "number" && isFinite(anchor.offset)) place.offset = Math.max(0, Math.floor(anchor.offset));
     }
     var params = { text: text, anchor: place };
-    if (ACTIONS.indexOf(action) >= 0) params.action = action;
+    if (ACTIONS.indexOf(action) >= 0 || CODE_ACTIONS.indexOf(action) >= 0) params.action = action;
     try { window.parent.postMessage({ carlegid: PROTOCOL, nonce: nonce, id: next++, method: "selection", params: params }, "*"); }
     catch (error) { return false; }
     return true;
@@ -349,6 +355,9 @@ BRIDGE_SOURCE = """(function () {
       folder: function (choose) { return call("kernel.folder", { choose: !!choose }, ASK_TIMEOUT); },
       on: function (listener) { if (typeof listener === "function") kernelListeners.push(listener); }
     },
+    assist: {
+      complete: function (prefix, suffix, language) { return call("assist.complete", { prefix: String(prefix || ""), suffix: String(suffix || ""), language: String(language || "") }); }
+    },
     comments: {
       list: function (options) { return call("comments.list", { include_resolved: !(options && options.open) }); },
       create: function (body, options) {
@@ -360,13 +369,14 @@ BRIDGE_SOURCE = """(function () {
     }
   };
   Object.freeze(api.storage); Object.freeze(api.db); Object.freeze(api.files); Object.freeze(api.comments);
-  Object.freeze(api.connectors); Object.freeze(api.speech); Object.freeze(api.kernel);
+  Object.freeze(api.connectors); Object.freeze(api.speech); Object.freeze(api.kernel); Object.freeze(api.assist);
   Object.defineProperty(window, "carlegid", { value: Object.freeze(api), writable: false, configurable: false });
 })();
 """ % {"protocol": PROTOCOL, "timeout": CALL_TIMEOUT_MS, "ask_timeout": ASK_TIMEOUT_MS,
        "parameter": NONCE_PARAMETER, "max_notices": MAX_ERROR_NOTICES, "max_chars": MAX_ERROR_CHARS,
        "max_selection": MAX_SELECTION_CHARS, "max_selections": MAX_SELECTION_NOTICES, "label": LABEL_PARAMETER,
-       "actions_parameter": ACTIONS_PARAMETER, "actions": json.dumps(list(ACTIONS)), "theme_parameter": THEME_PARAMETER}
+       "actions_parameter": ACTIONS_PARAMETER, "actions": json.dumps(list(ACTIONS)), "theme_parameter": THEME_PARAMETER,
+       "code_actions": json.dumps(list(CODE_ACTIONS))}
 
 # The "Ask CarlEgid" button over a selection: in a closed shadow root (the page's styles never reach it, its own
 # never leak), shown only inside CarlEgid's frame with the bridge working. With the quick actions' labels (the

@@ -44,6 +44,7 @@ export const LABEL_PARAMETER = "carlegid-ask";   // the "Ask CarlEgid" button's 
 export const ACTIONS_PARAMETER = "carlegid-actions";   // its quick actions' labels, "|" separated (bridge.py ACTIONS)
 /** The quick actions over a selection, in bridge.py ACTIONS order. */
 export const SELECTION_ACTIONS = Object.freeze(["improve", "explain", "shorten", "translate", "ask"]);
+const CODE_ACTIONS = ["refactor", "tests", "bugs", "fix"];   // a CodiCEBook cell's own (bridge.py CODE_ACTIONS), not the menu's
 export const SHARE_HEADER = "X-CarlEgid-Share";
 export const MAX_PENDING = 32;                 // calls of one page answered at once; more are refused
 
@@ -67,7 +68,7 @@ export const METHODS = Object.freeze({
   "speech.download": "speech", "speech.samples": "speech", "speech.sample": "speech",
   "kernel.state": "kernel", "kernel.open": "kernel", "kernel.exec": "kernel", "kernel.interrupt": "kernel",   // artifact_kernel_bridge.js
   "kernel.close": "kernel", "kernel.ack": "kernel", "kernel.graph": "kernel", "kernel.save": "kernel",
-  "kernel.complete": "kernel", "kernel.network": "kernel", "kernel.folder": "kernel",
+  "kernel.complete": "kernel", "kernel.network": "kernel", "kernel.folder": "kernel", "assist.complete": "kernel",
 });
 
 /** Notices the page sends without waiting for an answer (bridge.py NOTICES). */
@@ -305,7 +306,7 @@ export class ArtifactBridge {
     const anchor = {};
     if (typeof given.selector === "string" && given.selector) anchor.selector = given.selector.slice(0, 300);
     if (Number.isFinite(given.offset) && given.offset >= 0) anchor.offset = Math.floor(given.offset);
-    const action = SELECTION_ACTIONS.includes(params.action) ? params.action : "ask";
+    const action = [...SELECTION_ACTIONS, ...CODE_ACTIONS].includes(params.action) ? params.action : "ask";
     this.onNotice("selection", { text: quoted, anchor, action });
   }
 
@@ -410,7 +411,7 @@ export class ArtifactBridge {
         return this.call(`/api/artifacts/${a}/runtime/comments/${encodeURIComponent(text(params.thread_id))}/resolve`, {
           method: "POST", body: { resolved: params.resolved !== false } });
       default:
-        if (method.startsWith("kernel.")) return (await import("./artifact_kernel_bridge.js")).kernelCall(this, info, method, params);
+        if (/^(kernel|assist)\./.test(method)) return (await import("./artifact_kernel_bridge.js")).kernelCall(this, info, method, params);
         throw refusal(400, t("Unknown call"));
     }
   }

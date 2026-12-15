@@ -64,7 +64,7 @@ class ChatBody(BaseModel):
     media_state: dict | None = None       # media player next to the chat (engine/assistant/media_player.py)
     artifact_id: str | None = Field(default=None, max_length=64)   # the artifact open beside it (artifacts/chat_turn.py)
     artifact_selection: str | None = Field(default=None, max_length=2000)   # text selected in it ("Ask CarlEgid")
-    artifact_action: str | None = Field(default=None, max_length=16)   # improve | explain | shorten | translate | ask
+    artifact_action: str | None = Field(default=None, max_length=16)   # improve | explain | shorten | translate | ask | refactor | tests | bugs | fix
     artifact_element: ArtifactElement | None = None    # the element pointed at in it ("Select an element")
     artifact_kind: str | None = Field(default=None, max_length=24)     # the composer's "Artifact" output choice
     plan_mode: bool = False               # "Plan first": read-only exploration, the answer is a plan to approve

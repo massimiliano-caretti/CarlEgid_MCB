@@ -277,6 +277,7 @@ class McpServeSection:
     tools: list[str] | str = field(default_factory=list)          # a comma-separated text works too
     allow_modifying: list[str] | str = field(default_factory=list)
     ask_agent: bool = False
+    codicebook: bool = False        # the owner's CodiCEBooks as notebook_* tools (engine/integrations/mcp_notebooks.py)
     agents: list[str] | str = field(default_factory=list)
     agents_modifying: list[str] | str = field(default_factory=list)
     prompts: bool = True            # prompts/list + prompts/get: saved prompts and custom agents (mcp_prompts.py)

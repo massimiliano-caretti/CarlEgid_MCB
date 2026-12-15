@@ -167,3 +167,9 @@ def test_quick_actions_on_a_selection_ask_for_an_edit_or_an_answer(store):
     assert chat_turn.for_turn(services, _request(doc["id"], action="improve"))["action"] == ""     # no selection
     plain = chat_turn.turn_note(chat_turn.for_turn(services, _request(doc["id"], selection="Line 20: words")))
     assert "Quick action" not in plain
+    for action in ("refactor", "tests", "bugs", "fix"):           # a CodiCEBook cell's code actions: chat answers only
+        context = chat_turn.for_turn(services, _request(doc["id"], selection="Line 20: words", action=action))
+        note = chat_turn.turn_note(context)
+        assert context["action"] == action and f"Quick action {action.upper()}" in note
+        assert "Do not change the artifact" in note and len(note) <= chat_turn.MAX_NOTE_CHARS
+        assert action not in chat_turn.EDIT_ACTIONS

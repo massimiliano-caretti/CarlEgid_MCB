@@ -2645,6 +2645,10 @@ integrations:
                                        # home agent files, plugins; listed first) or a domain agent works on the
                                        # task and returns its report. Nobody can answer a dialog over MCP: an action that
                                        # needs a confirmation is refused; no nested delegation
+    codicebook: false                  # true = also offer your CodiCEBooks: notebook_list, notebook_read, notebook_runs;
+                                       # notebook_edit and notebook_run only when ALSO named in allow_modifying. A run keeps
+                                       # every rule of the page (interface.notebook_kernel, your permission per notebook,
+                                       # the sandbox) and asks every time, showing the code
     agents: []                         # agents offered by ask_agent; empty = every custom agent and active domain agent
     agents_modifying: []               # agents that keep their tools that can change something; the others run with
                                        # their read-only tools only. Every call's arguments are checked against the
@@ -3272,6 +3276,10 @@ interface:
   notebook_output_mb: 1.0              # one output larger than this leaves the .ipynb and becomes an asset of the CodiCEBook
   notebook_backup_max_mb: 100          # the backups copy a CodiCEBook's working-folder files up to this size; a larger one is
                                        # listed by name and size in the backup's manifest, not copied
+  notebook_assistant: false            # the model in the CodiCEBook cell editor: Ctrl+Space also asks the completion model
+                                       # (POST /api/editor/complete), its suggestion shown apart from the kernel's names and
+                                       # labelled as invented; a cell's "Ask CarlEgid" menu (explain, refactor, tests, bugs,
+                                       # fix this error) puts the code in the chat's message box. Off = neither is shown
   share_target: false                  # the phone's share sheet offers CarlEgid (a link, text or files land in a card
                                        # above a new chat's box, never sent by themselves); off until the live check
   applice_install: false               # "Install as an app" on an AppliCE: its own manifest and service worker on the

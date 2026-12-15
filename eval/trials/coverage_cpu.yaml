@@ -49,6 +49,8 @@ switches:
   integrations.mcp_serve.http: cpu-opt-in-checks
   integrations.mcp_serve.http_allow_network: cpu-opt-in-checks
   integrations.mcp_serve.http_oauth: cpu-opt-in-checks
+  integrations.mcp_serve.codicebook: cpu-opt-in-checks
+  interface.notebook_assistant: cpu-opt-in-checks
   integrations.mcp_bridge.destructive_hint_confirms: cpu-opt-in-checks
   integrations.avatar_photo.enabled: cpu-opt-in-checks
   integrations.avatar_photo.visemes_aligned: measured, not adopted

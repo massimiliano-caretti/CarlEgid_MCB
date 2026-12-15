@@ -12,8 +12,12 @@
 // first layer: the language's words and the words already written in the notebook, never inside a string or a
 // comment; second layer, only while the notebook's kernel runs (options.complete, notebook_kernel.js: the owner's,
 // idle): the kernel's own names (a DataFrame's columns, an object's methods, after a dot too), merged with the first
-// when they come (an answer older than the cursor is dropped; the words never wait for it). Esc leaves the cell, Shift+Enter goes to the next one (running it, when the notebook runs), Ctrl+Enter
-// runs it and stays, Tab indents.
+// when they come (an answer older than the cursor is dropped; the words never wait for it). Third, only on Ctrl+Space
+// and only with the assistant on (options.suggest, notebook_assist.js): the completion MODEL's suggestion, which is
+// invented text, never what the kernel holds. Every option sits under the heading of where it comes from (the
+// notebook's words, the kernel's memory, the model's invention) and the model's is styled apart (nb-opt-model, its
+// own heading and colour, the disclaimer beside it), so the two are never confused. Esc leaves the cell, Shift+Enter
+// goes to the next one (running it, when the notebook runs), Ctrl+Enter runs it and stays, Tab indents.
 (function (root) {
   "use strict";
   var loading = null;
@@ -45,6 +49,18 @@
     var CM = root.CodeMirror6;
     if (!CM) return null;
     var view = null, callbacks = null, attached = false;
+    var t = root.CarlEgidKit ? root.CarlEgidKit.t : function (text) { return text; };
+    function heading(cls, label) {          // a section's heading, with the class that colours it
+      return { name: label, rank: cls === "words" ? 0 : cls === "kernel" ? 1 : 2, header: function () {
+        var node = document.createElement("completion-section");
+        node.className = "nb-sec nb-sec-" + cls;
+        node.textContent = label;
+        return node;
+      } };
+    }
+    var WORDS = heading("words", t("Words of this notebook"));
+    var KERNEL = heading("kernel", t("In the kernel's memory now"));
+    var MODEL = heading("model", t("Suggested by the model: invented, not checked"));
 
     // IPython's magics: a mark over each magic line (the grammar would call them errors)
     var magicMark = CM.Decoration.mark({ class: "cm-magic" });
@@ -84,7 +100,7 @@
         function add(label, type) {
           if (seen[label] || label === word.text || label.charAt(0) !== head) return;
           seen[label] = 1;
-          list.push({ label: label, type: type });
+          list.push({ label: label, type: type, section: WORDS });
         }
         fixed.forEach(function (label) { add(label, "keyword"); });
         (typeof options.words === "function" ? options.words() : []).forEach(function (label) { add(label, "variable"); });
@@ -119,7 +135,7 @@
           var from = offsetOf(text, answer.start), to = offsetOf(text, answer.end);
           if (to !== context.pos || from > to) return null;
           var seen = {}, list = [];
-          answer.matches.forEach(function (label) { if (!seen[label]) { seen[label] = 1; list.push({ label: String(label) }); } });
+          answer.matches.forEach(function (label) { if (!seen[label]) { seen[label] = 1; list.push({ label: String(label), type: "kernel", section: KERNEL }); } });
           // typed on meanwhile: an answer older than the cursor, never shown (valid for nothing: asked again)
           var now = context.view && context.view.state;
           var stale = !!now && (now.doc !== context.state.doc || now.selection.main.head !== context.pos);
@@ -127,6 +143,37 @@
         }, function () { return null; });
       };
     }
+
+    // the completion model's suggestion: only when asked (Ctrl+Space), dropped once the user typed on
+    var suggested = 0;
+    function suggestion(options) {
+      return function (context) {
+        if (!context.explicit || options.kind !== "code" || typeof options.suggest !== "function") return null;
+        var mine = ++suggested, at = context.pos, pending = options.suggest(context.state.doc.toString(), at);
+        if (!pending || typeof pending.then !== "function") return null;
+        return pending.then(function (answer) {
+          var now = context.view && context.view.state;
+          if (mine !== suggested || context.aborted || !answer || !answer.text) return null;
+          if (now && (now.doc !== context.state.doc || now.selection.main.head !== at)) return null;
+          var lines = String(answer.text).split("\n"), first = lines[0].trim() || (lines[1] || "").trim();
+          return { from: at, to: at, options: [{                  // nothing typed yet: never filtered away
+            label: (first || "…").slice(0, 80) + (lines.length > 1 ? "  …" : ""), apply: String(answer.text),
+            type: "model", section: MODEL, boost: -99, detail: t("not checked"),
+            info: function () { return explained(answer); } }] };
+        }, function () { return null; });
+      };
+    }
+    function explained(answer) {             // beside the option: what it is, then the whole text
+      var box = document.createElement("div"), say = document.createElement("p"), code = document.createElement("pre");
+      box.className = "nb-suggest-info";
+      say.textContent = t("Invented by the model from the code around the cursor: read it before you run it. It is not what the kernel holds.");
+      code.textContent = String(answer.text);
+      box.appendChild(say);
+      box.appendChild(code);
+      if (answer.model) { var by = document.createElement("small"); by.textContent = t("Model: {model}", { model: answer.model }); box.appendChild(by); }
+      return box;
+    }
+    function optionClass(option) { return option.type === "model" ? "nb-opt-model" : option.type === "kernel" ? "nb-opt-kernel" : ""; }
 
     function extensions(options, text) {
       var code = options.kind === "code";
@@ -142,7 +189,8 @@
           { key: "Shift-Enter", run: function () { if (callbacks) callbacks.leave(1); return true; } },
           { key: "Mod-Enter", run: function () { if (callbacks) callbacks.leave(2); return true; } }
         ])),
-        CM.autocompletion({ override: [completions(options), kernelCompletions(options)], icons: false, activateOnTyping: code }),
+        CM.autocompletion({ override: [completions(options), kernelCompletions(options), suggestion(options)], icons: false,
+                            activateOnTyping: code, optionClass: optionClass }),
         CM.keymap.of([].concat(CM.closeBracketsKeymap, CM.searchKeymap, CM.historyKeymap, CM.defaultKeymap, [CM.indentWithTab])),
         CM.EditorView.editorAttributes.of({ class: "nb-editor nb-cm" }),
         CM.EditorView.contentAttributes.of({ "aria-label": options.label, spellcheck: code ? "false" : "true" }),
@@ -165,6 +213,11 @@
         view.focus();
       },
       value: function () { return attached ? view.state.doc.toString() : ""; },
+      selection: function () {
+        if (!attached) return "";
+        var range = view.state.selection.main;
+        return view.state.sliceDoc(range.from, range.to);
+      },
       detach: function () {
         if (!attached) return "";
         var text = view.state.doc.toString();

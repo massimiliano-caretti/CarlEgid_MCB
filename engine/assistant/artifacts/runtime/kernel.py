@@ -29,6 +29,8 @@ Completion (complete): the kernel's own (IPython's, jedi) for the owner's cell e
 notebook runs (never starts one), never while a cell runs (the kernel would answer only after it), within
 COMPLETE_TIMEOUT_S; the page keeps its word list meanwhile and drops an answer older than its cursor.
 
+The assistant (state()["assistant"], interface.notebook_assistant): the owner's editor may also ask the completion
+model (the interface's bridge, POST /api/editor/complete); its suggestion is never the kernel's and the page shows it so.
 Rate limits, in memory: EXEC_PER_MINUTE runs, OPEN_PER_MINUTE kernel starts and COMPLETE_PER_MINUTE completions
 per notebook.
 """
@@ -83,6 +85,13 @@ def enabled(services: ConversationStorage) -> bool:
     return bool(getattr(_interface(services), "notebook_kernel", False))
 
 
+def assistant(services: ConversationStorage, opened: Opened) -> bool:
+    """The model in the owner's cell editor and the cells' code actions (interface.notebook_assistant, off by default):
+    independent of the kernel switch, for the owner of a CodiCEBook only."""
+    return (bool(getattr(_interface(services), "notebook_assistant", False)) and opened.viewer.is_owner
+            and str(opened.artifact.get("kind") or "") == "notebook" and KERNEL in opened.declared)
+
+
 def check(services: ConversationStorage, opened: Opened) -> None:
     """RuntimeRefused unless the notebook may run at all for this viewer (the switch, the kind, the owner)."""
     require(opened, KERNEL)
@@ -127,7 +136,7 @@ def state(services: ConversationStorage, opened: Opened) -> dict[str, Any]:
     """What the page shows: whether it may run, why not, and the kernel when one runs. A viewer who is not the owner
     learns only that he cannot run it, and why."""
     found = {"enabled": enabled(services), "is_owner": opened.viewer.is_owner, "can_run": False, "reason": "",
-             "permission": PERMISSION_UNSET, "kernel": None, "holder": None}
+             "permission": PERMISSION_UNSET, "kernel": None, "holder": None, "assistant": assistant(services, opened)}
     try:
         check(services, opened)
     except RuntimeRefused as refusal:

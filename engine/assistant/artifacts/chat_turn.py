@@ -5,7 +5,8 @@ artifacts works on it, like the big assistants' "the document on the right".
 The interface sends `artifact_id` with every message while the panel is open (its chip in the message box,
 artifact_chat_chip.js; the user can remove it), and `artifact_selection` when the message asks about text selected in
 the page, with `artifact_action` when the user picked a quick action of the selection's menu (ACTIONS: improve and
-shorten change the artifact with an `edits` publish, explain and translate answer in the chat), or `artifact_element`
+shorten change the artifact with an `edits` publish, explain and translate answer in the chat; a CodiCEBook cell's
+refactor, tests, bugs and fix answer in the chat too), or `artifact_element`
 when the user pointed at one element of the page (element_target.py: the note says to change that element only). For
 that turn:
 
@@ -57,6 +58,18 @@ ACTIONS = {
                "artifact.",
     "translate": "Quick action TRANSLATE: write the translation of the selected text in the chat, into the language "
                  "the message names. Change the artifact only if the message asks.",
+    # a CodiCEBook cell's code actions (notebook_assist.js, interface.notebook_assistant): answers in the chat only, the
+    # user decides what goes into the notebook
+    "refactor": "Quick action REFACTOR: the selected text is the code of a notebook cell. Write it again clearer and "
+                "simpler with the same behaviour, as one code block in the chat, then one sentence on what changed. "
+                "Do not change the artifact.",
+    "tests": "Quick action TESTS: write tests for the selected notebook code (normal cases, edge cases, errors) as one "
+             "code block in the chat that can go in a new cell. Do not change the artifact.",
+    "bugs": "Quick action BUGS: find the bugs of the selected notebook code; for each, its line and a concrete input "
+            "that fails. Do not change the artifact.",
+    "fix": "Quick action FIX: the selected notebook code failed with the error quoted after it. Find the cause, then "
+           "write the corrected cell as one code block in the chat and one sentence on the cause. Do not change the "
+           "artifact.",
 }
 EDIT_ACTIONS = frozenset({"improve", "shorten"})
 # Kinds with edit ops whose note still shows the raw source for `edits` (the owner, 2026-11-16: a document's raw
