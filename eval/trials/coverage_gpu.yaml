@@ -92,6 +92,7 @@ integrations.telegram.continue_on_phone: screens-chat
 interface.applice_install: screens-chat
 interface.camera_frame_labels: gpu-benches
 interface.camera_highlight_boxes: screens-media
+interface.mods: screens-chat
 interface.notebook_kernel: screens-chat
 interface.share_target: screens-chat
 knowledge.granite_docling: screens-media

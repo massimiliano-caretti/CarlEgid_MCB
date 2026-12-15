@@ -49,6 +49,7 @@ class InterfaceConfig(Contract):
     # interface.artifact_run*: {on, seconds, memory_mb, python (the local Pyodide is there)}
     artifact_run: dict[str, Any] | None = None
     applice_install: bool = False            # interface.applice_install with the artifacts origin on: "Install as an app"
+    mods: bool = False                       # interface.mods (RG-9), the owner only: Settings > Mods, the theme
 
 
 class OllamaTuning(Contract):

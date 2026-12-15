@@ -14482,6 +14482,11 @@
       "title": "Memory Clock",
       "type": "boolean"
      },
+     "mods": {
+      "default": false,
+      "title": "Mods",
+      "type": "boolean"
+     },
      "network": {
       "anyOf": [
        {
@@ -14567,6 +14572,111 @@
      "presence_diary"
     ],
     "title": "InterfaceConfig",
+    "type": "object"
+   },
+   "InterfaceMod": {
+    "additionalProperties": true,
+    "description": "One mod of the account (engine/assistant/interface_mods/store.py).",
+    "properties": {
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "tokens": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Tokens",
+      "type": "object"
+     },
+     "updated_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Updated At"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "kind",
+     "version",
+     "title",
+     "description",
+     "enabled",
+     "tokens"
+    ],
+    "title": "InterfaceMod",
+    "type": "object"
+   },
+   "InterfaceModsView": {
+    "additionalProperties": true,
+    "description": "The account's mods and the enabled theme's tokens (None without one).",
+    "properties": {
+     "mods": {
+      "items": {
+       "$ref": "#/components/schemas/InterfaceMod"
+      },
+      "title": "Mods",
+      "type": "array"
+     },
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     },
+     "theme": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Theme"
+     },
+     "tokens": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Tokens",
+      "type": "array"
+     }
+    },
+    "required": [
+     "on",
+     "mods",
+     "theme",
+     "tokens"
+    ],
+    "title": "InterfaceModsView",
     "type": "object"
    },
    "InterjectionBody": {
@@ -18554,6 +18664,26 @@
      "deleted"
     ],
     "title": "MessageDeleted",
+    "type": "object"
+   },
+   "ModBody": {
+    "properties": {
+     "css": {
+      "maxLength": 20000,
+      "title": "Css",
+      "type": "string"
+     },
+     "manifest": {
+      "additionalProperties": true,
+      "title": "Manifest",
+      "type": "object"
+     }
+    },
+    "required": [
+     "manifest",
+     "css"
+    ],
+    "title": "ModBody",
     "type": "object"
    },
    "Model": {
@@ -54074,6 +54204,205 @@
    "x-clients": [
     "web"
    ]
+  },
+  "/api/interface-mods": {
+   "get": {
+    "operationId": "mods_api_interface_mods_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InterfaceModsView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Mods",
+    "tags": [
+     "system"
+    ]
+   },
+   "put": {
+    "operationId": "save_mod_api_interface_mods_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ModBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InterfaceModsView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Save Mod",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/interface-mods/{name}": {
+   "delete": {
+    "operationId": "remove_mod_api_interface_mods__name__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InterfaceModsView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Remove Mod",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/interface-mods/{name}/disable": {
+   "post": {
+    "operationId": "disable_mod_api_interface_mods__name__disable_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InterfaceModsView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Disable Mod",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/interface-mods/{name}/enable": {
+   "post": {
+    "operationId": "enable_mod_api_interface_mods__name__enable_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InterfaceModsView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Enable Mod",
+    "tags": [
+     "system"
+    ]
+   }
   },
   "/api/invites": {
    "get": {

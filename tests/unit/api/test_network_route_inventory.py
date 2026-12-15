@@ -735,3 +735,12 @@ def test_invite_routes_stay_owner_only():
     assert "routes.system.invites" not in reachable
     assert {("GET", "/api/invites"), ("POST", "/api/invites"), ("POST", "/api/invites/qr"),
             ("PUT", "/api/invites/mode"), ("POST", "/api/invites/{invite_id}/revoke")} <= set(owner_only)
+
+
+def test_interface_mods_routes_stay_owner_only():
+    """RG-9: the interface mods (a theme changes the owner's interface) are the owner's alone."""
+    reachable, owner_only = inventory()
+    assert "routes.system.interface_mods" not in reachable
+    assert {("GET", "/api/interface-mods"), ("PUT", "/api/interface-mods"),
+            ("POST", "/api/interface-mods/{name}/enable"), ("POST", "/api/interface-mods/{name}/disable"),
+            ("DELETE", "/api/interface-mods/{name}")} <= set(owner_only)

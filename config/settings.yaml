@@ -3243,3 +3243,6 @@ interface:
   status_line_command: ""              # e.g. "~/bin/carlegid_status.sh" or "python3 ~/bin/status.py"
   status_line_timeout_s: 3             # stopped after this long (at most 10)
   status_line_interval_s: 30           # refresh while a chat is open (0 = only at the end of the turns)
+  mods: false                          # RG-9: interface mods of each account (data/<account>/mods/): design-token themes
+                                       # only for now, in Settings > Mods (preview, enable one, disable, remove to the
+                                       # Trash); the chat bar is never changed by a mod

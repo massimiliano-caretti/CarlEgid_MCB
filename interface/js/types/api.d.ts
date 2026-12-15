@@ -3359,6 +3359,7 @@ export type InterfaceConfig = {
   first_run_wizard: boolean;
   html_preview_network: boolean;
   memory_clock: boolean;
+  mods?: boolean;
   network: Record<string, any> | null;
   person: Record<string, any> | null;
   presence_diary: boolean;
@@ -3367,6 +3368,28 @@ export type InterfaceConfig = {
   version: string;
   voices: Array<any>;
   wake_word: boolean;
+  [key: string]: any;
+};
+
+/** One mod of the account (engine/assistant/interface_mods/store.py). */
+export type InterfaceMod = {
+  description: string;
+  enabled: boolean;
+  kind: string;
+  name: string;
+  title: string;
+  tokens: Record<string, any>;
+  updated_at?: string | null;
+  version: string;
+  [key: string]: any;
+};
+
+/** The account's mods and the enabled theme's tokens (None without one). */
+export type InterfaceModsView = {
+  mods: Array<InterfaceMod>;
+  on: boolean;
+  theme: Record<string, any> | null;
+  tokens: Array<string>;
   [key: string]: any;
 };
 
@@ -4296,6 +4319,12 @@ export type MessageBody = {
 /** The rows the bin under a message removed (conversation_store delete_message): one user message, or a whole answer turn with its earlier versions. */
 export type MessageDeleted = {
   deleted: Array<string>;
+  [key: string]: any;
+};
+
+export type ModBody = {
+  css: string;
+  manifest: Record<string, any>;
   [key: string]: any;
 };
 

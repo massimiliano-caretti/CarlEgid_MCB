@@ -377,6 +377,9 @@ class InterfaceSettings:
     status_line_command: str = ""
     status_line_timeout_s: float = 3.0       # the script is stopped after this long (at most 10 s)
     status_line_interval_s: float = 30.0     # refresh while a chat is open (0 = only at the end of the turns)
+    # RG-9: interface mods of each account (engine/assistant/interface_mods/): only design-token themes for now, listed
+    # in Settings > Mods, one enabled at a time; the chat bar never changes. Off = no Mods section, the routes refuse
+    mods: bool = False
 
 
 @dataclass

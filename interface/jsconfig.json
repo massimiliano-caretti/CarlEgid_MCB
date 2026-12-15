@@ -142,6 +142,8 @@
     "js/components/model_hub_local.js",
     "js/components/model_hub_page.js",
     "js/components/hub_token_settings.js",
+    "js/components/interface_mods_settings.js",
+    "js/components/interface_mods_theme.js",
     "js/components/secret_sealing.js",
     "js/components/media_settings.js",
     "js/components/openapi_import_dialog.js",

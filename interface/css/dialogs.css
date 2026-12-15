@@ -330,3 +330,17 @@
   .cloud-card:hover { transform: none; }
 }
 .ai-mark-note { font-size: 13px; margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid var(--warning); }
+
+/* Settings > Mods (RG-9, interface_mods_settings.js): each mod's preview card is drawn with its own tokens */
+.mods-list { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.mods-item { display: flex; align-items: center; gap: 12px; padding: 8px; border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md); }
+.mods-item.enabled { border-color: var(--accent); }
+.mods-item-text { flex: 1; min-width: 0; }
+.mods-item-actions { display: flex; gap: 6px; }
+.mods-preview { display: flex; gap: 6px; align-items: center; padding: 6px 10px; border-radius: var(--radius-sm);
+  background: var(--bg-app); border: 1px solid var(--border); font-weight: 600; }
+.mods-preview-text { color: var(--text); }
+.mods-preview-soft { color: var(--text-muted); }
+.mods-preview-accent { background: var(--accent); color: var(--on-accent); padding: 0 6px; border-radius: 6px; }
+.mods-add textarea { width: 100%; font-family: var(--font-mono); margin: 6px 0; }
