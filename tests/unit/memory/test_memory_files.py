@@ -146,7 +146,7 @@ def test_a_hand_edit_changes_what_the_next_search_recalls(setup):
     versions = setup.memory.history.versions(saved["id"], None)
     assert versions[0]["action"] == "edited" and versions[0]["actor"] == "user"
     text = path.read_text()
-    assert "zebra named Stripes" in text and "type: project" in text      # the user's file as he wrote it
+    assert "zebra named Stripes" in text and "type: project" in text      # the user's file as written
     assert not run(setup.files.sync(None, force=True))                     # recorded: no ping-pong
 
 

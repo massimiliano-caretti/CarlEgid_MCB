@@ -67,7 +67,7 @@ class FileDeletionError(Exception):
 # --------------------------------------------------------------------------------------------------------------------
 
 def folder_of(data_dir: Path, user_id: str | None) -> Path:
-    """The user's memory files: his account's folder, CarlEgid's own for the guest."""
+    """The user's memory files: the account's folder, CarlEgid's own for the guest."""
     from engine.storage import media_home
 
     return media_home.account_home(data_dir, user_id) / FOLDER
