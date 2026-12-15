@@ -286,15 +286,16 @@ page and answers its postMessage calls through the engine — never direct netwo
              artifact 12 a minute / 200 an hour; at most 8 jobs waiting (2 per viewer). Offline, nothing installed
   kernel     a CodiCEBook's Python cells run on this machine (2026-12-15, phase 2 of docs/documenti_di_piano/PLAN_NOTEBOOK.md; the
              notebook kind declares it): carlegid.kernel.state() / open({code, language, ask}) / run(cellId, code) /
-             interrupt() / close(holder) / ack(runs) / graph(cells) / save(file, name) / on(listener). OFF unless
+             interrupt() / close(holder) / ack(runs) / graph(cells) / save(file, name) / complete(code, pos) / network(open) /
+             folder(choose) / on(listener). OFF unless
              interface.notebook_kernel; then only the OWNER, and only for a notebook he allowed (artifact_permissions
              "kernel", asked in the interface's own dialog at the first run, a "no" kept; "Allow running on this
              machine" asks again). Anybody else gets {can_run: false, reason} and the page shows no control. Nothing
              runs on open, ever: only the owner's click or key runs a cell. Routes engine/api/routes/files/
              artifact_kernel.py under /api/artifacts/{id}/runtime: GET kernel, PUT permissions/kernel, POST
-             kernel/open | exec | interrupt | close | ack | graph, GET kernel/events (a long poll, at most 20 s;
-             after=-1 or a page too far behind gets a resync with every run kept) and kernel/output?file= (the whole
-             text of a cut output). The kernel (engine/tools/code/notebook_kernel.py): ipykernel through jupyter_client,
+             kernel/open | exec | interrupt | close | ack | graph | complete, PUT permissions/kernel-network and
+             kernel/folder, GET kernel/events (a long poll, at most 20 s; after=-1 or a page too far behind gets a
+             resync with every run kept) and kernel/output?file= (the whole text of a cut output). The kernel (engine/tools/code/notebook_kernel.py): ipykernel through jupyter_client,
              both in the AGENT's environment (agent.python_executable; the engine never imports them): the engine starts
              engine/sandbox/helpers/notebook_kernel.py there, which starts the kernel as its child over ipc sockets
              and relays the protocol as JSON lines. Helper and kernel run under python_session's sandbox plan
@@ -311,7 +312,29 @@ page and answers its postMessage calls through the engine — never direct netwo
              cell runs (decided 2026-12-15): nothing stops; the kernel and its queue go on, each run's outputs are
              kept in the engine until a page of the notebook writes them in and saves (ack), and a kernel holding
              results nobody has seen waits 24 h for the owner instead of its idle timeout; stopping the engine ends
-             every kernel. Output: streams capped at 200 000 characters per run at the source (the rest, whole, in
+             every kernel. Since 2026-12-15 (NB-12) such results are not only kept: once no page has followed the
+             kernel for 45 s, the engine writes them into notebook.ipynb itself (runtime/kernel_results.py, the same
+             bytes the page would write for those cells) as a new version by the author "kernel" ("a run on this
+             machine"), labelled "Results of a run on this machine, <time>"; the cell's metadata.codicebook gets
+             written_by "engine", finished_at and the run's id, and the page says "Ran on this machine [n] at <time>,
+             written in by CarlEgid while no page was open". The run's id in the cell is what makes it once only: a
+             page finding its run already there only acknowledges it, and the engine skips a run a page wrote. A run
+             whose cell changed or disappeared is dropped (logged), never written over other code; the previous
+             version stays restorable. A kernel shut down with no page following writes its unseen results first. Completion (NB-9):
+             complete(code, pos) sends Jupyter's complete_request through the same helper, only for the owner, only
+             while this notebook's kernel is alive and idle (never starts one; a busy kernel answers nothing at once),
+             at most 8 pending and 3 s, 600 a minute; matches capped at 200. Network (NB-10): closed; the owner opens
+             it for ONE notebook (artifact_permissions "kernel:network", asked in the interface's dialog, a page cannot
+             open it alone), plan_for then gives the kernel network with the reason "approved by the owner for this
+             CodiCEBook" (engine/tools/code/notebook_sandbox.py), and a kernel started before keeps none; closing it
+             shuts down a kernel that has it. Read-only folder (NB-11): the owner types a path in the interface's
+             dialog (the page never sends one); kernel_access.py refuses a relative or missing path, a hidden or
+             secret-looking one (files.py's rule), the home itself, / and system folders (grants.too_broad),
+             CarlEgid's data folder and anything inside or holding it; it is kept in data/codicebook/<id>.kernel.json
+             (beside the writable folder, never inside it), checked again at every start, and bound read-only at the
+             same path (plan_for's readable); inside it hidden and secret-looking entries are masked (a file by
+             /dev/null, a folder by an empty read-only tmpfs), and a folder of more than 200 000 entries is refused.
+             Without bubblewrap the folder is refused, never opened unmasked. Output: streams capped at 200 000 characters per run at the source (the rest, whole, in
              the folder's codicebook_outputs/, saved from the page by "Save the whole output", the cut said), an
              output over interface.notebook_output_mb (1 MB) moves its parts of 64 KB or more (except text/plain) to
              the artifact's assets (metadata.codicebook.assets: the page draws them from their address), smaller ones
@@ -655,7 +678,8 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              scripts/dev/vendor_codemirror/build.sh, reproducible to the byte, VENDOR.md), fetched after the first paint
              and only by who may edit; Python by its real grammar with IPython's magics coloured as magics, a
              %%bash cell as shell, Julia and R by their modes; completion from the language's words and the words of
-             the notebook, never in a string or a comment (the kernel's own completion is a later phase). Save (Ctrl+S, the button, by itself 20 s after the last change) publishes a new version
+             the notebook, never in a string or a comment; while the owner's kernel of this notebook runs and is idle, the
+             kernel's own completion too (Jupyter's complete_request, §4 kernel), a reply older than the cursor dropped. Save (Ctrl+S, the button, by itself 20 s after the last change) publishes a new version
              labelled "Edited in the page"; the unsaved cells are kept per viewer in the storage capability and
              offered back after a crash (only on the version they were made on); a newer version is announced.
              Comments are threads on a cell (anchor [data-cell="<id>"], "Cell N"), drawn under it. A long notebook
@@ -686,8 +710,12 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              reads each cell's names with Python's ast (magics stripped, a %% cell opaque) and a cell that ran is
              marked "Depends on cell N, which changed after this ran" or "... which ran again after this ran"; a
              result from a kernel since restarted says "Ran on the owner's machine [n], in an earlier kernel
-             session". Nothing is ever run by the page on open, on a mark or on a resync. Julia and R are refused
-             ("comes later"): phase 3.
+             session". Nothing is ever run by the page on open, on a mark or on a resync. The header's "What this CodiCEBook may reach"
+             (notebook_access.js) shows the network (on / off) and the read-only folder, each a button for the owner,
+             with "Applies when the kernel restarts" and a second click when the running kernel would be shut down;
+             the disclaimer under the header says when the network is OPEN and which folder is read. A result the
+             engine wrote while no page was open reads "Ran on this machine [n] at <time>, written in by CarlEgid
+             while no page was open". Julia and R are refused ("comes later"): phase 3.
   Animation  (kinds/page_media.py; 2026-12-13) a page, an SVG image and an infographic export as .mp4: the
              page is opened by the headless Chrome / Chromium already on the computer (through Playwright; CarlEgid
              never installs a browser), with no network (only the page's own files, written to a private temporary
