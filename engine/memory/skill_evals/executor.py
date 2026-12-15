@@ -24,12 +24,15 @@ import shutil
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from engine.core.ids import utc_now_iso
 from engine.memory import agent_skills
 from engine.memory.skill_evals import workspace
 from engine.memory.skill_evals.cases import legacy_file_path
+
+if TYPE_CHECKING:
+    from engine.core.service_views import TurnServices
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +77,7 @@ class _Meter:
 class _Metered:
     """The engine's services as one run sees them: everything the same, usage through the run's meter."""
 
-    def __init__(self, services: Any, meter: _Meter):
+    def __init__(self, services: TurnServices, meter: _Meter):
         self.__dict__["_services"] = services
         self.__dict__["usage"] = meter
 
@@ -126,7 +129,7 @@ async def _quiet(event: Any) -> None:
     return None
 
 
-def _context(services: Any, spec: RunSpec, outputs: Path, refused: list[str]):
+def _context(services: TurnServices, spec: RunSpec, outputs: Path, refused: list[str]):
     from engine.integrations.mcp_agents import refusing_emit
     from engine.tools.framework.base import ToolContext
 
@@ -139,7 +142,7 @@ def _context(services: Any, spec: RunSpec, outputs: Path, refused: list[str]):
     return context
 
 
-async def _ticket(services: Any, model: str, user_id: str | None):
+async def _ticket(services: TurnServices, model: str, user_id: str | None):
     try:
         from engine.llm.model_arena import duel
         return await duel.ticket(services, model, user_id, QUEUE_PARTY)
@@ -148,7 +151,7 @@ async def _ticket(services: Any, model: str, user_id: str | None):
         return None, None
 
 
-async def execute(services: Any, spec: RunSpec) -> dict:
+async def execute(services: TurnServices, spec: RunSpec) -> dict:
     """Runs one case in one configuration; its result (also written to the run's folder)."""
     from engine.agents.specialists.specialist_runner import IsolatedRun, run_specialist_outcome
 

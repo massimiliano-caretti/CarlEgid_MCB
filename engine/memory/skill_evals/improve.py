@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import secrets
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING
 
 from engine.core.ids import utc_now_iso
 from engine.memory import agent_skills
@@ -25,6 +25,9 @@ from engine.memory.skill_evals import graders, workspace
 from engine.memory.skill_evals.model_ask import Ask, fenced
 from engine.memory.skill_evals.target import Target
 from engine.memory.skill_evals.workspace import WITH
+
+if TYPE_CHECKING:
+    from engine.core.service_views import ChatMemory
 
 MAX_FAILURES = 40
 MAX_BODY_CHARS = agent_skills.MAX_FILE_BYTES - 2048
@@ -128,7 +131,7 @@ async def draft(target: Target, root: Path, iteration: int, ask: Ask, model: str
     return result
 
 
-def apply(services: Any, target: Target, root: Path, fields: dict, *, base_hash: str, confirm: bool,
+def apply(services: ChatMemory, target: Target, root: Path, fields: dict, *, base_hash: str, confirm: bool,
           user_id: str | None, actor: str) -> dict:
     """Saves the new description (and body, when given) through the skills editor: the previous text kept among the
     skill's versions, 428 until the owner confirms, 409 when the file changed since it was opened; then a new

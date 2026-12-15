@@ -37,11 +37,19 @@ from pydantic import BaseModel, Field
 from engine.agents.chat.runner import ChatRunner
 from engine.api.contracts import typed
 from engine.api.contracts.skill_evals import (
-    SkillEvalApplied, SkillEvalCase, SkillEvalFeedback, SkillEvalIteration, SkillEvalJob, SkillEvalMeasure,
-    SkillEvalOverview, SkillEvalQueries, SkillEvalRemoved,
+    SkillEvalApplied,
+    SkillEvalCase,
+    SkillEvalFeedback,
+    SkillEvalIteration,
+    SkillEvalJob,
+    SkillEvalMeasure,
+    SkillEvalOverview,
+    SkillEvalQueries,
+    SkillEvalRemoved,
 )
 from engine.api.dependencies import get_chat_runner, get_services, owned_conversation, require_owner
 from engine.core.i18n import msg
+from engine.core.service_views import TurnServices  # resolved at runtime: FastAPI reads the annotations
 from engine.security.auth.access_policy import Access
 
 router = APIRouter(prefix="/api/skill-evals", tags=["memory"], dependencies=[Depends(require_owner)])
@@ -119,19 +127,19 @@ class OptimizeBody(Ref):
     criterion: str = "listed"
 
 
-def _enabled(services: Any) -> None:
+def _enabled(services: TurnServices) -> None:
     if not getattr(services.settings.agent, "skill_evals", True):
         raise HTTPException(status_code=404, detail=msg("The Skill Creator's evaluations are off (agent.skill_evals)"))
 
 
-def _project_root(services: Any, access: Access, conversation_id: str | None) -> Path | None:
+def _project_root(services: TurnServices, access: Access, conversation_id: str | None) -> Path | None:
     if not conversation_id:
         return None
     folder = owned_conversation(services, conversation_id, access.user_id).get("code_folder")
     return Path(folder) if folder else None
 
 
-def _target(services: Any, access: Access, path: str, conversation_id: str | None):
+def _target(services: TurnServices, access: Access, path: str, conversation_id: str | None):
     from engine.memory.skill_editor.editor import EditorError
     from engine.memory.skill_evals import target
 
@@ -151,7 +159,7 @@ def _chat_running(runner: ChatRunner):
     return lambda: bool(runner.active_conversations())
 
 
-async def _models(services: Any, conversation_id: str | None, access: Access) -> tuple[list[str], str]:
+async def _models(services: TurnServices, conversation_id: str | None, access: Access) -> tuple[list[str], str]:
     """The local chat models with tools, and the default: the chat's model, else the configured one."""
     from engine.llm.catalogue.model_registry import runs_locally
 
@@ -166,7 +174,7 @@ async def _models(services: Any, conversation_id: str | None, access: Access) ->
     return names, default or services.settings.ollama.default_model
 
 
-def _grader(services: Any, model: str) -> str:
+def _grader(services: TurnServices, model: str) -> str:
     return str(getattr(services.settings.agent, "skill_evals_grader_model", "") or "") or model
 
 
@@ -189,7 +197,7 @@ def _iteration(root: Path, number: int) -> None:
 
 @router.get("/overview", **typed(SkillEvalOverview))
 async def overview(path: str, conversation_id: str | None = None, access: Access = Depends(require_owner),
-                   services: Any = Depends(get_services)):
+                   services: TurnServices = Depends(get_services)):
     from engine.memory.skill_evals import review
 
     found = _target(services, access, path, conversation_id)
@@ -199,7 +207,7 @@ async def overview(path: str, conversation_id: str | None = None, access: Access
 
 
 @router.put("/case", **typed(SkillEvalCase))
-async def save_case(body: CaseBody, access: Access = Depends(require_owner), services: Any = Depends(get_services)):
+async def save_case(body: CaseBody, access: Access = Depends(require_owner), services: TurnServices = Depends(get_services)):
     from engine.memory.skill_evals import cases
 
     found = _target(services, access, body.path, body.conversation_id)
@@ -211,7 +219,7 @@ async def save_case(body: CaseBody, access: Access = Depends(require_owner), ser
 
 
 @router.post("/case/remove", **typed(SkillEvalRemoved))
-async def remove_case(body: RemoveBody, access: Access = Depends(require_owner), services: Any = Depends(get_services)):
+async def remove_case(body: RemoveBody, access: Access = Depends(require_owner), services: TurnServices = Depends(get_services)):
     from engine.memory.skill_evals import cases
 
     found = _target(services, access, body.path, body.conversation_id)
@@ -223,7 +231,7 @@ async def remove_case(body: RemoveBody, access: Access = Depends(require_owner),
 
 
 @router.post("/runs", **typed(SkillEvalJob))
-async def start_runs(body: RunsBody, access: Access = Depends(require_owner), services: Any = Depends(get_services),
+async def start_runs(body: RunsBody, access: Access = Depends(require_owner), services: TurnServices = Depends(get_services),
                      runner: ChatRunner = Depends(get_chat_runner)):
     from engine.memory.skill_evals import cases, jobs, review, runs
 
@@ -266,7 +274,7 @@ async def job_cancel():
 
 @router.get("/iteration", **typed(SkillEvalIteration))
 async def iteration(path: str, number: int, conversation_id: str | None = None, access: Access = Depends(require_owner),
-                    services: Any = Depends(get_services)):
+                    services: TurnServices = Depends(get_services)):
     from engine.memory.skill_evals import review
 
     found = _target(services, access, path, conversation_id)
@@ -279,7 +287,7 @@ async def iteration(path: str, number: int, conversation_id: str | None = None, 
 @router.get("/file")
 async def run_file(path: str, iteration: int, case: str, config: str, name: str, run: str = "",
                    conversation_id: str | None = None, access: Access = Depends(require_owner),
-                   services: Any = Depends(get_services)):
+                   services: TurnServices = Depends(get_services)):
     from engine.memory.skill_evals import review
 
     found = _target(services, access, path, conversation_id)
@@ -296,7 +304,7 @@ async def run_file(path: str, iteration: int, case: str, config: str, name: str,
 
 @router.put("/feedback", **typed(SkillEvalFeedback))
 async def save_feedback(body: FeedbackBody, access: Access = Depends(require_owner),
-                        services: Any = Depends(get_services)):
+                        services: TurnServices = Depends(get_services)):
     from engine.memory.skill_evals import workspace
 
     found = _target(services, access, body.path, body.conversation_id)
@@ -309,7 +317,7 @@ async def save_feedback(body: FeedbackBody, access: Access = Depends(require_own
 
 
 @router.post("/improve", **typed(SkillEvalJob))
-async def start_improve(body: ImproveBody, access: Access = Depends(require_owner), services: Any = Depends(get_services),
+async def start_improve(body: ImproveBody, access: Access = Depends(require_owner), services: TurnServices = Depends(get_services),
                         runner: ChatRunner = Depends(get_chat_runner)):
     from engine.memory.skill_evals import improve, jobs
     from engine.memory.skill_evals.model_ask import asker
@@ -328,7 +336,7 @@ async def start_improve(body: ImproveBody, access: Access = Depends(require_owne
     return _start("improve", found.name, work, 1)
 
 
-def _apply(services: Any, access: Access, body: ApplyBody, fields: dict) -> dict:
+def _apply(services: TurnServices, access: Access, body: ApplyBody, fields: dict) -> dict:
     from engine.memory.skill_editor.editor import EditorError
     from engine.memory.skill_evals import improve
 
@@ -343,14 +351,14 @@ def _apply(services: Any, access: Access, body: ApplyBody, fields: dict) -> dict
 
 @router.post("/improve/apply", **typed(SkillEvalApplied))
 async def apply_improvement(body: ApplyBody, access: Access = Depends(require_owner),
-                            services: Any = Depends(get_services)):
+                            services: TurnServices = Depends(get_services)):
     if body.body is None or not body.body.strip():
         raise HTTPException(status_code=400, detail=msg("The improved instructions are empty"))
     return _apply(services, access, body, {"description": body.description, "body": body.body})
 
 
 @router.post("/compare", **typed(SkillEvalJob))
-async def start_compare(body: CompareBody, access: Access = Depends(require_owner), services: Any = Depends(get_services),
+async def start_compare(body: CompareBody, access: Access = Depends(require_owner), services: TurnServices = Depends(get_services),
                         runner: ChatRunner = Depends(get_chat_runner)):
     from engine.memory.skill_evals import cases, improve, jobs
     from engine.memory.skill_evals.model_ask import asker
@@ -373,7 +381,7 @@ async def start_compare(body: CompareBody, access: Access = Depends(require_owne
 
 @router.post("/queries/generate", **typed(SkillEvalJob))
 async def generate_queries(body: GenerateBody, access: Access = Depends(require_owner),
-                           services: Any = Depends(get_services), runner: ChatRunner = Depends(get_chat_runner)):
+                           services: TurnServices = Depends(get_services), runner: ChatRunner = Depends(get_chat_runner)):
     from engine.memory.skill_evals import jobs, optimize
     from engine.memory.skill_evals.model_ask import asker
 
@@ -391,7 +399,7 @@ async def generate_queries(body: GenerateBody, access: Access = Depends(require_
 
 
 @router.put("/queries", **typed(SkillEvalQueries))
-async def save_queries(body: QueriesBody, access: Access = Depends(require_owner), services: Any = Depends(get_services)):
+async def save_queries(body: QueriesBody, access: Access = Depends(require_owner), services: TurnServices = Depends(get_services)):
     from engine.memory.skill_evals import optimize
 
     found = _target(services, access, body.path, body.conversation_id)
@@ -399,7 +407,7 @@ async def save_queries(body: QueriesBody, access: Access = Depends(require_owner
 
 
 @router.post("/triggers/measure", **typed(SkillEvalMeasure))
-async def measure(body: MeasureBody, access: Access = Depends(require_owner), services: Any = Depends(get_services)):
+async def measure(body: MeasureBody, access: Access = Depends(require_owner), services: TurnServices = Depends(get_services)):
     from engine.memory.skill_evals import improve, optimize, triggers
 
     found = _target(services, access, body.path, body.conversation_id)
@@ -416,7 +424,7 @@ async def measure(body: MeasureBody, access: Access = Depends(require_owner), se
 
 @router.post("/triggers/optimize", **typed(SkillEvalJob))
 async def start_optimize(body: OptimizeBody, access: Access = Depends(require_owner),
-                         services: Any = Depends(get_services), runner: ChatRunner = Depends(get_chat_runner)):
+                         services: TurnServices = Depends(get_services), runner: ChatRunner = Depends(get_chat_runner)):
     from engine.memory.skill_evals import jobs, optimize
     from engine.memory.skill_evals.model_ask import asker
 
@@ -440,7 +448,7 @@ async def start_optimize(body: OptimizeBody, access: Access = Depends(require_ow
 
 @router.post("/triggers/apply", **typed(SkillEvalApplied))
 async def apply_description(body: ApplyBody, access: Access = Depends(require_owner),
-                            services: Any = Depends(get_services)):
+                            services: TurnServices = Depends(get_services)):
     if not body.description.strip():
         raise HTTPException(status_code=400, detail=msg("The description is needed"))
     return _apply(services, access, body, {"description": body.description})
@@ -448,7 +456,7 @@ async def apply_description(body: ApplyBody, access: Access = Depends(require_ow
 
 @router.get("/package")
 async def package(path: str, conversation_id: str | None = None, access: Access = Depends(require_owner),
-                  services: Any = Depends(get_services)):
+                  services: TurnServices = Depends(get_services)):
     from engine.memory.skill_editor import creator, editor
 
     found = _target(services, access, path, conversation_id)

@@ -18,13 +18,16 @@ never one tried before. optimization.json keeps every attempt with its per-query
 from __future__ import annotations
 
 import random
-from typing import Any, Awaitable, Callable
+from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
 from engine.core.ids import utc_now_iso
 from engine.memory.skill_evals import triggers, workspace
 from engine.memory.skill_evals.improve import clean_description
 from engine.memory.skill_evals.model_ask import Ask, fenced
 from engine.memory.skill_evals.target import Target
+
+if TYPE_CHECKING:
+    from engine.core.service_views import ModelMemory
 
 HOLDOUT = 0.4
 SEED = 42
@@ -129,7 +132,7 @@ def best(attempts: list[dict]) -> dict:
                                         a["train_accuracy"], -a["round"]))
 
 
-async def optimize(services: Any, target: Target, queries: list[dict], ask: Ask, model: str, *, user_id: str | None,
+async def optimize(services: ModelMemory, target: Target, queries: list[dict], ask: Ask, model: str, *, user_id: str | None,
                    rounds: int = MAX_ROUNDS, criterion: str = triggers.LISTED, on_round: Progress | None = None
                    ) -> dict:
     """The whole loop; the result (also optimization.json in the workspace)."""

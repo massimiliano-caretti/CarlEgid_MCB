@@ -628,7 +628,7 @@ A skill is a folder with a `SKILL.md` file: a short frontmatter (`name`, `descri
 plus optional `references/`, `scripts/` and `assets/`. It is the open format that Claude Code, claude.ai, Codex and
 Copilot also read, so a skill made here works there unchanged, and theirs work here. CarlEgid looks for skills in
 `.agents/skills`, `.claude/skills` and `.github/skills` of the open project and of your home folder; only the name and
-description of each are compared with your request, the instructions enter the prompt only for the best match.
+description of each are matched against your request, and the instructions enter the prompt only for the closest one.
 
 The **Skills** entry of the sidebar (under Memory) opens a page with two tabs:
 

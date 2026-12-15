@@ -9,11 +9,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from engine.core.i18n import msg
 from engine.memory import agent_skills
 from engine.memory.skill_evals import workspace
+
+if TYPE_CHECKING:
+    from engine.core.service_views import ChatMemory
 
 
 @dataclass
@@ -65,7 +68,7 @@ def parse(text: str, path: str, source: str) -> agent_skills.AgentSkill | None:
         return None
 
 
-def locate(services: Any, path: str, project_root: Path | None) -> Target:
+def locate(services: ChatMemory, path: str, project_root: Path | None) -> Target:
     """The skill named by its SKILL.md path; the editor's EditorError (404) when the discovery did not find it."""
     from engine.memory.skill_editor import editor, skill_file
 

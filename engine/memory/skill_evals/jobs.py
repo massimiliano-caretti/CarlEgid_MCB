@@ -19,7 +19,10 @@ import asyncio
 import logging
 import secrets
 import time
-from typing import Any, Awaitable, Callable
+from typing import TYPE_CHECKING, Any, Awaitable, Callable
+
+if TYPE_CHECKING:
+    from engine.core.service_views import ModelAccess
 
 logger = logging.getLogger(__name__)
 
@@ -92,7 +95,7 @@ async def settled() -> None:
         await asyncio.gather(task, return_exceptions=True)
 
 
-def busy(services: Any, chat_running: Callable[[], bool] | None) -> str:
+def busy(services: ModelAccess, chat_running: Callable[[], bool] | None) -> str:
     """Why the machine is not free for a background model call now ("" = free). Memory reads only."""
     from engine.llm.residency import quiet
 
@@ -110,7 +113,7 @@ def busy(services: Any, chat_running: Callable[[], bool] | None) -> str:
     return ""
 
 
-async def wait_turn(services: Any, chat_running: Callable[[], bool] | None, progress: dict, stopping: asyncio.Event,
+async def wait_turn(services: ModelAccess, chat_running: Callable[[], bool] | None, progress: dict, stopping: asyncio.Event,
                     poll_s: float = POLL_S) -> None:
     """Returns when the machine is free; Stopped when the owner cancelled meanwhile."""
     while True:

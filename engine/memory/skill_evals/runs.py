@@ -13,12 +13,15 @@ from __future__ import annotations
 import asyncio
 import time
 from dataclasses import asdict, dataclass, field
-from typing import Any, Awaitable, Callable
+from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
 from engine.memory.skill_evals import benchmark, executor, graders, jobs, workspace
 from engine.memory.skill_evals.model_ask import Ask, asker
 from engine.memory.skill_evals.target import Target, parse
 from engine.memory.skill_evals.workspace import OLD, WITH, WITHOUT
+
+if TYPE_CHECKING:
+    from engine.core.service_views import TurnServices
 
 MAX_REPETITIONS = 5
 Execute = Callable[[Any, executor.RunSpec], Awaitable[dict]]
@@ -113,7 +116,7 @@ def _case_steps(case: dict, plan: Plan) -> int:
     return int(min(int(asked), plan.max_steps)) if isinstance(asked, int) and asked > 0 else plan.max_steps
 
 
-async def run_iteration(services: Any, target: Target, plan: Plan, progress: dict, stopping: asyncio.Event,
+async def run_iteration(services: TurnServices, target: Target, plan: Plan, progress: dict, stopping: asyncio.Event,
                         chat_running: Callable[[], bool] | None, *, user_id: str | None = None,
                         execute: Execute | None = None, ask: Ask | None = None, poll_s: float = jobs.POLL_S
                         ) -> dict:

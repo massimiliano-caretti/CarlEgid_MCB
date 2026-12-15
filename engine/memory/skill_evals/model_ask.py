@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any, Awaitable, Callable
+from typing import TYPE_CHECKING, Awaitable, Callable
+
+if TYPE_CHECKING:
+    from engine.core.service_views import ModelAccess
 
 OPTIONS = {"temperature": 0.2, "num_predict": 2048}
 _BLOCK = re.compile(r"\{.*\}", re.DOTALL)
@@ -33,7 +36,7 @@ def parse(text: str) -> dict:
     raise ModelAnswerError(f"not the JSON asked: {text[:200]!r}")
 
 
-def asker(services: Any, options: dict | None = None) -> Ask:
+def asker(services: ModelAccess, options: dict | None = None) -> Ask:
     """ask(model, messages, schema) -> the JSON object, through the engine's model client."""
 
     async def ask(model: str, messages: list[dict], schema: dict) -> dict:

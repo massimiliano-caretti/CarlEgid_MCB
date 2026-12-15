@@ -22,12 +22,15 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from engine.llm.backends import embedding_prompts
 from engine.memory import agent_skills
 from engine.memory.skill_evals.target import Target
 from engine.memory.skill_library import embedding_text, inline_skill
+
+if TYPE_CHECKING:
+    from engine.core.service_views import ModelMemory
 
 LISTED, INLINED = "listed", "inlined"
 NOTE_FOLDERS_OFF, NOTE_NOT_INVOCABLE, NOTE_NO_EMBEDDINGS = "skill_folders_off", "not_model_invocable", "no_embeddings"
@@ -52,7 +55,7 @@ class Prepared:
     notes: list[str]
 
 
-async def prepare(services: Any, target: Target, queries: list[dict], user_id: str | None) -> Prepared:
+async def prepare(services: ModelMemory, target: Target, queries: list[dict], user_id: str | None) -> Prepared:
     """Everything that does not depend on the description: the requests' vectors, the other skills' scores."""
     notes: list[str] = []
     model = services.settings.memory.embedding_model
@@ -90,7 +93,7 @@ def variant(prepared: Prepared, description: str) -> agent_skills.AgentSkill | N
     return dataclasses.replace(skill, description=description) if skill is not None else None
 
 
-async def candidate_vectors(services: Any, prepared: Prepared, descriptions: list[str]) -> list[list[float] | None]:
+async def candidate_vectors(services: ModelMemory, prepared: Prepared, descriptions: list[str]) -> list[list[float] | None]:
     """One embedding per candidate description, of the very text the library embeds (name. description, trigger)."""
     skill = prepared.target.skill
     if skill is None or not descriptions:
@@ -137,7 +140,7 @@ def verdict(decision: dict, criterion: str) -> bool:
     return bool(decision["inlined"] if criterion == INLINED else decision["selected"])
 
 
-async def measure(services: Any, prepared: Prepared, descriptions: list[str], criterion: str = LISTED
+async def measure(services: ModelMemory, prepared: Prepared, descriptions: list[str], criterion: str = LISTED
                   ) -> list[dict[str, Any]]:
     """For each description: its accuracy over the prepared queries and the verdict of each query."""
     vectors = await candidate_vectors(services, prepared, descriptions)
