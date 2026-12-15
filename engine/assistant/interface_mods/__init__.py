@@ -7,4 +7,5 @@ Interface mods written for CarlEgid (RG-9), each account's own, off unless inter
   panel.py     the "panel" kind: a page beside the chat, served and framed like an AppliCE page, reading only what it
                declares (the open to-do items)
   command.py   the "command" kind: a "/" command whose prompt template is sent as the user's message
+  status.py    the "status" kind: a status-line segment in the top bar, a template over a fixed list of values
 """

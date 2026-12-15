@@ -11,7 +11,7 @@ class InterfaceMod(Contract):
     """One mod of the account (engine/assistant/interface_mods/store.py)."""
 
     name: str
-    kind: str                          # "theme", "panel" or "command"
+    kind: str                          # "theme", "panel", "command" or "status" (a status-line segment)
     version: str
     title: str
     description: str
@@ -21,7 +21,8 @@ class InterfaceMod(Contract):
     reads: list[str] | None = None     # a panel: the data it reads ("todos")
     frame_url: str | None = None       # a panel: its page's address (/a/_mod/<account>/<name>/@<key>/)
     command: str | None = None         # a command: its name in the "/" menu
-    template: str | None = None        # a command: the prompt template ({selection}, {date}, {language})
+    template: str | None = None        # a command: the prompt template ({selection}, {date}, {language}); a status
+                                       # segment: its line ({model}, {context}, {time}... status.py VALUES)
 
 
 class InterfaceModsView(Contract):

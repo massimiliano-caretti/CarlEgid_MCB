@@ -255,7 +255,8 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("integrations.telegram.continue_on_phone", "elsewhere", "the owner's live phone check (RG-10): a "
                 "PC turn watched and answered from the paired Telegram account needs that phone; its fake Bot API "
                 "tests run in tests/unit/integrations/channels/test_telegram_phone.py"),
-    NotTrialled("interface.mods", "elsewhere", "RG-9's interface mods (themes, panels and \"/\" commands in Settings > "
-                "Mods): no model and no chat turn read them, so a chat screen has nothing to measure; covered by "
-                "tests/unit/assistant/test_interface_mods.py, test_interface_mods_kinds.py and the owner's own look"),
+    NotTrialled("interface.mods", "elsewhere", "RG-9's interface mods (themes, panels, \"/\" commands and status "
+                "segments in Settings > Mods): no model and no chat turn read them, so a chat screen has nothing to "
+                "measure; covered by tests/unit/assistant/test_interface_mods.py, test_interface_mods_kinds.py, "
+                "test_interface_mods_status.py and the owner's own look"),
 )

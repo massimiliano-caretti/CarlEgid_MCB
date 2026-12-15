@@ -361,3 +361,19 @@
 .mod-panel > summary { cursor: pointer; padding: 6px 10px; font-weight: 600; }
 .mod-panel-frame { display: block; width: 100%; height: 360px; border: 0; background: var(--bg-app); }
 @media (max-width: 900px) { .mod-panels { display: none; } }
+
+/* The status segments of the mods (RG-9, interface_mods_status.js): one line of plain text in the top bar, after its
+   spacer, never in, under or over the message box; it shrinks with ellipses and is not shown when the bar has no room */
+.mod-status { flex: 0 1 auto; min-width: 0; max-width: 40%; height: 26px; display: flex; align-items: center;
+  border: 1px solid var(--border-soft); border-radius: 999px; background: var(--bg-sidebar); color: var(--text-soft);
+  font: 500 12px/1 var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+.mod-status-segment { min-width: 0; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; }
+.mod-status-segment + .mod-status-segment { border-left: 1px solid var(--border-soft); }
+.mod-status-segment::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px;
+  border-radius: 50%; background: var(--accent); vertical-align: 1px; }
+@media (max-width: 1100px) { .mod-status { display: none; } }
+.mods-status-preview { display: inline-flex; align-items: center; max-width: 100%; height: 26px; margin-top: 6px;
+  border: 1px solid var(--border-soft); border-radius: 999px; background: var(--bg-sidebar); color: var(--text-soft);
+  font: 500 12px/1 var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+.mods-status-preview[hidden] { display: none; }
+.mods-status-hint { margin: 2px 0 0; font-size: 12px; }

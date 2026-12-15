@@ -13,6 +13,7 @@
 
 import { mark, t, tEngine } from "../i18n/index.js";
 import { copyToClipboard, el } from "../utils/dom.js";
+import { appState } from "../state/app_state.js";
 import { openDialog } from "./dialog.js";
 import { showToast } from "./toast.js";
 
@@ -160,6 +161,7 @@ export class UserActionsPanel {
         const summary = await this.client.userActionsSummary();
         this.button.hidden = summary.enabled === false;
         const count = summary.active ?? summary.open ?? 0;
+        appState.set({ todoCount: summary.enabled === false ? null : count });   // the mods' status segments (RG-9)
         this.badge.textContent = count ? String(count) : "";
         this.badge.hidden = !count;
         this.badge.classList.toggle("high", (summary.high || 0) > 0);

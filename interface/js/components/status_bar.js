@@ -17,6 +17,8 @@
  * Other components add their own items with registerStatusItem({ id, label, text, observe }) (e.g. a working-memory
  * clock): `text()` returns the text to show ("" = nothing now), `observe(event)` sees every chat event; calling the
  * `refresh` returned by registerStatusItem redraws the line. A registered item appears in the settings list too.
+ * A component that only follows the chat events, with no item of this line (the status segments of the interface
+ * mods, interface_mods_status.js), passes its observer to observeChatEvents(observer) instead.
  *
  * statusParts() is pure (tested with node).
  */
@@ -35,6 +37,13 @@ export const BUILTIN_STATUS_ITEMS = [
 
 const registered = new Map();         // id -> { id, label, text, observe }
 const redrawers = new Set();          // the status bars on the page
+const followers = new Set();          // observeChatEvents: they see every chat event, with no item of the line
+
+/** Every chat event reaches `observer` too (an error of it never breaks the chat). Returns a function that stops it. */
+export function observeChatEvents(observer) {
+  followers.add(observer);
+  return () => followers.delete(observer);
+}
 
 /** Adds an item to the status line (and to its settings). Returns a function that redraws the line. */
 export function registerStatusItem(item) {
@@ -120,6 +129,9 @@ export class StatusBar {
   observe(event) {
     for (const item of registered.values()) {
       try { item.observe?.(event); } catch (_) { /* an extra item must never break the chat */ }
+    }
+    for (const follower of followers) {
+      try { follower(event); } catch (_) { /* nor a follower */ }
     }
     if (!this.selected().length) return;
     if (event.type === "message_start" && event.model) this.model = event.model;

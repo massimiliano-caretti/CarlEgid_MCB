@@ -108,6 +108,9 @@ class AppState {
       chatCommands: [],           // the chat's skills and file commands, "/name args" (file_commands.js)
       modCommands: null,          // (reservedIds, send) => the "/" entries of the enabled command mods (RG-9,
                                   // interface_mods_commands.js, loaded only with interface.mods on)
+      contextUsage: null,         // the open chat's last context fill {used, window} (chat_controller.js
+                                  // updateContextMeter), null before the first answer
+      todoCount: null,            // the open "To do for you" items (user_actions_panel.js), null until read
       outputStyles: [],           // output styles the user can choose (built-in and their own)
       currentProjectId: null,     // project open in the sidebar (null = normal history)
       temporaryChat: false,       // the next new chat will be temporary

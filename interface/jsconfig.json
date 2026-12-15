@@ -148,6 +148,7 @@
     "js/components/interface_mods_bridge.js",
     "js/components/interface_mods_commands.js",
     "js/components/interface_mods_panels.js",
+    "js/components/interface_mods_status.js",
     "js/components/secret_sealing.js",
     "js/components/media_settings.js",
     "js/components/openapi_import_dialog.js",

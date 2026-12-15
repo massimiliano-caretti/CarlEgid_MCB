@@ -2,10 +2,12 @@
 /**
  * Settings > Mods (RG-9, /api/interface-mods, owner only): the interface mods of the account, shown only while
  * interface.mods is on. Each mod: its title, kind and version, a preview (a theme: a card drawn with its own tokens,
- * the page is not changed; a panel: its page in a sandboxed frame, on demand; a command: "/name" and its template),
- * Enable (one theme at a time, a few panels), Disable, Remove (to the Trash, after a confirmation). Below, a mod is
- * added: its kind, its manifest and its content (a theme's tokens, a panel's page, a command's prompt template).
- * The chat bar is never changed by a mod (interface_mods_theme.js, interface_mods_panels.js, interface_mods_commands.js).
+ * the page is not changed; a panel: its page in a sandboxed frame, on demand; a command: "/name" and its template; a
+ * status segment: its line with today's values, drawn as in the top bar), Enable (one theme at a time, a few panels and
+ * segments), Disable, Remove (to the Trash, after a confirmation). Below, a mod is added: its kind, its manifest and its
+ * content (a theme's tokens, a panel's page, a command's prompt template, a status segment's template, previewed live
+ * while it is written). The chat bar is never changed by a mod (interface_mods_theme.js, interface_mods_panels.js,
+ * interface_mods_commands.js, interface_mods_status.js).
  *
  *  renderModsSettings(place, client)
  */
@@ -14,6 +16,7 @@ import { mark, t } from "../i18n/index.js";
 import { el } from "../utils/dom.js";
 import { confirmDialog } from "./dialog.js";
 import { applyMods } from "./interface_mods_apply.js";
+import { currentValues, MAX_TEMPLATE, renderTemplate, VALUES } from "./interface_mods_status.js";
 import { previewStyle } from "./interface_mods_theme.js";
 import { showToast } from "./toast.js";
 
@@ -26,7 +29,15 @@ const KINDS = {
     '<ul id="list"></ul>\n<script>carlegid.db.list("todos").then((r) => ...)</script>', mark("Panel page (HTML)")],
   command: ['{"name": "standup", "kind": "command", "version": "1.0", "command": "standup"}',
     "Write my stand-up for {date} in {language}: {selection}", mark("Prompt template")],
+  status: ['{"name": "context", "kind": "status", "version": "1.0", "title": "Model and context"}',
+    "{model} · {context} · {time}", mark("Status-line template")],
 };
+
+/** A status segment's line with the values of now, drawn as in the top bar (plain text). @param {string} template */
+function statusPreview(template) {
+  return el("div.mods-status-preview", { title: t("Preview") }, [
+    el("span.mod-status-segment", { text: renderTemplate(template, currentValues()) })]);
+}
 
 /** A theme's card drawn with its own tokens: a surface, text, softer text and an accent button. @param {any} mod */
 function themePreview(mod) {
@@ -97,11 +108,13 @@ export async function renderModsSettings(place, client) {
     } });
     const [previewButton, previewBox] = mod.kind === "panel" ? panelPreview(client, mod, running) : [null, null];
     return el(`li.mods-item${mod.enabled ? ".enabled" : ""}`, {}, [
-      mod.kind === "theme" ? themePreview(mod) : el("code.mods-kind", { text: mod.kind === "command" ? `/${mod.command}` : "▤" }),
+      mod.kind === "theme" ? themePreview(mod)
+        : el("code.mods-kind", { text: mod.kind === "command" ? `/${mod.command}` : mod.kind === "status" ? "⋯" : "▤" }),
       el("div.mods-item-text", {}, [el("strong", { text: mod.title }),
         el("span.muted", { text: ` · ${mod.kind} ${mod.version}${mod.enabled ? ` · ${t("enabled")}` : ""}` }),
         mod.description ? el("div.muted", { text: mod.description }) : null,
-        mod.kind === "command" ? el("div.muted.mods-template", { text: mod.template }) : null, previewBox]),
+        mod.kind === "command" ? el("div.muted.mods-template", { text: mod.template }) : null,
+        mod.kind === "status" ? statusPreview(mod.template) : null, previewBox]),
       el("div.mods-item-actions", {}, [toggle, previewButton, remove])]);
   };
   /** @param {any} next */
@@ -115,17 +128,34 @@ export async function renderModsSettings(place, client) {
   };
   const kind = /** @type {HTMLSelectElement} */ (el("select.mods-kind-choice", { "aria-label": t("Kind") }, [
     el("option", { value: "theme", text: t("Theme") }), el("option", { value: "panel", text: t("Panel") }),
-    el("option", { value: "command", text: t("Command") })]));
+    el("option", { value: "command", text: t("Command") }), el("option", { value: "status", text: t("Status segment") })]));
   const manifest = /** @type {HTMLTextAreaElement} */ (el("textarea.mods-manifest", { rows: 2, spellcheck: "false",
     "aria-label": t("Manifest (JSON)") }));
   const content = /** @type {HTMLTextAreaElement} */ (el("textarea.mods-css", { rows: 5, spellcheck: "false" }));
+  const statusHint = el("p.muted.mods-status-hint", { hidden: true,
+    text: t("A status segment is one short line in the top bar, made only of values CarlEgid already knows: {values}",
+      { values: VALUES.map((value) => `{${value}}`).join(" ") }) });
+  const liveText = el("span.mod-status-segment");
+  const livePreview = el("div.mods-status-preview", { hidden: true, title: t("Preview") }, [liveText]);
+  const previewLive = () => {
+    const status = kind.value === "status";
+    livePreview.hidden = !status || !content.value.trim();
+    if (status) liveText.textContent = renderTemplate(content.value.trim(), currentValues());
+  };
   const examples = () => {
     const [manifestExample, contentExample, label] = KINDS[kind.value] || KINDS.theme;
     manifest.placeholder = manifestExample;
     content.placeholder = contentExample;
     content.setAttribute("aria-label", t(label));
+    const status = kind.value === "status";
+    content.rows = status ? 1 : 5;
+    if (status) content.maxLength = MAX_TEMPLATE;
+    else content.removeAttribute("maxlength");
+    statusHint.hidden = !status;
+    previewLive();
   };
   kind.addEventListener("change", examples);
+  content.addEventListener("input", previewLive);
   examples();
   const save = el("button.button.small", { type: "button", text: t("Save the mod"), onclick: () => {
     let given;
@@ -140,6 +170,7 @@ export async function renderModsSettings(place, client) {
   } });
   place.append(el("h3", { text: t("Mods") }),
     el("p.muted", { text: t("Made for this interface: themes of its design tokens (text readable on every surface), panels beside the chat that read only what they declare, \"/\" commands that send a prompt. The chat bar never changes.") }),
-    list, el("details.mods-add", {}, [el("summary", { text: t("Add a mod") }), kind, manifest, content, save]));
+    list, el("details.mods-add", {}, [el("summary", { text: t("Add a mod") }), kind, manifest, content, statusHint,
+      livePreview, save]));
   render(view);
 }

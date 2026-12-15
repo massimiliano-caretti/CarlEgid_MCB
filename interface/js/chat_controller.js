@@ -502,6 +502,7 @@ export class ChatController {
   /** Indicator of how much context (memory of the conversation) is in use. */
   updateContextMeter(usage) {
     this.lastContextUsage = usage?.window ? usage : null;      // the agents map's root card shows it (AGM-1)
+    appState.set({ contextUsage: this.lastContextUsage });       // the status segments of the mods read it (RG-9)
     const meter = this.composer.contextMeter;
     if (!meter) return;
     meter.hidden = false;                   // always in the row (the owner, 2026-11-16, evening)

@@ -8,8 +8,10 @@ the list answers on=false and every change is refused (409).
   PUT    /api/interface-mods                   {manifest: {name, kind, version, title?, description?, ...}, css?,
                                                html?}: creates or updates a mod (400 with the reason: a theme's
                                                value that is not a token or text under 4.5:1 on a surface, a panel
-                                               without its page, a command that is a built-in one)
-  POST   /api/interface-mods/{name}/enable     only one theme is enabled at a time, at most 4 panels (400 beyond)
+                                               without its page, a command that is a built-in one, a status
+                                               segment's template naming a value outside the fixed list)
+  POST   /api/interface-mods/{name}/enable     only one theme is enabled at a time, at most 4 panels and 3 status
+                                               segments (400 beyond)
   POST   /api/interface-mods/{name}/disable
   DELETE /api/interface-mods/{name}            the mod's folder to CarlEgid's Trash
   GET    /api/interface-mods/{name}/data/{collection}   what a panel declared it reads ("todos": the account's open

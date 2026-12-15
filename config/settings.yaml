@@ -3312,6 +3312,7 @@ interface:
   status_line_timeout_s: 3             # stopped after this long (at most 10)
   status_line_interval_s: 30           # refresh while a chat is open (0 = only at the end of the turns)
   mods: false                          # RG-9: interface mods of each account (data/<account>/mods/): design-token themes,
-                                       # panels beside the chat (sandboxed like an AppliCE, reading only the to-do list)
-                                       # and "/" commands, in Settings > Mods (preview, enable, disable, remove to the
-                                       # Trash); the chat bar is never changed by a mod
+                                       # panels beside the chat (sandboxed like an AppliCE, reading only the to-do list),
+                                       # "/" commands and status segments in the top bar (a template over a fixed list
+                                       # of values), in Settings > Mods (preview, enable, disable, remove to the Trash);
+                                       # the chat bar is never changed by a mod
