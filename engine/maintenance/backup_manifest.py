@@ -121,6 +121,12 @@ STORES: tuple[Store, ...] = (
           size_setting="interface.notebook_backup_max_mb"),
     Store("v1_responses", INCLUDE, "the /v1/responses an API client asked to store (A63-04, engine/api/compat/"
           "responses_store.py): per account, with their own retention and quota"),
+    Store("v1_batches", INCLUDE, "the /v1/batches of API clients and their finished results (A63-07, engine/api/"
+          "compat/batch_store.py): per account, removed after their own retention"),
+    Store("v1_events", EXCLUDE, "the outbox of the /v1 lifecycle webhooks not yet delivered (A63-07, engine/api/"
+          "compat/event_outbox.py): a restored copy would send old events again"),
+    Store("v1_python_sessions", EXCLUDE, "the working folders of the API's Python sessions (A63-10, engine/api/"
+          "compat/python_session_store.py): temporary, removed after 20 minutes unused"),
     Store("vector_stores", INCLUDE, "the files API clients uploaded into their vector stores (FEAT-22b, engine/api/"
           "compat/vector_stores.py); their index is the usual one and is rebuilt from them"),
     Store("deep_review", INCLUDE, "the night's deep review results and which change each project had then (RG-7, "

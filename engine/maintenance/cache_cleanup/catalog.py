@@ -96,6 +96,8 @@ NEVER_OFFERED: dict[str, str] = {
     "deletion_snapshots": "the deletion guard's safety net",
     "session_containers.json": "the names of the running session containers: freeing it would leave them "
                                "running after the next start",
+    "v1_events": "the /v1 webhook events not yet delivered: freeing them would lose the API clients' notices",
+    "v1_python_sessions": "the working folders of live API Python sessions: they are removed when the session expires",
     "model_conversions": "a few bytes of measured conversion speeds (UNS-27): nothing worth freeing",
     "engine_calibration.json": "a few kilobytes of engine measurements and the owner's answers to their proposals: "
                                "freeing it would ask him again",
