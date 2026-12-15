@@ -42,6 +42,7 @@ class InterfaceConfig(Contract):
     auto_mode: bool = False                  # the chat permission mode "auto" is offered (agent.auto_mode)
     update_notice: dict[str, Any] | None = None   # FEAT-2: {version, head, behind} of a new version (updates.notify)
     engine_selector: bool = False            # engines.selector: the model menu offers each model's engine
+    continue_on_phone: bool = False          # RG-10: the chat menu offers "Continue on the phone" (the owner only)
     artifact_live_preview: bool = True       # interface.artifact_live_preview: an artifact builds up as it is written
     artifact_live_push: bool = True          # interface.artifact_live_push: new versions reach the open viewers
     artifact_answer_offer: bool = True       # interface.artifact_answer_offer: "Open as artifact" under a long answer

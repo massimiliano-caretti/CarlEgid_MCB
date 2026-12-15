@@ -120,7 +120,7 @@ class ChannelOutbound:
         if getattr(request, "channel", None) or getattr(request, "temporary", False) or not self.running:
             return False
         state = self.load_state()
-        if not (state.paired and state.enabled and state.follow_pc) or self.address(state) is None:
+        if not (state.paired and state.enabled and self.follows_live(state, conversation_id)) or self.address(state) is None:
             return False
         if getattr(request, "user_id", None) != state.owner_user_id:
             return False
@@ -128,6 +128,10 @@ class ChannelOutbound:
             state.conversation_id = conversation_id
             self.save_state(state)
         return True
+
+    def follows_live(self, state: Any, conversation_id: str) -> bool:
+        """The live replica follows this chat's PC turns (the replica switch; Telegram: also a chat on the phone)."""
+        return bool(getattr(state, "follow_pc", False))
 
     async def send_status(self, address: Any, text: str) -> Any:
         """Sends the status message of a replicated turn; returns what edit_status needs (channels that can edit)."""

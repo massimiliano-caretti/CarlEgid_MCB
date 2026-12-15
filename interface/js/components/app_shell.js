@@ -25,6 +25,7 @@ import { effectiveBindings, registerAction } from "../state/keybindings.js";
 import { el } from "../utils/dom.js";
 import { displayTitle } from "./sidebar.js";
 import { startFullscreenButton } from "./fullscreen_button.js";
+import { startPhoneHandoff } from "./phone_handoff.js";
 
 const PHONE = "(max-width: 860px)";
 const KEYS = { rail: "carlegid.sidebarRail", projects: "carlegid.sidebarProjects", more: "carlegid.sidebarMore",
@@ -306,6 +307,7 @@ export function startTopbarChat(sidebar) {
   });
   for (const key of ["currentConversation", "currentConversationId", "conversations"]) appState.on(key, render);
   render();
+  startPhoneHandoff(sidebar.client);       // RG-10: the bind of the chat on screen (nothing with the switch off)
 }
 
 // ---------------------------------------------------------------------------------------------- full pages

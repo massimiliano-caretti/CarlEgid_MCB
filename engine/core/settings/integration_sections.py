@@ -90,6 +90,7 @@ class TelegramSection(ChannelSection):
     reactions_feedback: bool = False         # a 👍 / 👎 reaction = the thumbs feedback (telegram_reactions.py)
     attentive_notices: bool = False          # agent tasks: one notice at the end, quiet hours (telegram_notices.py)
     quiet_hours: str = ""                    # "HH:MM-HH:MM" local time, "" = none (attentive_notices)
+    continue_on_phone: bool = False          # "Continue on the phone": a PC chat bound here (telegram_phone.py)
 
 
 @dataclass

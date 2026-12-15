@@ -182,10 +182,13 @@ class ChannelManager:
 
     @staticmethod
     async def _replicate(adapter: ChannelAdapter, conversation_id: str, request: Any, broadcast: Any, events) -> None:
+        replicating = getattr(adapter, "replicating", set())     # the chats streamed there now (telegram_phone.py)
+        replicating.add(conversation_id)
         try:
             await adapter.replicate_turn(conversation_id, request, events)
         finally:
             broadcast.unsubscribe(events)
+            replicating.discard(conversation_id)
 
     def turn_finished(self, conversation_id: str, request: Any) -> None:
         """End of a turn (called by the chat runner): mirrors PC turns to the bound channels that want them."""
@@ -198,7 +201,9 @@ class ChannelManager:
                 continue
             if not (state.paired and state.mirror and state.conversation_id == conversation_id and adapter.running):
                 continue
-            if getattr(state, "follow_pc", False) and getattr(state, "enabled", False):
+            follows = getattr(adapter, "follows_live", None)
+            live = follows(state, conversation_id) if follows is not None else getattr(state, "follow_pc", False)
+            if live and getattr(state, "enabled", False):
                 continue                              # the live replica already sent this turn
             try:
                 task = asyncio.get_running_loop().create_task(adapter.mirror_turn(conversation_id))

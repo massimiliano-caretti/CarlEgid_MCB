@@ -2373,6 +2373,7 @@ integrations:
     reactions_feedback: false          # true = a 👍 / 👎 reaction on an answer is the same thumbs up / down as on the PC (taking it away takes it back); no message is sent
     attentive_notices: false           # true = an agent task started from Telegram starts silently, posts nothing while it runs except approvals, and ends with ONE message: result, time, changes, its topic's link and a Continue button
     quiet_hours: ""                    # with attentive_notices: "22:00-07:00" (local time) = task notices wait and come as one digest when the quiet hours end; approvals never wait; "" = no quiet hours
+    continue_on_phone: false           # true = the chat menu offers "Continue on the phone": the open chat is bound to the paired Telegram account (its topic when topics are on), the turn running on the PC is streamed there at once and every later PC turn of that chat too; a reply there continues the same chat and the PC follows it live; only the owner's chats, never a temporary or confidential one; "Back to the PC only" or /pc on the phone ends it
     tasks:                             # AGENT TASKS from this channel (engine/integrations/channels/agent_tasks.py); every
                                        # channel takes the same keys under integrations.<channel>.tasks
       enabled: false                   # true = an allow-listed sender's "@carlegid <task>" starts a turn in the task chat

@@ -42,6 +42,8 @@ def commands(bridge: Any) -> list[tuple[str, Localizable]]:
         found.append(("applice", msg("Send here the last AppliCE of this chat")))
     if bridge.config.get("voice_replies", False):
         found.append(("voice", msg("Voice replies: /voice, /voice on, /voice off")))
+    if bridge.config.get("continue_on_phone", False):
+        found.append(("pc", msg("Give the chat continued here back to the PC only")))
     return found
 
 

@@ -84,3 +84,12 @@ class ChatChannels(Contract):
 
     bound: list[dict[str, Any]]
     paired: list[dict[str, Any]]
+
+
+class PhoneHandoff(Contract):
+    """A chat continued on the phone (integrations.telegram.continue_on_phone): offered, bound, its turn streamed."""
+
+    available: bool
+    bound: bool
+    watching: bool
+    link: str

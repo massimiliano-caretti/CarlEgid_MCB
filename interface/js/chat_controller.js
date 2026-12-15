@@ -38,6 +38,8 @@ export class ChatController {
         import("./components/compact_chat.js").then((m) => m.compactChat(this.client));
       }
     });
+    // RG-10: a turn started on the phone in the chat on screen (phone_handoff.js) is followed as after a reload
+    window.addEventListener("carlegid:turn-elsewhere", (event) => this.reattachIfBusy(event.detail?.conversationId, this.openSeq, true));
     this.pendingInterjections = [];
     this.abortController = null;
     this.voiceMode = false;
@@ -138,8 +140,9 @@ export class ChatController {
   /**
    * An answer may still be in progress on the engine (page reloaded, chat reopened from the history):
    * the interface reconnects and replays the turn from its start, then follows it live (with Stop, permissions, etc.).
+   * `redraw`: the turn's history is drawn again (a message written elsewhere, e.g. on the phone, is not on screen yet).
    */
-  async reattachIfBusy(conversationId, seq = this.openSeq) {
+  async reattachIfBusy(conversationId, seq = this.openSeq, redraw = false) {
     try {
       const { busy } = await this.client.busy(conversationId);
       if (!busy) return;
@@ -148,7 +151,7 @@ export class ChatController {
     }
     // Another chat opened meanwhile, or a turn already followed (e.g. a message sent right away): no second stream
     if (seq !== this.openSeq || appState.get("currentConversationId") !== conversationId || appState.get("busy")) return;
-    this.beginTurn({ isNewConversation: false, rerenderOnHistory: false });
+    this.beginTurn({ isNewConversation: false, rerenderOnHistory: redraw });
     // Followed again (the chat reopened while CarlEgid answers): read like a turn sent here (17/11: never read before)
     this.speechStreaming = this.readsAloud();
     if (this.speechStreaming) this.voiceOutput.beginStream();

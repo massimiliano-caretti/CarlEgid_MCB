@@ -10,6 +10,9 @@ Routes of the remote chat channels (Settings > Integrations and the chat header)
   PUT    /api/channels/{name}/follow                live replica of the PC chat on / off (the channel follows the PC)
   PUT    /api/channels/{name}/binding               which chat the channel continues; mirroring of PC answers
   GET    /api/channels/conversation/{id}            channels bound to a chat and the paired ones (chat header)
+  GET    /api/channels/phone/{id}                   the chat on the phone: offered, bound (continue_on_phone)
+  PUT    /api/channels/phone/{id}                   "Continue on the phone": bound, its running turn streamed there
+  DELETE /api/channels/phone/{id}                   "Back to the PC only": the bind ends
 
 The channels only make outgoing connections (engine/integrations/channels/).
 """
@@ -24,7 +27,7 @@ from engine.security.auth.access_policy import Access
 from engine.core.i18n import msg
 from engine.integrations.channels.base import ChannelAdapter
 from engine.integrations.channels.manager import ChannelManager
-from engine.api.contracts.automations import ChatChannels, PairingCode
+from engine.api.contracts.automations import ChatChannels, PairingCode, PhoneHandoff
 from engine.api.contracts.system import Channel, Channels
 from engine.api.contracts import typed
 from engine.core.service_views import ChannelBridges, ConversationStorage
@@ -144,3 +147,43 @@ async def conversation_channels(conversation_id: str, access: Access = Depends(g
         return {"bound": [], "paired": []}            # the channels belong to the owner
     owned_conversation(services, conversation_id, access.user_id)
     return {"bound": manager.bindings(conversation_id), "paired": manager.paired()}
+
+
+# --------------------------------------------------------------------------- #
+# The same chat on the phone (integrations.telegram.continue_on_phone, engine/integrations/channels/telegram_phone.py)
+# --------------------------------------------------------------------------- #
+
+def _phone(manager: ChannelManager) -> Any:
+    adapter = manager.get("telegram")
+    phone = getattr(adapter, "phone", None)
+    if phone is None or not phone.enabled:
+        raise HTTPException(status_code=404, detail=msg("Continuing a chat on the phone is turned off "
+                                                        "(integrations.telegram.continue_on_phone)"))
+    return phone
+
+
+@router.get("/phone/{conversation_id}", **typed(PhoneHandoff))
+async def phone_status(conversation_id: str, access: Access = Depends(require_owner),
+                       manager: ChannelManager = Depends(_manager), services: ConversationStorage = Depends(get_services)):
+    owned_conversation(services, conversation_id, access.user_id)
+    return _phone(manager).status(conversation_id, access.user_id)
+
+
+@router.put("/phone/{conversation_id}", **typed(PhoneHandoff))
+async def phone_bind(conversation_id: str, access: Access = Depends(require_owner),
+                     manager: ChannelManager = Depends(_manager), services: ConversationStorage = Depends(get_services)):
+    owned_conversation(services, conversation_id, access.user_id)
+    try:
+        return await _phone(manager).bind(conversation_id, access.user_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=exc.args[0]) from exc
+
+
+@router.delete("/phone/{conversation_id}", **typed(PhoneHandoff))
+async def phone_release(conversation_id: str, access: Access = Depends(require_owner),
+                        manager: ChannelManager = Depends(_manager), services: ConversationStorage = Depends(get_services)):
+    owned_conversation(services, conversation_id, access.user_id)
+    try:
+        return await _phone(manager).release(conversation_id, access.user_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=exc.args[0]) from exc

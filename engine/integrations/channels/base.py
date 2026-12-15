@@ -103,6 +103,7 @@ class ChannelAdapter(ChannelInbound, ChannelOutbound, ChannelTasks):
         self._recent: deque[float] = deque()
         self._limit_warned_at = 0.0
         self.relay: ApprovalRelay | None = None       # set by the ChannelManager (shared by every channel)
+        self.replicating: set[str] = set()            # chats whose running turn is streamed here now (live replica)
 
     # ------------------------------------------------------------------ #
     # Configuration and state

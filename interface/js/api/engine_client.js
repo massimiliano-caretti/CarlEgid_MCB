@@ -547,6 +547,10 @@ export class EngineClient {
     return this.request(`/api/channels/${encodeURIComponent(name)}/binding`, { method: "PUT", body: { conversation_id: conversationId, mirror } });
   }
   conversationChannels(conversationId) { return this.request(`/api/channels/conversation/${conversationId}`); }
+  phoneHandoff(conversationId) { return this.request(`/api/channels/phone/${encodeURIComponent(conversationId)}`); }
+  setPhoneHandoff(conversationId, on) {
+    return this.request(`/api/channels/phone/${encodeURIComponent(conversationId)}`, { method: on ? "PUT" : "DELETE" });
+  }
   remoteAccess() { return this.request("/api/remote"); }
   addRemoteAccessActions() { return this.request("/api/remote/actions", { method: "POST" }); }
 

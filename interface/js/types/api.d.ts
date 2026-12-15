@@ -3351,6 +3351,7 @@ export type InterfaceConfig = {
   assistant_name: string;
   auto_mode?: boolean;
   auto_open_canvas_min_lines: number;
+  continue_on_phone?: boolean;
   default_model: string;
   default_voice: string;
   engine_selector?: boolean;
@@ -4888,6 +4889,15 @@ export type PersonaVoices = {
   builtin: Array<any>;
   characters: Array<string>;
   saved: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
+/** A chat continued on the phone (integrations.telegram.continue_on_phone): offered, bound, its turn streamed. */
+export type PhoneHandoff = {
+  available: boolean;
+  bound: boolean;
+  link: string;
+  watching: boolean;
   [key: string]: any;
 };
 

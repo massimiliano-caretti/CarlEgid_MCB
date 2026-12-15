@@ -14,6 +14,7 @@ import { ICONS } from "../utils/icons.js";
 import { openExportDialog } from "./chat_export_dialog.js";
 import { askDeletionChoices, deletionQuery, keptNotes, partsToAsk } from "./delete_chat_dialog.js";
 import { confirmDialog } from "./dialog.js";
+import { phoneMenuAction } from "./phone_handoff.js";
 import { showToast } from "./toast.js";
 
 const SEARCH_DEBOUNCE_MS = 250;
@@ -213,6 +214,7 @@ export class Sidebar {
         ? action(t("Trace of this chat..."), "tool", () => this.handlers.onTrace(conversation)) : null,
       this.handlers.onImportTaskState && appState.get("config")?.access?.owner !== false
         ? action(t("Import a task state..."), "tool", () => this.handlers.onImportTaskState()) : null,
+      phoneMenuAction(this.client, conversation, action),      // RG-10: the same chat on the phone (switch on only)
       action(t("Delete"), "trash", () => this.remove(conversation), true),
     ]);
     const rect = anchor.getBoundingClientRect();

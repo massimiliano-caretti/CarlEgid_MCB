@@ -161,6 +161,8 @@ async def interface_config(services: ModelMedia = Depends(get_services), access:
         # RG-11 "Install as an app" on an AppliCE: its switch, and the artifacts origin it needs (install_app.py)
         "applice_install": getattr(settings.interface, "applice_install", False) is True
         and bool(getattr(settings.server, "artifacts_port", 0)),
+        # RG-10: the chat menu offers "Continue on the phone" (integrations.telegram.continue_on_phone, the owner only)
+        "continue_on_phone": access.owner and bool((settings.integrations.get("telegram") or {}).get("continue_on_phone")),
     }
 
 

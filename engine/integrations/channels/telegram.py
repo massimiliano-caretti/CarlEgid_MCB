@@ -30,6 +30,7 @@ Nine switches, off by default (integrations.telegram):
   command_menu      the commands in Telegram's menu, per language; the suggestions as buttons (telegram_menu.py)
   reactions_feedback  a 👍 / 👎 on an answer is the PC's thumbs feedback (telegram_reactions.py)
   attentive_notices   an agent task: a quiet start, one notice at its end, quiet hours with a digest (telegram_notices.py)
+  continue_on_phone   "Continue on the phone" binds a PC chat here, its running turn streamed; /pc ends it (telegram_phone.py)
   The last four are imported the first time they are used (part()). The switches that need an update kind add it to
   getUpdates' allowed_updates only when on; off, the bridge is exactly as before.
   The Bot API calls are in telegram_api.py (getMe read in its 10.5 BotFullInfo shape and in the former User one).
@@ -64,6 +65,7 @@ from engine.integrations.channels.telegram_api import (  # noqa: F401  (re-expor
 )
 from engine.integrations.channels.telegram_buttons import TelegramApprovalButtons
 from engine.integrations.channels.telegram_drafts import TelegramDrafts
+from engine.integrations.channels.telegram_phone import TelegramPhone
 from engine.integrations.channels.telegram_rich import TelegramRich
 from engine.integrations.channels.telegram_topics import TelegramTopics
 from engine.integrations.channels.telegram_widgets import TelegramWidgets
@@ -137,6 +139,7 @@ class BridgeState(ChannelState):
     menu: dict = field(default_factory=dict)      # the command menu set: {"sig", "chat", "languages"} (telegram_menu.py)
     answers: dict = field(default_factory=dict)   # Telegram message id -> answer's message id (telegram_reactions.py)
     held_notices: list = field(default_factory=list)   # task notices kept for the end of the quiet hours
+    phone_chat: str | None = None                 # the PC chat continued on the phone (telegram_phone.py)
 
     @property
     def paired(self) -> bool:
@@ -165,6 +168,7 @@ class TelegramBridge(ChannelAdapter):
         self.topics = TelegramTopics(self)                # integrations.telegram.topics (off by default)
         self.rich = TelegramRich(self)                    # integrations.telegram.rich_messages (off by default)
         self.widgets = TelegramWidgets(self)              # integrations.telegram.applice_widgets (off by default)
+        self.phone = TelegramPhone(self)                  # integrations.telegram.continue_on_phone (off by default)
         self._parts: dict[str, Any] = {}                  # voice_replies, command_menu, reactions_feedback, attentive_notices
 
     def part(self, name: str) -> Any:
@@ -283,6 +287,7 @@ class TelegramBridge(ChannelAdapter):
         state.telegram_name = ""
         state.topics = {}                            # the topics belonged to that private chat
         state.answers, state.held_notices, state.voice_always = {}, [], False
+        self.phone.forget(state)                     # no chat continues on a phone that is no longer paired
 
     def bind_peer(self, state: BridgeState, inbound: Inbound) -> None:
         sender = inbound.raw["from"]
@@ -410,7 +415,8 @@ class TelegramBridge(ChannelAdapter):
                             "CarlEgid.")) + "\n" + self.say(self.chat_commands_text()) + (
             "\n" + self.say(msg("/applice sends here the last AppliCE of this chat.")) if self.widgets.enabled else "") + (
             "\n" + self.say(msg("/voice reads the last answer aloud; /voice on sends every answer also as a voice note, "
-                                "/voice off only when you speak.")) if self.on("voice_replies") else "")
+                                "/voice off only when you speak.")) if self.on("voice_replies") else "") + (
+            "\n" + self.say(msg("/pc gives the chat continued here back to the PC only.")) if self.phone.enabled else "")
 
     async def handle_message(self, message: dict) -> None:
         """A message of the paired account: command, or a chat turn whose answer goes back to Telegram."""
@@ -455,6 +461,11 @@ class TelegramBridge(ChannelAdapter):
             await self.topics.sync_name(thread)       # the topic follows the chat's title
 
     async def _command(self, command: str, text: str, state: BridgeState, address: Any) -> bool:
+        if self.phone.enabled and command == "/pc":
+            await self.phone.command(state, address)
+            return True
+        if command in ("/new", "/continue"):
+            state.phone_chat = None                  # another chat here: the PC chat is no longer continued
         if self.topics.enabled and command in ("/new", "/continue") \
                 and await self.topics.command(command, text, state, address):
             return True
@@ -471,6 +482,10 @@ class TelegramBridge(ChannelAdapter):
         if not self.topics.enabled or fallback is None or fallback != state.chat_id:
             return fallback
         return await self.topics.place(state, conversation_id, fallback)
+
+    def follows_live(self, state: BridgeState, conversation_id: str) -> bool:
+        """The replica switch, or this chat continued on the phone (continue_on_phone)."""
+        return super().follows_live(state, conversation_id) or self.phone.bound(state, conversation_id)
 
     def task_notices(self) -> Any:
         return self.part("notices") if self.on("attentive_notices") else None

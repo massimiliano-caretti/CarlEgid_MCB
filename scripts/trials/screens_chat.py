@@ -241,4 +241,7 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
                 "notebook"),
     NotTrialled("memory.label_meanings", "deployer", "a deployer's choice: a card proposes the meaning of a word of "
                 "yours and saves it only when you confirm; whether to be offered such cards is a preference"),
+    NotTrialled("integrations.telegram.continue_on_phone", "elsewhere", "the owner's live phone check (RG-10): a "
+                "PC turn watched and answered from the paired Telegram account needs that phone; its fake Bot API "
+                "tests run in tests/unit/integrations/channels/test_telegram_phone.py"),
 )
