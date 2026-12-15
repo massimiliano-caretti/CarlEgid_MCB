@@ -7,6 +7,9 @@ its owner (403, with the reason); running needs the owner's decision for this no
 
   GET    .../runtime/kernel                      may this viewer run it, why not, the kernel (state)
   PUT    .../runtime/permissions/kernel          the owner's decision for this notebook (allowed: true / false)
+  PUT    .../runtime/permissions/kernel-network  the owner's decision on its network (closed by default; a "no"
+                                                 shuts down a kernel running with it)
+  PUT    .../runtime/kernel/folder               {path}: the folder it reads, read-only ("" = none)
   POST   .../runtime/kernel/open                 the kernel, started now if none runs {code?, language}
   POST   .../runtime/kernel/exec                 one cell queued {cell_id, code, confirmed}: or the guard's question
   POST   .../runtime/kernel/interrupt            Stop: the running cell interrupted, the variables kept
@@ -15,6 +18,7 @@ its owner (403, with the reason); running needs the owner's decision for this no
   GET    .../runtime/kernel/events?after=&wait=  the events after `after`, waiting up to `wait` s (a long poll)
   POST   .../runtime/kernel/ack                  {runs}: the runs the page wrote into the notebook
   POST   .../runtime/kernel/graph                {cells: [{id, code}]}: the names each cell binds and reads
+  POST   .../runtime/kernel/complete             {code, pos}: the running kernel's completion at the cursor
   GET    .../runtime/kernel/output?file=         the whole text of a cut output, to save
 """
 
@@ -26,8 +30,9 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from engine.api.contracts import typed
-from engine.api.contracts.artifact_kernel import (KernelAcknowledged, KernelClosed, KernelEvents, KernelGraph,
-                                                  KernelInfo, KernelOutputText, KernelRun, KernelState)
+from engine.api.contracts.artifact_kernel import (KernelAcknowledged, KernelClosed, KernelCompletion, KernelEvents,
+                                                  KernelGraph, KernelInfo, KernelNetworkDecision, KernelOutputText,
+                                                  KernelReadOnlyFolder, KernelRun, KernelState)
 from engine.api.contracts.artifact_runtime import PermissionState
 from engine.api.dependencies import get_services
 from engine.api.routes.files.artifact_runtime import answering, runtime_artifact
@@ -66,6 +71,15 @@ class KernelGraphBody(BaseModel):
     cells: list[dict[str, Any]]
 
 
+class KernelCompleteBody(BaseModel):
+    code: str
+    pos: int                              # the cursor, in code points
+
+
+class KernelFolderBody(BaseModel):
+    path: str = ""
+
+
 @router.get("/kernel", **typed(KernelState))
 async def kernel_state(opened: Opened = Depends(runtime_artifact), services: ConversationStorage = Depends(get_services)):
     return kernels.state(services, opened)
@@ -76,6 +90,22 @@ async def decide_kernel(body: KernelPermissionBody, opened: Opened = Depends(run
                         services: ConversationStorage = Depends(get_services)):
     with answering():
         return {"capability": KERNEL, "state": kernels.decide(services, opened, body.allowed)}
+
+
+@router.put("/permissions/kernel-network", **typed(KernelNetworkDecision))
+async def decide_kernel_network(body: KernelPermissionBody, opened: Opened = Depends(runtime_artifact),
+                                services: ConversationStorage = Depends(get_services)):
+    from engine.assistant.artifacts.runtime.kernel_access import decide_network
+    with answering():
+        return await decide_network(services, opened, body.allowed)
+
+
+@router.put("/kernel/folder", **typed(KernelReadOnlyFolder))
+async def kernel_folder(body: KernelFolderBody, opened: Opened = Depends(runtime_artifact),
+                        services: ConversationStorage = Depends(get_services)):
+    from engine.assistant.artifacts.runtime.kernel_access import set_folder
+    with answering():
+        return await set_folder(services, opened, body.path)
 
 
 @router.post("/kernel/open", **typed(KernelInfo))
@@ -131,3 +161,10 @@ async def kernel_output(file: str, opened: Opened = Depends(runtime_artifact),
                         services: ConversationStorage = Depends(get_services)):
     with answering():
         return kernels.output_text(services, opened, file)
+
+
+@router.post("/kernel/complete", **typed(KernelCompletion))
+async def kernel_complete(body: KernelCompleteBody, opened: Opened = Depends(runtime_artifact),
+                          services: ConversationStorage = Depends(get_services)):
+    with answering():
+        return await kernels.complete(services, opened, body.code, body.pos)

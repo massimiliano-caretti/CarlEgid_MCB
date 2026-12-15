@@ -12,6 +12,7 @@ notebook's own working folder the only writable one (sandbox_plan below). Kernel
     host().open(key, ...)        the notebook's kernel, started under plan_factory() (KernelRefused: budget, refusal)
     kernel.execute(run, cell, code)   queued in the kernel; its events stream to the waiters
     kernel.wait(after, timeout)  the events after a sequence number (a long poll), or a resync with every run kept
+    kernel.complete(code, pos)   the kernel's own completion at the cursor (never while a cell runs; bounded wait)
     kernel.interrupt() / host().close(key, reason) / host().close_idle() / shutdown_all()
 
 The page closed while a cell runs (decided 2026-12-15): nothing stops. The kernel and its queue go on; every run's
@@ -19,6 +20,10 @@ outputs are kept here (as the notebook would hold them) until a page of the note
 who opens it again sees what ran meanwhile, live if it is still running. A kernel whose results nobody has seen yet is
 kept UNSEEN_KEEP_S (instead of the idle timeout) for him to come back; the engine stopping ends it, as it ends every
 kernel. Idleness counts executions only: a page left open does not keep a kernel alive.
+A run that finishes while no page follows the kernel (no long poll for FOLLOW_GRACE_S) is written into the notebook
+by the engine itself (the on_unseen hook: runtime/kernel_results.py, a new version of the .ipynb) and acknowledged,
+so it is never lost after the 24 h keep and never written twice; so are the results still kept when the kernel
+closes with no page following it.
 
 The budget (interface.notebook_kernel_budget, default 1 on this 8 GB / RAM-limited machine): a notebook opening a
 kernel while that many others hold one is refused with a reason naming the one that holds it, never queued and never
@@ -30,18 +35,19 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import os
 import time
 import uuid
 from collections import deque
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Awaitable, Callable
+from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
 from engine.core.i18n import msg
 from engine.core.platform import spawn
 from engine.core.platform.os_support import kill_tree
-from engine.core.service_views import SettingsView
+
+if TYPE_CHECKING:
+    from engine.core.service_views import SettingsView
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +60,11 @@ MAX_EVENTS = 5000                       # kept for the live stream; a page furth
 MAX_RUNS = 400                          # runs kept until a page acknowledges them (the oldest seen ones go first)
 UNSEEN_KEEP_S = 24 * 3600               # a kernel holding results nobody has seen waits this long for its owner
 INTERRUPT_GRACE_S = 15                  # a cell over its time limit is interrupted; still running this long after: closed
-CPU_WINDOW_S = 24 * 3600                # the CPU-time limit of a kernel sized for a day of work (times the CPUs)
+FOLLOW_GRACE_S = 45.0                   # a page that long polled within this is following the kernel (polls <= 20 s)
+WRITE_DELAY_S = 2.0                     # results of unwatched runs written this long after the last one finished
+COMPLETE_TIMEOUT_S = 3.0                # a completion the kernel did not answer by then is answered empty
+                                        # (the first one loads jedi: about 1 s on this machine)
+MAX_PENDING_COMPLETIONS = 8
 FINISHED = ("ok", "error", "aborted", "dead")
 
 
@@ -116,23 +126,31 @@ class Run:
     clear_next: bool = False
     started: float = 0.0
     limited: bool = False               # interrupted by the cell time limit
+    finished_at: float = 0.0            # wall time of its end
+    unwatched: bool = False             # it finished while no page followed the kernel
 
     def public(self) -> dict[str, Any]:
         return {"run": self.run_id, "cell": self.cell_id, "code_hash": self.code_hash, "status": self.status,
                 "count": self.count, "seconds": self.seconds, "total": self.total, "outputs": self.outputs,
-                "cut": self.cut, "limited": self.limited}
+                "cut": self.cut, "limited": self.limited, "finished_at": self.finished_at}
 
 
 OutputHook = Callable[[dict], Awaitable[dict]]
+UnseenHook = Callable[["NotebookKernel", list], Awaitable[list]]     # the runs to write -> the run ids handled
 
 
 class NotebookKernel:
     """One notebook's kernel: the helper process, its runs and the event stream of its page."""
 
     def __init__(self, key: str, owner: str | None, title: str, process: Any, plan: Any, folder: Path,
-                 limits: KernelLimits, on_output: OutputHook | None = None):
+                 limits: KernelLimits, on_output: OutputHook | None = None, access: Any = None,
+                 on_unseen: UnseenHook | None = None):
         self.key, self.owner, self.title, self.process, self.plan = key, owner, title, process, plan
         self.folder, self.limits, self.on_output = folder, limits, on_output
+        self.access, self.on_unseen = access, on_unseen
+        self.followed_at = time.monotonic()                 # the page that opened it follows it
+        self._completions: dict[str, asyncio.Future] = {}
+        self._writing: asyncio.Task | None = None
         self.info: dict[str, Any] = {}
         self.events: deque = deque()
         self.seq = 0
@@ -177,6 +195,7 @@ class NotebookKernel:
                 "ipykernel": self.info.get("ipykernel", ""), "language": self.info.get("language", "python"),
                 "language_version": self.info.get("language_version", ""), "python": self.info.get("python", ""),
                 "folder": str(self.folder), "network": plan.get("network", "off"),
+                "ro_folder": str(getattr(self.access, "folder", None) or ""),
                 "isolated": bool(plan.get("isolated")), "sandbox": plan.get("sandbox", ""),
                 "memory_limit_mb": self.limits.memory_mb, "cell_limit_s": self.limits.cell_s,
                 "idle_s": self.limits.idle_s, "started_at": self.started_at,
@@ -194,8 +213,19 @@ class NotebookKernel:
         async with self._changed:
             self._changed.notify_all()
 
+    def watched(self) -> bool:
+        """A page long polled the kernel within FOLLOW_GRACE_S: it writes the results in itself."""
+        return time.monotonic() - self.followed_at < FOLLOW_GRACE_S
+
     async def wait(self, after: int, timeout: float) -> dict[str, Any]:
         """The events after `after` (waiting up to `timeout` for one), or {resync, runs} when the page is behind."""
+        self.followed_at = time.monotonic()
+        try:
+            return await self._wait(after, timeout)
+        finally:
+            self.followed_at = time.monotonic()
+
+    async def _wait(self, after: int, timeout: float) -> dict[str, Any]:
         first = self.events[0]["seq"] if self.events else self.seq + 1
         if after < first - 1 or after > self.seq:
             return {"resync": True, "runs": [run.public() for run in self.runs.values()], "seq": self.seq,
@@ -246,8 +276,32 @@ class NotebookKernel:
         except (BrokenPipeError, ConnectionResetError) as exc:
             raise KernelRefused(409, msg("The kernel is not running: run the cell again to start it")) from exc
 
+    async def complete(self, code: str, pos: int, timeout: float = COMPLETE_TIMEOUT_S) -> dict[str, Any]:
+        """The kernel's completion at `pos` (code points), {matches, start, end, types}; empty, without asking, while a
+        cell runs (the kernel answers only after it) or when too many are pending, and after `timeout`."""
+        empty = {"matches": [], "start": pos, "end": pos, "types": [], "running": self.alive, "busy": self.busy}
+        if not self.alive or self.busy or len(self._completions) >= MAX_PENDING_COMPLETIONS:
+            return empty
+        request = uuid.uuid4().hex[:12]
+        future = asyncio.get_running_loop().create_future()
+        self._completions[request] = future
+        try:
+            await self._send({"op": "complete", "id": request, "code": code, "pos": max(0, int(pos))})
+            reply = await asyncio.wait_for(future, timeout)
+        except (asyncio.TimeoutError, KernelRefused):
+            return {**empty, "timed_out": True}
+        finally:
+            self._completions.pop(request, None)
+        return {"matches": reply.get("matches") or [], "start": int(reply.get("start") or 0),
+                "end": int(reply.get("end") or 0), "types": reply.get("types") or [], "running": True, "busy": False}
+
     async def _apply(self, event: dict) -> None:
         kind, run = event.pop("ev", ""), self.runs.get(str(event.get("run", "")))
+        if kind == "completion":
+            future = self._completions.get(str(event.get("id", "")))
+            if future is not None and not future.done():
+                future.set_result(event)
+            return
         if kind == "dead":
             await self._died(self.closing or msg("The kernel process ended"))
             return
@@ -292,11 +346,38 @@ class NotebookKernel:
             run.status = str(event.get("status") or "error")
             run.count, run.seconds = event.get("count"), float(event.get("seconds") or 0)
             run.total = int(event.get("total") or 0)
+            run.finished_at, run.unwatched = time.time(), not self.watched()
             self.last_active = time.monotonic()
+            if run.unwatched:
+                self._write_later()
             out.update(status=run.status, count=run.count, seconds=run.seconds, total=run.total, limited=run.limited)
         else:
             return
         await self._push(out)
+
+    # ----- results nobody follows: written into the notebook by the engine ---------------------------------------
+    def _write_later(self) -> None:
+        if self.on_unseen is not None and (self._writing is None or self._writing.done()):
+            self._writing = asyncio.ensure_future(self._write_after(WRITE_DELAY_S))
+
+    async def _write_after(self, delay: float) -> None:
+        await asyncio.sleep(delay)
+        await self.write_unseen()
+
+    async def write_unseen(self, every: bool = False) -> int:
+        """Writes the finished runs that ended with no page following (every: all finished runs still kept, the
+        kernel closing) into the notebook, unless a page follows now; the runs handled are acknowledged."""
+        if self.on_unseen is None or self.watched():
+            return 0
+        runs = [run for run in self.runs.values() if run.status in FINISHED and (every or run.unwatched)]
+        if not runs:
+            return 0
+        try:
+            handled = await self.on_unseen(self, runs)
+        except Exception:                           # the store busy or gone: kept, tried again by the idle job
+            logger.exception("CodiCEBook kernel %s: its results could not be written into the notebook", self.key)
+            return 0
+        return self.acknowledge(handled)
 
     @staticmethod
     def _clear_if_waiting(run: Run) -> None:
@@ -309,7 +390,7 @@ class NotebookKernel:
         self.closed = reason
         for run in self.runs.values():
             if run.status in ("queued", "running"):
-                run.status = "dead"
+                run.status, run.finished_at = "dead", time.time()
         await self._push({"kind": "closed", "reason": reason, "session": self.info.get("session", "")})
 
     # ----- the helper's streams and the cell time limit ----------------------------------------------------------
@@ -329,8 +410,9 @@ class NotebookKernel:
         except (ValueError, asyncio.LimitOverrunError) as exc:
             logger.warning("CodiCEBook kernel %s: its events could not be read (%s)", self.key, exc)
         code = self.process.returncode if self.process.returncode is not None else await self.process.wait()
-        reason = self.closing or msg("The kernel stopped (memory limit {mb} MB, or ended)", mb=self.limits.memory_mb) \
+        ended = msg("The kernel stopped (memory limit {mb} MB, or ended)", mb=self.limits.memory_mb) \
             if code in (-9, 137) else msg("The kernel process ended")
+        reason = self.closing or ended                      # a stop's own reason first, whoever sees the end first
         await self._died(reason)
 
     async def read_errors(self) -> None:
@@ -357,6 +439,7 @@ class NotebookKernel:
 
     async def stop(self, reason: str) -> None:
         self.closing = self.closing or reason
+        await self.write_unseen(every=True)                 # nothing a closed page has not seen is lost
         if self.process.returncode is None:
             try:
                 await self._send({"op": "shutdown"})
@@ -370,55 +453,19 @@ class NotebookKernel:
                 pass
             await self.process.wait()
         await self._died(reason)
-        for task in self._tasks:
+        for task in [*self._tasks, *([self._writing] if self._writing else [])]:
             if task is not asyncio.current_task():
                 task.cancel()
         if getattr(self.plan, "container_engine", ""):
             await asyncio.to_thread(self.plan.release_container)
 
 
-def sandbox_plan(services: SettingsView, folder: Path, limits: KernelLimits, user_id: str | None, code: str = "") -> Any:
-    """python_session's plan (purpose "script", the network off) for a kernel working in `folder`: that folder the
-    only writable one besides the sandbox's own /tmp, the agent's environment read-only, the memory limit the
-    notebook's own. No chat: the folder stands for the working folder of one."""
-    from engine.sandbox.core import PURPOSE_SCRIPT, gpu_wanted, plan_for
-    from engine.tools.code.python_session import python_prefix
-
-    settings = services.settings
-    agent = replace(settings.agent, sandbox_memory_mb=limits.memory_mb,
-                    sandbox_cpu_s=int(CPU_WINDOW_S * (os.cpu_count() or 2)))
-    view = _PlanServices(_PlanSettings(agent, getattr(settings, "sandbox", None)))
-    context = _PlanContext(view, folder, user_id)
-    python = Path(os.path.expanduser(str(settings.agent.python_executable)))
-    return plan_for(context, purpose=PURPOSE_SCRIPT, writable=[folder], readable=[python_prefix(python), HELPER.parent],
-                    cwd=folder, network=False, gpu=gpu_wanted(agent, None, code), timeout_s=CPU_WINDOW_S,
-                    include_project=False)
-
-
-@dataclass
-class _PlanSettings:
-    agent: Any
-    sandbox: Any
-
-
-@dataclass
-class _PlanServices:
-    settings: _PlanSettings
-    sandbox_environment: Any = None
-
-
-@dataclass
-class _PlanContext:
-    """What plan_for reads of a chat's tool context, for a notebook (no chat, no project, no conversation)."""
-    services: _PlanServices
-    workspace: Path
-    user_id: str | None = None
-    project_root: Path | None = None
-    extra_roots: tuple = ()
-
-    @property
-    def code_root(self) -> Path:
-        return self.workspace
+def sandbox_plan(services: SettingsView, folder: Path, limits: KernelLimits, user_id: str | None, code: str = "",
+                 access: Any = None) -> Any:
+    """The kernel's sandbox plan (engine/tools/code/notebook_sandbox.py: python_session's, and what the owner opened
+    for this notebook)."""
+    from engine.tools.code.notebook_sandbox import sandbox_plan as plan
+    return plan(services, folder, limits, user_id, code, access)
 
 
 class KernelHost:
@@ -435,7 +482,8 @@ class KernelHost:
         return [kernel for other, kernel in self.kernels.items() if other != key and kernel.alive]
 
     async def open(self, key: str, *, owner: str | None, title: str, python: Path, folder: Path, limits: KernelLimits,
-                   plan_factory: Callable[[], Any], on_output: OutputHook | None = None) -> NotebookKernel:
+                   plan_factory: Callable[[], Any], on_output: OutputHook | None = None, access: Any = None,
+                   on_unseen: UnseenHook | None = None) -> NotebookKernel:
         async with self._lock:
             found = self.kernels.get(key)
             if found is not None and found.alive:
@@ -458,7 +506,7 @@ class KernelHost:
                                             limit=LINE_LIMIT_BYTES, env=env)
             except OSError as exc:
                 raise KernelRefused(503, msg("The kernel could not start: {error}", error=str(exc)[:200])) from exc
-            kernel = NotebookKernel(key, owner, title, process, plan, folder, limits, on_output)
+            kernel = NotebookKernel(key, owner, title, process, plan, folder, limits, on_output, access, on_unseen)
             kernel._tasks.append(asyncio.ensure_future(kernel.read_errors()))
             try:
                 kernel.info = await asyncio.wait_for(_ready(process), START_TIMEOUT_S)
@@ -488,6 +536,7 @@ class KernelHost:
             if not kernel.alive:
                 self.kernels.pop(key, None)
                 continue
+            await kernel.write_unseen()                     # a write that failed earlier, tried again
             limit = max(kernel.limits.idle_s, UNSEEN_KEEP_S) if kernel.unseen() else kernel.limits.idle_s
             if not kernel.busy and now - kernel.last_active > limit:
                 await self.close(key, msg("Closed after {minutes} minutes without running anything",

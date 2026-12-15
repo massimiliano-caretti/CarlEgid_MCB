@@ -9,6 +9,7 @@ sandbox without network.
 
 stdin, one JSON object per line:
     {"op": "exec", "run": "<id>", "code": "..."}    queued in the kernel (stop_on_error: a failure aborts the rest)
+    {"op": "complete", "id": "<id>", "code": "...", "pos": n}   the kernel's completion at the cursor (code points)
     {"op": "interrupt"}                              SIGINT to the running cell: the variables stay
     {"op": "shutdown"}
 stdout, one MARKER line per event:
@@ -21,6 +22,7 @@ stdout, one MARKER line per event:
     update   {run, display_id, output}   update_display_data
     clear    {run, wait}                 clear_output
     done     {run, status, count, seconds, total}   status ok | error | aborted; total: characters of the streams
+    completion {id, matches, start, end, types}   the kernel's answer to a complete (at most MAX_MATCHES names)
     dead     {reason}                    the kernel process ended
 Nothing here runs code of its own in the kernel except one silent line at start that sets its stream flush interval
 to 50 ms (ipykernel's default, 200 ms, would hold a printed line back that long).
@@ -36,8 +38,21 @@ import time
 MARKER = "@@CodiCEBook@@"
 OUTPUT_FOLDER = "codicebook_outputs"        # the full text of a cut output, in the kernel's own folder
 MAX_LINE_BYTES = 48 * 1024 * 1024           # one output larger than this is kept as a file, not sent
+MAX_MATCHES = 200                           # names of one completion sent to the engine
 FLUSH = ("import sys as _s\nfor _o in (_s.stdout, _s.stderr):\n    try:\n        _o.flush_interval = 0.05\n"
          "    except Exception:\n        pass\ndel _s, _o")
+
+
+def completion(request, content):
+    """The kernel's complete_reply as one event: the names, the span they replace, their kinds when IPython says."""
+    matches = [str(match) for match in (content.get("matches") or [])[:MAX_MATCHES]]
+    kinds = {}
+    for entry in ((content.get("metadata") or {}).get("_jupyter_types_experimental") or [])[:MAX_MATCHES * 2]:
+        if isinstance(entry, dict) and entry.get("text") is not None:
+            kinds[str(entry["text"])] = str(entry.get("type") or "")
+    emit("completion", id=request, matches=matches, start=int(content.get("cursor_start") or 0),
+         end=int(content.get("cursor_end") or 0), types=[kinds.get(match, "") for match in matches],
+         status=str(content.get("status") or "ok"))
 
 
 def emit(event, **fields):
@@ -152,6 +167,7 @@ async def main(folder, cap):
     info = (await client.get_shell_msg(timeout=30))["content"]
     client.execute(FLUSH, silent=True, store_history=False)
     relay = Relay(folder, cap)
+    completions = {}                         # complete_request msg_id -> the engine's request id
     language = info.get("language_info") or {}
     try:
         import ipykernel
@@ -172,6 +188,9 @@ async def main(folder, cap):
         while True:
             message = await client.get_shell_msg()
             parent = (message.get("parent_header") or {}).get("msg_id")
+            if message["header"]["msg_type"] == "complete_reply" and parent in completions:
+                completion(completions.pop(parent), message.get("content") or {})
+                continue
             entry = relay.runs.get(parent)
             if entry is not None and message["header"]["msg_type"] == "execute_reply":
                 entry["reply"] = message.get("content") or {}
@@ -220,6 +239,12 @@ async def main(folder, cap):
                 entry = {"run": str(command.get("run", "")), "shown": 0, "total": 0, "file": "", "handle": None,
                          "kept": [], "reply": None, "idle": False, "started": 0.0}
                 relay.runs[msg_id] = entry
+            elif op == "complete":
+                code = str(command.get("code", ""))
+                position = max(0, min(int(command.get("pos") or 0), len(code)))
+                while len(completions) > 16:                     # answers that never came: forgotten, oldest first
+                    completions.pop(next(iter(completions)))
+                completions[client.complete(code, position)] = str(command.get("id", ""))
             elif op == "interrupt":
                 await manager.interrupt_kernel()
             elif op == "shutdown":

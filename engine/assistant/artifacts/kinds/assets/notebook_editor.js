@@ -10,7 +10,9 @@
 // Python by its real grammar with IPython's magics (%line, %%cell, !shell, ?help) coloured as magics, not errors, and
 // a %%bash / %%sh cell as shell; Julia, R and shell by their modes; Markdown and raw cells as plain text. Completion,
 // first layer: the language's words and the words already written in the notebook, never inside a string or a
-// comment. Esc leaves the cell, Shift+Enter goes to the next one (running it, when the notebook runs), Ctrl+Enter
+// comment; second layer, only while the notebook's kernel runs (options.complete, notebook_kernel.js: the owner's,
+// idle): the kernel's own names (a DataFrame's columns, an object's methods, after a dot too), merged with the first
+// when they come (an answer older than the cursor is dropped; the words never wait for it). Esc leaves the cell, Shift+Enter goes to the next one (running it, when the notebook runs), Ctrl+Enter
 // runs it and stays, Tab indents.
 (function (root) {
   "use strict";
@@ -91,6 +93,41 @@
       };
     }
 
+    // the kernel's completion: asked with the whole cell and the cursor in code points (the Jupyter protocol's)
+    var asked = 0;
+    function points(text) {
+      var n = 0;
+      for (var i = 0; i < text.length; i++) { var c = text.charCodeAt(i); if (c < 0xdc00 || c > 0xdfff) n++; }
+      return n;
+    }
+    function offsetOf(text, wanted) {
+      var at = 0;
+      for (var n = 0; at < text.length && n < wanted; n++) { var c = text.charCodeAt(at); at += c >= 0xd800 && c <= 0xdbff ? 2 : 1; }
+      return at;
+    }
+    function kernelCompletions(options) {
+      return function (context) {
+        if (options.kind !== "code" || (options.language || "python") !== "python" || typeof options.complete !== "function") return null;
+        var word = context.matchBefore(/[\w.]*$/);
+        if (!context.explicit && (!word || word.from === word.to)) return null;
+        for (var n = CM.syntaxTree(context.state).resolveInner(context.pos, -1); n; n = n.parent) if (/String|Comment/.test(n.name)) return null;
+        var text = context.state.doc.toString(), mine = ++asked;
+        var pending = options.complete(text, points(text.slice(0, context.pos)));
+        if (!pending || typeof pending.then !== "function") return null;      // no kernel running: the words alone
+        return pending.then(function (answer) {
+          if (mine !== asked || context.aborted || !answer || !answer.matches || !answer.matches.length) return null;
+          var from = offsetOf(text, answer.start), to = offsetOf(text, answer.end);
+          if (to !== context.pos || from > to) return null;
+          var seen = {}, list = [];
+          answer.matches.forEach(function (label) { if (!seen[label]) { seen[label] = 1; list.push({ label: String(label) }); } });
+          // typed on meanwhile: an answer older than the cursor, never shown (valid for nothing: asked again)
+          var now = context.view && context.view.state;
+          var stale = !!now && (now.doc !== context.state.doc || now.selection.main.head !== context.pos);
+          return { from: from, to: to, options: list, validFor: stale ? function () { return false; } : /^\w*$/ };
+        }, function () { return null; });
+      };
+    }
+
     function extensions(options, text) {
       var code = options.kind === "code";
       return [
@@ -105,7 +142,7 @@
           { key: "Shift-Enter", run: function () { if (callbacks) callbacks.leave(1); return true; } },
           { key: "Mod-Enter", run: function () { if (callbacks) callbacks.leave(2); return true; } }
         ])),
-        CM.autocompletion({ override: [completions(options)], icons: false, activateOnTyping: code }),
+        CM.autocompletion({ override: [completions(options), kernelCompletions(options)], icons: false, activateOnTyping: code }),
         CM.keymap.of([].concat(CM.closeBracketsKeymap, CM.searchKeymap, CM.historyKeymap, CM.defaultKeymap, [CM.indentWithTab])),
         CM.EditorView.editorAttributes.of({ class: "nb-editor nb-cm" }),
         CM.EditorView.contentAttributes.of({ "aria-label": options.label, spellcheck: code ? "false" : "true" }),

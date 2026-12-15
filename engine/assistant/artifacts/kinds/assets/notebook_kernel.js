@@ -8,6 +8,8 @@
 // only kernel.state; a kernel still alive from an earlier visit is followed (its runs come back as a resync) and what
 // it finished meanwhile is written into the cells, never run again.
 // A viewer who is not the owner gets no control at all: the page shows the engine's reason and stays as phase 1.
+// The kernel's completion is offered to the cell editor (nb.complete) only while the kernel runs and is idle; what the
+// owner opened to the notebook (network, a folder read-only) is notebook_access.js, told by the "kernel" event.
 (function (root) {
   "use strict";
   var g = root.carlegid && root.carlegid.kernel ? root.carlegid : null;
@@ -18,7 +20,7 @@
   var nameNode = pill && pill.querySelector(".nb-kernel-name"), stateNode = pill && pill.querySelector(".nb-state");
   var sub = document.querySelector(".nb-sub");
   var DISCLAIMER = "Runs on this machine only when you click Run: a sandbox with no network and no secrets, its own folder only. A computed value is not a measurement.";
-  var STATE_POLL_MS = 15000, GRAPH_MS = 700, ARMED_MS = 3000;
+  var STATE_POLL_MS = 15000, GRAPH_MS = 700, ARMED_MS = 3000, COMPLETE_MS = 3500;
   var state = null, kernel = null, phase = "off", reason = "", control = false;
   var runs = {}, latest = {}, pendingKey = {}, dirty = {}, frame = 0, ticker = 0, opening = null, chain = Promise.resolve();
   var requests = 0, cancelled = 0, unacked = [], tick = 0, ranAt = {}, changedAt = {}, names = {}, graphTimer = 0, poller = 0, bar = null, tools = null;
@@ -66,6 +68,7 @@
         { memory: memory + (limits.memory_mb || "?"), minutes: Math.round((limits.cell_s || 0) / 60), idle: Math.round((limits.idle_s || 0) / 60) });
       bar.querySelector(".nb-run-folder").textContent = t("Folder") + ": " + (state.folder || "");
     }
+    nb.emit("kernel", { state: state, kernel: kernel, phase: phase, control: control });
   }
 
   function arm(node, act) {           // a click that loses the variables asks for a second click
@@ -143,6 +146,11 @@
     var cell = model.cells[index], run = cell ? runs[latest[cell.key]] : null, data = model.cell(index);
     if (!run) {
       var mark = data.metadata && data.metadata.codicebook;
+      if (mark && mark.kernel === "machine" && mark.written_by === "engine" && (data.outputs || []).length) {
+        return { text: t("Ran on this machine [{n}] at {time}, written in by CarlEgid while no page was open",
+                         { n: data.execution_count === null ? " " : data.execution_count, time: when(mark.finished_at) }),
+                 cls: "is-earlier", after: cutNote(mark.cut, index) };
+      }
       if (mark && mark.kernel === "machine" && (!kernel || mark.session !== kernel.session) && (data.outputs || []).length) {
         return { text: t("Ran on the owner's machine [{n}], in an earlier kernel session", { n: data.execution_count === null ? " " : data.execution_count }),
                  cls: "is-earlier", after: cutNote(mark.cut, index) };
@@ -159,6 +167,10 @@
       : { text: t("Not finished: the kernel stopped"), cls: "is-error" };
     told.after = cutNote(run.cut && { shown: run.cut.shown, total: run.total, file: run.cut.file }, index);
     return told;
+  }
+  function when(iso) {
+    var date = new Date(String(iso || ""));
+    return isNaN(date.getTime()) ? String(iso || "?") : date.toLocaleString();
   }
   function cutNote(cut, index) {
     if (!cut || !cut.file) return null;
@@ -310,9 +322,11 @@
     var index = indexOfKey(run.key), section = viewOfKey(run.key);
     run.finished = true;
     if (index < 0) return;
+    var held = (model.cell(index).metadata || {}).codicebook;
+    if (held && held.run === run.id) { g.kernel.ack([run.id]).catch(function () { return null; }); return; }  // written in already
     ranAt[run.key] = ++tick;
     if (run.status !== "aborted") {
-      var mark = { kernel: "machine", session: kernel ? kernel.session : "" };
+      var mark = { kernel: "machine", session: kernel ? kernel.session : "", run: run.id };
       if (run.cut) mark.cut = { shown: run.cut.shown, total: run.total, file: run.cut.file };
       model.setOutputs(index, run.outputs, run.status === "dead" ? null : run.count, mark);
       if (kernel) {
@@ -490,6 +504,11 @@
     nb.decorate = decorate;
     nb.headOf = headOf;
     nb.runKey = function (index) { runCell(index); };
+    nb.complete = function (code, pos) {             // the kernel's names, only while it runs and waits
+      if (phase !== "idle") return null;
+      var late = new Promise(function (resolve) { setTimeout(function () { resolve(null); }, COMPLETE_MS); });
+      return Promise.race([g.kernel.complete(code, pos), late]).catch(function () { return null; });
+    };
     for (var i = 0; i < model.cells.length; i++) { var section = viewOfKey(model.cells[i].key); if (section) decorate(section, i); }
     relabel();
     header();
@@ -510,5 +529,14 @@
     relabel();
     g.kernel.state().then(start, function () { start(null); });
   });
-  root.CodiCEBookKernel = { runs: runs, state: function () { return { phase: phase, kernel: kernel, control: control }; } };
+  function reload() {                              // the state again (after the owner changed the network or folder)
+    return g.kernel.state().then(function (now) {
+      if (!now) return;
+      state = now;
+      if (now.kernel && now.kernel.alive) kernel = now.kernel;
+      header();
+    });
+  }
+  root.CodiCEBookKernel = { runs: runs, reload: reload,
+                            state: function () { return { phase: phase, kernel: kernel, control: control, state: state }; } };
 })(window);

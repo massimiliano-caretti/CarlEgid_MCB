@@ -21,9 +21,16 @@ interface.notebook_output_mb leaves the .ipynb: its large parts become assets of
 output keeps their addresses in metadata.codicebook.assets; a smaller one stays base64 in the file.
 
 Where a cell's files go: data/codicebook/<artifact id>/, the kernel's working folder and the only one it can write
-(a saved CSV, a trained model); kept by the backups, shown to the owner in the notebook's header.
+(a saved CSV, a trained model); kept by the backups, shown to the owner in the notebook's header. What the owner opens
+for one notebook (the network, a folder read-only) is runtime/kernel_access.py; the results of runs that finished
+with no page open are written into the notebook by runtime/kernel_results.py.
 
-Rate limits, in memory: EXEC_PER_MINUTE runs and OPEN_PER_MINUTE kernel starts per notebook.
+Completion (complete): the kernel's own (IPython's, jedi) for the owner's cell editor, only while a kernel of this
+notebook runs (never starts one), never while a cell runs (the kernel would answer only after it), within
+COMPLETE_TIMEOUT_S; the page keeps its word list meanwhile and drops an answer older than its cursor.
+
+Rate limits, in memory: EXEC_PER_MINUTE runs, OPEN_PER_MINUTE kernel starts and COMPLETE_PER_MINUTE completions
+per notebook.
 """
 
 from __future__ import annotations
@@ -51,6 +58,8 @@ FOLDER = "codicebook"
 LANGUAGES = ("python",)
 EXEC_PER_MINUTE, EXEC_PER_HOUR = 240, 5000
 OPEN_PER_MINUTE, OPEN_PER_HOUR = 6, 60
+COMPLETE_PER_MINUTE, COMPLETE_PER_HOUR = 600, 20000
+MAX_COMPLETE_CHARS = 200_000
 MAX_CODE_CHARS = 1_000_000
 MAX_GRAPH_CHARS = 4_000_000
 MAX_WAIT_S = 20.0
@@ -61,6 +70,7 @@ EXTENSIONS = {"image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "imag
               "application/pdf": "pdf", "image/svg+xml": "svg", "text/html": "html", "application/json": "json"}
 EXEC_LIMITER = AskLimiter(EXEC_PER_MINUTE, EXEC_PER_HOUR)
 OPEN_LIMITER = AskLimiter(OPEN_PER_MINUTE, OPEN_PER_HOUR)
+COMPLETE_LIMITER = AskLimiter(COMPLETE_PER_MINUTE, COMPLETE_PER_HOUR)
 MAGIC = re.compile(r"^\s*(?:[%!]|\?|[\w.]+\?\??\s*$)")
 BUILTINS = frozenset(dir(builtins)) | {"display", "get_ipython", "In", "Out", "_", "__", "___"}
 
@@ -135,7 +145,21 @@ def state(services: ConversationStorage, opened: Opened) -> dict[str, Any]:
     found["limits"] = {"memory_mb": limits.memory_mb, "cell_s": limits.cell_s, "idle_s": limits.idle_s,
                        "budget": limits.budget, "output_bytes": limits.output_bytes}
     found["folder"] = str(folder_of(services, opened.artifact_id))
+    from engine.assistant.artifacts.runtime.kernel_access import describe
+    found.update(describe(services, opened.artifact_id))
     return found
+
+
+def running(artifact_id: str) -> Any:
+    """The notebook's kernel while it is alive, else None (nothing imported while no notebook ever ran)."""
+    module = _loaded()
+    kernel = module.host().get(artifact_id) if module else None
+    return kernel if kernel is not None and kernel.alive else None
+
+
+async def shut_down(artifact_id: str, reason: str) -> bool:
+    module = _loaded()
+    return bool(module) and await module.host().close(artifact_id, reason)
 
 
 def large_outputs(services: ConversationStorage, opened: Opened, limit: int):
@@ -178,14 +202,19 @@ async def open_kernel(services: ConversationStorage, opened: Opened, code: str =
         return found.describe()
     if not OPEN_LIMITER.take(opened.artifact_id, opened.viewer.key):
         raise RuntimeRefused(429, msg("Too many kernel starts for this CodiCEBook: try again in a minute"))
+    from engine.assistant.artifacts.runtime.kernel_access import access_for
+    from engine.assistant.artifacts.runtime.kernel_results import results_writer
     limits, folder = _limits(services), folder_of(services, opened.artifact_id)
+    access = access_for(services, opened.artifact_id)
     python = Path(str(services.settings.agent.python_executable)).expanduser()
     try:
         kernel = await nk.host().open(
             opened.artifact_id, owner=opened.viewer.user_id, title=str(opened.artifact.get("title") or ""),
             python=python, folder=folder, limits=limits,
-            plan_factory=lambda: nk.sandbox_plan(services, folder, limits, opened.viewer.user_id, code[:MAX_CODE_CHARS]),
-            on_output=large_outputs(services, opened, limits.output_bytes))
+            plan_factory=lambda: nk.sandbox_plan(services, folder, limits, opened.viewer.user_id, code[:MAX_CODE_CHARS],
+                                                 access),
+            on_output=large_outputs(services, opened, limits.output_bytes), access=access,
+            on_unseen=results_writer(services, opened.artifact_id, opened.viewer.user_id))
     except nk.KernelRefused as refused:
         raise RuntimeRefused(refused.status, refused.message) from refused
     return kernel.describe()
@@ -230,6 +259,20 @@ async def execute(services: ConversationStorage, opened: Opened, cell_id: str, c
     except KernelRefused as refused:
         raise RuntimeRefused(refused.status, refused.message) from refused
     return {"run": run.run_id, "cell": run.cell_id, "code_hash": run.code_hash, "session": kernel.info.get("session", "")}
+
+
+async def complete(services: ConversationStorage, opened: Opened, code: Any, pos: Any) -> dict[str, Any]:
+    """The running kernel's completion at `pos` (code points) for the owner's editor; {running: false} with no kernel
+    (none is started for it)."""
+    check_allowed(services, opened)
+    text = code if isinstance(code, str) else ""
+    at = max(0, min(int(pos) if isinstance(pos, int) else 0, len(text)))
+    kernel = running(opened.artifact_id)
+    if kernel is None or len(text) > MAX_COMPLETE_CHARS:
+        return {"matches": [], "start": at, "end": at, "types": [], "running": kernel is not None, "busy": False}
+    if not COMPLETE_LIMITER.take(opened.artifact_id, opened.viewer.key):
+        raise RuntimeRefused(429, msg("Too many completions from this CodiCEBook: try again in a minute"))
+    return await kernel.complete(text, at)
 
 
 async def interrupt(services: ConversationStorage, opened: Opened) -> dict[str, Any]:
@@ -355,5 +398,5 @@ def graph(services: ConversationStorage, opened: Opened, cells: list[dict]) -> d
     return {"cells": {str(cell.get("id"))[:80]: cell_names(str(cell.get("code") or "")) for cell in cells[:5000]}}
 
 
-__all__ = ["KERNEL", "PERMISSION_ALLOWED", "check", "check_allowed", "decide", "events", "execute", "graph",
-           "interrupt", "open_kernel", "output_text", "state"]
+__all__ = ["KERNEL", "PERMISSION_ALLOWED", "check", "check_allowed", "complete", "decide", "events", "execute",
+           "graph", "interrupt", "open_kernel", "output_text", "running", "shut_down", "state"]

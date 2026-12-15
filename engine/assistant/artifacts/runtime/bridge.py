@@ -32,6 +32,8 @@ Protocol (version PROTOCOL):
            KERNEL_METHODS, and interface -> page {carlegid: 1, nonce, event: "kernel", payload} for each event of the
            kernel (queued, busy, stream, output, update, clear, cut, done, closed; resync with every run kept), which
            carlegid.kernel.on(listener) receives. Only the owner of a notebook he allowed runs it (the engine checks).
+           kernel.complete(code, pos): the running kernel's completion; kernel.network(open) / kernel.folder(choose):
+           the owner's own dialogs in the interface, the page only asks for them (runtime/kernel_access.py).
   theme    the interface's theme (docs/ARTIFACTS.md §7 "Theme"): "#carlegid-theme=light|dark" in the address (read at
            the bridge's first run, before the page's own scripts and its first paint), then
            interface -> page {carlegid: 1, nonce, event: "theme", theme: "light" | "dark" | ""} when the user changes
@@ -77,7 +79,10 @@ METHODS: dict[str, str | None] = {
     "speech.record": SPEECH, "speech.clone": SPEECH, "speech.delete": SPEECH, "speech.share": SPEECH,
     "speech.download": SPEECH, "speech.samples": SPEECH, "speech.sample": SPEECH,
     # a CodiCEBook's cells on this machine (runtime/kernel.py): its owner only, each notebook allowed by him
-    **{f"kernel.{name}": KERNEL for name in ("state", "open", "exec", "interrupt", "close", "ack", "graph", "save")},
+    # complete: the running kernel's completion; network / folder: only open the interface's own dialogs (the page
+    # never decides the network nor names a folder: kernel_access.py)
+    **{f"kernel.{name}": KERNEL for name in ("state", "open", "exec", "interrupt", "close", "ack", "graph", "save",
+                                             "complete", "network", "folder")},
 }
 
 # notices the page sends without waiting for an answer
@@ -339,6 +344,9 @@ BRIDGE_SOURCE = """(function () {
       ack: function (runs) { return call("kernel.ack", { runs: runs || [] }); },
       graph: function (cells) { return call("kernel.graph", { cells: cells || [] }); },
       save: function (file, name) { return call("kernel.save", { file: String(file), name: String(name || "") }); },
+      complete: function (code, pos) { return call("kernel.complete", { code: String(code), pos: Number(pos) || 0 }); },
+      network: function (open) { return call("kernel.network", { open: !!open }, ASK_TIMEOUT); },
+      folder: function (choose) { return call("kernel.folder", { choose: !!choose }, ASK_TIMEOUT); },
       on: function (listener) { if (typeof listener === "function") kernelListeners.push(listener); }
     },
     comments: {

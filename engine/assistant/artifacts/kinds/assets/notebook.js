@@ -9,7 +9,8 @@
 //                        emit(name, value), select(index), selected(), toast(text, action)}
 //   hooks               decorate(section, index) on every cell drawn, headOf(index) -> {text, cls, after} the label
 //                        over a cell's outputs (else "Stored [n]") and a node after them, runKey(index) a code cell
-//                        left with Shift / Ctrl+Enter
+//                        left with Shift / Ctrl+Enter, complete(code, pos) the running kernel's completion (a promise,
+//                        or null when none runs)
 //   events              "changed" (a cell or the order changed), "built" (every cell drawn), "edit" / "leave"
 (function (root) {
   "use strict";
@@ -238,7 +239,8 @@
     if (!editor || (editor.plain && root.CodiCEBookEditor && root.CodiCEBookEditor.ready())) editor = adapter();
     var kind = model.type(index);
     editor.attach(input, model.source(index), { kind: kind, language: kind === "code" ? model.language : "markdown",
-                                                label: t("Cell {n}", { n: index + 1 }), at: at, words: words },
+                                                label: t("Cell {n}", { n: index + 1 }), at: at, words: words,
+                                                complete: function (code, pos) { return api.complete ? api.complete(code, pos) : null; } },
                   { change: function (text) { changed(index, text); }, leave: function (step) { leave(step); } });
     mark();
     emit("edit", index);

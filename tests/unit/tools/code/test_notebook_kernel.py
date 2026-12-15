@@ -180,3 +180,43 @@ def test_an_idle_kernel_closes_and_the_budget_refuses_a_second_notebook(isolated
     assert first.process.returncode is not None
     with pytest.raises(ProcessLookupError):
         os.kill(pid, 0)
+
+
+def test_the_kernel_completes_from_its_live_names_never_while_a_cell_runs(isolated_settings, tmp_path):
+    settings = _settings(isolated_settings)
+    limits = nk.KernelLimits(memory_mb=1536, cell_s=0, idle_s=60, budget=1)
+
+    async def scenario():
+        host = nk.KernelHost()
+        try:
+            kernel = await _open(host, "c1", settings, tmp_path / "c1", limits)
+            run = await kernel.execute("c1", "import os\nexperiment_rate = 0.5")
+            _, after = await _until_done(kernel, run.run_id)
+            began = time.monotonic()
+            names = await kernel.complete("experiment_ra", 13)
+            took = time.monotonic() - began
+            began = time.monotonic()
+            dotted = await kernel.complete("os.pa", 5)
+            warm = time.monotonic() - began
+            unicode = await kernel.complete("é = 1\nexperiment_ra", 19)          # code points, not bytes
+            slow = await kernel.execute("c2", "import time\ntime.sleep(30)")
+            while not kernel.busy or slow.status != "running":
+                await asyncio.sleep(0.05)
+            began = time.monotonic()
+            busy = await kernel.complete("experiment_ra", 13)
+            busy_took = time.monotonic() - began
+            await kernel.interrupt()
+            await _until_done(kernel, slow.run_id, after)
+            return names, (took, warm), dotted, unicode, busy, busy_took, len(kernel._completions)
+        finally:
+            await host.shutdown_all()
+
+    names, took, dotted, unicode, busy, busy_took, pending = asyncio.run(scenario())
+    took, warm = took
+    print(f"\ncompletion from the kernel: first {took * 1000:.0f} ms, then {warm * 1000:.0f} ms")
+    assert names["matches"] == ["experiment_rate"] and (names["start"], names["end"]) == (0, 13)
+    assert names["running"] is True and names["busy"] is False and took < nk.COMPLETE_TIMEOUT_S
+    assert "path" in dotted["matches"] and (dotted["start"], dotted["end"]) == (3, 5)
+    assert unicode["matches"] == ["experiment_rate"] and unicode["start"] == 6
+    assert busy["matches"] == [] and busy["busy"] is True and busy_took < 0.2       # never queued behind a run
+    assert pending == 0

@@ -217,6 +217,15 @@ button.nb-more { display: block; margin: .3rem 0; padding: .2rem .65rem; font-si
 .nb-run-say { flex: 1 1 100%; color: var(--ink-2); }
 .nb-run-limits, .nb-run-folder { font: .76rem/1.5 ui-monospace, Menlo, Consolas, monospace; min-width: 0; overflow-wrap: anywhere; }
 .nb-run-why { color: var(--nb-warn); }
+/* what the owner opened to the kernel (notebook_access.js): closed reads calm, open reads as a warning */
+.nb-access { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.nb-access button { height: 1.9rem; padding: 0 .7rem; border-radius: 999px; font-size: .8rem; max-width: 16rem;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nb-access .nb-net.is-open, .nb-access button.is-armed { background: var(--nb-warn-bg); border-color: var(--nb-warn);
+  color: var(--nb-warn); font-weight: 600; }
+.nb-access .nb-ro-drop { width: 1.9rem; padding: 0; }
+.nb-access-note { font-size: .76rem; color: var(--nb-warn); }
+.nb-access-note:empty { display: none; }
 .nb-run-keys { white-space: normal; }
 .nb-play { display: none; position: absolute; left: .55rem; top: .5rem; z-index: 3; width: 1.75rem; height: 1.75rem; padding: 0;
   align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 50%; background: var(--surface);

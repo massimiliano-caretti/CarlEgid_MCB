@@ -13,6 +13,11 @@
  *                     it in the interface's dialog (the page cannot send `confirmed`)
  *   kernel.interrupt | close | ack | graph       as the routes
  *   kernel.save       the whole text of a cut output, saved as a file by the interface (the frame cannot save files)
+ *   kernel.complete   the running kernel's completion at the cursor (the owner's editor; never starts a kernel)
+ *   kernel.network    {open}: opening asks the OWNER in the interface's dialog (the page cannot decide it); closing
+ *                     needs no question (revoking is always allowed) and shuts down a kernel that has the network
+ *   kernel.folder     {choose}: the OWNER types the folder in the interface's dialog (the page never names a path);
+ *                     {choose: false} removes it
  * The events: a long poll (GET .../kernel/events?after=&wait=) while the page is open, each event sent to the page as
  * {event: "kernel", payload} (bridge.command); it stops when the page goes (the bridge's nonce changes) or the kernel
  * closes. The kernel itself does not depend on the page: a closed page leaves it running (notebook_kernel.py).
@@ -65,6 +70,11 @@ export async function kernelCall(bridge, info, method, params) {
       return bridge.call(`${base}/kernel/ack`, { method: "POST", body: { runs: (Array.isArray(params.runs) ? params.runs : []).map(text) } });
     case "kernel.graph":
       return bridge.call(`${base}/kernel/graph`, { method: "POST", body: { cells: Array.isArray(params.cells) ? params.cells : [] } });
+    case "kernel.complete":
+      return bridge.call(`${base}/kernel/complete`, { method: "POST",
+        body: { code: text(params.code).slice(0, 200000), pos: Math.max(0, Math.floor(Number(params.pos) || 0)) } });
+    case "kernel.network": return network(bridge, info, !!params.open);
+    case "kernel.folder": return folder(bridge, info, !!params.choose);
     case "kernel.save": {
       const found = await bridge.call(`${base}/kernel/output?file=${encodeURIComponent(text(params.file))}`);
       const name = text(params.name).replace(/[\\/:*?"<>|]+/g, "-").slice(0, 120) || found.name;
@@ -90,6 +100,26 @@ async function open(bridge, info, params) {
     body: { code: text(params.code).slice(0, 1000000), language: text(params.language) || "python" } });
   follow(bridge, Number.isInteger(kernel.seq) ? kernel.seq : -1, true);
   return kernel;
+}
+
+/** The owner opens (after his dialog) or closes the notebook's network. @param {any} bridge @param {any} info @param {boolean} open */
+async function network(bridge, info, open) {
+  if (!info.viewer.is_owner) throw refusal(403, t("Only the owner runs this CodiCEBook, on the owner's own machine"));
+  if (open && !(await (bridge.confirmNetwork || askOwnerNetwork)(bridge.title))) {
+    throw refusal(403, t("The network stays closed"));
+  }
+  return bridge.call(`${root(bridge)}/permissions/kernel-network`, { method: "PUT", body: { allowed: open } });
+}
+
+/** The owner types the folder the notebook reads, or removes it. @param {any} bridge @param {any} info @param {boolean} choose */
+async function folder(bridge, info, choose) {
+  if (!info.viewer.is_owner) throw refusal(403, t("Only the owner runs this CodiCEBook, on the owner's own machine"));
+  let path = "";
+  if (choose) {
+    path = await (bridge.askFolder || askOwnerFolder)(bridge.title);
+    if (!path) throw refusal(400, t("No folder chosen"));
+  }
+  return bridge.call(`${root(bridge)}/kernel/folder`, { method: "PUT", body: { path } });
 }
 
 /** @param {any} bridge @param {Record<string, any>} params */
@@ -156,6 +186,22 @@ async function askOwnerKernel(title) {
   return confirmDialog(t("Let this CodiCEBook run code on this machine?"),
     t("\"{title}\" will run its Python cells on this computer, only when you click Run, in a sandbox: no network, no secrets, its own folder only. Run only code you trust. What it computes is not a measurement. You can change this later.", { title: title || t("CodiCEBook") }),
     t("Allow"));
+}
+
+/** The owner's decision to open this notebook's network (the dialog is loaded only then). @param {string} title */
+async function askOwnerNetwork(title) {
+  const { confirmDialog } = await import("./dialog.js");
+  return confirmDialog(t("Open the network to this CodiCEBook?"),
+    t("The Python cells of \"{title}\" will reach the Internet and your local network from this computer, until you close it again. Code with network can send your data and files out and download other code: open it only for code you trust. Nothing else changes: still no secrets, still writing only in its own folder. The kernel running now keeps no network until it restarts.", { title: title || t("CodiCEBook") }),
+    t("Open the network"), true);
+}
+
+/** The folder the owner opens read-only to this notebook, typed by him. @param {string} title */
+async function askOwnerFolder(title) {
+  const { askText } = await import("./dialog.js");
+  return askText(t("A folder this CodiCEBook may read"),
+    t("Type the whole path of a data or project folder. The cells of \"{title}\" will READ everything in it and never change, add or delete anything there. Hidden files and folders inside it, and names that look like secrets, cannot be read. Hidden or secret folders, your home itself and CarlEgid's data folder are refused. Reading data is not checking it: what a cell computes from it is not a measurement.", { title: title || t("CodiCEBook") }),
+    { label: t("Open read-only") });
 }
 
 /**

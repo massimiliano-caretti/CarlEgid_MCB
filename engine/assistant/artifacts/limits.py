@@ -42,7 +42,7 @@ def offered_kinds(settings: object) -> list[str]:
     return [kind for kind in KINDS if not switched_off(settings, kind)]
 PRIVATE, SHARED = "private", "shared"
 VISIBILITIES = (PRIVATE, SHARED)
-AUTHORS = ("assistant", "user", "page")
+AUTHORS = ("assistant", "user", "page", "kernel")   # kernel: a CodiCEBook run written in (runtime/kernel_results.py)
 CAPABILITIES = ("storage", "db", "viewer", "ask", "files", "comments", "connectors", "chat_files", "speech",
                 "kernel")   # §4, served by ART-C (kernel: a CodiCEBook only, runtime/kernel.py)
 ENTRY_HTML, ENTRY_MARKDOWN = "index.html", "index.md"

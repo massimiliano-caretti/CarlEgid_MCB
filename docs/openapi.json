@@ -15074,6 +15074,70 @@
     "title": "KernelClosed",
     "type": "object"
    },
+   "KernelCompleteBody": {
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "pos": {
+      "title": "Pos",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "code",
+     "pos"
+    ],
+    "title": "KernelCompleteBody",
+    "type": "object"
+   },
+   "KernelCompletion": {
+    "additionalProperties": true,
+    "description": "The running kernel's completion at the cursor: the names, the span [start, end) they replace (code points),\ntheir kinds when the kernel says; empty with running false (no kernel) or busy true (a cell runs).",
+    "properties": {
+     "busy": {
+      "default": false,
+      "title": "Busy",
+      "type": "boolean"
+     },
+     "end": {
+      "title": "End",
+      "type": "integer"
+     },
+     "matches": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Matches",
+      "type": "array"
+     },
+     "running": {
+      "title": "Running",
+      "type": "boolean"
+     },
+     "start": {
+      "title": "Start",
+      "type": "integer"
+     },
+     "types": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Types",
+      "type": "array"
+     }
+    },
+    "required": [
+     "matches",
+     "start",
+     "end",
+     "running"
+    ],
+    "title": "KernelCompletion",
+    "type": "object"
+   },
    "KernelEvents": {
     "additionalProperties": true,
     "description": "The events after `after` (a long poll), or a resync with every run kept when the page was too far behind.",
@@ -15143,6 +15207,17 @@
      "code"
     ],
     "title": "KernelExecBody",
+    "type": "object"
+   },
+   "KernelFolderBody": {
+    "properties": {
+     "path": {
+      "default": "",
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "title": "KernelFolderBody",
     "type": "object"
    },
    "KernelGraph": {
@@ -15218,6 +15293,31 @@
     "title": "KernelInfo",
     "type": "object"
    },
+   "KernelNetworkDecision": {
+    "additionalProperties": true,
+    "description": "The owner's decision on the notebook's network; closed: a kernel running with the network was shut down.",
+    "properties": {
+     "capability": {
+      "title": "Capability",
+      "type": "string"
+     },
+     "closed": {
+      "title": "Closed",
+      "type": "boolean"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "capability",
+     "state",
+     "closed"
+    ],
+    "title": "KernelNetworkDecision",
+    "type": "object"
+   },
    "KernelOpenBody": {
     "properties": {
      "code": {
@@ -15269,6 +15369,26 @@
      "allowed"
     ],
     "title": "KernelPermissionBody",
+    "type": "object"
+   },
+   "KernelReadOnlyFolder": {
+    "additionalProperties": true,
+    "description": "The folder the owner opened read-only to the notebook (\"\" = none); closed: a kernel reading the old one was\nshut down.",
+    "properties": {
+     "closed": {
+      "title": "Closed",
+      "type": "boolean"
+     },
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     }
+    },
+    "required": [
+     "folder",
+     "closed"
+    ],
+    "title": "KernelReadOnlyFolder",
     "type": "object"
    },
    "KernelRun": {
@@ -15367,12 +15487,22 @@
       "title": "Limits",
       "type": "object"
      },
+     "network": {
+      "default": "",
+      "title": "Network",
+      "type": "string"
+     },
      "permission": {
       "title": "Permission",
       "type": "string"
      },
      "reason": {
       "title": "Reason",
+      "type": "string"
+     },
+     "ro_folder": {
+      "default": "",
+      "title": "Ro Folder",
       "type": "string"
      }
     },
@@ -38266,6 +38396,58 @@
     ]
    }
   },
+  "/api/artifacts/{artifact_id}/runtime/kernel/complete": {
+   "post": {
+    "operationId": "kernel_complete_api_artifacts__artifact_id__runtime_kernel_complete_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KernelCompleteBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KernelCompletion"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Kernel Complete",
+    "tags": [
+     "artifacts"
+    ]
+   }
+  },
   "/api/artifacts/{artifact_id}/runtime/kernel/events": {
    "get": {
     "operationId": "kernel_events_api_artifacts__artifact_id__runtime_kernel_events_get",
@@ -38375,6 +38557,58 @@
      }
     },
     "summary": "Kernel Exec",
+    "tags": [
+     "artifacts"
+    ]
+   }
+  },
+  "/api/artifacts/{artifact_id}/runtime/kernel/folder": {
+   "put": {
+    "operationId": "kernel_folder_api_artifacts__artifact_id__runtime_kernel_folder_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KernelFolderBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KernelReadOnlyFolder"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Kernel Folder",
     "tags": [
      "artifacts"
     ]
@@ -38745,6 +38979,58 @@
      }
     },
     "summary": "Decide Kernel",
+    "tags": [
+     "artifacts"
+    ]
+   }
+  },
+  "/api/artifacts/{artifact_id}/runtime/permissions/kernel-network": {
+   "put": {
+    "operationId": "decide_kernel_network_api_artifacts__artifact_id__runtime_permissions_kernel_network_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KernelPermissionBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KernelNetworkDecision"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Decide Kernel Network",
     "tags": [
      "artifacts"
     ]

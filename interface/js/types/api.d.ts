@@ -3503,6 +3503,23 @@ export type KernelClosed = {
   [key: string]: any;
 };
 
+export type KernelCompleteBody = {
+  code: string;
+  pos: number;
+  [key: string]: any;
+};
+
+/** The running kernel's completion at the cursor: the names, the span [start, end) they replace (code points), their kinds when the kernel says; empty with running false (no kernel) or busy true (a cell runs). */
+export type KernelCompletion = {
+  busy?: boolean;
+  end: number;
+  matches: Array<string>;
+  running: boolean;
+  start: number;
+  types?: Array<string>;
+  [key: string]: any;
+};
+
 /** The events after `after` (a long poll), or a resync with every run kept when the page was too far behind. */
 export type KernelEvents = {
   closed: boolean;
@@ -3518,6 +3535,11 @@ export type KernelExecBody = {
   cell_id: string;
   code: string;
   confirmed?: boolean;
+  [key: string]: any;
+};
+
+export type KernelFolderBody = {
+  path?: string;
   [key: string]: any;
 };
 
@@ -3543,6 +3565,14 @@ export type KernelInfo = {
   [key: string]: any;
 };
 
+/** The owner's decision on the notebook's network; closed: a kernel running with the network was shut down. */
+export type KernelNetworkDecision = {
+  capability: string;
+  closed: boolean;
+  state: string;
+  [key: string]: any;
+};
+
 export type KernelOpenBody = {
   code?: string;
   language?: string;
@@ -3558,6 +3588,13 @@ export type KernelOutputText = {
 
 export type KernelPermissionBody = {
   allowed: boolean;
+  [key: string]: any;
+};
+
+/** The folder the owner opened read-only to the notebook ("" = none); closed: a kernel reading the old one was shut down. */
+export type KernelReadOnlyFolder = {
+  closed: boolean;
+  folder: string;
   [key: string]: any;
 };
 
@@ -3581,8 +3618,10 @@ export type KernelState = {
   is_owner: boolean;
   kernel?: KernelInfo | null;
   limits?: Record<string, any>;
+  network?: string;
   permission: string;
   reason: string;
+  ro_folder?: string;
   [key: string]: any;
 };
 

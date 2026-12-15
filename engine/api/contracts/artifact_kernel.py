@@ -31,6 +31,8 @@ class KernelState(Contract):
     holder: dict[str, Any] | None = None   # {key, title, busy}: another notebook holds the kernel budget
     limits: dict[str, Any] = {}
     folder: str = ""                  # the kernel's working folder (the owner only)
+    network: str = ""                 # unset | allowed | denied: the owner's decision on this notebook's network
+    ro_folder: str = ""               # the folder the owner opened read-only to this notebook ("" = none)
 
 
 class KernelRun(Contract):
@@ -73,3 +75,31 @@ class KernelOutputText(Contract):
     name: str
     text: str
     size: int
+
+
+class KernelCompletion(Contract):
+    """The running kernel's completion at the cursor: the names, the span [start, end) they replace (code points),
+    their kinds when the kernel says; empty with running false (no kernel) or busy true (a cell runs)."""
+
+    matches: list[str]
+    start: int
+    end: int
+    types: list[str] = []
+    running: bool
+    busy: bool = False
+
+
+class KernelNetworkDecision(Contract):
+    """The owner's decision on the notebook's network; closed: a kernel running with the network was shut down."""
+
+    capability: str
+    state: str
+    closed: bool
+
+
+class KernelReadOnlyFolder(Contract):
+    """The folder the owner opened read-only to the notebook ("" = none); closed: a kernel reading the old one was
+    shut down."""
+
+    folder: str
+    closed: bool

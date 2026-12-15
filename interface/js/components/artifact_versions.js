@@ -10,7 +10,8 @@ import { LUCIDE } from "../utils/lucide_icons.js";
 import { artifactsApi, canEdit } from "./artifacts_api.js";
 import { appState } from "../state/app_state.js";
 
-const AUTHORS = { assistant: mark("assistant"), user: mark("you"), page: mark("the page") };
+const AUTHORS = { assistant: mark("assistant"), user: mark("you"), page: mark("the page"),
+  kernel: mark("a run on this machine") };
 
 /** The rows of a unified diff text with their class (add, del, hunk, meta, context). */
 export function diffRows(text) {
