@@ -536,6 +536,17 @@ KEYWORD_TOOLS: list[tuple[str, tuple[str, ...]]] = [
      r"\b(fill|complet\w*|compil\w*|riempi\w*|rempli\w*|ausf[üu]ll\w*|rellen\w*)\b.{0,40}\b(pdf|form|modul\w*|formulaire|"
      r"formular\w*)\b|\b(form fields?|campi del modulo|campi modulo|pdf form|modulo pdf|formulaire pdf)\b",
      ("pdf_ops", "pdf_info")),
+    # Binaries and apps inspected (inspect_binary, RG-12): the programs, the formats with what is read from them,
+    # source maps ("binary" / "apk" alone are too common: only with a header / import / string / permission word)
+    (r"\breadelf\b|\bobjdump\b|\bapktool\b|androidmanifest|sourcemappingurl|\bsource ?maps?\b|\.js\.map\b|"
+     r"mapp[ae] (dei |delle )?sorgent|\b(elf|pe|mach-?o) (binar\w*|header\w*|files?|executables?|sections?)\b|"
+     r"\b(binar\w*|executables?|eseguibil\w*|exécutables?|ejecutables?|ausführbar\w*|\.(exe|dll|so|dylib|elf))\b.{0,50}"
+     r"\b(headers?|imports?|importa\w*|sections?|sezion\w*|strings|stringhe|symbols|simboli|librer\w* (collegat|"
+     r"dinamic))|\b(headers?|imports|importa|sections|sezioni|stringhe|symbols|simboli|librerie)\b.{0,50}"
+     r"(\b(eseguibil\w*|executables?|binario|binaries|binari)\b|\.(exe|dll|so|dylib)\b)|binary analysis|analisi (del |dei |di un )?(binari|eseguibil)|analy[sz]\w* (the |this |a |my )?"
+     r"(binary|binaries|executable)|\b(apk|aab)\b.{0,50}\b(permess\w*|permissions?|manifest|permisos|"
+     r"berechtigung\w*|risorse|resources)|\b(permess\w*|permissions?|manifest) .{0,40}\b(apk|aab)\b",
+     ("inspect_binary",)),
 ]
 # An artifact asked for by name (the owner, 2026-11-15: work in artifacts as in the big chat assistants): the tools
 # that would make a FILE instead step aside for that turn, so a small local model publishes the artifact
@@ -553,7 +564,8 @@ KEYWORD_ONLY_TOOLS = frozenset({
     "pec_mail", "pct_check", "word_revisions", "pdf_redaction_check", "science_db", "math", "edit_notebook",
     "remember_where", "recall_where", "list_agents", "check_links", "send_to_phone", "find_mcp_servers", "add_mcp_server",
     "mcp_resources", "investigation", "run_workflow", "edit_document", "artifact_publish", "artifact_read",
-    "artifact_list", "sh3d_edit", "separate_audio", "chart_check", "pdf_ops", "pdf_info", "resize_video"})
+    "artifact_list", "sh3d_edit", "separate_audio", "chart_check", "pdf_ops", "pdf_info", "resize_video",
+    "inspect_binary"})
 # Keyword tools registered only when their setting is on (engine/tools/personal/photo_memory.py): a name is added only
 # while the registry has it, so with the setting off the selection (and the sticky list of the chat) is unchanged
 OPTIONAL_KEYWORD_TOOLS = [

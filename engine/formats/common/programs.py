@@ -93,12 +93,14 @@ _found: dict[str, tuple[float, str | None]] = {}
 _warned: set[str] = set()
 
 
-def find_program(key: str) -> str | None:
-    """Absolute path of the program (PATH first, then its usual install locations), None when missing."""
+def find_program(key: str | Program) -> str | None:
+    """Absolute path of the program (PATH first, then its usual install locations), None when missing. A Program
+    not in PROGRAMS (another family's, engine/tools/code/binary_formats.py) is found the same way."""
+    program = key if isinstance(key, Program) else PROGRAMS[key]
+    key = program.key
     cached = _found.get(key)
     if cached and time.monotonic() - cached[0] < PROGRAM_CACHE_S:
         return cached[1]
-    program = PROGRAMS[key]
     # the PATH, then tools.extra_program_dirs and the carlegid_tools conda environment (engine/core/platform/program_paths.py)
     path = next((found for found in (which(name) for name in program.executables) if found), None)
     if path is None:
@@ -122,9 +124,9 @@ def _linux_distro() -> str:
     return " ".join(re.findall(r"^ID(?:_LIKE)?=\"?([^\"\n]+)", text, re.MULTILINE))
 
 
-def install_hint(key: str) -> str:
+def install_hint(key: str | Program) -> str:
     """The command that installs the program here (CarlEgid never runs it), or an instruction."""
-    program = PROGRAMS[key]
+    program = key if isinstance(key, Program) else PROGRAMS[key]
     packages = program.packages
     if sys.platform == "darwin" and packages.get("brew"):
         return f"brew install {packages['brew']}"

@@ -439,6 +439,10 @@
   "history_sources": 306,
   "history_timeline": 626,
   "history_value": 408,
+  "inspect_binary": {
+   "tokens": 198,
+   "owner_ok": "2026-12-15 owner: inspect_binary approved explicitly (\"Sì, approvo\"); RG-12 read-only inspection of own binaries and apps: keyword-only, installed programs only, no decompiler"
+  },
   "inspect_file": 227,
   "install_package": 119,
   "instrument": 351,

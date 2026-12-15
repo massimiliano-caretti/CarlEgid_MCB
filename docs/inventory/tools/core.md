@@ -80,6 +80,7 @@ Every tool got verified annotations; no tool got an output schema: none fills `T
 | git_status | D S A | **`repo` optional** (real `{}` calls had been refused) |
 | hardware_sensors | D A | per-OS sources and the HOT rule |
 | inspect_file | D S A | `max_lines` default 30; formats listed in run()'s real dispatch order |
+| inspect_binary | D S A | new 2026-12-15 (RG-12): defensive, read-only inspection of own binaries and apps; `action` enum summary / headers / sections / imports / strings / apk / sourcemap (run() refuses others), default summary; `match` filters the listings; summary and source maps pure Python, readelf / objdump / strings / apktool -s in the document programs' sandbox (no network, input bound read-only, timeout, 64 MB output cap), missing program named with its install command; listings capped at 150 lines of 160 characters; an external .map is named, never opened (its own call, its own path check); no decompiler (rizin / jadx / Ghidra wait for the owner's OK); group code, keyword-only |
 | install_package | D A | requirement names only (no pip options, paths, URLs); network |
 | keyboard_key | D S A | backends "when installed"; destructive, open-world |
 | keyboard_type | D S A | `text` described |

@@ -222,6 +222,7 @@ TOOLS: tuple[tuple[str, str], ...] = (
     ("core", "engine.tools.artifacts.chart_check:ChartCheckTool"),      # RG-1 readable chart colours (read-only)
     ("documents", "engine.tools.formats.pdf_ops:PdfOpsTool"),          # RG-2 the PDF toolkit (a new file beside it)
     ("documents", "engine.tools.formats.pdf_ops:PdfInfoTool"),         # RG-2 a PDF's structure (read-only)
+    ("coding", "engine.tools.code.inspect_binary:InspectBinaryTool"),   # RG-12 read-only binary / app inspection
 )
 
 
