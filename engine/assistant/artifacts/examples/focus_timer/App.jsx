@@ -37,21 +37,21 @@ export default function App() {
   const ring = 2 * Math.PI * r;
 
   return (
-    <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#f7f2ea", fontFamily: "system-ui, sans-serif", color: "#2b2520" }}>
+    <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--bg)", fontFamily: "system-ui, sans-serif", color: "var(--ink)" }}>
       <div style={{ textAlign: "center" }}>
-        <div style={{ display: "inline-flex", gap: 6, padding: 4, borderRadius: 999, background: "#ece4d7" }}>
+        <div style={{ display: "inline-flex", gap: 6, padding: 4, borderRadius: 999, background: "var(--grid)" }}>
           {Object.entries(MODES).map(([key, m]) => (
             <button key={key} onClick={() => pick(key)}
               style={{ border: 0, borderRadius: 999, padding: "8px 16px", cursor: "pointer", font: "inherit",
-                background: key === mode ? "#fffdf9" : "transparent", color: key === mode ? m.tint : "#7a6f62",
+                background: key === mode ? "var(--surface)" : "transparent", color: key === mode ? m.tint : "var(--muted)",
                 boxShadow: key === mode ? "0 1px 3px rgba(0,0,0,.08)" : "none" }}>{m.label}</button>
           ))}
         </div>
         <svg width="240" height="240" viewBox="0 0 240 240" style={{ display: "block", margin: "28px auto 8px" }}>
-          <circle cx="120" cy="120" r={r} fill="none" stroke="#e6ddcf" strokeWidth="12" />
+          <circle cx="120" cy="120" r={r} fill="none" style={{ stroke: "var(--border)" }} strokeWidth="12" />
           <circle cx="120" cy="120" r={r} fill="none" stroke={tint} strokeWidth="12" strokeLinecap="round"
             strokeDasharray={ring} strokeDashoffset={ring * (1 - done)} transform="rotate(-90 120 120)" />
-          <text x="120" y="132" textAnchor="middle" fontSize="44" fontWeight="600" fill="#2b2520">
+          <text x="120" y="132" textAnchor="middle" fontSize="44" fontWeight="600" style={{ fill: "var(--ink)" }}>
             {twoDigits(Math.floor(left / 60))}:{twoDigits(left % 60)}
           </text>
         </svg>
@@ -61,11 +61,11 @@ export default function App() {
             {running ? "Pause" : "Start"}
           </button>
           <button onClick={() => pick(mode)}
-            style={{ border: "1px solid #d9cfbf", borderRadius: 12, padding: "12px 20px", font: "inherit", background: "transparent", cursor: "pointer" }}>
+            style={{ border: "1px solid var(--border)", color: "inherit", borderRadius: 12, padding: "12px 20px", font: "inherit", background: "transparent", cursor: "pointer" }}>
             Reset
           </button>
         </div>
-        <p style={{ color: "#7a6f62", marginTop: 18 }}>Focus rounds finished today: <strong>{rounds}</strong></p>
+        <p style={{ color: "var(--muted)", marginTop: 18 }}>Focus rounds finished today: <strong>{rounds}</strong></p>
       </div>
     </div>
   );

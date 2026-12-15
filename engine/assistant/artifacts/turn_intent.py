@@ -159,7 +159,8 @@ FORMATS = {
     "whiteboard": "content = one item per line: 'title: ...', 'note: ...', 'box: ...', 'arrow: <text> -> <text>'.",
     "mermaid": "content = Mermaid source: 'flowchart LR', then lines like 'A[Start] --> B[End]'.",
     "react": "content = App.jsx: one component with export default; imports from react, lucide-react, recharts; "
-             "Tailwind classes ok.",
+             "Tailwind classes ok; colours from var(--bg), var(--surface), var(--ink), var(--muted), var(--border), "
+             "var(--accent) follow the light and dark theme.",
     "svg": "content = one <svg viewBox=...> element, inline styles, no script.",
     "code": "content = the code only (or files=[{\"path\": \"snippet.py\", \"content\": ...}] to name the language).",
     "voice": "content = the text to read aloud; an optional first line 'voice: <name>'.",
