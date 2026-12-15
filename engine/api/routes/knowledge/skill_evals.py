@@ -449,12 +449,12 @@ async def apply_description(body: ApplyBody, access: Access = Depends(require_ow
 @router.get("/package")
 async def package(path: str, conversation_id: str | None = None, access: Access = Depends(require_owner),
                   services: Any = Depends(get_services)):
-    from engine.memory.skill_evals import package as packer
+    from engine.memory.skill_editor import creator, editor
 
     found = _target(services, access, path, conversation_id)
-    try:
-        data = await asyncio.to_thread(packer.build, found.folder, found.name)
-    except packer.PackageError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    try:                                                  # the one standard export (SKC-1): strict, secrets redacted
+        name, data = await asyncio.to_thread(creator.export_archive, str(found.folder / "SKILL.md"))
+    except editor.EditorError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message) from exc
     return Response(data, media_type="application/zip",
-                    headers={"Content-Disposition": f'attachment; filename="{found.name}.skill"'})
+                    headers={"Content-Disposition": f'attachment; filename="{name}.skill"'})

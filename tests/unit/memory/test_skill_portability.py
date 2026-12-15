@@ -258,3 +258,17 @@ def test_spec_status_of_folders(tmp_path):
     (source / "SKILL.md").write_text(SKILL_MD.replace("name: pdf", "name: PDF"), encoding="utf-8")
     status = creator.spec_status(str(source / "SKILL.md"))
     assert status["standard"] is False and status["errors"] >= 1 and status["first"]
+
+
+def test_a_skills_test_cases_are_not_among_its_bundled_files(tmp_path):
+    """SKC-2's evals/ at the root of a skill are its test cases, not files the skill uses: the "Bundled files" line of
+    an inlined skill leaves them out (a nested evals/ folder is an ordinary folder)."""
+    from engine.memory import agent_skills
+
+    folder = tmp_path / "csv-summary"
+    (folder / "evals" / "one").mkdir(parents=True)
+    (folder / "evals" / "one" / "prompt.md").write_text("p")
+    (folder / "references" / "evals").mkdir(parents=True)
+    (folder / "references" / "evals" / "notes.md").write_text("n")
+    (folder / "SKILL.md").write_text("---\nname: csv-summary\ndescription: d\n---\nbody\n")
+    assert agent_skills.bundled_files(folder) == ["references/evals/notes.md"]

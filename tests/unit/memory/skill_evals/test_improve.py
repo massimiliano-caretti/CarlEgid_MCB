@@ -1,5 +1,5 @@
 """
-SKC-2, Improve, the blind comparison and the .skill archive (engine/memory/skill_evals/improve.py, package.py):
+SKC-2, Improve, the blind comparison and the .skill archive (engine/memory/skill_evals/improve.py; the archive is SKC-1's export, skill_editor/creator.py):
 
   - the draft reads the owner's notes, the failed statements with the grader's evidence and the benchmark, writes
     improve.json and changes nothing in the skill; a draft that would not parse is refused;
@@ -20,7 +20,7 @@ import zipfile
 import pytest
 
 from engine.memory.skill_editor import editor, versions
-from engine.memory.skill_evals import improve, package, target, workspace
+from engine.memory.skill_evals import improve, target, workspace
 
 NEW_BODY = "# CSV summary\n\nRead the CSV with pandas, sum revenue, list negative quantities, write summary.md.\n"
 
@@ -134,6 +134,8 @@ def test_a_tie_has_no_analysis(world):
 
 
 def test_the_archive_holds_the_folder_without_tests_caches_or_secrets(world):
+    from engine.memory.skill_editor import creator, editor
+
     folder = target.locate(world.services, world.path, None).folder
     (folder / "scripts").mkdir()
     (folder / "scripts" / "run.py").write_text("KEY = 'sk-ant-api03-" + "a" * 90 + "'\n")
@@ -144,11 +146,11 @@ def test_the_archive_holds_the_folder_without_tests_caches_or_secrets(world):
     (folder / ".env").write_text("SECRET=1")
     (folder / "assets").mkdir()
     (folder / "assets" / "logo.png").write_bytes(b"\x89PNG")
-    (folder / "link.md").symlink_to(folder / "SKILL.md")
-    names = zipfile.ZipFile(io.BytesIO(package.build(folder, "csv-summary"))).namelist()
+    name, data = creator.export_archive(str(folder / "SKILL.md"))
+    names = zipfile.ZipFile(io.BytesIO(data)).namelist()
+    assert name == "csv-summary"
     assert sorted(names) == ["csv-summary/SKILL.md", "csv-summary/assets/logo.png", "csv-summary/scripts/run.py"]
-    script = zipfile.ZipFile(io.BytesIO(package.build(folder, "csv-summary"))).read("csv-summary/scripts/run.py")
-    assert b"sk-ant-api03" not in script
-    (folder / "SKILL.md").unlink()
-    with pytest.raises(package.PackageError):
-        package.build(folder, "csv-summary")
+    assert b"sk-ant-api03" not in zipfile.ZipFile(io.BytesIO(data)).read("csv-summary/scripts/run.py")
+    (folder / "link.md").symlink_to(folder / "SKILL.md")                 # a link inside: refused, never followed
+    with pytest.raises(editor.EditorError):
+        creator.export_archive(str(folder / "SKILL.md"))

@@ -33,7 +33,6 @@ Modules:
   runs.py       an iteration's runs, grades and benchmark
   improve.py    the improved SKILL.md from the feedback and the failures; blind comparison and its analysis
   triggers.py   the turn's own skill selection for a candidate description; optimize.py the description loop
-  package.py    the .skill archive (the folder at the root of the zip)
   target.py     the skill under test: a SKILL.md the discovery found, never an arbitrary path
 
 Runs start only from an explicit action of the owner (the routes: engine/api/routes/knowledge/skill_evals.py). Nothing

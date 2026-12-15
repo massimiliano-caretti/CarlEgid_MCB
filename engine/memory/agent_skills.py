@@ -166,6 +166,9 @@ def allowed_tools_of(value: Any) -> tuple[str, ...]:
     return tuple(dict.fromkeys(str(item).strip() for item in value if str(item).strip()))[:40]
 
 
+EVALS_DIR = "evals"                       # a skill's test cases (Skill Creator), left out of its bundled files
+
+
 def bundled_files(folder: Path) -> list[str]:
     """Relative paths of the files next to SKILL.md (bounded walk, no symlinks, hidden entries skipped)."""
     found: list[str] = []
@@ -182,6 +185,8 @@ def bundled_files(folder: Path) -> list[str]:
             if entry.name.startswith(".") or entry.is_symlink():
                 continue
             if entry.is_dir():
+                if current == folder and entry.name == EVALS_DIR:
+                    continue                                      # its test cases (SKC-2), not files the skill uses
                 if len(entry.relative_to(folder).parts) < 3:
                     stack.append(entry)
             elif entry.is_file() and entry.name != SKILL_FILE:

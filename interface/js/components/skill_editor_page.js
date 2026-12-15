@@ -83,6 +83,9 @@ export async function renderInstalled(client, box, { conversationId = null, stil
           onclick: () => edit({ kind: "file", path: skill.path, conversation_id: conversationId }) }),
         el("button.button.small", { text: t("Export"), title: t("Export as a standard skill (.zip)"), disabled: !skill.spec?.standard,
           onclick: () => exportFolder(client, skill, conversationId) }),
+        ...(owner && skill.editable ? [el("button.button.small", { text: t("Test and improve"),
+          title: t("Test cases with and without the skill, review, improve, and its description's trigger"),
+          onclick: () => import("./skill_evals.js").then((m) => m.openSkillEvals(client, { path: skill.path, conversation_id: conversationId })) })] : []),
       ] }));
   }
   const search = el("input.skill-search", { type: "search", placeholder: t("Search skills"), "aria-label": t("Search skills") });

@@ -189,6 +189,9 @@ def bring_in(services: ChatMemory, package: portable.Package, *, location: str, 
     return {**found, "imported": True, "path": str(path / skill_spec.SKILL_FILE)}
 
 
+EVALS_DIR = "evals"                                   # a skill's test cases (SKC-2), never in its archive
+
+
 def export_archive(skill_md: str) -> tuple[str, bytes]:
     """(folder name, standard archive) of a skill folder on disk, its text files' secrets redacted; EditorError 400
     when it does not follow the standard (it would not load unchanged elsewhere: fix it in the editor first)."""
@@ -198,6 +201,9 @@ def export_archive(skill_md: str) -> tuple[str, bytes]:
         package = portable.read_folder(Path(skill_md).parent)
     except portable.PackageProblem as problem:
         raise EditorError(problem.status, problem.message) from problem
+    package.files = {relative: data for relative, data in package.files.items()       # its test cases stay home, as
+                     if not relative.startswith(EVALS_DIR + "/")            # other packagers do, and hidden files
+                     and not any(part.startswith(".") for part in relative.split("/"))}  # (.env...) never travel
     report = package.report(strict=True)
     if not report.ok:
         raise EditorError(400, msg("The skill cannot be exported until it follows the standard: {error}",
