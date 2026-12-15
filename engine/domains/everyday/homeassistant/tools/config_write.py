@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import json
 
-from engine.domains.everyday.homeassistant import yaml_io
+from engine.domains.everyday.homeassistant import safety, yaml_io
 from engine.domains.everyday.homeassistant.access import load_home
+from engine.domains.everyday.homeassistant.config import options
 from engine.tools.framework.base import PermissionPlan, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
 
@@ -91,9 +92,14 @@ class HAConfigWriteTool(HATool):
         diff = yaml_io.diff(current, config, f"{kind} {identifier}")
         if not diff:
             return ToolResult("No change: the configuration is already the same. Nothing was written.")
-        details = {"kind": kind, "id": identifier, "action": action, "diff": diff[:20000]}
+        states = {e.entity_id: {"attributes": e.attributes, "state": e.state} for e in home.entities.values()}
+        critical = safety.config_reason(config, states, options(services.settings).critical_entities)
+        details = {"kind": kind, "id": identifier, "action": action, "diff": diff[:20000], "critical": critical}
+        warning = " ".join(filter(None, (
+            f"It acts on security- or safety-relevant entities: {critical}." if critical else "",
+            "The previous version is backed up by CarlEgid." if current is not None else "")))
         if not await confirm(context, self.name, arguments, f"Write {kind} {identifier} to Home Assistant:\n{diff}",
-                             "The previous version is backed up by CarlEgid." if current is not None else "", details):
+                             warning, details):
             audit(context, self.name, {k: v for k, v in details.items() if k != "diff"}, "denied", "not confirmed")
             return ToolResult.failure("The user did NOT confirm. Nothing was written.")
         backup = yaml_io.backup_version(data_dir, kind, identifier, current) if current is not None else None

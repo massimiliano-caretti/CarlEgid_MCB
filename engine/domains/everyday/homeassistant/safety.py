@@ -136,6 +136,32 @@ def critical_reason(domain: str, service: str, entity_ids: Iterable[str], states
     return "; ".join(reasons[:5])
 
 
+ENTITY_ID = re.compile(r"^[a-z_][a-z0-9_]*\.[a-z0-9_]+$")
+
+
+def config_entities(config: Any) -> list[str]:
+    """The entity ids an automation / script / scene YAML mentions (every string value shaped like one)."""
+    found: list[str] = []
+    stack = [config]
+    while stack and len(found) < 1000:
+        item = stack.pop()
+        if isinstance(item, dict):
+            stack.extend(item.keys())
+            stack.extend(item.values())
+        elif isinstance(item, (list, tuple)):
+            stack.extend(item)
+        elif isinstance(item, str):
+            found.extend(part for part in re.split(r"[\s,]+", item.strip()) if ENTITY_ID.match(part))
+    return list(dict.fromkeys(found))
+
+
+def config_reason(config: Any, states: dict[str, dict], extra: Iterable[str] = ()) -> str:
+    """Why a configuration write deserves a warning: the security- or safety-relevant entities it acts on."""
+    extra = list(extra)
+    reasons = [r for r in (entity_reason(e, states.get(e), extra) for e in config_entities(config)) if r]
+    return "; ".join(reasons[:5])
+
+
 def unattended_allowed(rules: Iterable[str], domain: str, service: str, entity_ids: list[str]) -> bool:
     """Every entity of the call is covered by an exact "entity_id:service" rule of the owner."""
     allowed = {str(rule).strip().lower() for rule in rules or ()}
