@@ -29,7 +29,7 @@ from engine.tools.framework.base import Tool, ToolContext, ToolResult
 from engine.tools.code.execution import run_process
 from engine.tools.media.generation import MAX_TRANSCRIBE_BYTES
 from engine.tools.media.midi import is_midi_file
-from engine.tools.media import video_watch
+from engine.tools.media import video_inspect, video_watch
 from engine.core.service_views import MediaBackends, ModelAccess
 
 MAX_FRAMES = 10
@@ -191,9 +191,9 @@ class AnalyzeVideoTool(Tool):
     path_scope = "file_read"
     group = "media"
     description = (
-        "Understands the content of a VIDEO file (mp4, mkv, mov, webm...): 3-10 key frames described by the vision "
-        "model plus the transcribed speech (cut at 6000 characters), as a timeline with timestamps (mm:ss). Use it "
-        "for questions like 'what happens in this video?'. Full transcript: transcribe_audio."
+        "Understands a VIDEO file (mp4, mkv, mov, webm...): 3-10 key frames described by the vision model plus the "
+        "speech (max 6000 characters), as a timeline (mm:ss). For 'what happens in this video?'. Full "
+        "transcript: transcribe_audio."
     )
     input_schema = {
         "type": "object",
@@ -201,6 +201,7 @@ class AnalyzeVideoTool(Tool):
             "path": {"type": "string", "description": "Video file"},
             "question": {"type": "string", "description": "What to focus on (optional)"},
             "quality": {**QUALITY_PARAMETER, "description": "speech transcription: " + QUALITY_PARAMETER["description"]},
+            "range": {"type": "string", "description": "Closer look: start-end s, e.g. 7-9"},
         },
         "required": ["path"],
     }
@@ -222,6 +223,8 @@ class AnalyzeVideoTool(Tool):
 
         has_audio, audio_streams = await run_process([os_support.program("ffprobe"), "-v", "error", "-select_streams", "a", "-show_entries",
                                                       "stream=index", "-of", "csv=p=0", str(path)], context.workspace, 60)
+        if str(arguments.get("range") or "").strip():   # a closer look at one bounded stretch (A63-12)
+            return await self._inspect(path, arguments, context, duration, has_audio == 0 and bool(audio_streams.strip()))
         transcribe = has_audio == 0 and bool(audio_streams.strip()) and path.stat().st_size <= MAX_TRANSCRIBE_BYTES
         quality = None
         if transcribe:                                  # fast or accurate speech model: said, or asked before any work
@@ -263,6 +266,18 @@ class AnalyzeVideoTool(Tool):
         if question:
             parts.append(f"Use this information to answer the question: {question}")
         return ToolResult("\n\n".join(parts))
+
+    @staticmethod
+    async def _inspect(path: Path, arguments: dict, context: ToolContext, duration: float, has_audio: bool) -> ToolResult:
+        question = str(arguments.get("question") or "").strip()
+        prompt = FRAME_QUESTION + (f" Pay attention to: {question}" if question else "")
+        frames_dir = context.workspace / "scripts" / f"look_{datetime.now():%Y%m%d_%H%M%S_%f}"
+        frames_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            return await video_inspect.inspect_range(path, context, duration, str(arguments["range"]), question, prompt,
+                                                     has_audio, arguments.get("quality"), frames_dir)
+        finally:                                        # scratch frames and audio, removed also on a failure
+            shutil.rmtree(frames_dir, ignore_errors=True)
 
     @staticmethod
     async def _watch(path: Path, context: ToolContext, duration: float, question: str, frames_dir: Path,

@@ -2024,6 +2024,8 @@ video:                                 # analyze_video: what is seen, said and h
   sound_model_dir: ""                  # folder of model.onnx + config.json; "" = <paths.models_dir>/ced-tiny (never downloaded by CarlEgid)
   sound_min_score: 0.25                # a sound is told from this probability on
   sound_max_s: 7200                    # longest part of the audio listened to for sounds
+  inspect_max_s: 20                    # analyze_video range (a closer look): seconds decoded per look, a longer range is refused
+  inspect_max_calls: 7                 # model calls per look: frames described + 1 transcription of the range
 
 subtitles:                             # subtitles tool: SRT / VTT from a transcription, or edited (shift, retime, split, merge, renumber, convert), always validated
   max_chars_per_line: 42               # longer lines are re-wrapped (and flagged by the validation)

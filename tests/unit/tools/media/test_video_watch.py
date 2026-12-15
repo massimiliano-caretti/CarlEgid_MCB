@@ -122,3 +122,86 @@ def _clip(tmp_path: Path) -> Path:
     if not clip.exists():
         _three_shots(clip)
     return clip
+
+
+# ---------------------------------------------------------------------------
+# A closer look at a range (A63-12, engine/tools/media/video_inspect.py)
+# ---------------------------------------------------------------------------
+
+def test_a_range_is_read_in_seconds_or_minutes():
+    from engine.tools.media import video_inspect
+
+    assert video_inspect.parse_range("7-9") == (7.0, 9.0)
+    assert video_inspect.parse_range("1:05 - 1:12.5") == (65.0, 72.5)
+    assert video_inspect.parse_range("soon") is None and video_inspect.parse_range("1-2-3") is None
+    assert video_inspect.fine_stamp(67.32) == "01:07.32"
+
+
+def test_the_changes_come_first_within_the_budget():
+    from engine.tools.media import video_inspect
+
+    assert video_inspect.range_moments(6.0, 9.0, [7.32, 7.36], 4) == [6.75, 7.32, 7.36, 8.25]
+    assert video_inspect.range_moments(0.0, 4.0, [0.5, 1.0, 1.5, 2.0], 2) == [0.5, 1.5]
+
+
+def _flash(path: Path) -> None:
+    """10 s of grey at 25 fps with ONE red frame at 7.32 s (frame 183), and a tone."""
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=160x120:d=10:r=25",
+                    "-f", "lavfi", "-i", "sine=f=440:d=10",
+                    "-vf", "drawbox=x=0:y=0:w=iw:h=ih:color=red:t=fill:enable='eq(n,183)'",
+                    "-c:v", "libx264", "-g", "250", "-c:a", "aac", "-shortest", str(path)], check=True)
+
+
+def _look(tmp_path, monkeypatch, arguments: dict, video: VideoSettings | None = None):
+    async def no_download(context, quality):
+        return ""
+
+    from engine.assistant.speech import model_download
+
+    monkeypatch.setattr(model_download, "ensure_speech_model", no_download)
+    monkeypatch.setattr(understanding, "resolve_code_path", lambda raw, context: Path(raw))
+    clip = tmp_path / "flash.mp4"
+    if not clip.exists():
+        _flash(clip)
+    (tmp_path / "ws").mkdir(exist_ok=True)
+    seen: list = []
+    calls: list = []
+
+    async def describe(path, prompt):                 # a fake recognizer: it tells what the decoded frame shows
+        from PIL import Image
+
+        calls.append(path.name)
+        red, green, blue = Image.open(path).convert("RGB").resize((1, 1)).getpixel((0, 0))
+        return "a red flash fills the frame" if red > 150 and green < 100 else "a plain grey frame"
+
+    context = _context(tmp_path, video or VideoSettings(), seen)
+    context.services.vision = SimpleNamespace(describe_path=describe)
+    context.services.stt = SimpleNamespace(transcribe_segments=lambda data, language, **options: [(0.4, 1.0, "via")])
+    result = asyncio.run(understanding.AnalyzeVideoTool().run({"path": str(clip), "quality": "fast", **arguments},
+                                                              context))
+    return result, calls
+
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg not installed")
+def test_the_timeline_misses_the_flash_and_a_closer_look_finds_it(tmp_path, monkeypatch):
+    result, calls = _look(tmp_path, monkeypatch, {})
+    assert result.ok and "red" not in result.output and len(calls) == 3     # 1 frame / 20 s, at least 3: missed
+    result, calls = _look(tmp_path, monkeypatch, {"range": "6-9"})
+    assert result.ok, result.output
+    assert "[00:07.32] SEEN: a red flash fills the frame" in result.output
+    assert "[00:06.40] SAID: “via”" in result.output              # the speech of the range, at its absolute time
+    assert len(calls) <= 6                                          # model-call budget: 7 = 6 frames + 1 transcription
+    assert "3.0 s decoded" in result.output
+    assert list((tmp_path / "ws" / "scripts").iterdir()) == []      # scratch removed
+
+
+@pytest.mark.skipif(not FFMPEG, reason="ffmpeg not installed")
+def test_a_look_outside_the_budget_or_the_video_is_refused(tmp_path, monkeypatch):
+    result, calls = _look(tmp_path, monkeypatch, {"range": "0-10"}, VideoSettings(inspect_max_s=5))
+    assert not result.ok and "decoding budget is 5 s" in result.output and calls == []
+    result, calls = _look(tmp_path, monkeypatch, {"range": "8-14"})
+    assert not result.ok and "not inside the video" in result.output and calls == []
+    result, calls = _look(tmp_path, monkeypatch, {"range": "6-9"}, VideoSettings(inspect_max_calls=3))
+    assert result.ok and len(calls) == 2 and "[00:07.32] SEEN: a red flash" in result.output
+    result, calls = _look(tmp_path, monkeypatch, {"range": "later"})
+    assert not result.ok and "range not understood" in result.output

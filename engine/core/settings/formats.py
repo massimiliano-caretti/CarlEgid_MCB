@@ -185,6 +185,8 @@ class VideoSettings:
     sound_model_dir: str = ""                # folder of model.onnx + config.json; "" = <paths.models_dir>/ced-tiny
     sound_min_score: float = 0.25            # a sound is told from this probability on
     sound_max_s: float = 7200                # longest part of the audio listened to for sounds
+    inspect_max_s: float = 20.0              # analyze_video range (a closer look): seconds decoded per look, longer refused
+    inspect_max_calls: int = 7               # model calls per look: frames described + 1 transcription of the range
 
 
 @dataclass
