@@ -12,6 +12,11 @@ edits them. A network user (restricted) never sees them, like every skill folder
                      server's tools, runnable Python and JavaScript examples. Written by scripts/dev/builder_skill.py
                      from docs/openapi.json and the tool catalogue (`--check`: tests/tooling/test_builder_skill.py;
                      scripts/dev/bump_version.py writes it again at each release).
+  skill-creator      the Skill Creator from the chat (SKC-1): interview, a SKILL.md draft in the Agent Skills
+                     standard with references / scripts, the checklist (references/standard.md) and CarlEgid's own
+                     validator (scripts/validate.py -> engine/memory/skill_spec.py), test prompts, a tuned
+                     description; saved with the normal file tools (the user confirms each write) or pasted in the
+                     Skills page's New skill. No tool of its own. Written by hand.
 
 The machine's part is never written in the repository: the SKILL.md line that carries LIVE_MARK is replaced, when the
 skill is loaded for a turn (agent_skills.search), by this computer's engine address and its installed models with

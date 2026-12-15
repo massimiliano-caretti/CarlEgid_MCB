@@ -53,16 +53,22 @@ def angled(similarity: float) -> list[float]:
     return [similarity, math.sqrt(1 - similarity * similarity)]
 
 
+OTHER_BUILTIN = "skill-creator"          # the other built-in skill (SKC-1): orthogonal to every query here
+
+
 def embed_for(queries: dict[str, float]):
-    """The skill's own text points along x; a query points at the given cosine from it (0 for any other query)."""
+    """The skill's own text points along x; a query points at the given cosine from it (0 for any other query); the
+    other built-in skills along a third axis, so they never match these queries."""
     async def embed(model, texts):
         vectors = []
         for text in texts:
             if NAME in text:
-                vectors.append([1.0, 0.0])
+                vectors.append([1.0, 0.0, 0.0])
+            elif OTHER_BUILTIN in text:
+                vectors.append([0.0, 0.0, 1.0])
             else:
                 score = next((value for key, value in queries.items() if key in text), 0.0)
-                vectors.append(angled(score))
+                vectors.append([*angled(score), 0.0])
         return vectors
     return embed
 
@@ -164,3 +170,26 @@ def test_a_package_never_carries_a_builtin_skill(tmp_path):
     services = services_with(tmp_path, embed_for({}))
     assert services.agent_skill_library.get(NAME) is not None
     assert [item["name"] for item in SkillFolderHandler().list(services, None)] == []
+
+
+def test_the_skill_creator_is_built_in_and_offered_only_when_clearly_asked(tmp_path):
+    """SKC-1: the chat's Skill Creator is a standard SKILL.md folder, read only, out of the "/" menu (typing its name
+    still loads it), offered with the built-in margin: an ordinary request never carries it."""
+    from engine.memory.skill_editor import portable
+
+    services = SimpleNamespace(settings=settings())
+    creator = next(s for s in agent_skills.library_of(services).discover(None)[0] if s.name == OTHER_BUILTIN)
+    assert creator.source == agent_skills.SOURCE_BUILTIN and creator.model_invocable and not creator.user_invocable
+    assert {"references/standard.md", "scripts/validate.py"} <= set(creator.files)
+    assert portable.read_folder(Path(creator.folder)).report(strict=True).ok
+
+    async def embed(model, texts):                 # the creator's text along x; a request at the given cosine
+        return [[1.0, 0.0, 0.0] if OTHER_BUILTIN in text else [0.0, 0.0, 1.0] if NAME in text else
+                [*angled(0.8 if "make me a skill" in text else 0.6 if "weak" in text else 0.0), 0.0] for text in texts]
+
+    library = AgentSkillLibrary(home=lambda: tmp_path / "home", plugins=lambda: [], builtin=builtin_skills.folders)
+    services = SimpleNamespace(settings=settings(), ollama=SimpleNamespace(embed=embed), agent_skill_library=library)
+    found = asyncio.run(agent_skills.search(services, "make me a skill for invoices", None))
+    assert OTHER_BUILTIN in [hit["name"] for hit in found]
+    assert asyncio.run(agent_skills.search(services, "weak match", None)) == []          # 0.6 < 0.55 + margin
+    assert asyncio.run(agent_skills.search(services, "what is the weather in Rome", None)) == []

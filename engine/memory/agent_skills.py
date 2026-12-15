@@ -37,7 +37,9 @@ Invocation (Claude Code's frontmatter keys): `/<name> [arguments]` in the compos
 `disable-model-invocation: true` keeps the relevance search (and run_skill's list) from offering it, `allowed-tools`
 narrows the tools of a turn that invoked it (never widens them).
 
-Export: a learned skill of CarlEgid becomes a SKILL.md folder (export_skill_folder), readable by the other tools.
+Export: a learned skill of CarlEgid becomes a SKILL.md folder (skill_folder_zip) whose name and description follow
+the standard (engine/memory/skill_spec.py), readable by the other tools. The strict validator of the standard, the
+Skill Creator, import and export of skill folders: engine/memory/skill_spec.py, engine/memory/skill_editor/.
 """
 
 from __future__ import annotations
@@ -493,9 +495,11 @@ def skill_folder_files(skill: dict[str, Any]) -> dict[str, str]:
     goes to scripts/<name>.py with instructions on how to run it.
     """
     from engine.memory.skill_library import PROCEDURE_LANGUAGE
+    from engine.memory.skill_spec import XML_TAG, portable_name
 
-    name = skill_name(str(skill.get("name") or "").replace("_", "-")) or "skill"
-    description = " ".join(str(skill.get("description") or "").split())[:MAX_DESCRIPTION_CHARS] or name
+    name = portable_name(str(skill.get("name") or ""))          # the standard's name: loads in every tool
+    description = " ".join(XML_TAG.sub("", str(skill.get("description") or "")).split())[:MAX_DESCRIPTION_CHARS] \
+        or name
     head = yaml.safe_dump({"name": name, "description": description}, sort_keys=False, allow_unicode=True,
                           width=10_000).strip()
     code = str(skill.get("code") or "").strip()
@@ -512,8 +516,10 @@ def skill_folder_zip(skill: dict[str, Any]) -> tuple[str, bytes]:
     """(folder name, zip bytes) of the SKILL.md folder of a learned skill, secrets redacted."""
     from engine.coding.verification.security.secret_scan import redact_secrets
 
+    from engine.memory.skill_spec import portable_name
+
     files = skill_folder_files(skill)
-    folder = skill_name(str(skill.get("name") or "").replace("_", "-")) or "skill"
+    folder = portable_name(str(skill.get("name") or ""))
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for relative, text in files.items():

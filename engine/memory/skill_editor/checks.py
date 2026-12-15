@@ -4,7 +4,9 @@ The checks of a skill draft and the model's view of it.
   check_learned  a learned skill's fields: errors block the save, warnings are shown (an injection-like text, a script
                  that does not parse, a body longer than what the prompt carries)
   check_file     a SKILL.md draft rendered and parsed by the discovery's own parser (agent_skills.parse_skill_file):
-                 what it refuses (no description, too big, an instruction injection...) the editor refuses too
+                 what it refuses (no description, too big, an instruction injection...) the editor refuses too; the
+                 rest of the Agent Skills standard (engine/memory/skill_spec.py, lenient: someone else's skill keeps
+                 loading) comes as warnings
   view           the "## Skills" section the turn would write with this skill as its best match, by the same
                  functions (skill_library.skills_prompt_section): the list line, the inlined body (a skill folder's
                  labelled with SKILL_GUARD), its estimated tokens
@@ -21,7 +23,7 @@ from typing import Any
 
 from engine.core.i18n import Localizable, msg
 from engine.llm.context.context_builder.tokens import estimate_text_tokens
-from engine.memory import agent_skills
+from engine.memory import agent_skills, skill_spec
 from engine.memory.skill_library import (
     MAX_CODE_IN_PROMPT, PROCEDURE_LANGUAGE, skill_code_block, skill_line, skills_prompt_section,
 )
@@ -104,7 +106,33 @@ def check_file(fields: dict[str, str], text: str, path: str, source: str
     elif len(fields["body"]) > AGENT_INLINE_CHARS:
         warnings.append(issue(msg("Only the first {limit} characters go in the prompt; the model reads the rest from "
                                   "the file", limit=AGENT_INLINE_CHARS)))
+    warnings += standard_warnings(text, path, name_refused=bool(fields["name"]) and not
+                                  agent_skills.NAME_PATTERN.match(fields["name"]))
     return errors, warnings, skill
+
+
+# What the editor's own checks above already say (an error or the same warning): not repeated from the standard's
+COVERED_CODES = {"name_missing", "description_missing", "description_too_long", "injection", "frontmatter_missing",
+                 "yaml", "frontmatter_mapping", "file_too_large", "body_empty"}
+
+
+def standard_warnings(text: str, path: str, name_refused: bool = False) -> list[dict]:
+    """The Agent Skills standard's advice on a SKILL.md draft of the folder `path` lives in (lenient: warnings only;
+    the files next to it are checked when they are referenced)."""
+    folder = Path(path).parent
+    files = agent_skills.bundled_files(folder) if folder.is_dir() else None
+
+    def read(relative: str) -> str | None:
+        try:
+            return (folder / relative).read_text(encoding="utf-8", errors="replace")[:skill_spec.MAX_FILE_KB * 1024]
+        except OSError:
+            return None
+
+    report = skill_spec.validate_text(text, folder_name=folder.name if path else None, files=files,
+                                      read_file=read if files is not None else None, strict=False)
+    skipped = COVERED_CODES | ({"name_format", "name_too_long"} if name_refused else set())
+    return [{key: item[key] for key in ("text", "key", "params")} for item in report.warnings
+            if item["code"] not in skipped]
 
 
 def learned_view_dict(fields: dict[str, str], language: str, file_path: str) -> dict[str, Any]:

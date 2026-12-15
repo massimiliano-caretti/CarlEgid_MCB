@@ -315,7 +315,7 @@ def test_export_route_is_per_user(apps):
 def test_skill_folders_route_hides_folders_from_network_users(apps):
     app, local, network, mario, _ = apps
     data = local.get("/api/skill-folders").json()
-    assert [s["name"] for s in data["skills"]] == ["pdf-forms", "carlegid-builder"]     # the built-in one last (RG-13)
+    assert [s["name"] for s in data["skills"]] == ["pdf-forms", "carlegid-builder", "skill-creator"]   # built-ins last
     hidden = network.get("/api/skill-folders", headers=mario)
     assert hidden.status_code == 200 and hidden.json()["skills"] == [] and "pdf-forms" not in hidden.text
 

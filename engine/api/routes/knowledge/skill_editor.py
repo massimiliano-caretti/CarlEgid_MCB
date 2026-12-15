@@ -3,7 +3,8 @@ The skills editor's routes (UNS-15, engine/memory/skill_editor/). A skill is nam
 kind + path (a SKILL.md the discovery found; conversation_id: one of the caller's chats, whose open project is looked
 in too).
 
-  GET  /api/skill-editor/folders?conversation_id=      the SKILL.md files (owner only)
+  GET  /api/skill-editor/folders?conversation_id=      the SKILL.md files (owner only), each with its strict verdict
+                                                       against the Agent Skills standard ("spec", SKC-1)
   GET  /api/skill-editor/skill?kind=&id=&path=&...     the draft as stored
   POST /api/skill-editor/check     {ref, fields}       errors, warnings and the model's view of the draft
   PUT  /api/skill-editor/skill     {ref, fields, base_hash, confirm}   save (the previous state kept first)
@@ -15,6 +16,7 @@ Access: a learned skill is per user (a network user too): another user's answers
 project is the owner's only (403 for anyone else); its in-place save or restore answers 428 until the owner confirms,
 409 when the file changed since it was opened. A plugin's skill is read-only (403 on save).
 
+The Skill Creator, import and export: engine/api/routes/knowledge/skill_creator.py (SKC-1).
 The editor itself (engine/memory/skill_editor/) is imported at the first request, not at start: the routes register
 as always.
 """
@@ -119,9 +121,10 @@ async def skill_folders(conversation_id: str | None = None, access: Access = Dep
                         services: ChatContext = Depends(get_services)):
     if not agent_skills.enabled(services.settings):
         return {"enabled": False, "skills": []}
-    from engine.memory.skill_editor import editor
+    from engine.memory.skill_editor import creator, editor
 
-    return {"enabled": True, "skills": editor.file_entries(services, _project_root(services, access, conversation_id))}
+    rows = editor.file_entries(services, _project_root(services, access, conversation_id))
+    return {"enabled": True, "skills": [{**row, "spec": creator.spec_status(row["path"])} for row in rows]}
 
 
 @router.get("/skill", **typed(SkillDraft))
