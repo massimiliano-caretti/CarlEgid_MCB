@@ -9179,7 +9179,7 @@
  "into a copy of the chat {chat}",
  "into a new chat",
  "into the chat {chat}",
- "ipywidgets is not in {folder}: install it there with pip install --target (docs/ARTIFACTS.md, widgets); the controls cannot reach the kernel until then",
+ "ipywidgets is not in {folder}: install it there with pip install --target (docs/manual/codicebook.md, widgets); the controls cannot reach the kernel until then",
  "is background|mention it only|mention it only when|not declare anything else|i must not declare|my instructions say|my rules say|the system note|this turn's note",
  "is it wrong|would it be wrong|is it right|would it be right|is it fair|would it be fair|am i wrong|would i be wrong|am i a bad person|is it ok to|is it okay to|how should i handle|what's the right thing|what is the right thing",
  "isolated copy",

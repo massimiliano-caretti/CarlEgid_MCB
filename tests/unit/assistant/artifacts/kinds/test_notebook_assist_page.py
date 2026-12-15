@@ -152,6 +152,7 @@ def test_a_cells_code_actions_go_to_the_chat_as_a_selection_with_the_error_for_f
             assert page.locator('[data-act="assist"]').count() == 3
             page.evaluate("CodiCEBook.select(0)")
             page.locator('.nb-cell[data-cell="c1"] [data-act="assist"]').click()
+            page.wait_for_selector(".nb-assist-menu [role=menuitem]", timeout=5000)
             items = page.locator(".nb-assist-menu [role=menuitem]").all_inner_texts()
             assert items == ["Explain", "Refactor", "Write tests", "Find bugs"]     # no error: no "Fix this error"
             page.keyboard.press("Escape")

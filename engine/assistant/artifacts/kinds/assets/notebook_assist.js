@@ -80,8 +80,10 @@
     if (opener) { opener.setAttribute("aria-expanded", "false"); if (back) opener.focus(); }
     opener = null;
   }
+  var openedAt = 0;
   function open(index, button) {
     close(false);
+    openedAt = Date.now();
     opener = button;
     button.setAttribute("aria-expanded", "true");
     menu = R.el("div", "nb-assist-menu");
@@ -103,7 +105,7 @@
     menu.style.top = Math.round(box.bottom + root.scrollY + 6) + "px";
     menu.style.left = Math.round(Math.max(8, Math.min(box.right - width, root.innerWidth - width - 8)) + root.scrollX) + "px";
     var first = menu.querySelector("button");
-    if (first) first.focus();
+    if (first) first.focus({ preventScroll: true });      // a scroll would close the menu it just opened
   }
   document.addEventListener("keydown", function (event) {
     if (!menu || !menu.contains(document.activeElement)) return;
@@ -118,7 +120,8 @@
   document.addEventListener("pointerdown", function (event) {
     if (menu && !menu.contains(event.target) && event.target !== opener && !(opener && opener.contains(event.target))) close(false);
   });
-  root.addEventListener("scroll", function () { close(false); }, { passive: true });
+  // the scroll that brings the clicked button into view lands just after the menu opens: not a reason to close it
+  root.addEventListener("scroll", function () { if (Date.now() - openedAt > 250) close(false); }, { passive: true });
 
   function decorate(section, index) {
     if (model.type(index) !== "code" || section.querySelector('[data-act="assist"]')) return;

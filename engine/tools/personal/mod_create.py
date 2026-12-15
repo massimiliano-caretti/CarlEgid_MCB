@@ -101,8 +101,10 @@ class ModCreateTool(Tool):
         import asyncio
 
         from engine.assistant.interface_mods import store
+        from engine.core.service_views import SettingsView
 
-        settings = context.services.settings
+        services: SettingsView = context.services
+        settings = services.settings
         if not store.on(settings):
             return ToolResult.failure("Interface mods are off (interface.mods in the settings): nothing was saved.")
         kind = str(arguments.get("kind") or "")

@@ -47,7 +47,7 @@ def missing(services: ConversationStorage) -> str:
     folder = Path(os.path.expanduser(value)) if value else None
     if folder is not None and folder.is_absolute() and (folder / "ipywidgets" / "__init__.py").is_file():
         return ""
-    return msg("ipywidgets is not in {folder}: install it there with pip install --target (docs/ARTIFACTS.md, "
+    return msg("ipywidgets is not in {folder}: install it there with pip install --target (docs/manual/codicebook.md, "
                "widgets); the controls cannot reach the kernel until then", folder=value or "?")
 
 
