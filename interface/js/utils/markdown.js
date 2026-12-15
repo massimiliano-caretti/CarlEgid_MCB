@@ -20,6 +20,7 @@ import { t } from "../i18n/index.js";
 import { linkCodeRefs } from "./code_refs.js";
 import { copyToClipboard, el, icon } from "./dom.js";
 import { ICONS } from "./icons.js";
+import { enhanceTables } from "./table_copy.js";
 import { highlightCode, typesetFormula } from "./vendor_loader.js";
 
 window.marked.setOptions({ gfm: true, breaks: false });
@@ -254,6 +255,7 @@ export function detectLanguage(codeElement) {
  * onOpenCanvas(code, language) is called by the "Canvas" button.
  * During streaming (highlight=false) the code is not re-highlighted at every fragment.
  * The inline code spans that are file references become links (only in a chat with a project folder).
+ * Every table gets a "Copy table" button (utils/table_copy.js) once its part of the answer is complete.
  */
 export function enhanceCodeBlocks(container, onOpenCanvas, highlight = true) {
   const blocks = [];
@@ -286,6 +288,7 @@ export function enhanceCodeBlocks(container, onOpenCanvas, highlight = true) {
     wrapper.append(pre);
     blocks.push({ code, language });
   });
+  if (highlight) enhanceTables(container);                   // "Copy table" (not while a table is still streaming)
   linkCodeRefs(container);
   return blocks;
 }

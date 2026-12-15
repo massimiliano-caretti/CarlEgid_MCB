@@ -79,6 +79,7 @@
     "js/components/artifact_conflict.js",
     "js/components/artifact_autofix.js",
     "js/utils/lucide_icons.js",
+    "js/utils/table_copy.js",
     "js/components/composer_menu_core.js",
     "js/components/composer_tools.js",
     "js/components/composer_connectors.js",

@@ -302,8 +302,8 @@ document.getElementById("result").textContent = JSON.stringify({
   styledOutsideKatex: all.filter((n) => n.hasAttribute("style") && !n.closest(".katex")).length,
   forbidden: ["form", "textarea", "select", "video", "audio", "source", "picture", "svg", "math", "style",
     "input:not([type=checkbox])", "[srcset]", "[background]", "[poster]"]
-    // KaTeX (MathML, svg) and the code block icons are added after the sanitizer by trusted code
-    .filter((sel) => [...view.querySelectorAll(sel)].some((n) => !n.closest(".katex, .code-block-header"))),
+    // KaTeX (MathML, svg), the code block icons and the "Copy table" icon are added after the sanitizer by trusted code
+    .filter((sel) => [...view.querySelectorAll(sel)].some((n) => !n.closest(".katex, .code-block-header, .table-copy"))),
   loginButton: [...view.querySelectorAll("button")].some((b) => b.textContent.includes("Login")),
   checkboxes: [...view.querySelectorAll("input[type=checkbox]")].map((c) => [c.checked, c.disabled]),
   backdrop: view.querySelectorAll(".dialog-backdrop").length,

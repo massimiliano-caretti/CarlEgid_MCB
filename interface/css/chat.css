@@ -82,6 +82,19 @@
 .markdown blockquote.hint-callout p:last-child { margin-bottom: 0; }
 .markdown blockquote.hint-callout strong:first-child { color: var(--accent); }
 .markdown table { border-collapse: collapse; margin: 0 0 14px; display: block; overflow-x: auto; }
+/* "Copy table" (utils/table_copy.js): over the table's top right corner, visible on hover, focus and touch */
+.table-block { position: relative; }
+.table-copy {
+  position: absolute; top: 4px; right: 4px; z-index: 1;
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px;
+  border: 1px solid var(--border-soft); border-radius: var(--radius-sm);
+  background: var(--bg-code-header); color: var(--text-soft); font-size: 12px;
+  opacity: 0; transition: opacity 0.15s;
+}
+.table-block:hover .table-copy, .table-copy:focus-visible { opacity: 1; }
+@media (hover: none) { .table-copy { opacity: 1; } }
+.table-copy:hover { color: var(--text); }
+.table-copy svg { width: 14px; height: 14px; }
 .markdown th, .markdown td { border: 1px solid var(--border); padding: 6px 12px; }
 .markdown th { background: var(--bg-elevated); }
 .markdown img { max-width: 100%; border-radius: var(--radius-md); }
