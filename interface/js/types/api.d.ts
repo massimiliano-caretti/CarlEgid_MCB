@@ -1329,6 +1329,11 @@ export type BodyAddFileApiArtifactsArtifactIdRuntimeFilesPost = {
   [key: string]: any;
 };
 
+export type BodyAddFileV1VectorStoresStoreIdFilesPost = {
+  file: string;
+  [key: string]: any;
+};
+
 export type BodyCloneApiArtifactsArtifactIdRuntimeSpeechVoicesPost = {
   consent?: boolean;
   engine?: string;
@@ -7473,6 +7478,17 @@ export type ValidationError = {
 
 export type VariantBody = {
   position: number;
+  [key: string]: any;
+};
+
+export type VectorStoreBody = {
+  name?: string;
+  [key: string]: any;
+};
+
+export type VectorStoreSearchBody = {
+  max_num_results?: number;
+  query: string;
   [key: string]: any;
 };
 

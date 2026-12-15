@@ -5550,6 +5550,20 @@
     "title": "Body_add_file_api_artifacts__artifact_id__runtime_files_post",
     "type": "object"
    },
+   "Body_add_file_v1_vector_stores__store_id__files_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_add_file_v1_vector_stores__store_id__files_post",
+    "type": "object"
+   },
    "Body_clone_api_artifacts__artifact_id__runtime_speech_voices_post": {
     "properties": {
      "consent": {
@@ -32191,6 +32205,35 @@
      "position"
     ],
     "title": "VariantBody",
+    "type": "object"
+   },
+   "VectorStoreBody": {
+    "properties": {
+     "name": {
+      "default": "Vector store",
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "title": "VectorStoreBody",
+    "type": "object"
+   },
+   "VectorStoreSearchBody": {
+    "properties": {
+     "max_num_results": {
+      "default": 10,
+      "title": "Max Num Results",
+      "type": "integer"
+     },
+     "query": {
+      "title": "Query",
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "title": "VectorStoreSearchBody",
     "type": "object"
    },
    "VideoJob": {
@@ -76022,6 +76065,291 @@
     "summary": "Trigger Automation",
     "tags": [
      "automation trigger"
+    ]
+   }
+  },
+  "/v1/vector_stores": {
+   "get": {
+    "operationId": "list_stores_v1_vector_stores_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "List Stores",
+    "tags": [
+     "OpenAI compatibility"
+    ]
+   },
+   "post": {
+    "operationId": "create_store_v1_vector_stores_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VectorStoreBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Store",
+    "tags": [
+     "OpenAI compatibility"
+    ]
+   }
+  },
+  "/v1/vector_stores/{store_id}": {
+   "get": {
+    "operationId": "get_store_v1_vector_stores__store_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "store_id",
+      "required": true,
+      "schema": {
+       "title": "Store Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Store",
+    "tags": [
+     "OpenAI compatibility"
+    ]
+   }
+  },
+  "/v1/vector_stores/{store_id}/files": {
+   "get": {
+    "operationId": "list_files_v1_vector_stores__store_id__files_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "store_id",
+      "required": true,
+      "schema": {
+       "title": "Store Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Files",
+    "tags": [
+     "OpenAI compatibility"
+    ]
+   },
+   "post": {
+    "description": "A file into the store's folder, then the folder's usual indexing job (in the background).",
+    "operationId": "add_file_v1_vector_stores__store_id__files_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "store_id",
+      "required": true,
+      "schema": {
+       "title": "Store Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_add_file_v1_vector_stores__store_id__files_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add File",
+    "tags": [
+     "OpenAI compatibility"
+    ]
+   }
+  },
+  "/v1/vector_stores/{store_id}/files/{file_id}": {
+   "get": {
+    "operationId": "get_file_v1_vector_stores__store_id__files__file_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "store_id",
+      "required": true,
+      "schema": {
+       "title": "Store Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "file_id",
+      "required": true,
+      "schema": {
+       "title": "File Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get File",
+    "tags": [
+     "OpenAI compatibility"
+    ]
+   }
+  },
+  "/v1/vector_stores/{store_id}/search": {
+   "post": {
+    "description": "The Documents panel's hybrid search on the collection; a member never sees the files left out of it.",
+    "operationId": "search_v1_vector_stores__store_id__search_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "store_id",
+      "required": true,
+      "schema": {
+       "title": "Store Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VectorStoreSearchBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Search",
+    "tags": [
+     "OpenAI compatibility"
     ]
    }
   },

@@ -2378,6 +2378,9 @@ integrations:
                                        # residency and engine never change; reported apart from the cache hits
                                        # (engine/llm/engines/cache_retention.py); false = the field is forwarded as before
     compaction: false                  # true = POST /v1/responses/compact (A63-06): an opaque signed item to continue from
+    vector_stores: false               # true = /v1/vector_stores: an API client adds files to a document collection of
+                                       # its account, follows their indexing and searches it (file_search); the
+                                       # collection's sharing and groups apply on every call (engine/api/compat/vector_stores.py)
   browser_extension:                   # "Explain with CarlEgid" (integrations/browser-carlegid); token from Settings > Integrations
     enabled: true
     model: auto                        # model of the answers (auto = CarlEgid chooses)

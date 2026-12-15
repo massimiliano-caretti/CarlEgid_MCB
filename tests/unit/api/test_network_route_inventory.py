@@ -559,6 +559,12 @@ NETWORK_REACHABLE = {
                            "GET /v1/fine_tuning/jobs/{job_id}/events", "GET /v1/fine_tuning/jobs/{job_id}/checkpoints",
                            "POST /v1/fine_tuning/jobs/{job_id}/cancel", "POST /v1/fine_tuning/jobs/{job_id}/pause",
                            "POST /v1/fine_tuning/jobs/{job_id}/resume"},
+    # FEAT-22b: opt-in (404 when off); every call checks the caller's account against the collection's permissions
+    # (collection_for_user / writable_collection): another account's store and a removed reader answer 404
+    "compat.vector_stores": {"POST /v1/vector_stores", "GET /v1/vector_stores", "GET /v1/vector_stores/{store_id}",
+                             "POST /v1/vector_stores/{store_id}/files", "GET /v1/vector_stores/{store_id}/files",
+                             "GET /v1/vector_stores/{store_id}/files/{file_id}",
+                             "POST /v1/vector_stores/{store_id}/search"},
     "routes.chat.resume": {
         "GET /api/chat-interrupted",
         "GET /api/chat/{conversation_id}/interrupted",

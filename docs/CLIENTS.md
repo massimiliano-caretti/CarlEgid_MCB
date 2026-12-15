@@ -536,6 +536,17 @@ client.fine_tuning.jobs.list_events(job.id)            # lifecycle + one "metric
   job's `carlegid` object holds the live step, loss, tokens/s, ETA, energy, memory and temperatures.
 - `model` is a base model the Training page lists (its name or folder); nothing is downloaded.
 
+### Vector stores and file search (`integrations.openai_api.vector_stores`, off by default)
+
+With the switch on, `/v1/vector_stores` puts CarlEgid's document collections behind OpenAI's vector-store shape. A store
+is a collection of the key's account (`POST /v1/vector_stores {"name"}`); `POST /v1/vector_stores/{id}/files`
+(multipart `file`, at most 64 MB) saves the file in the store's own folder (`data/vector_stores/<collection>`) and starts
+the usual indexing job; `GET .../files/{file_id}` answers `in_progress`, `completed` or `failed` (with the import
+report's reason); `POST .../search {"query", "max_num_results"}` runs the Documents panel's hybrid search and returns
+passages with their citation (`file_id`, `filename`, `score`, `attributes.location`). The collection's sharing applies
+on every call: a group with read access searches, its owner or a writing group adds files, and an account outside it
+(or a reader just removed from the group) gets 404, as for a store that does not exist. Off, every route answers 404.
+
 ## Continue
 
 `~/.continue/config.yaml`:

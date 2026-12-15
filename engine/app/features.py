@@ -123,6 +123,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("api", "engine.api.compat.image_edits:router"),                   # /v1/images/edits (colibri C3)
     ("finetuning", "engine.api.compat.fine_tuning_files:router"),   # /v1/files for fine-tuning (proposal 07)
     ("finetuning", "engine.api.compat.fine_tuning:router"),         # /v1/fine_tuning/jobs (proposal 07)
+    ("api", "engine.api.compat.vector_stores:router"),                 # /v1/vector_stores, opt-in (FEAT-22b)
     ("api", "engine.api.compat.videos:router"),                        # the Videos API (proposal item 08)
     ("api", "engine.api.routes.system.api_monitor:router"),            # the API monitor page (UNS-21)
     ("finetuning", "engine.api.routes.system.data_builder:router"),    # the Synthetic data page (UNS-5)
