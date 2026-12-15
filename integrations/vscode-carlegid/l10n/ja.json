@@ -676,5 +676,12 @@
  "Verified: the project's tests pass on exactly this combination": "検証済み: プロジェクトのテストはこの組み合わせそのもので成功します",
  "Partly verified: the only failures are ones the base has too": "一部検証済み: 失敗はベースにも存在するものだけです",
  "Not verified: a test fails on this combination that passes without it": "未検証: この組み合わせなしでは通るテストが、この組み合わせでは失敗します",
- "Not verified: nothing proved this combination works": "未検証: この組み合わせが動作することは何も証明されていません"
+ "Not verified: nothing proved this combination works": "未検証: この組み合わせが動作することは何も証明されていません",
+ "CarlEgid next edit": "CarlEgid 次の編集",
+ "{place} (same name: check it first)": "{place} (同じ名前: 先に確認してください)",
+ "{count} places to update after a signature change": "シグネチャ変更後に更新する場所: {count} か所",
+ "Next: {place}": "次: {place}",
+ "Click to jump there": "クリックして移動",
+ "Turn on the setting carlegid.completion.nextEdit to jump to the next place to update": "次に更新する場所へ移動するには、設定 carlegid.completion.nextEdit をオンにしてください",
+ "No place left to update": "更新する場所は残っていません"
 }

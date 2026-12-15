@@ -44,6 +44,7 @@
       { "command": "carlegid.review.rejectAll", "title": "%command.rejectAll%", "category": "CarlEgid", "icon": "$(close-all)" },
       { "command": "carlegid.review.undoTurn", "title": "%command.undoTurn%", "category": "CarlEgid", "icon": "$(history)" },
       { "command": "carlegid.toggleCompletion", "title": "%command.toggleCompletion%", "category": "CarlEgid" },
+      { "command": "carlegid.nextEdit", "title": "%command.nextEdit%", "category": "CarlEgid" },
       { "command": "carlegid.liveDiff.open", "title": "%command.openLiveDiff%", "category": "CarlEgid", "icon": "$(diff)" },
       { "command": "carlegid.togglePlanMode", "title": "%command.togglePlanMode%", "category": "CarlEgid", "icon": "$(checklist)" },
       { "command": "carlegid.openChats", "title": "%command.openChats%", "category": "CarlEgid" },
@@ -51,7 +52,8 @@
     ],
     "keybindings": [
       { "command": "carlegid.ask", "key": "ctrl+alt+e", "mac": "cmd+alt+e" },
-      { "command": "carlegid.openChat", "key": "ctrl+alt+shift+e", "mac": "cmd+alt+shift+e" }
+      { "command": "carlegid.openChat", "key": "ctrl+alt+shift+e", "mac": "cmd+alt+shift+e" },
+      { "command": "carlegid.nextEdit", "key": "ctrl+alt+j", "mac": "cmd+alt+j", "when": "carlegid.nextEditAvailable && editorTextFocus" }
     ],
     "viewsContainers": {
       "activitybar": [ { "id": "carlegid", "title": "CarlEgid", "icon": "media/carlegid.svg" } ]
@@ -124,6 +126,7 @@
         "carlegid.completion.enabled": { "type": "boolean", "default": true, "description": "%config.completion.enabled%" },
         "carlegid.completion.debounceMs": { "type": "number", "default": 150, "minimum": 0, "maximum": 2000, "description": "%config.completion.debounceMs%" },
         "carlegid.completion.relatedChars": { "type": "number", "default": 1200, "minimum": 0, "maximum": 4000, "description": "%config.completion.relatedChars%" },
+        "carlegid.completion.nextEdit": { "type": "boolean", "default": false, "description": "%config.completion.nextEdit%" },
         "carlegid.editorTitleButton": { "type": "boolean", "default": true, "description": "%config.editorTitleButton%" },
         "carlegid.liveDiff": { "type": "string", "default": "inline", "enum": ["inline", "diffEditor", "off"], "enumDescriptions": ["%config.liveDiff.inline%", "%config.liveDiff.diffEditor%", "%config.liveDiff.off%"], "description": "%config.liveDiff%" }
       }

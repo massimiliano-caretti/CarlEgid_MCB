@@ -16,6 +16,7 @@
  *  - Plan / todo / requirements view, status bar with phase, tokens and context gauge. src/plan_view.js, src/status.js
  *  - Editor context shared with the engine (active file, selection, errors).          src/editor_context.js
  *  - Inline tab completion (fill-in-the-middle, small model chosen by the engine).    src/inline_completion.js
+ *  - Jump to the next edit after a signature change (off by default).                 src/next_edit.js
  *  - `@` mentions in the chat input (@file, @folder, @symbol, @problems, @terminal, @git-diff).  src/mentions.js
  *  - Live diffs in the editor while CarlEgid writes (before the review takes over).  src/live_diff.js
  *  - Plan -> act: "Plan first" per chat, plan cards to approve, "Toggle plan mode".   src/chat_panel.js

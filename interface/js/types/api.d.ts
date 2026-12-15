@@ -4444,6 +4444,41 @@ export type NewsSources = {
   [key: string]: any;
 };
 
+/** Callers left behind by a signature change of the open file (engine/integrations/editor_next_edit.py). */
+export type NextEdit = {
+  baseline: string;
+  changes: Array<NextEditChange>;
+  elapsed_ms: number;
+  targets: Array<NextEditTarget>;
+  [key: string]: any;
+};
+
+export type NextEditBody = {
+  before?: string | null;
+  limit?: number;
+  path: string;
+  root: string;
+  text?: string;
+  [key: string]: any;
+};
+
+export type NextEditChange = {
+  description: string;
+  line: number;
+  symbol: string;
+  [key: string]: any;
+};
+
+export type NextEditTarget = {
+  certain: boolean;
+  line: number;
+  path: string;
+  rel: string;
+  symbol: string;
+  text: string;
+  [key: string]: any;
+};
+
 /** A notification (engine/assistant/scheduler/task_store.py _notification). */
 export type Notification = {
   body: string | null;

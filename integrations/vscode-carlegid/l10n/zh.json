@@ -676,5 +676,12 @@
  "Verified: the project's tests pass on exactly this combination": "已验证：项目的测试在这一组合上通过",
  "Partly verified: the only failures are ones the base has too": "部分验证：仅有的失败在基线中也存在",
  "Not verified: a test fails on this combination that passes without it": "未验证：某个测试在此组合上失败，而没有它时能通过",
- "Not verified: nothing proved this combination works": "未验证：没有任何证据表明此组合可用"
+ "Not verified: nothing proved this combination works": "未验证：没有任何证据表明此组合可用",
+ "CarlEgid next edit": "CarlEgid 下一处编辑",
+ "{place} (same name: check it first)": "{place}（同名：请先检查）",
+ "{count} places to update after a signature change": "签名更改后需要更新的位置：{count} 处",
+ "Next: {place}": "下一处：{place}",
+ "Click to jump there": "点击跳转",
+ "Turn on the setting carlegid.completion.nextEdit to jump to the next place to update": "开启设置 carlegid.completion.nextEdit 以跳转到下一个需要更新的位置",
+ "No place left to update": "没有需要更新的位置了"
 }

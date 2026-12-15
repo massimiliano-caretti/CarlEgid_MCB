@@ -19201,6 +19201,150 @@
     "title": "NewsSources",
     "type": "object"
    },
+   "NextEdit": {
+    "additionalProperties": true,
+    "description": "Callers left behind by a signature change of the open file (engine/integrations/editor_next_edit.py).",
+    "properties": {
+     "baseline": {
+      "title": "Baseline",
+      "type": "string"
+     },
+     "changes": {
+      "items": {
+       "$ref": "#/components/schemas/NextEditChange"
+      },
+      "title": "Changes",
+      "type": "array"
+     },
+     "elapsed_ms": {
+      "title": "Elapsed Ms",
+      "type": "integer"
+     },
+     "targets": {
+      "items": {
+       "$ref": "#/components/schemas/NextEditTarget"
+      },
+      "title": "Targets",
+      "type": "array"
+     }
+    },
+    "required": [
+     "changes",
+     "targets",
+     "baseline",
+     "elapsed_ms"
+    ],
+    "title": "NextEdit",
+    "type": "object"
+   },
+   "NextEditBody": {
+    "properties": {
+     "before": {
+      "anyOf": [
+       {
+        "maxLength": 200000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Before"
+     },
+     "limit": {
+      "default": 20,
+      "maximum": 50.0,
+      "minimum": 1.0,
+      "title": "Limit",
+      "type": "integer"
+     },
+     "path": {
+      "maxLength": 4096,
+      "title": "Path",
+      "type": "string"
+     },
+     "root": {
+      "maxLength": 4096,
+      "title": "Root",
+      "type": "string"
+     },
+     "text": {
+      "default": "",
+      "maxLength": 200000,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "root",
+     "path"
+    ],
+    "title": "NextEditBody",
+    "type": "object"
+   },
+   "NextEditChange": {
+    "additionalProperties": true,
+    "properties": {
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "line": {
+      "title": "Line",
+      "type": "integer"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     }
+    },
+    "required": [
+     "symbol",
+     "line",
+     "description"
+    ],
+    "title": "NextEditChange",
+    "type": "object"
+   },
+   "NextEditTarget": {
+    "additionalProperties": true,
+    "properties": {
+     "certain": {
+      "title": "Certain",
+      "type": "boolean"
+     },
+     "line": {
+      "title": "Line",
+      "type": "integer"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "rel": {
+      "title": "Rel",
+      "type": "string"
+     },
+     "symbol": {
+      "title": "Symbol",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "rel",
+     "line",
+     "text",
+     "certain",
+     "symbol"
+    ],
+    "title": "NextEditTarget",
+    "type": "object"
+   },
    "Notification": {
     "additionalProperties": true,
     "description": "A notification (engine/assistant/scheduler/task_store.py _notification).",
@@ -51030,6 +51174,51 @@
      }
     },
     "summary": "Evidence Feed",
+    "tags": [
+     "editor"
+    ]
+   },
+   "x-clients": [
+    "vscode"
+   ]
+  },
+  "/api/editor/next-edit": {
+   "post": {
+    "description": "The next places to update after a signature change (read-only, bounded; the extension aborts it on a keystroke).",
+    "operationId": "next_edit_api_editor_next_edit_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NextEditBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NextEdit"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Next Edit",
     "tags": [
      "editor"
     ]

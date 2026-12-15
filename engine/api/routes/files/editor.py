@@ -27,6 +27,10 @@ Only from the owner's computer: the editor is on their PC.
                                                  engine/integrations/editor_completion.py); a request whose client
                                                  went away (next keystroke) is cancelled, so Ollama stops too
   GET  /api/editor/complete/status               completion model and why completion is unavailable, if it is
+  POST /api/editor/next-edit                     callers left behind by a signature change of the open file: the
+                                                 next places to update (engine/integrations/editor_next_edit.py,
+                                                 the signature watch of the coding agent; the extension asks only
+                                                 with carlegid.completion.nextEdit on)
 """
 
 import asyncio
@@ -43,7 +47,7 @@ from engine.core.i18n import msg
 from engine.integrations import editor_prewarm, editor_review as review
 from engine.api.contracts.editor import (
     Accepted, Changes, Completion, CompletionStatus, ContextSaved, CurrentContext, Diagnostics, EditorCapabilities,
-    Evidence, Prewarm, Rejected, Review,
+    Evidence, NextEdit, Prewarm, Rejected, Review,
 )
 from engine.api.contracts.conversations import RestoredFiles
 from engine.api.contracts import typed
@@ -55,7 +59,7 @@ router = APIRouter(prefix="/api/editor", tags=["editor"])
 
 EDITOR_API_VERSION = 3
 FEATURES = ["context", "changes", "hunks", "undo_turn", "review_notes", "diagnostics", "evidence", "complete",
-            "context_cards", "review_diff", "review_panel", "init", "compact", "hunk_notes", "prewarm"]
+            "context_cards", "review_diff", "review_panel", "init", "compact", "hunk_notes", "prewarm", "next_edit"]
 DISCONNECT_POLL_S = 0.03
 MAX_COMPLETION_TEXT = 200_000
 
@@ -102,6 +106,14 @@ class CompleteBody(BaseModel):
     path: str = Field(default="", max_length=1024)
     related: list[dict[str, Any]] = Field(default_factory=list, max_length=8)   # [{path, text}] of other open files
     multiline: bool | None = None                                          # None: decided from the cursor position
+
+
+class NextEditBody(BaseModel):
+    root: str = Field(max_length=4096)                                     # the workspace folder of the file
+    path: str = Field(max_length=4096)                                     # the open file (absolute)
+    text: str = Field(default="", max_length=MAX_COMPLETION_TEXT)         # its current (maybe unsaved) text
+    before: str | None = Field(default=None, max_length=MAX_COMPLETION_TEXT)   # None: the last commit, else disk
+    limit: int = Field(default=20, ge=1, le=50)
 
 
 def completion_service(services: EditorWork):
@@ -274,3 +286,16 @@ async def complete(body: CompleteBody, request: Request, access: Access = Depend
         logger.info("Completion failed: %s", exc)
         return {"completion": "", "model": None, "reason": "error", "cached": False, "elapsed_ms": 0,
                 "error": str(exc)[:300]}
+
+
+@router.post("/next-edit", **typed(NextEdit))
+async def next_edit(body: NextEditBody, request: Request, access: Access = Depends(require_owner)):
+    """The next places to update after a signature change (read-only, bounded; the extension aborts it on a keystroke)."""
+    from engine.integrations.editor_next_edit import NextEditError, next_edit_targets
+
+    if await request.is_disconnected():            # already superseded by a newer version of the document
+        return Response(status_code=204)
+    try:
+        return await asyncio.to_thread(next_edit_targets, body.root, body.path, body.text, body.before, body.limit)
+    except NextEditError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc

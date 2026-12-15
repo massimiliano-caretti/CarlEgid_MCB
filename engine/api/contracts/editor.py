@@ -97,3 +97,27 @@ class Completion(Contract):
     reason: Any
     cached: bool
     elapsed_ms: int
+
+
+class NextEditChange(Contract):
+    symbol: str                        # "parse", "Cart.total"
+    line: int                          # line of the signature (1-based)
+    description: str                   # "changed parse(text) -> parse(text, *, strict) (new required parameter...)"
+
+
+class NextEditTarget(Contract):
+    path: str                          # absolute path of the caller's file
+    rel: str                           # the same, relative to the project folder
+    line: int                          # 1-based
+    text: str                          # the calling line (trimmed)
+    certain: bool                      # resolved to the changed symbol and certainly incompatible
+    symbol: str
+
+
+class NextEdit(Contract):
+    """Callers left behind by a signature change of the open file (engine/integrations/editor_next_edit.py)."""
+
+    changes: list[NextEditChange]
+    targets: list[NextEditTarget]
+    baseline: str                      # editor | commit | disk | none: what the signature was compared with
+    elapsed_ms: int

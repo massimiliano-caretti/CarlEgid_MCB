@@ -676,5 +676,12 @@
  "Verified: the project's tests pass on exactly this combination": "Verificata: i test del progetto passano esattamente su questa combinazione",
  "Partly verified: the only failures are ones the base has too": "Verificata in parte: gli unici fallimenti sono quelli che ha anche la base",
  "Not verified: a test fails on this combination that passes without it": "Non verificata: un test fallisce con questa combinazione e passa senza",
- "Not verified: nothing proved this combination works": "Non verificata: nulla ha dimostrato che questa combinazione funzioni"
+ "Not verified: nothing proved this combination works": "Non verificata: nulla ha dimostrato che questa combinazione funzioni",
+ "CarlEgid next edit": "CarlEgid prossima modifica",
+ "{place} (same name: check it first)": "{place} (stesso nome: controllalo prima)",
+ "{count} places to update after a signature change": "{count} punti da aggiornare dopo una modifica della firma",
+ "Next: {place}": "Prossimo: {place}",
+ "Click to jump there": "Clicca per andarci",
+ "Turn on the setting carlegid.completion.nextEdit to jump to the next place to update": "Attiva l'impostazione carlegid.completion.nextEdit per andare al prossimo punto da aggiornare",
+ "No place left to update": "Nessun punto rimasto da aggiornare"
 }

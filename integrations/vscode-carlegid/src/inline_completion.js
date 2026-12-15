@@ -8,7 +8,9 @@
  *  - the last completions are cached (typing the first characters of a suggestion keeps the rest without a request);
  *  - the engine picks the model and pauses completion when it would evict the main model or the GPU is busy;
  *    the status bar item shows the state, a click (or "CarlEgid: Toggle inline completion") turns it on / off;
- *  - an engine without the feature, or a request from another computer (owner only), turns it off quietly.
+ *  - an engine without the feature, or a request from another computer (owner only), turns it off quietly;
+ *  - beside it, off by default (carlegid.completion.nextEdit): the next places to update after a signature change
+ *    (src/next_edit.js), with its own listeners; the completion's keystroke path below does nothing more for it.
  */
 
 "use strict";
@@ -16,6 +18,7 @@
 const vscode = require("vscode");
 const completion = require("../lib/completion");
 const { settings } = require("./app");
+const { NextEditController } = require("./next_edit");
 
 const STATUS_REFRESH_MS = 60_000;
 const RETRY_AFTER_MS = 30_000;
@@ -50,8 +53,10 @@ class InlineCompletion {
     this.item.command = "carlegid.toggleCompletion";
     this.timer = setInterval(() => { if (this.enabled) this.refreshStatus(); }, STATUS_REFRESH_MS);
     if (this.timer.unref) this.timer.unref();                 // never keeps the extension host alive
+    this.nextEdit = new NextEditController(app);
     this.disposables = [
       this.item,
+      this.nextEdit,
       vscode.languages.registerInlineCompletionItemProvider({ pattern: "**" }, this),
       vscode.workspace.onDidChangeConfiguration((event) => {
         if (event.affectsConfiguration("carlegid.completion")) this.refreshStatus();

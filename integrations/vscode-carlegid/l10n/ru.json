@@ -676,5 +676,12 @@
  "Verified: the project's tests pass on exactly this combination": "Проверено: тесты проекта проходят именно на этой комбинации",
  "Partly verified: the only failures are ones the base has too": "Частично проверено: единственные сбои есть и в базе",
  "Not verified: a test fails on this combination that passes without it": "Не проверено: тест, который проходит без этой комбинации, на ней не проходит",
- "Not verified: nothing proved this combination works": "Не проверено: ничто не доказало, что эта комбинация работает"
+ "Not verified: nothing proved this combination works": "Не проверено: ничто не доказало, что эта комбинация работает",
+ "CarlEgid next edit": "CarlEgid: следующая правка",
+ "{place} (same name: check it first)": "{place} (то же имя: сначала проверьте)",
+ "{count} places to update after a signature change": "Мест для обновления после изменения сигнатуры: {count}",
+ "Next: {place}": "Следующее: {place}",
+ "Click to jump there": "Нажмите, чтобы перейти туда",
+ "Turn on the setting carlegid.completion.nextEdit to jump to the next place to update": "Включите параметр carlegid.completion.nextEdit, чтобы переходить к следующему месту для обновления",
+ "No place left to update": "Мест для обновления не осталось"
 }
