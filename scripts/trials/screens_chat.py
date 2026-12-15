@@ -236,6 +236,11 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("agent.ask_user_previews", "deployer", "a deployer's choice: a code or layout preview under each "
                 "option of a question, paid in schema tokens on every turn; whether the richer card is worth it is a "
                 "preference, not a measurable gain"),
+    NotTrialled("interface.share_target", "elsewhere", "the owner's live check on the phone (RG-11: a link, a photo "
+                "and a PDF shared from other apps land in the card, nothing sent until Send); a chat screen has no "
+                "phone share sheet"),
+    NotTrialled("interface.applice_install", "elsewhere", "the owner's live check on the phone (RG-11: an AppliCE "
+                "installed, opened offline with its saved-copy banner); a chat screen cannot install an app"),
     NotTrialled("interface.notebook_kernel", "elsewhere", "the owner's own live check (CodiCEBook phase 2: a cell runs "
                 "from the click, Stop keeps the variables, one kernel at a time); a screen of chat turns cannot run a "
                 "notebook"),

@@ -173,7 +173,7 @@ def test_every_switch_of_the_gpu_lane_has_exactly_one_judging_trial():
             owners.setdefault(switch, []).append(item.id)
         assert len(set(item.switches)) == len(item.switches), item.id
     assert not {switch: ids for switch, ids in owners.items() if len(ids) > 1}
-    assert len(owners) == 131 and plan.coverage(whole) == {switch: ids[0] for switch, ids in owners.items()}
+    assert len(owners) == 133 and plan.coverage(whole) == {switch: ids[0] for switch, ids in owners.items()}
     assert owners["mlresearch.training_video"] == ["gpu-media-lora"] and owners["agent.yarn"] == ["screens-engine"]
     assert {owners[s][0] for s in ("llamacpp.self_calibration", "agent.run_model_by_reliability",
                                    "engines.selector")} == {"llamacpp-calibration", "agent-reliability",
@@ -454,7 +454,7 @@ def test_the_dry_run_prints_plan_estimate_skips_pending_and_preconditions(monkey
     assert "sudo apt install docker-compose-v2" in text and "pass --base-model DIR" in text
     assert "Pending, later:\n  - none" in text and "[MISSING] Docker" in text and "gpu-artifact-list" in text
     assert "REDUCED: one round, 20 steps" in text and "cannot show:" in text
-    assert "judges 48 switch(es): " in text and "Switches judged: 131 by" in text
+    assert "judges 50 switch(es): " in text and "Switches judged: 133 by" in text
     assert "-- the CPU lane starts beside the next trial --" in text and "CPU lane, beside" in text
     assert not (run_all.ROOT / "data" / "trials" / "test-dry").exists()             # a dry run writes nothing
     with pytest.raises(SystemExit):

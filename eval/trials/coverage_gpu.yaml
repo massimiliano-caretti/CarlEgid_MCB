@@ -86,9 +86,11 @@ argus.argument_pass: screens-chat
 audio.describe_audio_uploads: screens-media
 engines.selector: engine-selector
 integrations.telegram.continue_on_phone: screens-chat
+interface.applice_install: screens-chat
 interface.camera_frame_labels: gpu-benches
 interface.camera_highlight_boxes: screens-media
 interface.notebook_kernel: screens-chat
+interface.share_target: screens-chat
 knowledge.granite_docling: screens-media
 knowledge.grounding_regenerate: screens-chat
 legaldocs.describe_attachments: screens-media
