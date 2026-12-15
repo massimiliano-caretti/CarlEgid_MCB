@@ -382,8 +382,10 @@ def test_destructive_julia_code_asks_before_running(services, tmp_path, monkeypa
 
     async def scenario():
         task = asyncio.create_task(JuliaSessionTool().run({"code": 'rm("results.csv")'}, context))
-        for _ in range(2000):
-            await asyncio.sleep(0)
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + 30                     # the guard runs in a thread: wait on time, not on a count of yields
+        while loop.time() < deadline:
+            await asyncio.sleep(0.005)
             asked = [e for e in events if e.type == "permission_request" and not e.data.get("_answered")]
             if asked:
                 asked[0].data["_answered"] = True
