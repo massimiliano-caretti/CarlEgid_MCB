@@ -287,12 +287,17 @@
     }
     var mimes = Object.keys(data);
     var image = mimes.filter(function (mime) { return IMAGE[mime]; })[0] || (data["image/svg+xml"] ? "image/svg+xml" : "");
+    var widgets = root.CodiCEBookWidgets;          // notebook_widgets.js: the page's own controls (interface.notebook_widgets)
     if (data["application/vnd.jupyter.widget-view+json"]) {
+      var drawn = widgets ? widgets.view(data["application/vnd.jupyter.widget-view+json"], data) : null;
+      if (drawn) { holder.appendChild(drawn); return holder; }
       holder.appendChild(note(t("Not shown: it needs a running kernel")));
       if (data["text/plain"]) holder.appendChild(textBlock(joined(data["text/plain"]), "nb-text"));
       return holder;
     }
     var html = data["text/html"] !== undefined ? joined(data["text/html"]) : null;
+    var framed = html !== null && widgets && /<script\b/i.test(html) ? widgets.html(html) : null;    // R's htmlwidgets
+    if (framed) { holder.appendChild(framed); return holder; }
     if (html !== null && /<script\b/i.test(html) && (image || data["text/plain"] !== undefined)) html = null;
     if (html !== null) {
       var box = el("div", "nb-html");
@@ -337,5 +342,5 @@
   }
 
   root.CodiCEBookRender = { code: code, tokens: tokens, ansi: ansi, markdown: markdown, outputs: outputs, headings: headings,
-                            el: el, joined: joined, textBlock: textBlock, size: size };
+                            el: el, joined: joined, textBlock: textBlock, size: size, sanitize: purify };
 })(window);

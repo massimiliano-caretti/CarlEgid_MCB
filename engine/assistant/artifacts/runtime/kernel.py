@@ -46,6 +46,9 @@ COMPLETE_TIMEOUT_S; the page keeps its word list meanwhile and drops an answer o
 The browser kernel (state()["browser"], interface.notebook_browser_kernel): the same cells run in the viewer's browser
 instead (runtime/browser_kernel.py); nothing of it runs here.
 
+Widgets (state()["widgets"], interface.notebook_widgets): ipywidgets drawn by the page over the kernel's comms; the
+page's messages to them are runtime/kernel_widgets.py.
+
 The assistant (state()["assistant"], interface.notebook_assistant): the owner's editor may also ask the completion
 model (the interface's bridge, POST /api/editor/complete); its suggestion is never the kernel's and the page shows it so.
 Rate limits, in memory: EXEC_PER_MINUTE runs, OPEN_PER_MINUTE kernel starts and COMPLETE_PER_MINUTE completions
@@ -188,9 +191,11 @@ def state(services: ConversationStorage, opened: Opened) -> dict[str, Any]:
     """What the page shows: whether it may run, why not, and the kernel when one runs. A viewer who is not the owner
     learns only that he cannot run it, and why."""
     from engine.assistant.artifacts.runtime.browser_kernel import describe as browser
+    from engine.assistant.artifacts.runtime.kernel_widgets import describe as widgets
     found = {"enabled": enabled(services), "is_owner": opened.viewer.is_owner, "can_run": False, "reason": "",
              "permission": PERMISSION_UNSET, "kernel": None, "holder": None, "assistant": assistant(services, opened),
-             "browser": browser(services, opened)}            # the second kernel, in the viewer's browser
+             "browser": browser(services, opened),            # the second kernel, in the viewer's browser
+             **widgets(services, opened.viewer.is_owner)}     # the widgets drawn (runtime/kernel_widgets.py)
     try:
         check(services, opened)
     except RuntimeRefused as refusal:

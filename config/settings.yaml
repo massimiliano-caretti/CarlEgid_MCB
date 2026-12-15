@@ -3309,6 +3309,10 @@ interface:
   notebook_browser_kernel: false       # CodiCEBook cells may also run IN THE BROWSER (the local Pyodide of the Run panel:
                                        # no network, nothing runs on this computer), only on a click; numpy, pandas,
                                        # matplotlib and what the local copy holds, nothing else. The header names the kernel
+  notebook_widgets: false              # CodiCEBook widgets (ipywidgets: sliders, text, dropdowns, buttons, boxes, Output,
+                                       # interact) drawn by the page's own controls, over the kernel's comms (with
+                                       # notebook_kernel); a widget needing another library's JavaScript says so by name
+  notebook_widgets_path: ~/.local/share/carlegid/notebook-widgets   # the folder holding ipywidgets (pip --target), read-only
   share_target: false                  # the phone's share sheet offers CarlEgid (a link, text or files land in a card
                                        # above a new chat's box, never sent by themselves); off until the live check
   applice_install: false               # "Install as an app" on an AppliCE: its own manifest and service worker on the

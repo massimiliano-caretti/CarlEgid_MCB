@@ -56,6 +56,7 @@ switches:
   agent.desktop_app_capture: cpu-opt-in-checks
   agent.desktop_background_input: cpu-opt-in-checks
   interface.notebook_browser_kernel: cpu-opt-in-checks
+  interface.notebook_widgets: cpu-opt-in-checks
   integrations.mcp_bridge.destructive_hint_confirms: cpu-opt-in-checks
   integrations.avatar_photo.enabled: cpu-opt-in-checks
   integrations.avatar_photo.visemes_aligned: measured, not adopted

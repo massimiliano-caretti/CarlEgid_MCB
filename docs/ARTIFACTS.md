@@ -821,6 +821,33 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              variables are lost. The owner's browser runs are recorded like the machine kernel's (POST
              kernel/browser-run, the same data/codicebook/<id>.runs.jsonl, backend "browser", the environment
              "Pyodide <version> (WebAssembly, in the browser)", files not known) and "Where this came from" says so.
+             Widgets (phase 8, NB-8, interface.notebook_widgets, OFF; engine/tools/code/notebook_comms.py,
+             runtime/kernel_widgets.py, notebook_widgets.js, notebook_widget_controls.js): a Python kernel's
+             ipywidgets reach the owner's page over the Jupyter comms (comm_open, comm_msg, comm_close), relayed by
+             the helper and kept by the engine, and are drawn by the page's own controls on the project's tokens,
+             light and dark: IntSlider / FloatSlider / FloatLogSlider / SelectionSlider, IntText / FloatText (and
+             their bounded forms), Text, Password, Textarea, Checkbox, ToggleButton(s), Dropdown, RadioButtons,
+             Select, Button, Label, HTML (DOMPurify), Int/FloatProgress, Image, HBox / VBox / Box / GridBox and
+             Output, so `interact` and tqdm's notebook bars work. An Output widget captures, as Jupyter's front end
+             does, the outputs of the request it names (never the cell's); a callback's print with no Output widget
+             shows under the control that triggered it. The page's messages (POST .../kernel/comm) reach only an
+             open widget the kernel opened (target jupyter.widget), with a widget's methods (update, custom,
+             request_state), 256 KB at most, for the owner of the running kernel, throttled to one per 50 ms per
+             control. A widget whose JavaScript the page does not have (plotly's FigureWidget, ipyleaflet, bqplot)
+             names its library and says it cannot be shown, never an empty rectangle. The models the outputs show
+             are saved as Jupyter writes them (metadata.widgets["application/vnd.jupyter.widget-state+json"], version
+             2.0), so the file stays portable; a reopened notebook draws them disabled, marked as saved, until its
+             cell runs again; a page that comes back to a running kernel gets them from the engine (its resync).
+             R's htmlwidgets: a self-contained output (IRkernel's repr inlines its scripts as data: addresses) is
+             drawn in a closed frame (srcdoc, sandbox allow-scripts: an opaque origin, the page's own policy, no
+             network), its data: scripts and styles inlined because the policy allows inline scripts only; one that
+             needs a script from the network or a relative file says which and that it cannot be shown. Julia's
+             Interact.jl / WebIO is not in scope. ipywidgets is not in the shared environments: it is installed with
+             `pip install --target ~/.local/share/carlegid/notebook-widgets --no-deps ipywidgets==8.1.9` by the
+             agent's interpreter (its dependencies comm, traitlets and IPython are already there;
+             widgetsnbextension and jupyterlab_widgets are front-end packages it does not need), the folder of
+             interface.notebook_widgets_path, bound read-only into the kernel's sandbox and put on its PYTHONPATH
+             only with the switch on (JUPYTER_WIDGETS_ECHO=0: one front end). Missing, the owner's run bar says so.
   Animation  (kinds/page_media.py; 2026-12-13) a page, an SVG image and an infographic export as .mp4: the
              page is opened by the headless Chrome / Chromium already on the computer (through Playwright; CarlEgid
              never installs a browser), with no network (only the page's own files, written to a private temporary

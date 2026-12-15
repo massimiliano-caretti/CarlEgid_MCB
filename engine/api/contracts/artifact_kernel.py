@@ -42,6 +42,8 @@ class KernelState(Contract):
     # the browser kernel (interface.notebook_browser_kernel; runtime/browser_kernel.py describe): {on, ready, reason,
     # pyodide, python, packages: {name: version}, seconds, memory_mb, records, fetch}; for every viewer
     browser: dict[str, Any] | None = None
+    widgets: bool = False             # interface.notebook_widgets: the page draws ipywidgets (runtime/kernel_widgets.py)
+    widgets_reason: str = ""          # the owner only: what is missing (ipywidgets not in its folder), "" = ready
 
 
 class KernelRun(Contract):
@@ -64,6 +66,7 @@ class KernelEvents(Contract):
     closed: bool
     reason: str = ""
     runs: list[dict[str, Any]] = []
+    widgets: dict[str, Any] | None = None   # with a resync: the kernel's widget models, as Jupyter saves them
 
 
 class KernelClosed(Contract):
@@ -177,3 +180,9 @@ class KernelBrowserRecorded(Contract):
 
     recorded: bool
     run: str
+
+
+class KernelCommSent(Contract):
+    """The page's message reached one of the kernel's widgets (engine/tools/code/notebook_comms.py)."""
+
+    sent: bool

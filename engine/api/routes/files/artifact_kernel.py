@@ -19,6 +19,8 @@ its owner (403, with the reason); running needs the owner's decision for this no
   POST   .../runtime/kernel/ack                  {runs}: the runs the page wrote into the notebook
   POST   .../runtime/kernel/graph                {cells: [{id, code}]}: the names each cell binds and reads
   POST   .../runtime/kernel/complete             {code, pos}: the running kernel's completion at the cursor
+  POST   .../runtime/kernel/comm                 {comm_id, data}: the page's message to a widget the running kernel
+                                                 opened (runtime/kernel_widgets.py, interface.notebook_widgets)
   GET    .../runtime/kernel/output?file=         the whole text of a cut output, to save
   GET    .../runtime/kernel/runs?run=            the run records (runtime/provenance_view.py), or one whole
   POST   .../runtime/kernel/redo                 {run}: what "redo this" would run, the environment then and now, the
@@ -41,7 +43,7 @@ from pydantic import BaseModel
 
 from engine.api.contracts import typed
 from engine.api.contracts.artifact_kernel import (KernelAcknowledged, KernelBrowserRecorded, KernelClosed,
-                                                  KernelCompletion, KernelEnvironment, KernelEvents, KernelGraph,
+                                                  KernelCommSent, KernelCompletion, KernelEnvironment, KernelEvents, KernelGraph,
                                                   KernelInfo, KernelNetworkDecision, KernelOutputText,
                                                   KernelReadOnlyFolder, KernelRedoPlan, KernelRun, KernelRunRecords,
                                                   KernelState)
@@ -86,6 +88,11 @@ class KernelGraphBody(BaseModel):
 class KernelCompleteBody(BaseModel):
     code: str
     pos: int                              # the cursor, in code points
+
+
+class KernelCommBody(BaseModel):
+    comm_id: str
+    data: dict[str, Any]                  # {method: update | custom | request_state, state?, content?}
 
 
 class KernelFolderBody(BaseModel):
@@ -237,3 +244,11 @@ async def kernel_browser_run(body: KernelBrowserRunBody, opened: Opened = Depend
     from engine.assistant.artifacts.runtime import browser_kernel
     with answering():
         return await browser_kernel.record(services, opened, body.model_dump())
+
+
+@router.post("/kernel/comm", **typed(KernelCommSent))
+async def kernel_comm(body: KernelCommBody, opened: Opened = Depends(runtime_artifact),
+                      services: ConversationStorage = Depends(get_services)):
+    from engine.assistant.artifacts.runtime.kernel_widgets import comm
+    with answering():
+        return await comm(services, opened, body.comm_id, body.data)

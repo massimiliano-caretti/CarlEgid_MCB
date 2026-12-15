@@ -24,6 +24,8 @@
  *   kernel.environment  {build}: the notebook's own environment (interface.notebook_environments); building asks the
  *                     OWNER in the interface's dialog, with the engine's list of the saved notebook's packages (never
  *                     the page's words), unless he approved that exact list already; the engine records his approval
+ *   kernel.comm       {comm_id, data}: the page's message to a widget the running kernel opened (interface.notebook_widgets;
+ *                     the engine checks the comm, the method and the size); never opens a comm, never starts a kernel
  *   kernel.browser    {op, ...}: the browser kernel (artifact_browser_kernel.js): the cells run in THIS browser, in the
  *                     Run panel's sandboxed Pyodide worker, never on the machine; any viewer, still only on a click
  *   assist.complete   {prefix, suffix, language}: the completion MODEL's suggestion (POST /api/editor/complete, the
@@ -94,6 +96,9 @@ export async function kernelCall(bridge, info, method, params) {
       return bridge.call(`${base}/kernel/runs${run ? `?run=${encodeURIComponent(run)}` : ""}`);
     }
     case "kernel.redo": return bridge.call(`${base}/kernel/redo`, { method: "POST", body: { run: text(params.run).slice(0, 80) } });
+    case "kernel.comm":
+      return bridge.call(`${base}/kernel/comm`, { method: "POST",
+        body: { comm_id: text(params.comm_id).slice(0, 200), data: params.data && typeof params.data === "object" ? params.data : {} } });
     case "kernel.browser": return (await import("./artifact_browser_kernel.js")).browserCall(bridge, info, params);
     case "assist.complete": return suggest(bridge, info, params);
     case "kernel.folder": return folder(bridge, info, !!params.choose);
@@ -215,7 +220,7 @@ export function follow(bridge, after, opened = false) {
         const answer = await bridge.call(`${root(bridge)}/kernel/events?after=${state.seq}&wait=${POLL_WAIT_S}`);
         failures = 0;
         if (bridge.nonce !== state.nonce) break;
-        if (answer.resync) send({ kind: "resync", runs: answer.runs || [], kernel: answer.kernel || null });
+        if (answer.resync) send({ kind: "resync", runs: answer.runs || [], kernel: answer.kernel || null, widgets: answer.widgets || null });
         for (const event of answer.events || []) send(event);
         state.seq = Number(answer.seq) || 0;
         if (answer.closed && state.reopened) {

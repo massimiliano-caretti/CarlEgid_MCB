@@ -391,6 +391,12 @@ class InterfaceSettings:
     # nothing runs on this machine), only on a click; their outputs and run records say "in the browser". Needs
     # artifact_run on and the local Pyodide copy (scripts/install/fetch_pyodide.py); off: only the machine kernel
     notebook_browser_kernel: bool = False
+    # CodiCEBook phase 8, widgets (engine/tools/code/notebook_comms.py, with notebook_kernel only): a Python kernel's
+    # ipywidgets reach the page over the Jupyter comms and are drawn by the page's own controls; ipywidgets comes from
+    # notebook_widgets_path (CarlEgid's own folder, bound read-only, on the kernel's PYTHONPATH only with this on;
+    # never installed into the shared environments). Off: a widget output says it needs a running kernel, as before
+    notebook_widgets: bool = False
+    notebook_widgets_path: str = "~/.local/share/carlegid/notebook-widgets"
     # Installable apps (RG-11). share_target: the interface's manifest offers CarlEgid in the phone's share sheet (a
     # link, text or files land in a card above a new chat's message box, never sent by themselves; the interface
     # server, interface/pwa_manifest.py). applice_install: "Install as an app" on an AppliCE (its own manifest and

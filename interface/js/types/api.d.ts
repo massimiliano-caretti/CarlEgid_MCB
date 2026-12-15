@@ -3585,6 +3585,18 @@ export type KernelClosed = {
   [key: string]: any;
 };
 
+export type KernelCommBody = {
+  comm_id: string;
+  data: Record<string, any>;
+  [key: string]: any;
+};
+
+/** The page's message reached one of the kernel's widgets (engine/tools/code/notebook_comms.py). */
+export type KernelCommSent = {
+  sent: boolean;
+  [key: string]: any;
+};
+
 export type KernelCompleteBody = {
   code: string;
   pos: number;
@@ -3632,6 +3644,7 @@ export type KernelEvents = {
   resync: boolean;
   runs?: Array<Record<string, any>>;
   seq: number;
+  widgets?: Record<string, any> | null;
   [key: string]: any;
 };
 
@@ -3762,6 +3775,8 @@ export type KernelState = {
   permission: string;
   reason: string;
   ro_folder?: string;
+  widgets?: boolean;
+  widgets_reason?: string;
   [key: string]: any;
 };
 

@@ -40,6 +40,8 @@ Protocol (version PROTOCOL):
            (runtime/kernel_env.py); building asks the OWNER in the interface's dialog first (the page never approves).
            runtime/provenance_view.py). kernel.browser(op, params): the browser kernel (runtime/browser_kernel.py:
            open, exec {cell_id, code}, interrupt, close), whose events come the same way with backend "browser".
+           kernel.comm(commId, data): a message to a widget the kernel opened (interface.notebook_widgets:
+           runtime/kernel_widgets.py); the kernel's comms come as events of kind "comm" / "comm_output".
   assist   assist.complete(prefix, suffix, language): the completion MODEL's suggestion for the owner's cell editor
            (interface.notebook_assistant; the interface's bridge calls POST /api/editor/complete): invented text, never
            what the kernel holds, and the page shows it apart (notebook_editor.js).
@@ -91,10 +93,11 @@ METHODS: dict[str, str | None] = {
     # complete: the running kernel's completion; network / folder: only open the interface's own dialogs (the page
     # never decides the network nor names a folder: kernel_access.py)
     # browser: the browser kernel (op: open | exec | interrupt | close), run by the interface in the Run panel's
-    # sandboxed Pyodide worker, never on this machine (runtime/browser_kernel.py, artifact_browser_kernel.js)
+    # sandboxed Pyodide worker, never on this machine (runtime/browser_kernel.py, artifact_browser_kernel.js);
+    # comm: a message to a widget the kernel opened (runtime/kernel_widgets.py, interface.notebook_widgets)
     **{f"kernel.{name}": KERNEL for name in ("state", "open", "exec", "interrupt", "close", "ack", "graph", "save",
                                              "complete", "network", "folder", "runs", "redo", "environment",
-                                             "browser")},
+                                             "browser", "comm")},
     "assist.complete": KERNEL,                        # the completion model's suggestion, not the kernel's
 }
 
@@ -365,6 +368,7 @@ BRIDGE_SOURCE = """(function () {
       redo: function (run) { return call("kernel.redo", { run: String(run || "") }); },
       environment: function (build) { return call("kernel.environment", { build: !!build }, build ? ASK_TIMEOUT : undefined); },
       browser: function (op, params) { var p = {}, k; for (k in params || {}) p[k] = params[k]; p.op = String(op || ""); return call("kernel.browser", p, ASK_TIMEOUT); },
+      comm: function (commId, data) { return call("kernel.comm", { comm_id: String(commId || ""), data: data || {} }); },
       on: function (listener) { if (typeof listener === "function") kernelListeners.push(listener); }
     },
     assist: {

@@ -16,6 +16,9 @@ purpose "script") for a kernel working in the notebook's own folder, plus what i
                   venv's. Nothing installs into it at run time, and the agent's environment stays read-only under it.
     language      a Julia or R kernel (interface.notebook_julia_r; notebook_languages.py): its program, its kernel
                   package's folder and Julia's depot bound READ-ONLY, nothing else of it; every rule above unchanged.
+    widgets       a Python kernel with interface.notebook_widgets on: the folder holding ipywidgets
+                  (interface.notebook_widgets_path, CarlEgid's own, never a shared environment) bound READ-ONLY and
+                  named to the helper (CODICEBOOK_WIDGETS), which puts it on the kernel's PYTHONPATH; off: neither.
 
     sandbox_plan(services, folder, limits, user_id, code, access, language)   the plan (plan.refusal: nothing starts)
     masks_of(folder)              the entries to mask, or None when the folder is too large to check
@@ -76,8 +79,9 @@ def sandbox_plan(services: SettingsView, folder: Path, limits: Any, user_id: str
     view = _PlanServices(_PlanSettings(agent, getattr(settings, "sandbox", None)))
     context = _PlanContext(view, folder, user_id)
     python = Path(os.path.expanduser(str(settings.agent.python_executable)))
+    widgets = widgets_folder(settings) if language is None else None
     readable = [python_prefix(python), HELPER.parent, *([access.folder] if access.folder else []),
-                *([access.environment] if access.environment else []),
+                *([access.environment] if access.environment else []), *([widgets] if widgets else []),
                 *(getattr(language, "readable", None) or ())]
     plan = plan_for(context, purpose=PURPOSE_SCRIPT, writable=[folder], readable=readable, cwd=folder,
                     network=bool(access.network), network_reason=NETWORK_REASON if access.network else "",
@@ -85,9 +89,21 @@ def sandbox_plan(services: SettingsView, folder: Path, limits: Any, user_id: str
     if access.environment is not None:
         from engine.sandbox.environments.runtime import runtime_variables
         plan = replace(plan, injected_env={**plan.injected_env, **runtime_variables(access.environment)})
+    if widgets is not None:
+        plan = replace(plan, injected_env={**plan.injected_env, "CODICEBOOK_WIDGETS": str(widgets)})
     if access.folder is None or getattr(plan, "refusal", ""):
         return plan
     return _with_masks(plan, access.folder)
+
+
+def widgets_folder(settings: Any) -> Path | None:
+    """The folder holding ipywidgets for the kernels, when interface.notebook_widgets is on and it exists."""
+    interface = getattr(settings, "interface", None)
+    value = str(getattr(interface, "notebook_widgets_path", "") or "").strip()
+    if not getattr(interface, "notebook_widgets", False) or not value:
+        return None
+    folder = Path(os.path.expanduser(value))
+    return folder.resolve() if folder.is_absolute() and str(folder.resolve()) != "/" and folder.is_dir() else None
 
 
 def _with_masks(plan: Any, folder: Path) -> Any:

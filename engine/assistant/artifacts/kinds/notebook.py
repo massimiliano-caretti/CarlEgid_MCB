@@ -24,7 +24,9 @@ ipynb.py split, the page writes back only what changed).
                   notebook_provenance.js: the run records, the stale marks from their dependency graph, "where this
                   came from", "run what depends on this" and "redo this", each said before a click runs it;
                   notebook_packages.js: the packages it declares, its own environment built once after the owner's
-                  approval, interface.notebook_environments);
+                  approval, interface.notebook_environments; notebook_widgets.js and notebook_widget_controls.js:
+                  ipywidgets drawn by the page's own controls over the kernel's comms, interface.notebook_widgets,
+                  and R's self-contained htmlwidgets in a closed frame);
                   without a script the cells' sources are shown as text
   validate        a notebook ipynb.parse accepts, within MAX_NOTEBOOK_BYTES (the page carries it once more)
   EXPORTS         html (the page, standalone), ipynb (the file as it is), script (.py / .jl / .r, "# %%" cells)
@@ -54,7 +56,8 @@ CAPABILITIES = {"comments": True, "storage": True, "viewer": True, "kernel": Tru
 SCRIPT_EXTENSIONS = {"python": "py", "julia": "jl", "r": "r"}
 LIBRARIES = ("marked", "dompurify", "katex")
 SCRIPTS = ("applice_kit.js", "notebook_model.js", "notebook_render.js", "notebook_editor.js", "notebook.js",
-           "notebook_life.js", "notebook_kernel.js", "notebook_browser.js", "notebook_access.js", "notebook_assist.js",
+           "notebook_life.js", "notebook_kernel.js", "notebook_widget_controls.js", "notebook_widgets.js",
+           "notebook_browser.js", "notebook_access.js", "notebook_assist.js",
            "notebook_provenance.js", "notebook_packages.js")
 # the VS Code extension's pure completion module (no VS Code import), the same file in the page: CarlEgidCompletion
 COMPLETION = Path(__file__).resolve().parents[4] / "integrations" / "vscode-carlegid" / "lib" / "completion.js"
@@ -182,6 +185,20 @@ PACKAGES_LABELS = (
     mark("Packages are code written by others and run with these cells: declare only what you trust. CarlEgid's own "
          "environment is never changed, and a cell never installs anything: declare packages here instead."),
 )
+# widgets (notebook_widgets.js, notebook_widget_controls.js): ipywidgets drawn here, a missing library named
+WIDGET_LABELS = (
+    mark("Saved state of this widget: run its cell to use it"),
+    mark("The kernel stopped: run the cell again to use this control"),
+    mark("CodiCEBook does not draw this control yet: {model}"),
+    mark("This widget needs the JavaScript of {library} ({model}), which CodiCEBook does not include: it cannot be "
+         "shown here"),
+    mark("A widget's message was too large to reach this page"),
+    mark("This HTML widget needs JavaScript that is not inside the output ({sources}): a CodiCEBook page loads nothing "
+         "from the network, so it cannot be shown here"),
+    mark("HTML widget"),
+    mark("An HTML widget of this output, drawn in a closed frame: its scripts reach neither this page nor the network. "
+         "A drawn value is not a measurement."),
+)
 ICON_NOTE = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
              'stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/>'
              '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>')
@@ -276,7 +293,7 @@ def render_page(source: Source, title: str = "", standalone: bool = False) -> st
             f'<script type="application/json" id="nb-data">'
             f'{json_island(json.dumps(payload(text, notebook), ensure_ascii=False, separators=(",", ":")))}</script>'
             + island(LABELS + KERNEL_LABELS + ACCESS_LABELS + ASSIST_LABELS + PROVENANCE_LABELS + PACKAGES_LABELS
-                     + BROWSER_LABELS)
+                     + BROWSER_LABELS + WIDGET_LABELS)
             + vendored.script_tags(*LIBRARIES))
     style = asset("notebook.css") if standalone else vendored.katex_style() + asset("notebook.css")
     html = page(name, body, style,

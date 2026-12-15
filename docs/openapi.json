@@ -15450,6 +15450,40 @@
     "title": "KernelClosed",
     "type": "object"
    },
+   "KernelCommBody": {
+    "properties": {
+     "comm_id": {
+      "title": "Comm Id",
+      "type": "string"
+     },
+     "data": {
+      "additionalProperties": true,
+      "title": "Data",
+      "type": "object"
+     }
+    },
+    "required": [
+     "comm_id",
+     "data"
+    ],
+    "title": "KernelCommBody",
+    "type": "object"
+   },
+   "KernelCommSent": {
+    "additionalProperties": true,
+    "description": "The page's message reached one of the kernel's widgets (engine/tools/code/notebook_comms.py).",
+    "properties": {
+     "sent": {
+      "title": "Sent",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "sent"
+    ],
+    "title": "KernelCommSent",
+    "type": "object"
+   },
    "KernelCompleteBody": {
     "properties": {
      "code": {
@@ -15683,6 +15717,18 @@
      "seq": {
       "title": "Seq",
       "type": "integer"
+     },
+     "widgets": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Widgets"
      }
     },
     "required": [
@@ -16192,6 +16238,16 @@
      "ro_folder": {
       "default": "",
       "title": "Ro Folder",
+      "type": "string"
+     },
+     "widgets": {
+      "default": false,
+      "title": "Widgets",
+      "type": "boolean"
+     },
+     "widgets_reason": {
+      "default": "",
+      "title": "Widgets Reason",
       "type": "string"
      }
     },
@@ -39486,6 +39542,58 @@
      }
     },
     "summary": "Kernel Close",
+    "tags": [
+     "artifacts"
+    ]
+   }
+  },
+  "/api/artifacts/{artifact_id}/runtime/kernel/comm": {
+   "post": {
+    "operationId": "kernel_comm_api_artifacts__artifact_id__runtime_kernel_comm_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KernelCommBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KernelCommSent"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Kernel Comm",
     "tags": [
      "artifacts"
     ]

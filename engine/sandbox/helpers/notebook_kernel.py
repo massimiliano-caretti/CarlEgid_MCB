@@ -15,6 +15,7 @@ stdin, one JSON object per line:
     {"op": "exec", "run": "<id>", "code": "..."}    queued in the kernel (stop_on_error: a failure aborts the rest)
     {"op": "complete", "id": "<id>", "code": "...", "pos": n}   the kernel's completion at the cursor (code points)
     {"op": "interrupt"}                              SIGINT to the running cell: the variables stay
+    {"op": "comm", "comm": "<id>", "data": {...}}   a comm_msg to a comm the kernel opened (widgets only)
     {"op": "shutdown"}
 stdout, one MARKER line per event:
     ready    {session, implementation, implementation_version, ipykernel, language, language_version, python,
@@ -30,6 +31,13 @@ stdout, one MARKER line per event:
                                          known); interrupted: a Stop reached it while it ran
     completion {id, matches, start, end, types}   the kernel's answer to a complete (at most MAX_MATCHES names)
     dead     {reason}                    the kernel process ended
+    comm     {op, comm, target, data, buffers, run}   widgets only: the kernel's comm_open / comm_msg / comm_close
+                                         (op open | msg | close; buffers base64; run: the cell that opened it), and
+                                         the outputs an Output widget captured, as its own "update" of `outputs`
+    comm_output {comm, output}           widgets only: an output of a widget's callback no Output widget captured
+With CODICEBOOK_WIDGETS set (interface.notebook_widgets: the folder holding ipywidgets, bound read-only by the
+sandbox) a Python kernel gets that folder on its PYTHONPATH and the comms are relayed (Comms below); without it the
+comms are dropped, as before.
 Nothing here runs code of its own in the kernel except, for Python only, two silent cells at start (a Julia or R
 kernel runs nothing of ours: its files are not noted, files is None): one sets its stream flush interval
 to 50 ms (ipykernel's default, 200 ms, would hold a printed line back that long); the other (FILES) adds an audit hook
@@ -42,6 +50,7 @@ its files are not known.
 
 import ast
 import asyncio
+import base64
 import json
 import os
 import sys
@@ -133,9 +142,122 @@ def emit(event, **fields):
     sys.stdout.flush()
 
 
+OUTPUTS = ("stream", "display_data", "execute_result", "error", "clear_output")
+MAX_CAPTURED = 200                          # outputs one Output widget keeps (the oldest go first)
+MAX_CAPTURED_CHARS = 200_000                # characters of one captured stream (its tail is kept)
+MAX_REQUESTS = 256                          # the page's comm messages whose outputs are still followed
+
+
+def nbformat_output(kind, content):
+    """An iopub output message as an nbformat output."""
+    if kind == "stream":
+        return {"output_type": "stream", "name": content.get("name", "stdout"), "text": content.get("text", "")}
+    if kind == "error":
+        return {"output_type": "error", "ename": content.get("ename", ""), "evalue": content.get("evalue", ""),
+                "traceback": content.get("traceback") or []}
+    output = {"output_type": kind, "data": content.get("data") or {}, "metadata": content.get("metadata") or {}}
+    if kind == "execute_result":
+        output["execution_count"] = content.get("execution_count")
+    return output
+
+
+class Comms:
+    """The comms of the widgets (ipywidgets over the Jupyter protocol), relayed both ways. An Output widget captures
+    the outputs of the requests it names (its msg_id, set by `with out:`), as a Jupyter front end does: they go into
+    its own `outputs`, never into the cell, and reach the page as an update of that state (at most every FLUSH_S)."""
+    FLUSH_S = 0.04
+
+    def __init__(self):
+        self.outputs = {}                    # comm id of an Output widget -> {items, clear_next}
+        self.capturing = {}                  # msg_id an Output widget captures -> its comm id
+        self.requests = {}                   # msg_id of a page's comm_msg -> the comm it went to
+        self.dirty, self.flushing = set(), False
+
+    def iopub(self, kind, content, message, parent, entry):
+        """True when the message was a widget's (relayed, or captured by an Output widget)."""
+        if kind in ("comm_open", "comm_msg", "comm_close"):
+            self.relay(kind, content, message, entry)
+            return True
+        if kind not in OUTPUTS:
+            return False
+        if parent in self.capturing and self.capturing[parent] in self.outputs:
+            self.capture(self.capturing[parent], kind, content)
+            return True
+        if entry is None and parent in self.requests:
+            if kind != "clear_output":
+                emit("comm_output", comm=self.requests[parent], output=nbformat_output(kind, content))
+            return True
+        return False
+
+    def relay(self, kind, content, message, entry):
+        comm, data = str(content.get("comm_id", "")), content.get("data") or {}
+        state = data.get("state") if isinstance(data.get("state"), dict) else {}
+        if kind == "comm_open" and state.get("_model_name") == "OutputModel":
+            self.outputs[comm] = {"items": list(state.get("outputs") or []), "clear_next": False}
+        if comm in self.outputs and "msg_id" in state:
+            self.capturing = {key: value for key, value in self.capturing.items() if value != comm}
+            if state.get("msg_id"):
+                self.capturing[str(state["msg_id"])] = comm
+        if comm in self.outputs and isinstance(state.get("outputs"), (list, tuple)):
+            self.outputs[comm]["items"] = list(state["outputs"])
+        if kind == "comm_close":
+            self.outputs.pop(comm, None)
+            self.capturing = {key: value for key, value in self.capturing.items() if value != comm}
+        buffers = [base64.b64encode(bytes(part)).decode("ascii") for part in (message.get("buffers") or [])]
+        op = {"comm_open": "open", "comm_msg": "msg", "comm_close": "close"}[kind]
+        line = json.dumps(data, default=str)
+        if len(line) + sum(len(part) for part in buffers) > MAX_LINE_BYTES:
+            emit("comm", op="too_large", comm=comm, target="", data={}, buffers=[], run="")
+            return
+        emit("comm", op=op, comm=comm, target=str(content.get("target_name", "")), data=data, buffers=buffers,
+             run=entry["run"] if entry else "")
+
+    def capture(self, comm, kind, content):
+        box = self.outputs[comm]
+        if kind == "clear_output":
+            if content.get("wait"):
+                box["clear_next"] = True
+            else:
+                box["items"], box["clear_next"] = [], False
+                self.schedule(comm)
+            return
+        if box["clear_next"]:
+            box["items"], box["clear_next"] = [], False
+        output, items = nbformat_output(kind, content), box["items"]
+        last = items[-1] if items else None
+        if kind == "stream" and last and last.get("output_type") == "stream" and last.get("name") == output["name"]:
+            last["text"] = (last["text"] + output["text"])[-MAX_CAPTURED_CHARS:]
+        else:
+            items.append(output)
+            del items[:-MAX_CAPTURED]
+        self.schedule(comm)
+
+    def schedule(self, comm):
+        self.dirty.add(comm)
+        if not self.flushing:
+            self.flushing = True
+            asyncio.get_running_loop().call_later(self.FLUSH_S, self.flush)
+
+    def flush(self):
+        self.flushing = False
+        for comm in sorted(self.dirty):
+            if comm in self.outputs:
+                emit("comm", op="msg", comm=comm, target="", run="", buffers=[],
+                     data={"method": "update", "state": {"outputs": self.outputs[comm]["items"]}, "buffer_paths": []})
+        self.dirty.clear()
+
+    def send(self, client, comm, data):
+        """The page's message to a comm (its outputs followed: a callback's print with no Output widget)."""
+        message = client.session.msg("comm_msg", {"comm_id": comm, "data": data})
+        client.shell_channel.send(message)
+        self.requests[message["header"]["msg_id"]] = comm
+        while len(self.requests) > MAX_REQUESTS:
+            self.requests.pop(next(iter(self.requests)))
+
+
 class Relay:
-    def __init__(self, folder, cap):
-        self.folder, self.cap = folder, cap
+    def __init__(self, folder, cap, comms=None):
+        self.folder, self.cap, self.comms = folder, cap, comms
         self.runs = {}                       # msg_id -> {run, shown, total, file, reply, idle, started}
 
     def output_file(self, entry):
@@ -194,9 +316,11 @@ class Relay:
     def iopub(self, message):
         parent = (message.get("parent_header") or {}).get("msg_id")
         entry = self.runs.get(parent)
+        kind, content = message["header"]["msg_type"], message.get("content") or {}
+        if self.comms is not None and self.comms.iopub(kind, content, message, parent, entry):
+            return
         if entry is None:
             return
-        kind, content = message["header"]["msg_type"], message.get("content") or {}
         if kind == "status":
             if content.get("execution_state") == "busy" and not entry["started"]:
                 entry["started"] = time.monotonic()
@@ -246,6 +370,10 @@ async def main(folder, cap, spec=None):
                 "JUPYTER_PLATFORM_DIRS": "1", "PYDEVD_DISABLE_FILE_VALIDATION": "1", "PYTHONUNBUFFERED": "1"})
     os.environ.update({"JUPYTER_RUNTIME_DIR": private, "JUPYTER_PLATFORM_DIRS": "1"})
     name, extra, kernel_spec = start_options(spec, private, env)
+    widgets = os.environ.get("CODICEBOOK_WIDGETS", "") if kernel_spec is None else ""
+    if widgets:                              # ipywidgets from its own folder; one front end: no echo of its updates
+        env["PYTHONPATH"] = os.pathsep.join(part for part in (widgets, env.get("PYTHONPATH", "")) if part)
+        env["JUPYTER_WIDGETS_ECHO"] = "0"
     manager = AsyncKernelManager(kernel_name=name, transport="ipc", ip=os.path.join(private, "kernel"))
     if kernel_spec is not None:
         manager._kernel_spec = kernel_spec   # never a kernelspec found on disk: the engine's command line
@@ -259,7 +387,8 @@ async def main(folder, cap, spec=None):
     if python:
         client.execute(FLUSH, silent=True, store_history=False)
         client.execute(FILES, silent=True, store_history=False)
-    relay = Relay(folder, cap)
+    comms = Comms() if widgets else None
+    relay = Relay(folder, cap, comms)
     completions = {}                         # complete_request msg_id -> the engine's request id
     language = info.get("language_info") or {}
     try:
@@ -340,6 +469,8 @@ async def main(folder, cap, spec=None):
                 while len(completions) > 16:                     # answers that never came: forgotten, oldest first
                     completions.pop(next(iter(completions)))
                 completions[client.complete(code, position)] = str(command.get("id", ""))
+            elif op == "comm" and comms is not None and isinstance(command.get("data"), dict):
+                comms.send(client, str(command.get("comm", "")), command["data"])
             elif op == "interrupt":
                 for entry in relay.runs.values():
                     entry["interrupted"] = entry["interrupted"] or bool(entry["started"])

@@ -18,16 +18,15 @@ notebook's own working folder the only writable one (sandbox_plan below). Kernel
 The page closed while a cell runs (decided 2026-12-15): nothing stops. The kernel and its queue go on; every run's
 outputs are kept here (as the notebook would hold them) until a page of the notebook acknowledges them, so the owner
 who opens it again sees what ran meanwhile, live if it is still running. A kernel whose results nobody has seen yet is
-kept UNSEEN_KEEP_S (instead of the idle timeout) for him to come back; the engine stopping ends it, as it ends every
-kernel. Idleness counts executions only: a page left open does not keep a kernel alive.
-A run that finishes while no page follows the kernel (no long poll for FOLLOW_GRACE_S) is written into the notebook
-by the engine itself (the on_unseen hook: runtime/kernel_results.py, a new version of the .ipynb) and acknowledged,
-so it is never lost after the 24 h keep and never written twice; so are the results still kept when the kernel
-closes with no page following it.
+kept UNSEEN_KEEP_S (not the idle timeout) for him to come back; the engine stopping ends it. Idleness counts executions
+only: a page left open does not keep a kernel alive. A run that finishes while no page follows the kernel (no long
+poll for FOLLOW_GRACE_S) is written into the notebook by the engine itself (the on_unseen hook: kernel_results.py, a
+new version of the .ipynb) and acknowledged: never lost after the 24 h keep, never written twice; so are the results
+still kept when the kernel closes with no page following it.
 
-The budget (interface.notebook_kernel_budget, default 1 on this 8 GB / RAM-limited machine): a notebook opening a
-kernel while that many others hold one is refused with a reason naming the one that holds it, never queued and never
-thrashing; the owner may close that one from the refused notebook.
+The budget (interface.notebook_kernel_budget, default 1 on this 8 GB machine): a notebook opening a kernel while that
+many others hold one is refused, naming the one that holds it (never queued); its owner may close it from there.
+Widgets (interface.notebook_widgets): the comms, relayed both ways and their models kept, are notebook_comms.py.
 """
 
 from __future__ import annotations
@@ -46,6 +45,7 @@ from typing import TYPE_CHECKING, Any, Awaitable, Callable
 from engine.core.i18n import msg
 from engine.core.platform import spawn
 from engine.core.platform.os_support import kill_tree
+from engine.tools.code.notebook_comms import COMM_EVENTS, comm_event, widget_state
 
 if TYPE_CHECKING:
     from engine.core.service_views import SettingsView
@@ -237,7 +237,7 @@ class NotebookKernel:
         first = self.events[0]["seq"] if self.events else self.seq + 1
         if after < first - 1 or after > self.seq:
             return {"resync": True, "runs": [run.public() for run in self.runs.values()], "seq": self.seq,
-                    "events": [], "kernel": self.describe()}
+                    "events": [], "kernel": self.describe(), "widgets": widget_state(self)}
         if after >= self.seq and self.alive:
             try:
                 async with self._changed:
@@ -329,6 +329,8 @@ class NotebookKernel:
         if kind == "dead":
             await self._died(self.closing or msg("The kernel process ended"))
             return
+        if kind in COMM_EVENTS:                             # widgets: notebook_comms.py
+            return await self._push(comm_event(self, kind, event))
         if run is None:
             return
         out = {"kind": kind, "run": run.run_id, "cell": run.cell_id}
@@ -479,9 +481,7 @@ class NotebookKernel:
 
 
 def sandbox_plan(services: SettingsView, folder: Path, limits: KernelLimits, user_id: str | None, code: str = "",
-                 access: Any = None) -> Any:
-    """The kernel's sandbox plan (engine/tools/code/notebook_sandbox.py: python_session's, and what the owner opened
-    for this notebook)."""
+                 access: Any = None) -> Any:              # notebook_sandbox.py's plan, with what the owner opened
     from engine.tools.code.notebook_sandbox import sandbox_plan as plan
     return plan(services, folder, limits, user_id, code, access)
 
