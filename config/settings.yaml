@@ -3304,6 +3304,9 @@ interface:
   notebook_julia_project: ~/.local/share/carlegid/julia-kernel   # the Julia project holding IJulia
   notebook_r: /usr/bin/R               # R
   notebook_r_library: ~/.local/share/carlegid/r-library          # the R library holding IRkernel
+  notebook_browser_kernel: false       # CodiCEBook cells may also run IN THE BROWSER (the local Pyodide of the Run panel:
+                                       # no network, nothing runs on this computer), only on a click; numpy, pandas,
+                                       # matplotlib and what the local copy holds, nothing else. The header names the kernel
   share_target: false                  # the phone's share sheet offers CarlEgid (a link, text or files land in a card
                                        # above a new chat's box, never sent by themselves); off until the live check
   applice_install: false               # "Install as an app" on an AppliCE: its own manifest and service worker on the

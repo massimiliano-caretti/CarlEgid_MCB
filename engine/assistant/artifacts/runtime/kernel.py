@@ -43,6 +43,9 @@ Completion (complete): the kernel's own (IPython's, jedi) for the owner's cell e
 notebook runs (never starts one), never while a cell runs (the kernel would answer only after it), within
 COMPLETE_TIMEOUT_S; the page keeps its word list meanwhile and drops an answer older than its cursor.
 
+The browser kernel (state()["browser"], interface.notebook_browser_kernel): the same cells run in the viewer's browser
+instead (runtime/browser_kernel.py); nothing of it runs here.
+
 The assistant (state()["assistant"], interface.notebook_assistant): the owner's editor may also ask the completion
 model (the interface's bridge, POST /api/editor/complete); its suggestion is never the kernel's and the page shows it so.
 Rate limits, in memory: EXEC_PER_MINUTE runs, OPEN_PER_MINUTE kernel starts and COMPLETE_PER_MINUTE completions
@@ -184,8 +187,10 @@ def _loaded():
 def state(services: ConversationStorage, opened: Opened) -> dict[str, Any]:
     """What the page shows: whether it may run, why not, and the kernel when one runs. A viewer who is not the owner
     learns only that he cannot run it, and why."""
+    from engine.assistant.artifacts.runtime.browser_kernel import describe as browser
     found = {"enabled": enabled(services), "is_owner": opened.viewer.is_owner, "can_run": False, "reason": "",
-             "permission": PERMISSION_UNSET, "kernel": None, "holder": None, "assistant": assistant(services, opened)}
+             "permission": PERMISSION_UNSET, "kernel": None, "holder": None, "assistant": assistant(services, opened),
+             "browser": browser(services, opened)}            # the second kernel, in the viewer's browser
     try:
         check(services, opened)
     except RuntimeRefused as refusal:
@@ -474,7 +479,8 @@ def cell_names(code: str) -> dict[str, Any]:
 
 
 def graph(services: ConversationStorage, opened: Opened, cells: list[dict]) -> dict[str, Any]:
-    check(services, opened)
+    from engine.assistant.artifacts.runtime.browser_kernel import check_graph
+    check_graph(services, opened)                           # the machine kernel's check, or the browser kernel on
     if sum(len(str(cell.get("code") or "")) for cell in cells) > MAX_GRAPH_CHARS:
         raise RuntimeRefused(413, msg("The notebook is too large to follow its dependencies"))
     return {"cells": {str(cell.get("id"))[:80]: cell_names(str(cell.get("code") or "")) for cell in cells[:5000]}}

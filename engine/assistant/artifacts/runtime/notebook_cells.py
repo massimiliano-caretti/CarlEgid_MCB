@@ -42,6 +42,9 @@ def anchor(cell: dict, index: int) -> str:
 def origin(cell: dict) -> str:
     """Where a code cell's outputs come from, said in words (never presented as checked results)."""
     mark = (cell.get("metadata") or {}).get("codicebook")
+    if isinstance(mark, dict) and mark.get("kernel") == "browser":
+        return (f"ran in a browser on Pyodide, nothing on this machine (session {mark.get('session') or '?'}, run "
+                f"{mark.get('run') or '?'}), written in by the page; a computed value is not a measurement")
     if not (isinstance(mark, dict) and mark.get("kernel") == "machine"):
         return STORED
     when = f" at {mark['finished_at']}" if mark.get("finished_at") else ""

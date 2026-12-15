@@ -1,6 +1,7 @@
 // The notebook kind (CodiCEBook), provenance: what ran, where, with which versions. The engine records every run of
 // the machine kernel (runtime/provenance.py) and reads the records back (runtime/provenance_view.py: carlegid.kernel
-// .runs / .redo). The OWNER's, with the kernel switch on, told by notebook_kernel.js's "state" event.
+// .runs / .redo). The OWNER's, with the kernel switch on (or the browser kernel's: its runs are recorded too, marked
+// "in the browser", compared with the browser's own environment), told by notebook_kernel.js's "state" event.
 //
 //   stale marks        "Depends on cell N, which changed after this ran" / "... ran again after this ran": from the
 //                      graph the engine recorded at each run (the run that last defined each name the cell read, in
@@ -22,7 +23,7 @@
   var kit = root.CarlEgidKit, t = kit.t, R = root.CodiCEBookRender, model = nb.model;
   var RELOAD_MS = 900, RETRIES = 4, SHOWN = 8;
   var NAMES = { python: "Python", julia: "Julia", r: "R" };     // proper names, never translated
-  var on = false, records = [], latest = {}, byRun = {}, cellsSaved = {}, environments = {}, now = "";
+  var on = false, records = [], latest = {}, byRun = {}, cellsSaved = {}, environments = {}, now = "", nowBrowser = "";
   var reloadTimer = 0, waiting = {}, plan = null;
   var ICON_SOURCE = '<path d="M12 8v4l2.5 1.5"/><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4h4"/>';
   var ICON_DOWN = '<circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="12" r="2.2"/><circle cx="6" cy="18" r="2.2"/><path d="M8 7l8 4M8 17l8-4"/>';
@@ -67,6 +68,7 @@
     environments = (answer && answer.environments) || {};
     cellsSaved = (answer && answer.cells) || {};
     now = (answer && answer.environment_now) || "";
+    nowBrowser = (answer && answer.environment_browser) || "";
     latest = {}; byRun = {};
     records.forEach(function (record, at) { record.at = at; byRun[record.run] = record; latest[record.cell] = record; });
   }
@@ -112,10 +114,11 @@
   }
   function envNote() {
     var bar = document.querySelector(".nb-run-bar"), note = bar && bar.querySelector(".nb-prov-env");
-    var last = records.length ? records[records.length - 1].environment : "";
+    var lastRun = records.length ? records[records.length - 1] : null, last = lastRun ? lastRun.environment : "";
+    var present = lastRun && lastRun.where === "browser" ? nowBrowser : now;
     if (!bar) return;
     if (!note) { note = R.el("span", "nb-prov-env"); bar.appendChild(note); }
-    var differs = !!(last && now && last !== now);
+    var differs = !!(last && present && last !== present);
     note.textContent = differs ? t("The environment installed now differs from the one of the last recorded run") : "";
     note.hidden = !differs;
   }
@@ -168,8 +171,10 @@
       line(panel, "nb-prov-say", t("A record says what ran and with what. A computed value is not a measurement."));
       return;
     }
-    line(panel, "nb-prov-ran is-" + record.status, t("Ran on this machine {time} · {seconds} s · {status}",
-      { time: when(record.finished), seconds: seconds(record.seconds), status: status(record.status) + (record.error ? " (" + record.error + ")" : "") }));
+    var browsed = record.where === "browser", present = browsed ? nowBrowser : now;
+    var ran = { time: when(record.finished), seconds: seconds(record.seconds), status: status(record.status) + (record.error ? " (" + record.error + ")" : "") };
+    line(panel, "nb-prov-ran is-" + record.status, browsed ? t("Ran in the browser (Pyodide) {time} · {seconds} s · {status}", ran)
+      : t("Ran on this machine {time} · {seconds} s · {status}", ran));
     if (saved && saved.recorded && saved.run === record.run) {
       line(panel, saved.matches ? "nb-prov-ok" : "nb-prov-warn", saved.matches ? t("The outputs in the file match this run")
         : t("The outputs in the file differ from what this run produced"));
@@ -202,7 +207,9 @@
       var full = (answer && answer.record) || {}, env = (answer && answer.environment) || {}, k = full.kernel || {}, b = full.backend || {};
       detail.textContent = "";
       var python = String(k.language || "python").toLowerCase() === "python", sandbox = (b.sandbox || "?") + (b.gpu ? " · GPU" : "");
-      line(detail, "nb-prov-kernel", python ? t("Kernel: Python {python} · IPython {ipython} · ipykernel {ipykernel} · sandbox {sandbox} · network {network}",
+      if (browsed) line(detail, "nb-prov-kernel", t("Kernel: Pyodide {pyodide} · Python {python} · in the browser: no network, nothing ran on this computer",
+        { pyodide: k.implementation_version || "?", python: k.python || "?" }));
+      else line(detail, "nb-prov-kernel", python ? t("Kernel: Python {python} · IPython {ipython} · ipykernel {ipykernel} · sandbox {sandbox} · network {network}",
         { python: k.python || "?", ipython: k.implementation_version || "?", ipykernel: k.ipykernel || "?", sandbox: sandbox, network: b.network || "off" })
         : t("Kernel: {language} {version} · {package} · sandbox {sandbox} · network {network}",     // Julia, R
           { language: NAMES[String(k.language).toLowerCase()] || k.language, version: k.language_version || "?",
@@ -214,11 +221,14 @@
             version: env.language_version || "?", count: count })
           : t("Environment {id}: Python {python}, {count} packages", { id: env.id, python: env.python || "?", count: count }))
           + (env.gpus && env.gpus.length ? " · " + env.gpus.join(", ") : ""));
-        line(detail, env.id === now ? "nb-prov-ok" : "nb-prov-warn", env.id === now ? t("Installed now: the same environment")
+        line(detail, env.id === present ? "nb-prov-ok" : "nb-prov-warn", env.id === present ? t("Installed now: the same environment")
           : t("Installed now: a different environment (Redo this names what differs)"));
       }
-      files(detail, t("Files read"), full.inputs || [], full.files_known !== false, python);
-      files(detail, t("Files written"), full.written || [], full.files_known !== false, python);
+      if (browsed) line(detail, "nb-prov-muted", t("Files: only in the browser's memory, nothing read or written on this computer"));
+      else {
+        files(detail, t("Files read"), full.inputs || [], full.files_known !== false, python);
+        files(detail, t("Files written"), full.written || [], full.files_known !== false, python);
+      }
       line(detail, "nb-prov-code", "sha256 " + short(full.code_sha256) + " · " + (full.run || ""));
     }, function (error) { detail.textContent = error && error.message ? error.message : ""; });
   }
@@ -344,7 +354,8 @@
   });
   nb.on("built", function () { if (on) marks(); });
   nb.on("state", function (state) {
-    if (on || !state || !state.is_owner || !state.enabled || state.reason) return;
+    var browser = !!(state && state.browser && state.browser.on && state.browser.records);
+    if (on || !state || !state.is_owner || (!browser && (!state.enabled || state.reason))) return;
     on = true;
     var before = nb.decorate;
     nb.decorate = function (section, index) { if (before) before(section, index); decorate(section, index); };

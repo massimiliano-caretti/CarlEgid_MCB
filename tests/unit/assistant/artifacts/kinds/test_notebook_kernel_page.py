@@ -167,7 +167,7 @@ def test_the_owner_runs_a_cell_and_the_result_is_written_into_the_notebook(tmp_p
             page.wait_for_function("window.__calls.some((c) => c[0] === 'run')")
             assert [call[0] for call in _calls(page)] == ["state", "open", "run"]
             assert _calls(page)[2][1:] == ["c1", "x = 2"]
-            assert "This machine" in page.locator(".nb-kernel").inner_text()
+            assert "This computer" in page.locator(".nb-kernel").inner_text()           # the kernel in force, named
             page.evaluate("window.__emit({kind: 'queued', run: 'r1', cell: 'c1'})")
             page.evaluate("window.__emit({kind: 'busy', run: 'r1', cell: 'c1'})")
             took = page.evaluate("""() => new Promise((resolve) => {

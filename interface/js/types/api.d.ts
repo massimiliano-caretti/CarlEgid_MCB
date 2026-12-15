@@ -3554,6 +3554,27 @@ export type KernelAcknowledged = {
   [key: string]: any;
 };
 
+/** A browser run of the owner's recorded (runtime/browser_kernel.py record): recorded false with interface.notebook_run_records at 0. */
+export type KernelBrowserRecorded = {
+  recorded: boolean;
+  run: string;
+  [key: string]: any;
+};
+
+export type KernelBrowserRunBody = {
+  cell?: string;
+  code: string;
+  count?: number | null;
+  error?: string;
+  limited?: boolean;
+  outputs?: Array<Record<string, any>> | null;
+  run: string;
+  seconds?: number;
+  session: string;
+  status: string;
+  [key: string]: any;
+};
+
 export type KernelCloseBody = {
   holder?: string;
   [key: string]: any;
@@ -3715,6 +3736,7 @@ export type KernelRun = {
 export type KernelRunRecords = {
   cells?: Record<string, any>;
   environment?: Record<string, any> | null;
+  environment_browser?: string;
   environment_now?: string;
   environments?: Record<string, any>;
   limit?: number;
@@ -3723,9 +3745,10 @@ export type KernelRunRecords = {
   [key: string]: any;
 };
 
-/** Whether this viewer may run the notebook, why not, and its kernel. A viewer who is not the owner gets the first four fields only. */
+/** Whether this viewer may run the notebook, why not, and its kernel. A viewer who is not the owner gets the first four fields and browser only. */
 export type KernelState = {
   assistant?: boolean;
+  browser?: Record<string, any> | null;
   can_run: boolean;
   enabled: boolean;
   environments?: boolean;

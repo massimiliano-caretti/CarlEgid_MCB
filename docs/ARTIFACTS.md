@@ -806,6 +806,21 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              The run record carries the environment's key, its list and its venv's packages, so "Redo this" names a
              different environment. Julia's Project.toml / Manifest.toml and R's renv.lock / DESCRIPTION are watched
              by engine/sandbox/core/dependency_watch.py (their packages are not installed by CarlEgid).
+             The browser kernel (phase 7, NB-7, interface.notebook_browser_kernel, OFF; runtime/browser_kernel.py,
+             notebook_browser.js, interface/js/components/artifact_browser_kernel.js): the same Python cells run in
+             the viewer's own browser, on the Run panel's runner (§7) in cell mode: one warm Pyodide worker keeps the
+             variables from cell to cell, with the same streamed output, rich MIME (display(), _repr_*_, matplotlib
+             figures as PNG) and execution counts as the machine kernel. Nothing runs on this computer, so it needs no
+             per-notebook permission, but it runs only on a click, never by itself. The header always names the
+             kernel in force: "This computer" (Python, Julia or R with its kernel package) or "In the browser
+             (Pyodide)", Python only (a switch when both are possible, only
+             while no kernel runs). Only the packages of the local Pyodide copy load (named in the header; nothing is
+             downloaded); an import of anything else says "not available in the browser kernel", % and ! lines say
+             they do not run there. Limits are the Run panel's (artifact_run_seconds, artifact_run_memory_mb): over
+             the time the cell stops and the variables are kept; over the memory, or Stop, the worker ends and the
+             variables are lost. The owner's browser runs are recorded like the machine kernel's (POST
+             kernel/browser-run, the same data/codicebook/<id>.runs.jsonl, backend "browser", the environment
+             "Pyodide <version> (WebAssembly, in the browser)", files not known) and "Where this came from" says so.
   Animation  (kinds/page_media.py; 2026-12-13) a page, an SVG image and an infographic export as .mp4: the
              page is opened by the headless Chrome / Chromium already on the computer (through Playwright; CarlEgid
              never installs a browser), with no network (only the page's own files, written to a private temporary
@@ -1174,6 +1189,11 @@ shown to the model as CSV with its formulas and written back as content.
     removes the runner a few seconds after that if it does not answer). JavaScript's memory is bounded by the browser
     only. The worker stays loaded between runs of the same language (Python is loaded once, about 1 s; each run gets a
     fresh namespace) and is ended after a limit or a Stop.
+  - Cell mode (a CodiCEBook's browser kernel, §5 notebook): the same runner and worker, with "warm" and "cell"
+    messages: the namespace persists between cells, display() / clear_output() / figures arrive as checked MIME
+    bundles (16 types, 8 MB, 64 per cell), a time limit stops only the cell and keeps the worker, the text is cut once
+    at 1 MB. The runner page carries the list of importable modules (run/pyodide.py contents(): only the wheels present
+    in the local copy), so a missing one is named before Pyodide tries the network.
   - Kept to code artifacts the viewer may open; a page's own scripts are untouched (they still run in the page's own
     frame, as before).
 
@@ -1195,6 +1215,8 @@ no capability that needs consent; false hides its tile and refuses to create one
 (`interface.notebook_kernel`, §4 kernel) is OFF: it runs code, so the owner turns it on after a live check, and even
 then each notebook runs only after he allowed it (docs/OFF_FEATURES.md). Its run records (provenance, §4 kernel)
 ride on that switch: only a kernel that runs records anything (`interface.notebook_run_records`, 0 = none).
+Running its Python cells in the viewer's browser (`interface.notebook_browser_kernel`, §5 notebook) is OFF: nothing
+runs on this computer and only a click runs a cell, but it is a new way to run code, so the owner turns it on.
 The assistant inside the notebook (`interface.notebook_assistant`) is OFF: it sends the code around the cursor to
 the completion model and shows text the model invented, so it is the owner's choice.
 A notebook's own packages (`interface.notebook_environments`, §4 kernel) are OFF: a build downloads code written by

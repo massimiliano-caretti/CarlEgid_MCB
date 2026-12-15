@@ -426,3 +426,30 @@ button.nb-more { display: block; margin: .3rem 0; padding: .2rem .65rem; font-si
   background: var(--bg); font: .72rem/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }
 @media (prefers-reduced-motion: reduce) { .nb-pkg-panel, .nb-pkg.is-busy::before { animation: none; } }
 @media print { .nb-pkg, .nb-pkg-panel { display: none !important; } }
+/* ----- the browser kernel (notebook_browser.js): which kernel runs the cells, always said in the header ----- */
+:root { --nb-browser: #0d6f84; --nb-browser-bg: #e5f4f7; --nb-browser-ink: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --nb-browser: #5cc8dc; --nb-browser-bg: #0f262b;
+  --nb-browser-ink: #04232a; } }
+:root[data-theme="dark"] { --nb-browser: #5cc8dc; --nb-browser-bg: #0f262b; --nb-browser-ink: #04232a; }
+.nb-where { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface); }
+.nb-where button { height: 1.75rem; padding: 0 .75rem; border: 0; border-radius: 999px; background: transparent;
+  color: var(--ink-2); font-size: .8rem; transition: background-color .18s ease, color .18s ease, box-shadow .18s ease; }
+.nb-where button:hover:not(:disabled):not([aria-pressed="true"]) { color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.nb-where button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600;
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--accent) 40%, transparent); }
+.nb-where button[data-where="browser"][aria-pressed="true"] { background: var(--nb-browser); color: var(--nb-browser-ink);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--nb-browser) 40%, transparent); }
+.nb-where button:disabled { opacity: .45; cursor: not-allowed; }
+.nb-where button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nb-kernel[data-where="browser"] { border-color: color-mix(in srgb, var(--nb-browser) 45%, var(--border));
+  background: var(--nb-browser-bg); }
+.nb-kernel[data-where="browser"][data-state="idle"] .nb-dot { background: var(--nb-browser);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nb-browser) 25%, transparent); }
+.nb-kernel[data-where="browser"] .nb-state { color: var(--ink-2); }
+.nb-missing { border-color: var(--nb-warn); background: var(--nb-warn-bg); font-size: .88rem; }
+@media (max-width: 560px) { .nb-where { order: 4; } }
+@media (prefers-reduced-motion: reduce) { .nb-where button { transition: none; } }
+@media print { .nb-where { display: none !important; } }
+.nb-pkg[hidden] { display: none; }              /* the browser kernel in force: its packages are Pyodide's */

@@ -27,6 +27,9 @@ its owner (403, with the reason); running needs the owner's decision for this no
                                                  interface.notebook_environments): declared, built, missing, approved
   POST   .../runtime/kernel/environment/build    the owner's approval of the declared packages (recorded: who, when,
                                                  what; the interface asks him first) and their build, in the background
+  POST   .../runtime/kernel/browser-run          one finished run of the BROWSER kernel, recorded for the owner
+                                                 (runtime/browser_kernel.py: interface.notebook_browser_kernel on);
+                                                 nothing runs here
 """
 
 from __future__ import annotations
@@ -37,10 +40,11 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from engine.api.contracts import typed
-from engine.api.contracts.artifact_kernel import (KernelAcknowledged, KernelClosed, KernelCompletion, KernelEnvironment,
-                                                  KernelEvents, KernelGraph, KernelInfo, KernelNetworkDecision,
-                                                  KernelOutputText, KernelReadOnlyFolder, KernelRedoPlan, KernelRun,
-                                                  KernelRunRecords, KernelState)
+from engine.api.contracts.artifact_kernel import (KernelAcknowledged, KernelBrowserRecorded, KernelClosed,
+                                                  KernelCompletion, KernelEnvironment, KernelEvents, KernelGraph,
+                                                  KernelInfo, KernelNetworkDecision, KernelOutputText,
+                                                  KernelReadOnlyFolder, KernelRedoPlan, KernelRun, KernelRunRecords,
+                                                  KernelState)
 from engine.api.contracts.artifact_runtime import PermissionState
 from engine.api.dependencies import get_services
 from engine.api.routes.files.artifact_runtime import answering, runtime_artifact
@@ -90,6 +94,19 @@ class KernelFolderBody(BaseModel):
 
 class KernelRedoBody(BaseModel):
     run: str
+
+
+class KernelBrowserRunBody(BaseModel):
+    run: str                              # the interface's id of the run, kept in the cell's metadata
+    session: str                          # the browser kernel's session (the dependency graph is per session)
+    cell: str = ""
+    code: str
+    status: str                           # ok | error | interrupted | dead
+    seconds: float = 0.0
+    count: int | None = None
+    error: str = ""
+    limited: bool = False
+    outputs: list[dict[str, Any]] | None = None     # the outputs as the page keeps them (None: too large, not hashed)
 
 
 @router.get("/kernel", **typed(KernelState))
@@ -212,3 +229,11 @@ async def kernel_environment_build(opened: Opened = Depends(runtime_artifact),
     from engine.assistant.artifacts.runtime import kernel_env
     with answering():
         return await kernel_env.build(services, opened)
+
+
+@router.post("/kernel/browser-run", **typed(KernelBrowserRecorded))
+async def kernel_browser_run(body: KernelBrowserRunBody, opened: Opened = Depends(runtime_artifact),
+                             services: ConversationStorage = Depends(get_services)):
+    from engine.assistant.artifacts.runtime import browser_kernel
+    with answering():
+        return await browser_kernel.record(services, opened, body.model_dump())

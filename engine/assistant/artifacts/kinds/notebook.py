@@ -15,6 +15,9 @@ ipynb.py split, the page writes back only what changed).
                   highlighted, Markdown with its mathematics, the stored outputs) and edit them (one CodeMirror view
                   moved between cells, notebook_editor.js; notebook_life.js: save, draft, comments;
                   notebook_kernel.js: the owner's runs on this machine, streamed in, written back;
+                  notebook_browser.js: the browser kernel, interface.notebook_browser_kernel (any viewer's cells run
+                  in his own browser on the local Pyodide, nothing on this machine; the header names the kernel in
+                  force, "This computer" or "In the browser (Pyodide)");
                   notebook_access.js: the network and the read-only folder he opened to it; notebook_assist.js:
                   the owner's assistant, interface.notebook_assistant, the completion model on Ctrl+Space through
                   the VS Code extension's own lib/completion.js, carried in unchanged, and a cell's code actions;
@@ -51,8 +54,8 @@ CAPABILITIES = {"comments": True, "storage": True, "viewer": True, "kernel": Tru
 SCRIPT_EXTENSIONS = {"python": "py", "julia": "jl", "r": "r"}
 LIBRARIES = ("marked", "dompurify", "katex")
 SCRIPTS = ("applice_kit.js", "notebook_model.js", "notebook_render.js", "notebook_editor.js", "notebook.js",
-           "notebook_life.js", "notebook_kernel.js", "notebook_access.js", "notebook_assist.js", "notebook_provenance.js",
-           "notebook_packages.js")
+           "notebook_life.js", "notebook_kernel.js", "notebook_browser.js", "notebook_access.js", "notebook_assist.js",
+           "notebook_provenance.js", "notebook_packages.js")
 # the VS Code extension's pure completion module (no VS Code import), the same file in the page: CarlEgidCompletion
 COMPLETION = Path(__file__).resolve().parents[4] / "integrations" / "vscode-carlegid" / "lib" / "completion.js"
 EDITOR = "codemirror"           # the cell editor's bundle: a file of the version, fetched by the page after its first paint
@@ -119,6 +122,20 @@ ASSIST_LABELS = (
     mark("No installed model supports fill-in-the-middle: install a small one, e.g. ollama pull qwen2.5-coder:1.5b"),
     mark("Paused: the completion model would evict the model CarlEgid is using"),
     mark("Paused while the GPU is busy with an answer or a generation"),
+)
+# the browser kernel (notebook_browser.js, notebook_kernel.js with backend "browser", notebook_provenance.js)
+IN_BROWSER = mark("Runs in this browser only when you click Run: Python compiled to WebAssembly, no network, nothing "
+                  "runs on this computer, only the packages of CarlEgid's local copy. A computed value is not a "
+                  "measurement.")
+BROWSER_LABELS = (
+    IN_BROWSER, mark("This computer"), mark("In the browser (Pyodide)"), mark("Where the cells run"),
+    mark("Shut down the kernel first"),
+    mark("A cell stops after {seconds} s · memory {memory} MB · Stop ends the browser kernel: its variables are lost"),
+    mark("Ran [{n}] · {seconds} s · in the browser"), mark("Error [{n}] · {seconds} s · in the browser"),
+    mark("Ran in the browser (Pyodide) [{n}], in an earlier session"),
+    mark("Ran in the browser (Pyodide) {time} · {seconds} s · {status}"),
+    mark("Kernel: Pyodide {pyodide} · Python {python} · in the browser: no network, nothing ran on this computer"),
+    mark("Files: only in the browser's memory, nothing read or written on this computer"),
 )
 # provenance (notebook_provenance.js): the run records, where an output came from, what depends on what, redo this
 PROVENANCE_LABELS = (
@@ -211,9 +228,10 @@ def _fallback(notebook: ipynb.Notebook) -> str:
 
 
 def ran_here(cell: dict) -> bool:
-    """The cell's outputs come from a run on the owner's machine (notebook_kernel.js marks them), not from the file."""
+    """The cell's outputs come from a run of CarlEgid's kernels (notebook_kernel.js marks them: "machine", or "browser"
+    for the browser kernel), not from the file."""
     mark = (cell.get("metadata") or {}).get("codicebook")
-    return isinstance(mark, dict) and mark.get("kernel") == "machine"
+    return isinstance(mark, dict) and mark.get("kernel") in ("machine", "browser")
 
 
 def stored_outputs(data: dict) -> tuple[bool, bool]:
@@ -257,7 +275,8 @@ def render_page(source: Source, title: str = "", standalone: bool = False) -> st
             f'<p class="nb-keys">{span(KEYS)}</p></div>'
             f'<script type="application/json" id="nb-data">'
             f'{json_island(json.dumps(payload(text, notebook), ensure_ascii=False, separators=(",", ":")))}</script>'
-            + island(LABELS + KERNEL_LABELS + ACCESS_LABELS + ASSIST_LABELS + PROVENANCE_LABELS + PACKAGES_LABELS)
+            + island(LABELS + KERNEL_LABELS + ACCESS_LABELS + ASSIST_LABELS + PROVENANCE_LABELS + PACKAGES_LABELS
+                     + BROWSER_LABELS)
             + vendored.script_tags(*LIBRARIES))
     style = asset("notebook.css") if standalone else vendored.katex_style() + asset("notebook.css")
     html = page(name, body, style,

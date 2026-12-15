@@ -10,6 +10,9 @@
  * (KeyboardInterrupt) once the run is over its time or its WebAssembly memory over memoryBytes, so a long or greedy
  * run ends with a clear message; runner.js still ends the whole worker a moment later if the code ignores it.
  * JavaScript: evaluated in this worker (no DOM), console.* captured, a top-level await allowed, the last value shown.
+ * A CodiCEBook's browser kernel: {type: "warm"} loads Python only; {type: "cell", code, name, seconds} runs one cell
+ * through cell.js (loaded from config.runner at the first cell), in ONE namespace kept for the worker's life, under the
+ * same time and memory monitor; a cell stopped by its time limit keeps the variables (Python's KeyboardInterrupt).
  */
 (function () {
   "use strict";
@@ -39,7 +42,7 @@
     "            emit(png)",
     "    plt.show = show",
   ].join("\n");
-  var helper = null;
+  var helper = null, cells = null;
 
   // Pyodide's interrupt buffer, read very often while Python runs (about 200 000 times a second): one read in 64 looks
   // at the clock and the memory; SIGINT is answered once, then again only every RETRIP_MS (Python's own handling of
@@ -173,21 +176,37 @@
     if (ours(why && (why.message || why))) event.preventDefault();
   });
 
+  function cellMode() {
+    if (!cells) {
+      importScripts(config.runner + "cell.js");
+      cells = self.CarlEgidCell({ post: post, imports: config.imports || {}, limited: function () { return reason; },
+                                  running: function (on) { running = on; } });
+    }
+    return cells;
+  }
+
+  async function step(data) {
+    if (data.type === "warm") await loadPython();
+    else if (data.type === "cell") await cellMode().run(await loadPython(), String(data.code || ""), String(data.name || "cell"));
+    else if (data.language === "python") await python(String(data.code || ""));
+    else await javascript(String(data.code || ""));
+  }
+
   self.onmessage = async function (event) {
     var data = event.data || {};
-    if (data.type !== "run") return;
+    if (data.type !== "run" && data.type !== "cell" && data.type !== "warm") return;
     reason = "";
     trippedAt = 0;
     startedAt = Date.now();
     deadline = startedAt + Math.max(1, Number(data.seconds) || 60) * 1000;
     try {
-      if (data.language === "python") await python(String(data.code || ""));
-      else await javascript(String(data.code || ""));
+      await step(data);
+      if (reason) { post({ type: "limit", what: reason }); return; }      // a cell catches its KeyboardInterrupt
       post({ type: "done" });
     } catch (error) {
       if (reason) { post({ type: "limit", what: reason }); return; }
       var text = String(error && (error.message || error.stack) || error);
-      post({ type: "error", text: data.language === "python" ? cleanTraceback(text) : text });
+      post({ type: "error", text: data.language === "python" || data.type !== "run" ? cleanTraceback(text) : text });
     }
   };
 })();

@@ -227,7 +227,9 @@
   }
 
   function start(now) {
-    if (started || !now || !now.control || !now.state || !now.state.environments) return;
+    var browsed = !!now && now.where === "browser";    // the browser kernel has only Pyodide's packages: not this
+    if (started) { button.hidden = browsed; if (browsed && open) toggle(false, true); return; }
+    if (browsed || !now || !now.control || !now.state || !now.state.environments) return;
     started = true;
     build();
     draw();

@@ -14,6 +14,9 @@
 // A Julia or R notebook (interface.notebook_julia_r) runs the same way: the header names its language and kernel
 // package; with that switch off, or its kernel missing, the engine's reason is shown and no control is drawn. Julia
 // stops a cell only where it allocates or waits: a Stop that does not end it says so and points to Restart.
+// Two kernels, one in force (`where`), always named in the header: "machine" (the engine's, above) or "browser" (any
+// viewer's own browser on Pyodide, interface.notebook_browser_kernel: notebook_browser.js, CodiCEBookBrowser, the same
+// calls and events with backend "browser"); switched only while none runs (use()).
 (function (root) {
   "use strict";
   var g = root.carlegid && root.carlegid.kernel ? root.carlegid : null;
@@ -24,12 +27,15 @@
   var nameNode = pill && pill.querySelector(".nb-kernel-name"), stateNode = pill && pill.querySelector(".nb-state");
   var sub = document.querySelector(".nb-sub");
   var DISCLAIMER = "Runs on this machine only when you click Run: a sandbox with no network and no secrets, its own folder only. A computed value is not a measurement.";
+  var IN_BROWSER = "Runs in this browser only when you click Run: Python compiled to WebAssembly, no network, nothing runs on this computer, only the packages of CarlEgid's local copy. A computed value is not a measurement.";
   var STATE_POLL_MS = 15000, ARMED_MS = 3000, COMPLETE_MS = 3500, STOP_CHECK_MS = 3000;
   var NAMES = { python: "Python", julia: "Julia", r: "R" };     // proper names, never translated
   var JULIA_STOP = "Julia did not stop yet: it stops a cell only where the code allocates or waits, and a tight loop inside a function never does. Restart ends it (the variables are lost).";
   var state = null, kernel = null, phase = "off", reason = "", control = false;
   var runs = {}, latest = {}, pendingKey = {}, dirty = {}, frame = 0, ticker = 0, opening = null, chain = Promise.resolve();
   var requests = 0, cancelled = 0, unacked = [], poller = 0, bar = null, tools = null;
+  var where = "machine", machineOk = false, browserOk = false, shownName = nameNode ? nameNode.textContent : "";
+  function K() { return where === "browser" ? root.CodiCEBookBrowser : g.kernel; }       // the kernel in force
 
   function hashOf(text) { return kit.hash(text); }
   function indexOfKey(key) {
@@ -55,26 +61,37 @@
   function header() {
     if (!pill) return;
     pill.setAttribute("data-state", phase);
-    var where = kernel && kernel.language_version ? engineName(kernel) : null;
-    if (where && nameNode) nameNode.textContent = where;
+    var named = kernel && kernel.language_version ? engineName(kernel) : shownName;   // Python 3.x; Julia, R with their package
+    if (nameNode && named) nameNode.textContent = named;
     var said = { off: t("Not running"), starting: t("Starting…"), idle: t("Idle"), busy: t("Running"),
                  closed: reason || t("Not running") }[phase];
-    if (stateNode) stateNode.textContent = (kernel || phase === "starting" ? "· " + t("This machine") + " · " : "· ") + said;
+    pill.setAttribute("data-where", where);
+    if (stateNode) stateNode.textContent = "· " + (where === "browser" ? t("In the browser (Pyodide)") : t("This computer")) + " · " + said;
     if (tools) {
       var alive = phase === "idle" || phase === "busy";
       tools.querySelector('[data-kernel="stop"]').disabled = phase !== "busy";
       tools.querySelector('[data-kernel="restart"]').disabled = !alive;
       tools.querySelector('[data-kernel="shutdown"]').disabled = !alive;
       tools.querySelector('[data-kernel="all"]').disabled = phase === "starting";
+      var allow = tools.querySelector('[data-kernel="allow"]');
+      if (allow) allow.hidden = where !== "machine";
     }
-    if (bar) {
+    if (bar && where === "browser") {
+      var inside = state.browser || {};
+      bar.querySelector(".nb-run-say").textContent = t(IN_BROWSER);
+      bar.querySelector(".nb-run-limits").textContent = t("A cell stops after {seconds} s · memory {memory} MB · Stop ends the browser kernel: its variables are lost",
+        { seconds: inside.seconds || "?", memory: inside.memory_mb || "?" });
+      bar.querySelector(".nb-run-folder").hidden = true;
+    } else if (bar) {
       var limits = state.limits || {};
+      bar.querySelector(".nb-run-say").textContent = t(DISCLAIMER);
+      bar.querySelector(".nb-run-folder").hidden = false;
       var memory = kernel && typeof kernel.memory_mb === "number" ? kernel.memory_mb + " / " : "";
       bar.querySelector(".nb-run-limits").textContent = t("Memory {memory} MB · a cell stops after {minutes} min · closes after {idle} min idle",
         { memory: memory + (limits.memory_mb || "?"), minutes: Math.round((limits.cell_s || 0) / 60), idle: Math.round((limits.idle_s || 0) / 60) });
       bar.querySelector(".nb-run-folder").textContent = t("Folder") + ": " + (state.folder || "");
     }
-    nb.emit("kernel", { state: state, kernel: kernel, phase: phase, control: control });
+    nb.emit("kernel", { state: state, kernel: kernel, phase: phase, control: control, where: where, machine: machineOk, browser: browserOk });
   }
 
   // the language and its version; for Julia and R the kernel package too (Python's header stays "Python 3.x")
@@ -97,7 +114,7 @@
     tools = R.el("div", "nb-run");
     tools.setAttribute("role", "toolbar");
     tools.setAttribute("aria-label", t("This machine"));
-    if (state.permission === "denied") {
+    if (machineOk && state.permission === "denied") {
       var allow = tools.appendChild(button("primary", t("Allow running on this machine"), t("Allow running on this machine"), "allow"));
       allow.addEventListener("click", function () { ensure(true).then(header, report); });
     }
@@ -164,18 +181,24 @@
                          { n: data.execution_count === null ? " " : data.execution_count, time: when(mark.finished_at) }),
                  cls: "is-earlier", after: cutNote(mark.cut, index) };
       }
+      if (mark && mark.kernel === "browser" && (!kernel || mark.session !== kernel.session) && (data.outputs || []).length) {
+        return { text: t("Ran in the browser (Pyodide) [{n}], in an earlier session", { n: data.execution_count === null ? " " : data.execution_count }),
+                 cls: "is-earlier", after: null };
+      }
       if (mark && mark.kernel === "machine" && (!kernel || mark.session !== kernel.session) && (data.outputs || []).length) {
         return { text: t("Ran on the owner's machine [{n}], in an earlier kernel session", { n: data.execution_count === null ? " " : data.execution_count }),
                  cls: "is-earlier", after: cutNote(mark.cut, index) };
       }
       return null;
     }
-    var n = typeof run.count === "number" ? run.count : " ", took = seconds(run.seconds);
+    var n = typeof run.count === "number" ? run.count : " ", took = seconds(run.seconds), browsed = run.where === "browser";
     var told = run.status === "queued" ? { text: t("Queued"), cls: "is-queued" }
       : run.status === "running" ? { text: t("Running · {seconds} s", { seconds: seconds((Date.now() - run.started) / 1000) }), cls: "is-running" }
       : run.limited ? { text: t("Stopped by the time limit"), cls: "is-error" }
-      : run.status === "ok" ? { text: t("Ran [{n}] · {seconds} s · this machine", { n: n, seconds: took }), cls: "is-ran" }
-      : run.status === "error" ? { text: t("Error [{n}] · {seconds} s · this machine", { n: n, seconds: took }), cls: "is-error" }
+      : run.status === "ok" ? { text: browsed ? t("Ran [{n}] · {seconds} s · in the browser", { n: n, seconds: took })
+        : t("Ran [{n}] · {seconds} s · this machine", { n: n, seconds: took }), cls: "is-ran" }
+      : run.status === "error" ? { text: browsed ? t("Error [{n}] · {seconds} s · in the browser", { n: n, seconds: took })
+        : t("Error [{n}] · {seconds} s · this machine", { n: n, seconds: took }), cls: "is-error" }
       : run.status === "aborted" ? { text: t("Not run: an earlier cell failed or was stopped"), cls: "is-error" }
       : { text: t("Not finished: the kernel stopped"), cls: "is-error" };
     told.after = cutNote(run.cut && { shown: run.cut.shown, total: run.total, file: run.cut.file }, index);
@@ -256,7 +279,7 @@
     }
     if (!key) return null;
     var run = { id: id, key: key, hash: hash, status: "queued", outputs: [], displays: {}, clearNext: false, count: null,
-                seconds: 0, total: 0, cut: null, limited: false, started: Date.now() };
+                seconds: 0, total: 0, cut: null, limited: false, started: Date.now(), where: where };
     runs[id] = run;
     latest[key] = id;
     return run;
@@ -265,6 +288,7 @@
 
   function apply(event) {
     var kind = event.kind;
+    if ((event.backend || "machine") !== where) return;           // the other kernel's (not in force here)
     if (kind === "resync") { resync(event); return; }
     if (kind === "closed" || kind === "lost") {
       if (kind === "closed" && event.session && kernel && kernel.session && event.session !== kernel.session) return;   // the kernel before a restart
@@ -336,23 +360,24 @@
     run.finished = true;
     if (index < 0) return;
     var held = (model.cell(index).metadata || {}).codicebook;
-    if (held && held.run === run.id) { g.kernel.ack([run.id]).catch(function () { return null; }); return; }  // written in already
+    if (held && held.run === run.id) { K().ack([run.id]).catch(function () { return null; }); return; }  // written in already
     if (run.status !== "aborted") {
-      var mark = { kernel: "machine", session: kernel ? kernel.session : "", run: run.id };
+      var mark = { kernel: run.where, session: kernel ? kernel.session : "", run: run.id };
       if (run.cut) mark.cut = { shown: run.cut.shown, total: run.total, file: run.cut.file };
       model.setOutputs(index, run.outputs, run.status === "dead" ? null : run.count, mark);
       if (kernel) {
-        var used = { where: "machine", name: kernel.name || "python3",
+        var used = { where: run.where, name: kernel.name || "python3",
           implementation: kernel.implementation || "", language_version: kernel.language_version || "",
           ipykernel: kernel.ipykernel || "", session: kernel.session || "" };
         if (String(kernel.language || "python").toLowerCase() !== "python") {     // Julia, R: which kernel package
           used.language = kernel.language;
           used.kernel_package = kernel.kernel_package || "";
         }
+        if (run.where === "browser") used.pyodide = kernel.implementation_version || "";
         model.setNotebookMeta("codicebook", { kernel: used });
       }
-      unacked.push(run.id);
-    } else g.kernel.ack([run.id]).catch(function () { return null; });
+      if (run.where === "machine") unacked.push(run.id);       // the browser kernel keeps nothing to acknowledge
+    } else K().ack([run.id]).catch(function () { return null; });
     nb.refresh(index);
     if (section) section.classList.toggle("is-stale", run.status !== "aborted" && run.hash !== hashOf(model.source(index)));
     if (run.status !== "aborted") nb.emit("changed", { index: index, ran: true, run: run.id });
@@ -367,12 +392,12 @@
     header();
     var code = [];
     for (var i = 0; i < model.cells.length; i++) if (model.type(i) === "code") code.push(model.source(i));
-    opening = g.kernel.open({ code: code.join("\n\n").slice(0, 1000000), language: model.language, ask: !!ask }).then(function (found) {
+    opening = K().open({ code: code.join("\n\n").slice(0, 1000000), language: model.language, ask: !!ask }).then(function (found) {
       opening = null;
       var refused = document.querySelector(".nb-holder");
       if (refused) refused.remove();
       kernel = found;
-      state.permission = "allowed";
+      if (where === "machine") state.permission = "allowed";
       var allow = tools && tools.querySelector('[data-kernel="allow"]');
       if (allow) allow.remove();
       setPhase();
@@ -382,7 +407,7 @@
       opening = null;
       phase = kernel ? "idle" : "off";
       header();
-      if (error && error.status === 409) holderBar(error.message);
+      if (error && error.status === 409 && where === "machine") holderBar(error.message);
       throw error;
     });
     return opening;
@@ -398,7 +423,7 @@
       if (mine <= cancelled) return null;
       return ensure(false).then(function () {
         pendingKey[anchor + "|" + hashOf(code)] = key;
-        return g.kernel.run(anchor, code);
+        return K().run(anchor, code);
       }).then(function (answer) {
         if (answer && answer.run) touch((track(answer.run, anchor, answer.code_hash) || {}).key || key);
       }, function (error) { cancelled = requests; report(error); });
@@ -410,7 +435,7 @@
   }
   function interrupt() {
     var running = Object.keys(runs).filter(function (id) { return runs[id].status === "running"; });
-    g.kernel.interrupt().then(function () {
+    K().interrupt().then(function () {
       if (!kernel || String(kernel.language || "").toLowerCase() !== "julia" || !running.length) return;
       setTimeout(function () {                      // still the same cell running: Julia's Stop did not reach it
         if (running.some(function (id) { return runs[id] && runs[id].status === "running"; })) nb.toast(t(JULIA_STOP));
@@ -418,7 +443,7 @@
     }, report);
   }
   function shutdown() {
-    return g.kernel.close("").then(function () { kernel = null; phase = "off"; reason = ""; header(); relabel(); }, report);
+    return K().close("").then(function () { kernel = null; phase = "off"; reason = ""; header(); relabel(); }, report);
   }
   function restart() { return shutdown().then(function () { return ensure(false); }).then(header, report); }
 
@@ -470,7 +495,11 @@
   function start(found) {
     state = found || {};
     var language = (state.languages || {})[model.language];   // Julia, R: their switch off or their kernel missing
-    control = !!(state.is_owner && state.enabled && !state.reason && !language);
+    machineOk = !!(state.is_owner && state.enabled && !state.reason && !language);
+    browserOk = !!(state.browser && state.browser.on && state.browser.ready && root.CodiCEBookBrowser
+                   && String(model.language || "python").toLowerCase() === "python");    // Python only in the browser
+    control = machineOk || browserOk;                 // the browser kernel needs no permission: nothing runs here
+    where = machineOk ? "machine" : "browser";
     if (!control) {                               // not the owner, the switch off, another kind: phase 1 as it was
       var why = state.reason || language;
       if (why && state.is_owner && sub) sub.appendChild(R.el("span", "nb-run-why", " " + why));
@@ -478,14 +507,14 @@
       return;
     }
     page.classList.add("can-run");
-    kernel = state.kernel && state.kernel.alive ? state.kernel : null;
+    kernel = machineOk && state.kernel && state.kernel.alive ? state.kernel : null;
     phase = kernel ? (kernel.busy ? "busy" : "idle") : "off";
     drawControls();
     nb.decorate = decorate;
     nb.headOf = headOf;
     nb.runKey = function (index) { runCell(index); };
     nb.complete = function (code, pos) {             // the kernel's names, only while it runs and waits
-      if (phase !== "idle") return null;
+      if (phase !== "idle" || where !== "machine") return null;
       var late = new Promise(function (resolve) { setTimeout(function () { resolve(null); }, COMPLETE_MS); });
       return Promise.race([g.kernel.complete(code, pos), late]).catch(function () { return null; });
     };
@@ -493,7 +522,7 @@
     relabel();
     header();
     poller = setInterval(function () {
-      if (document.hidden || !(phase === "idle" || phase === "busy")) return;
+      if (document.hidden || where !== "machine" || !(phase === "idle" || phase === "busy")) return;
       g.kernel.state().then(function (now) { if (now && now.kernel && now.kernel.alive) { kernel = now.kernel; header(); } }).catch(function () { return null; });
     }, STATE_POLL_MS);
     nb.emit("state", state);
@@ -514,10 +543,18 @@
     return g.kernel.state().then(function (now) {
       if (!now) return;
       state = now;
-      if (now.kernel && now.kernel.alive) kernel = now.kernel;
+      if (where === "machine" && now.kernel && now.kernel.alive) kernel = now.kernel;
       header();
     });
   }
-  root.CodiCEBookKernel = { runs: runs, reload: reload,
-                            state: function () { return { phase: phase, kernel: kernel, control: control, state: state }; } };
+  function use(next) {                             // the kernel in force, switched only while none runs
+    if (next === where || !(next === "machine" ? machineOk : browserOk)) return false;
+    if (phase === "idle" || phase === "busy" || phase === "starting") { nb.toast(t("Shut down the kernel first")); return false; }
+    where = next; kernel = null; phase = "off"; reason = "";
+    relabel();
+    header();
+    return true;
+  }
+  root.CodiCEBookKernel = { runs: runs, reload: reload, use: use,
+                            state: function () { return { phase: phase, kernel: kernel, control: control, state: state, where: where }; } };
 })(window);

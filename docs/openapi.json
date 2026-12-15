@@ -15331,6 +15331,100 @@
     "title": "KernelAcknowledged",
     "type": "object"
    },
+   "KernelBrowserRecorded": {
+    "additionalProperties": true,
+    "description": "A browser run of the owner's recorded (runtime/browser_kernel.py record): recorded false with\ninterface.notebook_run_records at 0.",
+    "properties": {
+     "recorded": {
+      "title": "Recorded",
+      "type": "boolean"
+     },
+     "run": {
+      "title": "Run",
+      "type": "string"
+     }
+    },
+    "required": [
+     "recorded",
+     "run"
+    ],
+    "title": "KernelBrowserRecorded",
+    "type": "object"
+   },
+   "KernelBrowserRunBody": {
+    "properties": {
+     "cell": {
+      "default": "",
+      "title": "Cell",
+      "type": "string"
+     },
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Count"
+     },
+     "error": {
+      "default": "",
+      "title": "Error",
+      "type": "string"
+     },
+     "limited": {
+      "default": false,
+      "title": "Limited",
+      "type": "boolean"
+     },
+     "outputs": {
+      "anyOf": [
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Outputs"
+     },
+     "run": {
+      "title": "Run",
+      "type": "string"
+     },
+     "seconds": {
+      "default": 0.0,
+      "title": "Seconds",
+      "type": "number"
+     },
+     "session": {
+      "title": "Session",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "run",
+     "session",
+     "code",
+     "status"
+    ],
+    "title": "KernelBrowserRunBody",
+    "type": "object"
+   },
    "KernelCloseBody": {
     "properties": {
      "holder": {
@@ -15957,6 +16051,11 @@
       ],
       "title": "Environment"
      },
+     "environment_browser": {
+      "default": "",
+      "title": "Environment Browser",
+      "type": "string"
+     },
      "environment_now": {
       "default": "",
       "title": "Environment Now",
@@ -16000,12 +16099,24 @@
    },
    "KernelState": {
     "additionalProperties": true,
-    "description": "Whether this viewer may run the notebook, why not, and its kernel. A viewer who is not the owner gets the\nfirst four fields only.",
+    "description": "Whether this viewer may run the notebook, why not, and its kernel. A viewer who is not the owner gets the\nfirst four fields and browser only.",
     "properties": {
      "assistant": {
       "default": false,
       "title": "Assistant",
       "type": "boolean"
+     },
+     "browser": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Browser"
      },
      "can_run": {
       "title": "Can Run",
@@ -39216,7 +39327,10 @@
     "tags": [
      "artifacts"
     ]
-   }
+   },
+   "x-clients": [
+    "web"
+   ]
   },
   "/api/artifacts/{artifact_id}/runtime/kernel/ack": {
    "post": {
@@ -39269,6 +39383,61 @@
      "artifacts"
     ]
    }
+  },
+  "/api/artifacts/{artifact_id}/runtime/kernel/browser-run": {
+   "post": {
+    "operationId": "kernel_browser_run_api_artifacts__artifact_id__runtime_kernel_browser_run_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KernelBrowserRunBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KernelBrowserRecorded"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Kernel Browser Run",
+    "tags": [
+     "artifacts"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
   },
   "/api/artifacts/{artifact_id}/runtime/kernel/close": {
    "post": {

@@ -386,6 +386,11 @@ class InterfaceSettings:
     notebook_julia_project: str = "~/.local/share/carlegid/julia-kernel"
     notebook_r: str = "/usr/bin/R"
     notebook_r_library: str = "~/.local/share/carlegid/r-library"
+    # CodiCEBook's second kernel, in the browser (engine/assistant/artifacts/runtime/browser_kernel.py): a notebook's
+    # Python cells run in the viewer's browser through the Run panel's Pyodide worker (an opaque sandbox, no network,
+    # nothing runs on this machine), only on a click; their outputs and run records say "in the browser". Needs
+    # artifact_run on and the local Pyodide copy (scripts/install/fetch_pyodide.py); off: only the machine kernel
+    notebook_browser_kernel: bool = False
     # Installable apps (RG-11). share_target: the interface's manifest offers CarlEgid in the phone's share sheet (a
     # link, text or files land in a card above a new chat's message box, never sent by themselves; the interface
     # server, interface/pwa_manifest.py). applice_install: "Install as an app" on an AppliCE (its own manifest and

@@ -208,6 +208,8 @@ NETWORK_REACHABLE = {
     # running needs the owner's decision for that notebook (tests/unit/api/test_artifact_kernel_access_routes.py);
     # the run records (runs, redo) and the per-notebook environment (environment, its build: the owner's one
     # approval of the declared list) go through the same owner check, kernel.check
+    # browser-run records a browser run of the OWNER's, with interface.notebook_browser_kernel on
+    # (tests/unit/assistant/artifacts/runtime/test_browser_kernel.py)
     "routes.files.artifact_kernel": {
         "GET /api/artifacts/{artifact_id}/runtime/kernel",
         "GET /api/artifacts/{artifact_id}/runtime/kernel/environment",
@@ -215,6 +217,7 @@ NETWORK_REACHABLE = {
         "GET /api/artifacts/{artifact_id}/runtime/kernel/runs",
         "GET /api/artifacts/{artifact_id}/runtime/kernel/output",
         "POST /api/artifacts/{artifact_id}/runtime/kernel/ack",
+        "POST /api/artifacts/{artifact_id}/runtime/kernel/browser-run",
         "POST /api/artifacts/{artifact_id}/runtime/kernel/close",
         "POST /api/artifacts/{artifact_id}/runtime/kernel/complete",
         "POST /api/artifacts/{artifact_id}/runtime/kernel/environment/build",

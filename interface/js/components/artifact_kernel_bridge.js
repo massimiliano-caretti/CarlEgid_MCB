@@ -24,6 +24,8 @@
  *   kernel.environment  {build}: the notebook's own environment (interface.notebook_environments); building asks the
  *                     OWNER in the interface's dialog, with the engine's list of the saved notebook's packages (never
  *                     the page's words), unless he approved that exact list already; the engine records his approval
+ *   kernel.browser    {op, ...}: the browser kernel (artifact_browser_kernel.js): the cells run in THIS browser, in the
+ *                     Run panel's sandboxed Pyodide worker, never on the machine; any viewer, still only on a click
  *   assist.complete   {prefix, suffix, language}: the completion MODEL's suggestion (POST /api/editor/complete, the
  *                     same engine route as the VS Code extension's), only for the owner while the engine's last
  *                     kernel.state said `assistant` (interface.notebook_assistant): invented text, never the kernel's
@@ -92,6 +94,7 @@ export async function kernelCall(bridge, info, method, params) {
       return bridge.call(`${base}/kernel/runs${run ? `?run=${encodeURIComponent(run)}` : ""}`);
     }
     case "kernel.redo": return bridge.call(`${base}/kernel/redo`, { method: "POST", body: { run: text(params.run).slice(0, 80) } });
+    case "kernel.browser": return (await import("./artifact_browser_kernel.js")).browserCall(bridge, info, params);
     case "assist.complete": return suggest(bridge, info, params);
     case "kernel.folder": return folder(bridge, info, !!params.choose);
     case "kernel.environment": return environment(bridge, info, !!params.build);

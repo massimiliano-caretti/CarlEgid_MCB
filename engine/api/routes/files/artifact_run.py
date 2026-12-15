@@ -46,7 +46,9 @@ async def serve(artifact_id: str, rest: str, request: Request, services: Convers
         raise _not_found()
     data_dir = settings.paths.data_dir
     if artifact_id == runner.RUN_ID:
-        found = runner.runner_file(rest, await asyncio.to_thread(pyodide.available, data_dir))
+        ready = await asyncio.to_thread(pyodide.available, data_dir)
+        imports = (await asyncio.to_thread(pyodide.contents, data_dir))["imports"] if ready and rest == "runner.html" else {}
+        found = runner.runner_file(rest, ready, imports)
         if found is None:
             raise _not_found()
         data, mime = found

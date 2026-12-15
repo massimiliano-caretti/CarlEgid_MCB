@@ -16,12 +16,18 @@ never imports, runs or reads them as code. A missing copy is not an error: the R
   path_of(data_dir, name)      the path of one file of the copy, None for anything else (no "..", no folders, no
                                hidden files, no links: only the copy's own regular files)
   FETCH_COMMAND                what the panel tells the owner to run
+  contents(data_dir)           {python, packages: {name: version}, imports: {import name: package}}: what the local
+                               copy can import, read from its pyodide-lock.json and the wheels really in the folder
+                               (a package of the lock whose wheel was not kept is not there: the browser kernel names it
+                               as not available, it never tries to fetch it)
 """
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
+from typing import Any
 
 VERSION = "314.0.8"
 ARCHIVE_NAME = f"pyodide-{VERSION}.tar.bz2"
@@ -66,3 +72,36 @@ def path_of(data_dir: Path | str, name: str) -> Path | None:
         return target if target.stat().st_size <= MAX_FILE_BYTES else None
     except OSError:
         return None
+
+
+_CONTENTS: dict[str, tuple[tuple, dict[str, Any]]] = {}
+
+
+def contents(data_dir: Path | str) -> dict[str, Any]:
+    """What the local copy holds (cached until its folder or its lock file changes); empty without a copy."""
+    place = folder(data_dir)
+    lock = place / "pyodide-lock.json"
+    try:
+        key = (place.stat().st_mtime_ns, lock.stat().st_mtime_ns)
+    except OSError:
+        return {"python": "", "packages": {}, "imports": {}}
+    cached = _CONTENTS.get(str(place))
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    try:
+        data = json.loads(lock.read_text(encoding="utf-8"))
+        files = {entry.name for entry in place.iterdir() if entry.is_file() and not entry.is_symlink()}
+    except (OSError, ValueError):
+        return {"python": "", "packages": {}, "imports": {}}
+    packages: dict[str, str] = {}
+    imports: dict[str, str] = {}
+    for name, package in sorted((data.get("packages") or {}).items()):
+        if not isinstance(package, dict) or str(package.get("file_name") or "") not in files:
+            continue
+        packages[str(name)] = str(package.get("version") or "")
+        for module in package.get("imports") or []:
+            if isinstance(module, str) and _NAME.match(module):
+                imports.setdefault(module, str(name))
+    found = {"python": str((data.get("info") or {}).get("python") or ""), "packages": packages, "imports": imports}
+    _CONTENTS[str(place)] = (key, found)
+    return found

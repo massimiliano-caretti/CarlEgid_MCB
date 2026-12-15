@@ -78,7 +78,9 @@
   function draw(now) {
     last = now;
     if (!now || !now.control) return;
+    if (now.where === "browser") { if (box) box.hidden = true; return; }     // the browser kernel reaches none of it
     if (!box) build();
+    box.hidden = false;
     var state = now.state || {}, allowed = state.network === "allowed", chosen = String(state.ro_folder || "");
     var running = live(now), open = running ? now.kernel.network === "on" : allowed;
     if (!net.classList.contains("is-armed")) {

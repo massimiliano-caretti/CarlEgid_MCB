@@ -4,13 +4,16 @@ engine/api/routes/files/artifact_kernel.py: GET .../kernel/runs, POST .../kernel
 (notebook_runs). Reading only: nothing here runs a cell, and nothing is called verified that did not run here.
 
   runs(services, opened, run="")   every record kept, compact (the page's stale marks and its "where this came from"),
-                                   the environments summarised (and the id of the one installed now: environment_now),
+                                   each saying where it ran (machine | browser: runtime/browser_kernel.py records the
+                                   owner's browser runs), the environments summarised (and the ids of the ones
+                                   installed now: environment_now, the machine's; environment_browser, Pyodide's),
                                    and for each code cell of the SAVED notebook whether
                                    its outputs come from a recorded run and still hash as that run produced them; with
                                    `run`: that record whole, with its environment
   redo(services, opened, run)      "redo this": the known subgraph that produced the run (the earlier runs it depended
                                    on, in the order they ran), its recorded environment against the one installed now
-                                   (what differs, named), and its input files hashed again (same, changed, missing).
+                                   (what differs, named; a browser run against the browser's), and its input files
+                                   hashed again (same, changed, missing).
                                    It only SAYS what a redo would run; the page runs it on the owner's click, under the
                                    kernel's usual rules
   mcp_lines(services, artifact_id, text, anchor)   the same records as text, for notebook_runs
@@ -23,6 +26,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from engine.assistant.artifacts.runtime import browser_kernel
 from engine.assistant.artifacts.runtime import provenance as records
 from engine.assistant.artifacts.runtime.access import Opened, RuntimeRefused
 from engine.core.i18n import msg
@@ -33,6 +37,7 @@ MAX_LISTED = 100                        # package differences named per kind
 MAX_STEPS = 200
 COMPACT = ("run", "cell", "code_hash", "status", "error", "started", "finished", "seconds", "count", "session",
            "environment", "depends", "files_known")
+KERNELS = ("machine", "browser")        # where a cell's outputs were produced (its metadata.codicebook.kernel)
 
 
 def _notebook(services: ConversationStorage, artifact_id: str) -> str:
@@ -58,7 +63,13 @@ def _compact(run: dict, previous: dict | None) -> dict[str, Any]:
     found["written"] = len(run.get("written") or [])
     found["outputs"] = len(run.get("outputs") or [])
     found["same_as_before"] = None if previous is None else previous.get("outputs_sha256") == run.get("outputs_sha256")
+    found["where"] = _where(run)
     return found
+
+
+def _where(run: dict) -> str:
+    """machine | browser: where the run ran (records before the browser kernel say nothing: the machine)."""
+    return "browser" if (run.get("backend") or {}).get("where") == "browser" else "machine"
 
 
 def _with_previous(runs: list[dict]) -> list[tuple[dict, dict | None]]:
@@ -87,7 +98,7 @@ def file_cells(text: str, runs: list[dict]) -> dict[str, dict]:
         if cell.get("cell_type") != "code" or not cell.get("outputs"):
             continue
         mark = (cell.get("metadata") or {}).get("codicebook")
-        run_id = str(mark.get("run") or "") if isinstance(mark, dict) and mark.get("kernel") == "machine" else ""
+        run_id = str(mark.get("run") or "") if isinstance(mark, dict) and mark.get("kernel") in KERNELS else ""
         record = by_id.get(run_id)
         matches = None if record is None else records.outputs_digest(cell.get("outputs") or []) == record.get("outputs_sha256")
         found[anchor(cell, index)] = {"run": run_id, "recorded": record is not None, "matches": matches}
@@ -105,7 +116,8 @@ def read(services: ConversationStorage, artifact_id: str, run: str = "") -> dict
     return {"records": [_compact(item, previous) for item, previous in _with_previous(runs)],
             "environments": {key: _summary(item) for key, item in environments.items()},
             "cells": file_cells(text, runs), "limit": records.limit_of(services),
-            "environment_now": records.environment_id(_present(services, artifact_id, _language(text)))}
+            "environment_now": records.environment_id(_present(services, artifact_id, _language(text))),
+            "environment_browser": browser_kernel.environment_id(services.settings.paths.data_dir)}
 
 
 def _python(services: ConversationStorage) -> Path:
@@ -143,8 +155,7 @@ def _label(environment: dict | None) -> str:
 
 
 async def runs(services: ConversationStorage, opened: Opened, run: str = "") -> dict[str, Any]:
-    from engine.assistant.artifacts.runtime import kernel as kernels
-    kernels.check(services, opened)
+    browser_kernel.check_records(services, opened)
     return await asyncio.to_thread(read, services, opened.artifact_id, str(run or "")[:80])
 
 
@@ -235,7 +246,8 @@ def plan_redo(services: ConversationStorage, artifact_id: str, run_id: str) -> d
         raise RuntimeRefused(404, msg("No record of that run is kept any more"))
     steps, missing = subgraph(run, runs_kept)
     recorded = environments.get(str(run.get("environment") or ""))
-    present = _present(services, artifact_id, str((recorded or {}).get("language") or "python"))
+    present = (browser_kernel.environment(services.settings.paths.data_dir) if _where(run) == "browser"
+               else _present(services, artifact_id, str((recorded or {}).get("language") or "python")))
     by_id = {str(item.get("run")): item for item in runs_kept}
     return {"run": run_id, "steps": steps, "missing": missing, "seconds": round(sum(step["seconds"] for step in steps), 2),
             "environment": compare(recorded, present), "recorded_at": recorded.get("captured") if recorded else None,
@@ -243,8 +255,7 @@ def plan_redo(services: ConversationStorage, artifact_id: str, run_id: str) -> d
 
 
 async def redo(services: ConversationStorage, opened: Opened, run: str) -> dict[str, Any]:
-    from engine.assistant.artifacts.runtime import kernel as kernels
-    kernels.check(services, opened)
+    browser_kernel.check_records(services, opened)
     return await asyncio.to_thread(plan_redo, services, opened.artifact_id, str(run or "")[:80])
 
 
@@ -263,6 +274,7 @@ def mcp_lines(services: ConversationStorage, artifact_id: str, text: str, number
     for run, previous in reversed(_with_previous(kept)[-shown:]):
         cell = number_of(str(run.get("cell") or ""))
         where = f"cell {cell}" if cell else f"a cell no longer in the notebook (id {run.get('cell')})"
+        where += " (in the browser, Pyodide)" if _where(run) == "browser" else ""
         line = (f"- run {run.get('run')} {where}: {run.get('status')}"
                 + (f" ({run.get('error')})" if run.get("error") else "")
                 + f", {float(run.get('seconds') or 0):.1f} s, ended {_when(run.get('finished'))}, "

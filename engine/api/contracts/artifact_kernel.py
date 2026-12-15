@@ -13,7 +13,7 @@ class KernelInfo(Contract):
     session: str
     alive: bool
     busy: bool
-    where: str                        # machine (the browser kernel is a later phase)
+    where: str                        # machine (the browser kernel's runs never reach the engine: browser_kernel.py)
     name: str                         # the Jupyter kernel's name: python3, julia-1.12, ir
     seq: int                          # the last event's number (the long poll's `after`)
     language: str = "python"          # python | julia | R (the kernel's own word)
@@ -22,7 +22,7 @@ class KernelInfo(Contract):
 
 class KernelState(Contract):
     """Whether this viewer may run the notebook, why not, and its kernel. A viewer who is not the owner gets the
-    first four fields only."""
+    first four fields and browser only."""
 
     enabled: bool                     # interface.notebook_kernel
     is_owner: bool
@@ -39,6 +39,9 @@ class KernelState(Contract):
     environments: bool = False        # interface.notebook_environments: the notebook's own packages (kernel/environment)
     languages: dict[str, str] = {}    # python, julia, r -> "" when its cells may run here, else why not (the switch
                                       # interface.notebook_julia_r, or the program / kernel package missing, named)
+    # the browser kernel (interface.notebook_browser_kernel; runtime/browser_kernel.py describe): {on, ready, reason,
+    # pyodide, python, packages: {name: version}, seconds, memory_mb, records, fetch}; for every viewer
+    browser: dict[str, Any] | None = None
 
 
 class KernelRun(Contract):
@@ -123,6 +126,7 @@ class KernelRunRecords(Contract):
     cells: dict[str, Any] = {}
     limit: int = 0
     environment_now: str = ""                     # the id the environment installed now would have
+    environment_browser: str = ""                 # the same for the browser kernel (the local Pyodide); "" = none
     record: dict[str, Any] | None = None
     environment: dict[str, Any] | None = None
 
@@ -165,3 +169,11 @@ class KernelEnvironment(Contract):
     running: str | None = None
     network: str = ""                             # the build's network policy: registries (the kernel stays offline)
     log: str = ""
+
+
+class KernelBrowserRecorded(Contract):
+    """A browser run of the owner's recorded (runtime/browser_kernel.py record): recorded false with
+    interface.notebook_run_records at 0."""
+
+    recorded: bool
+    run: str
