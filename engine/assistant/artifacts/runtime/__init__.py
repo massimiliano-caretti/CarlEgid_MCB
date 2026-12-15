@@ -16,7 +16,7 @@ checked server side against the declaration and the viewer's access (access.py),
   chat_files the page reads a file attached to the artifact's chat, read-only, its owner only (chat_files.py)
   speech     text to speech with CarlEgid's voices, voice cloning for the owner (speech.py, speech_voices.py)
   kernel     a CodiCEBook runs its Python cells on this machine: off by default (interface.notebook_kernel), the
-             owner only, each notebook allowed by him at its first run (kernel.py)
+             owner only, each notebook switched on by him with its Run cells switch (kernel.py, kernel_switch.py)
 
 compat.py maps the names chat assistants' artifacts use (window.claude.complete, window.fs.readFile) onto the bridge.
 

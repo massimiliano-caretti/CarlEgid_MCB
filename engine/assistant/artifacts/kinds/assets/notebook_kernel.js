@@ -3,8 +3,11 @@
 // back into notebook.ipynb. The marks that say which results no longer follow from the code (reactive awareness,
 // never reactive execution) come from the run records' dependency graph: notebook_provenance.js fills each code
 // cell's .nb-dep line drawn here. Everything goes through carlegid.kernel (runtime/bridge.py), checked again by the
-// engine (runtime/kernel.py): the switch, the owner, his decision for this notebook.
+// engine (runtime/kernel.py): the switch, the owner, the notebook's own "Run cells" switch.
 //
+// The "Run cells" switch (notebook_switch.js draws it; runtime/kernel_switch.py keeps it, off by default): off, the Run
+// buttons and keys are disabled with a hint pointing at it, and nothing is loaded: no kernel, no browser worker, no
+// widget comms; switched off while a kernel runs, it is shut down and the page says the variables are lost (switched()).
 // NOTHING runs on open, ever: a cell runs only from a click or a key of the owner (runCell). Opening the page asks
 // only kernel.state; a kernel still alive from an earlier visit is followed (its runs come back as a resync) and what
 // it finished meanwhile is written into the cells, never run again.
@@ -26,6 +29,9 @@
   var page = document.querySelector(".nb"), pill = document.querySelector(".nb-kernel");
   var nameNode = pill && pill.querySelector(".nb-kernel-name"), stateNode = pill && pill.querySelector(".nb-state");
   var sub = document.querySelector(".nb-sub");
+  var OFF_HINT = "Turn on Run cells in the header first";
+  var OFF_SAY = "Run cells is off: nothing runs and nothing is loaded (no Python, Julia or R, no browser kernel) until you turn it on in the header.";
+  var SHUT = "Running cells was switched off: the kernel was shut down and its variables are lost";
   var DISCLAIMER = "Runs on this machine only when you click Run: a sandbox with no network and no secrets, its own folder only. A computed value is not a measurement.";
   var IN_BROWSER = "Runs in this browser only when you click Run: Python compiled to WebAssembly, no network, nothing runs on this computer, only the packages of CarlEgid's local copy. A computed value is not a measurement.";
   var STATE_POLL_MS = 15000, ARMED_MS = 3000, COMPLETE_MS = 3500, STOP_CHECK_MS = 3000;
@@ -34,6 +40,7 @@
   var state = null, kernel = null, phase = "off", reason = "", control = false;
   var runs = {}, latest = {}, pendingKey = {}, dirty = {}, frame = 0, ticker = 0, opening = null, chain = Promise.resolve();
   var requests = 0, cancelled = 0, unacked = [], poller = 0, bar = null, tools = null;
+  var armed = false, why = "";                         // the notebook's Run cells switch; why it cannot be on
   var where = "machine", machineOk = false, browserOk = false, shownName = nameNode ? nameNode.textContent : "";
   function K() { return where === "browser" ? root.CodiCEBookBrowser : g.kernel; }       // the kernel in force
 
@@ -72,9 +79,9 @@
       tools.querySelector('[data-kernel="stop"]').disabled = phase !== "busy";
       tools.querySelector('[data-kernel="restart"]').disabled = !alive;
       tools.querySelector('[data-kernel="shutdown"]').disabled = !alive;
-      tools.querySelector('[data-kernel="all"]').disabled = phase === "starting";
-      var allow = tools.querySelector('[data-kernel="allow"]');
-      if (allow) allow.hidden = where !== "machine";
+      var all = tools.querySelector('[data-kernel="all"]');
+      all.disabled = !armed || phase === "starting";
+      all.title = armed ? t("Run all") : t(OFF_HINT);
     }
     if (bar && where === "browser") {
       var inside = state.browser || {};
@@ -91,7 +98,12 @@
         { memory: memory + (limits.memory_mb || "?"), minutes: Math.round((limits.cell_s || 0) / 60), idle: Math.round((limits.idle_s || 0) / 60) });
       bar.querySelector(".nb-run-folder").textContent = t("Folder") + ": " + (state.folder || "");
     }
-    nb.emit("kernel", { state: state, kernel: kernel, phase: phase, control: control, where: where, machine: machineOk, browser: browserOk });
+    if (bar) {                                   // switched off: what that means, no limits of a kernel that cannot start
+      bar.classList.toggle("is-off", !armed);
+      bar.querySelector(".nb-run-limits").hidden = !armed;
+      if (!armed) { bar.querySelector(".nb-run-say").textContent = t(OFF_SAY); bar.querySelector(".nb-run-folder").hidden = true; }
+    }
+    nb.emit("kernel", { state: state, kernel: kernel, phase: phase, control: control, armed: armed, where: where, machine: machineOk, browser: browserOk });
   }
 
   // the language and its version; for Julia and R the kernel package too (Python's header stays "Python 3.x")
@@ -114,10 +126,6 @@
     tools = R.el("div", "nb-run");
     tools.setAttribute("role", "toolbar");
     tools.setAttribute("aria-label", t("This machine"));
-    if (machineOk && state.permission === "denied") {
-      var allow = tools.appendChild(button("primary", t("Allow running on this machine"), t("Allow running on this machine"), "allow"));
-      allow.addEventListener("click", function () { ensure(true).then(header, report); });
-    }
     tools.appendChild(button("nb-run-all", t("Run all"), t("Run all"), "all"));
     tools.appendChild(button("", t("Stop"), t("Stop"), "stop"));
     tools.appendChild(button("", t("Restart"), t("Restart"), "restart"));
@@ -243,8 +251,9 @@
     var play = section.querySelector(".nb-play");
     if (play) {
       play.hidden = !control;
+      play.disabled = !armed && !live;
       play.classList.toggle("is-live", !!live);
-      var label = live ? t("Stop") : t("Run this cell");
+      var label = live ? t("Stop") : armed ? t("Run this cell") : t(OFF_HINT);
       play.setAttribute("aria-label", label);
       play.title = label;
     }
@@ -384,22 +393,19 @@
   }
 
   // ----- running ---------------------------------------------------------------------------------------------
-  function ensure(ask) {
-    if (!ask && (phase === "idle" || phase === "busy")) return Promise.resolve(kernel);
+  function ensure() {
+    if (phase === "idle" || phase === "busy") return Promise.resolve(kernel);
     if (opening) return opening;
     phase = "starting";
     reason = "";
     header();
     var code = [];
     for (var i = 0; i < model.cells.length; i++) if (model.type(i) === "code") code.push(model.source(i));
-    opening = K().open({ code: code.join("\n\n").slice(0, 1000000), language: model.language, ask: !!ask }).then(function (found) {
+    opening = K().open({ code: code.join("\n\n").slice(0, 1000000), language: model.language }).then(function (found) {
       opening = null;
       var refused = document.querySelector(".nb-holder");
       if (refused) refused.remove();
       kernel = found;
-      if (where === "machine") state.permission = "allowed";
-      var allow = tools && tools.querySelector('[data-kernel="allow"]');
-      if (allow) allow.remove();
       setPhase();
       relabel();
       return found;
@@ -417,11 +423,12 @@
   // queued with it, so "Run all" asks once and never runs past a "no"
   function runCell(index) {
     if (!control || index < 0 || model.type(index) !== "code") return chain;
+    if (!armed) { nb.toast(t(OFF_HINT)); return chain; }           // switched off: nothing is even started
     var key = model.cells[index].key, code = model.source(index), anchor = nb.anchorOf(index), mine = ++requests;
     if (!code.trim()) return chain;
     chain = chain.then(function () {
       if (mine <= cancelled) return null;
-      return ensure(false).then(function () {
+      return ensure().then(function () {
         pendingKey[anchor + "|" + hashOf(code)] = key;
         return K().run(anchor, code);
       }).then(function (answer) {
@@ -445,7 +452,7 @@
   function shutdown() {
     return K().close("").then(function () { kernel = null; phase = "off"; reason = ""; header(); relabel(); }, report);
   }
-  function restart() { return shutdown().then(function () { return ensure(false); }).then(header, report); }
+  function restart() { return shutdown().then(function () { return ensure(); }).then(header, report); }
 
   function holderBar(message) {
     var old = document.querySelector(".nb-holder");
@@ -458,7 +465,7 @@
       if (holder) {
         var close = note.appendChild(button("", t("Close that kernel"), t("Close that kernel")));
         close.addEventListener("click", function () {
-          g.kernel.close(holder.key).then(function () { note.remove(); return ensure(false); }).then(header, report);
+          g.kernel.close(holder.key).then(function () { note.remove(); return ensure(); }).then(header, report);
         });
       }
       page.insertBefore(note, page.querySelector(".nb-layout"));
@@ -495,13 +502,15 @@
   function start(found) {
     state = found || {};
     var language = (state.languages || {})[model.language];   // Julia, R: their switch off or their kernel missing
+    armed = !!(state.switch && state.switch.on);
     machineOk = !!(state.is_owner && state.enabled && !state.reason && !language);
     browserOk = !!(state.browser && state.browser.on && state.browser.ready && root.CodiCEBookBrowser
-                   && String(model.language || "python").toLowerCase() === "python");    // Python only in the browser
-    control = machineOk || browserOk;                 // the browser kernel needs no permission: nothing runs here
+                   && String(model.language || "python").toLowerCase() === "python"    // Python only in the browser
+                   && (state.is_owner || armed));             // a viewer: only while the owner's switch is on
+    control = machineOk || browserOk;                 // the browser kernel needs no dialog: nothing runs here
     where = machineOk ? "machine" : "browser";
+    why = control ? "" : state.reason || language || (state.browser && state.browser.reason) || "";
     if (!control) {                               // not the owner, the switch off, another kind: phase 1 as it was
-      var why = state.reason || language;
       if (why && state.is_owner && sub) sub.appendChild(R.el("span", "nb-run-why", " " + why));
       nb.emit("state", state);                    // notebook_assist.js: the assistant does not need the kernel
       return;
@@ -555,6 +564,23 @@
     header();
     return true;
   }
-  root.CodiCEBookKernel = { runs: runs, reload: reload, use: use,
-                            state: function () { return { phase: phase, kernel: kernel, control: control, state: state, where: where }; } };
+  // the Run cells switch moved (notebook_switch.js, after the engine kept it): off ends the kernel in force now
+  function switched(on) {
+    armed = !!on;
+    if (state) { state.switch = { on: armed }; state.can_run = armed && machineOk; }
+    var live = phase === "idle" || phase === "busy" || phase === "starting";
+    if (!armed && live) {
+      if (where === "browser") K().close("").catch(function () { return null; });   // the interface ends it too
+      cancelled = requests;                       // nothing still queued here is sent
+      closed(t(SHUT), false);
+      kernel = null;
+      nb.toast(t(SHUT));
+    }
+    if (armed && phase === "closed") { phase = "off"; reason = ""; }     // on again: "Not running" until the first Run
+    for (var i = 0; i < model.cells.length; i++) paint(model.cells[i].key);
+    header();
+    if (armed) reload().catch(function () { return null; });           // the limits, which an off state leaves out
+  }
+  root.CodiCEBookKernel = { runs: runs, reload: reload, use: use, switched: switched,
+                            state: function () { return { phase: phase, kernel: kernel, control: control, armed: armed, why: why, state: state, where: where }; } };
 })(window);

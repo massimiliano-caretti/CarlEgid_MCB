@@ -98,7 +98,7 @@
     var pending = running && ((now.kernel.network === "on") !== allowed || String(now.kernel.ro_folder || "") !== chosen);
     note.textContent = pending ? t("Applies when the kernel restarts") : "";
     var say = document.querySelector(".nb-run-say");
-    if (say) say.textContent = t(open ? OPEN : CLOSED) + (chosen ? " " + t(READS, { folder: chosen }) : "");
+    if (say && now.armed) say.textContent = t(open ? OPEN : CLOSED) + (chosen ? " " + t(READS, { folder: chosen }) : "");
   }
 
   nb.on("kernel", draw);

@@ -15,10 +15,11 @@ chat's tools, so the schema a chat's model receives is unchanged. The calls take
                   stays restorable in its history), only that cell written again; a changed code cell loses its stale
                   outputs. Changes something: offered only when allow_modifying names it, and it asks by default
   notebook_run    runs the code cells first..last in the notebook's machine kernel (runtime/kernel.py), under EVERY rule
-                  of the page, unchanged: interface.notebook_kernel on (off by default), the owner only, the owner's
-                  permission for THIS notebook given in its page (MCP never gives it: unset or "no" is a refusal), Python
-                  only, the kernel budget, the cell time limit, the sandbox plan. The call asks every time (always_ask,
-                  even with full access: the dialog shows the code); a cell the destructive-action guard flags is not
+                  of the page, unchanged: interface.notebook_kernel on (off by default), the owner only, the
+                  notebook's own Run cells switch turned on in its page (runtime/kernel_switch.py; MCP never turns it
+                  on: off is a refusal with the reason), Python only, the kernel budget, the cell time limit, the
+                  sandbox plan. The call asks every time (always_ask, even with full access: the dialog shows the
+                  code); a cell the destructive-action guard flags is not
                   run (that question is answered only in the interface's own dialog) and nothing after it is queued.
                   It waits up to wait_seconds for the results, without counting as a page that follows the kernel, so
                   the results are written into the notebook as usual: by the page if one is open, else by the engine

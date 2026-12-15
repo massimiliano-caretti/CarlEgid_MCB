@@ -6,8 +6,8 @@ CodiCEBook over MCP (engine/integrations/mcp_notebooks.py) on the real engine se
   - notebook_read says where each cell's outputs come from (stored in the file vs run on this machine);
   - notebook_edit writes a new version with only that cell changed, the version before kept; a syntax error, an
     unknown cell or the last cell's deletion change nothing;
-  - notebook_run keeps every rule of the page: the switch, the owner's permission for THIS notebook (unset or "no" is
-    refused, MCP never decides it), the dialog every time with the code; a cell the destructive guard flags stops the
+  - notebook_run keeps every rule of the page: the switch, the notebook's own Run cells switch (off by default, and
+    turned off again: refused with the reason, MCP never turns it on), the dialog every time with the code; a cell the destructive guard flags stops the
     run there; the results come back labelled as computed, not measured.
 """
 
@@ -153,7 +153,12 @@ def test_run_keeps_the_pages_rules_the_switch_and_the_owners_permission(services
     assert not off.ok and "interface.notebook_kernel" in off.output
     services.settings.interface.notebook_kernel = True
     unset = _run(tool, services, notebook=record["id"])
-    assert not unset.ok and "not allowed this CodiCEBook" in unset.output     # MCP never gives the permission
+    assert not unset.ok and "Run cells switch" in unset.output              # off by default: MCP never turns it on
+    from engine.assistant.artifacts.runtime.ask import Permissions
+    Permissions(services.database).decide(record["id"], False, "owner", "kernel")      # turned off in the page
+    off_again = _run(tool, services, notebook=record["id"])
+    assert not off_again.ok and "switched off for this CodiCEBook" in off_again.output
+    assert runtime.running(record["id"]) is None                             # nothing was started, nothing loaded
     plan = tool.permission_plan({"notebook": record["id"], "first": 3}, _context(services))
     assert plan.always_ask is True and "print(x * 3)" in plan.summary and "x = 2" not in plan.summary
 

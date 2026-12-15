@@ -2,13 +2,17 @@
 /**
  * The `kernel` calls of a CodiCEBook's page (carlegid.kernel, engine/assistant/artifacts/runtime/bridge.py), answered
  * for artifact_bridge.js through the engine's routes (engine/api/routes/files/artifact_kernel.py), where every call is
- * checked again: the switch interface.notebook_kernel, the notebook kind, the OWNER only, his decision for this
- * notebook. The cells run on this machine; nothing here ever runs one by itself.
+ * checked again: the switch interface.notebook_kernel, the notebook kind, the OWNER only, the notebook's own "Run
+ * cells" switch. The cells run on this machine; nothing here ever runs one by itself.
  *
  *   kernel.state      may this viewer run it, why not, the kernel; a kernel still alive is followed again (a resync
  *                     brings what ran while the page was closed)
- *   kernel.open       the owner's decision at the first run (or again, {ask: true}, after a "no"): HIS dialog here in
- *                     the interface, never the page's; then the kernel, and its events followed
+ *   kernel.switch     {on, language}: the owner's "Run cells" switch of this notebook (runtime/kernel_switch.py, off by
+ *                     default): on IS his consent for it, given by his click in the page's header (the browser's user
+ *                     activation says a person clicked; without it, HIS dialog here first); off is never asked, shuts
+ *                     down the machine kernel (the engine) and ends this page's browser kernel (here)
+ *   kernel.open       the kernel, only with the switch on (no dialog: off is refused with the reason); then its
+ *                     events followed
  *   kernel.exec       one cell queued; a cell the destructive-action guard flags is run only after the owner confirms
  *                     it in the interface's dialog (the page cannot send `confirmed`)
  *   kernel.interrupt | close | ack | graph       as the routes
@@ -44,6 +48,9 @@ const MAX_FAILURES = 6;
 const followed = new WeakMap();
 /** @type {WeakMap<object, boolean>} the engine's `assistant` for the page of this bridge (its last kernel.state) */
 const assisted = new WeakMap();
+/** @type {WeakSet<object>} the bridges whose page started the browser kernel (its module is loaded only then) */
+const browsed = new WeakSet();
+const SWITCHED_OFF = "Running cells is switched off for this CodiCEBook: its owner turns it on with the Run cells switch in its header";
 export const MAX_SUGGEST_CHARS = 8000;
 
 /** @param {any} value */
@@ -99,7 +106,8 @@ export async function kernelCall(bridge, info, method, params) {
     case "kernel.comm":
       return bridge.call(`${base}/kernel/comm`, { method: "POST",
         body: { comm_id: text(params.comm_id).slice(0, 200), data: params.data && typeof params.data === "object" ? params.data : {} } });
-    case "kernel.browser": return (await import("./artifact_browser_kernel.js")).browserCall(bridge, info, params);
+    case "kernel.browser": browsed.add(bridge); return (await import("./artifact_browser_kernel.js")).browserCall(bridge, info, params);
+    case "kernel.switch": return switchKernel(bridge, info, !!params.on, text(params.language));
     case "assist.complete": return suggest(bridge, info, params);
     case "kernel.folder": return folder(bridge, info, !!params.choose);
     case "kernel.environment": return environment(bridge, info, !!params.build);
@@ -119,15 +127,36 @@ async function open(bridge, info, params) {
   if (!info.viewer.is_owner) throw refusal(403, t("Only the owner runs this CodiCEBook, on the owner's own machine"));
   const state = await bridge.call(`${base}/kernel`);
   if (state.reason) throw refusal(403, state.reason);              // off, not a notebook, not the owner
-  if (state.permission === "unset" || (state.permission === "denied" && params.ask)) {
-    const allowed = await (bridge.confirmKernel || askOwnerKernel)(bridge.title, text(params.language) || "python");
-    await bridge.call(`${base}/permissions/kernel`, { method: "PUT", body: { allowed } });
-    if (!allowed) throw refusal(403, t("You did not allow this CodiCEBook to run code on this machine"));
-  }
+  if (!state.switch || !state.switch.on) throw refusal(403, t(SWITCHED_OFF));    // never a dialog: the switch is his
   const kernel = await bridge.call(`${base}/kernel/open`, { method: "POST",
     body: { code: text(params.code).slice(0, 1000000), language: text(params.language) || "python" } });
   follow(bridge, Number.isInteger(kernel.seq) ? kernel.seq : -1, true);
   return kernel;
+}
+
+/** A person's click reached the interface just now (the page's header switch): the browser's user activation. */
+function activated() {
+  const activation = /** @type {any} */ (globalThis.navigator)?.userActivation;
+  return !!(activation && activation.isActive);
+}
+
+/**
+ * The owner's "Run cells" switch of this notebook. On: his click in the header is his consent; a call with no click
+ * behind it (a script) gets HIS dialog first. Off: never asked; the engine shuts down the machine kernel, and this
+ * page's browser kernel ends here (its variables are lost: the page says so).
+ * @param {any} bridge @param {any} info @param {boolean} on @param {string} [language] the notebook's: python, julia, r
+ */
+async function switchKernel(bridge, info, on, language = "python") {
+  if (!info.viewer.is_owner) throw refusal(403, t("Only the owner runs this CodiCEBook, on the owner's own machine"));
+  const clicked = activated();
+  if (on && !clicked && !(await (bridge.confirmKernel || askOwnerKernel)(bridge.title, language || "python"))) {
+    throw refusal(403, t(SWITCHED_OFF));
+  }
+  if (!on && browsed.has(bridge)) {
+    (await import("./artifact_browser_kernel.js")).endBrowserKernel(bridge, t("Running cells was switched off: the kernel was shut down and its variables are lost"));
+  }
+  const answer = await bridge.call(`${root(bridge)}/permissions/kernel`, { method: "PUT", body: { allowed: on } });
+  return { ...answer, on: answer.state === "allowed" };
 }
 
 /**

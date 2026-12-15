@@ -68,7 +68,7 @@ export const METHODS = Object.freeze({
   "speech.download": "speech", "speech.samples": "speech", "speech.sample": "speech",
   "kernel.state": "kernel", "kernel.open": "kernel", "kernel.exec": "kernel", "kernel.interrupt": "kernel",   // artifact_kernel_bridge.js
   "kernel.close": "kernel", "kernel.ack": "kernel", "kernel.graph": "kernel", "kernel.save": "kernel", "kernel.environment": "kernel",
-  "kernel.complete": "kernel", "kernel.network": "kernel", "kernel.folder": "kernel", "assist.complete": "kernel", "kernel.runs": "kernel", "kernel.redo": "kernel", "kernel.browser": "kernel", "kernel.comm": "kernel",
+  "kernel.complete": "kernel", "kernel.network": "kernel", "kernel.folder": "kernel", "assist.complete": "kernel", "kernel.runs": "kernel", "kernel.redo": "kernel", "kernel.browser": "kernel", "kernel.comm": "kernel", "kernel.switch": "kernel",
 });
 
 /** Notices the page sends without waiting for an answer (bridge.py NOTICES). */

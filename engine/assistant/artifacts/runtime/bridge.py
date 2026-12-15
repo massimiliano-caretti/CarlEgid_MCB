@@ -32,7 +32,8 @@ Protocol (version PROTOCOL):
   kernel   a CodiCEBook's machine kernel (runtime/kernel.py, the interface's artifact_kernel_bridge.js): the calls of
            KERNEL_METHODS, and interface -> page {carlegid: 1, nonce, event: "kernel", payload} for each event of the
            kernel (queued, busy, stream, output, update, clear, cut, done, closed; resync with every run kept), which
-           carlegid.kernel.on(listener) receives. Only the owner of a notebook he allowed runs it (the engine checks).
+           carlegid.kernel.on(listener) receives. Only the owner of a notebook he switched on runs it (the engine checks):
+           kernel.switch(on, language) is his "Run cells" switch for this notebook (runtime/kernel_switch.py; off by default).
            kernel.complete(code, pos): the running kernel's completion; kernel.network(open, language) / kernel.folder(choose):
            the owner's own dialogs in the interface, the page only asks for them (runtime/kernel_access.py).
            kernel.runs(run?) / kernel.redo(run): the run records and what "redo this" would run (they run nothing:
@@ -89,7 +90,8 @@ METHODS: dict[str, str | None] = {
     "speech.voices": SPEECH, "speech.speak": SPEECH, "speech.job": SPEECH, "speech.preview": SPEECH,
     "speech.record": SPEECH, "speech.clone": SPEECH, "speech.delete": SPEECH, "speech.share": SPEECH,
     "speech.download": SPEECH, "speech.samples": SPEECH, "speech.sample": SPEECH,
-    # a CodiCEBook's cells on this machine (runtime/kernel.py): its owner only, each notebook allowed by him
+    # a CodiCEBook's cells on this machine (runtime/kernel.py): its owner only, each notebook switched on by him
+    # (switch: its Run cells switch, runtime/kernel_switch.py)
     # complete: the running kernel's completion; network / folder: only open the interface's own dialogs (the page
     # never decides the network nor names a folder: kernel_access.py)
     # browser: the browser kernel (op: open | exec | interrupt | close), run by the interface in the Run panel's
@@ -97,7 +99,7 @@ METHODS: dict[str, str | None] = {
     # comm: a message to a widget the kernel opened (runtime/kernel_widgets.py, interface.notebook_widgets)
     **{f"kernel.{name}": KERNEL for name in ("state", "open", "exec", "interrupt", "close", "ack", "graph", "save",
                                              "complete", "network", "folder", "runs", "redo", "environment",
-                                             "browser", "comm")},
+                                             "browser", "comm", "switch")},
     "assist.complete": KERNEL,                        # the completion model's suggestion, not the kernel's
 }
 
@@ -354,7 +356,7 @@ BRIDGE_SOURCE = """(function () {
     },
     kernel: {
       state: function () { return call("kernel.state"); },
-      open: function (options) { options = options || {}; return call("kernel.open", { code: String(options.code || ""), language: String(options.language || "python"), ask: !!options.ask }, ASK_TIMEOUT); },
+      open: function (options) { options = options || {}; return call("kernel.open", { code: String(options.code || ""), language: String(options.language || "python") }, ASK_TIMEOUT); },
       run: function (cellId, code) { return call("kernel.exec", { cell_id: String(cellId), code: String(code) }, ASK_TIMEOUT); },
       interrupt: function () { return call("kernel.interrupt"); },
       close: function (holder) { return call("kernel.close", { holder: String(holder || "") }); },
@@ -369,6 +371,7 @@ BRIDGE_SOURCE = """(function () {
       environment: function (build) { return call("kernel.environment", { build: !!build }, build ? ASK_TIMEOUT : undefined); },
       browser: function (op, params) { var p = {}, k; for (k in params || {}) p[k] = params[k]; p.op = String(op || ""); return call("kernel.browser", p, ASK_TIMEOUT); },
       comm: function (commId, data) { return call("kernel.comm", { comm_id: String(commId || ""), data: data || {} }); },
+      switch: function (on, language) { return call("kernel.switch", { on: !!on, language: String(language || "python") }, ASK_TIMEOUT); },
       on: function (listener) { if (typeof listener === "function") kernelListeners.push(listener); }
     },
     assist: {

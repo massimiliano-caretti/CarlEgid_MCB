@@ -297,14 +297,28 @@ page and answers its postMessage calls through the engine — never direct netwo
              characters for the owner of CarlEgid, server.network_tts_max_chars for anybody else; per viewer and
              artifact 12 a minute / 200 an hour; at most 8 jobs waiting (2 per viewer). Offline, nothing installed
   kernel     a CodiCEBook's Python cells run on this machine (2026-12-15, phase 2 of docs/documenti_di_piano/PLAN_NOTEBOOK.md; the
-             notebook kind declares it): carlegid.kernel.state() / open({code, language, ask}) / run(cellId, code) /
+             notebook kind declares it): carlegid.kernel.state() / open({code, language}) / run(cellId, code) /
              interrupt() / close(holder) / ack(runs) / graph(cells) / save(file, name) / complete(code, pos) / network(open) /
-             folder(choose) / runs(run?) / redo(run) / on(listener). OFF unless
-             interface.notebook_kernel; then only the OWNER, and only for a notebook he allowed (artifact_permissions
-             "kernel", asked in the interface's own dialog at the first run, a "no" kept; "Allow running on this
-             machine" asks again). Anybody else gets {can_run: false, reason} and the page shows no control. Nothing
+             folder(choose) / runs(run?) / redo(run) / switch(on, language) / on(listener). OFF unless
+             interface.notebook_kernel; then only the OWNER, and only for a notebook whose own "Run cells" switch he
+             turned on (2026-12-15, runtime/kernel_switch.py, notebook_switch.js): a switch in the header of every
+             CodiCEBook, OFF by default for every notebook, new or old. It is the per-notebook permission record
+             (artifact_permissions "kernel": "allowed" = on; "denied" or none = off; no migration, the previous version
+             reads it the same way). Switching it on IS his consent for that notebook (his click in the header: the
+             interface checks the browser's user activation, and only a call with no click behind it gets his dialog
+             first); switching it off is never asked. Off, nothing runs and nothing is loaded: no kernel process
+             (Python, Julia, R), no Pyodide worker, no widget comms; Run, Run all and the run keys are disabled with a
+             hint pointing at the switch, the page asks the engine only kernel.state (which then imports nothing of
+             the kernel host), and every path that runs a cell refuses with the reason: the routes, a widget's
+             message, the browser kernel's start and its records, MCP's notebook_run. Switched off while a kernel or
+             the browser worker runs: it is shut down at once (the memory freed; the page says the variables are
+             lost), its run recorder and its "write the unseen results" hook detached first, so nothing new is
+             recorded or written in. On, everything is as before: the kernel starts only on the first Run. The
+             global settings stay the master switches: with interface.notebook_kernel off and no browser kernel, or
+             the notebook's language off (interface.notebook_julia_r), the switch is drawn disabled with the reason,
+             which names the setting. Anybody else gets {can_run: false, reason} and the page shows no control. Nothing
              runs on open, ever: only the owner's click or key runs a cell. Routes engine/api/routes/files/
-             artifact_kernel.py under /api/artifacts/{id}/runtime: GET kernel, PUT permissions/kernel, POST
+             artifact_kernel.py under /api/artifacts/{id}/runtime: GET kernel, PUT permissions/kernel (the switch), POST
              kernel/open | exec | interrupt | close | ack | graph | complete, PUT permissions/kernel-network and
              kernel/folder, GET kernel/events (a long poll, at most 20 s; after=-1 or a page too far behind gets a
              resync with every run kept), kernel/output?file= (the whole text of a cut output) and kernel/runs?run=
@@ -741,7 +755,7 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              while no page was open".
              Julia and R (phase 3, NB-3; tools/code/notebook_languages.py; interface.notebook_julia_r, OFF): the
              notebook's kernelspec / language picks the kernel, run by the same host, helper and protocol as Python,
-             under the same rules (the owner's per-notebook permission, never started on open, the same sandbox with
+             under the same rules (the notebook's Run cells switch, never started on open, the same sandbox with
              the network closed unless the notebook's network permission opens it, the same memory and time limits,
              no secrets in the environment, the destructive-action check of security/guards/destructive_julia_r.py,
              Stop, Restart, idle reaping, one kernel at a time). Julia is IJulia started as `julia --project=<the
@@ -810,8 +824,9 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              notebook_browser.js, interface/js/components/artifact_browser_kernel.js): the same Python cells run in
              the viewer's own browser, on the Run panel's runner (§7) in cell mode: one warm Pyodide worker keeps the
              variables from cell to cell, with the same streamed output, rich MIME (display(), _repr_*_, matplotlib
-             figures as PNG) and execution counts as the machine kernel. Nothing runs on this computer, so it needs no
-             per-notebook permission, but it runs only on a click, never by itself. The header always names the
+             figures as PNG) and execution counts as the machine kernel. Nothing runs on this computer, so it asks no
+             dialog, but it follows the notebook's Run cells switch (off: no worker is made, for any viewer; switched
+             off: the worker ends) and runs only on a click, never by itself. The header always names the
              kernel in force: "This computer" (Python, Julia or R with its kernel package) or "In the browser
              (Pyodide)", Python only (a switch when both are possible, only
              while no kernel runs). Only the packages of the local Pyodide copy load (named in the header; nothing is
@@ -1240,7 +1255,7 @@ same reason (interface.artifact_run: false turns it off); Python needs the one m
 The notebook kind (CodiCEBook, §5) is ON (`interface.notebook`): it shows and edits a file and runs nothing, so it adds
 no capability that needs consent; false hides its tile and refuses to create one. Running its cells on this machine
 (`interface.notebook_kernel`, §4 kernel) is OFF: it runs code, so the owner turns it on after a live check, and even
-then each notebook runs only after he allowed it (docs/OFF_FEATURES.md). Its run records (provenance, §4 kernel)
+then each notebook runs only after he turned on its own "Run cells" switch, off by default (docs/OFF_FEATURES.md). Its run records (provenance, §4 kernel)
 ride on that switch: only a kernel that runs records anything (`interface.notebook_run_records`, 0 = none).
 Running its Python cells in the viewer's browser (`interface.notebook_browser_kernel`, §5 notebook) is OFF: nothing
 runs on this computer and only a click runs a cell, but it is a new way to run code, so the owner turns it on.

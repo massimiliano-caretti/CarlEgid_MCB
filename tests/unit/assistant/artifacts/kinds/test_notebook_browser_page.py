@@ -43,7 +43,8 @@ BROWSER = r"""
 ON = {"on": True, "ready": True, "reason": "", "pyodide": "314.0.8", "python": "3.14.2", "seconds": 60,
       "memory_mb": 1024, "records": False, "packages": {"numpy": "2.4.6"}, "fetch": "python scripts/install/fetch_pyodide.py"}
 VIEWER = {"enabled": False, "is_owner": False, "can_run": False, "permission": "unset", "kernel": None, "holder": None,
-          "reason": "Only the owner runs this CodiCEBook, on the owner's own machine", "browser": ON}
+          "reason": "Only the owner runs this CodiCEBook, on the owner's own machine", "browser": ON,
+          "switch": {"on": True}}                                 # the owner's Run cells switch: the viewer follows it
 BROWSER_KERNEL = {"key": "", "session": "bS1", "alive": True, "busy": False, "where": "browser", "name": "pyodide",
                   "implementation": "Pyodide", "implementation_version": "314.0.8", "language": "python",
                   "language_version": "3.14.2", "seq": 0}

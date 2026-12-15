@@ -68,7 +68,8 @@ KERNEL = {"key": "a1", "session": "s1", "alive": True, "busy": False, "closed": 
           "language": "python", "language_version": "3.12.14", "python": "/env/bin/python", "folder": "/data/cb/a1",
           "network": "off", "isolated": True, "sandbox": "bubblewrap", "memory_limit_mb": 4096,
           "cell_limit_s": 7200, "idle_s": 1800, "memory_mb": 95.0, "running": "", "seq": 0, "queued": []}
-OWNER = {"enabled": True, "is_owner": True, "can_run": True, "reason": "", "permission": "unset", "kernel": None,
+OWNER = {"enabled": True, "is_owner": True, "can_run": True, "reason": "", "permission": "allowed", "kernel": None,
+         "switch": {"on": True},                                  # its Run cells switch (test_notebook_switch_page.py)
          "holder": None, "limits": {"memory_mb": 4096, "cell_s": 7200, "idle_s": 1800, "budget": 1,
                                     "output_bytes": 1048576}, "folder": "/data/codicebook/a1"}
 

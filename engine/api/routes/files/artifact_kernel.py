@@ -3,10 +3,12 @@ Routes of the artifacts' `kernel` capability (engine/assistant/artifacts/runtime
 Python cells on this machine. Called by the interface's bridge for a page's `carlegid.kernel`
 (interface/js/components/artifact_kernel_bridge.js). Every route starts from the runtime's check (the viewer may open
 the artifact, else 404); then the capability must be declared, the switch on, the artifact a notebook and the viewer
-its owner (403, with the reason); running needs the owner's decision for this notebook too.
+its owner (403, with the reason); running needs the notebook's own "Run cells" switch on too (runtime/kernel_switch.py:
+the owner's per-notebook permission record, off by default; switching it on is his consent, off revokes it).
 
   GET    .../runtime/kernel                      may this viewer run it, why not, the kernel (state)
-  PUT    .../runtime/permissions/kernel          the owner's decision for this notebook (allowed: true / false)
+  PUT    .../runtime/permissions/kernel          the notebook's Run cells switch (allowed: true = on / false = off: its
+                                                 running kernel shut down at once, nothing more recorded)
   PUT    .../runtime/permissions/kernel-network  the owner's decision on its network (closed by default; a "no"
                                                  shuts down a kernel running with it)
   PUT    .../runtime/kernel/folder               {path}: the folder it reads, read-only ("" = none)
@@ -124,8 +126,9 @@ async def kernel_state(opened: Opened = Depends(runtime_artifact), services: Con
 @router.put("/permissions/kernel", **typed(PermissionState))
 async def decide_kernel(body: KernelPermissionBody, opened: Opened = Depends(runtime_artifact),
                         services: ConversationStorage = Depends(get_services)):
+    from engine.assistant.artifacts.runtime.kernel_switch import switch
     with answering():
-        return {"capability": KERNEL, "state": kernels.decide(services, opened, body.allowed)}
+        return {"capability": KERNEL, "state": await switch(services, opened, body.allowed)}
 
 
 @router.put("/permissions/kernel-network", **typed(KernelNetworkDecision))

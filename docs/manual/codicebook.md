@@ -30,15 +30,17 @@ leaves out large files (see "Backups" below).
    sum(math.log(v) for v in values) / len(values)
    ```
 
-3. Press Shift+Enter. The first time, CarlEgid asks in its own dialog whether this notebook may run on this computer;
-   "Allow" starts the kernel and runs the cell. The header then reads "Python 3.12 · This machine · Idle" and the cell
-   shows "Ran [1] · this machine".
+3. Turn on the "Run cells" switch in the notebook's header (every notebook starts with it off: until you turn it
+   on, nothing is loaded, no Python, Julia or R and no browser kernel). Then press Shift+Enter: the kernel starts and
+   runs the cell. The header then reads "Python 3.12 · This machine · Idle" and the cell shows "Ran [1] · this
+   machine".
 
-## Allow, run, stop
+## Switch on, run, stop
 
 | What | How |
 |---|---|
-| Allow one notebook | the dialog at its first run; "Allow running on this machine" in the header asks again after a "no" |
+| Let one notebook run | its "Run cells" switch in the header (off by default): on is your consent for that notebook |
+| Stop it from running | the same switch, off: a running kernel is shut down at once and its variables are lost |
 | Run a cell | its run button, Shift+Enter (run and go on) or Ctrl+Enter (run and stay) |
 | Run many | Run all in the header, "Run all above" on a cell, Ctrl+Shift+Enter (every cell down to this one) |
 | Stop a running cell | its Stop button or I I: the kernel and its variables stay |

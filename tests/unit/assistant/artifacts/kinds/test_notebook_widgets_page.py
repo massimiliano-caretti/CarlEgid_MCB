@@ -56,7 +56,7 @@ KERNEL = {"key": "a1", "session": "s1", "alive": True, "busy": False, "closed": 
           "network": "off", "isolated": True, "sandbox": "bubblewrap", "memory_limit_mb": 4096,
           "cell_limit_s": 7200, "idle_s": 1800, "memory_mb": 95.0, "running": "", "seq": 0, "queued": []}
 OWNER = {"enabled": True, "is_owner": True, "can_run": True, "reason": "", "permission": "allowed", "kernel": KERNEL,
-         "holder": None, "limits": {"memory_mb": 4096, "cell_s": 7200, "idle_s": 1800, "budget": 1,
+         "switch": {"on": True}, "holder": None, "limits": {"memory_mb": 4096, "cell_s": 7200, "idle_s": 1800, "budget": 1,
                                     "output_bytes": 1048576}, "folder": "/data/codicebook/a1", "widgets": True,
          "widgets_reason": ""}
 VIEWER = {"enabled": True, "is_owner": False, "can_run": False, "permission": "unset", "kernel": None, "holder": None,

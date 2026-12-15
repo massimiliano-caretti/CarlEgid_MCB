@@ -2,8 +2,9 @@
 A CodiCEBook's second kernel, in the browser (interface.notebook_browser_kernel, off by default): its Python cells run
 in the viewer's browser on the Run panel's Pyodide worker (engine/assistant/artifacts/run: the runner page in an
 opaque sandbox, no network but the local Pyodide folder, assets/cell.js for one cell), driven by the interface's
-artifact_browser_kernel.js. Nothing runs on this machine, so no permission of the owner's is asked: any viewer of the
-notebook may run it in his own browser, and only by a click. The engine never runs a cell here: it says whether the
+artifact_browser_kernel.js. Nothing runs on this machine, so no dialog of the owner's is asked: any viewer of the
+notebook may run it in his own browser, and only by a click, while the notebook's own "Run cells" switch is on (its
+owner's, runtime/kernel_switch.py; off, the interface starts no worker and nothing is recorded). The engine never runs a cell here: it says whether the
 browser kernel is on and what the local copy can import (describe, inside kernel.state), and it RECORDS the owner's
 browser runs beside the machine kernel's (runtime/provenance.py), marked backend "browser".
 
@@ -224,6 +225,9 @@ async def record(services: ConversationStorage, opened: Opened, body: dict[str, 
                                       "(Settings: interface.notebook_browser_kernel)"))
     if not opened.viewer.is_owner:
         raise RuntimeRefused(403, msg("Only the owner's runs are recorded"))
+    from engine.assistant.artifacts.runtime.kernel_switch import SWITCHED_OFF, is_on
+    if not is_on(services, opened.artifact_id):             # switched off: nothing new recorded
+        raise RuntimeRefused(403, msg(SWITCHED_OFF))
     if not RECORD_LIMITER.take(opened.artifact_id, opened.viewer.key):
         raise RuntimeRefused(429, msg("Too many runs from this CodiCEBook: try again in a minute"))
     return await asyncio.to_thread(_write, services, opened, body if isinstance(body, dict) else {})

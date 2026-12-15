@@ -15,6 +15,8 @@ ipynb.py split, the page writes back only what changed).
                   highlighted, Markdown with its mathematics, the stored outputs) and edit them (one CodeMirror view
                   moved between cells, notebook_editor.js; notebook_life.js: save, draft, comments;
                   notebook_kernel.js: the owner's runs on this machine, streamed in, written back;
+                  notebook_switch.js: the notebook's own "Run cells" switch in the header (off by default: off,
+                  nothing runs and nothing is loaded; runtime/kernel_switch.py);
                   notebook_browser.js: the browser kernel, interface.notebook_browser_kernel (any viewer's cells run
                   in his own browser on the local Pyodide, nothing on this machine; the header names the kernel in
                   force, "This computer" or "In the browser (Pyodide)");
@@ -51,12 +53,12 @@ from engine.formats import ipynb
 ENTRY = "notebook.ipynb"
 MAX_NOTEBOOK_BYTES = 12 * 1024 * 1024        # the page carries the notebook again (16 MB per file in the store)
 # comments on a cell, the unsaved draft, who edits; kernel: its cells run on this machine (runtime/kernel.py: off
-# unless interface.notebook_kernel is on AND the owner allowed this notebook; only he runs it)
+# unless interface.notebook_kernel is on AND the owner switched this notebook on, its Run cells switch; only he runs it)
 CAPABILITIES = {"comments": True, "storage": True, "viewer": True, "kernel": True}
 SCRIPT_EXTENSIONS = {"python": "py", "julia": "jl", "r": "r"}
 LIBRARIES = ("marked", "dompurify", "katex")
 SCRIPTS = ("applice_kit.js", "notebook_model.js", "notebook_render.js", "notebook_editor.js", "notebook.js",
-           "notebook_life.js", "notebook_kernel.js", "notebook_widget_controls.js", "notebook_widgets.js",
+           "notebook_life.js", "notebook_kernel.js", "notebook_switch.js", "notebook_widget_controls.js", "notebook_widgets.js",
            "notebook_browser.js", "notebook_access.js", "notebook_assist.js",
            "notebook_provenance.js", "notebook_packages.js")
 # the VS Code extension's pure completion module (no VS Code import), the same file in the page: CarlEgidCompletion
@@ -86,7 +88,7 @@ RUNS_HERE = mark("Runs on this machine only when you click Run: a sandbox with n
                  "folder only. A computed value is not a measurement.")
 KERNEL_LABELS = (
     RUNS_HERE, mark("This machine"), mark("Starting…"), mark("Idle"), mark("Running"), mark("Run all"), mark("Stop"),
-    mark("Restart"), mark("Shut down"), mark("Allow running on this machine"), mark("Click again: the variables are lost"),
+    mark("Restart"), mark("Shut down"), mark("Click again: the variables are lost"),
     mark("Memory {memory} MB · a cell stops after {minutes} min · closes after {idle} min idle"), mark("Folder"),
     mark("Shift+Enter runs a cell and goes on, Ctrl+Enter runs it, Ctrl+Shift+Enter runs every cell down to it, "
          "I I stops, 0 0 restarts"),
@@ -100,6 +102,15 @@ KERNEL_LABELS = (
     mark("Ran on this machine [{n}] at {time}, written in by CarlEgid while no page was open"),
     mark("Julia did not stop yet: it stops a cell only where the code allocates or waits, and a tight loop inside a "
          "function never does. Restart ends it (the variables are lost)."),
+)
+# the notebook's Run cells switch, in the header (notebook_switch.js, notebook_kernel.js: what off means)
+SWITCH_LABELS = (
+    mark("Run cells"), mark("On"), mark("Off"), mark("Turn on Run cells in the header first"),
+    mark("Run cells is off: nothing runs and nothing is loaded (no Python, Julia or R, no browser kernel) until you "
+         "turn it on in the header."),
+    mark("Turn on to run this CodiCEBook's cells: nothing loads until the first Run"),
+    mark("Turn off: nothing runs, and a running kernel is shut down (its variables are lost)"),
+    mark("Running cells was switched off: the kernel was shut down and its variables are lost"),
 )
 # what the owner opened to the notebook's kernel, in the header (notebook_access.js)
 ACCESS_LABELS = (
@@ -292,7 +303,7 @@ def render_page(source: Source, title: str = "", standalone: bool = False) -> st
             f'<p class="nb-keys">{span(KEYS)}</p></div>'
             f'<script type="application/json" id="nb-data">'
             f'{json_island(json.dumps(payload(text, notebook), ensure_ascii=False, separators=(",", ":")))}</script>'
-            + island(LABELS + KERNEL_LABELS + ACCESS_LABELS + ASSIST_LABELS + PROVENANCE_LABELS + PACKAGES_LABELS
+            + island(LABELS + KERNEL_LABELS + SWITCH_LABELS + ACCESS_LABELS + ASSIST_LABELS + PROVENANCE_LABELS + PACKAGES_LABELS
                      + BROWSER_LABELS + WIDGET_LABELS)
             + vendored.script_tags(*LIBRARIES))
     style = asset("notebook.css") if standalone else vendored.katex_style() + asset("notebook.css")

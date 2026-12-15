@@ -6,10 +6,11 @@
  * page's Run (the viewer's click) calls exec.
  *
  *   browserCall(bridge, info, {op, ...})   op: open {language} (the engine's kernel.state says whether the browser
- *            kernel is on and the local Pyodide there; then the runner frame and Python loaded: "warm") · exec
+ *            kernel is on, the notebook's Run cells switch on and the local Pyodide there; then the runner frame and Python loaded: "warm") · exec
  *            {cell_id, code} (queued; one cell at a time on ONE warm worker, so the variables stay) · interrupt (Stop:
  *            the worker cannot be interrupted from outside, so the kernel ENDS and its variables are lost, said so) ·
  *            close (Shut down)
+ *   endBrowserKernel(bridge, reason)   the page's kernel ended (the notebook's switch turned off)
  *   frameRunner(bridge)      the runner frame (a test gives bridge.browserRunner instead): start(onMessage) ->
  *                            {python}, post(message), destroy()
  *
@@ -311,6 +312,16 @@ class BrowserKernel {
 }
 
 /**
+ * This page's browser kernel ended now (its notebook's Run cells switch turned off): the worker and its frame go.
+ * @param {any} bridge @param {string} reason @returns {boolean} one was running
+ */
+export function endBrowserKernel(bridge, reason) {
+  const kernel = kernels.get(bridge);
+  if (kernel) kernel.end(reason);
+  return !!kernel;
+}
+
+/**
  * One call of the page's carlegid.kernel.browser.
  * @param {any} bridge the ArtifactBridge @param {any} info its RuntimeInfo @param {Record<string, any>} params
  */
@@ -324,6 +335,7 @@ export async function browserCall(bridge, info, params) {
       const state = await bridge.call(`/api/artifacts/${encodeURIComponent(bridge.artifactId)}/runtime/kernel`);
       const browser = (state && state.browser) || {};
       if (!browser.on) throw refusal(403, text(browser.reason) || t("Running CodiCEBook cells in the browser is off on this CarlEgid (Settings: interface.notebook_browser_kernel)"));
+      if (!state.switch || !state.switch.on) throw refusal(403, t("Running cells is switched off for this CodiCEBook: its owner turns it on with the Run cells switch in its header"));
       if (!browser.ready) throw refusal(409, text(browser.reason));
       kernel = new BrowserKernel(bridge, info, browser);
       kernels.set(bridge, kernel);

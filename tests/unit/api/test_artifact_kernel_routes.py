@@ -1,6 +1,7 @@
 """
 The `kernel` capability of a CodiCEBook through the real engine (engine/api/routes/files/artifact_kernel.py): off by
-the switch, refused for a notebook its owner has not allowed (and the "no" kept, with its own words), never for a
+the switch, refused for a notebook whose own Run cells switch is off (the default; turned off again too: the reason
+said; test_artifact_kernel_switch_routes.py), never for a
 viewer who is not the owner (who learns only why, never the kernel or its folder), never for another kind; allowed, a
 REAL kernel of the agent's environment runs a cell on the CPU, its events come by the long poll, a cell that deletes
 a file waits for the owner's confirmation, and the dependency graph names what each cell binds and reads.
@@ -40,14 +41,18 @@ def test_who_may_run_and_why_not(isolated_settings):
 
         isolated_settings.interface.notebook_kernel = True
         state = _ok(client.get(f"{_base(aid)}/kernel", headers=owner))
-        assert state["can_run"] is True and state["permission"] == "unset" and state["reason"] == ""
-        assert state["folder"].endswith(f"codicebook/{aid}") and state["kernel"] is None
+        assert state["can_run"] is False and state["switch"] == {"on": False} and state["reason"] == ""
+        assert state["kernel"] is None and "limits" not in state            # off by default: nothing to describe
         unallowed = client.post(f"{_base(aid)}/kernel/open", headers=owner, json={})
-        assert unallowed.status_code == 403 and "not allowed this CodiCEBook" in unallowed.json()["detail"]
+        assert unallowed.status_code == 403 and "Run cells switch" in unallowed.json()["detail"]
+        assert _ok(client.put(f"{_base(aid)}/permissions/kernel", headers=owner, json={"allowed": True}))["state"] == "allowed"
+        state = _ok(client.get(f"{_base(aid)}/kernel", headers=owner))
+        assert state["can_run"] is True and state["switch"] == {"on": True} and state["permission"] == "allowed"
+        assert state["folder"].endswith(f"codicebook/{aid}") and state["kernel"] is None
         assert _ok(client.put(f"{_base(aid)}/permissions/kernel", headers=owner, json={"allowed": False}))["state"] == "denied"
         denied = client.post(f"{_base(aid)}/kernel/open", headers=owner, json={})
-        assert denied.status_code == 403 and "did not allow this CodiCEBook" in denied.json()["detail"]
-        assert _ok(client.get(f"{_base(aid)}/kernel", headers=owner))["can_run"] is False      # the "no" is kept
+        assert denied.status_code == 403 and "switched off for this CodiCEBook" in denied.json()["detail"]
+        assert _ok(client.get(f"{_base(aid)}/kernel", headers=owner))["can_run"] is False      # off is kept
 
         # a colleague the notebook is shared with, even as an editor: no control, no kernel, no folder; only why
         _ok(client.put(f"/api/artifacts/{aid}/members/{_user_id(client, colleague)}", json={"role": "editor"},

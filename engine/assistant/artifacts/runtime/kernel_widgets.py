@@ -9,7 +9,7 @@ PYTHONPATH only with the switch on (engine/tools/code/notebook_sandbox.py).
     describe(services, owner)    {widgets, widgets_reason}: for the page (the reason, the owner only: what is missing)
     comm(services, opened, comm, data)   the page's message to a widget of the owner's running kernel
 
-A message from the page reaches only a comm the kernel opened as a widget, for the owner who allowed this notebook,
+A message from the page reaches only a comm the kernel opened as a widget, for the owner who switched it on,
 while its kernel runs (the same checks as a run: runtime/kernel.py check_allowed), within COMM_PER_MINUTE: a slider
 dragged sends a few dozen a second at most (the page throttles it). Nothing here runs code: a widget's callback is
 the kernel's own code, written by a cell the owner ran.

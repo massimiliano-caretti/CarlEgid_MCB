@@ -48,12 +48,13 @@ def _copy(data_dir: Path, kept=("numpy", "pandas", "pillow")) -> Path:
     return folder
 
 
-def _services(tmp_path: Path, on: bool = True, run: bool = True, records: int = 200):
+def _services(tmp_path: Path, on: bool = True, run: bool = True, records: int = 200, switch: bool = True):
     interface = SimpleNamespace(notebook_browser_kernel=on, artifact_run=run, notebook_run_records=records,
                                 notebook_kernel=False)
+    database = SimpleNamespace(query=lambda sql, params: [{"allowed": 1}] if switch else [])   # the Run cells switch
     return SimpleNamespace(settings=SimpleNamespace(paths=SimpleNamespace(data_dir=tmp_path / "data"),
                                                     agent=SimpleNamespace(python_executable=tmp_path / "py" / "python"),
-                                                    interface=interface))
+                                                    interface=interface), database=database)
 
 
 def _opened(owner: bool = True, kind: str = "notebook"):
@@ -118,6 +119,9 @@ def test_the_owners_browser_runs_are_recorded_with_their_graph(tmp_path):
     assert refused.value.status == 403
     with pytest.raises(RuntimeRefused):
         _run(_services(tmp_path, on=False), "r5", "1", "c1")
+    with pytest.raises(RuntimeRefused) as off:                           # the notebook's switch off: nothing new
+        _run(_services(tmp_path, switch=False), "r5", "1", "c1")
+    assert "Run cells switch" in off.value.message
     with pytest.raises(RuntimeRefused):
         _run(services, "r5", "1", "c1", status="finished")
     with pytest.raises(RuntimeRefused):
@@ -165,8 +169,11 @@ def test_through_the_engine_every_viewer_learns_of_it_and_only_the_owner_records
         _copy(Path(isolated_settings.paths.data_dir))
         _ok(client.put(f"/api/artifacts/{aid}/members/{_user_id(client, colleague)}", json={"role": "editor"},
                        headers=owner))
+        assert client.post(f"{base}/kernel/browser-run", headers=owner, json=body).status_code == 403   # switched off
+        _ok(client.put(f"{base}/permissions/kernel", headers=owner, json={"allowed": True}))    # its Run cells switch
         seen = _ok(client.get(f"{base}/kernel", headers=colleague))
         assert seen["enabled"] is False and seen["browser"]["on"] is True and seen["browser"]["ready"] is True
+        assert seen["switch"] == {"on": True}                            # his browser kernel follows it
         assert seen["browser"]["records"] is False and "folder" not in seen
         assert client.post(f"{base}/kernel/browser-run", headers=colleague, json=body).status_code == 403
         assert _ok(client.post(f"{base}/kernel/browser-run", headers=owner, json=body)) == {"recorded": True, "run": "r1"}

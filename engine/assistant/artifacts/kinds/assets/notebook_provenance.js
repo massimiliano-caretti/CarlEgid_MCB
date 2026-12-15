@@ -60,7 +60,7 @@
     node.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + path + "</svg>";
     return node;
   }
-  function control() { var k = root.CodiCEBookKernel; return !!(k && k.state().control); }
+  function control() { var k = root.CodiCEBookKernel; return !!(k && k.state().control && k.state().armed); }
 
   // ----- the records ---------------------------------------------------------------------------------------------
   function take(answer) {

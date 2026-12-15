@@ -7,9 +7,10 @@ IRkernel: engine/tools/code/notebook_languages.py builds their command from the 
 OFF unless ALL hold, checked on every call:
   - interface.notebook_kernel is on (off by default: a feature that runs code; the owner turns it on after a live
     check), and the artifact is a CodiCEBook (only the notebook kind's own page code calls it);
-  - the artifact declared `kernel` (the notebook kind always does) AND its owner allowed it for THIS notebook, exactly
-    as `ask`: he decides at the first run (artifact_kernel_bridge.js asks him), "no" is kept too, and he may decide
-    again from the notebook (permissions in artifact_permissions, ask.Permissions);
+  - the artifact declared `kernel` (the notebook kind always does) AND its owner switched it on for THIS notebook:
+    the "Run cells" switch in its header (runtime/kernel_switch.py), off by default for every notebook; switching it
+    on is his consent (the permission record in artifact_permissions, ask.Permissions), switching it off revokes it
+    and shuts down the running kernel;
   - the viewer IS the owner: a viewer who is not never runs it, and his page never shows the control (state() tells
     it so, without the kernel's details);
   - the notebook's language (metadata.kernelspec / language_info, one per notebook) picks the kernel: Python, or
@@ -70,7 +71,7 @@ from typing import Any
 
 from engine.assistant.artifacts.runtime import KERNEL
 from engine.assistant.artifacts.runtime.access import Opened, RuntimeRefused, core, require
-from engine.assistant.artifacts.runtime.ask import (PERMISSION_ALLOWED, PERMISSION_DENIED, PERMISSION_UNSET, AskLimiter,
+from engine.assistant.artifacts.runtime.ask import (PERMISSION_ALLOWED, PERMISSION_UNSET, AskLimiter,
                                                     Permissions)
 from engine.core.i18n import mark, msg
 from engine.core.service_views import ConversationStorage
@@ -159,17 +160,11 @@ def check(services: ConversationStorage, opened: Opened) -> None:
 
 
 def check_allowed(services: ConversationStorage, opened: Opened) -> None:
+    """check(), and the notebook's own switch on (runtime/kernel_switch.py): off, nothing runs and nothing loads."""
     check(services, opened)
-    state = Permissions(services.database).state(opened.artifact_id, KERNEL)
-    if state == PERMISSION_UNSET:
-        raise RuntimeRefused(403, msg("You have not allowed this CodiCEBook to run code on this machine yet"))
-    if state == PERMISSION_DENIED:
-        raise RuntimeRefused(403, msg("You did not allow this CodiCEBook to run code on this machine"))
-
-
-def decide(services: ConversationStorage, opened: Opened, allowed: bool) -> str:
-    check(services, opened)
-    return Permissions(services.database).decide(opened.artifact_id, allowed, opened.viewer.author, KERNEL)
+    from engine.assistant.artifacts.runtime.kernel_switch import SWITCHED_OFF, is_on
+    if not is_on(services, opened.artifact_id):
+        raise RuntimeRefused(403, msg(SWITCHED_OFF))
 
 
 def folder_of(services: ConversationStorage, artifact_id: str) -> Path:
@@ -192,26 +187,29 @@ def state(services: ConversationStorage, opened: Opened) -> dict[str, Any]:
     learns only that he cannot run it, and why."""
     from engine.assistant.artifacts.runtime.browser_kernel import describe as browser
     from engine.assistant.artifacts.runtime.kernel_widgets import describe as widgets
+    from engine.assistant.artifacts.runtime.kernel_switch import describe as switch
     found = {"enabled": enabled(services), "is_owner": opened.viewer.is_owner, "can_run": False, "reason": "",
              "permission": PERMISSION_UNSET, "kernel": None, "holder": None, "assistant": assistant(services, opened),
              "browser": browser(services, opened),            # the second kernel, in the viewer's browser
+             **switch(services, opened),                      # the notebook's Run cells switch (kernel_switch.py)
              **widgets(services, opened.viewer.is_owner)}     # the widgets drawn (runtime/kernel_widgets.py)
     try:
         check(services, opened)
     except RuntimeRefused as refusal:
         return {**found, "reason": refusal.message}
     found["permission"] = Permissions(services.database).state(opened.artifact_id, KERNEL)
-    found["can_run"] = found["permission"] != PERMISSION_DENIED
+    found["can_run"] = found["switch"]["on"]
     module = _loaded()
     kernel = module.host().get(opened.artifact_id) if module else None
     if kernel is not None:
         found["kernel"] = kernel.describe()
-    holders = module.host().holders(opened.artifact_id) if module else []
-    limits = _limits(services)
-    if len(holders) >= limits.budget:
-        found["holder"] = {"key": holders[0].key, "title": holders[0].title, "busy": holders[0].busy}
-    found["limits"] = {"memory_mb": limits.memory_mb, "cell_s": limits.cell_s, "idle_s": limits.idle_s,
-                       "budget": limits.budget, "output_bytes": limits.output_bytes}
+    if found["can_run"]:                      # switched off: nothing of the kernel host is imported to answer
+        holders = module.host().holders(opened.artifact_id) if module else []
+        limits = _limits(services)
+        if len(holders) >= limits.budget:
+            found["holder"] = {"key": holders[0].key, "title": holders[0].title, "busy": holders[0].busy}
+        found["limits"] = {"memory_mb": limits.memory_mb, "cell_s": limits.cell_s, "idle_s": limits.idle_s,
+                           "budget": limits.budget, "output_bytes": limits.output_bytes}
     found["folder"] = str(folder_of(services, opened.artifact_id))
     found["languages"] = languages(services)
     from engine.assistant.artifacts.runtime.kernel_access import describe
@@ -491,5 +489,5 @@ def graph(services: ConversationStorage, opened: Opened, cells: list[dict]) -> d
     return {"cells": {str(cell.get("id"))[:80]: cell_names(str(cell.get("code") or "")) for cell in cells[:5000]}}
 
 
-__all__ = ["KERNEL", "PERMISSION_ALLOWED", "check", "check_allowed", "complete", "decide", "events", "execute",
+__all__ = ["KERNEL", "PERMISSION_ALLOWED", "check", "check_allowed", "complete", "events", "execute",
            "graph", "interrupt", "open_kernel", "output_text", "running", "shut_down", "state"]

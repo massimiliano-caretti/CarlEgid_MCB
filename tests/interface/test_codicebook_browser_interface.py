@@ -1,8 +1,8 @@
 """
 The CodiCEBook's browser kernel on the interface's side (interface/js/components/artifact_browser_kernel.js), in node,
 with a stand-in for the runner frame (bridge.browserRunner) that answers as runner.js does:
-  - open asks the engine's kernel.state first: off, or the local Pyodide missing, is refused with the engine's words
-    and no runner is made; Julia and R are not run in the browser; on, the runner is started and Python loaded once;
+  - open asks the engine's kernel.state first: off, the notebook's Run cells switch off (test_codicebook_switch_
+    interface.py), or the local Pyodide missing, is refused with the engine's words and no runner is made; Julia and R are not run in the browser; on, the runner is started and Python loaded once;
   - cells run one at a time, in order, on the same runner (the variables stay): their events are the machine kernel's
     shapes with backend "browser" (queued, busy, stream batched, output with its MIME bundle and execution_count,
     done); nothing runs that the page did not send;
@@ -19,7 +19,7 @@ from tests.interface.test_terminal_panel import needs_node, run_node
 SETUP = r"""
 const { browserCall, codeHash } = await import("__JS__/components/artifact_browser_kernel.js");
 const settle = (ms = 120) => new Promise((resolve) => setTimeout(resolve, ms));
-const make = (owner, browser) => {
+const make = (owner, browser, switched = true) => {
   const record = { events: [], calls: [], posted: [], destroyed: 0, started: 0 };
   const answers = {
     "x = 2": [{ type: "stdout", text: "a\n" }, { type: "stdout", text: "b\n" }, { type: "done" }],
@@ -44,7 +44,7 @@ const make = (owner, browser) => {
     command(event, data) { record.events.push(data.payload); return true; },
     call: async (path, options = {}) => {
       record.calls.push([options.method || "GET", path, options.body || null]);
-      if (path.endsWith("/runtime/kernel")) return { enabled: false, is_owner: owner, reason: "off", browser };
+      if (path.endsWith("/runtime/kernel")) return { enabled: false, is_owner: owner, reason: "off", browser, switch: { on: switched } };
       if (path.endsWith("/kernel/browser-run")) return { recorded: true, run: options.body.run };
       throw new Error("unexpected " + path);
     } };
