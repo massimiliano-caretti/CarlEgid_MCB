@@ -69,6 +69,8 @@ PAGE_CATALOGS = {"training": ("interface/js/components/training_",),
                  "pronunciation": ("interface/js/components/pronunciation_", "engine/assistant/speech/pronunciation",
                                    "engine/api/routes/devices/pronunciation.py"),
                  "research_plan": ("interface/js/components/research_plan_",),
+                 "skill_evals": ("interface/js/components/skill_evals", "engine/memory/skill_evals/",
+                                 "engine/api/routes/knowledge/skill_evals.py"),   # the Skill Creator's tests (SKC-2)
                  "gallery": ("interface/js/components/gallery_",),                    # the Gallery page (UNS-12)
                  "palette": ("interface/js/components/command_palette",),       # the command palette (UNS-19)
                  "sidebar_order": ("interface/js/components/sidebar_order",),  # dragging the pinned chats (UNS-19)

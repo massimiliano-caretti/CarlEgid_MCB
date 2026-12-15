@@ -1665,6 +1665,13 @@ export type CanvasCopy = {
   [key: string]: any;
 };
 
+export type CaseBody = {
+  case: Record<string, any>;
+  conversation_id?: string | null;
+  path: string;
+  [key: string]: any;
+};
+
 /** The packages of a browsed repository (engine/integrations/package_catalog.py public). */
 export type CatalogListing = {
   browse_id: string;
@@ -2122,6 +2129,16 @@ export type CompanionAsked = {
 /** POST /api/companion-feed/say (engine/integrations/companion_feed.py): how many companion windows listen. */
 export type CompanionHeard = {
   listening: number;
+  [key: string]: any;
+};
+
+export type CompareBody = {
+  a: Side;
+  b: Side;
+  case: string;
+  conversation_id?: string | null;
+  model?: string;
+  path: string;
   [key: string]: any;
 };
 
@@ -2965,6 +2982,14 @@ export type GazeBody = {
   [key: string]: any;
 };
 
+export type GenerateBody = {
+  conversation_id?: string | null;
+  count?: number;
+  model?: string;
+  path: string;
+  [key: string]: any;
+};
+
 export type GitSettingsBody = {
   branch_template?: string;
   [key: string]: any;
@@ -3304,6 +3329,14 @@ export type ImportRequest = {
 export type ImportedConnectorEnabled = {
   enabled: boolean;
   name: string;
+  [key: string]: any;
+};
+
+export type ImproveBody = {
+  conversation_id?: string | null;
+  iteration: number;
+  model?: string;
+  path: string;
   [key: string]: any;
 };
 
@@ -4287,6 +4320,14 @@ export type Me = {
   [key: string]: any;
 };
 
+export type MeasureBody = {
+  conversation_id?: string | null;
+  criterion?: string;
+  description?: string;
+  path: string;
+  [key: string]: any;
+};
+
 export type MediaCommand = {
   command: Record<string, any> | null;
   [key: string]: any;
@@ -4829,6 +4870,15 @@ export type OperationsView = {
 
 export type OpmlBody = {
   opml: string;
+  [key: string]: any;
+};
+
+export type OptimizeBody = {
+  conversation_id?: string | null;
+  criterion?: string;
+  model?: string;
+  path: string;
+  rounds?: number;
   [key: string]: any;
 };
 
@@ -5444,6 +5494,13 @@ export type QrBody = {
   target?: string;
 };
 
+export type QueriesBody = {
+  conversation_id?: string | null;
+  path: string;
+  queries: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
 /** A query's hits with their rank in the dense, BM25 and fused rankings (engine/knowledge/inspector.py). */
 export type QueryTest = {
   hits: Array<Record<string, any>>;
@@ -5783,6 +5840,14 @@ export type RemoteWorkspaceState = {
   [key: string]: any;
 };
 
+export type RemoveBody = {
+  confirm?: boolean;
+  conversation_id?: string | null;
+  name: string;
+  path: string;
+  [key: string]: any;
+};
+
 export type Removed = {
   removed: boolean;
   [key: string]: any;
@@ -5955,6 +6020,17 @@ export type RunningJobEntry = {
   id: string;
   kind: string;
   title: string;
+  [key: string]: any;
+};
+
+export type RunsBody = {
+  baseline?: string;
+  cases?: Array<string>;
+  conversation_id?: string | null;
+  iteration?: number | null;
+  model?: string;
+  path: string;
+  repetitions?: number;
   [key: string]: any;
 };
 
@@ -6406,6 +6482,12 @@ export type SharedSettingsBody = {
   [key: string]: any;
 };
 
+export type Side = {
+  config: string;
+  iteration: number;
+  [key: string]: any;
+};
+
 export type SideAnswer = {
   answer: string;
   model: string | null;
@@ -6517,6 +6599,80 @@ export type SkillDraftCheck = {
   text: string;
   tokens: number;
   warnings: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
+/** A description or an improved body saved through the skills editor; the new iteration when one started. */
+export type SkillEvalApplied = {
+  iteration: number | null;
+  skill: Record<string, any>;
+  [key: string]: any;
+};
+
+export type SkillEvalCase = {
+  case: Record<string, any>;
+  [key: string]: any;
+};
+
+export type SkillEvalFeedback = {
+  feedback: Record<string, any>;
+  [key: string]: any;
+};
+
+/** One iteration for the review page: per case the prompt, the runs side by side, the grades and the notes. */
+export type SkillEvalIteration = {
+  benchmark: Record<string, any> | null;
+  benchmark_md: string;
+  cases: Array<Record<string, any>>;
+  configs: Array<string>;
+  feedback: Record<string, any>;
+  improve: Record<string, any> | null;
+  iteration: number;
+  plan: Record<string, any>;
+  previous_text: string;
+  skill_text: string;
+  [key: string]: any;
+};
+
+/** The Skill Creator's background job (one at a time): kind, state, done / total, waiting, result, error. */
+export type SkillEvalJob = {
+  job: Record<string, any> | null;
+  [key: string]: any;
+};
+
+/** The trigger accuracy of one description on the saved queries (the turn's own selection). */
+export type SkillEvalMeasure = {
+  accuracy: number;
+  description: string;
+  notes: Array<string>;
+  passed: number;
+  rows: Array<Record<string, any>>;
+  total: number;
+  [key: string]: any;
+};
+
+/** The skill under test, its cases, its iterations, the trigger queries and the last description loop. */
+export type SkillEvalOverview = {
+  case_errors: Array<string>;
+  cases: Array<Record<string, any>>;
+  default_model: string;
+  iterations: Array<Record<string, any>>;
+  job: Record<string, any> | null;
+  models: Array<string>;
+  optimization: Record<string, any> | null;
+  queries: Array<Record<string, any>>;
+  settings: Record<string, any>;
+  skill: Record<string, any>;
+  [key: string]: any;
+};
+
+export type SkillEvalQueries = {
+  queries: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
+export type SkillEvalRemoved = {
+  removed: boolean;
   [key: string]: any;
 };
 
@@ -8154,6 +8310,25 @@ export type EngineApiRoutesKnowledgeSkillCreatorImportBody = {
   location?: string;
   name?: string;
   path: string;
+  [key: string]: any;
+};
+
+export type EngineApiRoutesKnowledgeSkillEvalsApplyBody = {
+  base_hash?: string;
+  body?: string | null;
+  confirm?: boolean;
+  conversation_id?: string | null;
+  description?: string;
+  path: string;
+  [key: string]: any;
+};
+
+export type EngineApiRoutesKnowledgeSkillEvalsFeedbackBody = {
+  case: string;
+  conversation_id?: string | null;
+  iteration: number;
+  path: string;
+  text?: string;
   [key: string]: any;
 };
 

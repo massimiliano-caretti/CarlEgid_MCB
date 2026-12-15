@@ -650,6 +650,38 @@ them and proposes test requests. Code: `engine/memory/skill_spec.py` (the valida
 engine.memory.skill_spec <folder>` prints its report), `engine/memory/skill_editor/`, `engine/integrations/skill_catalog.py`.
 Importing from a URL or a git repository other than the official catalogs is not available yet.
 
+### Testing and improving a skill (Skill Creator)
+
+A skill folder (`SKILL.md`) can be tested before you trust it. The Skill Creator's test bench (Skills page, a skill's
+"Test and improve") has three tabs:
+
+- **Test cases.** A case is a realistic request plus the checks its result must pass, stored in the skill folder as
+  `evals/<case>/` (`prompt.md`, `case.yaml`, `graders/`, `files/`), the same layout other skill tools use; an older
+  `evals/evals.json` is read, never rewritten. A check is either deterministic (a file exists, contains a text,
+  matches a pattern, a JSON field has a value, a script in the case's folder exits with 0 in a sandbox without
+  network) or a statement the model grades, quoting its evidence. A case with errors is listed with them and never run.
+- **Runs.** "Run" starts every chosen case **with** the skill and **without** it (or, after an Improve, the new
+  version against the one before), 1 to 5 times, each time in a fresh sub-agent with its own working folder, through
+  the same path a forked skill takes. The model is the chat's own unless you pick another. Runs are a background
+  job you start and can cancel: a chat you open meanwhile goes first, and an image generation or a GPU job makes it
+  wait. Nobody can answer a permission request during a run, so it is refused and named in the results.
+- **Review.** Per iteration: pass rate, time and tokens per configuration (mean and standard deviation over the
+  repetitions) and the difference the skill makes; per case the outputs side by side (answer, text files, pictures),
+  every check with its verdict and evidence, and a note you write. "Blind comparison" asks a judge model to pick the
+  better of two outputs without knowing which is which, then explains why. "Improve the skill" drafts a new
+  `SKILL.md` from your notes and the failed checks; it is saved only when you click Apply, through the skills editor
+  (the old version stays in its Versions), and a new iteration starts.
+- **Trigger.** Whether a turn would offer the skill is measured on CarlEgid's real trigger (the turn's own
+  embedding search), not on a model's guess. The model writes about 20 requests (half should offer the skill, half
+  are near misses); you edit them; "Measure now" scores the description. The description loop uses 60% of the
+  requests to propose better descriptions (up to 5 rounds) and keeps the one that does best on the other 40%; you
+  see before and after and apply it with a click (1024 characters at most, no angle brackets).
+
+"Download .skill" packs the folder (without `evals/`, caches and hidden files) as a zip with the folder at its root.
+The results live in the data folder (`skill_evals/`, included in backups), never in the skill folder. Settings:
+`agent.skill_evals` (on), `skill_evals_repetitions`, `skill_evals_grader_model` (empty: the run's model),
+`skill_evals_max_steps`, `skill_evals_run_timeout_s`, `skill_evals_computer_access`. Code: `engine/memory/skill_evals/`.
+
 ## Web, research, automations
 
 `web_search`, `fetch_webpage` and `deep_research` (plan, parallel searches, report with citations) reach the

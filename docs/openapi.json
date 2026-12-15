@@ -6910,6 +6910,36 @@
     "title": "CanvasCopy",
     "type": "object"
    },
+   "CaseBody": {
+    "properties": {
+     "case": {
+      "additionalProperties": true,
+      "title": "Case",
+      "type": "object"
+     },
+     "conversation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Id"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "case"
+    ],
+    "title": "CaseBody",
+    "type": "object"
+   },
    "CatalogListing": {
     "additionalProperties": true,
     "description": "The packages of a browsed repository (engine/integrations/package_catalog.py public).",
@@ -9217,6 +9247,48 @@
      "listening"
     ],
     "title": "CompanionHeard",
+    "type": "object"
+   },
+   "CompareBody": {
+    "properties": {
+     "a": {
+      "$ref": "#/components/schemas/Side"
+     },
+     "b": {
+      "$ref": "#/components/schemas/Side"
+     },
+     "case": {
+      "title": "Case",
+      "type": "string"
+     },
+     "conversation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Id"
+     },
+     "model": {
+      "default": "",
+      "title": "Model",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "case",
+     "a",
+     "b"
+    ],
+    "title": "CompareBody",
     "type": "object"
    },
    "Completion": {
@@ -12953,6 +13025,40 @@
     "title": "GazeBody",
     "type": "object"
    },
+   "GenerateBody": {
+    "properties": {
+     "conversation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Id"
+     },
+     "count": {
+      "default": 20,
+      "title": "Count",
+      "type": "integer"
+     },
+     "model": {
+      "default": "",
+      "title": "Model",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "title": "GenerateBody",
+    "type": "object"
+   },
    "GitSettingsBody": {
     "properties": {
      "branch_template": {
@@ -14222,6 +14328,40 @@
      "enabled"
     ],
     "title": "ImportedConnectorEnabled",
+    "type": "object"
+   },
+   "ImproveBody": {
+    "properties": {
+     "conversation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Id"
+     },
+     "iteration": {
+      "title": "Iteration",
+      "type": "integer"
+     },
+     "model": {
+      "default": "",
+      "title": "Model",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "iteration"
+    ],
+    "title": "ImproveBody",
     "type": "object"
    },
    "InboxItem": {
@@ -18557,6 +18697,40 @@
     "title": "Me",
     "type": "object"
    },
+   "MeasureBody": {
+    "properties": {
+     "conversation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Id"
+     },
+     "criterion": {
+      "default": "listed",
+      "title": "Criterion",
+      "type": "string"
+     },
+     "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "title": "MeasureBody",
+    "type": "object"
+   },
    "MediaCommand": {
     "additionalProperties": true,
     "properties": {
@@ -20786,6 +20960,45 @@
      "opml"
     ],
     "title": "OpmlBody",
+    "type": "object"
+   },
+   "OptimizeBody": {
+    "properties": {
+     "conversation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Id"
+     },
+     "criterion": {
+      "default": "listed",
+      "title": "Criterion",
+      "type": "string"
+     },
+     "model": {
+      "default": "",
+      "title": "Model",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "rounds": {
+      "default": 5,
+      "title": "Rounds",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "title": "OptimizeBody",
     "type": "object"
    },
    "OutputStyle": {
@@ -23383,6 +23596,39 @@
     "title": "QrBody",
     "type": "object"
    },
+   "QueriesBody": {
+    "properties": {
+     "conversation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Id"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "queries": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Queries",
+      "type": "array"
+     }
+    },
+    "required": [
+     "path",
+     "queries"
+    ],
+    "title": "QueriesBody",
+    "type": "object"
+   },
    "QueryTest": {
     "additionalProperties": true,
     "description": "A query's hits with their rank in the dense, BM25 and fused rankings (engine/knowledge/inspector.py).",
@@ -24862,6 +25108,40 @@
     "title": "RemoteWorkspaceState",
     "type": "object"
    },
+   "RemoveBody": {
+    "properties": {
+     "confirm": {
+      "default": false,
+      "title": "Confirm",
+      "type": "boolean"
+     },
+     "conversation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Id"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "name"
+    ],
+    "title": "RemoveBody",
+    "type": "object"
+   },
    "Removed": {
     "additionalProperties": true,
     "properties": {
@@ -25638,6 +25918,63 @@
      "elapsed_s"
     ],
     "title": "RunningJobEntry",
+    "type": "object"
+   },
+   "RunsBody": {
+    "properties": {
+     "baseline": {
+      "default": "without_skill",
+      "title": "Baseline",
+      "type": "string"
+     },
+     "cases": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Cases",
+      "type": "array"
+     },
+     "conversation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Id"
+     },
+     "iteration": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Iteration"
+     },
+     "model": {
+      "default": "",
+      "title": "Model",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "repetitions": {
+      "default": 0,
+      "title": "Repetitions",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "title": "RunsBody",
     "type": "object"
    },
    "RuntimeAskBody": {
@@ -27518,6 +27855,24 @@
     "title": "SharedSettingsBody",
     "type": "object"
    },
+   "Side": {
+    "properties": {
+     "config": {
+      "title": "Config",
+      "type": "string"
+     },
+     "iteration": {
+      "title": "Iteration",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "iteration",
+     "config"
+    ],
+    "title": "Side",
+    "type": "object"
+   },
    "SideAnswer": {
     "additionalProperties": true,
     "properties": {
@@ -28015,6 +28370,347 @@
      "tokens"
     ],
     "title": "SkillDraftCheck",
+    "type": "object"
+   },
+   "SkillEvalApplied": {
+    "additionalProperties": true,
+    "description": "A description or an improved body saved through the skills editor; the new iteration when one started.",
+    "properties": {
+     "iteration": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Iteration"
+     },
+     "skill": {
+      "additionalProperties": true,
+      "title": "Skill",
+      "type": "object"
+     }
+    },
+    "required": [
+     "iteration",
+     "skill"
+    ],
+    "title": "SkillEvalApplied",
+    "type": "object"
+   },
+   "SkillEvalCase": {
+    "additionalProperties": true,
+    "properties": {
+     "case": {
+      "additionalProperties": true,
+      "title": "Case",
+      "type": "object"
+     }
+    },
+    "required": [
+     "case"
+    ],
+    "title": "SkillEvalCase",
+    "type": "object"
+   },
+   "SkillEvalFeedback": {
+    "additionalProperties": true,
+    "properties": {
+     "feedback": {
+      "additionalProperties": true,
+      "title": "Feedback",
+      "type": "object"
+     }
+    },
+    "required": [
+     "feedback"
+    ],
+    "title": "SkillEvalFeedback",
+    "type": "object"
+   },
+   "SkillEvalIteration": {
+    "additionalProperties": true,
+    "description": "One iteration for the review page: per case the prompt, the runs side by side, the grades and the notes.",
+    "properties": {
+     "benchmark": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Benchmark"
+     },
+     "benchmark_md": {
+      "title": "Benchmark Md",
+      "type": "string"
+     },
+     "cases": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Cases",
+      "type": "array"
+     },
+     "configs": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Configs",
+      "type": "array"
+     },
+     "feedback": {
+      "additionalProperties": true,
+      "title": "Feedback",
+      "type": "object"
+     },
+     "improve": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Improve"
+     },
+     "iteration": {
+      "title": "Iteration",
+      "type": "integer"
+     },
+     "plan": {
+      "additionalProperties": true,
+      "title": "Plan",
+      "type": "object"
+     },
+     "previous_text": {
+      "title": "Previous Text",
+      "type": "string"
+     },
+     "skill_text": {
+      "title": "Skill Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "iteration",
+     "plan",
+     "configs",
+     "skill_text",
+     "previous_text",
+     "benchmark",
+     "benchmark_md",
+     "feedback",
+     "improve",
+     "cases"
+    ],
+    "title": "SkillEvalIteration",
+    "type": "object"
+   },
+   "SkillEvalJob": {
+    "additionalProperties": true,
+    "description": "The Skill Creator's background job (one at a time): kind, state, done / total, waiting, result, error.",
+    "properties": {
+     "job": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job"
+     }
+    },
+    "required": [
+     "job"
+    ],
+    "title": "SkillEvalJob",
+    "type": "object"
+   },
+   "SkillEvalMeasure": {
+    "additionalProperties": true,
+    "description": "The trigger accuracy of one description on the saved queries (the turn's own selection).",
+    "properties": {
+     "accuracy": {
+      "title": "Accuracy",
+      "type": "number"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+     },
+     "passed": {
+      "title": "Passed",
+      "type": "integer"
+     },
+     "rows": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Rows",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "description",
+     "rows",
+     "passed",
+     "total",
+     "accuracy",
+     "notes"
+    ],
+    "title": "SkillEvalMeasure",
+    "type": "object"
+   },
+   "SkillEvalOverview": {
+    "additionalProperties": true,
+    "description": "The skill under test, its cases, its iterations, the trigger queries and the last description loop.",
+    "properties": {
+     "case_errors": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Case Errors",
+      "type": "array"
+     },
+     "cases": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Cases",
+      "type": "array"
+     },
+     "default_model": {
+      "title": "Default Model",
+      "type": "string"
+     },
+     "iterations": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Iterations",
+      "type": "array"
+     },
+     "job": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job"
+     },
+     "models": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Models",
+      "type": "array"
+     },
+     "optimization": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Optimization"
+     },
+     "queries": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Queries",
+      "type": "array"
+     },
+     "settings": {
+      "additionalProperties": true,
+      "title": "Settings",
+      "type": "object"
+     },
+     "skill": {
+      "additionalProperties": true,
+      "title": "Skill",
+      "type": "object"
+     }
+    },
+    "required": [
+     "skill",
+     "cases",
+     "case_errors",
+     "iterations",
+     "queries",
+     "optimization",
+     "job",
+     "models",
+     "default_model",
+     "settings"
+    ],
+    "title": "SkillEvalOverview",
+    "type": "object"
+   },
+   "SkillEvalQueries": {
+    "additionalProperties": true,
+    "properties": {
+     "queries": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Queries",
+      "type": "array"
+     }
+    },
+    "required": [
+     "queries"
+    ],
+    "title": "SkillEvalQueries",
+    "type": "object"
+   },
+   "SkillEvalRemoved": {
+    "additionalProperties": true,
+    "properties": {
+     "removed": {
+      "title": "Removed",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "removed"
+    ],
+    "title": "SkillEvalRemoved",
     "type": "object"
    },
    "SkillFields": {
@@ -35011,6 +35707,95 @@
      "path"
     ],
     "title": "ImportBody",
+    "type": "object"
+   },
+   "engine__api__routes__knowledge__skill_evals__ApplyBody": {
+    "properties": {
+     "base_hash": {
+      "default": "",
+      "title": "Base Hash",
+      "type": "string"
+     },
+     "body": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Body"
+     },
+     "confirm": {
+      "default": false,
+      "title": "Confirm",
+      "type": "boolean"
+     },
+     "conversation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Id"
+     },
+     "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "title": "ApplyBody",
+    "type": "object"
+   },
+   "engine__api__routes__knowledge__skill_evals__FeedbackBody": {
+    "properties": {
+     "case": {
+      "title": "Case",
+      "type": "string"
+     },
+     "conversation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conversation Id"
+     },
+     "iteration": {
+      "title": "Iteration",
+      "type": "integer"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "text": {
+      "default": "",
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "iteration",
+     "case"
+    ],
+    "title": "FeedbackBody",
     "type": "object"
    },
    "engine__api__routes__knowledge__workflow_recording__StopBody": {
@@ -70808,6 +71593,897 @@
      }
     },
     "summary": "Skill Versions",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-evals/case": {
+   "put": {
+    "operationId": "save_case_api_skill_evals_case_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CaseBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillEvalCase"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Save Case",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-evals/case/remove": {
+   "post": {
+    "operationId": "remove_case_api_skill_evals_case_remove_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RemoveBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillEvalRemoved"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Remove Case",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-evals/compare": {
+   "post": {
+    "operationId": "start_compare_api_skill_evals_compare_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CompareBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillEvalJob"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Start Compare",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-evals/feedback": {
+   "put": {
+    "operationId": "save_feedback_api_skill_evals_feedback_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/engine__api__routes__knowledge__skill_evals__FeedbackBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillEvalFeedback"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Save Feedback",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-evals/file": {
+   "get": {
+    "operationId": "run_file_api_skill_evals_file_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "title": "Path",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "iteration",
+      "required": true,
+      "schema": {
+       "title": "Iteration",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "case",
+      "required": true,
+      "schema": {
+       "title": "Case",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "config",
+      "required": true,
+      "schema": {
+       "title": "Config",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "run",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Run",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "conversation_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Conversation Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Run File",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-evals/improve": {
+   "post": {
+    "operationId": "start_improve_api_skill_evals_improve_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImproveBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillEvalJob"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Start Improve",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-evals/improve/apply": {
+   "post": {
+    "operationId": "apply_improvement_api_skill_evals_improve_apply_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/engine__api__routes__knowledge__skill_evals__ApplyBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillEvalApplied"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Apply Improvement",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-evals/iteration": {
+   "get": {
+    "operationId": "iteration_api_skill_evals_iteration_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "title": "Path",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "number",
+      "required": true,
+      "schema": {
+       "title": "Number",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "conversation_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Conversation Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillEvalIteration"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Iteration",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-evals/job": {
+   "get": {
+    "operationId": "job_state_api_skill_evals_job_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillEvalJob"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Job State",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-evals/job/cancel": {
+   "post": {
+    "operationId": "job_cancel_api_skill_evals_job_cancel_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillEvalJob"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Job Cancel",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-evals/overview": {
+   "get": {
+    "operationId": "overview_api_skill_evals_overview_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "title": "Path",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "conversation_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Conversation Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillEvalOverview"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Overview",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-evals/package": {
+   "get": {
+    "operationId": "package_api_skill_evals_package_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "title": "Path",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "conversation_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Conversation Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Package",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-evals/queries": {
+   "put": {
+    "operationId": "save_queries_api_skill_evals_queries_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/QueriesBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillEvalQueries"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Save Queries",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-evals/queries/generate": {
+   "post": {
+    "operationId": "generate_queries_api_skill_evals_queries_generate_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GenerateBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillEvalJob"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Generate Queries",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-evals/runs": {
+   "post": {
+    "operationId": "start_runs_api_skill_evals_runs_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RunsBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillEvalJob"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Start Runs",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-evals/triggers/apply": {
+   "post": {
+    "operationId": "apply_description_api_skill_evals_triggers_apply_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/engine__api__routes__knowledge__skill_evals__ApplyBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillEvalApplied"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Apply Description",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-evals/triggers/measure": {
+   "post": {
+    "operationId": "measure_api_skill_evals_triggers_measure_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MeasureBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillEvalMeasure"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Measure",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/skill-evals/triggers/optimize": {
+   "post": {
+    "operationId": "start_optimize_api_skill_evals_triggers_optimize_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OptimizeBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkillEvalJob"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Start Optimize",
     "tags": [
      "memory"
     ]

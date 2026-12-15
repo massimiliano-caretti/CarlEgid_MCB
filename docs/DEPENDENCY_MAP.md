@@ -13,22 +13,22 @@ imports.
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
 | agents | 0 | 394 | core 349, coding 213, llm 120, tools 109, assistant 59, security 48, storage 39, memory 38, domains 28, integrations 12, sandbox 10, knowledge 7, formats 4, maintenance 3 | 11 |
-| api | 0 | 275 | core 381, security 126, assistant 110, integrations 89, agents 87, llm 68, formats 51, tools 39, domains 38, coding 32, memory 32, storage 31, app 19, maintenance 16, sandbox 13, knowledge 8 | 3 |
+| api | 0 | 277 | core 382, security 127, assistant 110, integrations 89, agents 88, llm 69, formats 51, memory 44, tools 39, domains 38, coding 32, storage 31, app 19, maintenance 16, sandbox 13, knowledge 8 | 3 |
 | app | 0 | 19 | core 47, integrations 31, llm 21, assistant 20, agents 19, storage 14, memory 13, domains 10, security 9, api 8, coding 8, sandbox 6, maintenance 4, formats 3, tools 3, knowledge 2 | 5 |
 | assistant | 0 | 309 | core 215, tools 43, agents 25, storage 25, memory 21, formats 17, llm 14, domains 13, security 13, integrations 8, coding 7, sandbox 5, api 1, knowledge 1 | 11 |
 | coding | 0 | 357 | core 160, agents 57, sandbox 39, tools 32, llm 19, domains 14, security 8, integrations 6, storage 5, formats 3, memory 3, assistant 1, maintenance 1 | 12 |
 | domains | 0 | 1208 | tools 695, core 448, formats 266, coding 46, storage 36, security 31, agents 26, llm 26, sandbox 26, integrations 24, assistant 11, knowledge 8, memory 2 | 10 |
 | formats | 0 | 368 | core 28, domains 15, storage 8, knowledge 4, security 4, assistant 2, integrations 1, llm 1, sandbox 1, tools 1 | 10 |
-| integrations | 0 | 207 | core 213, security 43, assistant 26, coding 26, agents 24, tools 24, storage 21, domains 10, memory 8, formats 5, sandbox 5, knowledge 3, llm 2, app 1 | 10 |
+| integrations | 0 | 207 | core 213, security 43, assistant 26, coding 26, agents 24, tools 24, storage 21, domains 10, memory 8, formats 5, sandbox 5, knowledge 3, llm 2, app 1 | 11 |
 | knowledge | 0 | 42 | core 29, formats 28, llm 7, coding 6, agents 3, security 3, tools 3, sandbox 2, storage 2 | 9 |
 | maintenance | 0 | 47 | core 65, llm 16, storage 15, coding 6, domains 6, app 5, memory 4, formats 3, sandbox 3, security 3, tools 3, api 2, integrations 2, agents 1, assistant 1, knowledge 1 | 5 |
-| memory | 0 | 66 | core 69, llm 28, storage 16, agents 8, coding 6, assistant 5, security 3, tools 1 | 10 |
+| memory | 0 | 81 | core 76, llm 31, storage 16, agents 10, coding 7, assistant 5, security 3, tools 2, integrations 1 | 10 |
 | security | 0 | 75 | core 77, tools 10, storage 8, sandbox 7, coding 6, integrations 4, agents 3, domains 2, maintenance 2, assistant 1, memory 1 | 13 |
 | tools | 0 | 267 | core 354, formats 238, coding 192, assistant 74, security 60, integrations 58, agents 44, sandbox 37, storage 35, domains 19, knowledge 12, llm 11, memory 11 | 12 |
 | llm | 1 | 184 | core 115 | 12 |
 | sandbox | 1 | 63 | core 24, security 2 ↑, storage 2 | 12 |
 | storage | 2 | 50 | core 38 | 14 |
-| core | 3 | 98 | coding 1 ↑ | 16 |
+| core | 3 | 99 | coding 1 ↑ | 16 |
 
 ## launch
 
@@ -79,7 +79,7 @@ imports.
 | models_engines | llm 4, assistant 3, core 3, integrations 2, tools 2, knowledge 1 |
 | network_gate | security 1 |
 | network_limits | core 1, security 1 |
-| routes | core 302, security 116, assistant 103, integrations 79, agents 74, formats 50, llm 43, memory 32, coding 30, domains 27, tools 23, app 18, storage 17, maintenance 16, sandbox 11, knowledge 7 |
+| routes | core 303, security 117, assistant 103, integrations 79, agents 75, formats 50, llm 44, memory 44, coding 30, domains 27, tools 23, app 18, storage 17, maintenance 16, sandbox 11, knowledge 7 |
 
 ## app
 
@@ -321,6 +321,7 @@ imports.
 | shared_labels | core 2, assistant 1 |
 | short_term_memory | llm 6, core 1, storage 1 |
 | skill_editor | core 10, llm 2, coding 1, security 1 |
+| skill_evals | core 7, llm 3, agents 2, coding 1, integrations 1, tools 1 |
 | skill_library | llm 2, core 1, storage 1 |
 | skill_spec | core 1, llm 1, security 1 |
 | upcoming | core 3, assistant 1 |
