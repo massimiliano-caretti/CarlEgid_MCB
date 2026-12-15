@@ -15,6 +15,8 @@
  *              .agents/skills/ or ~/.agents/skills/), Dismiss
  *   shared_label  a short label the self proposes as something the owner and CarlEgid share (a name, a running
  *              joke, a moment, something it already knows of them; engine/memory/shared_labels.py): Keep, Edit, Dismiss
+ *   memory_file_deleted  a memory file deleted by hand (memory.memory_files, engine/memory/long_term_memory/files.py):
+ *              asked once, Delete the memory or Dismiss (the memory stays and its file is written again)
  *   promise_check  a part of a plan together that ended (PI22b; no longer proposed: CarlEgid has no persons):
  *              Kept, Not kept, Dismiss; only this answer counts for trust (PD26), a dismissed card counts nothing
  *
@@ -37,6 +39,7 @@ const KINDS = {
   workflow: { title: mark("Remember how this was done?"), confirm: mark("Remember it"), done: mark("Workflow remembered"), edit: mark("Edit the request") },
   recorded_skill: { title: mark("Save this recorded workflow as a skill?"), confirm: mark("Save the skill"), done: mark("Skill saved"), edit: mark("Edit the name of the skill") },
   shared_label: { title: mark("Keep this as something you two share?"), confirm: mark("Keep it as shared"), done: mark("Kept as something you share"), edit: mark("Edit the label") },
+  memory_file_deleted: { title: mark("Its file was deleted: delete this memory too?"), confirm: mark("Delete the memory"), done: mark("Memory deleted"), edit: "" },
   promise_check: { title: mark("Was this promise kept?"), confirm: mark("Kept"), broken: mark("Not kept"), done: mark("Thank you: noted"), edit: mark("Edit") },
 };
 
@@ -92,13 +95,15 @@ export function renderProposalCard(attachment, client, onChange) {
     if (kind === "recorded_skill" && (proposal?.target_label || attachment.target_label)) {
       body.push(el("p.muted", { text: t("Written to {file} when you save it", { file: proposal?.target_label || attachment.target_label }) }));
     }
+    if (kind === "memory_file_deleted") body.push(el("p.muted", { text: t("Dismiss keeps the memory and writes its file again.") }));
     const folded = preview(kind, proposal, attachment);
     if (folded) body.push(folded);
     if (!proposal) {
       body.push(el("p.muted", { text: t("This proposal is no longer available.") }));
     } else if (proposal.status !== "pending") {
       const done = proposal.status === "confirmed" && knowledge ? t("Written to {file}", { file: proposal.target_label || "" })
-        : t(STATUS_TEXT[proposal.status] || proposal.status);
+        : proposal.status === "confirmed" && kind === "memory_file_deleted" ? t(texts.done)
+          : t(STATUS_TEXT[proposal.status] || proposal.status);
       body.push(el("p.proposal-status", { text: done }));
     } else {
       body.push(actions(proposal));
@@ -130,7 +135,7 @@ export function renderProposalCard(attachment, client, onChange) {
         el("button.choice-chip", { text: t("Dismiss"), onclick: () => run(() => client.dismissProposal(proposal.id)) }),
       ]);
     }
-    const editable = !knowledge || proposal.entry;
+    const editable = (!knowledge || proposal.entry) && kind !== "memory_file_deleted";
     return el("div.choice-chips", {}, [
       el("button.choice-chip", { text: t(texts.confirm), onclick: () => confirm(proposal) }),
       editable ? el("button.choice-chip", { text: t("Edit"), onclick: () => edit(proposal) }) : null,

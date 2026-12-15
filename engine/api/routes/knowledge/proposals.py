@@ -8,7 +8,8 @@ Proposal routes (curated learning): the "Make this a rule?" and project-knowledg
                                               a shared label is kept (engine/memory/shared_labels.py);
                                               a recorded workflow writes its SKILL.md (owner only,
                                               engine/memory/workflow_recording.py); a promise check
-                                              is answered ({"text": "kept" | "broken"}: PI22b, PD26)
+                                              is answered ({"text": "kept" | "broken"}: PI22b, PD26); a memory
+                                              whose file was deleted by hand is deleted too (RG-5)
   POST /api/proposals/{id}/dismiss            Dismiss
   GET  /api/projects/knowledge                knowledge base of the chat's open project (?conversation_id=)
   POST /api/projects/knowledge/propose        generate / refresh it: a proposal with the diff, written only on confirm
@@ -95,6 +96,7 @@ async def confirm_proposal(proposal_id: str, body: ConfirmBody, user_id: str | N
                            access: Access = Depends(get_access), services: ChatMemory = Depends(get_services)):
     from engine.coding.turn.project_knowledge import KnowledgeError, apply_knowledge_proposal
     from engine.memory.correction_learner import ProposalError, confirm_rule_proposal
+    from engine.memory.long_term_memory.files import FileDeletionError, confirm_file_deletion, is_file_deletion
     from engine.memory.learning_proposals import LearningProposalError, confirm_learning_proposal, is_learning_proposal
     from engine.memory.proposals import KIND_KNOWLEDGE, public
     from engine.memory.shared_labels import SharedLabelError, confirm, is_shared_label
@@ -102,6 +104,8 @@ async def confirm_proposal(proposal_id: str, body: ConfirmBody, user_id: str | N
 
     proposal = _owned(services, proposal_id, user_id)
     try:
+        if is_file_deletion(proposal):                         # a memory file deleted by hand: the memory goes too
+            return public(confirm_file_deletion(services, proposal_id, user_id))
         if is_recorded_skill(proposal):                        # a recorded workflow: its SKILL.md folder is written
             if access.restricted:
                 raise HTTPException(status_code=403, detail=msg("This feature is reserved for the owner of CarlEgid"))
@@ -117,7 +121,8 @@ async def confirm_proposal(proposal_id: str, body: ConfirmBody, user_id: str | N
         if is_learning_proposal(proposal):                     # a skill or a workflow example learned from a turn
             return public(await confirm_learning_proposal(services, proposal_id, user_id, body.text))
         learned = await confirm_rule_proposal(services, proposal_id, user_id, body.text)
-    except (ProposalError, KnowledgeError, LearningProposalError, SharedLabelError, WorkflowRecordingError) as exc:
+    except (ProposalError, KnowledgeError, LearningProposalError, SharedLabelError, WorkflowRecordingError,
+            FileDeletionError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {**public(_store(services).get(proposal_id) or proposal), "memory": learned.memory}
 

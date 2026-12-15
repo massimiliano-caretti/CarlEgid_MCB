@@ -370,6 +370,9 @@ def build_services(settings: Settings) -> EngineServices:
     services.context_builder.frame_labeler = _frame_labeler(lambda: services.settings)   # interface.camera_frame_labels (off: {})
     if services.memory_planner.policy.one_context:        # one context per loaded model (llm/context/context_hold.py)
         services.ollama.context_floor = services.memory_planner.need_floor_for
+    if getattr(settings.memory, "memory_files", False):     # RG-5: the memories as files, both ways (off: not imported)
+        from engine.memory.long_term_memory.files import install as install_memory_files
+        install_memory_files(services)
     if ((settings.integrations or {}).get("connectors") or {}).get("services"):   # none configured: nothing imported
         from engine.integrations.connectors.hub import keyword_entries
         for pattern, names in keyword_entries(services.tools):   # keyword-only connector tools: offered when named

@@ -327,6 +327,25 @@ Each person reads their own quota at `GET /api/quotas/mine`.
 Code: `engine/api/routes/system/admin.py`, `engine/security/auth/admin_people.py`, `engine/security/auth/quotas.py`,
 `engine/maintenance/audit_query.py`; the page `interface/js/components/admin_panel.js`.
 
+## Memories as files you can edit
+
+`memory.memory_files: true` (off by default; restart to apply) keeps every long-term memory also as a Markdown file in
+your account's folder: `data/accounts/<you>/memory_files/` (without an account, `data/CARLEGID_SYSTEM/memory_files/`).
+Each file has a front matter (`name`, `type`, `description`, `created`, `updated`) and the memory below it; `MEMORY.md`
+is the index, one `[[name]]` link per memory, so an editor such as Obsidian follows them. Both ways:
+
+- edit a file in any editor: the memory takes its type, description and text and is embedded again; it counts from
+  the next turn (the history says "Edited, by you");
+- add a `.md` file: it becomes a new memory (no front matter: its first line is the description);
+- rename a file: it stays that memory's file;
+- delete a file: nothing is deleted yet. A "Delete this memory too?" card in the memory panel asks once; Dismiss (or
+  no answer within `memory.proposal_expiry_days`) writes the file again.
+
+The database stays the search index. Nothing runs at start-up: the folder is checked when the memories are used (a
+turn's recall, the memory panel), at most once every `memory.memory_files_debounce_s` seconds, and written that long
+after a change. The first check writes every memory (2,000 memories: well under a second). Deleting an account deletes
+its memory files. Code: `engine/memory/long_term_memory/files.py`.
+
 ## Generated media: the AI-generated mark
 
 Every image, video, piece of music and speech CarlEgid generates carries a machine-readable "AI-generated" mark in

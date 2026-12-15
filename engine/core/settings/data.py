@@ -41,6 +41,10 @@ class MemorySettings:
     # A short status in the chat when older messages leave the window into the summary at the start of a turn (shown
     # once per fold, never sent to the model)
     fold_notice: bool = True
+    # RG-5 (engine/memory/long_term_memory/files.py): every memory also a Markdown file in the account's folder, edited
+    # by hand in any editor (a lazy check when the memories are used, never a thread at start-up); false = no files
+    memory_files: bool = False
+    memory_files_debounce_s: float = 1.0
     # Review date of new memories (days; 0 = never): facts (project / reference), preferences and feedback rules.
     # Identity facts get no review date. Overdue memories are flagged in the memory panel (Keep / Delete).
     review_days_fact: float = 180

@@ -84,6 +84,8 @@ def _with_review_state(memory: dict | None) -> dict | None:
 
 @router.get("/memory", **typed(list[Memory]))
 async def list_memories(user_id: str | None = Depends(current_user_id), services: MemoryKnowledge = Depends(get_services)):
+    if services.long_term_memory.files is not None:     # memory.memory_files: the hand edits shown at once
+        await services.long_term_memory.files.sync(user_id)
     memories = [_with_review_state(memory) for memory in services.long_term_memory.list_all(user_id)]
     with_photo = photo_store(services).memory_ids(user_id)        # "remember where I put this" memories
     for memory in memories:

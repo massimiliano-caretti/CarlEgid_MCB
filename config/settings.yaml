@@ -1790,6 +1790,11 @@ memory:
   summary_model: qwen3.5:4b            # model that summarises the old part of the chat (short term)
   fold_notice: true                    # short status in the chat when older messages are folded into the summary
                                        # at the start of a turn (once per fold; never sent to the model)
+  memory_files: false                  # opt-in (RG-5): every memory also as a Markdown file you can edit in any editor,
+                                       # in your account's folder (data/accounts/<you>/memory_files/, MEMORY.md the index):
+                                       # a hand edit counts from the next turn, a new file is a new memory, a deleted file
+                                       # asks once whether the memory goes too (restart to apply)
+  memory_files_debounce_s: 1           # seconds between two checks of the memory files (and after a change, one write)
   review_days_fact: 180                # new project / reference memories: review date after N days (0 = never)
   review_days_feedback: 365            # new preferences and feedback rules: review date after N days (identity facts: never)
   user_instructions_file: ~/.carlegid/CarlEgid.md  # the owner's instruction file on disk, read besides the "Permanent

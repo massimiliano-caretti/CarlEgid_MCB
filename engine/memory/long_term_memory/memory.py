@@ -9,7 +9,7 @@ import threading
 import time
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from engine.core.ids import new_id, utc_now_iso
 from engine.llm.backends import embedding_prompts
@@ -47,6 +47,9 @@ from engine.memory.long_term_memory.helpers import (
     why_from_content,
 )
 
+if TYPE_CHECKING:
+    from engine.memory.long_term_memory.files import MemoryFiles
+
 
 class LongTermMemory:
     """
@@ -76,6 +79,7 @@ class LongTermMemory:
         self._mirror_tasks: set[asyncio.Task] = set()
         # One flush at a time per user: two overlapping flushes could write an older snapshot over a newer one
         self._mirror_flush_locks: dict[str | None, threading.Lock] = {}
+        self.files: MemoryFiles | None = None                 # memory.memory_files: the two-way files (files.py)
         if mirror_dir:
             mirror_dir.mkdir(parents=True, exist_ok=True)
             self._rename_legacy_users_folder()
@@ -396,6 +400,8 @@ class LongTermMemory:
         """
         if not query.strip():
             return []
+        if self.files is not None:                    # a hand edit of a memory file counts from this search on
+            await self.files.sync(user_id)
         results: list[dict[str, Any]] = []
         embedding = await self._embed(embedding_prompts.query_text(self._embedding_model, query))
         if embedding:
@@ -472,6 +478,8 @@ class LongTermMemory:
         found by comparing the folder with the database). Inside the event loop the write is debounced and runs
         in a worker thread; elsewhere (scripts, worker threads) it happens at once.
         """
+        if self.files is not None:
+            self.files.changed(user_id)
         if not self._mirror_dir:
             return
         with self._mirror_lock:

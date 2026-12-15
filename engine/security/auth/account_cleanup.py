@@ -81,6 +81,8 @@ async def delete_account_and_data(services: AccountData, runner: "ChatRunner", u
     for folder in ("users", "utenti"):         # "utenti": legacy folder name, in case it was not renamed yet
         shutil.rmtree(safe_child(paths.memory_dir / folder, user_id), ignore_errors=True)
     shutil.rmtree(safe_child(paths.data_dir / "voices", user_id), ignore_errors=True)
+    from engine.memory.long_term_memory.files import remove_account as remove_memory_files
+    remove_memory_files(paths.data_dir, user_id)              # its memory files (memory.memory_files, RG-5)
     from engine.assistant.speech import voice_store
     voice_store.remove_user(paths.data_dir, user_id)          # his saved voices in every home's media folder
     if getattr(services, "personas", None):

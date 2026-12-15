@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**222 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 88 opt-in by design, 33 waiting for its A/B, 14 waiting for its GPU run, 21 waiting for its live check.
+**223 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 89 opt-in by design, 33 waiting for its A/B, 14 waiting for its GPU run, 21 waiting for its live check.
 
 ## server
 
@@ -134,6 +134,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `memory.label_meanings` | `false` | opt-in: when you define a word of yours ("per «versione leggera» intendo senza test"), a card proposes it as what that word means with you (in the open project); a new definition revises it; saved only when you confirm | opt-in by design | the trial's screen writes it not_measured, with this reason (scripts/trials/screens_*.py NOT_TRIALLED) |  |
+| `memory.memory_files` | `false` | opt-in (RG-5): every memory also as a Markdown file you can edit in any editor, in your account's folder (data/accounts/<you>/memory_files/, MEMORY.md the index): a hand edit counts from the next turn, a new file is a new memory, a deleted file asks once whether the memory goes too (restart to apply) | opt-in by design | tests/unit/memory/test_memory_files.py (a hand edit recalled at the next search, the deletion asked once, 2,000 memories synced) |  |
 | `memory.self_statement_rule` | `false` | ...and the same rule written in the extraction prompt (false = prompt as before) | not evaluated yet |  |  |
 | `memory.skip_persons_as_relations` | `false` | retired 2026-12-07 (no persons in CarlEgid): a legacy profile's name never saved as YOUR friend, partner or relative (true = the check as before) | off by the owner's decision | retired 2026-12-07: CarlEgid has no persons, only the Entity (the owner's rule); read by nothing, kept so older local settings still load |  |
 | `memory.persons_rule` | `false` | retired 2026-12-07: ...and those names written in the extraction prompt | off by the owner's decision | retired 2026-12-07: CarlEgid has no persons, only the Entity (the owner's rule); read by nothing, kept so older local settings still load |  |
