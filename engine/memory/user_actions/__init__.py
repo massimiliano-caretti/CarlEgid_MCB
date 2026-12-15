@@ -21,7 +21,11 @@ Reminding
   - the first turn of a new chat gets a short note with the open high-priority items (at most once a day per item),
     any turn where the user asks "what's left / cosa devo fare" gets the whole open list; the note is part of the
     turn note (fixed at the first request: prefix-cache contract);
-  - items with a due date: one notification (bell + push) when due, never more than once a day per item.
+  - items with a due date: one notification (bell + push) when due, never more than once a day per item;
+  - a reminder asked with no time ("ricordami ogni tanto che ...", "remind me now and then to ...", asked.py): saved
+    before the answer, then shown again by code as a card under an answer once per interval
+    (memory.user_action_remind_hours, or "every day" / "every week" said in the message), and as one notification
+    when the user has not written for a day; until it is done, dismissed or snoozed.
 
 Auto-detection: an item may carry a check ({"kind": "ollama_tuning"} / {"kind": "program", "name": ...} /
 {"kind": "path", "path": ...}, and the file-system detectors of probes.py: a package in an environment, a file with

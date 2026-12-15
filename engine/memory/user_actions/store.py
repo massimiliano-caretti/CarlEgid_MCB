@@ -148,7 +148,7 @@ class UserActionStore:
     def create(self, user_id: str | None, title: str, *, details: str = "", command: str = "", why: str = "",
                priority: str = "normal", due: Any = None, status: str = OPEN, conversation_id: str | None = None,
                message_id: str | None = None, project_id: str | None = None, origin: str = "tool",
-               check: dict | None = None, **extra: Any) -> tuple[dict, bool]:
+               check: dict | None = None, remind_every_s: float | None = None, **extra: Any) -> tuple[dict, bool]:
         """
         A new item, or the existing one with the same command / title (no duplicates): (item, created).
         An existing PROPOSED item asked again as OPEN becomes open; a dismissed or done one is not proposed again
@@ -181,6 +181,8 @@ class UserActionStore:
                 "created_at": now, "updated_at": now, "resolved_at": None, "snoozed_until": None,
                 "last_reminded_at": None, "last_mentioned_at": None,
                 "check": check if isinstance(check, dict) else infer_check(command),
+                # a reminder asked "now and then" (asked.py): shown again every this many seconds until done
+                "remind_every_s": float(remind_every_s) if remind_every_s else None,
                 **{key: value for key, value in extra.items() if key.endswith(("_key", "_params"))},
             }
             data["items"][item["id"]] = item

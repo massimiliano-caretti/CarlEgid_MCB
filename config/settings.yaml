@@ -1780,6 +1780,8 @@ memory:
   label_meanings: false                # opt-in: when you define a word of yours ("per «versione leggera» intendo senza test"), a card proposes it as what that word means with you (in the open project); a new definition revises it; saved only when you confirm
   user_actions: true                   # "To do for you": things the user has to do (sudo commands, installs, sign-ins)
   user_action_detection: propose       # hand-offs found in the answers: propose (card Add / Dismiss) | off
+  user_action_remind_hours: 6          # "remind me now and then that ...": hours between two reminders of the same
+                                       # item, shown as a card under an answer ("every day" / "every week" win)
   recall_top_k: 6                      # long-term memories injected in every turn
   min_similarity: 0.45                 # relevance threshold (cosine) to recall a memory
   summary_model: qwen3.5:4b            # model that summarises the old part of the chat (short term)

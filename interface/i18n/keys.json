@@ -5891,6 +5891,7 @@
  "Saved configurations",
  "Saved credentials back in clear ({count} files)",
  "Saved credentials encrypted ({count} files)",
+ "Saved in your to-do list: CarlEgid will remind you now and then",
  "Saved prompt",
  "Saved prompts are yours only. Write {{name}} for a value to fill in, {{name|default}} for an optional one; type /name in the message box to use one.",
  "Saved results",

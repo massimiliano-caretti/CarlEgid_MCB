@@ -5,7 +5,7 @@
 target-version = "py312"
 line-length = 120
 extend-exclude = ["data", "bench", "integrations/vscode-carlegid", "interface",
-                  "tests/fixtures/notebooks"]   # notebooks kept as received (a cell may use a name another cell defined)
+                  "*.ipynb"]   # notebooks are kept as received or written (a cell may use a name another cell defined)
 
 [lint]
 select = [

@@ -15,6 +15,7 @@ from engine.memory.user_actions.store import (
     OPEN,
     PROPOSED,
     REMIND_INTERVAL_S,
+    DAY_S,
     action_card,
     enabled,
     logger,
@@ -114,7 +115,7 @@ def _cached_detection(item: dict, settings=None) -> dict | None:
 
 async def after_turn(services: ChatMemory, conversation_id: str, user_id: str | None, user_text: str,
                      final_text: str, emit, tool_names: list[str] | None = None,
-                     project_id: str | None = None) -> list[dict]:
+                     project_id: str | None = None, reminders: bool = True) -> list[dict]:
     """
     Hand-offs of the final answer -> proposal cards ("Add to your to-do list?"); an explicit "remind me" creates the
     items directly (from this answer or, when it has none, from the previous one). Items the model already recorded
@@ -122,9 +123,11 @@ async def after_turn(services: ChatMemory, conversation_id: str, user_id: str | 
     """
     if not enabled(services):
         return []
+    store = user_action_store(services)
+    if reminders:                                      # never under a scheduled turn: the user is not there
+        await _reminder_cards(services, store, conversation_id, user_id, user_text, emit)
     if "add_user_action" in (tool_names or []):
         return []                                      # the model recorded the items itself (with their cards)
-    store = user_action_store(services)
     remind = is_remind_request(user_text)
     messages = chat_messages(services, conversation_id)
     last_assistant = next((m for m in reversed(messages) if m["role"] == "assistant"), None)
@@ -166,18 +169,56 @@ async def after_turn(services: ChatMemory, conversation_id: str, user_id: str | 
     return results
 
 
+async def _reminder_cards(services: ChatMemory, store: UserActionStore, conversation_id: str, user_id: str | None,
+                          user_text: str, emit) -> None:
+    """The reminders asked "now and then" (asked.py), as cards under this answer: the one saved by this message
+    ("saved") and those whose interval has passed ("due"), each at most once per interval. Code, not the model:
+    a reminder is shown whatever the answer says. A temporary chat shows none (it keeps nothing)."""
+    from engine.core import temporary_scope
+    from engine.memory.user_actions import asked
+
+    if temporary_scope.active():
+        return
+    now = time.time()
+    found = asked.asked(user_text, getattr(services, "settings", None))
+    saved = [item for item in store.list(user_id, OPEN, include_snoozed=True)
+             if found and item.get("remind_every_s") and item.get("title") == found["title"]][:1]
+    due = [item for item in asked.due(store, user_id, now) if item["id"] not in {i["id"] for i in saved}]
+    shown = [(item, "saved") for item in saved] + [(item, "due") for item in due[:NOTE_MAX_ITEMS]]
+    if not shown:
+        return
+    messages = chat_messages(services, conversation_id)
+    last_assistant = next((m for m in reversed(messages) if m["role"] == "assistant"), None)
+    for item, reason in shown:
+        card = {**action_card(item), "reminder": reason}
+        if last_assistant is not None:
+            try:
+                services.conversations.append_attachment(last_assistant["id"], card)
+            except Exception as exc:                   # the card is a help: never breaks the turn
+                logger.warning("Reminder card not stored: %s", exc)
+        if emit is not None:
+            from engine.core import stream_events
+            await emit(stream_events.attachment(card))
+    store.touch([item["id"] for item, _ in shown], "last_mentioned_at")
+
+
 # --------------------------------------------------------------------------- #
 # Reminders of due items (scheduler system job) and the one-time seed
 # --------------------------------------------------------------------------- #
 
 def due_reminders(store: UserActionStore, now: float | None = None) -> list[dict]:
-    """Open, not snoozed items whose due date has come and that were not reminded in the last day."""
+    """Open, not snoozed items whose due date has come and that were not reminded in the last day; and the reminders
+    asked "now and then" (asked.py) not shown in a chat for a day (the user is not writing), once a day at most."""
     now = time.time() if now is None else now
     due = []
     for user_id in store.user_ids():
         for item in store.list(user_id, OPEN, include_snoozed=False):
-            if item.get("due_ts") is not None and float(item["due_ts"]) <= now \
-                    and now - float(item.get("last_reminded_at") or 0) >= REMIND_INTERVAL_S:
+            if now - float(item.get("last_reminded_at") or 0) < REMIND_INTERVAL_S:
+                continue
+            if item.get("due_ts") is not None and float(item["due_ts"]) <= now:
+                due.append(item)
+            elif item.get("remind_every_s") and \
+                    now - float(item.get("last_mentioned_at") or 0) >= max(float(item["remind_every_s"]), DAY_S):
                 due.append(item)
     return due
 

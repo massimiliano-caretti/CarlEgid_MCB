@@ -478,6 +478,27 @@ console.log(JSON.stringify({ model: slider.model, value: slider.input.value }));
 
 
 @needs_node
+def test_a_reminder_card_says_saved_or_reminder_while_the_item_is_open():
+    """A reminder asked "now and then" (engine/memory/user_actions/asked.py): its card heads "Saved ... remind you"
+    when the message saved it, "Reminder" when it is shown again; a done item reads as done whatever the card says."""
+    out = run_node("""
+const { renderUserActionCard } = await import("__JS__/components/user_actions_panel.js");
+const heads = [];
+for (const [reminder, status] of [["saved", "open"], ["due", "open"], ["due", "done"], [undefined, "open"]]) {
+  const client = { userAction: async () => ({ id: "a1", title: "Water the plants", status, priority: "high" }) };
+  const card = renderUserActionCard({ action_id: "a1", reminder }, client);
+  document.body.append(card);
+  await tick(); await tick();
+  heads.push(walk(card).find((n) => n._cls.has("user-action-card-title")).textContent);
+  card.remove();
+}
+console.log(JSON.stringify({ heads }));
+""")
+    assert out["heads"] == ["Saved in your to-do list: CarlEgid will remind you now and then", "Reminder", "Done",
+                            "In your to-do list"]
+
+
+@needs_node
 def test_user_actions_panel_shows_the_tab_last_chosen():
     out = run_node("""
 mount("open-user-actions", "button"); mount("user-actions-badge", "span");

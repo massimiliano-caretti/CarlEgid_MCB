@@ -17,7 +17,7 @@ import importlib
 import logging
 import sys
 from dataclasses import replace as dataclass_replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from engine.agents.loop import adaptive_thinking, context_budget, thinking_budget
 from engine.agents.virtual_context import decisions, situation
@@ -60,7 +60,7 @@ from engine.agents.prompts import program_steering
 from engine.agents.intent import one_turn_format, readings_note
 from engine.agents.chat.turn_phases.state import TurnState
 from engine.agents.chat.request import frozen_index
-from engine.core.service_views import ConversationStorage, Presence, SettingsView
+from engine.core.service_views import ConversationStorage, MemoryKnowledge, Presence, SettingsView
 
 if TYPE_CHECKING:
     from engine.agents.chat.runner import ChatRunner
@@ -212,8 +212,10 @@ async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
     turn.self_note, turn.continuity_line = continuity.for_turn(services, conversation_id,      # off: as before
                                                                turn.coding_task or turn.plan_turn, turn.self_note)
     if not (turn.coding_task or turn.plan_turn):             # what is coming: the time orientation of the turn note
-        turn.upcoming_line = "\n".join(line for line in (upcoming.for_turn(services, request),   # + a callback asked
-                                      asked_callback.for_turn(services, request, conversation_id)) if line)
+        callback_line = asked_callback.for_turn(services, request, conversation_id)    # a callback asked, with a time
+        reminder_line = "" if callback_line else _asked_reminder(services, request, conversation_id)    # or none
+        turn.upcoming_line = "\n".join(line for line in (upcoming.for_turn(services, request), callback_line,
+                                                          reminder_line) if line)
         turn.told_location = where_now.for_turn(services, request, turn.location)     # he said where he is
     # /investigate, or an investigation open in this chat: the method and the notebook's summary, and its tool
     investigation_note = investigation_turn.for_turn(services, turn)
@@ -482,3 +484,10 @@ async def plan_prompt(runner: "ChatRunner", turn: TurnState) -> None:
     async def build_prompt() -> PromptParts:
         return turn_prompt(commit=True)
     turn.build_prompt = build_prompt
+
+
+def _asked_reminder(services: MemoryKnowledge, request: Any, conversation_id: str | None) -> str:
+    """"Remind me now and then that ...": saved before the answer (engine/memory/user_actions/asked.py, lazy)."""
+    from engine.memory.user_actions import asked
+
+    return asked.for_turn(services, request, conversation_id)

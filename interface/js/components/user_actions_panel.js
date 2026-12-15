@@ -24,6 +24,10 @@ const PRIORITY_LABELS = { high: mark("high"), normal: mark("normal"), low: mark(
 const STATUS_TEXT = {
   open: mark("In your to-do list"), done: mark("Done"), dismissed: mark("Dismissed"),
 };
+// A reminder asked "now and then" (engine/memory/user_actions/asked.py): saved by this message, or shown again
+const REMINDER_TEXT = {
+  saved: mark("Saved in your to-do list: CarlEgid will remind you now and then"), due: mark("Reminder"),
+};
 
 function changed() {
   window.dispatchEvent(new CustomEvent(CHANGED));
@@ -104,7 +108,9 @@ export function renderUserActionCard(attachment, client) {
       card.replaceChildren(el("p.muted", { text: t("This to-do item is no longer available.") }));
       return;
     }
-    const title = item.status === "proposed" ? t("Add to your to-do list?") : t(STATUS_TEXT[item.status] || item.status);
+    const reminder = item.status === "open" && REMINDER_TEXT[attachment.reminder];
+    const title = item.status === "proposed" ? t("Add to your to-do list?")
+      : reminder ? t(reminder) : t(STATUS_TEXT[item.status] || item.status);
     const children = [el("div.user-action-card-title.muted", { text: title })];
     if (item.status === "done" || item.status === "dismissed") {
       children.push(el("strong", { text: text(item, "title") }),

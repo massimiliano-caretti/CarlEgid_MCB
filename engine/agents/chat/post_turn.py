@@ -250,7 +250,8 @@ class PostTurnMixin:
         try:
             from engine.memory.user_actions import after_turn
             await after_turn(self._services, conversation["id"], request.user_id, user_text, final_text, emit,
-                             tool_names=[name for name, _ in loop.tool_log], project_id=conversation.get("project_id"))
+                             tool_names=[name for name, _ in loop.tool_log], project_id=conversation.get("project_id"),
+                             reminders=not request.autonomous)
         except Exception as exc:
             logger.warning("To-do proposals not created: %s", exc)
 

@@ -32,6 +32,9 @@ class MemorySettings:
     label_meanings: bool = False          # R25.7 (memory/label_meanings.py): a label you define ("by 'light version' I mean ...") is proposed as its agreed meaning, in the open project; a new definition revises it; saved only when you confirm
     user_actions: bool = True             # "To do for you": the user's own to-do list (memory/user_actions.py)
     user_action_detection: str = "propose"  # hand-offs found in the answers: propose | off
+    # "Remind me now and then that ..." (memory/user_actions/asked.py): hours between two reminders of the same item
+    # ("every day" / "every week" said in the message win)
+    user_action_remind_hours: float = 6
     recall_top_k: int = 6
     min_similarity: float = 0.45
     summary_model: str = "qwen3.5:4b"
