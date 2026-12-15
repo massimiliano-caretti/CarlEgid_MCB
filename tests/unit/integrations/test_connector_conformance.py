@@ -563,7 +563,7 @@ SHUTDOWN_STEPS = {
     "Avatar instance": "avatar_instance",
     "session containers": None,              # engine/sandbox/session: local Podman / Docker, off by default
     "remote background processes": None,     # engine/coding/remote/background: the chat's own SSH jobs
-    "scheduler": None, "chat turns": None, "background tasks": None, "Python kernels": None,
+    "scheduler": None, "chat turns": None, "background tasks": None, "Python kernels": None, "CodiCEBook kernels": None,
     "Julia sessions": None, "terminals": None, "browser sessions": None, "language servers": None,
     "llama.cpp server": None, "colibrì / vLLM": None, "reranker server": None, "helper workers": None,
     "steering worker": None, "Ollama client": None, "memory files": None, "database": None,
@@ -572,7 +572,7 @@ SYSTEM_JOBS = {
     "Pull request reviews": "forge_watch",
     "@carlegid bot": "forge_watch",           # the same watched repositories and forge CLIs, its own poll
     "Daily backup": None, "Database checkpoint": None, "Document index refresh": None, "Document index upgrade": None,
-    "Close idle Python sessions": None, "Close idle Julia sessions": None, "Close idle terminals": None,
+    "Close idle Python sessions": None, "Close idle Julia sessions": None, "Close idle CodiCEBook kernels": None, "Close idle terminals": None,
     "Close idle browser sessions": None, "Arena worktree cleanup": None, "Conversation indexing": None,
     "Chat topics for the archive": None, "Temporary chat cleanup": None, "Trash retention": None,
     "Learning from feedback": None, "Nightly batch jobs": None, "To-do reminders": None, "Briefing cards": None,
