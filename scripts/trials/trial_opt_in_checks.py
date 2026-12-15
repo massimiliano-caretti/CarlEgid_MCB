@@ -36,6 +36,8 @@ TESTS: dict[str, tuple[str, ...]] = {
     "agent.ultra_effort": ("tests/unit/agents/workflows/test_workflow_turns.py",),
     "agent.permission_guardian": (f"{PERMISSIONS}/test_guardian.py",),
     "agent.auto_mode": (f"{PERMISSIONS}/test_permission_modes.py",),
+    "agent.action_risk": (f"{PERMISSIONS}/test_guardian_action_risk.py",
+                          "tests/unit/security/action_risk/test_labelled_actions.py"),
     "model3d.open_viewer": ("tests/unit/formats/mesh3d/test_viewer3d_wall_house.py",),
     "coding_harnesses.enabled": ("tests/unit/coding/harnesses/test_harnesses.py",
                                  "tests/unit/coding/harnesses/test_harness_safety.py"),

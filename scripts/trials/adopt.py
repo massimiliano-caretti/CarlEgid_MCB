@@ -43,6 +43,7 @@ OFF_STRINGS = ("off", "never")
 # switch -> the switch it needs on (besides the automatic rule: the "enabled" of its own section)
 DEPENDS = {
     "agent.auto_mode": "agent.permission_guardian",
+    "agent.action_risk": "agent.permission_guardian",
     "server.chat_messaging_wake": "server.chat_messaging_tools",
     "integrations.mcp_serve.http_allow_network": "integrations.mcp_serve.http",
     "integrations.mcp_serve.http_oauth": "integrations.mcp_serve.http",

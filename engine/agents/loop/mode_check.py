@@ -7,7 +7,8 @@ The chat's permission mode (engine/security/permissions/permission_modes.py) and
                   that always asks, is forced, has an impact that asks or installs; the destructive guard still asks
                   inside the tool)
   guardian_for()  the guardian's review, awaited by the permission manager only when a dialog is about to be shown;
-                  None when agent.permission_guardian is off (the request is then exactly as before)
+                  None when agent.permission_guardian is off (the request is then exactly as before). At level auto
+                  with agent.action_risk on, the action-risk classifier's verdict decides (risk_check.py)
 """
 
 from __future__ import annotations
@@ -144,6 +145,12 @@ def guardian_for(loop: Any, tool: Any, call: dict, paths: Any, ruled: Any, summa
     async def review(manager: dict) -> guardian_policy.Review:
         facts = facts_of(loop, tool, call, paths, ruled, manager)
         result = guardian_policy.assess(facts, mode)
+        settings = getattr(loop._services, "settings", None)
+        if mode == guardian_policy.AUTO and getattr(getattr(settings, "agent", None), "action_risk", False) is True:
+            from engine.agents.loop import risk_check     # agent.action_risk: imported only when on
+            result = await risk_check.reviewed(loop, tool, call, paths, facts, result)
+            if result.refuse:
+                return result
         if result.approve:
             _record(loop, tool, summary, result)
             return result

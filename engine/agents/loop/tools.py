@@ -500,8 +500,12 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
                 shown_arguments=self._public_arguments(call), extra=rule_extra, report=settled, **extra)
             if "answered" in settled:                        # a dialog was shown: his time, not the chat turn's
                 chat_budget.paused(self, time.monotonic() - asked_at)
-        rule_check.note(self, call, rule_check.audit_label(ruled, settled.get("by", ""), path_action, edit_mode))
+        label = rule_check.audit_label(ruled, settled.get("by", ""), path_action, edit_mode)
+        rule_check.note(self, call, rule_check.with_verdict(self, call, label))   # + agent.action_risk's verdict
         expired = settled.get("by") == "expired"         # nobody answered the dialog within its 10 minutes
+        if not allowed and settled.get("by") == "action_risk":   # refused by the action-risk check, no dialog
+            from engine.agents.loop import risk_check
+            return risk_check.refusal(self, call), True
         if not allowed and settled.get("by") != "stopped":   # denied or unanswered: remembered for the rest of the turn
             await denial_memory.remember(tool, call["arguments"], self._ctx, paths and paths.impact, target_scope, expired)
         if not allowed and installs:

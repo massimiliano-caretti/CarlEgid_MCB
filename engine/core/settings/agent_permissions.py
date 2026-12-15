@@ -30,6 +30,13 @@ class PermissionRuleSettings:
     # low-risk, reversible, in-project requests; everything else still gets the dialog). false = the mode is neither
     # offered nor accepted, a chat left in auto runs as ask (as before)
     auto_mode: bool = False
+    # action_risk: the action-risk classifier (engine/security/action_risk/) decides for the guardian at level auto:
+    # allow / ask / refuse from deterministic rules (irreversible, outward, credentials, mass actions...), an undecided
+    # request reviewed by action_risk_reviewer; every verdict in the audit log. false = the guardian as before
+    action_risk: bool = False
+    # action_risk_reviewer: the small LOCAL model that reviews the requests no rule decides (read-only, no tools; used
+    # only when loaded or loadable without evicting a model, never the acting model). "" = none: they are asked
+    action_risk_reviewer: str = ""
     # denial_memory: what the user denied in a permission dialog (the files written / deleted, the command, the host, the
     # call) is refused without a new dialog for the rest of the turn, whatever tool tries it again
     # (engine/security/permissions/denial_memory.py); false = a new dialog every time, as before

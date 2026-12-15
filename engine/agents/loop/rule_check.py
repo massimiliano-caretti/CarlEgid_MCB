@@ -13,8 +13,8 @@ The user's permission rules by tool and command (engine/security/permissions/per
          included), a path rule that asks, a network user's restrictions (their allow rules are dropped) or the sandbox.
 
 Every automatic decision goes into the audit log with what made it (S2, docs/SDK_PLAN.md section 4): note() keeps the
-label of a call (audit_label: the rule and its source, a script's callback, the user, a grant) and the loop's
-_record_audit writes it as decided_by.
+label of a call (audit_label: the rule and its source, a script's callback, the user, a grant; with_verdict adds the
+action-risk classifier's verdict) and the loop's _record_audit writes it as decided_by.
 """
 
 from __future__ import annotations
@@ -97,7 +97,7 @@ def runs_without_dialog(decision: RuleDecision | None) -> bool | None:
 SETTLED_BY = {"script": "script callback", "user": "user", "hook": "hook", "full_access": "full access",
               "chat_grant": "chat grant", "scope_grant": "scope grant", "tool": "the tool's own confirmation",
               "impact_grants": "impact grants", "guard": "the destructive guard", "guardian": "permission guardian",
-              "expired": "expired (denied)", "stopped": "stopped (denied)"}
+              "action_risk": "action-risk check", "expired": "expired (denied)", "stopped": "stopped (denied)"}
 
 
 def audit_label(decision: RuleDecision | None, by: str = "", path_action: str | None = None,
@@ -130,3 +130,12 @@ def note(loop: Any, call: dict, label: str | None) -> None:
 def taken(loop: Any, call: dict) -> str | None:
     """The label noted for this call (removed: one audit row per call)."""
     return loop.__dict__.get("_decided_by", {}).pop(call.get("id"), None)
+
+
+def with_verdict(loop: Any, call: dict, label: str | None) -> str | None:
+    """The label with the action-risk verdict of this call (agent.action_risk, risk_check.py) when one was given."""
+    verdicts = loop.__dict__.get("_risk_verdicts")
+    found = verdicts.pop(call.get("id"), None) if verdicts else None
+    if not found:
+        return label
+    return f"{label}; {found}" if label else found

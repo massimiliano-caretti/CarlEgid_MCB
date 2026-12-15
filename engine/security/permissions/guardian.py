@@ -10,7 +10,11 @@ requests that reach the dialog.
   auto    as advise, and the guardian approves by itself ONLY a request assess() finds low risk: a file editor, a
           reader or a shell line of readers / mkdir / touch / cp / mv, reversible and entirely inside the chat's
           project. Everything on the NEVER list below always gets the dialog. Every approval is logged and listed in
-          the turn's activity (a status line and the turn trace)
+          the turn's activity (a status line and the turn trace). With agent.action_risk on (off by default) the
+          action-risk classifier (engine/security/action_risk/) decides instead: allow / ask / refuse, its own
+          deterministic rules first (every NEVER reason below is one of its asks, except a program or tool of
+          unknown effects inside the project: that is "undecided", and only a separate read-only reviewer model
+          named by agent.action_risk_reviewer may approve it; none named = the dialog); every verdict in the audit log
 
 NEVER approved by the guardian (never_approve(): any reason = the dialog): an unattended turn (automation, scheduled
 task, remote channel, sub-agent), a network user's turn, an outward or irreversible action (email, push, PR, calendar,
@@ -90,6 +94,7 @@ class Review:
     note: str = ""                     # where the line comes from
     approve: bool = False              # auto: the guardian approves without a dialog
     reasons: list[str] = field(default_factory=list)
+    refuse: bool = False               # auto with agent.action_risk: refused without a dialog (a refuse rule)
 
     def public(self) -> dict[str, Any]:
         return {"risk": self.risk, "text": self.text, **localization_fields(self.text, "text_"), "source": self.source,

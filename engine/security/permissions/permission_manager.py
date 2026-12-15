@@ -303,8 +303,8 @@ class PermissionManager:
         report: filled with {"answered": bool, "decision": str} when a dialog was shown; answered=False when it
             expired or the chat was stopped (a denial for this call only: callers must not remember it). Always
             filled with "by", who settled the call (the audit log, S2): rule, hook, full_access, chat_grant,
-            scope_grant, tool, impact_grants, guard, guardian, user, script, expired or stopped; "content" = the values
-            of the form the dialog showed (extra "elicitation"), when the user filled it.
+            scope_grant, tool, impact_grants, guard, guardian, action_risk (refused, no dialog), user, script, expired
+            or stopped; "content" = the values of the form the dialog showed (extra "elicitation"), when filled.
         extra: more data for the dialog (e.g. "online": the consent of an online service, engine/domains/framework/
             online.py, which offers its own choices and remembers the decision itself).
         shown_arguments: the arguments as the dialog may show them (Tool.redact_arguments: passwords, codes and URL
@@ -353,13 +353,15 @@ class PermissionManager:
                 self._impact_notes[key] = note         # the guard asks again (or confirms) with the same impact
             settled["by"] = "guard"
             return True                                # the tool's guard shows ONE dialog (destructive or normal)
-
         review = None
         if guardian is not None:
             strict = always_ask or force_ask or impact_ask or bool(installs) or self.is_external(tool_name)
             review = await guardian({"always_ask": always_ask or bool(installs), "force_ask": force_ask,
                                      "impact_ask": impact_ask, "installs": bool(installs), "rule": rule_action is not None,
                                      "outward": self.is_external(tool_name), "strict": strict})
+            if review is not None and getattr(review, "refuse", False):   # agent.action_risk: refused, no dialog
+                settled["by"] = "action_risk"
+                return False
             if review is not None and review.approve and not strict and rule_action is None:
                 logger.info("Permission guardian approved %s in %s (%s)", tool_name, conversation_id, review.risk)
                 await emit(stream_events.status(msg("The permission guardian approved {tool}: {summary}",

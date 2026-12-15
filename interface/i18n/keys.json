@@ -5502,6 +5502,7 @@
  "Refresh the list of models",
  "Refreshing…",
  "Refused",
+ "Refused by the action-risk check ({rule}): {reason}",
  "Refused by the permission rule {rule} ({source}).",
  "Refused: file ownership conflict ({conflicts}). Nothing was merged: split the parts so that every file has one owner, or run them as one part.",
  "Refused: package installs are never approved from a remote task ({summary}).",
