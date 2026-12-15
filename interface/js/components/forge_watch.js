@@ -4,6 +4,7 @@
  * new push to one) locally while it is idle and keeps the result as a DRAFT. Nothing is written on the forge until
  * the owner picks the findings, clicks "Post to the pull request" and confirms: then one review with line comments.
  *
+ * With integrations.forge_watch.auto_merge a card also says what the repository's merge policy decided (RG-6).
  * Shown in Settings > Integrations and in the "/pr-reviews" dialog. PR titles are other people's text: shown as text.
  */
 
@@ -22,6 +23,16 @@ const action = (label, handler, danger = false) => el(danger ? "button.button.sm
 
 function prLabel(draft) {
   return `${draft.repo_name} ${draft.pr_word === "MR" ? "!" : "#"}${draft.number}`;
+}
+
+/** RG-6: the merge policy's decision on the reviewed head (null while integrations.forge_watch.auto_merge is off). */
+function approvalLine(approval) {
+  if (!approval) return null;
+  const label = approval.merged ? t("Merged by policy (rule {rule})", { rule: approval.rule })
+    : approval.action === "refuse" ? t("Merge policy: never merged automatically")
+      : t("Merge policy: left to you");
+  const reasons = (approval.reasons || []).join("; ");
+  return el(approval.merged ? "div" : "div.muted", { text: reasons ? `${label}: ${reasons}` : label });
 }
 
 /** One draft: its findings with a checkbox each, "Post to the pull request" (confirmed) and "Dismiss". */
@@ -74,6 +85,7 @@ export function draftCard(draft, client, refresh) {
     el("div", {}, [
       link, el("span", { text: ` ${draft.title || ""}` }),
       el("div.muted", { text: notes.filter(Boolean).join(" · ") }),
+      approvalLine(draft.approval),
       rows.length ? el("div", {}, rows) : el("p.muted", { text: draft.ran ? t("No findings at this severity.") : t("The review did not run: {error}", { error: draft.error || draft.note || "-" }) }),
     ]),
     el("div.memory-item-actions", {}, buttons),

@@ -57,6 +57,8 @@ TESTS: dict[str, tuple[str, ...]] = {
     "integrations.forge.ci_fix_loop": (f"{FORGE}/test_issue_to_pr_loop.py",),
     "integrations.forge_watch.enabled": (f"{FORGE}/test_forge_watcher.py",),
     "integrations.forge_watch.review_drafts": (f"{FORGE}/test_forge_watcher.py",),
+    "integrations.forge_watch.auto_merge": (f"{FORGE}/test_approvals_merge.py",
+                                            "tests/unit/coding/approvals/test_approvals_policy.py"),
     "integrations.webhooks.enabled": (f"{LIVE}/test_live_webhooks.py::test_webhooks_to_a_real_receiver",
                                       "tests/unit/integrations/test_keys_webhooks.py"),
     "integrations.automation_git.enabled": ("tests/unit/assistant/scheduler/test_automation_git.py",

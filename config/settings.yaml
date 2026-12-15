@@ -2468,6 +2468,10 @@ integrations:
     min_severity: high                 # findings kept in the draft: high | medium | low (and above)
     review_drafts: false               # also review draft PRs
                                        # the result is a DRAFT in CarlEgid: it is posted as PR comments only when you click Post
+    auto_merge: false                  # merge by policy: a reviewed PR that the repository's .carlegid/approvals.yml (read
+                                       # from the base branch, enabled: true) allows is merged and written to the audit log
+                                       # with its rule; never a change to the policy, protected paths, failing or missing
+                                       # checks, an upheld finding, a force-push (docs: engine/coding/approvals)
   # Per-user API keys (Settings > Integrations > API keys) are stored in the database, not here: each has a scope
   # (full | chat | no_tools | read_only | project | collection | trigger), an optional expiry and can be revoked.
   # openai_api.api_key above keeps working as before.

@@ -17,6 +17,8 @@ Only while CarlEgid runs, nothing on the forge side (no webhook, no bot account,
               title stays out of the request (review_panel.fenced_inputs); run_tests is never offered for a PR.
   draft       the result is a DRAFT kept here (findings at min_severity or above, default high), announced with a
               notification and shown in the interface. Nothing is written on the forge.
+  merge       with integrations.forge_watch.auto_merge (off by default) a reviewed PR that the repository's
+              .carlegid/approvals.yml allows is merged by policy (engine/coding/approvals); the decision is on the draft
   posting     only after the owner's explicit click and confirmation (POST .../drafts/{id}/post with confirm=true):
               one review with line comments (ForgeClient.pr_review) for the findings on lines of the PR's diff, the
               others in the review's text; secrets masked. A PR that moved since the review is refused (stale lines).
@@ -469,6 +471,8 @@ class ForgeWatcher:
             result = await review(services, None, item["repo"], repo.get("user_id"), target_kind="pr",
                                   ref=str(item["number"]), fence_untrusted=True)
             draft = self._draft(item, repo, result)
+            from engine.coding.approvals.runner import after_review       # RG-6: None while auto_merge is off
+            draft["approval"] = await after_review(services, self.client, item, result, repo.get("user_id"))
             self.store.add_draft(draft)
             self.store.finish(item, DONE, draft["id"])
             self._notify(repo, draft)

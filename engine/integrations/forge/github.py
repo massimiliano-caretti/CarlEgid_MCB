@@ -216,9 +216,19 @@ class GitHubClient(ForgeClient):
         if isinstance(data, dict) and data.get("errors"):
             raise ForgeError(f"thread not resolved: {str(data['errors'])[:300]}")
 
-    async def merge(self, number: int, method: str) -> str:
+    async def merge(self, number: int, method: str, head_sha: str = "") -> str:
         flag = MERGE_METHODS.get(method, "--squash")
-        return (await self.run("pr", "merge", str(number), flag)).strip()
+        pinned = ("--match-head-commit", head_sha) if head_sha else ()
+        return (await self.run("pr", "merge", str(number), flag, *pinned)).strip()
+
+    async def force_pushed(self, number: int) -> bool | None:
+        """A head_ref_force_pushed event in the PR's timeline (one page of 100 events: more = cannot tell)."""
+        data = await self.run_json("api", f"repos/{{owner}}/{{repo}}/issues/{int(number)}/timeline?per_page=100")
+        if not isinstance(data, list):
+            return None
+        if any(isinstance(event, dict) and event.get("event") == "head_ref_force_pushed" for event in data):
+            return True
+        return False if len(data) < 100 else None
 
     async def pr_list_open(self, limit: int) -> list[PullRequest]:
         data = await self.run_json("pr", "list", "--state", "open", "--limit", str(max(1, int(limit))), "--json", PR_FIELDS)

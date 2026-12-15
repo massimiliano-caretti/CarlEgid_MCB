@@ -32,6 +32,7 @@ switches:
   integrations.forge.ci_fix_loop: cpu-opt-in-checks
   integrations.forge_watch.enabled: cpu-opt-in-checks
   integrations.forge_watch.review_drafts: cpu-opt-in-checks
+  integrations.forge_watch.auto_merge: cpu-opt-in-checks
   integrations.webhooks.enabled: cpu-opt-in-checks
   integrations.automation_git.enabled: cpu-opt-in-checks
   integrations.quotas.enabled: cpu-opt-in-checks

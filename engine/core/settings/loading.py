@@ -195,7 +195,8 @@ INTEGRATION_DEFAULTS: dict[str, dict[str, Any]] = {
     "browser_extension": {"browsing_memory": False},
     # Forge watcher (engine/integrations/forge/watcher.py): local review of the new PRs of the repositories the owner
     # watches, as drafts posted only on the owner's click; off = nothing is polled or reviewed
-    "forge_watch": {"enabled": False, "interval_s": 900, "min_severity": "high", "review_drafts": False},
+    "forge_watch": {"enabled": False, "interval_s": 900, "min_severity": "high", "review_drafts": False,
+                    "auto_merge": False},
     # Native connectors (engine/integrations/connectors, TODO CN-0 ... CN-7): services.<name> = one connector, off
     # until `enabled: true` (no tool, no connection before), read-only unless `writes: true`
     "connectors": {"services": {}},

@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**226 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 91 opt-in by design, 34 waiting for its A/B, 14 waiting for its GPU run, 21 waiting for its live check.
+**227 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 92 opt-in by design, 34 waiting for its A/B, 14 waiting for its GPU run, 21 waiting for its live check.
 
 ## server
 
@@ -413,6 +413,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `integrations.forge.ci_fix_loop` | `false` | after a CI failure: each failing check compared with the base branch, and a targeted fix attempt for the failures the PR brought (pushes still ask) | opt-in by design | live check: trial cpu-opt-in-checks (scripts/trials/trial_opt_in_checks.py) |  |
 | `integrations.forge_watch.enabled` | `false` | false = nothing is polled or reviewed; true = the repositories you add are watched | opt-in by design | live check: trial cpu-opt-in-checks (scripts/trials/trial_opt_in_checks.py) |  |
 | `integrations.forge_watch.review_drafts` | `false` | also review draft PRs the result is a DRAFT in CarlEgid: it is posted as PR comments only when you click Post | opt-in by design | live check: trial cpu-opt-in-checks (scripts/trials/trial_opt_in_checks.py) |  |
+| `integrations.forge_watch.auto_merge` | `false` | merge by policy: a reviewed PR that the repository's .carlegid/approvals.yml (read from the base branch, enabled: true) allows is merged and written to the audit log with its rule; never a change to the policy, protected paths, failing or missing checks, an upheld finding, a force-push (docs: engine/coding/approvals) | opt-in by design | live check: trial cpu-opt-in-checks (scripts/trials/trial_opt_in_checks.py) |  |
 | `integrations.webhooks.enabled` | `false` | false = nothing is ever sent; endpoints are added in Settings > Integrations | opt-in by design | live check: trial cpu-opt-in-checks (scripts/trials/trial_opt_in_checks.py) with a real loopback receiver |  |
 | `integrations.automation_git.enabled` | `false` | false = nothing written; the switch is in an automation's History | opt-in by design | live check: trial cpu-opt-in-checks (scripts/trials/trial_opt_in_checks.py) |  |
 | `integrations.quotas.enabled` | `false` | false = nobody is limited, whatever the admin panel lists | opt-in by design | live check: trial cpu-opt-in-checks (scripts/trials/trial_opt_in_checks.py) |  |

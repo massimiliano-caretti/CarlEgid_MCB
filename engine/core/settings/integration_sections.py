@@ -168,6 +168,9 @@ class ForgeWatchSection:
     interval_s: float = 900
     min_severity: str = "high"
     review_drafts: bool = False
+    # RG-6 (engine/coding/approvals): after the review, a pull request its repository's .carlegid/approvals.yml allows
+    # is merged by CarlEgid and logged with its rule; false = no policy is read and nothing is ever merged
+    auto_merge: bool = False
 
 
 @dataclass

@@ -186,8 +186,8 @@ class GitLabClient(ForgeClient):
     async def resolve_thread(self, number: int, thread: ReviewThread) -> None:
         await self.api(f"projects/:id/merge_requests/{int(number)}/discussions/{thread.id}", "resolved=true", method="PUT")
 
-    async def merge(self, number: int, method: str) -> str:
-        fields = ["squash=true"] if method == "squash" else []
+    async def merge(self, number: int, method: str, head_sha: str = "") -> str:
+        fields = (["squash=true"] if method == "squash" else []) + ([f"sha={head_sha}"] if head_sha else [])
         data = await self.api(f"projects/:id/merge_requests/{int(number)}/merge", *fields, method="PUT")
         return str((data or {}).get("web_url") or "merged")
 

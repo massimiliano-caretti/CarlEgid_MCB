@@ -195,7 +195,8 @@ class ForgeClient:
     async def review_threads(self, number: int) -> tuple[list[ReviewThread], list[dict]]: raise NotImplementedError
     async def reply_thread(self, number: int, thread: ReviewThread, body: str) -> None: raise NotImplementedError
     async def resolve_thread(self, number: int, thread: ReviewThread) -> None: raise NotImplementedError
-    async def merge(self, number: int, method: str) -> str: raise NotImplementedError
+    # head_sha: the merge is refused by the forge when the branch's head is no longer that commit (merge by policy)
+    async def merge(self, number: int, method: str, head_sha: str = "") -> str: raise NotImplementedError
     async def pr_list_open(self, limit: int) -> list[PullRequest]: raise NotImplementedError   # forge watcher
     # one review with line comments ({path, line, body}, lines of the new side present in the diff); the forge
     # watcher calls it only after the user's explicit confirmation. Returns the review's link (or "")
@@ -214,3 +215,7 @@ class ForgeClient:
     # PR / MR marked ready for review (forge_pr action=ready, outward: it asks like every publishing action)
     async def commit_checks(self, sha: str) -> list[Check]: raise NotImplementedError
     async def pr_ready(self, number: int) -> None: raise NotImplementedError
+
+    async def force_pushed(self, number: int) -> bool | None:
+        """RG-6: whether the PR's branch was force-pushed (None = this forge cannot tell: a merge by policy asks)."""
+        return None
