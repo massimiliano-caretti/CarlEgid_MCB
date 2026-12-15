@@ -77,7 +77,7 @@ def search_with_fallback(query: str, kind: str, limit: int, language: str | None
         raise last_error
     return []
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp")
-SEARCH_KINDS = ("text", "news", "images", "videos")
+SEARCH_KINDS = ("text", "news", "images", "videos", "deep")
 
 logger = logging.getLogger(__name__)
 
@@ -242,7 +242,7 @@ class WebSearchTool(Tool):
     read_only = True
     group = "web"
     description = (
-        "Searches the web (Parallel Search, ddgs, DuckDuckGo / YouTube) and returns numbered results (title, URL, "
+        "Searches the web and returns numbered results (title, URL, "
         "excerpt) to cite as [n]: web pages, news, images (direct URLs) or videos. Use it for up-to-date information, "
         "documentation, files, webcams; then read the sources with fetch_webpage. Network access."
     )
@@ -250,7 +250,8 @@ class WebSearchTool(Tool):
         "type": "object",
         "properties": {
             "query": {"type": "string", "description": "Search text"},
-            "kind": {"type": "string", "default": "text", "description": f"{', '.join(SEARCH_KINDS)}; others: text"},
+            "kind": {"type": "string", "default": "text",
+                     "description": f"{', '.join(SEARCH_KINDS)} (deep: rare or recent facts)"},
             "max_results": {"type": "integer", "default": 8, "description": "Results, clamped 1-25"},
         },
         "required": ["query"],
@@ -269,6 +270,16 @@ class WebSearchTool(Tool):
         limit = max(1, min(int(arguments.get("max_results") or 8), 25))
         await context.status(msg("Searching the web: {query}", query=query))
         results: list[dict] = []
+        header = ""
+        if kind == "deep":                                  # several phrasings at once, merged (extended_search.py)
+            from engine.tools.web import extended_search
+
+            async def one(phrasing: str, engine_kind: str) -> list[dict]:
+                return await self._search(phrasing, engine_kind, limit, context)
+            results, header = await extended_search.search(one, query, limit)
+            if not results:
+                return ToolResult.failure("no results: rephrase the query (different keywords, in English or in Italian)")
+            return ToolResult(header + "\n" + self._lines(results, context))
         if kind == "text":                                  # MCP-W: the free Parallel Search first (parallel_search.py)
             from engine.tools.web import parallel_search
             results = await parallel_search.results(context.services, query, limit, context.conversation_id,
@@ -277,7 +288,6 @@ class WebSearchTool(Tool):
             results = results or await asyncio.to_thread(search_with_fallback, query, kind, limit, context.language)
         except Exception as exc:
             logger.info("ddgs returned no results (%s), trying DuckDuckGo HTML", exc)
-        header = ""
         if not results and kind == "news":
             # The news engines of ddgs often find nothing for local, non-English queries: the web results of the
             # same query (local newspapers' pages) answer the question better than an error
@@ -293,16 +303,33 @@ class WebSearchTool(Tool):
             results = await search_youtube_directly(query, limit)
         if not results:
             return ToolResult.failure("no results: rephrase the query (different keywords, in English or in Italian)")
-        # Every result has a source number that is stable within the turn: the model uses it to cite ([n])
+        return ToolResult(header + self._lines(results, context))
+
+    @staticmethod
+    async def _search(query: str, kind: str, limit: int, context: ToolContext) -> list[dict]:
+        """One search of a deep search: the free Parallel Search for text, else the ddgs engines (no HTML fallback:
+        the other phrasings stand in for it)."""
+        if kind == "text":
+            from engine.tools.web import parallel_search
+            found = await parallel_search.results(context.services, query, limit, context.conversation_id,
+                                                  getattr(context, "model_name", "") or "")
+            if found:
+                return found
+        return await asyncio.to_thread(search_with_fallback, query, kind, limit, context.language)
+
+    @staticmethod
+    def _lines(results: list[dict], context: ToolContext) -> str:
+        """The numbered results; every one has a source number stable within the turn: the model cites it ([n])."""
         services: ConversationStorage = context.services
         sources = services.sources.for_conversation(context.conversation_id)
         from engine.tools.web.parallel_search import EXCERPT_CHARS
         snippet_chars = EXCERPT_CHARS if any(len(r.get("snippet") or "") > 300 for r in results) else 300
-        lines = [
-            f"[{sources.register(r['url'], r['title'])}] {' '.join(r['title'].split())}\n   {r['url']}\n   {' '.join(r['snippet'].split())[:snippet_chars]}"
-            for r in results
-        ]
-        return ToolResult(header + "\n".join(lines))
+        lines = []
+        for r in results:
+            agreement = f"({r['found']}/{r['runs']}) " if "found" in r and "runs" in r else ""
+            lines.append(f"[{sources.register(r['url'], r['title'])}] {agreement}{' '.join(r['title'].split())}\n"
+                         f"   {r['url']}\n   {' '.join(str(r.get('snippet') or '').split())[:snippet_chars]}")
+        return "\n".join(lines)
 
 
 async def read_capped(response: httpx.Response, cap: int) -> tuple[bytes, bool]:

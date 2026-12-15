@@ -723,7 +723,7 @@
   "view_webpage": 121,
   "wait_for": 274,
   "weather": 339,
-  "web_search": 200,
+  "web_search": 194,
   "word_revisions": 488,
   "write_file": 118,
   "writing_continuity": 386,
@@ -742,7 +742,7 @@
   "writing_wordpress": 397
  },
  "sets": {
-  "default_tools": 49257,
+  "default_tools": 49241,
   "domain:academic": {
    "tokens": 8369,
    "owner_ok": "2026-11-06 owner: ask_user v2 (recommended option, one line per option, multi-select, up to 3 more questions; \"voglio che carlegid abbia anche questa feature\")"
@@ -779,19 +779,19 @@
    "owner_ok": "2026-10-15 owner: argument names visible to small models in business_calc/business_crm and every nested property described (TM-4); default_tools stays under main"
   },
   "domain:cameras": 5937,
-  "domain:chemistry": 6351,
+  "domain:chemistry": 6344,
   "domain:cooking": {
    "tokens": 6136,
    "owner_ok": "2026-11-06 owner: ask_user v2 (recommended option, one line per option, multi-select, up to 3 more questions; \"voglio che carlegid abbia anche questa feature\")"
   },
-  "domain:electrical": 5728,
+  "domain:electrical": 5721,
   "domain:electronics": 15393,
   "domain:fabrication": {
    "tokens": 11751,
    "owner_ok": "2026-11-06 owner: integration of the approved coding-gap items (ask_user v2, T3 full grep, T4/T5 run_shell timeout + fetch_webpage question); \"implementa tutto\""
   },
   "domain:film": 12303,
-  "domain:finance": 5421,
+  "domain:finance": 5414,
   "domain:fitness": {
    "tokens": 7621,
    "owner_ok": "2026-11-06 owner: ask_user v2 (recommended option, one line per option, multi-select, up to 3 more questions; \"voglio che carlegid abbia anche questa feature\")"
@@ -825,10 +825,7 @@
    "tokens": 6232,
    "owner_ok": "D109 YES 2026-10-19 owner: octave_run offered to this agent"
   },
-  "domain:mlresearch": {
-   "tokens": 9056,
-   "owner_ok": "2026-10-21 owner, D115 (b) fine-tuning inside the ML Research agent + D116 (a) its tools exported by mcp-serve: I213 M2's two outcome-shaped tools (annotations are per tool); added 2026-11-10, confirmed by the owner 2026-11-11"
-  },
+  "domain:mlresearch": 9050,
   "domain:music": 12029,
   "domain:naval": {
    "tokens": 5917,
@@ -843,7 +840,7 @@
    "tokens": 5280,
    "owner_ok": "2026-11-06 owner: ask_user v2 (recommended option, one line per option, multi-select, up to 3 more questions; \"voglio che carlegid abbia anche questa feature\")"
   },
-  "domain:robotics": 5846,
+  "domain:robotics": 5839,
   "domain:security": {
    "tokens": 2346,
    "owner_ok": "2026-11-06 owner: ask_user v2 (recommended option, one line per option, multi-select, up to 3 more questions; \"voglio che carlegid abbia anche questa feature\")"
@@ -873,14 +870,14 @@
    "tokens": 9964,
    "owner_ok": "2026-11-06 owner: ask_user v2 (recommended option, one line per option, multi-select, up to 3 more questions; \"voglio che carlegid abbia anche questa feature\")"
   },
-  "hot:coding": 5710,
-  "hot:conversation": 4376,
+  "hot:coding": 5703,
+  "hot:conversation": 4369,
   "specialist:coder": 4498,
   "specialist:computer": {
    "tokens": 1781,
    "owner_ok": "2026-11-07 owner: T42/T43 the computer specialist gets the accessibility tree (tree, click / type by ref) and the user's browser target"
   },
-  "specialist:documents": 3876,
+  "specialist:documents": 3870,
   "specialist:email": 1056,
   "specialist:media": 3501,
   "specialist:researcher": 1721
