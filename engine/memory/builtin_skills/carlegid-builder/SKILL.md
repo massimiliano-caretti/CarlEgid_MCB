@@ -13,16 +13,16 @@ user-invocable: false
 ## Essentials
 - Any OpenAI client works with base_url `<engine>/v1`. Model `carlegid` = the full agent (its tools and memories; the chat is kept in the history); any other model id = a raw local model, no CarlEgid prompt.
 - Auth: from this computer no key is needed until the owner sets one; then send `Authorization: Bearer <key>` (the owner's key or a per-user `gk_` key, Settings > Integrations > API keys). Read it from the environment (`CARLEGID_API_KEY`), never write it in code.
-- JSON bodies (`Content-Type: application/json`); calls from web pages are refused (use a program or your backend).
+- JSON bodies (`Content-Type: application/json`); calls from web pages are refused.
 - `"stream": true`: Server-Sent Events, `data: <chat.completion.chunk>` lines, then `data: [DONE]`.
-- Over the model's context: HTTP 400 `context_length_exceeded` (the history is never trimmed for you).
+- Over the model's context: HTTP 400 `context_length_exceeded`.
 - Agent actions that need a permission are denied over the API unless the owner turned on auto-approve.
 
 ## Endpoints
-`GET /v1/models`, `POST /v1/chat/completions`, `POST /v1/completions`, `POST /v1/embeddings`, `POST /v1/responses`, `POST /v1/messages`; also `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/files`, `/v1/fine_tuning/jobs`, `/v1/images/edits`, `/v1/images/generations`, `/v1/messages/count_tokens`, `/v1/triggers`, `/v1/videos`. Shapes and every route: reference/api.md; the whole OpenAPI document: GET /openapi.json.
+`GET /v1/models`, `POST /v1/chat/completions`, `POST /v1/completions`, `POST /v1/embeddings`, `POST /v1/responses`, `POST /v1/messages`; also `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/files`, `/v1/fine_tuning/jobs`, `/v1/images/edits`, `/v1/images/generations`, `/v1/messages/count_tokens`, `/v1/triggers`, `/v1/videos`. Shapes and every route: reference/api.md; full OpenAPI: GET /openapi.json.
 
 ## MCP server
 `carlegid mcp-serve` (stdio), or `--http` at http://127.0.0.1:8789/mcp with an owner's API key. Default tools (read only): `read_file`, `list_directory`, `find_files`, `search_code`, `file_outline`, `inspect_file`, `git_status`, `git_diff`, `git_log`, `search_documents`, `chart_check`, `pdf_info`. Details: reference/mcp.md.
 
 ## Examples
-examples/chat.py (Python standard library) and examples/chat.mjs (Node 18+ fetch): list the models, ask once, stream. Run `python examples/chat.py "question"` / `node examples/chat.mjs "question"`; optional environment: `CARLEGID_URL`, `CARLEGID_API_KEY`, `CARLEGID_MODEL`. Copy and adapt them in the user's project.
+examples/chat.py (Python stdlib) and examples/chat.mjs (Node 18+ fetch): list the models, ask once, stream. Run `python examples/chat.py "question"` / `node examples/chat.mjs "question"`; optional environment: `CARLEGID_URL`, `CARLEGID_API_KEY`, `CARLEGID_MODEL`.

@@ -117,19 +117,19 @@ user-invocable: false
 ## Essentials
 - Any OpenAI client works with base_url `<engine>/v1`. Model `{values['agent']}` = the full agent (its tools and memories; the chat is kept in the history); any other model id = a raw local model, no CarlEgid prompt.
 - Auth: from this computer no key is needed until the owner sets one; then send `Authorization: Bearer <key>` (the owner's key or a per-user `gk_` key, Settings > Integrations > API keys). Read it from the environment (`{KEY_ENV}`), never write it in code.
-- JSON bodies (`Content-Type: application/json`); calls from web pages are refused (use a program or your backend).
+- JSON bodies (`Content-Type: application/json`); calls from web pages are refused.
 - `"stream": true`: Server-Sent Events, `data: <chat.completion.chunk>` lines, then `data: [DONE]`.
-- Over the model's context: HTTP 400 `context_length_exceeded` (the history is never trimmed for you).
+- Over the model's context: HTTP 400 `context_length_exceeded`.
 - Agent actions that need a permission are denied over the API unless the owner turned on auto-approve.
 
 ## Endpoints
-{endpoints_line(routes)} Shapes and every route: reference/api.md; the whole OpenAPI document: GET /openapi.json.
+{endpoints_line(routes)} Shapes and every route: reference/api.md; full OpenAPI: GET /openapi.json.
 
 ## MCP server
 `carlegid mcp-serve` (stdio), or `--http` at http://127.0.0.1:{values['mcp_port']}/mcp with an owner's API key. Default tools (read only): {names}. Details: reference/mcp.md.
 
 ## Examples
-examples/chat.py (Python standard library) and examples/chat.mjs (Node 18+ fetch): list the models, ask once, stream. Run `python examples/chat.py "question"` / `node examples/chat.mjs "question"`; optional environment: `{URL_ENV}`, `{KEY_ENV}`, `{MODEL_ENV}`. Copy and adapt them in the user's project.
+examples/chat.py (Python stdlib) and examples/chat.mjs (Node 18+ fetch): list the models, ask once, stream. Run `python examples/chat.py "question"` / `node examples/chat.mjs "question"`; optional environment: `{URL_ENV}`, `{KEY_ENV}`, `{MODEL_ENV}`.
 """
 
 
