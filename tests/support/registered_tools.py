@@ -6,11 +6,20 @@ from engine.tools.framework.base import Tool
 from engine.tools.framework.registry import default_tools
 
 
+def setting_tools() -> list[Tool]:
+    """Tools registered only while their setting is on that carry a schema-token baseline of their own (the owner's
+    OK): measured and linted like the registry's (mod_create: interface.mods, RG-9)."""
+    from engine.tools.personal.mod_create import ModCreateTool
+
+    return [ModCreateTool()]
+
+
 def registered_tools() -> list[Tool]:
-    """The default registry, every domain agent's main-loop and own tools (a name may appear more than once)."""
+    """The default registry, the measured setting tools, every domain agent's main-loop and own tools (a name may
+    appear more than once)."""
     from engine.domains.framework.registry import all_agents
 
-    tools = list(default_tools())
+    tools = [*default_tools(), *setting_tools()]
     for agent in all_agents():
         for factory in (*agent.main_tools, *agent.agent_tools):
             tools.append(factory())

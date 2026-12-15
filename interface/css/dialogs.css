@@ -377,3 +377,18 @@
   font: 500 12px/1 var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
 .mods-status-preview[hidden] { display: none; }
 .mods-status-hint { margin: 2px 0 0; font-size: 12px; }
+
+/* The chat card of a mod CarlEgid drafted (RG-9, interface_mods_card.js): its preview, a draft badge, one click to
+   enable it; the accent edge once it is on */
+.mod-draft-card { display: grid; gap: 8px; max-width: 520px; margin: 6px 0; padding: 10px 12px;
+  border: 1px dashed var(--border); border-radius: var(--radius-md); background: var(--bg-elevated); color: var(--text); }
+.mod-draft-card.enabled { border-style: solid; border-color: var(--accent); }
+.mod-draft-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.mod-draft-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mod-draft-badge { flex: none; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .04em; border: 1px solid var(--border); color: var(--text-soft); }
+.mod-draft-card.enabled .mod-draft-badge { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.mod-draft-card .mods-preview { justify-self: start; }
+.mod-draft-command { display: grid; gap: 4px; }
+.mod-draft-hint { margin: 0; font-size: 12px; }
+.mod-draft-actions { display: flex; gap: 6px; }

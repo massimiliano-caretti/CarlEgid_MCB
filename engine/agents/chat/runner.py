@@ -104,6 +104,8 @@ class ChatRunner(TurnStreamingMixin, TurnPreparationMixin, TurnContextMixin, Tur
         register_photo_memory_tools(services)            # only with memory.photo_memories on
         from engine.tools.personal.investigation import register_investigation_tool
         register_investigation_tool(services)            # only with agent.investigation on
+        from engine.tools.personal.mod_create import register_mod_tool
+        register_mod_tool(services)                      # only with interface.mods on (RG-9)
         if getattr(getattr(services.settings, "llm_wiki", None), "enabled", False) is True:   # off: not even imported
             from engine.assistant.llm_wiki.register import register_llm_wiki_tools
             register_llm_wiki_tools(services)            # the LLM Wiki's four tools (LW1)

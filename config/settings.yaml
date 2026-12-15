@@ -1579,6 +1579,8 @@ agent:
     forget: auto
     remember_where: auto                # memory.photo_memories: the camera frame saved as a memory with a photo
     investigation: auto                 # agent.investigation: the chat's own notebook, nothing else
+    mod_create: auto                    # interface.mods (RG-9): a DRAFT mod saved off in data/<account>/mods/; nothing
+                                        # changes until the owner enables it (the card's or Settings' click is the consent)
     recall_where: auto
     delegate_task: auto
     run_skill: auto           # agent.forked_skills: a skill run as a sub-agent; its own tool calls keep their policies
@@ -3325,4 +3327,5 @@ interface:
                                        # panels beside the chat (sandboxed like an AppliCE, reading only the to-do list),
                                        # "/" commands and status segments in the top bar (a template over a fixed list
                                        # of values), in Settings > Mods (preview, enable, disable, remove to the Trash);
+                                       # CarlEgid drafts one from a chat (mod_create, saved off, enabled with one click);
                                        # the chat bar is never changed by a mod

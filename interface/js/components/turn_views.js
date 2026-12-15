@@ -87,7 +87,7 @@ const TOOL_LABELS = {
   git_start_branch: mark("Creating a work branch"), git_commit_plan: mark("Planning the commits"),
   git_commit_changes: mark("Committing"), git_push: mark("Pushing the branch"), changelog_entry: mark("Updating the changelog"),
   forge_issue: mark("Reading the issue"), forge_pr: mark("Working on the pull request"), forge_ci: mark("Checking the CI"),
-  forge_review: mark("Reading the review comments"),
+  forge_review: mark("Reading the review comments"), mod_create: mark("Drafting an interface mod"),
 };
 
 const STREAM_RENDER_INTERVAL_MS = 60;
@@ -105,8 +105,7 @@ export function renderAttachment(file, client, onImageClick, onOpenPreview, onCh
       (file.options || []).map((option) => el("button.choice-chip", { text: option, onclick: () => onChoice && onChoice(option) })));
   }
   if (file.kind === "voice_replies") {
-    const text = file.enabled === false ? t("Voice replies off")
-      : (file.count ? t("Voice replies on for the next {count} answers", { count: file.count }) : t("Voice replies on"));
+    const text = file.enabled === false ? t("Voice replies off") : (file.count ? t("Voice replies on for the next {count} answers", { count: file.count }) : t("Voice replies on"));
     return el("div.muted.voice-replies-card", { text: `🔊 ${text}` });
   }
   if (file.kind === "camera_request") return el("div.muted.camera-request-card", { text: t("CarlEgid looked through your camera") });
@@ -125,6 +124,7 @@ export function renderAttachment(file, client, onImageClick, onOpenPreview, onCh
   if (file.kind === "pick_up") return renderPickUpCard(file, client);   // briefing: "Picking up where you left off"
   if (file.kind === "git") return renderGitCard(file);               // branch / commits / push / PR / CI / review step
   if (file.kind === "research_plan") { const box = el("div.research-plan-card"); import("./research_plan_card.js").then((m) => m.fillCard(box, file, client)); return box; }
+  if (file.kind === "interface_mod") { const box = el("div.mod-draft-card"); import("./interface_mods_card.js").then((m) => m.fillCard(box, file, client)); return box; }   // RG-9
   if (file.kind === "deletion_guard") {
     // Deletion guard (engine/security/guards/deletion_runtime.py): what a command deleted without consent was put back
     const card = el("div.scratch-card.deletion-guard-card", {});

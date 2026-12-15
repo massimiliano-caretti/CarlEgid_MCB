@@ -10,6 +10,7 @@ from engine.agents.intent.detectors import LINK_OBJECT, VERIFY_DEMAND
 
 from engine.agents.tool_choice.tool_selector.artifact_words import (  # noqa: F401 - re-exported
     ARTIFACT_INTENT, ARTIFACT_RIVALS, ARTIFACT_WORDS, SHOWCASE_WORDS)
+from engine.agents.tool_choice.tool_selector.mod_words import MOD_REQUEST
 
 
 # Keywords -> tools: they cover the cases where the embedding alone can get it wrong.
@@ -550,7 +551,7 @@ KEYWORD_ONLY_TOOLS = frozenset({
     "remember_where", "recall_where", "list_agents", "check_links", "send_to_phone", "find_mcp_servers", "add_mcp_server",
     "mcp_resources", "investigation", "run_workflow", "edit_document", "artifact_publish", "artifact_read",
     "artifact_list", "sh3d_edit", "separate_audio", "chart_check", "pdf_ops", "pdf_info", "resize_video",
-    "inspect_binary"})
+    "inspect_binary", "mod_create"})
 # Keyword tools registered only when their setting is on (engine/tools/personal/photo_memory.py): a name is added only
 # while the registry has it, so with the setting off the selection (and the sticky list of the chat) is unchanged
 OPTIONAL_KEYWORD_TOOLS = [
@@ -560,6 +561,7 @@ OPTIONAL_KEYWORD_TOOLS = [
      r"where (did|had) (i|we) (put|leave|place|store|hide)|where i (put|left)",
      ("remember_where", "recall_where")),
     (r"(^|\s)/investigate\b", ("investigation",)),       # the owner's command (engine/agents/modes/investigation_turn.py)
+    (MOD_REQUEST, ("mod_create",)),                      # RG-9 an interface mod (mod_words.py; interface.mods)
 ]
 
 # The keyword patterns compiled ONCE: re.search(pattern, ...) looks every pattern up in the re module's cache, which

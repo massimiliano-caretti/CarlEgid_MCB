@@ -10,6 +10,8 @@
  * interface_mods_commands.js, interface_mods_status.js).
  *
  *  renderModsSettings(place, client)
+ *  themePreview(mod), statusPreview(template), panelPreview(client, mod, running)   the previews, also of the
+ *                                    chat card of a mod CarlEgid drafted (interface_mods_card.js)
  */
 
 import { mark, t } from "../i18n/index.js";
@@ -34,13 +36,13 @@ const KINDS = {
 };
 
 /** A status segment's line with the values of now, drawn as in the top bar (plain text). @param {string} template */
-function statusPreview(template) {
+export function statusPreview(template) {
   return el("div.mods-status-preview", { title: t("Preview") }, [
     el("span.mod-status-segment", { text: renderTemplate(template, currentValues()) })]);
 }
 
 /** A theme's card drawn with its own tokens: a surface, text, softer text and an accent button. @param {any} mod */
-function themePreview(mod) {
+export function themePreview(mod) {
   return el("div.mods-preview", { style: previewStyle(mod.tokens || {}), "aria-hidden": "true" }, [
     el("span.mods-preview-text", { text: "Aa" }), el("span.mods-preview-soft", { text: "Aa" }),
     el("span.mods-preview-accent", { text: "Aa" })]);
@@ -50,7 +52,7 @@ function themePreview(mod) {
  * A panel's page on demand (its frame and bridge stop when hidden, or when the list is drawn again: `running`).
  * @param {any} client @param {any} mod @param {Set<() => void>} running
  */
-function panelPreview(client, mod, running) {
+export function panelPreview(client, mod, running) {
   const box = el("div.mods-panel-preview", { hidden: true });
   /** @type {(() => void) | null} */
   let stop = null;
