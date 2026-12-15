@@ -77,6 +77,7 @@ from engine.core.settings.models import (
     ResidencySettings,
     SteeringSettings,
     VirtualContextSettings,
+    WebSettings,
 )
 from engine.core.settings.remote_workspace import RemoteWorkspaceSettings
 from engine.core.settings.coding_harnesses import CodingHarnessesSettings
@@ -401,6 +402,7 @@ class Settings:
     knowledge: KnowledgeSettings = field(default_factory=KnowledgeSettings)
     storage: StorageSettings = field(default_factory=StorageSettings)
     editor_completion: EditorCompletionSettings = field(default_factory=EditorCompletionSettings)
+    web: WebSettings = field(default_factory=WebSettings)
     browser_agent: BrowserAgentSettings = field(default_factory=BrowserAgentSettings)
     location: LocationSettings = field(default_factory=LocationSettings)
     model3d: Model3DSettings = field(default_factory=Model3DSettings)

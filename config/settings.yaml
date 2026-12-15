@@ -2660,6 +2660,18 @@ editor_completion:                     # VS Code inline tab completion (fill-in-
   load_timeout_s: 60.0
   cache_entries: 256
 
+web:                                   # fetch_webpage (engine/tools/web/page_reader.py)
+  page_reader_model: auto              # a page asked a question is read by this model, so the chat model keeps its prompt
+                                       # cache: auto = the smallest installed tool-capable model smaller than the chat's
+                                       # one, only when it fits beside it (never an eviction; else the chat's model reads,
+                                       # and the answer says so); main = always the chat's model; or a model name
+  page_reader_cpu: false               # true = a reader that does not fit beside the chat's model on the GPU reads on the
+                                       # CPU instead (slower: a shorter excerpt of the page); false = the chat's model reads
+  save_binary: false                   # true = a fetched address that is not a text page (an archive, an image, a scanned
+                                       # PDF) is saved to the chat's files, 100 MB at most; false = refused (download_file)
+  page_cache_minutes: 15               # a page fetched again within this time is read from memory, unless its server
+                                       # forbids it or allows less (Cache-Control); 0 = always fetched again
+
 batch_jobs:                            # nightly batch jobs: "process this folder tonight" (Activity panel / Settings)
   window: "01:00-06:00"                # local hours when they may run (only while CarlEgid is idle)
   model: ""                            # empty = ollama.default_model

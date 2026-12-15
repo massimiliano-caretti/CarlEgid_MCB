@@ -113,6 +113,7 @@ from engine.core.settings.models import (
     RouterSettings,
     SteeringSettings,
     VirtualContextSettings,
+    WebSettings,
 )
 from engine.core.settings.llm_wiki import LlmWikiSettings
 from engine.core.settings.safety import (

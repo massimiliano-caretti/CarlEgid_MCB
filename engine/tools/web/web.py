@@ -18,6 +18,7 @@ import logging
 import re
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 import httpx
@@ -32,6 +33,9 @@ from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.web import page_question, page_reading, query_privacy
 from engine.tools.web.html_parsers import DuckDuckGoResultParser, ReadableTextParser  # noqa: F401 (re-exported)
 from engine.core.service_views import ChatWorkspace, ConversationStorage, MediaBackends, SettingsView
+
+if TYPE_CHECKING:
+    from engine.tools.web import page_fetch
 
 USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -88,7 +92,9 @@ logger = logging.getLogger(__name__)
 
 def page_markdown(url: str, title: str, text: str, links: list[tuple[str, str]] | None = None) -> str:
     """Full extracted page as a Markdown document (title, source, text, links)."""
-    document = f"# {' '.join(title.split()) or url}\n\nSource: {url}\nRetrieved: {datetime.now():%Y-%m-%d %H:%M}\n\n{text.strip()}\n"
+    from engine.tools.web import page_fetch          # the time the page was fetched (a kept copy: not now)
+
+    document = f"# {' '.join(title.split()) or url}\n\nSource: {url}\nRetrieved: {page_fetch.retrieved():%Y-%m-%d %H:%M}\n\n{text.strip()}\n"
     if links:
         document += "\n## Links\n" + "\n".join(f"- [{' '.join(label.split())[:120]}]({href})" for label, href in links[:300]) + "\n"
     return document
@@ -378,13 +384,32 @@ class FetchWebpageTool(Tool):
         if not url.startswith(("http://", "https://")):
             return ToolResult.failure("invalid URL (it must start with http:// or https://)")
         await context.status(msg("Reading page: {url}", url=url))
+        from engine.tools.web import page_fetch
+
         # Users connected from the network: never the engine's headless browser (it follows redirects / DNS rebinding
         # to the engine or the LAN unchecked); the plain download below checks every request, redirects included
-        if arguments.get("render_javascript") and not context.restricted:
-            from engine.tools.web.headless_browser import dump_rendered_dom
+        rendered = bool(arguments.get("render_javascript") and not context.restricted)
+        fetched = page_fetch.cached(url, context.restricted, rendered)     # the same page within 15 min: no download
+        if fetched is None:
+            if rendered:
+                from engine.tools.web.headless_browser import dump_rendered_dom
 
-            html = (await dump_rendered_dom(url))[:MAX_PAGE_BYTES]
-            return await page_question.page_result(self._format_page, html, url, arguments, context)
+                html = (await dump_rendered_dom(url))[:MAX_PAGE_BYTES]
+                fetched, keep = page_fetch.Fetched(url, "html", "text/html", html), ""
+            else:
+                got = await self._download(url, context)
+                if isinstance(got, ToolResult):
+                    return got
+                fetched, keep = got
+            page_fetch.remember(url, context.restricted, rendered, fetched,
+                                page_fetch.ttl(getattr(context.services, "settings", None), keep))
+        with page_fetch.retrieved_at(fetched):
+            return await self._result(fetched, arguments, context)
+
+    async def _download(self, url: str, context: ToolContext) -> "tuple[page_fetch.Fetched, str] | ToolResult":
+        """(the page, its Cache-Control) or the tool result itself (a failure, a file saved instead of a page)."""
+        from engine.tools.web import page_fetch
+
         try:
             async with asyncio.timeout(PAGE_DEADLINE_S):
                 async with httpx.AsyncClient(timeout=45, headers=HTTP_HEADERS, follow_redirects=True,
@@ -394,29 +419,43 @@ class FetchWebpageTool(Tool):
                             return ToolResult.failure(f"the page answered HTTP {response.status_code}; try "
                                                       "view_webpage or another source")
                         content_type = response.headers.get("content-type", "")
-                        pdf = page_reading.is_pdf(content_type, str(response.url))
-                        if pdf:
-                            data, _ = await read_capped(response, page_reading.MAX_PDF_BYTES)
+                        final, keep = str(response.url), response.headers.get("cache-control", "")
+                        if page_reading.is_pdf(content_type, final):
+                            data, cut = await read_capped(response, page_reading.MAX_PDF_BYTES)
                             title, text = await asyncio.to_thread(page_reading.pdf_text, data)
                             if text:
-                                return await asyncio.to_thread(page_reading.text_page, title, text,
-                                                               str(response.url), context)
+                                return page_fetch.Fetched(final, "pdf", content_type, text, title), keep
+                            return await page_fetch.not_a_page(response, context, final, content_type,  # a scan
+                                                               None if cut else data)
                         if "html" not in content_type and "text" not in content_type and "json" not in content_type:
-                            return ToolResult.failure(f"The resource is not a text page ({content_type or 'no content type'}). "
-                                                      "Use download_file to save it.")
+                            return await page_fetch.not_a_page(response, context, final, content_type)
                         data, _ = await read_capped(response, MAX_PAGE_BYTES)    # never more than the cap in memory
         except TimeoutError:
             return ToolResult.failure(f"the page did not finish loading in {PAGE_DEADLINE_S:g} s (a slow or stalled "
                                       "server): use another source")
-        text = decode_body(response, data)
-        if "html" not in content_type:
+        kind = "html" if "html" in content_type else "text"
+        return page_fetch.Fetched(final, kind, content_type, decode_body(response, data)), keep
+
+    async def _result(self, fetched: "page_fetch.Fetched", arguments: dict, context: ToolContext) -> ToolResult:
+        from engine.tools.web import page_fetch
+
+        header = page_fetch.cache_note(fetched)
+        if fetched.kind == "pdf":
+            return await page_question.text_result(page_reading.text_page, fetched.title, fetched.text, fetched.url,
+                                                   arguments, context, header)
+        if fetched.kind == "text":
             # Plain text / JSON: saved whole, the model gets the first lines
-            output = await asyncio.to_thread(saved_page_output, context.services, context.conversation_id,
-                                             str(response.url), text, f"URL: {response.url}\n\n")
-            services: SettingsView = context.services
-            return ToolResult(truncate(output, services.settings.agent.max_tool_output_chars))
+            return await page_question.text_result(self._format_text, "", fetched.text, fetched.url, arguments,
+                                                   context, header)
         # Parsing large pages is slow: it is done outside the event loop
-        return await page_question.page_result(self._format_page, text, str(response.url), arguments, context)
+        return await page_question.page_result(self._format_page, fetched.text, fetched.url, arguments, context,
+                                               header)
+
+    @staticmethod
+    def _format_text(_title: str, text: str, url: str, context: ToolContext) -> ToolResult:
+        output = saved_page_output(context.services, context.conversation_id, url, text, f"URL: {url}\n\n")
+        services: SettingsView = context.services
+        return ToolResult(truncate(output, services.settings.agent.max_tool_output_chars))
 
     @staticmethod
     def _format_page(html: str, url: str, arguments: dict, context: ToolContext) -> ToolResult:

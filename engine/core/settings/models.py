@@ -417,6 +417,23 @@ class EditorCompletionSettings:
 
 
 @dataclass
+class WebSettings:
+    """
+    fetch_webpage (RG-4, engine/tools/web/page_reader.py): a page asked a question is read by a separate small model,
+    so the chat model's prompt cache stays as it is; pages fetched again soon come from memory.
+    """
+    page_reader_model: str = "auto"          # auto = the smallest installed tool-capable model smaller than the chat's
+                                             # (never one that would evict it); main = the chat's own model (before
+                                             # RG-4); or a model name
+    page_reader_cpu: bool = False            # a reader that does not fit beside the chat's model on the GPU reads on
+                                             # the CPU (num_gpu 0, a shorter page excerpt); false = the chat's model reads
+    save_binary: bool = False                # a fetched URL that is not a text page (an archive, an image, a scanned
+                                             # PDF) is saved to the chat's files (100 MB at most); false = refused, as before
+    page_cache_minutes: float = 15           # a page fetched again within this time is read from memory, unless the
+                                             # server forbids it or allows less (Cache-Control); 0 = never
+
+
+@dataclass
 class VirtualContextSettings:
     """
     Virtual context (engine/agents/virtual_context): what leaves the context window of a chat is archived (masked

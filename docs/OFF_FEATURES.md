@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**220 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 87 opt-in by design, 33 waiting for its A/B, 13 waiting for its GPU run, 21 waiting for its live check.
+**222 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 88 opt-in by design, 33 waiting for its A/B, 14 waiting for its GPU run, 21 waiting for its live check.
 
 ## server
 
@@ -239,6 +239,13 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 |---|---|---|---|---|---|
 | `storage.chat_spaces` | `false` | retired, read by nothing (the chat spaces are gone); kept so older local settings that set it still load; removed in a later version | off by the owner's decision | retired, read by nothing (the chat spaces were removed in G:001.0626); the key is kept so older local settings load | never; the key is removed in a later version |
 | `storage.legacy_persons` | `false` | keep false: only the Entity, CarlEgid, whose data are the data folder itself; true reads the legacy person profiles as before (a rollback only: their cards, names and folders, engine/core/legacy_ids.py). Settings > Health says when such data are in the data folder; nothing is moved or deleted | off by the owner's decision | CarlEgid has no persons, only the Entity (CLAUDE.md); the legacy person profiles are read only as a rollback | never by default; a rollback only, until their code is deleted |
+
+## web
+
+| Setting | Default | What it does | Status | Evidence / item | On when |
+|---|---|---|---|---|---|
+| `web.page_reader_cpu` | `false` | true = a reader that does not fit beside the chat's model on the GPU reads on the CPU instead (slower: a shorter excerpt of the page); false = the chat's model reads | waiting for its GPU run | tests/unit/tools/web/test_page_reader.py (held on the CPU for the call and released, never chosen without the RAM or with the switch off) | on the 8 GB GPU with qwen3.5:9b loaded, fetch_webpage(question) on 300 KB pages read by qwen3.5:4b on the CPU: the turn's time within 5 % of the chat's model reading them (its cached prompt kept against re-read), answers as right on the recorded questions |
+| `web.save_binary` | `false` | true = a fetched address that is not a text page (an archive, an image, a scanned PDF) is saved to the chat's files, 100 MB at most; false = refused (download_file) | opt-in by design | tests/unit/tools/web/test_page_reader.py (saved only with the switch on, never over an earlier file, no partial file left, refused over the limit) |  |
 
 ## browser_agent
 

@@ -88,6 +88,7 @@ from engine.core.settings.models import (
     RouterSettings,
     SteeringSettings,
     VirtualContextSettings,
+    WebSettings,
 )
 from engine.core.settings.remote_workspace import RemoteWorkspaceSettings
 from engine.core.settings.coding_harnesses import CodingHarnessesSettings
@@ -311,6 +312,7 @@ def _construct_settings(raw: dict) -> Settings:
         virtual_context=VirtualContextSettings(**_section(raw, "virtual_context")),
         knowledge=KnowledgeSettings(**_section(raw, "knowledge")),
         editor_completion=EditorCompletionSettings(**_section(raw, "editor_completion")),
+        web=WebSettings(**_section(raw, "web")),
         browser_agent=BrowserAgentSettings(**_section(raw, "browser_agent")),
         location=LocationSettings(**_section(raw, "location")),
         model3d=Model3DSettings(**_section(raw, "model3d")),

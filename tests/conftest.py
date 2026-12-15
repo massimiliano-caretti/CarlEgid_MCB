@@ -437,6 +437,17 @@ def _entity_as_it_was():
     location_awareness._LATEST[:] = place          # the place a location test found never reaches a later prompt
 
 
+@pytest.fixture(autouse=True)
+def _web_memories_empty():
+    """The pages and page answers fetch_webpage keeps for 15 minutes (engine/tools/web/page_fetch.py, page_reader.py)
+    are process-wide: emptied after every test, so a page one test's fake server sent never answers another test."""
+    yield
+    for name in ("engine.tools.web.page_fetch", "engine.tools.web.page_reader"):
+        module = sys.modules.get(name)                     # never imported here: nothing kept
+        if module is not None:
+            module.reset()
+
+
 _LAZY_FACADES: list = []
 _LAZY_SEEN = [0]
 
