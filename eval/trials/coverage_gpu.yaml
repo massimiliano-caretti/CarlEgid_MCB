@@ -62,6 +62,7 @@ agent.project_patch_baseline: screens-code
 agent.readings: screens-chat
 agent.recover_args_only_calls: screens-chat
 agent.repro_finish_gate: screens-code
+agent.review_adversarial: screens-code
 agent.run_model_by_reliability: agent-reliability
 agent.run_model_may_evict: screens-engine
 agent.sandbox_container_gpu: screens-media

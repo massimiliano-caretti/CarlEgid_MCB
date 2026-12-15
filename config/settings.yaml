@@ -1001,6 +1001,18 @@ agent:
                                        # /security-review, IDE commands); only when asked: normal turns unchanged
   review_on_demand_parallel: auto      # reviewers at once: auto = the model server's free request slots when no other
                                        # turn runs, else one after the other; a number caps it
+  review_adversarial: false            # reviews on demand (review_changes, /review-branch, PR reviews): each finding goes to
+                                       # N verifiers asked to refute it, kept on a majority, with its votes and a failure
+                                       # scenario (more model calls per review); off = findings as the re-check left them
+  review_verifiers: 0                  # N of that vote; 0 = from the effort (fast 1, normal 3, deep 5, heavy 7)
+  deep_review: false                   # a deep review at night of deep_review_projects (heavy effort, adversarial vote)
+                                       # inside deep_review_window, while idle and the GPU lock file is free; the result
+                                       # goes to the inbox; read at start-up
+  deep_review_projects: []             # project folders of the deep review (their checked-out branch, else their
+                                       # uncommitted changes); a project is reviewed again only when it changed
+  deep_review_window: "01:00-06:00"    # local time window of the deep review
+  deep_review_gpu_lock: ""             # a lock file shared with other GPU work (benchmarks, trials): the deep review
+                                       # runs only while nobody holds it, and holds it while it runs; "" = none
   domain_playbooks: true               # bioinformatics / data science / astrophysics / FTIR / H&E turns: a short method
                                        # guide naming only the installed libraries, in the turn note of those turns only
                                        # (other turns unchanged); "reproducible notebook" requests get a new .ipynb

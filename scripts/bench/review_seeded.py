@@ -18,6 +18,7 @@ Scored (a finding matches a seed when it names the seed's file and a line within
                       recall_before_recheck counts every parsed finding
   fp_per_10_clean     findings shown on the clean diffs, per 10 clean diffs
   extra_per_seeded    findings shown on a seeded diff that match no seed, per seeded diff
+  precision           findings shown that match a seed / findings shown, over every case (RG-7)
   review_seconds      the wall time of each review, the time a review adds to a turn
 Targets of the A4 row: recall >= 0.7 and fp_per_10_clean <= 1. Running the real model is a later GPU step.
 --check-hidden also runs each Python task's hidden tests on every case (the proof that the seeds are real defects:
@@ -182,6 +183,8 @@ def score(rows: list[dict], tolerance: int = DEFAULT_TOLERANCE) -> dict:
     false_positives = sum(f.get("shown", True) for row in clean for f in row["findings"])
     extra = sum(f.get("shown", True) and not any(matches(f, s, tolerance) for s in row["seeds"])
                 for row in seeded for f in row["findings"])
+    shown = [any(matches(f, s, tolerance) for s in row["seeds"]) for row in rows for f in row["findings"]
+             if f.get("shown", True)]
     seconds = sorted(row.get("seconds", 0.0) for row in rows)
     recall = round(found / seeds, 3) if seeds else None
     fp_per_10 = round(10 * false_positives / len(clean), 2) if clean else None
@@ -190,6 +193,7 @@ def score(rows: list[dict], tolerance: int = DEFAULT_TOLERANCE) -> dict:
         "recall_before_recheck": round(found_raw / seeds, 3) if seeds else None, "by_kind": kinds,
         "clean_diffs": len(clean), "false_positives": false_positives, "fp_per_10_clean": fp_per_10,
         "extra_per_seeded": round(extra / len(seeded), 2) if seeded else None,
+        "precision": round(sum(shown) / len(shown), 3) if shown else None, "shown": len(shown),
         "review_seconds": {"mean": round(statistics.fmean(seconds), 4) if seconds else 0.0,
                            "p50": round(statistics.median(seconds), 4) if seconds else 0.0,
                            "p95": round(seconds[min(len(seconds) - 1, int(0.95 * len(seconds)))], 4) if seconds else 0.0,

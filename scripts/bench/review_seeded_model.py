@@ -24,8 +24,9 @@ class OllamaSession:
     """engine/agents/review/reviewer.py ReviewSession over Ollama's chat, no tools; the messages kept for follow-ups."""
 
     def __init__(self, model: str, base: str = OLLAMA, client: httpx.AsyncClient | None = None,
-                 num_ctx: int = NUM_CTX):
+                 num_ctx: int = NUM_CTX, options: dict | None = None):
         self.model_name, self.base, self.num_ctx = model, base.rstrip("/"), num_ctx
+        self.options = dict(options or {})          # sampling over the defaults (the verifiers: a seed each)
         self._client = client
         self.tasks: list[str] = []
         self.messages: list[dict] = []
@@ -34,7 +35,7 @@ class OllamaSession:
 
     async def _ask(self) -> str:
         body = {"model": self.model_name, "messages": self.messages, "stream": False, "think": False,
-                "options": {"temperature": 0, "seed": 42, "num_ctx": self.num_ctx}}
+                "options": {"temperature": 0, "seed": 42, **self.options, "num_ctx": self.num_ctx}}
         started = time.perf_counter()
         if self._client is not None:
             response = await self._client.post(f"{self.base}/api/chat", json=body)

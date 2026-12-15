@@ -10,6 +10,9 @@ Review on demand with several independent reviewers: the uncommitted changes, a 
   verified    every reviewer finding is re-checked before it is shown (engine/agents/review/finding_check.py):
               medium/high with the deterministic checks and, when undecided, one short question to the model;
               low ones with the deterministic checks only. Refuted findings move to `dismissed` (still listed).
+  voted       with agent.review_adversarial (off by default) the findings still shown then go to N verifiers each,
+              asked to refute them (engine/agents/review/adversarial.py: N from the effort, kept on a majority, the
+              votes and a failure scenario carried by each finding); the verifiers run as wide as the reviewers do.
   ranked      high > medium > low, confirmed before not checked; the same problem named by two reviewers is one
               finding with both names.
   fix         each finding of code that is on disk carries `fix_prompt`: the message the client sends to the chat
@@ -32,6 +35,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from engine.core.i18n import msg
 from engine.coding.strategies.review_on_demand import ReviewOnDemandError, _finding_row, project_for
 from engine.llm.residency.parallel_slot import server_slots   # moved there: the parallel-slot lane uses it too
 from engine.core.service_views import ChatModels, ModelAccess, SettingsView
@@ -142,6 +146,29 @@ async def verify(findings: list, target, ask) -> None:
                     finding.verification_note = reason
 
 
+def _verified_root(finding, target):
+    """Where a finding's cited file is read: the reviewed version for the files the target changes (as verify())."""
+    if finding.file in set(target.changes) or target.on_disk:
+        return target.files_root
+    return target.root
+
+
+async def adversarial_votes(findings: list, target, request: str, diff: str, notes: list[str], factory, count: int,
+                            width: int) -> dict:
+    """The adversarial vote on the findings still shown (in place); never raises."""
+    from engine.agents.review.adversarial import verifier_task, vote_findings
+
+    def task_for(finding) -> str:
+        root = _verified_root(finding, target)
+        return verifier_task(finding, Path(root) if root else None, diff, request, notes)
+
+    try:
+        return await vote_findings(findings, factory, task_for, count, width)
+    except Exception as exc:                              # a help: the findings stay as the re-check left them
+        logger.warning("Adversarial verification failed: %s", exc)
+        return {}
+
+
 def fix_prompt(row: dict, target) -> str:
     """The chat message that fixes one finding (empty when the reviewed code is not the checked-out one)."""
     if not target.on_disk:
@@ -242,16 +269,19 @@ async def review_panel(services: ChatModels, conversation_id: str | None, path: 
                        target_kind: str | None = None, ref: str | None = None, base: str | None = None,
                        reviewers: list[str] | None = None, max_seconds: float | None = None,
                        session_factory=None, fence_untrusted: bool = False, hold_queue: bool = True,
-                       allow_tests: bool = True) -> dict:
+                       allow_tests: bool = True, effort: str | None = None, adversarial: bool | None = None,
+                       verifier_factory=None) -> dict:
     """
     The review of a target by several reviewers. session_factory(context, tools) -> the reviewer's session factory
     (default: an agent session on the chat's model, reviewer.py); tests pass fakes. fence_untrusted (the forge
     watcher): a pull request's diff reaches the reviewers fenced as untrusted data (fenced_inputs); False = as before.
     hold_queue False (the review_changes tool, mid-turn): the running turn already holds the model-queue ticket, so
     the review takes none (a second ticket would wait behind the turn that waits for it). allow_tests False: the
-    reviewers are not offered run_tests (the review runs no code at all).
+    reviewers are not offered run_tests (the review runs no code at all). effort: the turn's (N verifiers of the
+    adversarial vote); adversarial None = agent.review_adversarial, True / False forces it (the deep review: True).
+    verifier_factory(finding, index) -> a verifier session (tests pass fakes; default: adversarial.py's).
     """
-    from engine.agents.review import levels
+    from engine.agents.review import adversarial as adversarial_vote, levels
     from engine.agents.review.checks import changed_paths, load_checks, load_guidelines, restricted_tools, step_limit
     from engine.agents.review.reviewer import REVIEW_TOOLS, IndependentReviewer, ReviewInputs, default_session_factory
     from engine.coding.strategies.code_verifier import MAX_REVIEW_DIFF_CHARS
@@ -305,6 +335,9 @@ async def review_panel(services: ChatModels, conversation_id: str | None, path: 
         if fence_untrusted and target.untrusted:
             request, model_diff = fenced_inputs(target)
         width = parallel_reviewers(services, model_name, len(names))
+        voting = adversarial_vote.enabled(services.settings) if adversarial is None else bool(adversarial)
+        verifiers = adversarial_vote.verifier_count(effort, services.settings)
+        vote_width = parallel_reviewers(services, model_name, verifiers) if voting else 1
         gate = asyncio.Semaphore(width)
         make_factory = session_factory or default_session_factory
 
@@ -333,6 +366,13 @@ async def review_panel(services: ChatModels, conversation_id: str | None, path: 
             jobs = [one(name) for name in names]
             security_job = run_gate(services, target) if SECURITY in names else None
             outcomes = await asyncio.gather(*jobs, *([security_job] if security_job else []))
+            votes = {}
+            if voting:
+                await context.status(msg("Verifying…"))
+                found = [finding for _, result, _ in outcomes[:len(names)] for finding in result.findings]
+                votes = await adversarial_votes(found, target, request, model_diff, notes,
+                                                verifier_factory or adversarial_vote.default_verifier_factory(context, tools),
+                                                verifiers, vote_width)
         finally:
             await queue_for(services).release(ticket)
         gate_found, security = (outcomes[-1] if security_job else ([], None))
@@ -348,7 +388,8 @@ async def review_panel(services: ChatModels, conversation_id: str | None, path: 
                 summaries.append(f"{name}: {result.summary}")
             for finding in result.findings:
                 row = {**_finding_row(finding, root), "reviewers": [name], "source": "reviewer",
-                       "verification": finding.verification, "verification_note": finding.verification_note}
+                       "verification": finding.verification, "verification_note": finding.verification_note,
+                       "votes": dict(finding.votes), "failure_scenario": finding.failure_scenario}
                 (dismissed if finding.verification == "unverified" else rows).append(row)
         ranked = rank(rows + gate_found)
         for row in ranked + dismissed:
@@ -359,6 +400,7 @@ async def review_panel(services: ChatModels, conversation_id: str | None, path: 
         errors = [f"{r['name']}: {r['error']}" for r in base_result["reviewers"] if r["error"]]
         return {**base_result, "ran": any(r["ran"] for r in base_result["reviewers"]), "findings": ranked,
                 "dismissed": dismissed, "diagnostics": diagnostics, "security": security, "parallel": width,
+                "adversarial": votes or None,
                 "model": ", ".join(dict.fromkeys(models)), "summary": " | ".join(summaries),
                 "error": "; ".join(errors), "seconds": round(time.monotonic() - started, 1)}
     finally:

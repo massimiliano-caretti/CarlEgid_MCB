@@ -468,8 +468,10 @@ async def choose_review_model(context):
 class AgentReviewSession:
     """Fresh-context agent loop (EphemeralTranscript) with only the review tools, labelled 'reviewer'."""
 
-    def __init__(self, context, model, steps: int, seed: int | None = None, tools: tuple[str, ...] = REVIEW_TOOLS):
+    def __init__(self, context, model, steps: int, seed: int | None = None, tools: tuple[str, ...] = REVIEW_TOOLS,
+                 role: str = ""):
         self._tools = tools                 # REVIEW_TOOLS, or fewer under the project checks' allowlists
+        self._role = role                   # "" = the reviewer's; adversarial.py's verifiers give their own
         self._context = context
         self._model = model
         self._steps = steps
@@ -510,7 +512,7 @@ class AgentReviewSession:
             tools = [single_test_run(tool) if tool.name == "run_tests" else tool for tool in tools]
         if self._target_corrections() > 0:                  # 0 = the tool as it is, as before
             tools = [target_checked(tool, self) if tool.name == "run_tests" else tool for tool in tools]
-        role = reviewer_role(maintainability_enabled(getattr(services, "settings", None)))
+        role = self._role or reviewer_role(maintainability_enabled(getattr(services, "settings", None)))
         sub_context = ToolContext(
             conversation_id=context.conversation_id, model_name=self._model.name, services=services,
             emit=context.emit, computer_access=context.computer_access, agent_label=REVIEWER_LABEL,

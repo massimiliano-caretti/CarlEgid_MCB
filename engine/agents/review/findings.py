@@ -59,6 +59,8 @@ class Finding:
     params: dict = field(default_factory=dict)
     verification: str = ""                # confirmed | unverified | "" (not checked): finding_check.py
     verification_note: str = ""           # why (the deterministic check or the model's short reason)
+    votes: dict = field(default_factory=dict)    # adversarial verification (adversarial.py): upheld, refuted, abstained
+    failure_scenario: str = ""            # how the code fails, in the words of a verifier that upheld the finding
 
     @property
     def blocking(self) -> bool:

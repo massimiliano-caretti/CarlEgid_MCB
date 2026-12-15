@@ -454,6 +454,10 @@ def register_system_jobs(services: EngineServices) -> None:
         # The @carlegid bot (agent.forge_bot, off by default): mentions on the watched repositories become drafts
         from engine.integrations.forge.bot import TICK_INTERVAL_S as BOT_TICK_S, forge_bot
         services.scheduler.add_system_job(mark("@carlegid bot"), BOT_TICK_S, forge_bot(services).tick)
+        # The deep review at night (agent.deep_review, off by default: no job then; RG-7)
+        if getattr(services.settings.agent, "deep_review", False) is True:
+            from engine.assistant.scheduler.deep_review import TICK_INTERVAL_S as DEEP_TICK_S, tick as deep_review_tick
+            services.scheduler.add_system_job(mark("Deep review"), DEEP_TICK_S, lambda: deep_review_tick(services))
 
 
 def create_app() -> FastAPI:

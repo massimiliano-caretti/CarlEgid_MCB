@@ -6,6 +6,8 @@
  * re-check confirmed it; the ones the re-check refuted are listed apart. "Apply the fix" sends the engine's fix
  * message to the chat as a normal request: the change goes through the usual edits, permissions and restore points.
  * A finding of a branch that is not checked out has no fix message (the agent would edit another version).
+ * With the adversarial vote (engine/agents/review/adversarial.py) a finding shows how many verifiers upheld or refuted
+ * it and the failure scenario of the ones that upheld it.
  * The review_changes tool's chat card (kind "review") is the same view (renderReviewCard).
  */
 
@@ -27,14 +29,27 @@ function location(finding) {
   return finding.line ? `${name}:${finding.line}` : name;
 }
 
+/** The adversarial vote of a finding (agent.review_adversarial), else the re-check's word. */
+function verifiedText(finding) {
+  const votes = finding.votes || {};
+  if (votes.verifiers) {
+    return votes.refuted > votes.upheld
+      ? t("refuted by {count} of {total} verifiers", { count: votes.refuted, total: votes.verifiers })
+      : t("upheld by {count} of {total} verifiers", { count: votes.upheld, total: votes.verifiers });
+  }
+  return finding.verification === "confirmed" ? t("confirmed") : t("not checked");
+}
+
 function findingRow(finding, onApply, close) {
-  const verified = finding.verification === "confirmed" ? t("confirmed") : t("not checked");
   const children = [
     el(`span.severity-badge.severity-${finding.severity}`, { text: t(finding.severity) }),
     el("span.verification-finding-text", { text: finding.message }),
     el("code.verification-location", { text: location(finding) }),
-    el("span.verification-note.muted", { text: `${(finding.reviewers || []).join(", ")} · ${verified}` }),
+    el("span.verification-note.muted", { text: `${(finding.reviewers || []).join(", ")} · ${verifiedText(finding)}` }),
   ];
+  if (finding.failure_scenario) {
+    children.push(el("span.verification-note.muted", { text: t("Fails when: {scenario}", { scenario: finding.failure_scenario }) }));
+  }
   if (finding.fix_prompt && onApply) {
     children.push(el("button.choice-chip", { text: t("Apply the fix"), onclick: () => { close(); onApply(finding.fix_prompt); } }));
   }

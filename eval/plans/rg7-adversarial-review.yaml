@@ -1,0 +1,52 @@
+# RG-7 of TODO_LIST.md: the review's adversarial vote (agent.review_adversarial; engine/agents/review/adversarial.py)
+# measured on CA-4's 108 seeded cases (scripts/bench/review_seeded_cases.py: 32 clean, 25 forgotten requirements, 23
+# regressions, 28 out-of-scope edits from the 32 v2 tasks). WRITTEN 2026-12-15, BEFORE any model run of it; the harness
+# was checked with scripted reviewers and verifiers only (tests/tooling/test_review_adversarial_bench.py). NOT RUN:
+# the owner's word first, inside the shared GPU lock, with nobody chatting.
+# Paired by construction: the reviewer answers ONCE per case; the single arm is that answer after the deterministic
+# re-check (the review as it is), the adversarial arm the same findings after the vote. So the vote can only remove
+# findings: recall can fall, never rise, and what it buys is precision.
+# Wall time (qwen3.5:9b on the RTX 3070 Laptop 8 GB, no tools, as PC-8.8's reduced run): 108 reviews at about 10-30 s,
+# then about 2-4 shown findings per case at 3 verifiers each (the third skipped once two agree) at about 5-15 s a call:
+# about 1.5-3.5 hours. If the owner wants it inside the trials' 5 hours, --tasks takes a subset (a new plan then).
+# Harness: scripts/bench/review_adversarial.py.
+id: rg7-adversarial-review
+item: RG-7 of TODO_LIST.md (the review with adversarial verification; CA-4's seeded cases)
+fixed_at: "2026-12-15T18:00:00+01:00"
+hypothesis: >-
+  On CA-4's 108 seeded cases, with the same local model as reviewer and as verifiers (qwen3.5:9b, Ollama, no tools),
+  giving each finding the re-check left shown to 3 verifiers asked to refute it, and keeping it unless a strict
+  majority refutes it, raises the precision of the shown findings over the same review without the vote and does not
+  lower the recall of the seeded defects.
+metrics:
+  - {name: precision, direction: higher}            # shown findings on a seed (+-3 lines) / shown findings
+  - {name: recall, direction: higher}               # seeds with a shown finding / seeds (76)
+  - {name: fp_per_10_clean, direction: lower}       # shown findings on the 32 clean diffs, per 10 (secondary)
+  - {name: verifier_seconds, direction: lower}      # the time the vote adds (secondary, described)
+conditions: [single, adversarial]
+baseline: single
+sample:
+  n: 108
+  rationale: >-
+    every case CA-4 builds with one regression mutant per task (--per-task 1), as TODO_LIST.md's RG-7 asks. Not sized
+    by a power analysis: the decision is the two thresholds below on the point values, and the result is described
+    (the per-kind recall and the discordant findings listed), never claimed as significant.
+analysis: {test: descriptive, confidence: 0.95, correction: none}
+thresholds:
+  min_precision_gain: 0.0           # adversarial precision minus single precision must be ABOVE this
+  max_recall_loss: 0.0              # single recall minus adversarial recall at most this (no seed lost)
+sets:
+  test: "the 108 cases of scripts/bench/review_seeded_cases.py build_cases() on bench/suite_v2 (--per-task 1)"
+  tuning: "none (the verifier's role and task were written before any model saw these cases)"
+frozen:
+  model: qwen3.5:9b
+  verifiers: 3                      # the normal effort's N (adversarial.VERIFIERS_BY_EFFORT)
+  verifier_sampling: "temperature 0.2, top_p 0.9, seed 1000 + the verifier's index (independent samples)"
+  reviewer_sampling: "temperature 0, seed 42 (review_seeded_model.OllamaSession)"
+  tolerance: 3
+  command: >-
+    python scripts/bench/review_adversarial.py --reviewer model --verifier model --verifiers 3 --width 1
+    --model qwen3.5:9b --json OUT.json
+  guards: >-
+    the shared GPU lock for the whole run; no chat on the running CarlEgid; Ollama with qwen3.5:9b already pulled
+    (nothing downloaded); the commit and the model digest recorded beside OUT.json

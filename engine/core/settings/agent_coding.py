@@ -6,7 +6,7 @@ AgentSettings (agent.py), so they are read as `settings.agent.<name>` like every
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -360,6 +360,19 @@ class CodingReviewSettings:
     # frontend_qa.py; the path declared in CarlEgid.md, derived from the change, or proposed by the Frontend QA role).
     # The browser the app check finds; nothing downloaded. False = the app check as before
     frontend_qa: bool = False
+    # RG-7: adversarial verification of the reviews on demand (review_changes, /review, /review-branch, the forge
+    # watcher; engine/agents/review/adversarial.py): each finding still shown after the re-check goes to N verifiers
+    # asked to refute it, kept on a majority, with its votes and a failure scenario. review_verifiers: N (0 = from the
+    # effort: fast 1, normal 3, deep 5, heavy 7). False = the findings as the re-check left them (as before)
+    review_adversarial: bool = False
+    review_verifiers: int = 0
+    # RG-7: the deep review at night (engine/assistant/scheduler/deep_review.py): the projects listed, inside the window,
+    # while CarlEgid is idle and the shared GPU lock file (deep_review_gpu_lock; "" = none) is free, get a review
+    # with the heavy effort and the adversarial vote; the result goes to the inbox. Read at start-up; False = no job
+    deep_review: bool = False
+    deep_review_projects: list[str] = field(default_factory=list)
+    deep_review_window: str = "01:00-06:00"
+    deep_review_gpu_lock: str = ""
 
 
 # The switches a single turn may set for itself: the chat request's fields of the same names (the coding bench's

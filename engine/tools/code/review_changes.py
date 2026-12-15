@@ -15,7 +15,9 @@ model-queue ticket covers the reviewers (no second ticket). The result lists the
 first, as file:line, severity, why and a suggested fix; the model fixes the real ones with the normal edit tools.
 The card (kind "review") is the dialog of the slash commands drawn in the chat, its "Apply the fix" a new message.
 Keyword-only (the selector offers it when the request mentions a review, security or an audit): the default prompt
-does not grow.
+does not grow. With agent.review_adversarial (off by default) each finding is first given to verifiers asked to refute
+it, as many as the turn's effort says (engine/agents/review/adversarial.py); the votes and the failure scenario of the
+findings kept are listed.
 """
 
 from __future__ import annotations
@@ -84,6 +86,8 @@ def suggested_fix(row: dict) -> str:
 
 def findings_text(result: dict, kind: str) -> str:
     """The prioritised findings for the model: one block per finding, highest severity first."""
+    from engine.agents.review.adversarial import vote_summary
+
     root = Path(result.get("root") or ".")
     target = result.get("target") or {}
     label = target.get("label") or "changes"
@@ -98,7 +102,11 @@ def findings_text(result: dict, kind: str) -> str:
         where = _relative(row.get("file") or "", root)
         where = f"{where}:{row['line']}" if where and row.get("line") else (where or row.get("evidence") or "-")
         checked = "confirmed" if row.get("verification") == "confirmed" else "not checked"
+        if votes := row.get("votes"):
+            checked = f"upheld by {votes['upheld']} of {votes['verifiers']} verifiers"
         lines.append(f"{index}. [{row.get('severity')}, {checked}] {where} - {row.get('message')}")
+        if row.get("failure_scenario"):
+            lines.append(f"   fails when: {row['failure_scenario']}")
         lines.append(f"   fix: {suggested_fix(row)}")
     if len(findings) > MAX_LISTED:
         lines.append(f"... and {len(findings) - MAX_LISTED} more (lower severity) in the card shown to the user.")
@@ -107,6 +115,8 @@ def findings_text(result: dict, kind: str) -> str:
                      f"{counts['capped']} beyond the cap not listed.")
     if dismissed := result.get("dismissed"):
         lines.append(f"{len(dismissed)} more were refuted by the re-check (not listed).")
+    if voted := vote_summary(result.get("adversarial") or {}):
+        lines.append(voted)
     if not_run := (result.get("security") or {}).get("not_run"):
         lines.append("Not run: " + "; ".join(f"{item['what']} ({item['why']})" for item in not_run[:6]))
     if result.get("error"):
@@ -122,7 +132,8 @@ def review_card(result: dict, kind: str) -> dict:
     """File-less chat card of kind "review" (interface/js/components/review_dialog.js renderReviewCard)."""
     from engine.core.ids import new_id
 
-    keys = ("target", "ran", "summary", "error", "model", "seconds", "findings", "dismissed", "security", "triage")
+    keys = ("target", "ran", "summary", "error", "model", "seconds", "findings", "dismissed", "security", "triage",
+            "adversarial")
     return {"id": f"review-{new_id()}", "kind": "review", "name": "review", "review_kind": kind,
             **{key: result.get(key) for key in keys if key in result}}
 
@@ -194,4 +205,5 @@ class ReviewChangesTool(Tool):
                                   target_kind=target_kind, ref=ref or None,
                                   reviewers=[SECURITY_REVIEWER] if kind == SECURITY else None,
                                   hold_queue=False, allow_tests=False,
-                                  fence_untrusted=target_kind == PULL_REQUEST)    # someone else's diff: data only
+                                  fence_untrusted=target_kind == PULL_REQUEST,    # someone else's diff: data only
+                                  effort=getattr(context, "effort", None))       # N verifiers (review_adversarial)

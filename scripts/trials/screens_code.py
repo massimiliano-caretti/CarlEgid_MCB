@@ -69,6 +69,9 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
                 "fixed) for twice the checks' time; the trade is the deployer's, not a gain without a loss"),
     NotTrialled("agent.agentless_require_named_test", "deployer", "a deployer's choice: what to do with a patch that "
                 "leaves the named test failing (apply it labelled PARTIAL, or reject it and let the agent go on)"),
+    NotTrialled("agent.review_adversarial", "elsewhere", "measured by its own pre-registered run, "
+                "eval/plans/rg7-adversarial-review.yaml (scripts/bench/review_adversarial.py on CA-4's 108 seeded "
+                "cases, about 1.5-3.5 h of GPU): far beyond a screen's slot; the owner decides when"),
 )
 # agent.fresh_restart and agent.forked_skills: synthetic triggers in the chat screens (screens_chat.py, a chat with a
 # scratch folder: a small window; a project skill declared context: fork); agent.yarn: the engine screens (a qwen3 GGUF
