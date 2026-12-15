@@ -1171,6 +1171,13 @@ agent:
                                        # text, never the pointer or the focus; needs desktop_app_capture); false = read only
   forked_skills: false                 # SKILL.md with `context: fork` / `agent:` runs as a sub-agent (run_skill) with a
                                        # fresh context and returns only its result; other skills unchanged
+  skill_evals: true                    # the Skill Creator's test runs, grades, benchmark and description loop (owner
+                                       # only; each run starts from the owner's click; false = its routes answer 404)
+  skill_evals_repetitions: 1           # runs of each case per configuration by default (1 to 5)
+  skill_evals_grader_model: ""         # grades, blind judge and drafts ("" = the model the runs use)
+  skill_evals_max_steps: 30            # most steps of one run (a case's max_turns only lowers it)
+  skill_evals_run_timeout_s: 900       # most seconds of one run (a case's timeout_seconds only lowers it)
+  skill_evals_computer_access: true    # runs may use code and shell tools in their own folder (dialogs still refused)
   claude_hooks: true                   # the project's .claude/settings.json "hooks" (Claude Code's format) join its hooks,
                                        # asked like CarlEgid.md's (always asked in a cloned / downloaded project)
   stop_hook_continuations: 2           # times per run a Stop / SubagentStop hook's "block" makes the agent go on

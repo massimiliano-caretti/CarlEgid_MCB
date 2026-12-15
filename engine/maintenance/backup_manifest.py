@@ -99,6 +99,8 @@ STORES: tuple[Store, ...] = (
     Store("session_containers.json", EXCLUDE, "the coding sessions' containers running now (PC-3.1): read at the next "
           "start only to remove what this run left"),
     Store("agent_evals", INCLUDE, "the owner's evaluation sets of the custom agents and their results (MCP plan D)"),
+    Store("skill_evals", INCLUDE, "the Skill Creator's workspaces: test runs, gradings, benchmarks, the owner's "
+          "feedback and the description loop of each skill (SKC-2)"),
     Store("audit", INCLUDE, "the audit log's keyed hash chain (SEC-2): restored with the database it vouches for"),
     Store("openapi_connectors.json", INCLUDE, "the connectors imported from an OpenAPI specification (FEAT-5): the "
           "chosen operations, no secret"),

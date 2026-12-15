@@ -134,6 +134,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("voice", "engine.api.routes.devices.pronunciation:router"),       # the voice's pronunciation dictionary (UNS-24)
     ("core", "engine.api.routes.chat.plans:research_router"),          # the deep research's sites (UNS-14)
     ("core", "engine.api.routes.files.gallery:router"),                # the Gallery page (UNS-12)
+    ("core", "engine.api.routes.knowledge.skill_evals:router"),       # the Skill Creator's test runs (SKC-2)
     ("media", "engine.api.routes.files.media_studio:router"),          # the Media studio page (UNS-11)
     ("core", "engine.api.routes.system.invites:router"),               # invite codes and the phone QR (UNS-22)
     ("core", "engine.api.routes.system.user_groups:router"),           # groups of accounts and their limits (FEAT-19)

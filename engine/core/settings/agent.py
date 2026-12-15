@@ -14,6 +14,7 @@ from engine.core.settings.agent_delegation import DelegationSettings
 from engine.core.settings.agent_forge_bot import ForgeBotSettings
 from engine.core.settings.agent_permissions import PermissionRuleSettings
 from engine.core.settings.agent_program import ProgramRequestSettings
+from engine.core.settings.agent_skill_evals import SkillEvalSettings
 from engine.core.settings.agent_tool_dialects import ToolDialectSettings
 from engine.core.settings.agent_tool_runs import DesktopAppSettings, ToolRunSettings
 
@@ -21,7 +22,7 @@ from engine.core.settings.agent_tool_runs import DesktopAppSettings, ToolRunSett
 @dataclass
 class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, PermissionRuleSettings,
                     BackgroundWorkSettings, ToolRunSettings, ForgeBotSettings, ToolDialectSettings, DelegationSettings,
-                    ProgramRequestSettings, CloudStepSettings, DesktopAppSettings):
+                    ProgramRequestSettings, CloudStepSettings, DesktopAppSettings, SkillEvalSettings):
     max_steps: int = 15
     # D85: the stable system prompt is a per-chat snapshot; memory index / language / complex-task / project-notes
     # changes go in the turn note (engine/agents/prompts/prompt_snapshot.py). False = rebuilt every turn (old behaviour)
@@ -485,8 +486,7 @@ class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, Permis
     # scratch/outputs folder (never the project) and the shortened output names the file. On by default
     save_long_outputs: bool = True
     # forked_skills: a SKILL.md whose frontmatter says `context: fork` (or names an `agent:`) runs as a sub-agent with a
-    # fresh context through run_skill, returning only its result; its body is never inlined in the main prompt.
-    # Skills without the key are unchanged
+    # fresh context through run_skill, returning only its result (never inlined); skills without the key are unchanged
     forked_skills: bool = False
     # conversation_detection: in a chat bound to a code folder, a message that is not about the code (hardware,
     # shopping, weather, small talk...) is answered as a conversation: no coding prompt sections, no code tools, a short
