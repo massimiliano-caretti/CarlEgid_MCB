@@ -125,7 +125,7 @@ def _done(page, run: str, cell: str, count: int, **extra) -> None:
 def test_a_viewer_who_is_not_the_owner_never_sees_the_control(tmp_path):
     with playwright.sync_playwright() as p:
         setup = {"owner": False, "state": {"enabled": True, "is_owner": False, "can_run": False,
-                                           "reason": "Only the owner runs this CodiCEBook, on his own machine",
+                                           "reason": "Only the owner runs this CodiCEBook, on the owner's own machine",
                                            "permission": "unset", "kernel": None, "holder": None}}
         browser, page, errors = _open(p, tmp_path, setup)
         try:

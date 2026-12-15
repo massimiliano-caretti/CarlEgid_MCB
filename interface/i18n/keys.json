@@ -4657,7 +4657,7 @@
  "Only the owner of the project can turn the shared assistant on or off",
  "Only the owner on this computer can add MCP servers to a chat request",
  "Only the owner on this computer can choose a turn's tool dialect",
- "Only the owner runs this CodiCEBook, on his own machine",
+ "Only the owner runs this CodiCEBook, on the owner's own machine",
  "Only the requested files were changed",
  "Only the ticked hunks are written into {folder}, with a restore point first",
  "Only the {count} most recent Claude Code transcripts are listed",

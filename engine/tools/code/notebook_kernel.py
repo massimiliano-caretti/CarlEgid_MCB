@@ -41,6 +41,7 @@ from typing import Any, Awaitable, Callable
 from engine.core.i18n import msg
 from engine.core.platform import spawn
 from engine.core.platform.os_support import kill_tree
+from engine.core.service_views import SettingsView
 
 logger = logging.getLogger(__name__)
 
@@ -376,7 +377,7 @@ class NotebookKernel:
             await asyncio.to_thread(self.plan.release_container)
 
 
-def sandbox_plan(services: Any, folder: Path, limits: KernelLimits, user_id: str | None, code: str = "") -> Any:
+def sandbox_plan(services: SettingsView, folder: Path, limits: KernelLimits, user_id: str | None, code: str = "") -> Any:
     """python_session's plan (purpose "script", the network off) for a kernel working in `folder`: that folder the
     only writable one besides the sandbox's own /tmp, the agent's environment read-only, the memory limit the
     notebook's own. No chat: the folder stands for the working folder of one."""

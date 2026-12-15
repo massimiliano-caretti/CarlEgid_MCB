@@ -10,7 +10,7 @@
 # 06, started and stopped ungraded). Wall time: 4 tasks x 2 arms x 420 s = 56 min, plus about 5 min to start the
 # staging copy, the proxy and the container.
 id: ca0-1h
-item: PC-1.3 reduced to about one hour (docs/documenti_di_piano/PLAN_PREFERRED_CHOICE.md; the owner, 2026-12-09)
+item: PC-1.3 reduced to about one hour (docs/PLAN_PREFERRED_CHOICE.md; the owner, 2026-12-09)
 fixed_at: "2026-12-09T07:25:00+01:00"
 hypothesis: >-
   A pilot, described only: on the same local model (qwen3.5:9b, Ollama, RTX 3070 Laptop 8 GB), the same 4 tasks and

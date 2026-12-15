@@ -81,7 +81,7 @@ def check(services: ConversationStorage, opened: Opened) -> None:
     if not enabled(services):
         raise RuntimeRefused(403, msg("Running CodiCEBook cells is off on this CarlEgid (Settings: interface.notebook_kernel)"))
     if not opened.viewer.is_owner:
-        raise RuntimeRefused(403, msg("Only the owner runs this CodiCEBook, on his own machine"))
+        raise RuntimeRefused(403, msg("Only the owner runs this CodiCEBook, on the owner's own machine"))
 
 
 def check_allowed(services: ConversationStorage, opened: Opened) -> None:

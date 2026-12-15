@@ -78,7 +78,7 @@ export async function kernelCall(bridge, info, method, params) {
 /** @param {any} bridge @param {any} info @param {Record<string, any>} params */
 async function open(bridge, info, params) {
   const base = root(bridge);
-  if (!info.viewer.is_owner) throw refusal(403, t("Only the owner runs this CodiCEBook, on his own machine"));
+  if (!info.viewer.is_owner) throw refusal(403, t("Only the owner runs this CodiCEBook, on the owner's own machine"));
   const state = await bridge.call(`${base}/kernel`);
   if (state.reason) throw refusal(403, state.reason);              // off, not a notebook, not the owner
   if (state.permission === "unset" || (state.permission === "denied" && params.ask)) {

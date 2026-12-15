@@ -1,4 +1,4 @@
-# PC-2.1 of docs/documenti_di_piano/PLAN_PREFERRED_CHOICE.md (owner, 2026-12-09): the local -> cloud escalation chain against local
+# PC-2.1 of docs/PLAN_PREFERRED_CHOICE.md (owner, 2026-12-09): the local -> cloud escalation chain against local
 # only. WRITTEN 2026-12-09, BEFORE any run. NOT RUN, AND NOT TO BE RUN WITHOUT THE OWNER: it needs the owner's own API
 # key for the cloud model (the secret store or CARLEGID_REMOTE_MODEL_<NAME>_KEY, never a file in git) and his explicit
 # OK to spend (at most thresholds.max_spend in the cloud currency for the whole run). No real cloud call was ever made
@@ -8,7 +8,7 @@
 # A pilot, sized to about one hour: it says whether the cloud step fires on the local model's stuck turns, what it
 # costs and whether it rescues them; a confirmatory plan with a power analysis follows only if the pilot is promising.
 id: pc2-cloud-escalation
-item: PC-2.1 (docs/documenti_di_piano/PLAN_PREFERRED_CHOICE.md; the cloud step, engine/agents/strategy/cloud_step/)
+item: PC-2.1 (docs/PLAN_PREFERRED_CHOICE.md; the cloud step, engine/agents/strategy/cloud_step/)
 fixed_at: "2026-12-09T18:00:00+01:00"
 hypothesis: >-
   With the same local model (qwen3.5:9b) and the same time per task, a coding turn that may hand its last steps to a

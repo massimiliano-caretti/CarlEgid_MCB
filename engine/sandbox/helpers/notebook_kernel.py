@@ -186,9 +186,25 @@ async def main(folder, cap):
         os._exit(0)
 
     async def commands():
+        # stdin fed to the reader by add_reader, not by a pipe transport (the engine's rule: a pipe reaches an event
+        # loop only through engine/core/platform/spawn.py, which this standalone process does not import)
         loop = asyncio.get_running_loop()
         reader = asyncio.StreamReader(limit=64 * 1024 * 1024)
-        await loop.connect_read_pipe(lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)
+        fd = sys.stdin.fileno()
+        os.set_blocking(fd, False)
+
+        def readable():
+            try:
+                data = os.read(fd, 1 << 16)
+            except BlockingIOError:
+                return
+            if data:
+                reader.feed_data(data)
+            else:
+                loop.remove_reader(fd)
+                reader.feed_eof()
+
+        loop.add_reader(fd, readable)
         while True:
             line = await reader.readline()
             if not line:

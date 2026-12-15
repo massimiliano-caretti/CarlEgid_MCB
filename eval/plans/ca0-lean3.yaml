@@ -1,4 +1,4 @@
-# G2.1 of docs/documenti_di_piano/PLAN_CODING_BEAT_OPENHANDS.md: the lean coding mode (agent.coding_lean_mode: terminal, editor, finish
+# G2.1 of docs/PLAN_CODING_BEAT_OPENHANDS.md: the lean coding mode (agent.coding_lean_mode: terminal, editor, finish
 # over CarlEgid's guarded tools, a short static method) against CarlEgid's full coding harness and OpenHands, three
 # arms on the same model, tasks and budget as ca0-trials4. WRITTEN 2026-12-13, BEFORE any task of it was run; nothing
 # launches it (the owner's word first: docs/BENCH_OPENHANDS.md "The lean arm"). A PILOT like ca0-trials4: 4 tasks per
@@ -8,7 +8,7 @@
 # container, plus each arm's stop grace when a task runs to its cap: 74 min at most (--dry-run prints it). The two CarlEgid arms share the staging copy: each turn names its mode (coding_lean_mode on / off).
 # Harness: scripts/bench/coding_vs_openhands.py --plan ca0-lean3.
 id: ca0-lean3
-item: G2.1 of docs/documenti_di_piano/PLAN_CODING_BEAT_OPENHANDS.md, the lean mode's paired A/B (lean vs full vs OpenHands)
+item: G2.1 of docs/PLAN_CODING_BEAT_OPENHANDS.md, the lean mode's paired A/B (lean vs full vs OpenHands)
 fixed_at: "2026-12-13T12:00:00+01:00"
 hypothesis: >-
   A pilot, described only: on the same local model (qwen3.5:9b, Ollama, RTX 3070 Laptop 8 GB), the same 4 tasks and
