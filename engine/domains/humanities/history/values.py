@@ -160,4 +160,12 @@ def revalue(table: CoefficientTable, amount: float, from_year: int, to_year: int
                           f"({', '.join(table.files)}); years available: {table.source_years[:1]}..."
                           f"{table.source_years[-1:]} -> {table.target_years[:1]}...{table.target_years[-1:]}")
     return {"amount": amount, "from_year": int(from_year), "to_year": int(target), "coefficient": coefficient,
-            "value": amount * coefficient, "notes": table.notes[:6], "files": table.files}
+            "value": amount * coefficient, "notes": key_notes(table.notes), "files": table.files}
+
+
+CURRENCY_NOTE = re.compile(r"\b(?:lir[ae]|euro|eur|itl)\b|€", re.IGNORECASE)
+
+
+def key_notes(notes: list[str], limit: int = 6) -> list[str]:
+    """At most `limit` notes of the table, the ones that say the currency (lire / euro) always among them."""
+    return ([n for n in notes if CURRENCY_NOTE.search(n)] + [n for n in notes if not CURRENCY_NOTE.search(n)])[:limit]
