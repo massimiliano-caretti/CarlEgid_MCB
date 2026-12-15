@@ -7,7 +7,10 @@ Portable Agent Skills: SKILL.md folders in the open standard format (shared by C
 Skills folders, in order of precedence when two skills have the same name:
   1. the open project: .agents/skills/, .claude/skills/, .github/skills/;
   2. the home folder:  ~/.agents/skills/, ~/.claude/skills/, ~/.github/skills/;
-  3. the enabled plugins (engine/storage/plugins/): <plugin>/skills/, each skill named <plugin>:<skill>.
+  3. the enabled plugins (engine/storage/plugins/): <plugin>/skills/, each skill named <plugin>:<skill>;
+  4. the built-in skills shipped with CarlEgid (engine/memory/builtin_skills/): read only, offered only above a higher
+     similarity bar (BUILTIN_MARGIN) so an ordinary turn's prompt does not grow; their LIVE_MARK line is filled with
+     this computer's engine address and installed models when they are loaded (builtin_skills.filled).
 A network user (restricted) never sees them (they live in the owner's home and projects), as the agent files.
 
 Progressive disclosure, through the relevance search of the skill library (engine/memory/skill_library.py):
@@ -59,6 +62,7 @@ SKILL_DIRS = (".agents/skills", ".claude/skills", ".github/skills")
 SKILL_FILE = "SKILL.md"
 AGENT_SKILL_LANGUAGE = "agent_skill"      # `language` of the skill dicts (the skill library's sections branch on it)
 SOURCE_PROJECT, SOURCE_HOME, SOURCE_PLUGIN = "project", "home", "plugin"
+SOURCE_BUILTIN = "builtin"                # shipped with CarlEgid (engine/memory/builtin_skills/), read only
 NAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 MAX_SKILLS_PER_FOLDER = 100
 MAX_FILE_BYTES = 64 * 1024
@@ -69,6 +73,7 @@ MAX_BUNDLED_FILES = 20                    # paths listed next to an inlined body
 MAX_WALK_ENTRIES = 300                    # entries looked at when listing the bundled files of one skill
 TOP_K = 3
 MIN_SIMILARITY = 0.55                     # as SkillLibrary.search
+BUILTIN_MARGIN = 0.07                     # a built-in skill needs this much more similarity than the others
 FORK_CONTEXT = "fork"                     # frontmatter `context: fork` (Claude Code's key)
 SKILL_TOOL = "run_skill"                  # the tool that runs a forked skill (engine/tools/personal/skills.py)
 DEFAULT_FORK_AGENT = "coder"              # the broadest specialist: Claude Code's general-purpose agent
@@ -85,7 +90,7 @@ class AgentSkill:
     description: str
     body: str
     path: str                              # the SKILL.md file
-    source: str = SOURCE_PROJECT           # project | home | plugin
+    source: str = SOURCE_PROJECT           # project | home | plugin | builtin
     files: list[str] = field(default_factory=list)   # bundled files, relative to the skill folder
     fork: bool = False                     # frontmatter `context: fork` (or an `agent:`): runs as a sub-agent
     agent: str = ""                        # frontmatter `agent:` (which sub-agent runs it; "" = the default one)
@@ -195,12 +200,15 @@ class AgentSkillLibrary:
     """
     The SKILL.md folders of the project, of the home and of the enabled plugins, read again only when something
     changes (mtime). plugins: () -> [(plugin name, skills folder)]; None = the installed plugins of the engine.
+    builtin: () -> [built-in skills folder]; None = none (library_of passes CarlEgid's own, last in precedence).
     """
 
     def __init__(self, home: Callable[[], Path] | None = None,
-                 plugins: Callable[[], list[tuple[str, Path]]] | None = None):
+                 plugins: Callable[[], list[tuple[str, Path]]] | None = None,
+                 builtin: Callable[[], list[Path]] | None = None):
         self._home = home or (lambda: Path.home())   # looked up at each call, never bound to the import-time function
         self._plugins = plugins
+        self._builtin = builtin
         self._folders: dict[str, _FolderCache] = {}
         self._vectors: dict[tuple[str, str], list[float]] = {}
 
@@ -262,6 +270,11 @@ class AgentSkillLibrary:
             errors += cache.errors
             for skill in cache.items:
                 found.setdefault(skill.name, skill)
+        for folder in (self._builtin() if self._builtin is not None else []):
+            cache = self._read_folder(Path(folder), SOURCE_BUILTIN)
+            errors += cache.errors
+            for skill in cache.items:
+                found.setdefault(skill.name, skill)
         return list(found.values()), errors
 
     def _plugin_folders(self) -> list[tuple[str, Path]]:
@@ -308,8 +321,10 @@ def plugin_skill_folders(settings: Any = None) -> list[tuple[str, Path]]:
 def library_of(services: MemoryKnowledge) -> AgentSkillLibrary:
     library = getattr(services, "agent_skill_library", None)
     if library is None:
+        from engine.memory import builtin_skills
+
         settings = getattr(services, "settings", None)
-        library = AgentSkillLibrary(plugins=lambda: plugin_skill_folders(settings))
+        library = AgentSkillLibrary(plugins=lambda: plugin_skill_folders(settings), builtin=builtin_skills.folders)
         try:
             services.agent_skill_library = library
         except AttributeError:
@@ -370,9 +385,20 @@ async def search(services: ChatContext, query: str, project_root: Path | None, r
     for skill in skills:
         if explicitly_named(skill, query):
             scores[skill.name] = max(scores[skill.name], 0.9)
-    ranked = sorted((s for s in skills if scores[s.name] >= min_similarity), key=lambda s: scores[s.name], reverse=True)
+    ranked = sorted((s for s in skills if scores[s.name] >= bar(s, min_similarity)), key=lambda s: scores[s.name],
+                    reverse=True)
     forked = forked_enabled(services.settings)
-    return [skill_dict(skill, scores[skill.name], forked) for skill in ranked[:top_k]]
+    found = [skill_dict(skill, scores[skill.name], forked) for skill in ranked[:top_k]]
+    for item in found:
+        if item["source"] == SOURCE_BUILTIN:      # the machine's part: engine address, installed models (live)
+            from engine.memory import builtin_skills
+            item["code"] = await builtin_skills.filled(item["code"], services)
+    return found
+
+
+def bar(skill: AgentSkill, min_similarity: float) -> float:
+    """The similarity a skill needs to be offered: a built-in one BUILTIN_MARGIN more (only clearly relevant)."""
+    return min_similarity + BUILTIN_MARGIN if skill.source == SOURCE_BUILTIN else min_similarity
 
 
 async def with_agent_skills(services: ChatContext, found: list[dict], query: str, project_root: Path | None,
@@ -394,6 +420,9 @@ async def with_agent_skills(services: ChatContext, found: list[dict], query: str
 # --------------------------------------------------------------------------- #
 
 def agent_skill_line(skill: dict[str, Any]) -> str:
+    if skill.get("source") == SOURCE_BUILTIN:
+        return (f"- {skill['name']}: {skill['description']} (skill built into CarlEgid; instructions: "
+                f"{skill['file_path']})")
     if skill.get("fork"):                     # runs as a sub-agent: its body never enters this prompt
         return (f"- {skill['name']}: {skill['description']} (skill folder of the {skill.get('source') or 'project'} "
                 f"that runs as a sub-agent: call {SKILL_TOOL}(name='{skill['name']}', task='...') and use its result; "

@@ -228,8 +228,9 @@ class SkillFolderHandler(KindHandler):
 
     @staticmethod
     def _home_skills(services: UserExtensions):
-        from engine.memory.agent_skills import library_of
-        return library_of(services).discover(None)[0]          # no project: the home folders only
+        from engine.memory.agent_skills import SOURCE_BUILTIN, library_of
+        # no project: the home folders only; the built-in skills ship with every CarlEgid, they never travel
+        return [skill for skill in library_of(services).discover(None)[0] if skill.source != SOURCE_BUILTIN]
 
     def list(self, services: UserExtensions, user_id):
         return [{"name": skill.name, "description": skill.description[:300]} for skill in self._home_skills(services)

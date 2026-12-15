@@ -28,7 +28,7 @@ export const CHECK_DELAY_MS = 250;
 const FIELDS = ["name", "description", "trigger", "body"];
 export const SOURCE_LABELS = {
   carlegid: mark("CarlEgid's store"), project: mark("Project folder"), home: mark("Home folder"),
-  plugin: mark("Plugin (read-only)"),
+  plugin: mark("Plugin (read-only)"), builtin: mark("Built into CarlEgid (read-only)"),
 };
 
 /** The stylesheet, inserted once (a failure leaves the editor unstyled, never broken). */

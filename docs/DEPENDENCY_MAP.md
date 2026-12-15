@@ -22,7 +22,7 @@ imports.
 | integrations | 0 | 201 | core 208, security 41, agents 24, coding 24, tools 22, storage 21, assistant 20, domains 10, memory 6, formats 4, sandbox 4, knowledge 3, llm 2, app 1 | 10 |
 | knowledge | 0 | 42 | core 29, formats 28, llm 7, coding 6, agents 3, security 3, tools 3, sandbox 2, storage 2 | 9 |
 | maintenance | 0 | 47 | core 65, llm 16, storage 15, coding 6, domains 6, app 5, memory 4, formats 3, sandbox 3, security 3, tools 3, api 2, integrations 2, agents 1, assistant 1, knowledge 1 | 4 |
-| memory | 0 | 62 | core 63, llm 26, storage 16, agents 8, assistant 5, coding 5, security 2, tools 1 | 10 |
+| memory | 0 | 63 | core 64, llm 27, storage 16, agents 8, assistant 5, coding 5, security 2, tools 1 | 10 |
 | security | 0 | 74 | core 77, tools 10, storage 8, sandbox 7, coding 6, integrations 4, agents 3, domains 2, maintenance 2, assistant 1, memory 1 | 13 |
 | tools | 0 | 256 | core 338, formats 234, coding 190, assistant 71, security 59, integrations 58, agents 43, sandbox 36, storage 35, domains 19, knowledge 12, llm 11, memory 11 | 12 |
 | llm | 1 | 182 | core 115 | 12 |
@@ -296,6 +296,7 @@ imports.
 |---|---|
 | agent_skills | coding 1, core 1, llm 1, security 1, storage 1 |
 | answer_names | agents 1, core 1 |
+| builtin_skills | core 1, llm 1 |
 | chat_archive | core 1, llm 1 |
 | chat_topics | llm 2, core 1, storage 1 |
 | conversation_recall | core 2, llm 2, storage 1 |

@@ -4,6 +4,9 @@ Raise CarlEgid's version by one (engine/core/version.py) and write it where the 
     python scripts/dev/bump_version.py          # G:001.0001 -> G:001.0002, VERSION and the baked copies
     python scripts/dev/bump_version.py --sync   # only rewrite the baked copies from VERSION
 
+Both also write again the built-in skill carlegid-builder (scripts/dev/builder_skill.py, RG-13): each release carries
+the builder's guide of its own API and MCP tools.
+
 The VS Code extension carries the same number (the owner, 2026-11-08): its package.json "version" must be semver
 (digits only), so G:AAA.BBBB is written there as AAA.BBBB.0 without leading zeros (G:001.0055 -> 1.55.0), and its
 "displayName" says it in full ("CarlEgid G:001.0055"), the name its list of extensions shows.
@@ -67,6 +70,14 @@ def sync(text: str) -> list[Path]:
     return written
 
 
+def regenerate_builder_skill() -> None:
+    """The built-in skill carlegid-builder written again from docs/openapi.json and the tool catalogue."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import builder_skill
+
+    builder_skill.main([])
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     parser.add_argument("--sync", action="store_true")
@@ -79,6 +90,7 @@ def main(argv: list[str] | None = None) -> int:
         version.FILE.write_text(text + "\n")
     for path in sync(text):
         print("wrote", path.relative_to(ROOT))
+    regenerate_builder_skill()
     print(text)
     return 0
 
