@@ -264,6 +264,13 @@ NETWORK_REACHABLE = {
         "PUT /api/artifacts/{artifact_id}/runtime/grants/{capability}",     # the viewer's own "always allow" (grants.py)
         "PUT /api/artifacts/{artifact_id}/runtime/storage/item",
     },
+    # a form's responses (runtime/form_responses.py): anyone who may open the form submits (checked, rate limited);
+    # listing and deleting are for the owner and the editors only
+    "routes.files.artifact_responses": {
+        "POST /api/artifacts/{artifact_id}/runtime/form/responses",
+        "GET /api/artifacts/{artifact_id}/runtime/form/responses",
+        "DELETE /api/artifacts/{artifact_id}/runtime/form/responses/{response_id}",
+    },
     # text to speech in an artifact (runtime/speech.py): declared capability + the viewer may open it; a shared
     # viewer speaks only with the owner's "speech:shared" and never with his saved voices; clone, delete and the
     # sharing decision are the owner's only; per-viewer jobs, rate limits and a queue of one synthesis at a time
