@@ -39,7 +39,9 @@ from engine.core.service_views import ConversationStorage
 MAX_DIFF_LINES = 2000
 WITH_ME, EVERYTHING = "with_me", "everything"
 SCOPES = ("mine", "shared", "all", WITH_ME, EVERYTHING)
-MAX_EXPORT_ASSET_BYTES = 64 * 1024 * 1024      # the pictures a deck's export may carry
+MAX_EXPORT_ASSET_BYTES = 64 * 1024 * 1024      # the pictures an export may carry
+EXPORT_ASSET_FORMATS = {"slides": ("pptx", "odp", "pdf", "png", "html"), "whiteboard": ("svg", "png", "pdf", "html"),
+                        "design": ("svg", "png", "pdf", "html", "zip")}
 MAX_READ_CHARS = 20_000          # a file's text given to the model (artifact_read)
 MAX_SOURCE_CHARS = 1_000_000     # a file's text the interface shows (the panel's Code view)
 
@@ -290,15 +292,15 @@ class ArtifactService:
                 "url": serving.page_prefix(record["id"]) + f"_assets/{asset['id']}"}
 
     def _export_assets(self, record: dict, fmt: str, number: int) -> dict[str, bytes]:
-        """The pictures of a deck's asset store (images added from the page) for the exports that draw them; a
-        board's live state (its db document) for an export of its current version."""
+        """The pictures of the asset store (images added from the page: a deck, a whiteboard, a design) for the
+        exports that draw them; a board's live state (its db document) for an export of its current version."""
         if record["kind"] == "board" and number == int(record["current_version"]):
             from engine.assistant.artifacts.kinds import kanban
             from engine.assistant.artifacts.runtime.db import ArtifactDatabase
 
             found = ArtifactDatabase(self.store.database).get(record["id"], kanban.COLLECTION, kanban.DOCUMENT)
             return {kanban.LIVE: json.dumps(found["data"], ensure_ascii=False).encode("utf-8")} if found else {}
-        if record["kind"] != "slides" or fmt not in ("pptx", "odp", "pdf", "png", "html"):
+        if fmt not in EXPORT_ASSET_FORMATS.get(record["kind"], ()):
             return {}
         found: dict[str, bytes] = {}
         total = 0

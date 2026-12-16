@@ -1,19 +1,23 @@
 """
 The whiteboard kind ("Lavagna"): an endless canvas the user draws on in the page (assets/board.js: pan / zoom, pen,
-rectangle, ellipse, line, arrow, sticky note, text, eraser, select / move / resize, colours, undo / redo, zoom to fit),
+rectangle, ellipse, line, arrow, sticky note, text, picture, eraser, select / move / resize, several at once, stroke
+and fill colours, copy / cut / paste / duplicate, arrows that stay attached to shapes, undo / redo, zoom to fit),
 saved as a new version through the runtime bridge.
 
-  board.json   {"items": [{"id", "type": pen | rect | ellipse | line | arrow | note | text,
-                 "x", "y", "w", "h" (rect, ellipse, note, text), "points": [[x, y], ...] (pen; line / arrow: two),
-                 "color", "fill" (rect / ellipse, "none" by default), "width" (stroke 1-40), "text", "size" (8-200)}],
+  board.json   {"items": [{"id", "type": pen | rect | ellipse | line | arrow | note | text | image,
+                 "x", "y", "w", "h" (rect, ellipse, note, text, image), "points": [[x, y], ...] (pen; line / arrow:
+                 two), "from", "to" (line / arrow: the id of the item each end is attached to, optional),
+                 "color", "fill" (rect / ellipse, "none" by default), "width" (stroke 1-40), "text", "size" (8-200),
+                 "src" (image: an asset of the AppliCE or a data: picture, image_refs.py)}],
                 "background": "dots" | "grid" | "plain"}
   simple       board.txt / board.md, or that text written into board.json: one thing per line ("note: ...", "box: ...",
                "arrow: A -> B"...), laid out by board_text.py; board.json may also come fenced, with comments or
                trailing commas, or as a bare list of items; unknown items are dropped, not refused
   render       {"index.html": the board (a static SVG of the drawing for a reader without script), board.json (the
                cleaned board; a board.txt it was made from is removed: None)}
-  EXPORTS      svg (drawn here from board.json, fitted to the drawing), png (that SVG through CarlEgid's rasterizer,
-               engine/formats/graphics/svg.render_png), json (the board), html (the page)
+  EXPORTS      svg (drawn here from board.json, fitted to the drawing, its pictures carried inside), png (that SVG
+               through CarlEgid's rasterizer, engine/formats/graphics/svg.render_png), pdf (that SVG printed at its
+               size, pdf.py), json (the board), html (the page)
   blank(title) {"board.json": an empty board}
 Every number and colour is checked here (normalize) so neither the static SVG nor the editor sees anything else.
 """
@@ -25,16 +29,17 @@ import math
 import re
 from html import escape
 
-from engine.assistant.artifacts.kinds import lenient
+from engine.assistant.artifacts.kinds import image_refs, lenient
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset,
                                                    kept_sources, size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds.office_icons import button
 from engine.assistant.artifacts.kinds.page_text import island
+from engine.assistant.artifacts.kinds.pdf import PDF_MEDIA_TYPE, html_to_pdf, missing_pdf_tool
 from engine.assistant.artifacts.kinds.theme import json_island, page
 from engine.core.i18n import mark
 
 ENTRY = "board.json"
-TYPES = ("pen", "rect", "ellipse", "line", "arrow", "note", "text")
+TYPES = ("pen", "rect", "ellipse", "line", "arrow", "note", "text", "image")
 BACKGROUNDS = ("dots", "grid", "plain")
 MAX_ITEMS = 5000
 MAX_POINTS = 5000
@@ -48,7 +53,15 @@ LABELS = (
     mark("Text"), mark("Eraser"), mark("Colour"), mark("Stroke width"), mark("Zoom to fit"), mark("Zoom in"),
     mark("Zoom out"), mark("Delete"), mark("Bring to front"), mark("Edited on the whiteboard"), mark("Thin"),
     mark("Medium"), mark("Thick"), mark("Double-click to write"), mark("Whiteboard"),
+    mark("Picture"), mark("Copy"), mark("Cut"), mark("Paste"), mark("Duplicate"), mark("Style"), mark("Stroke"),
+    mark("Fill"), mark("No fill"), mark("Red"), mark("Orange"), mark("Yellow"), mark("Green"), mark("Blue"),
+    mark("Violet"), mark("Grey"), mark("Ink"), mark("Reset zoom to 100%"), mark("Keyboard shortcuts"),
+    mark("Select all"), mark("Move the selection (Shift: 10 px)"), mark("Pan"), mark("Zoom"), mark("Close"),
+    mark("Space + drag, or the wheel"), mark("Ctrl + wheel, or + and −"), mark("Not an image"),
+    mark("The image is too large (at most {size} MB)"), mark("Copied"), mark("Nothing to paste"),
 )
+# the fill and stroke swatches (assets/board_tools.js): translucent fills read on the light and the dark canvas
+FILLS = ("#fa525259", "#fd7e1459", "#fcc41959", "#40c05759", "#228be659", "#7950f259", "#86868659")
 
 
 def _number(value, fallback: float, low: float = -MAX_COORD, high: float = MAX_COORD) -> float:
@@ -76,6 +89,10 @@ def normalize_item(item, index: int) -> dict | None:
                            if isinstance(p, (list, tuple)) and len(p) >= 2]
         if kind != "pen":
             clean["points"] = (clean["points"] + [[0, 0], [100, 0]])[:2] if len(clean["points"]) < 2 else clean["points"][:2]
+            for end in ("from", "to"):
+                bound = re.sub(r"[^\w-]", "", str(item.get(end) or ""))[:40]
+                if bound:
+                    clean[end] = bound
         if not clean["points"]:
             return None
         return clean
@@ -88,6 +105,10 @@ def normalize_item(item, index: int) -> dict | None:
         clean["size"] = _number(item.get("size"), 18 if kind == "note" else 24, 8, 200)
     if kind == "note":
         clean["color"] = colour(item.get("color"), NOTE_COLOURS[0])
+    if kind == "image":
+        clean["src"] = image_refs.clean_src(item.get("src"))
+        if not clean["src"]:
+            return None
     return clean
 
 
@@ -118,6 +139,11 @@ def _clean(value) -> dict:
     value = value if isinstance(value, dict) else {"items": value} if isinstance(value, list) else {}
     items = value.get("items") if isinstance(value.get("items"), list) else []
     clean = [found for index, item in enumerate(items[:MAX_ITEMS]) if (found := normalize_item(item, index))]
+    ids = {item["id"] for item in clean}
+    for item in clean:                                 # an end attached to an item that is not there is free
+        for end in ("from", "to"):
+            if end in item and (item[end] not in ids or item[end] == item["id"]):
+                del item[end]
     background = value.get("background") if value.get("background") in BACKGROUNDS else "dots"
     return {"items": clean, "background": background}
 
@@ -150,7 +176,8 @@ def _text_lines(item: dict, x: float, y: float, colour_: str) -> str:
             f'font-family="system-ui, sans-serif">{spans}</text>')
 
 
-def item_svg(item: dict) -> str:
+def item_svg(item: dict, source: Source | None = None) -> str:
+    """One item as SVG; with `source` (an export) a picture is carried inside as a data: address."""
     kind, stroke, width = item["type"], _a(item["color"]), item["width"]
     common = f'stroke="{stroke}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round"'
     if kind == "pen":
@@ -169,6 +196,12 @@ def item_svg(item: dict) -> str:
         return line + (f'<path d="M{wings[0][0]} {wings[0][1]} L{x2} {y2} L{wings[1][0]} {wings[1][1]}" '
                        f'fill="none" {common}/>')
     x, y, w, h = item["x"], item["y"], item["w"], item["h"]
+    if kind == "image":
+        src = image_refs.inline(item["src"], source) if source is not None else item["src"]
+        if not src:                                    # its bytes are not there: an empty frame keeps its place
+            return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#f1f1f1" stroke="#bbbbbb"/>'
+        return (f'<image href="{_a(src)}" x="{x}" y="{y}" width="{w}" height="{h}" '
+                'preserveAspectRatio="none"/>')
     if kind == "rect":
         return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" fill="{_a(item["fill"])}" {common}/>'
     if kind == "ellipse":
@@ -180,12 +213,13 @@ def item_svg(item: dict) -> str:
     return _text_lines(item, x, y, item["color"])
 
 
-def board_svg(board: dict, css_class: str = "") -> str:
-    """The drawing fitted to its items (a margin around them) on a white sheet: the svg / png export, the static view."""
+def board_svg(board: dict, css_class: str = "", source: Source | None = None) -> str:
+    """The drawing fitted to its items (a margin around them) on a white sheet: the svg / png / pdf export (with
+    `source`: its pictures carried inside), the static view."""
     left, top, right, bottom = bounds(board["items"])
     left, top = left - MARGIN, top - MARGIN
     width, height = max(right - left + MARGIN, 1), max(bottom - top + MARGIN, 1)
-    items = "".join(item_svg(item) for item in board["items"])
+    items = "".join(item_svg(item, source) for item in board["items"])
     extra = f' class="{css_class}"' if css_class else ""
     return (f'<svg xmlns="http://www.w3.org/2000/svg"{extra} viewBox="{left} {top} {width} {height}" '
             f'width="{round(width)}" height="{round(height)}" role="img" aria-label="Whiteboard">'
@@ -194,6 +228,43 @@ def board_svg(board: dict, css_class: str = "") -> str:
 
 # ----- the page --------------------------------------------------------------------------------------------------
 
+STROKES = (("#2a2520", "Ink"), ("#e03131", "Red"), ("#f08c00", "Orange"), ("#2f9e44", "Green"), ("#1971c2", "Blue"),
+           ("#9c36b5", "Violet"))
+FILL_NAMES = ("Red", "Orange", "Yellow", "Green", "Blue", "Violet", "Grey")
+SHORTCUTS = (("V", "Select"), ("P", "Pen"), ("R", "Rectangle"), ("O", "Ellipse"), ("L", "Line"), ("A", "Arrow"),
+             ("N", "Sticky note"), ("T", "Text"), ("I", "Picture"), ("E", "Eraser"), ("Ctrl+C", "Copy"),
+             ("Ctrl+X", "Cut"), ("Ctrl+V", "Paste"), ("Ctrl+D", "Duplicate"), ("Ctrl+A", "Select all"),
+             ("Ctrl+Z", "Undo"), ("Ctrl+Shift+Z / Ctrl+Y", "Redo"), ("Del", "Delete"),
+             ("← ↑ → ↓", "Move the selection (Shift: 10 px)"), ("Shift+1", "Zoom to fit"),
+             ("Shift+0", "Reset zoom to 100%"))
+
+
+def _swatch(attribute: str, value: str, label: str) -> str:
+    look = "none" if value == "none" else value
+    return (f'<button type="button" class="swatch" data-{attribute}="{_a(value)}" data-t-title="{label}" '
+            f'data-t-label="{label}" title="{label}" aria-label="{label}" aria-pressed="false" '
+            f'style="--swatch: {_a(look)}"></button>')
+
+
+def _style_panel() -> str:
+    strokes = "".join(_swatch("stroke", value, label) for value, label in STROKES)
+    fills = _swatch("fill", "none", "No fill") + "".join(_swatch("fill", value, label)
+                                                         for value, label in zip(FILLS, FILL_NAMES))
+    return ('<div class="board-pop board-style" role="dialog" data-t-label="Style" aria-label="Style" hidden>'
+            f'<p data-t="Stroke">Stroke</p><div class="swatches">{strokes}</div>'
+            f'<p data-t="Fill">Fill</p><div class="swatches">{fills}</div></div>')
+
+
+def _help_panel() -> str:
+    rows = "".join(f'<dt><kbd>{escape(keys)}</kbd></dt><dd data-t="{_a(label)}">{escape(label)}</dd>'
+                   for keys, label in SHORTCUTS)
+    rows += ('<dt data-t="Space + drag, or the wheel">Space + drag, or the wheel</dt><dd data-t="Pan">Pan</dd>'
+             '<dt data-t="Ctrl + wheel, or + and −">Ctrl + wheel, or + and −</dt><dd data-t="Zoom">Zoom</dd>')
+    return ('<div class="board-pop board-help" role="dialog" data-t-label="Keyboard shortcuts" '
+            'aria-label="Keyboard shortcuts" hidden><p><strong data-t="Keyboard shortcuts">Keyboard shortcuts</strong>'
+            + button("help-close", "Close", "close") + f'</p><dl>{rows}</dl></div>')
+
+
 def _toolbar() -> str:
     tools = (("select", "Select"), ("pen", "Pen"), ("rect", "Rectangle"), ("ellipse", "Ellipse"), ("line", "Line"),
              ("arrow", "Arrow"), ("note", "Sticky note"), ("text", "Text"), ("eraser", "Eraser"))
@@ -201,28 +272,44 @@ def _toolbar() -> str:
     widths = "".join(f'<option value="{value}" data-t="{label}">{label}</option>'
                      for value, label in ((2, "Thin"), (4, "Medium"), (8, "Thick")))
     return ('<div class="office-bar board-bar" role="toolbar" aria-label="Whiteboard">'
-            f'<span class="group">{tool_buttons}</span>'
-            '<span class="group"><label class="tool" data-t-title="Colour" title="Colour">'
+            f'<span class="group">{tool_buttons}' + button("image", "Picture", "image") + '</span>'
+            '<span class="group">' + button("style", "Style", "style", extra=' aria-expanded="false"')
+            + '<label class="tool" data-t-title="Colour" title="Colour">'
             '<input type="color" data-act="color" value="#2a2520" aria-label="Colour"></label>'
             f'<select data-act="width" data-t-title="Stroke width" title="Stroke width">{widths}</select></span>'
             '<span class="group">' + button("undo", "Undo", "undo") + button("redo", "Redo", "redo")
+            + button("copy", "Copy", "copy") + button("paste", "Paste", "paste")
+            + button("duplicate", "Duplicate", "duplicate")
             + button("front", "Bring to front", "front") + button("delete", "Delete", "trash") + "</span>"
             '<span class="group">' + button("zoom-out", "Zoom out", "minus")
-            + '<span class="zoom-level" aria-live="polite">100%</span>' + button("zoom-in", "Zoom in", "plus")
-            + button("fit", "Zoom to fit", "fit") + "</span>"
+            + button("zoom-reset", "Reset zoom to 100%", extra=' class="zoom-level" aria-live="polite"')
+            .replace('<span data-t="Reset zoom to 100%">Reset zoom to 100%</span>', "100%")
+            + button("zoom-in", "Zoom in", "plus") + button("fit", "Zoom to fit", "fit")
+            + button("help", "Keyboard shortcuts", "help", extra=' aria-expanded="false"') + "</span>"
             '<span class="spacer"></span><span class="office-status" aria-live="polite"></span>'
-            '<span class="office-dot"></span>' + button("save", "Save", primary=True) + "</div>")
+            '<span class="office-dot"></span>' + button("save", "Save", primary=True) + "</div>"
+            + _style_panel() + _help_panel()
+            + '<input type="file" class="board-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>')
 
 
-def render_page(source: Source, title: str = "") -> str:
+def _carried(board: dict, source: Source) -> dict:
+    """The board with its pictures carried inside (a downloaded page has no asset store to load them from)."""
+    items = [{**item, "src": image_refs.inline(item["src"], source) or item["src"]} if item["type"] == "image"
+             else item for item in board["items"]]
+    return {**board, "items": items}
+
+
+def render_page(source: Source, title: str = "", carry: bool = False) -> str:
     board = load(source)
+    if carry:
+        board = _carried(board, source)
     name = title.strip() or "Whiteboard"
     body = (f'<h1 class="visually-hidden">{escape(name)}</h1>{_toolbar()}'
             f'<main class="board bg-{board["background"]}" tabindex="0">{board_svg(board, "board-static")}</main>'
             + island(LABELS))
     data = json_island(json.dumps(board, ensure_ascii=False, separators=(",", ":")))
-    return page(name, body, asset("office.css") + asset("board.css"), asset("office.js") + "\n" + asset("board.js"),
-                data)
+    script = "\n".join(asset(name) for name in ("office.js", "picture_files.js", "board_draw.js", "board_tools.js", "board.js"))
+    return page(name, body, asset("office.css") + asset("board.css"), script, data)
 
 
 def render(source: Source, title: str = "") -> Files:
@@ -247,20 +334,37 @@ def blank(title: str = "", language: str = "") -> dict[str, str]:
     return {ENTRY: json.dumps({"items": [], "background": "dots"})}
 
 
+def _drawing(source: Source) -> str:
+    return board_svg(load(source), source=source)
+
+
 def _png(source: Source, title: str) -> ExportResult:
     from engine.assistant.artifacts.kinds.svg import rasterize
-    return rasterize(board_svg(load(source)), f"{slug(title or 'whiteboard')}.png")
+    return rasterize(_drawing(source), f"{slug(title or 'whiteboard')}.png")
+
+
+def _pdf(source: Source, title: str) -> ExportResult:
+    drawing = _drawing(source)
+    found = re.search(r'width="(\d+)" height="(\d+)"', drawing)
+    width, height = (found.group(1), found.group(2)) if found else ("800", "500")
+    html = page(title or "Whiteboard", drawing,
+                f"@page {{ size: {width}px {height}px; margin: 0; }} html, body {{ margin: 0; background: #fff; }} "
+                "svg { display: block; width: 100vw; height: auto; }")
+    return html_to_pdf(html, f"{slug(title or 'whiteboard')}.pdf")
 
 
 EXPORTS = {
-    "svg": text_export("svg", "image/svg+xml", lambda source, title: board_svg(load(source)).encode("utf-8")),
+    "svg": text_export("svg", "image/svg+xml", lambda source, title: _drawing(source).encode("utf-8")),
     "png": Export("png", "image/png", _png),
+    "pdf": Export("pdf", PDF_MEDIA_TYPE, _pdf, missing_pdf_tool),
     "json": text_export("json", "application/json",
                         lambda source, title: json.dumps(load(source), ensure_ascii=False, indent=1).encode("utf-8")),
     "html": text_export("html", "text/html; charset=utf-8",
-                        lambda source, title: render_page(source, title).encode("utf-8")),
+                        lambda source, title: render_page(source, title, carry=True).encode("utf-8")),
 }
+# pictures added in the page go to the AppliCE's asset store (files.add), also for a board made before
+CAPABILITIES = {"files": True}
 
 KIND = Kind("whiteboard", ENTRY, render, validate, EXPORTS,
-            "an endless whiteboard (board.json) to draw on in the page: pen, shapes, arrows, sticky notes, text",
-            blank=blank)
+            "an endless whiteboard (board.json) to draw on in the page: pen, shapes, arrows attached to shapes, "
+            "sticky notes, text, pictures", blank=blank, capabilities=CAPABILITIES)

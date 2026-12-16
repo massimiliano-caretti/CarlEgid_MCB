@@ -448,9 +448,20 @@ declared) and `window.fs.readFile(name, {encoding})` is carlegid.files.read (whe
              opened in its page (made through the API or by the model) has no computed values yet: its .xlsx carries
              the formulas only (Excel and the page compute them on opening; a reader that does not compute shows
              them empty), while .ods / .pdf get them from LibreOffice (checked on staging, 2026-12-01)
-  whiteboard ("Lavagna") board.json: an endless canvas drawn on in the page (pan / zoom, pen, rectangle, ellipse,
-             line, arrow, sticky notes, text, eraser, select / move / resize, colours, stroke widths, undo / redo, zoom
-             to fit); export .svg (made from board.json), .png (CarlEgid's rasterizer), .json, .html
+  whiteboard ("Lavagna") board.json: an endless canvas drawn on in the page (pan / zoom, two-finger pinch, pen,
+             rectangle, ellipse, line, arrow, sticky notes, text, pictures, eraser, select / move / resize, several at
+             once (Shift+click, a drag on empty space), arrows nudge the selection (Shift: 10 px, a run of presses is
+             one undo step), the Style panel's stroke and fill swatches (translucent fills that read on the light and
+             the dark canvas), stroke widths, copy / cut / paste / duplicate (Ctrl+C / X / V / D and buttons; the
+             system clipboard carries {"type": "carlegid/whiteboard", "items"} to another whiteboard, the page keeps
+             its own copy where the frame has no clipboard), an arrow or a line drawn from / to a shape stays attached
+             ("from" / "to") and follows it, undo / redo, zoom to fit (Shift+1) and to 100% (Shift+0, the zoom
+             level), a shortcuts panel (? key)). Pictures are picked (the Picture button, I), pasted or dropped: kept
+             in the asset store (files.add, the kind declares `files`), else carried in board.json as a data: PNG /
+             JPEG / GIF / WebP (at most 1600 px and 1.5 MB); nothing else is drawn (image_refs.py). A drag redraws
+             only what moves (1,000 items: about 0.1 ms per pointer move for one item, 0.9 ms for all, was 22-28 ms).
+             Export .svg (made from board.json, pictures carried inside), .png (CarlEgid's rasterizer), .pdf (the
+             drawing printed at its size), .json, .html (pictures carried inside)
 The office kinds (document, spreadsheet, whiteboard, slides) share assets/office.js: Save (and Ctrl+S) publishes a
 new version through window.carlegid.publish (a downloaded file outside CarlEgid), a dot shows unsaved changes, a
 selection (text, a range of cells, shapes) offers "Ask CarlEgid" (the "selection" notice: {text <= 2000 chars, a

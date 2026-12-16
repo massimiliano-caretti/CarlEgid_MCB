@@ -27,9 +27,37 @@ main.board:not([data-tool="select"]) .board-svg [data-id] { cursor: inherit; }
 .board-hint { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); margin: 0;
   color: var(--of-muted); font: 15px/1.4 system-ui, sans-serif; pointer-events: none; }
 .board-hint[hidden] { display: none; }
-.zoom-level { min-width: 4.2ch; text-align: center; color: var(--of-muted); font: 500 12px/1 system-ui, sans-serif; }
+.office-bar .zoom-level { min-width: 6ch; padding: 0 4px; color: var(--of-muted); font: 500 12px/1 system-ui, sans-serif; }
 .board-editor { position: absolute; z-index: 40; margin: 0; padding: 0; border: 0; outline: 2px solid var(--of-accent);
   outline-offset: 4px; border-radius: 2px; background: transparent; resize: none; overflow: hidden;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.25; }
 .board-editor.on-note { outline-offset: 2px; }
+.board-svg .image-frame { fill: var(--of-surface-2); stroke: var(--of-border); }
+.board-svg .bind-target { fill: none; stroke: var(--of-accent); stroke-opacity: .7; pointer-events: none; }
+main.board.dropping { outline: 3px dashed var(--of-accent); outline-offset: -8px; }
+/* the Style and the shortcuts panels under their buttons */
+.board-pop { position: absolute; z-index: 55; padding: 10px 12px; border-radius: 12px; background: var(--of-surface);
+  border: 1px solid var(--of-border); box-shadow: var(--of-shadow); color: var(--of-ink); font: 13px/1.35 system-ui, sans-serif;
+  max-width: calc(100vw - 16px); }
+.board-pop[hidden] { display: none; }
+.board-pop > p { margin: 4px 0 6px; font-weight: 600; font-size: 12px; color: var(--of-muted); display: flex;
+  align-items: center; justify-content: space-between; gap: 12px; }
+.board-pop .swatches { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.board-pop .swatch { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--of-border); padding: 0;
+  cursor: pointer; background: var(--swatch); }
+.board-pop .swatch[data-stroke="#2a2520"] { background: var(--of-ink); }
+.board-pop .swatch[data-fill="none"] { background: linear-gradient(135deg, transparent 45%, #e03131 46% 54%, transparent 55%),
+  var(--of-surface); }
+.board-pop .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--of-surface), 0 0 0 4px var(--of-accent); }
+.board-pop .swatch:focus-visible { outline: 2px solid var(--of-accent); outline-offset: 2px; }
+.board-help { width: min(380px, calc(100vw - 16px)); max-height: 70vh; overflow: auto; }
+.board-help > p { font-size: 14px; color: var(--of-ink); }
+.board-help > p button { border: 0; background: transparent; color: var(--of-muted); cursor: pointer; width: 30px; height: 30px;
+  border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; }
+.board-help > p button:hover { background: var(--of-surface-2); }
+.board-help dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; }
+.board-help dt { color: var(--of-muted); white-space: nowrap; }
+.board-help dd { margin: 0; }
+.board-help kbd { font: 12px/1 ui-monospace, monospace; padding: 3px 6px; border-radius: 5px; border: 1px solid var(--of-border);
+  background: var(--of-surface-2); color: var(--of-ink); }
 @media print { body { display: block; overflow: visible; } main.board { background: none; } }
