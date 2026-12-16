@@ -150,7 +150,9 @@ PUBLISH = "artifact_publish"
 FORMATS = {
     "spreadsheet": "content = CSV: a header row, then one row per line; a cell starting with = is a formula "
                    "(=B2*C2, =SUM(D2:D6)).",
-    "document": "content = Markdown: '# Title', '## Section', lists, tables.",
+    "document": "content = Markdown: '# Title', '## Section', lists, tables. Colour, alignment: only <span style="
+                "\"color: #rrggbb; background-color: #rrggbb\">text</span> (either part), <div align=\"center|right|"
+                "justify\">paragraphs, headings</div>.",
     "slides": ("content = Markdown: each slide starts with '# Title', then its '- point' lines; between slides a line "
                "'---' alone; colours and background only as '<!-- theme: warm|dark|minimal|bold|academic; accent: #hex -->' "
                "on the first slide, never written as slide text."),
