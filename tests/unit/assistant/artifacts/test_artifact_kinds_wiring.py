@@ -35,7 +35,9 @@ def test_a_document_gets_its_rendered_page_and_keeps_its_source(service):
     assert mime.startswith("text/html") and "<h1" in html and "Title" in html
     listing = service.files(record["id"], USER)
     assert listing["entry"] == "index.html" and listing["source"] == "index.md"
-    assert {item["path"] for item in listing["files"]} == {"index.html", "index.md"}
+    paths = {item["path"] for item in listing["files"]}
+    assert {p for p in paths if not p.startswith("_build/")} == {"index.html", "index.md"}
+    assert all(p.startswith("_build/document-format.") for p in paths if p.startswith("_build/"))   # editor, on demand
     assert service.read(record["id"], USER)["path"] == "index.md"          # the model edits the source
 
 
