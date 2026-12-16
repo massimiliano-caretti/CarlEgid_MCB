@@ -1,0 +1,8 @@
+.cui-progress { position: relative; width: 100%; height: .5rem; overflow: hidden; border-radius: 999px;
+  background: var(--grid); }
+.cui-progress-bar { height: 100%; width: 100%; background: var(--accent); transition: transform .3s ease; }
+.cui-progress-busy { width: 40%; }
+@media (prefers-reduced-motion: no-preference) {
+  .cui-progress-busy { animation: cui-busy 1.2s ease-in-out infinite; }
+}
+@keyframes cui-busy { from { transform: translateX(-100%); } to { transform: translateX(250%); } }

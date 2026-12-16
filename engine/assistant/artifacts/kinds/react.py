@@ -2,7 +2,9 @@
 The react kind: one JSX / TSX component file (App.jsx, App.tsx, App.js or App.ts) whose default export is a React
 component, shown as a page, like a React artifact. Works offline: React 18, ReactDOM, Babel and the libraries a
 component may import (react_libs.py: lucide-react, recharts, lodash, papaparse, xlsx, d3, mathjs) are vendored
-(vendored.py) and shipped as files of the version; a version ships only the libraries its component imports.
+(vendored.py) and shipped as files of the version; a version ships only the libraries its component imports. CarlEgid's
+own UI components (react_ui.py: "@/components/ui/button"... with shadcn/ui's names) ship the same way, as
+_build/ui.<sha>.js and their CSS in the page, only those imported.
 
   publish     the component is compiled once on the server (react_compile.py: the vendored Babel in Node.js, in the
               sandbox) into _build/app.<sha>.js; a syntax error refuses the publish with its line. Without Node.js the
@@ -12,9 +14,10 @@ component may import (react_libs.py: lucide-react, recharts, lodash, papaparse, 
               "modules") and mounts the default export (or a component named App) under an error boundary.
               Tailwind-style class names get their CSS written at publish (tailwind.py). Syntax, load and render
               errors are shown in the page and thrown again so the page's error handler sees them.
-  validate    exactly one entry file; every import is one of the vendored modules (anything else is refused with its
-              name and the list); named imports a library does not export; a default export or a component named
-              App; the syntax (when Node.js is here)
+  validate    exactly one entry file; every import is one of the vendored modules or of the UI components (anything
+              else is refused with its name and the list, a misspelt component with the near names); named imports a
+              library or a component does not export; a default export or a component named App; the syntax (when
+              Node.js is here)
   EXPORTS     jsx (the component as written), html (one standalone page with the libraries inlined)
 """
 
@@ -25,7 +28,7 @@ import re
 from dataclasses import dataclass
 from html import escape
 
-from engine.assistant.artifacts.kinds import react_compile, react_libs, tailwind, vendored
+from engine.assistant.artifacts.kinds import page_text, react_compile, react_libs, react_ui, tailwind, vendored
 from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, kept_sources, size_problems,
                                                    text_export, text_of)
 from engine.assistant.artifacts.kinds.theme import json_island, page
@@ -76,8 +79,9 @@ def validate(source: Source) -> list[str]:
     code = text_of(source, present[0])
     for name in imported_modules(code):
         if react_libs.resolve(name) is None:
-            problems.append(f'{present[0]} imports "{name}": not available offline; available: '
-                            f"{', '.join(react_libs.available())} (write the rest in the component)")
+            problems.append(react_ui.unknown(name, present[0])
+                            or f'{present[0]} imports "{name}": not available offline; available: '
+                               f"{', '.join(react_libs.available())} (write the rest in the component)")
     problems += react_libs.name_problems(code, present[0])
     if not _DEFAULT.search(code) and not _APP.search(code):
         problems.append(f"{present[0]} needs a default export (export default function App() {{...}})")
@@ -97,6 +101,9 @@ class Plan:
     modules: dict[str, str]              # module -> global, for the page's require
     build: tuple[str, bytes] | None      # the compiled component, else None (Babel in the page)
     css: str                             # the Tailwind-style utilities the component uses
+    ui: tuple[str, bytes] | None = None  # CarlEgid's UI components it imports (react_ui.py), else None
+    ui_css: str = ""                     # their CSS (and the light theme pinned under a light-only Tailwind sheet)
+    ui_labels: tuple[str, ...] = ()      # their visible labels, translated in the page
 
 
 def plan(source: Source) -> Plan:
@@ -106,13 +113,18 @@ def plan(source: Source) -> Plan:
     compiled = react_compile.compile_component(path, code)
     build = react_compile.factory_file(compiled.code) if compiled is not None and compiled.code else None
     libraries = react_libs.vendored_for(modules) + ([] if build else ["babel"])
-    return Plan(path, code, libraries, react_libs.preludes_for(modules), react_libs.globals_for(modules), build,
-                tailwind.stylesheet(code))
+    css = tailwind.stylesheet(code)
+    ui_css = react_ui.stylesheet(modules)
+    if ui_css and tailwind.LIGHT_ONLY in css:
+        ui_css = react_ui.LIGHT + ui_css
+    return Plan(path, code, libraries, react_libs.preludes_for(modules), react_libs.globals_for(modules), build, css,
+                react_ui.bundle(modules), ui_css, react_ui.labels(modules))
 
 
 def _scripts(chosen: Plan) -> str:
     tags = "".join((f"<script>{chosen.preludes[name]}</script>\n" if name in chosen.preludes else "")
                    + vendored.script_tags(name) for name in chosen.libraries)
+    tags += f'<script src="{escape(chosen.ui[0])}"></script>\n' if chosen.ui else ""
     return tags + (f'<script src="{escape(chosen.build[0])}"></script>\n' if chosen.build else "")
 
 
@@ -122,9 +134,10 @@ def render_page(source: Source, title: str = "", chosen: Plan | None = None) -> 
     data.update({"compiled": True} if chosen.build else {"code": chosen.code})
     island = json_island(json.dumps(data, ensure_ascii=False))
     body = ('<div id="root"></div>\n<pre id="carlegid-error" class="carlegid-error" role="alert" hidden></pre>\n'
+            + (page_text.island(chosen.ui_labels, common=False) + "\n" if chosen.ui_labels else "")
             + _scripts(chosen))
     script = asset("react.js") + "\n" + asset("contrast_guard.js")      # text always readable on its background
-    return page(title.strip() or "React component", body, REACT_CSS + chosen.css, script, island,
+    return page(title.strip() or "React component", body, REACT_CSS + chosen.ui_css + chosen.css, script, island,
                 base=not chosen.css)
 
 
@@ -132,8 +145,9 @@ def render(source: Source, title: str = "") -> Files:
     chosen = plan(source)
     files = {path: data for path, data in kept_sources(source).items() if not vendored.is_vendored(path)}
     files.update(vendored.files(*chosen.libraries))
-    if chosen.build:
-        files[chosen.build[0]] = chosen.build[1]
+    for built in (chosen.ui, chosen.build):
+        if built:
+            files[built[0]] = built[1]
     files["index.html"] = render_page(source, title, chosen).encode("utf-8")
     return files
 
@@ -142,9 +156,10 @@ def standalone(source: Source, title: str = "") -> bytes:
     """One page with everything inlined: the libraries and the compiled component (or Babel)."""
     chosen = plan(source)
     html = vendored.inline(render_page(source, title, chosen), *chosen.libraries)
-    if chosen.build:
-        code = re.sub(r"</(script)", r"<\\/\1", chosen.build[1].decode("utf-8"), flags=re.IGNORECASE)
-        html = html.replace(f'<script src="{escape(chosen.build[0])}"></script>', "<script>" + code + "</script>", 1)
+    for built in (chosen.ui, chosen.build):
+        if built:
+            code = re.sub(r"</(script)", r"<\\/\1", built[1].decode("utf-8"), flags=re.IGNORECASE)
+            html = html.replace(f'<script src="{escape(built[0])}"></script>', "<script>" + code + "</script>", 1)
     return html.encode("utf-8")
 
 

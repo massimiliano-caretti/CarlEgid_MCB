@@ -1,0 +1,3 @@
+.cui-separator { flex-shrink: 0; background: var(--border); }
+.cui-separator-h { height: 1px; width: 100%; }
+.cui-separator-v { width: 1px; height: 100%; align-self: stretch; }

@@ -1,0 +1,14 @@
+.cui-dialog { position: fixed; inset: 0; z-index: 50; margin: auto; display: grid; gap: 1rem; width: calc(100% - 2rem);
+  max-width: 32rem; height: fit-content; max-height: calc(100vh - 2rem); overflow: auto; padding: 1.5rem;
+  border: 1px solid var(--border); border-radius: calc(var(--cui-radius) + 4px); background: var(--surface);
+  color: var(--ink); box-shadow: 0 16px 48px rgba(0, 0, 0, .25); }
+.cui-dialog:focus { outline: none; }
+.cui-dialog-close { position: absolute; top: .875rem; right: .875rem; display: inline-flex; align-items: center;
+  justify-content: center; width: 1.75rem; height: 1.75rem; padding: 0; border: 0; border-radius: 6px;
+  background: transparent; color: var(--ink-2); cursor: pointer; }
+.cui-dialog-close:hover { background: var(--code-bg); color: var(--ink); }
+.cui-dialog-header { display: flex; flex-direction: column; gap: .375rem; text-align: left; padding-right: 1.5rem; }
+.cui-dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.cui-dialog-title { margin: 0; font-size: 1.125rem; font-weight: 600; line-height: 1.25; }
+.cui-dialog-description { margin: 0; font-size: .875rem; color: var(--ink-2); }
+@media (max-width: 640px) { .cui-dialog-footer { flex-direction: column-reverse; } .cui-dialog-footer > * { width: 100%; } }

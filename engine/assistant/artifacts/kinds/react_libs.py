@@ -8,7 +8,9 @@ set a global; the page's `require` maps each module name to its global (assets/r
   globals_for(mods)  {module: global expression} for the page's require ("_.debounce" for "lodash/debounce")
   name_problems(code)  named imports a library does not export ({ Camra } from "lucide-react"), with near names
 
-A version ships only the libraries its component imports, so a page that imports nothing loads React alone.
+CarlEgid's own UI components ("@/components/ui/<name>", "@/lib/utils", react_ui.py) resolve here too: no vendored
+file, their global under window.CarlEgidUI. A version ships only the libraries its component imports, so a page that
+imports nothing loads React alone.
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ import difflib
 import re
 from dataclasses import dataclass
 
-from engine.assistant.artifacts.kinds import vendored
+from engine.assistant.artifacts.kinds import react_ui, vendored
 
 
 @dataclass(frozen=True)
@@ -52,7 +54,7 @@ _COMMENTS = re.compile(r"/\*.*?\*/|(?<![:\"'\w])//[^\n]*", re.S)
 
 def available() -> list[str]:
     """The importable module names, for messages (short)."""
-    return [name for name in LIBRARIES if name != "react-dom/client"]
+    return [name for name in LIBRARIES if name != "react-dom/client"] + [react_ui.PREFIX + "<name>", react_ui.UTILS]
 
 
 def _base(module: str) -> str | None:
@@ -65,7 +67,9 @@ def _base(module: str) -> str | None:
 
 def resolve(module: str) -> Library | None:
     found = _base(module)
-    return LIBRARIES[found] if found else None
+    if found:
+        return LIBRARIES[found]
+    return Library((), react_ui.global_of(module)) if react_ui.known(module) else None
 
 
 def vendored_for(modules: list[str]) -> list[str]:
@@ -93,6 +97,8 @@ def globals_for(modules: list[str]) -> dict[str, str]:
     for module in modules:
         base = _base(module)
         if base is None:
+            if react_ui.known(module):
+                mapping[module] = react_ui.global_of(module)
             continue
         lodash = LODASH_PATH.match(module)
         mapping[module] = f"_.{lodash.group(1)}" if lodash else LIBRARIES[base].global_name
@@ -102,6 +108,8 @@ def globals_for(modules: list[str]) -> dict[str, str]:
 def _accepted(library: str, name: str, names: frozenset[str]) -> bool:
     if name in names:
         return True
+    if library == "ui":
+        return react_ui.accepted(name, names)
     if library == "lucide-react":                 # Camera, CameraIcon and LucideCamera are the same icon
         bare = name.removeprefix("Lucide").removesuffix("Icon")
         return bare in names or name in ("Icon", "LucideIcon", "LucideProps", "IconNode")
@@ -114,13 +122,16 @@ def name_problems(code: str, path: str) -> list[str]:
     for match in _NAMED.finditer(_COMMENTS.sub(" ", code)):
         base = _base(match.group(2))
         names = vendored.exported(base) if base and base not in BASE else frozenset()
+        if base is None and react_ui.known(match.group(2)):
+            base, names = "ui", react_ui.exports(match.group(2))
         if not names or match.group(2).startswith("lodash/"):
             continue
         for item in match.group(1).split(","):
             name = item.strip().split(" as ")[0].strip()
             if not name or name.startswith("type ") or _accepted(base, name, names):
                 continue
-            close = difflib.get_close_matches(name, sorted(names), n=3, cutoff=0.6)
+            close = [react_ui.SAME[name]] if base == "ui" and react_ui.SAME.get(name) in names else \
+                difflib.get_close_matches(name, sorted(names), n=3, cutoff=0.6)
             hint = f" (did you mean {', '.join(close)}?)" if close else ""
             problems.append(f'{path}: "{match.group(2)}" has no export {name}{hint}')
     return problems

@@ -1,0 +1,11 @@
+.cui-accordion-item { border-bottom: 1px solid var(--border); }
+.cui-accordion-heading { display: flex; margin: 0; font-size: inherit; font-weight: inherit; line-height: inherit; }
+.cui-accordion-trigger { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 1rem 0; border: 0; border-radius: 4px; background: transparent; color: var(--ink); font: inherit;
+  font-size: .875rem; font-weight: 500; text-align: left; cursor: pointer; }
+.cui-accordion-trigger:hover { text-decoration: underline; }
+.cui-accordion-trigger:disabled { opacity: .5; cursor: not-allowed; }
+.cui-accordion-chevron { color: var(--ink-2); transition: transform .2s; }
+.cui-accordion-trigger[data-state="open"] .cui-accordion-chevron { transform: rotate(180deg); }
+.cui-accordion-content { overflow: hidden; font-size: .875rem; }
+.cui-accordion-inner { padding-bottom: 1rem; }

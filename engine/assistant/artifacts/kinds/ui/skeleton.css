@@ -1,0 +1,5 @@
+.cui-skeleton { border-radius: calc(var(--cui-radius) - 2px); background: var(--grid); min-height: 1rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .cui-skeleton { animation: cui-pulse 2s cubic-bezier(.4, 0, .6, 1) infinite; }
+}
+@keyframes cui-pulse { 50% { opacity: .5; } }

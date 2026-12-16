@@ -655,6 +655,22 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              libraries and the compiled file are served as immutable (a second open loads them from the browser's
              cache), the page itself with an ETag. Errors shown in the page; export .jsx, .html (standalone,
              libraries inlined)
+             UI components (react_ui.py, kinds/ui/): `import { Button } from "@/components/ui/button"` and
+             `import { cn } from "@/lib/utils"` work as models write them for other assistants. The import paths,
+             export names and props mirror shadcn/ui (accordion, alert, alert-dialog, avatar, badge, button, card,
+             checkbox, collapsible, dialog, dropdown-menu, input, label, popover, progress, radio-group,
+             scroll-area, select, separator, sheet, skeleton, slider, switch, table, tabs, textarea, toggle,
+             tooltip); the code is CarlEgid's own, written from scratch in plain JavaScript (React.createElement:
+             nothing compiled, nothing downloaded, no shadcn/ui or Radix source), under the project's licence. A
+             version ships only the components its component imports (and the ones they build on) as one
+             _build/ui.<sha>.js and their CSS in the page; a page that imports none is unchanged byte for byte. An
+             unknown component is refused with the near names, a missing export too (CardBody: CardContent).
+             Accessible by construction: the WAI-ARIA roles and states, one Tab stop per group with the arrows
+             inside (tabs, radio group, menu, select, accordion), Escape closes the top-most popup, a dialog keeps
+             focus inside, makes the rest of the page inert and gives focus back to what opened it, a visible focus
+             ring, light and dark from the page's theme (pinned light on a light-only Tailwind page). The one
+             visible label (the dialog's Close, for screen readers) is translated through the page's
+             #carlegid-texts island. Tests drive them with the keyboard in Chrome (test_react_ui_page.py)
   mermaid    diagram.mmd drawn by the vendored Mermaid (securityLevel strict), light / dark, an SVG button in the page;
              export .mmd, .html, .svg (through a headless Chrome / Chromium when installed, else the reason)
   svg        image.svg shown after sanitising (the engine's SVG sanitiser plus a strict inline pass: SVG

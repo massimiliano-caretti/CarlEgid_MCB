@@ -1,0 +1,10 @@
+.cui-table-wrap { position: relative; width: 100%; overflow-x: auto; }
+.cui-table { width: 100%; min-width: 0; margin: 0; border-collapse: collapse; caption-side: bottom; font-size: .875rem; }
+.cui-tr { border-bottom: 1px solid var(--border); transition: background-color .15s; }
+.cui-tbody .cui-tr:last-child { border-bottom: 0; }
+.cui-tbody .cui-tr:hover, .cui-tr[data-state="selected"] { background: var(--code-bg); }
+.cui-tfoot { border-top: 1px solid var(--border); background: var(--code-bg); font-weight: 500; }
+.cui-th { height: 2.5rem; padding: 0 .75rem; border: 0; text-align: left; vertical-align: middle; font-weight: 500;
+  color: var(--ink-2); white-space: nowrap; }
+.cui-td { padding: .75rem; border: 0; vertical-align: middle; }
+.cui-caption { margin-top: 1rem; font-size: .875rem; color: var(--muted); }

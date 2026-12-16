@@ -1,0 +1,7 @@
+.cui-checkbox { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 1rem;
+  height: 1rem; padding: 0; border: 1px solid var(--cui-field); border-radius: 4px; background: var(--surface);
+  color: #fff; cursor: pointer; vertical-align: middle; }
+.cui-checkbox[data-state="checked"], .cui-checkbox[data-state="indeterminate"] {
+  background: var(--accent-fill, var(--accent)); border-color: var(--accent-fill, var(--accent)); }
+.cui-checkbox:disabled { opacity: .5; cursor: not-allowed; }
+.cui-checkbox .cui-icon { width: .75rem; height: .75rem; stroke-width: 3; }
