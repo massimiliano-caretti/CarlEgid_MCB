@@ -97,6 +97,12 @@ def _isolated_config_template() -> tuple[str, tuple[tuple[str, str], ...]]:
         for key in ("chat_messaging_tools", "chat_messaging_wake", "chat_messaging_max_hops"):
             if key in (versioned.get("server") or {}):
                 config["server"][key] = versioned["server"][key]
+    # the interface switches this computer turned on (settings.local.yaml: CodiCEBook running, Julia and R, widgets,
+    # 2026-12-15): the versioned defaults, so the tests of "off by default" and of each switch see the shipped values
+    if isinstance(config.get("interface"), dict):
+        for key, default in (versioned.get("interface") or {}).items():
+            if key.startswith("notebook") and key in config["interface"]:
+                config["interface"][key] = default
     # Network sign-up needs the owner's invite code by default (server.registration_invites, G:001.0622). The route
     # tests make their network accounts with a plain sign-up to check who may do what, so they run with invites off;
     # the invite rules have their own tests (tests/unit/api/test_invite_routes.py), which turn them on
