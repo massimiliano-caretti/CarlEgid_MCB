@@ -93,7 +93,7 @@ METHODS: dict[str, str | None] = {
     "connectors.call": CONNECTORS,                    # reads only, each connector allowed by the owner
     # text to speech (runtime/speech.py); record, clone, delete, share and the samples: the owner only (the engine
     # checks); samples / sample: his voices' WAVs and his recordings (runtime/speech_samples.py)
-    "speech.voices": SPEECH, "speech.speak": SPEECH, "speech.job": SPEECH, "speech.preview": SPEECH,
+    "speech.voices": SPEECH, "speech.speak": SPEECH, "speech.job": SPEECH, "speech.cancel": SPEECH, "speech.preview": SPEECH,
     "speech.record": SPEECH, "speech.clone": SPEECH, "speech.delete": SPEECH, "speech.share": SPEECH,
     "speech.download": SPEECH, "speech.samples": SPEECH, "speech.sample": SPEECH,
     # a CodiCEBook's cells on this machine (runtime/kernel.py): its owner only, each notebook switched on by him
@@ -362,6 +362,7 @@ BRIDGE_SOURCE = """(function () {
       voices: function () { return call("speech.voices"); },
       speak: function (options) { return call("speech.speak", options || {}); },
       job: function (id) { return call("speech.job", { job_id: id }); },
+      cancel: function (id) { return call("speech.cancel", { job_id: id }); },
       preview: function (voice, engine) { return call("speech.preview", { voice: voice, engine: engine || "" }, ASK_TIMEOUT); },
       record: function (options) { return call("speech.record", options || {}, ASK_TIMEOUT); },
       clone: function (options) { return call("speech.clone", options || {}, ASK_TIMEOUT); },

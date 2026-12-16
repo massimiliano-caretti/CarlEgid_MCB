@@ -62,8 +62,8 @@ export const METHODS = Object.freeze({
   "publish": null, "form.submit": null, "form.responses": null, "form.delete": null,   // publish: the owner only; form: artifact_form_bridge.js (the engine checks both)
   "connectors.call": "connectors",              // reads only, each connector allowed by the owner
   // text to speech (artifact_speech_bridge.js); record, clone, delete, share: the owner only (engine checks)
-  "speech.voices": "speech", "speech.speak": "speech", "speech.job": "speech", "speech.preview": "speech",
-  "speech.record": "speech", "speech.clone": "speech", "speech.delete": "speech", "speech.share": "speech",
+  "speech.voices": "speech", "speech.speak": "speech", "speech.job": "speech", "speech.cancel": "speech",
+  "speech.preview": "speech", "speech.record": "speech", "speech.clone": "speech", "speech.delete": "speech", "speech.share": "speech",
   "speech.download": "speech", "speech.samples": "speech", "speech.sample": "speech",
   "kernel.state": "kernel", "kernel.open": "kernel", "kernel.exec": "kernel", "kernel.interrupt": "kernel",   // artifact_kernel_bridge.js
   "kernel.close": "kernel", "kernel.ack": "kernel", "kernel.graph": "kernel", "kernel.save": "kernel", "kernel.environment": "kernel",
@@ -389,7 +389,7 @@ export class ArtifactBridge {
       case "connectors.call": return this.connector(info, text(params.connector), text(params.operation), params.args);
       case "files.add": return this.addFile(params.file);
       case "form.submit": case "form.responses": case "form.delete": return (await import("./artifact_form_bridge.js")).formCall(this, method, params);
-      case "speech.voices": case "speech.speak": case "speech.job": case "speech.preview": case "speech.record":
+      case "speech.voices": case "speech.speak": case "speech.job": case "speech.cancel": case "speech.preview": case "speech.record":
       case "speech.clone": case "speech.delete": case "speech.share": case "speech.download": case "speech.samples":
       case "speech.sample": {
         const { speechCall } = await import("./artifact_speech_bridge.js");

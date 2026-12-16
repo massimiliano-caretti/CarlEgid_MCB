@@ -10,7 +10,13 @@ declares {"speech": true} reads text aloud with CarlEgid's voices, and its owner
               shared with the chat), the page polls job(id) for its place in the queue and the pieces done; the
               result names each paragraph's [start, end] seconds ("paragraphs"). With "base" (an audio of the
               artifact), "paragraphs" (its spans) and "paragraph" (an index), the text is that one paragraph: it is
-              said again and spliced into a copy of the base audio, the rest kept as it was (a new asset)
+              said again and spliced into a copy of the base audio, the rest kept as it was (a new asset). The
+              script's pause markers ('[pause 1s]', speech_audio.marked_pieces) become silence, never words; the
+              page's own pronunciation list ("pronunciation": [{word, say, whole_word, match_case, on}], the format
+              of the pronunciation dictionary, engine/assistant/speech/pronunciation_entries.py; no regular
+              expressions) rewrites the words before the voice reads them, and CarlEgid's dictionary still applies
+  cancel      the viewer's own job stopped: a waiting one never starts, a running one stops after its current piece
+              (status "failed", error "Cancelled"); nothing is kept
   preview     the voice's own preview sentence, synthesised once and kept in memory (PREVIEW_CACHE), answered as a
               data: address (the page's policy allows data: audio; the asset store stays for real generations)
   clone       OWNER ONLY, with an explicit consent flag (refused without it): the sample checked (audio type and
@@ -76,6 +82,7 @@ FORMATS = ("wav", "mp3")
 SPEED, PITCH, UNIT = (0.5, 2.0), (0.7, 1.4), (0.0, 1.0)
 CONSENT_TEXT = "I have the right to use this voice: it is mine or its owner has given consent"
 QUEUED, RUNNING, DONE, FAILED = "queued", "running", "done", "failed"
+MAX_WORDS = 500                       # a page's own pronunciation list (pronunciation_entries.MAX_MINE)
 
 SPEAK_LIMITER = AskLimiter(SPEAK_PER_MINUTE, SPEAK_PER_HOUR)
 PREVIEW_LIMITER = AskLimiter(PREVIEW_PER_MINUTE, PREVIEW_PER_HOUR)
@@ -265,13 +272,35 @@ def options_of(params: dict[str, Any], voice: catalogue.Voice) -> Options:
                    language.split("-")[0].lower() or "it", engine_of(params, voice))
 
 
-def _spoken(text: str, language: str, cloned: bool = False) -> list[tuple[str, float]]:
-    """The pieces to say, each cleaned for reading (Markdown, emoji, links): pieces left empty are dropped. A saved
-    voice gets one sentence (at most CLONED_PIECE_CHARS) per piece: on the CPU Chatterbox speaks about 20 times slower
-    than real time, and its worker allows each request a few minutes."""
+def _spoken(text: str, language: str, cloned: bool = False, words: Any = None) -> list[tuple[str, float, bool]]:
+    """The pieces to say (piece, pause after it, whether it ends its paragraph), each cleaned for reading (Markdown,
+    emoji, links) and with the page's pronunciation list applied: a piece left empty is dropped, its pause and its
+    paragraph end go to the piece before. A saved voice gets one sentence (at most CLONED_PIECE_CHARS) per piece: on
+    the CPU Chatterbox speaks about 20 times slower than real time, and its worker allows each request a few
+    minutes."""
     from engine.assistant.speech.text_to_speech import markdown_to_speech_text
-    return [(clean, pause) for piece, pause in audio_tools.pieces(text, CLONED_PIECE_CHARS if cloned else 0)
-            if (clean := markdown_to_speech_text(piece, language))]
+    reader = page_words(words, language)
+    found: list[list] = []
+    for piece, pause, ends in audio_tools.marked_pieces(text, CLONED_PIECE_CHARS if cloned else 0):
+        clean = markdown_to_speech_text(piece, language)
+        clean = reader(clean) if reader and clean else clean
+        if clean:
+            found.append([clean, pause, ends])
+        elif found:
+            found[-1][1] = max(found[-1][1], pause)
+            found[-1][2] = found[-1][2] or ends
+    return [(piece, pause, ends) for piece, pause, ends in found]
+
+
+def page_words(words: Any, language: str) -> Any:
+    """The page's pronunciation list as one substitution (pronunciation_reader.compile_reader, the respelling every
+    voice reads), None when it has nothing for this language. A wrong entry is left out, never refused."""
+    if not isinstance(words, list) or not words:
+        return None
+    from engine.assistant.speech.pronunciation_entries import clean_entries
+    from engine.assistant.speech.pronunciation_reader import PLAIN, compile_reader
+    entries = clean_entries(words[:MAX_WORDS], regex_allowed=False, strict=False, limit=MAX_WORDS)
+    return compile_reader((entries, []), (language or "")[:2].lower(), PLAIN) if entries else None
 
 
 # ----- the queue and its jobs ---------------------------------------------------------------------------------------
@@ -287,6 +316,7 @@ class Job:
     result: dict[str, Any] | None = None
     error: str = ""
     created: float = field(default_factory=time.monotonic)
+    cancelled: bool = False
 
     def public(self) -> dict[str, Any]:
         ahead = sum(1 for job in JOBS.values() if job.status in (QUEUED, RUNNING) and job.created < self.created)
@@ -349,7 +379,7 @@ async def speak(services: ChatMedia, opened: Opened, params: dict[str, Any], lim
         raise RuntimeRefused(413, msg("The text is too long: at most {limit} characters", limit=limit))
     options = options_of(params, voice)
     redo = _redo(services, opened, params)
-    parts = _spoken(text, options.language, voice.engine == catalogue.CLONED)
+    parts = _spoken(text, options.language, voice.engine == catalogue.CLONED, params.get("pronunciation"))
     if not parts:
         raise RuntimeRefused(400, msg("There is no text to read"))
     wanted = str(params.get("format") or "wav").lower()
@@ -369,18 +399,27 @@ async def speak(services: ChatMedia, opened: Opened, params: dict[str, Any], lim
     return job.public()
 
 
+class _Cancelled(Exception):
+    pass
+
+
 async def _run(job: Job, services: ChatMedia, opened: Opened, synthesizer: Any, voice: catalogue.Voice, options: Options,
-               parts: list[tuple[str, float]], fmt: str, chars: int, redo: tuple | None = None) -> None:
+               parts: list[tuple[str, float, bool]], fmt: str, chars: int, redo: tuple | None = None) -> None:
     started = time.monotonic()
     try:
         async with _lock():
+            if job.cancelled:                       # stopped while it waited: it never runs
+                raise _Cancelled
             job.status = RUNNING
             wavs = []
-            for piece, _ in parts:
+            for piece, _, _ in parts:
                 wavs.append(await synthesizer.speak(voice, piece, options))
                 job.done += 1
-        wav = await asyncio.to_thread(audio_tools.join, wavs, [pause for _, pause in parts])
-        paragraphs = audio_tools.spans(wavs, [pause for _, pause in parts])
+                if job.cancelled:                   # stopped while it ran: after the piece being said
+                    raise _Cancelled
+        pauses = [pause for _, pause, _ in parts]
+        wav = await asyncio.to_thread(audio_tools.join, wavs, pauses)
+        paragraphs = audio_tools.spans(wavs, pauses, [ends for _, _, ends in parts])
         if redo:
             wav, paragraphs = await asyncio.to_thread(_spliced, wav, *redo)
         duration, _ = audio_tools.info(wav)
@@ -401,6 +440,8 @@ async def _run(job: Job, services: ChatMedia, opened: Opened, synthesizer: Any, 
         if getattr(synthesizer, "notice", ""):
             job.result["notice"] = synthesizer.notice    # the engine asked failed: Chatterbox read (said in the page)
         job.status = DONE
+    except _Cancelled:
+        job.status, job.error = FAILED, msg("Cancelled")
     except RuntimeRefused as exc:
         job.status, job.error = FAILED, exc.message
     except Exception as exc:                        # a voice that cannot speak now: said to the page, never raised
@@ -428,6 +469,19 @@ def job(opened: Opened, job_id: str) -> dict[str, Any]:
     found = JOBS.get(str(job_id or "")[:64])
     if found is None or found.artifact_id != opened.artifact_id or found.viewer_key != opened.viewer.key:
         raise RuntimeRefused(404, msg("Unknown audio generation"))
+    return found.public()
+
+
+def cancel(opened: Opened, job_id: str) -> dict[str, Any]:
+    """The viewer's own job stopped (module doc); a job that already ended is answered as it is."""
+    require(opened, SPEECH)
+    found = JOBS.get(str(job_id or "")[:64])
+    if found is None or found.artifact_id != opened.artifact_id or found.viewer_key != opened.viewer.key:
+        raise RuntimeRefused(404, msg("Unknown audio generation"))
+    if found.status in (QUEUED, RUNNING):
+        found.cancelled = True
+        if found.status == QUEUED:                  # said at once; the task leaves the queue when its turn comes
+            found.status, found.error = FAILED, msg("Cancelled")
     return found.public()
 
 

@@ -240,3 +240,51 @@ def test_rate_and_queue_limits(isolated_settings, tmp_path, monkeypatch):
         monkeypatch.setattr(speech, "SPEAK_LIMITER", speech.AskLimiter(50, 500))
         monkeypatch.setattr(speech, "MAX_QUEUED_PER_VIEWER", 0)
         assert _speak(local, "art1", headers=as_alice).status_code == 429
+
+
+def test_pause_markers_are_silence_and_the_pages_words_are_said_its_way(isolated_settings, tmp_path, monkeypatch):
+    with _engine(tmp_path, monkeypatch) as (local, network, as_alice, core, fake, alice, services):
+        core.add("art1", alice["id"], {"speech": True})
+        words = [{"word": "CNR", "say": "ci enne erre", "whole_word": True, "match_case": True, "on": True},
+                 {"word": "Po", "say": "pò", "on": False},                                # switched off: kept, unused
+                 {"word": "x", "say": ""}, {"word": "(a)+", "say": "no", "regex": True}]  # incomplete, a pattern: left out
+        job = _ok(_speak(local, "art1", text="Il CNR, non il cnr. [pause 2s] Il Po.\n\n[pause 500ms]\n\nFine.",
+                         headers=as_alice, pronunciation=words))
+        done = _finished(local, "art1", job, as_alice)
+        assert done["status"] == "done", done
+        said = [call[1] for call in fake.calls]
+        assert said == ["Il ci enne erre, non il cnr.", "Il Po.", "Fine."]               # no marker is ever read
+        result = done["result"]
+        lengths = [0.05 + 0.01 * len(text) for text in said]
+        assert abs(result["duration"] - (sum(lengths) + 2.0 + 0.6 + 0.5)) < 0.02
+        first, second = result["paragraphs"]                     # the 2 s pause stays inside its paragraph
+        assert abs(first[1] - first[0] - (lengths[0] + 2.0 + lengths[1])) < 0.02
+        assert abs(second[0] - first[1] - 1.1) < 0.02            # the paragraph's pause and the lone marker's
+
+
+def test_a_job_is_cancelled_waiting_or_running(isolated_settings, tmp_path, monkeypatch):
+    import asyncio
+
+    with _engine(tmp_path, monkeypatch) as (local, network, as_alice, core, fake, alice, services):
+        core.add("art1", alice["id"], {"speech": True})
+        slow = fake.speak
+
+        async def speak(voice, text, options):
+            await asyncio.sleep(0.15)
+            return await slow(voice, text, options)
+
+        monkeypatch.setattr(fake, "speak", speak)
+        text = " ".join(f"Frase numero {n}." for n in range(8)).replace(". ", ".\n\n")
+        running = _ok(_speak(local, "art1", text=text, headers=as_alice))
+        waiting = _ok(_speak(local, "art1", text="Non la dico.", headers=as_alice))
+        stopped = _ok(local.delete(f"{BASE.format('art1')}/speech/jobs/{waiting['job_id']}", headers=as_alice))
+        assert stopped["status"] == "failed" and stopped["error"] == "Cancelled"
+        deadline = time.monotonic() + 5
+        while not fake.calls and time.monotonic() < deadline:
+            time.sleep(0.02)
+        _ok(local.delete(f"{BASE.format('art1')}/speech/jobs/{running['job_id']}", headers=as_alice))
+        ended = _finished(local, "art1", running, as_alice)
+        assert ended["status"] == "failed" and ended["error"] == "Cancelled" and ended["done"] < 8
+        time.sleep(0.4)
+        assert "Non la dico." not in [call[1] for call in fake.calls] and not core.assets
+        assert network.delete(f"{BASE.format('art1')}/speech/jobs/{running['job_id']}").status_code == 404

@@ -5,7 +5,9 @@
  * checked again (declared capability, the viewer's access, the owner for clone / delete / share).
  *
  *   speech.voices | speak | job | preview      GET / POST .../runtime/speech/... (speak with base, paragraphs and
- *                    paragraph: that one paragraph said again and spliced into the base audio)
+ *                    paragraph: that one paragraph said again and spliced into the base audio; pronunciation: the
+ *                    page's own list of words and how to say them)
+ *   speech.cancel    DELETE .../speech/jobs/{id}: the viewer's own job stopped
  *   speech.record    the microphone, recorded HERE (the interface already has the microphone; the sandboxed frame keeps
  *                    its sandbox and gets no microphone): a small dialog with a timer, Stop and Cancel, at most
  *                    MAX_RECORD_S; the recording goes back to the page as a Blob (the owner only) and is kept in his
@@ -58,6 +60,18 @@ function redo(params) {
 }
 
 /**
+ * The page's own pronunciation list (kinds/voice.py; the engine checks every entry as the pronunciation dictionary
+ * does): only the fields an entry has, at most 500; nothing when the page sends none.
+ * @param {Record<string, any>} params
+ */
+function words(params) {
+  if (!Array.isArray(params.pronunciation) || !params.pronunciation.length) return {};
+  return { pronunciation: params.pronunciation.slice(0, 500).filter((/** @type {any} */ item) => item && typeof item === "object")
+    .map((/** @type {any} */ item) => ({ word: text(item.word).slice(0, 80), say: text(item.say).slice(0, 200),
+      whole_word: item.whole_word !== false, match_case: item.match_case === true, on: item.on !== false })) };
+}
+
+/**
  * @param {any} bridge the ArtifactBridge (call(), artifactId, shareToken, client, save)
  * @param {string} method
  * @param {Record<string, any>} params
@@ -70,8 +84,11 @@ export async function speechCall(bridge, method, params) {
       return bridge.call(`${base}/speech/speak`, { method: "POST", body: {
         text: text(params.text), voice: text(params.voice), speed: number(params.speed), pitch: number(params.pitch),
         exaggeration: number(params.exaggeration), cfg: number(params.cfg), language: text(params.language) || null,
-        format: params.format === "mp3" ? "mp3" : "wav", engine: engine(params.engine), ...redo(params) } });
+        format: params.format === "mp3" ? "mp3" : "wav", engine: engine(params.engine), ...redo(params),
+        ...words(params) } });
     case "speech.job": return bridge.call(`${base}/speech/jobs/${encodeURIComponent(text(params.job_id))}`);
+    case "speech.cancel":
+      return bridge.call(`${base}/speech/jobs/${encodeURIComponent(text(params.job_id))}`, { method: "DELETE" });
     case "speech.preview":
       return bridge.call(`${base}/speech/preview`, { method: "POST",
         body: { voice: text(params.voice), engine: engine(params.engine) } });

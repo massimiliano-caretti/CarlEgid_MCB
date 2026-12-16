@@ -278,6 +278,7 @@ NETWORK_REACHABLE = {
         "GET /api/artifacts/{artifact_id}/runtime/speech/voices",
         "POST /api/artifacts/{artifact_id}/runtime/speech/speak",
         "GET /api/artifacts/{artifact_id}/runtime/speech/jobs/{job_id}",
+        "DELETE /api/artifacts/{artifact_id}/runtime/speech/jobs/{job_id}",
         "POST /api/artifacts/{artifact_id}/runtime/speech/preview",
         "POST /api/artifacts/{artifact_id}/runtime/speech/voices",
         "DELETE /api/artifacts/{artifact_id}/runtime/speech/voices/{name}",

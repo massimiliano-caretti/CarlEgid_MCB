@@ -7,7 +7,12 @@ which the kind declares by itself (CAPABILITIES): a voice artifact always has it
                 "settings": {"speed" 0.5-2, "pitch" 0.7-1.4, "exaggeration" 0-1, "cfg" 0-1, "language", "format",
                              "engine" (a saved voice: "qwen3tts" | "chatterbox" | "whisperspeech" | "whisperspeech_medium" | "")},
                 "history": [{"id", "text", "voice", "asset_id", "format", "duration", "peaks" (one character a bar,
-                0-9a-z), "created", "settings", "paragraphs": [[start_s, end_s]] of each paragraph in the audio}]}
+                0-9a-z), "created", "settings", "paragraphs": [[start_s, end_s]] of each paragraph in the audio}],
+                "pronunciation": [{"word", "say", "whole_word", "match_case", "on"}] (this AppliCE's own list, the
+                format of CarlEgid's pronunciation dictionary without phonemes, languages or regular expressions:
+                applied before the voice reads, runtime/speech.py; edited in the page, assets/voice_words.js)}
+  pauses       '[pause 1s]', '[pause 500ms]', '[pause]' in the text: silence where it stands (runtime/speech_audio.py
+               marked_pieces), never read aloud; the page's Short pause / Long pause buttons write them
   simple       script.txt (or voice.txt / voice.md, or plain text written into voice.json): the text to read, with
                optional first lines "voice: sara", "speed: 1.1", "language: it", "format: mp3" (also in Italian:
                voce, velocità, lingua, formato); a fenced or slightly broken voice.json is repaired, never refused
@@ -46,6 +51,8 @@ MAX_TEXT = 100_000
 MAX_HISTORY = 200
 MAX_PEAKS = 400
 MAX_PARAGRAPHS = 2000
+MAX_WORDS = 500                       # the pronunciation list (runtime/speech.py MAX_WORDS)
+WORD_KEYS = ("word", "say", "whole_word", "match_case", "on")
 PEAK_DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
 FORMATS = ("wav", "mp3")
 CLONE_ENGINES = ("qwen3tts", "chatterbox", "whisperspeech", "whisperspeech_medium")   # clone_engines.ENGINES
@@ -91,6 +98,12 @@ LABELS = (
     mark("Regenerate this paragraph"),
     mark("Say again only the paragraph the cursor is in, keeping the rest of the audio"),
     mark("Paragraph {n} said again"), mark("female {n}"), mark("male {n}"), mark("voice {n}"),
+    # pauses and the pronunciation list (assets/voice_words.js)
+    mark("Short pause"), mark("Long pause"), mark("Insert a pause where the cursor is: the voice stays silent there"),
+    mark("How to say it"), mark("Words this voice studio says in its own way, before the voice reads the text"),
+    mark("Written as"), mark("Say it as"), mark("Whole words only"), mark("Same capitals"),
+    mark("Add a pronunciation"), mark("Remove this pronunciation"), mark("Used: off, the line is kept"),
+    mark("No pronunciations yet: add a word, an acronym or a place name and how to say it."),
 )
 
 
@@ -151,12 +164,24 @@ def _spans(value) -> list[list[float]]:
     return spans if ordered else []
 
 
+def clean_words(value) -> list[dict]:
+    """The pronunciation list as it is kept: complete entries only (a word and how to say it), checked as CarlEgid's
+    dictionary checks a user's own (engine/assistant/speech/pronunciation_entries.py), without regular expressions."""
+    from engine.assistant.speech.pronunciation_entries import clean_entries
+    if not isinstance(value, list):
+        return []
+    kept = clean_entries([item for item in value[:MAX_WORDS] if isinstance(item, dict) and not item.get("regex")],
+                         regex_allowed=False, strict=False, limit=MAX_WORDS)
+    return [{key: entry[key] for key in WORD_KEYS} for entry in kept]
+
+
 def normalize(value) -> dict:
     value = value if isinstance(value, dict) else {}
     history = value.get("history") if isinstance(value.get("history"), list) else []
     return {"text": str(value.get("text") or "")[:MAX_TEXT], "voice": _clean_voice(value.get("voice")) or DEFAULT_VOICE,
             "settings": clean_settings(value.get("settings")),
-            "history": [entry for index, item in enumerate(history[:MAX_HISTORY]) if (entry := _clean_entry(item, index))]}
+            "history": [entry for index, item in enumerate(history[:MAX_HISTORY]) if (entry := _clean_entry(item, index))],
+            "pronunciation": clean_words(value.get("pronunciation"))}
 
 
 def from_script(text: str) -> dict:
@@ -256,6 +281,13 @@ def _sidebar() -> str:
         '<div class="vs-row"><button type="button" data-act="clone-cancel" data-t="Cancel">Cancel</button>'
         '<button type="button" class="primary" data-act="clone-create" disabled data-t="Create voice">Create voice'
         '</button></div><p class="vs-clone-status vs-note" aria-live="polite"></p></div></section>'
+        '<section class="vs-card vs-words"><div class="vs-card-head"><h2 data-t="How to say it">How to say it</h2>'
+        '<button type="button" class="vs-link" data-act="word-add" data-t="Add a pronunciation">Add a pronunciation'
+        '</button></div><p class="vs-note" data-t="Words this voice studio says in its own way, before the voice reads '
+        'the text">Words this voice studio says in its own way, before the voice reads the text</p>'
+        '<ul class="vs-word-list"></ul><p class="vs-note vs-words-empty" data-t="No pronunciations yet: add a word, an '
+        'acronym or a place name and how to say it.">No pronunciations yet: add a word, an acronym or a place name and '
+        'how to say it.</p></section>'
         '<section class="vs-card vs-share" hidden><label class="vs-consent"><input type="checkbox" '
         'data-input="share"> <span data-t="People who open the shared link may generate audio (never with your '
         'voices)">People who open the shared link may generate audio (never with your voices)</span></label>'
@@ -268,6 +300,13 @@ def _main(data: dict) -> str:
         f'<label class="visually-hidden" for="vs-text" data-t="Text to read">Text to read</label>'
         f'<textarea id="vs-text" class="vs-text" spellcheck="true" data-t-placeholder="Write or paste the text to read '
         f'aloud…">{escape(data["text"])}</textarea>'
+        '<div class="vs-pauses">'
+        '<button type="button" class="vs-pause" data-act="pause-short" data-pause="0.5s" data-t="Short pause" '
+        'data-t-title="Insert a pause where the cursor is: the voice stays silent there" title="Insert a pause where the '
+        'cursor is: the voice stays silent there">Short pause</button>'
+        '<button type="button" class="vs-pause" data-act="pause-long" data-pause="1.5s" data-t="Long pause" '
+        'data-t-title="Insert a pause where the cursor is: the voice stays silent there" title="Insert a pause where the '
+        'cursor is: the voice stays silent there">Long pause</button></div>'
         '<div class="vs-editor-foot"><span class="vs-count"></span><span class="vs-notice" aria-live="polite"></span>'
         '<button type="button" class="vs-redo" data-act="redo" data-t="Regenerate this paragraph" disabled '
         'data-t-title="Say again only the paragraph the cursor is in, keeping the rest of the audio" '
@@ -298,7 +337,7 @@ def render_page(source: Source, title: str = "") -> str:
             "</div>" + island(LABELS))
     island_data = json_island(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     scripts = "\n".join(asset(script) for script in ("office.js", "voice_samples.js", "voice_labels.js", "voice.js",
-                                                      "voice_paragraph.js"))
+                                                      "voice_paragraph.js", "voice_words.js"))
     return page(name, body, asset("office.css") + asset("voice.css"), scripts, island_data)
 
 

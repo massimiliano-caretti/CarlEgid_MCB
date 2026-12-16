@@ -12,6 +12,8 @@
 //   history       every generation: play, download, reuse its settings, delete (asked in the page)
 //   my voices     the owner's saved voices: clone one (record or upload a sample, a name, the engine, the consent
 //                 box), delete; "Upload a file" lists his recordings and samples first (voice_samples.js)
+//   how to say it this studio's own pronunciation list and the pause buttons (voice_words.js): the list is saved in
+//                 voice.json and sent with every generation (the engine rewrites the words before the voice reads)
 (function (root) {
   "use strict";
   var O = root.CarlEgidOffice, t = O.t;
@@ -67,7 +69,15 @@
 
   var state = { info: null, voices: [], voice: data.voice || "", settings: plain(data.settings),
                 history: Array.isArray(data.history) ? data.history : [], current: null, busy: false, sample: null,
-                previews: {} };
+                previews: {}, pronunciation: Array.isArray(data.pronunciation) ? data.pronunciation : [] };
+  // the complete entries of the pronunciation list, as voice.json keeps them (kinds/voice.py clean_words)
+  function words() {
+    return state.pronunciation.filter(function (w) { return w && String(w.word || "").trim() && String(w.say || "").trim(); })
+      .map(function (w) {
+        return { word: String(w.word).split(/\s+/).join(" ").trim(), say: String(w.say).split(/\s+/).join(" ").trim(),
+                 whole_word: w.whole_word !== false, match_case: !!w.match_case, on: w.on !== false };
+      });
+  }
   var text = $(".vs-text"), count = $(".vs-count"), noticeLine = $(".vs-notice"), generateButton = $(".vs-generate");
   var audio = $(".vs-audio"), canvas = $(".vs-wave"), playButton = $(".vs-play");
   text.placeholder = t(text.getAttribute("data-t-placeholder") || "");
@@ -76,7 +86,8 @@
 
   var editor = O.editor({
     files: function () {
-      return { "voice.json": JSON.stringify({ text: text.value, voice: currentId(), settings: state.settings, history: state.history }) };
+      return { "voice.json": JSON.stringify({ text: text.value, voice: currentId(), settings: state.settings, history: state.history,
+                                              pronunciation: words() }) };
     },
     status: $(".office-status"), dot: $(".office-dot")
   });
@@ -318,7 +329,7 @@
     var request = { text: redo ? redo.text : said, voice: v.id, speed: settings.speed, pitch: settings.pitch,
                     exaggeration: settings.exaggeration, cfg: settings.cfg,
                     language: v.engine === "cloned" ? settings.language || "it" : "", format: settings.format,
-                    engine: speaksWith(v) };
+                    engine: speaksWith(v), pronunciation: words().filter(function (w) { return w.on; }) };
     if (redo) Object.assign(request, { base: redo.entry.asset_id, paragraphs: redo.entry.paragraphs, paragraph: redo.index });
     notice("");
     busy(true);
@@ -575,5 +586,5 @@
   loadVoices();
   window.CarlEgidVoiceStudio = { state: state, text: text, generate: generate, canSpeak: function () {
     return !!(g && state.info && state.info.can_speak && !state.busy);
-  } };
+  }, changed: function () { editor.changed(); }, t: t, iconButton: iconButton, make: make };
 })(window);

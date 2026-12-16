@@ -7,6 +7,8 @@ declared (403); cloning, deleting a voice and the sharing decision are the artif
   GET    .../runtime/speech/voices                 the voices this viewer may use and the limits
   POST   .../runtime/speech/speak                  a queued synthesis job
   GET    .../runtime/speech/jobs/{job_id}          the job's progress and, when done, the audio in the asset store
+  DELETE .../runtime/speech/jobs/{job_id}          the viewer's own job cancelled (waiting: never runs; running: stops
+                                                   after its current sentence)
   POST   .../runtime/speech/preview                a voice's preview sentence (a data: address)
   POST   .../runtime/speech/voices                 multipart name, consent, file, engine: a cloned voice (owner,
                                                    consent; engine chatterbox | whisperspeech)
@@ -54,6 +56,7 @@ class SpeakBody(BaseModel):
     base: str | None = None                    # one paragraph said again: the audio asset it is spliced into,
     paragraphs: list[list[float]] | None = None  # that audio's paragraphs [start, end] s,
     paragraph: int | None = None               # and which one the text replaces
+    pronunciation: list[dict] | None = None    # the page's own list: [{word, say, whole_word, match_case, on}]
 
 
 class PreviewBody(BaseModel):
@@ -81,6 +84,12 @@ async def speak(body: SpeakBody, opened: Opened = Depends(runtime_artifact), ser
 async def job(job_id: str, opened: Opened = Depends(runtime_artifact)):
     with answering():
         return speech.job(opened, job_id)
+
+
+@router.delete("/speech/jobs/{job_id}", **typed(SpeechJob))
+async def cancel(job_id: str, opened: Opened = Depends(runtime_artifact)):
+    with answering():
+        return speech.cancel(opened, job_id)
 
 
 @router.post("/speech/preview", **typed(SpeechPreview))

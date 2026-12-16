@@ -4,10 +4,15 @@ the waveform the studio page draws, MP3 through ffmpeg, and the checks of a samp
 
   pieces(text)                 [(piece, pause_after_s)]: paragraphs kept (a longer pause), each split by sentence
                                (engine/sandbox/helpers/voice_clone.split_text, the splitting the saved voices use)
+  marked_pieces(text)          [(piece, pause_after_s, ends_paragraph)]: the same, with the script's pause markers
+                               honoured: '[pause 1s]', '[pause 500ms]', '[pause 1.5]', '[pause]' (PAUSE_S), also
+                               '[pausa 1s]'; the marker is never read aloud, the silence is added when the pieces are
+                               joined (at most MAX_PAUSE_S; a marker at the very start of the text is dropped)
   join(wavs, pauses)           one 16-bit mono WAV (pieces of another rate or width are converted)
   info(wav)                    (duration_s, sample_rate)
-  spans(wavs, pauses)          [[start_s, end_s]] of each paragraph in join(wavs, pauses) (its pauses left out): the
-                               page regenerates one paragraph with them
+  spans(wavs, pauses, ends)    [[start_s, end_s]] of each paragraph in join(wavs, pauses) (its pauses left out): the
+                               page regenerates one paragraph with them (ends: marked_pieces' paragraph ends; without
+                               them a pause of PARAGRAPH_PAUSE_S closes a paragraph)
   splice(base, start, end, new)  base with start..end replaced by new (at base's rate): one paragraph said again
   peaks(wav, count)            `count` loudness values 0..1 (the page's waveform: the page cannot read the audio file
                                itself, its policy allows no fetch)
@@ -33,6 +38,8 @@ from engine.core.i18n import msg
 
 SENTENCE_PAUSE_S = 0.25
 PARAGRAPH_PAUSE_S = 0.6
+PAUSE_S = 1.0                         # '[pause]' with no length
+MAX_PAUSE_S = 10.0
 PEAKS = 160
 MIN_SAMPLE_S, MAX_SAMPLE_S = 5.0, 60.0
 SAVED_SECONDS = 30                    # what save_voice keeps of a sample (Chatterbox needs a few seconds)
@@ -46,6 +53,9 @@ SAMPLE_TYPES = {
     "audio/flac": (b"fLaC",), "audio/x-flac": (b"fLaC",), "audio/mp4": (), "audio/x-m4a": (), "audio/aac": (),
 }
 _PARAGRAPH = re.compile(r"\n\s*\n+")
+# a pause marker of the script: [pause 1s], [pause 500ms], [pause 1.5], [pause], [pausa 2 s] (assets/voice_words.js)
+PAUSE_MARK = re.compile(r"\[\s*(?:pause|pausa)(?:\s*[:=]?\s*(\d{1,3}(?:[.,]\d{1,3})?)\s*(ms|s|sec|secs|seconds|secondi)?)?\s*\]",
+                        re.I)
 
 
 # ----- splitting and joining --------------------------------------------------------------------------------------
@@ -64,21 +74,54 @@ def _short(piece: str, limit: int) -> list[str]:
     return out + ([current] if current else [])
 
 
-def pieces(text: str, limit: int = 0) -> list[tuple[str, float]]:
-    """(piece, pause after it): paragraphs, then sentence groups (voice_clone.split_text); limit > 0 cuts longer
-    pieces again (a saved voice on the CPU must say each piece within its worker's time limit)."""
+def pause_seconds(match: re.Match) -> float:
+    """The silence a pause marker asks for, in seconds (0..MAX_PAUSE_S)."""
+    if not match.group(1):
+        return PAUSE_S
+    value = float(match.group(1).replace(",", "."))
+    if (match.group(2) or "").lower() == "ms":
+        value /= 1000
+    return round(min(MAX_PAUSE_S, max(0.0, value)), 3)
+
+
+def _sentences(text: str, limit: int) -> list[str]:
     from engine.sandbox.helpers.voice_clone import split_text
 
-    found: list[tuple[str, float]] = []
+    parts = [part for part in split_text(" ".join(text.split())) if part.strip()]
+    if limit:
+        parts = [short for part in parts for sentence in re.split(r"(?<=[.!?;:])\s+", part)
+                 for short in _short(sentence, limit)]
+    return parts
+
+
+def marked_pieces(text: str, limit: int = 0) -> list[tuple[str, float, bool]]:
+    """(piece, pause after it, whether it ends its paragraph): paragraphs, then sentence groups
+    (voice_clone.split_text); limit > 0 cuts longer pieces again (a saved voice on the CPU must say each piece within
+    its worker's time limit). A pause marker ends the piece before it and sets the silence after it."""
+    found: list[list] = []
     for paragraph in _PARAGRAPH.split(str(text or "")):
-        parts = [part for part in split_text(" ".join(paragraph.split())) if part.strip()]
-        if limit:
-            parts = [short for part in parts for sentence in re.split(r"(?<=[.!?;:])\s+", part)
-                     for short in _short(sentence, limit)]
-        found += [(part, SENTENCE_PAUSE_S) for part in parts]
-        if found and parts:
-            found[-1] = (found[-1][0], PARAGRAPH_PAUSE_S)
-    return found
+        start, at, ends_spoken = len(found), 0, False
+        for match in [*PAUSE_MARK.finditer(paragraph), None]:
+            parts = _sentences(paragraph[at:match.start() if match else len(paragraph)], limit)
+            found += [[part, SENTENCE_PAUSE_S, False] for part in parts]
+            if match is None:
+                ends_spoken = bool(parts)
+                break
+            at = match.end()
+            if not found:                     # a marker first in the text: no silence before the first word
+                continue
+            seconds = pause_seconds(match)
+            # after a piece the marker's silence replaces the sentence pause; after another pause it is added
+            found[-1][1] = seconds if parts else round(min(MAX_PAUSE_S, found[-1][1] + seconds), 3)
+        if len(found) > start:
+            found[-1][2] = True
+            found[-1][1] = PARAGRAPH_PAUSE_S if ends_spoken else max(found[-1][1], PARAGRAPH_PAUSE_S)
+    return [(piece, pause, end) for piece, pause, end in found]
+
+
+def pieces(text: str, limit: int = 0) -> list[tuple[str, float]]:
+    """(piece, pause after it): marked_pieces without the paragraph ends."""
+    return [(piece, pause) for piece, pause, _ in marked_pieces(text, limit)]
 
 
 def _chunks(wav: bytes) -> tuple[dict, bytes]:
@@ -158,16 +201,17 @@ def join(wavs: list[bytes], pauses: list[float] | None = None) -> bytes:
     return encode(np.concatenate(parts), rate)
 
 
-def spans(wavs: list[bytes], pauses: list[float]) -> list[list[float]]:
-    """Each paragraph's [start, end] in seconds in join(wavs, pauses): a piece followed by a paragraph pause (or the
-    last one) closes its paragraph."""
+def spans(wavs: list[bytes], pauses: list[float], ends: list[bool] | None = None) -> list[list[float]]:
+    """Each paragraph's [start, end] in seconds in join(wavs, pauses): a piece that ends its paragraph (`ends`, else a
+    piece followed by a paragraph pause), or the last one, closes it; the pauses inside a paragraph stay in it."""
     found: list[list[float]] = []
     at, start = 0.0, None
     for index, wav in enumerate(wavs):
         start = at if start is None else start
         at += info(wav)[0]
         pause = pauses[index] if index < len(pauses) else PARAGRAPH_PAUSE_S
-        if pause >= PARAGRAPH_PAUSE_S or index == len(wavs) - 1:
+        closes = ends[index] if ends is not None and index < len(ends) else pause >= PARAGRAPH_PAUSE_S
+        if closes or index == len(wavs) - 1:
             found.append([round(start, 3), round(at, 3)])
             start = None
         at += pause if index < len(wavs) - 1 else 0.0
