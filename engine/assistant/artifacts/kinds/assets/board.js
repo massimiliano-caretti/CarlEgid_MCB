@@ -183,7 +183,9 @@
   }
 
   // ----- text editing ------------------------------------------------------------------------------------------
-  function editText(item) {
+  // `fresh`: the item was just placed and is not in the history yet: left empty it goes away without a trace (no undo
+  // step, no unsaved change); written, the board as it was before it joins the undo list
+  function editText(item, fresh) {
     var r = svg.getBoundingClientRect(), area = document.createElement("textarea"), pad = item.type === "note" ? 14 : 0;
     area.className = "board-editor" + (item.type === "note" ? " on-note" : "");
     area.value = item.text || "";
@@ -196,13 +198,20 @@
     document.body.appendChild(area);
     area.focus();
     area.select();
-    var before = JSON.stringify(board.items);
+    var before = JSON.stringify(fresh ? board.items.filter(function (i) { return i !== item; }) : board.items);
     function done() {
       area.remove();
       var text = area.value.slice(0, 5000);
-      if (!text.trim() && item.type === "text") board.items = board.items.filter(function (i) { return i !== item; });
-      else item.text = text;
-      if (JSON.stringify(board.items) !== before) { undo.push(before); redo = []; changed(); } else render();
+      if (!text.trim() && (item.type === "text" || fresh)) {
+        board.items = board.items.filter(function (i) { return i !== item; });
+        selected = selected.filter(find);
+      } else item.text = text;
+      if (JSON.stringify(board.items) !== before) {
+        undo.push(before);
+        if (undo.length > MAX_UNDO) undo.shift();
+        redo = [];
+        changed();
+      } else { render(); buttons(); }
     }
     area.addEventListener("blur", done);
     area.addEventListener("keydown", function (event) {
@@ -246,16 +255,14 @@
     if (tool === "pen") item.points = [[round(p.x), round(p.y)]];
     else if (tool === "line" || tool === "arrow") item.points = [[round(p.x), round(p.y)], [round(p.x), round(p.y)]];
     else if (tool === "note" || tool === "text") {
-      remember();
+      // placed now, written once the button is up: the press's own focus change would close an editor opened here
       Object.assign(item, { x: round(p.x), y: round(p.y), w: tool === "note" ? 200 : 160, h: tool === "note" ? 160 : 34, text: "", size: tool === "note" ? 18 : 24 });
       if (tool === "note") item.color = NOTE_COLOURS.indexOf(colour) >= 0 ? colour : NOTE_COLOURS[board.items.filter(function (i) { return i.type === "note"; }).length % NOTE_COLOURS.length];
       board.items.push(item);
-      control.changed();
       render();
       setTool("select");
       select([item.id]);
-      editText(item);
-      action = null;
+      action = { kind: "write", item: item };
       return;
     } else Object.assign(item, { x: round(p.x), y: round(p.y), w: 1, h: 1, fill: "none" });
     remember();
@@ -277,6 +284,7 @@
     var p = toWorld(event.clientX, event.clientY);
     if (action.kind === "pan") { view.x = action.vx + event.clientX - action.sx; view.y = action.vy + event.clientY - action.sy; place(); return; }
     if (action.kind === "erase") { erase(event); return; }
+    if (action.kind === "write") return;
     if (action.kind === "move") {
       var dx = p.x - action.p.x, dy = p.y - action.p.y;
       action.moved = action.moved || Math.abs(dx) + Math.abs(dy) > 0.5 / view.z;
@@ -332,6 +340,7 @@
     action = null;
     if (!done) return;
     if (done.kind === "pan") return;
+    if (done.kind === "write") { editText(done.item, true); return; }
     if (done.kind === "erase") { if (done.removed) changed(); else undo.pop(); return; }
     if (done.kind === "move") { if (done.moved) changed(); else undo.pop(); offer(); return; }
     if (done.kind === "resize") { changed(); offer(); return; }
@@ -348,10 +357,9 @@
     if (hit && (hit.type === "note" || hit.type === "text")) { select([hit.id]); asker.hide(); editText(hit); }
     else if (!hit && tool === "select") {
       var p = toWorld(event.clientX, event.clientY), item = { id: nextId(), type: "text", color: colourInput.value, width: 2, x: round(p.x), y: round(p.y - 16), w: 160, h: 34, text: "", size: 24 };
-      remember();
       board.items.push(item);
       render();
-      editText(item);
+      editText(item, true);
     }
   });
   svg.addEventListener("wheel", function (event) {
@@ -411,7 +419,8 @@
   widthInput.addEventListener("change", function () { restyle(function (i) { i.width = +widthInput.value; }); });
   document.addEventListener("keydown", function (event) {
     var tag = event.target.tagName, ctrl = event.ctrlKey || event.metaKey;
-    if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT") return;
+    if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT" || event.target.isContentEditable) return;
+    if (document.querySelector(".board-editor")) return;          // a text being written: no tool shortcut
     if (event.key === " ") { space = true; stage.classList.add("panning"); event.preventDefault(); return; }
     if (ctrl && (event.key === "z" || event.key === "Z")) { event.preventDefault(); if (event.shiftKey) restore(redo, undo); else restore(undo, redo); return; }
     if (ctrl && (event.key === "y" || event.key === "Y")) { event.preventDefault(); restore(redo, undo); return; }
