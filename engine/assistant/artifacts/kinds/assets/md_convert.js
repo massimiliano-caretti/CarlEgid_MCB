@@ -1,7 +1,8 @@
 // The document kind, HTML back to Markdown (the editor's Save): CarlEgidMarkdown.fromNode(element) -> text in the
 // Markdown the document kind renders (markdown.py): headings, paragraphs, hard breaks, **bold**, *italic*,
 // ++underline++, ~~strike~~, ==mark==, `code`, links, images, math (its data-tex), lists (nested, numbered, tasks),
-// quotes, fenced code, pipe tables with alignment, rules. Works on any DOM-like tree (nodeType, nodeName,
+// quotes, fenced code, pipe tables with alignment, rules, footnotes ([^1] and "[^1]: note" lines), the table of
+// contents ([TOC]), page breaks (\pagebreak) and a highlight's background colour (==mark==). Works on any DOM-like tree (nodeType, nodeName,
 // childNodes, getAttribute, textContent), so it runs in a page and in node's tests alike. Unknown elements give
 // their content; scripts, styles and buttons give nothing. Characters are escaped only where the renderer would read
 // them as Markdown: a footnote mark [^1] or raw HTML (<details>) stays as written, image and link titles are kept, a
@@ -16,6 +17,11 @@
 
   function name(node) { return String(node.nodeName || "").toUpperCase(); }
   function attr(node, key) { return node.getAttribute ? node.getAttribute(key) || "" : ""; }
+  function has(node, key) {
+    if (node.hasAttribute) return node.hasAttribute(key);
+    var value = node.getAttribute ? node.getAttribute(key) : null;
+    return value !== null && value !== undefined;
+  }
   function kids(node) { return Array.prototype.slice.call(node.childNodes || []); }
   function isBlock(node) {
     if (node.nodeType !== 1) return false;
@@ -69,6 +75,8 @@
       while (code.indexOf(ticks) >= 0) ticks += "`";
       return code ? ticks + (code.charAt(0) === "`" ? " " : "") + code + (code.slice(-1) === "`" ? " " : "") + ticks : "";
     }
+    if (tag === "SUP" && attr(node, "data-fn")) return "[^" + attr(node, "data-fn") + "]";
+    if (tag === "A" && /\bfn-back\b/.test(attr(node, "class"))) return "";
     if (tag === "A") {
       var label = inline(node).trim(), href = attr(node, "href");
       if (!href) return label;
@@ -84,6 +92,7 @@
     if (!mark && /font-style:\s*italic/.test(style)) mark = "*";
     if (!mark && /text-decoration[^;]*line-through/.test(style)) mark = "~~";
     if (!mark && /text-decoration[^;]*underline/.test(style)) mark = "++";
+    if (!mark && /background(-color)?:\s*(?!transparent|initial|inherit|none|rgba\(0, 0, 0, 0\))[#\w]/.test(style)) mark = "==";
     return mark ? wrap(text, mark) : text;
   }
 
@@ -107,7 +116,20 @@
   function paragraph(text, out) {
     var lines = text.replace(/[ \t]+\n/g, "\n").split("\n").map(function (line) { return escapeStart(line.trim()); });
     var body = lines.join("\n").replace(/^(\\\n)+|(\\\n?)+$/g, "").trim();
+    if (body === "[TOC]" || /^\[\^[^\]\s]+\]:/.test(body)) body = "\\" + body;      // typed, not the contents / a note
     if (body) out.push(body);
+  }
+  // the footnotes' own lines, "[^id]: text", in the order the section lists them
+  function notes(node) {
+    var lines = [];
+    (function walk(n) {
+      kids(n).forEach(function (c) {
+        if (c.nodeType !== 1) return;
+        if (name(c) === "LI" && attr(c, "data-fn")) lines.push("[^" + attr(c, "data-fn") + "]: " + inline(c).replace(/\\\n|\n/g, " ").trim());
+        else walk(c);
+      });
+    })(node);
+    return lines.join("\n");
   }
   function block(node, out) {
     var tag = name(node);
@@ -117,6 +139,9 @@
       return;
     }
     if (tag === "HR") { out.push("---"); return; }
+    if (has(node, "data-toc")) { out.push("[TOC]"); return; }
+    if (has(node, "data-pagebreak")) { out.push("\\pagebreak"); return; }
+    if (has(node, "data-footnotes")) { out.push(notes(node)); return; }
     if (tag === "PRE") {
       var codeNode = kids(node).filter(function (c) { return name(c) === "CODE"; })[0], cls = codeNode ? attr(codeNode, "class") : "";
       var lang = (/language-([\w+#.-]+)/.exec(cls) || [])[1] || "", body = preText(node).replace(CARET, "").replace(/\n$/, "");

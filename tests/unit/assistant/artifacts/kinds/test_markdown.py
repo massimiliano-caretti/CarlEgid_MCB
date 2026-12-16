@@ -94,3 +94,19 @@ def test_math_falls_back_to_plain_source():
     assert to_mathml("\\unknown{x}").startswith('<span class="math math-plain" data-tex="\\unknown{x}"><code>\\unknown{x}</code>')
     assert "<mi>α</mi>" in to_mathml("\\alpha")
     assert to_mathml("a_1^2").count("msubsup") == 2
+
+
+def test_footnotes_contents_and_page_breaks():
+    html, headings = render_markdown("# T\n\n[TOC]\n\n## A\n\nx[^n] and `[^n]` y[^gone]\n\n\\pagebreak\n\n### B\n\n"
+                                     "```\n[^n]: in code\n```\n\n[^n]: The **note**.\n[^spare]: Never cited.\n")
+    assert '<sup class="fn-ref" data-fn="n"><a href="#fn-n" id="fnref-n">1</a></sup>' in html
+    assert "<code>[^n]</code>" in html and "y[^gone]" in html and "[^n]: in code" in html
+    assert '<li id="fn-n" data-fn="n">The <strong>note</strong>. <a href="#fnref-n" class="fn-back">' in html
+    assert '<li data-fn="spare" data-unused>Never cited.</li>' in html
+    assert html.index("<section class=\"footnotes\"") > html.index("<h3")
+    toc = html[html.index("<nav"):html.index("</nav>")]
+    assert '<li class="toc-2"><a href="#a">A</a></li><li class="toc-3"><a href="#b">B</a></li>' in toc
+    assert 'href="#t"' not in toc                                    # the one title stays out
+    assert 'class="page-break" data-pagebreak' in html and [h[0] for h in headings] == [1, 2, 3]
+    plain, _ = render_markdown("a [^1] \\\\pagebreak\n\n\\[TOC]\n")
+    assert "[^1]" in plain and "<nav" not in plain and "page-break" not in plain

@@ -43,7 +43,7 @@ def test_blank_example_exports_and_the_declared_capability(tmp_path):
     assert json.loads(blank["voice.json"])["voice"] == voice.DEFAULT_VOICE
     assert kinds.declared("voice", None) == {"speech": True}
     assert kinds.declared("voice", ["db"]) == {"speech": True, "db": True}
-    assert kinds.declared("document", ["db"]) == ["db"]
+    assert kinds.declared("whiteboard", ["db"]) == ["db"]
     story = next(example for example in examples.EXAMPLES if example.kind == "voice")
     assert voice.load(examples.source(story.name))["voice"] == "sara"
     assert kinds.export("voice", "txt", {"script.txt": "voice: sara\nCiao"}).content == b"Ciao"

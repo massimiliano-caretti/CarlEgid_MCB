@@ -47,4 +47,54 @@ body.editing main.document img { outline: 1px dashed var(--of-border); }
 .doc-pop .image-list button { padding: 0; height: 64px; overflow: hidden; }
 .doc-pop .image-list img { width: 100%; height: 100%; object-fit: cover; }
 .doc-pop .muted { color: var(--of-muted); margin: 0; }
-@media print { .doc-bar, .doc-pop { display: none !important; } }
+.doc-pop .doc-upload { justify-self: start; }
+/* find and replace (doc_find.js): a panel under the toolbar; the matches painted by the Custom Highlight API */
+.doc-find { position: fixed; top: 54px; right: 12px; z-index: 31; display: grid; gap: 6px; padding: 8px;
+  background: var(--of-surface); color: var(--of-ink); border: 1px solid var(--of-border); border-radius: 12px;
+  box-shadow: var(--of-shadow); font: 13px/1.2 system-ui, sans-serif; width: min(480px, calc(100vw - 16px));
+  box-sizing: border-box; }
+.doc-find[hidden], .doc-find .find-row[hidden], .doc-table-btn[hidden] { display: none !important; }
+.doc-find .find-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.doc-find input[type=text] { flex: 1 1 150px; min-width: 0; font: inherit; color: var(--of-ink); background: var(--of-bg);
+  border: 1px solid var(--of-border); border-radius: 8px; padding: 7px 9px; }
+.doc-find input[type=text]:focus { outline: 2px solid var(--of-accent-soft); border-color: var(--of-accent); }
+.doc-find .find-count { color: var(--of-muted); font-size: 12px; white-space: nowrap; min-width: 4.5em; text-align: right; }
+.doc-find button, .doc-find .find-opt { font: 500 13px/1 system-ui, sans-serif; min-width: 32px; height: 32px;
+  border-radius: 8px; border: 1px solid var(--of-border-soft); background: var(--of-surface); color: var(--of-ink-2);
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0 8px; }
+.doc-find button:hover { background: var(--of-surface-2); color: var(--of-ink); }
+.doc-find button:disabled { opacity: .4; cursor: default; }
+.doc-find .find-opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.doc-find .find-opt:has(input:checked) { background: var(--of-accent-soft); color: var(--of-accent-strong); border-color: var(--of-accent); }
+.doc-find .find-opt:has(input:focus-visible) { outline: 2px solid var(--of-accent); }
+::highlight(doc-find) { background-color: rgba(250, 204, 21, .45); }
+::highlight(doc-find-current) { background-color: rgba(249, 115, 22, .7); color: #000; }
+/* the menus (table, insert, download) and the table button (doc_insert.js) */
+.doc-menu { position: absolute; z-index: 32; min-width: 200px; padding: 4px; display: grid; background: var(--of-surface);
+  border: 1px solid var(--of-border); border-radius: 10px; box-shadow: var(--of-shadow); font: 13px/1.2 system-ui, sans-serif; }
+.doc-menu button { text-align: left; font: inherit; color: var(--of-ink); background: transparent; border: 0;
+  border-radius: 6px; padding: 9px 12px; cursor: pointer; min-height: 36px; }
+.doc-menu button:hover, .doc-menu button:focus-visible { background: var(--of-accent-soft); color: var(--of-accent-strong); outline: none; }
+.doc-menu hr { border: 0; border-top: 1px solid var(--of-border-soft); margin: 4px 6px; }
+.doc-table-btn { position: absolute; z-index: 25; width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+  border: 1px solid var(--of-border); background: var(--of-surface); color: var(--of-ink); box-shadow: var(--of-shadow);
+  font: 700 14px/1 system-ui, sans-serif; }
+.doc-table-btn:hover { background: var(--of-accent-soft); color: var(--of-accent-strong); }
+body.editing main.document nav.toc, body.editing main.document section.footnotes { cursor: default; user-select: none; }
+body.editing main.document nav.toc ol[data-empty]::before { content: attr(data-empty); color: var(--of-muted); }
+body.editing main.document section.footnotes li, body.editing main.document sup.fn-ref { cursor: pointer; }
+body.editing main.document .page-break::after { content: "\2702"; display: block; text-align: center;
+  color: var(--of-muted); font-size: 12px; margin-top: -.75em; }
+main.document mark { background: rgba(250, 204, 21, .45); color: inherit; border-radius: 2px; }
+@media (max-width: 600px) {
+  .doc-find { top: auto; bottom: 8px; right: 8px; }
+  /* one row on a phone: the tools scroll sideways, Done and Save stay in reach */
+  body.editing .doc-bar { flex-wrap: nowrap; }
+  body.editing .doc-tools:not([hidden]) { display: flex; flex: 1 1 0; min-width: 0; overflow-x: auto; scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 88%, transparent); }
+  body.editing .doc-tools .group { flex: none; }
+  body.editing .doc-bar .spacer, body.editing .doc-bar .word-count { display: none; }
+}
+@media print { .doc-bar, .doc-pop, .doc-find, .doc-menu, .doc-table-btn { display: none !important; } }
+body:not(.editing) .doc-bar [data-act="download"] { background: var(--of-surface); border: 1px solid var(--of-border);
+  box-shadow: var(--of-shadow); border-radius: 999px; width: 34px; justify-content: center; }

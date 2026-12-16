@@ -6,6 +6,9 @@ through (it is shown as text), link and image addresses are checked against a sc
            ordered / unordered / task lists (nested by indentation), GFM pipe tables with alignment, rules
   Inline   `code`, $math$, **strong**, *em*, ~~del~~, ==mark==, ++underline++, [links](url "title"), ![images](src),
            <autolinks>, bare http(s) links, backslash escapes, hard breaks (two spaces or a backslash at the line end)
+  Extras   footnotes ("text[^1]" and a line "[^1]: the note", listed at the end; a mark without its note stays as
+           written), "[TOC]" alone on a line (a table of contents of the headings), "\\pagebreak" or "\\newpage"
+           alone on a line (a page break when printed)
 
   render_markdown(text) -> (html, headings)   headings: [(level, id, plain text)] for an outline
   render_inline(text)   -> html               one line of inline Markdown
@@ -14,6 +17,7 @@ through (it is shown as text), link and image addresses are checked against a sc
 from __future__ import annotations
 
 import re
+from contextvars import ContextVar
 from html import escape
 
 from engine.assistant.artifacts.kinds.highlight import highlight
@@ -49,6 +53,13 @@ _EMPHASIS = (
     (re.compile(r"\+\+(?=\S)(.+?)(?<=\S)\+\+", re.S), "ins"),
 )
 _HOLE = re.compile("\x00(\\d+)\x00")
+_FOOTNOTE_REF = re.compile(r"\[\^([^\]\s]{1,40})\]")
+_FOOTNOTE_DEF = re.compile(r"^ {0,3}\[\^([^\]\s]{1,40})\]:[ \t]?(.*)$")
+_TOC = "[TOC]"
+_TOC_HOLE = "\x01toc\x01"
+_PAGE_BREAKS = ("\\pagebreak", "\\newpage")
+# the footnotes of the text being rendered: {id: number}, numbered in the order the text first cites them
+_NOTES: ContextVar[dict | None] = ContextVar("markdown_notes", default=None)
 
 
 def safe_url(url: str, image: bool = False) -> str | None:
@@ -103,6 +114,9 @@ def render_inline(text: str, depth: int = 0) -> str:
         return hold(f'<a href="{_attribute(url)}" rel="noopener noreferrer">{escape(url)}</a>')
 
     text = text.replace("\x00", "")
+    notes = _NOTES.get()
+    if notes is not None:
+        text = _footnote_refs(text, notes, hold)
     text = _INLINE.sub(replace, text)
     text = escape(text, quote=False)
     for pattern, tag in _EMPHASIS:
@@ -111,6 +125,30 @@ def render_inline(text: str, depth: int = 0) -> str:
     while _HOLE.search(text):
         text = _HOLE.sub(lambda match: holes[int(match.group(1))], text)
     return text
+
+
+def _footnote_refs(text: str, notes: dict, hold) -> str:
+    """Each [^id] whose note exists (outside `code`) as its superscript number linking to the note."""
+    out, at = [], 0
+    for code in re.finditer(r"(`+).+?(?<!`)\1(?!`)|$", text, re.S):
+        out.append(_FOOTNOTE_REF.sub(lambda m: _footnote_ref(m, notes, hold), text[at:code.start()]))
+        out.append(code.group(0))
+        at = code.end()
+    return "".join(out)
+
+
+def _footnote_ref(match: re.Match, notes: dict, hold) -> str:
+    key = match.group(1)
+    if key not in notes["text"]:
+        return match.group(0)
+    number = notes["order"].setdefault(key, len(notes["order"]) + 1)
+    anchor = _attribute(_note_id(key))
+    return hold(f'<sup class="fn-ref" data-fn="{_attribute(key)}"><a href="#fn-{anchor}" id="fnref-{anchor}">'
+                f'{number}</a></sup>')
+
+
+def _note_id(key: str) -> str:
+    return re.sub(r"[^\w-]+", "-", key, flags=re.UNICODE)
 
 
 def _plain(text: str) -> str:
@@ -131,7 +169,8 @@ class _Blocks:
             if not line.strip():
                 at += 1
                 continue
-            for handler in (self._fence, self._math, self._heading, self._rule, self._quote, self._table, self._list):
+            for handler in (self._fence, self._math, self._heading, self._rule, self._extra, self._quote, self._table,
+                            self._list):
                 result = handler(lines, at, depth)
                 if result:
                     html, at = result
@@ -145,6 +184,7 @@ class _Blocks:
     def _starts_block(self, lines: list[str], at: int) -> bool:
         line = lines[at]
         return bool(_FENCE.match(line) or _HEADING.match(line) or _RULE.match(line) or line.lstrip().startswith(">")
+                    or line.strip() == _TOC or line.strip() in _PAGE_BREAKS
                     or line.strip().startswith("$$") or _LIST.match(line) and _LIST.match(line).group(3)
                     or self._table(lines, at, 0))
 
@@ -185,6 +225,16 @@ class _Blocks:
         self.ids.add(anchor)
         self.headings.append((level, anchor, plain))
         return f'<h{level} id="{_attribute(anchor)}">{render_inline(text)}</h{level}>', at + 1
+
+    def _extra(self, lines, at, depth):
+        """A table of contents ([TOC], filled in once every heading is known) or a page break, alone on a line."""
+        line = lines[at].strip()
+        if line == _TOC:
+            return _TOC_HOLE, at + 1
+        if line in _PAGE_BREAKS:
+            return ('<div class="page-break" data-pagebreak role="separator" '
+                    'style="break-before:page;page-break-before:always"></div>'), at + 1
+        return None
 
     def _rule(self, lines, at, depth):
         return ("<hr>", at + 1) if _RULE.match(lines[at]) else None
@@ -297,8 +347,52 @@ def _cells(line: str) -> list[str]:
     return [cell.strip().replace("\\|", "|") for cell in re.split(r"(?<!\\)\|", text)]
 
 
+def _split_notes(lines: list[str]) -> tuple[list[str], dict[str, str]]:
+    """The lines without the footnotes' own lines ("[^id]: text", outside fenced code), and those notes."""
+    kept, notes, fence = [], {}, ""
+    for line in lines:
+        found = _FENCE.match(line)
+        if found and (not fence or found.group(1).startswith(fence)):
+            fence = "" if fence else found.group(1)[:3]
+        note = None if fence else _FOOTNOTE_DEF.match(line)
+        if note and note.group(1) not in notes:
+            notes[note.group(1)] = note.group(2).strip()
+        else:
+            kept.append(line)
+    return kept, notes
+
+
+def _footnotes(notes: dict) -> str:
+    items = []
+    for key, number in sorted(notes["order"].items(), key=lambda item: item[1]):
+        anchor = _attribute(_note_id(key))
+        items.append(f'<li id="fn-{anchor}" data-fn="{_attribute(key)}">{render_inline(notes["text"][key])} '
+                     f'<a href="#fnref-{anchor}" class="fn-back">\u21a9</a></li>')
+    unused = [key for key in notes["text"] if key not in notes["order"]]
+    items += [f'<li data-fn="{_attribute(key)}" data-unused>{render_inline(notes["text"][key])}</li>' for key in unused]
+    return f'<section class="footnotes" data-footnotes><hr><ol>{"".join(items)}</ol></section>' if items else ""
+
+
+def _contents(headings: list[tuple[int, str, str]]) -> str:
+    """The headings down to level 4 as links (the document's one level-1 heading, its title, left out)."""
+    title = sum(1 for level, _, _ in headings if level == 1) == 1
+    items = "".join(f'<li class="toc-{level}"><a href="#{_attribute(anchor)}">{escape(text)}</a></li>'
+                    for level, anchor, text in headings if level <= 4 and not (title and level == 1))
+    return f'<nav class="toc" data-toc data-t-label="Contents" aria-label="Contents"><ol>{items}</ol></nav>'
+
+
 def render_markdown(text: str) -> tuple[str, list[tuple[int, str, str]]]:
     """The whole Markdown text as safe HTML, and its headings (level, id, text)."""
     headings: list[tuple[int, str, str]] = []
     lines = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", "    ").split("\n")
-    return _Blocks(headings, set()).render(lines), headings
+    lines, texts = _split_notes(lines)
+    notes = {"text": texts, "order": {}}
+    token = _NOTES.set(notes if texts else None)
+    try:
+        html = _Blocks(headings, set()).render(lines)
+        tail = _footnotes(notes) if texts else ""
+    finally:
+        _NOTES.reset(token)
+    if _TOC_HOLE in html:
+        html = html.replace(_TOC_HOLE, _contents(headings))
+    return (html + "\n" + tail if tail else html), headings

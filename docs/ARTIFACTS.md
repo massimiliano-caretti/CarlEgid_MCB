@@ -394,7 +394,20 @@ the owner or an editor (carlegid.capabilities), so a reader's page loads nothing
   document   Markdown with headings, tables, code, math; rendered as a styled, printable page with an editor in the
              page ("Edit": rich text over contenteditable, toolbar for styles, lists, checklist, quote, code, link,
              table, image from the artifact's files, undo / redo, word count; Save writes Markdown back, assets/
-             md_convert.js); export .md / .html / .pdf, .docx / .odt / .rtf through LibreOffice
+             md_convert.js); headings 1-6; find and replace (Ctrl+F / Ctrl+H: a count of the matches, match case,
+             whole word, replace one or all, Replace all undone in one step); a table menu (rows above / below,
+             columns left / right, delete, a column's alignment; the Table button in a table, the small button over
+             it or a right click); Insert: a horizontal line, a page break (\pagebreak, a new page when printed),
+             a table of contents ([TOC], the headings, kept up to date while editing), a footnote ([^1] and its
+             "[^1]: note" line, listed at the end); highlight (==text==); pictures from this computer (a button, a
+             paste or a drop: the asset store when `files` is declared, which new documents do, else a data: picture
+             in the document, at most 1600 px / 2 MB) and a picture's description (a click on it); pasted HTML keeps
+             its headings, lists, bold / italic / underline / strike, links, code, quotes and tables, and nothing
+             else (no script, style or attribute; a picture from elsewhere comes in as a link and is never fetched;
+             Ctrl+Shift+V pastes plain text); a Download menu in the page (.md, .html, print / save as PDF). Text
+             colour and a paragraph's alignment are not offered: Markdown has no syntax for them and the renderer
+             lets no raw HTML through, so they would not survive a save. Export .md / .html / .pdf, .docx / .odt /
+             .rtf through LibreOffice
   slides     a deck from a Markdown or JSON outline (kinds/slides_model.py), seven layouts (title, title and content,
              two columns, image and text, section, quote, big number), five themes of CarlEgid's own (warm, dark,
              minimal, bold, academic) and an accent colour, per slide alignment and text size, speaker notes. The page

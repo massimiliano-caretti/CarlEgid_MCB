@@ -91,6 +91,9 @@ PATHS = {
     "hide-cols": "M6 4v16M18 4v16M10 7l4 10M14 7l-4 10",
     "unhide": "M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7S2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 4l16 16",
     "clear-format": "M6 4h12M12 4 9 20M4 20h8M15 14l5 5M20 14l-5 5",
+    "highlight": "M15 4l5 5-8 8H7v-5zM4 20h16",
+    "download": "M12 4v11M7 10l5 5 5-5M5 20h14",
+    "more": "M5 12h.01M12 12h.01M19 12h.01",
 }
 
 

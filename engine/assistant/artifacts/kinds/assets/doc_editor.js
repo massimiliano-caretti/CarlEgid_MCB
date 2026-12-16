@@ -1,17 +1,19 @@
 // The document kind, the editor: "Edit" turns the page into a rich-text editor over contenteditable (paragraph and
 // heading styles, bold, italic, underline, strike, inline code, lists, checklist, quote, code block, link, table,
 // image from the artifact's own files, undo / redo, word count); Save (Ctrl+S) writes it back as Markdown
-// (md_convert.js) and publishes index.md as a new version. Pasted content goes in as plain text. Selecting text in
+// (md_convert.js) and publishes index.md as a new version. Selecting text in
 // view or edit mode offers "Ask CarlEgid". Typing "# ", "## ", "- ", "* ", "1. ", "> " or "```" at the start of a
 // paragraph turns it into that block, as the Markdown it stands for; Tab / Shift+Tab move between table cells (Tab in
 // the last cell adds a row); Enter on the empty last line of a code block, or on an empty quote line, leaves it.
-// Needs office.js and md_convert.js first.
+// Needs office.js and md_convert.js first. The rest of the editor builds on CarlEgidDocEditor (the API at the end):
+// doc_find.js (find and replace), doc_insert.js (table menu, contents, footnotes, rules, highlight, download menu),
+// doc_paste.js (rich paste, image upload, paste and drop, the description of an image).
 (function (root) {
   "use strict";
   var Office = root.CarlEgidOffice, t = Office.t, $ = function (q) { return document.querySelector(q); };
   var doc = $("main.document"), bar = $(".doc-bar"), tools = $(".doc-tools"), asker = Office.asker();
   var info = JSON.parse(($("#carlegid-source") || {}).textContent || "{}");
-  var editing = false, savedRange = null, pop = null;
+  var editing = false, savedRange = null, pop = null, acts = {}, hooks = { changed: [], editing: [] }, groups = [], redos = [];
   var control = Office.editor({
     files: function () { return { "index.md": root.CarlEgidMarkdown.fromNode(doc) }; }, label: t("Edited in the document"),
     status: $(".office-status"), dot: $(".office-dot")
@@ -24,7 +26,18 @@
     changed();
   }
   function insert(html) { command("insertHTML", html); }
-  function changed() { unnest(); control.changed(); count(); state(); }
+  function changed() { unnest(); hooks.changed.forEach(function (fn) { fn(); }); control.changed(); count(); state(); }
+  // one action made of several native edits (replace all): undone and redone as one, while the page is as it left it
+  function group(n) { if (n > 1) groups.push({ n: n, html: doc.innerHTML }); redos = []; }
+  function history(name) {
+    doc.focus();
+    restoreRange();
+    var stack = name === "undo" ? groups : redos, top = stack[stack.length - 1], times = 1;
+    if (top && top.html === doc.innerHTML) { times = top.n; stack.pop(); }
+    for (var i = 0; i < times; i++) document.execCommand(name);
+    if (times > 1) (name === "undo" ? redos : groups).push({ n: times, html: doc.innerHTML });
+    changed();
+  }
   function escapeHtml(text) {
     return String(text).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]; });
   }
@@ -163,7 +176,7 @@
       if (b) b.setAttribute("aria-pressed", document.queryCommandState(name) ? "true" : "false");
     });
     var block = blockOf(root.getSelection().anchorNode), tag = block ? block.nodeName.toLowerCase() : "p";
-    $('[data-act="block"]').value = /^h[1-3]$/.test(tag) ? tag : "p";
+    $('[data-act="block"]').value = /^h[1-6]$/.test(tag) ? tag : "p";
   }
 
   // ----- edit mode ---------------------------------------------------------------------------------------------
@@ -181,6 +194,7 @@
       count();
     }
     closePop();
+    hooks.editing.forEach(function (fn) { fn(on); });
   }
   doc.addEventListener("input", function (event) { if (editing) { autoformat(event); changed(); } });
   doc.addEventListener("change", function (event) {
@@ -189,17 +203,13 @@
       changed();
     }
   });
-  doc.addEventListener("paste", function (event) {
-    if (!editing) return;
-    event.preventDefault();
-    document.execCommand("insertText", false, event.clipboardData.getData("text/plain"));
-  });
-  doc.addEventListener("drop", function (event) { if (editing) event.preventDefault(); });
   doc.addEventListener("keydown", function (event) {
     if (!editing) return;
     var ctrl = event.ctrlKey || event.metaKey;
     if (ctrl && !event.shiftKey && (event.key === "k" || event.key === "K")) { event.preventDefault(); rememberRange(); linkPop(); }
     if (ctrl && (event.key === "u" || event.key === "U")) { event.preventDefault(); command("underline"); }
+    var key = event.key.toLowerCase();
+    if (ctrl && !event.altKey && (key === "z" || key === "y")) { event.preventDefault(); history(key === "y" || event.shiftKey ? "redo" : "undo"); return; }
     var block = blockOf(root.getSelection().anchorNode);
     if (event.key === "Tab" && !ctrl && !event.altKey) {
       var cell = cellOf(root.getSelection().anchorNode);
@@ -295,6 +305,7 @@
   }
   function imagePop() {
     popover(bar.querySelector('[data-act="image"]'), function (p) {
+      p.classList.add("image-pop");
       var images = Array.isArray(info.images) ? info.images : [];
       if (images.length) {
         var list = document.createElement("div");
@@ -348,8 +359,7 @@
       else setEditing(false);
     }
     else if (act === "save") control.save();
-    else if (act === "undo") command("undo");
-    else if (act === "redo") command("redo");
+    else if (act === "undo" || act === "redo") history(act);
     else if (act === "quote") command("formatBlock", "blockquote");
     else if (act === "codeblock") command("formatBlock", "pre");
     else if (act === "code") {
@@ -357,8 +367,9 @@
       insert("<code>" + escapeHtml(text || "code") + "</code>​");
     } else if (act === "checklist") insert('<ul class="checklist"><li><input type="checkbox"> ' + escapeHtml(savedRange && savedRange.toString() || t("To do")) + "</li></ul>");
     else if (act === "link") linkPop();
-    else if (act === "table") tablePop();
+    else if (act === "table") { if (!(acts["table-menu"] && acts["table-menu"](b))) tablePop(); }
     else if (act === "image") imagePop();
+    else if (acts[act]) acts[act](b);
   });
   $('[data-act="block"]').addEventListener("change", function (event) { command("formatBlock", event.target.value); });
 
@@ -389,4 +400,21 @@
 
   setEditing(false);
   count();
+  root.CarlEgidDocEditor = {
+    doc: doc, bar: bar, info: info, t: t, command: command, insert: insert, changed: changed, escapeHtml: escapeHtml,
+    blank: blank, caret: caret, cellOf: cellOf, blockOf: blockOf, popover: popover, field: field, action: action,
+    closePop: closePop, rememberRange: rememberRange, restoreRange: restoreRange, group: group, control: control,
+    range: function () { return savedRange; }, editing: function () { return editing; }, setEditing: setEditing,
+    act: function (name, fn) { acts[name] = fn; }, on: function (name, fn) { hooks[name].push(fn); },
+    // a node replaced by new markup as one native edit (undone with Ctrl+Z like typing)
+    replace: function (node, html) {
+      doc.focus();
+      var r = document.createRange(), s = root.getSelection();
+      r.selectNode(node);
+      s.removeAllRanges();
+      s.addRange(r);
+      document.execCommand("insertHTML", false, html);
+      changed();
+    }
+  };
 })(window);

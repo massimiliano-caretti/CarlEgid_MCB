@@ -1,7 +1,10 @@
 """
 The document kind: index.md (Markdown) rendered as a styled, printable page (light / dark, phone width), with an
 editor in the page (assets/doc_editor.js: "Edit" -> rich text over contenteditable, saved back as Markdown through
-assets/md_convert.js and the runtime bridge as a new version).
+assets/md_convert.js and the runtime bridge as a new version; doc_find.js find and replace, doc_insert.js the table
+menu, contents, footnotes, page breaks, highlight and the download menu, doc_paste.js rich paste and image upload).
+Text colour and a paragraph's alignment are not offered: Markdown has no syntax for them and the renderer lets no
+raw HTML through (markdown.py), so they would not survive a save; a table column's alignment is (the :--: marks).
 
   render(source, title="")   {"index.html": page, "index.md": the Markdown as given, other files kept}
   validate(source)           index.md present, within the size limit
@@ -30,8 +33,11 @@ from engine.core.i18n import localized, mark, msg
 
 ENTRY = "index.md"
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg")
-EDITOR_SCRIPTS = ("office.js", "md_convert.js", "doc_editor.js")
-BLOCKS = (("p", mark("Paragraph")), ("h1", mark("Heading 1")), ("h2", mark("Heading 2")), ("h3", mark("Heading 3")))
+EDITOR_SCRIPTS = ("office.js", "md_convert.js", "doc_editor.js", "doc_find.js", "doc_insert.js", "doc_paste.js")
+BLOCKS = (("p", mark("Paragraph")), ("h1", mark("Heading 1")), ("h2", mark("Heading 2")), ("h3", mark("Heading 3")),
+          ("h4", mark("Heading 4")), ("h5", mark("Heading 5")), ("h6", mark("Heading 6")))
+# an image the viewer adds is kept in the AppliCE's files (carlegid.files.add); without them, in the document itself
+CAPABILITIES = {"files": True}
 LABELS = (
     mark("Edit"), mark("Done"), mark("Bold"), mark("Italic"), mark("Underline"), mark("Strikethrough"),
     mark("Inline code"), mark("Bulleted list"), mark("Numbered list"), mark("Checklist"), mark("Quote"),
@@ -39,18 +45,41 @@ LABELS = (
     mark("Edited in the document"), mark("Address"), mark("Text"), mark("Insert link"), mark("Cancel"),
     mark("Column {number}"), mark("This document has no images yet: give the path of one of its files."),
     mark("Image file"), mark("Description"), mark("Insert image"), mark("To do"), *(label for _, label in BLOCKS),
+    # find and replace (doc_find.js)
+    mark("Find"), mark("Replace with"), mark("Find and replace"), mark("Match case"), mark("Whole word"),
+    mark("Previous match"), mark("Next match"), mark("Close"), mark("Replace"), mark("Replace all"),
+    mark("{current} of {total}"), mark("No matches"), mark("Replaced {count}"),
+    # the table menu, the insert menu, highlight, download (doc_insert.js)
+    mark("Insert row above"), mark("Insert row below"), mark("Insert column left"), mark("Insert column right"),
+    mark("Align column left"), mark("Align column center"), mark("Align column right"), mark("Delete row"),
+    mark("Delete column"), mark("Delete table"), mark("Table options"), mark("Insert"), mark("Horizontal line"),
+    mark("Page break"), mark("Table of contents"), mark("Table of contents: add headings to fill it"),
+    mark("Footnote"), mark("Footnote text"), mark("Insert footnote"), mark("Apply"), mark("Highlight"),
+    mark("Download"), mark("Markdown (.md)"), mark("Web page (.html)"), mark("Print or save as PDF"), mark("Contents"),
+    # rich paste and images (doc_paste.js)
+    mark("Image"), mark("Not an image"), mark("The image is too large (at most {size} MB)"), mark("Adding the image…"),
+    mark("Upload from computer"), mark("Remove image"),
 )
 
 DOCUMENT_CSS = """main.document { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
 main.document h1:first-child { margin-top: 0; }
 main.document li > p { margin: .2em 0; }
 main.document input[type=checkbox] { margin-right: .4em; }
+main.document nav.toc { border: 1px solid var(--border); border-radius: 10px; padding: .6em 1.2em; margin: 1.2em 0; }
+main.document nav.toc ol { margin: 0; padding-left: 1.2em; }
+main.document nav.toc .toc-3 { margin-left: 1.2em; } main.document nav.toc .toc-4 { margin-left: 2.4em; }
+main.document .page-break { border-top: 2px dashed var(--border); margin: 2em 0; height: 0; }
+main.document sup.fn-ref a { text-decoration: none; padding: 0 .1em; }
+main.document section.footnotes { font-size: .9em; color: var(--ink-2); margin-top: 3em; }
+main.document section.footnotes a.fn-back { text-decoration: none; }
 @media (max-width: 600px) { main.document { padding: 1.25rem 16px 3rem; } }
 @media print {
   :root { --bg: #fff; --surface: #fff; --ink: #000; --ink-2: #333; --code-bg: #f4f4f4; --border: #ccc; }
   body { font-size: 11pt; } main.document { max-width: none; padding: 0; }
   pre, table, blockquote, img, .math-block { break-inside: avoid; }
   h1, h2, h3, h4 { break-after: avoid; }
+  .page-break { break-before: page; border: 0 !important; height: 0; margin: 0; }
+  .page-break::after { display: none; }
   pre { white-space: pre-wrap; }
   a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .85em; color: var(--ink-2); }
 }
@@ -73,19 +102,22 @@ def _toolbar() -> str:
         f'<select data-act="block" data-t-title="Text style" title="Text style">{options}</select>',
         "".join(button("", label, name, extra=f' data-cmd="{command}"', pressed=False) for command, label, name in (
             ("bold", "Bold", "bold"), ("italic", "Italic", "italic"), ("underline", "Underline", "underline"),
-            ("strikeThrough", "Strikethrough", "strike"))) + button("code", "Inline code", "code"),
+            ("strikeThrough", "Strikethrough", "strike"))) + button("highlight", "Highlight", "highlight")
+        + button("code", "Inline code", "code"),
         button("", "Bulleted list", "list", extra=' data-cmd="insertUnorderedList"', pressed=False)
         + button("", "Numbered list", "list-ordered", extra=' data-cmd="insertOrderedList"', pressed=False)
         + button("checklist", "Checklist", "checklist"),
         button("quote", "Quote", "quote") + button("codeblock", "Code block", "code-block"),
-        button("link", "Link", "link") + button("table", "Table", "table") + button("image", "Image", "image"),
+        button("link", "Link", "link") + button("table", "Table", "table") + button("image", "Image", "image")
+        + button("insert", "Insert", "plus") + button("find", "Find and replace", "search"),
     )
     tools = "".join(f'<span class="group">{group}</span>' for group in groups)
     return ('<div class="office-bar doc-bar" role="toolbar" aria-label="Document">'
             f'<span class="doc-tools" hidden>{tools}</span><span class="spacer"></span>'
             '<span class="word-count" aria-live="polite"></span><span class="office-status" aria-live="polite"></span>'
             '<span class="office-dot"></span><span class="doc-view">'
-            f'<button type="button" data-act="edit">{icon("edit")}<span data-t="Edit">Edit</span></button>'
+            + button("download", "Download", "download")
+            + f'<button type="button" data-act="edit">{icon("edit")}<span data-t="Edit">Edit</span></button>'
             '<button type="button" data-act="done" hidden><span data-t="Done">Done</span></button>'
             + button("save", "Save", primary=True) + "</span></div>")
 
@@ -168,4 +200,4 @@ EXPORTS = {
 
 KIND = Kind("document", ENTRY, render, validate, EXPORTS,
             "Markdown with headings, tables, code and math as a styled page, edited in the page; pdf, docx, odt, rtf",
-            blank=blank)
+            blank=blank, capabilities=CAPABILITIES)
