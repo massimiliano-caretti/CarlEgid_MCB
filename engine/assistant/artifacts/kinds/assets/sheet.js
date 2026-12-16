@@ -29,6 +29,7 @@
     t: t, wrap: wrap, actions: {}, hooks: { validate: [], refresh: [], draw: [], key: [], pointer: [] },
     data: function () { return data; }, sheet: sheet, active: function () { return active; }, book: function () { return book; },
     range: range, label: label, select: select, change: change, forRange: forRange, refresh: refresh, commit: commit,
+    selection: function () { return sel; },
     say: function (text) { if (status) status.textContent = text; }, filtered: {}
   };
   var view = ctx.view = new root.CarlEgidSheetView(wrap, {
@@ -287,6 +288,7 @@
     if (ctrl && (key === "a" || key === "A")) { event.preventDefault(); select(0, 0, view.dims.rows - 1, view.dims.cols - 1, false); return; }
     if (!ctrl && !event.altKey && key.length === 1) { event.preventDefault(); startEdit(key); }
   });
+  ctx.clearRange = clearRange;
   function clearRange() {
     var list = names();
     change(function () {
@@ -330,7 +332,13 @@
   document.addEventListener("paste", function (event) {
     if (editing || document.activeElement !== wrap) return;
     event.preventDefault();
-    var text = event.clipboardData.getData("text/plain"), mine = clip && clip.text === text;
+    paste(event.clipboardData.getData("text/plain"));
+  });
+  // TSV text pasted at the selection (the cells themselves, formulas moved, when it is what this sheet copied)
+  ctx.paste = paste;
+  ctx.copied = function () { return clip ? clip.text : null; };
+  function paste(text) {
+    var mine = clip && clip.text === text;
     var rows = mine ? clip.cells : Ops.fromTsv(text), top = sel.r1, left = sel.c1, touched = [];
     rows.forEach(function (line, dr) { line.forEach(function (v, dc) { touched.push(F.cellName(top + dr, left + dc)); }); });
     change(function () {
@@ -343,7 +351,7 @@
       });
     }, { cells: touched.length <= 20000 ? touched : undefined, keepView: false });
     select(top, left, top + rows.length - 1, left + Math.max.apply(null, rows.map(function (l) { return l.length; })) - 1);
-  });
+  }
 
   // ----- mouse -------------------------------------------------------------------------------------------------
   var dragging = false, filling = null;

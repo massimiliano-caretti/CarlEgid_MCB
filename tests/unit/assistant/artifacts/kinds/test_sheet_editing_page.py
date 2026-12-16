@@ -73,3 +73,49 @@ def test_typed_whole_columns_currency_and_dates(tmp_path):
         assert shown[5].count("/") == 2                                      # a date, not the serial number
         page.locator(".grid-wrap .c span", has_text="12,00").first.wait_for()
         assert errors == []
+
+
+def test_navigation_keys_fill_and_the_cell_menu(tmp_path):
+    with opened(tmp_path, "spreadsheet", {"sheet.json": json.dumps(PARTY)}, "Party") as (page, errors):
+        page.wait_for_function(READY, timeout=20000)
+        _goto(page, "A1")
+        where = []
+        for key in ("Control+ArrowDown", "Control+ArrowRight", "Control+ArrowUp", "Control+Shift+ArrowLeft", "Control+End",
+                    "Control+Home", "Shift+Space"):
+            page.keyboard.press(key)
+            where.append(page.locator(".name-box").input_value())
+        assert where[:6] == ["A7", "D7", "D1", "A1:D1", "D7", "A1"] and where[6].startswith("A1:") and where[6].endswith("1")
+        _goto(page, "B2")
+        page.keyboard.press("Control+Space")
+        assert page.locator(".name-box").input_value().startswith("B1:B")
+        _goto(page, "D2:D5")
+        page.keyboard.type("x")                                           # typing still edits the cell
+        page.keyboard.press("Escape")
+        page.evaluate("CarlEgidSheet.setCell(1, 4, {f: '=D2*2'})")      # E2
+        _goto(page, "E2:E4")
+        page.keyboard.press("Control+d")
+        assert page.evaluate("['E3','E4'].map((n) => CarlEgidSheet.sheet().cells[n].f)") == ["=D3*2", "=D4*2"]
+        _goto(page, "E2:G2")
+        page.keyboard.press("Control+r")
+        assert page.evaluate("CarlEgidSheet.sheet().cells.G2.f") == "=F2*2"
+
+        _goto(page, "A3")                                                 # the menu: right click keeps the selection
+        box = page.locator(".grid-wrap").bounding_box()
+        page.mouse.click(box["x"] + 300, box["y"] + 200, button="right")
+        menu = page.locator(".sh-menu")
+        assert menu.is_visible() and menu.locator("[role=menuitem]").count() == 10
+        page.keyboard.press("Escape")
+        assert menu.is_hidden()
+        _goto(page, "A3")
+        page.keyboard.press("Shift+F10")
+        assert page.evaluate("document.activeElement.textContent") == "Cut"
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("Enter")                                      # Copy
+        _goto(page, "A9")
+        page.keyboard.press("Shift+F10")
+        menu.get_by_role("menuitem", name="Paste").click()
+        page.wait_for_function("CarlEgidSheet.sheet().cells.A9 && CarlEgidSheet.sheet().cells.A9.v === 'Drinks'", timeout=5000)
+        page.keyboard.press("Shift+F10")
+        menu.get_by_role("menuitem", name="Insert row").click()
+        assert page.evaluate("CarlEgidSheet.sheet().cells.A10.v") == "Drinks"
+        assert errors == []

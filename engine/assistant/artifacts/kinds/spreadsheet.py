@@ -35,7 +35,7 @@ STATIC_ROWS, STATIC_COLS = 200, 30
 ENGINE = ("formula.js", "formula_graph.js", "formula_functions.js", "formula_math.js", "formula_text.js",
           "formula_lookup.js", "formula_dates.js")
 SCRIPTS = ("sheet_format.js", "sheet_ops.js", "office.js", "sheet_view.js", "sheet_actions.js", "sheet_panels.js",
-           "sheet_filter.js", "sheet_sort.js", "sheet_chart.js", "sheet.js")
+           "sheet_filter.js", "sheet_sort.js", "sheet_keys.js", "sheet_chart.js", "sheet.js")
 FORMATS = (("general", mark("General")), ("number", mark("Number")), ("percent", mark("Percent")),
            ("currency", mark("Currency")), ("date", mark("Date")), ("time", mark("Time")),
            ("datetime", mark("Date and time")), ("text", mark("Plain text")))
@@ -71,6 +71,9 @@ LABELS = (
     mark("Sort range"), mark("Sort by"), mark("Then by"), mark("Order"), mark("A to Z"), mark("Z to A"),
     mark("Data has a header row"), mark("(none)"), mark("Column {name}"), mark("Sort"), mark("Nothing to sort"),
     mark("Sorted {range}"),
+    # the cell menu (sheet_keys.js)
+    mark("Cell actions"), mark("Cut"), mark("Copy"), mark("Paste"), mark("Clear contents"), mark("Press Ctrl+V to paste"),
+    mark("Press Ctrl+X to cut"),
 )
 
 

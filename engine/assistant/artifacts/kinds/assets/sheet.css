@@ -93,6 +93,9 @@ main.sheet { flex: 1; display: flex; flex-direction: column; min-height: 0; posi
   background: var(--of-surface); border: 1px solid var(--of-border); border-radius: 10px; box-shadow: var(--of-shadow);
   font: 13px/1.3 system-ui, sans-serif; color: var(--of-ink); }
 .sh-pop[hidden] { display: none; }
+.sh-menu { max-height: none; }
+.sh-menu hr { border: 0; border-top: 1px solid var(--of-border); margin: 4px 2px; }
+.sh-menu .opt:focus-visible { outline: 2px solid var(--of-accent); outline-offset: -2px; }
 .sh-pop .opt { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: transparent;
   color: var(--of-ink); padding: 7px 8px; border-radius: 6px; cursor: pointer; font: inherit; }
 .sh-pop .opt:hover, .sh-pop .opt.on { background: var(--of-surface-2); }
