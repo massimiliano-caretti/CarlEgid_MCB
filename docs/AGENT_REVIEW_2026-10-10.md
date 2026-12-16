@@ -419,7 +419,7 @@ MECHANICS
 ASTRONOMY
  Med comets / asteroids / variable stars / meteors LEFT features (MPC data = download)
  Med tides 3 ways ............................... OVERLAP
- Low needs_place; Windows data dir .............. LEFT not re-checked (agent.py DATA_DIR still ~/.local/share)
+ Low needs_place; Windows data dir .............. OK re-checked 2026-12-16: the helper refuses every NEEDS_PLACE operation without a place, the tools' early checks match it; ~/.local/share/carlegid is CarlEgid's data folder on every OS (settings defaults too), the Windows hint points there
  Low .tle file trigger, tool takes text only .... LEFT a path argument is a schema change
 CHEMISTRY
  Med 3D viewer, ANDI / Agilent readers, NMR / mzML / XRD ... LEFT features / dependencies
