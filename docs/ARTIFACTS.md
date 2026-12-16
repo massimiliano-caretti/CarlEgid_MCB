@@ -422,9 +422,17 @@ a respondent's page never loads it.
              PDF .pdf made by the engine from the saved version through carlegid.export, offered only when the
              bridge lists them: not in an exported page nor a page opened alone; unsaved changes are saved
              first; what a download says shows in a small note at the bottom, in view mode too). Text
-             colour and a paragraph's alignment are not offered: Markdown has no syntax for them and the renderer
-             lets no raw HTML through, so they would not survive a save. Export .md / .html / .pdf, .docx / .odt /
-             .rtf through LibreOffice
+             colour, highlight colour (nine presets, Automatic / No colour, a custom colour) and a paragraph's or
+             heading's alignment (left / centre / right / justify, Ctrl+Shift+L / E / R / J) are a closed HTML
+             subset in the Markdown (kinds/doc_markup.py = assets/doc_markup.js, compared in node):
+             <span style="color: #..; background-color: #.."> and <div align="center|right|justify"> around the
+             blocks, lowercase #rrggbb only; any other tag, attribute or CSS property is stripped or stays text.
+             Dark theme: a preset shows its own dark variant, any other colour is mixed toward white (text) or
+             black (highlight) in 5% steps until it reads at 4.5:1, carried as --tc-dark / --hl-dark on the span.
+             The colour menus and the alignment tools (doc_format.js / .css) are _build/document-format.<sha>.js,
+             loaded at the first Edit: a reader's page carries only the sanitizer (md_convert needs it to save).
+             Export .md (the subset kept) / .html / .pdf, .docx / .odt / .rtf through LibreOffice (real run colour,
+             shading and paragraph alignment; a .docx read back keeps them)
   slides     a deck from a Markdown or JSON outline (kinds/slides_model.py), seven layouts (title, title and content,
              two columns, image and text, section, quote, big number), five themes of CarlEgid's own (warm, dark,
              minimal, bold, academic) and an accent colour, per slide alignment and text size, speaker notes. The page

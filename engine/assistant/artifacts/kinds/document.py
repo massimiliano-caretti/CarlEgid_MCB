@@ -3,9 +3,14 @@ The document kind: index.md (Markdown) rendered as a styled, printable page (lig
 editor in the page (assets/doc_editor.js: "Edit" -> rich text over contenteditable, saved back as Markdown through
 assets/md_convert.js and the runtime bridge as a new version; doc_find.js find and replace, doc_insert.js the table
 menu, contents, footnotes, page breaks, highlight and the download menu, whose Word and PDF the engine makes through
-the bridge's carlegid.export, doc_paste.js rich paste and image upload).
-Text colour and a paragraph's alignment are not offered: Markdown has no syntax for them and the renderer lets no
-raw HTML through (markdown.py), so they would not survive a save; a table column's alignment is (the :--: marks).
+the bridge's carlegid.export, doc_paste.js rich paste and image upload). The colour menus and the alignment tools
+(doc_format.js / .css, with their labels) are _build/document-format.<sha>.js (edit_kit.on_demand), which the editor
+loads at the first "Edit": a reader's page does not carry them.
+Text colour, highlight colour and a paragraph's or heading's alignment are a closed HTML subset in the Markdown
+(doc_markup.py, the same sanitizer as assets/doc_markup.js): <span style="color: #..; background-color: #.."> and
+<div align="center|right|justify"> around the blocks; anything else is stripped or stays text. The source is kept in
+that canonical form (render), the .md export too; Word, PDF and the web page get real colours and alignment, and the
+page shows every colour readable in both themes (a preset's dark variant, any other colour adjusted).
 
   render(source, title="")   {"index.html": page, "index.md": the Markdown as given, other files kept}
   validate(source)           index.md present, within the size limit
@@ -21,7 +26,7 @@ import json
 import re
 from html import escape
 
-from engine.assistant.artifacts.kinds import office
+from engine.assistant.artifacts.kinds import doc_markup, edit_kit, office
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds.lenient import strip_fences
@@ -34,9 +39,14 @@ from engine.core.i18n import localized, mark, msg
 
 ENTRY = "index.md"
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg")
-EDITOR_SCRIPTS = ("office.js", "md_convert.js", "doc_editor.js", "doc_find.js", "doc_insert.js", "doc_paste.js")
+EDITOR_SCRIPTS = ("office.js", "doc_markup.js", "md_convert.js", "doc_editor.js", "doc_find.js", "doc_insert.js",
+                  "doc_paste.js")
 BLOCKS = (("p", mark("Paragraph")), ("h1", mark("Heading 1")), ("h2", mark("Heading 2")), ("h3", mark("Heading 3")),
           ("h4", mark("Heading 4")), ("h5", mark("Heading 5")), ("h6", mark("Heading 6")))
+# the presets of the colour menus (doc_markup.PRESETS), with their names as the page shows them
+COLOURS = (("grey", mark("Grey")), ("red", mark("Red")), ("orange", mark("Orange")), ("yellow", mark("Yellow")),
+           ("green", mark("Green")), ("teal", mark("Teal")), ("blue", mark("Blue")), ("purple", mark("Purple")),
+           ("pink", mark("Pink")))
 # an image the viewer adds is kept in the AppliCE's files (carlegid.files.add); without them, in the document itself
 CAPABILITIES = {"files": True}
 LABELS = (
@@ -62,7 +72,12 @@ LABELS = (
     # rich paste and images (doc_paste.js)
     mark("Image"), mark("Not an image"), mark("The image is too large (at most {size} MB)"), mark("Adding the image…"),
     mark("Upload from computer"), mark("Remove image"),
+    # the toolbar's text colour, highlight colour and alignment buttons (their tools: FORMAT_LABELS)
+    mark("Text colour"), mark("Highlight colour"), mark("Align left"), mark("Align center"), mark("Align right"),
+    mark("Justify"),
 )
+# the colour menus (assets/doc_format.js): in its own file, loaded at the first Edit
+FORMAT_LABELS = (mark("Automatic"), mark("No colour"), mark("Custom colour"), *(label for _, label in COLOURS))
 
 DOCUMENT_CSS = """main.document { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
 main.document h1:first-child { margin-top: 0; }
@@ -87,13 +102,13 @@ main.document section.footnotes a.fn-back { text-decoration: none; }
   a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .85em; color: var(--ink-2); }
 }
 @page { margin: 18mm 16mm; }
-"""
+""" + doc_markup.CSS
 
 
 def document_title(markdown: str, title: str = "") -> str:
     if title.strip():
         return title.strip()
-    _, headings = render_markdown(markdown)
+    _, headings = render_markdown(markdown, rich=True)
     return next((text for level, _, text in headings if level == 1), "") or "Document"
 
 
@@ -107,6 +122,12 @@ def _toolbar() -> str:
             ("bold", "Bold", "bold"), ("italic", "Italic", "italic"), ("underline", "Underline", "underline"),
             ("strikeThrough", "Strikethrough", "strike"))) + button("highlight", "Highlight", "highlight")
         + button("code", "Inline code", "code"),
+        button("text-colour", "Text colour", "text-color", extra=' aria-haspopup="dialog" disabled')
+        + button("fill-colour", "Highlight colour", "fill", extra=' aria-haspopup="dialog" disabled'),
+        "".join(button(f"align-{how}", label, f"align-{how}", pressed=how == "left",
+                       extra=f' data-align="{how}" aria-keyshortcuts="Control+Shift+{key}" disabled')
+                for how, label, key in (("left", "Align left", "L"), ("center", "Align center", "E"),
+                                        ("right", "Align right", "R"), ("justify", "Justify", "J"))),
         button("", "Bulleted list", "list", extra=' data-cmd="insertUnorderedList"', pressed=False)
         + button("", "Numbered list", "list-ordered", extra=' data-cmd="insertOrderedList"', pressed=False)
         + button("checklist", "Checklist", "checklist"),
@@ -115,7 +136,8 @@ def _toolbar() -> str:
         + button("insert", "Insert", "plus") + button("find", "Find and replace", "search"),
     )
     tools = "".join(f'<span class="group">{group}</span>' for group in groups)
-    return ('<div class="office-bar doc-bar" role="toolbar" aria-label="Document">'
+    return ('<div class="office-bar doc-bar" role="toolbar" aria-label="Document" '
+            f'data-format="{escape(format_tools()[0])}">'
             f'<span class="doc-tools" hidden>{tools}</span><span class="spacer"></span>'
             '<span class="word-count" aria-live="polite"></span><span class="office-status" aria-live="polite"></span>'
             '<span class="office-dot"></span><span class="doc-view">'
@@ -125,10 +147,15 @@ def _toolbar() -> str:
             + button("save", "Save", primary=True) + "</span></div>")
 
 
+def format_tools() -> tuple[str, bytes]:
+    """(path, bytes) of the colour menus and the alignment tools, loaded by the editor at the first Edit."""
+    return edit_kit.on_demand("document", "format", ("doc_format.js",), FORMAT_LABELS, ("doc_format.css",))
+
+
 def render_page(markdown: str, title: str = "", editor: bool = False, images: tuple[str, ...] = ()) -> str:
     """The page; with the editor (the artifact's own page) a toolbar, its scripts and the list of the images among
     the artifact's files; without it (the html / pdf / office exports) the document alone."""
-    body, headings = render_markdown(markdown)
+    body, headings = render_markdown(markdown, rich=True)
     name = title.strip() or next((text for level, _, text in headings if level == 1), "") or "Document"
     main = f'<main class="document">\n{body}\n</main>'
     if not editor:
@@ -142,11 +169,13 @@ def render_page(markdown: str, title: str = "", editor: bool = False, images: tu
 def render(source: Source, title: str = "") -> Files:
     files: dict = kept_sources(source)
     markdown = text_of(source, ENTRY)
-    unfenced = strip_fences(markdown)            # a whole document wrapped in ```markdown by a model
-    if unfenced != markdown:
+    unfenced = doc_markup.clean(strip_fences(markdown))     # a whole document wrapped in ```markdown by a model;
+    if unfenced != markdown:                                # colours and alignment in their canonical form only
         files[ENTRY] = unfenced.encode("utf-8")
     images = tuple(sorted(path for path in source if path.lower().endswith(IMAGE_SUFFIXES)))
     files["index.html"] = render_page(unfenced, title, editor=True, images=images).encode("utf-8")
+    path, code = format_tools()
+    files[path] = code
     return files
 
 
@@ -193,7 +222,8 @@ def blank(title: str = "", language: str = "") -> dict[str, str]:
 
 
 EXPORTS = {
-    "md": text_export("md", "text/markdown; charset=utf-8", lambda source, title: text_of(source, ENTRY).encode()),
+    "md": text_export("md", "text/markdown; charset=utf-8",
+                      lambda source, title: doc_markup.clean(text_of(source, ENTRY)).encode()),
     "html": text_export("html", "text/html; charset=utf-8",
                         lambda source, title: render_page(text_of(source, ENTRY), title).encode("utf-8")),
     "pdf": Export("pdf", PDF_MEDIA_TYPE, _pdf, _missing_pdf),

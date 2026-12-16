@@ -1,7 +1,8 @@
 // The document kind, what comes in from outside (needs doc_editor.js):
 //   rich paste   pasted HTML (a web page, Google Docs, Word) keeps its headings, lists, bold / italic / underline /
-//                strike, links, code, quotes and tables; everything else goes: scripts, styles, classes, event
-//                attributes, forms, frames. A picture from elsewhere is never fetched: it comes in as a link to it.
+//                strike, links, code, quotes and tables, text and highlight colours and a paragraph's alignment
+//                (doc_markup.js: only what the document keeps; black text and white fill are no colour);
+//                everything else goes: scripts, styles, classes, event attributes, forms, frames. A picture from elsewhere is never fetched: it comes in as a link to it.
 //                Shift+Ctrl+V pastes plain text.
 //   images       the Image popover's "Upload from computer", a pasted picture, a picture dropped on the page: kept in
 //                the AppliCE's files (carlegid.files.add), else in the document itself (scaled down, as slides do);
@@ -27,7 +28,10 @@
     if (/font-style:\s*italic/.test(style)) out = "<em>" + out + "</em>";
     if (/text-decoration[^;]*underline/.test(style)) out = "<u>" + out + "</u>";
     if (/text-decoration[^;]*line-through/.test(style)) out = "<s>" + out + "</s>";
-    return out;
+    var M = root.CarlEgidDocMarkup, colours = M ? M.style(style).split("; ").filter(function (one) {
+      return one && one !== "color: #000000" && one !== "background-color: #ffffff";
+    }).join("; ") : "";
+    return colours && out ? '<span style="' + colours + '">' + out + "</span>" : out;
   }
   function clean(node) {
     var out = "";
@@ -53,6 +57,8 @@
       if (tag === "BR" || tag === "HR") { out += "<" + tag.toLowerCase() + ">"; return; }
       var attrs = "";
       if (tag === "OL" && /^\d+$/.test(n.getAttribute("start") || "")) attrs = ' start="' + n.getAttribute("start") + '"';
+      var M = root.CarlEgidDocMarkup, aligned = M && (tag === "P" || /^H[1-6]$/.test(tag)) ? M.alignOf(n.getAttribute("style"), n.getAttribute("align")) : "";
+      if (aligned) attrs = ' style="text-align:' + aligned + '"';
       var how = (n.getAttribute("style") || "") + ";" + (n.getAttribute("align") || "");
       if ((tag === "TD" || tag === "TH") && /(text-align:\s*|^;|;)(center|right)/i.test(how)) attrs = ' style="text-align:' + (/center/i.test(how) ? "center" : "right") + '"';
       var name = tag.toLowerCase();

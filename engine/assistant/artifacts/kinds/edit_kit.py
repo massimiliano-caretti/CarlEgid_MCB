@@ -15,8 +15,9 @@ the version, as react loads its compiled component:
   _build/<kind>-data.<sha>.js   the version's data as the editor reads it (window.CarlEgidEditData)
 
   editor(kind, scripts, styles, labels, data)   (the marker for the page's body, the two files for the version)
-  on_demand(kind, name, scripts, labels)        (path, bytes) of scripts a page loads when a reader first needs them,
+  on_demand(kind, name, scripts, labels, styles) (path, bytes) of scripts a page loads when a reader first needs them,
                                                 with the translations of their labels (window.CarlEgidDemandTexts)
+                                                and their style sheets (added to the page's head)
   BOOT                                          the boot script, inlined after the kind's own script
   LABELS                                        the labels of edit_core.js (every kind's editor carries them)
 """
@@ -59,7 +60,8 @@ def _code(kind: str, scripts: tuple[str, ...], styles: tuple[str, ...], labels: 
 
 
 @lru_cache(maxsize=16)
-def on_demand(kind: str, name: str, scripts: tuple[str, ...], labels: tuple[str, ...] = ()) -> tuple[str, bytes]:
+def on_demand(kind: str, name: str, scripts: tuple[str, ...], labels: tuple[str, ...] = (),
+              styles: tuple[str, ...] = ()) -> tuple[str, bytes]:
     """(_build/<kind>-<name>.<sha>.js, its bytes): scripts a page loads only when a reader first needs them (the
     dashboard's PNG / CSV download, the code kind's Run and Preview); the same bytes at every publish. `labels` ride
     along translated, merged into window.CarlEgidDemandTexts {language: {English: translation}}, so the page's own
@@ -70,6 +72,10 @@ def on_demand(kind: str, name: str, scripts: tuple[str, ...], labels: tuple[str,
         texts = ("(function (all) { var T = window.CarlEgidDemandTexts = window.CarlEgidDemandTexts || {};\n"
                  "  Object.keys(all).forEach(function (l) { T[l] = Object.assign(T[l] || {}, all[l]); }); })("
                  + found + ");\n")
+    if styles:
+        css = "\n".join(asset(style) for style in styles)
+        texts += ("(function () { var s = document.createElement(\"style\"); s.textContent = "
+                  + json.dumps(css, ensure_ascii=False) + "; document.head.appendChild(s); })();\n")
     data = (texts + "\n".join(asset(script) for script in scripts) + "\n").encode("utf-8")
     return f"{BUILD}{kind}-{name}.{_sha(data)}.js", data
 

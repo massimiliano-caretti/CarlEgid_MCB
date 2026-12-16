@@ -21,6 +21,7 @@ PATHS = {
     "align-left": "M4 6h16M4 10h10M4 14h16M4 18h10",
     "align-center": "M4 6h16M7 10h10M4 14h16M7 18h10",
     "align-right": "M4 6h16M10 10h10M4 14h16M10 18h10",
+    "align-justify": "M4 6h16M4 10h16M4 14h16M4 18h16",
     "list": "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
     "list-ordered": "M10 6h10M10 12h10M10 18h10M4 5l1.5-1v5M3.5 14.5a1.5 1.5 0 0 1 3 .5c0 1-3 2-3 3.5h3",
     "checklist": "M3.5 6.5 5 8l2.5-3M3.5 14.5 5 16l2.5-3M11 7h9M11 15h9",

@@ -10,7 +10,12 @@ through (it is shown as text), link and image addresses are checked against a sc
            written), "[TOC]" alone on a line (a table of contents of the headings), "\\pagebreak" or "\\newpage"
            alone on a line (a page break when printed)
 
-  render_markdown(text) -> (html, headings)   headings: [(level, id, plain text)] for an outline
+  Rich     (rich=True, the document kind) the closed HTML subset of doc_markup.py: text colour and highlight
+           (<span style="color: #..; background-color: #..">), a block's alignment (<div align="center"> ... </div>,
+           its opening at a line's start, its closing at a line's end); the text is first made canonical
+           (doc_markup.clean), then only the canonical tags are read: anything else stays text
+
+  render_markdown(text, rich=False) -> (html, headings)   headings: [(level, id, plain text)] for an outline
   render_inline(text)   -> html               one line of inline Markdown
 """
 
@@ -20,6 +25,7 @@ import re
 from contextvars import ContextVar
 from html import escape
 
+from engine.assistant.artifacts.kinds import doc_markup
 from engine.assistant.artifacts.kinds.highlight import highlight
 from engine.assistant.artifacts.kinds.mathml import to_mathml
 
@@ -52,6 +58,14 @@ _EMPHASIS = (
     (re.compile(r"==(?=\S)(.+?)(?<=\S)==", re.S), "mark"),
     (re.compile(r"\+\+(?=\S)(.+?)(?<=\S)\+\+", re.S), "ins"),
 )
+_INLINE_RICH = re.compile(
+    _INLINE.pattern.replace(
+        r"|(?P<math>",
+        r'|(?P<tag><span style="(?:color: #[0-9a-f]{6}(?:; background-color: #[0-9a-f]{6})?'
+        r'|background-color: #[0-9a-f]{6})">|</span>)|(?P<math>', 1),
+    re.S)
+_ALIGN_OPEN = re.compile(r'^ {0,3}<div align="(center|right|justify)">(.*)$')
+_ALIGN_CLOSE = re.compile(r"</div>[ \t]*$")
 _HOLE = re.compile("\x00(\\d+)\x00")
 _FOOTNOTE_REF = re.compile(r"\[\^([^\]\s]{1,40})\]")
 _FOOTNOTE_DEF = re.compile(r"^ {0,3}\[\^([^\]\s]{1,40})\]:[ \t]?(.*)$")
@@ -60,6 +74,8 @@ _TOC_HOLE = "\x01toc\x01"
 _PAGE_BREAKS = ("\\pagebreak", "\\newpage")
 # the footnotes of the text being rendered: {id: number}, numbered in the order the text first cites them
 _NOTES: ContextVar[dict | None] = ContextVar("markdown_notes", default=None)
+# the text being rendered may carry doc_markup's subset (the document kind)
+_RICH: ContextVar[bool] = ContextVar("markdown_rich", default=False)
 
 
 def safe_url(url: str, image: bool = False) -> str | None:
@@ -80,14 +96,22 @@ def _attribute(value: str) -> str:
 def render_inline(text: str, depth: int = 0) -> str:
     """One run of inline Markdown as safe HTML."""
     holes: list[str] = []
+    spans: list[tuple[int, str]] = []                # the colour spans still open: (hole, as written)
+    rich = _RICH.get()
 
     def hold(html: str) -> str:
         holes.append(html)
         return f"\x00{len(holes) - 1}\x00"
 
     def replace(match: re.Match) -> str:
-        kind = match.lastgroup if match.lastgroup in ("esc", "bare") else next(
+        kind = match.lastgroup if match.lastgroup in ("esc", "bare", "tag") else next(
             name for name in ("code", "math", "image", "link", "auto") if match.group(name))
+        if kind == "tag":
+            written = match.group("tag")
+            if written != "</span>":
+                spans.append((len(holes), written))
+                return hold(doc_markup.rendered_span(written[13:-2]))
+            return hold("</span>") if spans and spans.pop() else hold(escape(written))
         if kind == "esc":
             return hold(escape(match.group("esc")[1]))
         if kind == "code":
@@ -117,7 +141,9 @@ def render_inline(text: str, depth: int = 0) -> str:
     notes = _NOTES.get()
     if notes is not None:
         text = _footnote_refs(text, notes, hold)
-    text = _INLINE.sub(replace, text)
+    text = (_INLINE_RICH if rich else _INLINE).sub(replace, text)
+    for hole, written in spans:                      # opened, never closed: text
+        holes[hole] = escape(written)
     text = escape(text, quote=False)
     for pattern, tag in _EMPHASIS:
         text = pattern.sub(lambda match, tag=tag: f"<{tag}>{match.group(1)}</{tag}>", text)
@@ -153,6 +179,8 @@ def _note_id(key: str) -> str:
 
 def _plain(text: str) -> str:
     """Heading text without its Markdown marks (for ids and the outline)."""
+    if _RICH.get():
+        text = re.sub(r"<span style=\"[^\"<>]*\">|</span>", "", text)
     return re.sub(r"[*_`~=\[\]]|\]\([^)]*\)|\$", "", text).strip()
 
 
@@ -160,30 +188,67 @@ class _Blocks:
     def __init__(self, headings: list, ids: set) -> None:
         self.headings = headings
         self.ids = ids
+        self.align = ""                     # the alignment of the paragraphs and headings being rendered
+        self.rich = _RICH.get()
 
-    def render(self, lines: list[str], depth: int = 0) -> str:
+    def render(self, lines: list[str], depth: int = 0, align: str = "") -> str:
         out: list[str] = []
         at = 0
-        while at < len(lines):
-            line = lines[at]
-            if not line.strip():
-                at += 1
-                continue
-            for handler in (self._fence, self._math, self._heading, self._rule, self._extra, self._quote, self._table,
-                            self._list):
-                result = handler(lines, at, depth)
-                if result:
-                    html, at = result
+        outer, self.align = self.align, align
+        try:
+            while at < len(lines):
+                line = lines[at]
+                if not line.strip():
+                    at += 1
+                    continue
+                for handler in (self._aligned, self._fence, self._math, self._heading, self._rule, self._extra,
+                                self._quote, self._table, self._list):
+                    result = handler(lines, at, depth)
+                    if result:
+                        html, at = result
+                        out.append(html)
+                        break
+                else:
+                    html, at = self._paragraph(lines, at)
                     out.append(html)
-                    break
-            else:
-                html, at = self._paragraph(lines, at)
-                out.append(html)
+        finally:
+            self.align = outer
         return "\n".join(out)
+
+    def _style(self) -> str:
+        return f' style="text-align:{self.align}"' if self.align else ""
+
+    def _aligned(self, lines, at, depth):
+        """<div align="center"> ... </div> (rich text only): the blocks inside, their paragraphs and headings aligned."""
+        found = _ALIGN_OPEN.match(lines[at]) if self.rich and depth < MAX_NESTING else None
+        if not found:
+            return None
+        level, fence, first = 1, "", found.group(2)
+        for end in range(at, len(lines)):
+            line = first if end == at else lines[end]
+            opened = _FENCE.match(line)
+            if fence:
+                fence = "" if opened and opened.group(1)[0] == fence[0] else fence
+                continue
+            if opened:
+                fence = opened.group(1)
+                continue
+            if end > at and _ALIGN_OPEN.match(line):
+                level += 1
+                if _ALIGN_CLOSE.search(_ALIGN_OPEN.match(line).group(2)):
+                    level -= 1
+                continue
+            if _ALIGN_CLOSE.search(line):
+                level -= 1
+                if level == 0:
+                    inner = ([first] if end > at else []) + lines[at + 1:end] + [_ALIGN_CLOSE.sub("", line)]
+                    return self.render(inner, depth + 1, found.group(1)), end + 1
+        return None
 
     def _starts_block(self, lines: list[str], at: int) -> bool:
         line = lines[at]
         return bool(_FENCE.match(line) or _HEADING.match(line) or _RULE.match(line) or line.lstrip().startswith(">")
+                    or self.rich and _ALIGN_OPEN.match(line)
                     or line.strip() == _TOC or line.strip() in _PAGE_BREAKS
                     or line.strip().startswith("$$") or _LIST.match(line) and _LIST.match(line).group(3)
                     or self._table(lines, at, 0))
@@ -224,7 +289,7 @@ class _Blocks:
             anchor, number = f"{base}-{number}", number + 1
         self.ids.add(anchor)
         self.headings.append((level, anchor, plain))
-        return f'<h{level} id="{_attribute(anchor)}">{render_inline(text)}</h{level}>', at + 1
+        return f'<h{level} id="{_attribute(anchor)}"{self._style()}>{render_inline(text)}</h{level}>', at + 1
 
     def _extra(self, lines, at, depth):
         """A table of contents ([TOC], filled in once every heading is known) or a page break, alone on a line."""
@@ -335,7 +400,7 @@ class _Blocks:
         while end < len(lines) and lines[end].strip() and (end == at or not self._starts_block(lines, end)):
             parts.append(lines[end].strip() if not lines[end].endswith("  ") else lines[end].lstrip())
             end += 1
-        return f"<p>{render_inline(chr(10).join(parts))}</p>", end
+        return f"<p{self._style()}>{render_inline(chr(10).join(parts))}</p>", end
 
 
 def _cells(line: str) -> list[str]:
@@ -381,18 +446,21 @@ def _contents(headings: list[tuple[int, str, str]]) -> str:
     return f'<nav class="toc" data-toc data-t-label="Contents" aria-label="Contents"><ol>{items}</ol></nav>'
 
 
-def render_markdown(text: str) -> tuple[str, list[tuple[int, str, str]]]:
-    """The whole Markdown text as safe HTML, and its headings (level, id, text)."""
+def render_markdown(text: str, rich: bool = False) -> tuple[str, list[tuple[int, str, str]]]:
+    """The whole Markdown text as safe HTML, and its headings (level, id, text); rich: with doc_markup's subset."""
     headings: list[tuple[int, str, str]] = []
+    if rich:
+        text = doc_markup.clean(text)
     lines = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", "    ").split("\n")
     lines, texts = _split_notes(lines)
     notes = {"text": texts, "order": {}}
-    token = _NOTES.set(notes if texts else None)
+    token, rich_token = _NOTES.set(notes if texts else None), _RICH.set(rich)
     try:
         html = _Blocks(headings, set()).render(lines)
         tail = _footnotes(notes) if texts else ""
     finally:
         _NOTES.reset(token)
+        _RICH.reset(rich_token)
     if _TOC_HOLE in html:
         html = html.replace(_TOC_HOLE, _contents(headings))
     return (html + "\n" + tail if tail else html), headings

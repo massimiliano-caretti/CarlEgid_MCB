@@ -4,7 +4,10 @@ A Word document as the document kind's Markdown, through python-docx ONLY when i
   missing_docx()          None, or the "not installed" message
   docx_to_markdown(data)  (Markdown, {path: image bytes}): headings (Title, Heading 1-6), paragraphs with bold /
                           italic / underline / strike / links, bulleted and numbered lists with their levels, quotes,
-                          tables (pipe tables) and the pictures (images/imageN.<ext>), in the document's order
+                          tables (pipe tables) and the pictures (images/imageN.<ext>), in the document's order;
+                          a run's colour and its shading or highlight as <span style="color: #..; background-color:
+                          #.."> and a paragraph's centre / right / justified alignment as <div align="..">, the
+                          document kind's own subset (doc_markup.py; black text and white shading are no colour)
 Other formats (odt, rtf, doc, pages...) are first converted to .docx by LibreOffice (importing.py).
 """
 
@@ -22,6 +25,12 @@ _SPECIAL = re.compile(r"([\\`*_\[\]<>$|])")
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _BLIP = ".//{http://schemas.openxmlformats.org/drawingml/2006/main}blip"
 _EMBED = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed"
+# Word's highlight colours (w:highlight w:val)
+HIGHLIGHTS = {"yellow": "#ffff00", "green": "#00ff00", "cyan": "#00ffff", "magenta": "#ff00ff", "blue": "#0000ff",
+              "red": "#ff0000", "darkBlue": "#000080", "darkCyan": "#008080", "darkGreen": "#008000",
+              "darkMagenta": "#800080", "darkRed": "#800000", "darkYellow": "#808000", "darkGray": "#808080",
+              "lightGray": "#c0c0c0", "black": "#000000"}
+ALIGNMENTS = {"center": "center", "right": "right", "end": "right", "both": "justify", "distribute": "justify"}
 
 
 def missing_docx() -> str | None:
@@ -43,7 +52,34 @@ def _marked(text: str, run) -> str:
             on = getattr(style, name)
         if on:
             core = f"{mark}{core}{mark}"
-    return lead + core + tail
+    colours = _colours(run)
+    return lead + (f'<span style="{colours}">{core}</span>' if colours else core) + tail
+
+
+def _colours(run) -> str:
+    """The run's own text colour and shading / highlight, in doc_markup's canonical style ("" when none)."""
+    from engine.assistant.artifacts.kinds.doc_markup import style
+    properties = run._element.rPr
+    if properties is None:
+        return ""
+    found = []
+    colour = properties.find(f"{_W}color")
+    value = (colour.get(f"{_W}val") or "") if colour is not None else ""
+    if re.fullmatch(r"[0-9A-Fa-f]{6}", value) and value != "000000":
+        found.append(f"color: #{value}")
+    shading, marker = properties.find(f"{_W}shd"), properties.find(f"{_W}highlight")
+    fill = (shading.get(f"{_W}fill") or "") if shading is not None else ""
+    if re.fullmatch(r"[0-9A-Fa-f]{6}", fill) and fill.upper() != "FFFFFF":
+        found.append(f"background-color: #{fill}")
+    elif marker is not None and marker.get(f"{_W}val") in HIGHLIGHTS:
+        found.append(f"background-color: {HIGHLIGHTS[marker.get(f'{_W}val')]}")
+    return style("; ".join(found))
+
+
+def _alignment(paragraph) -> str:
+    properties = paragraph._p.pPr
+    found = properties.find(f"{_W}jc") if properties is not None else None
+    return ALIGNMENTS.get(found.get(f"{_W}val") or "", "") if found is not None else ""
 
 
 class _Reader:
@@ -94,23 +130,24 @@ class _Reader:
 
     def paragraph(self, paragraph) -> tuple[str, str]:
         """(kind, Markdown line): list lines ("list-" / "list1." at the top level, "list" nested) of one list join
-        without a blank line."""
+        without a blank line; an aligned paragraph or heading is "block:<alignment>"."""
         text = self.inline(paragraph)
         if not text:
             return "empty", ""
         style = ((paragraph.style.name if paragraph.style is not None else "") or "").lower()
+        aligned = "block:" + _alignment(paragraph) if _alignment(paragraph) else "block"
         if style == "title":
-            return "block", f"# {text}"
+            return aligned, f"# {text}"
         heading = re.match(r"heading (\d)", style)
         if heading:
-            return "block", "#" * min(int(heading.group(1)), 6) + f" {text}"
+            return aligned, "#" * min(int(heading.group(1)), 6) + f" {text}"
         found = self.list_info(paragraph)
         if found:
             marker, level = found
             return f"list{marker if level == 0 else ''}", ("   " if marker == "1." else "  ") * level + f"{marker} {text}"
         if "quote" in style:
             return "block", f"> {text}"
-        return "block", re.sub(r"^([#>+-]|\d+[.)])(?=\s)", r"\\\1", text)
+        return aligned, re.sub(r"^([#>+-]|\d+[.)])(?=\s)", r"\\\1", text)
 
     def table(self, table) -> str:
         rows = []
@@ -141,6 +178,14 @@ def docx_to_markdown(data: bytes) -> tuple[str, dict[str, bytes]]:
             kind, line = reader.paragraph(Paragraph(element, document))
             if kind == "empty":
                 previous = ""
+                continue
+            if kind.startswith("block:"):              # a run of paragraphs aligned alike: one <div align>
+                how = kind[6:]
+                if previous == kind:
+                    blocks[-1] = blocks[-1][:-len("\n\n</div>")] + f"\n\n{line}\n\n</div>"
+                else:
+                    blocks.append(f'<div align="{how}">\n\n{line}\n\n</div>')
+                previous = kind
                 continue
             nested = kind == "list" and previous.startswith("list")
             if kind.startswith("list") and previous.startswith("list") and (nested or kind == previous):

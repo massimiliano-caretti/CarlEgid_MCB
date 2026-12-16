@@ -183,6 +183,17 @@
     $('[data-act="block"]').value = /^h[1-6]$/.test(tag) ? tag : "p";
   }
 
+  // the colour menus and the alignment tools (doc_format.js): their file is loaded at the first Edit
+  var formatAsked = false;
+  function formatTools() {
+    var src = bar.getAttribute("data-format");
+    if (formatAsked || !src) return;
+    formatAsked = true;
+    var script = document.createElement("script");
+    script.src = src;
+    document.head.appendChild(script);
+  }
+
   // ----- edit mode ---------------------------------------------------------------------------------------------
   function setEditing(on) {
     editing = on;
@@ -193,6 +204,7 @@
     $('[data-act="done"]').hidden = !on;
     doc.querySelectorAll('input[type="checkbox"]').forEach(function (box) { box.disabled = !on; });
     if (on) {
+      formatTools();
       try { document.execCommand("defaultParagraphSeparator", false, "p"); document.execCommand("styleWithCSS", false, false); } catch (e) { /* older browsers */ }
       doc.focus();
       count();
