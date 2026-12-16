@@ -135,3 +135,87 @@ def test_the_page_carries_only_a_marker_and_the_editor_files_ride_in_the_version
     assert data.startswith("window.CarlEgidEditData = ") and '"Planets"' in data
     exported = kinds.export("quiz", "html", {"quiz.md": QUIZ_MD}, "T").content.decode()
     assert 'id="ce-edit"' not in exported                                       # an export has no editor to load
+
+
+MIXED_MD = """# Mixed
+
+Matching, ordering and time.
+
+shuffle: both
+time: 10m
+time: 20s each
+
+## Match the moons
+- Earth -> Moon
+- Mars → Phobos
+- Jupiter -> Io
+> Io is the most volcanic body known.
+
+## From the Sun outwards
+1. Mercury
+2. Venus
+3. Earth
+time: 45s
+
+## Quick one
+- [x] yes
+- [ ] no
+time: 1:30
+
+## A card stays a card
+time: 5s
+"""
+
+
+def test_matching_ordering_shuffle_and_time_limits_read_and_round_trip():
+    data = parse(MIXED_MD)
+    assert (data["shuffle"], data["time"], data["each"]) == ("both", 600, 20)
+    match, order, quick, card = data["items"]
+    assert match == {"type": "match", "text": "Match the moons",
+                     "pairs": [["Earth", "Moon"], ["Mars", "Phobos"], ["Jupiter", "Io"]],
+                     "explain": "Io is the most volcanic body known."}
+    assert order == {"type": "order", "text": "From the Sun outwards", "order": ["Mercury", "Venus", "Earth"],
+                     "explain": "", "time": 45}
+    assert quick["time"] == 90 and card == {"type": "card", "front": "A card stays a card", "back": "time: 5s"}
+    written = to_markdown(data)
+    assert "time: 10m\ntime: 20s each" in written and "- Mars -> Phobos" in written and "time: 90s" in written
+    assert parse(written) == data                                               # parse -> write -> parse
+    assert normalize(json.loads(json.dumps(data))) == data                      # the JSON form reads the same
+    one_numbered = parse("# T\n\n## Card\n1. only one line\n")
+    assert one_numbered["items"] == [{"type": "card", "front": "Card", "back": "1. only one line"}]
+
+
+def test_a_model_writes_matching_and_ordering_its_own_way():
+    data = normalize({"shuffle": "answers", "time": "5m", "items": [
+        {"type": "matching", "q": "Capitals", "pairs": {"France": "Paris", "Italy": "Rome"}},
+        {"type": "match", "question": "Pairs", "pairs": [{"left": "a", "right": "1"}, ["b", "2"], ["only"]]},
+        {"type": "ordering", "q": "Steps", "steps": ["mix", "bake", "eat"], "time": "30s"},
+        {"type": "order", "q": "Too few", "order": ["one"]},
+        {"type": "sequence", "q": "x", "items": ["a", "b"], "time": "soon"}]})
+    assert data["shuffle"] == "answers" and data["time"] == 300 and "each" not in data
+    capitals, pairs, steps, last = data["items"]
+    assert capitals["pairs"] == [["France", "Paris"], ["Italy", "Rome"]]
+    assert pairs["pairs"] == [["a", "1"], ["b", "2"]]                           # a pair without its match is left out
+    assert steps == {"type": "order", "text": "Steps", "order": ["mix", "bake", "eat"], "explain": "", "time": 30}
+    assert "time" not in last                                                   # "soon" is no duration
+    assert normalize({"shuffle": "sometimes", "items": []}) == {"title": "", "summary": "", "items": []}
+
+
+def test_the_page_draws_matching_and_ordering_scrambled_and_the_timer_only_when_timed(parse_html):
+    html = kinds.render("quiz", {"quiz.md": MIXED_MD}, "T")["index.html"].decode()
+    page = parse_html(html)
+    assert page.self_contained()
+    assert 'class="qz-step qz-q qz-match"' in html and 'class="qz-step qz-q qz-order" id="step-2" data-time="45"' in html
+    assert 'data-shuffle="both" data-time="600" data-each="20"' in html and 'role="timer"' in html
+    assert 'class="qz-gate"' in html                                            # a timed quiz waits for Start
+    order = [int(found) for found in html.split('class="qz-items"')[1].split("</ol>")[0].split('data-i="')[1:]
+             for found in [found.split('"')[0]]]
+    assert sorted(order) == [0, 1, 2] and order != [0, 1, 2]                    # never the right order
+    options = html.split('class="qz-pick"')[1].split("</select>")[0]
+    values = [int(part.split('"')[0]) for part in options.split('<option value="')[2:]]
+    assert sorted(values) == [0, 1, 2] and values != [0, 1, 2]
+    assert "Earth → Moon; Mars → Phobos; Jupiter → Io" in html and "1. Mercury; 2. Venus; 3. Earth" in html
+    plain = kinds.render("quiz", {"quiz.md": QUIZ_MD}, "T")["index.html"].decode().split("<script>")[0]
+    assert 'role="timer"' not in plain and 'class="qz-gate"' not in plain and "data-shuffle" not in plain
+    assert quiz.signature(parse(MIXED_MD)) != quiz.signature(parse(MIXED_MD.replace("time: 10m", "time: 9m")))
+    assert quiz.signature(parse(QUIZ_MD)) == quiz.signature({"items": parse(QUIZ_MD)["items"]})   # progress kept

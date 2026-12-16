@@ -14,7 +14,7 @@ import pytest
 from engine.assistant.artifacts import kinds
 from engine.assistant.artifacts.examples import source
 from engine.assistant.artifacts.kinds import quiz
-from engine.assistant.artifacts.kinds.quiz_text import parse
+from engine.assistant.artifacts.kinds.quiz_text import parse, to_markdown
 from tests.support.applice_browser import BRIDGE, browser, render, watch_errors
 
 playwright = pytest.importorskip("playwright.sync_api")
@@ -165,3 +165,87 @@ def test_the_player_checks_a_short_answer_without_case_or_accents(tmp_path):
         finally:
             chrome.close()
     assert json.loads(kinds.export("quiz", "json", {"quiz.md": text}, "T").content)["items"][0]["accept"] == ["Roma", "Rome"]
+
+
+def test_matching_ordering_shuffle_and_time_limits_are_authored_and_saved(tmp_path):
+    index = render(tmp_path / "page", "quiz", kinds.blank("quiz", "Sky"), "Sky")
+    with playwright.sync_playwright() as p:
+        chrome = browser(p)
+        try:
+            page = chrome.new_page(locale="en-US", viewport={"width": 1280, "height": 900})
+            errors = watch_errors(page)
+            page.add_init_script(BRIDGE)
+            page.goto(index.as_uri())
+            page.get_by_role("button", name="+ Add a question").click()
+            page.keyboard.type("Match the moons")
+            page.locator('[data-k="i0-type"]').select_option("match")
+            page.locator('[data-k="i0-p0"]').click()
+            page.keyboard.type("Earth")
+            page.locator('[data-k="i0-p0r"]').click()
+            page.keyboard.type("Moon")
+            page.locator('[data-k="i0-p1"]').click()
+            page.keyboard.type("Mars")
+            page.locator('[data-k="i0-p1r"]').click()
+            page.keyboard.type("Phobos")
+            assert "Not saved until it is complete" not in page.locator(".qe-card").nth(0).inner_text()   # 2 pairs
+            assert page.locator(".qe-side .qz-pair").count() == 2                 # the preview: the right pairs
+            page.get_by_role("button", name="+ Add a question").click()
+            page.keyboard.type("From the Sun")
+            page.locator('[data-k="i1-type"]').select_option("order")
+            for n, name in enumerate(("Venus", "Mercury", "Earth")):
+                page.locator(f'[data-k="i1-o{n}"]').click()
+                page.keyboard.type(name)
+            page.locator('[data-k="i1-o1"]').focus()
+            page.keyboard.press("Alt+ArrowUp")                                    # Mercury first
+            assert page.locator('[data-k="i1-o0"]').input_value() == "Mercury"
+            page.locator('[data-k="i1-time"]').fill("45")
+            page.locator('[data-k="shuffle"]').select_option("both")
+            page.locator('[data-k="time"]').fill("2.5")
+            page.locator('[data-k="each"]').fill("30")
+            page.keyboard.press("Control+s")
+            change = _published(page)
+            assert errors == []
+        finally:
+            chrome.close()
+    data = parse(change["files"]["quiz.md"])
+    assert (data["shuffle"], data["time"], data["each"]) == ("both", 150, 30)
+    assert data["items"] == [
+        {"type": "match", "text": "Match the moons", "pairs": [["Earth", "Moon"], ["Mars", "Phobos"]], "explain": ""},
+        {"type": "order", "text": "From the Sun", "order": ["Mercury", "Venus", "Earth"], "explain": "", "time": 45}]
+    assert to_markdown(data) == change["files"]["quiz.md"]                       # the two writers agree
+
+
+SAMPLES = [
+    {"title": "T", "summary": "S", "items": [], "shuffle": "questions"},
+    {"title": "", "summary": "", "items": [{"type": "match", "text": "Q", "pairs": [["a b", "c"], ["d", "e → f"]],
+                                            "explain": "why", "time": 3600}], "time": 90, "each": 600},
+    {"title": "Orders", "summary": "", "items": [
+        {"type": "order", "text": "Steps?", "order": ["1st", "second [ok]", "third"], "explain": ""},
+        {"type": "question", "text": "Pick", "choices": ["x", "y"], "answer": [1], "explain": "", "time": 61},
+        {"type": "short", "text": "Say", "accept": ["hi"], "explain": "", "time": 5},
+        {"type": "card", "front": "F", "back": "time: 5s"}]},
+    {"title": "Unsafe", "summary": "", "items": [{"type": "match", "text": "Q", "pairs": [["a -> b", "c"], ["d", "e"]],
+                                                  "explain": ""}]},
+    {"title": "Unsafe too", "summary": "time: 5m", "items": []},
+    {"title": "Unsafe order", "summary": "", "items": [{"type": "order", "text": "Q", "order": ["[x] a", "b"],
+                                                        "explain": ""}]},
+]
+
+
+def test_the_page_writes_quiz_md_as_the_kind_does(tmp_path):
+    index = render(tmp_path / "page", "quiz", {"quiz.md": "# T\n\n## A\nB\n"}, "T")
+    with playwright.sync_playwright() as p:
+        chrome = browser(p)
+        try:
+            page = chrome.new_page()
+            page.add_init_script(BRIDGE)
+            page.goto(index.as_uri())
+            page.wait_for_function("() => window.CarlEgidQuizText")
+            written = page.evaluate("(all) => all.map((d) => [window.CarlEgidQuizText.markdown(d), "
+                                    "window.CarlEgidQuizText.safe(d)])", SAMPLES)
+        finally:
+            chrome.close()
+    for data, (text, safe) in zip(SAMPLES, written):
+        assert text == to_markdown(data)
+        assert safe == (parse(text) == data), data["title"]                    # safe: it reads back the same
+    assert [safe for _, safe in written] == [True, True, True, False, False, False]

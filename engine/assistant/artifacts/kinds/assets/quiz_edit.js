@@ -1,18 +1,22 @@
 // The quiz kind's editor (kinds/quiz.py, loaded for the owner or an editor by assets/edit_boot.js, on
 // assets/edit_core.js): the title, the summary and the steps — questions with one or several right answers, true or
-// false, a short answer typed by the player, flashcards — added, written, reordered (the arrows, Alt+Up / Alt+Down),
-// duplicated and deleted, with the explanation shown after the answer and a live preview of the step being written,
-// drawn with the player's own look (assets/quiz.css). Saved as quiz.md (quiz_text.py reads it back the same); when a
-// text would not read back from Markdown (a card's back that looks like a choice...) as quiz.json.
+// false, a short answer typed by the player, a matching (pairs), an ordering (items in the right order), flashcards —
+// added, written, reordered (the arrows, Alt+Up / Alt+Down), duplicated and deleted, with the explanation shown after
+// the answer, a time limit per question, and a live preview of the step being written, drawn with the player's own
+// look (assets/quiz.css); the quiz's shuffle and time limits above the steps. Saved as quiz.md (written by
+// assets/quiz_text.js as quiz_text.py writes it, read back the same); when a text would not read back from Markdown (a
+// card's back that looks like a choice...) as quiz.json.
 (function (root) {
   "use strict";
-  var E = root.CarlEgidEdit, t = E.t, el = E.el, given = E.data || {};
+  var E = root.CarlEgidEdit, Q = root.CarlEgidQuizText, t = E.t, el = E.el, given = E.data || {};
   var view = document.querySelector(".qz");
   if (!view) return;
-  var MAX_CHOICES = 9, MAX_ACCEPT = 20, MAX_TEXT = 2000;
+  var MAX_CHOICES = 9, MAX_ACCEPT = 20, MAX_TEXT = 2000, MAX_TIME = 24 * 3600;
   var TRUE = t("True"), FALSE = t("False");
   var MODES = [["single", "One right answer"], ["multi", "Several right answers"], ["tf", "True or false"],
-               ["short", "Short answer"], ["card", "Flashcard"]];
+               ["short", "Short answer"], ["match", "Matching"], ["order", "Ordering"], ["card", "Flashcard"]];
+  var SHUFFLES = [["", "Do not shuffle"], ["questions", "The questions"], ["answers", "The answers"],
+                  ["both", "The questions and the answers"]];
   var current = 0, trial = { chosen: [], typed: "", checked: false, flipped: false };
 
   function clean(text) { return String(text || "").split(/\s+/).join(" ").trim().slice(0, MAX_TEXT); }
@@ -24,31 +28,57 @@
   function modeOf(item) {
     if (item.type === "card") return "card";
     if (item.type === "short") return "short";
+    if (item.type === "match") return "match";
+    if (item.type === "order") return "order";
     if (isTF(item.choices)) return "tf";
     return item.answer.length > 1 ? "multi" : "single";
   }
   var start = JSON.parse(JSON.stringify(given.quiz || { title: "", summary: "", items: [] }));
   start.title = start.title || "";
   start.summary = start.summary || "";
-  start.items.forEach(function (item) { item.mode = modeOf(item); });
+  start.shuffle = start.shuffle || "";
+  start.time = start.time || 0;
+  start.each = start.each || 0;
+  start.items.forEach(function (item) {
+    item.mode = modeOf(item);
+    if (item.mode === "match") item.pairs = item.pairs.map(function (pair) { return pair.slice(); });
+  });
 
   // ----- the source ------------------------------------------------------------------------------------------------
   function complete(item) {
     if (item.mode === "card") return clean(item.front) && clean(item.back) ? "" : "Write both sides of the card";
     if (!clean(item.text)) return "Write the question";
     if (item.mode === "short") return item.accept.some(function (a) { return clean(a); }) ? "" : "Add at least one accepted answer";
+    if (item.mode === "match") return item.pairs.filter(function (p) { return clean(p[0]) && clean(p[1]); }).length >= 2 ? "" : "Add at least two pairs";
+    if (item.mode === "order") return item.order.filter(function (o) { return clean(o); }).length >= 2 ? "" : "Add at least two items";
     var kept = item.choices.filter(function (c) { return clean(c); });
     if (kept.length < 2) return "Add at least two choices";
     return item.answer.some(function (i) { return clean(item.choices[i]); }) ? "" : "Mark the right answer";
   }
+  function seconds(value) {
+    var n = Math.floor(Number(value) || 0);
+    return n > 0 && n <= MAX_TIME ? n : 0;
+  }
+  function timed(out, item) { var s = seconds(item.time); if (s) out.time = s; return out; }
   function cleaned(model) {
     var items = [];
     model.items.forEach(function (item) {
       if (complete(item)) return;
       if (item.mode === "card") { items.push({ type: "card", front: clean(item.front), back: clean(item.back) }); return; }
       if (item.mode === "short") {
-        items.push({ type: "short", text: clean(item.text), explain: clean(item.explain),
-                     accept: item.accept.map(clean).filter(Boolean).slice(0, MAX_ACCEPT) });
+        items.push(timed({ type: "short", text: clean(item.text), explain: clean(item.explain),
+                           accept: item.accept.map(clean).filter(Boolean).slice(0, MAX_ACCEPT) }, item));
+        return;
+      }
+      if (item.mode === "match") {
+        items.push(timed({ type: "match", text: clean(item.text), explain: clean(item.explain),
+                           pairs: item.pairs.map(function (p) { return [clean(p[0]), clean(p[1])]; })
+                             .filter(function (p) { return p[0] && p[1]; }).slice(0, MAX_CHOICES) }, item));
+        return;
+      }
+      if (item.mode === "order") {
+        items.push(timed({ type: "order", text: clean(item.text), explain: clean(item.explain),
+                           order: item.order.map(clean).filter(Boolean).slice(0, MAX_CHOICES) }, item));
         return;
       }
       var choices = [], answer = [];
@@ -58,37 +88,19 @@
         choices.push(clean(choice));
       });
       if (item.mode !== "multi") answer = answer.slice(0, 1);
-      items.push({ type: "question", text: clean(item.text), choices: choices, answer: answer, explain: clean(item.explain) });
+      items.push(timed({ type: "question", text: clean(item.text), choices: choices, answer: answer, explain: clean(item.explain) }, item));
     });
-    return { title: clean(model.title).slice(0, 200), summary: clean(model.summary), items: items };
-  }
-  var LIST = /^\s*(?:[-*+]|\d+[.)])\s*\[/;
-  function heading(text) { return /#\s*$/.test(text); }
-  function safe(data) {                                 // every text reads back the same from quiz.md
-    if (heading(data.title) || /^#|\s::\s/.test(data.summary) || LIST.test(data.summary) || /^[>=]/.test(data.summary)) return false;
-    return data.items.every(function (item) {
-      if (item.type === "card") return !heading(item.front) && !LIST.test(item.back) && !/^\s*(#|>|=\s)/.test(item.back) && !/\s::\s/.test(item.back);
-      return !heading(item.text);
-    });
-  }
-  function markdown(data) {
-    var lines = data.title ? ["# " + data.title] : [];
-    if (data.summary) lines.push("", data.summary);
-    data.items.forEach(function (item) {
-      lines.push("");
-      if (item.type === "card") { lines.push("## " + item.front, item.back); return; }
-      lines.push("## " + item.text);
-      if (item.type === "short") item.accept.forEach(function (a) { lines.push("= " + a); });
-      else item.choices.forEach(function (c, i) { lines.push("- [" + (item.answer.indexOf(i) >= 0 ? "x" : " ") + "] " + c); });
-      if (item.explain) lines.push("> " + item.explain);
-    });
-    return lines.join("\n").trim() + "\n";
+    var data = { title: clean(model.title).slice(0, 200), summary: clean(model.summary), items: items };
+    if (model.shuffle) data.shuffle = model.shuffle;
+    if (seconds(model.time)) data.time = seconds(model.time);
+    if (seconds(model.each)) data.each = seconds(model.each);
+    return data;
   }
   var present = (given.files || []).slice();
   function files(model) {
     var data = cleaned(model), out = {};
-    if (safe(data)) {
-      out["quiz.md"] = markdown(data);
+    if (Q.safe(data)) {
+      out["quiz.md"] = Q.markdown(data);
       if (present.indexOf("quiz.json") >= 0) out["quiz.json"] = null;
     } else {
       out["quiz.json"] = JSON.stringify(data, null, 1) + "\n";
@@ -102,19 +114,29 @@
     if (mode === "card") return { type: "card", mode: "card", front: "", back: "" };
     if (mode === "short") return { type: "short", mode: "short", text: "", accept: [""], explain: "" };
     if (mode === "tf") return { type: "question", mode: "tf", text: "", choices: [TRUE, FALSE], answer: [0], explain: "" };
+    if (mode === "match") return { type: "match", mode: "match", text: "", pairs: [["", ""], ["", ""], ["", ""]], explain: "" };
+    if (mode === "order") return { type: "order", mode: "order", text: "", order: ["", "", ""], explain: "" };
     return { type: "question", mode: mode, text: "", choices: ["", "", ""], answer: [], explain: "" };
   }
   function convert(item, mode) {
     var text = item.mode === "card" ? item.front : item.text;
     var answers = item.mode === "card" ? [item.back] : item.mode === "short" ? item.accept.slice()
+      : item.mode === "match" ? item.pairs.map(function (p) { return p[1]; })
+      : item.mode === "order" ? item.order.slice()
       : item.answer.map(function (i) { return item.choices[i]; });
+    var texts = item.mode === "order" ? item.order.slice() : item.mode === "match" ? item.pairs.map(function (p) { return p[0]; })
+      : item.choices && item.mode !== "tf" ? item.choices.slice() : [];
     var next = blank(mode);
     if (mode === "card") { next.front = text; next.back = clean(answers.filter(Boolean)[0]); return next; }
     next.text = text;
     if (item.explain) next.explain = item.explain;
+    if (item.time) next.time = item.time;
     if (mode === "short") { next.accept = answers.filter(function (a) { return clean(a); }); if (!next.accept.length) next.accept = [""]; }
+    else if (mode === "order") { if (texts.some(clean)) next.order = texts.concat(texts.length < 2 ? [""] : []).slice(0, MAX_CHOICES); }
+    else if (mode === "match") { if (texts.some(clean)) next.pairs = texts.map(function (x) { return [x, ""]; }).concat(texts.length < 2 ? [["", ""]] : []).slice(0, MAX_CHOICES); }
     else if (mode === "single" || mode === "multi") {
       if (item.choices && item.mode !== "tf") { next.choices = item.choices.slice(); next.answer = mode === "single" ? item.answer.slice(0, 1) : item.answer.slice(); }
+      else if (item.mode === "order" || item.mode === "match") { next.choices = texts.concat(texts.length < 2 ? [""] : []).slice(0, MAX_CHOICES); next.answer = []; }
       else { next.choices = answers.filter(function (a) { return clean(a); }).concat(["", ""]).slice(0, Math.max(3, answers.length + 1)); next.answer = answers.some(Boolean) ? [0] : []; }
     }
     return next;
@@ -128,6 +150,7 @@
                                 onInput: function (v) { model.title = v; ed.changed("title"); } }));
     main.appendChild(ed.area({ label: t("Summary"), value: model.summary, key: "summary", max: MAX_TEXT, rows: 1,
                                onInput: function (v) { model.summary = v; ed.changed("summary"); } }));
+    main.appendChild(settings(ed, model));
     if (!model.items.length) {
       var empty = el("div", "ce-empty");
       empty.appendChild(el("p", "", t("This quiz has no questions yet.")));
@@ -142,6 +165,39 @@
     pane.appendChild(side);
     host.appendChild(pane);
     preview(side, model);
+  }
+  // the quiz's shuffle and its time limits (minutes for the whole quiz, seconds for each question)
+  function choice(label, key, options, value, onChange) {
+    var wrap = el("label", "ce-field"), select = el("select", "qe-select");
+    wrap.appendChild(el("span", "ce-label", label));
+    select.setAttribute("data-k", key);
+    options.forEach(function (option) {
+      var node = el("option", "", t(option[1]));
+      node.value = option[0];
+      node.selected = value === option[0];
+      select.appendChild(node);
+    });
+    select.addEventListener("change", function () { onChange(select.value); });
+    wrap.appendChild(select);
+    return wrap;
+  }
+  function number(ed, label, key, value, onInput) {
+    var box = ed.field({ label: label, value: value || "", key: key, type: "number", placeholder: t("No limit"),
+                         onInput: function (v) { onInput(v); ed.changed(key); } });
+    var input = box.querySelector("input");
+    input.min = "0";
+    input.step = "any";
+    input.inputMode = "decimal";
+    return box;
+  }
+  function settings(ed, model) {
+    var row = el("div", "ce-cols qe-settings");
+    row.appendChild(choice(t("Shuffle"), "shuffle", SHUFFLES, model.shuffle, function (v) { model.shuffle = v; ed.changed(); }));
+    row.appendChild(number(ed, t("Time for the whole quiz (minutes)"), "time", model.time ? Math.round(model.time / 6) / 10 : "",
+                           function (v) { model.time = Math.round((Number(v) || 0) * 60); }));
+    row.appendChild(number(ed, t("Time for each question (seconds)"), "each", model.each,
+                           function (v) { model.each = Math.round(Number(v) || 0); }));
+    return row;
   }
   function adders(ed, model, first) {
     var box = el("div", "ce-add");
@@ -220,8 +276,14 @@
     } else {
       node.appendChild(text(t("Question text"), "text", "text"));
       if (item.mode === "short") node.appendChild(accepts(ed, item, key));
+      else if (item.mode === "match") node.appendChild(pairs(ed, item, key));
+      else if (item.mode === "order") node.appendChild(orders(ed, item, key));
       else node.appendChild(choices(ed, item, key));
       node.appendChild(text(t("Explanation (shown after the answer)"), "explain", "explain"));
+      var limit = number(ed, t("Time limit (seconds)"), key + "-time", item.time,
+                         function (v) { item.time = Math.round(Number(v) || 0); refresh(); });
+      limit.classList.add("qe-time");
+      node.appendChild(limit);
     }
     var warn = el("p", "ce-warn");
     warn.setAttribute("aria-live", "polite");
@@ -232,6 +294,7 @@
       warn.hidden = !problem;
     }
     function refresh() { if (current === index) preview(document.querySelector(".qe-side"), model); }
+    node.addEventListener("input", check);                // a choice, a pair or an item typed: the warning follows
     check();
     return node;
   }
@@ -321,6 +384,79 @@
     box.appendChild(el("p", "ce-hint", t("Case, accents and extra spaces do not count.")));
     return box;
   }
+  // a matching: its pairs (an item and its match); an ordering: its items in the right order
+  function rows(ed, item, key, list, make, add, minimum, addLabel, removeLabel) {
+    var box = el("div", "qe-choices");
+    list.forEach(function (entry, i) {
+      var row = el("div", "ce-row qe-choice");
+      make(row, entry, i);
+      var drop = ed.button("✕", "ce-icon ce-danger", function () {
+        list.splice(i, 1);
+        ed.changed();
+        ed.redraw(key + "-" + Math.max(0, i - 1));
+      }, t(removeLabel));
+      drop.disabled = list.length <= minimum;
+      row.appendChild(drop);
+      box.appendChild(row);
+    });
+    var more = ed.button("+ " + t(addLabel), "qe-more", function () {
+      list.push(add());
+      ed.changed();
+      ed.redraw(key + "-" + (list.length - 1));
+    });
+    more.disabled = list.length >= MAX_CHOICES;
+    box.appendChild(more);
+    return box;
+  }
+  function enter(ed, list, add, key, i) {          // Enter: the next row (a new one at the end)
+    return function (event) {
+      if (event.key !== "Enter" || event.shiftKey) return;
+      event.preventDefault();
+      if (i === list.length - 1) {
+        if (list.length >= MAX_CHOICES) return;
+        list.push(add());
+        ed.changed();
+      }
+      ed.redraw(key + (i + 1));
+    };
+  }
+  function pairs(ed, item, key) {
+    var box = rows(ed, item, key + "-p", item.pairs, function (row, pair, i) {
+      [0, 1].forEach(function (side) {
+        var name = t(side ? "Its match" : "Item");
+        row.appendChild(ed.field({ value: pair[side], key: key + "-p" + i + (side ? "r" : ""), max: MAX_TEXT, placeholder: name,
+                                   onInput: function (v) { pair[side] = v; ed.changed(key + "p" + i + side); refreshPreview(); } }));
+        var input = row.querySelectorAll("input")[side];
+        input.setAttribute("aria-label", name + " " + (i + 1));
+        if (side) input.addEventListener("keydown", enter(ed, item.pairs, function () { return ["", ""]; }, key + "-p", i));
+      });
+      row.insertBefore(el("span", "qe-arrow", "→"), row.lastChild);
+    }, function () { return ["", ""]; }, 2, "Add a pair", "Remove the pair");
+    box.classList.add("qe-pairs");
+    return box;
+  }
+  function orders(ed, item, key) {
+    var box = rows(ed, item, key + "-o", item.order, function (row, entry, i) {
+      row.appendChild(el("span", "ce-num", String(i + 1)));
+      row.appendChild(ed.field({ value: entry, key: key + "-o" + i, max: MAX_TEXT, placeholder: t("Item"),
+                                 onInput: function (v) { item.order[i] = v; ed.changed(key + "o" + i); refreshPreview(); } }));
+      var input = row.querySelector("input");
+      input.setAttribute("aria-label", t("Item") + " " + (i + 1));
+      input.addEventListener("keydown", enter(ed, item.order, function () { return ""; }, key + "-o", i));
+      input.addEventListener("keydown", function (event) {            // Alt+Up / Alt+Down: the item moves
+        if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+        var to = i + (event.key === "ArrowUp" ? -1 : 1);
+        event.preventDefault();
+        event.stopPropagation();
+        if (to < 0 || to >= item.order.length) return;
+        item.order.splice(to, 0, item.order.splice(i, 1)[0]);
+        ed.changed();
+        ed.redraw(key + "-o" + to);
+      });
+    }, function () { return ""; }, 2, "Add an item", "Remove the item");
+    box.appendChild(el("p", "ce-hint", t("Write the items in the right order: each player gets them shuffled.")));
+    return box;
+  }
   function refreshPreview() { if (editor) preview(document.querySelector(".qe-side"), editor.model); }
 
   // ----- the live preview: the step being written, with the player's look ---------------------------------------
@@ -350,6 +486,28 @@
     var data = cleaned({ title: "", summary: "", items: [item] }).items[0];
     step.appendChild(el("p", "qz-kicker", t("Question {n} of {total}", { n: current + 1, total: total })));
     step.appendChild(el("h2", "", clean(item.text) || "…"));
+    if (item.mode === "match" || item.mode === "order") {          // the step's look, with its right answer
+      step.appendChild(el("p", "qz-how", t(item.mode === "match" ? "Match each item with its pair" : "Put these in order")));
+      var shown = el("ol", item.mode === "match" ? "qz-pairs" : "qz-items");
+      (item.mode === "match" ? item.pairs : item.order).forEach(function (entry) {
+        if (item.mode === "match") {
+          if (!clean(entry[0]) && !clean(entry[1])) return;
+          var pair = el("li", "qz-pair qz-right");
+          pair.appendChild(el("span", "qz-left", clean(entry[0]) || "…"));
+          pair.appendChild(el("span", "qz-tile", clean(entry[1]) || "…"));
+          shown.appendChild(pair);
+        } else if (clean(entry)) {
+          var row = el("li", "qz-item qz-right");
+          row.appendChild(el("span", "qz-label", clean(entry)));
+          shown.appendChild(row);
+        }
+      });
+      step.appendChild(shown);
+      if (clean(item.explain)) step.appendChild(el("p", "qz-why", clean(item.explain)));
+      side.appendChild(step);
+      if (item.mode === "order") side.appendChild(el("p", "ce-hint", t("Write the items in the right order: each player gets them shuffled.")));
+      return;
+    }
     var right = [];
     if (item.mode === "short") {
       step.appendChild(el("p", "qz-how", t("Type your answer")));

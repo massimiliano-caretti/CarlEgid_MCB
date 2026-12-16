@@ -9,3 +9,8 @@
 .qe-side .qz-step { padding: 20px 18px 16px; }
 .qe-side .qz-nav { margin-top: 12px; justify-content: flex-end; }
 .qe-side .qz-face { min-height: 160px; }
+.qe-settings { margin: 0 0 6px; }
+.qe-select, .qe-type { font: inherit; }
+.qe-arrow { flex: none; color: var(--muted); }
+.qe-time { max-width: 16em; }
+.qe-side .qz-pair { grid-template-columns: minmax(0, 1fr) auto; }
