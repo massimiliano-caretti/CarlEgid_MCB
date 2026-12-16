@@ -30,7 +30,8 @@ from engine.core.i18n import msg
 MAX_PAGE_CHARS = 1_500_000            # a page longer than this is never sent (the viewer reloads it)
 MAX_MORPH_CHARS = 600_000             # nor morphed
 # kind -> the element changed in place ("" = the whole head and body)
-MORPH_SCOPES = {"page": "", "document": "main.document", "svg": "main.svg-view"}
+MORPH_SCOPES = {"page": "", "document": "main.document", "svg": ".svg-view"}     # svg: the drawing's box (a div in
+                                                                                  # the viewer, the main before it)
 SCRIPT = re.compile(r"<script\b(?P<attributes>[^>]*)>", re.IGNORECASE)
 DATA_TYPE = re.compile(r"""\btype\s*=\s*["']?(?:application/(?:ld\+)?json|text/(?:template|plain))""", re.IGNORECASE)
 

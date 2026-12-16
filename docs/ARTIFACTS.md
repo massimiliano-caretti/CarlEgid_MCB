@@ -532,10 +532,16 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              libraries inlined)
   mermaid    diagram.mmd drawn by the vendored Mermaid (securityLevel strict), light / dark, an SVG button in the page;
              export .mmd, .html, .svg (through a headless Chrome / Chromium when installed, else the reason)
-  svg        image.svg shown centred after sanitising (the engine's SVG sanitiser plus a strict inline pass: SVG
-             elements only, no foreignObject, no handler, no external address); export the sanitised .svg, .html,
-             .png (headless browser, else CarlEgid's built-in rasterizer), .mp4 (its animation, see "Animation"
-             below)
+  svg        image.svg shown after sanitising (the engine's SVG sanitiser plus a strict inline pass: SVG
+             elements only, no foreignObject, no handler, no external address) in a viewer that never touches the
+             drawing: fitted at first (a drawing with its own width and height never blown up), zoom with the
+             buttons, + and -, Ctrl+wheel or a pinch at the pointer, 0 fits, 1 or the level button shows 100%,
+             a double-click switches between the two; pan with a drag (mouse, pen, one finger), the wheel or the
+             arrow keys (Shift: further); the background behind the drawing's own area a transparent
+             checkerboard (default), white or dark; its size in px (width / height in px, pt, pc, mm, cm or in,
+             else the viewBox, else the browser's own). Printing shows the drawing alone. Export the sanitised
+             .svg, .html, .png (headless browser, else CarlEgid's built-in rasterizer), .mp4 (its animation, see
+             "Animation" below; the drawing alone, without the viewer)
   code       one source file snippet.<ext> of any language, line numbers (never copied) and highlighting; export the
              file as written (source) and .html
   tracker    ("Lista", kinds/tracker.py + tracker_text.py; 2026-12-01) a long numbered list as a page to scan and

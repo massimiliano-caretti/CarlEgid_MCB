@@ -67,8 +67,10 @@ def test_render_inlines_only_the_sanitised_svg(parse_html):
                          title="Dot")
     assert set(files) == {"index.html", "image.svg"}
     page = parse_html(files["index.html"])
-    assert page.self_contained() and page.count("script") == 0 and page.count("circle") == 1
-    assert page.count("main", **{"class": "svg-view"}) == 1
+    assert page.self_contained() and page.count("circle") == 1
+    assert page.count("main", **{"class": "svg-viewer bg-check"}) == 1
+    drawing = files["index.html"].decode().split('<div class="svg-frame">', 1)[1].split("</main>", 1)[0]
+    assert "script" not in drawing and "onload" not in drawing      # the page's own viewer only, outside the drawing
 
 
 def test_exports(monkeypatch):
