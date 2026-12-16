@@ -46,7 +46,7 @@ STEP_SECONDS = (2.4, 5.5)                 # a step's shortest and longest time o
 MIN_STEP_SECONDS = 1.2                    # a long explanation's steps are shortened, never below this
 INTRO_SECONDS, END_SECONDS = 0.8, 2.0     # the diagram's glimpse before the first step, the last step held
 MAX_VIDEO_SECONDS = 50.0
-MAX_NARRATED_SECONDS = 120.0              # a narrated video: every step as long as its voice, up to this
+MAX_NARRATED_SECONDS = 180.0              # a narrated video: every step as long as its voice, up to this (owner, 2026-12-16)
 NARRATION_GAP = 0.5                       # the breath after a step's narration before the next step
 VIDEO_FPS = 12
 SPEEDS = (0.5, 1.0, 1.5, 2.0)
@@ -391,7 +391,7 @@ def _mp4(source: Source, title: str) -> ExportResult:
         track = speech_audio.placed(sound, parts, seconds)
     except ValueError as error:
         return ExportResult(False, message=f"The narration's audio could not be read: {error}")
-    mixed, problem = with_audio(made.content, track)
+    mixed, problem = with_audio(made.content, track, seconds=seconds)
     if mixed is None:
         return ExportResult(False, message=f"The narration could not be mixed into the video (ffmpeg): {problem}")
     return ExportResult(True, name, "video/mp4", mixed)

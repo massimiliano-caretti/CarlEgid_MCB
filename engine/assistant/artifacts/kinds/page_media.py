@@ -49,6 +49,12 @@ PAUSE_SECONDS, HOLD_SECONDS = 0.6, 1.5
 MAX_PNG_HEIGHT = 12_000
 MAX_PNG_WIDTH = 12_000
 TIMEOUT_S = 150
+
+
+def time_budget(seconds: float | None) -> float:
+    """The time allowed to record or encode a video this long: TIMEOUT_S, or 1.5 s per second of video plus 30 s
+    (a capture runs at about 0.9 s per second of video: 9.7 s for 10 s, 17.6 s for 20 s, measured 2026-12-16)."""
+    return max(float(TIMEOUT_S), 1.5 * float(seconds or 0) + 30.0)
 MAX_FILES_BYTES = 64 * 1024 * 1024
 NO_BROWSER = ("Pictures and videos of a page need Chrome or Chromium, which is not installed here (CarlEgid never "
               "installs it by itself); the HTML export works without it.")
@@ -292,7 +298,8 @@ async def _frames(start, browser_path: str, page_file: Path, folder: Path, secon
             await browser.close()
 
 
-def _encode(ffmpeg: str, folder: Path, fps: int, target: Path, runner=subprocess.run) -> str | None:
+def _encode(ffmpeg: str, folder: Path, fps: int, target: Path, runner=subprocess.run,
+            timeout: float = TIMEOUT_S) -> str | None:
     """None when the MP4 was written, else ffmpeg's last line (H.264 first, MPEG-4 Part 2 when x264 is missing)."""
     base = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-framerate", str(fps), "-i",
             str(folder / "frame-%05d.png"), "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-pix_fmt", "yuv420p",
@@ -300,7 +307,7 @@ def _encode(ffmpeg: str, folder: Path, fps: int, target: Path, runner=subprocess
     last = ""
     for codec in (["-c:v", "libx264", "-preset", "veryfast", "-crf", "20"], ["-c:v", "mpeg4", "-q:v", "3"]):
         try:
-            done = runner(base + codec + [str(target)], capture_output=True, timeout=TIMEOUT_S, check=False)
+            done = runner(base + codec + [str(target)], capture_output=True, timeout=timeout, check=False)
         except (OSError, subprocess.SubprocessError) as error:
             return str(error)
         if done.returncode == 0 and target.is_file() and target.stat().st_size:
@@ -310,7 +317,7 @@ def _encode(ffmpeg: str, folder: Path, fps: int, target: Path, runner=subprocess
     return last
 
 
-def with_audio(video: bytes, wav: bytes, runner=subprocess.run) -> tuple[bytes | None, str]:
+def with_audio(video: bytes, wav: bytes, runner=subprocess.run, seconds: float | None = None) -> tuple[bytes | None, str]:
     """(the video with the sound track, "") or (None, why it could not be mixed)."""
     ffmpeg = _ffmpeg()
     if not ffmpeg:
@@ -326,7 +333,7 @@ def with_audio(video: bytes, wav: bytes, runner=subprocess.run) -> tuple[bytes |
                        str(root / "sound.wav"), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", *codec,
                        "-movflags", "+faststart", str(target)]
             try:
-                done = runner(command, capture_output=True, timeout=TIMEOUT_S, check=False)
+                done = runner(command, capture_output=True, timeout=time_budget(seconds), check=False)
             except (OSError, subprocess.SubprocessError) as error:
                 return None, str(error)[:200]
             if done.returncode == 0 and target.is_file() and target.stat().st_size:
@@ -353,13 +360,13 @@ def page_mp4(files: dict[str, bytes], filename: str, seconds: float | None = Non
         try:
             _, length, moved = _in_thread(
                 lambda: _frames(start, browser_path, page_file, frames, seconds, fps, width, height, tour, limit,
-                                relative), TIMEOUT_S)
+                                relative), time_budget(min(float(seconds or limit), float(limit))))
         except Exception as error:                                 # a browser that would not start or crashed
             return ExportResult(False, message=f"Video export failed: {str(error).splitlines()[0][:200]}")
         if not moved:
             return ExportResult(False, message=STILL.format(seconds=round(length, 1)))
         target = root / "animation.mp4"
-        problem = _encode(ffmpeg, frames, fps, target, runner)
+        problem = _encode(ffmpeg, frames, fps, target, runner, time_budget(length))
         if problem is not None:
             return ExportResult(False, message=f"Video export failed (ffmpeg): {problem}")
         return ExportResult(True, filename, "video/mp4", target.read_bytes())

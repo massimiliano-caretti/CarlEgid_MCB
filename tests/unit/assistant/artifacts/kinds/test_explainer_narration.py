@@ -189,9 +189,9 @@ def test_without_ffmpeg_the_narrated_video_says_so(monkeypatch):
     monkeypatch.setattr(page_media, "_ffmpeg", lambda: None)
     result = kinds.export("explainer", "mp4", files, "Rain")
     assert not result.ok and "ffmpeg" in result.message
-    long = [{"text": text, "start": 0, "end": 60} if text else None for text in texts]
+    long = [{"text": text, "start": 0, "end": 100} if text else None for text in texts]
     result = kinds.export("explainer", "mp4", {**files, explainer.NARRATION: _narration(long)}, "Rain")
-    assert not result.ok and "at most 120" in result.message
+    assert not result.ok and "at most 180" in result.message
 
 
 @pytest.mark.skipif(missing_browser() is not None or not shutil.which("ffmpeg") or not shutil.which("ffprobe"),
@@ -221,3 +221,10 @@ def test_the_narrated_mp4_carries_the_voice():
     third = intro + times[0] + times[1]
     assert loud(third + 0.1, third + times[2] - 0.1) < 50                             # a step without narration: silence
     assert info(_tone(1.0))[0] == pytest.approx(1.0)
+
+
+def test_long_videos_get_a_longer_time_budget():
+    """A 180 s narrated video (the owner's cap, 2026-12-16) must not hit the fixed 150 s capture limit."""
+    assert explainer.MAX_NARRATED_SECONDS == 180.0
+    assert page_media.time_budget(None) == page_media.TIMEOUT_S == page_media.time_budget(10)
+    assert page_media.time_budget(180) >= 1.4 * 180
