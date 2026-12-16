@@ -53,7 +53,9 @@ def toolbar(design: dict) -> str:
                   f'Tokens from {escape(design["system_title"])}</span>')
     fill = ('<label class="tool tk-fill"><span data-t="Fill">Fill</span>'
             '<input type="color" data-prop="fill" value="#2a78d6" data-t-title="Fill" title="Fill"></label>')
-    arrange = (f'<button type="button" data-tool="front" data-t-title="Bring to front" title="Bring to front">'
+    history = (button("undo", "Undo", "undo", extra=' data-tool="undo" disabled')
+               + button("redo", "Redo", "redo", extra=' data-tool="redo" disabled'))
+    arrange = history + (f'<button type="button" data-tool="front" data-t-title="Bring to front" title="Bring to front">'
                f'{icon("front")}</button><button type="button" data-tool="delete" data-t-title="Delete" '
                f'title="Delete (Del)">{icon("trash")}</button>')
     return ('<div class="office-bar design-bar toolbar" role="toolbar" '

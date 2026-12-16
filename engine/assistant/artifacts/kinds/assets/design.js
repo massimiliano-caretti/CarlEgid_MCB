@@ -1,7 +1,9 @@
-// The design kind, editor: select, drag, resize (corner handle), edit text (double-click), add, delete, colour,
-// bring to front, nudge with the arrows; token colours from the swatches (assets/design_tokens.js); Save (Ctrl+S)
-// publishes a new version through assets/office.js (window.carlegid.publish; the unsaved dot, the newer-version
-// notice), else downloads design.json. Every text goes in as textContent / attribute values.
+// The design kind, editor: select, drag, resize (corner handle), edit text (double-click: two presses on the same
+// text, found on pointerdown, since a press that selects redraws the canvas), add, delete, colour, bring to front,
+// nudge with the arrows, undo / redo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y and the toolbar's buttons; the last MAX_UNDO
+// edits); token colours from the swatches (assets/design_tokens.js); Save (Ctrl+S) publishes a new version through
+// assets/office.js (window.carlegid.publish; the unsaved dot, the newer-version notice), else downloads design.json.
+// Every text goes in as textContent / attribute values.
 (function () {
   "use strict";
   var NS = "http://www.w3.org/2000/svg";
@@ -13,7 +15,9 @@
   var svg = stage.querySelector("svg");
   var status = document.querySelector(".toolbar .status");
   var fillInput = document.querySelector('[data-prop="fill"]');
-  var selected = null, drag = null, counter = design.shapes.length;
+  var selected = null, drag = null, counter = design.shapes.length, textBox = null, press = null, editAfterUp = null;
+  var MAX_UNDO = 100, DOUBLE_MS = 500, DOUBLE_PX = 6;
+  var undo = [], redo = [], last = JSON.stringify(design), merging = null;
   var t = window.CarlEgidOffice.t;
   var tokens = window.CarlEgidDesignTokens.attach(design, {
     selected: function () { return selected && find(selected); },
@@ -80,7 +84,42 @@
     p.x = event.clientX; p.y = event.clientY;
     return p.matrixTransform(svg.getScreenCTM().inverse());
   }
-  function changed(note) { editor.changed(); if (note) say(note); render(); }
+  // every edit goes through changed(): the design as it was joins the undo list (a run of edits of one kind on one
+  // shape, `merge`, within a second, is one step: the colour picker's input events, the arrows' nudges)
+  function changed(note, merge) {
+    var now = JSON.stringify(design), at = Date.now();
+    if (now !== last) {
+      var same = merge && merging && merging.key === merge && at - merging.at < 1000;
+      if (!same) { undo.push(last); if (undo.length > MAX_UNDO) undo.shift(); }
+      redo = [];
+      last = now;
+      merging = merge ? { key: merge, at: at } : null;
+      editor.changed();
+    }
+    if (note) say(note);
+    render();
+    buttons();
+  }
+  function restore(from, to) {
+    if (textBox) textBox.blur();                  // a text being edited is an edit first
+    if (!from.length) return;
+    to.push(last);
+    var state = JSON.parse(from.pop());
+    Object.keys(design).forEach(function (key) { delete design[key]; });
+    Object.assign(design, state);
+    last = JSON.stringify(design);
+    merging = null;
+    if (selected && !find(selected)) selected = null;
+    tokens.refresh();
+    editor.changed();
+    render();
+    buttons();
+  }
+  function buttons() {
+    var back = document.querySelector('[data-tool="undo"]'), again = document.querySelector('[data-tool="redo"]');
+    if (back) back.disabled = !undo.length;
+    if (again) again.disabled = !redo.length;
+  }
 
   svg.addEventListener("pointerdown", function (event) {
     var target = event.target;
@@ -89,14 +128,17 @@
       var s = find(selected);
       drag = { mode: "resize", shape: s, from: at, w: s.w, h: s.h, size: s.size };
     } else {
-      var owner = target.closest("[data-id]");
-      selected = owner ? owner.getAttribute("data-id") : null;
-      var picked = selected && find(selected);
+      var owner = target.closest("[data-id]"), id = owner ? owner.getAttribute("data-id") : null, now = Date.now();
+      var twice = id && press && press.id === id && now - press.at < DOUBLE_MS &&
+        Math.hypot(event.clientX - press.x, event.clientY - press.y) < DOUBLE_PX;
+      press = twice ? null : { id: id, at: now, x: event.clientX, y: event.clientY };
+      var picked = id && find(id);
+      if (twice && picked && picked.type === "text") { editAfterUp = id; return; }   // opened on pointerup: focus stays
+      if (id !== selected) { selected = id; render(); }      // the same shape keeps its nodes (a dblclick reaches it)
       if (picked) {
         drag = { mode: "move", shape: picked, from: at, x: picked.x, y: picked.y };
         if (picked.fill && /^#[0-9a-fA-F]{6}$/.test(picked.fill)) fillInput.value = picked.fill;
       }
-      render();
     }
     if (drag) svg.setPointerCapture(event.pointerId);
   });
@@ -112,27 +154,42 @@
     drag.moved = true;
     render();
   });
-  svg.addEventListener("pointerup", function () { if (drag && drag.moved) changed(); drag = null; });
-
-  svg.addEventListener("dblclick", function (event) {
+  svg.addEventListener("pointerup", function () {
+    if (drag && drag.moved) changed();
+    drag = null;
+    if (editAfterUp) { var id = editAfterUp; editAfterUp = null; editText(find(id)); }
+  });
+  svg.addEventListener("dblclick", function (event) {         // a double-click the presses did not catch
     var owner = event.target.closest("[data-id]");
-    var s = owner && find(owner.getAttribute("data-id"));
-    if (!s || s.type !== "text") return;
-    var box = owner.getBoundingClientRect(), area = stage.getBoundingClientRect();
-    var editor = document.createElement("textarea");
-    editor.className = "text-editor";
-    editor.value = s.text;
-    editor.style.left = (box.left - area.left + stage.scrollLeft) + "px";
-    editor.style.top = (box.top - area.top + stage.scrollTop) + "px";
-    stage.appendChild(editor);
-    editor.focus();
-    editor.addEventListener("blur", function () {
-      s.text = editor.value.slice(0, 5000);
-      editor.remove();
+    if (!textBox && owner) editText(find(owner.getAttribute("data-id")));
+  });
+
+  function editText(s) {
+    if (!s || s.type !== "text" || textBox) return;
+    selected = s.id;
+    render();
+    var node = svg.querySelector('[data-id="' + CSS.escape(s.id) + '"]');
+    var box = node.getBoundingClientRect(), area = stage.getBoundingClientRect();
+    var field = textBox = document.createElement("textarea");
+    field.className = "text-editor";
+    field.value = s.text;
+    field.setAttribute("aria-label", t("Text"));
+    field.style.left = (box.left - area.left + stage.scrollLeft) + "px";
+    field.style.top = (box.top - area.top + stage.scrollTop) + "px";
+    stage.appendChild(field);
+    field.focus();
+    field.select();
+    field.addEventListener("blur", function () {
+      textBox = null;
+      s.text = field.value.slice(0, 5000);
+      field.remove();
       changed();
     });
-    editor.addEventListener("keydown", function (e) { if (e.key === "Escape") editor.blur(); e.stopPropagation(); });
-  });
+    field.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) { e.preventDefault(); field.blur(); }
+      e.stopPropagation();
+    });
+  }
 
   function add(type) {
     counter += 1;
@@ -152,6 +209,8 @@
     if (!button) return;
     var tool = button.getAttribute("data-tool"), s = selected && find(selected);
     if (tool === "save") editor.save();
+    else if (tool === "undo") restore(undo, redo);
+    else if (tool === "redo") restore(redo, undo);
     else if (tool === "delete" && s) { design.shapes.splice(design.shapes.indexOf(s), 1); selected = null; changed(); }
     else if (tool === "front" && s) { design.shapes.splice(design.shapes.indexOf(s), 1); design.shapes.push(s); changed(); }
     else if (tool === "rect" || tool === "ellipse" || tool === "line" || tool === "text") add(tool);
@@ -162,18 +221,25 @@
     var field = s.type === "text" ? "color" : s.type === "line" ? "stroke" : "fill";
     s[field] = fillInput.value;
     if (s.refs) delete s.refs[field];             // a colour of its own: no longer the token's
-    changed();
+    changed("", "fill:" + s.id);
   });
   document.addEventListener("keydown", function (event) {
-    var s = selected && find(selected);
-    if (!s || event.target.tagName === "TEXTAREA" || event.target.tagName === "INPUT") return;
+    var s = selected && find(selected), key = String(event.key).toLowerCase();
+    if (event.target.tagName === "TEXTAREA" || event.target.tagName === "INPUT") return;
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === "z" || key === "y")) {
+      event.preventDefault();
+      if (key === "y" || event.shiftKey) restore(redo, undo); else restore(undo, redo);
+      return;
+    }
+    if (!s) return;
     var step = event.shiftKey ? 10 : 1, moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
     if (event.key === "Delete" || event.key === "Backspace") { design.shapes.splice(design.shapes.indexOf(s), 1); selected = null; }
     else if (moves[event.key]) { s.x += moves[event.key][0]; s.y += moves[event.key][1]; }
     else if (event.key === "Escape") { selected = null; render(); return; }
     else return;
     event.preventDefault();
-    changed();
+    changed("", moves[event.key] ? "nudge:" + s.id : "");
   });
   render();
+  buttons();
 })();

@@ -187,12 +187,17 @@ def shape_svg(shape: dict) -> str:
             f'font-weight="{shape["weight"]}"{font} fill="{_a(shape["color"])}">{spans}</text>')
 
 
+# the page's own font stack (theme.py's body), written on the drawing so an export (svg, png, pdf) is drawn in it
+# too and not in a viewer's default serif
+FONT_STACK = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'DejaVu Sans', Arial, sans-serif"
+
+
 def design_svg(design: dict, standalone: bool = False) -> str:
     width, height = design["width"], design["height"]
     shapes = "".join(shape_svg(shape) for shape in design["shapes"])
     size = f' width="{width}" height="{height}"' if standalone else ""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" class="canvas-svg" viewBox="0 0 {width} {height}"{size} '
-            f'role="img" aria-label="Design canvas"><rect class="canvas-bg" width="{width}" height="{height}" '
+            f'font-family="{FONT_STACK}" role="img" aria-label="Design canvas"><rect class="canvas-bg" width="{width}" height="{height}" '
             f'fill="{_a(design["background"])}"/>{shapes}</svg>')
 
 
