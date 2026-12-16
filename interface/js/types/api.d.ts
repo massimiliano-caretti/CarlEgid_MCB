@@ -2940,6 +2940,37 @@ export type ForkedConversation = {
   [key: string]: any;
 };
 
+export type FormResponse = {
+  account: string | null;
+  answers: Record<string, any>;
+  id: string;
+  name: string;
+  submitted_at: string;
+  [key: string]: any;
+};
+
+export type FormResponseDeleted = {
+  deleted: boolean;
+  id: string;
+  [key: string]: any;
+};
+
+/** A page of a form's responses, for its owner and editors only. */
+export type FormResponses = {
+  count: number;
+  limit: number;
+  next: string | null;
+  responses: Array<FormResponse>;
+  [key: string]: any;
+};
+
+/** A response kept (runtime/form_responses.py): the respondent learns only its id and time. */
+export type FormSubmitted = {
+  id: string;
+  submitted_at: string;
+  [key: string]: any;
+};
+
 export type FreeBody = {
   token: string;
   [key: string]: any;

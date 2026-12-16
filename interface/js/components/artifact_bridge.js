@@ -58,10 +58,8 @@ export const METHODS = Object.freeze({
   "ask": "ask",
   "files.add": "files", "files.download": "files",
   "files.list": "chat_files", "files.read": "chat_files",
-  "comments.list": "comments", "comments.create": "comments", "comments.reply": "comments",
-  "comments.resolve": "comments",
-  "publish": null,                              // the artifact's owner only (the engine checks it)
-  "form.submit": null, "form.responses": null, "form.delete": null,   // a form's responses (the engine checks)
+  "comments.list": "comments", "comments.create": "comments", "comments.reply": "comments", "comments.resolve": "comments",
+  "publish": null, "form.submit": null, "form.responses": null, "form.delete": null,   // publish: the owner only; form: artifact_form_bridge.js (the engine checks both)
   "connectors.call": "connectors",              // reads only, each connector allowed by the owner
   // text to speech (artifact_speech_bridge.js); record, clone, delete, share: the owner only (engine checks)
   "speech.voices": "speech", "speech.speak": "speech", "speech.job": "speech", "speech.preview": "speech",
@@ -390,15 +388,7 @@ export class ArtifactBridge {
       case "publish": return publishFromPage(this, params);     // base_version, merge, conflict (artifact_conflict.js)
       case "connectors.call": return this.connector(info, text(params.connector), text(params.operation), params.args);
       case "files.add": return this.addFile(params.file);
-      case "form.submit": return this.submitForm(params.answers, params.files);
-      case "form.responses": {
-        const query = new URLSearchParams();
-        if (params.after) query.set("after", text(params.after));
-        if (params.limit) query.set("limit", text(params.limit));
-        return this.call(`/api/artifacts/${a}/runtime/form/responses?${query}`);
-      }
-      case "form.delete":
-        return (await this.call(`/api/artifacts/${a}/runtime/form/responses/${d}`, { method: "DELETE" })).deleted;
+      case "form.submit": case "form.responses": case "form.delete": return (await import("./artifact_form_bridge.js")).formCall(this, method, params);
       case "speech.voices": case "speech.speak": case "speech.job": case "speech.preview": case "speech.record":
       case "speech.clone": case "speech.delete": case "speech.share": case "speech.download": case "speech.samples":
       case "speech.sample": {
@@ -486,20 +476,6 @@ export class ArtifactBridge {
     const form = new FormData();
     form.append("file", file, file instanceof File && file.name ? file.name : "file");
     return this.call(`/api/artifacts/${encodeURIComponent(this.artifactId)}/runtime/files`, { method: "POST", body: form });
-  }
-
-  /**
-   * form.submit: the respondent's answers (JSON) and files ({field id: File}) in one multipart request.
-   * @param {any} answers
-   * @param {any} files
-   */
-  async submitForm(answers, files) {
-    const form = new FormData();
-    form.append("answers", JSON.stringify(answers && typeof answers === "object" && !Array.isArray(answers) ? answers : {}));
-    for (const [name, file] of Object.entries(files && typeof files === "object" ? files : {})) {
-      if (file instanceof Blob) form.append(`file.${name}`, file, file instanceof File && file.name ? file.name : "file");
-    }
-    return this.call(`/api/artifacts/${encodeURIComponent(this.artifactId)}/runtime/form/responses`, { method: "POST", body: form });
   }
 
   /** files.download: checked by the engine (name, size, type), then saved by the interface. @param {Record<string, any>} params */
