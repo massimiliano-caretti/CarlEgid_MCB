@@ -2,7 +2,8 @@
 // order), filters its rows by the words typed in its search box (all words, any column, case-insensitive) and by the
 // dashboard's filters (dashboard.js: a date range, categories), and writes its numbers in the page's language with the
 // column's decimals and the unit its chart gives (the number itself kept in data-v for sorting).
-// Needs office.js, dashboard_draw.js and dashboard.js first.
+// Needs office.js, dashboard_draw.js and dashboard.js first. CarlEgidDashboardTable.bind(section) for a data view
+// drawn again (the editor).
 (function () {
   "use strict";
   var t = window.CarlEgidOffice.t, D = window.CarlEgidDashboardDraw, board = window.CarlEgidDashboard || null;
@@ -20,7 +21,7 @@
     });
     return out;
   }
-  document.querySelectorAll(".data-view").forEach(function (view) {
+  function bind(view) {
     var table = view.querySelector(".data-table"), body = table.tBodies[0], filter = view.querySelector(".data-filter");
     var counter = view.querySelector(".data-count"), rows = Array.prototype.slice.call(body.rows);
     var names = Array.prototype.map.call(table.tHead.rows[0].cells, function (th) { return th.textContent; });
@@ -74,5 +75,7 @@
     filter.addEventListener("input", apply);
     document.addEventListener("carlegid-dashboard-filter", apply);
     apply();
-  });
+  }
+  document.querySelectorAll(".data-view").forEach(bind);
+  window.CarlEgidDashboardTable = Object.freeze({ bind: bind });
 })();

@@ -30,13 +30,22 @@ The dashboard kind: data files (CSV / JSON) plus chart specs, drawn by CarlEgid'
                    by assets/dashboard_table.js; readable and printable without script (the first TABLE_ROWS rows)
   EXPORTS          html (the page), json (the spec), csv (the first data file)
   blank(title)     blanks.py: data.csv and a bar chart with a table
+  editor           for the owner or an editor only (kinds/edit_kit.py, assets/dashboard_edit.js): the title, the
+                   charts (type, title, data, columns, aggregate, options), KPIs, filters and the data files' rows and
+                   columns (a spreadsheet's cells pasted in), drawn again as you type; saved as dashboard.json and the
+                   data files that changed (CSV / JSON as they were). The sources and the charts fed by a connector or
+                   the db keep their data: only their layout is edited, and the panel says so. A blank dashboard
+                   (blanks.py, untouched) opens with the editor.
 """
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 from html import escape
 
+from engine.assistant.artifacts.kinds import edit_kit
 from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, json_problems, kept_sources,
                                                    size_problems, text_export, text_of)
 from engine.assistant.artifacts.kinds.dashboard_data import (DATA_SUFFIXES, check_spec, filters_of, read_rows,
@@ -55,6 +64,24 @@ LABELS = (mark("Data"), mark("Filter rows"), mark("{shown} of {total} rows"), ma
           mark("From"), mark("To"), mark("All"), mark("Clear filters"), mark("No data yet"),
           mark("Could not refresh: {error}"), mark("Last saved data, from {time}"), mark("Other"), NOTE)
 
+# the editor's labels (assets/dashboard_edit.js)
+EDIT_LABELS = (
+    mark("Description"), mark("Charts"), mark("Add a chart"), mark("Add a KPI"), mark("Chart type"), mark("Bars"),
+    mark("Line"), mark("Area"), mark("Points"), mark("Pie"), mark("Table"), mark("Indicator (KPI)"),
+    mark("Categories (x)"), mark("Labels"), mark("Values (y)"), mark("Value"), mark("Columns shown (none ticked: all)"),
+    mark("Combine rows"), mark("Each row"), mark("Sum"), mark("Average"), mark("Count"), mark("Minimum"),
+    mark("Maximum"), mark("Last value"), mark("Stacked"), mark("Trend line"), mark("Unit"), mark("Full width"),
+    mark("Filters"), mark("Type"), mark("Add a filter"), mark("Date range"), mark("Category"), mark("Column"), mark("Label"),
+    mark("Add a row"), mark("Add a column"), mark("Add a data table"), mark("Delete the row"),
+    mark("Delete the column"), mark("Show more rows"), mark("Column {n}"), mark("Live source: {name}"),
+    mark("This dashboard reads live data (a connector or the database): here you change its layout, the live data "
+         "stay as they are."),
+    mark("Paste cells copied from a spreadsheet into a cell: they fill the table from there."),
+    mark("Choose the values of this chart"), mark("Each column needs its own name"), mark("Add at least one chart"),
+    mark("Dashboard"),
+)
+EDIT_SCRIPTS = ("dashboard_edit.js",)
+EDIT_STYLES = ("dashboard_edit.css",)
 ENTRY = "dashboard.json"
 CACHE = "_dashboard_cache"          # the db collection with the last answer of each source
 MAX_CHARTS = 60
@@ -140,7 +167,8 @@ def page_config(spec: dict, charts: list[dict], files: dict[str, list[dict]]) ->
             "refresh": int(refresh) if isinstance(refresh, (int, float)) and refresh >= 60 else 0}
 
 
-def render_dashboard(source: Source, title: str = "") -> str:
+def render_dashboard(source: Source, title: str = "", marker: str = "") -> str:
+    """The page; `marker` is the editor's (edit_kit.editor), left out of the exports."""
     source = normalize(source)[0]
     spec = _spec(source)
     files = data_files(source)
@@ -156,14 +184,15 @@ def render_dashboard(source: Source, title: str = "") -> str:
     grid = "".join(figure for kpi, figure in figures if not kpi)
     description = f'<p class="muted">{escape(str(spec["description"]))}</p>' if spec.get("description") else ""
     tables = data_tables(files)
-    body = (f'<main class="dashboard"><header><h1>{escape(name)}</h1>{description}'
+    body = (marker + f'<main class="dashboard"><header><h1>{escape(name)}</h1>{description}'
             f'<div class="dash-toolbar" hidden></div><p class="live-state muted" hidden></p></header>'
             + (f'<div class="kpis">{tiles}</div>' if tiles else "")
             + f'<div class="grid">{grid or ("" if tiles else "<p class=muted>No charts.</p>")}</div>{tables}</main>'
             + island_of(LABELS, common=False))
     island = json_island(json.dumps(page_config(spec, charts, files), ensure_ascii=False, separators=(",", ":")))
     scripts = asset("office.js") + "\n" + asset("dashboard_draw.js") + "\n" + asset("dashboard.js") + (
-        "\n" + asset("dashboard_table.js") if tables else "") + "\n" + asset("dashboard_view.js")
+        "\n" + asset("dashboard_table.js") if tables else "") + "\n" + asset("dashboard_view.js") + (
+        "\n" + asset(edit_kit.BOOT) if marker else "")
     return page(name, body, asset("dashboard.css"), scripts, island)
 
 
@@ -181,11 +210,49 @@ def needed_capabilities(files: Source) -> dict:
     return needed
 
 
+def _columns(text: str, path: str, rows: list[dict]) -> list[str]:
+    """A data file's columns in order: a CSV's header (also with no rows under it), else the keys of its rows."""
+    if path.lower().endswith(".csv"):
+        try:
+            dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t|")
+        except csv.Error:
+            dialect = csv.excel
+        header = next(csv.reader(io.StringIO(text), dialect=dialect), [])
+        if header:
+            return [str(column).strip() for column in header]
+    return list(dict.fromkeys(str(key) for row in rows for key in row))
+
+
+def edit_tables(source: Source) -> dict[str, dict]:
+    """The data files as the editor shows them: {path: {columns, rows (cells as text), json}}; a JSON file of nested
+    values is left out (shown in the page, not edited)."""
+    tables = {}
+    for path, rows in data_files(source).items():
+        if any(isinstance(value, (dict, list)) for row in rows for value in row.values()):
+            continue
+        columns = _columns(text_of(source, path), path, rows)
+        tables[path] = {"columns": columns, "rows": [[cell(row.get(column)) for column in columns] for row in rows],
+                        "json": path.lower().endswith(".json")}
+    return tables
+
+
+def _untouched_blank(spec: dict, tables: dict[str, dict]) -> bool:
+    """True for the blank of blanks.py as it was made (its three sample rows A 3, B 5, C 2): the editor opens."""
+    table = tables.get("data.csv")
+    return (len(tables) == 1 and table is not None and len(charts_of(spec)) == 2 and not spec.get("sources")
+            and table["rows"] == [["A", "3"], ["B", "5"], ["C", "2"]])
+
+
 def render(source: Source, title: str = "") -> Files:
     work, changes, _ = normalize(source)
     files: dict = kept_sources(work)
     files.update(changes)                              # cleaned CSV / dashboard.json; folded dashboard.txt: None
-    files["index.html"] = render_dashboard(work, title).encode("utf-8")
+    spec, tables = _spec(work), edit_tables(work)
+    marker, built = edit_kit.editor("dashboard", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS, {
+        "spec": spec, "tables": tables, "title": title.strip() or str(spec.get("title") or ""),
+        "fresh": _untouched_blank(spec, tables)})
+    files.update(built)
+    files["index.html"] = render_dashboard(work, title, marker).encode("utf-8")
     return files
 
 

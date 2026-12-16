@@ -5,6 +5,8 @@
 // artifact at its first use). The last answer of each source is kept in the artifact's db (collection config.cache,
 // written by the owner only), so the page opens with it at once and then refreshes. "Updated at hh:mm", Refresh and
 // an auto-refresh choice (off by default; remembered in this browser when it can) sit in the header.
+// CarlEgidDashboard.reconfigure({charts, filters, rows}) draws new charts, filters and file rows at once (the editor,
+// assets/dashboard_edit.js, after it has put the chart cards in the page); .rows(spec) the rows a chart has now.
 (function () {
   "use strict";
   var island = document.getElementById("carlegid-source");
@@ -270,6 +272,21 @@
   build();
   controls();
   drawAll(true);
+  var board = window.CarlEgidDashboard;              // {keep, charts} above, and for the editor:
+  board.reconfigure = function (next) {
+    charts = board.charts = next.charts || [];
+    filters = next.filters || [];
+    Object.keys(next.rows || {}).forEach(function (path) { data["file:" + path] = stamped(next.rows[path].slice()); });
+    chosen = { from: "", to: "", values: {} };
+    selects = {};
+    stampNode = null;
+    if (bar) { bar.textContent = ""; bar.hidden = true; }
+    build();
+    controls();
+    drawAll(true);
+    document.dispatchEvent(new CustomEvent("carlegid-dashboard-filter"));
+  };
+  board.rows = function (spec) { return data[keyOf(spec)] || null; };
   if (typeof ResizeObserver === "function") {
     var pending = 0;
     new ResizeObserver(function () { clearTimeout(pending); pending = setTimeout(function () { drawAll(); }, 120); })

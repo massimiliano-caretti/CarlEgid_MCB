@@ -1,0 +1,39 @@
+/* The dashboard kind's editor (assets/dashboard_edit.js): data grids, chart and filter cards in the panel beside the
+   live dashboard. */
+.de-head { font-size: 1em; margin: 18px 0 8px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .06em; }
+.de-list { list-style: none; margin: 0; padding: 0; }
+.de-note { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--code-bg); }
+.de-card .ce-card-head { align-items: flex-end; }
+.de-card .ce-card-head .ce-field { margin: 0; }
+.de-live { display: grid; gap: 4px; margin: 0 0 12px; }
+.de-ticks { border: 0; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 4px 14px; min-width: 0; }
+.de-ticks legend { padding: 0; margin-bottom: 4px; width: 100%; }
+.de-tick { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; }
+.de-tick input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.de-options { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 8px; }
+.de-filter { display: flex; align-items: flex-end; gap: 8px; padding-bottom: 12px; }
+.de-filter .ce-cols { flex: 1; min-width: 0; }
+.de-filter .ce-field { margin: 0; }
+.de-path { margin: 0 0 8px; font: 600 .9em ui-monospace, Menlo, Consolas, monospace; color: var(--ink-2); }
+.de-table { padding-bottom: 0; }
+.de-grid-wrap { max-height: 340px; overflow: auto; border: 1px solid var(--border); border-radius: 10px;
+  -webkit-overflow-scrolling: touch; }
+.de-grid { border-collapse: separate; border-spacing: 0; font-size: .9em; width: max-content; min-width: 100%; }
+.de-grid th, .de-grid td { padding: 0; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); }
+.de-grid thead th { position: sticky; top: 0; z-index: 2; background: var(--surface); }
+.de-grid .de-rownum, .de-grid .de-corner { position: sticky; left: 0; z-index: 1; background: var(--surface);
+  color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 2px 0 6px; }
+.de-grid .de-corner { z-index: 3; }
+.de-rownum span { display: inline-block; min-width: 2ch; text-align: right; margin-right: 2px; }
+.de-colhead { display: flex; align-items: center; }
+.ce-host .de-grid input[type=text] { border: 0; border-radius: 0; min-height: 34px; width: 8.5em; background: transparent;
+  padding: .3em .5em; font-variant-numeric: tabular-nums; }
+.ce-host .de-grid thead input[type=text] { font-weight: 650; }
+.ce-host .de-grid input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--bg); }
+.ce-host .de-grid input[aria-invalid=true] { outline: 2px solid var(--s8); outline-offset: -2px; }
+.ce-host .de-drop { min-width: 28px; min-height: 28px; padding: 0 .3em; border-color: transparent; background: transparent;
+  color: var(--muted); font-size: .85em; }
+.ce-host .de-drop:hover, .ce-host .de-drop:focus-visible { color: var(--s8); border-color: var(--s8); }
+.de-table .ce-add { margin-top: 10px; }
+body.ce-editing main.dashboard figure[data-chart] { cursor: pointer; }
+@media (max-width: 600px) { .ce-host .de-grid input[type=text] { width: 7em; } }
