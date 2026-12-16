@@ -73,7 +73,8 @@ def test_a_long_list_made_from_the_chat_and_edited(svc):
     assert card["artifact_kind"] == "tracker"
     record = svc.artifacts.get(card["id"])
     manifest = svc.artifacts.manifest(card["id"], record["current_version"])
-    assert set(manifest) == {"index.html", "tracker.md"}                      # the Markdown stays the source
+    assert {f for f in manifest if not f.startswith("_build/")} == {"index.html", "tracker.md"}   # the Markdown stays the source
+    assert all(f.startswith(("_build/tracker-edit.", "_build/tracker-data.")) for f in manifest if f.startswith("_build/"))
     page, _ = svc.artifacts.read_file(card["id"], 1, "index.html")
     assert b'<span id="tr-total">39</span>' in page and b"T-39" in page
     changed = run(svc, {"artifact_id": card["id"], "edits": [{"old": "1. ⬜ Pagare la luce", "new": "1. ✅ Pagare la luce"}]})

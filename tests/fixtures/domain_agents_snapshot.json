@@ -11291,7 +11291,7 @@
      ".vtu",
      ".qu"
     ],
-    "inputs": "A problem with its known quantities and units (text or a photo of the exercise), or the user's own measurements: CSV / spreadsheet columns, phone videos with a scale in the frame, WAV recordings, photos of fringes or plots, FITS, HDF5 / netCDF / MATLAB / Igor / Touchstone / ROOT files, Tracker projects.",
+    "inputs": "A problem with its known quantities and units (text or a photo of the exercise), or the user's own measurements: CSV / spreadsheet columns, phone videos with a scale in the frame, audio recordings, photos of fringes or plots, FITS, HDF5 / netCDF / MATLAB / Igor / Touchstone / ROOT files, Tracker projects.",
     "label": "Physics",
     "limits": "Numerical models, fits and data read from pictures or videos are approximations with stated uncertainties; it has no lab hardware (analysis only) and gives no help with weapons. Video tracking needs OpenCV, HDF5 / Igor / Touchstone / ROOT files need their Python readers, larger simulations QuTiP, MEEP, scikit-fem or astropy, each when installed.",
     "main_keywords": "\\bcostant[ei] (di planck|di boltzmann|gravitazional[ei]|di struttura fine|di rydberg|di avogadro|dielettric[ae] del vuoto|fisich[ae]|universal[ei]|di stefan)|\\b(planck|boltzmann|rydberg|avogadro|stefan.boltzmann)(?:'s)? constants?\\b|\\bgravitational constant\\b|\\bfine.structure constant\\b|\\bphysical constants?\\b|\\bcodata\\b|\\bvelocità della luce nel vuoto\\b|\\bspeed of light in (a )?vacuum\\b|\\bmassa dell'elettrone\\b|\\belectron mass\\b|\\bcarica elementare\\b|\\belementary charge\\b|\\bnumero di avogadro\\b|\\bpermittivit[àa] del vuoto\\b|\\bvacuum permittivity\\b",
@@ -11602,8 +11602,8 @@
    },
    "offer_line": "domain agent (Physics): physics expert, theoretical, computational and experimental: electromagnetism, circuits, optics and lasers, thermodynamics and statistical mechanics, quantum mechanics and qubits, special and general relativity, nuclear and particle physics, radioactivity, condensed matter, waves and acoustics, plasma, astrophysics and cosmology; units, dimensional analysis and CODATA constants; lab data analysis with error bars, uncertainty propagation, weighted fits and chi-square, theory vs data, motion tracking from phone videos, sound recordings, interference fringes, FITS / HDF5 / ROOT files, lab reports",
    "role_prompt": {
-    "chars": 10725,
-    "sha256": "f07a8b57e8063df091fdeb7cf5318ea3d51225eb6ea7bf71dadc38d35bf8da80"
+    "chars": 10727,
+    "sha256": "241aeaef2ea2054c081e9196e9f3d6580fa65c865fa2ca16d1519469a44cbf4f"
    },
    "run": {
     "extra_tools": [
