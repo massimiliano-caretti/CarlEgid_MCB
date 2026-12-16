@@ -13,13 +13,20 @@ LICENSES = {"react": "LICENSE-react", "react-dom": "LICENSE-react-dom", "babel":
             "mermaid": "LICENSE-mermaid", "react-is": "LICENSE-react-is", "lucide-react": "LICENSE-lucide-react",
             "recharts": "LICENSE-recharts", "lodash": "LICENSE-lodash", "papaparse": "LICENSE-papaparse",
             "xlsx": "LICENSE-xlsx", "d3": "LICENSE-d3", "mathjs": "LICENSE-mathjs", "marked": "LICENSE-marked",
-            "dompurify": "LICENSE-dompurify", "katex": "LICENSE-katex", "codemirror": "LICENSE-codemirror"}
+            "dompurify": "LICENSE-dompurify", "katex": "LICENSE-katex", "codemirror": "LICENSE-codemirror",
+            # 2026-12-16 (VENDOR.md "AP-5")
+            "three": "LICENSE-three", "three-orbit-controls": "LICENSE-three", "chart.js": "LICENSE-chart.js",
+            "framer-motion": "LICENSE-framer-motion", "clsx": "LICENSE-clsx", "tailwind-merge": "LICENSE-tailwind-merge",
+            "class-variance-authority": "LICENSE-class-variance-authority", "date-fns": "LICENSE-date-fns",
+            "react-day-picker": "LICENSE-react-day-picker", "react-day-picker-css": "LICENSE-react-day-picker",
+            "sonner": "LICENSE-sonner", "embla-carousel-react": "LICENSE-embla-carousel-react", "cmdk": "LICENSE-cmdk"}
 # the license each one is published under, and words of its text
 LICENSE_TEXT = {"MIT": ("Permission is hereby granted",), "ISC": ("ISC", "Permission to use, copy, modify"),
                 "Apache-2.0": ("Apache License", "Version 2.0")}
 KIND_OF_LICENSE = {"lucide-react": "ISC", "d3": "ISC", "xlsx": "Apache-2.0", "mathjs": "Apache-2.0",
-                   "dompurify": "Apache-2.0"}
-NOTICES = {"NOTICE-recharts-bundled.txt", "NOTICE-mathjs-bundled.txt", "NOTICE-codemirror-bundled.txt"}
+                   "dompurify": "Apache-2.0", "class-variance-authority": "Apache-2.0"}
+NOTICES = {"NOTICE-recharts-bundled.txt", "NOTICE-mathjs-bundled.txt", "NOTICE-codemirror-bundled.txt",
+           "NOTICE-cmdk-bundled.txt", "NOTICE-react-day-picker-bundled.txt"}
 
 
 @pytest.mark.parametrize("name", sorted(vendored.FILES))
@@ -38,7 +45,7 @@ def test_the_vendor_folder_holds_only_what_is_listed_and_stays_small():
     expected = set(vendored.FILES.values()) | set(LICENSES.values()) | NOTICES | {"VENDOR.md", "exports.json",
                                                                                    vendored.KATEX_DIR}
     assert {path.name for path in vendored.VENDOR.iterdir()} == expected
-    # React, Babel, Mermaid and the seven React libraries; a version ships only what its page loads
+    # React, Babel, Mermaid and the React libraries; a version ships only what its page loads
     assert sum(path.stat().st_size for path in vendored.VENDOR.iterdir()) < 15 * 1024 * 1024
 
 
@@ -76,3 +83,22 @@ def test_files_tags_and_inlining():
     inlined = vendored.inline(page, "react", "react-dom")
     assert "src=\"_vendor/" not in inlined and inlined.count("<script>/**") == 2 and "@license React" in inlined
     assert vendored.is_vendored("_vendor/x.js") and not vendored.is_vendored("App.jsx")
+
+
+def test_the_bundled_libraries_name_their_packages_and_the_lock_pins_every_one():
+    """The files bundled by scripts/dev/vendor_react_libs carry a banner naming each package and version they hold;
+    lock.json pins every package with its sha512 integrity and a license among the accepted ones."""
+    import json
+    from pathlib import Path
+    lock = json.loads((Path(__file__).resolve().parents[5] / "scripts" / "dev" / "vendor_react_libs" / "lock.json")
+                      .read_text(encoding="utf-8"))
+    assert {pin["license"] for pin in lock.values()} <= {"MIT", "Apache-2.0", "ISC", "0BSD"}
+    assert all(pin["integrity"].startswith("sha512-") and pin["tarball"].startswith("https://registry.npmjs.org/")
+               for pin in lock.values())
+    for name in ("three", "tailwind-merge", "class-variance-authority", "date-fns", "react-day-picker", "sonner",
+                 "cmdk"):
+        head = vendored.data(name)[:4000].decode("utf-8")
+        assert head.startswith(f"/*! {vendored.FILES[name]}: {name} {lock[name]['version']} (")
+    notice = (vendored.VENDOR / "NOTICE-cmdk-bundled.txt").read_text(encoding="utf-8")
+    assert all(f"{name} {pin['version']}" in notice for name, pin in lock.items()
+               if name.startswith("@radix-ui/") or name in ("tslib", "aria-hidden", "react-remove-scroll"))

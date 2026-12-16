@@ -46,6 +46,16 @@ Every vendored file keeps its license; the license text is the file named in the
 | `engine/assistant/artifacts/kinds/vendor/marked-12.0.2.min.js`, `purify-3.1.6.min.js` (the notebook kind) | marked, DOMPurify | 12.0.2, 3.1.6 | MIT; Apache-2.0 OR MPL-2.0 (used under Apache-2.0) | `LICENSE-marked`, `LICENSE-dompurify` |
 | `engine/assistant/artifacts/kinds/vendor/katex-0.16.11.min.js`, `katex-0.16.11/` (CSS, fonts; the notebook kind) | KaTeX, KaTeX fonts | 0.16.11 | MIT; fonts SIL Open Font License 1.1 | `LICENSE-katex`, `katex-0.16.11/fonts/OFL.txt` |
 | `engine/assistant/artifacts/kinds/vendor/codemirror-6.44.2.min.js` (the notebook kind's cell editor, built by `scripts/dev/vendor_codemirror/build.sh`) | CodeMirror 6 (bundles @codemirror/state, view, commands, language, autocomplete, search, lang-python, legacy-modes, streamparser, @lezer/common, highlight, lr, python, @marijn/find-cluster-break, crelt, style-mod, w3c-keyname) | view 6.44.2 | MIT | `LICENSE-codemirror`, `NOTICE-codemirror-bundled.txt` |
+| `engine/assistant/artifacts/kinds/vendor/three-0.187.0.js`, `three-orbit-controls-0.187.0.js` (bundled by `scripts/dev/vendor_react_libs/build.py`) | three.js (and its OrbitControls) | 0.187.0 | MIT | `LICENSE-three` |
+| `engine/assistant/artifacts/kinds/vendor/chart-4.6.2.umd.min.js` | Chart.js (bundles @kurkle/color 0.6.6, MIT) | 4.6.2 | MIT | `LICENSE-chart.js` |
+| `engine/assistant/artifacts/kinds/vendor/framer-motion-14.14.0.min.js` | framer-motion (bundles motion-dom, motion-utils, MIT) | 14.14.0 | MIT | `LICENSE-framer-motion` |
+| `engine/assistant/artifacts/kinds/vendor/clsx-2.1.1.min.js`, `tailwind-merge-3.7.3.js` | clsx, tailwind-merge | 2.1.1, 3.7.3 | MIT | `LICENSE-clsx`, `LICENSE-tailwind-merge` |
+| `engine/assistant/artifacts/kinds/vendor/class-variance-authority-0.7.1.js` | class-variance-authority | 0.7.1 | Apache-2.0 | `LICENSE-class-variance-authority` |
+| `engine/assistant/artifacts/kinds/vendor/date-fns-4.4.0.js` | date-fns | 4.4.0 | MIT | `LICENSE-date-fns` |
+| `engine/assistant/artifacts/kinds/vendor/react-day-picker-10.0.2.js`, `react-day-picker-10.0.2.css` | React DayPicker (bundles @date-fns/tz 1.5.0 and date-fns' en-US locale, MIT) | 10.0.2 | MIT | `LICENSE-react-day-picker`, `NOTICE-react-day-picker-bundled.txt` |
+| `engine/assistant/artifacts/kinds/vendor/sonner-2.0.8.js` | Sonner | 2.0.8 | MIT | `LICENSE-sonner` |
+| `engine/assistant/artifacts/kinds/vendor/embla-carousel-react-8.6.0.umd.js` | Embla Carousel React (bundles embla-carousel, embla-carousel-reactive-utils) | 8.6.0 | MIT | `LICENSE-embla-carousel-react` |
+| `engine/assistant/artifacts/kinds/vendor/cmdk-1.1.1.js` | cmdk (bundles 16 @radix-ui packages, aria-hidden, react-remove-scroll, react-remove-scroll-bar, react-style-singleton, use-callback-ref, use-sidecar, detect-node-es, get-nonce: MIT; tslib: 0BSD) | 1.1.1 | MIT | `LICENSE-cmdk`, `NOTICE-cmdk-bundled.txt` |
 
 The artifacts folder documents its sources and checksums in `engine/assistant/artifacts/kinds/vendor/VENDOR.md`, the
 interface's in `interface/vendor/VENDOR.md`. Test fixtures: `tests/fixtures/open_meteo_*.json` hold Open-Meteo API

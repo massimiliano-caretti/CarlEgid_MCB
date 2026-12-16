@@ -50,6 +50,51 @@ To update a file: download the new pinned version (at least two weeks old) into 
 give the same bytes, then add it under a NEW file name (its version in the name), replace its LICENSE, this table,
 `FILES` / `SHA256` in `kinds/vendored.py` and, for a React library, its names in `exports.json`.
 
+## The React libraries of 2026-12-16 (AP-5)
+
+Downloaded once on 2026-12-16 with the owner's approval of that day ("Sì, scarica": three.js, Chart.js, framer-motion,
+clsx, tailwind-merge, class-variance-authority, and what the shadcn-style components need: react-day-picker with
+date-fns, sonner, embla-carousel-react, cmdk). Every version was the newest at least two weeks old (published before
+2026-12-02); the dependencies were resolved with `npm install --package-lock-only --ignore-scripts --before=2026-12-02`
+(metadata only: nothing installed, nothing run). Each tarball came from registry.npmjs.org and was accepted only when
+its sha512 matched the registry's integrity, which `scripts/dev/vendor_react_libs/lock.json` pins with the version and
+license of each of the 37 packages. No package has an install script, and none was run.
+
+Two ways, by what a package publishes:
+  COPIED   its own browser build (UMD), byte for byte: Chart.js, framer-motion, clsx, embla-carousel-react, and
+           react-day-picker's style sheet.
+  BUNDLED  no browser build (ES modules or CommonJS only): `scripts/dev/vendor_react_libs/build.py` rewrites each module
+           with the vendored Babel (bundle.cjs: ES modules to CommonJS, comments dropped but @license ones, whitespace
+           compacted; names are not shortened) into one script that sets a global, its banner naming the packages and
+           versions inside. The same tarballs give the same bytes (built twice, compared). React's automatic JSX
+           runtime, which React 18's browser build lacks, is mapped to React.createElement.
+
+To check or rebuild: `python scripts/dev/vendor_react_libs/build.py <empty folder>` downloads the tarballs again,
+checks them against lock.json, builds twice and prints each file's size and sha256 (the table below), and writes the
+exported names (exports.json's entries for these libraries, read with Node.js in a vm, no network). Chart.js's browser
+build leaves out three names its module exports (registerables, plugins, scales): `react_libs.CHART_POSTLUDE` adds them
+in the page, so `Chart.register(...registerables)` works as written.
+
+Not vendored: date-fns' locales (1.1 MB; the calendar names months and days through the browser's Intl in the page's
+language), react-hook-form (not approved: no form component), the motion package (`motion/react` is mapped to
+framer-motion, the same code).
+
+| File | Package | Version | How | Size | gzip | sha256 | License |
+|---|---|---|---|---|---|---|---|
+| three-0.187.0.js | three | 0.187.0 | bundled: build/three.module.js + three.core.js (three publishes ES modules only since r160) | 1,136,725 | 223,624 | 474471a4470d4069917ac90b4f4e389cdea4f255e135e33720c253318558796e | MIT (LICENSE-three) |
+| three-orbit-controls-0.187.0.js | three (OrbitControls) | 0.187.0 | bundled: examples/jsm/controls/OrbitControls.js, three external | 24,721 | 5,123 | 8893182d6a8a26618838f8c4da2d439fc98afd3baf77e22bcc6b122a83666da5 | MIT (LICENSE-three) |
+| chart-4.6.2.umd.min.js | chart.js | 4.6.2 | copied: dist/chart.umd.min.js | 212,619 | 71,941 | 3f288f4f26882c26b58931fb586a9b4f30370b5de38d69dc005b0bd05b08e113 | MIT (LICENSE-chart.js; bundled: @kurkle/color 0.6.6, MIT, its banner kept in the file) |
+| framer-motion-14.14.0.min.js | framer-motion | 14.14.0 | copied: dist/framer-motion.js (its UMD build, React 18 or 19) | 237,265 | 80,537 | 1a9c48a6075d03b990844ef2d8170cb51b7464fe011d2595ccb6c6554e34d1c1 | MIT (LICENSE-framer-motion; bundled: motion-dom 14.14.0, motion-utils 14.7.0, MIT, same authors) |
+| clsx-2.1.1.min.js | clsx | 2.1.1 | copied: dist/clsx.min.js | 543 | 305 | 232113196916be666253d1565e76e6924d82e4309bb877f0e44c07c73c32e665 | MIT (LICENSE-clsx) |
+| tailwind-merge-3.7.3.js | tailwind-merge | 3.7.3 | bundled: dist/bundle-cjs.js | 52,466 | 11,905 | dc243044fd59e58ef0d3a7d639b10d9f4a257dc3cd528bc4509cd7810c590d02 | MIT (LICENSE-tailwind-merge) |
+| class-variance-authority-0.7.1.js | class-variance-authority | 0.7.1 | bundled: dist/index.js, clsx external | 2,550 | 1,006 | d7962d5fe141dcc3c9d5a0d76865fc070a089963d1830735444f52a6c6d1c6fd | Apache-2.0 (LICENSE-class-variance-authority) |
+| date-fns-4.4.0.js | date-fns | 4.4.0 | bundled: index.js (every function; no locale but en-US) | 326,057 | 39,031 | aafbb0e49e00761e57fa09c89864a69811b22e7a7941307e4983538b560cf0bd | MIT (LICENSE-date-fns) |
+| react-day-picker-10.0.2.js | react-day-picker | 10.0.2 | bundled: dist/cjs, date-fns external (date-fns-4.4.0.js), @date-fns/tz 1.5.0 and date-fns' en-US locale inside | 147,106 | 26,606 | fe9738301ce84b53b287c6cd8572657e45d8bf894607e5955df3db59b9356ef7 | MIT (LICENSE-react-day-picker; bundled: NOTICE-react-day-picker-bundled.txt) |
+| react-day-picker-10.0.2.css | react-day-picker | 10.0.2 | copied: src/style.css (`import "react-day-picker/style.css"`) | 11,314 | 2,215 | 996ebdae962c70f68f1f8dfec7651485f4a5b0faff0814f344da5036a5837a98 | MIT (LICENSE-react-day-picker) |
+| sonner-2.0.8.js | sonner | 2.0.8 | bundled: dist/index.js (it writes its own style sheet) | 49,960 | 11,674 | 9cd6c5f3c54bfc7d13d30f207e8afaf8915921e7251809befa1ee1a365189fd9 | MIT (LICENSE-sonner) |
+| embla-carousel-react-8.6.0.umd.js | embla-carousel-react | 8.6.0 | copied: embla-carousel-react.umd.js (embla-carousel and embla-carousel-reactive-utils 8.6.0 inside) | 19,108 | 7,532 | 9055b1a034a49f50c48cee46ceab83faf5a32adb763c41b37d68cd7cc0a03c66 | MIT (LICENSE-embla-carousel-react: the package ships none, the text is its repository's LICENSE at tag v8.6.0) |
+| cmdk-1.1.1.js | cmdk | 1.1.1 | bundled: dist/index.js with the 25 packages it needs (Radix dialog and its parts) | 148,892 | 31,911 | 20dbd8974853a3e767f715d7a84c0e33e598900bc07a49195b9447b70802aa66 | MIT (LICENSE-cmdk; bundled: NOTICE-cmdk-bundled.txt, all MIT but tslib 0BSD) |
+
 ## The notebook kind's libraries (CodiCEBook)
 
 Copied on 2026-12-14 from the interface's own vendored copies (`interface/vendor/`, listed in its VENDOR.md and in
