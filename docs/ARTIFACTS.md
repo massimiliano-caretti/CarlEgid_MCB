@@ -383,6 +383,14 @@ declared) and `window.fs.readFile(name, {encoding})` is carlegid.files.read (whe
 
 ## 5. Kinds / templates
 
+The in-page editors of the quiz, timeline, tracker, code, form and dashboard (2026-12-16) share kinds/edit_kit.py and
+assets/edit_core.js: an Edit button, an editing bar (Undo, Redo, the status, the unsaved dot, Save, Done), Save and
+Ctrl+S, an autosave 20 s after the last change, the draft kept per viewer (the storage capability) and offered back on
+the next visit, the newer-version notice, the publish through the bridge; without the bridge Save downloads the source
+file and says so. The page carries only a hidden marker and a few lines (assets/edit_boot.js): the editor's code and
+its data are two files of the version (_build/<kind>-edit.<hash>.js, _build/<kind>-data.<hash>.js) fetched only for
+the owner or an editor (carlegid.capabilities), so a reader's page loads nothing more; the exports carry neither.
+
   document   Markdown with headings, tables, code, math; rendered as a styled, printable page with an editor in the
              page ("Edit": rich text over contenteditable, toolbar for styles, lists, checklist, quote, code, link,
              table, image from the artifact's files, undo / redo, word count; Save writes Markdown back, assets/
@@ -420,6 +428,14 @@ declared) and `window.fs.readFile(name, {encoding})` is carlegid.files.read (whe
              the theme's checked --s1..--s8 draw the chart and a small note under it says the colours were replaced
              (the reasons in its tooltip). A bar / line / area chart of more than 8 value columns keeps 7 and sums
              the rest into "Other"; a scatter's 8th colour is "Other" for the series past the 7th
+             Edited in the page (assets/dashboard_edit.js, below): the data files as grids (write a cell, Enter or the
+             arrows to the row below, add / rename / delete rows and columns, paste cells copied from a spreadsheet: tab
+             separated, they fill the grid from the cell), the charts and KPIs (type, title, data file, x, the value
+             columns, how rows are combined, stacked, trend line, unit, full width: added, moved, duplicated, deleted),
+             the filters; the charts are drawn again as you type and a renamed column is renamed in the charts and
+             filters. Saved as dashboard.json plus only the data files that changed, each in its own format (CSV or a
+             JSON list). "sources" and the charts on a connector or a collection keep their data: only their layout is
+             edited, and the panel says so. The blank (blanks.py, untouched) opens on its first cell.
   spreadsheet  sheet.json ({sheets: [{name, cells: {"A1": {v | f, fmt, dec, b, i, u, align, c, bg, wrap, bd, note}},
              colWidths, freeze, freezeCols, merges, hiddenRows, hiddenCols, rowHeights, cf, validation, charts,
              filter}], active}; kinds/sheet_model.py + sheet_extras.py) or a .csv, edited in the page: a grid of
@@ -569,6 +585,11 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              "Animation" below; the drawing alone, without the viewer)
   code       one source file snippet.<ext> of any language, line numbers (never copied) and highlighting; export the
              file as written (source) and .html
+             In the page a click on a line number marks it and links to it (#L10; Shift for a range, #L10-L14). Edited
+             in the page (assets/code_edit.js) with the CodeMirror 6 bundle the CodiCEBook already ships (a file of the
+             version, fetched only by the editor): line numbers, its own undo / redo, search (Ctrl+F), line wrapping,
+             highlighting (the bundle's grammars for Python, shell, Julia and R, a small tokenizer for the others), a
+             language picker and the file name; the language names the file and the old file is removed at the save.
   tracker    ("Lista", kinds/tracker.py + tracker_text.py; 2026-12-01) a long numbered list as a page to scan and
              filter: a to-do list, a release board, a reading list, hundreds of lines. tracker.json {title, summary,
              source, items [{number, status, id, text, part, phase, section}], notes [{at: a heading, "" = the top,
@@ -591,6 +612,11 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              + > What is left in CarlEgid (owner only) -> POST /api/artifact-todo, then the page opens.
              scripts/dev/todo_artifact.py builds the same data and page offline (--out DIR) and --check compares the
              items with todo_renumber.py's.
+             Edited in the page (assets/tracker_edit.js): tick an item, give it a status, an id and a text, add one
+             (Enter), delete it (Backspace when empty, or its button), move it (the arrows, Alt+Up / Alt+Down); rename,
+             move or add a section. Item numbers are kept (a new item takes the next free one). Saved in the form it
+             came in: tracker.md (read back the same by tracker_text.parse, which is unchanged) or tracker.json with its
+             legend; a text that Markdown would misread is saved as tracker.json.
   quiz       ("Quiz", kinds/quiz.py + quiz_text.py; 2026-12-13) questions to answer and flashcards to flip, one at a
              time. quiz.md is the simple source: '# Title', a paragraph under it as the summary, then one step per
              '## ' heading. A question lists its choices as '- [ ] wrong' and '- [x] right' (more than one [x] means
@@ -610,6 +636,12 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              another device; a progress saved for other questions (the steps' hash differs) is not applied. Outside
              CarlEgid (an exported .html) it is kept in memory only. The labels come translated (page_text.py).
              Light and dark, reduced motion respected, readable at 400 px. Exports .html, .json, .md.
+             Two more step types (2026-12-16): a short answer ('= accepted answer' lines under the question, several
+             allowed; the player compares without case, accents, punctuation or extra spaces) and true or false (a
+             question with the choices True and False). Edited in the page (assets/quiz_edit.js): questions with one or
+             several right answers, true or false, short answers and flashcards added, written, reordered, duplicated
+             and deleted, with the explanation and a live preview; saved as quiz.md (quiz.json when a text would be
+             misread as Markdown).
   infographic ("Infographic", kinds/infographic.py + infographic_text.py; 2026-12-13) a single-page visual built
              from numbers and short texts. infographic.md is the simple source: '# Title', a subtitle line, then
              one line per piece, grouped into a block while the same type follows: 'stat: 72% | label | note' (a
@@ -671,6 +703,10 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              that never overlap, periods as bars below; scroll and drag, zoom (buttons, Ctrl + wheel, pinch, + / -),
              arrows from event to event with a detail panel; chips filter by category and tag. Exports .html, .md,
              .json, .csv.
+             Edited in the page (assets/timeline_edit.js): events added, written, duplicated and deleted in a panel
+             beside the timeline, which is drawn again as you type; the date or period is checked as it is typed by
+             assets/timeline_dates.js (the same reading as timeline_dates.py, compared by a test); a click on an event
+             of the view opens it in the panel. Saved as timeline.md.
   form       ("Modulo / calcolatrice", kinds/form.py + form_text.py + form_formula.py) fields and live results.
              form.md: '# Title', 'field: name | label | number|text|select(a, b)|slider(min, max, step)|date|check |
              default | hint' and 'out: label | formula | number|integer|euro|percent|date|text' lines ('field:' /
@@ -686,6 +722,11 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              kept per viewer in the storage capability (key "form": {sig, values}; other fields, other sig, not
              applied). Two columns with the results in view; on a phone the first result stays in a bar at the
              bottom. Exports .html, .md, .json.
+             Edited in the page (assets/form_edit.js): fields (number, text, choice list, slider, date, checkbox) and
+             results added, written, reordered, duplicated and deleted beside the live form, which computes as you
+             type; each formula is checked as it is typed by assets/form_eval.js (a formula it cannot read, a name that
+             is neither a field nor a result, a result that depends on itself: Done waits until it is right), a name is
+             inserted from a list, a renamed field is renamed in every formula. Saved as form.md.
   board      ("Bacheca", kinds/kanban.py + kanban_text.py; entry kanban.md, assets kanban*.js / kanban.css: the
              whiteboard keeps board.*) a kanban. kanban.md: '# Title', '## Column' headings, '- card #tag @date'
              lines; no columns gives To do / In progress / Done ('- [x]' cards to Done); 'columns: A, B, C' names
