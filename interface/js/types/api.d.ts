@@ -6837,6 +6837,7 @@ export type SpeakBody = {
   paragraph?: number | null;
   paragraphs?: Array<Array<number>> | null;
   pitch?: number | null;
+  pronunciation?: Array<Record<string, any>> | null;
   speed?: number | null;
   text: string;
   voice: string;

@@ -29464,6 +29464,21 @@
       ],
       "title": "Pitch"
      },
+     "pronunciation": {
+      "anyOf": [
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pronunciation"
+     },
      "speed": {
       "anyOf": [
        {
@@ -42169,6 +42184,55 @@
    }
   },
   "/api/artifacts/{artifact_id}/runtime/speech/jobs/{job_id}": {
+   "delete": {
+    "operationId": "cancel_api_artifacts__artifact_id__runtime_speech_jobs__job_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "title": "Job Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SpeechJob"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Cancel",
+    "tags": [
+     "artifacts"
+    ]
+   },
    "get": {
     "operationId": "job_api_artifacts__artifact_id__runtime_speech_jobs__job_id__get",
     "parameters": [
