@@ -210,7 +210,12 @@ class HAControlTool(HATool):
         listing = "\n".join(f"- {home.entities[i].line()}" for i in all_ids[:200])
         summary = f"Home Assistant: {change}\n{listing}" if listing else f"Home Assistant: {change}"
         details = {"entities": all_ids, "change": change, "critical": reason, "mass": mass}
-        if reason and not context.interactive:
+        if (reason or mass) and not context.interactive:
+            if mass:                    # the owner's rule (2026-12-16): never in a run nobody can confirm, no rule opens it
+                audit(context, self.name, details, "denied", "mass change refused: nobody to confirm")
+                return ToolResult.failure(
+                    f"Refused: a mass change of {len(all_ids)} entities needs the user's confirmation and nobody can "
+                    "confirm in this run. Nothing was done. Tell the user, who can ask for it in a chat when back.")
             if not all(safety.unattended_allowed(settings.unattended_rules, d, service, ids) for d, ids in groups.items()):
                 audit(context, self.name, details, "denied", "security-relevant action refused: nobody to confirm")
                 return ToolResult.failure(

@@ -12,7 +12,7 @@ Acting on the home (ha_control):
     answer; in a run nobody can confirm (automation, schedule, channel) it is refused unless the owner wrote that
     exact rule (homeassistant.unattended_rules);
   - a MASS change (more entities than homeassistant.mass_change_threshold) shows the full list first (preview) and
-    asks the same way;
+    asks the same way; in a run nobody can confirm it is refused at once, whatever the rules (owner, 2026-12-16);
   - any other call asks too, every time (D64: full access, "always allow" and an "auto" policy never approve it;
     in an unattended run the task's grants answer); the dialog lists the resolved entities;
   - every executed or refused action is recorded in the audit log ("homeassistant:<tool>") with the entities;

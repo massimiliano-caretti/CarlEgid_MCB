@@ -259,6 +259,18 @@ def test_mass_change_shows_the_preview(ha, fake_ha):
     assert not result.ok and fake_ha.calls == []
 
 
+def test_unattended_mass_change_is_refused_at_once(ha, fake_ha):
+    """The owner's rule (2026-12-16): no dialog left waiting, and no unattended rule opens a mass change."""
+    ha.settings.homeassistant.mass_change_threshold = 1
+    ha.settings.homeassistant.unattended_rules = ["light.living_room_ceiling:turn_off",
+                                                  "light.living_room_floor_lamp:turn_off"]
+    context, events = make_context(ha, interactive=False)
+    result = run_tool(tool("ha_control"), {"service": "light.turn_off", "area": "living room"}, context, events, ha,
+                      "allow_once")
+    assert not result.ok and "mass change of 2 entities" in result.output and "nobody can confirm" in result.output
+    assert fake_ha.calls == [] and not dialogs(events)
+
+
 def test_normal_action_dialog_left_to_the_tool_lists_entities(ha, fake_ha):
     """When the loop defers the dialog (confirms_itself), the tool shows it with the resolved entities."""
     from engine.domains.everyday.homeassistant.tools import HAControlTool

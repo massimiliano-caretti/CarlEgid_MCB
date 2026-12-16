@@ -374,7 +374,7 @@ GARMIN
  Med false "checked by reading it back" ......... DONE tools/workout.py reads the FIT back before saving
  Med Connect gaps; MTP on Windows / macOS ....... LEFT features
  Med Activities.csv decimal comma / units ....... I177 (correctness item)
- Med health data to online models (decision) .... LEFT owner decision
+ Med health data to online models (decision) .... DONE owner 2026-12-16 "never": medimaging.remote_calls defaults to refuse (a remote model, an expert call and the cloud step are refused, the local model answers)
  Med routing narrow / broad ..................... ROUTING
  Low two HR formulas / plan generators .......... OVERLAP (fitness/load.py is now the one load model)
  Low no PDF report / GPX-KML import; gadgetbridge sleep codes; merges ... LEFT features / unverified
@@ -387,8 +387,7 @@ HOME ASSISTANT
                                                  FIXED 333f5437f safety.config_reason in the ha_config_write dialog
  Med routing broad .............................. ROUTING
  Low quote keeps "/" in ids ..................... DONE client.py quote(safe="")
- Low unattended mass change waits the full timeout LEFT the always_ask dialog of an unattended run is answered by
-                                                 the task's grants; needs a decision before refusing it early
+ Low unattended mass change waits the full timeout DONE owner 2026-12-16 "refuse at once": refused before any dialog, no unattended rule opens it
  Low read-back too early for covers / climate ... DONE the read-back waits up to 3 s for covers, valves, locks, thermostats; shows target changes; says "still moving" (2026-12-16)
  Low missing person / calendar / input_* / weather / blueprints; merges ... LEFT features / COST
 PRESENCE
