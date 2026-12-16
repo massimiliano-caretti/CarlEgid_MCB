@@ -45,16 +45,16 @@ MAX_ID = 40
 MAX_SUMMARY = 1000
 MAX_NOTES = 1000
 # key, the English label (translated in the page), colour
-DEFAULT_LEGEND = (("open", mark("To do"), "ink"), ("verify", mark("To verify"), "green"),
+DEFAULT_LEGEND = (("open", mark("To do"), "ink"), ("verify", mark("To verify"), "amber"),
                   ("waiting", mark("Waiting for you"), "blue"), ("hold", mark("On hold"), "grey"),
-                  ("done", mark("Done"), "violet"))
+                  ("done", mark("Done"), "green"))                 # green is done, as everywhere
 ALIASES = {"todo": "open", "to-do": "open", "to_do": "open", "new": "open", "owner": "waiting", "ask": "waiting",
            "question": "waiting", "check": "verify", "measure": "verify", "paused": "hold", "blocked": "hold",
            "closed": "done", "complete": "done", "completed": "done", "ok": "done", "x": "done"}
 COLOURS = {"ink": "var(--ink)", "green": "var(--s3)", "blue": "var(--s1)", "grey": "var(--muted)",
            "gray": "var(--muted)", "orange": "var(--s2)", "amber": "var(--s4)", "pink": "var(--s5)",
            "violet": "var(--s7)", "purple": "var(--s7)", "red": "var(--s8)", "teal": "var(--s6)"}
-SPARE = ("amber", "orange", "pink", "red", "teal", "blue", "green")
+SPARE = ("amber", "orange", "pink", "red", "teal", "blue", "violet")
 _HEX = re.compile(r"^#[0-9a-fA-F]{3,8}$")
 LABELS = (
     mark("To do"), mark("To verify"), mark("Waiting for you"), mark("On hold"), mark("Done"),

@@ -149,3 +149,9 @@ def test_blank_is_an_empty_valid_list():
     blank = kinds.blank("tracker", "Ideas")
     assert json.loads(blank["tracker.json"]) == {"title": "Ideas", "items": []}
     assert KIND.validate(blank) == [] and b'<span id="tr-total">0</span>' in kinds.render("tracker", blank)["index.html"]
+
+
+def test_done_is_green_and_to_verify_is_not():
+    data = normalize({"items": [{"text": "a", "status": "done"}, {"text": "b", "status": "verify"}]})
+    colours = {entry["key"]: entry["color"] for entry in data["legend"]}
+    assert colours["done"] == "green" and colours["verify"] not in ("green", "teal")
