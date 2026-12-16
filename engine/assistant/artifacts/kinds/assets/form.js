@@ -162,7 +162,20 @@
     if (field.spec.type !== "number") return;
     var bad = field.node.value.trim() !== "" && isNaN(typedNumber(field.node.value));
     if (bad) field.node.setAttribute("aria-invalid", "true"); else field.node.removeAttribute("aria-invalid");
-    field.node.title = bad ? Kit.t("Not a number") : "";
+    // said under the field (a phone has no hover), tied to it by aria-describedby and read when it appears
+    var id = "e-" + field.spec.id, said = document.getElementById(id);
+    var described = (field.node.getAttribute("aria-describedby") || "").split(/\s+/).filter(function (one) { return one && one !== id; });
+    if (bad && !said && field.box) {
+      said = document.createElement("p");
+      said.className = "fm-error";
+      said.id = id;
+      said.setAttribute("role", "alert");
+      said.textContent = Kit.t("Not a number");
+      field.box.appendChild(said);
+    } else if (!bad && said) said.remove();
+    if (bad) described.push(id);
+    if (described.length) field.node.setAttribute("aria-describedby", described.join(" "));
+    else field.node.removeAttribute("aria-describedby");
   }
 
   // ----- keeping the values ---------------------------------------------------------------------------------------

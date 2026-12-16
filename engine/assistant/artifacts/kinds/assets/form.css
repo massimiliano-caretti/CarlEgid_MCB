@@ -27,6 +27,8 @@
 .fm-field input:focus-visible, .fm-field select:focus-visible, .fm button:focus-visible {
   outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
 .fm-field input[aria-invalid="true"] { border-color: #c2410c; box-shadow: 0 0 0 3px rgb(194 65 12 / .18); }
+.fm-error { grid-column: 1 / -1; margin: 0; color: color-mix(in srgb, #d92d20 70%, var(--ink)); font-size: .86em;
+  font-weight: 600; }
 
 /* slider: a filled track (--p is set by the script) and the value beside it */
 .fm-range { display: flex; align-items: center; gap: 12px; }
