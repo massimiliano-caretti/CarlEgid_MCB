@@ -2,8 +2,9 @@
 The .pptx of a deck, drawn slide by slide on blank 16:9 slides with python-pptx (imported by the caller only when it
 is installed): each layout's boxes where the page puts them, the theme's background, ink, accent and fonts (the
 deck's accent colour and an imported design system's included), bold / italic runs, bullet and numbered lists with
-their levels, the slide's alignment and text size, the image of an image-text slide (a file of the version, an asset
-given to the export, or a data: image), the speaker notes.
+their levels, Markdown tables as real tables (a header row in the accent, the columns' alignment kept), the slide's
+alignment and text size, the image of an image-text slide (a file of the version, an asset given to the export, or a
+data: image) shown whole or filling its frame (cropped) as the slide says, the speaker notes.
 
   draw(deck, colours, title, source) -> bytes
 """
@@ -35,6 +36,8 @@ _LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 _MARKS = re.compile(r"~~|==|\+\+|`")
 _DATA = re.compile(r"^data:image/(?:png|jpeg|gif|webp|avif);base64,([A-Za-z0-9+/=]+)$")
 _ASSET = re.compile(r"/_assets/([A-Za-z0-9_-]{1,64})$")
+_TABLE_ROW = re.compile(r"^\s*\|.*\|\s*$")
+_TABLE_RULE = re.compile(r"^\s*:?-{1,}:?\s*$")
 
 
 def _as_png(data: bytes) -> bytes | None:
@@ -91,6 +94,41 @@ def _blocks(markdown: str) -> list[tuple[str, int, str]]:
     return found
 
 
+def _cells(line: str) -> list[str]:
+    """The cells of a '| a | b |' line ('\\|' is a bar in a cell)."""
+    inner = line.strip()[1:-1] if line.strip().endswith("|") else line.strip()[1:]
+    return [cell.strip().replace("\\|", "|") for cell in re.split(r"(?<!\\)\|", inner)]
+
+
+def _segments(markdown: str) -> list[tuple[str, object]]:
+    """A region cut into ("text", Markdown) and ("table", (rows, aligns)) parts, in order: a table is a header row,
+    a '| --- | :-: |' rule and its rows."""
+    lines, out, text, index = markdown.splitlines(), [], [], 0
+    while index < len(lines):
+        if (_TABLE_ROW.match(lines[index]) and index + 1 < len(lines) and _TABLE_ROW.match(lines[index + 1])
+                and all(_TABLE_RULE.match(cell) for cell in _cells(lines[index + 1]))):
+            if text:
+                out.append(("text", "\n".join(text)))
+                text = []
+            rule = _cells(lines[index + 1])
+            aligns = ["center" if cell.startswith(":") and cell.endswith(":") else "right" if cell.endswith(":")
+                      else "left" for cell in rule]
+            rows = [_cells(lines[index])]
+            index += 2
+            while index < len(lines) and _TABLE_ROW.match(lines[index]):
+                rows.append(_cells(lines[index]))
+                index += 1
+            width = max(len(row) for row in rows)
+            out.append(("table", ([row + [""] * (width - len(row)) for row in rows][:30],
+                                  (aligns + ["left"] * width)[:width])))
+            continue
+        text.append(lines[index])
+        index += 1
+    if text:
+        out.append(("text", "\n".join(text)))
+    return [part for part in out if part[0] == "table" or str(part[1]).strip()]
+
+
 def _runs(paragraph, text: str, size: float, colour: str, font: str, italic: bool = False, bold: bool = False):
     text = _LINK.sub(r"\1", text)
     for part in _RUN.split(text):
@@ -144,6 +182,10 @@ class _Painter:
              title: bool = False) -> None:
         if not markdown.strip():
             return
+        parts = _segments(markdown) if lists and not title else [("text", markdown)]
+        if any(kind == "table" for kind, _ in parts):
+            self._with_tables(page, slide, parts, box, size, colour, italic, bold)
+            return
         frame = self._title_frame(page, box, anchor) if title else _box(page, *box, anchor=anchor)
         size *= SCALE.get(slide.size, 1)
         colour = colour or self.colours["ink"]
@@ -157,6 +199,44 @@ class _Painter:
                 paragraph.level = level
                 _bullet(paragraph, kind, level, self.colours["accent"])
             _runs(paragraph, line, size, colour, self.head if head else self.body, italic, bold)
+
+    def _with_tables(self, page, slide: Slide, parts: list, box: tuple, size: float, colour: str, italic: bool,
+                     bold: bool) -> None:
+        """Text and tables one under the other in the box, each as tall as its lines (a table's text a little
+        smaller than the body's when it has many rows)."""
+        left, top, width, height = box
+        scaled = size * SCALE.get(slide.size, 1)
+        most = max((len(value[0]) for kind, value in parts if kind == "table"), default=0)
+        cell = min(scaled, 20 if most <= 6 else 15)
+        heights = [len(_blocks(value)) * scaled * 1.5 / 72 if kind == "text" else len(value[0]) * cell * 2.0 / 72
+                   for kind, value in parts]
+        squeeze = min(1.0, height / max(sum(heights), .01))
+        for (kind, value), tall in zip(parts, heights):
+            tall *= squeeze
+            if kind == "text":
+                self.text(page, slide, value, (left, top, width, tall), size, colour, italic=italic, bold=bold)
+            else:
+                self.table(page, value, (left, top, width, tall), cell * min(1.0, squeeze + .15))
+            top += tall + .12
+
+    def table(self, page, value: tuple, box: tuple, size: float) -> None:
+        rows, aligns = value
+        left, top, width, height = box
+        shape = page.shapes.add_table(len(rows), len(aligns), Inches(left), Inches(top), Inches(width), Inches(height))
+        grid = shape.table
+        grid.first_row = True
+        c = self.colours
+        for r, row in enumerate(rows):
+            for k, text in enumerate(row):
+                target = grid.cell(r, k)
+                target.fill.solid()
+                target.fill.fore_color.rgb = _rgb(c["accent"] if r == 0 else c["surface"] if r % 2 else c["bg"])
+                target.margin_left = target.margin_right = Inches(.08)
+                target.margin_top = target.margin_bottom = Inches(.03)
+                target.vertical_anchor = MSO_ANCHOR.MIDDLE
+                paragraph = target.text_frame.paragraphs[0]
+                paragraph.alignment = ALIGN.get(aligns[k], PP_ALIGN.LEFT)
+                _runs(paragraph, text, size, c["on_accent"] if r == 0 else c["ink"], self.body, bold=r == 0)
 
     @staticmethod
     def _title_frame(page, box: tuple, anchor):
@@ -203,6 +283,14 @@ class _Painter:
                 return
             width, height = Image.from_blob(data).size
         left, top, box_w, box_h = box
+        if slide.fit == "cover" and width and height:              # the frame filled, the overflow cropped evenly
+            picture = page.shapes.add_picture(io.BytesIO(data), Inches(left), Inches(top), Inches(box_w), Inches(box_h))
+            image_ratio, box_ratio = width / height, box_w / box_h
+            if image_ratio < box_ratio:                            # taller than the frame: top and bottom cut
+                picture.crop_top = picture.crop_bottom = (1 - image_ratio / box_ratio) / 2
+            else:                                                  # wider: the sides cut
+                picture.crop_left = picture.crop_right = (1 - box_ratio / image_ratio) / 2
+            return
         scale = min(box_w / max(width, 1), box_h / max(height, 1))
         shown_w, shown_h = width * scale, height * scale
         page.shapes.add_picture(io.BytesIO(data), Inches(left + (box_w - shown_w) / 2),

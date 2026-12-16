@@ -29,7 +29,8 @@
 .sl-subtitle, .sl-caption, .sl-attribution { color: var(--sl-ink-2); }
 .sl-r:empty { display: none; }
 .sl-figure { margin: 0; min-height: 0; display: grid; place-items: center; overflow: hidden; border-radius: 1cqw; }
-.sl-figure img { width: 100%; height: 100%; object-fit: cover; }
+.sl-figure img { width: 100%; height: 100%; object-fit: contain; }
+.slide[data-fit="cover"] .sl-figure img { object-fit: cover; }
 .sl-figure:empty { display: none; }
 /* layouts */
 .slide[data-layout="title"] .slide-inner { align-content: center; gap: 2.4cqw; }

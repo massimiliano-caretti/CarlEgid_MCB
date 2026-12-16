@@ -366,7 +366,17 @@
       actions.append(popButton(t("From this computer"), function () { file.click(); }, "primary"));
       if (current().image) actions.append(popButton(t("Remove image"), function () { closePop(); edit(function () { current().image = ""; }); }));
       actions.append(popButton(t("Cancel"), closePop));
-      box.append(alt, file, actions, status);
+      box.append(alt);
+      if (current().image) {                       // shown whole (contain) or filling the frame, its edges cropped
+        var fill = document.createElement("label"), check = document.createElement("input");
+        fill.className = "sl-check";
+        check.type = "checkbox";
+        check.checked = current().fit === "cover";
+        check.addEventListener("change", function () { edit(function () { current().fit = check.checked ? "cover" : "contain"; }); });
+        fill.append(check, document.createTextNode(" " + t("Fill the frame (crops the edges)")));
+        box.append(fill);
+      }
+      box.append(file, actions, status);
     });
   }
   document.addEventListener("mousedown", function (event) {

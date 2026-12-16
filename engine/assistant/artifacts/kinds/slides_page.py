@@ -44,7 +44,8 @@ LABELS = (
     mark("Resume"), mark("Reset the timer"), mark("Elapsed"), mark("Next"),
     mark("Click to add an image"), mark("Choose an image"), mark("Images of this AppliCE"),
     mark("From this computer"), mark("Description"), mark("Insert image"), mark("Cancel"),
-    mark("Remove image"), mark("The image is too large (at most {size} MB)"), mark("Not an image"),
+    mark("Remove image"), mark("Fill the frame (crops the edges)"), mark("The image is too large (at most {size} MB)"),
+    mark("Not an image"),
     mark("Drag to reorder; Alt+arrows move the selected slide"), mark("Moved to position {number}"),
     mark("The popup was blocked: the presenter view opens here"), mark("Slide deleted"), mark("A deck keeps one slide"),
     *LAYOUT_NAMES.values(), *THEME_NAMES.values(), *PLACEHOLDERS.values(),
@@ -145,7 +146,7 @@ def _show() -> str:
 
 def page_data(deck: Deck, images: tuple[str, ...]) -> dict:
     """The editor's island: the deck's settings and each slide's Markdown regions (their HTML is the deck's)."""
-    slides = [{"layout": slide.layout, "align": slide.align, "size": slide.size, "image": slide.image,
+    slides = [{"layout": slide.layout, "align": slide.align, "size": slide.size, "fit": slide.fit, "image": slide.image,
                "image_alt": slide.image_alt, "md": dict(slide.regions), "notes": slide.notes} for slide in deck.slides]
     return {"title": deck.title, "theme": deck.theme, "accent": deck.accent, "format": deck.format,
             "system": deck.system, "layouts": {name: list(regions) for name, regions in LAYOUTS.items()},

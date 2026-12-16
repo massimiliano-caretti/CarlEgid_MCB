@@ -1,13 +1,13 @@
 // The slides kind, the deck in the page: the model read from the editor's island, a slide's markup by its layout (the
 // same as slides_layouts.py), layout changes that keep the text, and the outline written back as slides.md (the
-// rules of slides_model.py: comment lines for layout, align, size, theme, accent) or slides.json.
+// rules of slides_model.py: comment lines for layout, align, size, fit, theme, accent) or slides.json.
 //
 //   CarlEgidSlideModel.create(data)               the deck: {title, theme, accent, format, system, slides: [slide]}
 //   CarlEgidSlideModel.blank(layout)              a new empty slide; .copy(slide) a duplicate
 //   CarlEgidSlideModel.setLayout(slide, layout)   the text moved into the new layout's regions (none lost: kept aside)
 //   CarlEgidSlideModel.element(doc, slide, index, options)   <section class="slide"> ({placeholder(name), editable})
 //   CarlEgidSlideModel.toMarkdown(deck) / toJSON(deck)        the outline text (regions' Markdown in slide.md)
-// A slide: {id, layout, align, size, image, image_alt, md: {region: Markdown}, html: {region: safe HTML}, notes,
+// A slide: {id, layout, align, size, fit ("contain" | "cover"), image, image_alt, md: {region: Markdown}, html: {region: safe HTML}, notes,
 // notesHtml, stale: {region: true}}; html comes from the engine's render (or the user's own typing), md is written
 // again only for the stale regions (md_convert.js), so an untouched region keeps its Markdown as it was.
 // Pure apart from element(): runs in node for the tests.
@@ -35,7 +35,7 @@
   function slideFrom(item) {
     return {
       id: id(), layout: LAYOUTS[item.layout] ? item.layout : "content", align: item.align || "left",
-      size: item.size | 0, image: item.image || "", image_alt: item.image_alt || "", md: clone(item.md || {}),
+      size: item.size | 0, fit: item.fit === "cover" ? "cover" : "contain", image: item.image || "", image_alt: item.image_alt || "", md: clone(item.md || {}),
       html: clone(item.html || {}), notes: item.notes || "", notesHtml: item.notesHtml || "", stale: {}
     };
   }
@@ -105,6 +105,7 @@
       var settings = slide.layout === autoLayout(index, split[0], split[1].join("\n")) ? [] : ["layout: " + slide.layout];
       if (slide.align && slide.align !== "left") settings.push("align: " + slide.align);
       if (slide.size) settings.push("size: " + slide.size);
+      if (slide.fit === "cover" && slide.image) settings.push("fit: cover");
       if (index === 0 && deck.theme && deck.theme !== "warm") settings.push("theme: " + deck.theme);
       if (index === 0 && deck.accent) settings.push("accent: " + deck.accent);
       var lines = [];
@@ -130,6 +131,7 @@
       if ((slide.notes || "").trim()) item.notes = slide.notes.trim();
       if (slide.align && slide.align !== "left") item.align = slide.align;
       if (slide.size) item.size = slide.size;
+      if (slide.fit === "cover" && slide.image) item.fit = "cover";
       return item;
     });
     return out;
@@ -143,6 +145,7 @@
     section.setAttribute("data-layout", slide.layout);
     section.setAttribute("data-align", slide.align || "left");
     section.setAttribute("data-size", String(slide.size | 0));
+    section.setAttribute("data-fit", slide.fit === "cover" ? "cover" : "contain");
     section.setAttribute("aria-roledescription", "slide");
     var plainTitle = String(slide.md.title || "").replace(/[*_`~=+\\]/g, "").trim();
     section.setAttribute("aria-label", (index + 1) + ". " + (plainTitle || (options.slideLabel ? options.slideLabel(index + 1) : "Slide " + (index + 1))));

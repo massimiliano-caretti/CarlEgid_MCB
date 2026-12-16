@@ -87,7 +87,7 @@ def slide_html(slide: Slide, index: int) -> str:
         image = (f'<img src="{_a(slide.image)}" alt="{_a(slide.image_alt)}">' if slide.image else "")
         parts.append(f'<figure class="sl-figure" data-region="image">{image}</figure>')
     notes = render_markdown(slide.notes)[0] if slide.notes else ""
-    return (f'<section class="slide" data-layout="{slide.layout}" data-align="{slide.align}" data-size="{slide.size}" '
+    return (f'<section class="slide" data-layout="{slide.layout}" data-align="{slide.align}" data-size="{slide.size}" data-fit="{slide.fit}" '
             f'aria-label="{label}" aria-roledescription="slide">\n<div class="slide-inner">{"".join(parts)}</div>\n'
             f'<aside class="notes">{notes}</aside>\n</section>')
 

@@ -114,3 +114,69 @@ def test_sloppy_decks_are_read():
     loose = '{"slides": [{"title": "A", "bullets": ["x",]},], }'
     assert [slide.title for slide in outline({"slides.json": loose})[1]] == ["A"] and KIND.validate(
         {"slides.json": loose}) == []
+
+
+TABLE_DECK = """# Cities
+
+Before the table
+
+| City | People | Note |
+| --- | ---: | :-: |
+| Rome | 2.8 M | **capital** |
+| Milan | 1.4 M | a \\| b |
+
+After the table
+
+---
+
+# Picture
+<!-- layout: image-text; fit: cover -->
+
+![Wide](wide.png)
+
+Beside
+"""
+
+
+def _png(width: int, height: int) -> bytes:
+    from PIL import Image
+    out = io.BytesIO()
+    Image.new("RGB", (width, height), (200, 80, 40)).save(out, "PNG")
+    return out.getvalue()
+
+
+def test_pptx_tables_are_tables_and_images_fill_or_fit():
+    pytest.importorskip("pptx")
+    pytest.importorskip("PIL")
+    from pptx import Presentation
+    made = kinds.export("slides", "pptx", {"slides.md": TABLE_DECK, "wide.png": _png(400, 100)}, "Deck")
+    assert made.ok, made.message
+    deck = Presentation(io.BytesIO(made.content))
+    shapes = list(deck.slides[0].shapes)
+    tables = [shape for shape in shapes if shape.has_table]
+    assert len(tables) == 1
+    grid = tables[0].table
+    assert [[grid.cell(r, c).text for c in range(3)] for r in range(3)] == [
+        ["City", "People", "Note"], ["Rome", "2.8 M", "capital"], ["Milan", "1.4 M", "a | b"]]
+    assert grid.cell(1, 1).text_frame.paragraphs[0].alignment == 3                 # right, as the rule says
+    texts = [shape.text_frame.text for shape in shapes if shape.has_text_frame]
+    assert "Before the table" in texts and "After the table" in texts and not any("|" in text for text in texts)
+    order = sorted((shape.top, "table" if shape.has_table else shape.text_frame.text) for shape in shapes
+                   if shape.has_table or (shape.has_text_frame and "table" in shape.text_frame.text))
+    assert [name for _, name in order] == ["Before the table", "table", "After the table"]
+    picture = next(shape for shape in deck.slides[1].shapes if shape.shape_type == 13)
+    assert picture.crop_left > 0.2 and picture.crop_top == 0                        # cover: the sides cut
+    whole = kinds.export("slides", "pptx", {"slides.md": TABLE_DECK.replace("; fit: cover", ""),
+                                            "wide.png": _png(400, 100)}, "Deck")
+    picture = next(shape for shape in Presentation(io.BytesIO(whole.content)).slides[1].shapes if shape.shape_type == 13)
+    assert picture.crop_left == 0 and picture.width > 4 * picture.height * 0.95        # contain: all of it
+
+
+def test_the_image_fit_round_trips():
+    from engine.assistant.artifacts.kinds.slides_model import deck_json, deck_markdown, read
+    deck = read({"slides.md": TABLE_DECK})
+    assert [slide.fit for slide in deck.slides] == ["contain", "cover"]
+    assert "fit: cover -->" in deck_markdown(deck) and deck_json(deck)["slides"][1]["fit"] == "cover"
+    assert read({"slides.json": json.dumps(deck_json(deck))}).slides[1].fit == "cover"
+    html = kinds.render("slides", {"slides.md": TABLE_DECK})["index.html"].decode()
+    assert '"fit": "cover"' in html or '"fit":"cover"' in html
