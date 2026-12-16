@@ -70,13 +70,15 @@ def test_the_live_request_is_scheduled_before_she_answers_and_no_note_is_needed(
     runner, fake, seen = _runner(services, tmp_path, monkeypatch)
     scheduler = _scheduler(services, runner)
     chat = services.conversations.create_conversation(model=MODEL)
-    soon = (datetime.now() + timedelta(minutes=40)).strftime("%H:%M")
+    then = datetime.now() + timedelta(minutes=40)
+    soon = then.strftime("%H:%M")
+    shown = soon if then.date() == datetime.now().date() else then.strftime("%d/%m %H:%M")  # after midnight: the date too
     start = len(seen)
     _turn(runner, fake, chat, f"ricordami alle {soon} di andare a correre",
           scripts=[_answer("Va bene, ti scrivo io a quell'ora!")])
     requests = _requests(seen, start)
     assert len(requests) == 1                                                  # no promise note: it is set
-    assert "A callback is now scheduled in this chat for " + soon in json.dumps(requests[0]["messages"],
+    assert "A callback is now scheduled in this chat for " + shown in json.dumps(requests[0]["messages"],
                                                                                 ensure_ascii=False)
     task = callbacks.pending(services, None, chat["id"])
     assert task and task["kind"] == "callback" and "correre" in task["prompt"]
