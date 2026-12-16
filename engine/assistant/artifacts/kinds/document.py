@@ -14,6 +14,7 @@ assets/md_convert.js and the runtime bridge as a new version).
 from __future__ import annotations
 
 import json
+import re
 from html import escape
 
 from engine.assistant.artifacts.kinds import office
@@ -123,12 +124,21 @@ def _pdf(source: Source, title: str) -> ExportResult:
     markdown = text_of(source, ENTRY)
     name = f"{slug(document_title(markdown, title))}.pdf"
     if pdf_printer() is None and office.missing_office() is None:
-        return office.export(render_page(markdown, title).encode("utf-8"), ".html", ("pdf",), name)
+        return office.export(office_html(markdown, title).encode("utf-8"), ".html", ("pdf",), name)
     return html_to_pdf(render_page(markdown, title), name)
 
 
 def _missing_pdf() -> str | None:
     return None if office.missing_office() is None else missing_pdf_tool()
+
+
+_CHECKBOX = re.compile(r'<input type="checkbox" disabled( checked)?>')
+
+
+def office_html(markdown: str, title: str = "") -> str:
+    """The page as the office files get it: a checklist's boxes as ☑ / ☐ (Writer would import a form control and
+    lose whether it is ticked)."""
+    return _CHECKBOX.sub(lambda found: "☑" if found.group(1) else "☐", render_page(markdown, title))
 
 
 def _office(target: str):
@@ -137,7 +147,7 @@ def _office(target: str):
 
     def run(source: Source, title: str) -> ExportResult:
         markdown = text_of(source, ENTRY)
-        return office.export(render_page(markdown, title).encode("utf-8"), ".html", steps,
+        return office.export(office_html(markdown, title).encode("utf-8"), ".html", steps,
                              f"{slug(document_title(markdown, title))}.{target}")
     return run
 

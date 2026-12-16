@@ -17,6 +17,7 @@ from engine.assistant.artifacts import kinds
 from engine.assistant.artifacts.kinds.base import ASSETS
 from engine.assistant.artifacts.kinds.blanks import BLANKS
 from engine.assistant.artifacts.kinds.markdown import render_markdown
+from engine.assistant.artifacts.kinds import office
 from engine.assistant.artifacts.kinds.office import missing_office
 
 DATA = Path(__file__).resolve().parents[5] / "tests" / "fixtures" / "artifacts"
@@ -125,6 +126,22 @@ def test_docx_export_reads_back():
     result = kinds.export("document", "docx", {"index.md": MARKDOWN}, "Launch")
     markdown, _ = docx_to_markdown(result.content)
     assert "Launch plan" in markdown and "**bold**" in markdown and "| Phase | Start | Who |" in markdown
+
+
+def test_checklists_keep_their_ticks_for_the_office_files():
+    from engine.assistant.artifacts.kinds.document import office_html
+
+    html = office_html("# List\n\n- [x] booked\n- [ ] paid\n- plain\n")
+    assert "<li>☑ booked</li>" in html and "<li>☐ paid</li>" in html and 'type="checkbox"' not in html
+
+
+@needs_office
+@pytest.mark.parametrize("fmt", ["docx", "odt", "rtf"])
+def test_checklist_state_reaches_the_office_files(fmt):
+    result = kinds.export("document", fmt, {"index.md": "# List\n\n- [x] booked\n- [ ] paid\n"}, "List")
+    assert result.ok, result.message
+    text = office.convert(result.content, f".{fmt}", "txt").decode("utf-8", "replace")
+    assert "☑" in text and "booked" in text and "☐" in text and "paid" in text, text
 
 
 def test_docx_import():
