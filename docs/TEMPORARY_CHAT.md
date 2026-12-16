@@ -24,7 +24,7 @@ framework file, every other SQLite file of the data folder except `backups/`) an
 its run ids; anything found, and any path that could not be removed, is reported in the toast instead of a success. The view then opens a fresh, empty
 temporary chat (the temporary mode stays on; the toggle leaves it).
 
-A backup taken while a temporary chat existed keeps its rows in the copied database: backups are never changed.
+A backup taken while a temporary chat is open leaves it out: every SQLite copy written into the archive loses the rows of every temporary chat (and of its runs) before it is archived, through the same removal as CANC, then is vacuumed (engine/maintenance/backup_scrub.py; the manifest counts them in `temporary_chats_left_out`). The live files are never touched by a backup. Archives made before G:001.0727 may still hold such rows: backups are never changed after they are written.
 
 ## The manifest
 

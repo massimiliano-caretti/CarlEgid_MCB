@@ -21,7 +21,7 @@ imports.
 | formats | 0 | 368 | core 28, domains 15, storage 8, knowledge 4, security 4, assistant 2, integrations 1, llm 1, sandbox 1, tools 1 | 10 |
 | integrations | 0 | 207 | core 213, security 43, assistant 26, coding 26, agents 24, tools 24, storage 21, domains 10, memory 8, formats 5, sandbox 5, knowledge 3, llm 2, app 1 | 11 |
 | knowledge | 0 | 42 | core 29, formats 28, llm 7, coding 6, agents 3, security 3, tools 3, sandbox 2, storage 2 | 9 |
-| maintenance | 0 | 47 | core 65, llm 16, storage 15, coding 6, domains 6, app 5, memory 4, formats 3, sandbox 3, security 3, tools 3, api 2, integrations 2, agents 1, assistant 1, knowledge 1 | 5 |
+| maintenance | 0 | 48 | core 65, storage 17, llm 16, coding 6, domains 6, app 5, memory 4, formats 3, sandbox 3, security 3, tools 3, api 2, integrations 2, agents 1, assistant 1, knowledge 1 | 5 |
 | memory | 0 | 81 | core 77, llm 31, storage 16, agents 10, coding 6, assistant 5, security 4, tools 2, integrations 1 | 10 |
 | security | 0 | 75 | core 77, tools 10, storage 8, sandbox 7, coding 6, integrations 4, agents 3, domains 2, maintenance 2, assistant 1, memory 1 | 13 |
 | tools | 0 | 267 | core 354, formats 238, coding 193, assistant 74, security 60, integrations 58, agents 44, sandbox 37, storage 35, domains 19, knowledge 12, llm 11, memory 11 | 12 |
@@ -271,6 +271,7 @@ imports.
 | audit_query | storage 1 |
 | backup_manager | core 6, storage 1 |
 | backup_manifest | core 2 |
+| backup_scrub | storage 2 |
 | cache_cleanup | core 4 |
 | doctor | core 6, coding 4, tools 3, formats 2, llm 2, api 1, integrations 1, knowledge 1, sandbox 1 |
 | doctor_blockers | core 4, app 3, llm 1, security 1 |

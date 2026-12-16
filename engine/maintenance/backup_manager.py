@@ -38,6 +38,7 @@ from engine.core.i18n import msg
 from engine.core.platform.os_support import protect_secret_file
 from engine.core.settings import PROJECT_ROOT, Settings
 from engine.maintenance import backup_manifest as manifest_rules
+from engine.maintenance import backup_scrub
 from engine.maintenance.backup_crypto import (ENCRYPTED_SUFFIX, BackupCryptoError, decrypt_file, encrypt_file,
                                               passphrase_from, passphrase_source)
 from engine.maintenance.backup_manifest import (BY_NAME, CREDENTIALS, DATABASE_NAME, EXCLUDE, LEGACY_STORES,
@@ -247,6 +248,8 @@ class BackupManager:
         manifest: dict = {"format": "carlegid-backup", "version": MANIFEST_VERSION,
                           "created_at": datetime.now().isoformat(timespec="seconds"), "encrypted": encrypt,
                           "stores": [], "left_out": [], "unclassified": [], "config": []}
+        self._temporary = self._temporary_chats()      # their rows are removed from every SQLite copy (backup_scrub)
+        self._left_out_chats = 0
         with tempfile.TemporaryDirectory() as tmp:
             plain = Path(tmp) / stamp if encrypt else target
             with zipfile.ZipFile(plain, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -267,10 +270,18 @@ class BackupManager:
                     if (PROJECT_ROOT / "config" / name).exists():
                         archive.write(PROJECT_ROOT / "config" / name, name)
                         manifest["config"].append(name)
+                if self._left_out_chats:
+                    manifest["temporary_chats_left_out"] = self._left_out_chats
                 archive.writestr(MANIFEST_NAME, json.dumps(manifest, ensure_ascii=False, indent=2))
             if encrypt:
                 encrypt_file(plain, target, passphrase)          # the plain archive stays in the temporary folder
         return manifest
+
+    def _temporary_chats(self) -> set[str]:
+        try:
+            return {str(row["id"]) for row in self._db.query("SELECT id FROM conversations WHERE temporary = 1")}
+        except sqlite3.Error:
+            return set()
 
     def _size_limit(self, store: Store) -> int | None:
         """The bytes above which a file of the store is only listed (its size_setting, in MB), None = no limit."""
@@ -295,6 +306,7 @@ class BackupManager:
             if manifest_rules.is_sqlite(file):
                 snapshot = scratch / "snapshot.sqlite3"
                 manifest_rules.snapshot_sqlite(file, snapshot)
+                self._left_out_chats += backup_scrub.scrub(snapshot, self._temporary)
                 archive.write(snapshot, member)
                 snapshot.unlink()
                 entry["sqlite"].append(member)
@@ -304,6 +316,7 @@ class BackupManager:
         if store.name == DATABASE_NAME:
             snapshot = scratch / DATABASE_NAME
             self._db.backup_to(snapshot)
+            self._left_out_chats += backup_scrub.scrub(snapshot, self._temporary)
             archive.write(snapshot, DATABASE_NAME)
             snapshot.unlink()
             entry.update(kind="sqlite", sqlite=[DATABASE_NAME])
