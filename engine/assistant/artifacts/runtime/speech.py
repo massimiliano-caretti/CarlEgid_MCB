@@ -4,7 +4,7 @@ declares {"speech": true} reads text aloud with CarlEgid's voices, and its owner
 
   voices      every voice this viewer may use (speech_voices.py): Piper, every Kokoro voice on this computer and,
               for the artifact's owner only, his saved voices; the limits the page shows
-  speak       a job, not an answer: the text split by paragraph and sentence (speech_audio.pieces), synthesised piece
+  speak       a job, not an answer: the text split by paragraph and sentence (speech_text.spoken), synthesised piece
               by piece, joined, kept in the artifact's asset store (wav, or mp3 when ffmpeg is there) with its
               duration and waveform. ONE synthesis runs at a time in the whole engine (a queue: the GPU / CPU is
               shared with the chat), the page polls job(id) for its place in the queue and the pieces done; the
@@ -58,6 +58,7 @@ from typing import Any
 
 from engine.assistant.artifacts.runtime import SPEECH
 from engine.assistant.artifacts.runtime import speech_audio as audio_tools
+from engine.assistant.artifacts.runtime import speech_text
 from engine.assistant.artifacts.runtime import speech_voices as catalogue
 from engine.assistant.artifacts.runtime.access import Opened, RuntimeRefused, core, require, require_owner
 from engine.assistant.artifacts.runtime.ask import PERMISSION_ALLOWED, AskLimiter, Permissions
@@ -76,13 +77,11 @@ MAX_QUEUED = 8
 MAX_QUEUED_PER_VIEWER = 2
 JOB_KEEP_S = 1800
 PREVIEW_CACHE_SIZE = 48
-CLONED_PIECE_CHARS = 120
 SHARED_PERMISSION = "speech:shared"
 FORMATS = ("wav", "mp3")
 SPEED, PITCH, UNIT = (0.5, 2.0), (0.7, 1.4), (0.0, 1.0)
 CONSENT_TEXT = "I have the right to use this voice: it is mine or its owner has given consent"
 QUEUED, RUNNING, DONE, FAILED = "queued", "running", "done", "failed"
-MAX_WORDS = 500                       # a page's own pronunciation list (pronunciation_entries.MAX_MINE)
 
 SPEAK_LIMITER = AskLimiter(SPEAK_PER_MINUTE, SPEAK_PER_HOUR)
 PREVIEW_LIMITER = AskLimiter(PREVIEW_PER_MINUTE, PREVIEW_PER_HOUR)
@@ -272,37 +271,6 @@ def options_of(params: dict[str, Any], voice: catalogue.Voice) -> Options:
                    language.split("-")[0].lower() or "it", engine_of(params, voice))
 
 
-def _spoken(text: str, language: str, cloned: bool = False, words: Any = None) -> list[tuple[str, float, bool]]:
-    """The pieces to say (piece, pause after it, whether it ends its paragraph), each cleaned for reading (Markdown,
-    emoji, links) and with the page's pronunciation list applied: a piece left empty is dropped, its pause and its
-    paragraph end go to the piece before. A saved voice gets one sentence (at most CLONED_PIECE_CHARS) per piece: on
-    the CPU Chatterbox speaks about 20 times slower than real time, and its worker allows each request a few
-    minutes."""
-    from engine.assistant.speech.text_to_speech import markdown_to_speech_text
-    reader = page_words(words, language)
-    found: list[list] = []
-    for piece, pause, ends in audio_tools.marked_pieces(text, CLONED_PIECE_CHARS if cloned else 0):
-        clean = markdown_to_speech_text(piece, language)
-        clean = reader(clean) if reader and clean else clean
-        if clean:
-            found.append([clean, pause, ends])
-        elif found:
-            found[-1][1] = max(found[-1][1], pause)
-            found[-1][2] = found[-1][2] or ends
-    return [(piece, pause, ends) for piece, pause, ends in found]
-
-
-def page_words(words: Any, language: str) -> Any:
-    """The page's pronunciation list as one substitution (pronunciation_reader.compile_reader, the respelling every
-    voice reads), None when it has nothing for this language. A wrong entry is left out, never refused."""
-    if not isinstance(words, list) or not words:
-        return None
-    from engine.assistant.speech.pronunciation_entries import clean_entries
-    from engine.assistant.speech.pronunciation_reader import PLAIN, compile_reader
-    entries = clean_entries(words[:MAX_WORDS], regex_allowed=False, strict=False, limit=MAX_WORDS)
-    return compile_reader((entries, []), (language or "")[:2].lower(), PLAIN) if entries else None
-
-
 # ----- the queue and its jobs ---------------------------------------------------------------------------------------
 
 @dataclass
@@ -379,7 +347,7 @@ async def speak(services: ChatMedia, opened: Opened, params: dict[str, Any], lim
         raise RuntimeRefused(413, msg("The text is too long: at most {limit} characters", limit=limit))
     options = options_of(params, voice)
     redo = _redo(services, opened, params)
-    parts = _spoken(text, options.language, voice.engine == catalogue.CLONED, params.get("pronunciation"))
+    parts = speech_text.spoken(text, options.language, voice.engine == catalogue.CLONED, params.get("pronunciation"))
     if not parts:
         raise RuntimeRefused(400, msg("There is no text to read"))
     wanted = str(params.get("format") or "wav").lower()
