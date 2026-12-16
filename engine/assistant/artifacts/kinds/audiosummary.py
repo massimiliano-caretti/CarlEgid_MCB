@@ -14,8 +14,12 @@ chapters, speed control, and an "AI-generated voice" notice that is always shown
   render             {"index.html": the page, the sources kept}: the transcript, the chapters and the sources are
                      written here, escaped (the page reads without the script); assets/audiosummary.js plays, lights
                      the sentence being read, follows it, seeks by sentence, chapter, waveform or keys, sets the speed
+                     (0.75-2x), downloads the subtitles, and starts again where this viewer stopped (the storage
+                     capability, declared by the kind, key "audiosummary-position" {sig, at}; the browser's own
+                     storage when the page is opened alone)
   EXPORTS            html (the page), md (the script), txt (the transcript), json (script and timing), mp3 / wav (the
-                     audio as stored, when there is one)
+                     audio as stored, when there is one), vtt (WebVTT subtitles: one cue a sentence, from the timing,
+                     when the audio reads this script)
 """
 
 from __future__ import annotations
@@ -33,6 +37,7 @@ from engine.assistant.artifacts.kinds.theme import json_island, page
 from engine.core.i18n import mark
 
 ENTRY = "audiosummary.md"
+CAPABILITIES = {"storage": True}                  # where each viewer stopped listening (never asked: CarlEgid's kind)
 TIMING = "audiosummary.json"
 AUDIO = {"summary.mp3": "audio/mpeg", "summary.wav": "audio/wav"}
 SPEEDS = (0.75, 1.0, 1.25, 1.5, 2.0)
@@ -46,6 +51,8 @@ ICONS = {
     "fwd": _SVG.format(f'<path d="M12 4.5a7.5 7.5 0 1 0 7.2 9.6" {_LINE}/><path d="M19.5 4.5v5h-5" {_LINE}/>'
                        '<text x="11.5" y="15.5">10</text>'),
     "download": _SVG.format(f'<path d="M12 4v11m-5-5 5 5 5-5M5 19.5h14" {_LINE}/>'),
+    "subtitles": _SVG.format(f'<rect x="3" y="5" width="18" height="14" rx="2.5" {_LINE}/>'
+                             f'<path d="M10.5 10.2a2.2 2.2 0 1 0 0 3.6M17 10.2a2.2 2.2 0 1 0 0 3.6" {_LINE}/>'),
 }
 AI_NOTICE = ("A synthetic voice reads this text, written by CarlEgid from the sources. The audio file is marked as "
              "AI-generated.")
@@ -61,6 +68,8 @@ LABELS = (
     mark("Not spoken yet: ask CarlEgid to read this summary aloud."),
     mark("The text changed after the audio was made: ask CarlEgid to read it again."),
     mark("The audio could not be loaded."), mark("This summary has no text yet."), NO_DOWNLOAD,
+    mark("Download the subtitles (.vtt)"), mark("Continuing from {at}, where you stopped"),
+    mark("Start from the beginning"),
 )
 
 
@@ -129,7 +138,10 @@ def _player(found: dict, audio: str, state: str, starts: list[float]) -> str:
             f'<a class="as-dl" href="{escape(audio)}?download=1" download="{escape(audio)}" data-t-title="Download the audio" '
             f'title="Download the audio" aria-label="Download the audio" data-t-label="Download the audio">'
             f'{ICONS["download"]}</a>'
-            f'</div><p class="as-note as-error" hidden>{span("The audio could not be loaded.")}</p>'
+            + (button.format("vtt", "Download the subtitles (.vtt)", ICONS["subtitles"]) if state == "synced" else "")
+            + f'</div><p class="as-note as-resume" role="status" hidden><span class="as-resume-text"></span> '
+            f'<button type="button" class="as-restart">{span("Start from the beginning")}</button></p>'
+            f'<p class="as-note as-error" hidden>{span("The audio could not be loaded.")}</p>'
             f'<p class="as-note as-nodl" role="status" hidden>{span(NO_DOWNLOAD)}</p></section>')
 
 
@@ -164,6 +176,7 @@ def render_page(source: Source, title: str = "") -> str:
     empty = "" if text else f'<p class="as-note">{span("This summary has no text yet.")}</p>'
     keys = (f'<p class="as-keys" aria-hidden="true" hidden>{span("Keys")}: <kbd>Space</kbd> {span("play / pause")} · '
             f'<kbd>←</kbd><kbd>→</kbd> {span("back / forward")}</p>')
+    payload = json.dumps({"title": name, "cues": cues, "starts": starts, "sig": signature(data)}, separators=(",", ":"))
     body = (f'<div class="as" data-state="{state}"><header class="as-top"><p class="as-kind">{span("Audio summary")}</p>'
             f'<h1>{escape(name)}</h1>{notice}</header>{player}<div class="as-body">{toc}'
             f'<article class="as-text" data-t-label="Transcript" aria-label="Transcript">{"".join(text)}{empty}</article>'
@@ -171,7 +184,7 @@ def render_page(source: Source, title: str = "") -> str:
             + (f'<h2>{span("Sources")}</h2><ul class="as-sources">{sources}</ul>' if sources else "")
             + f'{keys}<p class="as-live" aria-live="polite"></p></footer></div>'
             f'<script type="application/json" id="as-data">'
-            f'{json_island(json.dumps({"title": name, "cues": cues, "starts": starts}, separators=(",", ":")))}</script>'
+            f'{json_island(payload)}</script>'
             + island(LABELS, common=False))
     script = asset("applice_kit.js") + "\n" + asset("audiosummary.js")
     return page(name, body, asset("audiosummary.css"), script)
@@ -217,6 +230,35 @@ def _audio_export(path: str) -> Export:
     return Export(path.rsplit(".", 1)[1], AUDIO[path], run)
 
 
+def _stamp(seconds: float) -> str:
+    whole = int(seconds)
+    millis = int(round((seconds - whole) * 1000))
+    if millis == 1000:
+        whole, millis = whole + 1, 0
+    return f"{whole // 3600:02d}:{whole % 3600 // 60:02d}:{whole % 60:02d}.{millis:03d}"
+
+
+def subtitles(source: Source) -> str | None:
+    """WebVTT of the summary: one cue a sentence at the times the audio reads it; None when no audio reads this
+    script (none, or an earlier one)."""
+    data = read(source)[0]
+    found, _, state = recording(source, data)
+    if state != "synced":
+        return None
+    lines = ["WEBVTT", ""]
+    for number, (sentence, (start, end)) in enumerate(zip(sentences(data), found["cues"]), 1):
+        text = sentence.replace("-->", "→").replace("\n", " ").strip()
+        lines += [str(number), f"{_stamp(start)} --> {_stamp(max(end, start + 0.001))}", text, ""]
+    return "\n".join(lines)
+
+
+def _vtt(source: Source, title: str) -> ExportResult:
+    text = subtitles(source)
+    if text is None:
+        return ExportResult(False, message="no audio reads this summary yet: ask CarlEgid to read it aloud")
+    return ExportResult(True, f"{slug(title or 'audio_summary')}.vtt", "text/vtt; charset=utf-8", text.encode("utf-8"))
+
+
 def _json(source: Source, title: str) -> bytes:
     data = read(source)[0]
     found = recording(source, data)[0]
@@ -232,9 +274,10 @@ EXPORTS = {
     "json": text_export("json", "application/json", _json),
     "mp3": _audio_export("summary.mp3"),
     "wav": _audio_export("summary.wav"),
+    "vtt": Export("vtt", "text/vtt; charset=utf-8", _vtt),
 }
 
 KIND = Kind("audiosummary", ENTRY, render, validate, EXPORTS,
             "an audio summary: a script written from the sources, read by CarlEgid's text-to-speech in one neutral "
             "voice (marked as AI-generated), with a transcript that follows the voice, chapters and speed "
-            "(audiosummary.md)", blank=blank)
+            "(audiosummary.md)", blank=blank, capabilities=CAPABILITIES)

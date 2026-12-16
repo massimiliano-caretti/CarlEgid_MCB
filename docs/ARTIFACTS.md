@@ -728,7 +728,13 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              waveform to seek on (chapter ticks, keys), ten seconds back / forward, speed (kept for the next visit),
              chapters, a transcript whose current sentence is lit and followed (a click plays from a sentence), the
              media keys; it says when the text changed after the audio was made. At most 6000 characters (about
-             seven minutes). Exports .html, .md, .txt, .json, .mp3 / .wav (the stored file, marked).
+             seven minutes). Exports .html, .md, .txt, .json, .mp3 / .wav (the stored file, marked), .vtt (WebVTT
+             subtitles, one cue a sentence from audiosummary.json; only when the audio reads this script; the page's
+             CC button saves the same file). Speed 0.75x-2x. Each viewer goes on where he stopped: the kind declares
+             the storage capability (never asked: CarlEgid's own kind) and the page keeps {sig, at} under
+             "audiosummary-position" while playing (every 5 s), on pause and when the page is left (the browser's
+             own storage when it is opened alone); the next visit seeks there and says so, with "Start from the
+             beginning"; a finished summary, or a position kept for another script, starts from the beginning.
   explainer  ("Spiegazione animata", kinds/explainer.py + explainer_text.py, assets explainer.js / .css) a concept
              explained step by step, diagrams only (never a picture, a person or a scene). explainer.md: '# Title',
              a subtitle, 'box: | circle: | diamond: | store: Name | note' shapes (Italian, French, Spanish and

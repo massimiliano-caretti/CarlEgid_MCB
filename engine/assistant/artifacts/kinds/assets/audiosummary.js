@@ -2,6 +2,9 @@
 // seek on (mouse, touch, keys), the speed, the chapters; the sentence being read lights up in the transcript and the
 // page follows it (until the reader scrolls away); a click on a sentence plays from it. The page reads without this
 // script: the transcript, the chapters and the sources are in its HTML. It never builds markup from text.
+// It starts again where this viewer stopped (the storage capability, else the browser's storage: {sig, at}, kept
+// while playing, on pause and when the page is left; a finished summary starts from the beginning), and saves the
+// subtitles (WebVTT, one cue a sentence) from the timing it carries.
 (function () {
   "use strict";
   var kit = window.CarlEgidKit;
@@ -225,5 +228,73 @@
       navigator.mediaSession.setActionHandler("seekto", function (detail) { seek(detail.seekTime || 0); });
     } catch (problem) { /* a browser without some of these actions: the page's own buttons still work */ }
   }
+  // ----- the subtitles, saved as WebVTT -------------------------------------------------------------------------
+  function stamp(seconds) {
+    var millis = Math.round(Math.max(0, seconds) * 1000), pad = function (n, w) { return String(n).padStart(w, "0"); };
+    return pad(Math.floor(millis / 3600000), 2) + ":" + pad(Math.floor(millis / 60000) % 60, 2) + ":"
+      + pad(Math.floor(millis / 1000) % 60, 2) + "." + pad(millis % 1000, 3);
+  }
+  var vtt = root.querySelector(".as-vtt");
+  if (vtt) vtt.addEventListener("click", function () {
+    if (!kit.downloadable()) { if (noDownload) noDownload.hidden = false; return; }
+    var lines = ["WEBVTT", ""];
+    cues.forEach(function (cue, index) {
+      var text = spans[index] ? spans[index].textContent.replace(/-->/g, "→").replace(/\s+/g, " ").trim() : "";
+      lines.push(String(index + 1), stamp(cue[0]) + " --> " + stamp(Math.max(cue[1], cue[0] + 0.001)), text, "");
+    });
+    var name = String(data.title || "audio_summary").replace(/[^\w\-]+/g, "_").replace(/^_+|_+$/g, "") || "audio_summary";
+    kit.download(name + ".vtt", new Blob([lines.join("\n")], { type: "text/vtt" }));
+  });
+
+  // ----- where this viewer stopped ----------------------------------------------------------------------------
+  var KEY = "audiosummary-position", LOCAL = "carlegid-audiosummary-position:" + location.pathname;
+  var store = window.carlegid && window.carlegid.storage && typeof window.carlegid.storage.get === "function"
+    ? window.carlegid.storage : null;
+  var resume = root.querySelector(".as-resume"), lastKept = 0, keptAt = -1;
+  function readKept() {
+    if (store) return Promise.resolve(store.get(KEY)).then(kit.found, function () { return null; });
+    try { return Promise.resolve(JSON.parse(window.localStorage.getItem(LOCAL) || "null")); }
+    catch (problem) { return Promise.resolve(null); }
+  }
+  var write = kit.serial(function (value) {
+    if (store) return store.set(KEY, value);
+    try { window.localStorage.setItem(LOCAL, JSON.stringify(value)); } catch (problem) { return null; }
+    return null;
+  });
+  function keep(force) {
+    var at = audio.currentTime || 0, end = total();
+    if (end && at >= end - 3) at = 0;                     // finished: the next visit starts from the beginning
+    at = Math.round(at * 10) / 10;
+    if (!force && (Date.now() - lastKept < 5000 || Math.abs(at - keptAt) < 1)) return;
+    lastKept = Date.now();
+    keptAt = at;
+    write({ sig: String(data.sig || ""), at: at });
+  }
+  audio.addEventListener("timeupdate", function () { if (!audio.paused) keep(false); });
+  audio.addEventListener("pause", function () { keep(true); });
+  audio.addEventListener("ended", function () { keep(true); });
+  window.addEventListener("pagehide", function () { keep(true); });
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") keep(true); });
+  readKept().then(function (kept) {
+    if (!kept || kept.sig !== String(data.sig || "") || !(Number(kept.at) > 5) || audio.currentTime > 1) return;
+    var at = Number(kept.at);
+    function go() {
+      if (total() && at >= total() - 3) return;
+      seek(at);
+      keptAt = at;
+      if (resume) {
+        resume.querySelector(".as-resume-text").textContent = kit.t("Continuing from {at}, where you stopped", { at: clock(at) });
+        resume.hidden = false;
+      }
+    }
+    if (audio.readyState >= 1) go(); else audio.addEventListener("loadedmetadata", go, { once: true });
+  });
+  if (resume) resume.querySelector(".as-restart").addEventListener("click", function () {
+    seek(0);
+    resume.hidden = true;
+    keep(true);
+  });
+  audio.addEventListener("play", function () { if (resume) setTimeout(function () { resume.hidden = true; }, 4000); });
+
   paint();
 })();
