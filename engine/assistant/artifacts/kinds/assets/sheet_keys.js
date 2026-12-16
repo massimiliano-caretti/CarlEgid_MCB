@@ -6,7 +6,7 @@
 //                        (one cell selected: the cell above / left)
 //   Shift+Space          the selection's whole rows; Ctrl+Space its whole columns
 //   right click, the menu key or Shift+F10   the cell menu: cut, copy, paste, insert / delete rows and columns, sort,
-//                        clear; arrow keys move in it, Escape closes it
+//                        freeze up to the cell (unfreeze when frozen), clear; arrow keys move in it, Escape closes it
 (function (root) {
   "use strict";
   var F = root.CarlEgidFormula, Ops = root.CarlEgidSheetOps, h = root.CarlEgidSheetUI.h;
@@ -93,11 +93,25 @@
       ["Insert row", function () { A["row-insert"](); }], ["Insert column", function () { A["col-insert"](); }],
       ["Delete rows", function () { A["row-delete"](); }], ["Delete columns", function () { A["col-delete"](); }], null,
       ["Sort A to Z", function () { A["sort-asc"](); }], ["Sort Z to A", function () { A["sort-desc"](); }], null,
+      ["Freeze up to the selection", function () { freezeAt(false); }], null,
       ["Clear contents", function () { ctx.clearRange(); }]
     ];
+    // the rows above and the columns left of the cell stay in sight (Excel's Freeze Panes); frozen: Unfreeze panes
+    function frozen() { var s = ctx.sheet(); return !!(s.freeze || s.freezeCols); }
+    function freezeAt(off) {
+      var s = ctx.sheet(), r = ctx.range();
+      ctx.change(function () {
+        delete s.freeze; delete s.freezeCols;
+        if (off) return;
+        if (r.r1) s.freeze = Math.min(r.r1, 1000);
+        if (r.c1) s.freezeCols = Math.min(r.c1, 100);
+      }, { props: true });
+    }
     function openMenu(x, y) {
       menu.textContent = "";
-      ITEMS.forEach(function (item) {
+      ITEMS.map(function (item) {
+        return item && item[0] === "Freeze up to the selection" && frozen() ? ["Unfreeze panes", function () { freezeAt(true); }] : item;
+      }).forEach(function (item) {
         if (!item) { menu.appendChild(h("hr", { role: "separator" })); return; }
         menu.appendChild(h("button", { type: "button", "class": "opt", role: "menuitem", tabindex: "-1", text: t(item[0]), on: { click: function () {
           closeMenu(true);

@@ -37,11 +37,15 @@
     return (formula.indexOf("\"") < 0 ? [formula] : formula.split(STRING)).map(function (part, index) {
       if (index % 2 === 1) return part;
       part = mapLines(part, move);
+      var startSheet = null;                        // Sheet!A1:B5: the range's end is on the start's sheet
       return part.replace(REF, function (all, prefix, absCol, letters, absRow, digits, offset, whole) {
         var before = whole.charAt(offset - 1);
         if (before && /[A-Za-z0-9_.$]/.test(before) && !prefix) return all;
-        var ref = { sheet: sheetOf(prefix), row: parseInt(digits, 10) - 1, col: F.colIndex(letters.toUpperCase()),
-                    absRow: !!absRow, absCol: !!absCol, end: whole.charAt(offset - 1) === ":" ? "end" : (whole.charAt(offset + all.length) === ":" ? "start" : "") };
+        var end = before === ":" ? "end" : (whole.charAt(offset + all.length) === ":" ? "start" : "");
+        var sheet = end === "end" && !prefix ? startSheet : sheetOf(prefix);
+        startSheet = end === "start" ? sheet : null;
+        var ref = { sheet: sheet, row: parseInt(digits, 10) - 1, col: F.colIndex(letters.toUpperCase()),
+                    absRow: !!absRow, absCol: !!absCol, end: end };
         var moved = move(ref);
         if (!moved) return (prefix || "") + "#REF!";
         return (prefix || "") + absCol + F.colName(moved.col) + absRow + (moved.row + 1);
@@ -84,11 +88,18 @@
       sheet.colWidths = widths;
     }
     var name = sheet.name.toLowerCase();
+    // the named ranges ({Name: "Sheet!$A$1:$B$5"}) move with their cells, as the formulas do
+    if (book.names) Object.keys(book.names).forEach(function (key) { book.names[key] = mapRefs(book.names[key], mover(-1)); });
     book.sheets.forEach(function (other, otherIndex) {
       Object.keys(other.cells).forEach(function (address) {
         var cell = other.cells[address];
         if (!cell.f) return;
-        cell.f = mapRefs(cell.f, function (r) {
+        cell.f = mapRefs(cell.f, mover(otherIndex));
+        delete cell.v;
+      });
+    });
+    function mover(otherIndex) {
+      return function (r) {
           var target = r.sheet === null ? otherIndex : -1;
           if (r.sheet !== null && r.sheet.toLowerCase() === name) target = sheetIndex;
           if (target !== sheetIndex || (r.line && (r.line === "col") === (axis === "row"))) return { row: r.row, col: r.col };
@@ -103,10 +114,8 @@
             }
           }
           return axis === "row" ? { row: next, col: r.col } : { row: r.row, col: next };
-        });
-        delete cell.v;
-      });
-    });
+      };
+    }
   }
 
   // ----- sorting -----------------------------------------------------------------------------------------------

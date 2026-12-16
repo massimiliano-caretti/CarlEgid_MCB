@@ -9,7 +9,7 @@ The spreadsheet kind and .xlsx files, through openpyxl ONLY when it is already i
                             when it has one), number formats (dates, times in the reader's
                             locale: Excel's built-in formats), the styles, column widths and the sheet's parts
                             (sheet_xlsx_extras.py: merges, frozen panes, hidden rows / columns, conditional formats,
-                            validation, charts, filter)
+                            validation, charts, filter), the defined names (workbook names)
   xlsx_to_book(data)        the workbook (sheet_model's form) of an .xlsx: formulas kept with their cached values,
                             formats, styles and the sheet's parts read back; at most the sheet_model limits
 """
@@ -92,12 +92,30 @@ def book_to_xlsx(book: dict) -> bytes:
         write_sheet(target, sheet)
     if not workbook.sheetnames:
         workbook.create_sheet(model.DEFAULT_SHEET)
+    _write_names(workbook, book.get("names") or {})
     workbook.active = min(book.get("active", 0), len(workbook.sheetnames) - 1)
     workbook.calculation.fullCalcOnLoad = True
     data, filled, skipped = with_cached_values(workbook, page_values)
     if skipped:
         logger.debug("xlsx export: %d formulas with a cached value, %d without", filled, skipped)
     return data
+
+
+def _write_names(workbook, names: dict) -> None:
+    from openpyxl.workbook.defined_name import DefinedName
+
+    for name, ref in names.items():
+        found = DefinedName(name, attr_text=ref)
+        if hasattr(workbook.defined_names, "add"):              # openpyxl 3.1
+            workbook.defined_names.add(found)
+        else:
+            workbook.defined_names.append(found)
+
+
+def _read_names(workbook) -> dict:
+    found = workbook.defined_names
+    items = found.items() if hasattr(found, "items") else ((d.name, d) for d in getattr(found, "definedName", []))
+    return {name: str(entry.attr_text or "") for name, entry in items if getattr(entry, "localSheetId", None) is None}
 
 
 def _format_of(code: str) -> tuple[str | None, int | None]:
@@ -182,4 +200,4 @@ def xlsx_to_book(data: bytes) -> dict:
         entry.update(read_sheet(target))
         sheets.append(entry)
     active = formulas.index(formulas.active) if formulas.active in formulas.worksheets else 0
-    return model.load_value({"sheets": sheets, "active": active})
+    return model.load_value({"sheets": sheets, "active": active, "names": _read_names(formulas)})

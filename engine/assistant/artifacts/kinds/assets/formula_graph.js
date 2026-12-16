@@ -26,7 +26,7 @@
     var c = { k: key(sheet, row, col), sheet: sheet, row: row, col: col, f: formula, users: [], deps: [] };
     var names = [];
     try { c.tree = F.parse(formula); } catch (e) { c.tree = null; }
-    var refs = c.tree ? F.references(c.tree, [], names) : [];
+    var refs = c.tree ? F.references(c.tree, [], names, this) : [];
     c.refs = [];
     for (var i = 0; i < refs.length; i++) {
       var r = refs[i], s = r.sheet === null || r.sheet === undefined ? sheet : this.sheetIndex(r.sheet);

@@ -461,7 +461,13 @@ the owner or an editor (carlegid.capabilities), so a reader's page loads nothing
              data bar), validation (a dropdown list from items or a range, strict or not; a check box), a filter
              view per column, find & replace, sort, autofill, charts from a range (bar / line / pie / area /
              scatter, CarlEgid's own SVG, floating at a cell: move, resize, edit), sum / average / count of the
-             selection; its own formula engine (assets/formula*.js, a parser without eval: + - * / ^ & comparisons,
+             selection, named ranges (book "names" {Name: "Sheet1!$A$1:$B$5"}: a new name typed in the name box
+             names the selection, a known one goes to it, a panel lists / adds / deletes them; formulas read them,
+             inserted and deleted rows / columns move them, the .xlsx keeps them as defined names), freeze panes
+             from the cell menu (up to the cell; Unfreeze panes when frozen), a pivot table (rows by one column,
+             optionally across a second, Sum / Count / Average of a third, with totals) written as values to a new
+             sheet; on a phone (under 600 px) the toolbar keeps undo / redo, bold, italic, filter, find and Save in
+             one row and the other tools in its "More" menu; its own formula engine (assets/formula*.js, a parser without eval: + - * / ^ & comparisons,
              array constants {1,2;3,4}, operators element by element over ranges, A1 / $A$1 / A1:B5 / Sheet2!A1,
              ~200 function names: math and statistics, the *IFS family, text, logic and information, lookup
              (VLOOKUP HLOOKUP XLOOKUP XMATCH INDEX MATCH OFFSET INDIRECT...), dynamic arrays that spill into the

@@ -103,7 +103,7 @@ def test_navigation_keys_fill_and_the_cell_menu(tmp_path):
         box = page.locator(".grid-wrap").bounding_box()
         page.mouse.click(box["x"] + 300, box["y"] + 200, button="right")
         menu = page.locator(".sh-menu")
-        assert menu.is_visible() and menu.locator("[role=menuitem]").count() == 10
+        assert menu.is_visible() and menu.locator("[role=menuitem]").count() == 11
         page.keyboard.press("Escape")
         assert menu.is_hidden()
         _goto(page, "A3")

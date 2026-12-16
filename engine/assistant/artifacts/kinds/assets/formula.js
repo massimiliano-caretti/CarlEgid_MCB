@@ -57,7 +57,8 @@
     "(" + NAME + ")(?=\\s*\\()",                                     // 6 function
     "(TRUE|FALSE|VERO|FALSO)(?![A-Za-z0-9_])",                       // 7 boolean
     "(#(?:REF!|DIV/0!|VALUE!|NAME\\?|N/A|NUM!|CIRC!|NULL!|SPILL!|CALC!))", // 8 error literal
-    "(<=|>=|<>|[-+*/^&=<>%(),;{}])"                                  // 9 operator
+    "(<=|>=|<>|[-+*/^&=<>%(),;{}])",                                 // 9 operator
+    "(" + NAME + ")(?![A-Za-z0-9_.(!])"                              // 10 a defined name (book.names)
   ].join("|"), "iy");
 
   function tokenize(text) {
@@ -75,7 +76,8 @@
       else if (m[6]) tokens.push({ t: "fn", v: m[6].toUpperCase().replace(/^_XLFN\.(_XLWS\.)?/, "") });
       else if (m[7]) tokens.push({ t: "bool", v: /^(TRUE|VERO)$/i.test(m[7]) });
       else if (m[8]) tokens.push({ t: "err", v: m[8].toUpperCase() });
-      else tokens.push({ t: "op", v: m[9] });
+      else if (m[9]) tokens.push({ t: "op", v: m[9] });
+      else tokens.push({ t: "name", v: m[10] });
     }
     return tokens;
   }
@@ -141,6 +143,7 @@
       if (tok.t === "bool") return { type: "bool", v: tok.v };
       if (tok.t === "err") return { type: "error", v: tok.v };
       if (tok.t === "ref") return parseRef(tok.v);
+      if (tok.t === "name") return { type: "name", v: tok.v };
       if (tok.t === "fn") {
         expect("(");
         var args = [];
@@ -179,16 +182,18 @@
     return tree;
   }
 
-  // the cell and range references of a tree; `names` collects the function names it calls
-  function references(tree, out, names) {
+  // the cell and range references of a tree; `names` collects the function names it calls; with a book, a defined
+  // name counts as the range it stands for
+  function references(tree, out, names, book) {
     out = out || [];
     if (!tree) return out;
     if (tree.type === "cell" || tree.type === "range") out.push(tree);
-    else if (tree.type === "bin") { references(tree.left, out, names); references(tree.right, out, names); }
-    else if (tree.type === "unary" || tree.type === "percent") references(tree.arg, out, names);
+    else if (tree.type === "name") { var ref = book && book.nameRef(tree.v); if (ref && ref.type !== "error") out.push(ref); }
+    else if (tree.type === "bin") { references(tree.left, out, names, book); references(tree.right, out, names, book); }
+    else if (tree.type === "unary" || tree.type === "percent") references(tree.arg, out, names, book);
     else if (tree.type === "call") {
       if (names) names.push(tree.name);
-      tree.args.forEach(function (a) { references(a, out, names); });
+      tree.args.forEach(function (a) { references(a, out, names, book); });
     }
     return out;
   }
@@ -292,6 +297,21 @@
     this.spills = {};                               // key of an anchor -> {sheet, r1, c1, r2, c2}
     this.lastRows = {};
     this.lastCols = {};
+    this.setNames(data && data.names);
+  };
+  // the defined names ({Name: "Sheet1!$A$1:$B$5"}, as Excel's workbook names), found whatever their case
+  Workbook.prototype.setNames = function (names) {
+    var map = this.names = {};
+    this.nameTrees = {};
+    if (names && typeof names === "object") Object.keys(names).forEach(function (k) { map[k.toLowerCase()] = String(names[k]); });
+  };
+  Workbook.prototype.nameRef = function (name) {
+    var low = String(name).toLowerCase(), text = this.names[low];
+    if (!text) return null;
+    if (low in this.nameTrees) return this.nameTrees[low];
+    var tree;
+    try { tree = parse(text); } catch (e) { tree = null; }
+    return (this.nameTrees[low] = tree && (tree.type === "cell" || tree.type === "range") ? tree : { type: "error", v: "#REF!" });
   };
   Workbook.prototype.sheetIndex = function (name) {
     if (name === null || name === undefined) return -1;
@@ -356,6 +376,10 @@
       case "blank": return null;
       case "error": return err(n.v);
       case "array": return Matrix.from(n.rows.map(function (r) { return r.map(function (x) { return x.type === "error" ? err(x.v) : x.v; }); }));
+      case "name": {
+        var named = this.nameRef(n.v);
+        return named ? this.evalNode(named, sheet) : err("#NAME?");
+      }
       case "cell": case "range": {
         var s = n.sheet === null || n.sheet === undefined ? sheet : this.sheetIndex(n.sheet);
         if (s < 0) return err("#REF!");

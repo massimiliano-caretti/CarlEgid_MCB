@@ -154,3 +154,21 @@ table.grid td { border: 1px solid var(--of-border-soft); padding: 4px 6px; }
 @media (max-width: 600px) { .formula-bar .name-box { width: 70px; } .sel-stats { display: none; } .sh-panel { right: 8px; left: 8px; width: auto; } }
 @media print { body { display: block; overflow: visible; } .formula-bar, .sheet-foot, .sel-box, .fill-handle, .sh-panel { display: none; }
   .grid-wrap { overflow: visible; } }
+/* the phone toolbar (sheet_names.js): the everyday tools in one row, the others in the "More" menu */
+.office-bar [hidden] { display: none !important; }
+.sh-more { position: absolute; right: 8px; z-index: 40; display: grid; grid-template-columns: repeat(5, auto); gap: 4px;
+  padding: 8px; background: var(--of-surface); border: 1px solid var(--of-border); border-radius: 12px;
+  box-shadow: var(--of-shadow); max-width: calc(100vw - 16px); }
+.sh-more button, .sh-more label.tool { min-width: 40px; height: 40px; justify-content: center; }
+.sh-more select { grid-column: span 5; height: 36px; }
+@media (max-width: 600px) { .office-bar { flex-wrap: nowrap; } .office-bar .group, .office-bar > button { flex: none; white-space: nowrap; }
+  .office-bar .group { padding-right: 2px; margin-right: 2px; } }
+/* named ranges (sheet_names.js) */
+.sh-panel .nm-list { display: grid; gap: 4px; margin-bottom: 8px; }
+.sh-panel .nm-row { display: flex; align-items: center; gap: 4px; }
+.sh-panel .nm-go { flex: 1; display: grid; text-align: left; gap: 2px; padding: 6px 8px; border-radius: 8px;
+  border: 1px solid var(--of-border-soft); background: var(--of-surface); color: var(--of-ink); cursor: pointer; }
+.sh-panel .nm-go span { color: var(--of-muted); font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.sh-panel .nm-go:hover { background: var(--of-accent-soft); }
+.sh-panel .muted { color: var(--of-muted); font-size: 12.5px; margin: 4px 0; }
+.sh-panel .row { display: flex; gap: 6px; justify-content: flex-end; margin-top: 10px; }

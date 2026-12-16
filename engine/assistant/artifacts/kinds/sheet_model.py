@@ -7,7 +7,8 @@ The data of the spreadsheet kind: sheet.json checked and cleaned, cell addresses
                  "align": left | center | right, and the style of sheet_extras.CELL_STYLE: "c" / "bg" colours,
                  "wrap", "bd" (borders "trbl"), "i", "u", "note"}}, "colWidths": {"A": 120}, the rest of the sheet
                  in sheet_extras.py (freeze, merges, hidden rows / columns, conditional formats, validation,
-                 charts, filter)}], "active": 0}
+                 charts, filter)}], "active": 0, "names": {"Sales": "Sheet1!$B$2:$B$9"}}
+               names: the defined names (Excel's workbook names) a formula may use for a cell or a range
                v is a number, text or true / false; f a formula ("=..."), computed in the page (assets/formula.js),
                whose last computed value the page keeps in v (exports and the static view show it); a formula
                whose array spilled keeps its size in "sp" ([rows, cols]) and its values in "sa" (rows)
@@ -42,6 +43,12 @@ ALIGNS = ("left", "center", "right")
 DEFAULT_SHEET = "Sheet1"
 _CELL = re.compile(r"^([A-Z]{1,2})([1-9][0-9]{0,6})$")
 _BAD_NAME = re.compile(r"[\\/?*\[\]:]")
+MAX_NAMES = 500
+# a defined name: a letter or _ first, then letters, digits, _ and .; never something read as a cell (A1, R1C1)
+_DEFINED = re.compile(r"^[A-Za-z_\u00C0-\u024F][A-Za-z0-9_.\u00C0-\u024F]{0,254}$")
+_LOOKS_LIKE_CELL = re.compile(r"^(?:[A-Za-z]{1,3}[0-9]{1,7}|[RrCc][0-9]*|[Rr][0-9]*[Cc][0-9]*|TRUE|FALSE)$", re.I)
+_NAME_REF = re.compile(r"^(?:'(?:[^']|'')+'|[A-Za-z_\u00C0-\u024F][\w.\u00C0-\u024F]*)!\$?[A-Z]{1,3}\$?[0-9]{1,7}"
+                       r"(?::\$?[A-Z]{1,3}\$?[0-9]{1,7})?$")
 
 
 def col_index(letters: str) -> int:
@@ -123,6 +130,24 @@ def sheet_name(value, index: int, taken: set[str]) -> str:
     return name
 
 
+def defined_name(name) -> bool:
+    """True for a name a sheet may define (Excel's rules: not a cell address, no spaces)."""
+    text = str(name or "")
+    return bool(_DEFINED.match(text)) and not _LOOKS_LIKE_CELL.match(text)
+
+
+def clean_names(value) -> dict:
+    """The defined names {Name: "Sheet!$A$1:$B$5"} that are well formed (a sheet-qualified cell or range)."""
+    names: dict = {}
+    taken: set[str] = set()
+    for name, ref in (value.items() if isinstance(value, dict) else ()):
+        text = str(ref or "").strip().lstrip("=")
+        if len(names) < MAX_NAMES and defined_name(name) and name.lower() not in taken and _NAME_REF.match(text):
+            names[str(name)] = text
+            taken.add(name.lower())
+    return names
+
+
 def load_value(value) -> dict:
     """The cleaned workbook of a parsed sheet.json value (a bare list is the list of sheets)."""
     sheets_in = value.get("sheets") if isinstance(value, dict) else value
@@ -152,7 +177,8 @@ def load_value(value) -> dict:
         sheets = [{"name": DEFAULT_SHEET, "cells": {}}]
     active = value.get("active", 0) if isinstance(value, dict) else 0
     active = active if isinstance(active, int) and not isinstance(active, bool) and 0 <= active < len(sheets) else 0
-    return {"sheets": sheets, "active": active}
+    names = clean_names(value.get("names")) if isinstance(value, dict) else {}
+    return {"sheets": sheets, "active": active, **({"names": names} if names else {})}
 
 
 def load(text: str) -> dict:

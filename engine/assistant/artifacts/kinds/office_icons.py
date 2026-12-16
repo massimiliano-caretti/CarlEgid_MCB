@@ -94,6 +94,8 @@ PATHS = {
     "highlight": "M15 4l5 5-8 8H7v-5zM4 20h16",
     "download": "M12 4v11M7 10l5 5 5-5M5 20h14",
     "more": "M5 12h.01M12 12h.01M19 12h.01",
+    "tag": "M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01",
+    "pivot": "M4 4h16v16H4zM4 9h16M9 4v16M13 14h4M15 12v4",
 }
 
 

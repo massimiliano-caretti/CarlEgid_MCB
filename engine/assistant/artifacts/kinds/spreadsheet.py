@@ -18,6 +18,7 @@ CarlEgid's own engine (assets/formula.js: no eval), saved as a new version throu
 from __future__ import annotations
 
 import json
+import re
 from html import escape
 
 from engine.assistant.artifacts.kinds import office, sheet_model as model
@@ -35,7 +36,10 @@ STATIC_ROWS, STATIC_COLS = 200, 30
 ENGINE = ("formula.js", "formula_graph.js", "formula_functions.js", "formula_math.js", "formula_text.js",
           "formula_lookup.js", "formula_dates.js")
 SCRIPTS = ("sheet_format.js", "sheet_ops.js", "office.js", "sheet_view.js", "sheet_actions.js", "sheet_panels.js",
-           "sheet_filter.js", "sheet_sort.js", "sheet_keys.js", "sheet_chart.js", "sheet.js")
+           "sheet_filter.js", "sheet_sort.js", "sheet_keys.js", "sheet_chart.js", "sheet_names.js", "sheet_pivot.js",
+           "sheet.js")
+# on a phone (under 600 px) the toolbar keeps these in its one row; the others move into its "More" menu
+EVERYDAY = ("undo", "redo", "bold", "italic", "filter", "find", "more")
 FORMATS = (("general", mark("General")), ("number", mark("Number")), ("percent", mark("Percent")),
            ("currency", mark("Currency")), ("date", mark("Date")), ("time", mark("Time")),
            ("datetime", mark("Date and time")), ("text", mark("Plain text")))
@@ -73,7 +77,13 @@ LABELS = (
     mark("Sorted {range}"),
     # the cell menu (sheet_keys.js)
     mark("Cell actions"), mark("Cut"), mark("Copy"), mark("Paste"), mark("Clear contents"), mark("Press Ctrl+V to paste"),
-    mark("Press Ctrl+X to cut"),
+    mark("Press Ctrl+X to cut"), mark("Unfreeze panes"),
+    # named ranges, the phone toolbar (sheet_names.js) and the pivot table (sheet_pivot.js)
+    mark("Named ranges"), mark("Named range {name}: {range}"), mark("Not a valid name: {name}"),
+    mark("No named ranges yet"), mark("Go to {name}"), mark("Delete {name}"), mark("Name"), mark("More tools"),
+    mark("More"), mark("Pivot table"), mark("From {range}"), mark("Rows"), mark("Columns"), mark("Values"),
+    mark("Summarize by"), mark("Sum"), mark("Count"), mark("Average"), mark("Create"), mark("Total"), mark("Pivot"),
+    mark("Pivot table written to {sheet}"),
 )
 
 
@@ -104,6 +114,12 @@ def _swatch(action: str, label: str, icon_name: str, value: str) -> str:
             f'aria-label="{escape(label)}"></label>')
 
 
+def _more(html: str) -> str:
+    """The toolbar buttons that go into the "More" menu on a phone (data-more), the everyday ones left alone."""
+    return re.sub(r'<button type="button" data-act="([\w-]+)"',
+                   lambda m: m.group(0) + ("" if m.group(1) in EVERYDAY else " data-more"), html)
+
+
 def _toolbar() -> str:
     groups = (
         button("undo", "Undo", "undo") + button("redo", "Redo", "redo"),
@@ -129,10 +145,12 @@ def _toolbar() -> str:
         + button("freeze-sel", "Freeze up to the selection", "freeze-sel", pressed=False),
         button("cf", "Conditional formatting", "cf") + button("validation", "Data validation", "validation")
         + button("chart", "Insert chart", "chart") + button("note", "Note", "cell-note")
+        + button("names", "Named ranges", "tag") + button("pivot", "Pivot table", "pivot")
         + button("find", "Find and replace", "search"),
+        button("more", "More", "more", extra=' aria-haspopup="menu" aria-expanded="false" hidden'),
     )
     return ('<div class="office-bar" role="toolbar" aria-label="Spreadsheet">'
-            + "".join(f'<span class="group">{group}</span>' for group in groups)
+            + "".join(f'<span class="group">{_more(group)}</span>' for group in groups)
             + '<span class="spacer"></span><span class="office-status" aria-live="polite"></span>'
             + '<span class="office-dot"></span>' + button("save", "Save", primary=True) + "</div>")
 

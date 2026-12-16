@@ -180,11 +180,13 @@
       tab.textContent = s.name;
       tab.setAttribute("role", "tab");
       tab.setAttribute("aria-selected", index === active ? "true" : "false");
-      tab.addEventListener("click", function () { if (active !== index) { commit(); active = index; sel = { r1: 0, c1: 0, r2: 0, c2: 0 }; drawAll(); } });
+      tab.addEventListener("click", function () { goSheet(index); });
       tab.addEventListener("dblclick", function () { renameSheet(index); });
       tabs.appendChild(tab);
     });
   }
+  function goSheet(index) { if (active !== index) { commit(); active = index; sel = { r1: 0, c1: 0, r2: 0, c2: 0 }; drawAll(); } }
+  ctx.goSheet = goSheet;
   function drawAll() { compiled = null; ctx.hooks.draw.forEach(function (fn) { fn(); }); drawTabs(); view.draw(); refresh(); }
   ctx.drawAll = drawAll;
   function select(r1, c1, r2, c2, reveal) {
