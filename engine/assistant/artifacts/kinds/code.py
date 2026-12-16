@@ -18,9 +18,13 @@ from html import escape
 from engine.assistant.artifacts.kinds import highlight
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
+from engine.assistant.artifacts.kinds.page_text import island as texts_island
+from engine.assistant.artifacts.kinds.page_text import span
 from engine.assistant.artifacts.kinds.theme import json_island, page
+from engine.core.i18n import mark
 
 ENTRY = "snippet.txt"
+LABELS = (mark("Copy"), mark("Copied"), mark("Selected"), mark("Copy the code"))
 STEM = "snippet."
 _SPAN = re.compile(r'(<span class="[^"]*">)(.*?)(</span>)', re.S)
 _BASIC = {"py": "python", "js": "javascript", "mjs": "javascript", "ts": "typescript", "tsx": "tsx", "jsx": "jsx",
@@ -35,7 +39,8 @@ CODE_CSS = """main.code { max-width: 72rem; margin: 0 auto; padding: 1.5rem 16px
 pre.lines { counter-reset: line; padding: .9em 0; tab-size: 4; }
 pre.lines code { display: block; padding-right: 1em; }
 pre.lines .line::before { counter-increment: line; content: counter(line); display: inline-block; width: 3.2em;
-  margin-right: 1em; padding-right: .6em; text-align: right; color: var(--muted); border-right: 1px solid var(--border);
+  margin-right: 1em; padding-right: .6em; text-align: right; color: color-mix(in srgb, var(--muted) 80%, var(--ink));
+  border-right: 1px solid var(--border);
   user-select: none; -webkit-user-select: none; }
 @media print { .code-head button { display: none; } pre.lines { white-space: pre-wrap; } }
 """
@@ -88,10 +93,12 @@ def render_page(source: Source, title: str = "") -> str:
     lines = split_lines(highlight.highlight(code, language_of(path)))
     body = "".join(f'<span class="line">{line}\n</span>' for line in lines)     # the newline is copied, the number not
     head = (f'<div class="code-head"><span class="name">{escape(path)}</span>'
-            '<button type="button" data-action="copy" title="Copy the code">Copy</button></div>')
+            '<button type="button" data-action="copy" data-t-title="Copy the code" data-t-label="Copy the code" '
+            f'title="Copy the code" aria-label="Copy the code">{span("Copy")}</button></div>')
     island = json_island(json.dumps({"path": path, "code": code}, ensure_ascii=False))
     return page(title.strip() or path, f'<main class="code">\n{head}\n<pre class="lines"><code>{body}</code></pre>\n'
-                '</main>', CODE_CSS, asset("code.js"), island)
+                '</main>' + texts_island(LABELS, common=False), CODE_CSS,
+                asset("applice_kit.js") + "\n" + asset("code.js"), island)
 
 
 def render(source: Source, title: str = "") -> Files:

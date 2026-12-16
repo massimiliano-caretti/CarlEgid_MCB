@@ -1,15 +1,19 @@
 // The code kind: Copy puts the file as written (JSON island carlegid-source: {path, code}) on the clipboard; when the
-// clipboard is not allowed (a sandboxed frame), the code is selected so Ctrl+C / Cmd+C copies it.
+// clipboard is not allowed (a sandboxed frame), the code is selected so Ctrl+C / Cmd+C copies it. The button's words
+// are in the page's language (applice_kit.js, the #carlegid-texts island).
 (function () {
   "use strict";
+  var Kit = window.CarlEgidKit;
+  var t = Kit ? Kit.t : function (text) { return text; };
   var island = document.getElementById("carlegid-source");
   var source = JSON.parse((island && island.textContent) || "{}");
   var button = document.querySelector("[data-action=copy]");
   var code = document.querySelector("pre.lines code");
+  if (Kit) Kit.translate(document);
 
   function said(text) {
-    button.textContent = text;
-    setTimeout(function () { button.textContent = "Copy"; }, 1500);
+    button.textContent = t(text);
+    setTimeout(function () { button.textContent = t("Copy"); }, 1500);
   }
 
   function select() {
