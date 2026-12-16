@@ -159,12 +159,19 @@ def gibbs(delta_h_kj: float, delta_s_j: float, temperature=298.15) -> dict:
     ln_k = -dg * 1000 / (R * t)
     ln_k_direct = -delta_h_kj * 1000 / (R * t) + delta_s_j / R
     crossover = delta_h_kj * 1000 / delta_s_j if delta_s_j else None
+    # An independent route (the old check rewrote the same formula): Gibbs-Helmholtz, d(ΔG/T)/d(1/T) = ΔH, taken
+    # numerically on ΔG(T) itself, recovers ΔH only if ΔG mixes the kJ and J and the kelvins correctly
+    step = max(t * 1e-4, 1e-3)
+    g_over_t = [(delta_h_kj - x * delta_s_j / 1000) / x for x in (t - step, t + step)]
+    dh_back = (g_over_t[1] - g_over_t[0]) / (1 / (t + step) - 1 / (t - step))
+    agrees = math.isclose(ln_k, ln_k_direct, rel_tol=1e-9, abs_tol=1e-9) and \
+        math.isclose(dh_back, delta_h_kj, rel_tol=1e-6, abs_tol=1e-6)
     return {"delta_g_kj_per_mol": dg, "K": math.exp(ln_k) if ln_k < 700 else math.inf, "log10_K": ln_k / math.log(10),
             "temperature_K": t, "spontaneous": dg < 0,
             "sign_change_at_K": crossover if crossover and crossover > 0 else None,
             "notes": ["ΔH and ΔS assumed constant with temperature"],
-            "check": {"ln_K_from_dH_dS": ln_k_direct, "agrees": math.isclose(ln_k, ln_k_direct, rel_tol=1e-9,
-                                                                             abs_tol=1e-9)}}
+            "check": {"method": "Gibbs-Helmholtz: d(ΔG/T)/d(1/T) recovers ΔH", "dH_from_dG_kj": dh_back,
+                      "ln_K_from_dH_dS": ln_k_direct, "agrees": agrees}}
 
 
 def hess(steps: Sequence[dict]) -> dict:

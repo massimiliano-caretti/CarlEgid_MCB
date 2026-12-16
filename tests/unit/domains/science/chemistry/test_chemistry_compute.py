@@ -255,6 +255,7 @@ def test_gases_thermo_kinetics_electrochemistry():
     assert ph.combined_gas(p1="1 atm", v1="2 L", t1="300 K", p2="2 atm", t2="600 K")["value"]["L"] == pytest.approx(2)
     haber = ph.gibbs(-92.2, -198.7, 298.15)
     assert haber["delta_g_kj_per_mol"] == pytest.approx(-32.96, abs=0.01) and haber["check"]["agrees"]
+    assert haber["check"]["dH_from_dG_kj"] == pytest.approx(-92.2, abs=1e-4)      # Gibbs-Helmholtz, independent
     first = ph.rate_law([0, 10, 20, 30, 40], [1, 0.5, 0.25, 0.125, 0.0625])
     assert first["best_order"] == 1 and first["half_life"] == pytest.approx(10.0) and first["check"]["agrees"]
     arrhenius = ph.arrhenius([300, 310, 320], [1e-3, 2.2e-3, 4.6e-3])

@@ -424,7 +424,7 @@ ASTRONOMY
 CHEMISTRY
  Med 3D viewer, ANDI / Agilent readers, NMR / mzML / XRD ... LEFT features / dependencies
  Med .cif routing; speciation to biology; spettroscopia ... ROUTING / OVERLAP
- Low gibbs check not independent; OSRA hint ..... LEFT unverified
+ Low gibbs check not independent; OSRA hint ..... DONE gibbs checked by Gibbs-Helmholtz (an independent route); OSRA: apt has osra 2.1.3 on Ubuntu (2026-12-16)
  Low hardness scale unnamed ..................... DONE physical.water_hardness names °f and °dH
 BIOLOGY
  Med ddCt playbook contradiction ................ DONE biology.md:364,381 (one owner: Bioinformatics)
