@@ -59,7 +59,7 @@ CAPABILITIES = {"comments": True, "storage": True, "viewer": True, "kernel": Tru
 SCRIPT_EXTENSIONS = {"python": "py", "julia": "jl", "r": "r"}
 LIBRARIES = ("marked", "dompurify", "katex")
 SCRIPTS = ("applice_kit.js", "notebook_model.js", "notebook_render.js", "notebook_editor.js", "notebook.js",
-           "notebook_life.js", "notebook_kernel.js", "notebook_switch.js", "notebook_widget_controls.js", "notebook_widgets.js",
+           "notebook_cells.js", "notebook_find.js", "notebook_life.js", "notebook_kernel.js", "notebook_switch.js", "notebook_widget_controls.js", "notebook_widgets.js",
            "notebook_browser.js", "notebook_access.js", "notebook_assist.js",
            "notebook_provenance.js", "notebook_packages.js")
 # the VS Code extension's pure completion module (no VS Code import), the same file in the page: CarlEgidCompletion
@@ -199,6 +199,24 @@ PACKAGES_LABELS = (
     mark("Packages are code written by others and run with these cells: declare only what you trust. CarlEgid's own "
          "environment is never changed, and a cell never installs anything: declare packages here instead."),
 )
+# whole cells (notebook.js, notebook_cells.js: copy, paste, merge, split, hide, line numbers, the keys) and find
+# (notebook_find.js)
+CELL_LABELS = (
+    mark("More actions"), mark("{count} cells deleted"), mark("Code hidden: show it"), mark("Output hidden: show it"),
+    mark("{count} cells cut"), mark("{count} cells pasted"), mark("{count} cells copied"), mark("{count} cells merged"),
+    mark("Cell split"), mark("Keys"), mark("Close"), mark("Copy"), mark("Cut"), mark("Paste below"),
+    mark("Merge with the cell below"), mark("Split at the cursor"), mark("Show the code"), mark("Hide the code"),
+    mark("Show the output"), mark("Hide the output"), mark("Show line numbers"), mark("Hide line numbers"),
+    mark("Find and replace"), mark("Undo"), mark("All keys (H)"),
+    mark("Edit the cell"), mark("Leave the cell"), mark("Run the cell and go to the next"), mark("Next / previous cell"),
+    mark("Select more cells"), mark("Add a cell above / below"), mark("Make it code / text"),
+    mark("Copy / cut / paste cells (Shift+V: above)"), mark("Merge the selected cells"),
+    mark("Split the cell at the cursor"), mark("Delete the cells"), mark("Undo the last change to cells"),
+    mark("Hide or show the output / the code"), mark("Line numbers"), mark("Find and replace in every cell"),
+    mark("This list"), mark("Save"),
+    mark("Find"), mark("Replace with"), mark("Match case"), mark("Previous match"), mark("Next match"), mark("Replace"),
+    mark("Replace all"), mark("{current} of {total}"), mark("No matches"), mark("Replaced {count}"),
+)
 # widgets (notebook_widgets.js, notebook_widget_controls.js): ipywidgets drawn here, a missing library named
 WIDGET_LABELS = (
     mark("Saved state of this widget: run its cell to use it"),
@@ -310,7 +328,7 @@ def render_page(source: Source, title: str = "", standalone: bool = False) -> st
             f'<script type="application/json" id="nb-data">'
             f'{json_island(json.dumps(payload(text, notebook), ensure_ascii=False, separators=(",", ":")))}</script>'
             + island(LABELS + KERNEL_LABELS + SWITCH_LABELS + ACCESS_LABELS + ASSIST_LABELS + PROVENANCE_LABELS + PACKAGES_LABELS
-                     + BROWSER_LABELS + WIDGET_LABELS)
+                     + BROWSER_LABELS + WIDGET_LABELS + CELL_LABELS)
             + vendored.script_tags(*LIBRARIES))
     style = asset("notebook.css") if standalone else vendored.katex_style() + asset("notebook.css")
     html = page(name, body, style,

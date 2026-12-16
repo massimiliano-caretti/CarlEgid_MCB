@@ -12,7 +12,11 @@
 //                        left with Shift / Ctrl+Enter, complete(code, pos) the running kernel's completion (a promise,
 //                        or null when none runs), suggest(index, code, pos) the completion MODEL's suggestion on
 //                        Ctrl+Space (notebook_assist.js, a promise or null)
-//   events              "changed" (a cell or the order changed), "built" (every cell drawn), "edit" / "leave"
+//   events              "changed" (a cell or the order changed), "built" (every cell drawn), "edit" / "leave",
+//                        "more" (a cell's ⋯ button), "fold" ({index, which}: a hidden input / output's bar clicked)
+//   several cells        Shift+J / K (or Shift+arrows) and Shift+click extend the selection from its anchor:
+//                        range() -> [first, last]; D D deletes them all (Undo). Copy / paste / merge / split, line
+//                        numbers, hiding a cell's code or output and the list of keys are notebook_cells.js.
 (function (root) {
   "use strict";
   var kit = root.CarlEgidKit, t = kit.t, R = root.CodiCEBookRender;
@@ -25,9 +29,10 @@
     trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
     comment: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/>',
     swap: '<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>',
-    plus: '<path d="M5 12h14"/><path d="M12 5v14"/>'
+    plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+    more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'
   };
-  var listeners = {}, views = {}, selected = -1, editing = -1, editor = null, pendingD = 0;
+  var listeners = {}, views = {}, selected = -1, anchor = -1, editing = -1, editor = null, pendingD = 0;
   var api = { model: model, editable: false };
 
   function on(name, fn) { (listeners[name] = listeners[name] || []).push(fn); }
@@ -65,6 +70,11 @@
     input.textContent = "";
     if (kind === "code") {
       var pre = R.el("pre", "nb-code");
+      if (text && page.classList.contains("nb-lines")) {               // L: the line numbers, beside the code
+        var count = text.split("\n").length, numbers = [];
+        for (var n = 1; n <= count; n++) numbers.push(n);
+        pre.appendChild(R.el("span", "nb-ln", numbers.join("\n"))).setAttribute("aria-hidden", "true");
+      }
       pre.appendChild(text ? R.code(text, model.language) : R.el("span", "nb-empty", t("Write here")));
       input.appendChild(pre);
     } else if (kind === "markdown") {
@@ -96,6 +106,7 @@
     comment.setAttribute("data-act", "comment");
     comment.hidden = true;
     bar.appendChild(button("nb-edit-only", t("Delete"), "trash")).setAttribute("data-act", "delete");
+    bar.appendChild(button("nb-more", t("More actions"), "more")).setAttribute("data-act", "more");
     return bar;
   }
 
@@ -108,8 +119,12 @@
     section.tabIndex = -1;
     var gutter = R.el("div", "nb-gutter", kind === "code" ? "[" + (typeof data.execution_count === "number" ? data.execution_count : " ") + "]" : "");
     gutter.setAttribute("aria-hidden", "true");
-    var body = R.el("div", "nb-body");
+    var body = R.el("div", "nb-body"), shown = (data.metadata && data.metadata.jupyter) || {};
+    section.classList.toggle("is-in-hidden", shown.source_hidden === true);
+    section.classList.toggle("is-out-hidden", shown.outputs_hidden === true);
+    body.appendChild(fold("in"));
     body.appendChild(R.el("div", "nb-input"));
+    body.appendChild(fold("out"));
     body.appendChild(R.el("div", "nb-outputs"));
     body.appendChild(R.el("div", "nb-threads"));
     section.appendChild(gutter);
@@ -121,6 +136,12 @@
     label(section, index);
     if (api.decorate) api.decorate(section, index);
     return section;
+  }
+  function fold(which) {                // the bar shown in place of a hidden input / output (O, Shift+O)
+    var bar = R.el("button", "nb-fold nb-fold-" + which, which === "in" ? t("Code hidden: show it") : t("Output hidden: show it"));
+    bar.type = "button";
+    bar.setAttribute("data-fold", which);
+    return bar;
   }
   function label(section, index) { section.setAttribute("aria-label", t("Cell {n}", { n: index + 1 })); }
 
@@ -180,15 +201,25 @@
   }
 
   // ----- selection ------------------------------------------------------------------------------------------
+  function range() {
+    if (selected < 0) return [-1, -1];
+    var from = anchor < 0 || anchor >= model.cells.length ? selected : anchor;
+    return [Math.min(from, selected), Math.max(from, selected)];
+  }
   function mark() {
+    var span = range();
     for (var i = 0; i < model.cells.length; i++) {
       var section = viewOf(i);
-      if (section) { section.classList.toggle("is-selected", i === selected); section.classList.toggle("is-editing", i === editing); }
+      if (!section) continue;
+      section.classList.toggle("is-selected", i >= span[0] && i <= span[1]);
+      section.classList.toggle("is-cursor", i === selected && span[0] !== span[1]);
+      section.classList.toggle("is-editing", i === editing);
     }
   }
-  function select(index, scroll) {
+  function select(index, scroll, keep) {
     if (index < 0 || index >= model.cells.length) return;
     selected = index;
+    if (!keep) anchor = index;
     mark();
     var section = viewOf(index);
     if (section && editing < 0) { section.focus({ preventScroll: true }); }
@@ -221,6 +252,7 @@
         area.focus();
       },
       value: function () { return area ? area.value : ""; },
+      cursor: function () { return area ? area.selectionStart : 0; },
       detach: function () { var value = area ? area.value : ""; if (box) box.remove(); box = area = null; return value; }
     };
   }
@@ -296,12 +328,18 @@
   function remove(index) {
     if (!api.editable || index < 0) return;
     leave(0, true);
-    var cell = model.remove(index);
-    delete views[cell.key];
+    var span = range(), first = span[0] <= index && index <= span[1] ? span[0] : index;
+    var last = first === span[0] ? span[1] : index, gone = [];
+    for (var i = last; i >= first; i--) { gone.unshift(model.remove(i)); delete views[gone[0].key]; }
     rebuild();
-    select(Math.min(index, model.cells.length - 1), false);
+    select(Math.min(first, model.cells.length - 1), false);
     emit("changed", { structure: true });
-    toast(t("Cell deleted"), function () { model.restore(index, cell); rebuild(); select(index); emit("changed", { structure: true }); });
+    toast(gone.length > 1 ? t("{count} cells deleted", { count: gone.length }) : t("Cell deleted"), function () {
+      gone.forEach(function (cell, k) { model.restore(first + k, cell); });
+      rebuild();
+      select(first);
+      emit("changed", { structure: true });
+    });
   }
   function move(index, by) {
     if (!api.editable) return;
@@ -352,7 +390,10 @@
       else emit(name, index);
       return;
     }
+    var folded = event.target.closest("[data-fold]");
+    if (folded) { emit("fold", { index: index, which: folded.getAttribute("data-fold") }); return; }
     if (editing === index) return;
+    if (event.shiftKey && selected >= 0 && editing < 0) { select(index, false, true); return; }   // Shift+click: a range
     if (event.target.closest(".nb-outputs, .nb-threads, a, button")) { select(index, false); return; }
     if (api.editable && model.type(index) === "code" && event.target.closest(".nb-input")) { edit(index); return; }
     select(index, false);
@@ -367,7 +408,11 @@
     var target = event.target;
     if (target && target.closest && target.closest("textarea, input, select, [contenteditable='true']")) return;
     var key = event.key, index = selected;
-    if (key === "ArrowDown" || key === "j") { event.preventDefault(); select(Math.min(index + 1, model.cells.length - 1)); }
+    if (key === "J" || key === "K" || (event.shiftKey && (key === "ArrowDown" || key === "ArrowUp"))) {
+      event.preventDefault();                                             // the selection grows from its anchor
+      select(key === "J" || key === "ArrowDown" ? Math.min(index + 1, model.cells.length - 1) : Math.max(index - 1, 0), true, true);
+    }
+    else if (key === "ArrowDown" || key === "j") { event.preventDefault(); select(Math.min(index + 1, model.cells.length - 1)); }
     else if (key === "ArrowUp" || key === "k") { event.preventDefault(); select(Math.max(index - 1, 0)); }
     else if (key === "Enter" && event.shiftKey) {
       event.preventDefault();
@@ -397,6 +442,9 @@
   api.emit = emit;
   api.select = select;
   api.selected = function () { return selected; };
+  api.range = range;
+  api.cursor = function () { return editing >= 0 && editor && editor.cursor ? editor.cursor() : -1; };
+  api.forget = function (cell) { delete views[cell.key]; };
   api.toast = toast;
   api.edit = edit;
   api.leave = function () { leave(0, true); };

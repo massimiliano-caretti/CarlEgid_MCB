@@ -861,7 +861,15 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              run or checked by CarlEgid, plus a second line when the stored counts are out of order; an output whose
              code changed after it was stored is marked. Editing (the owner and an editor; the others read and
              comment): a click or Enter edits a cell, Esc leaves it, Shift+Enter goes on, A / B add a cell, D D deletes
-             it (Undo), M / Y switch code and text, a cell's tools move it; one editor moved between cells, never one
+             it (Undo), M / Y switch code and text, a cell's tools move it. Whole cells, as in Jupyter's command mode
+             (notebook_cells.js, notebook_find.js): Shift+J / K or Shift+click select a range; C / X / V copy, cut and
+             paste cells (Shift+V above; the copies keep their outputs, with new ids), Shift+M merges (a merged code
+             cell loses its stored outputs), Ctrl+Shift+- splits the edited cell at the cursor, Z undoes the last of
+             these (each also has Undo in its note; undone cells get their exact text back); O / Shift+O hide a cell's
+             output / code (written as Jupyter's metadata.jupyter.outputs_hidden / source_hidden by who edits, on
+             screen only for a reader), L shows line numbers (kept in the browser), H lists every key (also "All keys"
+             under the notebook), F or Ctrl+F finds in every cell's text with a match count, case option, Replace and
+             Replace all (one Undo); each cell's ⋯ button offers the same on a touch screen. One editor moved between cells, never one
              per cell: CodeMirror 6 (kinds/vendor/codemirror-6.44.2.min.js, BUILT from pinned npm packages by
              scripts/dev/vendor_codemirror/build.sh, reproducible to the byte, VENDOR.md), fetched after the first paint
              and only by who may edit; Python by its real grammar with IPython's magics coloured as magics, a

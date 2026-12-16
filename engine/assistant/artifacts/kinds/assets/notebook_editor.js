@@ -213,6 +213,7 @@
         view.focus();
       },
       value: function () { return attached ? view.state.doc.toString() : ""; },
+      cursor: function () { return attached ? view.state.selection.main.head : 0; },
       selection: function () {
         if (!attached) return "";
         var range = view.state.selection.main;
