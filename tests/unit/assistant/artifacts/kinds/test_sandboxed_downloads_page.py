@@ -31,7 +31,7 @@ def test_the_whiteboard_save_says_it_cannot_download_in_a_blocked_frame(tmp_path
     with playwright.sync_playwright() as p:
         chrome = browser(p)
         try:
-            context = chrome.new_context(accept_downloads=True)
+            context = chrome.new_context(accept_downloads=True, locale="en-US")
             serve_folder(context, tmp_path / "board")
             page, frame = framed(context, "http://art.test/#carlegid-downloads=off", BLOCKED)
             seen = _downloads(page)
@@ -68,7 +68,7 @@ def test_the_mermaid_page_downloads_a_portable_svg_and_a_png_and_zooms(tmp_path)
     with playwright.sync_playwright() as p:
         chrome = browser(p)
         try:
-            context = chrome.new_context(accept_downloads=True, color_scheme="dark")
+            context = chrome.new_context(accept_downloads=True, color_scheme="dark", locale="en-US")
             serve_folder(context, tmp_path / "diagram")
             page, frame = framed(context, "http://art.test/", ALLOWED)
             frame.locator("#diagram svg").wait_for(timeout=15000)

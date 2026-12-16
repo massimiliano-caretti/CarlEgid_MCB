@@ -83,16 +83,29 @@
       item.classList.toggle("ex-done", index < at - 1);
     });
     var current = items[at - 1];
-    if (current && current.scrollIntoView) {
+    if (current && current.scrollIntoView) {               // only as far as it takes to show the current step
       var list = current.closest("ol");
       if (list && list.scrollHeight > list.clientHeight + 4) {
         var box = current.getBoundingClientRect(), outer = list.getBoundingClientRect();
-        if (box.top < outer.top || box.bottom > outer.bottom) list.scrollTop += box.top - outer.top - outer.height / 3;
+        if (box.top < outer.top) list.scrollTop -= outer.top - box.top;
+        else if (box.bottom > outer.bottom) list.scrollTop += box.bottom - outer.bottom;
+        fadeEdges(list);
       }
     }
     big.hidden = at !== 0 || playing;
     dotStart = performance.now();
     if (!frame && !still) frame = window.requestAnimationFrame(runDot);
+  }
+
+  // a list scrolled: its cut edge fades out (ex-cut-top / ex-cut-end), so no step seems to slide under the heading
+  function fadeEdges(list) {
+    list.classList.toggle("ex-cut-top", list.scrollTop > 1);
+    list.classList.toggle("ex-cut-end", list.scrollTop + list.clientHeight < list.scrollHeight - 1);
+  }
+  var stepList = root.querySelector(".ex-list ol");
+  if (stepList) {
+    stepList.addEventListener("scroll", function () { fadeEdges(stepList); }, { passive: true });
+    fadeEdges(stepList);
   }
 
   function rate() { return Number(speed.value) || 1; }

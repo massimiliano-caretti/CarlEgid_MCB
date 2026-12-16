@@ -14,7 +14,7 @@ which the kind declares by itself (CAPABILITIES): a voice artifact always has it
   render       {"index.html": the studio (assets/voice.js, voice.css, office.js / office.css), voice.json (cleaned;
                 a script.txt it was made from is removed: None)}
   EXPORTS      txt (the script), json (voice.json), html (the page)
-  blank(title) an empty studio with Kokoro's Sara
+  blank(title) an empty studio with DEFAULT_VOICE (an Italian Kokoro voice)
 The audio itself lives in the artifact's asset store (the page plays it from there): a version holds only the script,
 the choices and the history's references.
 """
@@ -69,6 +69,7 @@ LABELS = (
     mark("The owner has not allowed generating audio from a shared link."),
     mark("People who open the shared link may generate audio (never with your voices)"),
     mark("Only in this session: the owner keeps the history"), mark("No voice matches"),
+    mark("No voices of your own yet: record or upload a file to clone one."), mark("No voices available yet."),
     mark("Choose a voice"), mark("Saved voice"), mark("Multilingual"), mark("Italian"), mark("English"),
     mark("Spanish"), mark("French"), mark("German"), mark("Portuguese"), mark("Japanese"), mark("Chinese"),
     mark("Hindi"), mark("Not generated: {reason}"), mark("Voice studio"), mark("Close"), mark("Beta"),

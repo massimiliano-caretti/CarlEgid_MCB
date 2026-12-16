@@ -188,13 +188,24 @@ ICONS = {
 }
 
 
+def step_text(step: dict, names: dict[str, str]) -> str:
+    """What a step says: its caption, else what it draws (its arrows "A → B", or its shapes), never an empty line."""
+    if step["caption"]:
+        return step["caption"]
+    edges = step["edges"]
+    if edges:
+        return names.get(edges[0][0], "") + "".join(f" → {names.get(edge[1], '')}" for edge in edges)
+    return ", ".join(names.get(shape, "") for shape in step["focus"])
+
+
 def render_page(source: Source, title: str = "") -> str:
     data = read(source)[0]
+    names = {shape["id"]: shape["name"] for shape in data.get("shapes") or []}
     name = data["title"] or title.strip() or "Animated explanation"
     total = len(data["steps"])
     subtitle = f'<p class="ex-sub">{escape(data["subtitle"])}</p>' if data["subtitle"] else ""
     steps = "".join(f'<li><button type="button" class="ex-step" data-n="{number}">'
-                    f'<span class="ex-num">{number}</span><span class="ex-cap">{escape(step["caption"]) or "·"}</span>'
+                    f'<span class="ex-num">{number}</span><span class="ex-cap">{escape(step_text(step, names)) or "·"}</span>'
                     f'</button></li>' for number, step in enumerate(data["steps"], 1))
     if not total:
         body = (f'<div class="ex ex-none"><header class="ex-top"><p class="ex-kind">{span("Animated explanation")}</p>'
@@ -253,7 +264,7 @@ def validate(source: Source) -> list[str]:
 
 
 def blank(title: str = "", language: str = "") -> dict[str, str]:
-    return {ENTRY: f"# {title or 'Animated explanation'}\n\nbox: Start\nbox: End\n\n1. Start -> End | \n"}
+    return {ENTRY: f"# {title or 'Animated explanation'}\n\nbox: Start\nbox: End\n\n1. Start -> End | From the start to the end\n"}
 
 
 EXPORTS = {

@@ -36,13 +36,15 @@ MODULES = tuple(react_libs.LIBRARIES)
 LIBRARIES = ("react", "react-dom", "babel")          # what a page that imports nothing loads without Node.js
 
 _COMMENTS = re.compile(r"/\*.*?\*/|(?<![:\"'\w])//[^\n]*", re.S)
+# a statement starts a line or follows a ";" / "}" on the same line (a one-line component: import ...; export default ...)
+_START = r"(?:^|(?<=[;}]))\s*"
 _IMPORTS = (
-    re.compile(r"""^\s*import\s+(?:type\s+)?(?:[\w$*{}\s,]+?\s+from\s+)?["']([^"']+)["']""", re.M),
-    re.compile(r"""^\s*export\s+(?:type\s+)?(?:\*(?:\s+as\s+[\w$]+)?|\{[^}]*\})\s+from\s+["']([^"']+)["']""", re.M),
+    re.compile(_START + r"""import\s+(?:type\s+)?(?:[\w$*{}\s,]+?\s+from\s+)?["']([^"']+)["']""", re.M),
+    re.compile(_START + r"""export\s+(?:type\s+)?(?:\*(?:\s+as\s+[\w$]+)?|\{[^}]*\})\s+from\s+["']([^"']+)["']""", re.M),
     re.compile(r"""(?<![\w$.])(?:require|import)\s*\(\s*["']([^"']+)["']\s*\)"""),
 )
-_DEFAULT = re.compile(r"^\s*export\s+default\b|^\s*export\s*\{[^}]*\bas\s+default\b", re.M)
-_APP = re.compile(r"^\s*(?:export\s+)?(?:function\s+App\b|(?:const|let|var|class)\s+App\b)", re.M)
+_DEFAULT = re.compile(_START + r"export\s+default\b|" + _START + r"export\s*\{[^}]*\bas\s+default\b", re.M)
+_APP = re.compile(_START + r"(?:export\s+)?(?:function\s+App\b|(?:const|let|var|class)\s+App\b)", re.M)
 
 REACT_CSS = """#root { min-height: 100vh; }
 .carlegid-error { position: fixed; inset: auto 12px 12px 12px; max-height: 60vh; overflow: auto; z-index: 2147483647;

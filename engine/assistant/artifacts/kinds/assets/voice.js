@@ -72,7 +72,7 @@
   var audio = $(".vs-audio"), canvas = $(".vs-wave"), playButton = $(".vs-play");
   text.placeholder = t(text.getAttribute("data-t-placeholder") || "");
   $(".vs-search").placeholder = t("Search voices");
-  $(".vs-mine").setAttribute("data-empty", t("No voice matches"));
+  $(".vs-mine").setAttribute("data-empty", t("No voices of your own yet: record or upload a file to clone one."));
 
   var editor = O.editor({
     files: function () {
@@ -189,7 +189,7 @@
   function renderVoices() {
     var list = $(".vs-voices"), shown = state.voices.filter(matches), group = null, current = selected();
     list.replaceChildren();
-    if (!shown.length) list.append(make("li", "vs-none", t("No voice matches")));
+    if (!shown.length) list.append(make("li", "vs-none", t(state.voices.length ? "No voice matches" : "No voices available yet.")));
     shown.forEach(function (v) {
       var label = v.engine === "cloned" ? t("My voices") : t(LANGS[v.language] || v.language);
       if (label !== group) { group = label; list.append(make("li", "vs-group", label)); }

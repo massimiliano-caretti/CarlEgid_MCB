@@ -80,7 +80,14 @@
 
 .ex-list h2 { margin: 0 0 8px; font-size: .78em; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
   color: var(--muted); }
-.ex-list ol { list-style: none; margin: 0; padding: 0; max-height: min(70vh, 640px); overflow-y: auto; }
+.ex-list ol { list-style: none; margin: 0; padding: 0; max-height: max(min(70vh, 640px), min(calc(100vh - 140px), 760px));
+  overflow-y: auto; }
+.ex-list ol.ex-cut-top { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 28px);
+  mask-image: linear-gradient(to bottom, transparent, #000 28px); }
+.ex-list ol.ex-cut-end { -webkit-mask-image: linear-gradient(to top, transparent, #000 28px);
+  mask-image: linear-gradient(to top, transparent, #000 28px); }
+.ex-list ol.ex-cut-top.ex-cut-end { -webkit-mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 .ex-step { display: flex; gap: 10px; width: 100%; align-items: flex-start; padding: 8px 10px; border: none;
   border-radius: 12px; background: none; color: var(--ink-2); font: inherit; font-size: .93em; text-align: left;
   cursor: pointer; transition: background .15s, color .15s; }

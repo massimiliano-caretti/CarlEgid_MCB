@@ -72,7 +72,8 @@ EXAMPLES: tuple[Example, ...] = (
     Example("kitchen_renovation", "tracker", mark("Kitchen renovation"),
             mark("A numbered list of twelve jobs in three phases, with statuses you can filter and search.")),
     Example("lighthouse_story", "voice", mark("The lighthouse keeper"),
-            mark("A short Italian story read aloud by Sara, a Kokoro voice: pick another voice and generate it again.")),
+            mark("A short Italian story for an AI voice: no audio yet, press Generate to make it, then play it or "
+                 "pick another voice.")),
     Example("planets_quiz", "quiz", mark("The planets quiz"),
             mark("Six questions and three flashcards, scored, all with the keyboard.")),
     Example("coffee_infographic", "infographic", mark("A day of coffee"),
@@ -86,7 +87,8 @@ EXAMPLES: tuple[Example, ...] = (
     Example("launch_board", "board", mark("Product launch board"),
             mark("A kanban board: drag the cards between columns, add and edit them, with tags and due dates.")),
     Example("weather_station_map", "projectmap", mark("Weather station code map"),
-            mark("The modules of a small Python and JavaScript project and their imports: fold, search, open a file.")),
+            mark("The modules of a small Python and JavaScript project and their imports: fold, search, open a file's "
+                 "details.")),
     Example("water_cycle_audio", "audiosummary", mark("The water cycle, spoken"),
             mark("A one-minute audio summary in one AI voice: chapters, speed and a transcript that follows it.")),
     Example("heat_pump_explainer", "explainer", mark("How a heat pump works"),

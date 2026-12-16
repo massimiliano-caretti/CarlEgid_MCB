@@ -64,7 +64,7 @@ def test_the_download_link_saves_the_audio_and_never_replaces_the_page(isolated_
     with _client() as client, playwright.sync_playwright() as p:
         chrome = browser(p)
         try:
-            context = chrome.new_context(accept_downloads=True)
+            context = chrome.new_context(accept_downloads=True, locale="en-US")
             _serve(context, client)
             page, frame = framed(context, example, "allow-scripts allow-downloads", host="http://testserver/_host/")   # frame-ancestors: this host
             frame.locator(".as-dl").wait_for(timeout=10000)
