@@ -225,6 +225,19 @@ def test_nonlinear_fits_recover_parameters():
     assert custom["parameters"][0]["value"] == pytest.approx(3, rel=1e-6)
     with pytest.raises(experiment.FitError, match="cannot determine"):
         experiment.fit([1, 2], [1, 2], model="polynomial", degree=3)
+    assert not [note for note in fit["notes"] if "not determined" in note or "use the model" in note]
+
+
+def test_a_decay_model_on_growing_data_says_so():
+    """A decay fit on growing data used to 'converge' to A ~ -1e6, tau ~ 1e5 with no warning."""
+    t = np.linspace(0, 5, 20)
+    fit = experiment.fit(t, 3 * np.exp(t / 1.5), model="exponential")
+    notes = " ".join(fit["notes"])
+    assert "not determined by these data" in notes
+    assert "use the model exponential_growth" in notes
+    right = experiment.fit(t, 3 * np.exp(t / 1.5), model="exponential_growth")
+    assert right["parameters"][1]["value"] == pytest.approx(1.5, rel=1e-6)
+    assert not [note for note in right["notes"] if "not determined" in note or "use the model" in note]
 
 
 def test_comparisons_and_design():

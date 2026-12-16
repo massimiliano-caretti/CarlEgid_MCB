@@ -343,7 +343,43 @@ def fit(x: Sequence[float], y: Sequence[float], sigma_y: Sequence[float] | float
                              else "chi^2 suspiciously small: error bars probably overestimated" if p_value > 0.99
                              else "good fit: chi^2 consistent with the error bars")
     result["check"] = _fit_check(model, x, y, sigma_eff, params, function, names, degree, linear)
+    if not linear:
+        notes.extend(_model_hints(model, x, y, names, params, errors, result["check"]["agrees"]))
     return result
+
+
+def _log_trend(x: np.ndarray, y: np.ndarray) -> tuple[float, float] | None:
+    """Slope and r^2 of log(y) against x, when every y is positive (an exponential is a line there)."""
+    if x.size < 3 or np.any(y <= 0) or np.ptp(x) == 0:
+        return None
+    logs = np.log(y)
+    slope, intercept = np.polyfit(x, logs, 1)
+    spread = float(np.sum((logs - logs.mean()) ** 2))
+    if spread == 0:
+        return None
+    r2 = 1 - float(np.sum((logs - (slope * x + intercept)) ** 2)) / spread
+    return float(slope), r2
+
+
+def _model_hints(model: str, x, y, names, params, errors, stable: bool) -> list[str]:
+    """
+    Plain-words warnings for a non-linear fit that 'converged' to parameters the data do not fix. Loose parameters
+    are named only when the re-fit from a perturbed start also moved them (a parameter whose true value is 0 has an
+    uncertainty larger than its value and is still fine).
+    """
+    hints = []
+    loose = [] if stable else [name for name, v, e in zip(names, params, errors)
+                               if not np.isfinite(e) or (e > abs(v) and e > 0)]
+    if loose:
+        hints.append(f"{', '.join(loose)} not determined by these data (uncertainty larger than the value): the "
+                     "model probably does not describe them")
+    trend = _log_trend(x, y) if model in ("exponential", "exponential_growth") else None
+    if trend is not None and trend[1] >= 0.9:
+        if model == "exponential" and trend[0] > 0:
+            hints.append("the data grow exponentially: use the model exponential_growth (A*exp(x/tau))")
+        elif model == "exponential_growth" and trend[0] < 0:
+            hints.append("the data decay exponentially: use the model exponential (A*exp(-x/tau) + c)")
+    return hints
 
 
 def _fit_check(model: str, x, y, sigma, params, function, names, degree, linear) -> dict:
