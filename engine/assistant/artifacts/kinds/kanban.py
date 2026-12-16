@@ -10,7 +10,8 @@ keyboard, edited and added on the page, the same board for every viewer.
                 drag) and kanban.js (drawing, keys, editing, saving) make it a working board. The state lives in the
                 artifact's db (the "db" capability, declared by the kind): collection "board", document "state",
                 shaped as kanban_text documents, so artifact_data can read and write it; a 5 s poll while in view
-  EXPORTS       html (the page), md (kanban.md), json (the data), csv (one row a card)
+  EXPORTS       html (the page), md (kanban.md), json (the data), csv (one row a card): of the board as its viewers
+                left it when the service adds the db's state as LIVE
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from html import escape
 from engine.assistant.artifacts.kinds import lenient
 from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, kept_sources, size_problems,
                                                    text_export, text_of)
-from engine.assistant.artifacts.kinds.kanban_text import normalize, parse, signature, to_markdown
+from engine.assistant.artifacts.kinds.kanban_text import live, normalize, parse, signature, to_markdown
 from engine.assistant.artifacts.kinds.page_text import island, span
 from engine.assistant.artifacts.kinds.theme import json_island, page
 from engine.core.i18n import mark
@@ -31,6 +32,7 @@ from engine.core.i18n import mark
 ENTRY = "kanban.md"
 CAPABILITIES = {"db": True}
 COLLECTION, DOCUMENT = "board", "state"
+LIVE = "_live/board.json"          # the db state an export reads (service.export)
 LABELS = (
     mark("Board"), mark("To do"), mark("In progress"), mark("Done"), mark("Add a card"), mark("Delete the card"),
     mark("Card deleted"), mark("Undo"), mark("{done} of {total} cards in {column}"), mark("This board has no cards yet."),
@@ -38,6 +40,9 @@ LABELS = (
     mark("Moved to {place}"), mark("Move cancelled"), mark("The board changed elsewhere: it is shown again"),
     mark("Type the card; #tag and @date are optional"), mark("Due {date}"), mark("Keys"),
     mark("move between cards"), mark("pick up / drop"), mark("edit"), mark("delete"),
+    mark("Column actions"), mark("Rename the column"), mark("Move left"), mark("Move right"), mark("Delete the column"),
+    mark("Add a column"), mark("Column title"), mark("Column deleted"), mark("Delete {column} with its cards ({count})?"),
+    mark("Cancel"),
 )
 HELP = mark("On a card: the arrows move between cards, Space picks it up and drops it (the arrows move it meanwhile, "
             "Escape puts it back), Enter edits it, Delete removes it.")
@@ -54,7 +59,15 @@ def read(source: Source) -> tuple[dict, list[str]]:
 
 
 def load(source: Source) -> dict:
-    return read(source)[0]
+    """The board; with LIVE in the source (the db's state, added by the service for an export) as its viewers left
+    it."""
+    data = read(source)[0]
+    if LIVE in source:
+        try:
+            data = live(data, json.loads(text_of(source, LIVE)))
+        except ValueError:
+            pass
+    return data
 
 
 def _card(card: dict) -> str:

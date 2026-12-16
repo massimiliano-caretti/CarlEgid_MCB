@@ -119,3 +119,22 @@ def test_a_code_artifact_reads_its_snippet_and_exports_it(service):
     assert service.files(record["id"], USER)["source"] == "snippet.py"
     answer = service.export(record["id"], USER, "source")
     assert answer["ok"] and base64.b64decode(answer["base64"]) == b"print('hi')\n"
+
+
+def test_a_board_exports_its_live_state_for_the_current_version_only(service):
+    from engine.assistant.artifacts.kinds import kanban
+    from engine.assistant.artifacts.runtime.db import ArtifactDatabase
+
+    record = service.create(USER, "Plan", [{"path": "kanban.md", "content": "## To do\n- a\n## Done\n- b\n"}],
+                            kind="board")
+    state = {"columns": [{"id": "todo", "title": "To do", "cards": []},
+                         {"id": "done", "title": "Shipped", "renamed": True,
+                          "cards": [{"id": "u-1", "text": "c", "tags": [], "due": ""}]}]}
+    ArtifactDatabase(service.store.database).set(record["id"], kanban.COLLECTION, kanban.DOCUMENT, state, "page")
+    text = base64.b64decode(service.export(record["id"], USER, "md")["base64"]).decode()
+    assert text == "## To do\n\n## Shipped\n- c\n"                                  # no sig: the state as it is
+    service.publish(record["id"], USER, [{"path": "kanban.md", "content": "## To do\n- a\n## Done\n- b\n- d\n"}])
+    newer = base64.b64decode(service.export(record["id"], USER, "md")["base64"]).decode()
+    assert newer == "## To do\n\n## Shipped\n- c\n"
+    first = base64.b64decode(service.export(record["id"], USER, "md", version=1)["base64"]).decode()
+    assert first == "## To do\n- a\n\n## Done\n- b\n"                               # an older version: its source

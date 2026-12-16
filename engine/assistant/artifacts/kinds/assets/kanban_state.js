@@ -1,10 +1,13 @@
 // The board kind's state, with no page in it (kinds/kanban.py inlines it before kanban_drag.js and kanban.js; the
 // node tests load it alone). The state is the one kinds/kanban_text.py documents:
-//   {columns: [{id, title, cards: [{id, text, tags: [...], due: "YYYY-MM-DD" or text}]}], sig, gone: [ids]}
+//   {columns: [{id, title, renamed, cards: [{id, text, tags: [...], due: "YYYY-MM-DD" or text}]}], sig, gone: [ids],
+//    goneCols: [column ids deleted on the page], arranged: true once columns were added, moved or deleted on the page}
 // CarlEgidBoard.merge(stored, source)  the state to show: the stored one when it was made from this source (same
 //                                      sig) or has no sig (written by artifact_data); else the stored one with the
 //                                      source's changes brought in by card id ("s..." cards gone from the source
 //                                      removed, new ones added to their column; "u..." cards, added on the page, kept)
+//                                      and by column id (a column renamed, deleted or moved on the page stays so;
+//                                      the source's new columns are added)
 // CarlEgidBoard.card(text)             {text, tags, due} of what a viewer typed ('Call the bank #home @2027-01-15')
 // CarlEgidBoard.newId()                a new id for a card added on the page ("u" + random)
 // CarlEgidBoard.find(state, id)        {column, index, card} or null
@@ -21,8 +24,10 @@
   function str(value, limit) { return typeof value === "string" ? value.slice(0, limit) : value == null ? "" : String(value).slice(0, limit); }
 
   function clean(state) {
+    var ids = function (list, n) { return Array.isArray(list) ? list.filter(function (id) { return typeof id === "string"; }).slice(0, n) : []; };
     var out = { columns: [], sig: state && typeof state.sig === "string" ? state.sig : undefined,
-                gone: state && Array.isArray(state.gone) ? state.gone.filter(function (id) { return typeof id === "string"; }).slice(0, MAX_CARDS) : [] };
+                gone: ids(state && state.gone, MAX_CARDS), goneCols: ids(state && state.goneCols, 50) };
+    if (state && state.arranged === true) out.arranged = true;
     var seen = {}, left = MAX_CARDS;
     var columns = state && Array.isArray(state.columns) ? state.columns.slice(0, MAX_COLUMNS) : [];
     columns.forEach(function (column, n) {
@@ -43,7 +48,9 @@
           return str(tag, 32).replace(/^#/, "");
         }).filter(Boolean), due: str(card.due, 30) });
       });
-      out.columns.push({ id: id, title: str(column.title || column.name, 60) || "…", cards: cards });
+      var made = { id: id, title: str(column.title || column.name, 60) || "…", cards: cards };
+      if (column.renamed === true) made.renamed = true;
+      out.columns.push(made);
     });
     return out;
   }
@@ -86,17 +93,34 @@
     source.columns.forEach(function (column, c) {
       column.cards.forEach(function (card, i) { inSource[card.id] = { column: c, index: i, card: card }; });
     });
-    // columns: the source's, in its order, with the stored cards; then the stored ones the source does not have
-    var byId = {};
+    // columns: the source's in its order with the stored cards, then the stored ones the source does not have; once
+    // arranged on the page, the stored order with the source's new columns put at their place. A column deleted on
+    // the page does not come back, a renamed one keeps its name.
+    var byId = {}, fromSource = {}, goneCols = kept.goneCols;
     kept.columns.forEach(function (column) { byId[column.id] = column; });
-    var columns = source.columns.map(function (column) {
-      var old = byId[column.id];
-      delete byId[column.id];
-      return { id: column.id, title: column.title, cards: old ? old.cards : [] };
-    });
-    Object.keys(byId).forEach(function (id) { columns.push(byId[id]); });
+    source.columns.forEach(function (column) { fromSource[column.id] = column; });
+    function joined(column, old) {
+      var made = { id: column.id, title: old && old.renamed ? old.title : column.title, cards: old ? old.cards : [] };
+      if (old && old.renamed) made.renamed = true;
+      return made;
+    }
+    var columns;
+    if (kept.arranged) {
+      columns = kept.columns.map(function (old) { return fromSource[old.id] ? joined(fromSource[old.id], old) : old; });
+      source.columns.forEach(function (column, i) {
+        if (!byId[column.id] && goneCols.indexOf(column.id) < 0) columns.splice(Math.min(i, columns.length), 0, joined(column, null));
+      });
+    } else {
+      columns = source.columns.filter(function (column) { return goneCols.indexOf(column.id) < 0; }).map(function (column) {
+        var old = byId[column.id];
+        delete byId[column.id];
+        return joined(column, old);
+      });
+      Object.keys(byId).forEach(function (id) { columns.push(byId[id]); });
+    }
     var gone = kept.gone.filter(function (id) { return inSource[id]; });           // deleted on the page: not back
-    var out = { columns: columns, sig: source.sig, gone: gone }, present = {};
+    var out = { columns: columns, sig: source.sig, gone: gone, goneCols: goneCols.filter(function (id) { return fromSource[id]; }) }, present = {};
+    if (kept.arranged) out.arranged = true;
     out.columns.forEach(function (column) {
       column.cards = column.cards.filter(function (card) {
         if (card.id.charAt(0) === "s" && !inSource[card.id]) return false;          // gone from the source
@@ -106,9 +130,10 @@
     });
     Object.keys(inSource).forEach(function (id) {
       if (present[id] || gone.indexOf(id) >= 0) return;
-      var at = inSource[id];
-      var cards = out.columns[at.column].cards;
-      cards.splice(Math.min(at.index, cards.length), 0, copy(at.card));
+      var at = inSource[id], home = source.columns[at.column].id, target = null;
+      out.columns.forEach(function (column) { if (column.id === home) target = column; });
+      if (!target) return;                                                          // its column was deleted
+      target.cards.splice(Math.min(at.index, target.cards.length), 0, copy(at.card));
     });
     return out;
   }

@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import base64
+import json
 
 from engine.assistant.artifacts import rendering, serving
 from engine.assistant.artifacts.collab import ArtifactSettings, embed_origins, embedding
@@ -288,8 +289,15 @@ class ArtifactService:
         return {**{k: v for k, v in asset.items() if k != "user_id"},
                 "url": serving.page_prefix(record["id"]) + f"_assets/{asset['id']}"}
 
-    def _export_assets(self, record: dict, fmt: str) -> dict[str, bytes]:
-        """The pictures of a deck's asset store (images added from the page) for the exports that draw them."""
+    def _export_assets(self, record: dict, fmt: str, number: int) -> dict[str, bytes]:
+        """The pictures of a deck's asset store (images added from the page) for the exports that draw them; a
+        board's live state (its db document) for an export of its current version."""
+        if record["kind"] == "board" and number == int(record["current_version"]):
+            from engine.assistant.artifacts.kinds import kanban
+            from engine.assistant.artifacts.runtime.db import ArtifactDatabase
+
+            found = ArtifactDatabase(self.store.database).get(record["id"], kanban.COLLECTION, kanban.DOCUMENT)
+            return {kanban.LIVE: json.dumps(found["data"], ensure_ascii=False).encode("utf-8")} if found else {}
         if record["kind"] != "slides" or fmt not in ("pptx", "odp", "pdf", "png", "html"):
             return {}
         found: dict[str, bytes] = {}
@@ -418,7 +426,7 @@ class ArtifactService:
         result = rendering.export(record["kind"], str(fmt or "").lower()[:10], manifest,
                                   lambda path, entry: self.store.read_blob(record["id"], entry["sha256"],
                                                                           entry["size"]),
-                                  title=record["title"], assets=self._export_assets(record, str(fmt or "").lower()))
+                                  title=record["title"], assets=self._export_assets(record, str(fmt or "").lower(), number))
         return {"ok": result.ok, "filename": result.filename, "media_type": result.media_type,
                 "base64": base64.b64encode(result.content).decode("ascii") if result.ok else "",
                 "message": result.message, "formats": rendering.formats(record["kind"])}

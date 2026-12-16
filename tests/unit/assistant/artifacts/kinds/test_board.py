@@ -173,3 +173,75 @@ def test_the_page_state_merges_by_card_id():
     assert out["due"] == ["late", "soon", "", ""]
     assert out["clean"] == {"n": 1, "len": 280, "tags": [], "ids": 3, "sig": True, "title": "5"}   # 3 cards, 3 ids
     assert out["id"] is True
+
+
+COLUMNS = r"""
+const vm = require("node:vm"), fs = require("node:fs"), path = require("node:path");
+const context = vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(process.argv[1], "kanban_state.js"), "utf8"), context);
+const cases = JSON.parse(process.argv[2]);
+console.log(JSON.stringify(cases.map(([stored, source]) => context.CarlEgidBoard.merge(stored, source))));
+"""
+
+
+def _column_cases():
+    data = parse(SOURCE)
+    old = {"columns": data["columns"], "sig": signature(data)}
+    newer = json.loads(json.dumps(old))
+    newer["sig"] = "next"
+    newer["columns"].insert(2, {"id": "review", "title": "Review", "cards": [{"id": "s-r", "text": "Check it",
+                                                                            "tags": [], "due": ""}]})
+    newer["columns"][3]["cards"].append({"id": "s-late", "text": "Late card", "tags": [], "due": ""})
+    renamed = json.loads(json.dumps(old))                     # renamed and deleted on the page, not rearranged
+    renamed["columns"][1].update(title="Working", renamed=True)
+    renamed["goneCols"] = ["done"]
+    del renamed["columns"][2]
+    arranged = json.loads(json.dumps(old))                    # a column added and the order changed on the page
+    arranged["columns"] = [arranged["columns"][2], arranged["columns"][0],
+                           {"id": "u-ideas", "title": "Ideas", "renamed": True,
+                            "cards": [{"id": "u-1", "text": "An idea", "tags": [], "due": ""}]}, arranged["columns"][1]]
+    arranged["arranged"] = True
+    return [[renamed, newer], [arranged, newer], [renamed, old]]
+
+
+def _shape(state):
+    return [(column["id"], column["title"], [item["text"] for item in column["cards"]]) for column in state["columns"]]
+
+
+def test_columns_changed_on_the_page_survive_a_new_source():
+    from engine.assistant.artifacts.kinds.kanban_text import merge
+
+    cases = _column_cases()
+    mine = [merge(stored, source) for stored, source in cases]
+    assert _shape(mine[0]) == [("todo", "To do", ["Write the press release", "Book the venue"]),
+                               ("doing", "Working", ["Design the page"]), ("review", "Review", ["Check it"])]
+    assert mine[0]["goneCols"] == ["done"]
+    assert _shape(mine[1]) == [("done", "Done", ["Pick the name", "Late card"]),
+                               ("todo", "To do", ["Write the press release", "Book the venue"]),
+                               ("review", "Review", ["Check it"]), ("u-ideas", "Ideas", ["An idea"]),
+                               ("doing", "In progress", ["Design the page"])]
+    assert _shape(mine[2]) == _shape(cases[2][0])                                   # the same sig: as stored
+    if shutil.which("node"):                                                        # the page merges the same way
+        done = subprocess.run(["node", "-e", COLUMNS, str(ASSETS), json.dumps(cases)], capture_output=True,
+                              text=True, timeout=60)
+        assert done.returncode == 0, done.stderr
+        assert [_shape(state) for state in json.loads(done.stdout)] == [_shape(state) for state in mine]
+
+
+def test_exports_read_the_board_as_its_viewers_left_it():
+    data = parse(SOURCE)
+    state = {"columns": json.loads(json.dumps(data["columns"])), "sig": signature(data), "goneCols": ["done"]}
+    state["columns"][1].update(title="Working", renamed=True)
+    state["columns"][1]["cards"].append({"id": "u-9", "text": "Added on the page", "tags": ["web"], "due": ""})
+    del state["columns"][2]
+    source = {"kanban.md": SOURCE, kanban.LIVE: json.dumps(state)}
+    rows = list(csv.reader(io.StringIO(kinds.export("board", "csv", source).content.decode())))
+    assert rows[1:] == [["To do", "Write the press release", "words", "2027-03-01"], ["To do", "Book the venue", "events", ""],
+                        ["Working", "Design the page", "web", ""], ["Working", "Added on the page", "web", ""]]
+    text = kinds.export("board", "md", source).content.decode()
+    assert "## Working\n- Design the page #web\n- Added on the page #web" in text and "Done" not in text
+    assert [column["title"] for column in json.loads(kinds.export("board", "json", source).content)["columns"]] == \
+        ["To do", "Working"]
+    assert "Added on the page" in kinds.export("board", "html", source).content.decode()
+    broken = {"kanban.md": SOURCE, kanban.LIVE: "{not json"}                         # a bad state: the source
+    assert kinds.export("board", "md", broken).content.decode() == to_markdown(data)

@@ -202,7 +202,7 @@ class ArtifactStore:
     """The artifact tables of the main database and their files under `root` (<data_dir>/artifacts)."""
 
     def __init__(self, database: Database, root: Path):
-        self._db, self.root = database, Path(root)
+        self._db, self.database, self.root = database, database, Path(root)
         self._key: bytes | None = None
 
     # ----- records -------------------------------------------------------- #

@@ -5,12 +5,14 @@
 // the page is in view. Without the db (a file opened on its own) it lives in memory.
 // Keys on a card: arrows move between cards, Space picks it up (then arrows move it, Space drops it, Escape puts it
 // back), Enter edits it, Delete removes it (Undo in the note that appears). Mouse and touch drag: kanban_drag.js.
+// Columns: "+ Add a column" after the last one; each column's ⋯ menu renames it (or a double click on its title),
+// moves it left / right and deletes it (at once when empty, after a confirmation when it holds cards; Undo either way).
 (function () {
   "use strict";
   var Kit = window.CarlEgidKit, B = window.CarlEgidBoard, Drag = window.CarlEgidBoardDrag;
   var island = document.getElementById("kb-data"), board = document.querySelector(".kb-board");
   if (!Kit || !B || !island || !board) return;
-  var COLLECTION = "board", DOC = "state", POLL = 5000, TAGS = 8;
+  var COLLECTION = "board", DOC = "state", POLL = 5000, TAGS = 8, MAX_COLUMNS = 12;
   var source = JSON.parse(island.textContent || "{}");
   var state = B.clean(source);
   var db = window.carlegid && window.carlegid.db && typeof window.carlegid.db.get === "function" ? window.carlegid.db : null;
@@ -25,6 +27,8 @@
     if (text !== undefined) node.textContent = text;
     return node;
   }
+
+  function name(column) { return column.renamed ? column.title : Kit.t(column.title); }   // a renamed one as typed
 
   function tagClass(tag) { return "kb-tag kb-t" + (parseInt(Kit.hash(tag), 36) % TAGS + 1); }
 
@@ -84,10 +88,16 @@
       var section = el("section", "kb-col kb-c" + (c % 8 + 1));
       section.setAttribute("data-col", column.id);
       section.setAttribute("aria-labelledby", "kb-h-" + c);
-      var head = el("header", "kb-col-head"), title = el("h2", "", Kit.t(column.title));
+      var head = el("header", "kb-col-head"), title = el("h2", "", name(column));
       title.id = "kb-h-" + c;
       head.appendChild(title);
       head.appendChild(el("span", "kb-n", String(column.cards.length)));
+      var menuButton = el("button", "kb-col-menu", "⋯");
+      menuButton.type = "button";
+      menuButton.setAttribute("aria-haspopup", "menu");
+      menuButton.setAttribute("aria-label", Kit.t("Column actions") + ": " + title.textContent);
+      menuButton.title = Kit.t("Column actions");
+      head.appendChild(menuButton);
       section.appendChild(head);
       var list = el("ul", "kb-cards");
       list.setAttribute("role", "list");
@@ -98,10 +108,15 @@
       section.appendChild(add);
       board.appendChild(section);
     });
+    if (state.columns.length < MAX_COLUMNS) {
+      var more = el("button", "kb-add-col", "+ " + Kit.t("Add a column"));
+      more.type = "button";
+      board.appendChild(more);
+    }
     if (count) {
       var last = state.columns[state.columns.length - 1], done = last ? last.cards.length : 0;
       count.querySelector(".kb-count-text").textContent = total ? Kit.t("{done} of {total} cards in {column}",
-        { done: done, total: total, column: last ? Kit.t(last.title) : "" }) : Kit.t("This board has no cards yet.");
+        { done: done, total: total, column: last ? name(last) : "" }) : Kit.t("This board has no cards yet.");
       count.querySelector(".kb-bar span").style.width = (total ? done / total * 100 : 0) + "%";
     }
     if (keep) {
@@ -154,7 +169,7 @@
   function where(id) {
     var at = B.find(state, id);
     if (!at) return "";
-    return Kit.t("{column}, position {n} of {total}", { column: Kit.t(state.columns[at.column].title), n: at.index + 1,
+    return Kit.t("{column}, position {n} of {total}", { column: name(state.columns[at.column]), n: at.index + 1,
                                                        total: state.columns[at.column].cards.length });
   }
 
@@ -254,6 +269,148 @@
     box.focus();
   }
 
+  // ----- columns: add, rename, move, delete -------------------------------------------------------------------------
+
+  var menu = null;
+  function closeMenu(focus) {
+    if (!menu) return;
+    var back = menu.anchor;
+    back.setAttribute("aria-expanded", "false");
+    menu.node.remove();
+    menu = null;
+    if (focus && back && document.body.contains(back)) back.focus();
+  }
+  function columnAt(index) { return board.querySelectorAll(".kb-col")[index]; }
+  function arranged() { state.arranged = true; }
+  function titleEditor(value, done) {
+    var box = el("input", "kb-col-edit");
+    box.value = value;
+    box.maxLength = 60;
+    box.setAttribute("aria-label", Kit.t("Column title"));
+    var finished = false;
+    function finish(keep) { if (finished) return; finished = true; editing = false; done(keep ? box.value.replace(/\s+/g, " ").trim() : null); }
+    box.addEventListener("keydown", function (event) {
+      event.stopPropagation();
+      if (event.key === "Enter") { event.preventDefault(); finish(true); }
+      else if (event.key === "Escape") { event.preventDefault(); finish(false); }
+    });
+    box.addEventListener("blur", function () { if (!drawing) finish(true); });
+    editing = true;
+    return box;
+  }
+  function focusColumn(index) {
+    var section = columnAt(index), button = section && section.querySelector(".kb-col-menu");
+    if (button) button.focus();
+  }
+  function rename(index) {
+    var section = columnAt(index), title = section && section.querySelector("h2");
+    if (!title) return;
+    var column = state.columns[index];
+    var box = titleEditor(title.textContent, function (value) {
+      if (value && value !== title.textContent) { column.title = value; column.renamed = true; changed(); }
+      else draw();
+      focusColumn(index);
+    });
+    title.replaceWith(box);
+    box.focus();
+    box.select();
+  }
+  function addColumn() {
+    var button = board.querySelector(".kb-add-col");
+    if (!button) return;
+    var box = titleEditor("", function (value) {
+      if (value) {
+        state.columns.push({ id: B.newId(), title: value, renamed: true, cards: [] });
+        arranged();
+        changed();
+        focusColumn(state.columns.length - 1);
+        return;
+      }
+      draw();
+      var again = board.querySelector(".kb-add-col");
+      if (again) again.focus();
+    });
+    box.placeholder = Kit.t("Column title");
+    button.replaceWith(box);
+    box.focus();
+  }
+  function moveColumn(index, step) {
+    var to = index + step;
+    if (to < 0 || to >= state.columns.length) return;
+    var moved = state.columns.splice(index, 1)[0];
+    state.columns.splice(to, 0, moved);
+    arranged();
+    changed();
+    focusColumn(to);
+    Kit.say(live, Kit.t("{column}, position {n} of {total}", { column: name(moved), n: to + 1, total: state.columns.length }));
+  }
+  function deleteColumn(index) {
+    var snapshot = B.copy(state), column = state.columns[index];
+    column.cards.forEach(function (card) { if (card.id.charAt(0) === "s") { state.gone = state.gone || []; state.gone.push(card.id); } });
+    state.columns.splice(index, 1);
+    state.goneCols = (state.goneCols || []).concat([column.id]);
+    arranged();
+    changed();
+    focusColumn(Math.min(index, state.columns.length - 1));
+    if (!state.columns.length) { var add = board.querySelector(".kb-add-col"); if (add) add.focus(); }
+    undo = { state: snapshot, changes: changes };
+    note(Kit.t("Column deleted"), Kit.t("Undo"), function () {
+      if (!undo || undo.changes !== changes) return;
+      state = undo.state;
+      undo = null;
+      changed();
+      focusColumn(index);
+    });
+  }
+  function openMenu(index, anchor) {
+    closeMenu(false);
+    var column = state.columns[index], box = el("div", "kb-menu");
+    box.setAttribute("role", "menu");
+    function item(label, run, disabled) {
+      var b = el("button", "kb-menu-item", label);
+      b.type = "button";
+      b.setAttribute("role", "menuitem");
+      b.tabIndex = -1;
+      if (disabled) b.disabled = true;
+      b.addEventListener("click", run);
+      box.appendChild(b);
+    }
+    function confirmDelete() {
+      box.textContent = "";
+      box.setAttribute("role", "alertdialog");
+      var ask = el("p", "kb-menu-ask", Kit.t("Delete {column} with its cards ({count})?", { column: name(column), count: column.cards.length }));
+      ask.id = "kb-menu-ask";
+      box.setAttribute("aria-labelledby", ask.id);
+      box.appendChild(ask);
+      item(Kit.t("Delete the column"), function () { closeMenu(false); deleteColumn(index); });
+      item(Kit.t("Cancel"), function () { closeMenu(true); });
+      box.querySelector(".kb-menu-item").classList.add("kb-danger");
+      box.querySelector(".kb-menu-item").focus();
+    }
+    item(Kit.t("Rename the column"), function () { closeMenu(false); rename(index); });
+    item(Kit.t("Move left"), function () { closeMenu(false); moveColumn(index, -1); }, index === 0);
+    item(Kit.t("Move right"), function () { closeMenu(false); moveColumn(index, 1); }, index === state.columns.length - 1);
+    item(Kit.t("Delete the column"), function () { if (column.cards.length) confirmDelete(); else { closeMenu(false); deleteColumn(index); } });
+    box.addEventListener("keydown", function (event) {
+      var items = Array.prototype.filter.call(box.querySelectorAll(".kb-menu-item"), function (b) { return !b.disabled; });
+      var at = items.indexOf(document.activeElement);
+      event.stopPropagation();
+      if (event.key === "Escape" || event.key === "Tab") { event.preventDefault(); closeMenu(true); }
+      else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        items[(at + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+      }
+    });
+    anchor.parentNode.appendChild(box);
+    menu = { node: box, anchor: anchor };
+    anchor.setAttribute("aria-expanded", "true");
+    var first = box.querySelector(".kb-menu-item:not([disabled])");
+    if (first) first.focus();
+  }
+  document.addEventListener("pointerdown", function (event) {
+    if (menu && !menu.node.contains(event.target) && event.target !== menu.anchor) closeMenu(false);
+  }, true);
+
   // ----- keys -------------------------------------------------------------------------------------------------------
 
   function focusAt(column, index) {
@@ -313,12 +470,21 @@
     changed();
   });
   board.addEventListener("click", function (event) {
+    var opener = event.target.closest(".kb-col-menu");
+    if (opener) {
+      var index = Array.prototype.indexOf.call(board.querySelectorAll(".kb-col"), opener.closest(".kb-col"));
+      if (menu && menu.anchor === opener) closeMenu(true); else openMenu(index, opener);
+      return;
+    }
+    if (event.target.closest(".kb-add-col")) { addColumn(); return; }
     var del = event.target.closest(".kb-del");
     if (del) { remove(del.closest(".kb-card").getAttribute("data-id")); return; }
     var plus = event.target.closest(".kb-add");
     if (plus) add(Array.prototype.indexOf.call(board.querySelectorAll(".kb-col"), plus.closest(".kb-col")));
   });
   board.addEventListener("dblclick", function (event) {
+    var heading = event.target.closest(".kb-col-head h2");
+    if (heading && !editing) { rename(Array.prototype.indexOf.call(board.querySelectorAll(".kb-col"), heading.closest(".kb-col"))); return; }
     var card = event.target.closest(".kb-card");
     if (card && !editing) edit(card.getAttribute("data-id"));
   });
@@ -330,6 +496,6 @@
   document.querySelectorAll(".kb-keys, .kb-count").forEach(function (node) { node.hidden = false; });
   load(false);
   setInterval(function () {
-    if (document.visibilityState === "visible" && !editing && !picked && !(dragger && dragger.dragging())) load(false);
+    if (document.visibilityState === "visible" && !editing && !picked && !menu && !(dragger && dragger.dragging())) load(false);
   }, POLL);
 })();

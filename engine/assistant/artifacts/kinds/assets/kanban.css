@@ -1,6 +1,7 @@
 /* The board's page (kinds/kanban.py, assets/kanban.js): columns side by side that scroll sideways when they do not fit
    (one column a screen on a phone, snapping), cards with tags and due dates, a line where a dragged card will land.
-   Column colours from --s1..--s8, tag colours too; light and dark from the theme. */
+   Column colours from --s1..--s8, tag colours too; light and dark from the theme. A count or tag writes its colour
+   mixed with --ink, so its text reaches WCAG AA (4.5:1) on its tint in both themes. */
 .kb { max-width: none; margin: 0 auto; padding: 26px 22px 30px; }
 .kb-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 28px; flex-wrap: wrap;
   max-width: 1400px; }
@@ -21,10 +22,29 @@
   max-height: calc(100vh - 170px);
   border-radius: 16px; background: color-mix(in srgb, var(--c) 7%, var(--surface)); border: 1px solid var(--border);
   border-top: 4px solid var(--c); }
-.kb-col-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px 8px; }
-.kb-col-head h2 { margin: 0; font-size: 1em; letter-spacing: .01em; }
+.kb-col-head { position: relative; display: flex; align-items: center; gap: 8px; padding: 12px 10px 8px 14px; }
+.kb-col-head h2 { margin: 0 auto 0 0; font-size: 1em; letter-spacing: .01em; }
 .kb-n { min-width: 1.8em; padding: .1em .55em; border-radius: 99px; text-align: center; font-size: .82em; font-weight: 700;
-  color: var(--c); background: color-mix(in srgb, var(--c) 16%, var(--surface)); font-variant-numeric: tabular-nums; }
+  color: color-mix(in srgb, var(--c) 62%, var(--ink)); background: color-mix(in srgb, var(--c) 16%, var(--surface));
+  font-variant-numeric: tabular-nums; }
+.kb-col-menu { width: 28px; height: 28px; padding: 0; border-radius: 8px; border: 0; background: transparent;
+  color: var(--ink-2); font-size: 18px; line-height: 1; }
+.kb-col-menu:hover, .kb-col-menu[aria-expanded="true"] { background: color-mix(in srgb, var(--c) 14%, var(--surface)); }
+.kb-col-menu:focus-visible, .kb-menu-item:focus-visible, .kb-add-col:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.kb-menu { position: absolute; right: 8px; top: 42px; z-index: 40; min-width: 200px; max-width: 280px; display: grid; gap: 2px;
+  padding: 6px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border);
+  box-shadow: 0 16px 30px -12px rgb(0 0 0 / .45); }
+.kb-menu-item { text-align: left; border: 0; border-radius: 8px; padding: .45em .7em; background: transparent; color: var(--ink); }
+.kb-menu-item:hover:not([disabled]) { background: var(--grid); }
+.kb-menu-item[disabled] { color: var(--muted); cursor: default; }
+.kb-menu-item.kb-danger { color: #fff; background: #b3261e; }
+.kb-menu-ask { margin: .2em .4em .5em; font-size: .92em; }
+.kb-col-edit { flex: 1; min-width: 0; font: inherit; font-weight: 700; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--accent); border-radius: 8px; padding: 4px 8px; outline: none; }
+.kb-add-col { flex: 0 0 200px; align-self: stretch; min-height: 120px; border-radius: 16px; color: var(--ink-2);
+  background: transparent; border: 2px dashed var(--border); }
+.kb-add-col:hover { color: var(--ink); background: var(--surface); }
+.kb-board > .kb-col-edit { flex: 0 0 240px; align-self: flex-start; padding: 10px 12px; }
 .kb-cards { list-style: none; margin: 0; padding: 4px 10px 6px; display: grid; gap: 9px; overflow-y: auto;
   min-height: 40px; align-content: start; }
 
@@ -36,7 +56,7 @@
 .kb-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .kb-text { margin: 0; overflow-wrap: anywhere; line-height: 1.4; }
 .kb-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 7px 0 0; font-size: .8em; }
-.kb-tag { padding: .1em .55em; border-radius: 99px; color: var(--tc, var(--muted));
+.kb-tag { padding: .1em .55em; border-radius: 99px; color: color-mix(in srgb, var(--tc, var(--muted)) 62%, var(--ink));
   background: color-mix(in srgb, var(--tc, var(--muted)) 14%, var(--surface)); font-weight: 600; }
 .kb-t1 { --tc: var(--s1); } .kb-t2 { --tc: var(--s2); } .kb-t3 { --tc: var(--s3); } .kb-t4 { --tc: var(--s4); }
 .kb-t5 { --tc: var(--s5); } .kb-t6 { --tc: var(--s6); } .kb-t7 { --tc: var(--s7); } .kb-t8 { --tc: var(--s8); }
@@ -59,7 +79,7 @@
   border: 1px solid var(--accent); border-radius: 9px; padding: 8px 10px; outline: none;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 .kb-col > .kb-edit { margin: 4px 10px 12px; width: calc(100% - 20px); }
-.kb-add { margin: 4px 10px 12px; padding: .5em .7em; border-radius: 10px; text-align: left; color: var(--muted);
+.kb-add { margin: 4px 10px 12px; padding: .5em .7em; border-radius: 10px; text-align: left; color: var(--ink-2);
   background: transparent; border: 1px dashed color-mix(in srgb, var(--c) 45%, var(--border)); }
 .kb-add:hover, .kb-add:focus-visible { color: var(--ink); background: var(--surface); }
 .kb-add:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -81,6 +101,8 @@
 .kb-undo { border-radius: 8px; padding: .3em .8em; font-weight: 700; color: var(--ink); background: var(--bg); border: 0; }
 .kb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+/* the key hint is for a keyboard: not on a touch screen or a phone */
+@media (hover: none), (pointer: coarse), (max-width: 700px) { .kb-keys { display: none; } }
 @media (max-width: 700px) {
   .kb { padding: 18px 0 24px; }
   .kb-head, .kb-keys { padding: 0 14px; }
@@ -98,5 +120,5 @@
 @media print {
   .kb-board { flex-wrap: wrap; overflow: visible; }
   .kb-col { max-height: none; }
-  .kb-del, .kb-add, .kb-grip, .kb-keys, .kb-toast { display: none; }
+  .kb-del, .kb-add, .kb-grip, .kb-keys, .kb-toast, .kb-col-menu, .kb-add-col { display: none; }
 }

@@ -11,10 +11,12 @@ The board kind's data (kanban): its simple source, the forgiving reader of a JSO
                     {column: [cards]}, cards as text or {"text" | "title", "tags", "due"}
   to_markdown(data) the data written back as kanban.md (parse(to_markdown(d)) == d)
   card(text)        {"text", "tags", "due"} of one card line ('Book the venue #events @2027-03-01')
+  merge(stored, source) / live(data, stored)   the board as its viewers left it (the page's own merge), for exports
 
 The state (the page keeps it in the artifact's db, collection "board", document "state", and artifact_data may
 write it): {"columns": [{"id", "title", "cards": [{"id", "text", "tags": [...], "due": "YYYY-MM-DD" or text}]}],
-"sig", "gone": [ids]}. Card ids: "s" + a hash of the text for the cards of the source, "u" + a random part for the
+"sig", "gone": [ids], "goneCols": [column ids deleted on the page], "arranged": true once columns were added, moved
+or deleted on the page}; a column renamed on the page has "renamed": true. Card ids: "s" + a hash of the text for the cards of the source, "u" + a random part for the
 cards added on the page; "gone" lists the source's cards deleted on the page (so they do not come back). sig is the
 source's signature: when it differs (a new version was published) the page merges by id (source cards no longer in
 it removed, new ones added, the rest left where the viewers put them), and a state with no sig is shown as it is.
@@ -198,3 +200,103 @@ def to_markdown(data: dict) -> str:
 
 def signature(data: dict) -> str:
     return hashlib.sha256(json.dumps(data["columns"], ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+
+
+# ----- the state kept in the db (the same rules as assets/kanban_state.js clean and merge) ---------------------------
+
+def _ids(value, limit: int) -> list[str]:
+    return [item for item in value if isinstance(item, str)][:limit] if isinstance(value, list) else []
+
+
+def _str(value, limit: int) -> str:
+    return "" if value is None else str(value)[:limit]
+
+
+def clean(state) -> dict:
+    """A state read from the db made safe to use: lists, strings, sizes capped (kanban_state.js clean)."""
+    state = state if isinstance(state, dict) else {}
+    out: dict = {"columns": [], "sig": state["sig"] if isinstance(state.get("sig"), str) else None,
+                 "gone": _ids(state.get("gone"), MAX_CARDS), "goneCols": _ids(state.get("goneCols"), 50),
+                 "arranged": state.get("arranged") is True}
+    seen: set[str] = set()
+    left = MAX_CARDS
+    columns = state.get("columns") if isinstance(state.get("columns"), list) else []
+    for n, column in enumerate(columns[:MAX_COLUMNS]):
+        if not isinstance(column, dict):
+            continue
+        cid = _str(column.get("id") or f"c{n + 1}", 40)
+        while "col:" + cid in seen:
+            cid += "-2"
+        seen.add("col:" + cid)
+        cards = []
+        for item in column.get("cards") if isinstance(column.get("cards"), list) else []:
+            if not item or left <= 0:
+                continue
+            item = {"text": item} if isinstance(item, str) else item if isinstance(item, dict) else {}
+            text = _str(item.get("text") or item.get("title"), MAX_TEXT).strip()
+            if not text:
+                continue
+            ident = _str(item.get("id"), 40) or "u" + hashlib.sha1(f"{cid}:{len(cards)}:{text}".encode()).hexdigest()[:10]
+            while ident in seen:
+                ident += "-2"
+            seen.add(ident)
+            left -= 1
+            tags = item.get("tags") if isinstance(item.get("tags"), list) else []
+            cards.append({"id": ident, "text": text, "due": _str(item.get("due"), 30),
+                          "tags": [tag for tag in (_str(tag, 32).lstrip("#") for tag in tags[:8]) if tag]})
+        out["columns"].append({"id": cid, "title": _str(column.get("title") or column.get("name"), 60) or "…",
+                               "renamed": column.get("renamed") is True, "cards": cards})
+    return out
+
+
+def merge(stored, source: dict) -> dict:
+    """The board to show for the stored state and the source's {"columns", "sig"} (kanban_state.js merge): the stored
+    one when made from this source (or with no sig); else the stored one with the source's changes brought in by
+    card and column id. Columns carry "renamed"; the result has "gone", "goneCols" and "arranged" too."""
+    if not isinstance(stored, dict) or not isinstance(stored.get("columns"), list):
+        return json.loads(json.dumps(source))
+    kept = clean(stored)
+    if kept["sig"] is None or kept["sig"] == source.get("sig"):
+        return kept
+    in_source = {item["id"]: (c, i, item) for c, column in enumerate(source["columns"])
+                 for i, item in enumerate(column["cards"])}
+    by_id = {column["id"]: column for column in kept["columns"]}
+    from_source = {column["id"]: column for column in source["columns"]}
+    gone_cols = kept["goneCols"]
+
+    def joined(column: dict, old: dict | None) -> dict:
+        renamed = bool(old and old["renamed"])
+        return {"id": column["id"], "title": old["title"] if renamed else column["title"], "renamed": renamed,
+                "cards": old["cards"] if old else []}
+
+    if kept["arranged"]:
+        columns = [joined(from_source[old["id"]], old) if old["id"] in from_source else old for old in kept["columns"]]
+        for i, column in enumerate(source["columns"]):
+            if column["id"] not in by_id and column["id"] not in gone_cols:
+                columns.insert(min(i, len(columns)), joined(column, None))
+    else:
+        columns = [joined(column, by_id.pop(column["id"], None)) for column in source["columns"]
+                   if column["id"] not in gone_cols]
+        columns += list(by_id.values())
+    gone = [ident for ident in kept["gone"] if ident in in_source]
+    present: set[str] = set()
+    for column in columns:
+        column["cards"] = [item for item in column["cards"] if not (item["id"][:1] == "s" and item["id"] not in in_source)]
+        present.update(item["id"] for item in column["cards"])
+    homes = {column["id"]: column for column in columns}
+    for ident, (c, i, item) in in_source.items():
+        target = homes.get(source["columns"][c]["id"])
+        if ident in present or ident in gone or target is None:
+            continue
+        target["cards"].insert(min(i, len(target["cards"])), json.loads(json.dumps(item)))
+    return {"columns": columns, "sig": source.get("sig"), "gone": gone, "arranged": kept["arranged"],
+            "goneCols": [ident for ident in gone_cols if ident in from_source]}
+
+
+def live(data: dict, stored) -> dict:
+    """`data` (parse / normalize) with its columns as the page shows them for the db's stored state."""
+    merged = merge(stored, {"columns": data["columns"], "sig": signature(data)})
+    columns = [{"id": column["id"], "title": column["title"],
+                "cards": [{"id": item["id"], "text": item["text"], "tags": list(item["tags"]), "due": item["due"]}
+                          for item in column["cards"]]} for column in merged["columns"]]
+    return {**data, "columns": columns}
