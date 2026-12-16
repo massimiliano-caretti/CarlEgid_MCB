@@ -12,6 +12,10 @@ The form kind ("Modulo / calcolatrice"): fields to fill in and results computed 
                 key "form": {"sig", "values"}, sig changes when the fields do and the old values are then left)
   validate      the formulas checked as the page reads them (form_formula.check): unknown names with the nearest one,
                 syntax, results that depend on themselves
+  editor        for the owner or an editor only (kinds/edit_kit.py, assets/form_edit.js): add, edit, reorder,
+                duplicate and delete fields (label, name, type, default, bounds, options, hint, section) and results
+                (label, name, formula, format), each formula checked as it is typed by the page's own reader; the form
+                beside it computes again as you type; saved as form.md
   EXPORTS       html (the page), md (form.md), json (the data)
 """
 
@@ -21,7 +25,7 @@ import hashlib
 import json
 from html import escape
 
-from engine.assistant.artifacts.kinds import lenient
+from engine.assistant.artifacts.kinds import edit_kit, lenient
 from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, kept_sources, size_problems,
                                                    text_export, text_of)
 from engine.assistant.artifacts.kinds.form_text import normalize, parse, problems, to_markdown
@@ -35,6 +39,20 @@ LABELS = (
     mark("Results"), mark("Reset"), mark("Copy the results"), mark("Copied"), mark("Saved"), mark("Not a number"),
     mark("This form has no fields yet."), mark("The formula cannot be computed"), mark("Fields"),
 )
+# the editor's labels (assets/form_edit.js)
+EDIT_LABELS = (
+    mark("Subtitle"), mark("Form"), mark("Add a field"), mark("Add a result"), mark("Label"), mark("Name in the formulas"),
+    mark("Type"), mark("Number"), mark("Text"), mark("Choice list"), mark("Slider"), mark("Date"), mark("Checkbox"),
+    mark("Ticked at the start"), mark("Default value"), mark("Minimum"), mark("Maximum"), mark("Step"),
+    mark("Options, one per line (Label or Label=value)"), mark("Hint"), mark("Section"), mark("Formula"),
+    mark("Insert a name"), mark("Format"), mark("Whole number"), mark("Percent"), mark("Euro (€)"),
+    mark("US dollar ($)"), mark("Pound (£)"), mark("Yen (¥)"), mark("Swiss franc (CHF)"), mark("Write the formula"),
+    mark("This formula cannot be read: {reason}"), mark("Not a field or a result: {name}"),
+    mark("This result depends on itself"), mark("Results"), mark("Reset"), mark("Copy the results"),
+    mark("This form has no fields yet."), mark("Fields"),
+)
+EDIT_SCRIPTS = ("form_edit.js",)
+EDIT_STYLES = ("form_edit.css",)
 
 
 def read(source: Source) -> tuple[dict, list[str]]:
@@ -133,19 +151,22 @@ def _payload(data: dict) -> str:
     return json_island(json.dumps({"sig": signature(data), "fields": fields, "outputs": outputs}, ensure_ascii=False))
 
 
-def render_page(source: Source, title: str = "") -> str:
+def render_page(source: Source, title: str = "", marker: str = "") -> str:
+    """The page; `marker` is the editor's (edit_kit.editor), left out of the exports."""
     data = load(source)
     name = data["title"] or title.strip() or "Form"
     subtitle = f'<p class="fm-sub">{escape(data["subtitle"])}</p>' if data["subtitle"] else ""
     empty = "" if data["fields"] or data["outputs"] else f'<p class="fm-empty">{span("This form has no fields yet.")}</p>'
     form = (f'<form class="fm-fields" data-t-label="Fields" aria-label="Fields" novalidate>{_fields(data)}</form>'
             if data["fields"] else "")
-    body = (f'<div class="fm"><header class="fm-head"><h1>{escape(name)}</h1>{subtitle}</header>'
+    body = (marker + f'<div class="fm"><header class="fm-head"><h1>{escape(name)}</h1>{subtitle}</header>'
             f'<div class="fm-body{" fm-single" if not data["fields"] or not data["outputs"] else ""}">{form}'
             f'{_results(data)}</div>{empty}<p class="fm-live" aria-live="polite"></p>'
             '<div class="fm-dock" aria-hidden="true" hidden><span></span><strong></strong></div></div>'
             f'<script type="application/json" id="fm-data">{_payload(data)}</script>' + island(LABELS, common=False))
     script = asset("applice_kit.js") + "\n" + asset("form_eval.js") + "\n" + asset("form.js")
+    if marker:
+        script += "\n" + asset(edit_kit.BOOT)
     return page(name, body, asset("form.css"), script)
 
 
@@ -155,7 +176,11 @@ def render(source: Source, title: str = "") -> Files:
     files: dict = kept_sources(source)
     if lenient.looks_like_json(lenient.strip_fences(text_of(source, ENTRY))):
         files[ENTRY] = to_markdown(load(source)).encode("utf-8")
-    files["index.html"] = render_page(source, title).encode("utf-8")
+    data = load(source)
+    marker, built = edit_kit.editor("form", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS,
+                                    {"form": data, "title": data["title"] or title.strip()})
+    files.update(built)
+    files["index.html"] = render_page(source, title, marker).encode("utf-8")
     return files
 
 
