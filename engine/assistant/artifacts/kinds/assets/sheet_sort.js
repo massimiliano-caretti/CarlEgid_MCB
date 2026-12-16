@@ -40,8 +40,8 @@
         var where = h("div", { "class": "sort-where" }), headed = h("input", { type: "checkbox", checked: plan.header });
         var by = h("select", { "aria-label": t("Sort by") }), then = h("select", { "aria-label": t("Then by") });
         var order = UI.select([["asc", t("A to Z")], ["desc", t("Z to A")]], "asc"), order2 = UI.select([["asc", t("A to Z")], ["desc", t("Z to A")]], "asc");
-        order.setAttribute("aria-label", t("Order"));
-        order2.setAttribute("aria-label", t("Order"));
+        order.setAttribute("aria-label", t("Sort order"));
+        order2.setAttribute("aria-label", t("Sort order"));
         function columns() {
           var book = ctx.book(), active = ctx.range().c1, keep = [by.value, then.value];
           where.textContent = ctx.label(plan.data);

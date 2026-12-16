@@ -68,7 +68,7 @@ LABELS = (
     mark("Pie"), mark("Area"), mark("Scatter"), mark("Chart"), mark("Update"), mark("Insert"), mark("Delete chart"),
     mark("Select at least two cells"), mark("Data range"), mark("Title"), mark("Stacked"),
     # sorting (sheet_sort.js)
-    mark("Sort range"), mark("Sort by"), mark("Then by"), mark("Order"), mark("A to Z"), mark("Z to A"),
+    mark("Sort range"), mark("Sort by"), mark("Then by"), mark("Sort order"), mark("A to Z"), mark("Z to A"),
     mark("Data has a header row"), mark("(none)"), mark("Column {name}"), mark("Sort"), mark("Nothing to sort"),
     mark("Sorted {range}"),
     # the cell menu (sheet_keys.js)
