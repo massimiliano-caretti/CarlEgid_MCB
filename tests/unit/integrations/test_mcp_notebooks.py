@@ -99,6 +99,7 @@ def test_on_the_reading_tools_and_the_changing_ones_only_when_allow_modifying_na
 
 
 def test_a_client_lists_and_reads_a_notebook_with_where_its_outputs_come_from(services):
+    services.settings.interface.notebook_kernel = False       # the default, whatever this machine's overlay says
     _serve(services, codicebook=True)
     record = _create(services)
     _create(services, title="Another notebook")
@@ -147,6 +148,7 @@ def test_edit_changes_one_cell_as_a_new_version_and_refuses_what_makes_no_sense(
 
 
 def test_run_keeps_the_pages_rules_the_switch_and_the_owners_permission(services):
+    services.settings.interface.notebook_kernel = False       # the default, whatever this machine's overlay says
     record = _create(services)
     tool = mcp_notebooks.NotebookRunTool()
     off = _run(tool, services, notebook=record["id"])

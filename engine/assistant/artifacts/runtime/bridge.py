@@ -325,6 +325,7 @@ BRIDGE_SOURCE = """(function () {
       change = change || {};
       var sent = { files: change.files || {}, label: change.label || "" };
       if (typeof change.base_version === "number") sent.base_version = change.base_version;   // else the viewer's
+      if (typeof change.title === "string" && change.title.trim()) sent.title = change.title;   // a new name
       return call("publish", sent, ASK_TIMEOUT);
     },
     ask: function (question) { return call("ask", { question: question }, ASK_TIMEOUT); },

@@ -121,6 +121,7 @@ class RuntimePublishBody(BaseModel):
     label: str = ""
     base_version: int | None = None       # the version the page was loaded with (merge.py); None = as before
     force: bool = False                   # "Keep mine" after a conflict
+    title: str | None = None              # a new name (a CodiCEBook named at its first Save); None = unchanged
 
 
 class RuntimeAskBody(BaseModel):
@@ -307,7 +308,8 @@ async def db_delete(collection: str, doc_id: str, if_version: int | None = None,
 async def publish(body: RuntimePublishBody, opened: Opened = Depends(runtime_artifact),
                   services: ConversationStorage = Depends(get_services)):
     with answering():
-        return publish_from_page(services, opened, body.files, body.label, body.base_version, body.force)
+        return publish_from_page(services, opened, body.files, body.label, body.base_version, body.force,
+                                 body.title)
 
 
 # ------------------------------------------------------------------ #

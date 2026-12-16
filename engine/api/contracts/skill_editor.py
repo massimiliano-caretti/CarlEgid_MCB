@@ -108,6 +108,8 @@ class SkillImport(Contract):
     exists: bool
     imported: bool
     path: str                    # the new SKILL.md ("" until imported)
+    review: dict = {}            # the safety review: {findings: [{kind, severity, file, line, rule, text, excerpt}],
+                                 #  more, digest, high, medium}; with findings, an install needs accept_review = digest
 
 
 class SkillCatalog(Contract):

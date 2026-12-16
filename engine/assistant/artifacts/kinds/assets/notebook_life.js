@@ -3,6 +3,8 @@
 // the unsaved draft kept per viewer (the storage capability) and offered back after a crash, the newer-version
 // notice, comments on a cell, the contents list and the language of a notebook that has no code yet.
 // Without the bridge (the exported page opened alone) Save downloads notebook.ipynb.
+// A new CodiCEBook (metadata.codicebook_untitled, or still called "Untitled CodiCEBook") asks for its name at the
+// first Save by hand; the autosave never asks, and keeps the mark until the owner names it.
 (function (root) {
   "use strict";
   var kit = root.CarlEgidKit, t = kit.t, R = root.CodiCEBookRender, nb = root.CodiCEBook;
@@ -12,6 +14,7 @@
   var dirty = false, saving = false, lastSaved = 0, pending = 0, base = "", draftTimer = 0, saveTimer = 0, threads = {};
   var status = document.querySelector(".nb-status"), dot = document.querySelector(".nb-unsaved");
   var saveButton = document.querySelector('[data-act="save"]'), saveBox = document.querySelector(".nb-save");
+  var UNTITLED = "codicebook_untitled", MAX_NAME = 120, naming = false, heading = document.querySelector(".nb-top h1");
 
   // the hash of the version the page was loaded with (or last saved): a draft is offered back only on it
   var original = model.serialize();
@@ -33,9 +36,9 @@
     link.click();
     setTimeout(function () { URL.revokeObjectURL(link.href); link.remove(); }, 1000);
   }
-  function save() {
+  function save(title) {
     clearTimeout(saveTimer);
-    if (saving || !dirty) return Promise.resolve(null);
+    if (saving || !dirty || (naming && !title)) return Promise.resolve(null);
     var text = model.serialize();
     if (!g) {
       download(text);
@@ -46,8 +49,11 @@
     }
     saving = true;
     say(t("Saving…"));
-    return Promise.resolve(g.publish({ files: { "notebook.ipynb": text }, label: "Edited in the page" })).then(function (answer) {
+    var change = { files: { "notebook.ipynb": text }, label: "Edited in the page" };
+    if (title) change.title = title;
+    return Promise.resolve(g.publish(change)).then(function (answer) {
       saving = false;
+      if (title) named(title);
       lastSaved = answer && answer.version ? answer.version : lastSaved;
       model.commit();
       base = kit.hash(text);
@@ -62,6 +68,100 @@
       if (pending) { var heard = pending; pending = 0; newer(heard); }
       say(t("Not saved: {reason}", { reason: (error && error.message) || String(error) }));
       return null;
+    });
+  }
+  // ----- the name, asked at the first Save by hand ------------------------------------------------------------
+  function untitled() {
+    if (!g) return false;
+    if (model.getNotebookMeta(UNTITLED) === true) return true;
+    return !!heading && heading.textContent.trim() === t("Untitled {kind}", { kind: "CodiCEBook" });
+  }
+  // the file name the export gives it (base.slug: letters, digits, _ and -, at most 80)
+  function fileName(name) {
+    var stem = name.replace(/[^\p{L}\p{N}_\-]+/gu, "_").replace(/^_+|_+$/g, "").slice(0, 80);
+    return (stem || "notebook") + ".ipynb";
+  }
+  // the first heading of the first Markdown cell, else nothing
+  function suggested() {
+    for (var i = 0; i < model.cells.length; i++) {
+      if (model.type(i) !== "markdown") continue;
+      var line = model.source(i).split("\n").map(function (row) { return row.trim(); })
+        .filter(function (row) { return /^#{1,6}\s+\S/.test(row); })[0];
+      if (line) return line.replace(/^#{1,6}\s+/, "").slice(0, MAX_NAME);
+    }
+    return "";
+  }
+  function named(title) {
+    if (heading) heading.textContent = title;
+    document.title = title;
+  }
+  function askName() {
+    return new Promise(function (resolve) {
+      var shade = R.el("div", "nb-name");
+      var card = R.el("form", "nb-name-card");
+      card.setAttribute("role", "dialog");
+      card.setAttribute("aria-modal", "true");
+      var head = R.el("h2", "", t("Name this CodiCEBook"));
+      head.id = "nb-name-head";
+      card.setAttribute("aria-labelledby", head.id);
+      var label = R.el("label", "nb-name-label", t("Name"));
+      var input = R.el("input");
+      input.type = "text";
+      input.maxLength = MAX_NAME;
+      input.value = suggested();
+      input.setAttribute("autocomplete", "off");
+      label.appendChild(input);
+      var file = R.el("p", "nb-name-file");
+      var note = R.el("p", "nb-name-note", t("Python, Julia and R notebooks are all .ipynb files: the language is written inside the file."));
+      var row = R.el("div", "nb-name-actions");
+      var ok = R.el("button", "primary", t("Save"));
+      ok.type = "submit";
+      var cancel = R.el("button", "", t("Cancel"));
+      cancel.type = "button";
+      row.appendChild(cancel);
+      row.appendChild(ok);
+      [head, label, file, note, row].forEach(function (node) { card.appendChild(node); });
+      shade.appendChild(card);
+      function show() {
+        var name = input.value.trim();
+        file.textContent = t("Saved as the file {file}", { file: fileName(name) });
+        ok.disabled = !name;
+      }
+      function done(value) {
+        shade.remove();
+        document.removeEventListener("keydown", escape, true);
+        if (saveButton) saveButton.focus();
+        resolve(value);
+      }
+      function escape(event) { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); done(null); } }
+      input.addEventListener("input", show);
+      card.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var name = input.value.trim().replace(/\s+/g, " ").slice(0, MAX_NAME);
+        if (name) done(name);
+      });
+      cancel.addEventListener("click", function () { done(null); });
+      shade.addEventListener("mousedown", function (event) { if (event.target === shade) done(null); });
+      document.addEventListener("keydown", escape, true);
+      show();
+      document.body.appendChild(shade);
+      input.focus();
+      input.select();
+    });
+  }
+  // Save by hand (the button, Ctrl+S): a CodiCEBook not named yet asks for its name first
+  function saveByHand() {
+    if (!nb.editable || naming) return;
+    nb.leave();
+    if (!untitled()) { save(); return; }
+    naming = true;
+    clearTimeout(saveTimer);
+    askName().then(function (name) {
+      naming = false;
+      if (!name) { say(t("Unsaved changes")); return; }
+      model.setNotebookMeta(UNTITLED, undefined);
+      markDirty(true);
+      save(name);
     });
   }
   function writeDraft() {
@@ -79,11 +179,11 @@
     if (g) saveTimer = setTimeout(save, AUTOSAVE_MS);
     scheduleContents();
   });
-  if (saveButton) saveButton.addEventListener("click", function () { nb.leave(); save(); });
+  if (saveButton) saveButton.addEventListener("click", saveByHand);
   document.addEventListener("keydown", function (event) {
     if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key === "s" || event.key === "S")) {
       event.preventDefault();
-      if (nb.editable) { nb.leave(); save(); }
+      saveByHand();
     }
   });
   root.addEventListener("beforeunload", function (event) { if (dirty) { writeDraft(); event.preventDefault(); event.returnValue = ""; } });

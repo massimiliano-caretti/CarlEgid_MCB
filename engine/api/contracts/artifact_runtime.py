@@ -128,6 +128,7 @@ class AskAnswer(Contract):
 class PublishedVersion(Contract):
     version: int                      # the new version of the artifact, made by its page
     merged_with: int | None = None    # a save based on an older version, merged with this one (merge.py)
+    title: str | None = None          # the new name it was saved with (a CodiCEBook named at its first Save)
 
 
 class PermissionState(Contract):

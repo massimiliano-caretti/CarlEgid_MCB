@@ -69,3 +69,28 @@
 .skill-row .memory-item-meta { font-family: var(--font-mono); overflow-wrap: anywhere; }
 .skill-row[hidden] { display: none; }
 @media (max-width: 760px) { .skill-editor { grid-template-columns: minmax(0, 1fr); } }
+.skill-import-catalog { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 12px; border: 1px solid var(--accent); border-radius: var(--radius-md, 8px); background: var(--accent-soft, transparent); }
+.skill-installed[disabled] { opacity: 1; color: var(--success, var(--text)); border-color: var(--success, var(--border)); cursor: default; }
+/* the install's safety review (skill_install_review.js) */
+.skill-review-box { display: flex; flex-direction: column; gap: 8px; }
+.skill-review { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--warning);
+  border-radius: var(--radius-md, 8px); }
+.skill-review-title { margin: 0; font-weight: 600; color: var(--text); }
+.skill-review-clean { margin: 0; color: var(--success); }
+.skill-review-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px;
+  max-height: 320px; overflow: auto; }
+.skill-review-item { padding: 8px 10px; border-left: 3px solid var(--warning); border-radius: var(--radius-sm);
+  background: var(--bg-input); }
+.skill-review-item.high { border-left-color: var(--danger); }
+.skill-review-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; font-size: 0.85em; }
+.skill-review-severity { font-weight: 600; color: var(--warning); }
+.skill-review-item.high .skill-review-severity { color: var(--danger); }
+.skill-review-kind { color: var(--text-soft); }
+.skill-review-where { font-family: var(--font-mono); color: var(--text-muted); }
+.skill-review-why { margin-top: 4px; color: var(--text); }
+.skill-review-excerpt { margin: 6px 0 0; padding: 6px 8px; white-space: pre-wrap; word-break: break-word;
+  font-family: var(--font-mono); font-size: 0.85em; color: var(--text-soft); border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm); }
+.skill-review-accept { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; color: var(--text); }
+.skill-gated:disabled { opacity: .45; cursor: not-allowed; }   /* Install / Import waiting for the check or the tick */

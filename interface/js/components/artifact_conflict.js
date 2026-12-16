@@ -45,6 +45,7 @@ export async function publishFromPage(bridge, params, choose = chooseOnConflict)
   /** @type {Record<string, any>} */
   const body = { files, label: params.label === undefined || params.label === null ? "" : String(params.label) };
   if (Number.isInteger(base)) body.base_version = base;
+  if (typeof params.title === "string" && params.title.trim()) body.title = params.title;   // a new name for it
   let answer;
   try {
     answer = await bridge.call(path, { method: "POST", body });

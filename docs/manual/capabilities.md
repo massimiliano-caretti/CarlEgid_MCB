@@ -641,7 +641,26 @@ The **Skills** entry of the sidebar (under Memory) opens a page with two tabs:
 - **Official repositories**: the skills published on GitHub in the repositories of `agent.skill_catalog_sources`
   (default `anthropics/skills`). Nothing is downloaded until you press Load; the list is kept for a day. Each skill
   shows its license as it is: some official skills (for example the document ones) are source-available under a
-  proprietary license, not open source. Install shows the files, the size and the license, then asks.
+  proprietary license, not open source. Install shows the files, the size and the license, then asks. A skill whose
+  folder name differs from its `name` (for example `template/` holding `template-skill`) is saved in a folder named as
+  the skill, its files unchanged.
+
+**Safety check before installing.** Install and Import first read every file of the skill, without running any, and
+list what they find, each point with its file, line and an excerpt:
+
+- **Serious**: text that gives orders to the assistant (an injected instruction), characters you cannot see on the page,
+  and code that downloads and runs code, decodes and runs hidden code, reads keys, passwords or browser data, makes
+  itself start again later, asks for administrator rights, deletes outside its folder, or sends secrets over the network;
+- **To know**: code that connects to the network, runs other programs, evaluates code built while it runs or reads
+  environment variables, a comment in a Markdown file that the page hides but the model reads, a file that is not text
+  (fonts, pictures and documents are not listed).
+
+When nothing is found the skill is installed as usual. When something is found, the button becomes "Accept and install"
+(or "Accept and import") and stays disabled until you tick "I have read these points and I accept this skill and its
+code"; Refuse closes the dialog and writes nothing. The engine checks the same thing: an install with findings is
+written only with the fingerprint (SHA-256) of the exact files you read, so a skill that changed in the meantime is
+checked again. The check is a set of text rules (`engine/memory/skill_editor/install_review.py`): it points at what to
+read, it does not prove that a skill is safe.
 
 Imported and installed skills are untrusted data: they are checked strictly, unsafe paths and symbolic links are
 refused, and their scripts are written but never run until the agent runs them through its normal, permission-checked

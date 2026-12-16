@@ -21,6 +21,7 @@ AUTHOR_PAGE = "page"
 MAX_FILES = 255
 MAX_FILE_BYTES = 16 * 1024 * 1024
 MAX_LABEL_CHARS = 60
+MAX_TITLE_CHARS = 120
 PATH = re.compile(r"^(?!/)(?!.*(^|/)\.\.?(/|$))[A-Za-z0-9_.@+ -]{1,128}(/[A-Za-z0-9_.@+ -]{1,128}){0,7}$")
 
 
@@ -38,8 +39,17 @@ def check_files(files: Any) -> dict[str, str | None]:
     return files
 
 
+def page_title(title: Any) -> str | None:
+    """The new title a page sends with a save (a CodiCEBook named at its first Save): one line, at most
+    MAX_TITLE_CHARS; None = keep the current one."""
+    if not isinstance(title, str):
+        return None
+    text = " ".join(title.split())[:MAX_TITLE_CHARS]
+    return text or None
+
+
 def publish_from_page(services: ConversationStorage, opened: Opened, files: Any, label: Any,
-                      base_version: int | None = None, force: bool = False) -> dict[str, Any]:
+                      base_version: int | None = None, force: bool = False, title: Any = None) -> dict[str, Any]:
     """The new version {version[, merged_with]} of the artifact, published by its owner's (or an editor's) page.
     base_version: the version the page was loaded with (the interface's bridge sends it); a save based on an older
     one is merged with the saves made since, or refused with 409 (merge.py); force = the user's "Keep mine". Without
@@ -52,10 +62,14 @@ def publish_from_page(services: ConversationStorage, opened: Opened, files: Any,
         extra["base_version"] = base_version
     if force is True:
         extra["force"] = True
+    if (named := page_title(title)) is not None:
+        extra["title"] = named
     made = core(services).publish(opened.artifact, files=checked, label=text, author=AUTHOR_PAGE,
                                   user_id=opened.viewer.user_id, **extra)
     version = made.get("version", made.get("current_version")) if isinstance(made, dict) else made
     answer: dict[str, Any] = {"version": int(version) if isinstance(version, int) else 0}
     if isinstance(made, dict) and made.get("merged_with"):
         answer["merged_with"] = int(made["merged_with"])
+    if "title" in extra:
+        answer["title"] = extra["title"]
     return answer

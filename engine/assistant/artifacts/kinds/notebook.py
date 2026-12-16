@@ -82,6 +82,8 @@ LABELS = (
     mark("Write here"), mark("Show {count} more rows"), mark("Not kept ({mime}, {size}): {reason}"),
     mark("{mime}, {size}: kept as a file of this CodiCEBook, not in the notebook"),
     mark("Too large to show ({size}): kept in the notebook's folder as {file}"),
+    mark("Name this CodiCEBook"), mark("Name"), mark("Saved as the file {file}"), mark("Untitled {kind}"),
+    mark("Python, Julia and R notebooks are all .ipynb files: the language is written inside the file."),
 )
 # running on this machine (notebook_kernel.js): the owner's controls, the state in the header, each run's label
 RUNS_HERE = mark("Runs on this machine only when you click Run: a sandbox with no network and no secrets, its own "
@@ -335,9 +337,15 @@ def render(source: Source, title: str = "") -> Files:
     return files
 
 
+UNTITLED_KEY = "codicebook_untitled"      # metadata of a new notebook: its first Save by hand asks for a name
+
+
 def blank(title: str = "", language: str = "") -> dict[str, str]:
-    """An empty Python notebook (the page offers Julia and R while it has no code)."""
-    return {ENTRY: ipynb.blank("python")}
+    """An empty Python notebook (the page offers Julia and R while it has no code), marked as not named yet: the
+    page asks for its name at the first Save by hand (notebook_life.js), then drops the mark."""
+    data = json.loads(ipynb.blank("python"))
+    data["metadata"][UNTITLED_KEY] = True
+    return {ENTRY: ipynb.dumps(data)}
 
 
 def script_text(text: str) -> tuple[str, str]:

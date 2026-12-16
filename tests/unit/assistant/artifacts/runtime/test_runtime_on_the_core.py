@@ -76,3 +76,14 @@ def test_a_delete_removes_the_runtime_rows(services):
     ArtifactDatabase(services.database).set(made["id"], "votes", "a", {"n": 1}, "u1")
     assert artifact_service(services).delete(made["id"], "u1")
     assert services.database.query("SELECT COUNT(*) AS n FROM artifact_db")[0]["n"] == 0
+
+
+def test_a_page_publish_can_name_the_artifact(services):
+    made = _make(services, kind="document", files=[{"path": "index.md", "content": "# One"}])
+    opened = open_artifact(services, made["id"], OWNER, False, False)
+    answer = publish_from_page(services, opened, {"index.md": "# Two"}, "from the page", title="  Growth \n of a  culture ")
+    assert answer == {"version": 2, "title": "Growth of a culture"}
+    assert services.artifacts.get(made["id"])["title"] == "Growth of a culture"
+    kept = publish_from_page(services, opened, {"index.md": "# Three"}, "from the page", title="   ")
+    assert kept == {"version": 3}                                   # a blank name keeps the current one
+    assert services.artifacts.get(made["id"])["title"] == "Growth of a culture"

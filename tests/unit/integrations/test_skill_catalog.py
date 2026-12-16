@@ -194,11 +194,17 @@ def test_install_goes_through_the_strict_import(tmp_path):
     assert unlisted.value.status == 404
     with pytest.raises(catalogs.CatalogError):
         run(catalogs.download(config, "anthropics/skills", "skills/linked", github))
-    # the template's name differs from its folder: the strict check refuses it unless renamed
+    # the template's name (template-skill) differs from its folder (template): it goes in a folder named as the skill,
+    # its files unchanged, so the standard's "name equals folder" holds without a rename by hand
     template = run(catalogs.download(config, "anthropics/skills", "template", github))
     checked = creator.bring_in(services, template, location="home_agents", name="", dry_run=True, project_root=None,
                                home=home)
-    assert checked["errors"] and not checked["imported"]
+    assert not checked["errors"] and checked["name"] == "template-skill"
+    installed = creator.bring_in(services, template, location="home_agents", name="", dry_run=False, project_root=None,
+                                 home=home)
+    written = home / ".agents" / "skills" / "template-skill" / "SKILL.md"
+    assert installed["imported"] and written.read_bytes() == template.files["SKILL.md"]
+    assert not (home / ".agents" / "skills" / "template").exists()
 
 
 def test_the_routes_are_the_owners_and_check_the_confirmed_size(isolated_settings, tmp_path, monkeypatch):

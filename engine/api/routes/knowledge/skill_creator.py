@@ -45,6 +45,7 @@ class ImportBody(BaseModel):
     conversation_id: str | None = None
     name: str = ""
     dry_run: bool = True
+    accept_review: str = ""      # the digest of the safety review the user read and accepted ("" = none)
 
 
 @router.get("/locations", **typed(SkillLocations))
@@ -87,7 +88,8 @@ async def import_skill(body: ImportBody, access: Access = Depends(get_access),
     try:
         package = portable.read_path(body.path)
         return creator.bring_in(services, package, location=body.location, name=body.name, dry_run=body.dry_run,
-                                project_root=_project_root(services, access, body.conversation_id))
+                                project_root=_project_root(services, access, body.conversation_id),
+                                accept_review=body.accept_review)
     except portable.PackageProblem as problem:
         raise HTTPException(status_code=problem.status, detail=problem.message) from problem
     except editor.EditorError as error:

@@ -23472,6 +23472,17 @@
       ],
       "title": "Merged With"
      },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
      "version": {
       "title": "Version",
       "type": "integer"
@@ -26327,6 +26338,17 @@
       "default": "",
       "title": "Label",
       "type": "string"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
      }
     },
     "required": [
@@ -28832,6 +28854,12 @@
      "path": {
       "title": "Path",
       "type": "string"
+     },
+     "review": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Review",
+      "type": "object"
      },
      "target": {
       "title": "Target",
@@ -35497,6 +35525,11 @@
    },
    "engine__api__routes__integrations__skill_catalog__InstallBody": {
     "properties": {
+     "accept_review": {
+      "default": "",
+      "title": "Accept Review",
+      "type": "string"
+     },
      "confirm_bytes": {
       "title": "Confirm Bytes",
       "type": "integer"
@@ -35511,6 +35544,11 @@
        }
       ],
       "title": "Conversation Id"
+     },
+     "dry_run": {
+      "default": false,
+      "title": "Dry Run",
+      "type": "boolean"
      },
      "location": {
       "default": "home_agents",
@@ -35672,6 +35710,11 @@
    },
    "engine__api__routes__knowledge__skill_creator__ImportBody": {
     "properties": {
+     "accept_review": {
+      "default": "",
+      "title": "Accept Review",
+      "type": "string"
+     },
      "conversation_id": {
       "anyOf": [
        {

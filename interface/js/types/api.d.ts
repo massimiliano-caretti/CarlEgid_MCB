@@ -5461,6 +5461,7 @@ export type ProviderTest = {
 
 export type PublishedVersion = {
   merged_with?: number | null;
+  title?: string | null;
   version: number;
   [key: string]: any;
 };
@@ -6117,6 +6118,7 @@ export type RuntimePublishBody = {
   files: Record<string, any>;
   force?: boolean;
   label?: string;
+  title?: string | null;
   [key: string]: any;
 };
 
@@ -6705,6 +6707,7 @@ export type SkillImport = {
   license: string;
   name: string;
   path: string;
+  review?: Record<string, any>;
   target: string;
   total_bytes: number;
   warnings: Array<Record<string, any>>;
@@ -8262,8 +8265,10 @@ export type EngineApiRoutesIntegrationsProjectMcpConsentBody = {
 };
 
 export type EngineApiRoutesIntegrationsSkillCatalogInstallBody = {
+  accept_review?: string;
   confirm_bytes: number;
   conversation_id?: string | null;
+  dry_run?: boolean;
   location?: string;
   name?: string;
   path: string;
@@ -8305,6 +8310,7 @@ export type EngineApiRoutesKnowledgeProposalsConfirmBody = {
 };
 
 export type EngineApiRoutesKnowledgeSkillCreatorImportBody = {
+  accept_review?: string;
   conversation_id?: string | null;
   dry_run?: boolean;
   location?: string;

@@ -13,6 +13,7 @@
 //   model.setLanguage(key)               python | julia | r, while no code cell has code (rewrites the metadata)
 //   model.setOutputs(i, outputs, count, mark)   a code cell's outputs and execution count after a run on this machine,
 //                                        mark (or null) in its metadata.codicebook: {kernel, session}
+//   model.getNotebookMeta(name)          one key of the notebook's own metadata (codicebook_untitled: not named yet)
 //   model.setNotebookMeta(name, value)   one key of the notebook's own metadata (metadata.codicebook: the kernel used)
 //   CodiCEBookModel.lines(text)          the nbformat list form of a source
 (function (root) {
@@ -168,6 +169,10 @@
       model.tail = text.slice(text.indexOf("]", at)) + (model.newline ? "\n" : "");
       model.metaChanged = true;
     }
+    model.getNotebookMeta = function (name) {
+      var now = JSON.parse(model.head + model.tail).metadata || {};
+      return now[name];
+    };
     model.setNotebookMeta = function (name, value) {
       var now = JSON.parse(model.head + model.tail).metadata || {};
       if (JSON.stringify(now[name]) === JSON.stringify(value)) return false;

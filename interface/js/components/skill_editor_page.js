@@ -51,8 +51,8 @@ async function exportFolder(client, skill, conversationId) {
 }
 
 /** Fills the Installed tab; returns its search box and list (the tests read them). */
-export async function renderInstalled(client, box, { conversationId = null, stillOn = () => true } = {}) {
-  const refresh = () => renderInstalled(client, box, { conversationId, stillOn });
+export async function renderInstalled(client, box, { conversationId = null, stillOn = () => true, onCatalog = null } = {}) {
+  const refresh = () => renderInstalled(client, box, { conversationId, stillOn, onCatalog });
   const [learned, folders] = await Promise.all([
     client.request("/api/skills").catch(() => []),
     skillEditorApi.folders(client, conversationId).catch((error) => ({ enabled: false, skills: [], denied: error.status === 403 })),
@@ -103,7 +103,7 @@ export async function renderInstalled(client, box, { conversationId = null, stil
   search.addEventListener("input", filter);
   const actions = owner ? [
     el("button.button.primary", { text: t("New skill"), onclick: () => openSkillCreator(client, { conversationId, onCreated: refresh }) }),
-    el("button.button", { text: t("Import a skill"), onclick: () => openSkillImport(client, { conversationId, onImported: refresh }) }),
+    el("button.button", { text: t("Import a skill"), onclick: () => openSkillImport(client, { conversationId, onImported: refresh, onCatalog }) }),
   ] : [];
   box.replaceChildren(
     el("div.skill-page-toolbar", {}, [search, count, ...actions]),
@@ -121,17 +121,23 @@ export async function openSkillsPage(client, { conversationId = null, tab = "ins
   const content = el("div.skill-page-content");
   body.append(tabs, content);
   let current = null;
-  const show = async (name) => {
+  const show = async (name, { autoLoad = false } = {}) => {
     current = name;
     for (const button of tabs.children) button.classList.toggle("active", button.dataset.tab === name);
     const box = el("div.skill-page");
     content.replaceChildren(box);
     if (name === "catalog") {
-      renderCatalog(client, box, { conversationId });
+      // the installed skills' names, so the catalog marks them; a failure only leaves every row installable
+      const found = await skillEditorApi.folders(client, conversationId).catch(() => ({ skills: [] }));
+      if (current !== name) return;
+      // CarlEgid's own built-in skills do not count: the published one of the same name may still be installed
+      const installed = new Set((found.skills || []).filter((skill) => skill.source !== "builtin").map((skill) => skill.name));
+      renderCatalog(client, box, { conversationId, installed, autoLoad });
       return;
     }
     try {
-      await renderInstalled(client, box, { conversationId, stillOn: () => current === name });
+      await renderInstalled(client, box, { conversationId, stillOn: () => current === name,
+        onCatalog: () => show("catalog", { autoLoad: true }) });
     } catch (error) {
       showToast(error.message, { error: true });
     }

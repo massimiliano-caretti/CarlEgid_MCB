@@ -152,36 +152,61 @@ def spec_status(skill_md: str) -> dict[str, Any]:
     return {"standard": report.ok, "errors": len(report.errors), "warnings": len(report.warnings), "first": first}
 
 
+def _folder_named_as_skill(package: portable.Package) -> portable.Package:
+    """
+    The package in a folder named as its SKILL.md says, when only the folder differs (a repository may keep a skill
+    named template-skill in a folder template/): the standard wants them equal, and the name is what the skill is
+    known by. Nothing of the files changes; an unusable name keeps the folder (the strict report then says why).
+    """
+    data, _, _ = skill_spec.split(package.files.get(skill_spec.SKILL_FILE, b"").decode("utf-8", errors="replace"))
+    declared = str((data or {}).get("name") or "").strip()
+    if declared and declared != package.folder and not skill_spec.name_problem(declared):
+        return portable.Package(folder=declared, files=package.files)
+    return package
+
+
 def bring_in(services: ChatMemory, package: portable.Package, *, location: str, name: str, dry_run: bool,
-             project_root: Path | None, home: Path | None = None) -> dict[str, Any]:
+             project_root: Path | None, home: Path | None = None, accept_review: str = "") -> dict[str, Any]:
     """
     Import of an untrusted skill package (a local folder or archive, an official catalog's skill): renamed when the
-    user chose a new name, validated strictly, written as a new folder unless dry_run. The answer describes it either
-    way; EditorError 400 (not standard) / 409 (the name is taken) when it was asked to write.
+    user chose a new name, validated strictly, reviewed for safety (install_review: injected text, hidden characters,
+    risky code; never run), written as a new folder unless dry_run. The answer describes it either way, the review
+    included. When asked to write: EditorError 400 (not standard), 409 (the name is taken), 428 (the review found
+    something and the user has not accepted this exact package: accept_review must be the review's digest).
     """
+    from engine.memory.skill_editor import install_review
+
     root, _ = location_root(location, project_root, home)
     wanted = str(name or "").strip()
     if wanted and wanted != package.folder:
         package = portable.renamed(package, wanted)
+    elif not wanted:
+        package = _folder_named_as_skill(package)
     report = package.report(strict=True)
+    # injected text is the review's to show, line by line, and the user's to accept or refuse: not a plain refusal
+    errors = [item for item in report.errors if item.get("code") != "injection"]
+    review = install_review.review(package.files)
     target = root / package.folder
     exists = target.exists() or target.is_symlink()
     warnings = list(report.warnings)
-    if not exists and report.ok and taken_elsewhere(services, project_root, package.folder, target):
+    if not exists and not errors and taken_elsewhere(services, project_root, package.folder, target):
         warnings.append(checks.issue(msg("Another skill folder is named {name}: only the first one found is used",
                                          name=package.folder)))
     data = report.data
     found = {"name": package.folder, "description": str(data.get("description") or ""),
              "license": str(data.get("license") or ""), "files": package.listing(), "total_bytes": package.total_bytes,
-             "errors": report.errors, "warnings": warnings, "target": str(target), "exists": exists,
-             "imported": False, "path": ""}
+             "errors": errors, "warnings": warnings, "target": str(target), "exists": exists,
+             "imported": False, "path": "", "review": review}
     if dry_run:
         return found
     if exists:
         raise EditorError(409, msg("A skill named {name} already exists here: choose another name",
                                    name=package.folder))
-    if not report.ok:
-        raise EditorError(400, msg("The skill was not saved: {error}", error=report.errors[0]["text"]), report.errors)
+    if errors:
+        raise EditorError(400, msg("The skill was not saved: {error}", error=errors[0]["text"]), errors)
+    if review["findings"] and accept_review != review["digest"]:
+        raise EditorError(428, msg("The safety check found {count} points to read before installing: read them, then "
+                                   "accept or refuse", count=review["high"] + review["medium"]))
     try:
         path = portable.install(package, root)
     except portable.PackageProblem as problem:

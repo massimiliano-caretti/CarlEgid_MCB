@@ -19,6 +19,7 @@ import { openDialog } from "./dialog.js";
 import { showToast } from "./toast.js";
 import { skillEditorApi } from "./skill_editor_api.js";
 import { CHECK_DELAY_MS, issueText, loadStyle } from "./skill_editor.js";
+import { reviewPanel } from "./skill_install_review.js";
 
 export const LOCATION_LABELS = {
   home_agents: mark("Home: every agent tool"), home_claude: mark("Home: Claude Code"),
@@ -180,7 +181,7 @@ export async function openSkillCreator(client, { conversationId = null, onCreate
 }
 
 /** The import dialog. onImported(result) after a skill is written. */
-export async function openSkillImport(client, { conversationId = null, onImported } = {}) {
+export async function openSkillImport(client, { conversationId = null, onImported, onCatalog } = {}) {
   let places;
   try { places = await prepare(client, conversationId); } catch (error) {
     showToast(error.message, { error: true });
@@ -192,10 +193,16 @@ export async function openSkillImport(client, { conversationId = null, onImporte
   const location = locationSelect(places.locations);
   const name = el("input", { spellcheck: false, placeholder: t("New name (optional)"), "aria-label": t("New name (optional)") });
   const preview = el("div.skill-import-preview");
-  const importButton = el("button.button.primary", { text: t("Import"), disabled: true });
-  const request = () => ({ path: path.value.trim(), location: location.value, conversation_id: conversationId,
-    name: normalizeName(name.value) });
-  const reset = () => { importButton.disabled = true; };
+  const importButton = el("button.button.primary.skill-gated", { text: t("Import"), disabled: true });
+  let panel = null;
+  let blocked = true;
+  const request = (extra = {}) => ({ path: path.value.trim(), location: location.value, conversation_id: conversationId,
+    name: normalizeName(name.value), ...extra });
+  const sync = () => {
+    importButton.disabled = blocked || !panel || !panel.accepted();
+    importButton.textContent = panel?.needed ? t("Accept and import") : t("Import");
+  };
+  const reset = () => { panel = null; blocked = true; sync(); };
   for (const input of [path, name]) input.addEventListener("input", reset);
   location.addEventListener("change", reset);
 
@@ -206,21 +213,30 @@ export async function openSkillImport(client, { conversationId = null, onImporte
       preview.replaceChildren(el("ul.skill-editor-issues", {}, [el("li.error", { text: error.message })]));
       return;
     }
-    preview.replaceChildren(...previewOf(found).filter(Boolean));
-    importButton.disabled = Boolean(found.errors.length || found.exists);
+    blocked = Boolean(found.errors.length || found.exists);
+    panel = reviewPanel(found.review, sync);
+    preview.replaceChildren(...previewOf(found).filter(Boolean), ...(blocked || !panel.node ? [] : [panel.node]));
+    sync();
   };
   importButton.addEventListener("click", async () => {
+    if (blocked || !panel || !panel.accepted()) return;
     importButton.disabled = true;
     try {
-      const result = await skillEditorApi.importSkill(client, request(), false);
+      const result = await skillEditorApi.importSkill(client, request(panel.needed ? { accept_review: panel.digest } : {}), false);
       showToast(t("Imported: {path}", { path: result.path }));
       onImported?.(result);
       close();
     } catch (error) {
       showToast(error.message, { error: true });
+      sync();
     }
   });
+  const toCatalog = onCatalog ? el("div.skill-import-catalog", {}, [
+    el("span", { text: t("Looking for published skills (Anthropic's and others)? They are in Official repositories.") }),
+    el("button.button.small", { text: t("Open the official repositories"), onclick: () => { close(); onCatalog(); } }),
+  ]) : null;
   body.append(el("div.skill-import", {}, [
+    toCatalog,
     el("p.skill-editor-note", { text: t("The scripts of an imported skill are written, never run: read them before using the skill.") }),
     field(t("Path of a skill folder or of a .skill / .zip archive"), path),
     field(t("Where to save it"), location),

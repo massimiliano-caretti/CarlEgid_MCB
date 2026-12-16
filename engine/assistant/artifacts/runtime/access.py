@@ -97,8 +97,10 @@ class CoreAdapter:
         return self.service.store.read_blob(artifact["id"], found["sha256"], found["size"]), found["type"], found["name"]
 
     def publish(self, artifact: dict[str, Any], files: dict[str, str | None], label: str = "", author: str = "page",
-                user_id: str | None = None, base_version: int | None = None, force: bool = False) -> dict[str, Any]:
-        """A new version; based on an older one it is merged with the saves made since, or refused (merge.py)."""
+                user_id: str | None = None, base_version: int | None = None, force: bool = False,
+                title: str | None = None) -> dict[str, Any]:
+        """A new version (title: a new name, else the current one); based on an older one it is merged with the
+        saves made since, or refused (merge.py)."""
         from engine.assistant.artifacts.merge import publish_merged
         from engine.assistant.artifacts.store import file_changes
         changes = file_changes([{"path": path} if text is None else {"path": path, "content": text}
@@ -106,7 +108,8 @@ class CoreAdapter:
         store = self.service.store
         record, merged = publish_merged(
             store, artifact["id"], changes, base_version, force,
-            lambda rebased, base: store.publish(artifact["id"], rebased, author, label, base, force, author_id=user_id),
+            lambda rebased, base: store.publish(artifact["id"], rebased, author, label, base, force, title,
+                                                author_id=user_id),
             who=author)
         return {"version": int(record["current_version"]), "merged_with": merged}
 
