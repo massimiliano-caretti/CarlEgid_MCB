@@ -5,8 +5,11 @@
 // artifact at its first use). The last answer of each source is kept in the artifact's db (collection config.cache,
 // written by the owner only), so the page opens with it at once and then refreshes. "Updated at hh:mm", Refresh and
 // an auto-refresh choice (off by default; remembered in this browser when it can) sit in the header.
+// A click on a bar, a slice or a point (Enter on it from the keyboard, dashboard_view.js) filters the other charts and
+// the data tables by its category (cross-filtering): a chip says by what, its button or the same mark again clears it.
 // CarlEgidDashboard.reconfigure({charts, filters, rows}) draws new charts, filters and file rows at once (the editor,
-// assets/dashboard_edit.js, after it has put the chart cards in the page); .rows(spec) the rows a chart has now.
+// assets/dashboard_edit.js, after it has put the chart cards in the page); .rows(spec) the rows a chart has now,
+// .shown(spec) those it draws (filtered), .pick(mark) the cross-filter of a mark (null clears it).
 (function () {
   "use strict";
   var island = document.getElementById("carlegid-source");
@@ -37,7 +40,9 @@
     var parsed = Date.parse(text);
     return isFinite(parsed) ? parsed : null;
   }
-  function keep(row) {
+  // a row the filters keep; `index`: the chart asking (the chart a cross-filter came from keeps all its rows)
+  function keep(row, index) {
+    if (cross && cross.chart !== index && row && cross.column in row && D.cell(row[cross.column]) !== cross.value) return false;
     for (var i = 0; i < filters.length; i++) {
       var f = filters[i];
       if (!(f.column in row)) continue;
@@ -66,12 +71,18 @@
       var rows = data[keyOf(spec)];
       var body = document.querySelector('[data-chart="' + spec.index + '"] .chart-body');
       if (!body || !rows) return;
-      var width = Math.round(body.clientWidth || 0), shown = rows.filter(keep);
-      var mark = width + ":" + shown.length + ":" + (rows.stamp || 0);
+      var width = Math.round(body.clientWidth || 0), shown = rows.filter(function (row) { return keep(row, spec.index); });
+      var picked = cross && cross.chart === spec.index ? cross.value : null;
+      var mark = width + ":" + shown.length + ":" + (rows.stamp || 0) + ":" + (picked === null ? "" : "\u0001" + picked);
       if (!force && body.getAttribute("data-drawn") === mark) return;
       var open = !!body.querySelector("details.chart-data[open]");
       D.draw(body, spec, shown, width || 640);
       body.setAttribute("data-drawn", mark);
+      var svg = body.querySelector(".chart-svg");
+      if (svg && picked !== null) {
+        svg.classList.add("has-pick");
+        svg.querySelectorAll("[data-x]").forEach(function (m) { if (m.getAttribute("data-x") === picked) m.classList.add("is-picked"); });
+      }
       if (open) { var details = body.querySelector("details.chart-data"); if (details) details.open = true; }
     });
   }
@@ -81,6 +92,46 @@
     document.dispatchEvent(new CustomEvent("carlegid-dashboard-filter"));
   }
   window.CarlEgidDashboard = { keep: keep, charts: charts };
+
+  // ----- cross-filtering: a bar, a slice or a point clicked (or Enter on it) filters the other charts and the tables
+  // by its category; the same mark again, or the chip's button, clears it ------------------------------------------
+  var cross = null, chip = null;
+  function chipShow() {
+    if (!chip) {
+      chip = node("div", { "class": "dash-cross", role: "status", "aria-live": "polite" });
+      var head = document.querySelector("main.dashboard > header");
+      if (head) head.appendChild(chip);
+    }
+    chip.textContent = "";
+    chip.hidden = !cross;
+    if (!cross) return;
+    chip.appendChild(node("span", {}, t("Filtered by {column}: {value}", { column: cross.label, value: cross.value })));
+    var off = node("button", { type: "button", "class": "dash-button dash-cross-off" }, "✕");
+    off.setAttribute("aria-label", t("Clear the selection"));
+    off.title = t("Clear the selection");
+    off.addEventListener("click", function () { pick(null); });
+    chip.appendChild(off);
+  }
+  function pick(mark) {
+    var fig = mark && mark.closest("[data-chart]"), index = fig ? +fig.getAttribute("data-chart") : -1;
+    var spec = charts.filter(function (c) { return c.index === index; })[0], value = mark ? mark.getAttribute("data-x") : null;
+    var focused = fig && document.activeElement && fig.contains(document.activeElement);
+    if (!spec || value === null || (cross && cross.chart === index && cross.value === value)) cross = null;
+    else cross = { chart: index, column: String(spec.x), value: value, label: spec.x_title || String(spec.x) };
+    filtered();
+    chipShow();
+    var svg = fig && fig.querySelector(".chart-svg");
+    if (svg && focused) svg.focus();
+    return svg && cross ? svg.querySelector('[data-x="' + CSS.escape(value) + '"]') : null;
+  }
+  window.CarlEgidDashboard.pick = pick;
+  var view = document.querySelector("main.dashboard");
+  if (view) view.addEventListener("click", function (event) {
+    var mark = event.target.closest && event.target.closest(".chart-svg [data-x]");
+    if (!mark) return;
+    var again = pick(mark);                              // the view shows its label again (dashboard_view.js)
+    document.dispatchEvent(new CustomEvent("carlegid-dashboard-picked", { detail: { mark: again } }));
+  });
   function stamped(rows, at) { rows.stamp = at || Date.now(); return rows; }
 
   // ----- data from outside the page --------------------------------------------------------------------------
@@ -242,6 +293,8 @@
       var clear = node("button", { type: "button", "class": "dash-button" }, t("Clear filters"));
       clear.addEventListener("click", function () {
         chosen = { from: "", to: "", values: {} };
+        cross = null;
+        chipShow();
         group.querySelectorAll("input, select").forEach(function (input) { input.value = ""; });
         filtered();
       });
@@ -278,6 +331,8 @@
     filters = next.filters || [];
     Object.keys(next.rows || {}).forEach(function (path) { data["file:" + path] = stamped(next.rows[path].slice()); });
     chosen = { from: "", to: "", values: {} };
+    cross = null;
+    if (chip) chipShow();
     selects = {};
     stampNode = null;
     if (bar) { bar.textContent = ""; bar.hidden = true; }
@@ -285,8 +340,11 @@
     controls();
     drawAll(true);
     document.dispatchEvent(new CustomEvent("carlegid-dashboard-filter"));
+    document.dispatchEvent(new CustomEvent("carlegid-dashboard-cards"));
   };
   board.rows = function (spec) { return data[keyOf(spec)] || null; };
+  // the rows a chart draws now (the filters and a cross-filter applied): its CSV download (dashboard_card.js)
+  board.shown = function (spec) { return (data[keyOf(spec)] || []).filter(function (row) { return keep(row, spec.index); }); };
   if (typeof ResizeObserver === "function") {
     var pending = 0;
     new ResizeObserver(function () { clearTimeout(pending); pending = setTimeout(function () { drawAll(); }, 120); })

@@ -84,3 +84,29 @@ main.dashboard header p { margin: 0 0 1rem; }
   outline-offset: -1px; }
 .dash-stamp { font-size: .85em; }
 @media print { .dash-toolbar, .chart-source, .dash-tip { display: none; } }
+.chart-svg .axis-title { fill: var(--ink-2); font-size: 12px; font-family: inherit; }
+/* cross-filtering: the marks of a category are clicked (or Enter) to filter the others; the picked one stays bright */
+.chart-svg [data-x] { cursor: pointer; }
+.chart-svg.has-pick [data-x]:not(.is-picked) { opacity: .3; }
+.chart-svg .is-picked { stroke: var(--ink); stroke-width: 2.5; }
+.dash-cross { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 1rem; padding: 4px 6px 4px 12px;
+  border: 1px solid var(--accent); border-radius: 999px; font-size: .9em; color: var(--ink); background: var(--surface); }
+.dash-cross[hidden] { display: none; }
+.dash-cross .dash-cross-off { padding: 2px 8px; border-radius: 999px; line-height: 1.2; }
+/* a card's Download menu */
+.card { position: relative; }
+.card-menu-button { position: absolute; top: 8px; right: 8px; z-index: 2; font: inherit; font-size: 1.1em; line-height: 1;
+  color: var(--ink-2); background: var(--surface); border: 1px solid transparent; border-radius: 8px; padding: 3px 8px;
+  cursor: pointer; }
+.card-menu-button:hover, .card-menu-button[aria-expanded="true"] { border-color: var(--border); color: var(--ink); }
+.card-menu-button:focus-visible, .card-menu button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.card-menu { position: absolute; top: 40px; right: 8px; z-index: 3; display: grid; min-width: 12rem; max-width: 18rem;
+  padding: 4px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 10px 24px -10px rgb(0 0 0 / .45); }
+.card-menu[hidden], .card-menu [hidden] { display: none; }
+.card-menu button { font: inherit; font-size: .9em; text-align: left; color: var(--ink); background: none; border: 0;
+  border-radius: 6px; padding: 7px 10px; cursor: pointer; }
+.card-menu button:hover, .card-menu button:focus { background: var(--surface); }
+.card-menu-note { margin: 4px 8px; font-size: .85em; color: var(--muted); }
+.card figcaption { padding-right: 2.2rem; }
+@media print { .card-menu-button, .card-menu, .dash-cross { display: none !important; } }

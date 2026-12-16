@@ -5,6 +5,7 @@
 // separated, they fill the grid from the cell); the charts and KPIs (type, title, data, the x column, the value
 // columns, how rows are combined, stacked, trend line, unit, full width) added, reordered, duplicated and deleted;
 // the filters (a date range or a category on a column). Renaming a column renames it in the charts and filters.
+// A chart with axes (bars, line, area, points) has its x and y axis titles. The data grids: dashboard_edit_grid.js.
 // The connector sources and the db collections are kept as they are: their charts edit only their layout, and the
 // panel says so. Saved as dashboard.json plus the data files that changed, each in its own format (CSV or JSON).
 (function (root) {
@@ -16,8 +17,10 @@
                ["kpi", "Indicator (KPI)"]];
   var AGGS = [["", "Each row"], ["sum", "Sum"], ["avg", "Average"], ["count", "Count"], ["min", "Minimum"], ["max", "Maximum"],
               ["last", "Last value"]];
-  var KEYS = ["type", "title", "data", "collection", "source", "x", "y", "columns", "agg", "stacked", "trend", "unit", "wide"];
-  var spec0 = given.spec || {}, shown = {}, pending = 0, lists = function () {}, fresh = !!given.fresh;
+  var KEYS = ["type", "title", "data", "collection", "source", "x", "y", "columns", "agg", "stacked", "trend", "unit", "wide",
+              "x_title", "y_title"];
+  var AXES = ["bar", "line", "area", "scatter"];         // the charts with axis titles (dashboard_svg.py AXIS_KINDS)
+  var spec0 = given.spec || {}, pending = 0, lists = function () {}, fresh = !!given.fresh;
   var figures = {};                  // the styles (checked colours) and notes of the charts as the engine drew them
   Array.prototype.forEach.call(document.querySelectorAll("main.dashboard figure[data-chart]"), function (fig) {
     figures[fig.getAttribute("data-chart")] = { style: fig.getAttribute("style") || "", note: fig.querySelector(".chart-note") };
@@ -36,7 +39,8 @@
     return { type: text(chart.type) || "bar", title: text(chart.title), data: text(chart.data), collection: text(chart.collection),
              source: text(chart.source), x: text(chart.x), y: list(chart.y), columns: list(chart.columns),
              agg: AGGS.some(function (a) { return a[0] === chart.agg; }) ? text(chart.agg) : "", stacked: !!chart.stacked,
-             trend: !!chart.trend, unit: text(chart.unit), wide: !!chart.wide, rest: rest, fig: index };
+             trend: !!chart.trend, unit: text(chart.unit), wide: !!chart.wide, xTitle: text(chart.x_title), yTitle: text(chart.y_title),
+             rest: rest, fig: index };
   }
   var restSpec = {};
   Object.keys(spec0).forEach(function (key) { if (["title", "description", "charts", "filters"].indexOf(key) < 0) restSpec[key] = spec0[key]; });
@@ -72,6 +76,8 @@
     if (c.type === "scatter" && c.trend) out.trend = true;
     if (c.type === "kpi" && clean(c.unit, 20)) out.unit = clean(c.unit, 20);
     if (c.wide && c.type !== "kpi" && c.type !== "table") out.wide = true;
+    if (AXES.indexOf(c.type) >= 0 && clean(c.xTitle, 80)) out.x_title = clean(c.xTitle, 80);
+    if (AXES.indexOf(c.type) >= 0 && clean(c.yTitle, 80)) out.y_title = clean(c.yTitle, 80);
     Object.keys(c.rest).forEach(function (key) { if (!(key in out)) out[key] = c.rest[key]; });
     return out;
   }
@@ -338,6 +344,12 @@
     if (known && ["bar", "line", "area", "scatter"].indexOf(c.type) >= 0) {
       node.appendChild(ticks(t("Values (y)"), key + "-y", names.filter(function (n) { return n !== c.x; }), c.y, function (next) { c.y = next; ed.changed(); warn(); }));
     }
+    if (AXES.indexOf(c.type) >= 0) {                     // the axis titles
+      var axes = el("div", "ce-cols");
+      axes.appendChild(ed.field({ label: t("X axis title"), value: c.xTitle, key: key + "-xt", max: 80, onInput: function (v) { c.xTitle = v; ed.changed(key + "xt"); } }));
+      axes.appendChild(ed.field({ label: t("Y axis title"), value: c.yTitle, key: key + "-yt", max: 80, onInput: function (v) { c.yTitle = v; ed.changed(key + "yt"); } }));
+      node.appendChild(axes);
+    }
     var options = el("div", "de-options");
     if (c.type === "bar") options.appendChild(tick(t("Stacked"), key + "-stacked", c.stacked, function (on) { c.stacked = on; ed.changed(); }));
     if (c.type === "scatter") options.appendChild(tick(t("Trend line"), key + "-trend", c.trend, function (on) { c.trend = on; ed.changed(); }));
@@ -377,151 +389,10 @@
     return node;
   }
 
-  // ----- the panel: data grids ----------------------------------------------------------------------------------
-  function newTable(model) {
-    var n = 1, path = "data.csv";
-    while (tableOf(model, path) || initial[path]) { n += 1; path = "data" + n + ".csv"; }
-    var columns = [t("Label"), t("Value")];
-    var tb = { path: path, columns: columns, was: columns.slice(), rows: [["", ""], ["", ""], ["", ""]], json: false };
-    model.tables.push(tb);
-    return tb;
-  }
-  function freeName(tb) {
-    var n = tb.columns.length + 1;
-    while (tb.columns.indexOf(t("Column {n}", { n: n })) >= 0) n += 1;
-    return t("Column {n}", { n: n });
-  }
-  function addColumn(tb, name) {
-    tb.columns.push(name || freeName(tb));
-    tb.was.push(tb.columns[tb.columns.length - 1]);
-    tb.rows.forEach(function (row) { row.push(""); });
-  }
-  function paste(ed, model, tb, ti, ri, ci, data) {
-    var lines = data.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n").map(function (line) { return line.split("\t"); });
-    if (ri < 0) {                                       // into a column name: the first line names the columns
-      lines.shift().forEach(function (name, n) {
-        while (ci + n >= tb.columns.length && tb.columns.length < MAX_COLUMNS) addColumn(tb);
-        if (ci + n < tb.columns.length) { rename(model, tb, tb.was[ci + n], name.trim()); tb.columns[ci + n] = name.trim(); tb.was[ci + n] = name.trim(); }
-      });
-      ri = 0;
-    }
-    lines.forEach(function (cells, r) {
-      while (ri + r >= tb.rows.length) tb.rows.push(tb.columns.map(function () { return ""; }));
-      cells.forEach(function (value, n) {
-        while (ci + n >= tb.columns.length && tb.columns.length < MAX_COLUMNS) addColumn(tb);
-        if (ci + n < tb.columns.length) tb.rows[ri + r][ci + n] = value.trim();
-      });
-    });
-    shown[tb.path] = Math.max(shown[tb.path] || PAGE, ri + lines.length);
-    ed.changed();
-    ed.redraw("t" + ti + "-r" + ri + "-c" + ci);
-  }
-  function gridInput(ed, value, key, label, onInput, onPaste) {
-    var input = el("input"); input.type = "text"; input.value = text(value);
-    input.setAttribute("data-k", key);
-    input.setAttribute("aria-label", label);
-    input.addEventListener("input", function () { onInput(input.value, input); });
-    input.addEventListener("paste", function (event) {
-      var data = event.clipboardData ? event.clipboardData.getData("text/plain") : "";
-      if (!/[\t\n]/.test(data.replace(/\r?\n$/, ""))) return;
-      event.preventDefault();
-      onPaste(data);
-    });
-    return input;
-  }
-  function tableCard(ed, model, tb, ti) {
-    var node = el("section", "ce-card de-table"), key = "t" + ti, limit = shown[tb.path] || PAGE;
-    node.appendChild(el("h3", "de-path", tb.path));
-    var wrap = el("div", "de-grid-wrap"), table = el("table", "de-grid"), head = table.createTHead().insertRow(), body = table.createTBody();
-    head.appendChild(el("th", "de-corner"));
-    tb.columns.forEach(function (name, ci) {
-      var th = el("th"), box = el("div", "de-colhead");
-      var input = gridInput(ed, name, key + "-h" + ci, t("Column {n}", { n: ci + 1 }), function (v, node) {
-        tb.columns[ci] = v;
-        var bad = badColumn(tb, ci);
-        node.setAttribute("aria-invalid", String(bad));
-        if (!bad) { rename(model, tb, tb.was[ci], clean(v)); tb.was[ci] = clean(v); lists(); }
-        ed.changed(key + "h" + ci);
-      }, function (data) { paste(ed, model, tb, ti, -1, ci, data); });
-      input.setAttribute("aria-invalid", String(badColumn(tb, ci)));
-      box.appendChild(input);
-      var drop = ed.button("✕", "ce-icon ce-danger de-drop", function () {
-        var gone = tb.was[ci];
-        tb.columns.splice(ci, 1);
-        tb.was.splice(ci, 1);
-        tb.rows.forEach(function (row) { row.splice(ci, 1); });
-        model.charts.forEach(function (c) {
-          if (c.data !== tb.path) return;
-          if (c.x === gone) c.x = "";
-          c.y = c.y.filter(function (y) { return y !== gone; });
-          c.columns = c.columns.filter(function (y) { return y !== gone; });
-        });
-        ed.changed();
-        ed.say(t("Deleted: {name}", { name: gone }));
-        ed.redraw(tb.columns.length ? key + "-h" + Math.min(ci, tb.columns.length - 1) : key + "-addcol");
-      }, t("Delete the column"));
-      drop.disabled = tb.columns.length <= 1;
-      box.appendChild(drop);
-      th.appendChild(box);
-      head.appendChild(th);
-    });
-    tb.rows.slice(0, limit).forEach(function (row, ri) {
-      var line = body.insertRow(), num = el("th", "de-rownum");
-      num.scope = "row";
-      num.appendChild(el("span", "", String(ri + 1)));
-      num.appendChild(ed.button("✕", "ce-icon ce-danger de-drop", function () {
-        tb.rows.splice(ri, 1);
-        ed.changed();
-        ed.redraw(tb.rows.length ? key + "-r" + Math.min(ri, tb.rows.length - 1) + "-c0" : key + "-addrow");
-      }, t("Delete the row") + " " + (ri + 1)));
-      line.appendChild(num);
-      tb.columns.forEach(function (name, ci) {
-        var td = line.insertCell();
-        td.appendChild(gridInput(ed, row[ci], key + "-r" + ri + "-c" + ci, (name || t("Column {n}", { n: ci + 1 })) + " · " + (ri + 1), function (v) {
-          row[ci] = v;
-          ed.changed(key + "r" + ri + "c" + ci);
-        }, function (data) { paste(ed, model, tb, ti, ri, ci, data); }));
-      });
-    });
-    body.addEventListener("keydown", function (event) {              // Enter / arrows: the cell above or below
-      var input = event.target, k = input.getAttribute && input.getAttribute("data-k"), m = k && /-r(\d+)-c(\d+)$/.exec(k);
-      if (!m || event.altKey || event.ctrlKey || event.metaKey) return;
-      var ri = +m[1], ci = +m[2], to = event.key === "ArrowUp" || (event.key === "Enter" && event.shiftKey) ? ri - 1
-        : event.key === "ArrowDown" || event.key === "Enter" ? ri + 1 : -2;
-      if (to === -2) return;
-      event.preventDefault();
-      if (to < 0) return;
-      if (to >= tb.rows.length) {
-        if (event.key !== "Enter") return;
-        tb.rows.push(tb.columns.map(function () { return ""; }));
-        shown[tb.path] = Math.max(limit, tb.rows.length);
-        ed.changed();
-        ed.redraw(key + "-r" + to + "-c" + ci);
-        return;
-      }
-      if (to >= limit) { shown[tb.path] = limit + PAGE; ed.redraw(key + "-r" + to + "-c" + ci); return; }
-      var next = node.querySelector('[data-k="' + key + "-r" + to + "-c" + ci + '"]');
-      if (next) { next.focus(); next.select(); }
-    });
-    wrap.appendChild(table);
-    node.appendChild(wrap);
-    var add = el("div", "ce-add");
-    var addRow = ed.button("+ " + t("Add a row"), "", function () {
-      tb.rows.push(tb.columns.map(function () { return ""; }));
-      shown[tb.path] = Math.max(limit, tb.rows.length);
-      ed.changed();
-      ed.redraw(key + "-r" + (tb.rows.length - 1) + "-c0");
-    });
-    addRow.setAttribute("data-k", key + "-addrow");
-    add.appendChild(addRow);
-    var addCol = ed.button("+ " + t("Add a column"), "", function () { addColumn(tb); ed.changed(); ed.redraw(key + "-h" + (tb.columns.length - 1)); });
-    addCol.setAttribute("data-k", key + "-addcol");
-    addCol.disabled = tb.columns.length >= MAX_COLUMNS;
-    add.appendChild(addCol);
-    if (tb.rows.length > limit) add.appendChild(ed.button(t("Show more rows") + " (" + (tb.rows.length - limit) + ")", "", function () { shown[tb.path] = limit + PAGE * 5; ed.redraw(key + "-r" + limit + "-c0"); }));
-    node.appendChild(add);
-    return node;
-  }
+  // ----- the panel: data grids (assets/dashboard_edit_grid.js) -------------------------------------------------
+  var grid = root.CarlEgidDashboardGrid.make({ t: t, el: el, text: text, clean: clean, rename: rename, badColumn: badColumn,
+    tableOf: tableOf, initial: initial, MAX_COLUMNS: MAX_COLUMNS, PAGE: PAGE, lists: function () { lists(); } });
+  var newTable = grid.newTable, tableCard = grid.tableCard;
 
   // ----- the panel --------------------------------------------------------------------------------------------
   function heading(name) { return el("h2", "de-head", name); }
@@ -586,7 +457,7 @@
   // a click on a chart of the view opens its card in the panel
   document.querySelector("main.dashboard").addEventListener("click", function (event) {
     var fig = event.target.closest && event.target.closest("figure[data-chart]");
-    if (!fig || !ed.isEditing() || event.target.closest("details")) return;
+    if (!fig || !ed.isEditing() || event.target.closest("details, .card-menu, .card-menu-button")) return;
     var input = document.querySelector('[data-k="c' + fig.getAttribute("data-chart") + '-title"]');
     if (input) { input.focus(); input.scrollIntoView({ block: "nearest" }); }
   });

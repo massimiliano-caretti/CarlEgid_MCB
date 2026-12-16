@@ -1,7 +1,8 @@
 // The dashboard kind, its chart component in the page: the same marks as the engine's dashboard_svg.py (bar,
 // stacked bar, line, area, scatter with a trend line, pie, KPI tile, table), drawn at the width the card really has
 // so the labels keep their size on any window. Every text goes in as textContent (the data are untrusted).
-//   CarlEgidDashboardDraw.draw(body, spec, rows, width)   fills a chart's .chart-body
+//   CarlEgidDashboardDraw.draw(body, spec, rows, width)   fills a chart's .chart-body (a mark of a category carries
+//                                                         it in data-x: a click filters the other charts by it)
 //   CarlEgidDashboardDraw.aggregate(rows, spec)           {rows, ys}: rows grouped by x with "agg" (dashboard_data.py)
 //   CarlEgidDashboardDraw.num(value)                      a finite number or null
 //   CarlEgidDashboardDraw.column(name, values, unit)      the writer of a table column's numbers: the page's language
@@ -52,6 +53,17 @@
     return node;
   }
   function css(s) { return "series-" + (s % SERIES + 1); }
+  // a mark that filters the other charts by its category when clicked (dashboard.js): its x value in data-x
+  function pick(node, value) { if (value !== undefined && value !== null && value !== false && value !== "") node.setAttribute("data-x", String(value)); return node; }
+  // the axis titles ("x_title" / "y_title", or "x_label" / "y_label"; dashboard_svg.py axis_titles): the viewBox grows
+  function axisTitles(svg, spec, W) {
+    function one(a, b) { var v = typeof spec[a] === "string" && spec[a].trim() ? spec[a] : typeof spec[b] === "string" ? spec[b] : "";
+      return v.split(/\s+/).join(" ").trim().slice(0, 80); }
+    var xt = one("x_title", "x_label"), yt = one("y_title", "y_label"), room = 20, middle = T + (H - T - B) / 2;
+    if (xt) svg.appendChild(text(L + (W - L - R) / 2, H + 12, xt, "middle", "axis-title"));
+    if (yt) { var title = text(14 - room, middle, yt, "middle", "axis-title"); title.setAttribute("transform", "rotate(-90 " + (14 - room) + " " + middle + ")"); svg.appendChild(title); }
+    svg.setAttribute("viewBox", (yt ? -room : 0) + " 0 " + (W + (yt ? room : 0)) + " " + (H + (xt ? room : 0)));
+  }
   function domain(series, zero) {
     var all = [].concat.apply([], series).filter(function (v) { return v !== null; });
     var lo = all.length ? Math.min.apply(null, all) : 0, hi = all.length ? Math.max.apply(null, all) : 1;
@@ -146,8 +158,8 @@
         vals.forEach(function (v, i) {
           if (v === null) return;
           var left = x(i) - inner / 2 + (st ? 0 : s * (w + 2)), span = st ? st[s][i] : [0, v];
-          svg.appendChild(el("path", { "class": "bar " + css(s), d: barPath(left, w, st ? y(span[0]) : base, y(span[1])) },
-            ys[s] + " · " + labels[i] + ": " + fmt(v)));
+          svg.appendChild(pick(el("path", { "class": "bar " + css(s), d: barPath(left, w, st ? y(span[0]) : base, y(span[1])) },
+            ys[s] + " · " + labels[i] + ": " + fmt(v)), xc && labels[i]));
         });
         return;
       }
@@ -159,7 +171,8 @@
         svg.appendChild(el("path", { "class": "line " + css(s), d: line }));
       }
       pts.forEach(function (p) {
-        svg.appendChild(el("circle", { "class": "dot " + css(s), cx: p[0], cy: p[1], r: 4 }, ys[s] + " · " + labels[p[2]] + ": " + fmt(p[3])));
+        svg.appendChild(pick(el("circle", { "class": "dot " + css(s), cx: p[0], cy: p[1], r: 4 }, ys[s] + " · " + labels[p[2]] + ": " + fmt(p[3])),
+          xc && labels[p[2]]));
       });
     });
     svg.appendChild(el("line", { "class": "axis", x1: L, x2: W - R, y1: base, y2: base }));
@@ -190,7 +203,8 @@
     series.forEach(function (vals, s) {
       vals.forEach(function (v, i) {
         if (v === null || xs[i] === null) return;
-        svg.appendChild(el("circle", { "class": "dot " + slot(s), cx: x(xs[i]), cy: y(v), r: 4 }, ys[s] + ": " + xc + " " + fmt(xs[i]) + ", " + fmt(v)));
+        svg.appendChild(pick(el("circle", { "class": "dot " + slot(s), cx: x(xs[i]), cy: y(v), r: 4 }, ys[s] + ": " + xc + " " + fmt(xs[i]) + ", " + fmt(v)),
+          xc && cell(rows[i][xc])));
       });
       var line = spec.trend ? trendLine(xs, vals) : null, a = tx[0], b = tx[tx.length - 1];
       if (line && line[0]) {                    // the part of the line inside the plot
@@ -206,20 +220,20 @@
   }
   function pie(svg, spec, rows, ys, W) {
     var lc = String(spec.x || ""), vc = ys[0] || "";
-    var sl = rows.map(function (r) { return [cell(r[lc]), num(r[vc]) || 0]; })
+    var sl = rows.map(function (r) { return [cell(r[lc]), num(r[vc]) || 0, lc]; })
       .filter(function (p) { return p[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; });
     if (sl.length > SERIES) {
       var rest = sl.slice(SERIES - 1).reduce(function (s, p) { return s + p[1]; }, 0);
-      sl = sl.slice(0, SERIES - 1).concat([[t("Other"), rest]]);
+      sl = sl.slice(0, SERIES - 1).concat([[t("Other"), rest, ""]]);
     }
     var total = sl.reduce(function (s, p) { return s + p[1]; }, 0) || 1, cx = W / 2, cy = H / 2, rad = H / 2 - 16, a = -Math.PI / 2;
     sl.forEach(function (p, s) {
       var tip = p[0] + ": " + fmt(p[1]) + " (" + Math.round(p[1] / total * 100) + "%)";
-      if (sl.length === 1) { svg.appendChild(el("circle", { "class": "slice series-1", cx: cx, cy: cy, r: rad }, tip)); return; }
+      if (sl.length === 1) { svg.appendChild(pick(el("circle", { "class": "slice series-1", cx: cx, cy: cy, r: rad }, tip), p[2] && p[0])); return; }
       var sweep = p[1] / total * 2 * Math.PI, x0 = cx + rad * Math.cos(a), y0 = cy + rad * Math.sin(a);
       a += sweep;
-      svg.appendChild(el("path", { "class": "slice " + css(s), d: "M" + cx + "," + cy + "L" + x0 + "," + y0 + "A" + rad + "," + rad +
-        " 0 " + (sweep > Math.PI ? 1 : 0) + " 1 " + (cx + rad * Math.cos(a)) + "," + (cy + rad * Math.sin(a)) + "Z" }, tip));
+      svg.appendChild(pick(el("path", { "class": "slice " + css(s), d: "M" + cx + "," + cy + "L" + x0 + "," + y0 + "A" + rad + "," + rad +
+        " 0 " + (sweep > Math.PI ? 1 : 0) + " 1 " + (cx + rad * Math.cos(a)) + "," + (cy + rad * Math.sin(a)) + "Z" }, tip), p[2] && p[0]));
     });
     return sl.map(function (p) { return p[0] + " (" + fmt(p[1]) + ")"; });
   }
@@ -314,6 +328,7 @@
     var draw = spec.type === "pie" ? pie : spec.type === "scatter" ? scatter : barOrLine;
     var names = draw(svg, spec, shaped.rows, shaped.ys, W);
     if (!shaped.rows.length) svg.appendChild(text(W / 2, H / 2, t("No data yet"), "middle", "empty"));
+    if (spec.type !== "pie") axisTitles(svg, spec, W);
     body.appendChild(svg);
     if (names.length >= 2 || spec.type === "pie") body.appendChild(legend(names));
     var details = document.createElement("details"), summary = document.createElement("summary");

@@ -4,7 +4,9 @@ assets/dashboard.js draws the same marks in the page when a db collection update
 
   chart_figure(spec, rows)   <figure>: the title, the SVG (bar, stacked bar, line, area, scatter with its trend
                              line, pie), a KPI tile or a table, a legend for two or more series, a native tooltip
-                             (<title>) on every mark, the data as a table and where the data come from (Source)
+                             (<title>) on every mark, the data as a table and where the data come from (Source);
+                             the axis titles of "x_title" / "y_title" (bar, line, area, scatter) left of the y ticks
+                             and under the x labels (the viewBox grows by AXIS_ROOM for each)
 A wide chart is drawn on a wider canvas (WIDE_WIDTH), so its labels keep their size on a wide window; the page script
 draws every chart again at the width it really has.
 Marks follow one style: series colours in fixed order (--s1..--s8, a 9th pie slice folds into "Other"), 2px lines,
@@ -282,10 +284,31 @@ def chart_svg(spec: dict, rows: list[dict], width: int = WIDTH) -> tuple[str, li
         parts, names = _bar_or_line(str(kind), rows, x_column, ys, bool(spec.get("stacked")), width), ys
     if not rows:
         parts.append(f'<text class="empty" x="{width / 2}" y="{HEIGHT / 2}" text-anchor="middle">No data yet</text>')
+    x_title, y_title = axis_titles(spec) if kind in AXIS_KINDS else ("", "")
+    left, below = (AXIS_ROOM if y_title else 0), (AXIS_ROOM if x_title else 0)
+    if x_title:
+        parts.append(f'<text class="axis-title" x="{LEFT + (width - LEFT - RIGHT) / 2:.1f}" y="{HEIGHT + 12}" '
+                     f'text-anchor="middle">{escape(x_title)}</text>')
+    if y_title:
+        middle = TOP + (HEIGHT - TOP - BOTTOM) / 2
+        parts.append(f'<text class="axis-title" x="{14 - AXIS_ROOM}" y="{middle:.1f}" text-anchor="middle" '
+                     f'transform="rotate(-90 {14 - AXIS_ROOM} {middle:.1f})">{escape(y_title)}</text>')
     label = _a(spec.get("title") or f"{kind} chart")
-    svg = (f'<svg class="chart-svg" viewBox="0 0 {width} {HEIGHT}" role="img" aria-label="{label}" '
-           f'preserveAspectRatio="xMidYMid meet">{"".join(parts)}</svg>')
+    svg = (f'<svg class="chart-svg" viewBox="{-left} 0 {width + left} {HEIGHT + below}" role="img" '
+           f'aria-label="{label}" preserveAspectRatio="xMidYMid meet">{"".join(parts)}</svg>')
     return svg, names
+
+
+AXIS_KINDS = ("bar", "line", "area", "scatter")
+AXIS_ROOM = 20                  # the room an axis title takes: left of the y ticks, under the x labels
+
+
+def axis_titles(spec: dict) -> tuple[str, str]:
+    """The chart's x and y axis titles ("x_title" / "y_title", or "x_label" / "y_label"), one line, at most 80."""
+    def one(*keys) -> str:
+        value = next((spec[key] for key in keys if isinstance(spec.get(key), str) and spec[key].strip()), "")
+        return " ".join(value.split())[:80]
+    return one("x_title", "x_label"), one("y_title", "y_label")
 
 
 def kpi_body(spec: dict, rows: list[dict]) -> str:

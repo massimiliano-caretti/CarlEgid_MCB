@@ -7,7 +7,8 @@ The dashboard kind: data files (CSV / JSON) plus chart specs, drawn by CarlEgid'
                    "title", "data": "figures/sales.csv" | "collection": "sales" | "source": "<id of sources>",
                    "x": column, "y": column or [columns], "agg": sum | avg | count | min | max | last (rows grouped
                    by x; a KPI's value), "stacked": true (bar), "trend": true (scatter), "unit" (kpi),
-                   "columns": [...] (table), "wide": true, "colors": ["#hex", ...] (its series, in order)}],
+                   "columns": [...] (table), "wide": true, "colors": ["#hex", ...] (its series, in order),
+                   "x_title" / "y_title": the axis titles (bar, line, area, scatter)}],
                    "colors": [...]   the series colours of every chart without its own
                    "sources": [{"id", "connector", "operation", "args", "path"}]   connector READS (the `connectors`
                    capability, each allowed by the owner per artifact), "path" = the list inside the answer,
@@ -28,10 +29,13 @@ The dashboard kind: data files (CSV / JSON) plus chart specs, drawn by CarlEgid'
                    with a collection db (merged on create and publish, never removed)
   data view        under the charts every data file as a table to sort (click a column) and filter (the search box)
                    by assets/dashboard_table.js; readable and printable without script (the first TABLE_ROWS rows)
+  cross-filter     a bar, a slice or a point clicked (Enter on it) filters the other charts and the tables by its
+                   category (assets/dashboard.js); a chip says by what and clears it
+  card menu        every chart card's Download menu (assets/dashboard_card.js): the chart as PNG, its data as CSV
   EXPORTS          html (the page), json (the spec), csv (the first data file)
   blank(title)     blanks.py: data.csv and a bar chart with a table
   editor           for the owner or an editor only (kinds/edit_kit.py, assets/dashboard_edit.js): the title, the
-                   charts (type, title, data, columns, aggregate, options), KPIs, filters and the data files' rows and
+                   charts (type, title, data, columns, aggregate, axis titles, options), KPIs, filters and the data files' rows and
                    columns (a spreadsheet's cells pasted in), drawn again as you type; saved as dashboard.json and the
                    data files that changed (CSV / JSON as they were). The sources and the charts fed by a connector or
                    the db keep their data: only their layout is edited, and the panel says so. A blank dashboard
@@ -51,9 +55,9 @@ from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, j
 from engine.assistant.artifacts.kinds.dashboard_data import (DATA_SUFFIXES, check_spec, filters_of, read_rows,
                                                              sources_of)
 from engine.assistant.artifacts.kinds.dashboard_hints import normalize
-from engine.assistant.artifacts.kinds.dashboard_svg import cell, chart_figure, series_shape
+from engine.assistant.artifacts.kinds.dashboard_svg import axis_titles, cell, chart_figure, series_shape
 from engine.assistant.artifacts.kinds.lenient import short
-from engine.assistant.artifacts.kinds.page_text import island as island_of
+from engine.assistant.artifacts.kinds.page_text import NO_DOWNLOAD, island as island_of
 from engine.assistant.artifacts.kinds.theme import json_island, page
 from engine.assistant.artifacts.charts.check import NOTE
 from engine.core.i18n import mark
@@ -62,7 +66,9 @@ LABELS = (mark("Data"), mark("Filter rows"), mark("{shown} of {total} rows"), ma
           mark("Source"), mark("Updated at {time}"), mark("Refresh"), mark("Refreshing…"), mark("Auto refresh"),
           mark("Off"), mark("Every minute"), mark("Every 5 minutes"), mark("Every 15 minutes"), mark("Every hour"),
           mark("From"), mark("To"), mark("All"), mark("Clear filters"), mark("No data yet"),
-          mark("Could not refresh: {error}"), mark("Last saved data, from {time}"), mark("Other"), NOTE)
+          mark("Could not refresh: {error}"), mark("Last saved data, from {time}"), mark("Other"), NOTE,
+          mark("Filtered by {column}: {value}"), mark("Clear the selection"), mark("Download"), mark("Download as PNG"),
+          mark("Download as CSV"), mark("The image could not be made"), NO_DOWNLOAD)
 
 # the editor's labels (assets/dashboard_edit.js)
 EDIT_LABELS = (
@@ -78,9 +84,9 @@ EDIT_LABELS = (
          "stay as they are."),
     mark("Paste cells copied from a spreadsheet into a cell: they fill the table from there."),
     mark("Choose the values of this chart"), mark("Each column needs its own name"), mark("Add at least one chart"),
-    mark("Dashboard"),
+    mark("Dashboard"), mark("X axis title"), mark("Y axis title"),
 )
-EDIT_SCRIPTS = ("dashboard_edit.js",)
+EDIT_SCRIPTS = ("dashboard_edit_grid.js", "dashboard_edit.js")
 EDIT_STYLES = ("dashboard_edit.css",)
 ENTRY = "dashboard.json"
 CACHE = "_dashboard_cache"          # the db collection with the last answer of each source
@@ -160,7 +166,11 @@ def page_config(spec: dict, charts: list[dict], files: dict[str, list[dict]]) ->
             "wide")
     used = {str(chart.get("data")) for chart in charts if chart.get("data")}
     refresh = spec.get("refresh")
-    return {"charts": [{"index": index, **{key: chart[key] for key in keys if key in chart}}
+
+    def axes(chart: dict) -> dict:
+        x_title, y_title = axis_titles(chart)
+        return {key: value for key, value in (("x_title", x_title), ("y_title", y_title)) if value}
+    return {"charts": [{"index": index, **{key: chart[key] for key in keys if key in chart}, **axes(chart)}
                        for index, chart in enumerate(charts)],
             "rows": {path: rows for path, rows in files.items() if path in used},
             "sources": list(sources_of(spec).values()), "filters": filters_of(spec), "cache": CACHE,
@@ -191,7 +201,8 @@ def render_dashboard(source: Source, title: str = "", marker: str = "") -> str:
             + island_of(LABELS, common=False))
     island = json_island(json.dumps(page_config(spec, charts, files), ensure_ascii=False, separators=(",", ":")))
     scripts = asset("office.js") + "\n" + asset("dashboard_draw.js") + "\n" + asset("dashboard.js") + (
-        "\n" + asset("dashboard_table.js") if tables else "") + "\n" + asset("dashboard_view.js") + (
+        "\n" + asset("dashboard_table.js") if tables else "") + "\n" + asset("dashboard_view.js") + "\n" + (
+        asset("image_export.js") + "\n" + asset("dashboard_card.js")) + (
         "\n" + asset(edit_kit.BOOT) if marker else "")
     return page(name, body, asset("dashboard.css"), scripts, island)
 

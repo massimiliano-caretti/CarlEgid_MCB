@@ -1,7 +1,8 @@
 // The dashboard kind, the view around the charts (after dashboard.js):
 //  - tooltips that work with a mouse, a finger and the keyboard: a mark's text (its <title>, moved into data-tip so
 //    the browser does not show a second one) in a floating label; a tap shows it until the next tap; a chart takes
-//    the focus (Tab) and the arrows go from mark to mark, Escape hides the label; the label is read aloud (polite);
+//    the focus (Tab) and the arrows go from mark to mark, Escape hides the label, Enter or Space filters the other
+//    charts by the mark's category (dashboard.js, cross-filtering); the label is read aloud (polite);
 //  - the grid without holes: dense packing (dashboard.css) and the last card of the last row stretched over the
 //    columns left empty.
 (function () {
@@ -56,7 +57,16 @@
     if (mark) show(mark, event.clientX, event.clientY); else if (current) hide();
   });
   main.addEventListener("pointerleave", function () { if (!pinned) hide(); });
+  var finger = false;
+  document.addEventListener("carlegid-dashboard-picked", function (event) {      // a click filtered: the chart was
+    var mark = event.detail && event.detail.mark;                               // drawn again, its label follows
+    if (!mark) { hide(); return; }
+    marks(mark.ownerSVGElement);
+    show(mark);
+    pinned = finger;
+  });
   document.addEventListener("pointerdown", function (event) {
+    finger = event.pointerType !== "mouse";
     var mark = markAt(event.target);
     if (mark && event.pointerType !== "mouse") { pinned = true; show(mark, event.clientX, event.clientY); }
     else if (pinned && !mark) hide();
@@ -71,7 +81,14 @@
     } else if (event.key === "Home" && all.length) { event.preventDefault(); show(all[0]); }
     else if (event.key === "End" && all.length) { event.preventDefault(); show(all[all.length - 1]); }
     else if (event.key === "Escape" && current) { event.preventDefault(); hide(); }
+    else if ((event.key === "Enter" || event.key === " ") && current && current.hasAttribute("data-x") && board()) {
+      event.preventDefault();                                // the cross-filter of the mark shown (dashboard.js)
+      var again = board().pick(current);
+      hide();
+      if (again) { marks(again.ownerSVGElement); show(again); }
+    }
   });
+  function board() { return window.CarlEgidDashboard && window.CarlEgidDashboard.pick ? window.CarlEgidDashboard : null; }
   main.addEventListener("focusout", function (event) {
     if (event.target.classList && event.target.classList.contains("chart-svg") && current && event.target.contains(current)) hide();
   });
