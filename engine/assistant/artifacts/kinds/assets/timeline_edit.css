@@ -1,0 +1,6 @@
+/* The timeline kind's editor (assets/timeline_edit.js): the event cards of the panel beside the live timeline. */
+.te-list { list-style: none; margin: 0; padding: 0; }
+.te-card .ce-card-head { align-items: flex-end; }
+.te-card .ce-card-head .ce-field { margin: 0; }
+.te-card .ce-warn { margin: -4px 0 10px; }
+body.ce-live .tl { margin-top: 0; }

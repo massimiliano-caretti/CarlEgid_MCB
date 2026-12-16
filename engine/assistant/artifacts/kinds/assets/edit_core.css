@@ -53,10 +53,11 @@
 @media (min-width: 900px) {
   .ce-pane { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; }
   .ce-side { position: sticky; top: 64px; }
-  body.ce-live .ce-host { position: fixed; z-index: 20; left: 0; top: 53px; bottom: 0; width: min(460px, 42vw);
+  body.ce-live .ce-host { position: fixed; z-index: 20; left: 0; top: 0; bottom: 0; width: min(460px, 42vw);
     overflow: auto; margin: 0; border-right: 1px solid var(--border); background: var(--bg); }
   body.ce-live { padding-left: min(460px, 42vw); }
 }
+@media (max-width: 899px) { body.ce-live .ce-host { max-height: 62vh; overflow: auto; border-bottom: 2px solid var(--border); } }
 @media (max-width: 600px) { .ce-bar { padding: 6px 10px 0; } .ce-editing .ce-bar { padding: 6px 10px; } .ce-host { padding: 12px 10px 48px; }
   .ce-status { max-width: 100%; order: 9; flex-basis: 100%; } .ce-heading { display: none; } }
 @media (prefers-reduced-motion: reduce) { .ce-host * { transition: none !important; animation: none !important; } }

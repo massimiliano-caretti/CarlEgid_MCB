@@ -11,6 +11,10 @@ tag, scrolled and zoomed; a vertical list on a phone.
                 timeline_axis.js: positions in time with long empty stretches folded, ticks, cards in rows that never
                 overlap, periods as bars): scroll or drag along it, zoom (buttons, Ctrl + wheel, pinch, + / -), the
                 arrows go from event to event, Enter shows its whole text; the chips filter by category and tag
+  editor        for the owner or an editor only (kinds/edit_kit.py, assets/timeline_edit.js): add, edit, duplicate and
+                delete events (the date checked as it is typed by assets/timeline_dates.js, the same reading as
+                timeline_dates.py), the title, text, category and tags; the timeline beside it is drawn again as you
+                type; saved as timeline.md
   EXPORTS       html (the page), md (timeline.md), json (the data), csv (one row an event)
 """
 
@@ -21,7 +25,7 @@ import io
 import json
 from html import escape
 
-from engine.assistant.artifacts.kinds import lenient
+from engine.assistant.artifacts.kinds import edit_kit, lenient
 from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, kept_sources, size_problems,
                                                    text_export, text_of)
 from engine.assistant.artifacts.kinds.page_text import island, span
@@ -38,6 +42,16 @@ LABELS = (
     mark("{shown} of {total} events"), mark("{year} BCE"), mark("This timeline has no events yet."), mark("Keys"),
     mark("previous / next"), mark("zoom"), mark("fit"), mark("show the text"),
 )
+# the editor's labels (assets/timeline_edit.js)
+EDIT_LABELS = (
+    mark("Subtitle"), mark("Add an event"), mark("Date or period"), mark("Text"), mark("Category"),
+    mark("Tags (separated by spaces)"), mark("Write the date"),
+    mark("Write a date such as 1969-07-20, 07/1969, 1969 or 44 BC, or a period such as 1914 – 1918"),
+    mark("A category cannot be a date"), mark("Timeline"), mark("Filter"), mark("All"),
+    mark("This timeline has no events yet."),
+)
+EDIT_SCRIPTS = ("timeline_dates.js", "timeline_edit.js")
+EDIT_STYLES = ("timeline_edit.css",)
 
 
 def read(source: Source) -> tuple[dict, list[str]]:
@@ -122,7 +136,8 @@ def _payload(data: dict, name: str) -> str:
     return json_island(json.dumps({"title": name, "events": events}, ensure_ascii=False))
 
 
-def render_page(source: Source, title: str = "") -> str:
+def render_page(source: Source, title: str = "", marker: str = "") -> str:
+    """The page; `marker` is the editor's (edit_kit.editor), left out of the exports."""
     data = load(source)
     name = data["title"] or title.strip() or "Timeline"
     breaks = _gaps(data["events"])
@@ -136,13 +151,15 @@ def render_page(source: Source, title: str = "") -> str:
     keys = (f'<p class="tl-keys" aria-hidden="true" hidden>{span("Keys")}: <kbd>←</kbd><kbd>→</kbd> '
             f'{span("previous / next")} · <kbd>Enter</kbd> {span("show the text")} · <kbd>+</kbd><kbd>−</kbd> '
             f'{span("zoom")} · <kbd>0</kbd> {span("fit")}</p>')
-    body = (f'<div class="tl"><header class="tl-head"><div class="tl-titles"><h1>{escape(name)}</h1>{subtitle}</div>'
+    body = (marker + f'<div class="tl"><header class="tl-head"><div class="tl-titles"><h1>{escape(name)}</h1>{subtitle}</div>'
             f'{tools}</header>{_chips(data)}<p class="tl-count" aria-live="polite"></p>'
             f'<div class="tl-axis" hidden></div><div class="tl-detail" aria-live="polite" hidden></div>'
             f'<ol class="tl-list">{items}</ol>{empty}{keys}</div>'
             f'<script type="application/json" id="tl-data">{_payload(data, name)}</script>'
             + island(LABELS, common=False))
     script = asset("applice_kit.js") + "\n" + asset("timeline_axis.js") + "\n" + asset("timeline.js")
+    if marker:
+        script += "\n" + asset(edit_kit.BOOT)
     return page(name, body, asset("timeline.css"), script)
 
 
@@ -152,7 +169,11 @@ def render(source: Source, title: str = "") -> Files:
     files: dict = kept_sources(source)
     if lenient.looks_like_json(lenient.strip_fences(text_of(source, ENTRY))):
         files[ENTRY] = to_markdown(load(source)).encode("utf-8")
-    files["index.html"] = render_page(source, title).encode("utf-8")
+    data = load(source)
+    marker, built = edit_kit.editor("timeline", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS,
+                                    {"timeline": data, "title": data["title"] or title.strip()})
+    files.update(built)
+    files["index.html"] = render_page(source, title, marker).encode("utf-8")
     return files
 
 
