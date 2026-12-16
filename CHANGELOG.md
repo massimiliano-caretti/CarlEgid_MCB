@@ -7,6 +7,15 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0722 - 2026-12-16
+
+The infographic is edited in its page, the animated explanation speaks, and the voice studio takes pauses and a pronunciation list.
+
+- Infographic: its owner and editors edit it in the page: big numbers, bars, pies, donuts, lines, pictograms, steps, facts, quotes and text are added, written, reordered (also Alt+arrows), duplicated and deleted, with colour presets, undo and redo, Save, Ctrl+S and autosave. The first save keeps the infographic as infographic.json (older versions stay as they were). Readers get the same light page.
+- Animated explanation: "Generate narration" has each step spoken by the voices on this computer (its caption, or a `say:` line), never a cloud service; it can be cancelled. Steps last at least as long as their words, readers can turn the voice off, and the MP4 export carries the narration (a narrated video is at most 120 seconds; without ffmpeg the export says so).
+- Voice studio: pauses (`[pause 1s]`, `[pause 500ms]`, Short pause and Long pause buttons) become silence, also when one paragraph is said again; a pronunciation list ("written as" → "say as", whole word, match case) in the same form as the main pronunciation dictionary, applied before the voice speaks; a running generation can be cancelled.
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0721 - 2026-12-16
 
 Charts and shapes on slides, and a dashboard that filters across its charts, as in the presentation and dashboard products people know.
