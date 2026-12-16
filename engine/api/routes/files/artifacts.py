@@ -507,14 +507,27 @@ class _Origin:
 
 def _cached_response(request: Request, data: bytes, mime: str, policy: str, path: str, asset: bool) -> Response:
     """The file with its cache headers (serving.cache_control) and ETag, or 304 when the browser already holds it;
-    gzipped, under its own ETag, for a browser that accepts it (a text file of 1 KiB or more)."""
+    gzipped, under its own ETag, for a browser that accepts it (a text file of 1 KiB or more); one byte range of the
+    plain bytes (206, or 416 outside the file) for a player that seeks (serving.byte_range)."""
     tag = serving.etag(data)
     packing = serving.accepts_gzip(data, mime, request.headers.get("accept-encoding"))
     headers = serving.response_headers(policy, path, asset, serving.gzip_tag(tag) if packing else tag)
+    headers["Accept-Ranges"] = "bytes"
     if serving.is_text(mime):
         headers["Vary"] = "Accept-Encoding"
     if serving.not_modified(request.headers.get("if-none-match"), headers["ETag"]):
         return Response(status_code=304, headers=headers)
+    wanted = request.headers.get("range")
+    if wanted and serving.range_allowed(request.headers.get("if-range"), tag):
+        span = serving.byte_range(wanted, len(data))
+        if span is not None:
+            headers["ETag"] = tag                                 # a range is always of the plain bytes
+            if span == serving.UNSATISFIABLE:
+                headers["Content-Range"] = f"bytes */{len(data)}"
+                return Response(status_code=416, headers=headers)
+            headers["Content-Range"] = f"bytes {span[0]}-{span[1]}/{len(data)}"
+            return Response(content=data[span[0]:span[1] + 1], status_code=206, media_type=serving.media_type(mime),
+                            headers=headers)
     if packing:
         headers["Content-Encoding"] = "gzip"
         return Response(content=serving.gzipped(data, tag), media_type=serving.media_type(mime), headers=headers)

@@ -21,6 +21,10 @@ a second open loads them from the browser's cache; the page itself is revalidate
 Compression (gzipped): a text file of 1 KiB or more goes out gzipped to a browser that accepts it (a spreadsheet's
 page, 330 KB, travels as about 70 KB to a shared link or a LAN viewer), under its own ETag; the last compressed files
 are kept in memory, so a page opened again is not compressed again.
+
+Byte ranges (byte_range, range_allowed): every file answers one `Range: bytes=...` with 206 and Content-Range (416
+when no byte of it is in the file), so an audio or video player can seek; a range is always of the plain bytes, under
+the plain ETag, and If-Range with another validator gets the whole file.
 """
 
 from __future__ import annotations
@@ -194,6 +198,33 @@ def response_headers(policy: str, path: str = "", asset: bool = False, tag: str 
     if tag:
         headers["ETag"] = tag
     return headers
+
+
+UNSATISFIABLE = (-1, -1)
+_RANGE = re.compile(r"bytes=(\d*)-(\d*)", re.ASCII | re.IGNORECASE)
+
+
+def byte_range(header: str | None, size: int) -> tuple[int, int] | None:
+    """The one byte range a Range header asks for, as (first, last) with last included; None to send the whole file
+    (no header, another unit, several ranges or a malformed one: RFC 9110 lets a server ignore those); UNSATISFIABLE
+    when no byte of it is in the file."""
+    found = _RANGE.fullmatch("".join(str(header or "").split()))
+    if found is None or found.group(1) == found.group(2) == "":
+        return None
+    first, last = found.group(1), found.group(2)
+    if first == "":                                             # bytes=-N: the last N bytes
+        length = int(last)
+        return (max(0, size - length), size - 1) if length and size else UNSATISFIABLE
+    start = int(first)
+    if last and int(last) < start:
+        return None
+    return UNSATISFIABLE if start >= size else (start, min(int(last) if last else size - 1, size - 1))
+
+
+def range_allowed(if_range: str | None, tag: str) -> bool:
+    """A range may be sent: no If-Range, or If-Range names these very bytes (a strong ETag; a date never matches,
+    no Last-Modified is sent)."""
+    return if_range is None or if_range.strip() == tag
 
 
 def media_type(mime: str) -> str:
