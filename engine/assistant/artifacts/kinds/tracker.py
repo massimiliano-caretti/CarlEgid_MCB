@@ -14,6 +14,9 @@ a reading list, a checklist of hundreds of lines.
                 index of parts and phases on a wide window (folded on a phone), the whole list with hanging numbers
                 and status tags, `code` inline), the sources kept}; the page is drawn here, escaped, and reads well
                 without its script, which only filters, searches and translates the labels (assets/tracker.js)
+  editor        for the owner or an editor only (kinds/edit_kit.py, assets/tracker_edit.js): tick an item, change its
+                status, id and text, add, delete and move items and sections, rename a section; saved in the form it
+                came in (tracker.md, or tracker.json with its legend and source)
   EXPORTS       html (the page), json (the cleaned data), md (the Markdown), csv (one row per item)
   blank(title)  {"tracker.json": an empty list}
 Statuses: open (to do) · verify (to verify) · waiting (waiting for you) · hold (on hold) · done, or any short word
@@ -28,7 +31,7 @@ import json
 import re
 from html import escape
 
-from engine.assistant.artifacts.kinds import lenient
+from engine.assistant.artifacts.kinds import edit_kit, lenient
 from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, kept_sources, size_problems,
                                                    text_export, text_of)
 from engine.assistant.artifacts.kinds.page_text import island
@@ -62,6 +65,14 @@ LABELS = (
     mark("Search the text, an id or a number"), mark("{shown} of {total} shown"), mark("Contents"),
     mark("No item matches these filters."), mark("Clear the filters"), mark("Source"), mark("List"),
 )
+# the editor's labels (assets/tracker_edit.js)
+EDIT_LABELS = (
+    mark("Summary"), mark("This list has no items yet."), mark("Add an item"), mark("Add a section"),
+    mark("New section"), mark("Section"), mark("Phase"), mark("Subsection"), mark("Status"), mark("Id"), mark("Text"),
+    mark("To do"), mark("To verify"), mark("Waiting for you"), mark("On hold"), mark("Done"),
+)
+EDIT_SCRIPTS = ("tracker_edit.js",)
+EDIT_STYLES = ("tracker_edit.css",)
 
 
 # ----- the data ----------------------------------------------------------------------------------------------------
@@ -311,7 +322,8 @@ def _list(data: dict, index: dict[str, int]) -> tuple[str, str]:
     return "".join(html), "".join(toc)
 
 
-def render_page(source: Source, title: str = "") -> str:
+def render_page(source: Source, title: str = "", marker: str = "") -> str:
+    """The page; `marker` is the editor's (edit_kit.editor), left out of the exports."""
     data = load(source)
     name = data["title"] or title.strip() or "List"
     index = {entry["key"]: position for position, entry in enumerate(data["legend"])}
@@ -324,7 +336,7 @@ def render_page(source: Source, title: str = "") -> str:
     legend = " · ".join(f'<span class="tr-tag st-{index[entry["key"]]}">{_label(entry)}</span>'
                         for entry in data["legend"])
     source_line = f'<p>{_t("Source")}: {escape(data["source"])}</p>' if data["source"] else ""
-    body = (f'<div class="tr{" tr-has-nav" if toc else ""}">\n<header class="tr-head">'
+    body = (marker + f'<div class="tr{" tr-has-nav" if toc else ""}">\n<header class="tr-head">'
             f'<h1>{escape(name)}</h1>{summary}{notes_top}'
             f'<div class="tr-top"><div><div class="tr-big"><span id="tr-total">{total}</span>'
             f'<small>{_t("items")}</small></div>{_chips(data, index)}</div>'
@@ -338,7 +350,8 @@ def render_page(source: Source, title: str = "") -> str:
             f'<button type="button" class="tr-clear">{_t("Clear the filters")}</button></p></main></div>\n'
             f'<footer class="tr-foot">{f"<p>{legend}</p>" if legend else ""}{source_line}</footer>\n</div>'
             + island(LABELS, common=False))
-    return page(name, body, asset("tracker.css") + _status_css(data["legend"]), asset("tracker.js"))
+    script = asset("tracker.js") + ("\n" + asset(edit_kit.BOOT) if marker else "")
+    return page(name, body, asset("tracker.css") + _status_css(data["legend"]), script)
 
 
 # ----- the kind ----------------------------------------------------------------------------------------------------
@@ -354,7 +367,11 @@ def render(source: Source, title: str = "") -> Files:
         files[ENTRY] = None
     elif form == "json" and SIMPLE in source:            # a valid tracker.json wins: the Markdown goes
         files[SIMPLE] = None
-    files["index.html"] = render_page(source, title).encode("utf-8")
+    present = [path for path in (ENTRY, SIMPLE) if path in source and files.get(path) is not None]
+    marker, built = edit_kit.editor("tracker", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS,
+                                    {"tracker": data, "form": form, "files": present})
+    files.update(built)
+    files["index.html"] = render_page(source, title, marker).encode("utf-8")
     return files
 
 
