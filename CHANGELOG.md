@@ -7,6 +7,18 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0717 - 2026-12-16
+
+What the concept map, the voice studio, the audio summary, the animated explanation, the project map and the infographic were missing next to the products people know.
+
+- Concept map: edited in the page by its owner and editors. Tab adds a sub-idea, Enter an idea beside, F2 or a double click renames, Delete removes, Alt+arrows or a drag move an idea, a colour row paints it, with undo and redo; Save, Ctrl+S and autosave keep it. Everyone can find an idea (Ctrl+F) and download the whole map as SVG or PNG.
+- Voice studio: the voices are shown as "Italian · female 1" (language, gender, a number), never with a person's name; the newest audio is in the export menu as WAV or MP3; "Regenerate this paragraph" says again only the paragraph you changed and keeps the rest of the audio exactly as it was.
+- Audio summary: it goes on where you stopped ("Start from the beginning" goes back) and gives its subtitles as a WebVTT file.
+- Animated explanation: exports an MP4 video, every step with its caption.
+- Project map: a file's first lines in its details (keys, tokens and passwords masked, never an env file) and the whole map as SVG or PNG.
+- Infographic: pies, donuts, line charts and pictograms, in light and dark; square (1080 × 1080) and story (1080 × 1920) PNG exports.
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0716 - 2026-12-16
 
 What the whiteboard, the design page and the SVG image were missing next to the products people know.
