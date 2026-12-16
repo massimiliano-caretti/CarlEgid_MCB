@@ -366,6 +366,12 @@ page and answers its postMessage calls through the engine — never direct netwo
              output over interface.notebook_output_mb (1 MB) moves its parts of 64 KB or more (except text/plain) to
              the artifact's assets (metadata.codicebook.assets: the page draws them from their address), smaller ones
              stay base64 in the file; an output too large to send (48 MB) stays a file in the folder and the page says so.
+  (run)      no capability to declare (2026-12-16): a code AppliCE's own Run (§5 code). carlegid.run.state() {on,
+             python, seconds, memory_mb}, start(language, code, run) (python | javascript), stop(), on(listener) for
+             the events {run, type: status | stdout | stderr | result | image | done | error | stopped | missing |
+             limit}. Answered by the interface alone (artifact_page_run.js, never the engine): only for a code
+             AppliCE (RuntimeInfo.kind), only right after a click in the page (navigator.userActivation), with Run's
+             switch and limits (interface.artifact_run*), in the Run panel's opaque runner beside the page.
 Every capability call is checked server side against the declaration and the viewer's access. The owner's global
 choice (Settings > AppliCE, /api/artifact-policy, runtime/policy.py, <data_dir>/artifact_policy.json): pages that
 ask CarlEgid and pages that read connectors are each "Ask me for each AppliCE" (the default, as before) or "Never"
@@ -651,6 +657,20 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              version, fetched only by the editor): line numbers, its own undo / redo, search (Ctrl+F), line wrapping,
              highlighting (the bundle's grammars for Python, shell, Julia and R, a small tokenizer for the others), a
              language picker and the file name; the language names the file and the old file is removed at the save.
+             Run and Preview (2026-12-16, every viewer, in the viewer's own browser, nothing before a press; their code,
+             assets/code_run.js with its labels, is _build/code-run.<sha>.js, loaded at the first press, inline in the
+             html export). Preview (HTML with its CSS / JS, SVG, Markdown, CSS on a small sample): a srcdoc iframe,
+             sandbox="allow-scripts" for HTML and SVG and sandbox="" (no script) for Markdown and CSS, never
+             allow-same-origin; its own CSP (default-src 'none' plus inline script / style, pictures from data: /
+             blob:) on top of the page's, which it inherits (connect-src 'none', frame-src 'none'): it reaches neither
+             the page nor the network, and a navigation away is refused. Beside the code on a wide screen, below it on
+             a phone; in the editor it follows the typing (300 ms after the last key). Run (Python and JavaScript):
+             the page asks the bridge (carlegid.run, §4), the interface runs the code in the Run panel's opaque runner
+             (§7 "Run", interface/js/components/artifact_page_run.js: only for a code AppliCE, only right after a
+             click in the page, by the browser's user activation, with the Run panel's limits and switch) and sends
+             the output back, written under the code as text and pictures (Stop ends the worker). Without the bridge
+             (an export, the page alone) or without the local Pyodide the button says so and runs nothing; other
+             programming languages get a note ("Only Python and JavaScript run in the page") and no button.
   tracker    ("Lista", kinds/tracker.py + tracker_text.py; 2026-12-01) a long numbered list as a page to scan and
              filter: a to-do list, a release board, a reading list, hundreds of lines. tracker.json {title, summary,
              source, items [{number, status, id, text, part, phase, section}], notes [{at: a heading, "" = the top,
@@ -1509,6 +1529,9 @@ shown to the model as CSV with its formulas and written back as content.
     in the local copy), so a missing one is named before Pyodide tries the network.
   - Kept to code artifacts the viewer may open; a page's own scripts are untouched (they still run in the page's own
     frame, as before).
+  - The code page's own Run button (2026-12-16, §5 code, §4 "(run)") uses this same runner through the bridge
+    (artifact_page_run.js: one runner frame per open page, ended with it) and writes the output under the code; the
+    header's Run and its drawer stay as they are.
 
   Settings (config/settings.yaml, interface:): artifact_live_preview (true) shows the live preview;
   artifact_live_push (true) keeps open viewers up to date and changes the page in place. Both only change what is
