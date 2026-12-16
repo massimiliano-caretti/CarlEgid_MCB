@@ -614,7 +614,13 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              from numbers and short texts. infographic.md is the simple source: '# Title', a subtitle line, then
              one line per piece, grouped into a block while the same type follows: 'stat: 72% | label | note' (a
              big number), 'bar: Italy | 42' (a bar chart; 'unit: %' before it sets its unit), 'share: Mobile | 61'
-             (a 100% bar with a legend of the percentages), 'step: Plan | text' (a numbered timeline, in a row when
+             (a 100% bar with a legend of the percentages), 'pie: Mobile | 61' / 'donut: Mobile | 61' (a pie or a
+             ring chart beside the legend; the donut shows its largest part's share in the middle), 'point: 2020 |
+             42' ('line:' too; a line chart, values may be below zero, round axis ticks, a wide drawing and a narrow
+             one for phones), 'icons: 7 | 10 | label | drop' (a pictogram: 7 of 10 icons lit, '7/10' and '7 of 10'
+             too, a fraction lights part of an icon; icons person, drop, leaf, house, car, heart, star, circle;
+             kinds/infographic_charts.py draws these four as inline SVG with role="img" and an aria-label that
+             says the values), 'step: Plan | text' (a numbered timeline, in a row when
              it has five steps or fewer), 'fact: ...' (a list of facts), 'quote: words | who', '## Heading' (the title
              of the next block; plain lines under it are text), 'source: ...' (the footer), 'accent: green' (blue,
              green, orange, violet, pink, teal, red, amber or #hex; a #hex that fails the chart checks in either
@@ -622,7 +628,10 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              accent, source, blocks [{type, title, unit, items | text, by}]} is read forgivingly. The page has no
              script: a header on the accent colour, the blocks as cards that rise in one after the other (none with
              reduced motion or in print), bars scaled to the largest value; light and dark from the shared tokens.
-             Exports .html, .png (the whole page, below), .pdf, .mp4 (its entrance as a video), .json, .md.
+             Exports .html, .png (the whole page, below), png-square (1080 x 1080, the blocks in two columns) and
+             png-story (1080 x 1920) for social posts (page_media.page_png_framed: the page zoomed down until it
+             fits and centred on its background), .pdf, .mp4 (its entrance as a video), .json, .md. The page is not
+             edited in place: the owner changes it from the chat (an editor would need the page's first script).
              A share block keeps 7 parts and "Other" (never a repeated colour). The header's white text sits on
              the accent darkened by 30-55% black (>= 4.5:1 on every theme accent in both modes, measured).
              The four kinds below (2026-12-14) share assets/applice_kit.js (labels translated in the page, the

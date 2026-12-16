@@ -5,6 +5,8 @@ installed here; the browser pdf.py and slides_png.py use) through Playwright.
 
   missing_browser()                        None, or why no picture can be made
   page_png(files, filename, width)         ExportResult: the whole page as one PNG
+  page_png_framed(files, filename, w, h)   ExportResult: the whole page in a w x h PNG (a square or a story for
+                                           social posts): scaled down with CSS zoom until it fits, centred
   page_mp4(files, filename, seconds, fps)  ExportResult: the page's animation as an H.264 MP4 (ffmpeg encodes it)
 
 `files` {path: bytes} are written to a private temporary folder and the browser opens its index.html: no network
@@ -150,7 +152,8 @@ def _playwright():
     return async_playwright
 
 
-def page_png(files: dict[str, bytes], filename: str, width: int = WIDTH) -> ExportResult:
+def _picture(files: dict[str, bytes], filename: str, width: int, height: int, finish) -> ExportResult:
+    """A PNG of the page opened at width x height, every animation at its end; `finish(page)` takes the shot."""
     browser_path, start = _browser(), _playwright()
     if not browser_path:
         return ExportResult(False, message=NO_BROWSER)
@@ -159,14 +162,12 @@ def page_png(files: dict[str, bytes], filename: str, width: int = WIDTH) -> Expo
 
     async def shoot(page_file: Path) -> bytes:
         async with start() as playwright:
-            browser, context = await _open(playwright, browser_path, page_file, width, HEIGHT)
+            browser, context = await _open(playwright, browser_path, page_file, width, height)
             try:
                 page = await context.new_page()
                 await page.goto(page_file.as_uri(), wait_until="load")
                 await page.evaluate(_SEEK, 10_000_000)             # every animation at its end state
-                height = min(MAX_PNG_HEIGHT, int(await page.evaluate("document.documentElement.scrollHeight")))
-                await page.set_viewport_size({"width": width, "height": max(200, height)})
-                return await page.screenshot(full_page=True, type="png")
+                return await finish(page)
             finally:
                 await browser.close()
 
@@ -177,6 +178,43 @@ def page_png(files: dict[str, bytes], filename: str, width: int = WIDTH) -> Expo
         except Exception as error:                                 # a browser that would not start or crashed
             return ExportResult(False, message=f"PNG export failed: {str(error).splitlines()[0][:200]}")
     return ExportResult(True, filename, "image/png", data)
+
+
+def page_png(files: dict[str, bytes], filename: str, width: int = WIDTH) -> ExportResult:
+    async def whole(page) -> bytes:
+        height = min(MAX_PNG_HEIGHT, int(await page.evaluate("document.documentElement.scrollHeight")))
+        await page.set_viewport_size({"width": width, "height": max(200, height)})
+        return await page.screenshot(full_page=True, type="png")
+
+    return _picture(files, filename, width, HEIGHT, whole)
+
+
+# Fits the page into the viewport: the root marked data-frame="square" or "tall" (a page may lay itself out for it,
+# assets/infographic.css), the body zoomed down (its layout reflows at the wider width, so a few rounds), then centred
+# on the page's own background; returns the zoom used.
+_FIT = """async (height) => {
+  const body = document.body, root = document.documentElement;
+  root.dataset.frame = height > innerWidth * 1.3 ? "tall" : "square";
+  await new Promise((done) => requestAnimationFrame(() => done()));
+  let zoom = 1;
+  for (let round = 0; round < 6 && root.scrollHeight > height + 1; round++) {
+    zoom *= height / root.scrollHeight;
+    body.style.zoom = String(zoom);
+    await new Promise((done) => requestAnimationFrame(() => done()));
+  }
+  root.style.background = getComputedStyle(body).backgroundColor;
+  Object.assign(body.style, { minHeight: (height / zoom) + "px", display: "flex", flexDirection: "column",
+                              justifyContent: "center", margin: "0" });
+  return zoom;
+}"""
+
+
+def page_png_framed(files: dict[str, bytes], filename: str, width: int, height: int) -> ExportResult:
+    async def framed(page) -> bytes:
+        await page.evaluate(_FIT, height)
+        return await page.screenshot(type="png")
+
+    return _picture(files, filename, width, height, framed)
 
 
 def tour_plan(entrance: float, distance: float) -> tuple[float, float, float]:

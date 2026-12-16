@@ -170,7 +170,8 @@ FORMATS = {
     "quiz": "content = Markdown: '# Title', then per question '## <question>' and its choices '- [ ] <wrong>' / "
             "'- [x] <right>', '> <why>'; a flashcard: '## <front>' with the back as text under it.",
     "infographic": "content = '# Title', a subtitle line, then lines 'stat: <value> | <label>', 'bar: <label> | "
-                   "<number>', 'share: <label> | <number>', 'step: <title> | <text>', 'fact: <text>', "
+                   "<number>', 'share: <label> | <number>', 'pie: <label> | <number>' (or donut:), 'point: <x> | "
+                   "<number>' (a line chart), 'icons: <n> | <of n> | <label>', 'step: <title> | <text>', 'fact: <text>', "
                    "'quote: <words> | <who>', '## <heading>', 'source: <where>'.",
     "conceptmap": "content = '# <topic>', then one '- <idea>' line per branch and its sub-ideas indented under it "
                   "('  - <sub-idea>'); a few words each.",

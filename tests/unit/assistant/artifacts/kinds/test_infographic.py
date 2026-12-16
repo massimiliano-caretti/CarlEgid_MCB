@@ -71,7 +71,8 @@ def test_kept_as_md_validate_blank_and_exports():
     files = kinds.render("infographic", {"infographic.json": TEXT})
     assert "infographic.md" in files and "infographic.json" not in files
     assert kinds.KINDS["infographic"].validate({}) and not kinds.KINDS["infographic"].validate(kinds.blank("infographic"))
-    assert sorted(kinds.KINDS["infographic"].exports) == ["html", "json", "md", "mp4", "pdf", "png"]
+    assert sorted(kinds.KINDS["infographic"].exports) == ["html", "json", "md", "mp4", "pdf", "png", "png-square",
+                                                          "png-story"]
     assert len(json.loads(kinds.export("infographic", "json", {"infographic.md": TEXT}).content)["blocks"]) == 7
 
 

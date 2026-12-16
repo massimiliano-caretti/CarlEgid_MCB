@@ -2,21 +2,26 @@
 The infographic kind ("Infographic"): a single-page visual built from numbers and short texts, light and dark.
 
   infographic.json  {"title", "subtitle", "accent", "source", "blocks": [{"type": "stats" | "bars" | "share" |
-                    "steps" | "facts" | "quote" | "text", "title", "unit", "items" | "text", "by"}]}
+                    "pie" | "donut" | "line" | "pictogram" | "steps" | "facts" | "quote" | "text", "title", "unit",
+                    "items" | "text", "by"}]}
   infographic.md    the simple source (infographic_text.parse): '# Title', 'stat: 72% | label', 'bar: Italy | 42',
-                    'share: Mobile | 61', 'step: Plan | text', 'fact: ...', 'quote: words | who', '## Heading',
-                    'source: ...'; Markdown written as the content of infographic.json is kept as infographic.md; a
-                    valid infographic.json wins
+                    'share: Mobile | 61', 'pie: / donut: Mobile | 61', 'point: 2020 | 42', 'icons: 7 | 10 | label',
+                    'step: Plan | text', 'fact: ...', 'quote: words | who', '## Heading', 'source: ...'; Markdown
+                    written as the content of infographic.json is kept as infographic.md; a valid infographic.json
+                    wins
   render            {"index.html": the page, drawn here and escaped, with no script: a header on the accent colour,
-                    big numbers, bar charts and a 100% bar scaled from the values, a numbered timeline, facts, a
-                    quotation, text, the source; the blocks rise in one after the other (none with reduced motion), so
+                    big numbers, bar charts and a 100% bar scaled from the values, pies, donuts, a line chart and
+                    pictograms (infographic_charts.py, inline SVG), a numbered timeline, facts, a quotation, text,
+                    the source; the blocks rise in one after the other (none with reduced motion), so
                     the page exports as a short video too}
   colours           the accent (a theme name or #hex) is checked in both modes (accent_problems): >= 3:1 as big
                     numbers, bars and marks on the card and the page, white text >= 4.5:1 on the hero's lightest
                     stop; a failing #hex is replaced by blue with a small note. A share block keeps 7 parts and
                     "Other" (the theme's 8 colours, never cycled)
-  EXPORTS           html, png (the whole page, page_media.py), pdf (pdf.py, A4: the page's @page rule), mp4 (its
-                    entrance, then a scroll down to its end: the whole infographic), json, md (infographic.md)
+  EXPORTS           html, png (the whole page, page_media.py), png-square (1080 x 1080) and png-story (1080 x 1920:
+                    the page scaled to fit the frame and centred, page_media.page_png_framed), pdf (pdf.py, A4: the
+                    page's @page rule), mp4 (its entrance, then a scroll down to its end: the whole infographic),
+                    json, md (infographic.md)
 """
 
 from __future__ import annotations
@@ -27,11 +32,13 @@ from html import escape
 from engine.assistant.artifacts.kinds import lenient
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
+from engine.assistant.artifacts.kinds import infographic_charts as charts
 from engine.assistant.artifacts.kinds.infographic_text import normalize, parse, to_text
 from engine.assistant.artifacts.kinds.theme import page
 
 ENTRY = "infographic.json"
 SIMPLE = "infographic.md"
+FRAMES = {"png-square": (1080, 1080), "png-story": (1080, 1920)}     # social sizes of the PNG
 HERO_BLACK, HERO_GLOW = 0.30, 0.08    # assets/infographic.css: the hero's lightest stop and its glow
 SERIES = {"blue": "var(--s1)", "orange": "var(--s2)", "green": "var(--s3)", "amber": "var(--s4)",
           "pink": "var(--s5)", "teal": "var(--s6)", "violet": "var(--s7)", "red": "var(--s8)"}
@@ -56,8 +63,7 @@ def load(source: Source) -> dict:
 
 
 def _number(value: float, unit: str) -> str:
-    shown = f"{value:,.2f}".rstrip("0").rstrip(".") if value % 1 else f"{value:,.0f}"
-    return escape(shown + (unit if unit in ("%", "‰") else f" {unit}" if unit else ""))
+    return escape(charts.amount(value, unit))
 
 
 def _stats(block: dict) -> str:
@@ -136,6 +142,12 @@ def _block(block: dict, index: int) -> str:
         inner = f'<figure class="ig-quote"><blockquote>{escape(block["text"])}</blockquote>{by}</figure>'
     elif kind == "text":
         inner = f'<p class="ig-text">{escape(block["text"])}</p>'
+    elif kind in ("pie", "donut"):
+        inner = charts.pie(block, share_items(block["items"]), donut=kind == "donut")
+    elif kind == "line":
+        inner = charts.line(block)
+    elif kind == "pictogram":
+        inner = charts.pictogram(block, index)
     else:
         inner = {"stats": _stats, "bars": _bars, "share": _share, "steps": _steps, "facts": _facts}[kind](block)
     return f'<section class="ig-block ig-{kind}-block" style="--i:{index}">{title}{inner}</section>'
@@ -152,7 +164,8 @@ def render_page(source: Source, title: str = "") -> str:
     subtitle = f'<p class="ig-sub">{escape(data["subtitle"])}</p>' if data["subtitle"] else ""
     blocks = "".join(_block(block, index + 1) for index, block in enumerate(data["blocks"]))
     footer = f'<footer class="ig-foot"><p>{escape(data["source"])}</p></footer>' if data["source"] else ""
-    body = (f'<article class="ig" style="--ig-accent:{escape(colour)}"><header class="ig-hero">'
+    icons = {item["icon"] for block in data["blocks"] if block["type"] == "pictogram" for item in block["items"]}
+    body = (f'{charts.symbols(icons)}<article class="ig" style="--ig-accent:{escape(colour)}"><header class="ig-hero">'
             f'<h1>{escape(name)}</h1>{subtitle}</header>{note_html(problems)}<div class="ig-body">{blocks}</div>{footer}'
             "</article>")
     return page(name, body, asset("infographic.css"))
@@ -188,6 +201,15 @@ def _png(source: Source, title: str) -> ExportResult:
     return page_png({"index.html": render_page(source, title).encode("utf-8")}, f"{slug(title or 'infographic')}.png")
 
 
+def _framed(name: str):
+    def run(source: Source, title: str) -> ExportResult:
+        from engine.assistant.artifacts.kinds.page_media import page_png_framed
+        width, height = FRAMES[name]
+        return page_png_framed({"index.html": render_page(source, title).encode("utf-8")},
+                               f"{slug(title or 'infographic')}-{name[4:]}.png", width, height)
+    return run
+
+
 def _pdf(source: Source, title: str) -> ExportResult:
     from engine.assistant.artifacts.kinds.pdf import html_to_pdf
     return html_to_pdf(render_page(source, title), f"{slug(title or 'infographic')}.pdf")
@@ -203,6 +225,8 @@ EXPORTS = {
     "html": text_export("html", "text/html; charset=utf-8",
                         lambda source, title: render_page(source, title).encode("utf-8")),
     "png": Export("png", "image/png", _png),
+    "png-square": Export("png", "image/png", _framed("png-square")),
+    "png-story": Export("png", "image/png", _framed("png-story")),
     "pdf": Export("pdf", "application/pdf", _pdf),
     "mp4": Export("mp4", "video/mp4", _mp4),
     "json": text_export("json", "application/json",
@@ -212,5 +236,6 @@ EXPORTS = {
 }
 
 KIND = Kind("infographic", ENTRY, render, validate, EXPORTS,
-            "a single-page visual from numbers and short texts: big numbers, bars, shares, steps, facts, a quote "
+            "a single-page visual from numbers and short texts: big numbers, bars, shares, pies, donuts, a line "
+            "chart, pictograms, steps, facts, a quote "
             "(infographic.json or infographic.md)", blank=blank)
