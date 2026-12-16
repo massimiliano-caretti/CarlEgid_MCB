@@ -612,7 +612,6 @@ def expert_session(services, conversation_id, approval, answer=True):
 def test_expert_call_of_a_chat_with_health_data_always_asks_with_a_warning(services):
     services.settings.medimaging.remote_calls = "ask"   # the dialog mode, written on purpose (default: refuse)
     from engine.formats.medical_imaging.health import mark_chat
-
     # unmarked chat, approval auto: sent without a dialog (unchanged behaviour)
     session, sent = expert_session(services, "plain-chat", "auto")
     assert asyncio.run(session.ask("failure", "x", "the code fails")) == "advice"
