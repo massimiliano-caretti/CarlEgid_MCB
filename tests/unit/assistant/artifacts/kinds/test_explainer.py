@@ -44,9 +44,9 @@ def test_shapes_and_steps_are_read_leniently_and_written_back():
         ("Sea", "circle", "where it starts"), ("Cloud", "box", ""), ("Cold air?", "diamond", ""), ("Rain", "box", "")]
     steps = data["steps"]
     assert steps[0] == {"edges": [["s0", "s1", "vapour", "to"]], "focus": ["s0", "s1"],
-                        "caption": "The Sun warms the sea."}
+                        "caption": "The Sun warms the sea.", "say": ""}
     assert steps[1]["edges"] == [["s1", "s2", "", "to"], ["s2", "s3", "drops", "to"]]
-    assert steps[2] == {"edges": [], "focus": ["s3", "s0"], "caption": "The rain falls back."}
+    assert steps[2] == {"edges": [], "focus": ["s3", "s0"], "caption": "The rain falls back.", "say": ""}
     assert steps[3]["edges"] == [["s0", "s3", "", "back"]] and steps[3]["caption"] == "the loop closes"
     assert [step["caption"] for step in steps[4:]] == ["Then it starts again.", "A plain line is a caption too."]
     assert parse(to_markdown(data)) == data

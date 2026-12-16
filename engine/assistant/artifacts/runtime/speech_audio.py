@@ -14,6 +14,8 @@ the waveform the studio page draws, MP3 through ffmpeg, and the checks of a samp
                                page regenerates one paragraph with them (ends: marked_pieces' paragraph ends; without
                                them a pause of PARAGRAPH_PAUSE_S closes a paragraph)
   splice(base, start, end, new)  base with start..end replaced by new (at base's rate): one paragraph said again
+  placed(wav, parts, seconds)  a silent track `seconds` long with the wav's [start, end] parts laid at their times
+                               (the animated explanation's narration under its video, kinds/explainer.py)
   peaks(wav, count)            `count` loudness values 0..1 (the page's waveform: the page cannot read the audio file
                                itself, its policy allows no fetch)
   to_mp3(wav)                  MP3 bytes, None when ffmpeg is missing or fails
@@ -238,6 +240,19 @@ def splice(base: bytes, start: float, end: float, new: bytes) -> tuple[bytes, fl
         target.setframerate(int(rate))
         target.writeframes(frames[:first * 2] + body + frames[last * 2:])
     return buffer.getvalue(), len(piece) / rate
+
+
+def placed(wav: bytes, parts: list[tuple[float, float, float]], seconds: float) -> bytes:
+    """A 16-bit mono WAV `seconds` long, silent but for each (at, start, end): wav's start..end seconds laid at `at`
+    (cut where the track ends)."""
+    data, rate = _samples(wav)
+    track = np.zeros(max(1, int(round(seconds * rate))), dtype=np.float32)
+    for at, start, end in parts:
+        piece = data[max(0, int(round(start * rate))):max(0, int(round(end * rate)))]
+        first = max(0, int(round(at * rate)))
+        room = max(0, min(len(piece), len(track) - first))
+        track[first:first + room] = piece[:room]
+    return encode(track, rate)
 
 
 def info(wav: bytes) -> tuple[float, int]:

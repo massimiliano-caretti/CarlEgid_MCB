@@ -9,9 +9,18 @@ animation never shows what nobody saw.
                   narrow one for a phone, CSS picks by the window's shape), every shape and arrow knowing the step it
                   appears in; the steps listed as text (the page reads without the script);
                   assets/explainer.js plays them: arrows drawn, shapes lit, a dot running along the arrow of the step
+  narration       each step's caption (or its 'say:' line, narration_texts) read aloud by CarlEgid's local voices:
+                  the owner (or an editor) presses "Generate narration" in the page (assets/explainer_narrate.js,
+                  loaded for them only, through kinds/edit_kit.py), the steps go as one job into the voice studio's
+                  queue (the `speech` capability, declared by the kind: runtime/speech.py, one synthesis at a time,
+                  cancellable), and the audio lands in the asset store; narration.json names it, its voice and each
+                  step's [start, end] with the text it says. A step whose text changed since is not narrated (it
+                  plays silent) until the narration is generated again. The page plays each step's part with the step
+                  (assets/explainer.js), and a step lasts at least as long as its part
   EXPORTS         html (the page), md (the source), json (the parsed steps), svg (the whole diagram, every step shown),
                   mp4 (the animation played through, every step with its caption: page_media.page_mp4 records the
-                  page in its recording mode, `timings` long, at most MAX_VIDEO_SECONDS)
+                  page in its recording mode, `timings` long, at most MAX_VIDEO_SECONDS; narrated, every step lasts
+                  its narration and the audio is mixed under the video with ffmpeg, at most MAX_NARRATED_SECONDS)
 """
 
 from __future__ import annotations
@@ -20,7 +29,7 @@ import json
 import math
 from html import escape
 
-from engine.assistant.artifacts.kinds import lenient
+from engine.assistant.artifacts.kinds import edit_kit, lenient
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds.explainer_text import (MAX_STEPS, NARROW, WIDE, parse, placed, to_markdown,
@@ -30,11 +39,15 @@ from engine.assistant.artifacts.kinds.theme import json_island, page
 from engine.core.i18n import mark
 
 ENTRY = "explainer.md"
+NARRATION = "narration.json"
+CAPABILITIES = {"speech": True}
 # the video: each step held long enough to read its caption, the whole at most MAX_VIDEO_SECONDS
 STEP_SECONDS = (2.4, 5.5)                 # a step's shortest and longest time on screen
 MIN_STEP_SECONDS = 1.2                    # a long explanation's steps are shortened, never below this
 INTRO_SECONDS, END_SECONDS = 0.8, 2.0     # the diagram's glimpse before the first step, the last step held
 MAX_VIDEO_SECONDS = 50.0
+MAX_NARRATED_SECONDS = 120.0              # a narrated video: every step as long as its voice, up to this
+NARRATION_GAP = 0.5                       # the breath after a step's narration before the next step
 VIDEO_FPS = 12
 SPEEDS = (0.5, 1.0, 1.5, 2.0)
 SIZES = {"box": (150, 62), "circle": (128, 76), "diamond": (164, 86), "store": (140, 74)}
@@ -45,8 +58,26 @@ LABELS = (
     mark("Start again"), mark("Explanation step"), mark("Step {current} of {count}"), mark("All the steps"),
     mark("Speed"), mark("Press play, or go step by step."), mark("The end: every step is on the diagram."), mark("Keys"),
     mark("play / pause"), mark("previous / next"), mark("first / last"), mark("Diagram"),
-    mark("This explanation has no steps yet: ask CarlEgid to explain a concept step by step."),
+    mark("This explanation has no steps yet: ask CarlEgid to explain a concept step by step."), mark("Narration"),
 )
+# the narration panel (assets/explainer_narrate.js, for the owner or an editor; the voices' neutral labels too)
+NARRATE_LABELS = (
+    mark("Narration"), mark("Generate narration"), mark("Generate the narration again"), mark("Cancel"),
+    mark("Voice"), mark("Waiting: {count} ahead in the queue"), mark("Sentence {done} of {total}"),
+    mark("Narrated: {count} of {total} steps"), mark("Cancelled"), mark("Narration saved"),
+    mark("Not narrated yet: each step's caption, or its 'say:' line, is read aloud by a voice of this computer."),
+    mark("{count} steps changed since the narration: generate it again to narrate them"),
+    mark("No step has a caption to say"), mark("The narration could not be matched to the steps: generate it again"),
+    mark("Not generated: {reason}"), mark("Remove the narration"), mark("Narration removed"),
+    mark("Open this AppliCE in CarlEgid to generate audio."), mark("No voices available yet."),
+    mark("The owner has not allowed generating audio from a shared link."),
+    mark("Italian"), mark("English"), mark("Spanish"), mark("French"), mark("German"), mark("Portuguese"),
+    mark("Japanese"), mark("Chinese"), mark("Hindi"), mark("Multilingual"), mark("Female"), mark("Male"),
+    mark("female {n}"), mark("male {n}"), mark("voice {n}"),
+)
+NARRATE_SCRIPTS = ("voice_labels.js", "explainer_narrate.js")
+NARRATE_STYLES = ("explainer_narrate.css",)
+
 
 
 def read(source: Source) -> tuple[dict, list[str]]:
@@ -61,6 +92,50 @@ def read(source: Source) -> tuple[dict, list[str]]:
     if len([line for line in plain if "->" in line or "|" in line]) > MAX_STEPS + len(data["shapes"]):
         return data, [f"{ENTRY}: at most {MAX_STEPS} steps: split the explanation in two"]
     return data, []
+
+
+def narration_texts(data: dict) -> list[str]:
+    """What each step's narration says: its 'say:' line, else its caption ("" = the step is silent)."""
+    return [step.get("say") or step["caption"] for step in data["steps"]]
+
+
+def _seconds(value) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return round(number, 3) if 0 <= number <= 86_400 else None
+
+
+def narration(source: Source, data: dict) -> dict | None:
+    """{"asset_id", "voice", "spans": [[start, end] | None per step]} of narration.json, a step's span kept only
+    while its text is the one said; None when no step is narrated."""
+    text = text_of(source, NARRATION)
+    if not text.strip():
+        return None
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(value, dict):
+        return None
+    asset_id = "".join(char for char in str(value.get("asset_id") or "") if char.isalnum() or char in "_-")[:64]
+    said = value.get("steps") if isinstance(value.get("steps"), list) else []
+    spans: list = []
+    for index, wanted in enumerate(narration_texts(data)):
+        entry = said[index] if index < len(said) and isinstance(said[index], dict) else {}
+        start, end = _seconds(entry.get("start")), _seconds(entry.get("end"))
+        same = wanted and entry.get("text") == wanted and start is not None and end is not None and end > start
+        spans.append([start, end] if same else None)
+    if not asset_id or not any(spans):
+        return None
+    return {"asset_id": asset_id, "voice": str(value.get("voice") or "")[:80], "spans": spans}
+
+
+def audio_assets(source: Source) -> tuple[str, ...]:
+    """The narration's audio in the asset store (rendering.export_assets: the mp4 export mixes it in)."""
+    found = narration(source, read(source)[0])
+    return (found["asset_id"],) if found else ()
 
 
 # ----- geometry ----------------------------------------------------------------------------------------------------
@@ -193,6 +268,10 @@ ICONS = {
     "play": '<path class="ex-i-play" d="M8 5.5v13l10.5-6.5z"/><path class="ex-i-pause" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/>',
     "next": '<path d="M18 5v14M6 5l9 7-9 7z" fill="currentColor" stroke="currentColor" stroke-width="1.5" '
             'stroke-linejoin="round"/>',
+    "voice": '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path class="ex-i-waves" d="M15.5 9a4 4 0 0 1 '
+             '0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+             '<path class="ex-i-mute" d="M16 9.5l5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" '
+             'stroke-linecap="round"/>',
 }
 
 
@@ -206,12 +285,16 @@ def step_text(step: dict, names: dict[str, str]) -> str:
     return ", ".join(names.get(shape, "") for shape in step["focus"])
 
 
-def timings(data: dict) -> list[float]:
+def timings(data: dict, spans: list | None = None) -> list[float]:
     """Seconds each step stays on screen in the video: its caption's words and its arrows, within STEP_SECONDS, all
-    shortened together when the whole would pass MAX_VIDEO_SECONDS."""
+    shortened together when the whole would pass MAX_VIDEO_SECONDS. Narrated (`spans`: each step's [start, end] in
+    its audio, or None), a step lasts at least its narration and NARRATION_GAP, and nothing is shortened."""
     low, high = STEP_SECONDS
     times = [min(high, max(low, 1.6 + 0.24 * len(step["caption"].split()) + 0.4 * len(step["edges"])))
              for step in data["steps"]]
+    if spans:
+        return [round(max(value, span[1] - span[0] + NARRATION_GAP) if span else value, 2)
+                for value, span in zip(times, spans)]
     room = MAX_VIDEO_SECONDS - INTRO_SECONDS - END_SECONDS
     if sum(times) > room:
         share = room / sum(times)
@@ -219,13 +302,17 @@ def timings(data: dict) -> list[float]:
     return [round(value, 2) for value in times]
 
 
-def video_seconds(data: dict) -> float:
-    return min(MAX_VIDEO_SECONDS, INTRO_SECONDS + sum(timings(data)) + END_SECONDS)
+def video_seconds(data: dict, spans: list | None = None) -> float:
+    whole = INTRO_SECONDS + sum(timings(data, spans)) + END_SECONDS
+    return whole if spans else min(MAX_VIDEO_SECONDS, whole)
 
 
-def render_page(source: Source, title: str = "", recording: bool = False) -> str:
-    """The page; recording=True the video's page (the mp4 export): no controls, the steps played through at once."""
+def render_page(source: Source, title: str = "", recording: bool = False, marker: str = "",
+                narrated: bool = False) -> str:
+    """The page; recording=True the video's page (the mp4 export): no controls, the steps played through at once
+    (narrated=True: each step as long as its narration); `marker` the narration panel's (edit_kit.editor)."""
     data = read(source)[0]
+    voiced = narration(source, data)
     names = {shape["id"]: shape["name"] for shape in data.get("shapes") or []}
     name = data["title"] or title.strip() or "Animated explanation"
     total = len(data["steps"])
@@ -238,6 +325,8 @@ def render_page(source: Source, title: str = "", recording: bool = False) -> str
                 f'<h1>{escape(name)}</h1>{subtitle}</header><p class="ex-empty">{span(EMPTY)}</p></div>'
                 + island(LABELS, common=False))
         return page(name, body, asset("explainer.css"))
+    voice_button = (_button("voice", "Narration", ICONS["voice"]).replace("<button ", '<button aria-pressed="true" ', 1)
+                    if voiced and not recording else "")
     speeds = "".join(f'<option value="{speed}"{" selected" if speed == 1.0 else ""}>{speed:g}×</option>'
                      for speed in SPEEDS)
     controls = (f'<div class="ex-bar" hidden>{_button("restart", "Start again", ICONS["restart"])}'
@@ -246,7 +335,7 @@ def render_page(source: Source, title: str = "", recording: bool = False) -> str
                 f'<input class="ex-scrub" type="range" min="0" max="{total}" value="0" step="1" '
                 f'data-t-label="Explanation step" aria-label="Explanation step" aria-valuetext="0 / {total}">'
                 f'<span class="ex-count" aria-hidden="true">0 / {total}</span>'
-                f'<select class="ex-speed" data-t-label="Speed" aria-label="Speed">{speeds}</select></div>')
+                f'{voice_button}<select class="ex-speed" data-t-label="Speed" aria-label="Speed">{speeds}</select></div>')
     stage = (f'<div class="ex-stage">{diagram(data, True)}{diagram(data, False)}'
              f'<button type="button" class="ex-big" hidden data-t-label="Play" aria-label="Play">'
              f'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></button></div>')
@@ -256,27 +345,56 @@ def render_page(source: Source, title: str = "", recording: bool = False) -> str
             f'<kbd>→</kbd> {span("previous / next")} · <kbd>Home</kbd><kbd>End</kbd> {span("first / last")}</p>')
     payload = {"steps": [{"focus": step["focus"], "edges": len(step["edges"]), "words": len(step["caption"].split())}
                          for step in data["steps"]]}
+    if voiced and not recording:
+        payload["narration"] = {"src": voiced["asset_id"], "steps": voiced["spans"]}
     if recording:
+        spans = voiced["spans"] if voiced and narrated else None
         payload["record"] = {"intro": round(INTRO_SECONDS * 1000), "steps": [round(value * 1000)
-                                                                            for value in timings(data)]}
-    body = (f'<div class="ex{" ex-recording" if recording else ""}"><header class="ex-top"><p class="ex-kind">{span("Animated explanation")}</p>'
+                                                                            for value in timings(data, spans)]}
+    body = (f'{marker}<div class="ex{" ex-recording" if recording else ""}"><header class="ex-top"><p class="ex-kind">{span("Animated explanation")}</p>'
             f'<h1>{escape(name)}</h1>{subtitle}</header><div class="ex-main"><section class="ex-show">{stage}'
             f'{caption}{controls}</section>'
             f'<nav class="ex-list" data-t-label="All the steps" aria-label="All the steps"><h2>{span("All the steps")}</h2><ol>{steps}</ol></nav></div>{keys}</div>'
             f'<script type="application/json" id="ex-data">'
             f'{json_island(json.dumps(payload, separators=(",", ":")))}</script>' + island(LABELS, common=False))
-    script = asset("applice_kit.js") + "\n" + asset("explainer.js")
+    script = asset("applice_kit.js") + "\n" + asset("explainer.js") + ("\n" + asset(edit_kit.BOOT) if marker else "")
     return page(name, body, asset("explainer.css"), script)
 
 
 def _mp4(source: Source, title: str) -> ExportResult:
-    from engine.assistant.artifacts.kinds.page_media import page_mp4
+    from engine.assistant.artifacts.kinds.page_media import page_mp4, with_audio
     data = read(source)[0]
     if not data["steps"]:
         return ExportResult(False, message="this explanation has no steps yet: there is nothing to animate")
-    return page_mp4({"index.html": render_page(source, title, recording=True).encode("utf-8")},
-                    f"{slug(title or data['title'] or 'explanation')}.mp4", seconds=video_seconds(data), fps=VIDEO_FPS,
-                    limit=MAX_VIDEO_SECONDS, relative=True)
+    name = f"{slug(title or data['title'] or 'explanation')}.mp4"
+    voiced = narration(source, data)
+    sound = source.get(f"_assets/{voiced['asset_id']}") if voiced else None
+    if not voiced or not isinstance(sound, bytes):
+        return page_mp4({"index.html": render_page(source, title, recording=True).encode("utf-8")}, name,
+                        seconds=video_seconds(data), fps=VIDEO_FPS, limit=MAX_VIDEO_SECONDS, relative=True)
+    seconds = video_seconds(data, voiced["spans"])
+    if seconds > MAX_NARRATED_SECONDS:
+        return ExportResult(False, message=f"With its narration this video would last {seconds:.0f} seconds: at most "
+                                           f"{MAX_NARRATED_SECONDS:.0f} can be recorded. Shorten the steps' texts, or "
+                                           "remove the narration to export the video without it")
+    made = page_mp4({"index.html": render_page(source, title, recording=True, narrated=True).encode("utf-8")}, name,
+                    seconds=seconds, fps=VIDEO_FPS, limit=MAX_NARRATED_SECONDS, relative=True)
+    if not made.ok:
+        return made
+    from engine.assistant.artifacts.runtime import speech_audio
+    at, parts = INTRO_SECONDS, []
+    for span, length in zip(voiced["spans"], timings(data, voiced["spans"])):
+        if span:
+            parts.append((at, span[0], span[1]))
+        at += length
+    try:
+        track = speech_audio.placed(sound, parts, seconds)
+    except ValueError as error:
+        return ExportResult(False, message=f"The narration's audio could not be read: {error}")
+    mixed, problem = with_audio(made.content, track)
+    if mixed is None:
+        return ExportResult(False, message=f"The narration could not be mixed into the video (ffmpeg): {problem}")
+    return ExportResult(True, name, "video/mp4", mixed)
 
 
 def svg_export(source: Source, title: str = "") -> bytes:
@@ -294,7 +412,18 @@ def svg_export(source: Source, title: str = "") -> bytes:
 
 def render(source: Source, title: str = "") -> Files:
     files: dict = kept_sources(source)
-    files["index.html"] = render_page(source, title).encode("utf-8")
+    data = read(source)[0]
+    marker = ""
+    if data["steps"]:
+        stored = text_of(source, NARRATION)
+        try:
+            kept = json.loads(stored) if stored.strip() else None
+        except ValueError:
+            kept = None
+        marker, built = edit_kit.editor("explainer", NARRATE_SCRIPTS, NARRATE_STYLES, NARRATE_LABELS,
+                                        {"texts": narration_texts(data), "narration": kept if isinstance(kept, dict) else None})
+        files.update(built)
+    files["index.html"] = render_page(source, title, marker=marker).encode("utf-8")
     return files
 
 
@@ -319,4 +448,5 @@ EXPORTS = {
 
 KIND = Kind("explainer", ENTRY, render, validate, EXPORTS,
             "an animated explanation: shapes, arrows and captions that appear step by step, with play, pause, step "
-            "and speed; diagrams only, never news or real events (explainer.md)", blank=blank)
+            "and speed, narrated by a local voice; diagrams only, never news or real events (explainer.md)",
+            blank=blank, capabilities=CAPABILITIES)

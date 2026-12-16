@@ -4,6 +4,9 @@
 // Play, pause, previous / next, start again, a slider to scrub, the speed, the list of steps, the keys. With reduced
 // motion nothing moves: the steps change at once. It never builds markup from text. The video's page (.ex-recording,
 // the mp4 export) plays every step at once, each for the time the kind gave it (data.record), then holds the end.
+// Narrated (data.narration: the audio in the asset store and each step's [start, end] in it, kinds/explainer.py),
+// a step shown while playing or stepped to says its part, at the chosen speed, and lasts at least as long as it;
+// the Narration button turns the voice off and on. A step without its part plays silent.
 (function () {
   "use strict";
   var kit = window.CarlEgidKit;
@@ -27,6 +30,8 @@
   var keys = root.querySelector(".ex-keys");
   var at = 0, playing = false, timer = 0, frame = 0, dotStart = 0;
   var record = data.record && Array.isArray(data.record.steps) ? data.record : null;
+  var narration = !record && data.narration && data.narration.src && Array.isArray(data.narration.steps) ? data.narration : null;
+  var voiceButton = root.querySelector(".ex-voice"), voiceOn = !!narration, sound = null, hush = 0;
   var still = record ? false : kit.reduced();
   bar.hidden = false;
   if (keys) keys.hidden = false;
@@ -95,6 +100,7 @@
       }
     }
     big.hidden = at !== 0 || playing;
+    if (narration) { if (at && (animate || playing)) speak(at); else hushed(); }
     dotStart = performance.now();
     if (!frame && !still) frame = window.requestAnimationFrame(runDot);
   }
@@ -114,8 +120,35 @@
 
   function wait(number) {
     if (record) return number ? record.steps[number - 1] || 2000 : record.intro || 0;
-    var step = steps[number - 1] || {};
-    return (1.7 + 0.32 * (step.words || 0) + 0.5 * (step.edges || 0)) * 1000 / rate();
+    var step = steps[number - 1] || {}, span = voiceOn && narration ? narration.steps[number - 1] : null;
+    var own = (1.7 + 0.32 * (step.words || 0) + 0.5 * (step.edges || 0)) * 1000 / rate();
+    return span ? Math.max(own, ((span[1] - span[0]) * 1000 + 450) / rate()) : own;
+  }
+
+  // ----- the narration: one audio, each step's part of it --------------------------------------------------------
+  function assetUrl(id) {
+    var found = /^(\/a\/[^/]+\/(?:@[^/]+\/)?)/.exec(window.location.pathname);
+    return (found ? found[1] : "./") + "_assets/" + encodeURIComponent(id);
+  }
+  function hushed() { window.clearTimeout(hush); if (sound) sound.pause(); }
+  function speak(number) {
+    hushed();
+    var span = narration && voiceOn && number ? narration.steps[number - 1] : null;
+    if (!span) return;
+    if (!sound) { sound = new Audio(assetUrl(narration.src)); sound.preload = "auto"; }
+    try { sound.currentTime = span[0]; } catch (error) { return; }
+    sound.playbackRate = rate();
+    var playing_ = sound.play();
+    if (playing_ && playing_.catch) playing_.catch(function () { /* no sound allowed yet: the steps go on */ });
+    hush = window.setTimeout(function () { if (sound) sound.pause(); }, (span[1] - span[0]) * 1000 / rate() + 80);
+  }
+  if (voiceButton) {
+    voiceButton.addEventListener("click", function () {
+      voiceOn = !voiceOn;
+      voiceButton.setAttribute("aria-pressed", String(voiceOn));
+      if (!voiceOn) hushed(); else if (playing && at) speak(at);
+      if (playing) schedule();
+    });
   }
 
   function play() {
@@ -129,6 +162,7 @@
   function pause() {
     playing = false;
     window.clearTimeout(timer);
+    hushed();
     root.classList.remove("ex-playing");
     label();
     big.hidden = at !== 0;

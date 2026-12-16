@@ -8,6 +8,8 @@ installed here; the browser pdf.py and slides_png.py use) through Playwright.
   page_png_framed(files, filename, w, h)   ExportResult: the whole page in a w x h PNG (a square or a story for
                                            social posts): scaled down with CSS zoom until it fits, centred
   page_mp4(files, filename, seconds, fps)  ExportResult: the page's animation as an H.264 MP4 (ffmpeg encodes it)
+  with_audio(video, wav)                   (the MP4 with the WAV as its sound track, None) or (None, why not): ffmpeg
+                                           copies the picture and encodes the sound as AAC (MP3 when AAC fails)
 
 `files` {path: bytes} are written to a private temporary folder and the browser opens its index.html: no network
 (every request outside that folder is refused, the context is offline), a throw-away profile, a time limit.
@@ -289,6 +291,31 @@ def _encode(ffmpeg: str, folder: Path, fps: int, target: Path, runner=subprocess
         last = (done.stderr or b"").decode("utf-8", "replace").strip().splitlines()[-1:] or ["ffmpeg failed"]
         last = last[0][:200]
     return last
+
+
+def with_audio(video: bytes, wav: bytes, runner=subprocess.run) -> tuple[bytes | None, str]:
+    """(the video with the sound track, "") or (None, why it could not be mixed)."""
+    ffmpeg = _ffmpeg()
+    if not ffmpeg:
+        return None, NO_FFMPEG
+    with tempfile.TemporaryDirectory(prefix="carlegid-artifact-mix-") as name:
+        root = Path(name)
+        (root / "video.mp4").write_bytes(video)
+        (root / "sound.wav").write_bytes(wav)
+        target = root / "mixed.mp4"
+        last = "ffmpeg failed"
+        for codec in (["-c:a", "aac", "-b:a", "128k"], ["-c:a", "libmp3lame", "-q:a", "3"]):
+            command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", str(root / "video.mp4"), "-i",
+                       str(root / "sound.wav"), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", *codec,
+                       "-movflags", "+faststart", str(target)]
+            try:
+                done = runner(command, capture_output=True, timeout=TIMEOUT_S, check=False)
+            except (OSError, subprocess.SubprocessError) as error:
+                return None, str(error)[:200]
+            if done.returncode == 0 and target.is_file() and target.stat().st_size:
+                return target.read_bytes(), ""
+            last = ((done.stderr or b"").decode("utf-8", "replace").strip().splitlines()[-1:] or [last])[0][:200]
+        return None, last
 
 
 def page_mp4(files: dict[str, bytes], filename: str, seconds: float | None = None, fps: int = FPS,

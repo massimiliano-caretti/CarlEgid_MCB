@@ -91,7 +91,11 @@ def export(kind: str, fmt: str, manifest: dict, read: Read, title: str = "",
 
 
 def export_assets(kind: str, fmt: str, manifest: dict, read: Read) -> tuple[str, ...]:
-    """The asset store's files an export of this version needs, by id (a voice studio's newest audio)."""
+    """The asset store's files an export of this version needs, by id (a voice studio's newest audio, an animated
+    explanation's narration under its video)."""
+    if kind == "explainer" and fmt == "mp4":
+        from engine.assistant.artifacts.kinds import explainer
+        return explainer.audio_assets(_sources(manifest, read))
     if kind != "voice" or fmt not in ("wav", "mp3"):
         return ()
     from engine.assistant.artifacts.kinds import voice

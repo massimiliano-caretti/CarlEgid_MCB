@@ -295,7 +295,8 @@ class ArtifactService:
                        wanted: tuple[str, ...] = ()) -> dict[str, bytes]:
         """The pictures of the asset store (images added from the page: a deck, a whiteboard, a design) for the
         exports that draw them; a board's live state (its db document) for an export of its current version; the
-        audio a voice studio's export names (`wanted`: asset ids, kinds/voice.py audio_assets)."""
+        audio a voice studio's export names and an animated explanation's narration (`wanted`: asset ids,
+        kinds/voice.py and kinds/explainer.py audio_assets)."""
         if wanted:
             listed = {asset["id"]: asset for asset in self.store.assets(record["id"])}
             return {f"_assets/{asset_id}": self.store.read_blob(record["id"], listed[asset_id]["sha256"],

@@ -12,10 +12,12 @@ Diagrammatic only: shapes, arrows, labels and captions; no picture, no person, n
                                        '<-' the other way, '<->' both ways, '--' a plain line, '→' and '=>' too
                   'A | caption'        A lit; 'A, B | caption' both
                   '| caption' or a plain line after the first step   a caption alone
+                  'say: words' (also 'narration:', 'narrazione:') under a step: what its narration says instead of
+                                       its caption (kinds/explainer.py narration_texts)
                 Forgiven: '1.', '-', 'step 3:' before a step, **bold**, ':' instead of '|' after an arrow, a step
                 with no caption, a shape named again with other capitals.
   parse(text)       {"title", "subtitle", "layout", "shapes": [{"id", "name", "form", "note"}], "steps": [{"edges":
-                    [[from, to, label, way]], "focus": [ids], "caption"}]}
+                    [[from, to, label, way]], "focus": [ids], "caption", "say"}]}
   to_markdown(data) the source written back
   placed(data, wide)  {id: [x, y]} in a WIDE (1000 x 560) or NARROW (400 x 760) frame: the page takes the one that
                     fits its window, so a phone gets a column instead of a squeezed row
@@ -33,6 +35,7 @@ MAX_SHAPES = 24
 MAX_STEPS = 40
 MAX_NAME = 60
 MAX_CAPTION = 320
+MAX_SAY = 600
 FORMS = ("box", "circle", "diamond", "store")
 FORM_WORDS = {
     "box": ("box", "rect", "rectangle", "block", "riquadro", "scatola", "blocco", "rettangolo", "boîte", "bloc",
@@ -58,6 +61,7 @@ _LEAD = re.compile(r"^\s*(?:[-*+•·]|\d{1,3}[.)]|(?:step|passo|fase|étape|pas
 _ARROW = re.compile(r"\s*(<-->|<->|↔|<=>|-->|<-|←|<=|->|→|=>|--)\s*")
 _LABEL = re.compile(r"\s*\[([^\]]{1,60})\]\s*$")
 _MARKS = re.compile(r"\*\*|__|`")
+_SAY = re.compile(r"^(?:say|narration|narrazione)\s*:\s*(.*)$", re.I)
 _WAYS = {"->": "to", "-->": "to", "→": "to", "=>": "to", "<-": "back", "←": "back", "<=": "back", "<->": "both",
          "<-->": "both", "↔": "both", "<=>": "both", "--": "none"}
 
@@ -102,7 +106,7 @@ class _Reader:
             if not self.data["steps"] and not self.data["subtitle"] and not self.data["shapes"]:
                 self.data["subtitle"] = _clean(line, 240)
                 return
-            self.data["steps"].append({"edges": [], "focus": [], "caption": _clean(line, MAX_CAPTION)})
+            self.data["steps"].append({"edges": [], "focus": [], "caption": _clean(line, MAX_CAPTION), "say": ""})
             return
         if len(parts) > 1 and not caption:             # 'A -> B: caption' (':' for '|' after an arrow)
             last, _, rest = parts[-1].partition(":")
@@ -124,7 +128,7 @@ class _Reader:
                     edges.append([first, second, label if index == len(names) - 2 else "", _WAYS.get(way, "to")])
             focus = [shape for shape in ids if shape]
         self.data["steps"].append({"edges": edges, "focus": list(dict.fromkeys(focus)),
-                                   "caption": _clean(caption, MAX_CAPTION)})
+                                   "caption": _clean(caption, MAX_CAPTION), "say": ""})
 
 
 def parse(text: str) -> dict:
@@ -139,6 +143,10 @@ def parse(text: str) -> dict:
             if not data["title"]:
                 data["title"] = _clean(heading.group(2), 160)
             continue
+        if (said := _SAY.match(_LEAD.sub("", line))):         # the narration of the step above
+            if data["steps"]:
+                data["steps"][-1]["say"] = _clean(said.group(1), MAX_SAY)
+            continue
         if (layout := _LAYOUT.match(line)):
             data["layout"] = _LAYOUT_WORDS.get(layout.group(1).lower().strip(".,;"), "flow")
             continue
@@ -150,7 +158,7 @@ def parse(text: str) -> dict:
         body = _LEAD.sub("", line)
         if body.startswith("|"):
             if len(data["steps"]) < MAX_STEPS:
-                data["steps"].append({"edges": [], "focus": [], "caption": _clean(body[1:], MAX_CAPTION)})
+                data["steps"].append({"edges": [], "focus": [], "caption": _clean(body[1:], MAX_CAPTION), "say": ""})
             continue
         reader.step(body)
     return data
@@ -174,6 +182,8 @@ def to_markdown(data: dict) -> str:
             head = ", ".join(names[shape] for shape in step["focus"])
         lines.append(f"{number}. {head} | {step['caption']}".replace(". " + " |", ". |").rstrip()
                      if head or step["caption"] else f"{number}. |")
+        if step.get("say"):
+            lines.append(f"   say: {step['say']}")
     return "\n".join(lines).strip("\n") + "\n"
 
 
