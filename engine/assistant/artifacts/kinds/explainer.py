@@ -383,9 +383,9 @@ def _mp4(source: Source, title: str) -> ExportResult:
         return made
     from engine.assistant.artifacts.runtime import speech_audio
     at, parts = INTRO_SECONDS, []
-    for span, length in zip(voiced["spans"], timings(data, voiced["spans"])):
-        if span:
-            parts.append((at, span[0], span[1]))
+    for part, length in zip(voiced["spans"], timings(data, voiced["spans"])):
+        if part:
+            parts.append((at, part[0], part[1]))
         at += length
     try:
         track = speech_audio.placed(sound, parts, seconds)
