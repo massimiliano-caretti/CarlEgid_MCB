@@ -23,7 +23,11 @@ from engine.assistant.artifacts.kinds.slides_model import INLINE, LAYOUTS, THEME
 from engine.assistant.artifacts.kinds.theme import json_island, page
 from engine.core.i18n import mark
 
-EDITOR_SCRIPTS = ("office.js", "md_convert.js", "slides_model.js", "slides_show.js", "slides_editor.js")
+EDITOR_SCRIPTS = ("office.js", "md_convert.js", "slides_model.js", "slides_show.js", "slides_editor.js", "slides_tools.js")
+# a text box's colour presets (slides_tools.js has the same list; slides_model.clean_styles keeps any #hex and -2..3)
+TEXT_COLOURS = {"": mark("Default colour"), "#1a1714": mark("Black"), "#ffffff": mark("White"), "#b91c1c": mark("Red"),
+                "#c2410c": mark("Orange"), "#15803d": mark("Green"), "#1d4ed8": mark("Blue"), "#7e22ce": mark("Purple"),
+                "#6b7280": mark("Grey")}
 LAYOUT_NAMES = {"title": mark("Title"), "content": mark("Title and content"), "two-column": mark("Two columns"),
                 "image-text": mark("Image and text"), "section": mark("Section"), "quote": mark("Quote"),
                 "big-number": mark("Big number")}
@@ -48,6 +52,10 @@ LABELS = (
     mark("Not an image"),
     mark("Drag to reorder; Alt+arrows move the selected slide"), mark("Moved to position {number}"),
     mark("The popup was blocked: the presenter view opens here"), mark("Slide deleted"), mark("A deck keeps one slide"),
+    mark("Slide background"), mark("Theme background"), mark("Colours and size"), mark("Text box colour"), mark("Text box size"),
+    mark("Click a text box first"), mark("Slide sorter"), mark("Back to the slide"), mark("Laser pointer"),
+    mark("Drag a slide to move it; Alt+arrows move the selected one; Enter opens it"), mark("Move"),
+    *[name for name in TEXT_COLOURS.values()], mark("Default size"),
     *LAYOUT_NAMES.values(), *THEME_NAMES.values(), *PLACEHOLDERS.values(),
 )
 
@@ -60,6 +68,10 @@ ICONS = {      # 24 x 24 line icons drawn for the slide editor (office_icons.py 
     "larger": "M3 18l4-10 4 10M4.5 14.5h5M15 12h6M18 9v6",
     "layout": "M4 5h16v14H4zM4 10h16M11 10v9",
     "reset": "M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4",
+    "sorter": "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+    "laser": "M12 12h.01M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1",
+    "fill": "M5 11l7-7 7 7-7 7zM19 15s2 2.3 2 3.5a2 2 0 0 1-4 0c0-1.2 2-3.5 2-3.5",
+    "text-colour": "M6 16l6-12 6 12M8.2 12h7.6M4 20h16",
 }
 
 
@@ -99,7 +111,8 @@ def _toolbar(deck: Deck) -> str:
         + _button("bullets", "Bulleted list", "list") + _button("numbers", "Numbered list", "list-ordered"),
         _button("align-left", "Align left", "align-left") + _button("align-center", "Align centre", "align-center")
         + _button("align-right", "Align right", "align-right"),
-        _button("smaller", "Smaller text", "smaller") + _button("larger", "Larger text", "larger"),
+        _button("smaller", "Smaller text", "smaller") + _button("larger", "Larger text", "larger")
+        + _button("style", "Colours and size", "text-colour", extra=' aria-haspopup="dialog"'),
         _button("image", "Image", "image"),
         _select("theme", "Theme", THEME_NAMES, deck.theme)
         + f'<input type="color" data-act="accent" value="{escape(deck.accent or "#ae5630")}" '
@@ -122,6 +135,8 @@ def _workspace() -> str:
             '<ol class="sl-thumbs" role="listbox" aria-label="Slides" data-t-label="Slides"></ol>'
             f'<button type="button" class="sl-add" data-act="add">{_icon("plus")}'
             '<span data-t="New slide">New slide</span></button>'
+            f'<button type="button" class="sl-sort-open" data-act="sorter" aria-pressed="false">{_icon("sorter")}'
+            '<span data-t="Slide sorter">Slide sorter</span></button>'
             '<p class="sl-hint" data-t="Drag to reorder; Alt+arrows move the selected slide">'
             'Drag to reorder; Alt+arrows move the selected slide</p></nav>'
             '<div class="sl-center"><div class="sl-stage"><div class="sl-canvas"></div></div>'
@@ -137,6 +152,7 @@ def _show() -> str:
            + _button("show-prev", "Previous slide", "", text=False) + '<span class="sl-show-count"></span>'
            + _button("show-next", "Next slide", "", text=False) + _button("show-notes", "Notes", "notes")
            + _button("show-presenter", "Presenter view", "presenter") + _button("show-full", "Full screen", "fit")
+           + _button("show-laser", "Laser pointer", "laser", extra=' aria-pressed="false"')
            + _button("show-exit", "Exit", "", text=True) + "</div>")
     return ('<div class="sl-show" hidden role="dialog" aria-roledescription="presentation">'
             '<div class="sl-show-stage"></div><div class="sl-show-notes" hidden></div>'
@@ -147,7 +163,8 @@ def _show() -> str:
 def page_data(deck: Deck, images: tuple[str, ...]) -> dict:
     """The editor's island: the deck's settings and each slide's Markdown regions (their HTML is the deck's)."""
     slides = [{"layout": slide.layout, "align": slide.align, "size": slide.size, "fit": slide.fit, "image": slide.image,
-               "image_alt": slide.image_alt, "md": dict(slide.regions), "notes": slide.notes} for slide in deck.slides]
+               "image_alt": slide.image_alt, "md": dict(slide.regions), "notes": slide.notes,
+               "background": slide.background, "styles": slide.styles} for slide in deck.slides]
     return {"title": deck.title, "theme": deck.theme, "accent": deck.accent, "format": deck.format,
             "system": deck.system, "layouts": {name: list(regions) for name, regions in LAYOUTS.items()},
             "inline": sorted(INLINE), "themes": list(THEMES), "placeholders": PLACEHOLDERS,

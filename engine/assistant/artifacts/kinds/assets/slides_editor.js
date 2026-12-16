@@ -536,5 +536,7 @@
   paintCanvas();
   paintUndo();
   window.CarlEgidSlideEditor = { deck: function () { return deck; }, files: files, select: select, add: add, move: move,
-                                 remove: remove, duplicate: duplicate, present: present, undo: undo, redo: redo };
+                                 remove: remove, duplicate: duplicate, present: present, undo: undo, redo: redo,
+                                 edit: edit, current: current, at: function () { return at; }, say: say,
+                                 slideLabel: slideLabel, canvas: canvas, bar: bar, popover: popover, closePop: closePop };
 })();

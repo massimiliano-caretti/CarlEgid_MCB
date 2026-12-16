@@ -36,8 +36,40 @@
     return {
       id: id(), layout: LAYOUTS[item.layout] ? item.layout : "content", align: item.align || "left",
       size: item.size | 0, fit: item.fit === "cover" ? "cover" : "contain", image: item.image || "", image_alt: item.image_alt || "", md: clone(item.md || {}),
-      html: clone(item.html || {}), notes: item.notes || "", notesHtml: item.notesHtml || "", stale: {}
+      html: clone(item.html || {}), notes: item.notes || "", notesHtml: item.notesHtml || "", stale: {},
+      background: HEX.test(item.background || "") ? item.background.toLowerCase() : "", styles: cleanStyles(item.styles)
     };
+  }
+  // a text box's own colour and size (slides_model.py clean_styles): {region: {color: "#hex", size: -2..3}}, only set ones
+  var HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+  function cleanStyles(value) {
+    var out = {};
+    Object.keys(value && typeof value === "object" ? value : {}).forEach(function (region) {
+      var style = value[region] || {}, kept = {}, size = Math.max(-2, Math.min(3, Math.round(+style.size || 0)));
+      if (HEX.test(style.color || "")) kept.color = style.color.toLowerCase();
+      if (size) kept.size = size;
+      if (kept.color || kept.size) out[region] = kept;
+    });
+    return out;
+  }
+  function stylesText(styles) {
+    return Object.keys(styles).map(function (region) {
+      var style = styles[region], text = region;
+      if (style.color) text += " color=" + style.color;
+      if (style.size) text += " size=" + style.size;
+      return text;
+    }).join(", ");
+  }
+  // #ffffff or a near black, whichever reads better on the colour (slides_layouts.py on_colour)
+  function onColour(hex) {
+    var text = hex.replace("#", "");
+    if (text.length === 3) text = text.replace(/./g, function (c) { return c + c; });
+    var lum = [0, 2, 4].map(function (at) {
+      var c = parseInt(text.slice(at, at + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    var l = 0.2126 * lum[0] + 0.7152 * lum[1] + 0.0722 * lum[2];
+    return (l + 0.05) / 0.05 > 1.05 / (l + 0.05) ? "#1a1714" : "#ffffff";
   }
   function create(data) {
     data = data || {};
@@ -106,6 +138,8 @@
       if (slide.align && slide.align !== "left") settings.push("align: " + slide.align);
       if (slide.size) settings.push("size: " + slide.size);
       if (slide.fit === "cover" && slide.image) settings.push("fit: cover");
+      if (slide.background) settings.push("background: " + slide.background);
+      if (slide.styles && Object.keys(slide.styles).length) settings.push("style: " + stylesText(slide.styles));
       if (index === 0 && deck.theme && deck.theme !== "warm") settings.push("theme: " + deck.theme);
       if (index === 0 && deck.accent) settings.push("accent: " + deck.accent);
       var lines = [];
@@ -132,6 +166,8 @@
       if (slide.align && slide.align !== "left") item.align = slide.align;
       if (slide.size) item.size = slide.size;
       if (slide.fit === "cover" && slide.image) item.fit = "cover";
+      if (slide.background) item.background = slide.background;
+      if (slide.styles && Object.keys(slide.styles).length) item.styles = clone(slide.styles);
       return item;
     });
     return out;
@@ -146,6 +182,12 @@
     section.setAttribute("data-align", slide.align || "left");
     section.setAttribute("data-size", String(slide.size | 0));
     section.setAttribute("data-fit", slide.fit === "cover" ? "cover" : "contain");
+    if (slide.background) {                         // slides_layouts.py background_attributes
+      var ink = onColour(slide.background);
+      section.setAttribute("data-bg", slide.background);
+      section.setAttribute("style", "--sl-bg: " + slide.background + "; --sl-surface: " + slide.background + "; --sl-ink: " + ink +
+                           "; --sl-ink-2: color-mix(in srgb, " + ink + " 78%, " + slide.background + ");");
+    }
     section.setAttribute("aria-roledescription", "slide");
     var plainTitle = String(slide.md.title || "").replace(/[*_`~=+\\]/g, "").trim();
     section.setAttribute("aria-label", (index + 1) + ". " + (plainTitle || (options.slideLabel ? options.slideLabel(index + 1) : "Slide " + (index + 1))));
@@ -156,6 +198,9 @@
       region.className = "sl-r sl-" + name;
       region.setAttribute("data-region", name);
       region.innerHTML = slide.html[name] || "";        // the engine's safe HTML, or what the user typed here
+      var style = (slide.styles || {})[name];
+      if (style && style.size) region.setAttribute("data-rsize", String(style.size));
+      if (style && style.color) region.style.color = style.color;
       if (options.placeholder) region.setAttribute("data-ph", options.placeholder(name));
       if (options.editable) {
         region.setAttribute("contenteditable", "true");
@@ -188,7 +233,7 @@
 
   var api = { LAYOUTS: function () { return LAYOUTS; }, INLINE: function () { return INLINE; }, create: create,
               blank: blank, copy: copy, setLayout: setLayout, toMarkdown: toMarkdown, toJSON: toJSON,
-              bodyMarkdown: bodyMarkdown, element: element, own: own };
+              bodyMarkdown: bodyMarkdown, element: element, own: own, cleanStyles: cleanStyles, onColour: onColour };
   root.CarlEgidSlideModel = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

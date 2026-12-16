@@ -5,7 +5,9 @@
 //
 //   CarlEgidSlideShow.open({slides: () => [section], start, onClose(index), presenter: bool, say(text)})
 //   CarlEgidSlideShow.keyAction(key, count, digits) -> {go: index | "next" | "prev" | "first" | "last"} | {wait: digits}
-//                                                    | {toggle: "notes" | "full" | "presenter" | "exit"} | null
+//                                                    | {toggle: "notes" | "full" | "presenter" | "laser" | "exit"} | null
+// The laser pointer (L or its button): a red dot follows the mouse or the finger over the slide, the cursor hidden;
+// while it is on, a click or a tap on the slide points instead of going on (keys, swipe and the bar still move).
 //   CarlEgidSlideShow.standalone()   the exported page: the deck's own sections, a Present button
 // The second window: a sandboxed page cannot reach into a window it opens (each has its own opaque origin), so the
 // window is a small page of its own (a blob: address with this file's presenterView and the page's styles) that
@@ -38,6 +40,7 @@
     if (key === "n" || key === "N") return { toggle: "notes" };
     if (key === "f" || key === "F") return { toggle: "full" };
     if (key === "p" || key === "P" || key === "s" || key === "S") return { toggle: "presenter" };
+    if (key === "l" || key === "L") return { toggle: "laser" };
     if (key === "Escape" || key === "Esc") return { toggle: "exit" };
     return null;
   }
@@ -251,6 +254,9 @@
       root.removeEventListener("message", onMessage);
       shell.removeEventListener("touchstart", onTouchStart);
       shell.removeEventListener("touchend", onTouchEnd);
+      shell.removeEventListener("pointermove", onPoint);
+      shell.removeEventListener("pointerdown", onPoint);
+      if (shell.classList.contains("laser-on")) toggleLaser();
       shell.hidden = true;
       shell.current = null;
       document.body.classList.remove("sl-presenting");
@@ -270,6 +276,7 @@
       else if (action.toggle === "notes") toggleNotes();
       else if (action.toggle === "full") fullscreen();
       else if (action.toggle === "presenter") togglePresenter();
+      else if (action.toggle === "laser") toggleLaser();
       else if (action.toggle === "exit") { if (split) togglePresenter(); else if (!document.fullscreenElement) close(); }
       return true;
     }
@@ -278,16 +285,34 @@
       if (event.target.closest && event.target.closest("button") && (event.key === " " || event.key === "Enter")) return;
       if (handle(event.key)) { event.preventDefault(); event.stopPropagation(); }
     }
+    function toggleLaser() {
+      var on = !shell.classList.contains("laser-on");
+      shell.classList.toggle("laser-on", on);
+      var button = shell.querySelector('[data-act="show-laser"]');
+      if (button) button.setAttribute("aria-pressed", on ? "true" : "false");
+      var dot = shell.querySelector(".sl-laser");
+      if (!dot) { dot = document.createElement("span"); dot.className = "sl-laser"; dot.setAttribute("aria-hidden", "true"); shell.appendChild(dot); }
+      dot.hidden = true;
+      if (live) live.textContent = t("Laser pointer") + (on ? " ✓" : "");
+    }
+    function onPoint(event) {
+      if (!shell.classList.contains("laser-on")) return;
+      var dot = shell.querySelector(".sl-laser"), inStage = event.target.closest && event.target.closest(".sl-show-stage");
+      if (!dot) return;
+      dot.hidden = !inStage;
+      dot.style.transform = "translate(" + event.clientX + "px, " + event.clientY + "px)";
+    }
     function onTouchStart(event) { touchX = event.touches[0].clientX; }
     function onTouchEnd(event) {
-      if (touchX === null) return;
+      if (touchX === null || shell.classList.contains("laser-on")) { touchX = null; return; }
       var dx = event.changedTouches[0].clientX - touchX;
       touchX = null;
       if (Math.abs(dx) > 40) go(dx < 0 ? "next" : "prev");
     }
 
     var actions = { "show-prev": function () { go("prev"); }, "show-next": function () { go("next"); },
-                    "show-notes": toggleNotes, "show-presenter": togglePresenter, "show-full": fullscreen, "show-exit": close };
+                    "show-notes": toggleNotes, "show-presenter": togglePresenter, "show-full": fullscreen, "show-exit": close,
+                    "show-laser": toggleLaser };
     if (!shell.getAttribute("data-wired")) {
       shell.setAttribute("data-wired", "1");
       shell.querySelector(".sl-show-bar").addEventListener("click", function (event) {
@@ -296,6 +321,7 @@
       });
       stage.addEventListener("click", function (event) {
         var s = root.getSelection && root.getSelection();
+        if (shell.classList.contains("laser-on")) return;                  // pointing, not going on
         if (!event.target.closest("a") && shell.current && !(s && !s.isCollapsed)) shell.current["show-next"]();
       });
     }
@@ -307,6 +333,8 @@
     root.addEventListener("message", onMessage);
     shell.addEventListener("touchstart", onTouchStart, { passive: true });
     shell.addEventListener("touchend", onTouchEnd, { passive: true });
+    shell.addEventListener("pointermove", onPoint);
+    shell.addEventListener("pointerdown", onPoint);
     paint();
     if (options.presenter) togglePresenter();
     shell.focus();

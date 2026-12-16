@@ -76,19 +76,38 @@ def region_html(name: str, markdown: str) -> str:
     return render_markdown(markdown)[0]
 
 
+def background_attributes(colour: str) -> str:
+    """data-bg and the style of a slide with its own background: the theme's surfaces and inks follow it."""
+    if not colour:
+        return ""
+    ink = on_colour(colour)
+    return (f'data-bg="{_a(colour)}" style="--sl-bg: {colour}; --sl-surface: {colour}; --sl-ink: {ink}; '
+            f'--sl-ink-2: color-mix(in srgb, {ink} 78%, {colour});" ')
+
+
+def region_style(style: dict | None) -> str:
+    """A text box's own colour and size (checked by slides_model.clean_styles: #hex and -2..3 only)."""
+    if not style:
+        return ""
+    size = f' data-rsize="{int(style["size"])}"' if style.get("size") else ""
+    colour = f' style="color: {style["color"]}"' if style.get("color") else ""
+    return size + colour
+
+
 def slide_html(slide: Slide, index: int) -> str:
     """One slide, safe HTML: every region (empty ones too, the editor fills them) and its notes."""
     label = _a(f"{index + 1}. {slide.text('title')}" if slide.text("title") else f"Slide {index + 1}")
     parts = []
     for name in LAYOUTS[slide.layout]:
         tag = "h1" if name == "title" else "div"
-        parts.append(f'<{tag} class="sl-r sl-{name}" data-region="{name}">{region_html(name, slide.text(name))}</{tag}>')
+        parts.append(f'<{tag} class="sl-r sl-{name}" data-region="{name}"{region_style(slide.styles.get(name))}>'
+                     f'{region_html(name, slide.text(name))}</{tag}>')
     if slide.layout == "image-text":
         image = (f'<img src="{_a(slide.image)}" alt="{_a(slide.image_alt)}">' if slide.image else "")
         parts.append(f'<figure class="sl-figure" data-region="image">{image}</figure>')
     notes = render_markdown(slide.notes)[0] if slide.notes else ""
     return (f'<section class="slide" data-layout="{slide.layout}" data-align="{slide.align}" data-size="{slide.size}" data-fit="{slide.fit}" '
-            f'aria-label="{label}" aria-roledescription="slide">\n<div class="slide-inner">{"".join(parts)}</div>\n'
+            f'{background_attributes(slide.background)}aria-label="{label}" aria-roledescription="slide">\n<div class="slide-inner">{"".join(parts)}</div>\n'
             f'<aside class="notes">{notes}</aside>\n</section>')
 
 

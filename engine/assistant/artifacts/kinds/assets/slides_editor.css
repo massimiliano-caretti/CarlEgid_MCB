@@ -32,10 +32,11 @@
 .sl-thumb-tools button { width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid var(--of-border);
   background: var(--of-surface); color: var(--of-ink-2); font: 13px/1 system-ui, sans-serif; cursor: pointer; }
 .sl-thumb-tools button:hover { color: var(--of-accent-strong); border-color: var(--of-accent); }
-.sl-add { display: flex; align-items: center; justify-content: center; gap: 6px; margin-left: 24px; height: 34px;
+.sl-add, .sl-sort-open { display: flex; align-items: center; justify-content: center; gap: 6px; margin-left: 24px; height: 34px;
   border: 1px dashed var(--of-border); border-radius: 8px; background: transparent; color: var(--of-ink-2);
   font: 500 13px/1 system-ui, sans-serif; cursor: pointer; }
-.sl-add:hover { border-color: var(--of-accent); color: var(--of-accent-strong); background: var(--of-accent-soft); }
+.sl-sort-open { margin-top: 6px; border-style: solid; }
+.sl-add:hover, .sl-sort-open:hover { border-color: var(--of-accent); color: var(--of-accent-strong); background: var(--of-accent-soft); }
 .sl-hint { margin: 0 0 0 24px; font: 11.5px/1.4 system-ui, sans-serif; color: var(--of-muted); }
 .sl-center { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; background: var(--of-bg); }
 .sl-stage { display: grid; place-items: center; padding: 24px; min-height: 0; overflow: auto; }
@@ -95,8 +96,45 @@ body.sl-presenting { overflow: hidden; }
     overflow-y: hidden; padding: 8px 16px; align-items: center; }
   .sl-thumbs { flex-direction: row; }
   .sl-thumb-item { width: 120px; flex: none; }
-  .sl-add { margin-left: 0; flex: none; padding: 0 12px; }
+  .sl-add, .sl-sort-open { margin: 0 0 0 6px; flex: none; padding: 0 12px; }
   .sl-hint { display: none; }
   .sl-stage { padding: 12px 16px; }
   .sl-canvas { width: 100%; min-width: 0; }
 }
+
+/* a text box's colour and size, the slide's background (slides_tools.js) */
+.sl-style-pop { display: grid; gap: 6px; }
+.sl-pop-head { margin: 4px 0 0; font: 600 12px/1.3 system-ui, sans-serif; color: var(--of-ink-2); }
+.sl-pop-note { margin: 0; font: 12px/1.3 system-ui, sans-serif; color: var(--of-muted); }
+.sl-pop-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sl-pop button.sl-swatch { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1px solid var(--of-border);
+  box-shadow: inset 0 0 0 2px var(--of-surface); }
+.sl-pop button.sl-swatch-none { background: linear-gradient(135deg, var(--of-surface) 45%, #b3261e 47% 53%, var(--of-surface) 55%); }
+.sl-pop button[aria-pressed="true"] { outline: 2px solid var(--of-accent); outline-offset: 1px; }
+.sl-pop button[disabled] { opacity: .45; cursor: default; }
+.sl-pop button.sl-size { min-width: 44px; }
+.sl-bg-pick { width: 44px; height: 32px; padding: 0; border: 1px solid var(--of-border); border-radius: 8px; background: none; }
+/* the slide sorter */
+.sl-sorter { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: var(--of-bg);
+  color: var(--of-ink); }
+.sl-sort-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 18px;
+  border-bottom: 1px solid var(--of-border); }
+.sl-sort-head p { margin: 0 auto 0 0; color: var(--of-muted); font-size: 13px; }
+.sl-sort-back { font: 600 14px/1 system-ui, sans-serif; padding: 9px 14px; border-radius: 8px; border: 1px solid var(--of-border);
+  background: var(--of-surface, var(--of-bg)); color: var(--of-ink); }
+.sl-sort-grid { list-style: none; margin: 0; padding: 18px; overflow-y: auto; display: grid; gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); align-content: start; }
+.sl-sort-item { position: relative; border-radius: 8px; outline: none; cursor: grab; user-select: none; }
+.sl-sort-frame { border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px var(--of-border); pointer-events: none; }
+.sl-sort-frame .slide { box-shadow: none; }
+.sl-sort-item.chosen .sl-sort-frame { box-shadow: 0 0 0 3px var(--of-accent); }
+.sl-sort-item:focus-visible .sl-sort-frame { box-shadow: 0 0 0 3px var(--of-accent), 0 0 0 6px color-mix(in srgb, var(--of-accent) 30%, transparent); }
+.sl-sort-item.dragging { opacity: .4; }
+.sl-sort-item.drop-before::before, .sl-sort-item.drop-after::after { content: ""; position: absolute; top: 0; bottom: 0; width: 4px;
+  border-radius: 4px; background: var(--of-accent); }
+.sl-sort-item.drop-before::before { left: -11px; } .sl-sort-item.drop-after::after { right: -11px; }
+.sl-sort-number { position: absolute; left: 6px; bottom: 6px; min-width: 22px; padding: 2px 6px; border-radius: 6px;
+  font: 600 12px/1.2 system-ui, sans-serif; text-align: center; color: #fff; background: rgb(0 0 0 / .6); }
+.sl-sort-grip { position: absolute; right: 4px; top: 4px; width: 30px; height: 30px; display: grid; place-items: center;
+  border-radius: 7px; color: #fff; background: rgb(0 0 0 / .5); touch-action: none; cursor: grab; }
+@media (max-width: 600px) { .sl-sort-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px; } }

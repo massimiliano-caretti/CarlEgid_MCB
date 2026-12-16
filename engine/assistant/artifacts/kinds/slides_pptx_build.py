@@ -22,6 +22,7 @@ from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.oxml.ns import qn
 from pptx.util import Emu, Inches, Pt
 
+from engine.assistant.artifacts.kinds.slides_layouts import on_colour
 from engine.assistant.artifacts.kinds.slides_model import Deck, Slide
 
 WIDE, HIGH = Emu(12192000), Emu(6858000)          # 13.333 x 7.5 in, PowerPoint's own 16:9
@@ -50,6 +51,20 @@ def _as_png(data: bytes) -> bytes | None:
             return out.getvalue()
     except Exception:                           # Pillow missing, or not a raster picture it reads
         return None
+
+
+class _Region(str):
+    """A region's Markdown that remembers its region (its own colour and size: Slide.styles)."""
+    region = ""
+
+
+def _region(text: str, name: str) -> _Region:
+    made = _Region(text)
+    made.region = name
+    return made
+
+
+REGION_SCALE = {-2: .8, -1: .9, 1: 1.15, 2: 1.32, 3: 1.52}   # slides.css .sl-r[data-rsize]
 
 
 def _rgb(hex_colour: str) -> RGBColor:
@@ -187,8 +202,9 @@ class _Painter:
             self._with_tables(page, slide, parts, box, size, colour, italic, bold)
             return
         frame = self._title_frame(page, box, anchor) if title else _box(page, *box, anchor=anchor)
-        size *= SCALE.get(slide.size, 1)
-        colour = colour or self.colours["ink"]
+        own = slide.styles.get(getattr(markdown, "region", ""), {})
+        size *= SCALE.get(slide.size, 1) * REGION_SCALE.get(own.get("size", 0), 1)
+        colour = own.get("color") or colour or self.colours["ink"]
         first = True
         for kind, level, line in (_blocks(markdown) if lists else [("text", 0, " ".join(markdown.split()))]):
             paragraph = frame.paragraphs[0] if first else frame.add_paragraph()
@@ -306,11 +322,17 @@ class _Painter:
 
     def slide(self, deck_pages, slide: Slide) -> None:
         page = deck_pages.add_slide(self.layout)
-        c, get = self.colours, slide.text
+        c = self.colours
+
+        def get(name: str) -> _Region:
+            return _region(slide.text(name), name)
         bold_cover = self.deck.theme == "bold" and slide.layout in ("title", "section")
         ink = c["on_accent"] if bold_cover else c["ink"]
         ink2 = c["on_accent"] if bold_cover else c["ink2"]
-        self.background(page, c["accent"] if bold_cover else c["surface"] if slide.layout == "section" else c["bg"])
+        if slide.background:                                   # the slide's own colour: its text stays readable
+            ink = ink2 = on_colour(slide.background)
+        self.background(page, slide.background or (c["accent"] if bold_cover else c["surface"] if slide.layout == "section"
+                                                    else c["bg"]))
         weight = int(c.get("weight", "600")) >= 600
         if slide.layout == "title":
             self.rect(page, LEFT, 2.25, 1.2, .09, ink if bold_cover else c["accent"])
@@ -327,9 +349,11 @@ class _Painter:
             self.text(page, slide, get("quote"), (1.7, 2.0, 9.9, 3.2), 34, ink, head=True, italic=True,
                       anchor=MSO_ANCHOR.MIDDLE)
             if get("attribution"):
-                self.text(page, slide, "— " + get("attribution"), (1.7, 5.4, 9.9, .8), 20, ink2, lists=False)
+                self.text(page, slide, _region("— " + get("attribution"), "attribution"), (1.7, 5.4, 9.9, .8), 20,
+                          ink2, lists=False)
         elif slide.layout == "big-number":
-            self.text(page, slide, get("title").upper(), (LEFT, 1.5, FULL, .7), 18, ink2, lists=False, title=True)
+            self.text(page, slide, _region(get("title").upper(), "title"), (LEFT, 1.5, FULL, .7), 18, ink2, lists=False,
+                      title=True)
             self.text(page, slide, get("number"), (LEFT, 2.2, FULL, 2.4), 120, c["accent"], head=True, bold=weight,
                       lists=False)
             self.text(page, slide, get("caption"), (LEFT, 4.8, FULL, 1.6), 24, ink)

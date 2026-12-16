@@ -3,7 +3,8 @@ The slides kind's deck model: the outline (slides.md or slides.json) read into o
 editor in the page (assets/slides_*.js) and the exports (pdf, pptx, odp, png) share.
 
   read(source) -> Deck      Deck(title, theme, accent, slides, format "md" | "json", system)
-                            Slide(layout, regions {name: Markdown}, image, image_alt, notes, align, size, fit)
+                            Slide(layout, regions {name: Markdown}, image, image_alt, notes, align, size, fit,
+                                  background, styles {region: {"color": "#hex", "size": -2..3}})
   outline(source)           (deck title, [Outline(title, body, notes)]): the plain outline (labels, imports, md export)
   LAYOUTS                   {layout: its regions in order}; INLINE regions hold one line of inline Markdown, the
                             others Markdown blocks; image-text also holds the image
@@ -13,6 +14,8 @@ slides.md: a new slide at every `# ` heading and every `---` line (outside code 
 is the slide's title; `Note:` / `Notes:` / `???` starts its speaker notes. Optional comment lines, never shown:
   <!-- layout: quote -->   <!-- align: center -->   <!-- size: 1 -->     (that slide; several with ";" in one comment)
   <!-- fit: cover -->      the image fills its frame, its edges cropped (by default it is shown whole: contain)
+  <!-- background: #1f3a5f -->   the slide's own background colour (its text turns light or dark to stay readable)
+  <!-- style: title color=#b91c1c size=2, body size=-1 -->   a text box's colour and size (-2..3), per region
   <!-- theme: dark -->     <!-- accent: #2a78d6 -->                     (the deck, on any slide)
   <!-- column -->          the split of a two-column slide's left and right
 The regions of a Markdown slide by layout: title / section -> subtitle = the text after the title; content -> body;
@@ -22,7 +25,7 @@ the number, the rest the caption. A slide without a layout line: the first slide
 plain lines, a slide with only a title (after the first) a section, else content.
 slides.json: {"title", "theme", "accent", "system", "slides": [{"layout", "title", "subtitle", "body", "bullets",
 "left", "right" (or "columns": [a, b]), "image", "image_alt", "quote", "attribution", "number", "caption", "notes",
-"align", "size", "fit"}]} or the bare list (a string is a body); a slide without layout gets one from what it holds.
+"align", "size", "fit", "background", "styles": {"title": {"color": "#b91c1c", "size": 2}}}]} or the bare list (a string is a body); a slide without layout gets one from what it holds.
 """
 
 from __future__ import annotations
@@ -56,7 +59,9 @@ MIN_SIZE, MAX_SIZE = -2, 3
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _NOTES = re.compile(r"^\s*(?:notes?:|\?\?\?)\s*(.*)$", re.I)
 _TITLE = re.compile(r"^ {0,3}#{1,6}\s+(.*?)\s*#*\s*$")
-_DIRECTIVE = re.compile(r"^\s*<!--\s*((?:layout|theme|accent|align|size|fit)\s*:[^>]*?)\s*-->\s*$", re.I)
+_DIRECTIVE = re.compile(r"^\s*<!--\s*((?:layout|theme|accent|align|size|fit|background|style)\s*:[^>]*?)\s*-->\s*$",
+                        re.I)
+_STYLE = re.compile(r"^\s*([a-z]+)\s+(.*)$", re.I)
 _COLUMN = re.compile(r"^\s*<!--\s*column\s*-->\s*$", re.I)
 _IMAGE = re.compile(r"^\s*!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)\s*$")
 _ATTRIBUTION = re.compile(r"^\s*(?:—|–|--|~)\s*(.+)$")
@@ -84,6 +89,8 @@ class Slide:
     align: str = "left"
     size: int = 0
     fit: str = "contain"                # the image: whole (contain) or filling its frame (cover)
+    background: str = ""                # the slide's own background colour (#hex), "" for the theme's
+    styles: dict[str, dict] = field(default_factory=dict)      # region -> {"color": "#hex", "size": -2..3}
 
     def text(self, region: str) -> str:
         return self.regions.get(region, "")
@@ -126,6 +133,36 @@ def clean_size(value) -> int:
 
 def clean_fit(value) -> str:
     return "cover" if str(value or "").strip().lower() in ("cover", "fill", "crop") else "contain"
+
+
+def clean_styles(value) -> dict[str, dict]:
+    """{region: {"color": "#hex", "size": n}} of known regions, only what is set (a dict, or the directive's text)."""
+    if isinstance(value, str):
+        parsed: dict = {}
+        for part in value.split(","):
+            found = _STYLE.match(part)
+            if found:
+                pairs = dict(item.split("=", 1) for item in found.group(2).split() if "=" in item)
+                parsed[found.group(1).lower()] = pairs
+        value = parsed
+    out: dict[str, dict] = {}
+    for region, style in (value.items() if isinstance(value, dict) else ()):
+        if region not in REGIONS or not isinstance(style, dict):
+            continue
+        kept = {}
+        if clean_accent(style.get("color")):
+            kept["color"] = clean_accent(style.get("color")).lower()
+        if clean_size(style.get("size")):
+            kept["size"] = clean_size(style.get("size"))
+        if kept:
+            out[region] = kept
+    return out
+
+
+def styles_text(styles: dict[str, dict]) -> str:
+    """The style directive's value: 'title color=#b91c1c size=2, body size=-1'."""
+    return ", ".join(name + "".join(f" {key}={value}" for key, value in style.items())
+                     for name, style in styles.items())
 
 
 def clean_image(value) -> str:
@@ -312,7 +349,9 @@ def _from_markdown(source: Source) -> Deck:
         layout = clean_layout(directives.get("layout")) or _auto_layout(index, title, "\n".join(rest))
         regions, image, alt = _regions_from_markdown(layout, title, rest)
         deck.slides.append(Slide(layout, regions, image, alt, notes, clean_align(directives.get("align")),
-                                 clean_size(directives.get("size")), clean_fit(directives.get("fit"))))
+                                 clean_size(directives.get("size")), clean_fit(directives.get("fit")),
+                                 clean_accent(directives.get("background")).lower(),
+                                 clean_styles(directives.get("style", ""))))
     return deck
 
 
@@ -351,7 +390,8 @@ def _json_slide(item, index: int) -> Slide | None:
         regions["quote"] = regions.pop("body")
     return Slide(layout, regions, image, str(item.get("image_alt") or item.get("alt") or "")[:300],
                  _text(item.get("notes")), clean_align(item.get("align")), clean_size(item.get("size")),
-                 clean_fit(item.get("fit")))
+                 clean_fit(item.get("fit")), clean_accent(item.get("background")).lower(),
+                 clean_styles(item.get("styles")))
 
 
 def _from_json(source: Source) -> Deck:
@@ -415,6 +455,10 @@ def deck_markdown(deck: Deck) -> str:
             settings.append(f"size: {slide.size}")
         if slide.fit == "cover" and slide.image:
             settings.append("fit: cover")
+        if slide.background:
+            settings.append(f"background: {slide.background}")
+        if slide.styles:
+            settings.append(f"style: {styles_text(slide.styles)}")
         if index == 0 and deck.theme != DEFAULT_THEME:
             settings.append(f"theme: {deck.theme}")
         if index == 0 and deck.accent:
@@ -448,6 +492,10 @@ def deck_json(deck: Deck) -> dict:
             item["size"] = slide.size
         if slide.fit == "cover" and slide.image:
             item["fit"] = "cover"
+        if slide.background:
+            item["background"] = slide.background
+        if slide.styles:
+            item["styles"] = slide.styles
         slides.append(item)
     out: dict = {"title": deck.title, "theme": deck.theme}
     if deck.accent:

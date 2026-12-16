@@ -424,7 +424,16 @@ the owner or an editor (carlegid.capabilities), so a reader's page loads nothing
              bullet levels, pictures, notes), .pdf (print), .odp (LibreOffice), .png (a .zip, one 1600 x 900 picture
              per slide through a headless Chrome / Chromium, no network), .html (the deck with the presentation, its
              pictures inside), .md, .json. slides.md comment lines (never shown): <!-- layout: quote; align: center;
-             size: 1 -->, <!-- theme: dark; accent: #2a78d6 -->, <!-- column --> between two columns
+             size: 1 -->, <!-- theme: dark; accent: #2a78d6 -->, <!-- column --> between two columns.
+             A slide's own background (<!-- background: #1f3a5f -->, "background" in slides.json: its text turns
+             light or dark by WCAG luminance) and a text box's own colour and size (<!-- style: title color=#b91c1c
+             size=2, body size=-1 -->, "styles": {region: {color, size}}; #hex only, size -2..3 = 80%..152%), set
+             from the toolbar's "Colours and size" popover (colour presets, sizes, the background, "Theme
+             background"); drawn in the page, the pdf / png / html exports and the .pptx (the slide's fill, the
+             runs' colour and size; .odp through it). The slide sorter (under the strip): every slide in a grid,
+             dragged with a mouse (a finger from its grip), arrows to choose, Alt+arrows to move, Enter or a second
+             click opens it. Presenting, L (or the bar's button) turns on a laser pointer: a red dot follows the
+             mouse or the finger, and a click on the slide points instead of going on.
   dashboard  ("Data") data files (CSV / JSON) + chart specs rendered by CarlEgid's own chart component (bar, stacked
              bar, line, area, scatter with a trend line, pie, table, KPI tiles; "agg" groups rows by x: sum avg count
              min max last); every chart drawn again in the page at its real width (labels keep their size on a wide
