@@ -4,7 +4,8 @@ Pictures and videos of a rendered artifact page, for the png and mp4 exports (th
 installed here; the browser pdf.py and slides_png.py use) through Playwright.
 
   missing_browser()                        None, or why no picture can be made
-  page_png(files, filename, width)         ExportResult: the whole page as one PNG
+  page_png(files, filename, width, widen)  ExportResult: the whole page as one PNG (widened until the `widen` box
+                                           needs no sideways scroll: a timeline's axis)
   page_png_framed(files, filename, w, h)   ExportResult: the whole page in a w x h PNG (a square or a story for
                                            social posts): scaled down with CSS zoom until it fits, centred
   page_mp4(files, filename, seconds, fps)  ExportResult: the page's animation as an H.264 MP4 (ffmpeg encodes it)
@@ -46,6 +47,7 @@ MAX_TOUR_SECONDS = 30.0
 SCROLL_PX_PER_SECOND = 320
 PAUSE_SECONDS, HOLD_SECONDS = 0.6, 1.5
 MAX_PNG_HEIGHT = 12_000
+MAX_PNG_WIDTH = 12_000
 TIMEOUT_S = 150
 MAX_FILES_BYTES = 64 * 1024 * 1024
 NO_BROWSER = ("Pictures and videos of a page need Chrome or Chromium, which is not installed here (CarlEgid never "
@@ -182,13 +184,28 @@ def _picture(files: dict[str, bytes], filename: str, width: int, height: int, fi
     return ExportResult(True, filename, "image/png", data)
 
 
-def page_png(files: dict[str, bytes], filename: str, width: int = WIDTH) -> ExportResult:
+def page_png(files: dict[str, bytes], filename: str, width: int = WIDTH, widen: str = "") -> ExportResult:
+    """`widen`: a selector of a box that scrolls sideways (a timeline's axis): the page is made wider until the box
+    shows all of it (at most MAX_PNG_WIDTH), so the picture holds the whole drawing."""
     async def whole(page) -> bytes:
+        wide = width
+        for _ in range(4 if widen else 0):
+            extra = int(await page.evaluate(_OVERFLOW, widen))
+            if extra <= 1 or wide >= MAX_PNG_WIDTH:
+                break
+            wide = min(MAX_PNG_WIDTH, wide + extra)
+            await page.set_viewport_size({"width": wide, "height": HEIGHT})
+            await page.evaluate(_SETTLED)
         height = min(MAX_PNG_HEIGHT, int(await page.evaluate("document.documentElement.scrollHeight")))
-        await page.set_viewport_size({"width": width, "height": max(200, height)})
+        await page.set_viewport_size({"width": wide, "height": max(200, height)})
         return await page.screenshot(full_page=True, type="png")
 
     return _picture(files, filename, width, HEIGHT, whole)
+
+
+# how far a box scrolls sideways (0 when it is not there); two frames, for a page that draws again when it widens
+_OVERFLOW = "(selector) => { const box = document.querySelector(selector); return box ? box.scrollWidth - box.clientWidth : 0; }"
+_SETTLED = "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))"
 
 
 # Fits the page into the viewport: the root marked data-frame="square" or "tall" (a page may lay itself out for it,

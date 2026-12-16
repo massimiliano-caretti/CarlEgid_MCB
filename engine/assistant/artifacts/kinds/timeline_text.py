@@ -7,13 +7,20 @@ The timeline kind's data: its simple source and the forgiving reader of a JSON o
                   'from–to | title | text'   a period: 1914–1918, 1914-18, dal 1914 al 1918, XV secolo, anni '60
                   '## Category'              the events under it belong to it (coloured and filtered by it)
                   '#tag' in a line           a tag to filter by (several allowed)
+                  '![alt](picture)' under an event   its picture: an asset of the AppliCE (/a/<id>/_assets/<asset>)
+                                             or a small data: PNG / JPEG / GIF / WebP (image_refs.py), the alt text
+                                             saying what it shows
+                  '<https://...>' under an event      its link (an http(s) address; '[label](https://...)' and a
+                                             bare address are read too)
                 Forgiven: '-', '*', numbers before the line, **bold**, ':' / ' – ' / ' - ' instead of '|'
                 ('1969: Moon landing'), a date with no separator ('1969 Moon landing'), the title and the date the
                 other way round, the text missing, a line with no date under an event (more of its text).
   normalize(value)  the same data from JSON: {"title", "events" | "items" | "timeline": [{"date" | "start" | "year" |
-                    "when", "end" | "to", "title" | "event" | "name", "text" | "description", "category", "tags"}]}
+                    "when", "end" | "to", "title" | "event" | "name", "text" | "description", "category", "tags",
+                    "image" | "picture" (an address or {"src", "alt"}), "alt", "link" | "url"}]}
   parse(text)       {"title", "subtitle", "categories": [names], "events": [{"when", "start", "end", "approx",
-                    "title", "text", "category", "tags"}]}, the events in time order
+                    "title", "text", "category", "tags"} and "image", "alt", "link" when it has them]}, the events in
+                    time order
   to_markdown(data) the data written back as timeline.md
 """
 
@@ -21,16 +28,22 @@ from __future__ import annotations
 
 import re
 
+from engine.assistant.artifacts.kinds.image_refs import clean_src
 from engine.assistant.artifacts.kinds.timeline_dates import key, when
 
 MAX_EVENTS = 600
 MAX_TITLE = 160
 MAX_TEXT = 1200
+MAX_ALT = 300
+MAX_LINK = 2000
 _BULLET = re.compile(r"^\s*(?:[-*+•·▪–—]|\d{1,3}[.)](?=\s))\s*")
 _HEADING = re.compile(r"^(#{1,6})\s*(.+?)\s*#*$")
 _TAG = re.compile(r"(?:^|\s)#([^\s#,;|]{1,32})")
 _MARKS = re.compile(r"\*\*|__|`")
 _SPLIT = re.compile(r"\s*(?::(?!\d)|\s[–—-]\s|\s[–—]|[–—]\s)\s*")
+_PICTURE = re.compile(r"^!\[(.*)\]\(([^()\s]+)\)$")
+_ADDRESS = re.compile(r"^https?://[^\s<>\"'`]+$", re.IGNORECASE)
+_LINK = re.compile(r"^(?:<(\S+)>|\[[^\]]*\]\((\S+)\)|(https?://\S+))$", re.IGNORECASE)
 
 
 def _clean(text, limit: int) -> str:
@@ -54,6 +67,38 @@ def _event(date_text: str, title: str, text: str, category: str, tags: list[str]
         title, text = text[:MAX_TITLE], text[MAX_TITLE:]
     return {"when": _clean(date_text, 60).strip(" :–—-"), "start": start, "end": end, "approx": approx,
             "title": title, "text": text, "category": category, "tags": tags}
+
+
+def link_of(value) -> str:
+    """An http(s) address, or "" (a page links only to the web, never to javascript: or a file)."""
+    text = value.strip() if isinstance(value, str) else ""
+    return text if len(text) <= MAX_LINK and _ADDRESS.match(text) else ""
+
+
+def media_line(line: str) -> dict | None:
+    """{"image", "alt"} or {"link"} from a line under an event ('![alt](picture)', '<https://...>'), or None; a
+    picture from anywhere else than the AppliCE or a data: one is {} (the line is dropped)."""
+    text = _BULLET.sub("", line.strip()) if line.strip().startswith(("- ", "* ")) else line.strip()
+    picture = _PICTURE.match(text)
+    if picture:
+        src = clean_src(picture.group(2))
+        return {"image": src, "alt": _clean(picture.group(1), MAX_ALT)} if src else {}
+    found = _LINK.match(text)
+    if found:
+        address = link_of(next(group for group in found.groups() if group))
+        return {"link": address} if address else None
+    return None
+
+
+def _media(event: dict, image, alt, link) -> dict:
+    if isinstance(image, dict):
+        image, alt = image.get("src", image.get("url")), image.get("alt", alt)
+    src, address = clean_src(image), link_of(link)
+    if src:
+        event.update(image=src, alt=_clean(alt, MAX_ALT))
+    if address:
+        event["link"] = address
+    return event
 
 
 def _datey(text: str) -> bool:
@@ -113,6 +158,10 @@ def parse(text: str) -> dict:
         if heading and when(heading.group(2)) is None:
             category = _clean(heading.group(2), 60).rstrip(":")
             continue
+        media = None if heading or not events else media_line(line)
+        if media is not None:                                         # a picture or a link of the event above
+            events[-1].update(media)
+            continue
         event = read_line(heading.group(2) if heading else line, category)
         if event is not None:
             events.append(event)
@@ -155,6 +204,9 @@ def normalize(value) -> dict:
                            next((item[name] for name in ("text", "description", "details") if item.get(name)), ""),
                            _clean(item.get("category") or item.get("group"), 60),
                            [_clean(tag, 32).lower().lstrip("#") for tag in tags if _clean(tag, 32)])
+            if found is not None:
+                _media(found, next((item[name] for name in ("image", "picture", "img", "media") if item.get(name)), ""),
+                       item.get("alt") or item.get("caption") or "", item.get("link") or item.get("url") or "")
         if found is not None:
             events.append(found)
     ordered = _ordered(events)
@@ -177,4 +229,8 @@ def to_markdown(data: dict) -> str:
             tags = "".join(f" #{tag}" for tag in event["tags"])
             text = f" | {event['text']}" if event["text"] else ""
             lines.append(f"{event['when']} | {event['title']}{text}{tags}")
+            if event.get("image"):
+                lines.append(f"![{event.get('alt', '')}]({event['image']})")
+            if event.get("link"):
+                lines.append(f"<{event['link']}>")
     return "\n".join(lines).strip() + "\n"

@@ -4,8 +4,12 @@
 // mark), round dates as ticks. The first view and Fit show the whole span (crowded cards slide beside their stems
 // before the axis widens). Scroll or drag along it; zoom with the buttons, Ctrl + wheel, a pinch or + / -, 0 fits;
 // the arrows go from event to event in time order, showing each one's whole text under the axis (Escape hides it). The chips filter by category and
-// tag, in both views. Text goes in with textContent only. CarlEgidTimeline.start() draws it again from a new .tl
-// and #tl-data (the editor's live view, assets/timeline_edit.js).
+// tag, in both views. An event's picture (the list's own <img>, not repeated in the data) and link show in its detail.
+// Story steps through the shown events one at a time, large, with picture, text and link: the buttons, the arrows,
+// Home / End, a swipe on touch; the timeline follows (the axis selects and scrolls to it, the list scrolls to it), and
+// Escape or the close button returns to it. On a wide window the story sits under the axis; on a narrow one it covers
+// the page (a modal dialog, the focus kept inside). Text goes in with textContent only. CarlEgidTimeline.start() draws
+// it again from a new .tl and #tl-data (the editor's live view, assets/timeline_edit.js).
 (function () {
   "use strict";
   window.CarlEgidTimeline = { start: start };
@@ -22,7 +26,7 @@
     var list = shell.querySelector(".tl-list"), box = shell.querySelector(".tl-axis");
     var detail = shell.querySelector(".tl-detail"), count = shell.querySelector(".tl-count");
     var tools = shell.querySelector(".tl-tools"), filters = shell.querySelector(".tl-filters");
-    var keys = shell.querySelector(".tl-keys");
+    var keys = shell.querySelector(".tl-keys"), opener = shell.querySelector(".tl-story-open");
     var times = [];
     events.forEach(function (event) { times.push(event.t0); if (event.t1 !== null) times.push(event.t1); });
     var sc = axisLib.scale(times);
@@ -200,6 +204,39 @@
       return button;
     }
 
+    // An event's picture is the list's own <img> (the data do not carry it twice: a data: picture can be large)
+    function pictureOf(event) {
+      var img = event.pic ? list.querySelector('.tl-ev[data-i="' + event.i + '"] img') : null;
+      return img ? img.getAttribute("src") : "";
+    }
+    function fill(host, event, big) {               // the date, title, picture, text, category / tags and link
+      var when = timeNode(event), title = document.createElement("h2"), src = pictureOf(event);
+      title.textContent = event.title;
+      host.appendChild(when);
+      host.appendChild(title);
+      if (src) {
+        var figure = document.createElement("figure"), img = document.createElement("img");
+        figure.className = big ? "tl-story-pic" : "tl-pic";
+        img.src = src;
+        img.alt = event.alt || event.title;
+        figure.appendChild(img);
+        host.appendChild(figure);
+      }
+      if (event.text) { var text = document.createElement("p"); text.className = "tl-text"; text.textContent = event.text; host.appendChild(text); }
+      var meta = [event.cat].concat(event.tags.map(function (tag) { return "#" + tag; })).filter(Boolean);
+      if (meta.length) { var line = document.createElement("p"); line.className = "tl-meta"; line.textContent = meta.join(" · "); host.appendChild(line); }
+      if (event.link) {
+        var para = document.createElement("p"), link = document.createElement("a");
+        para.className = "tl-link";
+        link.href = event.link;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = (event.host || event.link) + " ↗";
+        link.title = kit.t("opens in a new tab");
+        para.appendChild(link);
+        host.appendChild(para);
+      }
+    }
     function select(index, keep) {
       var event = events[index];
       selected = selected === index && !keep ? null : index;
@@ -209,16 +246,131 @@
         buttons[key].setAttribute("aria-pressed", String(on));
       });
       detail.textContent = "";
-      detail.hidden = selected === null;
+      detail.hidden = selected === null || !!story;
       if (selected === null) return;
       detail.className = "tl-detail tl-c" + event.c;
-      var when = timeNode(event), title = document.createElement("h2");
-      title.textContent = event.title;
-      detail.appendChild(when);
-      detail.appendChild(title);
-      if (event.text) { var text = document.createElement("p"); text.textContent = event.text; detail.appendChild(text); }
-      var meta = [event.cat].concat(event.tags.map(function (tag) { return "#" + tag; })).filter(Boolean);
-      if (meta.length) { var line = document.createElement("p"); line.className = "tl-meta"; line.textContent = meta.join(" · "); detail.appendChild(line); }
+      fill(detail, event, false);
+    }
+
+    // ----- the story: one event at a time, large ----------------------------------------------------------------
+    var story = null, storyAt = 0;
+    function storyButton(cls, label, text, run) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = cls;
+      button.textContent = text;
+      button.setAttribute("aria-label", label);
+      button.title = label;
+      button.addEventListener("click", run);
+      return button;
+    }
+    function openStory() {
+      var items = shown();
+      if (!items.length) return;
+      if (!story) {
+        story = document.createElement("section");
+        story.setAttribute("role", "dialog");
+        story.setAttribute("aria-label", kit.t("Story"));
+        story.tabIndex = -1;
+        var bar = document.createElement("div"), counter = document.createElement("span");
+        bar.className = "tl-story-bar";
+        counter.className = "tl-story-count";
+        bar.appendChild(counter);
+        bar.appendChild(storyButton("tl-story-close", kit.t("Close the story"), "✕", closeStory));
+        var stage = document.createElement("div");
+        stage.className = "tl-story-stage";
+        stage.setAttribute("aria-live", "polite");
+        var nav = document.createElement("div");
+        nav.className = "tl-story-nav";
+        nav.appendChild(storyButton("tl-story-prev", kit.t("Previous event"), "←", function () { storyGo(storyAt - 1); }));
+        nav.appendChild(storyButton("tl-story-next", kit.t("Next event"), "→", function () { storyGo(storyAt + 1); }));
+        story.appendChild(bar);
+        story.appendChild(stage);
+        story.appendChild(nav);
+        story.addEventListener("keydown", storyKeys);
+        var touch = null;
+        stage.addEventListener("pointerdown", function (event) {
+          if (event.pointerType === "touch") touch = { x: event.clientX, y: event.clientY };
+        });
+        stage.addEventListener("pointerup", function (event) {
+          if (!touch) return;
+          var dx = event.clientX - touch.x, dy = event.clientY - touch.y;
+          touch = null;
+          if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) storyGo(storyAt + (dx < 0 ? 1 : -1));
+        });
+        stage.addEventListener("pointercancel", function () { touch = null; });
+        shell.insertBefore(story, detail);
+      }
+      shell.classList.add("tl-storying");
+      story.setAttribute("aria-modal", String(!wide));
+      detail.hidden = true;
+      var at = selected === null ? -1 : items.map(function (event) { return event.i; }).indexOf(selected);
+      storyGo(at < 0 ? 0 : at);
+      story.focus({ preventScroll: true });
+      if (wide) story.scrollIntoView({ block: "nearest", behavior: kit.reduced() ? "auto" : "smooth" });
+    }
+    function storyGo(at) {
+      var items = shown();
+      if (!story || !items.length) return;
+      storyAt = Math.max(0, Math.min(items.length - 1, at));
+      var event = items[storyAt], stage = story.querySelector(".tl-story-stage");
+      story.className = "tl-story tl-c" + event.c;
+      stage.textContent = "";
+      var text = document.createElement("div");
+      text.className = "tl-story-text";
+      fill(text, event, true);
+      var figure = text.querySelector(".tl-story-pic");
+      if (figure) stage.appendChild(figure);                  // the picture beside the text on a wide window
+      stage.appendChild(text);
+      if (!kit.reduced()) { stage.classList.remove("tl-story-in"); void stage.offsetWidth; stage.classList.add("tl-story-in"); }
+      story.querySelector(".tl-story-count").textContent = (storyAt + 1) + " / " + items.length;
+      story.querySelector(".tl-story-prev").disabled = storyAt === 0;
+      story.querySelector(".tl-story-next").disabled = storyAt === items.length - 1;
+      var behaviour = kit.reduced() ? "auto" : "smooth";
+      if (wide && buttons[event.i]) {                          // the timeline follows
+        select(event.i, true);
+        buttons[event.i].scrollIntoView({ inline: "center", block: "nearest", behavior: behaviour });
+      } else {
+        selected = event.i;
+        var item = list.querySelector('.tl-ev[data-i="' + event.i + '"]');
+        if (item) item.scrollIntoView({ block: "center", behavior: "auto" });
+      }
+      var focused = document.activeElement;
+      if (focused && focused.disabled) story.focus({ preventScroll: true });
+    }
+    function closeStory() {
+      if (!story) return;
+      var at = selected;
+      story.remove();
+      story = null;
+      shell.classList.remove("tl-storying");
+      if (wide && at !== null && buttons[at]) {
+        select(at, true);
+        buttons[at].focus({ preventScroll: true });
+        buttons[at].scrollIntoView({ inline: "center", block: "nearest", behavior: "auto" });
+      } else if (opener) opener.focus({ preventScroll: true });
+    }
+    function storyKeys(event) {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === "ArrowRight" || event.key === "ArrowDown" || event.key === "PageDown") storyGo(storyAt + 1);
+      else if (event.key === "ArrowLeft" || event.key === "ArrowUp" || event.key === "PageUp") storyGo(storyAt - 1);
+      else if (event.key === "Home") storyGo(0);
+      else if (event.key === "End") storyGo(shown().length - 1);
+      else if (event.key === "Escape") closeStory();
+      else if (event.key === "Tab" && !wide) {                  // the dialog keeps the focus on a narrow window
+        var stops = Array.prototype.filter.call(story.querySelectorAll("button, a[href]"), function (node) { return !node.disabled; });
+        if (!stops.length) return;
+        var first = stops[0], last = stops[stops.length - 1];
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === story)) last.focus();
+        else if (!event.shiftKey && document.activeElement === last) first.focus();
+        else return;
+      } else return;
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    if (opener) {
+      opener.hidden = false;
+      opener.addEventListener("click", function () { if (story) closeStory(); else openStory(); });
     }
 
     function zoomTo(value, anchorX) {
@@ -315,6 +467,7 @@
       filterList();
       if (wide) draw();
       if (selected !== null && !visible(events[selected])) select(selected);
+      if (story) storyGo(storyAt);
     }
     if (filters) {
       filters.addEventListener("click", function (event) {
@@ -343,7 +496,8 @@
       list.hidden = wide;
       tools.hidden = !wide;
       if (keys) keys.hidden = !wide;
-      detail.hidden = !wide || selected === null;
+      detail.hidden = !wide || selected === null || !!story;
+      if (story) story.setAttribute("aria-modal", String(!wide));
       if (wide) draw();
     }
     box.setAttribute("tabindex", "-1");

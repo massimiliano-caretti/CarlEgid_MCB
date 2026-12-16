@@ -134,3 +134,80 @@ def test_editing_an_example_on_a_phone_keeps_every_other_event(tmp_path):
     assert after["events"][0]["title"] == "Tsiolkovsky's rocket equation (1903)"
     assert after["events"][1:] == before["events"][2:]
     assert after["subtitle"] == before["subtitle"] and after["categories"] == before["categories"]
+
+
+def _png_file(tmp_path):
+    image = pytest.importorskip("PIL.Image")
+    path = tmp_path / "pad.png"
+    image.new("RGB", (80, 60), (220, 120, 30)).save(path, "PNG")
+    return path
+
+
+FILES = BRIDGE.replace("selection: function", "files: { add: function (file) { window.__added = file.name; "
+                       "return Promise.resolve({ id: 'pic7', url: '/a/art1/_assets/pic7' }); } },\n  selection: function")
+
+
+@pytest.mark.parametrize("bridge, stored", [(BRIDGE, False), (FILES, True)])
+def test_a_picture_with_its_alt_text_and_a_link_are_added_and_saved(tmp_path, bridge, stored):
+    picture = _png_file(tmp_path)
+    index = render(tmp_path / "page", "timeline", {"timeline.md": "# Pads\n1957 | Sputnik | The first\n"}, "Pads")
+    with playwright.sync_playwright() as p:
+        chrome = browser(p)
+        try:
+            page = chrome.new_page(locale="en-US", viewport={"width": 1280, "height": 900})
+            errors = watch_errors(page)
+            page.add_init_script(bridge)
+            page.goto(index.as_uri())
+            page.get_by_role("button", name="✎ Edit").click()
+            with page.expect_file_chooser() as chosen:
+                page.get_by_role("button", name="+ Add a picture").click()
+            chosen.value.set_files(str(picture))
+            alt = page.locator('[data-k="e0-alt"]')
+            alt.wait_for()
+            assert page.evaluate("() => document.activeElement.getAttribute('data-k')") == "e0-alt"
+            assert "Describe the picture for those who cannot see it" in page.locator(".te-card").inner_text()
+            assert alt.get_attribute("aria-invalid") == "true"
+            page.get_by_role("button", name="Done").click()                       # waits for the alt text
+            assert page.locator(".ce-host").is_visible()
+            alt.click()
+            page.keyboard.type("A **silver** ball with four antennas")
+            page.locator('[data-k="e0-link"]').click()
+            page.keyboard.type("example.org")
+            assert "Write a whole address, starting with https://" in page.locator(".te-card").inner_text()
+            page.locator('[data-k="e0-link"]').fill("https://en.wikipedia.org/wiki/Sputnik_1")
+            page.locator('[data-k="e0-link"]').dispatch_event("input")
+            page.wait_for_timeout(100)
+            view = page.locator(".tl")                                            # the live view shows them
+            assert view.locator(".tl-list .tl-pic img").count() == 1
+            assert view.locator(".tl-list .tl-link a").inner_text() == "en.wikipedia.org ↗"
+            page.keyboard.press("Control+s")
+            page.wait_for_function("() => window.__published.length > 0")
+            change = page.evaluate("() => window.__published[window.__published.length - 1]")
+            assert errors == []
+        finally:
+            chrome.close()
+    event = parse(change["files"]["timeline.md"])["events"][0]
+    assert event["alt"] == "A silver ball with four antennas" and event["link"] == "https://en.wikipedia.org/wiki/Sputnik_1"
+    if stored:
+        assert event["image"] == "/a/art1/_assets/pic7"                           # the asset store's address
+    else:
+        assert event["image"].startswith("data:image/png;base64,")               # no store: it rides in the source
+    assert to_markdown(parse(change["files"]["timeline.md"])) == change["files"]["timeline.md"]
+
+
+def test_the_page_writes_timeline_md_as_the_kind_does(tmp_path):
+    text = ("# T\nSub\n1957 | Sputnik | first #space\n![A ball (round)](/a/x1/_assets/p1)\n<https://example.org/a?b=1>\n"
+            "## Moon\n1969-07-20 | Apollo 11\n<https://nasa.gov>\nc. 1500 | Old\n![](data:image/png;base64,iVBORw0KGgo=)\n")
+    data = parse(text)
+    index = render(tmp_path / "page", "timeline", {"timeline.md": text}, "T")
+    with playwright.sync_playwright() as p:
+        chrome = browser(p)
+        try:
+            page = chrome.new_page()
+            page.add_init_script(BRIDGE)
+            page.goto(index.as_uri())
+            page.wait_for_function("() => window.CarlEgidTimelineText")
+            written = page.evaluate("(d) => window.CarlEgidTimelineText.markdown(d)", data)
+        finally:
+            chrome.close()
+    assert written == to_markdown(data) and parse(written) == data

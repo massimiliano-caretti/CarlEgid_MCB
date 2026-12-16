@@ -1,19 +1,30 @@
 // The timeline kind's editor (kinds/timeline.py, loaded for the owner or an editor by assets/edit_boot.js, on
 // assets/edit_core.js and assets/timeline_dates.js): the title, the subtitle and the events — a date or a period
 // checked as it is typed (the page's own reading of dates), a title, a text, a category and tags — added, written,
-// duplicated and deleted in a panel beside the timeline, which is drawn again as you type (assets/timeline.js). A
-// click on an event of the timeline opens it in the panel. Saved as timeline.md (timeline_text.py reads it back the
-// same): '## Category' groups and 'date | title | text #tag' lines.
+// duplicated and deleted in a panel beside the timeline, which is drawn again as you type (assets/timeline.js); a
+// picture per event (assets/picture_files.js: the AppliCE's asset store through files.add, else a small data: one),
+// its alt text required, and a link (an https:// address). A click on an event of the timeline opens it in the panel.
+// Saved as timeline.md (timeline_text.py reads it back the same): '## Category' groups, 'date | title | text #tag'
+// lines, '![alt](picture)' and '<https://...>' under an event.
+//   CarlEgidTimelineText.markdown(data)   the data as timeline.md, as timeline_text.to_markdown writes it
 (function (root) {
   "use strict";
-  var E = root.CarlEgidEdit, D = root.CarlEgidDates, t = E.t, el = E.el, given = E.data || {};
+  var E = root.CarlEgidEdit, D = root.CarlEgidDates, P = root.CarlEgidPictures, t = E.t, el = E.el, given = E.data || {};
   if (!document.querySelector(".tl") || !D) return;
-  var MAX_TITLE = 160, MAX_TEXT = 1200, PALETTE = 8, GAP_FACTOR = 4;
+  var MAX_TITLE = 160, MAX_TEXT = 1200, MAX_ALT = 300, MAX_LINK = 2000, PALETTE = 8, GAP_FACTOR = 4;
+  var ADDRESS = /^https?:\/\/[^\s<>"'`]+$/i;
+  var PICTURE = /^(?:\/a\/[A-Za-z0-9_-]{1,64}\/(?:@[A-Za-z0-9_-]{16,200}\/)?_assets\/[A-Za-z0-9_-]{1,64}|data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+\/=]+)$/;
+  var NO_ALT = "Describe the picture for those who cannot see it", NO_LINK = "Write a whole address, starting with https://";
   var DATE_HELP = "Write a date such as 1969-07-20, 07/1969, 1969 or 44 BC, or a period such as 1914 – 1918";
 
   function clean(text, limit) { return String(text || "").split(/\s+/).join(" ").trim().slice(0, limit || MAX_TEXT); }
   // what the source format cannot hold as such: '|' splits a line, ' #word' makes a tag
   function safe(text) { return text.replace(/\|/g, "｜").replace(/(^|\s)#(?=[^\s#,;|])/g, "$1＃"); }
+  function linkOf(text) { var found = String(text || "").trim(); return found.length <= MAX_LINK && ADDRESS.test(found) ? found : ""; }
+  function altOf(text) { return clean(String(text || "").replace(/\*\*|__|`/g, ""), MAX_ALT); }    // timeline_text._clean
+  function hostOf(link) {
+    try { var name = new URL(link).hostname; return name.indexOf("www.") === 0 ? name.slice(4) : name; } catch (error) { return ""; }
+  }
   function tagsOf(text) {
     var seen = {};
     return String(text || "").toLowerCase().split(/[\s,;#|]+/).filter(function (tag) {
@@ -28,7 +39,8 @@
   start.subtitle = first.subtitle || "";
   start.events = (first.events || []).map(function (event) {
     return { when: event.when, title: event.title, text: event.text, category: event.category,
-             tags: (event.tags || []).join(" "), was: event.when, known: { start: event.start, end: event.end, approx: event.approx } };
+             tags: (event.tags || []).join(" "), image: event.image || "", alt: event.alt || "", link: event.link || "",
+             was: event.when, known: { start: event.start, end: event.end, approx: event.approx } };
   });
 
   // ----- dates and the data the page draws -------------------------------------------------------------------------
@@ -39,7 +51,9 @@
   }
   function problem(event) {
     if (!clean(event.when)) return "Write the date";
-    return parsed(event) ? "" : DATE_HELP;
+    if (!parsed(event)) return DATE_HELP;
+    if (event.image && !altOf(event.alt)) return NO_ALT;
+    return String(event.link || "").trim() && !linkOf(event.link) ? NO_LINK : "";
   }
   function data(model) {
     var events = [];
@@ -48,9 +62,12 @@
       if (!found) return;
       var title = clean(event.title, MAX_TITLE), text = clean(event.text);
       if (!title && text) { title = text.slice(0, MAX_TITLE); text = text.slice(MAX_TITLE); }
-      events.push({ at: index, when: clean(event.when, 60).replace(/^[ :–—-]+|[ :–—-]+$/g, ""), start: found.start,
-                    end: found.end, approx: !!found.approx, title: title, text: text,
-                    category: clean(event.category, 60).replace(/:+$/, ""), tags: tagsOf(event.tags) });
+      var made = { at: index, when: clean(event.when, 60).replace(/^[ :–—-]+|[ :–—-]+$/g, ""), start: found.start,
+                   end: found.end, approx: !!found.approx, title: title, text: text,
+                   category: clean(event.category, 60).replace(/:+$/, ""), tags: tagsOf(event.tags) };
+      if (event.image && PICTURE.test(event.image)) { made.image = event.image; made.alt = altOf(event.alt); }
+      if (linkOf(event.link)) made.link = linkOf(event.link);
+      events.push(made);
     });
     events.sort(function (a, b) {
       var x = D.key(a.start).concat(D.key(a.end || a.start)), y = D.key(b.start).concat(D.key(b.end || b.start));
@@ -71,11 +88,14 @@
       chosen.forEach(function (event) {
         var tags = event.tags.map(function (tag) { return " #" + tag; }).join("");
         lines.push(event.when + " | " + safe(event.title) + (event.text ? " | " + safe(event.text) : "") + tags);
+        if (event.image) lines.push("![" + (event.alt || "") + "](" + event.image + ")");
+        if (event.link) lines.push("<" + event.link + ">");
       });
     });
     return lines.join("\n").trim() + "\n";
   }
   function files(model) { return { "timeline.md": markdown(data(model)) }; }
+  root.CarlEgidTimelineText = { markdown: markdown };
 
   // ----- the live view: the page's own markup (kinds/timeline.py), drawn again by assets/timeline.js ---------------
   function slot(index, count) { return count > PALETTE ? Math.min(index, PALETTE - 1) + 1 : index + 1; }
@@ -102,8 +122,8 @@
     titles.appendChild(el("h1", "", name));
     if (d.subtitle) titles.appendChild(el("p", "tl-sub", d.subtitle));
     head.appendChild(titles);
-    var tools = old.querySelector(".tl-tools");
-    if (tools) head.appendChild(tools.cloneNode(true));
+    var actions = old.querySelector(".tl-actions");
+    if (actions) head.appendChild(actions.cloneNode(true));
     shell.appendChild(head);
     var tags = [];
     d.events.forEach(function (event) { event.tags.forEach(function (tag) { if (tags.indexOf(tag) < 0) tags.push(tag); }); });
@@ -159,6 +179,21 @@
       card.appendChild(el("time", "", when));
       card.appendChild(el("h2", "", event.title || when));
       if (event.text) card.appendChild(el("p", "tl-text", event.text));
+      if (event.image) {
+        var figure = el("figure", "tl-pic"), img = el("img");
+        img.src = event.image;
+        img.alt = event.alt || event.title;
+        figure.appendChild(img);
+        card.appendChild(figure);
+      }
+      if (event.link) {
+        var para = el("p", "tl-link"), link = el("a", "", (hostOf(event.link) || event.link) + " ↗");
+        link.href = event.link;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        para.appendChild(link);
+        card.appendChild(para);
+      }
       if (event.category || event.tags.length) {
         var meta = el("p", "tl-meta");
         if (event.category) meta.appendChild(el("span", "tl-cat", event.category));
@@ -178,7 +213,9 @@
       return { i: index, t0: D.value(event.start), t1: event.end ? D.value(event.end) : null, y0: event.start.y,
                y1: event.end ? event.end.y : null, p0: ymd(event.start), p1: event.end ? ymd(event.end) : null,
                when: (event.approx ? "≈ " : "") + event.when,
-               title: event.title || event.when, text: event.text, cat: event.category, c: colour(event), tags: event.tags };
+               title: event.title || event.when, text: event.text, cat: event.category, c: colour(event), tags: event.tags,
+               pic: event.image ? 1 : undefined, alt: event.image ? event.alt : undefined,
+               link: event.link || undefined, host: event.link ? hostOf(event.link) : undefined };
     }) });
     old.parentNode.replaceChild(shell, old);
     if (root.CarlEgidTimeline) root.CarlEgidTimeline.start();
@@ -257,15 +294,72 @@
     row.appendChild(ed.field({ label: t("Tags (separated by spaces)"), value: event.tags, key: key + "-tags", max: 300,
                                onInput: function (v) { event.tags = v; ed.changed(key + "tags"); } }));
     node.appendChild(row);
+    node.appendChild(picture(ed, event, key, check));
+    var link = ed.field({ label: t("Link (optional)"), value: event.link, key: key + "-link", max: MAX_LINK, type: "url",
+                          placeholder: "https://", onInput: function (v) { event.link = v; ed.changed(key + "link"); check(); } });
+    node.appendChild(link);
     var input = when.querySelector("input");
     function check() {
       var found = problem(event), wrong = !found && clean(event.category) && D.when(event.category);
-      input.setAttribute("aria-invalid", String(!!found));
+      var alt = node.querySelector('[data-k="' + key + '-alt"]'), address = link.querySelector("input");
+      if (alt) alt.setAttribute("aria-invalid", String(found === NO_ALT));
+      address.setAttribute("aria-invalid", String(found === NO_LINK));
+      input.setAttribute("aria-invalid", String(found === "Write the date" || found === DATE_HELP));
       warn.textContent = found ? t(found) : wrong ? t("A category cannot be a date") : "";
       warn.hidden = !warn.textContent;
     }
     check();
     return node;
+  }
+
+  // an event's picture: added from a file (the asset store, else a small data: picture), its alt text required
+  function picture(ed, event, key, check) {
+    var box = el("div", "te-picture");
+    box.appendChild(el("span", "ce-label", t("Picture")));
+    var chooser = el("input");
+    chooser.type = "file";
+    chooser.accept = "image/png,image/jpeg,image/gif,image/webp";
+    chooser.hidden = true;
+    var status = el("p", "ce-hint");
+    status.setAttribute("aria-live", "polite");
+    chooser.addEventListener("change", function () {
+      var file = chooser.files && chooser.files[0];
+      chooser.value = "";
+      if (!file || !P) return;
+      status.textContent = t("Adding the image…");
+      P.read(file, t).then(function (found) {
+        event.image = found.src;
+        ed.changed();
+        ed.redraw(key + "-alt");
+      }, function (error) { status.textContent = error && error.message ? error.message : t("Not an image"); });
+    });
+    box.appendChild(chooser);
+    var row = el("div", "ce-row te-picture-row");
+    if (event.image) {
+      var thumb = el("img", "te-thumb");
+      thumb.src = event.image;
+      thumb.alt = altOf(event.alt);
+      row.appendChild(thumb);
+      var alt = ed.area({ label: t("Alt text: what the picture shows"), value: event.alt, key: key + "-alt", max: MAX_ALT,
+                          cls: "ce-grow", onInput: function (v) { event.alt = v; ed.changed(key + "alt"); check(); } });
+      alt.querySelector("textarea").required = true;
+      row.appendChild(alt);
+      var tools = el("div", "te-picture-tools");
+      tools.appendChild(ed.button(t("Change the picture"), "", function () { chooser.click(); }));
+      tools.appendChild(ed.button(t("Remove the picture"), "ce-danger", function () {
+        event.image = "";
+        ed.changed();
+        ed.redraw(key + "-pic");
+      }));
+      row.appendChild(tools);
+    } else {
+      var add = ed.button("+ " + t("Add a picture"), "", function () { chooser.click(); });
+      add.setAttribute("data-k", key + "-pic");
+      row.appendChild(add);
+    }
+    box.appendChild(row);
+    box.appendChild(status);
+    return box;
   }
 
   var editor = E.mount({
@@ -274,7 +368,7 @@
     check: function (model) {
       for (var i = 0; i < model.events.length; i++) {
         var found = problem(model.events[i]);
-        if (found) return { key: "e" + i + "-when", message: t(found) };
+        if (found) return { key: "e" + i + (found === NO_ALT ? "-alt" : found === NO_LINK ? "-link" : "-when"), message: t(found) };
       }
       return null;
     }

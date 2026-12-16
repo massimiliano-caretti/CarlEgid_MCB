@@ -41,7 +41,8 @@ WITH_ME, EVERYTHING = "with_me", "everything"
 SCOPES = ("mine", "shared", "all", WITH_ME, EVERYTHING)
 MAX_EXPORT_ASSET_BYTES = 64 * 1024 * 1024      # the pictures an export may carry
 EXPORT_ASSET_FORMATS = {"slides": ("pptx", "odp", "pdf", "png", "html"), "whiteboard": ("svg", "png", "pdf", "html"),
-                        "design": ("svg", "png", "pdf", "html", "zip")}
+                        "design": ("svg", "png", "pdf", "html", "zip"),
+                        "timeline": ("png", "png-dark", "pdf", "html")}
 MAX_READ_CHARS = 20_000          # a file's text given to the model (artifact_read)
 MAX_SOURCE_CHARS = 1_000_000     # a file's text the interface shows (the panel's Code view)
 

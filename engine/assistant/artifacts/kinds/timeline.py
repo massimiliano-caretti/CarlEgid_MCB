@@ -10,12 +10,17 @@ tag, scrolled and zoomed; a vertical list on a phone.
                 the script and on a narrow screen. assets/timeline.js draws the axis on a wide one (assets/
                 timeline_axis.js: positions in time with long empty stretches folded, ticks, cards in rows that never
                 overlap, periods as bars): scroll or drag along it, zoom (buttons, Ctrl + wheel, pinch, + / -), the
-                arrows go from event to event, Enter shows its whole text; the chips filter by category and tag
+                arrows go from event to event, Enter shows its whole text (with its picture and link); the chips
+                filter by category and tag. Story steps through the events one at a time, large, with their picture
+                and text (previous / next, the arrows, a swipe on touch; Escape returns), the timeline following
   editor        for the owner or an editor only (kinds/edit_kit.py, assets/timeline_edit.js): add, edit, duplicate and
                 delete events (the date checked as it is typed by assets/timeline_dates.js, the same reading as
-                timeline_dates.py), the title, text, category and tags; the timeline beside it is drawn again as you
+                timeline_dates.py), the title, text, category and tags, a picture (the asset store, files.add, or a
+                small data: one; its alt text required) and a link; the timeline beside it is drawn again as you
                 type; saved as timeline.md
-  EXPORTS       html (the page), md (timeline.md), json (the data), csv (one row an event)
+  EXPORTS       html (the page), png (the whole timeline as drawn, light) and png-dark (dark), pdf (the list, A4
+                landscape, a page never splitting an event), md (timeline.md), json (the data), csv (one row an
+                event); the pictures of the asset store ride in the png / pdf / html as data: addresses
 """
 
 from __future__ import annotations
@@ -24,11 +29,13 @@ import csv
 import io
 import json
 from html import escape
+from urllib.parse import urlsplit
 
-from engine.assistant.artifacts.kinds import edit_kit, lenient
-from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, kept_sources, size_problems,
-                                                   text_export, text_of)
+from engine.assistant.artifacts.kinds import edit_kit, image_refs, lenient
+from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
+                                                   size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds.page_text import island, span
+from engine.assistant.artifacts.kinds.pdf import PDF_MEDIA_TYPE, html_to_pdf, missing_pdf_tool
 from engine.assistant.artifacts.kinds.theme import json_island, page
 from engine.assistant.artifacts.kinds.timeline_dates import value
 from engine.assistant.artifacts.kinds.timeline_text import normalize, parse, to_markdown
@@ -40,7 +47,8 @@ GAP_FACTOR = 4                       # a stretch this many times the usual one b
 LABELS = (
     mark("Timeline"), mark("Filter"), mark("All"), mark("Zoom in"), mark("Zoom out"), mark("Fit to screen"),
     mark("{shown} of {total} events"), mark("{year} BCE"), mark("This timeline has no events yet."), mark("Keys"),
-    mark("previous / next"), mark("zoom"), mark("fit"), mark("show the text"),
+    mark("previous / next"), mark("zoom"), mark("fit"), mark("show the text"), mark("Story"),
+    mark("Previous event"), mark("Next event"), mark("Close the story"), mark("opens in a new tab"),
 )
 # the editor's labels (assets/timeline_edit.js)
 EDIT_LABELS = (
@@ -48,9 +56,12 @@ EDIT_LABELS = (
     mark("Tags (separated by spaces)"), mark("Write the date"),
     mark("Write a date such as 1969-07-20, 07/1969, 1969 or 44 BC, or a period such as 1914 – 1918"),
     mark("A category cannot be a date"), mark("Timeline"), mark("Filter"), mark("All"),
-    mark("This timeline has no events yet."),
+    mark("This timeline has no events yet."), mark("Picture"), mark("Add a picture"), mark("Change the picture"),
+    mark("Remove the picture"), mark("Alt text: what the picture shows"), mark("Describe the picture for those who cannot see it"),
+    mark("Link (optional)"), mark("Write a whole address, starting with https://"), mark("Not an image"),
+    mark("The image is too large (at most {size} MB)"), mark("Adding the image…"),
 )
-EDIT_SCRIPTS = ("timeline_dates.js", "timeline_edit.js")
+EDIT_SCRIPTS = ("picture_files.js", "timeline_dates.js", "timeline_edit.js")
 EDIT_STYLES = ("timeline_edit.css",)
 
 
@@ -95,7 +106,21 @@ def _gaps(events: list[dict]) -> set[int]:
     return {index for index in range(1, len(times)) if times[index] - times[index - 1] > max(GAP_FACTOR * usual, 1)}
 
 
-def _event(data: dict, event: dict, index: int) -> str:
+def host(link: str) -> str:
+    """The site a link goes to, as the page shows it (en.wikipedia.org)."""
+    name = urlsplit(link).hostname or ""
+    return name[4:] if name.startswith("www.") else name
+
+
+def _media(event: dict, src: str) -> str:
+    picture = (f'<figure class="tl-pic"><img src="{escape(src)}" alt="{escape(event.get("alt") or event["title"])}" '
+               'loading="lazy" decoding="async"></figure>') if src else ""
+    link = (f'<p class="tl-link"><a href="{escape(event["link"])}" target="_blank" rel="noopener noreferrer">'
+            f'{escape(host(event["link"]))} ↗</a></p>') if event.get("link") else ""
+    return picture + link
+
+
+def _event(data: dict, event: dict, index: int, src: str = "") -> str:
     colour = colour_of(data, event)
     tags = "".join(f'<span class="tl-tag">#{escape(tag)}</span>' for tag in event["tags"])
     category = f'<span class="tl-cat">{escape(event["category"])}</span>' if event["category"] else ""
@@ -104,8 +129,8 @@ def _event(data: dict, event: dict, index: int) -> str:
     period = " tl-period" if event["end"] else ""
     meta = f'<p class="tl-meta">{category}{tags}</p>' if category or tags else ""
     return (f'<li class="tl-ev tl-c{colour}{period}" data-i="{index}"><span class="tl-dot" aria-hidden="true"></span>'
-            f'<div class="tl-card"><time>{escape(when)}</time><h2>{escape(event["title"] or when)}</h2>{text}{meta}'
-            '</div></li>')
+            f'<div class="tl-card"><time>{escape(when)}</time><h2>{escape(event["title"] or when)}</h2>{text}'
+            f'{_media(event, src)}{meta}</div></li>')
 
 
 def _chips(data: dict) -> str:
@@ -131,18 +156,26 @@ def _payload(data: dict, name: str) -> str:
                "y0": event["start"]["y"], "y1": event["end"]["y"] if event["end"] else None,
                "p0": _ymd(event["start"]), "p1": _ymd(event["end"]) if event["end"] else None,
                "when": ("≈ " if event["approx"] else "") + event["when"], "title": event["title"] or event["when"],
-               "text": event["text"], "cat": event["category"], "c": colour_of(data, event), "tags": event["tags"]}
+               "text": event["text"], "cat": event["category"], "c": colour_of(data, event), "tags": event["tags"],
+               **({"pic": 1, "alt": event.get("alt") or ""} if event.get("image") else {}),
+               **({"link": event["link"], "host": host(event["link"])} if event.get("link") else {})}
               for index, event in enumerate(data["events"])]
     return json_island(json.dumps({"title": name, "events": events}, ensure_ascii=False))
 
 
-def render_page(source: Source, title: str = "", marker: str = "") -> str:
-    """The page; `marker` is the editor's (edit_kit.editor), left out of the exports."""
+def render_page(source: Source, title: str = "", marker: str = "", exported: bool = False, theme: str = "") -> str:
+    """The page; `marker` is the editor's (edit_kit.editor), left out of the exports. An export (`exported`) carries
+    its pictures as data: addresses (the asset store's given as _assets/<id>); `theme` "light" / "dark" fixes it."""
     data = load(source)
     name = data["title"] or title.strip() or "Timeline"
     breaks = _gaps(data["events"])
-    items = "".join(('<li class="tl-gap" aria-hidden="true"></li>' if index in breaks else "") + _event(data, event, index)
-                    for index, event in enumerate(data["events"]))
+
+    def src(event: dict) -> str:
+        found = event.get("image") or ""
+        return (image_refs.inline(found, source) if exported else found) if found else ""
+
+    items = "".join(('<li class="tl-gap" aria-hidden="true"></li>' if index in breaks else "")
+                    + _event(data, event, index, src(event)) for index, event in enumerate(data["events"]))
     subtitle = f'<p class="tl-sub">{escape(data["subtitle"])}</p>' if data["subtitle"] else ""
     empty = "" if data["events"] else f'<p class="tl-empty">{span("This timeline has no events yet.")}</p>'
     tool = '<button type="button" class="tl-{0}" data-t-label="{1}" data-t-title="{1}" aria-label="{1}" title="{1}">{2}</button>'
@@ -151,8 +184,11 @@ def render_page(source: Source, title: str = "", marker: str = "") -> str:
     keys = (f'<p class="tl-keys" aria-hidden="true" hidden>{span("Keys")}: <kbd>←</kbd><kbd>→</kbd> '
             f'{span("previous / next")} · <kbd>Enter</kbd> {span("show the text")} · <kbd>+</kbd><kbd>−</kbd> '
             f'{span("zoom")} · <kbd>0</kbd> {span("fit")}</p>')
-    body = (marker + f'<div class="tl"><header class="tl-head"><div class="tl-titles"><h1>{escape(name)}</h1>{subtitle}</div>'
-            f'{tools}</header>{_chips(data)}<p class="tl-count" aria-live="polite"></p>'
+    story = (f'<button type="button" class="tl-story-open" hidden>{span("Story")}</button>'
+             if data["events"] and not theme else "")
+    shell = "tl tl-export" if theme else "tl"
+    body = (marker + f'<div class="{shell}"><header class="tl-head"><div class="tl-titles"><h1>{escape(name)}</h1>{subtitle}</div>'
+            f'<div class="tl-actions">{story}{tools}</div></header>{_chips(data)}<p class="tl-count" aria-live="polite"></p>'
             f'<div class="tl-axis" hidden></div><div class="tl-detail" aria-live="polite" hidden></div>'
             f'<ol class="tl-list">{items}</ol>{empty}{keys}</div>'
             f'<script type="application/json" id="tl-data">{_payload(data, name)}</script>'
@@ -160,7 +196,8 @@ def render_page(source: Source, title: str = "", marker: str = "") -> str:
     script = asset("applice_kit.js") + "\n" + asset("timeline_axis.js") + "\n" + asset("timeline.js")
     if marker:
         script += "\n" + asset(edit_kit.BOOT)
-    return page(name, body, asset("timeline.css"), script)
+    html = page(name, body, asset("timeline.css"), script)
+    return html.replace("<html ", f'<html data-theme="{theme}" ', 1) if theme in ("light", "dark") else html
 
 
 # ----- the kind ----------------------------------------------------------------------------------------------------
@@ -196,9 +233,30 @@ def _csv(source: Source, title: str) -> bytes:
     return out.getvalue().encode("utf-8")
 
 
+def _png(theme: str):
+    def run(source: Source, title: str) -> ExportResult:
+        from engine.assistant.artifacts.kinds.page_media import page_png
+        html = render_page(source, title, exported=True, theme=theme).encode("utf-8")
+        suffix = "-dark" if theme == "dark" else ""
+        return page_png({"index.html": html}, f"{slug(title or 'timeline')}{suffix}.png", widen=".tl-axis")
+    return run
+
+
+def _missing_browser() -> str | None:
+    from engine.assistant.artifacts.kinds.page_media import missing_browser
+    return missing_browser()
+
+
+def _pdf(source: Source, title: str) -> ExportResult:
+    return html_to_pdf(render_page(source, title, exported=True, theme="light"), f"{slug(title or 'timeline')}.pdf")
+
+
 EXPORTS = {
     "html": text_export("html", "text/html; charset=utf-8",
-                        lambda source, title: render_page(source, title).encode("utf-8")),
+                        lambda source, title: render_page(source, title, exported=True).encode("utf-8")),
+    "png": Export("png", "image/png", _png("light"), _missing_browser),
+    "png-dark": Export("png", "image/png", _png("dark"), _missing_browser),
+    "pdf": Export("pdf", PDF_MEDIA_TYPE, _pdf, missing_pdf_tool),
     "md": text_export("md", "text/markdown; charset=utf-8",
                       lambda source, title: to_markdown(load(source)).encode("utf-8")),
     "json": text_export("json", "application/json",

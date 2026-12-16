@@ -4,3 +4,8 @@
 .te-card .ce-card-head .ce-field { margin: 0; }
 .te-card .ce-warn { margin: -4px 0 10px; }
 body.ce-live .tl { margin-top: 0; }
+.te-picture { display: grid; gap: 4px; margin: 0 0 12px; }
+.te-picture-row { align-items: flex-start; flex-wrap: wrap; }
+.te-picture-row > .ce-field { flex: 1 1 200px; margin: 0; }
+.te-thumb { width: 96px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); flex: none; }
+.te-picture-tools { display: grid; gap: 6px; }
