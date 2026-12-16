@@ -109,8 +109,8 @@ def test_validate_blank_exports_and_capability():
     assert kanban.validate({"kanban.md": SOURCE}) == []
     assert _cards(parse(kanban.blank("Plan")["kanban.md"])) == [[], [], []]
     rows = list(csv.reader(io.StringIO(kinds.export("board", "csv", {"kanban.md": SOURCE}).content.decode())))
-    assert rows[0] == ["column", "card", "tags", "due"] and rows[1] == ["To do", "Write the press release", "words",
-                                                                         "2027-03-01"]
+    assert rows[0] == ["column", "card", "tags", "due", "description", "checklist", "comments", "archived"]
+    assert rows[1] == ["To do", "Write the press release", "words", "2027-03-01", "", "", "", ""]
     assert kinds.export("board", "md", {"kanban.md": SOURCE}).content.decode() == to_markdown(parse(SOURCE))
     assert kinds.kind("board").capabilities == {"db": True} and kinds.kind("board").entry == "kanban.md"
     assert kinds.kind("whiteboard").entry != "kanban.md"
@@ -236,8 +236,9 @@ def test_exports_read_the_board_as_its_viewers_left_it():
     del state["columns"][2]
     source = {"kanban.md": SOURCE, kanban.LIVE: json.dumps(state)}
     rows = list(csv.reader(io.StringIO(kinds.export("board", "csv", source).content.decode())))
-    assert rows[1:] == [["To do", "Write the press release", "words", "2027-03-01"], ["To do", "Book the venue", "events", ""],
-                        ["Working", "Design the page", "web", ""], ["Working", "Added on the page", "web", ""]]
+    assert [row[:4] for row in rows[1:]] == [["To do", "Write the press release", "words", "2027-03-01"],
+                                             ["To do", "Book the venue", "events", ""], ["Working", "Design the page", "web", ""],
+                                             ["Working", "Added on the page", "web", ""]]
     text = kinds.export("board", "md", source).content.decode()
     assert "## Working\n- Design the page #web\n- Added on the page #web" in text and "Done" not in text
     assert [column["title"] for column in json.loads(kinds.export("board", "json", source).content)["columns"]] == \
@@ -245,3 +246,63 @@ def test_exports_read_the_board_as_its_viewers_left_it():
     assert "Added on the page" in kinds.export("board", "html", source).content.decode()
     broken = {"kanban.md": SOURCE, kanban.LIVE: "{not json"}                         # a bad state: the source
     assert kinds.export("board", "md", broken).content.decode() == to_markdown(data)
+
+
+DETAILED = """# Plan
+
+## To do
+- Book the venue #events
+  > Ask for **two** quotes
+  > and compare them
+  - [x] Call the hall
+  - [ ] Call the hotel
+- Plain card
+"""
+CLEAN = r"""
+const vm = require("node:vm"), fs = require("node:fs"), path = require("node:path");
+const context = vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(process.argv[1], "kanban_state.js"), "utf8"), context);
+console.log(JSON.stringify(context.CarlEgidBoard.clean(JSON.parse(process.argv[2]))));
+"""
+
+
+def test_card_details_wip_and_archive_are_kept_and_exported():
+    from engine.assistant.artifacts.kinds.kanban_text import clean
+
+    data = parse(DETAILED)
+    venue = data["columns"][0]["cards"][0]
+    assert venue["desc"] == "Ask for **two** quotes\nand compare them"
+    assert venue["checklist"] == [{"text": "Call the hall", "done": True}, {"text": "Call the hotel", "done": False}]
+    assert "desc" not in data["columns"][0]["cards"][1]
+    assert parse(to_markdown(data)) == data                                          # kanban.md keeps them
+    state = {"columns": json.loads(json.dumps(data["columns"])), "sig": signature(data)}
+    state["columns"][0]["wip"] = 1
+    state["columns"][0]["cards"][0]["comments"] = [{"text": "Hall booked", "at": "2027-01-02T10:00:00Z"},
+                                                   {"text": " ", "at": ""}, "junk"]
+    state["columns"][0]["cards"][1]["archived"] = True
+    state["columns"][0]["cards"][1]["checklist"] = [{"text": "x" * 500, "done": "yes"}] * 80
+    kept = clean(state)
+    first = kept["columns"][0]
+    assert first["wip"] == 1 and first["cards"][0]["comments"] == [{"text": "Hall booked", "at": "2027-01-02T10:00:00Z"}]
+    assert first["cards"][1]["archived"] is True and len(first["cards"][1]["checklist"]) == 50
+    assert first["cards"][1]["checklist"][0] == {"text": "x" * 200, "done": False}
+    if shutil.which("node"):                                                         # the page cleans the same way
+        done = subprocess.run(["node", "-e", CLEAN, str(ASSETS), json.dumps(state)], capture_output=True, text=True,
+                              timeout=60)
+        assert done.returncode == 0, done.stderr
+        page = json.loads(done.stdout)
+        assert [[{k: v for k, v in c.items() if k != "id"} for c in col["cards"]] for col in page["columns"]] == \
+            [[{k: v for k, v in c.items() if k != "id"} for c in col["cards"]] for col in kept["columns"]]
+        assert page["columns"][0]["wip"] == 1
+    source = {"kanban.md": DETAILED, kanban.LIVE: json.dumps(state)}
+    rows = list(csv.reader(io.StringIO(kinds.export("board", "csv", source).content.decode())))
+    assert rows[1][4:] == ["Ask for **two** quotes\nand compare them", "[x] Call the hall; [ ] Call the hotel",
+                           "2027-01-02T10:00:00Z Hall booked", ""]
+    assert rows[2][7] == "yes"
+    text = kinds.export("board", "md", source).content.decode()
+    assert "  > Ask for **two** quotes" in text and "Plain card" not in text        # archived: not in kanban.md
+    exported = json.loads(kinds.export("board", "json", source).content)
+    assert exported["columns"][0]["cards"][1]["archived"] is True and exported["columns"][0]["wip"] == 1
+    html = kinds.export("board", "html", source).content.decode()
+    assert '<span class="kb-badge kb-check">✓ 1/2</span>' in html and "kb-comments" in html
+    assert 'data-id="' + kept["columns"][0]["cards"][1]["id"] + '" hidden' in html

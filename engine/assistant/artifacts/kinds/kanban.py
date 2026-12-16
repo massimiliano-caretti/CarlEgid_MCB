@@ -7,11 +7,16 @@ keyboard, edited and added on the page, the same board for every viewer.
                 (kanban_text.normalize) and kept as kanban.md
   render        {"index.html": the page, the source kept}: every column and card is drawn here, escaped (the board
                 reads without the script); assets/kanban_state.js (the state and its merge), kanban_drag.js (pointer
-                drag) and kanban.js (drawing, keys, editing, saving) make it a working board. The state lives in the
+                drag), kanban.js (drawing, keys, editing, saving) and kanban_card.js (a card's details, the filter bar, the
+                archive) make it a working board. The state lives in the
                 artifact's db (the "db" capability, declared by the kind): collection "board", document "state",
                 shaped as kanban_text documents, so artifact_data can read and write it; a 5 s poll while in view
-  EXPORTS       html (the page), md (kanban.md), json (the data), csv (one row a card): of the board as its viewers
-                left it when the service adds the db's state as LIVE
+  EXPORTS       html (the page), md (kanban.md), json (the data), csv (one row a card, with its description,
+                checklist, comments and whether it is archived): of the board as its viewers left it when the service
+                adds the db's state as LIVE
+  details       a card may carry a description (Markdown), a checklist, comments and an archived flag (kanban_text
+                extras); a column may carry a WIP limit. kanban.md keeps the description and the checklist as
+                indented lines under the card; archived cards and comments live in the db state and the json/csv
 """
 
 from __future__ import annotations
@@ -42,7 +47,14 @@ LABELS = (
     mark("move between cards"), mark("pick up / drop"), mark("edit"), mark("delete"),
     mark("Column actions"), mark("Rename the column"), mark("Move left"), mark("Move right"), mark("Delete the column"),
     mark("Add a column"), mark("Column title"), mark("Column deleted"), mark("Delete {column} with its cards ({count})?"),
-    mark("Cancel"),
+    mark("Cancel"), mark("Over the limit of {n} cards"), mark("Limit: {n} cards"), mark("Limit of cards (WIP)"),
+    mark("No limit"), mark("Has a description"), mark("{done} of {total} items done"), mark("{count} comments"),
+    mark("Card"), mark("Labels"), mark("Due date"), mark("Add a description…"), mark("Edit the description"),
+    mark("Description"), mark("Markdown: **bold**, *italic*, - lists, [links](https://…)"), mark("Remove {item}"),
+    mark("Add an item"), mark("Checklist"), mark("Write a comment"), mark("Comments"), mark("Comment"),
+    mark("Restore"), mark("Archive"), mark("Close"), mark("Card details"), mark("Card archived"), mark("Card restored"),
+    mark("Filter cards"), mark("All labels"), mark("Any date"), mark("Late"), mark("Due within 3 days"), mark("No date"),
+    mark("Clear the filter"), mark("Archived ({count})"), mark("Archived cards"), mark("open details"),
 )
 HELP = mark("On a card: the arrows move between cards, Space picks it up and drops it (the arrows move it meanwhile, "
             "Escape puts it back), Enter edits it, Delete removes it.")
@@ -70,18 +82,29 @@ def load(source: Source) -> dict:
     return data
 
 
+def _badges(card: dict) -> str:
+    items = card.get("checklist") or []
+    done = sum(1 for item in items if item["done"])
+    parts = ['<span class="kb-badge kb-has-desc">\u2261</span>' if card.get("desc") else "",
+             f'<span class="kb-badge kb-check">\u2713 {done}/{len(items)}</span>' if items else "",
+             f'<span class="kb-badge kb-comments">\u275d {len(card["comments"])}</span>' if card.get("comments") else ""]
+    return f'<p class="kb-badges">{"".join(parts)}</p>' if any(parts) else ""
+
+
 def _card(card: dict) -> str:
     tags = "".join(f'<span class="kb-tag">#{escape(tag)}</span>' for tag in card["tags"])
     due = f'<time class="kb-due">{escape(card["due"])}</time>' if card["due"] else ""
     meta = f'<p class="kb-meta">{tags}{due}</p>' if tags or due else ""
-    return f'<li class="kb-card" data-id="{escape(card["id"])}"><p class="kb-text">{escape(card["text"])}</p>{meta}</li>'
+    hidden = " hidden" if card.get("archived") else ""
+    return (f'<li class="kb-card" data-id="{escape(card["id"])}"{hidden}><p class="kb-text">{escape(card["text"])}</p>'
+            f'{meta}{_badges(card)}</li>')
 
 
 def _column(column: dict, index: int) -> str:
     title = escape(column["title"])
     return (f'<section class="kb-col kb-c{index % 8 + 1}" data-col="{escape(column["id"])}" aria-labelledby="kb-h-{index}">'
             f'<header class="kb-col-head"><h2 id="kb-h-{index}" data-t="{title}">{title}</h2>'
-            f'<span class="kb-n">{len(column["cards"])}</span></header>'
+            f'<span class="kb-n">{sum(1 for card in column["cards"] if not card.get("archived"))}</span></header>'
             f'<ul class="kb-cards" role="list">{"".join(_card(card) for card in column["cards"])}</ul></section>')
 
 
@@ -97,14 +120,15 @@ def render_page(source: Source, title: str = "") -> str:
              '<span class="kb-bar" aria-hidden="true"><span></span></span></div>')
     keys = (f'<p class="kb-keys" hidden>{span("Keys")}: <kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> '
             f'{span("move between cards")} · <kbd>Space</kbd> {span("pick up / drop")} · <kbd>Enter</kbd> '
-            f'{span("edit")} · <kbd>Del</kbd> {span("delete")}</p>')
+            f'{span("edit")} · <kbd>O</kbd> {span("open details")} · <kbd>Del</kbd> {span("delete")}</p>')
     body = (f'<div class="kb"><header class="kb-head"><div class="kb-titles"><h1>{escape(name)}</h1>{subtitle}</div>'
             f'{count}</header><div class="kb-board" role="region" data-t-label="Board" aria-label="Board">'
             f'{"".join(_column(column, index) for index, column in enumerate(data["columns"]))}</div>{keys}'
             f'<p id="kb-help" class="kb-sr" data-t="{escape(HELP)}">{escape(HELP)}</p>'
             '<p class="kb-live kb-sr" aria-live="assertive"></p><div class="kb-toast" role="status" hidden></div></div>'
             f'<script type="application/json" id="kb-data">{_payload(data)}</script>' + island(LABELS + (HELP,), common=False))
-    script = "\n".join(asset(name) for name in ("applice_kit.js", "kanban_state.js", "kanban_drag.js", "kanban.js"))
+    script = "\n".join(asset(name) for name in ("applice_kit.js", "kanban_state.js", "kanban_drag.js", "kanban.js",
+                                                         "kanban_card.js"))
     return page(name, body, asset("kanban.css"), script)
 
 
@@ -129,10 +153,13 @@ def blank(title: str = "", language: str = "") -> dict[str, str]:
 def _csv(source: Source, title: str) -> bytes:
     out = io.StringIO()
     writer = csv.writer(out)
-    writer.writerow(["column", "card", "tags", "due"])
+    writer.writerow(["column", "card", "tags", "due", "description", "checklist", "comments", "archived"])
     for column in load(source)["columns"]:
         for card in column["cards"]:
-            writer.writerow([column["title"], card["text"], " ".join(card["tags"]), card["due"]])
+            items = "; ".join(("[x] " if item["done"] else "[ ] ") + item["text"] for item in card.get("checklist") or [])
+            notes = " | ".join(f'{note["at"]} {note["text"]}'.strip() for note in card.get("comments") or [])
+            writer.writerow([column["title"], card["text"], " ".join(card["tags"]), card["due"], card.get("desc", ""),
+                             items, notes, "yes" if card.get("archived") else ""])
     return out.getvalue().encode("utf-8")
 
 

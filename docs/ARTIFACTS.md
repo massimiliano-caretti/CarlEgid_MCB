@@ -762,6 +762,17 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              rest stay where the viewers put them, cards deleted on the page ("gone") do not come back; a state
              with no sig (written by artifact_data) is shown as it is, so CarlEgid can write its live plan there
              later. Exports .html, .md, .json, .csv.
+             Card details (assets/kanban_card.js): a click on a card (or O on it) opens a dialog with its text,
+             labels, due date, a description in Markdown (shown rendered, safe: text nodes only, http(s)/mailto
+             links), a checklist with its progress ("1 of 2 items done", "✓ 1/2" on the card), comments with their
+             time, Archive and Delete; every change is written to the db state at once. A filter bar over the board
+             (text in the card, description and labels; a label; late, due within 3 days or no date; "/" focuses
+             it) hides the cards that do not match. Archived cards leave the board ("Archived (n)" lists them to
+             restore; Undo in the note). A column's ⋯ menu sets a WIP limit: the count reads open/limit and turns
+             red with a sign when passed. In the state a card may carry desc, checklist [{text, done}], comments
+             [{text, at}] and archived, a column wip; kanban.md keeps the description ('  > text') and checklist
+             ('  - [ ] item') as indented lines under the card, archived cards and comments stay in the state;
+             .json has everything, .csv adds description, checklist, comments and archived columns.
              The three kinds below (2026-12-14, wave 2) are completed by CODE before publishing, never by the model:
              artifact_publish runs engine/tools/artifacts/kind_steps.py after the faithful-news step (news_check.py)
              and before the files are stored (a kind stays pure: it never reads a folder or speaks). A step that

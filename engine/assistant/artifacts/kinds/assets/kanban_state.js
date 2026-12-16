@@ -1,6 +1,7 @@
 // The board kind's state, with no page in it (kinds/kanban.py inlines it before kanban_drag.js and kanban.js; the
 // node tests load it alone). The state is the one kinds/kanban_text.py documents:
-//   {columns: [{id, title, renamed, cards: [{id, text, tags: [...], due: "YYYY-MM-DD" or text}]}], sig, gone: [ids],
+//   {columns: [{id, title, renamed, wip, cards: [{id, text, tags: [...], due: "YYYY-MM-DD" or text, and when set desc
+//    (Markdown), checklist [{text, done}], comments [{text, at}], archived}]}], sig, gone: [ids],
 //    goneCols: [column ids deleted on the page], arranged: true once columns were added, moved or deleted on the page}
 // CarlEgidBoard.merge(stored, source)  the state to show: the stored one when it was made from this source (same
 //                                      sig) or has no sig (written by artifact_data); else the stored one with the
@@ -17,11 +18,28 @@
 // CarlEgidBoard.clean(state)           a state read from the db made safe to draw: lists, strings, sizes capped
 (function (root) {
   "use strict";
-  var MAX_COLUMNS = 12, MAX_CARDS = 300, MAX_TEXT = 280;
+  var MAX_COLUMNS = 12, MAX_CARDS = 300, MAX_TEXT = 280, MAX_DESC = 5000, MAX_ITEMS = 50, MAX_ITEM = 200;
+  var MAX_COMMENTS = 100, MAX_COMMENT = 2000, MAX_WIP = 99;
 
   function copy(value) { return JSON.parse(JSON.stringify(value)); }
 
   function str(value, limit) { return typeof value === "string" ? value.slice(0, limit) : value == null ? "" : String(value).slice(0, limit); }
+
+  // a card's optional parts, cleaned, only those that are set (kanban_text.extras)
+  function extras(card, out) {
+    var desc = str(card.desc, MAX_DESC).trim();
+    if (desc) out.desc = desc;
+    var list = (Array.isArray(card.checklist) ? card.checklist.slice(0, MAX_ITEMS) : []).filter(function (e) {
+      return e && typeof e === "object" && str(e.text, MAX_ITEM).trim();
+    }).map(function (e) { return { text: str(e.text, MAX_ITEM).trim(), done: e.done === true }; });
+    if (list.length) out.checklist = list;
+    var notes = (Array.isArray(card.comments) ? card.comments.slice(-MAX_COMMENTS) : []).filter(function (e) {
+      return e && typeof e === "object" && str(e.text, MAX_COMMENT).trim();
+    }).map(function (e) { return { text: str(e.text, MAX_COMMENT).trim(), at: str(e.at, 40) }; });
+    if (notes.length) out.comments = notes;
+    if (card.archived === true) out.archived = true;
+    return out;
+  }
 
   function clean(state) {
     var ids = function (list, n) { return Array.isArray(list) ? list.filter(function (id) { return typeof id === "string"; }).slice(0, n) : []; };
@@ -44,12 +62,13 @@
         while (seen[cid]) cid = newId();
         seen[cid] = true;
         left--;
-        cards.push({ id: cid, text: text, tags: (Array.isArray(card.tags) ? card.tags : []).slice(0, 8).map(function (tag) {
+        cards.push(extras(card, { id: cid, text: text, tags: (Array.isArray(card.tags) ? card.tags : []).slice(0, 8).map(function (tag) {
           return str(tag, 32).replace(/^#/, "");
-        }).filter(Boolean), due: str(card.due, 30) });
+        }).filter(Boolean), due: str(card.due, 30) }));
       });
       var made = { id: id, title: str(column.title || column.name, 60) || "…", cards: cards };
       if (column.renamed === true) made.renamed = true;
+      if (typeof column.wip === "number" && column.wip % 1 === 0 && column.wip > 0 && column.wip <= MAX_WIP) made.wip = column.wip;
       out.columns.push(made);
     });
     return out;
@@ -102,6 +121,7 @@
     function joined(column, old) {
       var made = { id: column.id, title: old && old.renamed ? old.title : column.title, cards: old ? old.cards : [] };
       if (old && old.renamed) made.renamed = true;
+      if (old && old.wip) made.wip = old.wip;
       return made;
     }
     var columns;

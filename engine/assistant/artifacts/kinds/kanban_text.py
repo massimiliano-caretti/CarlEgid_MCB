@@ -5,7 +5,9 @@ The board kind's data (kanban): its simple source, the forgiving reader of a JSO
               a card may end with '#tag' words and '@date' (its due date: 2027-01-15, 15/01/2027, 15 gennaio 2027).
               Forgiven: '*', '+', '•', numbers or no bullet at all, 'Column:' instead of '## Column', a line
               'columns: To do, Doing, Done' that names empty columns, '- [ ]' / '- [x]' checkboxes (with no column
-              they go to "To do" / "Done"), no columns at all (the default three: To do, In progress, Done)
+              they go to "To do" / "Done"), no columns at all (the default three: To do, In progress, Done).
+              Under a card, indented deeper: '> text' lines are its description (Markdown), '- [ ] item' / '- [x] item'
+              its checklist
   parse(text)       {"title", "subtitle", "columns": [{"id", "title", "cards": [{"id", "text", "tags", "due"}]}]}
   normalize(value)  the same from JSON: {"columns": [{"title" | "name", "cards" | "items" | "tasks"}]}, a dict
                     {column: [cards]}, cards as text or {"text" | "title", "tags", "due"}
@@ -14,7 +16,9 @@ The board kind's data (kanban): its simple source, the forgiving reader of a JSO
   merge(stored, source) / live(data, stored)   the board as its viewers left it (the page's own merge), for exports
 
 The state (the page keeps it in the artifact's db, collection "board", document "state", and artifact_data may
-write it): {"columns": [{"id", "title", "cards": [{"id", "text", "tags": [...], "due": "YYYY-MM-DD" or text}]}],
+write it): {"columns": [{"id", "title", "wip": the column's limit of cards (optional), "cards": [{"id", "text",
+"tags": [...], "due": "YYYY-MM-DD" or text, and when set "desc" (Markdown), "checklist": [{"text", "done"}],
+"comments": [{"text", "at"}], "archived": true}]}],
 "sig", "gone": [ids], "goneCols": [column ids deleted on the page], "arranged": true once columns were added, moved
 or deleted on the page}; a column renamed on the page has "renamed": true. Card ids: "s" + a hash of the text for the cards of the source, "u" + a random part for the
 cards added on the page; "gone" lists the source's cards deleted on the page (so they do not come back). sig is the
@@ -33,6 +37,13 @@ from engine.assistant.artifacts.kinds.timeline_dates import when
 MAX_COLUMNS = 12
 MAX_CARDS = 300
 MAX_TEXT = 280
+MAX_DESC = 5000
+MAX_ITEMS = 50
+MAX_ITEM = 200
+MAX_COMMENTS = 100
+MAX_COMMENT = 2000
+MAX_WIP = 99
+EXTRAS = ("desc", "checklist", "comments", "archived")          # a card's optional parts, kept only when set
 DEFAULT_COLUMNS = (("todo", "To do"), ("doing", "In progress"), ("done", "Done"))
 _BULLET = re.compile(r"^(?:[-*+•·▪◦‣–—]|\d{1,3}[.)])\s+")
 _BOX = re.compile(r"^\[( |x|X|✓|✔|-)?\]\s*")
@@ -41,6 +52,7 @@ _COLUMNS = re.compile(r"^(?:columns|colonne|colonnes|columnas|colunas|spalten|ko
 _TAG = re.compile(r"(?<![\w&#])#([^\W\d][\w-]{0,30})")
 _AT = re.compile(r"(?<!\S)@(\S+)")
 _MARKS = re.compile(r"\*\*|__|`")
+_UNDER = re.compile(r"^(\s+)(?:>\s?(.*)|[-*+]\s+\[( |x|X)\]\s+(.+))$")
 
 
 def _text(value, limit: int = MAX_TEXT) -> str:
@@ -119,18 +131,56 @@ def finish(data: dict, loose: list[tuple[str, bool]]) -> dict:
         column["cards"] = [item for item in column["cards"] if item["text"]][:max(left, 0)]
         left -= len(column["cards"])
         column["cards"] = [{"id": card_id(item["text"], taken), "text": item["text"], "tags": item["tags"],
-                            "due": item["due"]} for item in column["cards"]]
+                            "due": item["due"], **extras(item)} for item in column["cards"]]
     return data
+
+
+def extras(item: dict) -> dict:
+    """A card's optional parts (description, checklist, comments, archived) cleaned, only those that are set."""
+    out: dict = {}
+    desc = _str(item.get("desc"), MAX_DESC).strip()
+    if desc:
+        out["desc"] = desc
+    checklist = [{"text": _str(entry.get("text"), MAX_ITEM).strip(), "done": entry.get("done") is True}
+                 for entry in (item.get("checklist") if isinstance(item.get("checklist"), list) else [])[:MAX_ITEMS]
+                 if isinstance(entry, dict) and _str(entry.get("text"), MAX_ITEM).strip()]
+    if checklist:
+        out["checklist"] = checklist
+    comments = [{"text": _str(entry.get("text"), MAX_COMMENT).strip(), "at": _str(entry.get("at"), 40)}
+                for entry in (item.get("comments") if isinstance(item.get("comments"), list) else [])[-MAX_COMMENTS:]
+                if isinstance(entry, dict) and _str(entry.get("text"), MAX_COMMENT).strip()]
+    if comments:
+        out["comments"] = comments
+    if item.get("archived") is True:
+        out["archived"] = True
+    return out
+
+
+def _under(raw: str, current: dict | None, indent: int) -> bool:
+    """An indented '> description' or '- [ ] checklist' line of the card above it: added to it, True."""
+    found = _UNDER.match(raw)
+    if not found or current is None or not current["cards"] or len(found.group(1)) <= indent:
+        return False
+    item = current["cards"][-1]
+    if found.group(4) is not None:
+        item.setdefault("checklist", []).append({"text": found.group(4).strip()[:MAX_ITEM], "done": found.group(3) != " "})
+    else:
+        item["desc"] = (item.get("desc", "") + "\n" + (found.group(2) or "")).strip("\n")[:MAX_DESC]
+    return True
 
 
 def parse(text: str) -> dict:
     data: dict = {"title": "", "subtitle": "", "columns": []}
     current: dict | None = None
     loose: list[tuple[str, bool]] = []
+    indent = -1                                          # the indentation of the last card line (-1: no card above)
     for raw in str(text or "").splitlines():
         line = raw.strip()
         if not line or line.startswith("<!--"):
             continue
+        if indent >= 0 and _under(raw, current, indent):
+            continue
+        indent = -1
         heading = _HEADING.match(line) if not _TAG.match(line) else None
         named = _COLUMNS.match(line)
         if heading and len(heading.group(1)) == 1 and not data["title"] and not data["columns"]:
@@ -154,6 +204,7 @@ def parse(text: str) -> dict:
                 data["subtitle"] = _text(body, 200)
             elif current is not None:
                 current["cards"].append(card(body))
+                indent = len(raw) - len(raw.lstrip())
             else:
                 loose.append((body, bool(box and box.group(1) and box.group(1) not in (" ", "-"))))
     return finish(data, loose)
@@ -190,11 +241,23 @@ def card_line(item: dict) -> str:
     return " ".join([item["text"]] + [f"#{tag}" for tag in item["tags"]] + ([f"@{item['due']}"] if item["due"] else []))
 
 
+def _card_lines(item: dict) -> list[str]:
+    """A card, then its description ('  > ...') and checklist ('  - [x] ...') indented under it."""
+    lines = [f"- {card_line(item)}"]
+    lines += [f"  > {line}".rstrip() for line in item.get("desc", "").split("\n")] if item.get("desc") else []
+    lines += [f"  - [{'x' if entry['done'] else ' '}] {entry['text']}" for entry in item.get("checklist", [])]
+    return lines
+
+
 def to_markdown(data: dict) -> str:
+    """kanban.md of the board (archived cards and comments stay in the board's state and its .json / .csv)."""
     lines = [f"# {data['title']}"] if data["title"] else []
     lines += [data["subtitle"]] if data["subtitle"] else []
     for column in data["columns"]:
-        lines += ["", f"## {column['title']}"] + [f"- {card_line(item)}" for item in column["cards"]]
+        lines += ["", f"## {column['title']}"]
+        for item in column["cards"]:
+            if not item.get("archived"):
+                lines += _card_lines(item)
     return "\n".join(lines).strip() + "\n"
 
 
@@ -243,9 +306,14 @@ def clean(state) -> dict:
             left -= 1
             tags = item.get("tags") if isinstance(item.get("tags"), list) else []
             cards.append({"id": ident, "text": text, "due": _str(item.get("due"), 30),
-                          "tags": [tag for tag in (_str(tag, 32).lstrip("#") for tag in tags[:8]) if tag]})
-        out["columns"].append({"id": cid, "title": _str(column.get("title") or column.get("name"), 60) or "…",
-                               "renamed": column.get("renamed") is True, "cards": cards})
+                          "tags": [tag for tag in (_str(tag, 32).lstrip("#") for tag in tags[:8]) if tag],
+                          **extras(item)})
+        made = {"id": cid, "title": _str(column.get("title") or column.get("name"), 60) or "…",
+                "renamed": column.get("renamed") is True, "cards": cards}
+        wip = column.get("wip")
+        if isinstance(wip, int) and not isinstance(wip, bool) and 0 < wip <= MAX_WIP:
+            made["wip"] = wip
+        out["columns"].append(made)
     return out
 
 
@@ -266,8 +334,11 @@ def merge(stored, source: dict) -> dict:
 
     def joined(column: dict, old: dict | None) -> dict:
         renamed = bool(old and old["renamed"])
-        return {"id": column["id"], "title": old["title"] if renamed else column["title"], "renamed": renamed,
-                "cards": old["cards"] if old else []}
+        joined = {"id": column["id"], "title": old["title"] if renamed else column["title"], "renamed": renamed,
+                  "cards": old["cards"] if old else []}
+        if old and old.get("wip"):
+            joined["wip"] = old["wip"]
+        return joined
 
     if kept["arranged"]:
         columns = [joined(from_source[old["id"]], old) if old["id"] in from_source else old for old in kept["columns"]]
@@ -296,7 +367,7 @@ def merge(stored, source: dict) -> dict:
 def live(data: dict, stored) -> dict:
     """`data` (parse / normalize) with its columns as the page shows them for the db's stored state."""
     merged = merge(stored, {"columns": data["columns"], "sig": signature(data)})
-    columns = [{"id": column["id"], "title": column["title"],
-                "cards": [{"id": item["id"], "text": item["text"], "tags": list(item["tags"]), "due": item["due"]}
-                          for item in column["cards"]]} for column in merged["columns"]]
+    columns = [{"id": column["id"], "title": column["title"], **({"wip": column["wip"]} if column.get("wip") else {}),
+                "cards": [{"id": item["id"], "text": item["text"], "tags": list(item["tags"]), "due": item["due"],
+                           **extras(item)} for item in column["cards"]]} for column in merged["columns"]]
     return {**data, "columns": columns}

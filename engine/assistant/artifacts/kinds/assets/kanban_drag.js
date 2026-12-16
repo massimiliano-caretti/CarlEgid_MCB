@@ -22,9 +22,12 @@
       var cards = Array.prototype.slice.call(list.querySelectorAll(".kb-card")).filter(function (node) {
         return node !== drag.card;
       });
-      var index = 0;
-      cards.forEach(function (node) { var box = node.getBoundingClientRect(); if (box.top + box.height / 2 < y) index++; });
-      return { column: columns().indexOf(column), list: list, index: index, before: cards[index] || null };
+      // the cards hidden by a filter or archived count in the column's order, not on screen: the card lands just
+      // before the first shown card under the pointer
+      var visible = cards.filter(function (node) { return !node.hidden; }), at = 0;
+      visible.forEach(function (node) { var box = node.getBoundingClientRect(); if (box.top + box.height / 2 < y) at++; });
+      var before = visible[at] || null, index = before ? cards.indexOf(before) : cards.length;
+      return { column: columns().indexOf(column), list: list, index: index, before: before };
     }
 
     function begin(event) {

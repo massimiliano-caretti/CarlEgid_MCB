@@ -6,7 +6,10 @@
 // Keys on a card: arrows move between cards, Space picks it up (then arrows move it, Space drops it, Escape puts it
 // back), Enter edits it, Delete removes it (Undo in the note that appears). Mouse and touch drag: kanban_drag.js.
 // Columns: "+ Add a column" after the last one; each column's ⋯ menu renames it (or a double click on its title),
-// moves it left / right and deletes it (at once when empty, after a confirmation when it holds cards; Undo either way).
+// moves it left / right, sets its limit of cards (WIP: over it the column is marked) and deletes it (at once when
+// empty, after a confirmation when it holds cards; Undo either way). A click on a card (or O on it) opens its details
+// (kanban_card.js: description, checklist, due date, labels, comments, archive); kanban_card.js also filters the board.
+// window.CarlEgidBoardPage is what kanban_card.js uses: state(), changed(id), draw(id), note(...), find(id), ...
 (function () {
   "use strict";
   var Kit = window.CarlEgidKit, B = window.CarlEgidBoard, Drag = window.CarlEgidBoardDrag;
@@ -17,6 +20,7 @@
   var state = B.clean(source);
   var db = window.carlegid && window.carlegid.db && typeof window.carlegid.db.get === "function" ? window.carlegid.db : null;
   var version = null, picked = null, before = null, editing = false, drawing = false, undo = null, changes = 0;
+  var shown = function () { return true; };             // the filter (kanban_card.js): false hides a card
   var live = document.querySelector(".kb-live"), toast = document.querySelector(".kb-toast");
   var count = document.querySelector(".kb-count"), lang = Kit.lang();
   var today = (function () { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); })();
@@ -27,6 +31,8 @@
     if (text !== undefined) node.textContent = text;
     return node;
   }
+
+  function active(column) { return column.cards.filter(function (card) { return !card.archived; }).length; }
 
   function name(column) { return column.renamed ? column.title : Kit.t(column.title); }   // a renamed one as typed
 
@@ -50,6 +56,8 @@
     var item = el("li", "kb-card");
     item.tabIndex = 0;
     item.setAttribute("data-id", card.id);
+    if (card.archived) item.classList.add("kb-archived");
+    if (card.archived || !shown(card)) item.hidden = true;
     item.setAttribute("aria-describedby", "kb-help");
     if (picked === card.id) item.classList.add("kb-picked");
     var grip = el("span", "kb-grip", "⠿");
@@ -68,6 +76,8 @@
       }
       item.appendChild(meta);
     }
+    var badges = window.CarlEgidBoardCard ? window.CarlEgidBoardCard.badges(card) : null;
+    if (badges) item.appendChild(badges);
     var remove = el("button", "kb-del", "×");
     remove.type = "button";
     remove.setAttribute("aria-label", Kit.t("Delete the card"));
@@ -78,20 +88,26 @@
   }
 
   function draw(focusId) {
-    var active = document.activeElement;
-    var keep = focusId || (active && active.classList && active.classList.contains("kb-card") ? active.getAttribute("data-id") : null);
+    var focused = document.activeElement;
+    var keep = focusId || (focused && focused.classList && focused.classList.contains("kb-card") ? focused.getAttribute("data-id") : null);
     drawing = true;
     board.textContent = "";
     var total = 0;
     state.columns.forEach(function (column, c) {
-      total += column.cards.length;
-      var section = el("section", "kb-col kb-c" + (c % 8 + 1));
+      var open = active(column);
+      total += open;
+      var section = el("section", "kb-col kb-c" + (c % 8 + 1)), over = column.wip && open > column.wip;
+      if (over) section.classList.add("kb-over");
       section.setAttribute("data-col", column.id);
       section.setAttribute("aria-labelledby", "kb-h-" + c);
       var head = el("header", "kb-col-head"), title = el("h2", "", name(column));
       title.id = "kb-h-" + c;
       head.appendChild(title);
-      head.appendChild(el("span", "kb-n", String(column.cards.length)));
+      var n = el("span", "kb-n", column.wip ? open + "/" + column.wip : String(open));
+      if (column.wip) n.title = Kit.t(over ? "Over the limit of {n} cards" : "Limit: {n} cards", { n: column.wip });
+      if (over) n.setAttribute("role", "img");
+      if (over) n.setAttribute("aria-label", n.title);
+      head.appendChild(n);
       var menuButton = el("button", "kb-col-menu", "⋯");
       menuButton.type = "button";
       menuButton.setAttribute("aria-haspopup", "menu");
@@ -114,7 +130,7 @@
       board.appendChild(more);
     }
     if (count) {
-      var last = state.columns[state.columns.length - 1], done = last ? last.cards.length : 0;
+      var last = state.columns[state.columns.length - 1], done = last ? active(last) : 0;
       count.querySelector(".kb-count-text").textContent = total ? Kit.t("{done} of {total} cards in {column}",
         { done: done, total: total, column: last ? name(last) : "" }) : Kit.t("This board has no cards yet.");
       count.querySelector(".kb-bar span").style.width = (total ? done / total * 100 : 0) + "%";
@@ -390,6 +406,34 @@
     item(Kit.t("Rename the column"), function () { closeMenu(false); rename(index); });
     item(Kit.t("Move left"), function () { closeMenu(false); moveColumn(index, -1); }, index === 0);
     item(Kit.t("Move right"), function () { closeMenu(false); moveColumn(index, 1); }, index === state.columns.length - 1);
+    item(Kit.t("Limit of cards (WIP)"), function () {
+      box.textContent = "";
+      var field = el("input", "kb-col-edit");
+      field.type = "number";
+      field.min = "0";
+      field.max = "99";
+      field.value = column.wip ? String(column.wip) : "";
+      field.placeholder = Kit.t("No limit");
+      field.setAttribute("aria-label", Kit.t("Limit of cards (WIP)"));
+      var set = false;
+      function apply() {                                                    // Enter, or leaving the field changed
+        if (set) return;
+        set = true;
+        var n = Math.round(+field.value);
+        if (n > 0 && n <= 99) column.wip = n; else delete column.wip;
+        closeMenu(false);
+        changed();
+        focusColumn(index);
+      }
+      field.addEventListener("blur", function () { if (field.value !== (column.wip ? String(column.wip) : "")) apply(); });
+      field.addEventListener("keydown", function (event) {
+        event.stopPropagation();
+        if (event.key === "Escape") { event.preventDefault(); set = true; closeMenu(true); }
+        if (event.key === "Enter") { event.preventDefault(); apply(); }
+      });
+      box.appendChild(field);
+      field.focus();
+    });
     item(Kit.t("Delete the column"), function () { if (column.cards.length) confirmDelete(); else { closeMenu(false); deleteColumn(index); } });
     box.addEventListener("keydown", function (event) {
       var items = Array.prototype.filter.call(box.querySelectorAll(".kb-menu-item"), function (b) { return !b.disabled; });
@@ -416,7 +460,7 @@
   function focusAt(column, index) {
     var section = board.querySelectorAll(".kb-col")[column];
     if (!section) return;
-    var cards = section.querySelectorAll(".kb-card");
+    var cards = section.querySelectorAll(".kb-card:not([hidden])");
     var node = cards.length ? cards[Math.max(0, Math.min(index, cards.length - 1))] : section.querySelector(".kb-add");
     if (node) { node.focus(); node.scrollIntoView({ block: "nearest", inline: "nearest" }); }
   }
@@ -459,6 +503,9 @@
     } else if (key === "Enter" || key === "F2") {
       event.preventDefault();
       edit(id);
+    } else if ((key === "o" || key === "O") && window.CarlEgidBoardCard) {
+      event.preventDefault();
+      window.CarlEgidBoardCard.open(id);
     } else if (key === "Delete" || key === "Backspace") {
       event.preventDefault();
       remove(id);
@@ -480,17 +527,24 @@
     var del = event.target.closest(".kb-del");
     if (del) { remove(del.closest(".kb-card").getAttribute("data-id")); return; }
     var plus = event.target.closest(".kb-add");
-    if (plus) add(Array.prototype.indexOf.call(board.querySelectorAll(".kb-col"), plus.closest(".kb-col")));
+    if (plus) { add(Array.prototype.indexOf.call(board.querySelectorAll(".kb-col"), plus.closest(".kb-col"))); return; }
+    var opened = event.target.closest(".kb-card");
+    if (opened && !editing && !picked && window.CarlEgidBoardCard) window.CarlEgidBoardCard.open(opened.getAttribute("data-id"));
   });
   board.addEventListener("dblclick", function (event) {
     var heading = event.target.closest(".kb-col-head h2");
-    if (heading && !editing) { rename(Array.prototype.indexOf.call(board.querySelectorAll(".kb-col"), heading.closest(".kb-col"))); return; }
-    var card = event.target.closest(".kb-card");
-    if (card && !editing) edit(card.getAttribute("data-id"));
+    if (heading && !editing) rename(Array.prototype.indexOf.call(board.querySelectorAll(".kb-col"), heading.closest(".kb-col")));
   });
 
   // ----- start ------------------------------------------------------------------------------------------------------
 
+  window.CarlEgidBoardPage = {
+    state: function () { return state; }, changed: changed, draw: draw, note: note, remove: remove, find: function (id) { return B.find(state, id); },
+    snapshot: function () { undo = { state: B.copy(state), changes: changes + 1 }; return undo; },
+    undo: function (token, focus) { if (!token || undo !== token || undo.changes !== changes) return; state = undo.state; undo = null; changed(focus); },
+    filter: function (fn) { shown = fn || function () { return true; }; draw(); },
+    busy: function (on) { editing = !!on; }, dueText: dueText, tagClass: tagClass, today: today, live: live
+  };
   var dragger = Drag ? Drag.attach(board, { drop: drop, busy: function () { return editing || !!picked; } }) : null;
   draw();
   document.querySelectorAll(".kb-keys, .kb-count").forEach(function (node) { node.hidden = false; });
