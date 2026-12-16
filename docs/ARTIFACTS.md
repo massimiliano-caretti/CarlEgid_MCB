@@ -390,6 +390,8 @@ the next visit, the newer-version notice, the publish through the bridge; withou
 file and says so. The page carries only a hidden marker and a few lines (assets/edit_boot.js): the editor's code and
 its data are two files of the version (_build/<kind>-edit.<hash>.js, _build/<kind>-data.<hash>.js) fetched only for
 the owner or an editor (carlegid.capabilities), so a reader's page loads nothing more; the exports carry neither.
+The form's editor files also carry the Responses tab of a form that collects responses (assets/form_responses.js), so
+a respondent's page never loads it.
 
   document   Markdown with headings, tables, code, math; rendered as a styled, printable page with an editor in the
              page ("Edit": rich text over contenteditable, toolbar for styles, lists, checklist, quote, code, link,
@@ -735,7 +737,8 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              beside the timeline, which is drawn again as you type; the date or period is checked as it is typed by
              assets/timeline_dates.js (the same reading as timeline_dates.py, compared by a test); a click on an event
              of the view opens it in the panel. Saved as timeline.md.
-  form       ("Modulo / calcolatrice", kinds/form.py + form_text.py + form_formula.py) fields and live results.
+  form       ("Modulo / calcolatrice", kinds/form.py + form_text.py + form_formula.py) fields and live results, or a
+             form that collects responses (below).
              form.md: '# Title', 'field: name | label | number|text|select(a, b)|slider(min, max, step)|date|check |
              default | hint' and 'out: label | formula | number|integer|euro|percent|date|text' lines ('field:' /
              'out:' may be left out, 'Label = formula' is a result, Italian words read, a select option may be
@@ -755,6 +758,37 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              type; each formula is checked as it is typed by assets/form_eval.js (a formula it cannot read, a name that
              is neither a field nor a result, a result that depends on itself: Done waits until it is right), a name is
              inserted from a list, a renamed field is renamed in every formula. Saved as form.md.
+             A form that collects responses (AP-2; kinds/form_collect.py, form_answers.py, runtime/form_responses.py,
+             assets form_collect.js/.css, form_responses.js/.css, form_edit_collect.js): a form with fields and no
+             'out:' line, or with 'mode: collect' ('mode: calculator' keeps a form without results a calculator; a
+             calculator page is byte-identical to before and loads none of these files). More field types: long (text
+             area), email, radio(a, b) (single choice), multi(a, b) (multiple choice), rating (rating(10) for 1-10,
+             stars up to 5), file(pdf, png, 5) (accepted extensions, MB, at most 10); text/long/email(min, max) are
+             lengths; a '*' after the type makes it required ('email*', 'radio*(a, b)'); a last '| pattern: ...' part
+             is a regular expression the whole answer must match (checked in the page only: the engine never runs an
+             author's regex). Settings lines: 'message: <thanks>', 'limit: <max responses>' (at most 5000), 'another:
+             no' (no "Submit another response"). The page: one column, the label above its control, a bar that fills
+             as answers come, a dropdown that never preselects, ratings as radio groups (arrows move), the error
+             written under its field (aria-invalid, aria-describedby) when it is left and on Submit, which puts the
+             focus on the first wrong answer and says how many; nothing is kept before Submit (no draft per viewer);
+             then a confirmation with the author's message and "Submit another response". Submit goes through
+             window.carlegid.form.submit (multipart POST /api/artifacts/{id}/runtime/form/responses): the engine reads
+             form.md again and checks every answer (types, required, choices, lengths, 500 / 5000 characters for short
+             / long text, numbers and their bounds, dates, files by extension, size and magic bytes: pdf, images,
+             audio, video, what the asset store takes), refuses past the limit (409), more than 5 responses a minute
+             from one viewer (429) and uploads over 25 MB (413), then stores the files in the asset store and the
+             response in the AppliCE db, collection "form_responses", one document per response {answers,
+             submitted_at, account, name, by}. Only the owner and the editors read or delete them (GET / DELETE
+             .../runtime/form/responses, the delete also removes its files); the generic db routes refuse the
+             collection to anyone else, so a reader never receives another person's answers. The owner and editors get
+             two tabs over the page (loaded with the editor's files): Form and Responses (the count, a summary per
+             question: bars per choice with their share, a rating's average and spread, a number's average and range,
+             the latest texts; a table newest first with file links and Delete asked twice in place; Download CSV).
+             The Download menu offers the .csv to them only (service.export, "<title>-responses.csv"): UTF-8 with a
+             BOM, every cell quoted as needed, a cell starting with = + - @ given a leading '. The in-page editor adds
+             the new types, Required, length, scale, accepted files, size and pattern per field, and the mode,
+             message, limit and "another" settings; its live view checks answers but sends nothing. A collecting form
+             makes no Telegram widget.
   board      ("Bacheca", kinds/kanban.py + kanban_text.py; entry kanban.md, assets kanban*.js / kanban.css: the
              whiteboard keeps board.*) a kanban. kanban.md: '# Title', '## Column' headings, '- card #tag @date'
              lines; no columns gives To do / In progress / Done ('- [x]' cards to Done); 'columns: A, B, C' names
