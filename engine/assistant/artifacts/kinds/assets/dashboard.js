@@ -1,6 +1,6 @@
 // The dashboard kind, its live part (needs office.js and dashboard_draw.js first): every chart drawn again at its
-// real width, the filters (a date range, categories) applied to every chart with that column, and the data that are
-// not in the page: a db "collection" of the artifact (window.carlegid.db, a 5 s poll while visible) and a "source",
+// real width, the filters (a date range, categories) applied to every chart and data table with that column, and the
+// data that are not in the page: a db "collection" of the artifact (window.carlegid.db, a 5 s poll while visible) and a "source",
 // a READ through one of the owner's connectors (window.carlegid.connectors.call; the owner allows each connector per
 // artifact at its first use). The last answer of each source is kept in the artifact's db (collection config.cache,
 // written by the owner only), so the page opens with it at once and then refreshes. "Updated at hh:mm", Refresh and
@@ -73,6 +73,12 @@
       if (open) { var details = body.querySelector("details.chart-data"); if (details) details.open = true; }
     });
   }
+  // a filter changed: the charts drawn again and the data tables told (dashboard_table.js hides the rows it drops)
+  function filtered() {
+    drawAll();
+    document.dispatchEvent(new CustomEvent("carlegid-dashboard-filter"));
+  }
+  window.CarlEgidDashboard = { keep: keep, charts: charts };
   function stamped(rows, at) { rows.stamp = at || Date.now(); return rows; }
 
   // ----- data from outside the page --------------------------------------------------------------------------
@@ -216,14 +222,14 @@
       if (f.type === "date") {
         ["from", "to"].forEach(function (end) {
           var input = node("input", { type: "date", "aria-label": name + " · " + t(end === "from" ? "From" : "To") });
-          input.addEventListener("change", function () { chosen[end] = input.value; drawAll(); });
+          input.addEventListener("change", function () { chosen[end] = input.value; filtered(); });
           var label = node("label", { "class": "dash-field" }, t(end === "from" ? "From" : "To") + " ");
           label.appendChild(input);
           group.appendChild(label);
         });
       } else {
         var select = node("select", { "aria-label": name });
-        select.addEventListener("change", function () { chosen.values[f.column] = select.value; drawAll(); });
+        select.addEventListener("change", function () { chosen.values[f.column] = select.value; filtered(); });
         selects[f.column] = select;
         var label = node("label", { "class": "dash-field" }, name + " ");
         label.appendChild(select);
@@ -235,7 +241,7 @@
       clear.addEventListener("click", function () {
         chosen = { from: "", to: "", values: {} };
         group.querySelectorAll("input, select").forEach(function (input) { input.value = ""; });
-        drawAll();
+        filtered();
       });
       group.appendChild(clear);
       bar.appendChild(group);

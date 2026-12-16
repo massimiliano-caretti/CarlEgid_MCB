@@ -4,6 +4,8 @@
 //   CarlEgidDashboardDraw.draw(body, spec, rows, width)   fills a chart's .chart-body
 //   CarlEgidDashboardDraw.aggregate(rows, spec)           {rows, ys}: rows grouped by x with "agg" (dashboard_data.py)
 //   CarlEgidDashboardDraw.num(value)                      a finite number or null
+//   CarlEgidDashboardDraw.column(name, values, unit)      the writer of a table column's numbers: the page's language
+//                                                         (thousands separators), the column's decimals, its unit
 (function (root) {
   "use strict";
   var NS = "http://www.w3.org/2000/svg";
@@ -221,17 +223,49 @@
     });
     return sl.map(function (p) { return p[0] + " (" + fmt(p[1]) + ")"; });
   }
-  function table(rows, columns) {
+  var LANG = (document.documentElement.getAttribute("data-lang") || navigator.language || "en");
+  var PLAIN = /(^|[^a-z])(id|code|codice|zip|cap|year|years|anno|anni|jahr|année|annee|año|ano|år|rok|jaar|год|年)([^a-z]|$)/i;
+  function column(name, values, unit) {
+    var numbers = values.map(num).filter(function (v) { return v !== null; });
+    var decimals = Math.min(4, numbers.reduce(function (most, v) {
+      var text = String(v), dot = text.indexOf(".");
+      return /e/i.test(text) ? most : Math.max(most, dot < 0 ? 0 : text.length - dot - 1);
+    }, 0));
+    if (decimals && /^[€$£¥₹₽₩]$|^[A-Z]{3}$/.test(unit || "")) decimals = 2;   // money: cents, as written by hand
+    var whole = numbers.every(function (v) { return Number.isInteger(v); });
+    var grouping = !(PLAIN.test(String(name)) && whole);              // years, ids and codes stay as written
+    var format;
+    try { format = new Intl.NumberFormat(LANG, { minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: grouping }); }
+    catch (error) { format = { format: function (v) { return String(v); } }; }
+    var suffix = unit ? (unit === "%" ? "%" : "\u00a0" + unit) : "";
+    return function (value) { var n = num(value); return n === null ? cell(value) : format.format(n) + suffix; };
+  }
+  function units(spec) {                                                 // {column: unit} of a chart's series
+    var out = {};
+    if (spec && spec.unit) list(spec.y).forEach(function (c) { out[c] = String(spec.unit); });
+    return out;
+  }
+  function table(rows, columns, unitOf) {
     var cols = columns && columns.length ? columns : rows.reduce(function (acc, r) {
       Object.keys(r).forEach(function (k) { if (acc.indexOf(k) < 0) acc.push(k); }); return acc; }, []);
+    var shown = rows.slice(0, TABLE_ROWS), writers = {};
+    cols.forEach(function (c) {
+      var values = shown.map(function (r) { return r[c]; });
+      if (values.some(function (v) { return typeof v === "number"; })) writers[c] = column(c, values, (unitOf || {})[c]);
+    });
     var wrap = document.createElement("div"), tb = document.createElement("table"), head = tb.createTHead().insertRow();
     wrap.className = "table-wrap";
     cols.forEach(function (c) { var th = document.createElement("th"); th.textContent = c; head.appendChild(th); });
     var body = tb.createTBody();
-    rows.slice(0, TABLE_ROWS).forEach(function (r) {
+    shown.forEach(function (r) {
       var tr = body.insertRow();
-      cols.forEach(function (c) { var td = tr.insertCell(); td.textContent = cell(r[c]); if (typeof r[c] === "number") td.className = "num"; });
+      cols.forEach(function (c) {
+        var td = tr.insertCell(), number = typeof r[c] === "number";
+        td.textContent = number && writers[c] ? writers[c](r[c]) : cell(r[c]);
+        if (number) td.className = "num";
+      });
     });
+    cols.forEach(function (c, i) { if (writers[c]) head.cells[i].className = "num"; });
     wrap.appendChild(tb);
     return wrap;
   }
@@ -272,10 +306,11 @@
   }
   function draw(body, spec, rows, width) {
     body.textContent = "";                                   // dashboard.js keeps the Data panel open across draws
-    if (spec.type === "table") { body.appendChild(table(rows, list(spec.columns))); return; }
+    if (spec.type === "table") { body.appendChild(table(rows, list(spec.columns), units(spec))); return; }
     if (spec.type === "kpi") { kpi(body, spec, rows); return; }
     var W = Math.max(280, Math.round(width || 640)), shaped = aggregate(rows, spec);
-    var svg = el("svg", { "class": "chart-svg", viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": spec.title || spec.type });
+    var svg = el("svg", { "class": "chart-svg", viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": spec.title || spec.type,
+                          tabindex: "0" });                    // the arrows then go from mark to mark (dashboard_view.js)
     var draw = spec.type === "pie" ? pie : spec.type === "scatter" ? scatter : barOrLine;
     var names = draw(svg, spec, shaped.rows, shaped.ys, W);
     if (!shaped.rows.length) svg.appendChild(text(W / 2, H / 2, t("No data yet"), "middle", "empty"));
@@ -285,8 +320,9 @@
     details.className = "chart-data";
     summary.textContent = t("Data");
     details.appendChild(summary);
-    details.appendChild(table(shaped.rows, [String(spec.x || "")].concat(shaped.ys).filter(Boolean)));
+    details.appendChild(table(shaped.rows, [String(spec.x || "")].concat(shaped.ys).filter(Boolean), units(spec)));
     body.appendChild(details);
   }
-  root.CarlEgidDashboardDraw = Object.freeze({ draw: draw, aggregate: aggregate, num: num, cell: cell });
+  root.CarlEgidDashboardDraw = Object.freeze({ draw: draw, aggregate: aggregate, num: num, cell: cell, column: column,
+                                                units: units });
 })(window);

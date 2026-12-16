@@ -116,9 +116,11 @@ def data_tables(files: dict[str, list[dict]]) -> str:
         body = "".join("<tr>" + "".join(
             f'<td{" class=num" if isinstance(row.get(column), (int, float)) else ""}>{escape(cell(row.get(column)))}</td>'
             for column in columns) + "</tr>" for row in rows[:TABLE_ROWS])
-        sections.append(f'<section class="data-view" aria-label="{escape(path, quote=True)}"><header>'
+        sections.append(f'<section class="data-view" aria-label="{escape(path, quote=True)}" '
+                        f'data-path="{escape(path, quote=True)}"><header>'
                         f'<h2><span data-t="Data">Data</span> · {escape(path)}</h2>'
-                        f'<input type="search" class="data-filter" data-t-label="Filter rows" aria-label="Filter rows">'
+                        f'<input type="search" class="data-filter" data-t-label="Filter rows" aria-label="Filter rows" '
+                        f'placeholder="Filter rows…">'
                         f'<span class="data-count muted"></span></header><div class="table-wrap">'
                         f'<table class="data-table"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>'
                         "</div></section>")
@@ -161,7 +163,7 @@ def render_dashboard(source: Source, title: str = "") -> str:
             + island_of(LABELS, common=False))
     island = json_island(json.dumps(page_config(spec, charts, files), ensure_ascii=False, separators=(",", ":")))
     scripts = asset("office.js") + "\n" + asset("dashboard_draw.js") + "\n" + asset("dashboard.js") + (
-        "\n" + asset("dashboard_table.js") if tables else "")
+        "\n" + asset("dashboard_table.js") if tables else "") + "\n" + asset("dashboard_view.js")
     return page(name, body, asset("dashboard.css"), scripts, island)
 
 

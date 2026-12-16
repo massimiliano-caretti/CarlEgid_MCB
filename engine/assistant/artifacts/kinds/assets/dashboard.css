@@ -2,7 +2,8 @@
 main.dashboard { max-width: 76rem; margin: 0 auto; padding: 1.5rem 16px 3rem; }
 main.dashboard header h1 { margin: 0 0 .25rem; font-size: 1.6em; }
 main.dashboard header p { margin: 0 0 1rem; }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 16px;
+  grid-auto-flow: row dense; }
 .card { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
   padding: 14px 16px; min-width: 0; }
 .card.wide { grid-column: 1 / -1; }
@@ -28,7 +29,14 @@ main.dashboard header p { margin: 0 0 1rem; }
 .swatch.series-5 { background: var(--s5); } .swatch.series-6 { background: var(--s6); } .swatch.series-7 { background: var(--s7); } .swatch.series-8 { background: var(--s8); }
 .chart-data { margin-top: .5rem; font-size: .9em; }
 .chart-data summary { cursor: pointer; color: var(--muted); }
-.card table { font-size: .9em; width: 100%; }
+.card table { font-size: .9em; width: 100%; font-variant-numeric: tabular-nums; }
+.card td.num, .card th.num { text-align: right; }
+.chart-svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.chart-svg .is-tip { stroke: var(--ink); stroke-width: 2.5; }
+.dash-tip { position: fixed; z-index: 50; max-width: min(22rem, 90vw); padding: 6px 10px; border-radius: 8px;
+  background: var(--ink); color: var(--bg); font-size: .85em; line-height: 1.35; pointer-events: none;
+  box-shadow: 0 8px 20px -8px rgb(0 0 0 / .45); font-variant-numeric: tabular-nums; }
+.dash-tip[hidden] { display: none; }
 @media print { .card { break-inside: avoid; } .chart-data { display: none; } }
 .data-view { margin-top: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
   padding: 14px 16px; }
@@ -37,6 +45,7 @@ main.dashboard header p { margin: 0 0 1rem; }
 .data-filter { font: inherit; font-size: .9em; color: var(--ink); background: var(--bg); border: 1px solid var(--border);
   border-radius: 8px; padding: 6px 10px; width: min(16rem, 100%); }
 .data-filter:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.data-filter::placeholder { color: var(--muted); opacity: 1; }
 .data-count { font-size: .85em; }
 .data-view .table-wrap { max-height: 70vh; overflow: auto; margin: 0; }
 .data-table { width: 100%; font-size: .9em; font-variant-numeric: tabular-nums; }
@@ -74,4 +83,4 @@ main.dashboard header p { margin: 0 0 1rem; }
 .dash-field input:focus, .dash-field select:focus, .dash-button:focus-visible { outline: 2px solid var(--accent);
   outline-offset: -1px; }
 .dash-stamp { font-size: .85em; }
-@media print { .dash-toolbar, .chart-source { display: none; } }
+@media print { .dash-toolbar, .chart-source, .dash-tip { display: none; } }
