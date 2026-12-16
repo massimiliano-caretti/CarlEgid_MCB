@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 
 from engine.assistant.artifacts import kinds
-from engine.assistant.artifacts.kinds import code, highlight
+from engine.assistant.artifacts.kinds import code, highlight, vendored
 
 PY = 'def greet(name):\n    """Say hi\n    twice."""\n    return f"hi {name}"\n\n\nprint(greet("<you>"))\n'
 
@@ -31,7 +31,7 @@ def test_split_lines_reopens_a_span_across_lines():
 
 def test_render_numbers_every_line_and_keeps_the_source(parse_html):
     files = kinds.render("code", {"snippet.py": PY}, title="Greet")
-    assert set(files) == {"index.html", "snippet.py"}
+    assert {path for path in files if not vendored.is_vendored(path)} == {"index.html", "snippet.py"}   # + the editor
     html = files["index.html"].decode("utf-8")
     page = parse_html(html)
     assert page.self_contained() and page.count("span", **{"class": "line"}) == PY.count("\n")

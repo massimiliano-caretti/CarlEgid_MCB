@@ -9,7 +9,8 @@
 //                                      view: [elements hidden while editing], live: true to keep them shown beside
 //                                      the editor (redrawn by spec.update(model)), empty: true to open at once,
 //                                      undo / redo: the kind's own history (a code editor), check(model) -> null
-//                                      or {key, message}: Done waits for that part to be complete or deleted}
+//                                      or {key, message}: Done waits for that part to be complete or deleted,
+//                                      saved(files): after a publish, the files it sent}
 //   ed.model                           the data being edited (replaced by undo / redo / a restored draft)
 //   ed.changed(key)                    after a change: history (changes with the same key in a row are one step),
 //                                      the dot, the draft, the autosave, spec.update
@@ -146,8 +147,8 @@
 
     // ----- history -------------------------------------------------------------------------------------------
     function changed(key) {
-      var snapshot = JSON.stringify(ed.model), now = Date.now();
-      if (snapshot !== history[at]) {
+      var snapshot = spec.undo ? "" : JSON.stringify(ed.model), now = Date.now();   // a kind with its own history
+      if (!spec.undo && snapshot !== history[at]) {
         history = history.slice(0, at + 1);
         if (key && key === lastKey && now - lastTime < MERGE_MS && at > 0) history[at] = snapshot;
         else { history.push(snapshot); at = history.length - 1; }
@@ -254,6 +255,7 @@
         Object.keys(sent).forEach(function (path) { gone[path] = sent[path] === null; });
         lastSaved = answer && answer.version ? answer.version : lastSaved;
         savedRevision = started;
+        if (spec.saved) spec.saved(sent);
         markDirty(revision !== savedRevision);
         say(lastSaved ? t("Saved as version {version}", { version: lastSaved }) : t("Saved"));
         if (g.storage && !dirty) Promise.resolve(g.storage.delete(DRAFT_KEY)).catch(function () { return null; });
