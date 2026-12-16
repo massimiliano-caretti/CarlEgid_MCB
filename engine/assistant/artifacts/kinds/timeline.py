@@ -163,9 +163,11 @@ def _payload(data: dict, name: str) -> str:
     return json_island(json.dumps({"title": name, "events": events}, ensure_ascii=False))
 
 
-def render_page(source: Source, title: str = "", marker: str = "", exported: bool = False, theme: str = "") -> str:
+def render_page(source: Source, title: str = "", marker: str = "", exported: bool = False, theme: str = "",
+                paper: str = "") -> str:
     """The page; `marker` is the editor's (edit_kit.editor), left out of the exports. An export (`exported`) carries
-    its pictures as data: addresses (the asset store's given as _assets/<id>); `theme` "light" / "dark" fixes it."""
+    its pictures as data: addresses (the asset store's given as _assets/<id>); `theme` "light" / "dark" fixes it;
+    `paper` (the pdf export) sets the page size."""
     data = load(source)
     name = data["title"] or title.strip() or "Timeline"
     breaks = _gaps(data["events"])
@@ -196,7 +198,8 @@ def render_page(source: Source, title: str = "", marker: str = "", exported: boo
     script = asset("applice_kit.js") + "\n" + asset("timeline_axis.js") + "\n" + asset("timeline.js")
     if marker:
         script += "\n" + asset(edit_kit.BOOT)
-    html = page(name, body, asset("timeline.css"), script)
+    styles = asset("timeline.css") + (f"\n@page {{ size: {paper}; margin: 12mm; }}" if paper else "")
+    html = page(name, body, styles, script)
     return html.replace("<html ", f'<html data-theme="{theme}" ', 1) if theme in ("light", "dark") else html
 
 
@@ -248,7 +251,8 @@ def _missing_browser() -> str | None:
 
 
 def _pdf(source: Source, title: str) -> ExportResult:
-    return html_to_pdf(render_page(source, title, exported=True, theme="light"), f"{slug(title or 'timeline')}.pdf")
+    return html_to_pdf(render_page(source, title, exported=True, theme="light", paper="A4 landscape"),
+                       f"{slug(title or 'timeline')}.pdf")
 
 
 EXPORTS = {

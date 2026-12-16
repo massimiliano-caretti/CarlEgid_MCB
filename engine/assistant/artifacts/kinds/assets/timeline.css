@@ -117,8 +117,8 @@
 @media (max-width: 600px) { .tl { padding: 18px 14px 28px; } .tl-card { padding: 10px 13px; } }
 @media (prefers-reduced-motion: reduce) { .tl-pt, .tl-chip { transition: none; } .tl-pt:hover, .tl-pt.tl-on { transform: none; }
   .tl-story-in { animation: none; } }
-/* print and the pdf export: the list on A4 landscape, a page never splitting an event */
-@page { size: A4 landscape; margin: 12mm; }
+/* print and the pdf export: the list, a page never splitting an event (the pdf export adds A4 landscape: a reader's
+   own print keeps the paper of the printer) */
 @media print { .tl-axis, .tl-tools, .tl-filters, .tl-keys, .tl-detail, .tl-story, .tl-story-open, .tl-count { display: none !important; }
   .tl { max-width: none; padding: 0; } .tl-list { display: block !important; }
   .tl-ev { break-inside: avoid; page-break-inside: avoid; } .tl-card { box-shadow: none; }

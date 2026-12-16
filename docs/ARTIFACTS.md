@@ -703,6 +703,22 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              several right answers, true or false, short answers and flashcards added, written, reordered, duplicated
              and deleted, with the explanation and a live preview; saved as quiz.md (quiz.json when a text would be
              misread as Markdown).
+             Matching, ordering, shuffle and time limits (2026-12-16, AP-3): a matching is '- left -> right' lines
+             (or →) under the question, at least two; the player drags the answers onto the items or chooses them in
+             each item's list (an answer goes to one item only). An ordering is '1. first' lines in the right order;
+             the player gets them shuffled (never in the right order) and drags them (on touch by the grip), uses
+             their ↑ ↓ buttons or Alt + Up / Down. Both score all-or-nothing and show the explanation. Header lines
+             under the summary: 'shuffle: questions | answers | both' (a new seeded order at every attempt, kept with
+             the progress; window.carlegidQuizSeed fixes it in tests; two choices keep their order), 'time: 10m'
+             (the whole quiz) and 'time: 20s each' (every question); a question's own 'time: 45s' line wins. A timed
+             quiz opens on a Start gate (the time cannot be paused); the countdown sits by the progress with a fuse,
+             a polite live region says the time left at the start, 5 m, 1 m, 30 s and 10 s; the deadlines are kept
+             with the progress, so a reload does not stop them. At zero the question is locked and counted as
+             unanswered ("Time is up"); the whole quiz's goes to the results. quiz.json: {type: "match", text,
+             pairs: [[left, right]]}, {type: "order", text, order: [...]}, "shuffle", "time" and "each" in seconds,
+             an item's "time". assets/quiz_text.js writes quiz.md exactly as quiz_text.py (compared by a test). The
+             reader page carries assets/quiz_parts.js/.css and quiz_timer.js/.css, and their labels, only when the
+             quiz has a matching or an ordering, or a time limit: a quiz without them stays as light as before.
   infographic ("Infographic", kinds/infographic.py + infographic_text.py; 2026-12-13) a single-page visual built
              from numbers and short texts. infographic.md is the simple source: '# Title', a subtitle line, then
              one line per piece, grouped into a block while the same type follows: 'stat: 72% | label | note' (a
@@ -768,6 +784,16 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              beside the timeline, which is drawn again as you type; the date or period is checked as it is typed by
              assets/timeline_dates.js (the same reading as timeline_dates.py, compared by a test); a click on an event
              of the view opens it in the panel. Saved as timeline.md.
+             Pictures, links, Story and image exports (2026-12-16, AP-3): under an event line, '![alt text](picture)'
+             gives it a picture (an asset of the artifact, /a/<id>/_assets/<name>, or a small data: PNG / JPEG / GIF /
+             WebP) and '<https://...>' a link; both show in the event's detail (the link as its host name, in a new
+             tab). The editor adds the picture from a file (files.add to the asset store, a data: picture when there
+             is none) and asks for its alt text, required before saving. "Story" (assets/timeline.js) steps through
+             the events one at a time, the event large with its picture and text, the axis following: buttons, the
+             arrows, PageUp / PageDown, Home / End, a swipe on touch, Escape returns; on a phone it is a full-screen
+             dialog that keeps the focus inside. Exports .png (light) and -dark.png (the whole axis: page_media.page_png
+             widens the window until nothing scrolls sideways) and .pdf (Chrome's print, A4 landscape, an event never
+             split between pages); the pictures are taken into the exported files.
   form       ("Modulo / calcolatrice", kinds/form.py + form_text.py + form_formula.py) fields and live results, or a
              form that collects responses (below).
              form.md: '# Title', 'field: name | label | number|text|select(a, b)|slider(min, max, step)|date|check |
