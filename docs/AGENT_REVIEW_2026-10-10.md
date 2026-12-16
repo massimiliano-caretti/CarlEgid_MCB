@@ -389,7 +389,7 @@ HOME ASSISTANT
  Low quote keeps "/" in ids ..................... DONE client.py quote(safe="")
  Low unattended mass change waits the full timeout LEFT the always_ask dialog of an unattended run is answered by
                                                  the task's grants; needs a decision before refusing it early
- Low read-back too early for covers / climate ... LEFT not re-checked
+ Low read-back too early for covers / climate ... DONE the read-back waits up to 3 s for covers, valves, locks, thermostats; shows target changes; says "still moving" (2026-12-16)
  Low missing person / calendar / input_* / weather / blueprints; merges ... LEFT features / COST
 PRESENCE
  Med second nearby event lost ................... FIXED caf8ab3aa proactive.due merges close events

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
+import time
 from typing import Any
 
 from engine.domains.everyday.homeassistant import safety
@@ -48,6 +50,57 @@ async def related_entities(client: Any, items: list[str]) -> dict[str, list[str]
     except HAError:
         pass
     return found
+
+
+
+# Covers, valves and locks move for seconds, a thermostat changes its target (an attribute) and not its state: an
+# immediate read-back said "closed -> closed" for a cover that was opening. The read-back waits a little for them.
+SLOW_DOMAINS = ("cover", "valve", "lock", "climate", "water_heater", "humidifier", "fan", "media_player")
+MOVING = ("opening", "closing", "locking", "unlocking", "jammed")
+SETTLE_S = 3.0
+STEP_S = 0.5
+TARGETS = ("temperature", "target_temp_low", "target_temp_high", "current_position", "humidity", "percentage")
+
+
+def _shown(state: dict) -> tuple[str, dict]:
+    attributes = state.get("attributes") if isinstance(state.get("attributes"), dict) else {}
+    return str(state.get("state")), {k: attributes[k] for k in TARGETS if k in attributes}
+
+
+async def read_back(client: Any, home: Any, entity_ids: list[str], settle_s: float = SETTLE_S,
+                    step_s: float = STEP_S) -> list[str]:
+    """The states after a call, waiting up to settle_s for slow devices that have not changed yet."""
+    before = {e: (home.entities[e].state, {k: home.entities[e].attributes[k] for k in TARGETS
+                                           if k in home.entities[e].attributes}) for e in entity_ids}
+    now: dict[str, tuple[str, dict]] = {}
+    deadline = time.monotonic() + settle_s
+    pending = list(entity_ids)
+    while True:
+        for entity_id in pending:
+            try:
+                now[entity_id] = _shown(await client.state(entity_id))
+            except HAError:
+                now.pop(entity_id, None)
+        pending = [e for e in entity_ids if e.split(".", 1)[0] in SLOW_DOMAINS and e in now
+                   and (now[e] == before[e] or now[e][0] in MOVING)]
+        if not pending or time.monotonic() + step_s > deadline:
+            break
+        await asyncio.sleep(step_s)
+    lines = []
+    for entity_id in entity_ids:
+        if entity_id not in now:
+            continue
+        (old, old_attr), (new, new_attr) = before[entity_id], now[entity_id]
+        line = f"- {entity_id}: {old} -> {new}"
+        changed = [f"{k} {old_attr.get(k)} -> {v}" for k, v in new_attr.items() if old_attr.get(k) != v]
+        if changed:
+            line += f" ({'; '.join(changed)})"
+        if new in MOVING:
+            line += " (still moving: the final state comes later)"
+        elif entity_id in pending:
+            line += f" (unchanged after {settle_s:.0f} s: it may still be acting, check with ha_state)"
+        lines.append(line)
+    return lines
 
 
 class HAControlTool(HATool):
@@ -196,14 +249,7 @@ class HAControlTool(HATool):
             audit(context, self.name, {"domain": call_domain, "service": service, "entities": ids, "data": data},
                   "ok", f"{call_domain}.{service} {', '.join(ids)}")
             lines.append(f"{call_domain}.{service} called" + (f" on {len(ids)} entities" if ids else ""))
-        after = []
-        for entity_id in all_ids[:100]:
-            try:
-                now = await client.state(entity_id)
-            except HAError:
-                continue
-            before = home.entities[entity_id].state
-            after.append(f"- {entity_id}: {before} -> {now.get('state')}")
+        after = await read_back(client, home, all_ids[:100])
         if all_ids:
             lines.append("States now (read back from Home Assistant):")
             lines += after

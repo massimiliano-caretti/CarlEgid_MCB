@@ -37,3 +37,31 @@ def test_config_write_dialog_names_the_critical_entities(ha, fake_ha):
     dialog = dialogs(events)[0].data
     assert "lock.front_door" in str(dialog.get("warning") or "") + str(dialog.get("summary") or "")
     assert "security- or safety-relevant" in str(dialog)
+
+
+def test_read_back_waits_for_a_cover_and_shows_a_thermostat_target():
+    """An immediate read-back said 'closed -> closed' for a cover that was opening; a target change was invisible."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from engine.domains.everyday.homeassistant.tools.control import read_back
+
+    reads = {"cover.garage": iter([{"state": "closed"}, {"state": "opening"}, {"state": "open"}]),
+             "climate.living": iter([{"state": "heat", "attributes": {"temperature": 21}}]),
+             "light.desk": iter([{"state": "on"}])}
+
+    class Client:
+        async def state(self, entity_id):
+            return next(reads[entity_id])
+
+    entity = lambda state, **attributes: SimpleNamespace(state=state, attributes=attributes)  # noqa: E731
+    home = SimpleNamespace(entities={"cover.garage": entity("closed"), "climate.living": entity("heat", temperature=19),
+                                     "light.desk": entity("off")})
+    lines = asyncio.run(read_back(Client(), home, ["cover.garage", "climate.living", "light.desk"],
+                                  settle_s=1.0, step_s=0.01))
+    assert lines == ["- cover.garage: closed -> open", "- climate.living: heat -> heat (temperature 19 -> 21)",
+                     "- light.desk: off -> on"]
+
+    reads["cover.garage"] = iter([{"state": "opening"}] * 50)
+    lines = asyncio.run(read_back(Client(), home, ["cover.garage"], settle_s=0.05, step_s=0.01))
+    assert lines == ["- cover.garage: closed -> opening (still moving: the final state comes later)"]
