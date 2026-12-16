@@ -132,6 +132,28 @@ def test_caps_big_files_exclusions_and_entry_points(tmp_path, monkeypatch):
     assert len(capped["files"]) == 3 and capped["left"]["cap"] == 6 and "deep/a/b/c/d.py" not in _paths(capped)
 
 
+def test_a_file_carries_its_first_lines_with_secrets_masked_and_within_a_budget(tmp_path, monkeypatch):
+    key, token = "AKIA" + "Q7XK3M9PLR2TZB4W", "ghp_" + "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5"   # made up, built here
+    long_line = "# " + "word " * 60 + key
+    root = _write(tmp_path / "app", {
+        "app/cloud.py": f'"""Talks to the cloud."""\nimport os\nAWS_ID = "{key}"\nTOKEN = "{token}"\n{long_line}\n'
+                        + "x = 1\n" * 40,
+        "app/empty.py": "", "web/a.js": "export const a = 1;\n",
+    })
+    data = project_scan.scan(root, lambda path: True)
+    cloud = next(item for item in data["files"] if item["p"] == "app/cloud.py")
+    head = cloud["h"].split("\n")
+    assert head[:2] == ['"""Talks to the cloud."""', "import os"] and len(head) == project_scan.PREVIEW_LINES
+    assert key not in cloud["h"] and token[4:12] not in cloud["h"] and cloud["h"].count("[REDACTED secret]") == 2
+    assert all(len(line) <= project_scan.PREVIEW_LINE_CHARS for line in head)       # a secret past the cut: masked first
+    assert "h" not in next(item for item in data["files"] if item["p"] == "app/empty.py")
+    assert next(item for item in data["files"] if item["p"] == "web/a.js")["h"] == "export const a = 1;"
+    assert project_scan.preview("x = 1\x00\x01", "bin.py") == "" and project_scan.preview("KEY = 'v'", ".env.py") == ""
+    monkeypatch.setattr(project_scan, "PREVIEW_BUDGET", 10)                     # the map's page stays light
+    capped = project_scan.scan(root, lambda path: True)
+    assert sum(1 for item in capped["files"] if item.get("h")) == 1
+
+
 def test_the_folder_is_shown_without_the_account(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
     root = _write(tmp_path / "code" / "x", {"a.py": ""})

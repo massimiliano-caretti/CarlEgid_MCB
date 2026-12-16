@@ -12,7 +12,11 @@ Nothing is guessed by a model; the map shows what the files say.
                            by the indexer's walker (git ls-files, else a walk that skips .git, node_modules, virtual
                            environments, caches and build outputs), at most MAX_FILES (the shallowest first); a file
                            over MAX_READ_BYTES is shown but its imports are not read; a file `allowed(path)` refuses
-                           (a rule, a secret-looking name) is left out; every file left out is counted, by reason
+                           (a rule, a secret-looking name) is left out; every file left out is counted, by reason.
+                           A file read carries its first lines ("h", preview()): at most PREVIEW_LINES lines of
+                           PREVIEW_LINE_CHARS, with the secret scanner's high-confidence secrets masked
+                           (engine/coding/verification/security/secret_scan.redact_secrets), never for an env file or
+                           a file with NUL bytes, and no more once the map carries PREVIEW_BUDGET characters of them
 """
 
 from __future__ import annotations
@@ -34,6 +38,9 @@ MAX_FILES = 1500
 MAX_LISTED = 40_000                  # what the walker may list before the language filter
 MAX_READ_BYTES = 400_000
 MAX_SECONDS = 25.0
+PREVIEW_LINES, PREVIEW_LINE_CHARS, PREVIEW_CHARS = 12, 160, 1000
+PREVIEW_WINDOW = 20_000                   # characters the secret scanner reads to mask the first lines
+PREVIEW_BUDGET = 200_000                  # characters of first lines in one map (its page stays light)
 LANGUAGES = {".py": "python", ".js": "js", ".mjs": "js", ".cjs": "js", ".jsx": "js", ".ts": "ts", ".tsx": "ts",
              ".mts": "ts", ".cts": "ts"}
 VENV_MARKER = "pyvenv.cfg"
@@ -146,6 +153,20 @@ def _read(path: Path) -> str:
     return path.read_bytes().decode("utf-8", errors="replace")
 
 
+def preview(text: str, relative: str) -> str:
+    """A file's first lines for the map's details panel (module doc); "" for an env file or a binary one."""
+    from engine.coding.verification.security.secret_scan import is_env_file, redact_secrets
+
+    if not text or "\x00" in text[:4096] or is_env_file(relative):
+        return ""
+    window = "\n".join(text.splitlines()[:PREVIEW_LINES * 4])[:PREVIEW_WINDOW]
+    masked, _ = redact_secrets(window)          # whole lines first: a key past a line's cut or over lines is caught
+    lines = [line.rstrip()[:PREVIEW_LINE_CHARS] for line in masked.splitlines()[:PREVIEW_LINES]]
+    while lines and not lines[-1].strip():
+        lines.pop()
+    return "\n".join(lines)[:PREVIEW_CHARS]
+
+
 def _package_entries(root: Path, folder: str, resolver: Resolver) -> set[str]:
     """The files a package.json names as its main, module, bin or exports (folder: where it is)."""
     try:
@@ -213,6 +234,7 @@ def scan(root: Path, allowed: Callable[[str], bool], excluded: tuple[str, ...] =
     resolver = Resolver(paths)
     index = {path: number for number, path in enumerate(paths)}
     files: list[dict] = []
+    budget = PREVIEW_BUDGET
     for path in paths:
         language = LANGUAGES[PurePosixPath(path).suffix.lower()]
         item: dict[str, Any] = {"p": path, "l": language, "s": 0, "n": 0, "i": [], "x": [], "d": [], "e": 0, "a": ""}
@@ -232,6 +254,10 @@ def scan(root: Path, allowed: Callable[[str], bool], excluded: tuple[str, ...] =
             continue
         item["n"] = text.count("\n") + (0 if text.endswith("\n") or not text else 1)
         item["a"] = about(text, "python" if language == "python" else "js")
+        head = preview(text, path) if budget > 0 else ""
+        if head:
+            item["h"] = head
+            budget -= len(head)
         internal: list[str] = []
         outside: list[str] = []
         if language == "python":

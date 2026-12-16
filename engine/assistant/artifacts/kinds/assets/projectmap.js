@@ -259,6 +259,14 @@
       panel.appendChild(tag("p", meta.join(" · "), "pm-meta"));
       if (item.e) panel.appendChild(tag("p", "▶ " + kit.t("Entry point"), "pm-badge"));
       if (item.a) panel.appendChild(tag("p", item.a, "pm-about"));
+      if (item.h) {                                        // the file's first lines (secrets masked by the scan)
+        var lines = tag("details", undefined, "pm-lines"), code = tag("pre");
+        lines.open = true;
+        lines.appendChild(tag("summary", kit.t("First lines")));
+        code.appendChild(tag("code", item.h));
+        lines.appendChild(code);
+        panel.appendChild(lines);
+      }
       [section(kit.t("Imports"), item.i, fileButton), section(kit.t("Imported by"), importers[index], fileButton),
        section(kit.t("Packages"), item.x, function (name) { return tag("code", name); }),
        section(kit.t("Standard library"), item.d, function (name) { return tag("code", name, "pm-std"); })]

@@ -9,7 +9,8 @@ The project map kind's two files: the simple source a model writes, and the data
   projectmap.json written by CarlEgid's scan (engine/tools/artifacts/project_scan.py), never by the model:
                   {"version": 1, "root": "~/code/app", "name", "scanned": ISO time, "files": [{"p": path, "l": "python" |
                   "js" | "ts", "s": bytes, "n": lines, "i": [indices of the files it imports], "x": [packages],
-                  "d": [standard library names], "e": 1 for an entry point, "a": its own one-line description}],
+                  "d": [standard library names], "e": 1 for an entry point, "a": its own one-line description,
+                  "h": its first lines (optional; secrets masked by the scan)}],
                   "left": {"cap" | "big" | "rules" | "excluded" | "venv" | "time" | "unread": count}}
   data(value)     that data checked: bad entries dropped or emptied, indices kept inside the list, sizes bounded
 """
@@ -20,6 +21,8 @@ import re
 
 MAX_FILES = 5000
 MAX_TEXT = 200
+MAX_HEAD = 1000                       # a file's first lines (project_scan.PREVIEW_CHARS)
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 LANGUAGES = ("python", "js", "ts")
 LEFT = ("cap", "big", "rules", "excluded", "venv", "time", "unread")
 _HEADING = re.compile(r"^#\s*(.+?)\s*#*$")
@@ -86,6 +89,9 @@ def data(value) -> dict | None:
         files.append({"p": path[:400] or "?", "l": item.get("l") if item.get("l") in LANGUAGES else "python",
                       "s": _int(item.get("s")), "n": _int(item.get("n")), "i": [], "x": _names(item.get("x")),
                       "d": _names(item.get("d")), "e": 1 if item.get("e") else 0, "a": _clean(item.get("a") or "")})
+        head = _CONTROL.sub("", str(item.get("h") or ""))[:MAX_HEAD].rstrip() if isinstance(item.get("h"), str) else ""
+        if head:
+            files[-1]["h"] = head
     for number, item in enumerate(given):
         imports = item.get("i") if isinstance(item.get("i"), list) else []
         files[number]["i"] = sorted({index for index in imports

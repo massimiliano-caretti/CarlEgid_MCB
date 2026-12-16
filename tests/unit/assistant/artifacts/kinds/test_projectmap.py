@@ -50,6 +50,9 @@ def test_the_data_is_checked():
     assert checked["files"][0]["i"] == [1] and checked["files"][0]["l"] == "python" and checked["files"][0]["s"] == 0
     assert checked["files"][0]["e"] == 1 and checked["left"] == {"cap": 2}
     assert data({"files": "no"}) is None and data([]) is None
+    lines = data({"files": [{"p": "a.py", "h": "import os\x00\x1b[31m\n\tx = 1" + "y" * 2000}, {"p": "b.py", "h": 5}]})
+    assert lines["files"][0]["h"].startswith("import os[31m\n\tx = 1") and len(lines["files"][0]["h"]) == 1000
+    assert "h" not in lines["files"][1]
 
 
 def test_the_page_lists_every_file_and_carries_the_diagram_data():

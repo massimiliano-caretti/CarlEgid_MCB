@@ -708,11 +708,16 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              environments (pyvenv.cfg too), build outputs and hidden folders, follows the file tools' rules (only the
              owner's chats with computer access, never a remote workspace, a hidden or secret-looking root, a deny /
              ask path rule; secret-looking files and files under a deny / ask rule left out), caps at 1500 files, 25 s
-             and 400 KB a file, and writes projectmap.json with what was left out and why. The page draws columns by
+             and 400 KB a file, and writes projectmap.json with what was left out and why. Each file read keeps its
+             first lines (at most 12 lines of 160 characters, 200,000 characters in the whole map) with the secret
+             scanner's high-confidence secrets (keys, tokens, passwords) replaced by '[REDACTED secret]'; never for an
+             env file or a file with NUL bytes. The page draws columns by
              imports (assets/projectmap_layout.js: back edges of a cycle dashed, long columns split), folders folded
              on a large project, zoom and pan (wheel, drag, pinch, keys), search, a details panel (path, size, lines,
-             imports, importers, packages) that is a bottom sheet on a phone, and an outline without the script.
-             Exports .html, .md, .json, .csv.
+             its first lines, imports, importers, packages) that is a bottom sheet on a phone, and an outline without
+             the script. The download button saves the whole map as drawn (open folders open) as an SVG or a PNG
+             picture in the theme on screen (assets/projectmap_export.js + image_export.js). The page never reads the
+             disk again: its foot says to ask CarlEgid in the chat to update the map. Exports .html, .md, .json, .csv.
   audiosummary ("Riassunto audio", kinds/audiosummary.py + audiosummary_text.py, assets audiosummary.js / .css) a
              spoken summary of a document, a chat or sources. audiosummary.md: '# Title', 'source: ...' lines,
              'language: it' optional, '## Chapter' headings, paragraphs (links, bold and bullets forgiven). ONE

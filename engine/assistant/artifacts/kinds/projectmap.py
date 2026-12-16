@@ -1,7 +1,9 @@
 """
 The project map kind ("Mappa del progetto"): the modules of a code project on this computer, their imports, the
 packages they use and the entry points, as a diagram to zoom, move, fold by folder and search; a node opens its file's
-details (path, size, lines, its imports and who imports it).
+details (path, size, lines, its first lines, its imports and who imports it), and the whole map saves as an SVG or a
+PNG picture. The page never reads the disk: to read the folder again the user asks CarlEgid in the chat (the page
+says so).
 
   projectmap.md    the simple source (projectmap_text.parse): '# Title', 'folder: ~/code/my_app', optional
                    'exclude: tests, docs'. The model only names the folder
@@ -13,7 +15,9 @@ details (path, size, lines, its imports and who imports it).
                    imports (the page without the script, and its outline); assets/projectmap_layout.js lays the
                    diagram out in columns (who imports on the left, what is imported on the right; cycles drawn
                    below), assets/projectmap.js draws it: folders folded when the map is large, zoom and move with
-                   the mouse, a finger or the keys, search, a details panel with links to the related files
+                   the mouse, a finger or the keys, search, a details panel with links to the related files and the
+                   file's first lines (the scan's "h": secrets masked, never an env file), assets/projectmap_export.js
+                   saves the drawing as it is (open folders open) as SVG or PNG (assets/image_export.js)
   EXPORTS          html (the page), md (projectmap.md), json (the data), csv (one row a file)
 """
 
@@ -28,7 +32,7 @@ from pathlib import PurePosixPath
 from engine.assistant.artifacts.kinds import lenient
 from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, kept_sources, size_problems,
                                                    text_export, text_of)
-from engine.assistant.artifacts.kinds.page_text import island, span
+from engine.assistant.artifacts.kinds.page_text import NO_DOWNLOAD, island, span
 from engine.assistant.artifacts.kinds.projectmap_text import data as checked, parse, to_markdown
 from engine.assistant.artifacts.kinds.theme import json_island, page
 from engine.core.i18n import mark
@@ -44,8 +48,11 @@ LABELS = (
     mark("{files} files, {imports} imports"), mark("Read on {date}"), mark("{n} files over the limit of {max}"),
     mark("{n} files too big to read their imports"), mark("{n} files left out by your rules"),
     mark("{n} files in virtual environments"), mark("{n} files excluded"), mark("{n} files not read"),
-    mark("This map has no files yet: name the project's folder and ask CarlEgid to map it."),
+    mark("This map has no files yet: name the project's folder and ask CarlEgid to map it."), mark("First lines"),
+    mark("Download"), mark("Download as SVG"), mark("Download as PNG"), mark("The image could not be made"),
+    mark("To read the folder again, ask CarlEgid in the chat to update this map."), NO_DOWNLOAD,
 )
+REFRESH = "To read the folder again, ask CarlEgid in the chat to update this map."
 EMPTY = "This map has no files yet: name the project's folder and ask CarlEgid to map it."
 LEFT_LABELS = {"cap": "{n} files over the limit of {max}", "big": "{n} files too big to read their imports",
                "rules": "{n} files left out by your rules", "venv": "{n} files in virtual environments",
@@ -133,7 +140,11 @@ def render_page(source: Source, title: str = "") -> str:
              '<span class="pm-count" aria-live="polite"></span>'
              + tool.format("zoom-out", "Zoom out", "−") + tool.format("fit", "Fit to screen", "⤢")
              + tool.format("zoom-in", "Zoom in", "+") + '<span class="pm-sep" aria-hidden="true"></span>'
-             + tool.format("open-all", "Expand all", "⊕") + tool.format("close-all", "Collapse all", "⊖"))
+             + tool.format("open-all", "Expand all", "⊕") + tool.format("close-all", "Collapse all", "⊖")
+             + '<details class="pm-export"><summary data-t-label="Download" data-t-title="Download" aria-label="Download"'
+             ' title="Download">⤓</summary><div class="pm-menu">'
+             f'<button type="button" data-export="svg">{span("Download as SVG")}</button>'
+             f'<button type="button" data-export="png">{span("Download as PNG")}</button></div></details>')
     keys = (f'<p class="pm-keys" aria-hidden="true" hidden>{span("Keys")}: <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd>'
             f'<kbd>→</kbd> {span("move around")} · <kbd>Enter</kbd> {span("details / open")} · <kbd>/</kbd> '
             f'{span("search")} · <kbd>+</kbd><kbd>−</kbd> {span("zoom")} · <kbd>0</kbd> {span("fit")}</p>')
@@ -147,14 +158,16 @@ def render_page(source: Source, title: str = "") -> str:
         stage = (f'<div class="pm-main pm-none"><p class="pm-empty">'
                  f'{span(EMPTY)}</p></div>')
         outline = ""
+    refresh = f'<p class="pm-refresh">{span(REFRESH)}</p>' if files else ""
     payload = json.dumps({"title": name, "files": files}, ensure_ascii=False, separators=(",", ":"))
     body = (f'<div class="pm"><header class="pm-head"><div class="pm-titles"><h1>{escape(name)}</h1>{subtitle}'
             f'<p class="pm-facts">{" · ".join(facts)}</p></div><div class="pm-tools" role="toolbar" hidden>{tools}</div>'
-            f'</header>{stage}<footer class="pm-foot">{_left(found) if found else ""}{outline}{keys}'
-            f'<p class="pm-live" aria-live="polite"></p></footer></div>'
+            f'</header>{stage}<footer class="pm-foot">{_left(found) if found else ""}{refresh}{outline}{keys}'
+            f'<p class="pm-status" role="status"></p><p class="pm-live" aria-live="polite"></p></footer></div>'
             f'<script type="application/json" id="pm-data">{json_island(payload)}</script>'
             + island(LABELS, common=False))
-    script = asset("applice_kit.js") + "\n" + asset("projectmap_layout.js") + "\n" + asset("projectmap.js")
+    script = "\n".join(asset(name) for name in ("applice_kit.js", "projectmap_layout.js", "projectmap.js",
+                                                  "image_export.js", "projectmap_export.js"))
     return page(name, body, asset("projectmap.css"), script)
 
 
