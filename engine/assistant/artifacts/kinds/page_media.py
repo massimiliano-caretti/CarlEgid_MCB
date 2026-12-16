@@ -14,7 +14,9 @@ The video is made frame by frame on a virtual clock, so it is smooth whatever th
 requestAnimationFrame and Date run on Playwright's clock, its CSS animations and transitions (document.getAnimations)
 and SVG animations (pauseAnimations / setCurrentTime) are set to each frame's time. The length is the longest finite
 animation (one cycle of an endless one), DEFAULT_SECONDS when only scripts move, at most MAX_SECONDS. A page where
-nothing moves gives a clear message (the png export suits it) instead of a still video. The AI-generated mark is
+nothing moves gives a clear message (the png export suits it) instead of a still video. With tour=True (a page longer
+than the video, the infographic) the entrance is followed by a steady scroll to the bottom and a still end, so the
+video shows the whole page (at most MAX_TOUR_SECONDS; a short page still holds its end for HOLD_SECONDS). The AI-generated mark is
 written by the export route (engine/storage/ai_mark.py), like every exported media file.
 """
 
@@ -33,6 +35,9 @@ WIDTH, HEIGHT = 1280, 720
 FPS = 24
 DEFAULT_SECONDS = 4.0
 MAX_SECONDS = 12.0
+MAX_TOUR_SECONDS = 30.0
+SCROLL_PX_PER_SECOND = 320
+PAUSE_SECONDS, HOLD_SECONDS = 0.6, 1.5
 MAX_PNG_HEIGHT = 12_000
 TIMEOUT_S = 150
 MAX_FILES_BYTES = 64 * 1024 * 1024
@@ -157,8 +162,25 @@ def page_png(files: dict[str, bytes], filename: str, width: int = WIDTH) -> Expo
     return ExportResult(True, filename, "image/png", data)
 
 
+def tour_plan(entrance: float, distance: float) -> tuple[float, float, float]:
+    """(when the scroll starts, how long it lasts, the video's length) in seconds, for a page `distance` pixels
+    longer than the view whose entrance lasts `entrance` seconds."""
+    begin = entrance + PAUSE_SECONDS if distance > 0 else entrance
+    scroll = distance / SCROLL_PX_PER_SECOND if distance > 0 else 0.0
+    scroll = min(scroll, max(1.0, MAX_TOUR_SECONDS - begin - HOLD_SECONDS))
+    return begin, scroll, min(MAX_TOUR_SECONDS, begin + scroll + HOLD_SECONDS)
+
+
+def _scrolled(at: float, begin: float, scroll: float, distance: float) -> float:
+    """How far down the page is at `at` seconds (eased in and out)."""
+    if distance <= 0 or at <= begin:
+        return 0.0
+    done = min(1.0, (at - begin) / scroll) if scroll else 1.0
+    return round(distance * (done * done * (3 - 2 * done)))
+
+
 async def _frames(start, browser_path: str, page_file: Path, folder: Path, seconds: float | None, fps: int,
-                  width: int, height: int) -> tuple[int, float, bool]:
+                  width: int, height: int, tour: bool = False) -> tuple[int, float, bool]:
     """(frames written, seconds, whether anything moved)."""
     async with start() as playwright:
         browser, context = await _open(playwright, browser_path, page_file, width, height)
@@ -170,6 +192,11 @@ async def _frames(start, browser_path: str, page_file: Path, folder: Path, secon
                 found = float(await page.evaluate(_LENGTH)) / 1000
                 seconds = found if found > 0.2 else DEFAULT_SECONDS
             seconds = max(0.5, min(MAX_SECONDS, seconds))
+            begin = scroll = distance = 0.0
+            if tour:
+                distance = float(await page.evaluate(
+                    "() => Math.max(0, document.documentElement.scrollHeight - window.innerHeight)"))
+                begin, scroll, seconds = tour_plan(seconds, distance)
             count = max(2, round(seconds * fps))
             step = 1000 / fps
             seen: set[str] = set()
@@ -177,6 +204,9 @@ async def _frames(start, browser_path: str, page_file: Path, folder: Path, secon
                 if number:
                     await page.clock.run_for(round(step))
                 await page.evaluate(_SEEK, number * step)
+                if distance:
+                    await page.evaluate("(y) => window.scrollTo({top: y, behavior: 'instant'})",
+                                        _scrolled(number / fps, begin, scroll, distance))
                 data = await page.screenshot(type="png")
                 seen.add(hashlib.sha1(data).hexdigest())
                 (folder / f"frame-{number:05d}.png").write_bytes(data)
@@ -204,7 +234,7 @@ def _encode(ffmpeg: str, folder: Path, fps: int, target: Path, runner=subprocess
 
 
 def page_mp4(files: dict[str, bytes], filename: str, seconds: float | None = None, fps: int = FPS,
-             width: int = WIDTH, height: int = HEIGHT, runner=subprocess.run) -> ExportResult:
+             width: int = WIDTH, height: int = HEIGHT, runner=subprocess.run, tour: bool = False) -> ExportResult:
     browser_path, start, ffmpeg = _browser(), _playwright(), _ffmpeg()
     if not browser_path:
         return ExportResult(False, message=NO_BROWSER)
@@ -219,7 +249,7 @@ def page_mp4(files: dict[str, bytes], filename: str, seconds: float | None = Non
         frames.mkdir()
         try:
             _, length, moved = _in_thread(
-                lambda: _frames(start, browser_path, page_file, frames, seconds, fps, width, height), TIMEOUT_S)
+                lambda: _frames(start, browser_path, page_file, frames, seconds, fps, width, height, tour), TIMEOUT_S)
         except Exception as error:                                 # a browser that would not start or crashed
             return ExportResult(False, message=f"Video export failed: {str(error).splitlines()[0][:200]}")
         if not moved:

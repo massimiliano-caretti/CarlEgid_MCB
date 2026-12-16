@@ -73,3 +73,4 @@
 }
 @media (prefers-reduced-motion: reduce) { .ig-block, .ig-fill { animation: none; } }
 @media print { .ig-block, .ig-fill { animation: none; } .ig-block { break-inside: avoid; } }
+@page { size: A4; margin: 12mm; }     /* the pdf export and the browser's own print: A4, not US Letter */

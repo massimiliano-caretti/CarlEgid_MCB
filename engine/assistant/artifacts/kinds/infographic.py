@@ -15,8 +15,8 @@ The infographic kind ("Infographic"): a single-page visual built from numbers an
                     numbers, bars and marks on the card and the page, white text >= 4.5:1 on the hero's lightest
                     stop; a failing #hex is replaced by blue with a small note. A share block keeps 7 parts and
                     "Other" (the theme's 8 colours, never cycled)
-  EXPORTS           html, png (the whole page, page_media.py), pdf (pdf.py), mp4 (its entrance as a video), json,
-                    md (infographic.md)
+  EXPORTS           html, png (the whole page, page_media.py), pdf (pdf.py, A4: the page's @page rule), mp4 (its
+                    entrance, then a scroll down to its end: the whole infographic), json, md (infographic.md)
 """
 
 from __future__ import annotations
@@ -195,7 +195,8 @@ def _pdf(source: Source, title: str) -> ExportResult:
 
 def _mp4(source: Source, title: str) -> ExportResult:
     from engine.assistant.artifacts.kinds.page_media import page_mp4
-    return page_mp4({"index.html": render_page(source, title).encode("utf-8")}, f"{slug(title or 'infographic')}.mp4")
+    return page_mp4({"index.html": render_page(source, title).encode("utf-8")}, f"{slug(title or 'infographic')}.mp4",
+                    tour=True)
 
 
 EXPORTS = {
