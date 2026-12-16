@@ -2,6 +2,8 @@
 The shared look of every artifact kind: CSS colour tokens (light and dark), the base page style and the page shell.
 
   TOKENS        the custom properties every kind's CSS and the chart script read (--bg, --ink, --s1..--s8...)
+                --accent is the links' and outlines' colour (4.5:1 on --bg), --accent-fill the background under
+                white text (a primary button, a badge: 4.5:1 with white in both themes)
   BASE_CSS      body, typography, tables, code and the phone-width rules shared by the kinds
   page          a complete, self-contained HTML page: no link, no external script, everything inline
 
@@ -18,12 +20,12 @@ import re
 from html import escape
 
 _LIGHT = """--bg: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #73726d;
-  --border: #dedcd6; --grid: #ebe9e4; --accent: #2a78d6; --code-bg: #f0efec; --mark: #fff3c4;
+  --border: #dedcd6; --grid: #ebe9e4; --accent: #256fca; --accent-fill: #256fca; --code-bg: #f0efec; --mark: #fff3c4;
   --s1: #2a78d6; --s2: #eb6834; --s3: #06a571; --s4: #bf8100; --s5: #b64e78; --s6: #21931e; --s7: #6250d6;
   --s8: #e34948;
   --tk-key: #6250d6; --tk-str: #007400; --tk-num: #a84800; --tk-com: #64635e; --tk-fn: #1c5cab;"""
 _DARK = """--bg: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #9a998f;
-  --border: #383835; --grid: #2a2a28; --accent: #3987e5; --code-bg: #242422; --mark: #4a3f10;
+  --border: #383835; --grid: #2a2a28; --accent: #3987e5; --accent-fill: #2b6cc4; --code-bg: #242422; --mark: #4a3f10;
   --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c; --s7: #9085e9;
   --s8: #e66767;
   --tk-key: #b0a8f0; --tk-str: #7fcf7f; --tk-num: #f0a060; --tk-com: #9a998f; --tk-fn: #86b6ef;"""
