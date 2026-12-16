@@ -58,6 +58,7 @@
     "js/components/artifact_comments_panel.js",
     "js/components/artifact_code_view.js",
     "js/components/artifact_speech_bridge.js",
+    "js/components/artifact_export_bridge.js",
     "js/components/artifact_form_bridge.js",
     "js/components/artifact_tiles.js",
     "js/components/artifact_examples.js",
