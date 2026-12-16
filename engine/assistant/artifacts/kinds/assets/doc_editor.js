@@ -19,9 +19,14 @@
     status: $(".office-status"), dot: $(".office-dot")
   });
 
-  function command(name, value) {
+  // the caret where it is when it is in the page (the remembered one lags: selectionchange is async), else where it was
+  function caretBack() {
+    var s = root.getSelection(), live = s.rangeCount && doc.contains(s.anchorNode);
     doc.focus();
-    restoreRange();
+    if (!live) restoreRange();
+  }
+  function command(name, value) {
+    caretBack();
     document.execCommand(name, false, value === undefined ? null : value);
     changed();
   }
@@ -30,8 +35,7 @@
   // one action made of several native edits (replace all): undone and redone as one, while the page is as it left it
   function group(n) { if (n > 1) groups.push({ n: n, html: doc.innerHTML }); redos = []; }
   function history(name) {
-    doc.focus();
-    restoreRange();
+    caretBack();
     var stack = name === "undo" ? groups : redos, top = stack[stack.length - 1], times = 1;
     if (top && top.html === doc.innerHTML) { times = top.n; stack.pop(); }
     for (var i = 0; i < times; i++) document.execCommand(name);

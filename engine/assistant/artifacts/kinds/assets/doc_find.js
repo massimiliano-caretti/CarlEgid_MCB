@@ -146,7 +146,7 @@
     replace.placeholder = t("Replace with");
     var count = control("span", "find-count");
     count.setAttribute("aria-live", "polite");
-    var matchCase = toggle("Aa", t("Match case")), word = toggle("ab|", t("Whole word"));
+    var matchCase = toggle("Aa", t("Match case")), word = toggle("ab|", t("Whole words only"));
     var prev = button("↑", t("Previous match"), function () { show(at - 1); });
     var next = button("↓", t("Next match"), function () { show(at + 1); });
     var close = button("×", t("Close"), hide);

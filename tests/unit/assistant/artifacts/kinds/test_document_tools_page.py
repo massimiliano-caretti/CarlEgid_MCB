@@ -21,7 +21,11 @@ window.addEventListener("DOMContentLoaded", function () {});
 
 def _edit(page, where: str = "main.document h1"):
     page.locator('[data-act="edit"]').click()
+    page.wait_for_function("document.querySelector('main.document').isContentEditable")
+    page.evaluate("new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))")   # laid out
     page.locator(where).first.click()
+    page.wait_for_function("(sel) => { const s = getSelection(); return s.rangeCount && document.querySelector(sel)"
+                           ".contains(s.anchorNode); }", arg=where)
     page.keyboard.press("End")
 
 
@@ -104,7 +108,8 @@ def test_insert_menu_headings_highlight_and_footnote(tmp_path):
         page.keyboard.press("Enter")
         page.locator('[data-act="insert"]').click()
         page.locator('.doc-menu [data-menu="toc"]').click()
-        assert page.locator("main.document nav.toc li").all_inner_texts() == ["Intro", "Deep"]
+        assert page.locator("main.document nav.toc li").all_inner_texts() == ["Intro", "Deep"], \
+            page.evaluate("document.querySelector('main.document').innerHTML")
         page.locator('[data-act="insert"]').click()
         page.locator('.doc-menu [data-menu="pagebreak"]').click()
         page.locator('[data-act="insert"]').click()
