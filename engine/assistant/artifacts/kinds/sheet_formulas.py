@@ -10,6 +10,7 @@ newer than Excel 2007 (_xlfn.XLOOKUP, _xlfn._xlws.FILTER), or Excel shows #NAME?
   to_excel(formula)      "=SOMMA(A1;B1)" -> "=SUM(A1,B1)", VERO / FALSO -> TRUE / FALSE,
                          "=FILTER(...)" -> "=_xlfn._xlws.FILTER(...)"
   from_excel(formula)    the prefixes removed again
+  implied_format(f)      the number format a formula's result takes in a cell without one (=TODAY(): date)
 Text inside "..." is never changed.
 """
 
@@ -34,6 +35,10 @@ _STRING = re.compile(r'("(?:[^"]|"")*")')
 _CALL = re.compile(r"(?<![A-Za-z0-9_.À-ɏ])([A-Za-z_À-ɏ][A-Za-z0-9_.À-ɏ]*)(\s*\()")
 _BOOLEAN = re.compile(r"(?<![A-Za-z0-9_.!$'])(VERO|FALSO)(?![A-Za-z0-9_.(!])", re.IGNORECASE)
 _PREFIX = re.compile(r"_xlfn\.(?:_xlws\.)?", re.IGNORECASE)
+# as the page's sheet_format.js: a date function's result shown as a date, as Excel and Sheets do
+DATED = {"TODAY": "date", "DATE": "date", "DATEVALUE": "date", "EDATE": "date", "EOMONTH": "date", "WORKDAY": "date",
+         "WORKDAY.INTL": "date", "NOW": "datetime", "TIME": "time", "TIMEVALUE": "time"}
+_OUTER = re.compile(r"^=\s*([A-Za-z_À-ɏ][A-Za-z0-9_.À-ɏ]*)\s*\(")
 
 
 def plain(name: str) -> str:
@@ -87,6 +92,14 @@ def to_excel(formula: str) -> str:
         return _separators(part, depth)
 
     return _outside_strings(formula, change)
+
+
+def implied_format(formula) -> str | None:
+    found = _OUTER.match(formula) if isinstance(formula, str) else None
+    if not found:
+        return None
+    name = _PREFIX.sub("", found.group(1)).upper()
+    return DATED.get(aliases().get(name) or aliases().get(plain(name)) or name)
 
 
 def from_excel(formula: str) -> str:

@@ -139,6 +139,7 @@
       }
     }
     delete this.lastRows[c.sheet];
+    delete this.lastCols[c.sheet];
   };
   W.prototype.unplace = function (anchor) {
     var sp = this.spills[anchor];
@@ -151,6 +152,7 @@
     }
     delete this.spills[anchor];
     delete this.lastRows[sp.sheet];
+    delete this.lastCols[sp.sheet];
   };
   // the formulas reading a spilled cell, or using OFFSET / INDIRECT, computed again until the arrays settle
   W.prototype.settle = function () {
@@ -192,7 +194,7 @@
     return out;
   };
   W.prototype.recalc = function () {
-    this.values = {}; this.spill = {}; this.spills = {}; this.lastRows = {};
+    this.values = {}; this.spill = {}; this.spills = {}; this.lastRows = {}; this.lastCols = {};
     this.build();
     this.computeInOrder(this.all);
     this.settle();
@@ -206,6 +208,7 @@
     for (var i = 0; i < changed.length; i++) {
       var row = changed[i].row, col = changed[i].col, k = key(sheet, row, col), old = this.records[k];
       if (sheet in this.lastRows && row > this.lastRows[sheet]) this.lastRows[sheet] = row;   // a deleted cell: kept (only a bound)
+      if (sheet in this.lastCols && col > this.lastCols[sheet]) this.lastCols[sheet] = col;
       var cell = cells[F.cellName(row, col)], formula = cell && typeof cell.f === "string" ? cell.f : null;
       if (old && old.f === formula) { seeds.push(old); continue; }
       if (old) this.drop(old);

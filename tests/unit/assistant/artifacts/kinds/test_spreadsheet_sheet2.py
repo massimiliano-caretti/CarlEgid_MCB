@@ -169,3 +169,18 @@ def test_parts_follow_rows_and_the_recalculation_is_incremental():
     assert out["deleted"] == [[], "A1:A8", 0]                   # B4 was in the deleted rows
     assert out["delta"] == 1000 and out["i9000"] is True
     assert out["one"] < out["full"] / 3, out                    # only the 1,002 formulas that read A9000
+
+
+def test_currency_and_date_formats_reach_the_xlsx():
+    pytest.importorskip("openpyxl")
+    from openpyxl import load_workbook
+
+    book = {"sheets": [{"name": "S", "cells": {
+        "A1": {"v": 5, "fmt": "currency", "cur": "USD"}, "A2": {"v": 5, "fmt": "currency"}, "A3": {"f": "=TODAY()"},
+        "A4": {"f": "=ADESSO()"}, "A5": {"v": 1, "fmt": "currency", "cur": "usd"}, "A6": {"f": "=SUM(A:A)+SUM(1:2)"}}}]}
+    cells = model.load(json.dumps(book))["sheets"][0]["cells"]
+    assert cells["A1"]["cur"] == "USD" and "cur" not in cells["A5"]                   # an ISO code only
+    sheet = load_workbook(io.BytesIO(kinds.export("spreadsheet", "xlsx", {"sheet.json": json.dumps(book)}, "t").content)).active
+    assert sheet["A1"].number_format == '"$"#,##0.00' and sheet["A2"].number_format == "#,##0.00 €"
+    assert sheet["A3"].number_format == "mm-dd-yy" and sheet["A4"].number_format == "m/d/yy h:mm"
+    assert sheet["A6"].value == "=SUM(A:A)+SUM(1:2)"

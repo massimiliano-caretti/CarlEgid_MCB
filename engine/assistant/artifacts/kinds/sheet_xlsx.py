@@ -23,7 +23,7 @@ import logging
 import math
 
 from engine.assistant.artifacts.kinds import sheet_model as model
-from engine.assistant.artifacts.kinds.sheet_formulas import from_excel, to_excel
+from engine.assistant.artifacts.kinds.sheet_formulas import from_excel, implied_format, to_excel
 from engine.assistant.artifacts.kinds.sheet_xlsx_extras import read_sheet, read_style, write_sheet, write_style
 from engine.sandbox.helpers.xlsx_values import with_cached_values
 
@@ -34,6 +34,7 @@ NOT_INSTALLED = ("openpyxl is not installed, so an .xlsx cannot be made or read.
                  "without it.")
 NUMBER_FORMATS = {"number": "#,##0.{dec}", "percent": "0.{dec}%", "currency": "#,##0.{dec} €",
                   "date": "mm-dd-yy", "time": "h:mm", "datetime": "m/d/yy h:mm", "text": "@"}   # Excel's built-in 14, 20, 22
+CURRENCY_MARKS = {"USD": '"$"#,##0.{dec}', "GBP": '"£"#,##0.{dec}', "JPY": '"¥"#,##0.{dec}'}
 PIXELS_PER_CHAR = 7.0
 EPOCH = dt.datetime(1899, 12, 30)
 
@@ -43,11 +44,13 @@ def missing_openpyxl() -> str | None:
 
 
 def number_format(cell: dict) -> str | None:
-    kind = cell.get("fmt")
+    kind = cell.get("fmt") or implied_format(cell.get("f"))
     if kind not in NUMBER_FORMATS:
         return None
     decimals = cell.get("dec", 0 if kind == "percent" else 2)
     pattern = NUMBER_FORMATS[kind]
+    if kind == "currency" and cell.get("cur") and cell["cur"] != "EUR":
+        pattern = CURRENCY_MARKS.get(cell["cur"], f'#,##0.{{dec}} [${cell["cur"]}]')
     return pattern.replace(".{dec}", "." + "0" * decimals if decimals else "")
 
 

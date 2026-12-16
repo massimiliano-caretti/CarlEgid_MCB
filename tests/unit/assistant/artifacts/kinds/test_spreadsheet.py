@@ -125,6 +125,17 @@ const two = {name: "K", cells: {A1: {v: "b"}, B1: {v: 2}, A2: {v: "a"}, B2: {v: 
 const kb = new F.Workbook({sheets: [two]}).recalc();
 O.sortRange(two, kb, 0, {r1: 0, c1: 0, r2: 3, c2: 1}, [{col: 0, desc: false}, {col: 1, desc: true}]);
 out.twoKeys = [0, 1, 2, 3].map((r) => two.cells["A" + (r + 1)].v + two.cells["B" + (r + 1)].v);
+out.lines = [O.shiftFormula('=SUM(A:A)+SUM($B:C)+SUM(2:3)+S!A:B+"A:A"', 2, 1), O.shiftFormula("=SUM(A:A)+SUM(2:3)", -5, 0)];
+const lines = {sheets: [{name: "S", cells: {E9: {f: "=SUM(A:C)+SUM(2:4)+SUM(B:B)"}}}]};
+O.insertDelete(lines, 0, "row", 0, -1);
+O.insertDelete(lines, 0, "col", 1, -1);
+out.lines.push(lines.sheets[0].cells.D8.f);
+out.typed = [["12 €", "it-IT"], ["$5", "en-US"], ["-$5.25", "en-US"], ["1.234,50", "it-IT"], ["1,234.50", "en-US"],
+             ["1,5", "it-IT"], ["1,5", "en-US"], ["1.234", "it-IT"]].map(([text, locale]) => {
+  const cell = O.parseInput(text, null, locale);
+  return [cell, O.display(cell.v, cell, locale)];
+});
+out.dated = [O.parseInput("=TODAY()"), O.display(46372, {f: "=TODAY()+1"}, "en-US"), O.display(3, {f: "=A1+2"}, "en-US")];
 out.tsv = O.fromTsv(O.toTsv([["a", "b\tc"], ["\"q\"", ""]]));
 out.display = [O.display(0.256, {fmt: "percent", dec: 1}, "en-US"), O.display(45000, {fmt: "date"}, "it-IT"),
                O.display({error: "#N/A"}), O.display(1/3), O.display(45000, {fmt: "date"}, "en-US"),
@@ -153,6 +164,15 @@ def test_cell_operations():
                             [["Pizza", 51], ["Cake", 24], ["Drinks", 21.6], ["Total", 96.6]],
                             "=B2*C2", "=B3*C3+$F$1", "=B4*C4", "=SUM(D2:D4)"]     # each formula follows its row
     assert out["twoKeys"] == ["a9", "a3", "b2", "b1"]
+    assert out["lines"] == ['=SUM(B:B)+SUM($B:D)+SUM(4:5)+S!B:C+"A:A"', "=SUM(A:A)+SUM(#REF!)",
+                            "=SUM(A:B)+SUM(1:3)+SUM(#REF!)"]                  # a deleted whole column: #REF!
+    assert out["typed"] == [[{"v": 12, "fmt": "currency", "cur": "EUR"}, "12,00\u00a0€"],
+                            [{"v": 5, "fmt": "currency", "cur": "USD"}, "$5.00"],
+                            [{"v": -5.25, "fmt": "currency", "cur": "USD"}, "-$5.25"],
+                            [{"v": 1234.5, "fmt": "number", "dec": 2}, "1234,50"],
+                            [{"v": 1234.5, "fmt": "number", "dec": 2}, "1,234.50"],
+                            [{"v": 1.5, "fmt": "number", "dec": 1}, "1,5"], [{"v": "1,5"}, "1,5"], [{"v": 1.234}, "1.234"]]
+    assert out["dated"] == [{"f": "=TODAY()", "fmt": "date"}, "12/16/2026", "3"]
     assert out["tsv"] == [["a", "b\tc"], ['"q"', ""]]
     assert out["display"] == ["25.6%", "15/03/2023", "#N/A", "0.333333333333", "03/15/2023", "18:00", "1.234,50 €"]
     assert out["input"] == [{"v": 45000, "fmt": "date"}, {"f": "=A1"}, {"v": 0.5, "fmt": "percent"},

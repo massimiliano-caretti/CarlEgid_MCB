@@ -45,11 +45,14 @@
   // ----- tokens ------------------------------------------------------------------------------------------------
 
   var NAME = "[A-Za-z_\\u00C0-\\u024F][A-Za-z0-9_.\\u00C0-\\u024F]*";
+  // a cell, a range, whole columns (A:C) or whole rows (2:5)
+  var REF_BODY = "(?:\\$?[A-Za-z]{1,3}\\$?[0-9]{1,7}(?::\\$?[A-Za-z]{1,3}\\$?[0-9]{1,7})?|\\$?[A-Za-z]{1,3}:\\$?[A-Za-z]{1,3}|\\$?[0-9]{1,7}:\\$?[0-9]{1,7})";
+  var MAX_ROWS = 1048576, MAX_COLS = 16384;          // Excel's sheet: a whole column is A1:A1048576
   var TOKEN = new RegExp([
     "(\\s+)",                                                        // 1 space
     "(\"(?:[^\"]|\"\")*\")",                                         // 2 string
-    "((?:'(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_.]*)!\\$?[A-Za-z]{1,3}\\$?[0-9]{1,7}(?::\\$?[A-Za-z]{1,3}\\$?[0-9]{1,7})?)", // 3 sheet ref
-    "(\\$?[A-Za-z]{1,3}\\$?[0-9]{1,7}(?::\\$?[A-Za-z]{1,3}\\$?[0-9]{1,7})?)(?![A-Za-z0-9_(])", // 4 ref
+    "((?:'(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_.]*)!" + REF_BODY + ")(?![A-Za-z0-9_(])", // 3 sheet ref
+    "(" + REF_BODY + ")(?![A-Za-z0-9_(])",                           // 4 ref
     "((?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?)",          // 5 number
     "(" + NAME + ")(?=\\s*\\()",                                     // 6 function
     "(TRUE|FALSE|VERO|FALSO)(?![A-Za-z0-9_])",                       // 7 boolean
@@ -90,6 +93,13 @@
       body = text.slice(bang + 1);
     }
     var parts = body.split(":"), a = parseCell(parts[0]), b = parts[1] ? parseCell(parts[1]) : a;
+    var line = parts[1] ? /^\$?([A-Za-z]{1,3}|[0-9]{1,7})$/.exec(parts[0]) : null, end = line && /^\$?([A-Za-z]{1,3}|[0-9]{1,7})$/.exec(parts[1]);
+    if (!a && line && end && /\d/.test(line[1]) === /\d/.test(end[1])) {          // whole columns / whole rows
+      if (/\d/.test(line[1])) {
+        a = { row: +line[1] - 1, col: 0 }; b = { row: +end[1] - 1, col: MAX_COLS - 1 };
+        if (a.row < 0 || b.row < 0) return { type: "error", v: "#REF!" };
+      } else { a = { row: 0, col: colIndex(line[1].toUpperCase()) }; b = { row: MAX_ROWS - 1, col: colIndex(end[1].toUpperCase()) }; }
+    }
     if (!a || !b) return { type: "error", v: "#REF!" };
     return { type: parts[1] ? "range" : "cell", sheet: sheet, r1: Math.min(a.row, b.row), c1: Math.min(a.col, b.col),
              r2: Math.max(a.row, b.row), c2: Math.max(a.col, b.col) };
@@ -247,10 +257,11 @@
   Range.prototype.rows = function () { return this.r2 - this.r1 + 1; };
   Range.prototype.cols = function () { return this.c2 - this.c1 + 1; };
   Range.prototype.at = function (r, c) { return this.book.cellValue(this.sheet, this.r1 + r, this.c1 + c); };
-  // the values row by row; a huge whole-column range stops at the sheet's last used row
+  // the values row by row; a huge whole-column (whole-row) range stops at the sheet's last used row (column)
   Range.prototype.values = function () {
     var out = [], last = this.book.lastRow(this.sheet), r2 = Math.min(this.r2, Math.max(last, this.r1));
-    for (var r = this.r1; r <= r2; r++) for (var c = this.c1; c <= this.c2; c++) out.push(this.book.cellValue(this.sheet, r, c));
+    var c2 = this.c2 - this.c1 > 255 ? Math.min(this.c2, Math.max(this.book.lastCol(this.sheet), this.c1)) : this.c2;
+    for (var r = this.r1; r <= r2; r++) for (var c = this.c1; c <= c2; c++) out.push(this.book.cellValue(this.sheet, r, c));
     return out;
   };
   function Matrix(rows, cols, data) { this.h = rows; this.w = cols; this.data = data; }
@@ -280,6 +291,7 @@
     this.spill = {};                                // key of a spilled cell -> key of its anchor
     this.spills = {};                               // key of an anchor -> {sheet, r1, c1, r2, c2}
     this.lastRows = {};
+    this.lastCols = {};
   };
   Workbook.prototype.sheetIndex = function (name) {
     if (name === null || name === undefined) return -1;
@@ -308,6 +320,14 @@
     if (s) for (var name in s.cells) { var at = parseCell(name); if (at && at.row > last) last = at.row; }
     for (var k in this.spills) { var sp = this.spills[k]; if (sp.sheet === sheet && sp.r2 > last) last = sp.r2; }
     this.lastRows[sheet] = last;
+    return last;
+  };
+  Workbook.prototype.lastCol = function (sheet) {
+    if (sheet in this.lastCols) return this.lastCols[sheet];
+    var s = this.sheets[sheet], last = 0;
+    if (s) for (var name in s.cells) { var at = parseCell(name); if (at && at.col > last) last = at.col; }
+    for (var k in this.spills) { var sp = this.spills[k]; if (sp.sheet === sheet && sp.c2 > last) last = sp.c2; }
+    this.lastCols[sheet] = last;
     return last;
   };
   Workbook.prototype.value = function (sheet, name) {
@@ -414,6 +434,8 @@
   api.isArray = isArray;
   api.elementwise = elementwise;
   api.FormulaError = FormulaError;
+  api.MAX_ROWS = MAX_ROWS;
+  api.MAX_COLS = MAX_COLS;
   api.err = err;
   api.isErr = isErr;
   api.toNumber = toNumber;

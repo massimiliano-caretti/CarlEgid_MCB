@@ -2,7 +2,8 @@
 The data of the spreadsheet kind: sheet.json checked and cleaned, cell addresses, CSV in and out.
 
   sheet.json   {"sheets": [{"name": "Sheet1", "cells": {"A1": {"v": 12} | {"f": "=SUM(A1:A3)", "v": cached},
-                 "fmt": number | percent | currency | date | time | datetime | text, "dec": 0-10, "b": true,
+                 "fmt": number | percent | currency | date | time | datetime | text, "dec": 0-10, "cur": an ISO
+                 currency of a currency cell ("USD"; none: euro), "b": true,
                  "align": left | center | right, and the style of sheet_extras.CELL_STYLE: "c" / "bg" colours,
                  "wrap", "bd" (borders "trbl"), "i", "u", "note"}}, "colWidths": {"A": 120}, the rest of the sheet
                  in sheet_extras.py (freeze, merges, hidden rows / columns, conditional formats, validation,
@@ -94,6 +95,8 @@ def clean_cell(cell) -> dict | None:
         clean["fmt"] = cell["fmt"]
     if isinstance(cell.get("dec"), int) and not isinstance(cell.get("dec"), bool) and 0 <= cell["dec"] <= 10:
         clean["dec"] = cell["dec"]
+    if clean.get("fmt") == "currency" and isinstance(cell.get("cur"), str) and re.fullmatch(r"[A-Z]{3}", cell["cur"]):
+        clean["cur"] = cell["cur"]
     if cell.get("b") is True:
         clean["b"] = True
     if cell.get("align") in ALIGNS:

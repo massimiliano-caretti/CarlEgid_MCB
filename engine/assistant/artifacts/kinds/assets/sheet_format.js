@@ -2,8 +2,10 @@
 // 15/03/2023 in Italy and 3/15/2023 in the US), what typed text becomes (a date in the locale's order), and the
 // conditional formats of a sheet. CarlEgidSheetFormat.*; formula.js and formula_dates.js come first.
 //
-//   display(value, cell, locale)     the text of a value with the cell's format (fmt, dec)
-//   parseInput(text, cell, locale)   the cell a typed text makes (a formula, number, percent, date, time, TRUE, text)
+//   display(value, cell, locale)     the text of a value with the cell's format (fmt, dec, cur: an ISO currency);
+//                                    a formula cell without one shows =TODAY() as a date, =NOW() as date and time
+//   parseInput(text, cell, locale)   the cell a typed text makes (a formula, number, percent, date, time, TRUE, text;
+//                                    "12 €", "$5", "1.234,50" in the locale's separators: a number with its format)
 //   rules(sheet, book, index)        the conditional formats of a sheet compiled once per draw -> {style(r, c, value)}
 //                                    -> null or {color, fill, b, bar: [fraction, colour]}
 (function (root) {
@@ -39,6 +41,25 @@
     return formatters[k];
   }
   function decimals(cell, fallback) { return typeof cell.dec === "number" ? cell.dec : fallback; }
+  // the format a formula's result takes when the cell has none (as Excel and Sheets give =TODAY() a date format)
+  var DATED = { TODAY: "date", DATE: "date", DATEVALUE: "date", EDATE: "date", EOMONTH: "date", WORKDAY: "date",
+                "WORKDAY.INTL": "date", NOW: "datetime", TIME: "time", TIMEVALUE: "time" }, implied = {}, impliedCount = 0;
+  function impliedFormat(formula) {
+    if (typeof formula !== "string") return undefined;
+    if (formula in implied) return implied[formula];
+    if (++impliedCount > 5000) { implied = {}; impliedCount = 0; }
+    var m = /^=\s*([A-Za-z_\u00C0-\u024F][A-Za-z0-9_.\u00C0-\u024F]*)\s*\(/.exec(formula);
+    return (implied[formula] = m ? DATED[F.canonical ? F.canonical(m[1].toUpperCase()) : m[1].toUpperCase()] : undefined);
+  }
+  var money = {};
+  function currency(locale, code, d) {
+    var k = locale + "|" + code + "|" + d;
+    if (!money[k]) {
+      try { money[k] = new Intl.NumberFormat(locale, { style: "currency", currency: code, minimumFractionDigits: d, maximumFractionDigits: d }); }
+      catch (e) { money[k] = new Intl.NumberFormat("en-US", { style: "currency", currency: "EUR", minimumFractionDigits: d, maximumFractionDigits: d }); }
+    }
+    return money[k];
+  }
   function display(value, cell, locale) {
     cell = cell || {};
     locale = locale || LOCALE;
@@ -46,7 +67,8 @@
     if (value === null || value === undefined) return "";
     if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
     if (typeof value !== "number") return String(value);
-    var fmt = cell.fmt;
+    var fmt = cell.fmt || (cell.f ? impliedFormat(cell.f) : undefined);
+    if (fmt === "currency" && /^[A-Z]{3}$/.test(cell.cur || "")) return currency(locale, cell.cur, decimals(cell, 2)).format(value);
     if (fmt === "number" || fmt === "currency") {
       var d = decimals(cell, 2), text = value.toLocaleString(locale, { minimumFractionDigits: d, maximumFractionDigits: d });
       return fmt === "currency" ? text + " €" : text;
@@ -62,14 +84,58 @@
     }
     return F.formatGeneral(value);
   }
+  // ----- typed numbers in the locale's own way ----------------------------------------------------------------
+  var SYMBOLS = { "€": "EUR", "$": "USD", "£": "GBP", "¥": "JPY" }, marks = {};
+  function separators(locale) {
+    if (!marks[locale]) {
+      var group = ",", decimal = ".";
+      try {
+        new Intl.NumberFormat(locale).formatToParts(12345.6).forEach(function (p) {
+          if (p.type === "group") group = p.value; else if (p.type === "decimal") decimal = p.value;
+        });
+      } catch (e) { /* the defaults */ }
+      marks[locale] = { group: group, decimal: decimal };
+    }
+    return marks[locale];
+  }
+  function escape(text) { return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+  // "12 €", "€ 12", "-$5", "1.234,50" (it) or "1,234.50" (en) -> {v, fmt, dec, cur}; null when it is not one
+  function localNumber(text, locale) {
+    var s = text.replace(/[\s\u00a0\u202f]+/g, " ").trim(), cur = null, sign = 1, m;
+    if ((m = /^([-+]?)\s?([€$£¥])\s?([-+]?)(.+)$/.exec(s)) || (m = /^([-+]?)(.+?)\s?([€$£¥])$/.exec(s))) {
+      var symbol = /[€$£¥]/.exec(m[0])[0];
+      cur = SYMBOLS[symbol];
+      s = m[2] === symbol ? m[3] + m[4] : m[2];
+      if (m[1] === "-") sign = -1;
+    }
+    if (s.charAt(0) === "-") { sign = -sign; s = s.slice(1); } else if (s.charAt(0) === "+") s = s.slice(1);
+    var sep = separators(locale), g = /^[\s\u00a0\u202f]$/.test(sep.group) ? "[ \\u00a0\\u202f]" : escape(sep.group), d = escape(sep.decimal);
+    var grouped = new RegExp("^\\d{1,3}(?:" + g + "\\d{3})+(?:" + d + "(\\d+))?$"), plain = new RegExp("^\\d+(?:" + d + "(\\d+))?$");
+    var found = grouped.exec(s) || plain.exec(s), dec;
+    if (found) {
+      dec = found[1] ? found[1].length : null;
+      s = s.replace(new RegExp(g, "g"), "").replace(sep.decimal, ".");
+    } else if (cur && (found = /^\d+(?:\.(\d+))?$/.exec(s))) dec = found[1] ? found[1].length : null;
+    else return null;
+    var grouping = found[0] !== s || (dec !== null && sep.decimal !== ".");
+    if (!cur && !grouping) return null;                   // a plain number: the caller's own rule
+    var out = { v: sign * Number(s) };
+    if (cur) { out.fmt = "currency"; out.cur = cur; if (dec !== null && dec !== 2) out.dec = Math.min(dec, 10); }
+    else { out.fmt = "number"; out.dec = Math.min(dec || 0, 10); }
+    return isFinite(out.v) ? out : null;
+  }
   function parseInput(text, cell, locale) {
     var value = String(text);
     var out = cell ? JSON.parse(JSON.stringify(cell)) : {};
     delete out.f; delete out.v; delete out.sp; delete out.sa;
     if (value.trim() === "") return Object.keys(out).length ? out : null;
     if (out.fmt === "text") { out.v = value; return out; }
-    if (value.charAt(0) === "=" && value.length > 1) { out.f = value; return out; }
-    var trimmed = value.trim(), upper = trimmed.toUpperCase(), saved = F.locale.dayFirst;
+    if (value.charAt(0) === "=" && value.length > 1) {
+      out.f = value;
+      if (!out.fmt && impliedFormat(value)) out.fmt = impliedFormat(value);
+      return out;
+    }
+    var trimmed = value.trim(), upper = trimmed.toUpperCase(), saved = F.locale.dayFirst, number;
     if (locale) F.locale.dayFirst = dayFirst(locale);
     var date = /^\d{4}-\d{1,2}-\d{1,2}([ T]\d{1,2}:\d{2}(:\d{2})?)?$|^\d{1,2}[/.]\d{1,2}[/.]\d{4}$/.test(trimmed) ? F.parseDate(trimmed) : null;
     F.locale.dayFirst = saved;
@@ -77,6 +143,12 @@
     if (upper === "TRUE" || upper === "FALSE") out.v = upper === "TRUE";
     else if (/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(trimmed)) out.v = Number(trimmed);
     else if (/^[-+]?\d+(\.\d+)?%$/.test(trimmed)) { out.v = Number(trimmed.slice(0, -1)) / 100; if (!out.fmt) out.fmt = "percent"; }
+    else if (date === null && (number = localNumber(trimmed, locale || LOCALE))) {
+      out.v = number.v;
+      if (!out.fmt || out.fmt === "number" || number.fmt === "currency") { out.fmt = number.fmt; delete out.cur; delete out.dec; }
+      if (number.cur) out.cur = number.cur;
+      if (number.dec !== undefined && out.fmt === number.fmt) out.dec = number.dec;
+    }
     else if (date !== null) {
       out.v = date;
       if (out.fmt !== "date" && out.fmt !== "datetime") out.fmt = date % 1 ? "datetime" : "date";
@@ -177,5 +249,6 @@
   }
 
   root.CarlEgidSheetFormat = { display: display, parseInput: parseInput, rules: rules, box: box, dayFirst: dayFirst,
+                               impliedFormat: impliedFormat, localNumber: localNumber,
                                locale: function () { return LOCALE; } };
 })(typeof window !== "undefined" ? window : globalThis);

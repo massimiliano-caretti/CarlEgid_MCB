@@ -7,16 +7,36 @@
   var F = root.CarlEgidFormula;
   var STRING = /("(?:[^"]|"")*")/;
   var REF = /((?:'(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_.]*)!)?(\$?)([A-Za-z]{1,3})(\$?)([0-9]{1,7})(?![A-Za-z0-9_(!])/g;
+  // whole columns (A:C) and whole rows (2:5)
+  var LINES = /((?:'(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_.]*)!)?(\$?)([A-Za-z]{1,3}|[0-9]{1,7}):(\$?)([A-Za-z]{1,3}|[0-9]{1,7})(?![A-Za-z0-9_(!:])/g;
 
   function sheetOf(prefix) {
     if (!prefix) return null;
     var name = prefix.slice(0, -1);
     return name.charAt(0) === "'" ? name.slice(1, -1).replace(/''/g, "'") : name;
   }
-  // every reference of a formula through move(ref) -> {row, col} | null (#REF!), strings left alone
+  // every reference of a formula through move(ref) -> {row, col} | null (#REF!), strings left alone; the two ends of
+  // a whole-column (whole-row) reference come as ranges' ends with only their col (row) read
+  function mapLines(part, move) {
+    if (part.indexOf(":") < 0) return part;
+    return part.replace(LINES, function (all, prefix, abs1, one, abs2, two, offset, whole) {
+      var before = whole.charAt(offset - 1), rows = /\d/.test(one);
+      if (rows !== /\d/.test(two) || (before && /[A-Za-z0-9_.$:]/.test(before) && !prefix)) return all;
+      var sheet = sheetOf(prefix), ends = [[one, abs1, "start"], [two, abs2, "end"]].map(function (e) {
+        var at = rows ? +e[0] - 1 : F.colIndex(e[0].toUpperCase()), abs = !!e[1];
+        var moved = move({ sheet: sheet, row: rows ? at : 0, col: rows ? 0 : at, absRow: rows ? abs : true, absCol: rows ? true : abs, end: e[2], line: rows ? "row" : "col" });
+        return moved ? [at, rows ? moved.row : moved.col, e[1]] : null;
+      });
+      // gone, or every line it covered deleted (its ends crossed)
+      if (!ends[0] || !ends[1] || ends[0][1] < 0 || (ends[1][1] < ends[0][1] && ends[1][0] >= ends[0][0])) return (prefix || "") + "#REF!";
+      var name = function (e) { return e[2] + (rows ? e[1] + 1 : F.colName(e[1])); };
+      return (prefix || "") + name(ends[0]) + ":" + name(ends[1]);
+    });
+  }
   function mapRefs(formula, move) {
     return (formula.indexOf("\"") < 0 ? [formula] : formula.split(STRING)).map(function (part, index) {
       if (index % 2 === 1) return part;
+      part = mapLines(part, move);
       return part.replace(REF, function (all, prefix, absCol, letters, absRow, digits, offset, whole) {
         var before = whole.charAt(offset - 1);
         if (before && /[A-Za-z0-9_.$]/.test(before) && !prefix) return all;
@@ -71,7 +91,7 @@
         cell.f = mapRefs(cell.f, function (r) {
           var target = r.sheet === null ? otherIndex : -1;
           if (r.sheet !== null && r.sheet.toLowerCase() === name) target = sheetIndex;
-          if (target !== sheetIndex) return { row: r.row, col: r.col };
+          if (target !== sheetIndex || (r.line && (r.line === "col") === (axis === "row"))) return { row: r.row, col: r.col };
           var value = axis === "row" ? r.row : r.col, next = value;
           if (count > 0 && value >= at) next = value + count;
           if (count < 0) {

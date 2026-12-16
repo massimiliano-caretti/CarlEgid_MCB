@@ -55,3 +55,21 @@ def test_sorting_the_table_around_a_cell_keeps_header_totals_and_formulas(tmp_pa
         formulas = page.evaluate("['D2','D3','D4','D5','D6'].map((n) => CarlEgidSheet.sheet().cells[n].f)")
         assert formulas == ["=B2*C2", "=B3*C3", "=B4*C4", "=B5*C5", "=SUM(D2:D5)"]
         assert errors == []
+
+
+def test_typed_whole_columns_currency_and_dates(tmp_path):
+    blank = {"sheets": [{"name": "S", "cells": {}}], "active": 0}
+    with opened(tmp_path, "spreadsheet", {"sheet.json": json.dumps(blank)}, "Typed", locale="it-IT") as (page, errors):
+        page.wait_for_function("window.CarlEgidSheet", timeout=20000)
+        page.locator(".grid-wrap").click(position={"x": 80, "y": 40})
+        page.keyboard.press("Control+Home")
+        for text in ("12 €", "1.234,50", "$5", "=SUM(A:A)", "=SUM(1:1)", "=TODAY()"):
+            page.keyboard.type(text)
+            page.keyboard.press("Enter")
+        shown = page.evaluate("""() => [0, 1, 2, 3, 4, 5].map((r) => { const s = CarlEgidSheet.sheet(), n = 'A' + (r + 1);
+          return CarlEgidSheetOps.display(CarlEgidSheet.book().cellValue(0, r, 0), s.cells[n]); })""")
+        assert shown[:3] == ["12,00 €", "1234,50", "5,00 USD"]
+        assert shown[3] == "#CIRC!" and shown[4] == "12"            # A4 reads its own column; A5 sums row 1
+        assert shown[5].count("/") == 2                                      # a date, not the serial number
+        page.locator(".grid-wrap .c span", has_text="12,00").first.wait_for()
+        assert errors == []
