@@ -19,7 +19,8 @@ The quiz kind ("Quiz"): questions to answer and flashcards to flip, one at a tim
                 ordering by dragging the items or moving them (their buttons, Alt + arrows); both are drawn here in a
                 fixed scrambled order and shuffled again by the script at every attempt, as the questions and the
                 choices are when the quiz asks for it. A time limit (the whole quiz, each question) shows a
-                countdown; at zero the step is locked and counted as unanswered (the whole quiz: the results)
+                countdown; at zero the step is locked and counted as unanswered (the whole quiz: the results).
+                Their code, styles and labels (assets/quiz_parts.*, quiz_timer.*) ride only on a quiz that uses them
   editor        for the owner or an editor only (kinds/edit_kit.py, assets/quiz_edit.js): add, edit, reorder and
                 delete questions (one or several right answers, true / false, short answer) and cards, with the
                 explanation and a live preview; saved as quiz.md (quiz.json when a text would not read back from
@@ -52,11 +53,13 @@ LABELS = (
     mark("I knew it"), mark("Your score"), mark("{right} of {total}"), mark("Review your mistakes"),
     mark("Start again"), mark("Nothing to review: all correct."), mark("Keys"), mark("choose"), mark("check / next"),
     mark("flip"), mark("previous / next"), mark("Progress saved"), mark("This quiz has no questions yet."), mark("See the results"),
-    mark("Type your answer"), mark("Your answer"), mark("Match each item with its pair"), mark("Choose a match"),
-    mark("Put these in order"), mark("Move up"), mark("Move down"), mark("Time left"), mark("Time is up"),
-    mark("{n} seconds left"), mark("{n} minutes left"), mark("move an item"), mark("Start"),
-    TIMED,
+    mark("Type your answer"), mark("Your answer"), mark("Progress"),
 )
+# only on a page that has them (a matching, an ordering, a time limit): a quiz without them stays as light as before
+MATCH_LABELS = (mark("Match each item with its pair"), mark("Choose a match"))
+ORDER_LABELS = (mark("Put these in order"), mark("Move up"), mark("Move down"), mark("move an item"))
+TIMER_LABELS = (mark("Time remaining"), mark("Time is up"), mark("{n} seconds left"), mark("{n} minutes left"),
+                mark("Start"), TIMED)
 # the editor's labels (assets/quiz_edit.js)
 EDIT_LABELS = (
     mark("Summary"), mark("Add a question"), mark("Add a flashcard"), mark("Question type"), mark("One right answer"),
@@ -79,7 +82,7 @@ EDIT_LABELS = (
     mark("Time for each question (seconds)"), mark("Time limit (seconds)"), mark("No limit"),
 )
 EDIT_SCRIPTS = ("quiz_text.js", "quiz_edit.js")
-EDIT_STYLES = ("quiz_edit.css",)
+EDIT_STYLES = ("quiz_parts.css", "quiz_edit.css")   # the preview draws matchings and orderings
 
 
 def _t(label: str, **params) -> str:
@@ -236,18 +239,22 @@ def render_page(source: Source, title: str = "", marker: str = "") -> str:
     steps = "".join(STEPS[item["type"]](item, number, total) for number, item in enumerate(data["items"], 1))
     summary = f'<p class="qz-lead">{escape(data["summary"])}</p>' if data["summary"] else ""
     empty = f'<p class="qz-empty">{_t("This quiz has no questions yet.")}</p>' if not total else ""
-    moving = any(item["type"] == "order" for item in data["items"])
+    types = {item["type"] for item in data["items"]}
+    moving = "order" in types
     keys = (f'<p class="qz-keys" aria-hidden="true">{_t("Keys")}: <kbd>1</kbd>–<kbd>9</kbd> {_t("choose")} · '
             f'<kbd>Enter</kbd> {_t("check / next")} · <kbd>Space</kbd> {_t("flip")} · <kbd>←</kbd> <kbd>→</kbd> '
             f'{_t("previous / next")}'
             + (f' · <kbd>Alt</kbd> <kbd>↑</kbd> <kbd>↓</kbd> {_t("move an item")}' if moving else "")
             + '</p>')
     timed = bool(data.get("time") or data.get("each") or any(item.get("time") for item in data["items"]))
-    timer = ('<div class="qz-timer" role="timer" data-t-label="Time left" aria-label="Time left" hidden>'
+    timer = ('<div class="qz-timer" role="timer" data-t-label="Time remaining" aria-label="Time remaining" hidden>'
              '<span class="qz-clock"></span><span class="qz-fuse" aria-hidden="true"><span></span></span></div>'
              '<p class="qz-sr" aria-live="polite"></p>') if timed else ""
     gate = (f'<section class="qz-gate" hidden><p>{_t(TIMED)}</p>'
             f'<button type="button" class="qz-begin">{_t("Start")}</button></section>') if timed and total else ""
+    late = f'<p class="qz-timeup" hidden>{_t("Time is up")}</p>' if timed else ""
+    labels = (LABELS + (MATCH_LABELS if "match" in types else ()) + (ORDER_LABELS if moving else ())
+              + (TIMER_LABELS if timed else ()))
     settings = "".join(f' data-{key}="{escape(str(data[key]))}"' for key in ("shuffle", "time", "each") if data.get(key))
     body = (marker + f'<div class="qz" data-sig="{signature(data)}" data-total="{total}"{settings}>'
             f'<header class="qz-head"><h1>{escape(name)}</h1>{summary}'
@@ -256,7 +263,7 @@ def render_page(source: Source, title: str = "", marker: str = "") -> str:
             f'<span class="qz-count" aria-live="polite"></span>{timer}</div></header>'
             f'<main>{gate}<ol class="qz-steps">{steps}</ol>{empty}'
             f'<section class="qz-done" hidden aria-live="polite" tabindex="-1"><p class="qz-kicker">{_t("Your score")}'
-            f'</p><p class="qz-score"></p><p class="qz-timeup" hidden>{_t("Time is up")}</p>'
+            f'</p><p class="qz-score"></p>{late}'
             f'<div class="qz-ring" aria-hidden="true"><span></span></div>'
             f'<ol class="qz-review"></ol><p class="qz-perfect" hidden>{_t("Nothing to review: all correct.")}</p>'
             f'<div class="qz-actions"><button type="button" class="qz-redo-wrong">{_t("Review your mistakes")}</button>'
@@ -264,9 +271,12 @@ def render_page(source: Source, title: str = "", marker: str = "") -> str:
             f'<nav class="qz-nav" hidden><button type="button" class="qz-prev">← {_t("Previous")}</button>'
             f'<span class="qz-saved" aria-live="polite"></span>'
             f'<button type="button" class="qz-go">{_t("Check")}</button></nav>{keys}</div>'
-            + island(LABELS + (mark("Progress"),), common=False))
-    script = asset("quiz.js") + ("\n" + asset(edit_kit.BOOT) if marker else "")
-    return page(name, body, asset("quiz.css"), script)
+            + island(labels, common=False))
+    parts = "match" in types or "order" in types
+    styles = asset("quiz.css") + (asset("quiz_parts.css") if parts else "") + (asset("quiz_timer.css") if timed else "")
+    script = ((asset("quiz_parts.js") + "\n" if parts else "") + (asset("quiz_timer.js") + "\n" if timed else "")
+              + asset("quiz.js") + ("\n" + asset(edit_kit.BOOT) if marker else ""))
+    return page(name, body, styles, script)
 
 
 # ----- the kind ----------------------------------------------------------------------------------------------------

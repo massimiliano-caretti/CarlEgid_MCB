@@ -215,7 +215,12 @@ def test_the_page_draws_matching_and_ordering_scrambled_and_the_timer_only_when_
     values = [int(part.split('"')[0]) for part in options.split('<option value="')[2:]]
     assert sorted(values) == [0, 1, 2] and values != [0, 1, 2]
     assert "Earth → Moon; Mars → Phobos; Jupiter → Io" in html and "1. Mercury; 2. Venus; 3. Earth" in html
-    plain = kinds.render("quiz", {"quiz.md": QUIZ_MD}, "T")["index.html"].decode().split("<script>")[0]
+    assert "CarlEgidQuizParts =" in html and "CarlEgidQuizTimer =" in html and ".qz-fuse" in html
+    whole = kinds.render("quiz", {"quiz.md": QUIZ_MD}, "T")["index.html"].decode()
+    plain = whole.split("<script>")[0]
     assert 'role="timer"' not in plain and 'class="qz-gate"' not in plain and "data-shuffle" not in plain
+    # a quiz without matchings, orderings or time limits carries none of their code, styles or labels
+    assert "CarlEgidQuizParts =" not in whole and "CarlEgidQuizTimer =" not in whole
+    assert ".qz-pair" not in whole and ".qz-fuse" not in whole and "Time remaining" not in whole and "Move up" not in whole
     assert quiz.signature(parse(MIXED_MD)) != quiz.signature(parse(MIXED_MD.replace("time: 10m", "time: 9m")))
     assert quiz.signature(parse(QUIZ_MD)) == quiz.signature({"items": parse(QUIZ_MD)["items"]})   # progress kept

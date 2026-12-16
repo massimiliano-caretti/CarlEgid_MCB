@@ -8427,6 +8427,7 @@
  "Time limit (seconds)",
  "Time not known: some of them never ran here",
  "Time of the full run",
+ "Time remaining",
  "Time spent answering",
  "Time spent loading the model into memory before the call could start.",
  "Time the engine spent preparing this page's data.",
