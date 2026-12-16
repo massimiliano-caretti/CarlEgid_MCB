@@ -7,6 +7,21 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0714 - 2026-12-16
+
+Fixes from a check of every AppliCE, each driven in a real browser with mouse and keyboard (first group: audio, design, whiteboard, concept map, Mermaid, infographic, explainer, voice, React).
+
+- Audio summaries and voice recordings can be moved through again: +10 s, chapters, a click on a sentence or on the waveform no longer jump back to 0:00. An AppliCE's files now answer a request for part of the file (byte ranges), as audio and video players expect.
+- Design: a double-click edits a text again, and Undo / Redo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y and two new buttons, 100 steps) covers moving, resizing, text, deleting, adding, colours and order. The SVG and PNG exports use the same font as the page.
+- Whiteboard: a click with the Text or Sticky-note tool opens an editor that keeps the keyboard (letters no longer switch tools), and an empty text or note left behind is dropped instead of coming back with Undo.
+- Downloads inside a preview: an example shown large in the Showcase can download its files. Where a preview cannot download (another account's page, a shared link), the page says "Download is not available in this preview: open the AppliCE on its own page" instead of claiming "Downloaded", and keeps the unsaved mark; the audio summary's download link never replaces the page.
+- Concept map: Fit to screen (button or key 0) shows every idea, also on a phone.
+- Mermaid: the SVG downloaded from the page opens correctly in other programs (light colours, text labels), a PNG download is new, and the diagram can be zoomed, moved and fitted (+, −, 0).
+- Infographic: the PDF is A4, and the video export plays the whole page instead of 1.75 s.
+- Showcase descriptions that match their pages (the project map opens a file's details; the voice example names no one and says to press Generate).
+- Smaller fixes: the voice studio says when there are no voices yet; an explainer step with no caption shows what it draws; a React component written on one line is no longer refused for a missing default export.
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0713 - 2026-12-16
 
 - Safety check before a skill is installed or imported. CarlEgid reads every file of the skill, without running any, and lists what it finds, each point with its file, line and the exact text: "Serious" for text that gives orders to the assistant, characters you cannot see, and code that downloads and runs code, runs hidden (decoded) code, reads keys, passwords or browser data, makes itself start again later, asks for administrator rights, deletes outside its folder or sends secrets over the network; "To know" for code that uses the network, runs other programs, evaluates code built while it runs or reads environment variables, a comment the page hides but the model reads, and a file that is not text. With findings, the button becomes "Accept and install" (or "Accept and import") and works only after you tick "I have read these points and I accept this skill and its code"; Refuse writes nothing. The engine enforces it too: a skill with findings is written only with the fingerprint of the exact files you read. Checked on the 20 skills of Anthropic's repository: 10 have no point, the others only points to know, except one (claude-api) with three sentences to read.
