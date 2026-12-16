@@ -81,7 +81,7 @@ def test_html_to_markdown_round_trip():
     back = _to_markdown([html])[0]
     assert _normal(render_markdown(back)[0]) == _normal(html)
     assert "- [x] measure" in back and "| :-: |" in back and "```python" in back and "$$\nE=mc^2\n$$" in back
-    assert "++under++" in back and "a\\_snake" in back and "\\<" in back
+    assert "++under++" in back and "a\\_snake" in back and "3 < 4" in back
 
 
 @needs_node
@@ -96,6 +96,17 @@ def test_html_from_the_contenteditable_editor():
     assert "**heavy** ++under++ ~~old~~" in back and "- [x] done" in back
     assert "3. three\n4. four\n   1. deep" in back and "\\# not a heading" in back
     assert "| a | b |\n| --- | --- |\n| 1 | 2 |" in back and "alert" not in back and "x\n" not in back
+
+
+@needs_node
+def test_html_the_browser_makes_while_editing():
+    """Chrome's <p><ul>..</ul></p>, <br> lines in a code block, the inline code caret helper (U+200B)."""
+    edited = ('<p><ul><li>alpha</li><li>beta</li></ul></p><pre>x = 1<br>y = 2<br><br></pre>'
+              '<p>call <code>fn\u200b</code>\u200b now [^1] <i>raw</i> &lt;b&gt;</p><p>2026. ok</p>'
+              '<p><img src="a b.png" alt="pic" title="The &quot;title&quot;"></p>')
+    back = _to_markdown([edited])[0]
+    assert back == ('- alpha\n- beta\n\n```\nx = 1\ny = 2\n```\n\ncall `fn` now [^1] *raw* <b>\n\n2026\\. ok\n\n'
+                    "![pic](a%20b.png \"The 'title'\")\n")
 
 
 @needs_office

@@ -3,7 +3,10 @@
 // ++underline++, ~~strike~~, ==mark==, `code`, links, images, math (its data-tex), lists (nested, numbered, tasks),
 // quotes, fenced code, pipe tables with alignment, rules. Works on any DOM-like tree (nodeType, nodeName,
 // childNodes, getAttribute, textContent), so it runs in a page and in node's tests alike. Unknown elements give
-// their content; scripts, styles and buttons give nothing.
+// their content; scripts, styles and buttons give nothing. Characters are escaped only where the renderer would read
+// them as Markdown: a footnote mark [^1] or raw HTML (<details>) stays as written, image and link titles are kept, a
+// list or code block Chrome nests inside a paragraph is read as the block it is, and the editor's caret helpers
+// (zero-width spaces) never reach the file.
 (function (root) {
   "use strict";
   var BLOCKS = { P: 1, DIV: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, UL: 1, OL: 1, LI: 1, BLOCKQUOTE: 1, PRE: 1,
@@ -21,12 +24,24 @@
     if (/\bmath-block\b/.test(attr(node, "class"))) return true;
     return !!BLOCKS[tag];
   }
+  var CARET = /[\u200b\ufeff]/g;
+  // "[" and "<" only where a link, an image or an autolink would start; "](" is broken by escaping its "("
   function escapeText(text) {
-    return text.replace(/([\\`*_[\]<>$|])/g, "\\$1").replace(/(~~|==|\+\+)/g, function (m) { return "\\" + m.charAt(0) + m.charAt(1); });
+    return text.replace(/([\\`*_$|])/g, "\\$1").replace(/\]\(/g, "]\\(").replace(/<(?=(?:https?:\/\/|mailto:))/gi, "\\<")
+      .replace(/(~~|==|\+\+)/g, function (m) { return "\\" + m.charAt(0) + m.charAt(1); });
   }
+  // a line the renderer would read as a heading, a list item, a quote, a rule, a fence or display math
   function escapeStart(line) {
-    return line.replace(/^(\s*)([#>+-]|\d+[.)])(?=\s)/, function (all, space, mark) { return space + "\\" + mark; });
+    if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line) || /^\s*(```|~~~|\$\$)/.test(line)) return line.replace(/^(\s*)/, "$1\\");
+    return line.replace(/^(\s*)(#{1,6}|[>+*-]|\d+[.)])(?=\s|$)/, function (all, space, mark) {
+      return space + (/\d/.test(mark) ? mark.slice(0, -1) + "\\" + mark.slice(-1) : "\\" + mark);      // 1\. not \1.
+    });
   }
+  function title(node) {
+    var text = attr(node, "title").replace(/"/g, "'");
+    return text ? ' "' + text + '"' : "";
+  }
+  function address(href) { return href.replace(/[()\s]/g, function (c) { return encodeURIComponent(c); }); }
 
   // ----- inline ------------------------------------------------------------------------------------------------
   function inline(node) {
@@ -39,7 +54,7 @@
     return match[2] ? match[1] + mark + match[2] + mark + match[3] : text;
   }
   function inlineNode(node) {
-    if (node.nodeType === 3) return escapeText(String(node.nodeValue || node.textContent || "").replace(/[\s\u00a0]+/g, " "));
+    if (node.nodeType === 3) return escapeText(String(node.nodeValue || node.textContent || "").replace(CARET, "").replace(/[\s\u00a0]+/g, " "));
     if (node.nodeType !== 1) return "";
     var tag = name(node);
     if (SKIP[tag]) return "";
@@ -50,18 +65,18 @@
       return isBlock(node) ? "\n$$\n" + tex + "\n$$\n" : "$" + tex + "$";
     }
     if (tag === "CODE") {
-      var code = String(node.textContent || "").replace(/\n/g, " "), ticks = "`";
+      var code = String(node.textContent || "").replace(CARET, "").replace(/\n/g, " "), ticks = "`";
       while (code.indexOf(ticks) >= 0) ticks += "`";
       return code ? ticks + (code.charAt(0) === "`" ? " " : "") + code + (code.slice(-1) === "`" ? " " : "") + ticks : "";
     }
     if (tag === "A") {
       var label = inline(node).trim(), href = attr(node, "href");
       if (!href) return label;
-      return "[" + (label || href) + "](" + href.replace(/[()\s]/g, function (c) { return encodeURIComponent(c); }) + ")";
+      return "[" + (label || href) + "](" + address(href) + title(node) + ")";
     }
     if (tag === "IMG") {
       var src = attr(node, "src");
-      return src ? "![" + attr(node, "alt").replace(/[[\]]/g, "") + "](" + src.replace(/[()\s]/g, function (c) { return encodeURIComponent(c); }) + ")" : "";
+      return src ? "![" + attr(node, "alt").replace(/[[\]]/g, "") + "](" + address(src) + title(node) + ")" : "";
     }
     var mark = MARKS[tag], style = attr(node, "style");
     var text = inline(node);
@@ -104,7 +119,7 @@
     if (tag === "HR") { out.push("---"); return; }
     if (tag === "PRE") {
       var codeNode = kids(node).filter(function (c) { return name(c) === "CODE"; })[0], cls = codeNode ? attr(codeNode, "class") : "";
-      var lang = (/language-([\w+#.-]+)/.exec(cls) || [])[1] || "", body = String(node.textContent || "").replace(/\n$/, "");
+      var lang = (/language-([\w+#.-]+)/.exec(cls) || [])[1] || "", body = preText(node).replace(CARET, "").replace(/\n$/, "");
       var fence = "```";
       while (body.indexOf(fence) >= 0) fence += "`";
       out.push(fence + lang + "\n" + body + "\n" + fence);
@@ -118,9 +133,22 @@
     if (tag === "UL" || tag === "OL") { out.push(list(node, 0)); return; }
     if (tag === "TABLE") { var made = table(node); if (made) out.push(made); return; }
     if (tag === "MATH" || attr(node, "data-tex")) { out.push("$$\n" + attr(node, "data-tex") + "\n$$"); return; }
-    if (tag === "P") { paragraph(inline(node), out); return; }
+    if (tag === "P") { if (kids(node).some(isBlock)) blocks(node, out); else paragraph(inline(node), out); return; }
     if (tag === "LI") { out.push(list({ childNodes: [node], nodeName: "UL", nodeType: 1, getAttribute: function () { return ""; } }, 0)); return; }
     blocks(node, out);
+  }
+  // the text of a code block as typed: a <br> (Enter in the editor) or a nested line block is a new line
+  function preText(node) {
+    var text = "", all = kids(node).filter(function (c) { return !(c.nodeType === 3 && !c.nodeValue); });
+    if (all.length && name(all[all.length - 1]) === "BR") all.pop();     // the editor's placeholder after the last line
+    all.forEach(function (c) {
+      if (c.nodeType === 3) text += String(c.nodeValue || c.textContent || "");
+      else if (c.nodeType !== 1) return;
+      else if (name(c) === "BR") text += "\n";
+      else if (isBlock(c)) text += (text && text.slice(-1) !== "\n" ? "\n" : "") + preText(c) + "\n";
+      else text += preText(c);
+    });
+    return text;
   }
   function checkbox(li) {
     var found = null;

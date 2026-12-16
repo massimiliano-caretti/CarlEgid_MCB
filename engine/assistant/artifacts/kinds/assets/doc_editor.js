@@ -2,7 +2,10 @@
 // heading styles, bold, italic, underline, strike, inline code, lists, checklist, quote, code block, link, table,
 // image from the artifact's own files, undo / redo, word count); Save (Ctrl+S) writes it back as Markdown
 // (md_convert.js) and publishes index.md as a new version. Pasted content goes in as plain text. Selecting text in
-// view or edit mode offers "Ask CarlEgid". Needs office.js and md_convert.js first.
+// view or edit mode offers "Ask CarlEgid". Typing "# ", "## ", "- ", "* ", "1. ", "> " or "```" at the start of a
+// paragraph turns it into that block, as the Markdown it stands for; Tab / Shift+Tab move between table cells (Tab in
+// the last cell adds a row); Enter on the empty last line of a code block, or on an empty quote line, leaves it.
+// Needs office.js and md_convert.js first.
 (function (root) {
   "use strict";
   var Office = root.CarlEgidOffice, t = Office.t, $ = function (q) { return document.querySelector(q); };
@@ -21,7 +24,7 @@
     changed();
   }
   function insert(html) { command("insertHTML", html); }
-  function changed() { control.changed(); count(); state(); }
+  function changed() { unnest(); control.changed(); count(); state(); }
   function escapeHtml(text) {
     return String(text).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]; });
   }
@@ -46,6 +49,112 @@
     }
     return null;
   }
+  // Chrome nests a list (or another block) in the paragraph it was made from (<p><ul>…</ul></p>): not valid HTML,
+  // and read back as one paragraph. Every such block is lifted out, the caret kept where it was.
+  var NESTED = ["ul", "ol", "table", "pre", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6", "div", "p", "hr"]
+    .map(function (tag) { return "p > " + tag; }).join(", ");
+  function blank(el) { return !(el.textContent || "").replace(/[\s\u200b]/g, "") && !el.querySelector("img,input,math"); }
+  function unnest() {
+    var found = doc.querySelectorAll(NESTED);
+    if (!found.length) return;
+    var s = root.getSelection(), at = s.rangeCount ? [s.anchorNode, s.anchorOffset, s.focusNode, s.focusOffset] : null;
+    found.forEach(function (inner) {
+      var p = inner.parentNode;
+      if (!p || p.nodeName !== "P" || !p.parentNode) return;
+      var rest = document.createElement("p");
+      while (inner.nextSibling) rest.appendChild(inner.nextSibling);
+      p.parentNode.insertBefore(inner, p.nextSibling);
+      if (!blank(rest)) inner.parentNode.insertBefore(rest, inner.nextSibling);
+      if (blank(p)) p.remove();
+    });
+    if (at && doc.contains(at[0]) && doc.contains(at[2])) s.setBaseAndExtent(at[0], at[1], at[2], at[3]);
+  }
+  function caret(node, offset) {
+    var r = document.createRange(), s = root.getSelection();
+    r.setStart(node, offset);
+    r.collapse(true);
+    s.removeAllRanges();
+    s.addRange(r);
+  }
+  // Markdown typed at the start of a paragraph becomes the block it stands for (as Google Docs and Notion do)
+  var SHORTCUTS = [
+    [/^(#{1,6}) $/, function (m) { document.execCommand("formatBlock", false, "h" + m[1].length); }],
+    [/^[-*+] $/, function () { document.execCommand("insertUnorderedList"); }],
+    [/^(\d{1,9})[.)] $/, function (m) {
+      document.execCommand("insertOrderedList");
+      var list = blockOf(root.getSelection().anchorNode);
+      list = list && list.parentNode;
+      if (list && list.nodeName === "OL" && +m[1] !== 1) list.setAttribute("start", String(+m[1]));
+    }],
+    [/^> $/, function () { document.execCommand("formatBlock", false, "blockquote"); }],
+    [/^```$/, function () { document.execCommand("formatBlock", false, "pre"); }]
+  ];
+  function autoformat(event) {
+    if (event.inputType !== "insertText" || (event.data !== " " && event.data !== "`")) return false;
+    var s = root.getSelection();
+    if (!s.isCollapsed || !s.rangeCount) return false;
+    var block = blockOf(s.anchorNode);
+    if (!block || block.nodeName !== "P" || block.closest("li, td, th")) return false;
+    var head = document.createRange();
+    head.setStart(block, 0);
+    head.setEnd(s.anchorNode, s.anchorOffset);
+    var typed = head.toString().replace(/\u00a0/g, " ");
+    return SHORTCUTS.some(function (rule) {
+      var m = rule[0].exec(typed);
+      if (!m) return false;
+      s.removeAllRanges();
+      s.addRange(head);
+      document.execCommand("delete");
+      rule[1](m);
+      return true;
+    });
+  }
+  // ----- tables: Tab / Shift+Tab go to the next / previous cell, Tab in the last cell adds a row ---------------
+  function cellOf(node) {
+    while (node && node !== doc) {
+      if (node.nodeName === "TD" || node.nodeName === "TH") return node;
+      node = node.parentNode;
+    }
+    return null;
+  }
+  function moveCell(cell, back) {
+    var table = cell.closest("table"), cells = Array.prototype.filter.call(table.querySelectorAll("th, td"),
+      function (c) { return c.closest("table") === table; });
+    var next = cells[cells.indexOf(cell) + (back ? -1 : 1)];
+    if (!next && back) return;
+    if (!next) {
+      var row = document.createElement("tr"), body = table.tBodies[table.tBodies.length - 1] || table;
+      for (var i = 0; i < cell.parentNode.cells.length; i++) row.appendChild(document.createElement("td")).appendChild(document.createElement("br"));
+      body.appendChild(row);
+      next = row.cells[0];
+      changed();
+    }
+    var r = document.createRange(), s = root.getSelection();
+    r.selectNodeContents(next);
+    if (blank(next)) r.collapse(true);
+    s.removeAllRanges();
+    s.addRange(r);
+  }
+  // ----- code blocks: Enter on the empty last line leaves the block for a new paragraph ------------------------
+  function leaveCode(pre) {
+    var nodes = Array.prototype.filter.call(pre.childNodes, function (n) { return !(n.nodeType === 3 && !n.nodeValue); });
+    var n = nodes.length, s = root.getSelection();
+    if (n < 2 || nodes[n - 1].nodeName !== "BR" || nodes[n - 2].nodeName !== "BR" || !s.rangeCount) return false;
+    var tail = document.createRange();
+    tail.setStart(s.anchorNode, s.anchorOffset);
+    tail.setEnd(pre, pre.childNodes.length);
+    if (tail.toString() || tail.cloneContents().querySelectorAll("br").length > 1) return false;
+    nodes[n - 1].remove();
+    nodes[n - 2].remove();
+    if (!pre.firstChild) pre.appendChild(document.createElement("br"));
+    var p = document.createElement("p");
+    p.appendChild(document.createElement("br"));
+    pre.parentNode.insertBefore(p, pre.nextSibling);
+    caret(p, 0);
+    changed();
+    return true;
+  }
+
   // the toolbar's pressed states follow the caret
   function state() {
     if (!editing) return;
@@ -73,7 +182,7 @@
     }
     closePop();
   }
-  doc.addEventListener("input", function () { if (editing) changed(); });
+  doc.addEventListener("input", function (event) { if (editing) { autoformat(event); changed(); } });
   doc.addEventListener("change", function (event) {
     if (event.target.type === "checkbox") {
       if (event.target.checked) event.target.setAttribute("checked", ""); else event.target.removeAttribute("checked");
@@ -91,9 +200,18 @@
     var ctrl = event.ctrlKey || event.metaKey;
     if (ctrl && !event.shiftKey && (event.key === "k" || event.key === "K")) { event.preventDefault(); rememberRange(); linkPop(); }
     if (ctrl && (event.key === "u" || event.key === "U")) { event.preventDefault(); command("underline"); }
-    if (event.key === "Tab") {
-      var block = blockOf(root.getSelection().anchorNode);
-      if (block && block.nodeName === "LI") { event.preventDefault(); command(event.shiftKey ? "outdent" : "indent"); }
+    var block = blockOf(root.getSelection().anchorNode);
+    if (event.key === "Tab" && !ctrl && !event.altKey) {
+      var cell = cellOf(root.getSelection().anchorNode);
+      if (block && block.nodeName === "LI" && !(cell && !cell.contains(block))) { event.preventDefault(); command(event.shiftKey ? "outdent" : "indent"); }
+      else if (cell) { event.preventDefault(); moveCell(cell, event.shiftKey); }
+    }
+    if (event.key === "Enter" && !event.shiftKey && !ctrl && block && block.nodeName === "PRE" && leaveCode(block)) event.preventDefault();
+    var quote = block && block.closest("blockquote");
+    if (event.key === "Enter" && !event.shiftKey && !ctrl && quote && blank(block)) {
+      event.preventDefault();
+      document.execCommand("formatBlock", false, "p");
+      changed();
     }
   });
   document.addEventListener("selectionchange", function () { if (editing && doc.contains(root.getSelection().anchorNode)) { rememberRange(); state(); } });
