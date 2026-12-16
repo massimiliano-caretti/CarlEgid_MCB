@@ -1,0 +1,19 @@
+/* the drawer: vaul writes its slide and fade; the panel, its side and its handle bar in the page's theme */
+.cui-drawer-overlay { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .5); }
+.cui-drawer { position: fixed; z-index: 50; display: flex; flex-direction: column; height: auto; border: 0 solid var(--border);
+  background: var(--surface); color: var(--ink); box-shadow: 0 16px 48px rgba(0, 0, 0, .25); outline: none; }
+.cui-drawer-bottom { left: 0; right: 0; bottom: 0; margin-top: 6rem; max-height: 80vh; border-top-width: 1px;
+  border-radius: 12px 12px 0 0; }
+.cui-drawer-top { left: 0; right: 0; top: 0; margin-bottom: 6rem; max-height: 80vh; border-bottom-width: 1px;
+  border-radius: 0 0 12px 12px; }
+.cui-drawer-right { top: 0; bottom: 0; right: 0; width: 75%; max-width: 24rem; border-left-width: 1px; }
+.cui-drawer-left { top: 0; bottom: 0; left: 0; width: 75%; max-width: 24rem; border-right-width: 1px; }
+.cui-drawer-handle { flex-shrink: 0; width: 100px; height: .5rem; margin: 1rem auto 0; border-radius: 999px;
+  background: var(--border); }
+.cui-drawer-header { display: flex; flex-direction: column; gap: .375rem; padding: 1rem; text-align: left; }
+.cui-drawer-center { text-align: center; }
+.cui-drawer-footer { display: flex; flex-direction: column; gap: .5rem; margin-top: auto; padding: 1rem; }
+.cui-drawer-title { margin: 0; font-size: 1.125rem; font-weight: 600; line-height: 1.25; color: var(--ink); }
+.cui-drawer-description { margin: 0; font-size: .875rem; color: var(--ink-2); }
+.cui-drawer-layer { position: fixed; left: 0; top: 0; z-index: 60; width: 100vw; height: 100vh; pointer-events: none; }
+.cui-drawer-layer > * { pointer-events: auto; }

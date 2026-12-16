@@ -4,8 +4,9 @@ CarlEgid's own UI components for react artifacts: `import { Button } from "@/com
 props mirror shadcn/ui, so the code runs as written; the code (ui/*.js, ui/*.css) is CarlEgid's own, written from
 scratch with React.createElement (nothing compiled at publish, nothing downloaded, no shadcn/ui or Radix source).
 A few build on a vendored library, as shadcn/ui's do (VENDORED: the calendar on react-day-picker, the toaster on
-sonner, the carousel on embla-carousel-react, the command menu on cmdk, the chart on recharts), and "@/lib/utils" cn
-is clsx + tailwind-merge, as in shadcn/ui.
+sonner, the carousel on embla-carousel-react, the command menu on cmdk, the chart on recharts, the form on
+react-hook-form, the drawer on vaul, the one-time code field on input-otp, the resizable panels on
+react-resizable-panels), and "@/lib/utils" cn is clsx + tailwind-merge, as in shadcn/ui.
 
   COMPONENTS          component -> the names its module exports
   known(module)       True for "@/lib/utils" and "@/components/ui/<a component>"
@@ -44,6 +45,7 @@ CLOSE = mark("Close")
 PREVIOUS_SLIDE, NEXT_SLIDE = mark("Previous slide"), mark("Next slide")
 PREVIOUS_MONTH, NEXT_MONTH = mark("Previous month"), mark("Next month")
 NOTIFICATIONS, SEARCH = mark("Notifications"), mark("Search")
+REQUIRED, INVALID, DRAG_TO_RESIZE = mark("Required"), mark("Invalid"), mark("Drag to resize")
 
 COMPONENTS: dict[str, tuple[str, ...]] = {
     "accordion": ("Accordion", "AccordionItem", "AccordionTrigger", "AccordionContent"),
@@ -65,15 +67,21 @@ COMPONENTS: dict[str, tuple[str, ...]] = {
                 "CommandItem", "CommandShortcut", "CommandSeparator"),
     "dialog": ("Dialog", "DialogTrigger", "DialogClose", "DialogPortal", "DialogOverlay", "DialogContent",
                "DialogHeader", "DialogFooter", "DialogTitle", "DialogDescription"),
+    "drawer": ("Drawer", "DrawerPortal", "DrawerOverlay", "DrawerTrigger", "DrawerClose", "DrawerContent",
+               "DrawerHeader", "DrawerFooter", "DrawerTitle", "DrawerDescription"),
     "dropdown-menu": ("DropdownMenu", "DropdownMenuTrigger", "DropdownMenuContent", "DropdownMenuItem",
                       "DropdownMenuCheckboxItem", "DropdownMenuRadioGroup", "DropdownMenuRadioItem",
                       "DropdownMenuLabel", "DropdownMenuSeparator", "DropdownMenuShortcut", "DropdownMenuGroup",
                       "DropdownMenuSub", "DropdownMenuSubTrigger", "DropdownMenuSubContent", "DropdownMenuPortal"),
+    "form": ("Form", "FormField", "FormItem", "FormLabel", "FormControl", "FormDescription", "FormMessage",
+             "useFormField"),
     "input": ("Input",),
+    "input-otp": ("InputOTP", "InputOTPGroup", "InputOTPSlot", "InputOTPSeparator"),
     "label": ("Label",),
     "popover": ("Popover", "PopoverTrigger", "PopoverContent", "PopoverAnchor"),
     "progress": ("Progress",),
     "radio-group": ("RadioGroup", "RadioGroupItem"),
+    "resizable": ("ResizablePanelGroup", "ResizablePanel", "ResizableHandle"),
     "scroll-area": ("ScrollArea", "ScrollBar"),
     "select": ("Select", "SelectTrigger", "SelectValue", "SelectContent", "SelectItem", "SelectItemText",
                "SelectGroup", "SelectLabel", "SelectSeparator", "SelectScrollUpButton", "SelectScrollDownButton"),
@@ -93,18 +101,22 @@ COMPONENTS: dict[str, tuple[str, ...]] = {
 }
 # the files a component builds on, shipped before it ("field": the look Input and Textarea share)
 NEEDS = {"input": ("field",), "textarea": ("field",), "alert-dialog": ("button", "dialog"), "sheet": ("dialog",),
-         "carousel": ("button",), "command": ("dialog",)}
+         "carousel": ("button",), "command": ("dialog",), "form": ("label",)}
 # the vendored libraries a component builds on (vendored.FILES names, in load order); "@/lib/utils" needs UTILS_LIBS
 VENDORED = {"calendar": ("date-fns", "react-day-picker"), "carousel": ("embla-carousel-react",),
-            "chart": ("react-is", "recharts"), "command": ("cmdk",), "sonner": ("sonner",)}
+            "chart": ("react-is", "recharts"), "command": ("cmdk",), "sonner": ("sonner",), "form": ("react-hook-form",),
+            "drawer": ("vaul",), "input-otp": ("input-otp",), "resizable": ("react-resizable-panels",)}
 UTILS_LIBS = ("clsx", "tailwind-merge")
 ORDER = ("core", "utils", "field", "button", "dialog") + tuple(name for name in COMPONENTS
                                                               if name not in ("button", "dialog"))
 LABELS = {"dialog": (CLOSE,), "carousel": (PREVIOUS_SLIDE, NEXT_SLIDE), "calendar": (PREVIOUS_MONTH, NEXT_MONTH),
-          "sonner": (NOTIFICATIONS, CLOSE), "command": (SEARCH,)}
+          "sonner": (NOTIFICATIONS, CLOSE), "command": (SEARCH,), "form": (REQUIRED, INVALID),
+          "resizable": (DRAG_TO_RESIZE,)}
 # names other UI kits use for one of ours: the refusal names ours
 SAME = {"CardBody": "CardContent", "SelectOption": "SelectItem", "TabPanel": "TabsContent", "Tab": "TabsTrigger",
-        "TabList": "TabsList", "DialogBody": "DialogContent", "Modal": "Dialog", "MenuItem": "DropdownMenuItem"}
+        "TabList": "TabsList", "DialogBody": "DialogContent", "Modal": "Dialog", "MenuItem": "DropdownMenuItem",
+        "PanelGroup": "ResizablePanelGroup", "PanelResizeHandle": "ResizableHandle", "DrawerBody": "DrawerContent",
+        "FormError": "FormMessage"}
 _EXTENSION = re.compile(r"\.(?:jsx?|tsx?)$")
 _CSS_COMMENT = re.compile(r"/\*.*?\*/", re.S)
 

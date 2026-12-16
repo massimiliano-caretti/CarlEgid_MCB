@@ -665,13 +665,19 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              mathjs, three (and its OrbitControls: three/addons/controls/OrbitControls.js or
              three/examples/jsm/controls/OrbitControls), chart.js (and chart.js/auto), framer-motion (and
              motion/react, the same code), clsx, tailwind-merge, class-variance-authority, date-fns,
-             react-day-picker (and react-day-picker/style.css), sonner, embla-carousel-react, cmdk, all vendored, a
-             version shipping only those it imports; a misspelt named import is refused with the near names. The
-             libraries of 2026-12-16 were downloaded once from the npm registry (sha512-checked, licenses MIT,
-             Apache-2.0 and 0BSD, kinds/vendor/VENDOR.md); those without a browser build are bundled by
-             scripts/dev/vendor_react_libs/build.py with the vendored Babel (nothing of the packages runs). Measured
-             (2026-12-16, headless Chrome, offline, median of 7 cold loads, first frame of the component): React
-             alone 27 ms, recharts 81 ms, three.js 59 ms (a WebGL cube with OrbitControls), Chart.js 48 ms. Compiled once at publish with the vendored Babel in Node.js (sandboxed, no
+             react-day-picker (and react-day-picker/style.css), sonner, embla-carousel-react, cmdk, react-hook-form,
+             vaul, input-otp, react-resizable-panels, all vendored, a version shipping only those it imports; a
+             misspelt named import is refused with the near names, zod and @hookform/resolvers with what to write
+             instead (FormField's rules). The libraries of 2026-12-16 were downloaded once from the npm registry
+             (sha512-checked, licenses MIT, Apache-2.0 and 0BSD, kinds/vendor/VENDOR.md); those without a browser
+             build are bundled by scripts/dev/vendor_react_libs/build.py with the vendored Babel (nothing of the
+             packages runs) and minified by esbuild, a build tool kept outside the repository and never shipped
+             (three.js 1 136 725 -> 817 852 bytes, 224 -> 199 KB compressed; date-fns 326 -> 209 KB; the eight
+             bundles 1.89 -> 1.31 MB, 351 -> 307 KB compressed). Measured (2026-12-16, headless Chrome, offline,
+             median of 7 cold loads, first frame of the component): React alone 27 ms, recharts 81 ms, three.js
+             59 ms (a WebGL cube with OrbitControls), Chart.js 48 ms; minifying changed no first frame beyond the
+             noise of a busy machine (21 loads each, alternated: three.js 62 / 63 ms, the calendar 92 / 89 ms), it
+             shortens the download. Compiled once at publish with the vendored Babel in Node.js (sandboxed, no
              network; a syntax error refuses the publish with its line), else by Babel in the page when Node.js is
              missing. Tailwind-style class names get their CSS written at publish (no Tailwind download). The
              libraries and the compiled file are served as immutable (a second open loads them from the browser's
@@ -680,19 +686,24 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              UI components (react_ui.py, kinds/ui/): `import { Button } from "@/components/ui/button"` and
              `import { cn } from "@/lib/utils"` work as models write them for other assistants. The import paths,
              export names and props mirror shadcn/ui (accordion, alert, alert-dialog, avatar, badge, button,
-             calendar, card, carousel, chart, checkbox, collapsible, command, dialog, dropdown-menu, input, label,
-             popover, progress, radio-group, scroll-area, select, separator, sheet, skeleton, slider, sonner, switch,
-             table, tabs, textarea, toggle, tooltip); the code is CarlEgid's own, written from scratch in plain
-             JavaScript (React.createElement: nothing compiled, nothing downloaded, no shadcn/ui or Radix source),
-             under the project's licence. Five build on a vendored library, as shadcn/ui's do: the calendar on
+             calendar, card, carousel, chart, checkbox, collapsible, command, dialog, drawer, dropdown-menu, form,
+             input, input-otp, label, popover, progress, radio-group, resizable, scroll-area, select, separator,
+             sheet, skeleton, slider, sonner, switch, table, tabs, textarea, toggle, tooltip); the code is
+             CarlEgid's own, written from scratch in plain JavaScript (React.createElement: nothing compiled, nothing
+             downloaded, no shadcn/ui or Radix source), under the project's licence. Nine build on a vendored library, as shadcn/ui's do: the calendar on
              react-day-picker (month and weekday names, day labels and the first day of the week from the browser's
              Intl in the page's language), the toaster (Toaster, toast) on sonner, the carousel on
              embla-carousel-react, the command menu (and CommandDialog) on cmdk, the chart (ChartContainer with its
              config colours as var(--color-<key>), light and dark, ChartTooltipContent, ChartLegendContent) on
-             recharts; a page importing one ships that library too. `cn` from "@/lib/utils" is clsx +
-             tailwind-merge as in shadcn/ui (cn("px-2", "px-4") gives "px-4"): a page importing it ships both
-             (about 53 KB, 12 KB compressed). There is no form component (shadcn/ui's needs react-hook-form, not
-             vendored). A
+             recharts, the form (Form, FormField, FormItem, FormLabel, FormControl with the control's id,
+             aria-invalid and aria-describedby, FormDescription, FormMessage: a rule without a message says Required
+             or Invalid in the page's language) on react-hook-form, the drawer on vaul (a Radix dialog: focus in and
+             back, Escape, drag to close; the other components' popups opened in it are placed inside it, keep the
+             focus, and Escape closes them first), the one-time code field (InputOTP, its slots and separator) on
+             input-otp, the resizable panels (a number is a percentage as in shadcn/ui's examples, the handle a
+             separator named in the page's language, moved with the arrows) on react-resizable-panels; a page
+             importing one ships that library too. `cn` from "@/lib/utils" is clsx + tailwind-merge as in shadcn/ui
+             (cn("px-2", "px-4") gives "px-4"): a page importing it ships both (about 33 KB, 10 KB compressed). A
              version ships only the components its component imports (and the ones they build on) as one
              _build/ui.<sha>.js and their CSS in the page; a page that imports none is unchanged byte for byte. An
              unknown component is refused with the near names, a missing export too (CardBody: CardContent).

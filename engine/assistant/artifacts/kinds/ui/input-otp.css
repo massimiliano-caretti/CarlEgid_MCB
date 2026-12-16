@@ -1,0 +1,18 @@
+/* the one-time code: joined boxes, the active one ringed with the accent, a blinking caret */
+.cui-otp { display: flex; align-items: center; gap: .5rem; }
+.cui-otp:has(input:disabled) { opacity: .5; }
+.cui-otp-input:disabled { cursor: not-allowed; }
+.cui-otp-group { display: flex; align-items: center; }
+.cui-otp-slot { position: relative; display: flex; align-items: center; justify-content: center; width: 2.5rem;
+  height: 2.5rem; border: 1px solid var(--cui-field); border-left-width: 0; background: var(--surface); color: var(--ink);
+  font-size: 1rem; font-variant-numeric: tabular-nums; transition: border-color .15s, box-shadow .15s; }
+.cui-otp-slot:first-child { border-left-width: 1px; border-radius: calc(var(--cui-radius) - 2px) 0 0 calc(var(--cui-radius) - 2px); }
+.cui-otp-slot:last-child { border-radius: 0 calc(var(--cui-radius) - 2px) calc(var(--cui-radius) - 2px) 0; }
+.cui-otp-slot[data-active="true"] { z-index: 1; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.cui-otp-placeholder { color: var(--muted); }
+.cui-otp-caret-box { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  pointer-events: none; }
+.cui-otp-caret { width: 1px; height: 1.1rem; background: var(--ink); }
+.cui-otp-separator { display: flex; align-items: center; color: var(--ink-2); }
+@media (prefers-reduced-motion: no-preference) { .cui-otp-caret { animation: cui-caret 1s step-end infinite; } }
+@keyframes cui-caret { 50% { opacity: 0; } }

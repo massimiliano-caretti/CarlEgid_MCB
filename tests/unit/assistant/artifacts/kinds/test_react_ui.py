@@ -80,7 +80,7 @@ def test_unknown_components_are_refused_with_the_near_names():
     assert problems[0].startswith('App.jsx imports "@/components/ui/buton": no such component (did you mean '
                                   '@/components/ui/button?)')
     assert "@/components/ui/<accordion|alert|" in problems[0] and "@/lib/utils" in problems[0]
-    problems = react.validate(_app('import { Form } from "@/components/ui/form";'))
+    problems = react.validate(_app('import { Menubar } from "@/components/ui/menubar";'))
     assert "no such component; available:" in problems[0]
     problems = react.validate(_app('import axios from "axios";'))
     assert "@/components/ui/<name>, @/lib/utils" in problems[0]                  # the list names them once
@@ -124,3 +124,25 @@ def test_the_standalone_export_inlines_the_components():
     exported = kinds.export("react", "html", source, "Badge")
     assert exported.ok and b'src="_build/ui.' not in exported.content
     assert b"// @/components/ui/badge:" in exported.content and b".cui-badge {" in exported.content
+
+
+def test_the_form_drawer_otp_and_resizable_bring_their_library_and_labels():
+    assert react_ui.pieces(["@/components/ui/form"]) == ["core", "form", "label"]          # FormLabel is the Label
+    cases = {"form": ("react-hook-form", (react_ui.REQUIRED, react_ui.INVALID)), "drawer": ("vaul", ()),
+             "input-otp": ("input-otp", ()), "resizable": ("react-resizable-panels", (react_ui.DRAG_TO_RESIZE,))}
+    for name, (library, labels) in cases.items():
+        first = react_ui.COMPONENTS[name][0]
+        chosen = react.plan(_app(f'import {{ {first} }} from "@/components/ui/{name}";'))
+        assert chosen.libraries == ["react", "react-dom", library, "babel"], name
+        assert chosen.modules[f"@/components/ui/{name}"] == f"CarlEgidUI.{name}" and chosen.ui_labels == labels
+    found = translations((react_ui.REQUIRED, react_ui.INVALID, react_ui.DRAG_TO_RESIZE), False)
+    assert len(found) == 17 and all(len(found[code]) == 3 for code in found)
+    assert found["it"]["Required"] == "Obbligatorio"
+    # the drawer's popup placement is its own: a page without it keeps the core's Portal and layers
+    assert "lib.Portal = " not in "".join(react_ui._read(f"{piece}.js") for piece in react_ui.pieces(
+        ["@/components/ui/select", "@/components/ui/dialog"]))
+
+
+def test_a_schema_library_import_is_refused_with_what_to_write_instead():
+    problems = react.validate(_app('import { useForm } from "react-hook-form";\nimport { z } from "zod";'))
+    assert len(problems) == 1 and 'imports "zod": not available offline (validate with FormField rules=' in problems[0]

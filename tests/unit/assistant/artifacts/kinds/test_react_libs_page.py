@@ -3,7 +3,9 @@ The React libraries of 2026-12-16 in headless Chrome, offline: every request out
 and recorded, and none may happen. One small component per library (three.js with OrbitControls, Chart.js,
 framer-motion, clsx / tailwind-merge / class-variance-authority and cn, date-fns, react-day-picker with its style
 sheet), and the UI components built on them driven with the keyboard: the calendar (react-day-picker), the toaster
-(sonner), the carousel (embla-carousel-react), the command menu (cmdk) and the chart (recharts).
+(sonner), the carousel (embla-carousel-react), the command menu (cmdk), the chart (recharts), the form
+(react-hook-form), the drawer with a select inside it (vaul), the one-time code field (input-otp) and the resizable
+panels (react-resizable-panels).
 """
 
 from __future__ import annotations
@@ -506,4 +508,257 @@ def test_the_chart_draws_its_config_colours_and_tooltip(tmp_path):
         assert "Jan" in tip and "Desktop" in tip and "186" in tip and "Mobile" in tip
         page.emulate_media(color_scheme="dark")
         assert chart.evaluate("e => getComputedStyle(e).getPropertyValue('--color-mobile').trim()") == "#93c5fd"
+        assert errors == [] and outside == []
+
+
+FORM = """import React, { useState } from "react";
+import { useForm } from "react-hook-form";
+import { Form, FormField, FormItem, FormLabel, FormControl, FormDescription, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+
+export default function App() {
+  const form = useForm({ defaultValues: { username: "", email: "" } });
+  const [sent, setSent] = useState("none");
+  return (
+    <Form {...form}>
+      <form noValidate onSubmit={form.handleSubmit((values) => setSent(values.username + "|" + values.email))}>
+        <FormField control={form.control} name="username" rules={{ required: true }} render={({ field }) => (
+          <FormItem>
+            <FormLabel>Username</FormLabel>
+            <FormControl><Input placeholder="name" {...field} /></FormControl>
+            <FormDescription>Your public name.</FormDescription>
+            <FormMessage />
+          </FormItem>)} />
+        <FormField control={form.control} name="email"
+          rules={{ required: "Write an e-mail", pattern: { value: /^[^@ ]+@[^@ ]+$/, message: "Not an e-mail" } }}
+          render={({ field }) => (
+            <FormItem className="second">
+              <FormLabel>E-mail</FormLabel>
+              <FormControl><Input {...field} /></FormControl>
+              <FormMessage />
+            </FormItem>)} />
+        <Button type="submit">Send</Button>
+        <output id="ready">{sent}</output>
+      </form>
+    </Form>
+  );
+}
+"""
+
+
+def test_the_form_by_keyboard_with_its_messages_in_the_page_language(tmp_path):
+    with offline(tmp_path, FORM, locale="it-IT") as (page, errors, outside):
+        ready(page, errors, outside)
+        name = page.locator("input[name=username]")
+        label = page.locator("label", has_text="Username")
+        assert label.get_attribute("for") == name.get_attribute("id")
+        described = name.get_attribute("aria-describedby")
+        assert page.text_content(f"[id='{described}']") == "Your public name."
+        page.keyboard.press("Tab")
+        page.keyboard.press("Tab")
+        page.keyboard.press("Tab")
+        assert focused(page) == ["button", "Send"]
+        page.keyboard.press("Enter")                                     # both empty: refused, focus on the first
+        page.wait_for_function("document.activeElement.name === 'username'")
+        assert name.get_attribute("aria-invalid") == "true" and label.get_attribute("data-error") == "true"
+        message = name.get_attribute("aria-describedby").split()[1]
+        assert page.text_content(f"[id='{message}']") == "Obbligatorio"  # required: true, no message of its own
+        assert page.text_content(".second [data-slot=form-message]") == "Write an e-mail"
+        assert page.evaluate("getComputedStyle(document.querySelector('[data-slot=form-message]')).color") != \
+            page.evaluate("getComputedStyle(document.querySelector('[data-slot=form-description]')).color")
+        page.keyboard.type("ada")
+        page.keyboard.press("Tab")
+        page.keyboard.type("ada.example")
+        page.keyboard.press("Enter")                                     # Enter in a field sends the form
+        page.wait_for_function("document.querySelector('.second [data-slot=form-message]').textContent === 'Not an e-mail'")
+        assert name.get_attribute("aria-invalid") == "false" and page.text_content("#ready") == "none"
+        page.keyboard.press("End")
+        page.keyboard.type("@example.org")
+        page.keyboard.press("Enter")
+        page.wait_for_function("document.getElementById('ready').textContent === 'ada|ada.example@example.org'")
+        assert page.locator("[data-slot=form-message]").count() == 0
+        assert errors == [] and outside == []
+
+
+DRAWER = """import React, { useState } from "react";
+import { Drawer, DrawerTrigger, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription, DrawerFooter,
+  DrawerClose } from "@/components/ui/drawer";
+import { Button } from "@/components/ui/button";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
+
+export default function App() {
+  const [goal, setGoal] = useState("350");
+  return (
+    <main style={{ padding: 24 }}>
+      <Drawer>
+        <DrawerTrigger asChild><Button>Open drawer</Button></DrawerTrigger>
+        <DrawerContent>
+          <DrawerHeader>
+            <DrawerTitle>Move goal</DrawerTitle>
+            <DrawerDescription>Set your daily goal.</DrawerDescription>
+          </DrawerHeader>
+          <div style={{ padding: 16 }}>
+            <Select value={goal} onValueChange={setGoal}>
+              <SelectTrigger aria-label="Goal"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="350">350</SelectItem>
+                <SelectItem value="400">400</SelectItem>
+                <SelectItem value="450">450</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <DrawerFooter>
+            <Button>Submit</Button>
+            <DrawerClose asChild><Button variant="outline">Cancel</Button></DrawerClose>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
+      <output id="ready">{goal}</output>
+    </main>
+  );
+}
+"""
+
+
+def _beside(page, popup: str, anchor: str) -> bool:
+    """The popup sits just below or above its anchor, over it horizontally (placed in the window's coordinates)."""
+    return page.evaluate("""([popup, anchor]) => {
+      const p = document.querySelector(popup).getBoundingClientRect(), a = document.querySelector(anchor).getBoundingClientRect();
+      const near = Math.abs(p.top - a.bottom) < 16 || Math.abs(p.bottom - a.top) < 16;
+      return near && p.left < a.right && p.right > a.left && p.top >= 0 && p.bottom <= innerHeight;
+    }""", [popup, anchor])
+
+
+def test_the_drawer_by_keyboard_with_a_select_inside(tmp_path):
+    with offline(tmp_path, DRAWER) as (page, errors, outside):
+        ready(page, errors, outside)
+        page.keyboard.press("Tab")
+        assert focused(page) == ["button", "Open drawer"]
+        page.keyboard.press("Enter")
+        dialog = page.locator("[role=dialog]")
+        dialog.wait_for()
+        assert page.evaluate("document.getElementById(document.querySelector('[role=dialog]')"
+                             ".getAttribute('aria-labelledby')).textContent") == "Move goal"
+        assert page.evaluate("document.querySelector('[role=dialog]').contains(document.activeElement)")
+        assert page.get_attribute("main", "aria-hidden") == "true" or page.evaluate(
+            "!!document.querySelector('main').closest('[aria-hidden=true]')")      # the page behind is hidden
+        page.wait_for_timeout(700)                                       # vaul's slide in
+        page.locator("[role=combobox]").focus()
+        page.keyboard.press("Enter")
+        page.wait_for_selector("[role=listbox]")
+        assert page.evaluate("!!document.querySelector('[role=listbox]').closest('[data-vaul-drawer]')")
+        assert _beside(page, "[role=listbox]", "[role=combobox]")
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("Enter")
+        page.wait_for_function("document.getElementById('ready').textContent === '400'")
+        assert focused(page)[0] == "combobox" and dialog.count() == 1
+        page.keyboard.press("Enter")
+        page.wait_for_selector("[role=listbox]")
+        page.keyboard.press("Escape")                                    # the list closes, the drawer stays
+        page.wait_for_selector("[role=listbox]", state="detached")
+        assert dialog.count() == 1 and focused(page)[0] == "combobox"
+        page.click("[role=combobox]")                                    # by mouse too
+        page.click("[role=option]:has-text('450')")
+        page.wait_for_function("document.getElementById('ready').textContent === '450'")
+        assert dialog.count() == 1
+        light = page.evaluate("getComputedStyle(document.querySelector('[data-vaul-drawer]')).backgroundColor")
+        page.emulate_media(color_scheme="dark")
+        assert page.evaluate("getComputedStyle(document.querySelector('[data-vaul-drawer]')).backgroundColor") != light
+        page.keyboard.press("Escape")
+        dialog.wait_for(state="detached")
+        assert focused(page) == ["button", "Open drawer"]               # focus back to what opened it
+        assert errors == [] and outside == []
+
+
+OTP = """import React, { useState } from "react";
+import { InputOTP, InputOTPGroup, InputOTPSlot, InputOTPSeparator } from "@/components/ui/input-otp";
+import { REGEXP_ONLY_DIGITS } from "input-otp";
+
+export default function App() {
+  const [value, setValue] = useState("");
+  const [done, setDone] = useState("");
+  return (
+    <main>
+      <InputOTP maxLength={6} pattern={REGEXP_ONLY_DIGITS} value={value} onChange={setValue} onComplete={setDone}
+        aria-label="Code">
+        <InputOTPGroup><InputOTPSlot index={0} /><InputOTPSlot index={1} /><InputOTPSlot index={2} /></InputOTPGroup>
+        <InputOTPSeparator />
+        <InputOTPGroup><InputOTPSlot index={3} /><InputOTPSlot index={4} /><InputOTPSlot index={5} /></InputOTPGroup>
+      </InputOTP>
+      <output id="ready">{value + "|" + done}</output>
+    </main>
+  );
+}
+"""
+
+
+def test_the_one_time_code_by_keyboard(tmp_path):
+    with offline(tmp_path, OTP) as (page, errors, outside):
+        ready(page, errors, outside)
+        page.keyboard.press("Tab")
+        assert page.evaluate("[document.activeElement.tagName, document.activeElement.autocomplete, "
+                             "document.activeElement.getAttribute('aria-label')]") == ["INPUT", "one-time-code", "Code"]
+        slots = page.locator("[data-slot=input-otp-slot]")
+        assert slots.count() == 6
+        page.wait_for_function("document.querySelector('[data-slot=input-otp-slot]').dataset.active === 'true'")
+        assert all(slot.get_attribute("aria-hidden") == "true" for slot in slots.all())
+        page.keyboard.type("12a3")                                       # the pattern keeps digits only
+        assert page.text_content("#ready") == "123|"
+        assert slots.all_text_contents()[:4] == ["1", "2", "3", ""]
+        page.wait_for_function("document.querySelectorAll('[data-slot=input-otp-slot]')[3].dataset.active === 'true'")
+        page.keyboard.type("456")
+        page.wait_for_function("document.getElementById('ready').textContent === '123456|123456'")   # onComplete
+        page.keyboard.press("Backspace")
+        assert page.text_content("#ready") == "12345|123456"
+        assert page.locator("[data-slot=input-otp-separator][role=separator]").count() == 1
+        assert errors == [] and outside == []
+
+
+RESIZABLE = """import React, { useState } from "react";
+import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
+
+export default function App() {
+  const [sizes, setSizes] = useState([]);
+  return (
+    <div style={{ width: 600, height: 300 }}>
+      <ResizablePanelGroup direction="horizontal" onLayout={setSizes}>
+        <ResizablePanel defaultSize={30} minSize={20}><div id="left">One</div></ResizablePanel>
+        <ResizableHandle withHandle />
+        <ResizablePanel defaultSize={70}>
+          <ResizablePanelGroup direction="vertical">
+            <ResizablePanel defaultSize={50}><div>Two</div></ResizablePanel>
+            <ResizableHandle />
+            <ResizablePanel defaultSize={50}><div>Three</div></ResizablePanel>
+          </ResizablePanelGroup>
+        </ResizablePanel>
+      </ResizablePanelGroup>
+      <output id="ready">{sizes.map(Math.round).join(",")}</output>
+    </div>
+  );
+}
+"""
+
+
+def test_the_resizable_panels_by_keyboard(tmp_path):
+    with offline(tmp_path, RESIZABLE, locale="de-DE") as (page, errors, outside):
+        page.wait_for_function("document.getElementById('ready') && document.getElementById('ready').textContent")
+        assert errors == [] and outside == []
+        left = "document.querySelector('[data-slot=resizable-panel]').getBoundingClientRect().width"
+        assert abs(page.evaluate(left) - 180) < 3                       # a number is a percentage: 30% of 600
+        assert page.text_content("#ready") == "30,70"
+        handles = page.locator("[role=separator]")
+        assert handles.count() == 2
+        assert handles.first.get_attribute("aria-label") == "Ziehen, um die Größe zu ändern"
+        assert handles.first.get_attribute("aria-orientation") == "vertical"
+        assert handles.nth(1).get_attribute("aria-orientation") == "horizontal"
+        assert handles.first.locator(".cui-resizable-grip").count() == 1
+        page.keyboard.press("Tab")
+        assert page.evaluate("document.activeElement.getAttribute('role')") == "separator"
+        page.keyboard.press("ArrowRight")
+        page.wait_for_function(f"{left} > 185")
+        page.keyboard.press("Home")                                     # to its minimum, 20%
+        page.wait_for_function(f"Math.abs({left} - 120) < 3")
+        assert round(float(handles.first.get_attribute("aria-valuenow"))) == 20
+        assert page.text_content("#ready") == "20,80"
         assert errors == [] and outside == []
