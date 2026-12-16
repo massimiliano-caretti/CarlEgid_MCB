@@ -7,6 +7,19 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0718 - 2026-12-16
+
+Six more AppliCE are edited directly in their page by their owner and editors, as in the products people know; readers still get the light page, and the editor's code loads only for those who can edit.
+
+- Quiz: questions with one or more right answers, true or false, a short answer the player types, and flashcards; added, written, reordered, duplicated and deleted with the explanation and a live preview.
+- Timeline: events added, written, duplicated and deleted in a panel beside the timeline, which redraws as you type; the date is checked while you type it.
+- List: items ticked, given a status, added (Enter), deleted, moved (Alt+arrows); sections renamed, moved and added.
+- Code snippet: a real code editor with line numbers, undo and redo, search, wrapping and highlighting; a click on a line number links to that line (#L10, Shift for a range).
+- Form: fields and results added, written and reordered beside the live form, which computes as you type; every formula is checked as you type it, and a renamed field is renamed in every formula.
+- Dashboard: the data edited as grids (paste from a spreadsheet works), charts and KPIs added, changed, reordered and deleted, filters added; the charts redraw as you type.
+- All of them save with Save, Ctrl+S and autosave, with undo and redo, and a blank one opens ready to type.
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0717 - 2026-12-16
 
 What the concept map, the voice studio, the audio summary, the animated explanation, the project map and the infographic were missing next to the products people know.
