@@ -30,8 +30,9 @@ def test_every_component_has_its_files_and_defines_its_own_name():
         assert f'lib.define("{name}", ' in code, name
         assert code.startswith(f"// @/components/ui/{name}:"), name
     stems = {path.stem for path in react_ui.UI_DIR.glob("*.js")}
-    assert stems == set(react_ui.COMPONENTS) | {"core"}
+    assert stems == set(react_ui.COMPONENTS) | {"core", "utils"}
     assert set(react_ui.NEEDS) <= set(react_ui.COMPONENTS) and set(react_ui.ORDER) >= set(react_ui.COMPONENTS)
+    assert set(react_ui.VENDORED) <= set(react_ui.COMPONENTS)
 
 
 def test_a_component_maps_to_its_global_and_ships_alone():
@@ -41,7 +42,8 @@ def test_a_component_maps_to_its_global_and_ships_alone():
     chosen = react.plan(source)
     assert chosen.modules["@/components/ui/button"] == "CarlEgidUI.button"
     assert chosen.modules["@/lib/utils"] == "CarlEgidUI.utils"
-    assert chosen.libraries == ["react", "react-dom", "babel"]                   # nothing vendored for them
+    # cn is clsx + tailwind-merge (as in shadcn/ui); the button needs nothing vendored
+    assert chosen.libraries == ["react", "react-dom", "clsx", "tailwind-merge", "babel"]
     files = kinds.render("react", source)
     built = [path for path in files if path.startswith("_build/ui.")]
     assert len(built) == 1 and files[built[0]] == chosen.ui[1]
@@ -53,7 +55,7 @@ def test_a_component_maps_to_its_global_and_ships_alone():
 
 
 def test_utils_alone_ships_the_core_only_and_needs_pull_their_parts():
-    assert react_ui.pieces(["@/lib/utils"]) == ["core"]
+    assert react_ui.pieces(["@/lib/utils"]) == ["core", "utils"]
     assert react_ui.pieces(["react", "lucide-react"]) == []
     assert react_ui.pieces(["@/components/ui/alert-dialog"]) == ["core", "button", "dialog", "alert-dialog"]
     assert react_ui.pieces(["@/components/ui/textarea", "@/components/ui/input"]) == ["core", "field", "input",
@@ -78,7 +80,7 @@ def test_unknown_components_are_refused_with_the_near_names():
     assert problems[0].startswith('App.jsx imports "@/components/ui/buton": no such component (did you mean '
                                   '@/components/ui/button?)')
     assert "@/components/ui/<accordion|alert|" in problems[0] and "@/lib/utils" in problems[0]
-    problems = react.validate(_app('import { Toaster } from "@/components/ui/sonner";'))
+    problems = react.validate(_app('import { Form } from "@/components/ui/form";'))
     assert "no such component; available:" in problems[0]
     problems = react.validate(_app('import axios from "axios";'))
     assert "@/components/ui/<name>, @/lib/utils" in problems[0]                  # the list names them once

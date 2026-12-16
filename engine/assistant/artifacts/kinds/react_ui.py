@@ -3,15 +3,19 @@ CarlEgid's own UI components for react artifacts: `import { Button } from "@/com
 `import { cn } from "@/lib/utils"` work offline, as models write them. The import paths, the export names and the
 props mirror shadcn/ui, so the code runs as written; the code (ui/*.js, ui/*.css) is CarlEgid's own, written from
 scratch with React.createElement (nothing compiled at publish, nothing downloaded, no shadcn/ui or Radix source).
+A few build on a vendored library, as shadcn/ui's do (VENDORED: the calendar on react-day-picker, the toaster on
+sonner, the carousel on embla-carousel-react, the command menu on cmdk, the chart on recharts), and "@/lib/utils" cn
+is clsx + tailwind-merge, as in shadcn/ui.
 
   COMPONENTS          component -> the names its module exports
   known(module)       True for "@/lib/utils" and "@/components/ui/<a component>"
+  libraries_of(module)  the vendored libraries it needs (vendored.FILES names, load order), shipped before the ui file
   unknown(module, path)   the refusal of an "@/components/ui/<name>" that is not one of them (near names, the list)
   global_of(module)   what the page's require returns for it ("CarlEgidUI.button")
   exports(module)     the names it exports (named imports are checked against them, react_libs.name_problems;
                       SAME names ours for another kit's name: CardBody -> CardContent)
   bundle(modules)     ("_build/ui.<sha>.js", bytes): core.js and the files of the imported components (and of those
-                      they build on, NEEDS), each once; None when the component imports none
+                      they build on, NEEDS; utils.js for "@/lib/utils"), each once; None when the component imports none
   stylesheet(modules) their CSS (one class per rule, so a Tailwind-style class the component adds wins)
   labels(modules)     the visible labels they show (the dialog's Close), translated through the page's
                       #carlegid-texts island (page_text.island)
@@ -37,6 +41,9 @@ PREFIX = "@/components/ui/"
 UTILS = "@/lib/utils"
 GLOBAL = "CarlEgidUI"
 CLOSE = mark("Close")
+PREVIOUS_SLIDE, NEXT_SLIDE = mark("Previous slide"), mark("Next slide")
+PREVIOUS_MONTH, NEXT_MONTH = mark("Previous month"), mark("Next month")
+NOTIFICATIONS, SEARCH = mark("Notifications"), mark("Search")
 
 COMPONENTS: dict[str, tuple[str, ...]] = {
     "accordion": ("Accordion", "AccordionItem", "AccordionTrigger", "AccordionContent"),
@@ -47,9 +54,15 @@ COMPONENTS: dict[str, tuple[str, ...]] = {
     "avatar": ("Avatar", "AvatarImage", "AvatarFallback"),
     "badge": ("Badge", "badgeVariants"),
     "button": ("Button", "buttonVariants"),
+    "calendar": ("Calendar", "CalendarDayButton"),
     "card": ("Card", "CardHeader", "CardTitle", "CardDescription", "CardAction", "CardContent", "CardFooter"),
+    "carousel": ("Carousel", "CarouselContent", "CarouselItem", "CarouselPrevious", "CarouselNext"),
+    "chart": ("ChartContainer", "ChartTooltip", "ChartTooltipContent", "ChartLegend", "ChartLegendContent",
+              "ChartStyle"),
     "checkbox": ("Checkbox",),
     "collapsible": ("Collapsible", "CollapsibleTrigger", "CollapsibleContent"),
+    "command": ("Command", "CommandDialog", "CommandInput", "CommandList", "CommandEmpty", "CommandGroup",
+                "CommandItem", "CommandShortcut", "CommandSeparator"),
     "dialog": ("Dialog", "DialogTrigger", "DialogClose", "DialogPortal", "DialogOverlay", "DialogContent",
                "DialogHeader", "DialogFooter", "DialogTitle", "DialogDescription"),
     "dropdown-menu": ("DropdownMenu", "DropdownMenuTrigger", "DropdownMenuContent", "DropdownMenuItem",
@@ -69,6 +82,7 @@ COMPONENTS: dict[str, tuple[str, ...]] = {
               "SheetFooter", "SheetTitle", "SheetDescription"),
     "skeleton": ("Skeleton",),
     "slider": ("Slider",),
+    "sonner": ("Toaster", "toast"),
     "switch": ("Switch",),
     "table": ("Table", "TableHeader", "TableBody", "TableFooter", "TableRow", "TableHead", "TableCell",
               "TableCaption"),
@@ -78,9 +92,16 @@ COMPONENTS: dict[str, tuple[str, ...]] = {
     "tooltip": ("TooltipProvider", "Tooltip", "TooltipTrigger", "TooltipContent"),
 }
 # the files a component builds on, shipped before it ("field": the look Input and Textarea share)
-NEEDS = {"input": ("field",), "textarea": ("field",), "alert-dialog": ("button", "dialog"), "sheet": ("dialog",)}
-ORDER = ("core", "field", "button", "dialog") + tuple(name for name in COMPONENTS if name not in ("button", "dialog"))
-LABELS = {"dialog": (CLOSE,)}
+NEEDS = {"input": ("field",), "textarea": ("field",), "alert-dialog": ("button", "dialog"), "sheet": ("dialog",),
+         "carousel": ("button",), "command": ("dialog",)}
+# the vendored libraries a component builds on (vendored.FILES names, in load order); "@/lib/utils" needs UTILS_LIBS
+VENDORED = {"calendar": ("date-fns", "react-day-picker"), "carousel": ("embla-carousel-react",),
+            "chart": ("react-is", "recharts"), "command": ("cmdk",), "sonner": ("sonner",)}
+UTILS_LIBS = ("clsx", "tailwind-merge")
+ORDER = ("core", "utils", "field", "button", "dialog") + tuple(name for name in COMPONENTS
+                                                              if name not in ("button", "dialog"))
+LABELS = {"dialog": (CLOSE,), "carousel": (PREVIOUS_SLIDE, NEXT_SLIDE), "calendar": (PREVIOUS_MONTH, NEXT_MONTH),
+          "sonner": (NOTIFICATIONS, CLOSE), "command": (SEARCH,)}
 # names other UI kits use for one of ours: the refusal names ours
 SAME = {"CardBody": "CardContent", "SelectOption": "SelectItem", "TabPanel": "TabsContent", "Tab": "TabsTrigger",
         "TabList": "TabsList", "DialogBody": "DialogContent", "Modal": "Dialog", "MenuItem": "DropdownMenuItem"}
@@ -113,6 +134,12 @@ def unknown(module: str, path: str) -> str | None:
             f"{UTILS} (write the rest in the component)")
 
 
+def libraries_of(module: str) -> tuple[str, ...]:
+    if module == UTILS:
+        return UTILS_LIBS
+    return VENDORED.get(component_of(module) or "", ())
+
+
 def global_of(module: str) -> str:
     return f"{GLOBAL}.utils" if module == UTILS else f"{GLOBAL}.{component_of(module)}"
 
@@ -131,6 +158,8 @@ def pieces(modules: list[str]) -> list[str]:
     wanted = {component_of(module) for module in modules if known(module) and module != UTILS}
     if not wanted and UTILS not in modules:
         return []
+    if UTILS in modules:
+        wanted.add("utils")
     for name in list(wanted):
         wanted.update(NEEDS.get(name, ()))
     return ["core"] + [name for name in ORDER if name in wanted]

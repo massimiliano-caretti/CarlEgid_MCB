@@ -1,0 +1,24 @@
+/* the chart: recharts inside a 16:9 box (a class of the component's sets another size), its tooltip and legend */
+.cui-chart { display: flex; aspect-ratio: 16 / 9; justify-content: center; font-size: .75rem; }
+.cui-chart .recharts-cartesian-axis-tick text { fill: var(--ink-2); }
+.cui-chart .recharts-cartesian-grid line { stroke: var(--border); }
+.cui-chart .recharts-curve.recharts-tooltip-cursor { stroke: var(--border); }
+.cui-chart .recharts-rectangle.recharts-tooltip-cursor { fill: var(--code-bg); }
+.cui-chart .recharts-surface, .cui-chart .recharts-wrapper { outline: none; }
+.cui-chart-tip { display: grid; min-width: 8rem; gap: .375rem; padding: .375rem .625rem; font-size: .75rem;
+  border: 1px solid var(--border); border-radius: var(--cui-radius); background: var(--surface); color: var(--ink);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .14); }
+.cui-chart-tip-label { font-weight: 500; }
+.cui-chart-tip-items { display: grid; gap: .375rem; }
+.cui-chart-tip-item { display: flex; align-items: center; gap: .5rem; }
+.cui-chart-tip-row { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 1rem; }
+.cui-chart-tip-name { color: var(--ink-2); }
+.cui-chart-tip-value { font-weight: 500; font-variant-numeric: tabular-nums; }
+.cui-chart-ind { flex-shrink: 0; border-radius: 2px; background: var(--color-bg); border: 1px solid var(--color-border); }
+.cui-chart-ind-dot { width: .625rem; height: .625rem; }
+.cui-chart-ind-line { width: .25rem; align-self: stretch; }
+.cui-chart-ind-dashed { width: 0; align-self: stretch; border-width: 1.5px; border-style: dashed; background: transparent; }
+.cui-chart-legend { display: flex; align-items: center; justify-content: center; gap: 1rem; padding-top: .75rem; }
+.cui-chart-legend-top { padding-top: 0; padding-bottom: .75rem; }
+.cui-chart-legend-item { display: flex; align-items: center; gap: .375rem; }
+.cui-chart-legend-swatch { width: .5rem; height: .5rem; border-radius: 2px; flex-shrink: 0; }

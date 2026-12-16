@@ -1,0 +1,2 @@
+/* the toaster: sonner writes its own style sheet; the page's font for the toasts */
+.cui-toaster { font-family: inherit; }

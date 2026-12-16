@@ -31,6 +31,26 @@ def _app(imports: str, body: str = "<p>hi</p>") -> str:
     ('import * as d3 from "d3";', "d3", "d3", ["d3"]),
     ('import { scaleLinear } from "d3-scale";', "d3-scale", "d3", ["d3"]),
     ('import { evaluate, sqrt } from "mathjs";', "mathjs", "math", ["mathjs"]),
+    ('import * as THREE from "three";', "three", "THREE", ["three"]),
+    ('import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";',
+     "three/examples/jsm/controls/OrbitControls", "ThreeOrbitControls", ["three", "three-orbit-controls"]),
+    ('import { OrbitControls } from "three/addons/controls/OrbitControls.js";',
+     "three/addons/controls/OrbitControls.js", "ThreeOrbitControls", ["three", "three-orbit-controls"]),
+    ('import { Chart, registerables } from "chart.js";', "chart.js", "Chart", ["chart.js"]),
+    ('import Chart from "chart.js/auto";', "chart.js/auto", "Chart", ["chart.js"]),
+    ('import { motion, AnimatePresence } from "framer-motion";', "framer-motion", "Motion", ["framer-motion"]),
+    ('import { motion } from "motion/react";', "motion/react", "Motion", ["framer-motion"]),
+    ('import clsx from "clsx";', "clsx", "clsx", ["clsx"]),
+    ('import { twMerge } from "tailwind-merge";', "tailwind-merge", "tailwindMerge", ["tailwind-merge"]),
+    ('import { cva, type VariantProps } from "class-variance-authority";', "class-variance-authority",
+     "classVarianceAuthority", ["clsx", "class-variance-authority"]),
+    ('import { format, addDays } from "date-fns";', "date-fns", "dateFns", ["date-fns"]),
+    ('import { DayPicker } from "react-day-picker";', "react-day-picker", "ReactDayPicker",
+     ["date-fns", "react-day-picker"]),
+    ('import { Toaster, toast } from "sonner";', "sonner", "Sonner", ["sonner"]),
+    ('import useEmblaCarousel from "embla-carousel-react";', "embla-carousel-react", "EmblaCarouselReact",
+     ["embla-carousel-react"]),
+    ('import { Command } from "cmdk";', "cmdk", "Cmdk", ["cmdk"]),
 ])
 def test_each_library_maps_to_its_global_and_ships_alone(statement, module, global_name, files, monkeypatch):
     monkeypatch.setenv(react_compile.NODE_ENV, "off")
@@ -55,8 +75,8 @@ def test_lucide_gets_its_react_global_first():
 
 
 def test_unknown_modules_and_missing_names_are_refused_briefly():
-    problems = react.validate({"App.jsx": _app('import * as THREE from "three";')})
-    assert problems == [f'App.jsx imports "three": not available offline; available: '
+    problems = react.validate({"App.jsx": _app('import axios from "axios";')})
+    assert problems == [f'App.jsx imports "axios": not available offline; available: '
                         f'{", ".join(react_libs.available())} (write the rest in the component)']
     problems = react.validate({"App.jsx": _app('import { Camra, Home } from "lucide-react";\n'
                                                'import { LineChar } from "recharts";')})
@@ -128,3 +148,16 @@ def test_stale_generated_files_leave_the_next_version():
         path, data = "App.jsx", source
     rendering.rendered_changes("react", "", manifest, [Change()], lambda path, entry: b"")
     assert "_vendor/recharts-3.10.1.js" not in manifest and "_build/app.0.js" not in manifest
+
+
+def test_chart_js_gets_the_namespaces_its_browser_build_leaves_out_and_a_style_sheet_import_ships_css():
+    html = react.render_page({"App.jsx": _app('import { Chart, registerables } from "chart.js";')})
+    assert html.index(vendored.path_of("chart.js")) < html.index("C.registerables=[")     # just after the library
+    source = {"App.jsx": _app('import { DayPicker } from "react-day-picker";\nimport "react-day-picker/style.css";')}
+    assert react.validate(source) == []
+    chosen = react.plan(source)
+    assert chosen.modules["react-day-picker/style.css"] == "Object" and ".rdp-root" in chosen.lib_css
+    assert vendored.path_of("react-day-picker-css") not in kinds.render("react", source)
+    assert ".rdp-root" in react.render_page(source)
+    plain = react.plan({"App.jsx": _app('import { DayPicker } from "react-day-picker";')})
+    assert plain.lib_css == "" and plain.postludes == {}

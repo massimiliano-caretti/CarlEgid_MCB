@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from html import escape
 
 from engine.assistant.artifacts.kinds import page_text, react_compile, react_libs, react_ui, tailwind, vendored
@@ -104,6 +104,8 @@ class Plan:
     ui: tuple[str, bytes] | None = None  # CarlEgid's UI components it imports (react_ui.py), else None
     ui_css: str = ""                     # their CSS (and the light theme pinned under a light-only Tailwind sheet)
     ui_labels: tuple[str, ...] = ()      # their visible labels, translated in the page
+    postludes: dict[str, str] = field(default_factory=dict)   # inline scripts run after a library
+    lib_css: str = ""                    # the style sheets the imported libraries bring (react-day-picker/style.css)
 
 
 def plan(source: Source) -> Plan:
@@ -118,12 +120,15 @@ def plan(source: Source) -> Plan:
     if ui_css and tailwind.LIGHT_ONLY in css:
         ui_css = react_ui.LIGHT + ui_css
     return Plan(path, code, libraries, react_libs.preludes_for(modules), react_libs.globals_for(modules), build, css,
-                react_ui.bundle(modules), ui_css, react_ui.labels(modules))
+                react_ui.bundle(modules), ui_css, react_ui.labels(modules), react_libs.postludes_for(modules),
+                react_libs.styles_for(modules))
 
 
 def _scripts(chosen: Plan) -> str:
     tags = "".join((f"<script>{chosen.preludes[name]}</script>\n" if name in chosen.preludes else "")
-                   + vendored.script_tags(name) for name in chosen.libraries)
+                   + vendored.script_tags(name)
+                   + (f"<script>{chosen.postludes[name]}</script>\n" if name in chosen.postludes else "")
+                   for name in chosen.libraries)
     tags += f'<script src="{escape(chosen.ui[0])}"></script>\n' if chosen.ui else ""
     return tags + (f'<script src="{escape(chosen.build[0])}"></script>\n' if chosen.build else "")
 
@@ -137,7 +142,8 @@ def render_page(source: Source, title: str = "", chosen: Plan | None = None) -> 
             + (page_text.island(chosen.ui_labels, common=False) + "\n" if chosen.ui_labels else "")
             + _scripts(chosen))
     script = asset("react.js") + "\n" + asset("contrast_guard.js")      # text always readable on its background
-    return page(title.strip() or "React component", body, REACT_CSS + chosen.ui_css + chosen.css, script, island,
+    return page(title.strip() or "React component", body, REACT_CSS + chosen.lib_css + chosen.ui_css + chosen.css,
+                script, island,
                 base=not chosen.css)
 
 

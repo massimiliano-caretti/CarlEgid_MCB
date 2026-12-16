@@ -659,8 +659,16 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              pictures inside
   react      one component file (App.jsx / App.tsx, default export) mounted with the vendored React 18; it may import
              react, react-dom, lucide-react, recharts, lodash (and lodash/<fn>), papaparse, xlsx, d3 (and d3-*),
-             mathjs, all vendored, a version shipping only those it imports; a misspelt named import is refused
-             with the near names. Compiled once at publish with the vendored Babel in Node.js (sandboxed, no
+             mathjs, three (and its OrbitControls: three/addons/controls/OrbitControls.js or
+             three/examples/jsm/controls/OrbitControls), chart.js (and chart.js/auto), framer-motion (and
+             motion/react, the same code), clsx, tailwind-merge, class-variance-authority, date-fns,
+             react-day-picker (and react-day-picker/style.css), sonner, embla-carousel-react, cmdk, all vendored, a
+             version shipping only those it imports; a misspelt named import is refused with the near names. The
+             libraries of 2026-12-16 were downloaded once from the npm registry (sha512-checked, licenses MIT,
+             Apache-2.0 and 0BSD, kinds/vendor/VENDOR.md); those without a browser build are bundled by
+             scripts/dev/vendor_react_libs/build.py with the vendored Babel (nothing of the packages runs). Measured
+             (2026-12-16, headless Chrome, offline, median of 7 cold loads, first frame of the component): React
+             alone 27 ms, recharts 81 ms, three.js 59 ms (a WebGL cube with OrbitControls), Chart.js 48 ms. Compiled once at publish with the vendored Babel in Node.js (sandboxed, no
              network; a syntax error refuses the publish with its line), else by Babel in the page when Node.js is
              missing. Tailwind-style class names get their CSS written at publish (no Tailwind download). The
              libraries and the compiled file are served as immutable (a second open loads them from the browser's
@@ -668,20 +676,32 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              libraries inlined)
              UI components (react_ui.py, kinds/ui/): `import { Button } from "@/components/ui/button"` and
              `import { cn } from "@/lib/utils"` work as models write them for other assistants. The import paths,
-             export names and props mirror shadcn/ui (accordion, alert, alert-dialog, avatar, badge, button, card,
-             checkbox, collapsible, dialog, dropdown-menu, input, label, popover, progress, radio-group,
-             scroll-area, select, separator, sheet, skeleton, slider, switch, table, tabs, textarea, toggle,
-             tooltip); the code is CarlEgid's own, written from scratch in plain JavaScript (React.createElement:
-             nothing compiled, nothing downloaded, no shadcn/ui or Radix source), under the project's licence. A
+             export names and props mirror shadcn/ui (accordion, alert, alert-dialog, avatar, badge, button,
+             calendar, card, carousel, chart, checkbox, collapsible, command, dialog, dropdown-menu, input, label,
+             popover, progress, radio-group, scroll-area, select, separator, sheet, skeleton, slider, sonner, switch,
+             table, tabs, textarea, toggle, tooltip); the code is CarlEgid's own, written from scratch in plain
+             JavaScript (React.createElement: nothing compiled, nothing downloaded, no shadcn/ui or Radix source),
+             under the project's licence. Five build on a vendored library, as shadcn/ui's do: the calendar on
+             react-day-picker (month and weekday names, day labels and the first day of the week from the browser's
+             Intl in the page's language), the toaster (Toaster, toast) on sonner, the carousel on
+             embla-carousel-react, the command menu (and CommandDialog) on cmdk, the chart (ChartContainer with its
+             config colours as var(--color-<key>), light and dark, ChartTooltipContent, ChartLegendContent) on
+             recharts; a page importing one ships that library too. `cn` from "@/lib/utils" is clsx +
+             tailwind-merge as in shadcn/ui (cn("px-2", "px-4") gives "px-4"): a page importing it ships both
+             (about 53 KB, 12 KB compressed). There is no form component (shadcn/ui's needs react-hook-form, not
+             vendored). A
              version ships only the components its component imports (and the ones they build on) as one
              _build/ui.<sha>.js and their CSS in the page; a page that imports none is unchanged byte for byte. An
              unknown component is refused with the near names, a missing export too (CardBody: CardContent).
              Accessible by construction: the WAI-ARIA roles and states, one Tab stop per group with the arrows
              inside (tabs, radio group, menu, select, accordion), Escape closes the top-most popup, a dialog keeps
              focus inside, makes the rest of the page inert and gives focus back to what opened it, a visible focus
-             ring, light and dark from the page's theme (pinned light on a light-only Tailwind page). The one
-             visible label (the dialog's Close, for screen readers) is translated through the page's
-             #carlegid-texts island. Tests drive them with the keyboard in Chrome (test_react_ui_page.py)
+             ring, light and dark from the page's theme (pinned light on a light-only Tailwind page). The visible
+             labels (the dialog's Close, the carousel's Previous / Next slide, the calendar's Previous / Next
+             month, the toaster's Notifications, the command dialog's Search) are translated through the page's
+             #carlegid-texts island. Tests drive them with the keyboard in Chrome (test_react_ui_page.py; the
+             library-based ones and one page per library, offline with every outside request blocked,
+             test_react_libs_page.py)
   mermaid    diagram.mmd drawn by the vendored Mermaid (securityLevel strict), light / dark, an SVG button in the page;
              export .mmd, .html, .svg (through a headless Chrome / Chromium when installed, else the reason)
   svg        image.svg shown after sanitising (the engine's SVG sanitiser plus a strict inline pass: SVG

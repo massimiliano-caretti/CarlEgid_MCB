@@ -2,15 +2,18 @@
 The libraries a react artifact may import, all vendored (vendored.py) and loaded offline as plain <script> files that
 set a global; the page's `require` maps each module name to its global (assets/react.js).
 
-  LIBRARIES          module name -> Library(vendored files in load order, global, prelude)
+  LIBRARIES          module name -> Library(vendored files in load order, global, prelude, postlude, style)
+  ALIASES            other names of one of them ("chart.js/auto", "motion/react", OrbitControls' three paths)
   resolve(module)    the Library of an importable module ("lodash/debounce" and "d3-scale" included), else None
   vendored_for(mods) the vendored files the given modules need, in load order, each once (React and ReactDOM first)
+  postludes_for(mods), styles_for(mods)   the inline scripts run after a library, the style sheets it brings
   globals_for(mods)  {module: global expression} for the page's require ("_.debounce" for "lodash/debounce")
   name_problems(code)  named imports a library does not export ({ Camra } from "lucide-react"), with near names
 
-CarlEgid's own UI components ("@/components/ui/<name>", "@/lib/utils", react_ui.py) resolve here too: no vendored
-file, their global under window.CarlEgidUI. A version ships only the libraries its component imports, so a page that
-imports nothing loads React alone.
+CarlEgid's own UI components ("@/components/ui/<name>", "@/lib/utils", react_ui.py) resolve here too: their global
+under window.CarlEgidUI, with the vendored libraries a few of them build on (react_ui.VENDORED: the calendar on
+react-day-picker, cn on clsx and tailwind-merge...). A version ships only the libraries its component imports, so a
+page that imports nothing loads React alone.
 """
 
 from __future__ import annotations
@@ -27,9 +30,21 @@ class Library:
     files: tuple[str, ...]          # vendored names (vendored.FILES keys), in load order
     global_name: str                # what the bundle sets on window
     prelude: str = ""               # an inline script run just before the files (a global the bundle expects)
+    postlude: str = ""              # an inline script run just after them (what the browser build leaves out)
+    style: str = ""                 # a vendored style sheet the import brings into the page (vendored.FILES key)
 
 
 BASE = ("react", "react-dom")
+ORBIT = "three/addons/controls/OrbitControls.js"
+# Chart.js's browser build registers everything but leaves out the three namespaces its module exports: added, so
+# `Chart.register(...registerables)` works as written (registering again changes nothing)
+CHART_POSTLUDE = (
+    "(function(C){if(!C||C.registerables)return;"
+    "C.plugins={Colors:C.Colors,Decimation:C.Decimation,Filler:C.Filler,Legend:C.Legend,SubTitle:C.SubTitle,"
+    "Title:C.Title,Tooltip:C.Tooltip};"
+    "C.scales={CategoryScale:C.CategoryScale,LinearScale:C.LinearScale,LogarithmicScale:C.LogarithmicScale,"
+    "RadialLinearScale:C.RadialLinearScale,TimeScale:C.TimeScale,TimeSeriesScale:C.TimeSeriesScale};"
+    "C.registerables=[C.controllers,C.elements,C.plugins,C.scales];})(window.Chart);")
 LIBRARIES: dict[str, Library] = {
     "react": Library((), "React"),
     "react-dom": Library((), "ReactDOM"),
@@ -41,7 +56,25 @@ LIBRARIES: dict[str, Library] = {
     "xlsx": Library(("xlsx",), "XLSX"),
     "d3": Library(("d3",), "d3"),
     "mathjs": Library(("mathjs",), "math"),
+    # 2026-12-16 (VENDOR.md "AP-5")
+    "three": Library(("three",), "THREE"),
+    ORBIT: Library(("three", "three-orbit-controls"), "ThreeOrbitControls"),
+    "chart.js": Library(("chart.js",), "Chart", postlude=CHART_POSTLUDE),
+    "framer-motion": Library(("framer-motion",), "Motion"),
+    "clsx": Library(("clsx",), "clsx"),
+    "tailwind-merge": Library(("tailwind-merge",), "tailwindMerge"),
+    "class-variance-authority": Library(("clsx", "class-variance-authority"), "classVarianceAuthority"),
+    "date-fns": Library(("date-fns",), "dateFns"),
+    "react-day-picker": Library(("date-fns", "react-day-picker"), "ReactDayPicker"),
+    # a style sheet import gives the component nothing: require returns a global that is always there
+    "react-day-picker/style.css": Library((), "Object", style="react-day-picker-css"),
+    "sonner": Library(("sonner",), "Sonner"),
+    "embla-carousel-react": Library(("embla-carousel-react",), "EmblaCarouselReact"),
+    "cmdk": Library(("cmdk",), "Cmdk"),
 }
+ALIASES = {"chart.js/auto": "chart.js", "motion/react": "framer-motion",
+           **{f"three/{folder}/controls/OrbitControls{end}": ORBIT
+              for folder in ("addons", "examples/jsm") for end in ("", ".js")}}
 # d3's own packages, all inside the d3 bundle
 D3_PACKAGES = frozenset(f"d3-{name}" for name in (
     "array", "axis", "brush", "chord", "color", "contour", "delaunay", "dispatch", "drag", "dsv", "ease", "fetch",
@@ -60,6 +93,8 @@ def available() -> list[str]:
 def _base(module: str) -> str | None:
     if module in LIBRARIES:
         return module
+    if module in ALIASES:
+        return ALIASES[module]
     if module in D3_PACKAGES:
         return "d3"
     return "lodash" if LODASH_PATH.match(module) else None
@@ -69,7 +104,7 @@ def resolve(module: str) -> Library | None:
     found = _base(module)
     if found:
         return LIBRARIES[found]
-    return Library((), react_ui.global_of(module)) if react_ui.known(module) else None
+    return Library(react_ui.libraries_of(module), react_ui.global_of(module)) if react_ui.known(module) else None
 
 
 def vendored_for(modules: list[str]) -> list[str]:
@@ -90,6 +125,22 @@ def preludes_for(modules: list[str]) -> dict[str, str]:
         if library and library.prelude and library.files:
             found[library.files[-1]] = library.prelude
     return found
+
+
+def postludes_for(modules: list[str]) -> dict[str, str]:
+    """{vendored name: inline script to run just after it}."""
+    found = {}
+    for module in modules:
+        library = resolve(module)
+        if library and library.postlude and library.files:
+            found[library.files[-1]] = library.postlude
+    return found
+
+
+def styles_for(modules: list[str]) -> str:
+    """The vendored style sheets the modules bring, each once."""
+    names = dict.fromkeys(library.style for library in map(resolve, modules) if library and library.style)
+    return "".join(vendored.style(name) for name in names)
 
 
 def globals_for(modules: list[str]) -> dict[str, str]:

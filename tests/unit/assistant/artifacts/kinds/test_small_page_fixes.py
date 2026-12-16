@@ -94,6 +94,6 @@ def test_a_one_line_component_has_its_default_export(code):
 
 
 def test_every_import_of_a_one_line_component_is_seen():
-    problems = react.validate({"App.jsx": 'import { Sun } from "lucide-react"; import x from "framer-motion"; '
+    problems = react.validate({"App.jsx": 'import { Sun } from "lucide-react"; import x from "axios"; '
                                           "export default function App() { return <Sun/>; }"})
-    assert any("framer-motion" in problem for problem in problems)
+    assert any("axios" in problem for problem in problems)
