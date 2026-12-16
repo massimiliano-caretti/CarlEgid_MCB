@@ -7,7 +7,10 @@ declares {"speech": true} reads text aloud with CarlEgid's voices, and its owner
   speak       a job, not an answer: the text split by paragraph and sentence (speech_audio.pieces), synthesised piece
               by piece, joined, kept in the artifact's asset store (wav, or mp3 when ffmpeg is there) with its
               duration and waveform. ONE synthesis runs at a time in the whole engine (a queue: the GPU / CPU is
-              shared with the chat), the page polls job(id) for its place in the queue and the pieces done
+              shared with the chat), the page polls job(id) for its place in the queue and the pieces done; the
+              result names each paragraph's [start, end] seconds ("paragraphs"). With "base" (an audio of the
+              artifact), "paragraphs" (its spans) and "paragraph" (an index), the text is that one paragraph: it is
+              said again and spliced into a copy of the base audio, the rest kept as it was (a new asset)
   preview     the voice's own preview sentence, synthesised once and kept in memory (PREVIEW_CACHE), answered as a
               data: address (the page's policy allows data: audio; the asset store stays for real generations)
   clone       OWNER ONLY, with an explicit consent flag (refused without it): the sample checked (audio type and
@@ -315,6 +318,26 @@ def _forget_old() -> None:
         del JOBS[job_id]
 
 
+def _redo(services: ChatMedia, opened: Opened, params: dict[str, Any]) -> tuple[bytes, str, list, int] | None:
+    """(the base audio, its type, the paragraphs' spans, the one to say again) when the page asks for one paragraph."""
+    if not params.get("base"):
+        return None
+    read = getattr(core(services), "read_asset", None)
+    found = read(opened.artifact, str(params["base"])[:64]) if read else None
+    if not found or not str(found[1]).startswith("audio/"):
+        raise RuntimeRefused(404, msg("Unknown audio file"))
+    try:
+        spans = [[float(start), float(end)] for start, end in params.get("paragraphs") or []]
+        index = int(params.get("paragraph"))
+    except (TypeError, ValueError):
+        spans, index = [], -1
+    ordered = all(0 <= start < end for start, end in spans) and all(
+        spans[at][1] <= spans[at + 1][0] for at in range(len(spans) - 1))
+    if not ordered or not 0 <= index < len(spans) or len(spans) > 10_000:
+        raise RuntimeRefused(400, msg("This paragraph cannot be said again: generate the whole text"))
+    return found[0], str(found[1]), spans, index
+
+
 async def speak(services: ChatMedia, opened: Opened, params: dict[str, Any], limiter: AskLimiter | None = None) -> dict:
     """A queued synthesis job (module doc): {job_id, status, done, total, position, result, error}."""
     check_speaker(services.database, opened)
@@ -325,6 +348,7 @@ async def speak(services: ChatMedia, opened: Opened, params: dict[str, Any], lim
     if len(text) > limit:
         raise RuntimeRefused(413, msg("The text is too long: at most {limit} characters", limit=limit))
     options = options_of(params, voice)
+    redo = _redo(services, opened, params)
     parts = _spoken(text, options.language, voice.engine == catalogue.CLONED)
     if not parts:
         raise RuntimeRefused(400, msg("There is no text to read"))
@@ -339,14 +363,14 @@ async def speak(services: ChatMedia, opened: Opened, params: dict[str, Any], lim
     job = Job(new_id(), opened.artifact_id, opened.viewer.key, len(parts))
     JOBS[job.id] = job
     task = asyncio.get_running_loop().create_task(_run(job, services, opened, synthesizer, voice, options, parts, fmt,
-                                                       len(text)))
+                                                       len(text), redo))
     _TASKS.add(task)
     task.add_done_callback(_TASKS.discard)
     return job.public()
 
 
 async def _run(job: Job, services: ChatMedia, opened: Opened, synthesizer: Any, voice: catalogue.Voice, options: Options,
-               parts: list[tuple[str, float]], fmt: str, chars: int) -> None:
+               parts: list[tuple[str, float]], fmt: str, chars: int, redo: tuple | None = None) -> None:
     started = time.monotonic()
     try:
         async with _lock():
@@ -356,6 +380,9 @@ async def _run(job: Job, services: ChatMedia, opened: Opened, synthesizer: Any, 
                 wavs.append(await synthesizer.speak(voice, piece, options))
                 job.done += 1
         wav = await asyncio.to_thread(audio_tools.join, wavs, [pause for _, pause in parts])
+        paragraphs = audio_tools.spans(wavs, [pause for _, pause in parts])
+        if redo:
+            wav, paragraphs = await asyncio.to_thread(_spliced, wav, *redo)
         duration, _ = audio_tools.info(wav)
         shape = await asyncio.to_thread(audio_tools.peaks, wav)
         data, mime = wav, "audio/wav"
@@ -370,7 +397,7 @@ async def _run(job: Job, services: ChatMedia, opened: Opened, synthesizer: Any, 
         job.result = {"asset_id": str(stored.get("id")), "url": str(stored.get("url") or ""), "name": name,
                       "format": fmt, "type": mime, "size": len(data), "duration": round(duration, 2), "peaks": shape,
                       "voice": voice.id, "chars": chars, "seconds": round(time.monotonic() - started, 2),
-                      "created": utc_now_iso()}
+                      "created": utc_now_iso(), "paragraphs": paragraphs}
         if getattr(synthesizer, "notice", ""):
             job.result["notice"] = synthesizer.notice    # the engine asked failed: Chatterbox read (said in the page)
         job.status = DONE
@@ -379,6 +406,20 @@ async def _run(job: Job, services: ChatMedia, opened: Opened, synthesizer: Any, 
     except Exception as exc:                        # a voice that cannot speak now: said to the page, never raised
         logger.warning("Artifact speech failed (%s): %s", voice.id, exc)
         job.status, job.error = FAILED, msg("The audio could not be generated: {error}", error=str(exc)[:300])
+
+
+def _spliced(new: bytes, base: bytes, mime: str, spans: list, index: int) -> tuple[bytes, list[list[float]]]:
+    """The base audio with paragraph `index` replaced by `new`, and the paragraphs' spans moved after it."""
+    if mime == "audio/mpeg":
+        base = audio_tools.convert(base, ".mp3", ["-ac", "1"], ".wav")
+        if base is None:
+            raise RuntimeRefused(503, msg("MP3 needs ffmpeg, which is not on this computer"))
+    start, end = spans[index]
+    wav, length = audio_tools.splice(base, start, end, new)
+    shift = length - (end - start)
+    moved = [span if at < index else [round(start, 3), round(start + length, 3)] if at == index
+             else [round(span[0] + shift, 3), round(span[1] + shift, 3)] for at, span in enumerate(spans)]
+    return wav, moved
 
 
 def job(opened: Opened, job_id: str) -> dict[str, Any]:

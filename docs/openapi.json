@@ -29244,6 +29244,17 @@
    },
    "SpeakBody": {
     "properties": {
+     "base": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Base"
+     },
      "cfg": {
       "anyOf": [
        {
@@ -29292,6 +29303,34 @@
        }
       ],
       "title": "Language"
+     },
+     "paragraph": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paragraph"
+     },
+     "paragraphs": {
+      "anyOf": [
+       {
+        "items": {
+         "items": {
+          "type": "number"
+         },
+         "type": "array"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paragraphs"
      },
      "pitch": {
       "anyOf": [
@@ -29550,6 +29589,23 @@
       "title": "Name",
       "type": "string"
      },
+     "paragraphs": {
+      "items": {
+       "items": {
+        "anyOf": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": "number"
+         }
+        ]
+       },
+       "type": "array"
+      },
+      "title": "Paragraphs",
+      "type": "array"
+     },
      "peaks": {
       "items": {
        "anyOf": [
@@ -29604,7 +29660,8 @@
      "voice",
      "chars",
      "seconds",
-     "created"
+     "created",
+     "paragraphs"
     ],
     "title": "SpeechResult",
     "type": "object"

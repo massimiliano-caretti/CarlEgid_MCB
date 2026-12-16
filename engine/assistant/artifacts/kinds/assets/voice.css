@@ -36,6 +36,10 @@ button.primary, .vs-generate { font: 600 14px/1 system-ui, sans-serif; backgroun
   border: 0; border-radius: 999px; padding: 11px 22px; cursor: pointer; }
 .vs-generate:hover { background: var(--of-accent-strong); color: var(--of-on-accent); }
 button:disabled, .vs-generate:disabled { opacity: .45; cursor: default; }
+.vs-redo { font: 500 13px/1.2 system-ui, sans-serif; border-radius: 999px; padding: 9px 16px; cursor: pointer;
+  border: 1px solid var(--of-border); background: var(--of-surface); color: var(--of-ink); }
+.vs-redo:hover { border-color: var(--of-accent); }
+.vs-redo:disabled { display: none; }       /* only when one paragraph can be said again (assets/voice_paragraph.js) */
 .vs-progress { display: flex; align-items: center; gap: 12px; padding: 0 20px 14px; }
 .vs-progress-bar { flex: 1; height: 6px; border-radius: 999px; background: var(--of-surface-2); overflow: hidden; }
 .vs-progress-bar span { display: block; height: 100%; width: 0; background: var(--of-accent); border-radius: inherit;

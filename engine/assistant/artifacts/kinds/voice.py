@@ -7,12 +7,14 @@ which the kind declares by itself (CAPABILITIES): a voice artifact always has it
                 "settings": {"speed" 0.5-2, "pitch" 0.7-1.4, "exaggeration" 0-1, "cfg" 0-1, "language", "format",
                              "engine" (a saved voice: "qwen3tts" | "chatterbox" | "whisperspeech" | "whisperspeech_medium" | "")},
                 "history": [{"id", "text", "voice", "asset_id", "format", "duration", "peaks" (one character a bar,
-                0-9a-z), "created", "settings"}]}
+                0-9a-z), "created", "settings", "paragraphs": [[start_s, end_s]] of each paragraph in the audio}]}
   simple       script.txt (or voice.txt / voice.md, or plain text written into voice.json): the text to read, with
                optional first lines "voice: sara", "speed: 1.1", "language: it", "format: mp3" (also in Italian:
                voce, velocità, lingua, formato); a fenced or slightly broken voice.json is repaired, never refused
   render       {"index.html": the studio (assets/voice.js, voice.css, office.js / office.css), voice.json (cleaned;
-                a script.txt it was made from is removed: None)}
+                a script.txt it was made from is removed: None)}; "Regenerate this paragraph" (assets/voice_paragraph.js)
+                says again the paragraph the cursor is in and splices it into the newest audio (runtime/speech.py),
+                when that audio was made from as many paragraphs as the text has
   EXPORTS      txt (the script), json (voice.json), html (the page), wav / mp3 (the newest generation's audio:
                rendering.export_assets hands its file from the asset store as "_assets/<id>"; converted with ffmpeg
                when it was made in the other format)
@@ -43,6 +45,7 @@ DEFAULT_VOICE = "kokoro:if_sara"
 MAX_TEXT = 100_000
 MAX_HISTORY = 200
 MAX_PEAKS = 400
+MAX_PARAGRAPHS = 2000
 PEAK_DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
 FORMATS = ("wav", "mp3")
 CLONE_ENGINES = ("qwen3tts", "chatterbox", "whisperspeech", "whisperspeech_medium")   # clone_engines.ENGINES
@@ -85,7 +88,9 @@ LABELS = (
     mark("Sample of {name}"), mark("No recordings yet: press Record, or choose a file from the computer."),
     mark("Loading…"),
     # neutral voice labels (assets/voice_labels.js): "Italian · female 1", never a person's name
-    mark("female {n}"), mark("male {n}"), mark("voice {n}"),
+    mark("Regenerate this paragraph"),
+    mark("Say again only the paragraph the cursor is in, keeping the rest of the audio"),
+    mark("Paragraph {n} said again"), mark("female {n}"), mark("male {n}"), mark("voice {n}"),
 )
 
 
@@ -131,7 +136,19 @@ def _clean_entry(item, index: int) -> dict | None:
             "asset_id": asset_id, "format": item.get("format") if item.get("format") in FORMATS else "wav",
             "duration": _number(item.get("duration"), 0, 86_400, 0),
             "peaks": pack_peaks(peaks),
-            "created": str(item.get("created") or "")[:40], "settings": clean_settings(item.get("settings"))}
+            "created": str(item.get("created") or "")[:40], "settings": clean_settings(item.get("settings")),
+            "paragraphs": _spans(item.get("paragraphs"))}
+
+
+def _spans(value) -> list[list[float]]:
+    """[[start, end]] seconds, in order and not overlapping; [] when they are not."""
+    try:
+        spans = [[round(float(start), 3), round(float(end), 3)] for start, end in (value or [])[:MAX_PARAGRAPHS]]
+    except (TypeError, ValueError):
+        return []
+    ordered = all(0 <= start < end <= 86_400 for start, end in spans) and all(
+        spans[at][1] <= spans[at + 1][0] for at in range(len(spans) - 1))
+    return spans if ordered else []
 
 
 def normalize(value) -> dict:
@@ -252,6 +269,10 @@ def _main(data: dict) -> str:
         f'<textarea id="vs-text" class="vs-text" spellcheck="true" data-t-placeholder="Write or paste the text to read '
         f'aloud…">{escape(data["text"])}</textarea>'
         '<div class="vs-editor-foot"><span class="vs-count"></span><span class="vs-notice" aria-live="polite"></span>'
+        '<button type="button" class="vs-redo" data-act="redo" data-t="Regenerate this paragraph" disabled '
+        'data-t-title="Say again only the paragraph the cursor is in, keeping the rest of the audio" '
+        'title="Say again only the paragraph the cursor is in, keeping the rest of the audio">Regenerate this '
+        'paragraph</button>'
         '<button type="button" class="primary vs-generate" data-act="generate" data-t="Generate">Generate</button></div>'
         '<div class="vs-progress" hidden><div class="vs-progress-bar"><span></span></div>'
         '<span class="vs-progress-text" aria-live="polite"></span></div></section>'
@@ -276,7 +297,8 @@ def render_page(source: Source, title: str = "") -> str:
     body = (f'<h1 class="visually-hidden">{escape(name)}</h1>{bar}<div class="vs-layout">{_main(data)}{_sidebar()}'
             "</div>" + island(LABELS))
     island_data = json_island(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
-    scripts = "\n".join(asset(script) for script in ("office.js", "voice_samples.js", "voice_labels.js", "voice.js"))
+    scripts = "\n".join(asset(script) for script in ("office.js", "voice_samples.js", "voice_labels.js", "voice.js",
+                                                      "voice_paragraph.js"))
     return page(name, body, asset("office.css") + asset("voice.css"), scripts, island_data)
 
 

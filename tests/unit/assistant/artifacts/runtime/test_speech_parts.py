@@ -55,6 +55,17 @@ def test_pieces_join_and_peaks():
     assert len(shape) == 50 and max(shape) == 1.0 and min(shape) == 0.0
 
 
+def test_paragraph_spans_and_a_splice_keep_the_rest():
+    wavs, pauses = [_tone(0.5), _tone(0.3), _tone(0.4)], [audio.SENTENCE_PAUSE_S, audio.PARAGRAPH_PAUSE_S, 0.6]
+    assert audio.spans(wavs, pauses) == [[0.0, 1.05], [1.65, 2.05]]          # two sentences, then a paragraph
+    joined = audio.join(wavs, pauses)
+    spliced, length = audio.splice(joined, 1.65, 2.05, _tone(1.0, rate=22050))
+    assert abs(length - 1.0) < 0.001 and abs(audio.info(spliced)[0] - (audio.info(joined)[0] - 0.4 + 1.0)) < 0.002
+    before, rate = audio._samples(joined)
+    after, _ = audio._samples(spliced)
+    assert (after[:int(1.65 * rate)] == before[:int(1.65 * rate)]).all()      # the first paragraph untouched
+
+
 def test_sample_checks():
     wav, seconds = audio.check_sample("a.wav", "audio/wav", _tone(12.0))
     assert seconds == 12.0 and audio.info(wav)[1] == audio.SAVED_RATE

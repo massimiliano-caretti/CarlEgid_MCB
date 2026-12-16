@@ -6,6 +6,9 @@ the waveform the studio page draws, MP3 through ffmpeg, and the checks of a samp
                                (engine/sandbox/helpers/voice_clone.split_text, the splitting the saved voices use)
   join(wavs, pauses)           one 16-bit mono WAV (pieces of another rate or width are converted)
   info(wav)                    (duration_s, sample_rate)
+  spans(wavs, pauses)          [[start_s, end_s]] of each paragraph in join(wavs, pauses) (its pauses left out): the
+                               page regenerates one paragraph with them
+  splice(base, start, end, new)  base with start..end replaced by new (at base's rate): one paragraph said again
   peaks(wav, count)            `count` loudness values 0..1 (the page's waveform: the page cannot read the audio file
                                itself, its policy allows no fetch)
   to_mp3(wav)                  MP3 bytes, None when ffmpeg is missing or fails
@@ -153,6 +156,44 @@ def join(wavs: list[bytes], pauses: list[float] | None = None) -> bytes:
             pause = (pauses or [])[index] if pauses and index < len(pauses) else SENTENCE_PAUSE_S
             parts.append(np.zeros(int(rate * max(0.0, pause)), dtype=np.float32))
     return encode(np.concatenate(parts), rate)
+
+
+def spans(wavs: list[bytes], pauses: list[float]) -> list[list[float]]:
+    """Each paragraph's [start, end] in seconds in join(wavs, pauses): a piece followed by a paragraph pause (or the
+    last one) closes its paragraph."""
+    found: list[list[float]] = []
+    at, start = 0.0, None
+    for index, wav in enumerate(wavs):
+        start = at if start is None else start
+        at += info(wav)[0]
+        pause = pauses[index] if index < len(pauses) else PARAGRAPH_PAUSE_S
+        if pause >= PARAGRAPH_PAUSE_S or index == len(wavs) - 1:
+            found.append([round(start, 3), round(at, 3)])
+            start = None
+        at += pause if index < len(wavs) - 1 else 0.0
+    return found
+
+
+def splice(base: bytes, start: float, end: float, new: bytes) -> tuple[bytes, float]:
+    """(base with its start..end seconds replaced by `new`, how long `new` lasts in seconds). The 16-bit mono base
+    join() writes is cut as bytes, so the rest of the audio stays exactly as it was."""
+    fmt, frames = _chunks(base)
+    data, rate = _samples(base)
+    piece, own = _samples(new)
+    piece = _resample(piece, own, rate)
+    first, last = (max(0, min(len(data), int(round(second * rate)))) for second in (start, end))
+    if last <= first:
+        raise ValueError("an empty span")
+    if (fmt["tag"], fmt["bits"], fmt["channels"]) != (1, 16, 1):
+        return encode(np.concatenate([data[:first], piece, data[last:]]), rate), len(piece) / rate
+    body = (np.clip(piece, -1, 1) * 32767).astype("<i2").tobytes()
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as target:
+        target.setnchannels(1)
+        target.setsampwidth(2)
+        target.setframerate(int(rate))
+        target.writeframes(frames[:first * 2] + body + frames[last * 2:])
+    return buffer.getvalue(), len(piece) / rate
 
 
 def info(wav: bytes) -> tuple[float, int]:

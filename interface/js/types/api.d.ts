@@ -6797,11 +6797,14 @@ export type SourcesBody = {
 };
 
 export type SpeakBody = {
+  base?: string | null;
   cfg?: number | null;
   engine?: string | null;
   exaggeration?: number | null;
   format?: string;
   language?: string | null;
+  paragraph?: number | null;
+  paragraphs?: Array<Array<number>> | null;
   pitch?: number | null;
   speed?: number | null;
   text: string;
@@ -6859,6 +6862,7 @@ export type SpeechResult = {
   duration: number;
   format: string;
   name: string;
+  paragraphs: Array<Array<number>>;
   peaks: Array<number>;
   seconds: number;
   size: number;

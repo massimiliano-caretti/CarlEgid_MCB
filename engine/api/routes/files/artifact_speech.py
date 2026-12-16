@@ -51,6 +51,9 @@ class SpeakBody(BaseModel):
     language: str | None = None
     format: str = "wav"                        # wav | mp3 (mp3 only with ffmpeg)
     engine: str | None = None                  # cloned voices: chatterbox | whisperspeech (None = the voice's own)
+    base: str | None = None                    # one paragraph said again: the audio asset it is spliced into,
+    paragraphs: list[list[float]] | None = None  # that audio's paragraphs [start, end] s,
+    paragraph: int | None = None               # and which one the text replaces
 
 
 class PreviewBody(BaseModel):

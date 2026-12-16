@@ -518,7 +518,13 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              "Italian · female 1" (language, gender, a number within them in engine then id order;
              assets/voice_labels.js), a voice no longer installed by what its id tells ("Italian · Female"); the ids
              stay in voice.json and the settings only. A voice the owner saved keeps the name he gave it. The
-             preview sentences (runtime/speech_voices.PREVIEWS) say no name either
+             preview sentences (runtime/speech_voices.PREVIEWS) say no name either. Each generation keeps its
+             paragraphs' [start, end] seconds (the engine measures them while it joins the pieces); when only the
+             paragraph the cursor is in changed since the newest generation, "Regenerate this paragraph"
+             (assets/voice_paragraph.js) sends that paragraph alone with the newest audio's id, spans and index
+             (with that audio's voice and settings), and runtime/speech.py says it through the same queue and
+             splices it into a copy of that audio (speech_audio.splice: the 16-bit audio cut as bytes, so the rest
+             stays exactly as it was), a new history entry with the whole text
   design     a free canvas of shapes, text and pictures, edited by the user in the page (office.js: Save, Ctrl+S, the
              newer-version notice), saved as a new version. Several elements are selected with Shift+click or a drag
              on empty space; aligned (left, centre, right, top, middle, bottom: to the selection, or to the canvas

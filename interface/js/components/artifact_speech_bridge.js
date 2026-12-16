@@ -4,7 +4,8 @@
  * artifact_bridge.js through the engine's routes (engine/api/routes/files/artifact_speech.py), where every call is
  * checked again (declared capability, the viewer's access, the owner for clone / delete / share).
  *
- *   speech.voices | speak | job | preview      GET / POST .../runtime/speech/...
+ *   speech.voices | speak | job | preview      GET / POST .../runtime/speech/... (speak with base, paragraphs and
+ *                    paragraph: that one paragraph said again and spliced into the base audio)
  *   speech.record    the microphone, recorded HERE (the interface already has the microphone; the sandboxed frame keeps
  *                    its sandbox and gets no microphone): a small dialog with a timer, Stop and Cancel, at most
  *                    MAX_RECORD_S; the recording goes back to the page as a Blob (the owner only) and is kept in his
@@ -45,6 +46,18 @@ function number(value) {
 }
 
 /**
+ * One paragraph said again (runtime/speech.py): the audio it is spliced into, that audio's paragraphs and the index;
+ * nothing when the page asks for the whole text.
+ * @param {Record<string, any>} params
+ */
+function redo(params) {
+  const spans = Array.isArray(params.paragraphs) ? params.paragraphs.slice(0, 10000)
+    .map((/** @type {any} */ span) => (Array.isArray(span) ? [number(span[0]), number(span[1])] : [null, null])) : [];
+  if (!params.base || !Number.isInteger(params.paragraph) || !spans.length) return {};
+  return { base: text(params.base).slice(0, 64), paragraphs: spans, paragraph: params.paragraph };
+}
+
+/**
  * @param {any} bridge the ArtifactBridge (call(), artifactId, shareToken, client, save)
  * @param {string} method
  * @param {Record<string, any>} params
@@ -57,7 +70,7 @@ export async function speechCall(bridge, method, params) {
       return bridge.call(`${base}/speech/speak`, { method: "POST", body: {
         text: text(params.text), voice: text(params.voice), speed: number(params.speed), pitch: number(params.pitch),
         exaggeration: number(params.exaggeration), cfg: number(params.cfg), language: text(params.language) || null,
-        format: params.format === "mp3" ? "mp3" : "wav", engine: engine(params.engine) } });
+        format: params.format === "mp3" ? "mp3" : "wav", engine: engine(params.engine), ...redo(params) } });
     case "speech.job": return bridge.call(`${base}/speech/jobs/${encodeURIComponent(text(params.job_id))}`);
     case "speech.preview":
       return bridge.call(`${base}/speech/preview`, { method: "POST",

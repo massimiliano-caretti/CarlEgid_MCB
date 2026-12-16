@@ -54,6 +54,7 @@ class SpeechResult(Contract):
     chars: int
     seconds: Number                   # how long the synthesis took
     created: str
+    paragraphs: list[list[Number]]    # each paragraph's [start, end] seconds in the audio
 
 
 class SpeechJob(Contract):

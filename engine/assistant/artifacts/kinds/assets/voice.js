@@ -255,6 +255,7 @@
     $(".vs-share").hidden = !info.is_owner;
     $('[data-input="share"]').checked = info.shared === "allowed";
     generateButton.disabled = !info.can_speak;
+    document.dispatchEvent(new CustomEvent("vs-busy"));
     if (!info.can_speak) notice(t("The owner has not allowed generating audio from a shared link."));
     counter();
   }
@@ -297,6 +298,7 @@
     generateButton.disabled = on || !(state.info && state.info.can_speak);
     generateButton.textContent = on ? t("Generating…") : t("Generate");
     progress.hidden = !on;
+    document.dispatchEvent(new CustomEvent("vs-busy"));
   }
   function showJob(job) {
     progress.classList.toggle("waiting", job.status === "queued");
@@ -304,21 +306,26 @@
     progressText.textContent = job.status === "queued" ? t("Waiting: {count} ahead in the queue", { count: job.position })
       : t("Sentence {done} of {total}", { done: Math.min(job.done + 1, job.total), total: job.total });
   }
-  function generate() {
-    var v = selected();
+  // redo {entry, index, text}: one paragraph of entry's audio said again with its voice and settings
+  // (assets/voice_paragraph.js), spliced in by the engine; the history gets the whole text
+  function generate(redo) {
+    redo = redo && redo.entry ? redo : null;
+    var v = redo ? find(redo.entry.voice) || selected() : selected(), said = text.value;
     if (!g || state.busy) return;
     if (!v) { notice(t("Choose a voice")); return; }
-    if (!text.value.trim()) { text.focus(); return; }
-    var settings = Object.assign({}, state.settings);
+    if (!said.trim()) { text.focus(); return; }
+    var settings = Object.assign({}, redo ? redo.entry.settings || state.settings : state.settings);
+    var request = { text: redo ? redo.text : said, voice: v.id, speed: settings.speed, pitch: settings.pitch,
+                    exaggeration: settings.exaggeration, cfg: settings.cfg,
+                    language: v.engine === "cloned" ? settings.language || "it" : "", format: settings.format,
+                    engine: speaksWith(v) };
+    if (redo) Object.assign(request, { base: redo.entry.asset_id, paragraphs: redo.entry.paragraphs, paragraph: redo.index });
     notice("");
     busy(true);
     showJob({ status: "queued", position: 0, done: 0, total: 1 });
-    g.speech.speak({ text: text.value, voice: v.id, speed: settings.speed, pitch: settings.pitch,
-                     exaggeration: settings.exaggeration, cfg: settings.cfg,
-                     language: v.engine === "cloned" ? settings.language || "it" : "", format: settings.format,
-                     engine: speaksWith(v) })
+    g.speech.speak(request)
       .then(function poll(job) {
-        if (job.status === "done") return finished(job.result, v, settings, text.value);
+        if (job.status === "done") return finished(job.result, v, settings, said, redo);
         if (job.status === "failed") throw new Error(job.error);
         showJob(job);
         return new Promise(function (resolve) { setTimeout(resolve, 600); })
@@ -327,13 +334,15 @@
       .catch(function (error) { notice(t("Not generated: {reason}", { reason: error.message })); })
       .then(function () { busy(false); });
   }
-  generateButton.addEventListener("click", generate);
-  function finished(result, v, settings, said) {
+  generateButton.addEventListener("click", function () { generate(); });
+  function finished(result, v, settings, said, redo) {
     var entry = { id: "g" + Date.now().toString(36), text: said, voice: v.id, asset_id: result.asset_id, format: result.format,
-                  duration: result.duration, peaks: packPeaks(result.peaks || []), created: result.created, settings: settings };
+                  duration: result.duration, peaks: packPeaks(result.peaks || []), created: result.created, settings: settings,
+                  paragraphs: result.paragraphs || [] };
     state.history.unshift(entry);
     state.history = state.history.slice(0, 200);
-    notice(t("Ready in {seconds} s", { seconds: result.seconds }) + (result.notice ? " " + result.notice : ""));
+    notice((redo ? t("Paragraph {n} said again", { n: redo.index + 1 }) + " · " : "")
+      + t("Ready in {seconds} s", { seconds: result.seconds }) + (result.notice ? " " + result.notice : ""));
     load(entry);
     renderHistory();
     persist();
@@ -564,4 +573,7 @@
   renderHistory();
   if (state.history.length) { state.current = state.history[0]; load(state.history[0]); }
   loadVoices();
+  window.CarlEgidVoiceStudio = { state: state, text: text, generate: generate, canSpeak: function () {
+    return !!(g && state.info && state.info.can_speak && !state.busy);
+  } };
 })(window);

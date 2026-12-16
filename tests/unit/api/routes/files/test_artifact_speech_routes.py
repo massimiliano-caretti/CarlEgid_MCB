@@ -146,6 +146,31 @@ def test_voices_and_a_generation_kept_in_the_asset_store(isolated_settings, tmp_
         assert _speak(local, "art1", text="  😀  ", headers=as_alice).status_code == 400
 
 
+def test_one_paragraph_is_said_again_and_spliced_into_the_audio(isolated_settings, tmp_path, monkeypatch):
+    with _engine(tmp_path, monkeypatch) as (local, network, as_alice, core, fake, alice, services):
+        core.add("art1", alice["id"], {"speech": True})
+        whole = _finished(local, "art1", _ok(_speak(local, "art1", text="Uno.\n\nDue e tre.\n\nQuattro!",
+                                                       headers=as_alice)), as_alice)["result"]
+        spans = whole["paragraphs"]
+        assert len(spans) == 3 and spans[0][0] == 0 and spans[2][1] == whole["duration"]
+        fake.calls.clear()
+        job = _ok(_speak(local, "art1", text="Due e tre, detto meglio e più a lungo.", headers=as_alice,
+                         base=whole["asset_id"], paragraphs=spans, paragraph=1))
+        again = _finished(local, "art1", job, as_alice)["result"]
+        assert [call[1] for call in fake.calls] == ["Due e tre, detto meglio e più a lungo."]   # only that paragraph
+        grown = 0.05 + 0.01 * len("Due e tre, detto meglio e più a lungo.") - (spans[1][1] - spans[1][0])
+        assert abs(again["duration"] - (whole["duration"] + grown)) < 0.01
+        moved = again["paragraphs"]
+        assert moved[0] == spans[0] and abs(moved[2][0] - (spans[2][0] + grown)) < 0.002
+        base, new = core.assets[-2]["data"], core.assets[-1]["data"]
+        edge = 44 + int(spans[1][0] * 24000) * 2                                   # 16-bit mono at 24 kHz
+        assert new[44:edge] == base[44:edge] and again["asset_id"] != whole["asset_id"]
+        bad = _speak(local, "art1", text="x", headers=as_alice, base=whole["asset_id"], paragraphs=spans, paragraph=7)
+        assert bad.status_code == 400
+        gone = _speak(local, "art1", text="x", headers=as_alice, base="nope", paragraphs=spans, paragraph=0)
+        assert gone.status_code == 404
+
+
 def test_preview_is_spoken_once_and_cached(isolated_settings, tmp_path, monkeypatch):
     with _engine(tmp_path, monkeypatch) as (local, network, as_alice, core, fake, alice, services):
         core.add("art1", alice["id"], {"speech": True})
