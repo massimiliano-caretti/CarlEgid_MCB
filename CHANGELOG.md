@@ -7,6 +7,20 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0727 - 2026-12-16
+
+Safer backups and sandbox consent, text colours in documents, and four fixes from the review of the domain agents.
+
+- Backups: a backup taken while a temporary chat is open no longer keeps anything of it. Every database copy in the archive loses that chat's messages and rows before it is saved, and the freed space is cleared. Ordinary chats are kept and restored as before. Backups made before this version may still hold such rows.
+- Sandbox: when nothing on the computer can isolate the agent's code, "allow for this project" now remembers why (bubblewrap missing, AppArmor blocking it...) and covers only that reason. A different, later loss of isolation, or a permission given before this version, asks again.
+- Documents: text colour, highlight colour and alignment (left, centre, right, justified), with menus, keyboard shortcuts and undo. Colours stay readable in the dark theme and are kept in Word, PDF, HTML and Markdown; a Word file's colours and alignment are read back. Only these few formats are allowed in the document's file: anything else is shown as text, never run.
+- Voice studio: the pause buttons and the pronunciation list are loaded only for people who can generate the audio; listeners get a page about 10 % lighter.
+- Physics: the audio analysis (frequencies, beats, echo) reads mp3, m4a, mp4, ogg and any other recording FFmpeg reads, not only WAV. The file is decoded in the sandbox, with no network. Without FFmpeg the error says how to convert it.
+- Physics: fitting a decay model to data that grow (or the other way round) used to "converge" to absurd values with no warning. The result now says which model to use, and names the parameters the data do not fix.
+- Cameras: the archive clean-up never touches the copies of a snapshot or clip shown in a chat (they are yours), and now says how many such copies stay.
+- Home Assistant: after a command, covers, valves, locks and thermostats are read again for up to 3 seconds, so a garage door that is opening no longer shows as "closed -> closed". A thermostat's new target temperature is shown.
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0726 - 2026-12-16
 
 React AppliCE can use a ready set of interface components, as React artifacts elsewhere can.
