@@ -91,6 +91,8 @@ def test_a_kind_without_a_runtime_or_unreadable_data_says_why():
     assert _widget("page", {"index.html": "<p>x</p>"}) == (None, "no widget for the page kind")
     widget, why = compile_widget("board", SAMPLES["board"], "", None, NOTICE, board_state=[{"cards": [7]}])
     assert widget is None and why.startswith("its data could not be read")
+    survey = {"form.md": "# Survey\nfield: mail | E-mail | email*\nfield: note | Note | text\n"}
+    assert _widget("form", survey) == (None, "a form that collects responses is answered on its page")
 
 
 def test_a_list_longer_than_a_widget_shows_is_never_cut():
@@ -117,7 +119,7 @@ def _source(kind: str, n: int, text) -> dict:
             formula = " + ".join(["a"] * 100)            # 397 characters: under the 400 a formula may have
             return {"form.md": "# F\nfield: a | A | number | 1\n" + "\n".join(f"out: R{i} | {formula} | number"
                                                                                for i in range(n))}
-        return {"form.md": "# F\n" + "\n".join(f"field: f{i} | {text(i, 110)} | text | {text(i + 999, 110)}"
+        return {"form.md": "# F\nmode: calculator\n" + "\n".join(f"field: f{i} | {text(i, 110)} | text | {text(i + 999, 110)}"
                                                for i in range(n))}
     if kind == "quiz":
         return {"quiz.md": "# Q\n" + "\n".join(f"## {text(i, 300)}?\n- [ ] {text(i + 1, 50)}\n- [x] {text(i + 2, 50)}"

@@ -180,7 +180,8 @@ FORMATS = {
     "form": "content = '# Title', lines 'field: <name> | <label> | number|text|select(a, b)|slider(min, max, step)|date|"
             "check | <default>', then 'out: <label> | <formula> | number|euro|percent|date'; a formula uses the names, "
             "+ - * / ^, min max round pow sqrt abs, if(test, a, b); a result is named by its label (Total cost: "
-            "total_cost).",
+            "total_cost). No 'out:' line = a form that collects answers: also long|email|radio(a, b)|multi(a, b)|"
+            "rating|file(pdf, 5); a * after the type = required; 'message: <thanks>'.",
     "board": "content = '# Title', then '## <column>' headings (To do, In progress, Done) and one "
              "'- <card> #tag @YYYY-MM-DD' line per card.",
     "projectmap": "content = '# <project>', then 'folder: <the project's folder>' (~/code/app); optional 'exclude: "

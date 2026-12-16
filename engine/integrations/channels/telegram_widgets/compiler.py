@@ -237,6 +237,8 @@ def compile_widget(kind: str, source: dict, title: str, language: str | None, no
         loaded = importlib.import_module(f"engine.assistant.artifacts.kinds.{module}").load(dict(source))
     except Exception as exc:                          # a source the kind's own reader refuses: the snapshot shows it
         return None, f"its data could not be read: {exc}"
+    if kind == "form" and importlib.import_module("engine.assistant.artifacts.kinds.form_text").collecting(loaded):
+        return None, "a form that collects responses is answered on its page"
     if kind == "board" and board_state:
         loaded = {**loaded, "columns": board_state}   # the board as its viewers left it
     name = _cut(title or loaded.get("title") or DEFAULT_TITLE, 120)

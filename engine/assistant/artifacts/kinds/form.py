@@ -16,7 +16,14 @@ The form kind ("Modulo / calcolatrice"): fields to fill in and results computed 
                 duplicate and delete fields (label, name, type, default, bounds, options, hint, section) and results
                 (label, name, formula, format), each formula checked as it is typed by the page's own reader; the form
                 beside it computes again as you type; saved as form.md
-  EXPORTS       html (the page), md (form.md), json (the data)
+  collect       a form with fields and no result (or 'mode: collect') collects responses instead (form_collect.py,
+                assets/form_collect.js / .css, only in its page): field types for answers (long text, e-mail, single and
+                multiple choice, rating, file), required answers and their checks, Submit to the engine
+                (runtime/form_responses.py: checked again, kept in the AppliCE's db, collection form_responses), a
+                confirmation. Its owner and editors see a Responses tab (assets/form_responses.js, in the editor's
+                files, so a respondent never loads it), delete a response, download them as CSV
+  EXPORTS       html (the page), md (form.md), json (the data), csv (the responses, for the owner and the editors:
+                the service adds them as LIVE)
 """
 
 from __future__ import annotations
@@ -25,16 +32,18 @@ import hashlib
 import json
 from html import escape
 
-from engine.assistant.artifacts.kinds import edit_kit, lenient
-from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, kept_sources, size_problems,
-                                                   text_export, text_of)
-from engine.assistant.artifacts.kinds.form_text import normalize, parse, problems, to_markdown
+from engine.assistant.artifacts.kinds import edit_kit, form_collect, lenient
+from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
+                                                   size_problems, slug, text_export, text_of)
+from engine.assistant.artifacts.kinds.form_answers import MAX_LONG, MAX_SHORT, csv_bytes
+from engine.assistant.artifacts.kinds.form_text import MAX_FILE_MB, collecting, normalize, parse, problems, to_markdown
 from engine.assistant.artifacts.kinds.page_text import island, span
 from engine.assistant.artifacts.kinds.theme import json_island, page
 from engine.core.i18n import mark
 
 ENTRY = "form.md"
 CAPABILITIES = {"storage": True}
+LIVE = "_live/responses.json"      # every response (runtime/form_responses.py), added by the service for the csv
 LABELS = (
     mark("Results"), mark("Reset"), mark("Copy the results"), mark("Copied"), mark("Saved"), mark("Not a number"),
     mark("This form has no fields yet."), mark("The formula cannot be computed"), mark("Fields"),
@@ -51,8 +60,22 @@ EDIT_LABELS = (
     mark("This result depends on itself"), mark("Results"), mark("Reset"), mark("Copy the results"),
     mark("This form has no fields yet."), mark("Fields"),
 )
-EDIT_SCRIPTS = ("form_edit.js",)
-EDIT_STYLES = ("form_edit.css",)
+# the editor's labels of a collecting form (assets/form_edit_collect.js) and of its Responses tab (form_responses.js)
+COLLECT_EDIT_LABELS = form_collect.LABELS + (
+    mark("Long text"), mark("E-mail"), mark("Single choice"), mark("Multiple choice"), mark("Rating"),
+    mark("File upload"), mark("What the form does"), mark("Automatic"), mark("Calculator"), mark("Collects responses"),
+    mark("Message after sending"), mark("Maximum responses"), mark("Offer “Submit another response”"),
+    mark("Minimum length"), mark("Maximum length"), mark("Scale"), mark("Accepted files (pdf, png, jpg…)"),
+    mark("Maximum size (MB)"), mark("Pattern (regular expression)"),
+    mark("Responses"), mark("Loading…"), mark("The responses could not be read: {reason}"), mark("Yes"), mark("No"),
+    mark("{count} answers"), mark("Average: {value}"), mark("Delete this response?"), mark("Response deleted"),
+    mark("Not deleted: {reason}"), mark("Cancel"), mark("Submitted"), mark("Account"), mark("File"),
+    mark("Delete the response"), mark("{count} responses"), mark("at most {limit}"), mark("Refresh"),
+    mark("Download CSV"), mark("No responses yet."), mark("Summary"), mark("All responses"),
+    mark("Download is not available in this preview: open the AppliCE on its own page"),
+)
+EDIT_SCRIPTS = ("form_collect.js", "form_edit_collect.js", "form_edit.js", "form_responses.js")
+EDIT_STYLES = ("form_edit.css", "form_collect.css", "form_responses.css")
 
 
 def read(source: Source) -> tuple[dict, list[str]]:
@@ -151,10 +174,24 @@ def _payload(data: dict) -> str:
     return json_island(json.dumps({"sig": signature(data), "fields": fields, "outputs": outputs}, ensure_ascii=False))
 
 
+def _collect_page(data: dict, name: str, marker: str) -> str:
+    """A form that collects responses (form_collect.py): its own markup, style and script, nothing of the calculator's
+    script (no formula, no values kept per viewer: nothing is stored before Submit)."""
+    body = (marker + form_collect.render_body(data, name)
+            + f'<script type="application/json" id="fm-data">{form_collect.payload(data)}</script>'
+            + island(form_collect.LABELS, common=False))
+    script = asset("applice_kit.js") + "\n" + asset("form_collect.js")
+    if marker:
+        script += "\n" + asset(edit_kit.BOOT)
+    return page(name, body, asset("form.css") + asset("form_collect.css"), script)
+
+
 def render_page(source: Source, title: str = "", marker: str = "") -> str:
     """The page; `marker` is the editor's (edit_kit.editor), left out of the exports."""
     data = load(source)
     name = data["title"] or title.strip() or "Form"
+    if collecting(data):
+        return _collect_page(data, name, marker)
     subtitle = f'<p class="fm-sub">{escape(data["subtitle"])}</p>' if data["subtitle"] else ""
     empty = "" if data["fields"] or data["outputs"] else f'<p class="fm-empty">{span("This form has no fields yet.")}</p>'
     form = (f'<form class="fm-fields" data-t-label="Fields" aria-label="Fields" novalidate>{_fields(data)}</form>'
@@ -177,8 +214,9 @@ def render(source: Source, title: str = "") -> Files:
     if lenient.looks_like_json(lenient.strip_fences(text_of(source, ENTRY))):
         files[ENTRY] = to_markdown(load(source)).encode("utf-8")
     data = load(source)
-    marker, built = edit_kit.editor("form", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS,
-                                    {"form": data, "title": data["title"] or title.strip()})
+    marker, built = edit_kit.editor("form", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS + COLLECT_EDIT_LABELS,
+                                    {"form": data, "title": data["title"] or title.strip(),
+                                     "limits": {"maxFile": MAX_FILE_MB, "short": MAX_SHORT, "long": MAX_LONG}})
     files.update(built)
     files["index.html"] = render_page(source, title, marker).encode("utf-8")
     return files
@@ -192,6 +230,19 @@ def blank(title: str = "", language: str = "") -> dict[str, str]:
     return {ENTRY: f"# {title or 'Form'}\n"}
 
 
+def _responses_csv(source: Source, title: str) -> ExportResult:
+    """The responses as CSV (form_answers.csv_bytes), for the owner and the editors (service.export checks)."""
+    data = load(source)
+    if not collecting(data):
+        return ExportResult(False, message="this form does not collect responses (a calculator)")
+    try:
+        responses = json.loads(text_of(source, LIVE) or "[]")
+    except ValueError:
+        responses = []
+    return ExportResult(True, f"{slug(title or data['title'] or 'form')}-responses.csv", "text/csv; charset=utf-8",
+                        csv_bytes(data, responses if isinstance(responses, list) else []))
+
+
 EXPORTS = {
     "html": text_export("html", "text/html; charset=utf-8",
                         lambda source, title: render_page(source, title).encode("utf-8")),
@@ -199,8 +250,9 @@ EXPORTS = {
                       lambda source, title: to_markdown(load(source)).encode("utf-8")),
     "json": text_export("json", "application/json",
                         lambda source, title: json.dumps(load(source), ensure_ascii=False, indent=1).encode("utf-8")),
+    "csv": Export("csv", "text/csv; charset=utf-8", _responses_csv),
 }
 
 KIND = Kind("form", ENTRY, render, validate, EXPORTS,
             "a form or calculator: fields (number, text, select, slider, date, checkbox) and results computed live "
-            "from formulas, values kept per viewer (form.md)", blank=blank, capabilities=CAPABILITIES)
+            "from formulas, values kept per viewer; with no result, a form that collects responses (form.md)", blank=blank, capabilities=CAPABILITIES)

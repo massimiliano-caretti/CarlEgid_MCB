@@ -94,7 +94,8 @@ def test_problems_name_the_unknown_and_the_loops():
 
 
 def test_empty_and_odd_sources():
-    assert parse("") == {"title": "", "subtitle": "", "fields": [], "outputs": []}
+    assert parse("") == {"title": "", "subtitle": "", "fields": [], "outputs": [], "mode": "", "message": "",
+                         "limit": None, "another": True}
     assert parse("# Only a title")["title"] == "Only a title"
     data = parse("field: max | Max | number | 3\nfield: Max | number | 4\nout: max * 2")
     assert [field["id"] for field in data["fields"]] == ["max", "max_2"]

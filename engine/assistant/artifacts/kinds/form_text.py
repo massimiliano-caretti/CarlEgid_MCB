@@ -6,14 +6,21 @@ The form kind's data: its simple source, the forgiving reader of a JSON one, and
               out: <label> | <formula> | <format>
             types: number, text, select(a, b, c) (an option may be 'Label=value'), slider(min, max, step), date,
             check; formats: number, integer, euro (or any currency code: USD, GBP, CHF), percent, date, text.
+            A form that collects responses (form_collect.py) also has: long (long text), email, radio(a, b) (one
+            choice), multi(a, b) (several), rating (1-5) or rating(10), file(pdf, jpg, 5) (accepted extensions and
+            the most MB); text(2, 80) / long / email bound the length. A type ending with * is required
+            ('email*'); a last part 'pattern: <regular expression>' is the format a text answer must have. Lines
+            'mode: collect' (or calculator), 'message: <thanks>', 'limit: <responses>', 'another: no' set the form.
             Forgiven: no 'field:' / 'out:' word when the line says it all, the name left out (made from the label),
             the type left out (a number default makes it a number), the default left out, 'Label = formula' for a
             result, Italian words (campo, risultato, numero, scelta, cursore, casella, percentuale), bullets,
             '## Section' headings that group the fields. A formula names fields and results by name, or by label
             (repaired to the name).
-  parse(text)      {"title", "subtitle", "fields": [...], "outputs": [...]}; a field {"id", "label", "type",
-                   "default", "hint", "section", "options": [{"label", "value"}] (select), "min", "max", "step"
-                   (slider and number, None when not given)}; a result {"id", "label", "formula", "format"}
+  parse(text)      {"title", "subtitle", "fields": [...], "outputs": [...], "mode", "message", "limit", "another"};
+                   a field {"id", "label", "type", "default", "hint", "section", "required", "pattern",
+                   "options": [{"label", "value"}] (select, radio, multi), "min", "max", "step" (slider and number;
+                   the length of text, long, email; the scale of a rating; the MB of a file; None when not given),
+                   "accept" (file: extensions)}; a result {"id", "label", "formula", "format"}
   normalize(value) the same from JSON ({"fields" | "inputs", "outputs" | "results"})
   problems(data)   what the page could not compute: formulas it cannot read, unknown names (the nearest one is
                    suggested), results that depend on themselves
@@ -31,6 +38,13 @@ from engine.assistant.artifacts.kinds.form_formula import check, repair, slug
 MAX_FIELDS = 60
 MAX_OUTPUTS = 30
 MAX_TEXT = 120
+MAX_MESSAGE = 300
+MAX_PATTERN = 200
+MAX_RESPONSES = 5000               # the most responses a form keeps (form.md 'limit:' can only lower it)
+MAX_FILE_MB = 10                   # the most MB of a file answer (form.md 'file(..., 5)' can only lower it)
+COLLECT_TYPES = ("long", "email", "radio", "multi", "rating", "file")   # answered only in a form that collects
+CHOICES = ("select", "radio", "multi")
+LENGTHS = ("text", "long", "email")
 TYPES = {
     "number": ("number", "numero", "num", "numeric", "numerico", "integer", "int", "float", "decimal", "amount",
                "importo", "money", "valuta", "nombre", "número", "zahl", "getal", "liczba", "cifra"),
@@ -41,6 +55,12 @@ TYPES = {
     "date": ("date", "data", "fecha", "datum", "giorno", "day"),
     "check": ("check", "checkbox", "bool", "boolean", "yes/no", "sì/no", "si/no", "casella", "spunta", "toggle",
               "switch", "flag", "tick", "vero/falso", "true/false"),
+    "long": ("long", "long text", "longtext", "paragraph", "textarea", "multiline", "testo lungo", "paragrafo"),
+    "email": ("email", "e-mail"),
+    "radio": ("radio", "single choice", "scelta singola", "one of"),
+    "multi": ("multi", "multiple", "multiple choice", "checkboxes", "scelta multipla"),
+    "rating": ("rating", "stars", "valutazione", "stelle"),
+    "file": ("file", "upload", "attachment", "allegato"),
 }
 _TYPE_OF = {word: name for name, words in TYPES.items() for word in words}
 FORMATS = {"number": ("number", "numero", "num", "decimal", "nombre", "número", "zahl", "getal", "liczba"),
@@ -60,6 +80,12 @@ _BULLET = re.compile(r"^(?:[-*+•·▪◦‣–—]|\d{1,3}[.)])\s+")
 _HEADING = re.compile(r"^(#{1,6})\s*(.+?)\s*#*$")
 _KIND = re.compile(r"^(?P<word>[^\W\d][\w/ -]*?)\s*(?:[(\[](?P<args>.*)[)\]]|:\s*(?P<listed>.+))?$")
 _ASSIGN = re.compile(r"^(?P<label>[^=<>!|]+?)\s*=(?!=)\s*(?P<formula>.+)$")
+_STAR = re.compile(r"^(?P<word>[^\W\d][\w/ -]*?)\s*\*\s*(?P<rest>[(\[:].*)?$")
+_PATTERN = re.compile(r"^(?:pattern|regex|formato)\s*:\s*", re.I)
+_SETTING = re.compile(r"^(?P<key>mode|modo|message|messaggio|limit|limite|another|altra)\s*:\s*(?P<value>.*)$", re.I)
+_COLLECT = {"collect", "collects", "responses", "survey", "raccolta", "risposte", "questionario", "sondaggio"}
+_CALCULATOR = {"calculator", "calc", "calcolatrice", "calcolo"}
+_EXTENSION = re.compile(r"^\.?([a-z0-9]{1,10})$")
 _YES = {"yes", "y", "sì", "si", "true", "1", "x", "on", "checked", "vero", "oui", "ja", "tak", "da", "ano", "igen"}
 
 
@@ -93,20 +119,52 @@ def _options(args: str) -> list[dict]:
     return options
 
 
+def _bounds(args: str) -> list:
+    return [_number(value) if value.strip() else None                       # 'number(0, , 1000)': no max
+            for value in re.split(r"\s*[,;]\s*|\s+(?:to|a|-)\s+", args.strip())] if args.strip() else []
+
+
+def _file_args(args: str, field: dict) -> None:
+    """'pdf, jpg, 5' / '.pdf .png 5MB': the extensions accepted and the most MB (at most MAX_FILE_MB)."""
+    accept, size = [], None
+    for part in re.split(r"[\s,;]+", args.lower()):
+        megabytes = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(?:mb)?", part)
+        if megabytes:
+            size = min(max(float(megabytes.group(1)), 0.1), MAX_FILE_MB)
+            size = int(size) if size.is_integer() else size
+        elif _EXTENSION.match(part) and _EXTENSION.match(part).group(1) not in accept:
+            accept.append(_EXTENSION.match(part).group(1))
+    field["accept"], field["max"] = accept[:20], size
+
+
 def kind_of(part: str) -> dict | None:
-    """{"type", ...its settings} when the part names a field type ('slider(0, 10, 0.5)', 'select: a, b'), else None."""
-    found = _KIND.match(part.strip())
+    """{"type", ...its settings} when the part names a field type ('slider(0, 10, 0.5)', 'select: a, b'), else None.
+    A '*' after the type makes the field required ('email*', 'radio*(a, b)', 'radio(a, b)*')."""
+    text, required = part.strip(), False
+    star = _STAR.match(text)
+    if star:
+        text, required = star.group("word") + (star.group("rest") or ""), True
+    elif len(text) > 1 and text.endswith("*"):
+        text, required = text[:-1].rstrip(), True
+    found = _KIND.match(text)
     if not found or found.group("word").strip().lower() not in _TYPE_OF:
         return None
     name = _TYPE_OF[found.group("word").strip().lower()]
     args = (found.group("args") if found.group("args") is not None else found.group("listed") or "").strip()
-    field: dict = {"type": name}
-    if name == "select":
+    field: dict = {"type": name, "required": required}
+    if name in CHOICES:
         field["options"] = _options(args)
     if name in ("slider", "number"):
-        bounds = [_number(value) if value.strip() else None                  # 'number(0, , 1000)': no max
-                  for value in re.split(r"\s*[,;]\s*|\s+(?:to|a|-)\s+", args.strip())] if args.strip() else []
-        field["min"], field["max"], field["step"] = (bounds + [None, None, None])[:3]
+        field["min"], field["max"], field["step"] = (_bounds(args) + [None, None, None])[:3]
+    elif name in LENGTHS and args:
+        low, high = (_bounds(args) + [None, None])[:2]
+        field["min"] = int(low) if isinstance(low, (int, float)) and low > 0 else None
+        field["max"] = int(high) if isinstance(high, (int, float)) and high > 0 else None
+    elif name == "rating":
+        scale = [value for value in _bounds(args) if isinstance(value, (int, float))]
+        field["min"], field["max"] = 1, int(min(max(scale[-1], 3), 10)) if scale else 5
+    elif name == "file":
+        _file_args(args, field)
     return field
 
 
@@ -130,6 +188,18 @@ def _default(field: dict, given: str):
             field["min"], field["max"] = min(low, high), max(low, high)
             value = min(max(value if value is not None else field["min"], field["min"]), field["max"])
         return value
+    if kind == "multi":
+        wanted = {part.strip().lower() for part in re.split(r"\s*[,;]\s*", str(given)) if part.strip()}
+        return [option["value"] for option in field["options"]
+                if option["label"].lower() in wanted or str(option["value"]).lower() in wanted]
+    if kind == "rating":
+        value = _number(given)
+        return int(value) if isinstance(value, (int, float)) and 1 <= value <= field["max"] else None
+    if kind == "radio":
+        return next((option["value"] for option in field["options"]
+                     if str(given).strip().lower() in (option["label"].lower(), str(option["value"]).lower())), "")
+    if kind == "file":
+        return ""
     if kind == "select":
         values = [option["value"] for option in field["options"]]
         number = _number(given)
@@ -150,6 +220,11 @@ def _default(field: dict, given: str):
 
 
 def _field(parts: list[str], section: str) -> dict:
+    at_pattern = next((index for index, part in enumerate(parts) if index >= 2 and _PATTERN.match(part)), None)
+    pattern = ""
+    if at_pattern is not None:                                # the rest of the line: a pattern may hold '|'
+        pattern = _PATTERN.sub("", "|".join(parts[at_pattern:])).strip()[:MAX_PATTERN]
+        parts = parts[:at_pattern]
     at = next((index for index in (2, 1, 3) if index < len(parts) and kind_of(parts[index])), None)
     if at is None:                                   # no type: a number default makes a number field
         last = parts[-1] if len(parts) > 1 else ""
@@ -161,8 +236,9 @@ def _field(parts: list[str], section: str) -> dict:
     label = _text(before[1] if len(before) > 1 else before[0] if before else field["type"].title())
     name = slug(before[0]) if len(before) > 1 else slug(label)
     field.update({"id": name or "field", "label": label, "hint": _text(after[1]) if len(after) > 1 else "",
-                  "section": section})
+                  "section": section, "pattern": pattern if field["type"] in LENGTHS else ""})
     field.setdefault("min", None), field.setdefault("max", None), field.setdefault("step", None)
+    field.setdefault("required", False)
     field["default"] = _default(field, after[0] if after else "")
     return field
 
@@ -220,8 +296,34 @@ def finish(data: dict) -> dict:
     return data
 
 
+def _setting(data: dict, key: str, value: str) -> None:
+    key, value = key.lower(), value.strip()
+    if key in ("mode", "modo"):
+        word = value.lower().strip(" .")
+        data["mode"] = "collect" if word in _COLLECT else "calculator" if word in _CALCULATOR else data["mode"]
+    elif key in ("message", "messaggio"):
+        data["message"] = " ".join(value.replace("**", "").split())[:MAX_MESSAGE]
+    elif key in ("limit", "limite"):
+        number = _number(value)
+        data["limit"] = int(min(number, MAX_RESPONSES)) if isinstance(number, (int, float)) and number >= 1 else None
+    else:
+        data["another"] = value.lower() in _YES
+
+
+def empty() -> dict:
+    return {"title": "", "subtitle": "", "fields": [], "outputs": [], "mode": "", "message": "", "limit": None,
+            "another": True}
+
+
+def collecting(data: dict) -> bool:
+    """The form collects responses: 'mode: collect', or fields and no result (unless 'mode: calculator')."""
+    if data.get("mode") in ("collect", "calculator"):
+        return data["mode"] == "collect"
+    return bool(data["fields"]) and not data["outputs"]
+
+
 def parse(text: str) -> dict:
-    data: dict = {"title": "", "subtitle": "", "fields": [], "outputs": []}
+    data: dict = empty()
     section = ""
     for raw in str(text or "").splitlines():
         line = _BULLET.sub("", raw.strip()).strip()
@@ -237,7 +339,10 @@ def parse(text: str) -> dict:
         parts = [part.strip() for part in line.split("|")]
         while len(parts) > 1 and not parts[-1]:
             parts.pop()
-        if _FIELD.match(line):
+        setting = _SETTING.match(line)
+        if setting:
+            _setting(data, setting.group("key"), setting.group("value"))
+        elif _FIELD.match(line):
             data["fields"].append(_field([part.strip() for part in _FIELD.sub("", line).split("|")], section))
         elif _OUT.match(line):
             data["outputs"].extend(_outputs([part.strip() for part in _OUT.sub("", line).split("|")]))
@@ -253,27 +358,37 @@ def parse(text: str) -> dict:
 def normalize(value) -> dict:
     """The data of a JSON source: {"title", "fields" | "inputs", "outputs" | "results"} (or a list of fields)."""
     given = value if isinstance(value, dict) else {"fields": value if isinstance(value, list) else []}
-    data: dict = {"title": _text(given.get("title") or given.get("name") or ""),
-                  "subtitle": _text(given.get("subtitle") or given.get("description") or ""), "fields": [],
-                  "outputs": []}
+    data: dict = {**empty(), "title": _text(given.get("title") or given.get("name") or ""),
+                  "subtitle": _text(given.get("subtitle") or given.get("description") or "")}
+    for key in ("mode", "message", "limit", "another"):
+        if given.get(key) not in (None, ""):
+            _setting(data, key, "yes" if given[key] is True else "no" if given[key] is False else str(given[key]))
     for item in given.get("fields") or given.get("inputs") or []:
         if not isinstance(item, dict):
             continue
         written = str(item.get("type") or item.get("kind") or "")
         options = item.get("options") or item.get("choices")
         if isinstance(options, list):
-            written = "select(" + ", ".join(f"{o.get('label', o.get('value'))}={o.get('value', o.get('label'))}"
-                                            if isinstance(o, dict) else str(o) for o in options) + ")"
+            listed = _TYPE_OF.get(written.split("(")[0].strip().lower())
+            written = (listed if listed in ("radio", "multi") else "select") + "(" + ", ".join(
+                f"{o.get('label', o.get('value'))}={o.get('value', o.get('label'))}" if isinstance(o, dict)
+                else str(o) for o in options) + ")"
+        elif _TYPE_OF.get(written.lower()) == "file" and isinstance(item.get("accept"), list):
+            written = f"file({', '.join(map(str, item['accept']))}, {item.get('max') or ''})"
         elif (written.lower() in TYPES["slider"] or "min" in item) and "(" not in written:
             written = f"{written or 'slider'}({item.get('min', '')}, {item.get('max', '')}, {item.get('step', '')})"
         default = item.get("default", item.get("value", ""))
         written = written or ("check" if isinstance(default, bool) else "number" if _number(default) is not None
                               else "text")
+        written += "*" if item.get("required") is True and not written.endswith("*") else ""
+        default = ", ".join(map(str, default)) if isinstance(default, list) else default
         parts = [str(item.get("id") or item.get("name") or ""), str(item.get("label") or ""), written,
                  "" if default is None else str(default).lower() if isinstance(default, bool) else str(default),
                  str(item.get("hint") or "")]
         if not parts[0] or not parts[1]:
             parts = parts[1:] if parts[1] else [parts[0]] + parts[2:]
+        if item.get("pattern"):
+            parts.append("pattern: " + str(item["pattern"]))
         data["fields"].append(_field(parts, _text(item.get("section") or "")))
     for item in given.get("outputs") or given.get("results") or []:
         if isinstance(item, dict):
@@ -318,30 +433,60 @@ def problems(data: dict, path: str = "form.md") -> list[str]:
         state.clear()
         if loops(output["id"]):
             found.append(f"{path}: '{output['label']}' depends on itself")
+    if collecting(data) and data["outputs"]:
+        found.append(f"{path}: a form that collects responses shows no results (remove the 'out:' lines or the "
+                     "line 'mode: collect')")
+    if not collecting(data):
+        found += [f"{path}: '{field['label']}' ({field['type']}) is answered only in a form that collects responses "
+                  "(add the line 'mode: collect')" for field in data["fields"] if field["type"] in COLLECT_TYPES]
     return found
 
 
 def _kind_text(field: dict) -> str:
-    if field["type"] == "select":
-        return "select(" + ", ".join(option["label"] if str(option["value"]) == option["label"]
-                                     else f"{option['label']}={option['value']}" for option in field["options"]) + ")"
+    return _shape_text(field) + ("*" if field.get("required") else "")
+
+
+def _shape_text(field: dict) -> str:
+    kind = field["type"]
+    if kind in CHOICES:
+        return f"{kind}(" + ", ".join(option["label"] if str(option["value"]) == option["label"]
+                                      else f"{option['label']}={option['value']}" for option in field["options"]) + ")"
     bounds = [field.get(name) for name in ("min", "max", "step")]
-    if field["type"] in ("slider", "number") and any(value is not None for value in bounds):
-        return f"{field['type']}(" + ", ".join("" if value is None else str(value) for value in bounds) + ")"
-    return field["type"]
+    if kind in ("slider", "number") and any(value is not None for value in bounds):
+        return f"{kind}(" + ", ".join("" if value is None else str(value) for value in bounds) + ")"
+    if kind in LENGTHS and any(value is not None for value in bounds[:2]):
+        return f"{kind}(" + ", ".join("" if value is None else str(value) for value in bounds[:2]) + ")"
+    if kind == "rating" and field.get("max") not in (None, 5):
+        return f"rating({field['max']})"
+    if kind == "file" and (field.get("accept") or field.get("max") is not None):
+        return "file(" + ", ".join(list(field.get("accept") or []) + (
+            [str(field["max"])] if field.get("max") is not None else [])) + ")"
+    return kind
+
+
+def _default_text(field: dict) -> str:
+    if field["type"] == "check":
+        return "yes" if field["default"] else "no"
+    if field["type"] == "multi":
+        return ", ".join(str(value) for value in field["default"] or [])
+    return "" if field["default"] is None else str(field["default"])
 
 
 def to_markdown(data: dict) -> str:
     lines = [f"# {data['title']}"] if data["title"] else []
     lines += [data["subtitle"]] if data["subtitle"] else []
+    lines += [f"mode: {data['mode']}"] if data.get("mode") else []
+    lines += [f"message: {data['message']}"] if data.get("message") else []
+    lines += [f"limit: {data['limit']}"] if data.get("limit") else []
+    lines += ["another: no"] if data.get("another") is False else []
     section = ""
     for field in data["fields"]:
         if field["section"] != section:
             section = field["section"]
             lines += ["", f"## {section}"] if section else [""]
-        default = ("yes" if field["default"] else "no") if field["type"] == "check" else field["default"]
-        default = "" if default is None else str(default)
-        parts = [field["id"], field["label"], _kind_text(field), default] + ([field["hint"]] if field["hint"] else [])
+        parts = [field["id"], field["label"], _kind_text(field), _default_text(field)]
+        parts += [field["hint"]] if field["hint"] or field.get("pattern") else []
+        parts += ["pattern: " + field["pattern"]] if field.get("pattern") else []
         lines.append("field: " + " | ".join(parts))
     lines += [""] if data["outputs"] else []
     for output in data["outputs"]:

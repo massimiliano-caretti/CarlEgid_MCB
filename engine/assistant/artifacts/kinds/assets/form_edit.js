@@ -4,23 +4,29 @@
 // duplicated and deleted in a panel beside the form, which computes again as you type (assets/form.js). A formula is
 // checked as it is typed by the page's own reader (assets/form_eval.js): what it cannot read, a name that is not a
 // field or a result, a result that needs itself. Renaming a field or a result renames it in the formulas too.
+// A form that collects responses (no result, or "Collects responses") gets its own settings and field types from
+// assets/form_edit_collect.js, and its live view is drawn as its page (assets/form_collect.js).
 // Saved as form.md (form_text.parse reads it back the same).
 (function (root) {
   "use strict";
-  var E = root.CarlEgidEdit, F = root.CarlEgidFormula, t = E.t, el = E.el, given = E.data || {};
-  if (!document.querySelector(".fm") || !F) return;
+  var E = root.CarlEgidEdit, F = root.CarlEgidFormula, C = root.CarlEgidFormCollect, t = E.t, el = E.el, given = E.data || {};
+  if (!document.querySelector(".fm") || !F || !C) return;
   var MAX_TEXT = 120, MAX_FIELDS = 60, MAX_OUTPUTS = 30;
   var TYPES = [["number", "Number"], ["text", "Text"], ["select", "Choice list"], ["slider", "Slider"], ["date", "Date"],
-               ["check", "Checkbox"]];
+               ["check", "Checkbox"]].concat(C.TYPES);
+  var CHOICES = ["select", "radio", "multi"], BOUNDS = { number: 1, slider: 1, text: 2, long: 2, email: 2 };
   var FORMATS = [["number", "Number"], ["integer", "Whole number"], ["percent", "Percent"], ["EUR", "Euro (€)"],
                  ["USD", "US dollar ($)"], ["GBP", "Pound (£)"], ["JPY", "Yen (¥)"], ["CHF", "Swiss franc (CHF)"],
                  ["date", "Date"], ["text", "Text"]];
   var first = given.form || {};
   function text(value) { return value === null || value === undefined ? "" : String(value); }
-  var start = { title: first.title || "", subtitle: first.subtitle || "",
+  var start = { title: first.title || "", subtitle: first.subtitle || "", mode: first.mode || "", message: first.message || "",
+    limit: text(first.limit), another: first.another !== false,
     fields: (first.fields || []).map(function (f) {
-      return { id: f.id, label: f.label, type: f.type, hint: f.hint || "", section: f.section || "",
-               def: f.type === "check" ? !!f.default : text(f.default), min: text(f.min), max: text(f.max), step: text(f.step),
+      return { id: f.id, label: f.label, type: f.type, hint: f.hint || "", section: f.section || "", required: !!f.required,
+               pattern: f.pattern || "", accept: (f.accept || []).join(", "),
+               def: f.type === "check" ? !!f.default : Array.isArray(f.default) ? f.default.join(", ") : text(f.default),
+               min: text(f.min), max: text(f.max), step: text(f.step),
                options: (f.options || []).map(function (o) { return String(o.value) === o.label ? o.label : o.label + "=" + o.value; }).join("\n") };
     }),
     outputs: (first.outputs || []).map(function (o) { return { id: o.id, label: o.label, formula: o.formula, format: o.format }; }) };
@@ -40,24 +46,29 @@
     }).filter(Boolean);
   }
   function kindText(field) {
-    if (field.type === "select") return "select(" + options(field).map(function (o) { return o.value === o.label ? o.label : o.label + "=" + listed(o.value); }).join(", ") + ")";
+    var star = field.required ? "*" : "", shaped = C.shape(field);
+    if (shaped) return shaped;
+    if (CHOICES.indexOf(field.type) >= 0) return field.type + "(" + options(field).map(function (o) { return o.value === o.label ? o.label : o.label + "=" + listed(o.value); }).join(", ") + ")" + star;
     var bounds = [number(field.min), number(field.max), number(field.step)];
     if ((field.type === "slider" || field.type === "number") && bounds.some(function (b) { return b !== null; }))
-      return field.type + "(" + bounds.map(function (b) { return b === null ? "" : String(b); }).join(", ") + ")";
-    return field.type;
+      return field.type + "(" + bounds.map(function (b) { return b === null ? "" : String(b); }).join(", ") + ")" + star;
+    return field.type + star;
   }
   function defaultText(field) {
     if (field.type === "check") return field.def ? "yes" : "no";
-    if (field.type === "number" || field.type === "slider") { var n = number(field.def); return n === null ? "" : String(n); }
+    if (field.type === "number" || field.type === "slider" || field.type === "rating") { var n = number(field.def); return n === null ? "" : String(n); }
+    if (field.type === "file") return "";
     return cell(field.def);
   }
   function markdown(model) {
     var lines = model.title.trim() ? ["# " + clean(model.title)] : [], section = "";
     if (clean(model.subtitle)) lines.push(cell(model.subtitle));
+    lines = lines.concat(C.lines(model));
     model.fields.forEach(function (field) {
       if (clean(field.section) !== section) { section = clean(field.section); lines.push(""); if (section) lines.push("## " + cell(section)); }
       var parts = [slug(field.id) || slug(field.label) || "field", cell(field.label) || cell(field.id), kindText(field), defaultText(field)];
-      if (clean(field.hint)) parts.push(cell(field.hint));
+      if (clean(field.hint) || clean(field.pattern)) parts.push(cell(field.hint));
+      if (clean(field.pattern) && BOUNDS[field.type] === 2) parts.push("pattern: " + clean(field.pattern, 200));
       lines.push("field: " + parts.join(" | "));
     });
     if (model.outputs.length) lines.push("");
@@ -143,6 +154,13 @@
   function draw(model) {
     var old = document.querySelector(".fm"), island = document.getElementById("fm-data");
     if (!old || !island) return;
+    if (C.collecting(model)) {
+      var made = C.draw(model, given.title, given.limits || {});
+      island.textContent = made.island;
+      old.parentNode.replaceChild(made.shell, old);
+      if (root.CarlEgidCollect) root.CarlEgidCollect.start();
+      return;
+    }
     var shell = el("div", "fm"), head = el("header", "fm-head");
     head.appendChild(el("h1", "", clean(model.title) || given.title || t("Form")));
     if (clean(model.subtitle)) head.appendChild(el("p", "fm-sub", clean(model.subtitle)));
@@ -216,6 +234,7 @@
   function panel(host, model, ed) {
     host.appendChild(ed.field({ label: t("Title"), value: model.title, key: "title", max: MAX_TEXT, onInput: function (v) { model.title = v; ed.changed("title"); } }));
     host.appendChild(ed.field({ label: t("Subtitle"), value: model.subtitle, key: "subtitle", max: MAX_TEXT, onInput: function (v) { model.subtitle = v; ed.changed("subtitle"); } }));
+    C.settings(host, model, ed);
     if (!model.fields.length && !model.outputs.length) {
       var empty = el("div", "ce-empty");
       empty.appendChild(el("p", "", t("This form has no fields yet.")));
@@ -238,7 +257,8 @@
     var add = ed.button("+ " + t("Add a field"), firstOne ? "ce-primary" : "", function () {
       var last = model.fields[model.fields.length - 1], n = model.fields.length + 1, name = "field" + n;
       while (names(model)[name]) name += "_";
-      model.fields.push({ id: name, label: "", type: "number", def: "", hint: "", section: last ? last.section : "", min: "", max: "", step: "", options: "" });
+      model.fields.push({ id: name, label: "", type: C.collecting(model) ? "text" : "number", def: "", hint: "", section: last ? last.section : "",
+                          min: "", max: "", step: "", options: "", required: false, pattern: "", accept: "" });
       ed.changed();
       ed.redraw("f" + (model.fields.length - 1) + "-label");
     });
@@ -327,6 +347,7 @@
     select.setAttribute("data-k", key + "-type");
     TYPES.forEach(function (entry) { var option = el("option", "", t(entry[1])); option.value = entry[0]; option.selected = field.type === entry[0]; select.appendChild(option); });
     select.addEventListener("change", function () {
+      if (BOUNDS[field.type] !== BOUNDS[select.value] || !BOUNDS[field.type]) { field.min = ""; field.max = ""; field.step = ""; }
       field.type = select.value;
       if (field.type === "check") field.def = false; else if (typeof field.def === "boolean") field.def = "";
       if (field.type === "slider" && !field.max) { field.min = field.min || "0"; field.max = "100"; field.step = field.step || "1"; }
@@ -344,6 +365,8 @@
       box.appendChild(el("span", "ce-label", t("Ticked at the start")));
       box.appendChild(tick);
       row.appendChild(box);
+    } else if (field.type === "file") {
+      row.appendChild(el("span"));
     } else if (field.type === "date") {
       row.appendChild(ed.field({ label: t("Default value"), value: field.def, key: key + "-def", placeholder: "today / 2026-01-31", max: 20,
                                  onInput: function (v) { field.def = v; ed.changed(key + "def"); } }));
@@ -360,8 +383,9 @@
       });
       node.appendChild(bounds);
     }
-    if (field.type === "select") node.appendChild(ed.area({ label: t("Options, one per line (Label or Label=value)"), value: field.options, key: key + "-options", rows: 3,
+    if (CHOICES.indexOf(field.type) >= 0) node.appendChild(ed.area({ label: t("Options, one per line (Label or Label=value)"), value: field.options, key: key + "-options", rows: 3,
                                                             onInput: function (v) { field.options = v; ed.changed(key + "options"); } }));
+    C.extras(node, field, key, ed);
     var more = el("div", "ce-cols");
     more.appendChild(ed.field({ label: t("Hint"), value: field.hint, key: key + "-hint", max: MAX_TEXT, onInput: function (v) { field.hint = v; ed.changed(key + "hint"); } }));
     more.appendChild(ed.field({ label: t("Section"), value: field.section, key: key + "-section", max: MAX_TEXT, onInput: function (v) { field.section = v; ed.changed(key + "section"); } }));
