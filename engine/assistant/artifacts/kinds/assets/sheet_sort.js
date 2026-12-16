@@ -12,8 +12,9 @@
 
     // what a sort works on: {table, header, data} (data: the rows that move)
     function target(header) {
-      var s = ctx.sheet(), r = ctx.range(), book = ctx.book(), index = ctx.active(), size = Ops.used(s);
-      var table = r.r1 === r.r2 && r.c1 === r.c2 ? Ops.region(s, r.r1, r.c1)
+      var s = ctx.sheet(), r = ctx.range(), book = ctx.book(), index = ctx.active(), size;
+      if (r.r1 !== r.r2 || r.c1 !== r.c2) size = Ops.used(s);          // a whole scan: only for a selected range
+      var table = !size ? Ops.region(s, r.r1, r.c1)
         : { r1: r.r1, c1: r.c1, r2: Math.min(r.r2, Math.max(size.rows - 1, r.r1)), c2: Math.min(r.c2, Math.max(size.cols - 1, r.c1)) };
       if (header === undefined) header = Ops.hasHeader(s, book, index, table);
       var first = table.r1 + (header ? 1 : 0);
