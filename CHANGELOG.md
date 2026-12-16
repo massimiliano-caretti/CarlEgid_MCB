@@ -7,6 +7,17 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0720 - 2026-12-16
+
+The form AppliCE collects responses, like the online form products people know; forms that compute results work exactly as before.
+
+- A form with fields and no results collects responses (or say `mode: collect`; `mode: calculator` keeps a form a calculator). Old forms with fields and no results now collect: add `mode: calculator` to keep them as they were.
+- Field types: short and long text, email, number, date, checkbox, single and multiple choice, dropdown, rating (stars 1-5 or numbers up to 1-10) and file upload (PDF, pictures, audio, video; at most 10 MB a file).
+- Checks: required fields, text length, number bounds and a pattern, shown under the field while you fill it and again on Submit, with the keyboard alone. The engine checks every answer again.
+- After Submit: your thank-you message (`message:`), "Submit another response" (`another: no` removes it), a limit on responses (`limit:`), and at most 5 responses a minute from one person.
+- Responses are kept in the AppliCE and only the owner and editors see them: a Responses tab with a summary per question, a table, delete, and a CSV download that opens correctly in Excel. Readers never receive other people's answers.
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0719 - 2026-12-16
 
 Everyday tools that the document, the spreadsheet, the board, the CodiCEBook and the slides were missing next to the products people know.
