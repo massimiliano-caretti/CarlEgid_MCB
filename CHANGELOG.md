@@ -7,6 +7,17 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0719 - 2026-12-16
+
+Everyday tools that the document, the spreadsheet, the board, the CodiCEBook and the slides were missing next to the products people know.
+
+- Document: find and replace (Ctrl+F, Ctrl+H, match case, whole word, one or all, one undo step); pictures from the computer (button, paste, drop) with alternative text; a cleaned rich paste (headings, lists, bold, italic, links, tables; no scripts or styles, outside pictures become links and are never downloaded); a table menu (rows and columns above, below, left, right, alignment, delete); highlight (==text==); a table of contents ([TOC]) kept up to date, headings H4-H6, footnotes, a horizontal line and a page break; a download menu (.md, .html, print / PDF). A toolbar command chosen right after typing no longer lands on the wrong block.
+- Spreadsheet: named ranges (name box, a panel, used in formulas, moved with inserted and deleted rows, kept in .xlsx), freeze panes from the cell menu, a compact toolbar on phones, and pivot tables (sum, count, average) written as values in a new sheet. A 20,000-row sheet loads and sorts as fast as before or faster.
+- Board: a card panel (description, checklist with progress, due date, labels, comments, archive, delete), a filter bar ("/" focuses it), work-in-progress limits per column that turn red when passed, archive and restore. A click opens the card; Enter or F2 still edit it quickly.
+- CodiCEBook: copy, cut, paste and merge cells (C, X, V, Shift+M), split at the cursor (Ctrl+Shift+-), select several cells (Shift+J/K, Shift+click), undo (Z), line numbers (L), hide output or code (O, Shift+O), find and replace in every cell, a key list (H) and a ⋯ menu on each cell for touch screens. Cells you did not touch stay exactly as they were.
+- Slides: colour and size for one text box, a slide's background colour (the text stays readable, also in PDF, PNG, HTML and PowerPoint), a grid view to reorder slides (drag, Alt+arrows) and a laser pointer while presenting (L).
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0718 - 2026-12-16
 
 Six more AppliCE are edited directly in their page by their owner and editors, as in the products people know; readers still get the light page, and the editor's code loads only for those who can edit.
