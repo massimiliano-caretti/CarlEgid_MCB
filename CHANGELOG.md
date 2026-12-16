@@ -7,6 +7,21 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0715 - 2026-12-16
+
+Fixes from the check of every AppliCE (second group: document, spreadsheet, slides, dashboard, form, tracker, board, timeline, CodiCEBook, code), each driven in a real browser.
+
+- Document: a bulleted or numbered list made in the page is saved as a list (it was saved as one run-on line). Enter in a code block keeps its lines; Tab and Shift+Tab move between table cells and Tab in the last cell adds a row; typing "# ", "- ", "1. ", "> " or three backticks at the start of a line makes that block; saving keeps footnotes, raw HTML and image titles. Checklists keep their ticks in .docx, .odt, .rtf and PDF.
+- Spreadsheet: Sort works on the selected range, or on the table around the selected cell, keeping its header and totals rows in place, and the formulas keep pointing at the right cells (it sorted the whole sheet and broke formulas and totals). A Sort range dialog has a header-row option and a second key. Whole columns and rows (=SUM(A:A), =SUM(2:2), Sheet!A:A) work and are kept in .xlsx and .ods; =TODAY() and =NOW() show a date; typed amounts such as "12 €", "$5", "1.234,50" become numbers with their format (in Italian "1.234" is 1234). New keys: Ctrl+Arrow, Ctrl+Shift+Arrow, Ctrl+Home/End, Ctrl+D, Ctrl+R, Shift+Space, Ctrl+Space, and a right-click menu (cut, copy, paste, insert and delete rows and columns, sort, clear).
+- Board: the downloads (.csv, .md, .json, .html) contain the cards as they are now, moved and added ones included; columns can be added, renamed, moved and deleted (with a question when they hold cards, and Undo).
+- Timeline: it opens showing all its events (it showed 2 of 13), Fit shows the whole span, dates are in your language, and the arrow keys update the details.
+- CodiCEBook: the export as a script runs (magics such as %matplotlib and !ls are commented out, as Jupytext does); in Italian a stored output is labelled "Output memorizzato [n]".
+- Slides: Markdown tables are real tables in .pptx and .odp; images are shown whole (a "Fill the frame" option crops them); the toolbar no longer pushes Save onto a line of its own.
+- Dashboard: tables follow the filters like the charts; the grid has no holes; numbers are right-aligned with your separators, decimals and unit; tooltips work with a tap and the keyboard.
+- Form: "Not a number" is shown under the field, also on a phone. List: Done is green, To verify amber. Code: its buttons are translated.
+- Readability: buttons with white text on the accent colour, code colours and board labels reach the WCAG AA contrast in light and dark themes (the light accent is a shade darker).
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0714 - 2026-12-16
 
 Fixes from a check of every AppliCE, each driven in a real browser with mouse and keyboard (first group: audio, design, whiteboard, concept map, Mermaid, infographic, explainer, voice, React).
