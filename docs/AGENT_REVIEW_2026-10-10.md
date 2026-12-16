@@ -410,7 +410,7 @@ PHYSICS
  Med .vtu / .qu triggers without a reader ....... ROUTING (still listed in physics.md)
  Med exponential fit hint ....................... DONE a decay fit on growing data says "use exponential_growth" and names the loose parameters (2026-12-16)
  Low no mp4 / m4a audio path .................... DONE any recording FFmpeg reads is decoded in the sandbox (2026-12-16)
- Low playbook air vs vacuum, sig-figs ........... LEFT playbook text
+ Low playbook air vs vacuum, sig-figs ........... DONE the Report step says both (2026-12-16)
 MECHANICS
  Med overlaps; missing standards / FEM .......... OVERLAP / LEFT features
  Med gear_pair rejects power .................... FIXED ab5fed91a elements.gear_pair(power=, speed=)

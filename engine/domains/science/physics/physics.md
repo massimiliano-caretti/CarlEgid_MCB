@@ -401,7 +401,9 @@ does not agree, say so and say which value you trust. If something cannot be com
 4. Verify twice: an independent route for every important result — the tool's "check", phys_check (pint,
    scipy.constants, astropy) or a limiting case / order-of-magnitude estimate computed by a tool.
 5. Report: the computed values with units and uncertainties, the assumptions, the checks, the constants' source,
-   and which program computed what. Charts: phys_plot (error bars, fit, residuals; theory vs data in sigmas).
+   and which program computed what; each value rounded to its uncertainty's last digit (phys_compute round), and
+   wavelengths marked air or vacuum (H-alpha 656.28 nm air, 656.47 nm vacuum). Charts: phys_plot (error bars, fit,
+   residuals; theory vs data in sigmas).
    Lab reports: aim, setup, data table, charts with error bars, fits, discussion of uncertainties and
    compatibility, conclusions — LaTeX (write_file .tex) or Word / PDF (create_document); an experiment notebook
    as Markdown (write_file); data tables with create_spreadsheet. Never overwrite the user's files.

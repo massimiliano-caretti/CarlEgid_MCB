@@ -11308,8 +11308,8 @@
     },
     "owner_only": true,
     "playbook": {
-     "chars": 6825,
-     "sha256": "68bc0453232cda4c70a1c97b5987247e9f45f727063f390c0b7549b2198907b3"
+     "chars": 6984,
+     "sha256": "de3f1aebbabe754c5e424272db0b2179f0cba90657edd51748617d5e7ea85529"
     },
     "produces": "Computed values with units, uncertainties and an independent check, fits with chi-square and residuals, PNG charts with error bars, CSV tables extracted from data files, and lab reports (LaTeX, Word / PDF) or Markdown notebooks as new files.",
     "report_check": null,
@@ -11602,8 +11602,8 @@
    },
    "offer_line": "domain agent (Physics): physics expert, theoretical, computational and experimental: electromagnetism, circuits, optics and lasers, thermodynamics and statistical mechanics, quantum mechanics and qubits, special and general relativity, nuclear and particle physics, radioactivity, condensed matter, waves and acoustics, plasma, astrophysics and cosmology; units, dimensional analysis and CODATA constants; lab data analysis with error bars, uncertainty propagation, weighted fits and chi-square, theory vs data, motion tracking from phone videos, sound recordings, interference fringes, FITS / HDF5 / ROOT files, lab reports",
    "role_prompt": {
-    "chars": 10727,
-    "sha256": "241aeaef2ea2054c081e9196e9f3d6580fa65c865fa2ca16d1519469a44cbf4f"
+    "chars": 10886,
+    "sha256": "b9e8982e218cc2c60bd702e9f4d0b104c3c200dcf14d1d48110260136ddc45b7"
    },
    "run": {
     "extra_tools": [
