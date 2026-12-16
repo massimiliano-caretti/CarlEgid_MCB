@@ -1,0 +1,11 @@
+/* The quiz kind's editor (assets/quiz_edit.js): the step cards and the live preview, which uses the player's own
+   classes (assets/quiz.css). */
+.qe-list { list-style: none; margin: 0; padding: 0; }
+.qe-type { width: auto !important; min-width: 12em; }
+.qe-choices { display: grid; gap: 6px; margin: 0 0 12px; }
+.qe-choice input[type=radio], .qe-choice input[type=checkbox] { width: 22px; height: 22px; flex: none; accent-color: var(--s3); margin: 0 4px; }
+.qe-tf { flex: 1; padding: .45em .6em; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+.qe-more { justify-self: start; border-style: dashed; }
+.qe-side .qz-step { padding: 20px 18px 16px; }
+.qe-side .qz-nav { margin-top: 12px; justify-content: flex-end; }
+.qe-side .qz-face { min-height: 160px; }

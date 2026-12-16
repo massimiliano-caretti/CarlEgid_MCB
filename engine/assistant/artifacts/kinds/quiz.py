@@ -5,13 +5,18 @@ The quiz kind ("Quiz"): questions to answer and flashcards to flip, one at a tim
                 {"type": "card", "front", "back"}]}; "questions" / "cards" lists and a model's other spellings are read
                 too (quiz_text.normalize)
   quiz.md       the simple source (quiz_text.parse): '## Question?' with '- [ ] wrong' / '- [x] right' and '> why';
-                '## Front' with the back as text under it; '- front :: back'. Markdown written as the content of
+                '## Question?' with '= accepted answer' lines (a short answer, typed); '## Front' with the back as
+                text under it; '- front :: back'. Markdown written as the content of
                 quiz.json is kept as quiz.md; a valid quiz.json wins over a quiz.md
   render        {"index.html": the page, the sources kept}: every step is drawn here, escaped, and reads without the
                 script (the answers folded in <details>); assets/quiz.js shows one step at a time with a progress
                 bar, checks the choices (1-9, Enter), flips a card (Space) and asks whether it was known (1 / 2), moves
                 with the arrows, gives the score and the mistakes to review at the end, and keeps the progress in the
                 artifact's per-viewer storage (the "storage" capability, declared by the kind; in memory elsewhere)
+  editor        for the owner or an editor only (kinds/edit_kit.py, assets/quiz_edit.js): add, edit, reorder and
+                delete questions (one or several right answers, true / false, short answer) and cards, with the
+                explanation and a live preview; saved as quiz.md (quiz.json when a text would not read back from
+                Markdown)
   EXPORTS       html (the page), json (the cleaned data), md (quiz.md)
 """
 
@@ -21,7 +26,7 @@ import hashlib
 import json
 from html import escape
 
-from engine.assistant.artifacts.kinds import lenient
+from engine.assistant.artifacts.kinds import edit_kit, lenient
 from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, kept_sources, size_problems,
                                                    text_export, text_of)
 from engine.assistant.artifacts.kinds.page_text import island
@@ -39,7 +44,25 @@ LABELS = (
     mark("I knew it"), mark("Your score"), mark("{right} of {total}"), mark("Review your mistakes"),
     mark("Start again"), mark("Nothing to review: all correct."), mark("Keys"), mark("choose"), mark("check / next"),
     mark("flip"), mark("previous / next"), mark("Progress saved"), mark("This quiz has no questions yet."), mark("See the results"),
+    mark("Type your answer"), mark("Your answer"),
 )
+# the editor's labels (assets/quiz_edit.js)
+EDIT_LABELS = (
+    mark("Summary"), mark("Add a question"), mark("Add a flashcard"), mark("Question type"), mark("One right answer"),
+    mark("Several right answers"), mark("True or false"), mark("Short answer"), mark("Flashcard"),
+    mark("Question text"), mark("Choice {n}"), mark("Right answer"), mark("Add a choice"), mark("Remove the choice"),
+    mark("True"), mark("False"), mark("Accepted answer"), mark("Add an accepted answer"),
+    mark("Explanation (shown after the answer)"), mark("Front of the card"), mark("Back of the card"),
+    mark("Write the question"), mark("Add at least two choices"), mark("Mark the right answer"),
+    mark("Write both sides of the card"), mark("Add at least one accepted answer"),
+    mark("Not saved until it is complete"), mark("Try it: choose an answer"), mark("Click the card to flip it"),
+    mark("Case, accents and extra spaces do not count."), mark("Question {n} of {total}"), mark("Card {n} of {total}"),
+    mark("Check"), mark("That's right"), mark("Not quite"), mark("The answer"), mark("Choose one answer"),
+    mark("Choose all that apply"), mark("Type your answer"), mark("Your answer"),
+    mark("This quiz has no questions yet."),
+)
+EDIT_SCRIPTS = ("quiz_edit.js",)
+EDIT_STYLES = ("quiz_edit.css",)
 
 
 def _t(label: str, **params) -> str:
@@ -92,6 +115,23 @@ def _question(item: dict, number: int, total: int) -> str:
             f'{explain}</div></li>')
 
 
+def _short(item: dict, number: int, total: int) -> str:
+    accept = escape(json.dumps(item["accept"], ensure_ascii=False))
+    right = "; ".join(escape(answer) for answer in item["accept"])
+    explain = f'<p class="qz-why">{escape(item["explain"])}</p>' if item["explain"] else ""
+    return (f'<li class="qz-step qz-q qz-short" id="step-{number}" data-accept="{accept}" aria-labelledby="qz-h{number}">'
+            f'<p class="qz-kicker">{_t("Question {n} of {total}", n=number, total=total)}</p>'
+            f'<h2 id="qz-h{number}">{escape(item["text"])}</h2>'
+            f'<p class="qz-how">{_t("Type your answer")}</p>'
+            f'<input class="qz-input" type="text" autocomplete="off" spellcheck="false" aria-labelledby="qz-h{number}" '
+            f'data-t-placeholder="Your answer" placeholder="Your answer">'
+            f'<div class="qz-result" aria-live="polite"></div>'
+            f'<details class="qz-fallback"><summary>{_t("Show the answer")}</summary><p><strong>{right}</strong></p>'
+            f'{explain}</details>'
+            f'<div class="qz-explain" hidden><p class="qz-right">{_t("The answer")}: <strong>{right}</strong></p>'
+            f'{explain}</div></li>')
+
+
 def _card(item: dict, number: int, total: int) -> str:
     return (f'<li class="qz-step qz-card" id="step-{number}" aria-labelledby="qz-h{number}">'
             f'<p class="qz-kicker">{_t("Card {n} of {total}", n=number, total=total)}</p>'
@@ -111,18 +151,21 @@ def signature(data: dict) -> str:
     return hashlib.sha256(json.dumps(data["items"], ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
 
-def render_page(source: Source, title: str = "") -> str:
+STEPS = {"card": _card, "short": _short, "question": _question}
+
+
+def render_page(source: Source, title: str = "", marker: str = "") -> str:
+    """The page; `marker` is the editor's (edit_kit.editor), left out of the exports."""
     data = load(source)
     name = data["title"] or title.strip() or "Quiz"
     total = len(data["items"])
-    steps = "".join((_card if item["type"] == "card" else _question)(item, number, total)
-                    for number, item in enumerate(data["items"], 1))
+    steps = "".join(STEPS[item["type"]](item, number, total) for number, item in enumerate(data["items"], 1))
     summary = f'<p class="qz-lead">{escape(data["summary"])}</p>' if data["summary"] else ""
     empty = f'<p class="qz-empty">{_t("This quiz has no questions yet.")}</p>' if not total else ""
     keys = (f'<p class="qz-keys" aria-hidden="true">{_t("Keys")}: <kbd>1</kbd>–<kbd>9</kbd> {_t("choose")} · '
             f'<kbd>Enter</kbd> {_t("check / next")} · <kbd>Space</kbd> {_t("flip")} · <kbd>←</kbd> <kbd>→</kbd> '
             f'{_t("previous / next")}</p>')
-    body = (f'<div class="qz" data-sig="{signature(data)}" data-total="{total}">'
+    body = (marker + f'<div class="qz" data-sig="{signature(data)}" data-total="{total}">'
             f'<header class="qz-head"><h1>{escape(name)}</h1>{summary}'
             f'<div class="qz-meter"><div class="qz-bar" role="progressbar" aria-valuemin="0" aria-valuemax="{total}" '
             f'aria-valuenow="0" data-t-label="Progress" aria-label="Progress"><span></span></div>'
@@ -137,7 +180,8 @@ def render_page(source: Source, title: str = "") -> str:
             f'<span class="qz-saved" aria-live="polite"></span>'
             f'<button type="button" class="qz-go">{_t("Check")}</button></nav>{keys}</div>'
             + island(LABELS + (mark("Progress"),), common=False))
-    return page(name, body, asset("quiz.css"), asset("quiz.js"))
+    script = asset("quiz.js") + ("\n" + asset(edit_kit.BOOT) if marker else "")
+    return page(name, body, asset("quiz.css"), script)
 
 
 # ----- the kind ----------------------------------------------------------------------------------------------------
@@ -153,7 +197,12 @@ def render(source: Source, title: str = "") -> Files:
         files[ENTRY] = None
     elif form == "json" and SIMPLE in source:             # a valid quiz.json wins: the Markdown goes
         files[SIMPLE] = None
-    files["index.html"] = render_page(source, title).encode("utf-8")
+    data = load(source)
+    present = [path for path in (ENTRY, SIMPLE) if path in source and files.get(path) is not None]
+    marker, built = edit_kit.editor("quiz", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS,
+                                    {"quiz": data, "files": present, "title": data["title"] or title.strip()})
+    files.update(built)
+    files["index.html"] = render_page(source, title, marker).encode("utf-8")
     return files
 
 

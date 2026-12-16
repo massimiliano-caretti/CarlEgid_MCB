@@ -33,6 +33,12 @@
 .qz kbd { display: inline-grid; place-items: center; min-width: 1.7em; height: 1.7em; padding: 0 .35em;
   border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-2);
   font-size: .78em; font-weight: 600; }
+.qz-input { width: 100%; font: inherit; font-size: 1.05em; color: var(--ink); padding: 12px 14px; border-radius: 12px;
+  border: 1.5px solid var(--border); background: var(--bg); }
+.qz-input:focus { outline: 3px solid var(--accent); outline-offset: 2px; border-color: var(--accent); }
+.qz-input:disabled { opacity: 1; }
+.qz-input.qz-right { border-color: var(--s3); background: color-mix(in srgb, var(--s3) 14%, var(--bg)); }
+.qz-input.qz-wrong { border-color: var(--s8); background: color-mix(in srgb, var(--s8) 12%, var(--bg)); }
 .qz-result { min-height: 1.6em; margin: 14px 0 0; font-weight: 600; }
 .qz-good { color: var(--s3); } .qz-bad { color: var(--s8); }
 .qz-explain { margin-top: 8px; padding: 12px 14px; border-radius: 12px; background: var(--code-bg); }

@@ -1,0 +1,66 @@
+"""
+The in-page editor of the small kinds (quiz, timeline, tracker, code, form, dashboard): what a page carries so that
+its owner (or an editor) can change it without the language model, and a reader pays nothing for it.
+
+A reader's page gets only a hidden marker and a few lines of script (assets/edit_boot.js). After the page has loaded,
+the boot asks the runtime bridge who is looking (window.carlegid.capabilities(): the owner or an editor edit; a page
+opened alone, without the bridge, edits too and its Save downloads the source file); only then it loads two files of
+the version, as react loads its compiled component:
+
+  _build/<kind>-edit.<sha>.js   the editor: its style sheet, the translations of its labels, assets/edit_core.js (Edit
+                                / Done, Save and Ctrl+S, autosave, the unsaved dot, undo / redo, the draft kept per
+                                viewer and offered back, the newer-version notice, publish through the bridge) and the
+                                kind's own script. The same bytes at every publish: the store keeps one blob
+  _build/<kind>-data.<sha>.js   the version's data as the editor reads it (window.CarlEgidEditData)
+
+  editor(kind, scripts, styles, labels, data)   (the marker for the page's body, the two files for the version)
+  BOOT                                          the boot script, inlined after the kind's own script
+  LABELS                                        the labels of edit_core.js (every kind's editor carries them)
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from functools import lru_cache
+from html import escape
+
+from engine.assistant.artifacts.kinds.base import Files, asset
+from engine.assistant.artifacts.kinds.page_text import translations
+from engine.assistant.artifacts.kinds.vendored import BUILD
+from engine.core.i18n import mark
+
+BOOT = "edit_boot.js"
+LABELS = (
+    mark("Edit"), mark("Done"), mark("Editing"), mark("Unsaved changes from your last visit"), mark("Restore"),
+    mark("Discard"), mark("Move up"), mark("Move down"), mark("Delete"), mark("Duplicate"), mark("Title"),
+    mark("Preview"), mark("Deleted: {name}"),
+)
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()[:16]
+
+
+@lru_cache(maxsize=16)
+def _code(kind: str, scripts: tuple[str, ...], styles: tuple[str, ...], labels: tuple[str, ...]) -> tuple[str, bytes]:
+    css = "\n".join(asset(name) for name in ("edit_core.css",) + styles)
+    texts = translations(tuple(dict.fromkeys(LABELS + labels)), True)
+    code = ("(function () { var s = document.createElement(\"style\"); s.textContent = "
+            + json.dumps(css, ensure_ascii=False) + "; document.head.appendChild(s); })();\n"
+            "window.CarlEgidEditTexts = " + json.dumps(texts, ensure_ascii=False, separators=(",", ":")) + ";\n"
+            + "\n".join(asset(name) for name in ("edit_core.js",) + scripts) + "\n")
+    data = code.encode("utf-8")
+    return f"{BUILD}{kind}-edit.{_sha(data)}.js", data
+
+
+def editor(kind: str, scripts: tuple[str, ...], styles: tuple[str, ...], labels: tuple[str, ...],
+           data: object) -> tuple[str, Files]:
+    """(the hidden marker the boot reads, {path: bytes} of the editor and of the data, to add to the version)."""
+    code_path, code = _code(kind, scripts, styles, labels)
+    payload = ("window.CarlEgidEditData = " + json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+               + ";\n").encode("utf-8")
+    data_path = f"{BUILD}{kind}-data.{_sha(payload)}.js"
+    marker = (f'<div id="ce-edit" data-kind="{escape(kind)}" data-code="{escape(code_path)}" '
+              f'data-data="{escape(data_path)}" hidden></div>')
+    return marker, {code_path: code, data_path: payload}

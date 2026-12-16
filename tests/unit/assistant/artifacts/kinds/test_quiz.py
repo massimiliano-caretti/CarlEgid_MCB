@@ -102,3 +102,36 @@ def test_the_words_of_a_request_name_the_new_kinds():
     assert guess_kind("un'infografica sul consumo di caffè") == "infographic"
     assert kind_of("flashcards") == "quiz" and kind_of("infografica") == "infographic"
     assert "- [x]" in FORMATS["quiz"] and "stat:" in FORMATS["infographic"]
+
+
+def test_short_answers_and_true_false_round_trip_through_markdown_and_json():
+    text = ("# T\n\n## Capital of Italy?\n= Roma\n= Rome\n> Since 1871.\n\n## The Sun is a star.\n- [x] True\n"
+            "- [ ] False\n\n## Front\nBack\n")
+    data = parse(text)
+    short, truth, card = data["items"]
+    assert short == {"type": "short", "text": "Capital of Italy?", "accept": ["Roma", "Rome"], "explain": "Since 1871."}
+    assert truth["choices"] == ["True", "False"] and truth["answer"] == [0]
+    assert card == {"type": "card", "front": "Front", "back": "Back"}
+    assert parse(to_markdown(data)) == data                                     # parse -> serialize -> parse
+    edited = dict(data, items=[dict(short, accept=["Rome"]), truth, card])     # an edit, written back
+    assert parse(to_markdown(edited)) == edited
+    assert normalize(json.loads(json.dumps(data))) == data                      # the JSON form reads the same
+    model = normalize({"items": [{"type": "short_answer", "question": "2+2?", "answer": "4"},
+                                 {"type": "short", "q": "No answer"},
+                                 {"q": "Still a card", "answer": "yes"}]})
+    assert model["items"] == [{"type": "short", "text": "2+2?", "accept": ["4"], "explain": ""},
+                              {"type": "card", "front": "Still a card", "back": "yes"}]
+    page = kinds.render("quiz", {"quiz.md": text}, "T")["index.html"].decode()
+    assert 'data-accept="[&quot;Roma&quot;, &quot;Rome&quot;]"' in page and 'class="qz-input"' in page
+
+
+def test_the_page_carries_only_a_marker_and_the_editor_files_ride_in_the_version():
+    files = kinds.render("quiz", {"quiz.md": QUIZ_MD}, "T")
+    built = sorted(path for path in files if path.startswith("_build/"))
+    assert [path.split(".")[0] for path in built] == ["_build/quiz-data", "_build/quiz-edit"]
+    page = files["index.html"].decode()
+    assert 'id="ce-edit"' in page and "CarlEgidEdit.mount" not in page          # the editor is not in the page
+    data = files[built[0]].decode()
+    assert data.startswith("window.CarlEgidEditData = ") and '"Planets"' in data
+    exported = kinds.export("quiz", "html", {"quiz.md": QUIZ_MD}, "T").content.decode()
+    assert 'id="ce-edit"' not in exported                                       # an export has no editor to load

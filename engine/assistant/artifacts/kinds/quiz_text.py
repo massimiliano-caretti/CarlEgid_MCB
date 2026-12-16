@@ -4,12 +4,17 @@ The quiz kind's data: its simple Markdown source and the forgiving reader of its
   quiz.md       '# Title', a paragraph under it (the summary), then one step per '## ' heading:
                   a question   its choices as '- [ ] wrong' / '- [x] right' (several [x]: choose all that apply), an
                                explanation as '> ...' lines (shown after the answer)
+                  a short answer   its accepted answers as '= ...' lines (any of them counts; case, accents and
+                               extra spaces do not), an explanation as '> ...' lines
                   a card       a heading with plain text under it (front = the heading, back = the text)
-                and a line '- front :: back' anywhere makes a card too
+                and a line '- front :: back' anywhere makes a card too. A true / false question is a question with
+                the two choices 'True' and 'False' (in the quiz's language)
   normalize(value)   {"title", "summary", "items": [{"type": "question", "text", "choices", "answer": [indices],
-                     "explain"} | {"type": "card", "front", "back"}]} from what a model writes: "questions" /
+                     "explain"} | {"type": "short", "text", "accept": [answers], "explain"} | {"type": "card", "front",
+                     "back"}]} from what a model writes: "questions" /
                      "cards" / "items" lists, "q" / "question", "options" / "choices", the answer as a choice's text, a
-                     letter ("B"), a 0-based index or a list of them, choices as {"text", "correct": true}
+                     letter ("B"), a 0-based index or a list of them, choices as {"text", "correct": true}; a short
+                     answer as {"type": "short" / "short_answer" / "text", "accept" / "answer": text or list}
   parse(markdown)    the same from quiz.md
   to_markdown(data)  the data written back as quiz.md
 """
@@ -22,10 +27,13 @@ MAX_ITEMS = 500
 MAX_CHOICES = 9                      # the keys 1-9 pick a choice
 MAX_TEXT = 2000
 MAX_TITLE = 200
+MAX_ACCEPT = 20
+SHORT_TYPES = ("short", "short_answer", "short-answer", "shortanswer", "text", "fill", "open")
 _CHOICE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s*\[([ xX✓✔])\]\s*(.+?)\s*$")
 _PAIR = re.compile(r"^\s*(?:[-*+]\s+)?(.+?)\s+::\s+(.+?)\s*$")
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 _LETTER = re.compile(r"^[A-Ia-i]$")
+_ACCEPT = re.compile(r"^\s*=\s+(.+?)\s*$")
 
 
 def _text(value, limit: int = MAX_TEXT) -> str:
@@ -77,6 +85,18 @@ def _question(raw: dict) -> dict | None:
     return {"type": "question", "text": text, "choices": choices, "answer": answer or [0], "explain": explain}
 
 
+def _short(raw: dict) -> dict | None:
+    text = _text(raw.get("text", raw.get("question", raw.get("q"))))
+    given = next((raw[name] for name in ("accept", "accepted", "answers", "answer") if raw.get(name) not in (None, "")),
+                 [])
+    accept = list(dict.fromkeys(found for found in (_text(one) for one in (given if isinstance(given, list) else [given]))
+                                if found))[:MAX_ACCEPT]
+    if not text or not accept:
+        return None
+    return {"type": "short", "text": text, "accept": accept,
+            "explain": _text(raw.get("explain", raw.get("explanation", raw.get("why"))))}
+
+
 def _card(raw: dict) -> dict | None:
     front = _text(raw.get("front", raw.get("term", raw.get("q"))))
     back = _text(raw.get("back", raw.get("definition", raw.get("a", raw.get("answer")))))
@@ -87,6 +107,8 @@ def _item(raw) -> dict | None:
     if not isinstance(raw, dict):
         return None
     kind = str(raw.get("type", "")).lower()
+    if kind in SHORT_TYPES or (kind != "question" and "accept" in raw and not raw.get("choices")):
+        return _short(raw)
     if kind == "card" or ("front" in raw or "term" in raw) and kind != "question":
         return _card(raw)
     return _question(raw)
@@ -115,6 +137,9 @@ def parse(markdown: str) -> dict:
         if block["choices"]:
             items.append({"type": "question", "text": block["text"], "choices": block["choices"][:MAX_CHOICES],
                           "answer": block["answer"] or [0], "explain": " ".join(block["explain"])})
+        elif block["accept"]:
+            items.append({"type": "short", "text": block["text"], "accept": block["accept"],
+                          "explain": " ".join(block["explain"])})
         elif block["body"] or block["explain"]:
             items.append({"type": "card", "front": block["text"], "back": " ".join(block["body"] + block["explain"])})
 
@@ -125,7 +150,8 @@ def parse(markdown: str) -> dict:
             continue
         if heading:
             close()
-            block = {"text": _text(heading.group(2)), "choices": [], "answer": [], "explain": [], "body": []}
+            block = {"text": _text(heading.group(2)), "choices": [], "answer": [], "explain": [], "body": [],
+                     "accept": []}
             continue
         choice = _CHOICE.match(line)
         pair = None if choice else _PAIR.match(line)
@@ -140,6 +166,8 @@ def parse(markdown: str) -> dict:
             if choice.group(1) != " ":
                 block["answer"].append(len(block["choices"]))
             block["choices"].append(_text(choice.group(2)))
+        elif _ACCEPT.match(line):
+            block["accept"].append(_text(_ACCEPT.match(line).group(1)))
         elif line.lstrip().startswith(">"):
             block["explain"].append(line.lstrip()[1:].strip())
         elif line.strip():
@@ -158,7 +186,9 @@ def to_markdown(data: dict) -> str:
             lines += [f"## {item['front']}", item["back"]]
             continue
         lines.append(f"## {item['text']}")
-        lines += [f"- [{'x' if index in item['answer'] else ' '}] {choice}" for index, choice in enumerate(item["choices"])]
+        if item["type"] == "short":
+            lines += [f"= {answer}" for answer in item["accept"]]
+        lines += [f"- [{'x' if index in item['answer'] else ' '}] {choice}" for index, choice in enumerate(item.get("choices", []))]
         if item.get("explain"):
             lines.append(f"> {item['explain']}")
     return "\n".join(lines).strip() + "\n"

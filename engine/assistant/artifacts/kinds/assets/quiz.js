@@ -1,7 +1,8 @@
 // The quiz kind's page (kinds/quiz.py). Every step is drawn by the kind, already escaped; this script shows one step
 // at a time, checks the choices, flips the cards, scores, lists the mistakes and keeps the progress in the artifact's
 // per-viewer storage (window.carlegid.storage when the page runs inside CarlEgid; in memory elsewhere). Keys: 1-9
-// choose (on a flipped card: 1 not yet, 2 known), Enter check / next, Space flip, arrows move, Home / End.
+// choose (on a flipped card: 1 not yet, 2 known), Enter check / next, Space flip, arrows move, Home / End. A short
+// answer is typed: it counts when it matches one of the accepted answers, whatever the case, the accents and the spaces.
 // It never builds markup from text: text goes in with textContent.
 (function () {
   "use strict";
@@ -18,6 +19,7 @@
   }
   document.querySelectorAll("[data-t]").forEach(function (node) { node.textContent = t(node.dataset.t, node.dataset); });
   document.querySelectorAll("[data-t-label]").forEach(function (node) { node.setAttribute("aria-label", t(node.dataset.tLabel)); });
+  document.querySelectorAll("[data-t-placeholder]").forEach(function (node) { node.placeholder = t(node.dataset.tPlaceholder); });
 
   var root = document.querySelector(".qz");
   var steps = Array.prototype.slice.call(document.querySelectorAll(".qz-step"));
@@ -37,6 +39,15 @@
   nav.hidden = false;
 
   function isCard(step) { return step.classList.contains("qz-card"); }
+  function isShort(step) { return step.classList.contains("qz-short"); }
+  function same(text) {
+    return String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+      .replace(/[.!?;:,'"`´’]+/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function accepted(step) {
+    try { return JSON.parse(step.dataset.accept || "[]").map(same); } catch (error) { return []; }
+  }
+  function typed(step) { var box = step.querySelector(".qz-input"); return box ? box.value : ""; }
   function answerOf(step) { return (step.dataset.answer || "").split(",").filter(Boolean).map(Number); }
   function order() { return state.only && state.only.length ? state.only : steps.map(function (_, i) { return i; }); }
 
@@ -59,6 +70,7 @@
 
   function choices(step) { return Array.prototype.slice.call(step.querySelectorAll(".qz-choice")); }
   function chosen(step) {
+    if (isShort(step)) return typed(step).trim() ? [0] : [];
     return choices(step).map(function (b, i) { return b.getAttribute("aria-pressed") === "true" ? i : -1; })
       .filter(function (i) { return i >= 0; });
   }
@@ -77,6 +89,13 @@
     }
     var checked = !!(mark && "ok" in mark);
     var right = answerOf(step);
+    var box = step.querySelector(".qz-input");
+    if (box) {
+      box.value = mark && typeof mark.typed === "string" ? mark.typed : "";
+      box.disabled = checked;
+      box.classList.toggle("qz-right", checked && !!mark.ok);
+      box.classList.toggle("qz-wrong", checked && !mark.ok);
+    }
     choices(step).forEach(function (button, i) {
       var picked = mark && mark.chosen && mark.chosen.indexOf(i) >= 0;
       button.setAttribute("aria-pressed", String(!!picked));
@@ -119,7 +138,7 @@
     nav.hidden = false;
     label();
     if (focus) {
-      var target = isCard(step) ? step.querySelector(".qz-face") : (choices(step).filter(function (b) { return !b.disabled; })[0] || go);
+      var target = isCard(step) ? step.querySelector(".qz-face") : isShort(step) && !answered(index) ? step.querySelector(".qz-input") : (choices(step).filter(function (b) { return !b.disabled; })[0] || go);
       target.focus({ preventScroll: true });
     }
   }
@@ -158,7 +177,10 @@
     if (!picked.length) return;
     var right = answerOf(step);
     var ok = picked.length === right.length && picked.every(function (i) { return right.indexOf(i) >= 0; });
-    state.marks[index] = { chosen: picked, ok: ok };
+    if (isShort(step)) {
+      ok = accepted(step).indexOf(same(typed(step))) >= 0;
+      state.marks[index] = { typed: typed(step), ok: ok };
+    } else state.marks[index] = { chosen: picked, ok: ok };
     paint(step, index);
     label();
     save();
@@ -255,6 +277,13 @@
     choices(step).forEach(function (button, i) {
       button.addEventListener("click", function () { pick(step, index, i); });
     });
+    var box = step.querySelector(".qz-input");
+    if (box) {
+      box.addEventListener("input", function () { state.marks[index] = { typed: box.value }; label(); });
+      box.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" && box.value.trim()) { event.preventDefault(); primary(); }
+      });
+    }
     if (isCard(step)) {
       step.querySelector(".qz-face").addEventListener("click", function () { flip(step, index); });
       step.querySelectorAll(".qz-grade button").forEach(function (button) {
