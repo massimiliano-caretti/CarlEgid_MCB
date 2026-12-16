@@ -120,6 +120,7 @@ const out = {total: sc.total, breaks: sc.breaks.length, at: [sc.at(-44), sc.at(1
 out.ticks = A.ticks(sc, 40, 90).map((tick) => tick.t);
 out.lanes = A.lanes([{left: 0, right: 100}, {left: 50, right: 150}, {left: 112, right: 200}, {left: 160, right: 300}], 10);
 out.one = A.scale([2000]).total;
+out.stack = A.stack([100, 110, 300, 305], 200, 10, 20);
 console.log(JSON.stringify(out));
 """
 
@@ -134,3 +135,5 @@ def test_the_axis_folds_long_gaps_ticks_and_rows():
     assert out["ticks"] == [1960, 1965, 1970]                                    # 5 years at 40 px a year, none in the fold
     assert out["lanes"]["lane"] == [0, 1, 0, 1] and out["lanes"]["count"] == 2
     assert out["one"] == 0
+    # cards slide left of their stems (kept 20 px inside): 4 crowded cards in 2 rows, not 4
+    assert out["stack"] == {"lane": [0, 1, 0, 1], "left": [0, 0, 210, 210], "count": 2}

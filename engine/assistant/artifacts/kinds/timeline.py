@@ -107,9 +107,15 @@ def _chips(data: dict) -> str:
             f'<button type="button" class="tl-chip tl-all" aria-pressed="true">{span("All")}</button>{cats}{marks}</div>')
 
 
+def _ymd(point: dict) -> list:
+    """[year, month or None, day or None]: the page writes a dated moment in the viewer's language."""
+    return [point["y"], point["m"], point["d"]]
+
+
 def _payload(data: dict, name: str) -> str:
     events = [{"i": index, "t0": value(event["start"]), "t1": value(event["end"]) if event["end"] else None,
                "y0": event["start"]["y"], "y1": event["end"]["y"] if event["end"] else None,
+               "p0": _ymd(event["start"]), "p1": _ymd(event["end"]) if event["end"] else None,
                "when": ("≈ " if event["approx"] else "") + event["when"], "title": event["title"] or event["when"],
                "text": event["text"], "cat": event["category"], "c": colour_of(data, event), "tags": event["tags"]}
               for index, event in enumerate(data["events"])]

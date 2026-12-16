@@ -1,8 +1,9 @@
 // The timeline's page (kinds/timeline.py). The kind drew every event as a vertical list (the page on a phone and
 // without this script); on a wide window this script draws the axis instead (assets/timeline_axis.js): moments as
 // cards in rows that never overlap above the line, periods as bars under it, long empty stretches folded (a break
-// mark), round dates as ticks. Scroll or drag along it; zoom with the buttons, Ctrl + wheel, a pinch or + / -, 0 fits;
-// the arrows go from event to event in time order and Enter shows the whole text. The chips filter by category and
+// mark), round dates as ticks. The first view and Fit show the whole span (crowded cards slide beside their stems
+// before the axis widens). Scroll or drag along it; zoom with the buttons, Ctrl + wheel, a pinch or + / -, 0 fits;
+// the arrows go from event to event in time order, showing each one's whole text under the axis (Escape hides it). The chips filter by category and
 // tag, in both views. Text goes in with textContent only.
 (function () {
   "use strict";
@@ -53,29 +54,68 @@
     }
     return year < 0 ? kit.t("{year} BCE", { year: -year }) : String(year);
   }
+  // A moment with its month (and day) in the viewer's language ("Mar 16, 1926", "16 mar 1926"); years, decades,
+  // centuries and BCE dates as written. The data keep the ISO form (the datetime attribute).
+  var formats = {};
+  function iso(p) { return String(p[0]).padStart(4, "0") + (p[1] ? "-" + String(p[1]).padStart(2, "0") + (p[2] ? "-" + String(p[2]).padStart(2, "0") : "") : ""); }
+  function dateText(event) {
+    var a = event.p0, b = event.p1;
+    if (!a || a[0] < 100 || !a[1] || (b && (b[0] < 100 || !b[1]))) return event.when;
+    var key = a[2] && (!b || b[2]) ? "d" : "m";
+    try {
+      var format = formats[key] = formats[key] || new Intl.DateTimeFormat(kit.lang(), key === "d"
+        ? { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" } : { month: "short", year: "numeric", timeZone: "UTC" });
+      var day = function (p) { return new Date(Date.UTC(p[0], p[1] - 1, p[2] || 1)); };
+      var text = b ? (format.formatRange ? format.formatRange(day(a), day(b)) : format.format(day(a)) + " – " + format.format(day(b)))
+        : format.format(day(a));
+      return (/^≈/.test(event.when) ? "≈ " : "") + text;
+    } catch (error) { return event.when; }
+  }
+  function timeNode(event) {
+    var node = document.createElement("time");
+    node.textContent = dateText(event);
+    if (event.p0 && event.p0[0] >= 0) node.setAttribute("datetime", iso(event.p0));
+    return node;
+  }
+  list.querySelectorAll(".tl-ev").forEach(function (item) {
+    var event = events[Number(item.dataset.i)], old = item.querySelector("time");
+    if (event && old) old.replaceWith(timeNode(event));
+  });
+
   function div(name, parent) { var node = document.createElement("div"); node.className = name; parent.appendChild(node); return node; }
   function x(t) { return PAD + sc.at(t) * px; }
 
-  // The scale at zoom 1: the whole axis in the window, widened (the axis then scrolls) until the cards need at most
-  // MAX_ROWS rows, so a crowded decade stays readable
-  function base(points, room) {
-    var fit = sc.total > 0 ? Math.max(0, (room - 2 * PAD - CARD_W) / sc.total) : 0;
-    var scale = fit;
-    for (var tries = 0; fit > 0 && tries < 40; tries++) {
-      var rows = axisLib.lanes(points.map(function (event) { return PAD + sc.at(event.t0) * scale; })
-        .sort(function (a, b) { return a - b; })
-        .map(function (left) { return { left: left, right: left + CARD_W }; }), 12).count;
-      if (rows <= MAX_ROWS) break;
-      scale *= 1.3;
-    }
-    return scale;
+  // The rows of cards the window has room for above the line (3 to 8), the periods' bars and the ticks under it
+  function rowsRoom(periods) {
+    var top = box.getBoundingClientRect().top + (window.scrollY || 0);
+    var under = 70 + Math.min(periods.length, 3) * (BAR_H + 8);
+    return Math.max(3, Math.min(8, Math.floor((window.innerHeight - top - under - TOP) / (CARD_H + ROW_GAP))));
   }
 
-  function boxes(points, room, single) {
-    return points.map(function (event) {
-      var left = single ? room / 2 - 14 : x(event.t0) - 14;
-      return { event: event, left: left, right: left + CARD_W };
-    }).sort(function (a, b) { return a.left - b.left; });
+  // The cards of the moments in rows at `scale` px a unit: each to the right of its stem when `limit` rows are
+  // enough, else (a crowded stretch) slid left of it as far as the row allows (axisLib.stack)
+  function place(points, scale, room, single, limit) {
+    var items = points.map(function (event) { return { event: event, x: single ? room / 2 : PAD + sc.at(event.t0) * scale }; })
+      .sort(function (a, b) { return a.x - b.x; });
+    items.forEach(function (item) { item.left = item.x - 14; item.right = item.left + CARD_W; });
+    var rows = axisLib.lanes(items, 12);
+    if (rows.count > limit && !single) {
+      var dense = axisLib.stack(items.map(function (item) { return item.x; }), CARD_W, 12, 28);
+      if (dense.count < rows.count) {
+        items.forEach(function (item, index) { item.left = dense.left[index]; item.right = item.left + CARD_W; });
+        rows = dense;
+      }
+    }
+    return { items: items, lane: rows.lane, count: rows.count };
+  }
+
+  // The scale at zoom 1 (the first view, Fit): the whole span in the window, widened (the axis then scrolls) only
+  // when the cards would need more rows than the window has room for
+  function base(points, room, limit) {
+    var fit = sc.total > 0 ? Math.max(0, (room - 2 * PAD - CARD_W) / sc.total) : 0;
+    var scale = fit;
+    for (var tries = 0; fit > 0 && tries < 60 && place(points, scale, room, false, limit).count > limit; tries++) scale *= 1.15;
+    return scale;
   }
 
   function draw() {
@@ -84,15 +124,15 @@
     var items = shown();
     var points = items.filter(function (event) { return event.t1 === null; });
     var periods = items.filter(function (event) { return event.t1 !== null; });
-    var single = sc.total === 0;
-    px = base(points, room) * zoom;
-    var pointBoxes = boxes(points, room, single);
+    var single = sc.total === 0, limit = rowsRoom(periods);
+    px = base(points, room, limit) * zoom;
+    var rows = place(points, px, room, single, limit), pointBoxes = rows.items;
     var barBoxes = periods.map(function (event) {
       var x0 = x(event.t0), x1 = Math.max(x(event.t1), x0 + 10);
       var label = Math.min(CARD_W, 24 + 7.4 * Array.from(event.title).length);
       return { event: event, left: x0, right: Math.max(x1, x0 + label), x1: x1 };
     }).sort(function (a, b) { return a.left - b.left; });
-    var rows = axisLib.lanes(pointBoxes, 12), bars = axisLib.lanes(barBoxes, 10);
+    var bars = axisLib.lanes(barBoxes, 10);
     var lineY = TOP + rows.count * (CARD_H + ROW_GAP) + 18;
     var barsTop = lineY + 40;
     var width = Math.max(room, PAD * 2 + sc.total * px + CARD_W);
@@ -120,7 +160,7 @@
     pointBoxes.forEach(function (item, index) {
       var row = rows.lane[index], top = TOP + (rows.count - 1 - row) * (CARD_H + ROW_GAP);
       var stem = div("tl-stem tl-c" + item.event.c, track);
-      stem.style.left = (item.left + 14) + "px";
+      stem.style.left = item.x + "px";
       stem.style.top = (top + CARD_H) + "px";
       stem.style.height = (lineY - top - CARD_H) + "px";
       var button = card(item.event, "tl-pt");
@@ -147,8 +187,7 @@
     button.className = kind + " tl-c" + event.c + (selected === event.i ? " tl-on" : "");
     button.dataset.i = String(event.i);
     button.setAttribute("aria-pressed", String(selected === event.i));
-    var when = document.createElement("time"), title = document.createElement("span");
-    when.textContent = event.when;
+    var when = timeNode(event), title = document.createElement("span");
     title.className = "tl-name";
     title.textContent = event.title;
     if (kind === "tl-bar") { button.appendChild(title); button.appendChild(when); }
@@ -157,9 +196,9 @@
     return button;
   }
 
-  function select(index) {
+  function select(index, keep) {
     var event = events[index];
-    selected = selected === index ? null : index;
+    selected = selected === index && !keep ? null : index;
     Object.keys(buttons).forEach(function (key) {
       var on = Number(key) === selected;
       buttons[key].classList.toggle("tl-on", on);
@@ -169,8 +208,7 @@
     detail.hidden = selected === null;
     if (selected === null) return;
     detail.className = "tl-detail tl-c" + event.c;
-    var when = document.createElement("time"), title = document.createElement("h2");
-    when.textContent = event.when;
+    var when = timeNode(event), title = document.createElement("h2");
     title.textContent = event.title;
     detail.appendChild(when);
     detail.appendChild(title);
@@ -196,11 +234,12 @@
       : order[Math.max(0, Math.min(order.length - 1, (at < 0 ? 0 : at) + by))];
     buttons[next].focus({ preventScroll: true });
     buttons[next].scrollIntoView({ inline: "center", block: "nearest", behavior: kit.reduced() ? "auto" : "smooth" });
+    select(next, true);                                                     // the panel follows the focus
   }
 
   box.addEventListener("click", function (event) {
     var button = event.target.closest && event.target.closest("button[data-i]");
-    if (button && !dragged) select(Number(button.dataset.i));
+    if (button && !dragged) select(Number(button.dataset.i), event.detail === 0);   // Enter / Space keep it shown
   });
   box.addEventListener("keydown", function (event) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -209,6 +248,7 @@
     else if (event.key === "ArrowLeft" || event.key === "ArrowUp") step(at, -1);
     else if (event.key === "Home") step(at, -Infinity);
     else if (event.key === "End") step(at, Infinity);
+    else if (event.key === "Escape" && selected !== null) select(selected);
     else return;
     event.preventDefault();
   });

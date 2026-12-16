@@ -7,6 +7,10 @@
 //                                        apart at px pixels a unit, only on unfolded stretches
 //   CarlEgidTimeAxis.lanes(items, gap)   {lane: [index per item], count}: items [{left, right}] put in the first
 //                                        row where they do not touch the one before (gap px between them)
+//   CarlEgidTimeAxis.stack(xs, width, gap, hang)   {lane, left, count} for cards of `width` px whose stems stand at
+//                                        xs (ascending): a card may slide left of its stem (the stem kept `hang` px
+//                                        inside it), each one as far left as its row allows, so a crowded stretch
+//                                        needs fewer rows than with lanes (the cards then sit on either side)
 (function (root) {
   "use strict";
   var FOLD = 4;                                       // a stretch over FOLD times the usual one is folded
@@ -71,5 +75,18 @@
     return { lane: lane, count: ends.length };
   }
 
-  root.CarlEgidTimeAxis = { scale: scale, ticks: ticks, lanes: lanes };
+  function stack(xs, width, gap, hang) {
+    var ends = [], lane = [], left = [];
+    xs.forEach(function (x) {
+      var low = Math.max(0, x - width + hang), high = Math.max(low, x - hang), row = 0;
+      while (row < ends.length && Math.max(low, ends[row] + gap) > high) row += 1;
+      var at = row < ends.length ? Math.max(low, ends[row] + gap) : low;
+      ends[row] = at + width;
+      lane.push(row);
+      left.push(at);
+    });
+    return { lane: lane, left: left, count: ends.length };
+  }
+
+  root.CarlEgidTimeAxis = { scale: scale, ticks: ticks, lanes: lanes, stack: stack };
 })(typeof window !== "undefined" ? window : this);
