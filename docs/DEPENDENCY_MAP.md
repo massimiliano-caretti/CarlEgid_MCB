@@ -15,7 +15,7 @@ imports.
 | agents | 0 | 394 | core 349, coding 213, llm 120, tools 109, assistant 59, security 48, storage 39, memory 38, domains 28, integrations 12, sandbox 10, knowledge 7, formats 4, maintenance 3 | 11 |
 | api | 0 | 277 | core 383, security 127, assistant 110, integrations 89, agents 88, llm 69, formats 51, memory 44, tools 39, domains 38, coding 32, storage 31, app 19, maintenance 16, sandbox 13, knowledge 8 | 3 |
 | app | 0 | 19 | core 47, integrations 31, llm 21, assistant 20, agents 19, storage 14, memory 13, domains 10, security 9, api 8, coding 8, sandbox 6, maintenance 4, formats 3, tools 3, knowledge 2 | 5 |
-| assistant | 0 | 311 | core 218, tools 43, agents 25, storage 25, memory 21, formats 17, llm 14, domains 13, security 13, integrations 8, coding 7, sandbox 5, api 1, knowledge 1 | 11 |
+| assistant | 0 | 312 | core 219, tools 43, agents 25, storage 25, memory 21, formats 17, llm 14, domains 13, security 13, integrations 8, coding 7, sandbox 5, api 1, knowledge 1 | 11 |
 | coding | 0 | 357 | core 160, agents 57, sandbox 39, tools 32, llm 19, domains 14, security 8, integrations 6, storage 5, formats 3, memory 3, assistant 1, maintenance 1 | 12 |
 | domains | 0 | 1208 | tools 695, core 448, formats 266, coding 46, storage 36, security 31, agents 26, llm 26, sandbox 26, integrations 24, assistant 11, knowledge 8, memory 2 | 10 |
 | formats | 0 | 368 | core 28, domains 15, storage 8, knowledge 4, security 4, assistant 2, integrations 1, llm 1, sandbox 1, tools 1 | 10 |
@@ -103,7 +103,7 @@ imports.
 
 | Part | Imports |
 |---|---|
-| artifacts | core 122, tools 24, formats 14, storage 14, sandbox 5, security 5, agents 2, integrations 2, api 1 |
+| artifacts | core 123, tools 24, formats 14, storage 14, sandbox 5, security 5, agents 2, integrations 2, api 1 |
 | corrections | core 2, agents 1 |
 | interface_mods | core 2, storage 1 |
 | language | domains 4, agents 2, core 2, memory 1 |
