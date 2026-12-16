@@ -625,6 +625,20 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              and unfold (a "+3" badge on a folded node), zoom and pan with wheel, drag, pinch and keys (+ - 0,
              arrows), fit to screen, radial / tree switch; nodes are a roving-tabindex ARIA tree (arrows, Home / End,
              Enter or Space folds). Exports .html, .svg and .png (colours written out, no CSS variables), .md, .json.
+             An idea may end with '{colour: red}' (blue orange teal yellow pink green purple red, or 1-8: the theme's
+             series): it and its sub-ideas take that colour. Every viewer finds ideas (the search box or Ctrl+F: the
+             matches are marked, their folded branches open, Enter / Shift+Enter go from one to the next and bring
+             it to the middle) and downloads the whole map, every branch open, as SVG or PNG from the page
+             (assets/conceptmap_tools.js, image_export.js). The owner and an editor (the bridge's capabilities role)
+             edit it in the page (assets/conceptmap_edit.js with office.js, kept in the page as text in
+             <script type="text/plain" id="cm-edit-code"> and run only for them, so a reader's page parses none of
+             it): Tab adds a sub-idea, Enter an idea beside, F2 or a double click renames in place, Delete removes,
+             Alt+arrows move an idea among its siblings or a level up / down, a drag drops it into another idea (its
+             middle) or before / after it (its top / bottom edge), a colour row paints it; undo / redo (Ctrl+Z,
+             Ctrl+Y or Ctrl+Shift+Z, 100 steps); a click on the selected idea folds it. Save (Ctrl+S, the button,
+             and by itself 20 s after the last change) publishes conceptmap.md through the bridge, written as
+             conceptmap_text.to_markdown writes it (the page's tree and parse() of what it saved are the same,
+             tested in Chrome); limits as the parser's (400 ideas, 7 levels).
   timeline   ("Cronologia", kinds/timeline.py + timeline_text.py + timeline_dates.py) events and periods.
              timeline.md: '# Title', a subtitle line, then 'date | title | text' or 'from–to | title | text' lines,
              '## Category' headings and '#tag' words. Dates as people write them (timeline_dates.when): years, BCE in

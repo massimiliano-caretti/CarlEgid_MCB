@@ -24,7 +24,7 @@ from engine.assistant.artifacts.kinds import lenient
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds.conceptmap_layout import ROOT_LINE, LINE, choose, layout
-from engine.assistant.artifacts.kinds.conceptmap_text import count, normalize, parse, to_markdown
+from engine.assistant.artifacts.kinds.conceptmap_text import count, normalize, parse, tints, to_markdown
 from engine.assistant.artifacts.kinds.page_text import island, span
 from engine.assistant.artifacts.kinds.theme import LIGHT_COLOURS, json_island, page
 from engine.core.i18n import mark
@@ -36,7 +36,17 @@ LABELS = (
     mark("Collapse all"), mark("Radial"), mark("Tree"), mark("Layout"), mark("Outline"), mark("Keys"),
     mark("move around"), mark("open / close"), mark("zoom"), mark("fit"), mark("{n} hidden"),
     mark("This map has no branches yet."),
+    # search and the image (assets/conceptmap_tools.js)
+    mark("Find an idea"), mark("{i} of {n}"), mark("No idea matches"), mark("Download"), mark("Download as SVG"),
+    mark("Download as PNG"), mark("The image could not be made"), mark("find"),
+    # the owner's editor (assets/conceptmap_edit.js)
+    mark("Edit the map"), mark("Add a sub-idea"), mark("Add an idea beside"), mark("Rename"), mark("Delete"),
+    mark("Colour"), mark("Automatic colour"), mark("Colour {n}"), mark("New idea"),
+    mark("A map holds at most {n} ideas"), mark("Ideas go at most {n} levels deep"),
+    mark("Deleted “{name}” (Ctrl+Z brings it back)"), mark("You can edit this map"), mark("sub-idea"),
+    mark("idea beside"), mark("rename"), mark("move the idea"), mark("drag an idea onto another to move it"),
 )
+EDIT_SCRIPTS = ("office.js", "conceptmap_edit.js")        # run for the owner and an editor only (conceptmap_tools.js)
 LIGHT = LIGHT_COLOURS                         # the light theme's colours, written into the exported SVG
 
 
@@ -108,6 +118,11 @@ def svg(data: dict, mode: str, written: bool = False) -> str:
     """The whole map as SVG: classes the page's CSS colours (light and dark), or written=True colours written out
     (the export, readable anywhere)."""
     placed = layout(data["root"], mode)
+    tint = tints(data["root"])                            # an idea's own colour, else its branch's
+    for item in placed["nodes"]:
+        item["branch"] = tint.get(item["id"], item["branch"])
+    for edge in placed["edges"]:
+        edge["branch"] = tint.get(edge["to"], edge["branch"])
     x, y, w, h = placed["box"]
     edges = "".join(_edge(edge, written) for edge in placed["edges"])
     nodes = "".join(_node(item, written) for item in placed["nodes"])
@@ -128,6 +143,14 @@ def _outline(node: dict) -> str:
     return "<ul>" + "".join(f"<li>{escape(child['text'])}{_outline(child)}</li>" for child in node["children"]) + "</ul>"
 
 
+def _editor_code() -> str:
+    """The editor's scripts as the text of a <script type="text/plain"> (run for the owner and an editor only)."""
+    code = "\n".join(asset(name) for name in EDIT_SCRIPTS)
+    if "</script" in code.lower() or "<!--" in code:
+        raise ValueError("the editor's code cannot ride in the page as text")
+    return code
+
+
 def render_page(source: Source, title: str = "") -> str:
     data = load(source)
     root = data["root"]
@@ -145,21 +168,35 @@ def render_page(source: Source, title: str = "") -> str:
              + f'<span class="cm-modes" role="group" data-t-label="Layout" aria-label="Layout">'
              f'<button type="button" class="cm-mode" data-mode="radial" aria-pressed="{str(mode == "radial").lower()}">'
              f'{span("Radial")}</button><button type="button" class="cm-mode" data-mode="tree" '
-             f'aria-pressed="{str(mode == "tree").lower()}">{span("Tree")}</button></span>')
+             f'aria-pressed="{str(mode == "tree").lower()}">{span("Tree")}</button></span>'
+             + '<span class="cm-sep" aria-hidden="true"></span>'
+             + '<span class="cm-search"><input type="search" class="cm-find" data-t-label="Find an idea" '
+             'aria-label="Find an idea" placeholder="Find an idea" data-t-placeholder="Find an idea" maxlength="80">'
+             '<span class="cm-find-count" aria-live="polite"></span></span>'
+             + '<details class="cm-export"><summary data-t-label="Download" data-t-title="Download" aria-label="Download"'
+             ' title="Download">⤓</summary><div class="cm-menu">'
+             f'<button type="button" data-export="svg">{span("Download as SVG")}</button>'
+             f'<button type="button" data-export="png">{span("Download as PNG")}</button></div></details>')
     keys = (f'<p class="cm-keys" aria-hidden="true">{span("Keys")}: <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> '
             f'{span("move around")} · <kbd>Enter</kbd> {span("open / close")} · <kbd>+</kbd><kbd>−</kbd> {span("zoom")} · '
-            f'<kbd>0</kbd> {span("fit")}</p>')
+            f'<kbd>0</kbd> {span("fit")} · <kbd>Ctrl</kbd><kbd>F</kbd> {span("find")}</p>'
+            f'<p class="cm-keys cm-keys-edit" aria-hidden="true" hidden><kbd>Tab</kbd> {span("sub-idea")} · '
+            f'<kbd>Enter</kbd> {span("idea beside")} · <kbd>F2</kbd> {span("rename")} · <kbd>Alt</kbd>+<kbd>↑</kbd>'
+            f'<kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> {span("move the idea")} · {span("drag an idea onto another to move it")}</p>')
+    light = {key: LIGHT[key] for key in ("bg", "ink", "surface", *(f"s{n}" for n in range(1, PALETTE + 1)))}
     payload = json.dumps({"title": name, "mode": mode, "auto": data["layout"] == "auto", "root": root,
-                          "nodes": count(root)}, ensure_ascii=False)
+                          "nodes": count(root), "light": light}, ensure_ascii=False)
     body = (f'<div class="cm" data-mode="{mode}"><header class="cm-head"><h1>{escape(name)}</h1>'
             f'<div class="cm-tools" role="toolbar" hidden>{tools}</div></header>'
             f'<div class="cm-stage">{svg(data, mode)}{empty}</div>'
             f'<footer class="cm-foot"><details class="cm-outline"><summary>{span("Outline")}</summary>'
             f'<div class="cm-list"><p><strong>{escape(root["text"])}</strong></p>{_outline(root)}</div></details>'
-            f'{keys}<p class="cm-live" aria-live="polite"></p></footer></div>'
+            f'{keys}<p class="cm-status" role="status"></p><p class="cm-live" aria-live="polite"></p></footer></div>'
             f'<script type="application/json" id="cm-data">{json_island(payload)}</script>'
-            + island(LABELS, common=False))
-    script = asset("applice_kit.js") + "\n" + asset("conceptmap_layout.js") + "\n" + asset("conceptmap.js")
+            f'<script type="text/plain" id="cm-edit-code">{_editor_code()}</script>'
+            + island(LABELS))
+    script = "\n".join(asset(name) for name in ("applice_kit.js", "conceptmap_layout.js", "conceptmap.js",
+                                                 "image_export.js", "conceptmap_tools.js"))
     return page(name, body, asset("conceptmap.css"), script)
 
 

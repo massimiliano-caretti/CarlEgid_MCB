@@ -58,14 +58,70 @@ body { overflow: hidden; }
 .cm-keys { margin: 0; color: var(--muted); }
 .cm-keys kbd { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; margin: 0 1px;
   padding: 0 .3em; border-radius: 5px; border: 1px solid var(--border); background: var(--surface); font-size: .82em; }
+/* search and the image (conceptmap_tools.js) */
+.cm-search { display: inline-flex; align-items: center; gap: 6px; }
+.cm-find { width: 11em; height: 36px; padding: 0 .7em; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--ink); font: inherit; font-size: .92em; }
+.cm-find:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.cm-find-count { font-size: .82em; color: var(--muted); white-space: nowrap; }
+.cm-export { position: relative; }
+.cm-export summary { list-style: none; min-width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface); display: grid; place-items: center; cursor: pointer; }
+.cm-export summary::-webkit-details-marker { display: none; }
+.cm-export summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.cm-menu { position: absolute; right: 0; top: 42px; z-index: 20; display: grid; gap: 4px; padding: 6px; min-width: 12em;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
+.cm-menu button { text-align: left; height: 36px; border-radius: 8px; border: 0; background: transparent; }
+.cm-menu button:hover, .cm-menu button:focus-visible { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.cm-n.cm-hit rect { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 5 3; }
+.cm-n.cm-hit-now rect { stroke-dasharray: none; stroke-width: 4;
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 60%, transparent)); }
+.cm-status { margin: 0; color: var(--ink-2); min-height: 1em; }
+.cm-status:empty { display: none; }
+
+/* the owner's editor (conceptmap_edit.js) */
+.cm-edit { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; width: 100%; padding-top: 4px; }
+.cm-edit button { min-width: 36px; height: 36px; padding: 0 .7em; border-radius: 10px; display: inline-grid; place-items: center; }
+.cm-edit button:disabled { opacity: .4; cursor: default; }
+.cm-edit button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.cm-edit .cm-save { margin-left: auto; background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+.cm-edit .office-dot { width: 8px; height: 8px; border-radius: 50%; margin-left: auto; }
+.cm-edit .office-dot.on { background: var(--accent); }
+.cm-edit .office-dot + .cm-save { margin-left: 0; }
+.cm-edit .office-status { font-size: .82em; color: var(--muted); }
+.cm-swatches { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 12px; }
+.cm-swatches[hidden] { display: none; }
+.cm-edit .cm-swatch { min-width: 28px; width: 28px; height: 28px; padding: 0; border-radius: 50%; background: var(--c);
+  border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--border); }
+.cm-edit .cm-swatch-auto { background: conic-gradient(var(--s1), var(--s2), var(--s3), var(--s4), var(--s5), var(--s6),
+  var(--s7), var(--s8), var(--s1)); }
+.cm-editing .cm-n { cursor: pointer; }
+.cm-n.cm-lifted { pointer-events: none; opacity: .75; transition: none !important; }
+.cm-n.cm-drop-child rect { stroke: var(--accent); stroke-width: 4; }
+.cm-n.cm-drop-before rect { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 2 0; transform: translateY(-3px); }
+.cm-n.cm-drop-after rect { stroke: var(--accent); stroke-width: 3; transform: translateY(3px); }
+.cm-field { position: absolute; z-index: 10; transform: translateY(-50%); height: 38px; padding: 0 .6em; font: inherit;
+  border-radius: 10px; border: 2px solid var(--accent); background: var(--surface); color: var(--ink);
+  box-shadow: 0 6px 20px rgb(0 0 0 / .2); }
+.office-newer { position: fixed; left: 50%; top: 56px; transform: translateX(-50%); z-index: 60; display: flex; gap: 8px;
+  align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border);
+  box-shadow: 0 10px 30px rgb(0 0 0 / .2); }
+.office-newer button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 .cm-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-width: 600px) {
   .cm-head { padding: 10px 12px 8px; } .cm-head h1 { font-size: 1.1em; width: 100%; }
   .cm-keys { display: none; } .cm-foot { padding: 6px 12px 8px; }
+  .cm-find { width: 8.5em; }
+  .cm-tools, .cm-edit { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .cm-tools button, .cm-edit button, .cm-export summary { flex: none; }
+  .cm-edit .office-status { flex: none; }
+  .cm-edit .office-status:empty { display: none; }
+  .cm-edit .cm-save, .cm-edit .office-dot { order: -1; margin-left: 0; }
+  .cm-menu { position: fixed; right: 12px; top: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cm-ready .cm-n, .cm-ready .cm-e, .cm-view.cm-glide { transition: none; }
   .cm-ready .cm-new { opacity: 1; }
 }
-@media print { body { overflow: visible; } .cm { height: auto; } .cm-tools, .cm-keys { display: none; }
+@media print { body { overflow: visible; } .cm { height: auto; } .cm-tools, .cm-keys, .cm-edit { display: none; }
   .cm-stage { height: 80vh; } }

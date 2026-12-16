@@ -13,7 +13,7 @@ from engine.assistant.artifacts import kinds
 from engine.assistant.artifacts.kinds import conceptmap
 from engine.assistant.artifacts.kinds.base import ASSETS
 from engine.assistant.artifacts.kinds.conceptmap_layout import choose, layout, overlaps, wrap
-from engine.assistant.artifacts.kinds.conceptmap_text import MAX_NODES, count, normalize, parse, to_markdown
+from engine.assistant.artifacts.kinds.conceptmap_text import MAX_NODES, count, normalize, parse, tints, to_markdown
 
 MAP = """# Renewable energy
 layout: tree
@@ -133,6 +133,22 @@ def test_validate_blank_and_exports(monkeypatch):
     assert kinds.export("conceptmap", "png", {"conceptmap.md": MAP}, "Energy").ok and seen["name"] == "Energy.png"
     assert kinds.export("conceptmap", "md", {"conceptmap.md": MAP}).content.decode() == to_markdown(parse(MAP))
     assert json.loads(kinds.export("conceptmap", "json", {"conceptmap.md": MAP}).content)["layout"] == "tree"
+
+
+def test_an_idea_keeps_its_colour_through_the_source_the_page_and_the_svg():
+    data = parse("# T\n- A {colour: red}\n  - a1\n  - a2 {color: 2}\n- B\n- D {colour: nope}\n## C {colore: verde}\n- c1")
+    assert [child.get("colour") for child in data["root"]["children"]] == [8, None, None, 6]
+    assert data["root"]["children"][2]["text"] == "D"                    # an unknown colour is dropped
+    written = to_markdown(data)
+    assert "- A {colour: red}" in written and "  - a2 {colour: orange}" in written and parse(written) == data
+    assert tints(data["root"]) == {"0.0": 7, "0.0.0": 7, "0.0.1": 1, "0.1": 1, "0.2": 2, "0.3": 5, "0.3.0": 5}
+    assert parse("- Centre {colour: red}\n  - x")["root"] == {"text": "Centre", "children": [{"text": "x", "children": []}]}
+    assert normalize({"topic": "T", "branches": [{"text": "A", "color": "red"}]})["root"]["children"][0]["colour"] == 8
+    svg = kinds.export("conceptmap", "svg", {"conceptmap.md": "# T\n- A {colour: red}\n  - a1\n- B"}, "T").content.decode()
+    assert svg.count('stroke="#e34948"') >= 3                              # A, a1 and the edges to them: red
+    html = kinds.render("conceptmap", {"conceptmap.md": "# T\n- A {colour: red}"})["index.html"].decode()
+    assert 'class="cm-n cm-b8 cm-d1"' in html
+    assert '<script type="text/plain" id="cm-edit-code">' in html          # the editor rides as text, run by its owner
 
 
 PARITY = r"""

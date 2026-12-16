@@ -3,7 +3,9 @@
 // reduced motion), and moves the view: drag or arrows to move, wheel / pinch / + - to zoom, 0 to fit. The ideas are a
 // tree for screen readers: one of them is in the tab order, the arrows go through the others (down / up: next /
 // previous, right: open or go in, left: close or go out, Home / End), Enter or Space folds a branch.
-// Text goes in with textContent only.
+// Text goes in with textContent only. window.CarlEgidMap is the map's API for the page's other scripts: the search
+// and image export (assets/conceptmap_tools.js) and the owner's editor (assets/conceptmap_edit.js), which may take
+// over a click or a press on an idea (hooks.click / hooks.press return true).
 (function () {
   "use strict";
   var kit = window.CarlEgidKit, layoutOf = window.CarlEgidMapLayout && window.CarlEgidMapLayout.layout;
@@ -20,6 +22,7 @@
   var folded = {}, placed = null, active = "0", touched = false, ready = false, whole = false;
   var view = { x: 0, y: 0, k: 1 };
   var nodes = {}, edges = {}, byId = {}, order = [];
+  var hooks = {}, after = [];
 
   svg.textContent = "";
   svg.removeAttribute("viewBox");
@@ -44,6 +47,17 @@
     return node;
   }
   function branchClass(item) { return item.depth === 0 ? "cm-root" : "cm-b" + (item.branch % PALETTE + 1); }
+  // an idea's own colour (1..8), else its parent's, else its top branch's: {id: palette index} (conceptmap_text.tints)
+  function tints() {
+    var found = {};
+    function walk(node, id, inherited) {
+      var index = node.colour ? node.colour - 1 : inherited;
+      found[id] = index;
+      node.children.forEach(function (child, position) { walk(child, id + "." + position, index); });
+    }
+    data.root.children.forEach(function (child, position) { walk(child, "0." + position, position % PALETTE); });
+    return found;
+  }
   function moveTo(node, x, y) {
     node.style.transform = "translate(" + x + "px," + y + "px)";
     node.setAttribute("transform", "translate(" + x + " " + y + ")");
@@ -107,6 +121,9 @@
 
   function draw() {
     placed = layoutOf(data.root, mode, folded);
+    var tint = tints();
+    placed.nodes.forEach(function (item) { if (item.id in tint) item.branch = tint[item.id]; });
+    placed.edges.forEach(function (edge) { if (edge.to in tint) edge.branch = tint[edge.to]; });
     var seen = {};
     byId = {};
     order = placed.nodes.map(function (item) { byId[item.id] = item; seen[item.id] = true; drawNode(item); return item.id; });
@@ -127,6 +144,7 @@
       button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
     });
     if (!touched) fit(false, whole);
+    after.forEach(function (run) { run(); });
     requestAnimationFrame(function () {
       shell.querySelectorAll(".cm-new").forEach(function (node) { node.classList.remove("cm-new"); });
     });
@@ -184,6 +202,8 @@
   var pointers = {}, dragFrom = null, pinchFrom = null, moved = false;
   stage.addEventListener("pointerdown", function (event) {
     if (event.button !== 0 && event.pointerType === "mouse") return;
+    var pressed = event.target.closest && event.target.closest(".cm-n");
+    if (pressed && hooks.press && !Object.keys(pointers).length && hooks.press(pressed.dataset.id, event)) return;
     pointers[event.pointerId] = { x: event.clientX, y: event.clientY };
     var ids = Object.keys(pointers);
     moved = false;
@@ -248,6 +268,7 @@
   nodeLayer.addEventListener("click", function (event) {
     var group = event.target.closest && event.target.closest(".cm-n");
     if (!group || moved) return;
+    if (hooks.click && hooks.click(group.dataset.id, event)) return;
     active = group.dataset.id;
     roving();
     toggle(active);
@@ -259,6 +280,7 @@
   });
   shell.addEventListener("keydown", function (event) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target.closest && event.target.closest("input, textarea, select, details")) return;   // typing, menus
     var onNode = event.target.closest && event.target.closest(".cm-n");
     var key = event.key, at = order.indexOf(active), item = byId[active];
     if (key === "+" || key === "=") zoom(1.25, undefined, undefined, true);
@@ -307,6 +329,30 @@
   stage.setAttribute("tabindex", "0");
   stage.setAttribute("data-t-label", "Concept map");
   stage.setAttribute("aria-label", data.title || kit.t("Concept map"));
+  // ----- the API for the page's other scripts ------------------------------------------------------------------
+  window.CarlEgidMap = {
+    data: data, shell: shell, stage: stage, svg: svg, hooks: hooks, live: live,
+    draw: draw, focus: focus, toggle: toggle, source: source, zoom: zoom, show: show,
+    after: function (run) { after.push(run); },
+    mode: function () { return mode; },
+    zoomLevel: function () { return view.k; },
+    active: function () { return active; },
+    setActive: function (id) { active = id; roving(); },
+    item: function (id) { return byId[id]; },
+    node: function (id) { return nodes[id]; },
+    order: function () { return order.slice(); },
+    folded: function (value) { if (value) folded = value; return folded; },
+    centre: function (id) {                               // the idea in the middle of the view
+      var item = byId[id];
+      if (!item) return;
+      var room = size();
+      view.x = room.w / 2 - item.x * view.k;
+      view.y = room.h / 2 - item.y * view.k;
+      touched = true;
+      apply(true);
+    },
+    tints: tints
+  };
   draw();
   requestAnimationFrame(function () { ready = true; shell.classList.add("cm-ready"); });
 })();
