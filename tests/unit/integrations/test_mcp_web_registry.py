@@ -189,6 +189,8 @@ def test_headers_and_the_sse_transport_reach_the_client(monkeypatch):
         yield ("read", "write")
 
     monkeypatch.setattr(sse, "sse_client", fake_sse)
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+        monkeypatch.delenv(name, raising=False)
 
     async def go():
         config = {"url": "https://example.com/sse", "transport": "SSE",
@@ -196,4 +198,7 @@ def test_headers_and_the_sse_transport_reach_the_client(monkeypatch):
         async with mcp_http.http_transport(config) as streams:
             assert streams == ("read", "write")
     asyncio.run(go())
-    assert captured["headers"] == {"Authorization": "Bearer x"} and captured["client"].event_hooks["request"]
+    from engine.core.platform import pinned_http
+
+    assert captured["headers"] == {"Authorization": "Bearer x"}
+    assert isinstance(captured["client"]._transport, pinned_http._httpx2_class())         # checked and pinned

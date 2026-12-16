@@ -214,13 +214,17 @@ def test_mcp_http_transport_carries_the_owner_guard(own_ports, monkeypatch):
 
     monkeypatch.setattr(streamable, "streamable_http_client", fake_client)
 
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+        monkeypatch.delenv(name, raising=False)
+
     async def scenario():
         async with mcp_bridge._http_transport({"url": "http://192.168.1.5:9000/mcp"}):
-            hook = captured["client"].event_hooks["request"][0]
+            client = captured["client"]
             for url in ("http://169.254.169.254/latest/meta-data/", "http://127.0.0.1:8780/api/chat"):
                 with pytest.raises(UrlRefused):
-                    await hook(SimpleNamespace(url=url))
-            await hook(SimpleNamespace(url="http://192.168.1.5:9000/mcp"))    # the owner's home server: allowed
+                    await client.get(url)                                    # refused before any connection
+            # the owner's home server: allowed, connected to as written (an address: nothing to pin)
+            assert await client._transport._check("http://192.168.1.5:9000/mcp") == (None, None)
 
     asyncio.run(scenario())
 

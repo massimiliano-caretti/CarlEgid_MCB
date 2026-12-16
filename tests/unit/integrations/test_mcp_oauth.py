@@ -79,11 +79,28 @@ class FakeServers:
         return httpx.Response(404)
 
 
-def manager_for(servers: FakeServers, tmp_path) -> McpOAuthManager:
-    def factory(**options):
-        return httpx.AsyncClient(transport=httpx.MockTransport(servers.handler), **options)
+class Network:
+    """The network under the pinned transport: records where each request connected (the address, the Host header,
+    the TLS server name), then hands it to the fake servers with its name back in the URL."""
+
+    def __init__(self, servers: FakeServers):
+        self.servers = servers
+        self.connected: list[tuple[str, str, str | None]] = []
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        host = request.headers["host"]
+        self.connected.append((request.url.host, host, request.extensions.get("sni_hostname")))
+        named = httpx.Request(request.method, request.url.copy_with(netloc=host.encode()), headers=request.headers,
+                              content=request.read())
+        return self.servers.handler(named)
+
+
+def manager_for(servers: FakeServers, tmp_path, resolver=fake_resolver) -> McpOAuthManager:
+    """Every request goes through the pinned transport (the production path), over a mock network."""
+    servers.network = Network(servers)
     vault = TokenVault(tmp_path / "tokens.json", SecretStore(tmp_path / "secrets", "mcp_oauth.key", "CARLEGID_TEST_NO_ENV"))
-    return McpOAuthManager(vault, http_factory=factory, resolver=fake_resolver, ports=PORTS)
+    return McpOAuthManager(vault, http_transport=httpx.MockTransport(servers.network.handler), resolver=resolver,
+                           ports=PORTS)
 
 
 async def sign_in(manager, servers, account="owner", server="remote", config=None):
@@ -347,6 +364,7 @@ def test_server_controlled_oauth_addresses_pass_the_guard(tmp_path, overrides, r
         asyncio.run(sign_in(manager_for(servers, tmp_path), servers))
     assert not any(urlsplit(str(r.url)).hostname in ("169.254.169.254", "127.0.0.1", "internal.example.com")
                    for r in servers.requests)
+    assert {address for address, _, _ in servers.network.connected} <= {DNS["mcp.example.com"], DNS["auth.example.com"]}
 
 
 def test_mcp_address_pointing_at_carlegid_is_refused(tmp_path):

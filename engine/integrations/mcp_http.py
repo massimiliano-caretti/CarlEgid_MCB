@@ -10,9 +10,17 @@ The HTTP transports of an MCP connector (engine/integrations/mcp_bridge.py open_
               this server only), never logged; a value may name ${VARIABLE}s of the connector's own env and
               env_file (re-read at every connection, so a rotated token is picked up; the engine's environment is
               never read: it holds other secrets), e.g. "Authorization: Bearer ${GITHUB_TOKEN}"
-Both use the client the MCP library would create, plus the SSRF guard on every request (url_guard: owner-typed
-address, so private addresses are allowed but never CarlEgid's own ports or link-local / metadata addresses) and,
-for a connector that signs in, the bearer token of its account. The address is used as written.
+Both use the client the MCP library would create (its timeouts, the headers, the auth), plus the SSRF guard on every
+request (url_guard: owner-typed address, so private addresses are allowed but never CarlEgid's own ports or
+link-local / metadata addresses) and, for a connector that signs in, the bearer token of its account. The address is
+used as written.
+DNS rebinding: the client's transport is pinned_http.httpx2_transport (the MCP library builds its clients with httpx2,
+its own copy of httpx): every request, redirects included, is checked and connects to the address the guard checked,
+the name kept in the Host header and in the TLS server name and certificate check, so a name whose DNS answer changes
+after the check (e.g. to 169.254.169.254 or a host of the home network) never reaches it.
+Environment proxy: when HTTP(S)_PROXY / ALL_PROXY (minus NO_PROXY) applies to the address, the client is the library's
+own, which goes through the proxy as before (a client with its own transport would ignore it), with the guard as an
+event hook on every request: the proxy resolves the name, so pinning means nothing there.
 """
 
 from __future__ import annotations
@@ -75,13 +83,42 @@ def headers_of(config: dict) -> dict[str, str]:
     return out
 
 
+def client_factory(url: str):
+    """The httpx2 client factory of the connector at `url` (the signature of the MCP library's
+    create_mcp_http_client: headers, timeout, auth): pinned and checked (see the module docstring)."""
+    from mcp.shared._httpx_utils import MCP_DEFAULT_SSE_READ_TIMEOUT, MCP_DEFAULT_TIMEOUT, create_mcp_http_client
+
+    from engine.core.platform.pinned_http import environment_proxy, httpx2_transport
+    from engine.security.guards.url_guard import checked_address, guard_hooks, problem_only, refusing
+
+    async def check(address: str) -> tuple[str | None, str | None]:
+        return await checked_address(address, allow_private=True)
+
+    proxied = environment_proxy(url)
+
+    def factory(headers=None, timeout=None, auth=None):
+        if proxied:
+            client = create_mcp_http_client(headers=headers, timeout=timeout, auth=auth)
+            client.event_hooks = guard_hooks(problem_only(check))
+            return client
+        import httpx2
+
+        options: dict[str, Any] = {
+            "timeout": httpx2.Timeout(MCP_DEFAULT_TIMEOUT, read=MCP_DEFAULT_SSE_READ_TIMEOUT) if timeout is None else timeout,
+            "transport": httpx2_transport(refusing(check))}
+        if headers is not None:
+            options["headers"] = headers
+        if auth is not None:
+            options["auth"] = auth
+        return httpx2.AsyncClient(**options)
+
+    return factory
+
+
 @asynccontextmanager
 async def http_transport(config: dict, oauth: Any = None, name: str = "", sign_in_status: str = "sign-in required"):
-    from mcp.shared._httpx_utils import create_mcp_http_client
-
     from engine.integrations.mcp_bridge import oauth_account
     from engine.integrations.mcp_oauth import bearer_auth, uses_oauth
-    from engine.security.guards.url_guard import guard_hooks, url_problem
 
     url = str(config["url"])
     auth = None
@@ -90,28 +127,19 @@ async def http_transport(config: dict, oauth: Any = None, name: str = "", sign_i
             raise PermissionError(sign_in_status)
         auth = bearer_auth(oauth, oauth_account(config), name, url)
 
-    async def check(address: str) -> str | None:
-        return await url_problem(address, allow_private=True)
-
+    factory = client_factory(url)
     headers = headers_of(config) or None
     if transport_of(config) == "sse":
         from mcp.client.sse import sse_client
-
-        def factory(headers=None, timeout=None, auth=None):
-            client = create_mcp_http_client(headers=headers, timeout=timeout, auth=auth)
-            client.event_hooks = guard_hooks(check)
-            return client
 
         async with sse_client(url, headers=headers, auth=auth, httpx_client_factory=factory) as streams:
             yield streams
         return
     from mcp.client.streamable_http import streamable_http_client
 
-    client = create_mcp_http_client(headers=headers, auth=auth)
-    client.event_hooks = guard_hooks(check)
-    async with client:
+    async with factory(headers=headers, auth=auth) as client:
         async with streamable_http_client(url, http_client=client) as streams:
             yield streams
 
 
-__all__ = ["TRANSPORTS", "headers_of", "http_transport", "transport_of"]
+__all__ = ["TRANSPORTS", "client_factory", "headers_of", "http_transport", "transport_of"]

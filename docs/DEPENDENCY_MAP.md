@@ -19,7 +19,7 @@ imports.
 | coding | 0 | 357 | core 160, agents 57, sandbox 39, tools 32, llm 19, domains 14, security 8, integrations 6, storage 5, formats 3, memory 3, assistant 1, maintenance 1 | 12 |
 | domains | 0 | 1208 | tools 695, core 449, formats 268, coding 46, storage 36, security 31, agents 26, llm 26, sandbox 26, integrations 24, assistant 11, knowledge 8, memory 2 | 10 |
 | formats | 0 | 368 | core 28, domains 15, storage 8, knowledge 4, security 4, assistant 2, integrations 1, llm 1, sandbox 1, tools 1 | 10 |
-| integrations | 0 | 207 | core 213, security 43, assistant 26, coding 26, agents 24, tools 24, storage 21, domains 10, memory 8, formats 5, sandbox 5, knowledge 3, llm 2, app 1 | 11 |
+| integrations | 0 | 207 | core 215, security 43, assistant 26, coding 26, agents 24, tools 24, storage 21, domains 10, memory 8, formats 5, sandbox 5, knowledge 3, llm 2, app 1 | 11 |
 | knowledge | 0 | 42 | core 29, formats 28, llm 7, coding 6, agents 3, security 3, tools 3, sandbox 2, storage 2 | 9 |
 | maintenance | 0 | 48 | core 65, storage 17, llm 16, coding 6, domains 6, app 5, memory 4, formats 3, sandbox 3, security 3, tools 3, api 2, integrations 2, agents 1, assistant 1, knowledge 1 | 5 |
 | memory | 0 | 81 | core 77, llm 31, storage 16, agents 10, coding 6, assistant 5, security 4, tools 2, integrations 1 | 10 |
@@ -209,10 +209,10 @@ imports.
 | mcp_client_era | core 1 |
 | mcp_client_features | core 1 |
 | mcp_descriptors | tools 2 |
-| mcp_http | security 1 |
+| mcp_http | core 1, security 1 |
 | mcp_install | core 4 |
 | mcp_notebooks | assistant 6, tools 2, core 1, formats 1, security 1 |
-| mcp_oauth | core 3, security 1 |
+| mcp_oauth | core 4, security 1 |
 | mcp_on_demand | core 2 |
 | mcp_pinning | core 2, security 1 |
 | mcp_project | core 2 |

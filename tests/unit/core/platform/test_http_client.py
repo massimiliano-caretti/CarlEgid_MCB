@@ -109,6 +109,22 @@ def test_pinned_client_checks_public_addresses_by_default_or_with_the_given_chec
         make_client("online", pinned=True, transport=httpx.MockTransport(lambda request: httpx.Response(200)))
 
 
+def test_a_pinned_client_runs_over_the_given_network():
+    seen = []
+
+    async def check(url: str):
+        return None, "93.184.216.34"
+
+    async def run():
+        network = httpx.MockTransport(lambda request: seen.append(request) or httpx.Response(200))
+        async with make_client("online", check=check, network=network) as client:
+            return await client.get("https://site.example/x")
+    assert asyncio.run(run()).status_code == 200
+    assert seen[0].url.host == "93.184.216.34" and seen[0].headers["host"] == "site.example"
+    with pytest.raises(ValueError, match="under a pinned client"):
+        make_client("online", network=httpx.MockTransport(lambda request: httpx.Response(200)))
+
+
 # --------------------------------------------------------------------------- #
 # retry_safe with a mocked transport
 # --------------------------------------------------------------------------- #

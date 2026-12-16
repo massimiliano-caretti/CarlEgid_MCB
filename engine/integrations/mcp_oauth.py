@@ -22,7 +22,12 @@ Tokens are only ever sent as the Authorization header of requests to the origin 
 for (and the refresh token only to the token endpoint recorded with it). Nothing coming from a server is ever
 interpolated: no placeholder in a server address, header or metadata value is resolved with a secret (LibreChat
 CVE-2026-31951). Every address, typed or discovered, passes the SSRF guard (engine/security/guards/url_guard.py,
-CVE-2026-31945) before each request, and OAuth requests never follow redirects.
+CVE-2026-31945) before each request, and OAuth requests never follow redirects. Each request connects to the address
+the guard checked (pinned_http.PinnedTransport: Host header and TLS server name of the name kept), so a name whose DNS
+answer changes after the check (DNS rebinding) never reaches an address the guard refused. When an environment proxy
+(HTTP(S)_PROXY, ALL_PROXY, minus NO_PROXY) applies to the MCP address, the client goes through it as before: the
+proxy resolves the names, so nothing can be pinned, and the guard checks each request before it leaves (url_guard
+guard_hooks).
 """
 
 from __future__ import annotations
@@ -44,7 +49,8 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from engine.core.platform.os_support import protect_secret_file
 from engine.core.i18n import mark, msg
-from engine.security.guards.url_guard import UrlRefused, guard_hooks, same_origin, server_url_problem, url_problem
+from engine.security.guards.url_guard import (UrlRefused, guard_hooks, problem_only, refusing, same_origin,
+                                              server_checked_address, server_url_problem, url_problem)
 
 logger = logging.getLogger(__name__)
 
@@ -251,9 +257,10 @@ class McpOAuthManager:
     """Discovery, authorization, callback and tokens of the remote MCP connectors that sign in with OAuth."""
 
     def __init__(self, vault: TokenVault, http_factory: Callable[..., Any] | None = None, resolver=None,
-                 ports: set[int] | None = None):
+                 ports: set[int] | None = None, http_transport: Any = None):
         self.vault = vault
         self._http_factory = http_factory          # tests: an httpx.AsyncClient factory with a mock transport
+        self._network = http_transport             # tests: the transport under the pinned one (a mock network)
         self._resolver = resolver
         self._ports = ports
         self._flows: dict[str, PendingFlow] = {}
@@ -262,13 +269,21 @@ class McpOAuthManager:
     # -------------------------------------------------------------- HTTP with the guard
 
     def _client(self, owner_url: str):
+        """A client whose every request is checked (server_checked_address) and connects to the checked address; a
+        refusal raises UrlRefused. Through an environment proxy, or with the http_factory test hook (its transport is
+        the network), the check runs as an event hook instead (see the module docstring)."""
         from engine.core.platform.http_client import make_client
+        from engine.core.platform.pinned_http import environment_proxy
 
-        async def check(url: str) -> str | None:
-            return await server_url_problem(url, owner_url, resolver=self._resolver, ports=self._ports)
+        async def check(url: str) -> tuple[str | None, str | None]:
+            return await server_checked_address(url, owner_url, resolver=self._resolver, ports=self._ports)
 
-        options = dict(timeout=HTTP_TIMEOUT_S, follow_redirects=False, event_hooks=guard_hooks(check))
-        return self._http_factory(**options) if self._http_factory else make_client("online", **options)
+        options = dict(timeout=HTTP_TIMEOUT_S, follow_redirects=False)
+        if self._http_factory:
+            return self._http_factory(**options, event_hooks=guard_hooks(problem_only(check)))
+        if self._network is None and environment_proxy(owner_url):
+            return make_client("online", **options, event_hooks=guard_hooks(problem_only(check)))
+        return make_client("online", check=refusing(check), network=self._network, **options)
 
     async def _json(self, response) -> dict[str, Any]:
         if len(response.content) > MAX_METADATA_BYTES:

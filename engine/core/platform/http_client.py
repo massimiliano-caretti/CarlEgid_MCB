@@ -1,13 +1,14 @@
 """
 The engine's HTTP client policy (AR-20): one place that builds httpx clients and decides when a request is retried.
 
-    make_client(kind, pinned=False, *, check=None, timeout=None, **options)
+    make_client(kind, pinned=False, *, check=None, timeout=None, network=None, **options)
         an httpx.AsyncClient with the standard timeouts of its kind (TIMEOUTS): "local" (this computer or the home
         network: ComfyUI, Home Assistant, machines, Ollama), "online" (a service on the Internet), "stream" (long
         polling and streamed answers: a read may wait minutes). `timeout` overrides them when the owner configured
         one (a channel's timeout_s, science_db.timeout_s). pinned=True: every request checked and connected to the
         checked address (pinned_http.PinnedTransport, DNS-rebinding safe), by default public addresses only
-        (network.resolve_public_url), or `check`. Other options go to httpx unchanged (headers, transport,
+        (network.resolve_public_url), or `check`; `network` is the transport under the pinned one (tests: an
+        httpx.MockTransport playing the network). Other options go to httpx unchanged (headers, transport,
         base_url, verify, follow_redirects...). The owner of a long-lived client closes it (aclose) when it stops;
         the engine's shutdown stops every owner (AR-18).
     retry_safe(send, method=..., ...)
@@ -46,7 +47,8 @@ NEVER_SENT = (httpx.ConnectError, httpx.ConnectTimeout)      # the request never
 
 
 def make_client(kind: str, pinned: bool = False, *, check: Check | None = None,
-                timeout: float | httpx.Timeout | None = None, **options: Any) -> httpx.AsyncClient:
+                timeout: float | httpx.Timeout | None = None, network: httpx.AsyncBaseTransport | None = None,
+                **options: Any) -> httpx.AsyncClient:
     """An httpx.AsyncClient with the policy of its kind (see the module docstring)."""
     if kind not in TIMEOUTS:
         raise ValueError(f"unknown HTTP client kind {kind!r}: one of {sorted(TIMEOUTS)}")
@@ -57,7 +59,9 @@ def make_client(kind: str, pinned: bool = False, *, check: Check | None = None,
         if check is None:
             from engine.core.platform.network import resolve_public_url
             check = resolve_public_url
-        options["transport"] = PinnedTransport(check)
+        options["transport"] = PinnedTransport(check, inner=network)
+    elif network is not None:
+        raise ValueError("network is the transport under a pinned client: pass check= or pinned=True")
     return httpx.AsyncClient(**options)
 
 

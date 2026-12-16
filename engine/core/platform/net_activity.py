@@ -177,6 +177,13 @@ def _counted_streams(module: Any) -> tuple[type, type]:
     return CountedAsync, CountedSync
 
 
+def _shown(request: Any, host: str) -> str:
+    """The name shown for a request: a pinned https request (pinned_http) connects to an address but keeps the name
+    as its TLS server name (whether it is local is decided by the address it connects to)."""
+    name = request.extensions.get("sni_hostname")
+    return name if isinstance(name, str) and name else host
+
+
 def _wrap(module: Any) -> None:
     counted_async, counted_sync = _counted_streams(module)
     async_send = module.AsyncHTTPTransport.handle_async_request
@@ -186,7 +193,7 @@ def _wrap(module: Any) -> None:
         host = request.url.host
         if is_local(host):
             return await async_send(self, request)
-        token = begin(host)
+        token = begin(_shown(request, host))
         try:
             response = await async_send(self, request)
         except BaseException:
@@ -199,7 +206,7 @@ def _wrap(module: Any) -> None:
         host = request.url.host
         if is_local(host):
             return sync_send(self, request)
-        token = begin(host)
+        token = begin(_shown(request, host))
         try:
             response = sync_send(self, request)
         except BaseException:
