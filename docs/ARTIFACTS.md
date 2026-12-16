@@ -436,6 +436,27 @@ a respondent's page never loads it.
              dragged with a mouse (a finger from its grip), arrows to choose, Alt+arrows to move, Enter or a second
              click opens it. Presenting, L (or the bar's button) turns on a laser pointer: a red dot follows the
              mouse or the finger, and a click on the slide points instead of going on.
+             Charts and free shapes on a slide (kinds/slides_objects.py reads them, slides_draw.py draws them):
+             a chart is a fenced block, ```chart column x=10 y=26 w=80 h=64 title="Sales"``` (column, bar, line,
+             pie, donut; x / y / w / h in % of the slide) holding its data as CSV (first row: the series' names,
+             first column: the categories; a Markdown table is read too), at most 30 rows and 6 series; a shape is a
+             comment line, <!-- shape: rounded x=10 y=60 w=20 h=10 fill=accent stroke=none text="Go" --> (rect,
+             rounded, ellipse, line, arrow; a line runs from (x, y) to (x+w, y+h); paints accent, ink, muted,
+             surface, none, a colour name or #hex; %25 %22 %3E %0A inside quotes); "objects": [{"chart" | "shape",
+             x, y, w, h, title, data | fill, stroke, text}] in slides.json; at most 40 per slide. Drawn as inline
+             SVG in the theme's colours (the accent, then --sl-c2..6, each 3:1 or more on its background, the dark
+             set on a dark theme or a dark slide colour), a chart readable by a screen reader (role img, its data in
+             aria-label, a tooltip per mark), the same in the page, the presentation and the pdf / png / html
+             exports; the .pptx has native PowerPoint charts (clustered column / bar, line with markers, pie,
+             doughnut: editable data, theme colours), auto shapes with their text and connectors with an arrow head
+             (.odp through it). The editor's tools load after the page for the owner or an editor only
+             (edit_kit.py without its core: _build/slides-edit.<sha>.js = slides_objects.js, the same markup as
+             slides_draw.py tested in node, slides_chart_grid.js, slides_objects_edit.js): the toolbar's Insert
+             button (a chart or a shape), select by click or Tab, drag to move, eight handles to resize (two ends
+             for a line), arrows nudge 1 px (Shift 10 px), Alt+arrows resize, Delete removes, Enter opens the panel
+             at the right (a chart's type, title and data grid: add / delete rows and series, a block pasted from a
+             spreadsheet; a shape's kind, fill and outline presets, text; Duplicate, Bring to front, Send to back),
+             each change one step of the undo. A reader's page keeps the engine's drawing and loads none of it.
   dashboard  ("Data") data files (CSV / JSON) + chart specs rendered by CarlEgid's own chart component (bar, stacked
              bar, line, area, scatter with a trend line, pie, table, KPI tiles; "agg" groups rows by x: sum avg count
              min max last); every chart drawn again in the page at its real width (labels keep their size on a wide
@@ -460,6 +481,16 @@ a respondent's page never loads it.
              filters. Saved as dashboard.json plus only the data files that changed, each in its own format (CSV or a
              JSON list). "sources" and the charts on a connector or a collection keep their data: only their layout is
              edited, and the panel says so. The blank (blanks.py, untouched) opens on its first cell.
+             Cross-filtering: a click (or Enter / Space on the focused mark) on a bar, a slice or a point filters
+             the other charts and the data tables by its category (the chart it came from keeps its rows and shows
+             the chosen mark); a chip "Filtered by column: value" says it, and its button, a second click or Clear
+             filters takes it away. Axis titles per chart: "x_title" / "y_title" in dashboard.json (bar, line, area,
+             scatter), in the engine's SVG, the page and the editor's chart card. Every card has a Download menu
+             (the "⋯" button; arrows, Escape): the chart as PNG (its title and legend inside, the page's colours)
+             and the data behind it as CSV (RFC 4180 quoting, CRLF, a UTF-8 BOM, a formula-like cell prefixed with
+             '); a KPI or a table offers the CSV only. The code that makes them (assets/dashboard_card_save.js and
+             image_export.js) loads on the first use from _build/dashboard-save.<sha>.js (edit_kit.on_demand); the
+             html export carries it inside.
   spreadsheet  sheet.json ({sheets: [{name, cells: {"A1": {v | f, fmt, dec, b, i, u, align, c, bg, wrap, bd, note}},
              colWidths, freeze, freezeCols, merges, hiddenRows, hiddenCols, rowHeights, cf, validation, charts,
              filter}], active}; kinds/sheet_model.py + sheet_extras.py) or a .csv, edited in the page: a grid of
