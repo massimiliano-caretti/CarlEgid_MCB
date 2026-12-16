@@ -59,7 +59,6 @@ LABELS = (
     mark("Download"), mark("Markdown (.md)"), mark("Web page (.html)"), mark("Print or save as PDF"), mark("Contents"),
     # the engine's exports through the bridge (carlegid.export)
     mark("Word document (.docx)"), mark("PDF document (.pdf)"), mark("Preparing the file…"), mark("Downloaded {name}"),
-    mark("Save your changes first: the file is made from the saved version"), mark("Export failed"),
     # rich paste and images (doc_paste.js)
     mark("Image"), mark("Not an image"), mark("The image is too large (at most {size} MB)"), mark("Adding the image…"),
     mark("Upload from computer"), mark("Remove image"),

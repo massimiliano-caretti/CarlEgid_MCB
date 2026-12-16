@@ -282,9 +282,10 @@ def test_word_and_pdf_come_from_the_engine_through_the_bridge(tmp_path):
         _edit(page, "main.document p")
         page.keyboard.type(" More.")
         _menu(page)
-        page.locator('.doc-menu [data-menu="docx"]').click()                # unsaved: made from the saved version
-        assert "Save your changes first" in page.locator(".doc-note").inner_text()
-        assert page.evaluate("window.__exports") == ["docx", "pdf"]
+        page.locator('.doc-menu [data-menu="docx"]').click()                # unsaved: saved first, then made
+        page.wait_for_function("window.__exports.length === 3")
+        assert "More." in published(page, "index.md")
+        assert page.evaluate("window.__exports") == ["docx", "pdf", "docx"]
         assert errors == []
 
 

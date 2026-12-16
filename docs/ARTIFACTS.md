@@ -420,8 +420,8 @@ a respondent's page never loads it.
              else (no script, style or attribute; a picture from elsewhere comes in as a link and is never fetched;
              Ctrl+Shift+V pastes plain text); a Download menu in the page (.md, .html, print / save as PDF, and Word .docx /
              PDF .pdf made by the engine from the saved version through carlegid.export, offered only when the
-             bridge lists them: not in an exported page nor a page opened alone; unsaved changes are asked to be
-             saved first; what a download says shows in a small note at the bottom, in view mode too). Text
+             bridge lists them: not in an exported page nor a page opened alone; unsaved changes are saved
+             first; what a download says shows in a small note at the bottom, in view mode too). Text
              colour and a paragraph's alignment are not offered: Markdown has no syntax for them and the renderer
              lets no raw HTML through, so they would not survive a save. Export .md / .html / .pdf, .docx / .odt /
              .rtf through LibreOffice

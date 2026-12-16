@@ -8,8 +8,9 @@
 //                 notes listed at the end, numbered by where they are cited; a click on a mark or a note edits it)
 //   highlight     ==text== (a background colour while editing, a <mark> once saved); again on highlighted text removes it
 //   download      Markdown, web page (the document alone) and print / PDF (the browser's print), in view and edit mode;
-//                 Word (.docx) and PDF (.pdf) made by the engine from the saved version (carlegid.export), offered only
-//                 where the bridge lists them (carlegid.exportFormats: not in an exported page nor a page opened alone)
+//                 Word (.docx) and PDF (.pdf) made by the engine from the saved version (carlegid.export; unsaved
+//                 changes are saved first), offered only where the bridge lists them (carlegid.exportFormats: not in an
+//                 exported page nor a page opened alone)
 (function (root) {
   "use strict";
   var E = root.CarlEgidDocEditor, Office = root.CarlEgidOffice;
@@ -335,12 +336,15 @@
     });
     return exportable;
   }
-  function engineExport(format) {
-    if (E.control && E.control.isDirty()) { say(t("Save your changes first: the file is made from the saved version")); return; }
-    say(t("Preparing the file…"));
-    Promise.resolve(root.carlegid.export(format)).then(function (done) {
-      say(t("Downloaded {name}", { name: (done && done.name) || fileName(format) }));
-    }, function (error) { say((error && error.message) || t("Export failed")); });
+  function engineExport(format) {       // the engine makes it from the saved version: unsaved changes are saved first
+    var dirty = E.control && E.control.isDirty();
+    Promise.resolve(dirty ? E.control.save() : true).then(function (saved) {
+      if (!saved) return;                 // not saved: the bar says why
+      say(t("Preparing the file…"));
+      return Promise.resolve(root.carlegid.export(format)).then(function (done) {
+        say(t("Downloaded {name}", { name: (done && done.name) || fileName(format) }));
+      }, function (error) { say(String((error && error.message) || error)); });
+    });
   }
   function downloadMenu(anchor) {
     engineFormats().then(function (formats) {
