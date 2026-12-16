@@ -16,8 +16,11 @@ and SVG animations (pauseAnimations / setCurrentTime) are set to each frame's ti
 animation (one cycle of an endless one), DEFAULT_SECONDS when only scripts move, at most MAX_SECONDS. A page where
 nothing moves gives a clear message (the png export suits it) instead of a still video. With tour=True (a page longer
 than the video, the infographic) the entrance is followed by a steady scroll to the bottom and a still end, so the
-video shows the whole page (at most MAX_TOUR_SECONDS; a short page still holds its end for HOLD_SECONDS). The AI-generated mark is
-written by the export route (engine/storage/ai_mark.py), like every exported media file.
+video shows the whole page (at most MAX_TOUR_SECONDS; a short page still holds its end for HOLD_SECONDS). With
+relative=True (a page whose script starts animations later, the explanation's steps) each animation runs from the
+frame it first appears in rather than from the page's start; `limit` lets such a page record longer than
+MAX_SECONDS (the explanation: every step, kinds/explainer.py). The AI-generated mark is written by the export route
+(engine/storage/ai_mark.py), like every exported media file.
 """
 
 from __future__ import annotations
@@ -67,6 +70,20 @@ _LENGTH = """() => {
 _SEEK = """(at) => {
   for (const animation of document.getAnimations()) {
     try { animation.pause(); animation.currentTime = at; } catch (error) { /* a finished one */ }
+  }
+  for (const svg of document.querySelectorAll("svg")) {
+    if (svg.ownerSVGElement) continue;
+    try { svg.pauseAnimations(); svg.setCurrentTime(at / 1000); } catch (error) { /* not animatable */ }
+  }
+}"""
+
+
+# the same, each animation from the frame it was first seen in (an animation a script starts later runs whole)
+_SEEK_RELATIVE = """(at) => {
+  const seen = window.__carlegidSeen || (window.__carlegidSeen = new WeakMap());
+  for (const animation of document.getAnimations()) {
+    if (!seen.has(animation)) seen.set(animation, at);
+    try { animation.pause(); animation.currentTime = at - seen.get(animation); } catch (error) { /* a finished one */ }
   }
   for (const svg of document.querySelectorAll("svg")) {
     if (svg.ownerSVGElement) continue;
@@ -180,7 +197,8 @@ def _scrolled(at: float, begin: float, scroll: float, distance: float) -> float:
 
 
 async def _frames(start, browser_path: str, page_file: Path, folder: Path, seconds: float | None, fps: int,
-                  width: int, height: int, tour: bool = False) -> tuple[int, float, bool]:
+                  width: int, height: int, tour: bool = False, limit: float = MAX_SECONDS,
+                  relative: bool = False) -> tuple[int, float, bool]:
     """(frames written, seconds, whether anything moved)."""
     async with start() as playwright:
         browser, context = await _open(playwright, browser_path, page_file, width, height)
@@ -188,10 +206,12 @@ async def _frames(start, browser_path: str, page_file: Path, folder: Path, secon
             await context.clock.install(time=0)
             page = await context.new_page()
             await page.goto(page_file.as_uri(), wait_until="load")
+            if relative:                       # the page's timers on frame time only (a screenshot takes real time)
+                await page.clock.pause_at(int(await page.evaluate("Date.now()")))
             if seconds is None:
                 found = float(await page.evaluate(_LENGTH)) / 1000
                 seconds = found if found > 0.2 else DEFAULT_SECONDS
-            seconds = max(0.5, min(MAX_SECONDS, seconds))
+            seconds = max(0.5, min(limit, seconds))
             begin = scroll = distance = 0.0
             if tour:
                 distance = float(await page.evaluate(
@@ -203,7 +223,7 @@ async def _frames(start, browser_path: str, page_file: Path, folder: Path, secon
             for number in range(count):
                 if number:
                     await page.clock.run_for(round(step))
-                await page.evaluate(_SEEK, number * step)
+                await page.evaluate(_SEEK_RELATIVE if relative else _SEEK, number * step)
                 if distance:
                     await page.evaluate("(y) => window.scrollTo({top: y, behavior: 'instant'})",
                                         _scrolled(number / fps, begin, scroll, distance))
@@ -234,7 +254,8 @@ def _encode(ffmpeg: str, folder: Path, fps: int, target: Path, runner=subprocess
 
 
 def page_mp4(files: dict[str, bytes], filename: str, seconds: float | None = None, fps: int = FPS,
-             width: int = WIDTH, height: int = HEIGHT, runner=subprocess.run, tour: bool = False) -> ExportResult:
+             width: int = WIDTH, height: int = HEIGHT, runner=subprocess.run, tour: bool = False,
+             limit: float = MAX_SECONDS, relative: bool = False) -> ExportResult:
     browser_path, start, ffmpeg = _browser(), _playwright(), _ffmpeg()
     if not browser_path:
         return ExportResult(False, message=NO_BROWSER)
@@ -249,7 +270,8 @@ def page_mp4(files: dict[str, bytes], filename: str, seconds: float | None = Non
         frames.mkdir()
         try:
             _, length, moved = _in_thread(
-                lambda: _frames(start, browser_path, page_file, frames, seconds, fps, width, height, tour), TIMEOUT_S)
+                lambda: _frames(start, browser_path, page_file, frames, seconds, fps, width, height, tour, limit,
+                                relative), TIMEOUT_S)
         except Exception as error:                                 # a browser that would not start or crashed
             return ExportResult(False, message=f"Video export failed: {str(error).splitlines()[0][:200]}")
         if not moved:

@@ -9,7 +9,9 @@ animation never shows what nobody saw.
                   narrow one for a phone, CSS picks by the window's shape), every shape and arrow knowing the step it
                   appears in; the steps listed as text (the page reads without the script);
                   assets/explainer.js plays them: arrows drawn, shapes lit, a dot running along the arrow of the step
-  EXPORTS         html (the page), md (the source), json (the parsed steps), svg (the whole diagram, every step shown)
+  EXPORTS         html (the page), md (the source), json (the parsed steps), svg (the whole diagram, every step shown),
+                  mp4 (the animation played through, every step with its caption: page_media.page_mp4 records the
+                  page in its recording mode, `timings` long, at most MAX_VIDEO_SECONDS)
 """
 
 from __future__ import annotations
@@ -19,8 +21,8 @@ import math
 from html import escape
 
 from engine.assistant.artifacts.kinds import lenient
-from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, kept_sources, size_problems,
-                                                   text_export, text_of)
+from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
+                                                   size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds.explainer_text import (MAX_STEPS, NARROW, WIDE, parse, placed, to_markdown,
                                                              wrapped)
 from engine.assistant.artifacts.kinds.page_text import island, span
@@ -28,6 +30,12 @@ from engine.assistant.artifacts.kinds.theme import json_island, page
 from engine.core.i18n import mark
 
 ENTRY = "explainer.md"
+# the video: each step held long enough to read its caption, the whole at most MAX_VIDEO_SECONDS
+STEP_SECONDS = (2.4, 5.5)                 # a step's shortest and longest time on screen
+MIN_STEP_SECONDS = 1.2                    # a long explanation's steps are shortened, never below this
+INTRO_SECONDS, END_SECONDS = 0.8, 2.0     # the diagram's glimpse before the first step, the last step held
+MAX_VIDEO_SECONDS = 50.0
+VIDEO_FPS = 12
 SPEEDS = (0.5, 1.0, 1.5, 2.0)
 SIZES = {"box": (150, 62), "circle": (128, 76), "diamond": (164, 86), "store": (140, 74)}
 NARROW_SCALE = 0.84
@@ -198,7 +206,25 @@ def step_text(step: dict, names: dict[str, str]) -> str:
     return ", ".join(names.get(shape, "") for shape in step["focus"])
 
 
-def render_page(source: Source, title: str = "") -> str:
+def timings(data: dict) -> list[float]:
+    """Seconds each step stays on screen in the video: its caption's words and its arrows, within STEP_SECONDS, all
+    shortened together when the whole would pass MAX_VIDEO_SECONDS."""
+    low, high = STEP_SECONDS
+    times = [min(high, max(low, 1.6 + 0.24 * len(step["caption"].split()) + 0.4 * len(step["edges"])))
+             for step in data["steps"]]
+    room = MAX_VIDEO_SECONDS - INTRO_SECONDS - END_SECONDS
+    if sum(times) > room:
+        share = room / sum(times)
+        times = [max(MIN_STEP_SECONDS, value * share) for value in times]
+    return [round(value, 2) for value in times]
+
+
+def video_seconds(data: dict) -> float:
+    return min(MAX_VIDEO_SECONDS, INTRO_SECONDS + sum(timings(data)) + END_SECONDS)
+
+
+def render_page(source: Source, title: str = "", recording: bool = False) -> str:
+    """The page; recording=True the video's page (the mp4 export): no controls, the steps played through at once."""
     data = read(source)[0]
     names = {shape["id"]: shape["name"] for shape in data.get("shapes") or []}
     name = data["title"] or title.strip() or "Animated explanation"
@@ -230,7 +256,10 @@ def render_page(source: Source, title: str = "") -> str:
             f'<kbd>→</kbd> {span("previous / next")} · <kbd>Home</kbd><kbd>End</kbd> {span("first / last")}</p>')
     payload = {"steps": [{"focus": step["focus"], "edges": len(step["edges"]), "words": len(step["caption"].split())}
                          for step in data["steps"]]}
-    body = (f'<div class="ex"><header class="ex-top"><p class="ex-kind">{span("Animated explanation")}</p>'
+    if recording:
+        payload["record"] = {"intro": round(INTRO_SECONDS * 1000), "steps": [round(value * 1000)
+                                                                            for value in timings(data)]}
+    body = (f'<div class="ex{" ex-recording" if recording else ""}"><header class="ex-top"><p class="ex-kind">{span("Animated explanation")}</p>'
             f'<h1>{escape(name)}</h1>{subtitle}</header><div class="ex-main"><section class="ex-show">{stage}'
             f'{caption}{controls}</section>'
             f'<nav class="ex-list" data-t-label="All the steps" aria-label="All the steps"><h2>{span("All the steps")}</h2><ol>{steps}</ol></nav></div>{keys}</div>'
@@ -238,6 +267,16 @@ def render_page(source: Source, title: str = "") -> str:
             f'{json_island(json.dumps(payload, separators=(",", ":")))}</script>' + island(LABELS, common=False))
     script = asset("applice_kit.js") + "\n" + asset("explainer.js")
     return page(name, body, asset("explainer.css"), script)
+
+
+def _mp4(source: Source, title: str) -> ExportResult:
+    from engine.assistant.artifacts.kinds.page_media import page_mp4
+    data = read(source)[0]
+    if not data["steps"]:
+        return ExportResult(False, message="this explanation has no steps yet: there is nothing to animate")
+    return page_mp4({"index.html": render_page(source, title, recording=True).encode("utf-8")},
+                    f"{slug(title or data['title'] or 'explanation')}.mp4", seconds=video_seconds(data), fps=VIDEO_FPS,
+                    limit=MAX_VIDEO_SECONDS, relative=True)
 
 
 def svg_export(source: Source, title: str = "") -> bytes:
@@ -275,6 +314,7 @@ EXPORTS = {
     "json": text_export("json", "application/json",
                         lambda source, title: json.dumps(read(source)[0], ensure_ascii=False, indent=1).encode()),
     "svg": text_export("svg", "image/svg+xml", svg_export),
+    "mp4": Export("mp4", "video/mp4", _mp4),
 }
 
 KIND = Kind("explainer", ENTRY, render, validate, EXPORTS,

@@ -2,7 +2,8 @@
 // narrow one, CSS shows the one that fits); this script shows it step by step. A step makes its shapes appear and
 // lights them, draws its arrows and runs a dot along them, and shows its caption; the earlier steps stay, softer.
 // Play, pause, previous / next, start again, a slider to scrub, the speed, the list of steps, the keys. With reduced
-// motion nothing moves: the steps change at once. It never builds markup from text.
+// motion nothing moves: the steps change at once. It never builds markup from text. The video's page (.ex-recording,
+// the mp4 export) plays every step at once, each for the time the kind gave it (data.record), then holds the end.
 (function () {
   "use strict";
   var kit = window.CarlEgidKit;
@@ -25,7 +26,8 @@
   var say = root.querySelector(".ex-say");
   var keys = root.querySelector(".ex-keys");
   var at = 0, playing = false, timer = 0, frame = 0, dotStart = 0;
-  var still = kit.reduced();
+  var record = data.record && Array.isArray(data.record.steps) ? data.record : null;
+  var still = record ? false : kit.reduced();
   bar.hidden = false;
   if (keys) keys.hidden = false;
   root.classList.add("ex-js");
@@ -111,6 +113,7 @@
   function rate() { return Number(speed.value) || 1; }
 
   function wait(number) {
+    if (record) return number ? record.steps[number - 1] || 2000 : record.intro || 0;
     var step = steps[number - 1] || {};
     return (1.7 + 0.32 * (step.words || 0) + 0.5 * (step.edges || 0)) * 1000 / rate();
   }
@@ -202,4 +205,10 @@
     if (query.addEventListener) query.addEventListener("change", follow);
   }
   show(0, false);
+  if (record) {                                          // the video: from the glimpse to the last step, by itself
+    playing = true;
+    root.classList.add("ex-playing");
+    big.hidden = true;
+    schedule();
+  }
 })();

@@ -746,7 +746,13 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              again, a slider, speed, the list of steps, keys; nothing moves with reduced motion; without the script
              the whole diagram and the steps are shown. In a turn about news or real events (factual_requests
              .about_news on the request, or the title and subtitle) the step refuses: an animation of a real event
-             would show what nobody saw. Exports .html, .md, .json, .svg (every step shown, its own styles).
+             would show what nobody saw. Exports .html, .md, .json, .svg (every step shown, its own styles), .mp4
+             (page_media.page_mp4 records the page's recording mode, 1280 x 720 at 12 frames a second: no controls
+             nor step list, the diagram and its caption large, every step played by itself after a 0.8 s glimpse,
+             each 2.4-5.5 s by its caption's words and arrows, the end held 2 s, the whole at most 50 s with every
+             step shortened together, never below 1.2 s; the page's timers run on the frame clock and each
+             animation from the frame it starts in, so the video is the same on a slow computer; needs Chrome and
+             ffmpeg, never installed by CarlEgid).
              Proactive: none of the three is proposed by itself (interface.artifact_proactive_more_kinds keeps the
              four kinds of wave 1): a project map needs a folder, an audio summary a request to listen, an
              animation a concept the user asked to see moving.

@@ -102,6 +102,17 @@
   border: 1px solid var(--border); background: var(--surface); font: .9em ui-monospace, Menlo, Consolas, monospace;
   text-align: center; }
 
+/* the video's page (the mp4 export, 1280 x 720): the diagram and its caption alone, large */
+.ex-recording { max-width: none; padding: 18px 40px; }
+.ex-recording .ex-top { margin-bottom: 10px; }
+.ex-recording .ex-top h1 { font-size: 1.7em; }
+.ex-recording .ex-kind, .ex-recording .ex-list, .ex-recording .ex-bar, .ex-recording .ex-keys,
+.ex-recording .ex-big { display: none !important; }
+.ex-recording .ex-main { grid-template-columns: minmax(0, 1fr); }
+.ex-recording .ex-stage { max-width: 840px; margin: 0 auto; }
+.ex-recording .ex-caption { max-width: 960px; margin: 10px auto 0; text-align: center; }
+.ex-recording .ex-say { margin: 0 auto; }
+
 @media (max-width: 900px) {
   .ex-main { grid-template-columns: minmax(0, 1fr); }
   .ex-list ol { max-height: none; }
