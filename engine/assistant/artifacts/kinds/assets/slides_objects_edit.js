@@ -3,10 +3,14 @@
 //   insert     the toolbar's Insert button (next to Image): a popover of the charts and the shapes; the new one
 //              in the slide's middle, selected
 //   select     a click (or Tab) on an object; a frame with handles (two ends for a line or an arrow)
-//   move       drag the object, or its handles to resize (a line's ends); arrows nudge it by 1 px, Shift by 10 px,
-//              Alt+arrows resize; Delete removes it, Enter goes to its panel, Escape lets it go
-//   panel      at the editor's right: a chart's type, title and data grid (assets/slides_chart_grid.js), a shape's
-//              kind, fill, outline and text; Duplicate, Bring to front, Send to back, Delete
+//   move       drag the object, or its handles to resize (a line's ends; a turned shape resizes along its own sides);
+//              arrows nudge it by 1 px, Shift by 10 px, Alt+arrows resize; Delete removes it, Enter goes to its
+//              panel, Escape lets it go
+//   turn       a box shape's round handle above it turns it about its middle (Shift: 15 degree steps); ] and [ turn it
+//              15 degrees clockwise / back, } and { (Shift) by 1 degree; its panel's Rotation field
+//   panel      at the editor's right: a chart's type, title, stacking (column, bar), axis titles (column, bar, line)
+//              and data grid (assets/slides_chart_grid.js), a shape's kind, fill, outline, rotation and text;
+//              Duplicate, Bring to front, Send to back, Delete
 // Every change is one step of the editor's undo (E.edit); an edited object is drawn again by slides_objects.js.
 (function (root) {
   "use strict";
@@ -19,7 +23,9 @@
     var out = own[text] || Office.t(text);
     return out.replace(/\{(\w+)\}/g, function (all, name) { return params && name in params ? String(params[name]) : all; });
   }
-  var MAX_OBJECTS = 40, DRAG_PX = 3;
+  var MAX_OBJECTS = 40, DRAG_PX = 3, SNAP = 15, RAD = Math.PI / 180;
+  var STACKS = { "": "Side by side", normal: "Stacked", percent: "Stacked to 100%" };
+  var TURNS = { "]": SNAP, "[": -SNAP, "}": 1, "{": -1 };
   var CHART_NAMES = { column: "Column chart", bar: "Bar chart", line: "Line chart", pie: "Pie chart", donut: "Doughnut chart" };
   var SHAPE_NAMES = { rect: "Rectangle", rounded: "Rounded rectangle", ellipse: "Ellipse", line: "Line", arrow: "Arrow" };
   var PAINTS = [["accent", "Accent colour", "var(--sl-accent)"], ["ink", "Text colour", "var(--sl-ink)"], ["muted", "Soft text colour", "var(--sl-ink-2)"],
@@ -142,15 +148,17 @@
       hit.style.cssText = "left:" + item.x + "%;top:" + item.y + "%;width:" + (Math.sqrt(dx * dx + dy * dy) / 16) +
         "cqw;transform:translateY(-50%) rotate(" + Math.atan2(dy, dx) + "rad)";
     } else {
-      hit.style.cssText = "left:" + item.x + "%;top:" + item.y + "%;width:" + item.w + "%;height:" + item.h + "%";
+      hit.style.cssText = "left:" + item.x + "%;top:" + item.y + "%;width:" + item.w + "%;height:" + item.h + "%" +
+        (item.rot ? ";transform:rotate(" + item.rot + "deg)" : "");
     }
   }
+  function turnable(item) { return !!(item && item.shape && !Draw.LINES[item.shape]); }
   function frame(hit, item, on) {
     hit.classList.toggle("is-sel", on);
     hit.setAttribute("aria-pressed", on ? "true" : "false");
     hit.textContent = "";
     if (!on) return;
-    (Draw.LINES[item.shape] ? ["a", "b"] : BOX_HANDLES).forEach(function (h) {
+    (Draw.LINES[item.shape] ? ["a", "b"] : BOX_HANDLES.concat(turnable(item) ? ["rot"] : [])).forEach(function (h) {
       var handle = el("span", "sl-handle");
       handle.setAttribute("data-h", h);
       hit.appendChild(handle);
@@ -194,9 +202,24 @@
 
   // ----- drag: move, resize, a line's ends ------------------------------------------------------------------------
   function bounded(value, low, high) { return Math.min(Math.max(value, low), high); }
+  function sized(start, mode, dx, dy) {        // a turned box: the pointer's move along its own sides, the far side kept
+    var a = (start.rot || 0) * RAD, cos = Math.cos(a), sin = Math.sin(a), ux = dx * 16, uy = dy * 9;
+    var lx = ux * cos + uy * sin, ly = -ux * sin + uy * cos, w = start.w * 16, h = start.h * 9, nw = w, nh = h, cx = 0, cy = 0;
+    if (mode.indexOf("e") >= 0) { nw = Math.max(32, w + lx); cx = (nw - w) / 2; }
+    if (mode.indexOf("w") >= 0) { nw = Math.max(32, w - lx); cx = -(nw - w) / 2; }
+    if (mode.indexOf("s") >= 0) { nh = Math.max(18, h + ly); cy = (nh - h) / 2; }
+    if (mode.indexOf("n") >= 0) { nh = Math.max(18, h - ly); cy = -(nh - h) / 2; }
+    var mx = start.x * 16 + w / 2 + cx * cos - cy * sin, my = start.y * 9 + h / 2 + cx * sin + cy * cos;
+    return { x: (mx - nw / 2) / 16, y: (my - nh / 2) / 9, w: nw / 16, h: nh / 9 };
+  }
   function moved(start, mode, dx, dy) {
     var item = plain(start), line = !!Draw.LINES[item.shape];
-    if (mode === "move") {
+    if (mode === "rot") {
+      item.rot = dx;
+    } else if (mode !== "move" && !line && start.rot) {
+      var box = sized(start, mode, dx, dy);
+      item.x = box.x; item.y = box.y; item.w = box.w; item.h = box.h;
+    } else if (mode === "move") {
       var left = line ? Math.min(item.x, item.x + item.w) : item.x, right = line ? Math.max(item.x, item.x + item.w) : item.x + item.w;
       var top = line ? Math.min(item.y, item.y + item.h) : item.y, bottom = line ? Math.max(item.y, item.y + item.h) : item.y + item.h;
       item.x += bounded(dx, -left, 100 - right);
@@ -230,15 +253,20 @@
     var index = +hit.getAttribute("data-i"), handle = event.target.closest(".sl-handle");
     if (index !== sel) choose(index);
     hit.focus();
-    var box = section().getBoundingClientRect();
-    drag = { index: index, start: plain(objects()[index]), mode: handle ? handle.getAttribute("data-h") : "move",
-             x: event.clientX, y: event.clientY, sx: 100 / box.width, sy: 100 / box.height, item: null };
+    var box = section().getBoundingClientRect(), start = plain(objects()[index]);
+    drag = { index: index, start: start, mode: handle ? handle.getAttribute("data-h") : "move",
+             x: event.clientX, y: event.clientY, sx: 100 / box.width, sy: 100 / box.height, item: null,
+             cx: box.left + (start.x + start.w / 2) * box.width / 100, cy: box.top + (start.y + start.h / 2) * box.height / 100 };
   });
+  function angle(event) {          // the pointer's direction from the middle, 0 straight up, clockwise; Shift: 15 degree steps
+    var turned = Math.atan2(event.clientX - drag.cx, drag.cy - event.clientY) / RAD;
+    return event.shiftKey ? Math.round(turned / SNAP) * SNAP : turned;
+  }
   document.addEventListener("pointermove", function (event) {
     if (!drag) return;
     var dx = event.clientX - drag.x, dy = event.clientY - drag.y;
     if (!drag.item && Math.abs(dx) < DRAG_PX && Math.abs(dy) < DRAG_PX) return;
-    drag.item = moved(drag.start, drag.mode, dx * drag.sx, dy * drag.sy);
+    drag.item = drag.mode === "rot" ? moved(drag.start, "rot", angle(event)) : moved(drag.start, drag.mode, dx * drag.sx, dy * drag.sy);
     preview(drag.index, drag.item);
   });
   function drop() {
@@ -256,11 +284,23 @@
     if (!hit) return;
     var index = +hit.getAttribute("data-i"), item = objects()[index], step = STEPS[event.key];
     if (!item) return;
-    if (step) {
+    if (TURNS[event.key] && turnable(item) && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      if (index !== sel) choose(index);
+      var by = TURNS[event.key], now = item.rot || 0;
+      var to = Math.abs(by) < SNAP ? now + by : by > 0 ? (Math.floor(now / SNAP) + 1) * SNAP : (Math.ceil(now / SNAP) - 1) * SNAP;
+      replace(index, moved(plain(item), "rot", to), true);          // 15 degrees: to the next step of 15
+      E.say(t("Rotation: {degrees}°", { degrees: Draw.num(Draw.rotation(objects()[index].rot)) }));
+    } else if (step) {
       event.preventDefault();
       var box = section().getBoundingClientRect(), px = event.shiftKey ? 10 : 1;
       var dx = step[0] * px * 100 / box.width, dy = step[1] * px * 100 / box.height;
       var mode = event.altKey ? (Draw.LINES[item.shape] ? "b" : "se") : "move";
+      if (mode === "se" && item.rot) {              // a turned box: Alt+Right widens it along its own side
+        var a = item.rot * RAD, ux = dx * 16, uy = dy * 9;
+        dx = (ux * Math.cos(a) - uy * Math.sin(a)) / 16;
+        dy = (ux * Math.sin(a) + uy * Math.cos(a)) / 9;
+      }
       if (index !== sel) choose(index);
       replace(index, moved(plain(item), mode, dx, dy), true);
     } else if (event.key === "Delete" || event.key === "Backspace") {
@@ -365,6 +405,14 @@
     if (item.chart) {
       panel.appendChild(field(t("Chart type"), select("chart", CHART_NAMES, item.chart, function (kind) { change(function (c) { c.chart = kind; }); })));
       panel.appendChild(field(t("Title"), textField("title", item.title, false, function (text) { change(function (c) { c.title = text; }, true); })));
+      if (Draw.STACKING.indexOf(item.chart) >= 0) {
+        panel.appendChild(field(t("Stacking"), select("stacked", STACKS, item.stacked || "", function (value) { change(function (c) { c.stacked = value; }); })));
+      }
+      if (Draw.AXES.indexOf(item.chart) >= 0) {
+        [["x_title", "X axis title"], ["y_title", "Y axis title"]].forEach(function (pair) {
+          panel.appendChild(field(t(pair[1]), textField(pair[0], item[pair[0]], false, function (text) { change(function (c) { c[pair[0]] = text; }, true); })));
+        });
+      }
       panel.appendChild(Grid.make(item, { t: t, el: el, button: button, maxRows: Draw.MAX_ROWS, maxSeries: Draw.MAX_SERIES,
                                           commit: function (data, typed) { change(function (c) { c.data = data; }, typed); } }));
     } else {
@@ -375,6 +423,11 @@
       panel.appendChild(swatches(t(Draw.LINES[item.shape] ? "Line colour" : "Outline colour"), "stroke", item.stroke, function (paint) { change(function (c) { c.stroke = paint; }); }));
       if (!Draw.LINES[item.shape]) {
         panel.appendChild(field(t("Text"), textField("text", item.text, true, function (text) { change(function (c) { c.text = text; }, true); })));
+        var turn = textField("rot", Draw.num(item.rot || 0), false, function (text) { change(function (c) { c.rot = text; }, true); });
+        turn.type = "number";
+        turn.step = "1";
+        turn.inputMode = "decimal";
+        panel.appendChild(field(t("Rotation (degrees)"), turn));
       }
     }
     var actions = el("div", "sl-obj-actions"), last = objects().length - 1;
@@ -386,6 +439,7 @@
     actions.children[2].disabled = index === 0;
     panel.appendChild(actions);
     panel.appendChild(el("p", "sl-obj-hint", t("Arrows move it (Shift: faster), Alt+arrows resize it, Delete removes it")));
+    if (turnable(item)) panel.appendChild(el("p", "sl-obj-hint", t("] and [ turn it by 15° ({ and }: by 1°); the round handle turns it, Shift in steps of 15°")));
     var back = key && panel.querySelector('[data-k="' + key + '"]');
     if (back) back.focus();
   }

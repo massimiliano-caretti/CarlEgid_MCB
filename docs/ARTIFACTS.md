@@ -454,23 +454,31 @@ a respondent's page never loads it.
              Charts and free shapes on a slide (kinds/slides_objects.py reads them, slides_draw.py draws them):
              a chart is a fenced block, ```chart column x=10 y=26 w=80 h=64 title="Sales"``` (column, bar, line,
              pie, donut; x / y / w / h in % of the slide) holding its data as CSV (first row: the series' names,
-             first column: the categories; a Markdown table is read too), at most 30 rows and 6 series; a shape is a
-             comment line, <!-- shape: rounded x=10 y=60 w=20 h=10 fill=accent stroke=none text="Go" --> (rect,
-             rounded, ellipse, line, arrow; a line runs from (x, y) to (x+w, y+h); paints accent, ink, muted,
-             surface, none, a colour name or #hex; %25 %22 %3E %0A inside quotes); "objects": [{"chart" | "shape",
-             x, y, w, h, title, data | fill, stroke, text}] in slides.json; at most 40 per slide. Drawn as inline
+             first column: the categories; a Markdown table is read too), at most 30 rows and 6 series; a column or
+             bar chart may be stacked (stacked=normal: the series one on the other, positives up from 0, negatives
+             down; stacked=percent: each category to 100%, the ticks in %, a tooltip with the share) and a column,
+             bar or line chart has its own axis titles (x_title under the horizontal axis, y_title turned beside the
+             vertical one; one line, at most 80 characters); a shape is a comment line,
+             <!-- shape: rounded x=10 y=60 w=20 h=10 fill=accent stroke=none rot=15 text="Go" --> (rect,
+             rounded, ellipse, line, arrow; a line runs from (x, y) to (x+w, y+h); rot turns a box shape clockwise
+             about its middle, 0-359.9 degrees, never a line; paints accent, ink, muted, surface, none, a colour
+             name or #hex; %25 %22 %3E %0A inside quotes); "objects": [{"chart" | "shape", x, y, w, h, title,
+             stacked, x_title, y_title, data | fill, stroke, rot, text}] in slides.json; at most 40 per slide. Drawn as inline
              SVG in the theme's colours (the accent, then --sl-c2..6, each 3:1 or more on its background, the dark
              set on a dark theme or a dark slide colour), a chart readable by a screen reader (role img, its data in
              aria-label, a tooltip per mark), the same in the page, the presentation and the pdf / png / html
-             exports; the .pptx has native PowerPoint charts (clustered column / bar, line with markers, pie,
-             doughnut: editable data, theme colours), auto shapes with their text and connectors with an arrow head
-             (.odp through it). The editor's tools load after the page for the owner or an editor only
+             exports; the .pptx has native PowerPoint charts (clustered, stacked or 100% stacked column / bar, line
+             with markers, pie, doughnut: editable data, theme colours, the axis titles as the chart's own), auto
+             shapes with their text and their rotation, and connectors with an arrow head (.odp through it). The editor's tools load after the page for the owner or an editor only
              (edit_kit.py without its core: _build/slides-edit.<sha>.js = slides_objects.js, the same markup as
              slides_draw.py tested in node, slides_chart_grid.js, slides_objects_edit.js): the toolbar's Insert
              button (a chart or a shape), select by click or Tab, drag to move, eight handles to resize (two ends
-             for a line), arrows nudge 1 px (Shift 10 px), Alt+arrows resize, Delete removes, Enter opens the panel
-             at the right (a chart's type, title and data grid: add / delete rows and series, a block pasted from a
-             spreadsheet; a shape's kind, fill and outline presets, text; Duplicate, Bring to front, Send to back),
+             for a line; a turned shape resizes along its own sides, its far side kept), a round handle above a box
+             shape turns it (Shift: steps of 15 degrees), ] and [ turn it by 15 degrees, } and { by 1, arrows nudge
+             1 px (Shift 10 px), Alt+arrows resize, Delete removes, Enter opens the panel at the right (a chart's
+             type, title, stacking for a column or bar chart, axis titles, and data grid: add / delete rows and
+             series, a block pasted from a spreadsheet; a shape's kind, fill and outline presets, text, rotation;
+             Duplicate, Bring to front, Send to back),
              each change one step of the undo. A reader's page keeps the engine's drawing and loads none of it.
   dashboard  ("Data") data files (CSV / JSON) + chart specs rendered by CarlEgid's own chart component (bar, stacked
              bar, line, area, scatter with a trend line, pie, table, KPI tiles; "agg" groups rows by x: sum avg count

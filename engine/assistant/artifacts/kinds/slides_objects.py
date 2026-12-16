@@ -9,13 +9,20 @@ slides.md, in a slide after its text (in the order they are stacked, the last on
   Quarter, 2025, 2026                                    a header (the categories' name, then a name per series)
   Q1, 10, 12                                             and a row per category, as CSV ("a, b" quoted); a
   ```                                                    Markdown table is read too
-  <!-- shape: rect x=10 y=60 w=30 h=12 fill=accent stroke=none text="Go live" -->
+  ```chart bar stacked=percent x_title="Share" y_title="Region" ...      column and bar: stacked=normal (the series
+                                                         one on the other) or percent (to 100%); column, bar and
+                                                         line: x_title / y_title, the horizontal and the vertical
+                                                         axis's own titles (one line, at most 80 characters)
+  <!-- shape: rect x=10 y=60 w=30 h=12 fill=accent stroke=none rot=15 text="Go live" -->
                                                          rect | rounded | ellipse | line | arrow; fill and stroke:
-                                                         accent, ink, muted, surface, none, a colour name or #hex
+                                                         accent, ink, muted, surface, none, a colour name or #hex;
+                                                         rot: degrees clockwise about its middle (0-359.9; not for
+                                                         a line or an arrow, whose two ends say where they point)
 In a quoted value % " > and a new line are written %25 %22 %3E %0A.
-slides.json, a slide's "objects": [{"chart": "column", "x", "y", "w", "h", "title", "data": [[header], [row], ...]},
-{"shape": "arrow", "x", "y", "w", "h", "stroke"}] (a chart's data may also be {"labels": [...], "series":
-[{"name", "values"}]}; "charts" and "shapes" lists are read too).
+slides.json, a slide's "objects": [{"chart": "column", "x", "y", "w", "h", "title", "stacked", "x_title", "y_title",
+"data": [[header], [row], ...]}, {"shape": "arrow", "x", "y", "w", "h", "stroke"}, {"shape": "rect", ..., "rot"}] (a
+chart's data may also be {"labels": [...], "series": [{"name", "values"}]}; "charts" and "shapes" lists are read too).
+stacked, x_title, y_title and rot are in an object only when set.
 
   split(lines) -> (lines left, objects)    a slide's ```chart blocks and shape lines taken out of its Markdown
   from_json(item) -> objects               markdown(objects) -> text      to_json(objects) -> list
@@ -28,6 +35,9 @@ import math
 import re
 
 CHART_TYPES = ("column", "bar", "line", "pie", "donut")
+STACKING = ("column", "bar")                  # the charts that may be stacked (normal, percent)
+AXES = ("column", "bar", "line")              # the charts with axes (x_title, y_title)
+MAX_AXIS_TITLE = 80
 SHAPES = ("rect", "rounded", "ellipse", "line", "arrow")
 LINES = ("line", "arrow")
 PAINTS = ("accent", "ink", "muted", "surface", "none")
@@ -159,12 +169,39 @@ def _rows(data) -> list[list[str]]:
     return [row + [""] * (width - len(row)) for row in rows]
 
 
+def stacking(value) -> str:
+    """'' (side by side), 'normal' (stacked) or 'percent' (stacked to 100%): stacked=yes / true / normal, 100 / percent."""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)                                  # 100.0 in JSON is "100", as the page reads it
+    text = str(value if value is not None else "").strip().lower().rstrip("%")
+    if text in ("", "no", "false", "0", "none", "off", "side"):
+        return ""
+    return "percent" if text in ("100", "percent", "full") else "normal"
+
+
+def rotation(value) -> float:
+    """Degrees clockwise, 0 <= rot < 360, one decimal."""
+    turned = round1(_float(value, 0) % 360)
+    return 0.0 if turned >= 360 else turned
+
+
+def _line_text(value, size: int) -> str:
+    return " ".join(str(value or "").split())[:size]
+
+
 def chart(kind, item: dict) -> dict | None:
     kind = _CHART_ALIASES.get(str(kind or "").strip().lower(), str(kind or "").strip().lower())
     if kind not in CHART_TYPES:
         return None
     made = {"chart": kind, **_box(item, False, (80, 64), (10, 26))}       # by default under the title
-    made["title"] = " ".join(str(item.get("title") or "").split())[:MAX_TITLE]
+    made["title"] = _line_text(item.get("title"), MAX_TITLE)
+    stack = stacking(item.get("stacked")) if kind in STACKING else ""
+    if stack:
+        made["stacked"] = stack
+    for key in ("x_title", "y_title"):
+        found = _line_text(item.get(key), MAX_AXIS_TITLE) if kind in AXES else ""
+        if found:
+            made[key] = found
     made["data"] = _rows(item.get("data"))
     return made
 
@@ -178,6 +215,9 @@ def shape(kind, item: dict) -> dict | None:
     made["fill"] = "none" if line else paint(item.get("fill"), "accent")
     made["stroke"] = paint(item.get("stroke"), "ink" if line else "none")
     made["text"] = "" if line else str(item.get("text") or "").replace("\r", "")[:MAX_TEXT].strip()
+    turned = 0.0 if line else rotation(item.get("rot"))
+    if turned:
+        made["rot"] = turned
     return made
 
 
@@ -258,12 +298,13 @@ def markdown(objects: list[dict]) -> str:
     for item in objects:
         place = f"x={num(item['x'])} y={num(item['y'])} w={num(item['w'])} h={num(item['h'])}"
         if "chart" in item:
-            head = f"```chart {item['chart']} {place}" + (f' title="{encode(item["title"])}"' if item["title"] else "")
+            head = (f"```chart {item['chart']} {place}" + (f" stacked={item['stacked']}" if item.get("stacked") else "")
+                    + "".join(f' {key}="{encode(item[key])}"' for key in ("title", "x_title", "y_title") if item.get(key)))
             rows = [", ".join(_cell_out(value) for value in row) for at, row in enumerate(item["data"]) if at == 0 or any(row)]
             parts.append("\n".join([head, *rows, "```"]))
             continue
         paints = (f" stroke={item['stroke']}" if item["shape"] in LINES
-                  else f" fill={item['fill']} stroke={item['stroke']}")
+                  else f" fill={item['fill']} stroke={item['stroke']}") + (f" rot={num(item['rot'])}" if item.get("rot") else "")
         text = f' text="{encode(item["text"])}"' if item["text"] and item["shape"] not in LINES else ""
         parts.append(f"<!-- shape: {item['shape']} {place}{paints}{text} -->")
     return "\n\n".join(parts)
@@ -294,8 +335,9 @@ def to_json(objects: list[dict]) -> list[dict]:
         place = {key: _json_number(item[key]) for key in ("x", "y", "w", "h")}
         if "chart" in item:
             made = {"chart": item["chart"], **place}
-            if item["title"]:
-                made["title"] = item["title"]
+            for key in ("title", "stacked", "x_title", "y_title"):
+                if item.get(key):
+                    made[key] = item[key]
             made["data"] = [row if at == 0 else [row[0], *[_json_number(number(value)) if number(value) is not None
                                                            else value for value in row[1:]]]
                             for at, row in enumerate(item["data"]) if at == 0 or any(row)]
@@ -304,6 +346,8 @@ def to_json(objects: list[dict]) -> list[dict]:
             if item["shape"] not in LINES:
                 made["fill"] = item["fill"]
             made["stroke"] = item["stroke"]
+            if item.get("rot"):
+                made["rot"] = _json_number(item["rot"])
             if item["text"] and item["shape"] not in LINES:
                 made["text"] = item["text"]
         out.append(made)

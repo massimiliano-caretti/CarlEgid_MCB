@@ -7,8 +7,11 @@ the drawing scales with the slide; colours are the theme's CSS variables (slides
 
   objects_html(objects)   <div class="sl-objects"> with a <figure class="sl-obj sl-chart"> (an SVG, role="img",
                           its data read out in aria-label, a <title> on each mark) or a <div class="sl-obj sl-shape">
-                          (rect, rounded, ellipse: an SVG and its text) / <div class="sl-obj sl-line"> (line, arrow)
-                          per object; "" for a slide without objects
+                          (rect, rounded, ellipse: an SVG and its text, turned by rot about its middle) /
+                          <div class="sl-obj sl-line"> (line, arrow) per object; "" for a slide without objects
+A stacked column or bar chart puts each category's values one on the other (positives up from 0, negatives down);
+stacked to 100% each value is its share of the category's total of absolute values, the ticks in %. A chart's axis
+titles (x_title under the horizontal axis, y_title turned beside the vertical one) take room from its plot.
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ from html import escape
 from engine.assistant.artifacts.kinds.slides_objects import LINES, number, num, on_colour
 
 FONT_W, PAD, SERIES = 12, 12, 6          # a character's width at the tick font (22 units), the inner margin, colours
+AXIS = 34                                # the room an axis title takes
 PAINT_VARS = {"accent": "var(--sl-accent)", "ink": "var(--sl-ink)", "muted": "var(--sl-ink-2)",
               "surface": "var(--sl-surface)", "none": "none"}
 TEXT_ON = {"accent": "var(--sl-on-accent)", "ink": "var(--sl-bg)", "muted": "var(--sl-bg)",
@@ -105,22 +109,79 @@ def _tip(name: str, category: str, raw: str) -> str:
     return f"<title>{_e(name)} · {_e(category)}: {_e(raw)}</title>"
 
 
+def _stacks(series: list[list[float | None]], percent: bool) -> list[list[tuple[float, float] | None]]:
+    """Each value's (start, end) on the value axis, stacked per category (positives up from 0, negatives down); to
+    100% a value is its share of the category's total of absolute values."""
+    spans: list[list[tuple[float, float] | None]] = [[None] * len(values) for values in series]
+    for at in range(len(series[0]) if series else 0):
+        total = 0.0
+        for values in series:
+            if values[at] is not None:
+                total += abs(values[at])
+        up, down = 0.0, 0.0
+        for s, values in enumerate(series):
+            value = values[at]
+            if value is None:
+                continue
+            if percent:
+                value = value / total * 100 if total else 0.0
+            if value >= 0:
+                spans[s][at], up = (up, up + value), up + value
+            else:
+                spans[s][at], down = (down + value, down), down + value
+    return spans
+
+
+def _scale(item: dict, series: list[list[float | None]], zero: bool):
+    """(the ticks, each value's (start, end) or None, the tick text): stacked or side by side."""
+    stacked = item.get("stacked", "")
+    if not stacked:
+        spans = [[None if value is None else (0.0, value) for value in values] for values in series]
+        return _domain(series, zero), spans, tick_text
+    spans = _stacks(series, stacked == "percent")
+    marks = _domain([[end for span in values if span is not None for end in span] for values in spans], True)
+    return marks, spans, (lambda value: tick_text(value) + "%") if stacked == "percent" else tick_text
+
+
+def _raw(item: dict, rows: list[list[str]], s: int, at: int, spans) -> str:
+    """A mark's value as written; stacked to 100% with its share."""
+    raw = rows[at][s + 1]
+    if item.get("stacked") == "percent":
+        start, end = spans[s][at]
+        share = end - start if start >= 0 else start - end         # a negative value's span lies under 0
+        return f"{raw} ({math.floor(share + .5)}%)"
+    return raw
+
+
+def _axis_titles(item: dict, x0: float, x1: float, y0: float, y1: float) -> list[str]:
+    """x_title under the horizontal axis's ticks, y_title turned beside the vertical one."""
+    parts = []
+    if item.get("x_title"):
+        parts.append(_text((x0 + x1) / 2, y1 + 28 + 30, item["x_title"], "middle", "at"))
+    if item.get("y_title"):
+        x, y = PAD + 22, (y0 + y1) / 2
+        parts.append(f'<text class="at" x="{num(x)}" y="{num(y)}" text-anchor="middle" '
+                     f'transform="rotate(-90 {num(x)} {num(y)})">{_e(item["y_title"])}</text>')
+    return parts
+
+
 def _columns(kind: str, item: dict, top: float, bottom: float, width: float) -> list[str]:
     header, rows = item["data"][0], item["data"][1:]
     names, categories = header[1:], [row[0] for row in rows]
     series = [[number(row[s + 1]) for row in rows] for s in range(len(names))]
-    marks = _domain(series, kind == "column")
+    marks, spans, label = _scale(item, series, kind == "column")
     low, high = marks[0], marks[-1]
-    x0 = PAD + max(len(tick_text(mark)) for mark in marks) * FONT_W + 14
+    x0 = PAD + (AXIS if item.get("y_title") else 0) + max(len(label(mark)) for mark in marks) * FONT_W + 14
     x1, y0 = width - PAD, top + 8
-    y1 = max(bottom - 34, y0 + 20)
+    y1 = max(bottom - 34 - (AXIS if item.get("x_title") else 0), y0 + 20)
 
     def y(value: float) -> float:
         return y1 - (value - low) / ((high - low) or 1) * (y1 - y0)
     parts = []
     for mark in marks:
         parts.append(f'<line class="g" x1="{num(x0)}" x2="{num(x1)}" y1="{num(y(mark))}" y2="{num(y(mark))}"/>')
-        parts.append(_text(x0 - 8, y(mark) + 7, tick_text(mark), "end", "t"))
+        parts.append(_text(x0 - 8, y(mark) + 7, label(mark), "end", "t"))
+    parts += _axis_titles(item, x0, x1, y0, y1)
     count = len(categories)
     band = (x1 - x0) / max(count, 1)
     every = math.ceil(count / max(1, math.floor((x1 - x0) / 90))) if count else 1
@@ -129,16 +190,19 @@ def _columns(kind: str, item: dict, top: float, bottom: float, width: float) -> 
             parts.append(_text(x0 + band * (at + .5), y1 + 28, _short(name, 12), "middle", "t"))
     base = y(0) if low <= 0 <= high else y1
     many = len(series)
+    stacked = bool(item.get("stacked"))
     for s, values in enumerate(series):
         if kind == "column":
-            each = band * .76 / max(many, 1)
+            each = band * .76 / (1 if stacked else max(many, 1))
             for at, value in enumerate(values):
                 if value is None:
                     continue
-                left, top_y = x0 + band * at + band * .12 + s * each, y(value)
-                parts.append(f'<rect class="b {_k(s)}" x="{num(left)}" y="{num(min(top_y, base))}" '
-                             f'width="{num(max(1, each - (2 if many > 1 else 0)))}" height="{num(abs(top_y - base))}">'
-                             f"{_tip(names[s], categories[at], rows[at][s + 1])}</rect>")
+                left = x0 + band * at + band * .12 + (0 if stacked else s * each)
+                start, end = (y(spans[s][at][0]), y(spans[s][at][1])) if stacked else (base, y(value))
+                parts.append(f'<rect class="b {_k(s)}" x="{num(left)}" y="{num(min(start, end))}" '
+                             f'width="{num(max(1, each - (2 if many > 1 and not stacked else 0)))}" '
+                             f'height="{num(abs(end - start))}">'
+                             f"{_tip(names[s], categories[at], _raw(item, rows, s, at, spans))}</rect>")
             continue
         points = [(x0 + band * (at + .5), y(value), at) for at, value in enumerate(values) if value is not None]
         if len(points) > 1:
@@ -154,33 +218,36 @@ def _bars(item: dict, top: float, bottom: float, width: float) -> list[str]:
     header, rows = item["data"][0], item["data"][1:]
     names, categories = header[1:], [row[0] for row in rows]
     series = [[number(row[s + 1]) for row in rows] for s in range(len(names))]
-    marks = _domain(series, True)
+    marks, spans, label = _scale(item, series, True)
     low, high = marks[0], marks[-1]
     longest = max((len(_short(name, 16)) for name in categories), default=1)
-    x0 = PAD + min(width * .35, longest * FONT_W + 16)
+    x0 = PAD + (AXIS if item.get("y_title") else 0) + min(width * .35, longest * FONT_W + 16)
     x1, y0 = width - PAD - 8, top + 4
-    y1 = max(bottom - 34, y0 + 20)
+    y1 = max(bottom - 34 - (AXIS if item.get("x_title") else 0), y0 + 20)
 
     def x(value: float) -> float:
         return x0 + (value - low) / ((high - low) or 1) * (x1 - x0)
     parts = []
     for mark in marks:
         parts.append(f'<line class="g" x1="{num(x(mark))}" x2="{num(x(mark))}" y1="{num(y0)}" y2="{num(y1)}"/>')
-        parts.append(_text(x(mark), y1 + 28, tick_text(mark), "middle", "t"))
+        parts.append(_text(x(mark), y1 + 28, label(mark), "middle", "t"))
+    parts += _axis_titles(item, x0, x1, y0, y1)
     band = (y1 - y0) / max(len(categories), 1)
     for at, name in enumerate(categories):
         parts.append(_text(x0 - 10, y0 + band * (at + .5) + 8, _short(name, 16), "end", "t"))
     base = x(0) if low <= 0 <= high else x0
     many = len(series)
-    each = band * .76 / max(many, 1)
+    stacked = bool(item.get("stacked"))
+    each = band * .76 / (1 if stacked else max(many, 1))
     for s, values in enumerate(series):
         for at, value in enumerate(values):
             if value is None:
                 continue
-            end = x(value)
-            parts.append(f'<rect class="b {_k(s)}" x="{num(min(end, base))}" y="{num(y0 + band * at + band * .12 + s * each)}" '
-                         f'width="{num(abs(end - base))}" height="{num(max(1, each - (2 if many > 1 else 0)))}">'
-                         f"{_tip(names[s], categories[at], rows[at][s + 1])}</rect>")
+            start, end = (x(spans[s][at][0]), x(spans[s][at][1])) if stacked else (base, x(value))
+            top_y = y0 + band * at + band * .12 + (0 if stacked else s * each)
+            parts.append(f'<rect class="b {_k(s)}" x="{num(min(start, end))}" y="{num(top_y)}" '
+                         f'width="{num(abs(end - start))}" height="{num(max(1, each - (2 if many > 1 and not stacked else 0)))}">'
+                         f"{_tip(names[s], categories[at], _raw(item, rows, s, at, spans))}</rect>")
     parts.append(f'<line class="ax" x1="{num(base)}" x2="{num(base)}" y1="{num(y0)}" y2="{num(y1)}"/>')
     return parts
 
@@ -280,6 +347,7 @@ def shape_html(item: dict) -> str:
                 f'<svg viewBox="0 0 1600 900" aria-hidden="true"><line x1="{num(x1)}" y1="{num(y1)}" '
                 f'x2="{num(end_x)}" y2="{num(end_y)}"/>{head}</svg></div>')
     width, height = float(num(item["w"] * 16)), float(num(item["h"] * 9))
+    turned = f";transform:rotate({num(item['rot'])}deg)" if item.get("rot") else ""
     fill = item["fill"]
     ink = TEXT_ON.get(fill) or on_colour(fill)
     if kind == "ellipse":
@@ -291,7 +359,7 @@ def shape_html(item: dict) -> str:
                  f"{corner}/>")
     text = f'<span class="sl-shape-text">{_e(item["text"])}</span>' if item["text"] else ""
     return (f'<div class="sl-obj sl-shape" data-obj="{kind}" style="{_place(item)};--f:{_paint(fill)};--s:{stroke};'
-            f'--t:{ink}"><svg viewBox="0 0 {num(width)} {num(height)}" preserveAspectRatio="none" aria-hidden="true">'
+            f'--t:{ink}{turned}"><svg viewBox="0 0 {num(width)} {num(height)}" preserveAspectRatio="none" aria-hidden="true">'
             f"{drawn}</svg>{text}</div>")
 
 

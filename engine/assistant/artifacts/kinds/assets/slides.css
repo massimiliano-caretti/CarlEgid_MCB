@@ -90,6 +90,7 @@
   overflow-wrap: anywhere; }
 .sl-chart text { font-family: var(--sl-body); }
 .sl-chart .t { fill: var(--sl-ink-2); font-size: 22px; } .sl-chart .ct { fill: var(--sl-ink); font-size: 28px; font-weight: 600; }
+.sl-chart .at { fill: var(--sl-ink-2); font-size: 22px; font-weight: 600; }
 .sl-chart .g { stroke: var(--sl-ink); stroke-opacity: .14; stroke-width: 1.5; } .sl-chart .ax { stroke: var(--sl-ink-2); stroke-width: 2; }
 .sl-chart .b, .sl-chart .lg { fill: var(--k); } .sl-chart .dt { fill: var(--k); stroke: var(--sl-bg); stroke-width: 2; }
 .sl-chart .ln { fill: none; stroke: var(--k); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }

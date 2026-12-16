@@ -42,6 +42,10 @@ OBJECT_LABELS = (
     mark("Arrows move it (Shift: faster), Alt+arrows resize it, Delete removes it"), mark("Chart data"),
     mark("Category"), mark("Value"), mark("Series {number}"), mark("Row {number}"), mark("Delete row {number}"),
     mark("Delete the series {name}"), mark("Add a row"), mark("Add a series"),
+    # stacking, axis titles, rotation
+    mark("Stacking"), mark("Side by side"), mark("Stacked"), mark("Stacked to 100%"), mark("X axis title"),
+    mark("Y axis title"), mark("Rotation (degrees)"), mark("Rotation: {degrees}°"),
+    mark("] and [ turn it by 15° ({ and }: by 1°); the round handle turns it, Shift in steps of 15°"),
 )
 # a text box's colour presets (slides_tools.js has the same list; slides_model.clean_styles keeps any #hex and -2..3)
 TEXT_COLOURS = {"": mark("Default colour"), "#1a1714": mark("Black"), "#ffffff": mark("White"), "#b91c1c": mark("Red"),

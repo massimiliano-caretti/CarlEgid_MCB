@@ -8,10 +8,10 @@ split in the page; print CSS gives one slide per landscape page.
   Outline     slides.md or slides.json, read by slides_model.py (layouts, regions, directives, themes)
   render      {"index.html": the deck with its editor, the outline kept (a fenced slides.md unwrapped), and the charts
               and shapes tools (_build/slides-edit.<sha>.js, edit_kit.py: loaded for the owner or an editor only)}
-  objects     a slide's charts (column, bar, line, pie, donut; data in a ```chart block) and shapes (rectangle,
-              rounded, ellipse, line, arrow; <!-- shape: ... -->): slides_objects.py reads them, slides_draw.py
-              draws them as SVG in the theme's colours, slides_pptx_objects.py makes native PowerPoint charts,
-              shapes and connectors
+  objects     a slide's charts (column, bar, line, pie, donut; data in a ```chart block; column and bar stacked or
+              stacked to 100%, axis titles) and shapes (rectangle, rounded, ellipse, line, arrow; <!-- shape: ... -->,
+              a box shape turned by rot): slides_objects.py reads them, slides_draw.py draws them as SVG in the
+              theme's colours, slides_pptx_objects.py makes native PowerPoint charts, shapes and connectors
   EXPORTS     html (the deck with the presentation, no editor), the outline as md or json, pdf (printed through
               pdf.py; LibreOffice from the .pptx when no browser is there), pptx (slides_pptx.py: layouts, notes,
               theme colours, images; python-pptx only when installed), odp (that .pptx through LibreOffice), png

@@ -128,18 +128,21 @@ def _random_objects(count: int) -> list:
                                                                rng.choice(words)]) for _ in range(len(rows[0]) - 1)])
             items.append(["chart", rng.choice(["column", "bar", "line", "pie", "donut", "radar"]),
                           {"x": rng.uniform(-10, 110), "y": rng.uniform(-10, 110), "w": rng.uniform(0, 120),
-                           "h": rng.uniform(0, 120), "title": rng.choice(words), "data": rows}])
+                           "h": rng.uniform(0, 120), "title": rng.choice(words), "data": rows,
+                           "stacked": rng.choice(["", "yes", "100", "100%", "percent", True, False, None, 100.0, "no"]),
+                           "x_title": rng.choice(words), "y_title": rng.choice(words + ["  two   words "])}])
         else:
             items.append(["shape", rng.choice(["rect", "rounded", "ellipse", "line", "arrow", "star"]),
                           {"x": rng.uniform(-10, 110), "y": rng.uniform(-10, 110), "w": rng.uniform(-60, 120),
                            "h": rng.uniform(-60, 120), "fill": rng.choice(["accent", "blue", "#abc", "none", "x"]),
-                           "stroke": rng.choice(["ink", "muted", "#123456", ""]), "text": rng.choice(words)}])
+                           "stroke": rng.choice(["ink", "muted", "#123456", ""]), "text": rng.choice(words),
+                           "rot": rng.choice([0, 15, -30, 359.96, "45", 720.5, None, rng.uniform(-400, 400)])}])
     return items
 
 
 @node
 def test_the_page_draws_the_same_markup():
-    items = _random_objects(120)
+    items = _random_objects(240)
     done = subprocess.run(["node", "-e", DRAWER, str(ASSETS)], input=json.dumps(items), capture_output=True,
                           text=True, timeout=60)
     assert done.returncode == 0, done.stderr

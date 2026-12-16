@@ -4,6 +4,7 @@
 //   CarlEgidSlideObjects.html(item)        a chart's <figure> or a shape's <div> (no cached html is read here)
 //   CarlEgidSlideObjects.chart(kind, item) / .shape(kind, item)   a new or edited object checked (null: unknown kind)
 //   CarlEgidSlideObjects.CHARTS / SHAPES / LINES / PAINTS        the kinds and the theme paints
+//   CarlEgidSlideObjects.STACKING / AXES / rotation(value)       the stackable charts, those with axes, a rot checked
 // Pure: runs in node for the tests.
 (function (root) {
   "use strict";
@@ -12,6 +13,7 @@
   var NAMED = { black: "#1a1714", white: "#ffffff", red: "#b91c1c", orange: "#c2410c", green: "#15803d", blue: "#1d4ed8",
                 purple: "#7e22ce", grey: "#6b7280", gray: "#6b7280" };
   var MAX_ROWS = 30, MAX_SERIES = 6, MAX_CELL = 60, MAX_TEXT = 300, MAX_TITLE = 120, FONT_W = 12, PAD = 12, SERIES = 6;
+  var STACKING = ["column", "bar"], AXES = ["column", "bar", "line"], MAX_AXIS_TITLE = 80, AXIS = 34;
   var PAINT_VARS = { accent: "var(--sl-accent)", ink: "var(--sl-ink)", muted: "var(--sl-ink-2)", surface: "var(--sl-surface)", none: "none" };
   var TEXT_ON = { accent: "var(--sl-on-accent)", ink: "var(--sl-bg)", muted: "var(--sl-bg)", surface: "var(--sl-ink)", none: "var(--sl-ink)" };
   var HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, NUMBER = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
@@ -64,11 +66,27 @@
     var width = out.reduce(function (m, row) { return Math.max(m, row.length); }, 0);
     return out.map(function (row) { while (row.length < width) row.push(""); return row; });
   }
+  function stacking(value) {
+    var text = String(value !== undefined && value !== null ? value : "").trim().toLowerCase().replace(/%+$/, "");
+    if (["", "no", "false", "0", "none", "off", "side"].indexOf(text) >= 0) return "";
+    return ["100", "percent", "full"].indexOf(text) >= 0 ? "percent" : "normal";
+  }
+  function rotation(value) {
+    var v = float(value, 0), turned = round1(((v % 360) + 360) % 360);
+    return turned >= 360 ? 0 : turned;
+  }
+  function lineText(value, size) { return chars(String(value || "").split(/\s+/).join(" ").trim()).slice(0, size).join(""); }
   function chart(kind, item) {
     if (CHARTS.indexOf(kind) < 0) return null;
     var made = box(item || {}, false, [80, 64], [10, 26]);
     made = { chart: kind, x: made.x, y: made.y, w: made.w, h: made.h };
     made.title = String(item.title || "").split(/\s+/).join(" ").trim().slice(0, MAX_TITLE);
+    var stack = STACKING.indexOf(kind) >= 0 ? stacking(item.stacked) : "";
+    if (stack) made.stacked = stack;
+    ["x_title", "y_title"].forEach(function (key) {
+      var found = AXES.indexOf(kind) >= 0 ? lineText(item[key], MAX_AXIS_TITLE) : "";
+      if (found) made[key] = found;
+    });
     made.data = rows(item.data);
     return made;
   }
@@ -79,6 +97,8 @@
     made.fill = line ? "none" : paint(item.fill, "accent");
     made.stroke = paint(item.stroke, line ? "ink" : "none");
     made.text = line ? "" : String(item.text || "").replace(/\r/g, "").slice(0, MAX_TEXT).trim();
+    var turned = line ? 0 : rotation(item.rot);
+    if (turned) made.rot = turned;
     return made;
   }
 
@@ -126,33 +146,74 @@
     return ticks(low, high);
   }
   function tip(name, category, raw) { return "<title>" + e(name) + " · " + e(category) + ": " + e(raw) + "</title>"; }
+  function stacks(series, percent) {          // each value's [start, end], stacked per category (slides_draw._stacks)
+    var spans = series.map(function (values) { return values.map(function () { return null; }); });
+    for (var at = 0; at < (series.length ? series[0].length : 0); at++) {
+      var total = 0, up = 0, down = 0;
+      series.forEach(function (values) { if (values[at] !== null) total += Math.abs(values[at]); });
+      for (var s = 0; s < series.length; s++) {
+        var v = series[s][at];
+        if (v === null) continue;
+        if (percent) v = total ? v / total * 100 : 0;
+        if (v >= 0) { spans[s][at] = [up, up + v]; up = up + v; } else { spans[s][at] = [down + v, down]; down = down + v; }
+      }
+    }
+    return spans;
+  }
+  function scale(item, series, zero) {
+    if (!item.stacked) {
+      return [domain(series, zero), series.map(function (values) { return values.map(function (v) { return v === null ? null : [0, v]; }); }), tickText];
+    }
+    var spans = stacks(series, item.stacked === "percent"), ends = spans.map(function (values) {
+      return [].concat.apply([], values.filter(function (span) { return span !== null; }));
+    });
+    return [domain(ends, true), spans, item.stacked === "percent" ? function (v) { return tickText(v) + "%"; } : tickText];
+  }
+  function raw(item, body, s, at, spans) {
+    var written = body[at][s + 1];
+    if (item.stacked !== "percent") return written;
+    var span = spans[s][at], share = span[0] >= 0 ? span[1] - span[0] : span[0] - span[1];
+    return written + " (" + Math.floor(share + 0.5) + "%)";
+  }
+  function axisTitles(item, x0, x1, y0, y1) {
+    var parts = [];
+    if (item.x_title) parts.push(txt((x0 + x1) / 2, y1 + 28 + 30, item.x_title, "middle", "at"));
+    if (item.y_title) {
+      var x = PAD + 22, y = (y0 + y1) / 2;
+      parts.push('<text class="at" x="' + num(x) + '" y="' + num(y) + '" text-anchor="middle" transform="rotate(-90 ' + num(x) + " " + num(y) + ')">' + e(item.y_title) + "</text>");
+    }
+    return parts;
+  }
   function shapeData(item) {
     var header = item.data[0], body = item.data.slice(1), names = header.slice(1);
     return { body: body, names: names, categories: body.map(function (r) { return r[0]; }),
              series: names.map(function (_, s) { return body.map(function (r) { return number(r[s + 1]); }); }) };
   }
   function columns(kind, item, top, bottom, width) {
-    var d = shapeData(item), marks = domain(d.series, kind === "column"), low = marks[0], high = marks[marks.length - 1];
-    var x0 = PAD + Math.max.apply(null, marks.map(function (m) { return tickText(m).length; })) * FONT_W + 14;
-    var x1 = width - PAD, y0 = top + 8, y1 = Math.max(bottom - 34, y0 + 20), parts = [];
+    var d = shapeData(item), scaled = scale(item, d.series, kind === "column"), marks = scaled[0], spans = scaled[1], label = scaled[2];
+    var low = marks[0], high = marks[marks.length - 1];
+    var x0 = PAD + (item.y_title ? AXIS : 0) + Math.max.apply(null, marks.map(function (m) { return label(m).length; })) * FONT_W + 14;
+    var x1 = width - PAD, y0 = top + 8, y1 = Math.max(bottom - 34 - (item.x_title ? AXIS : 0), y0 + 20), parts = [];
     function y(v) { return y1 - (v - low) / ((high - low) || 1) * (y1 - y0); }
     marks.forEach(function (m) {
       parts.push('<line class="g" x1="' + num(x0) + '" x2="' + num(x1) + '" y1="' + num(y(m)) + '" y2="' + num(y(m)) + '"/>');
-      parts.push(txt(x0 - 8, y(m) + 7, tickText(m), "end", "t"));
+      parts.push(txt(x0 - 8, y(m) + 7, label(m), "end", "t"));
     });
+    parts = parts.concat(axisTitles(item, x0, x1, y0, y1));
     var count = d.categories.length, band = (x1 - x0) / Math.max(count, 1);
     var every = count ? Math.ceil(count / Math.max(1, Math.floor((x1 - x0) / 90))) : 1;
     d.categories.forEach(function (name, at) { if (at % every === 0) parts.push(txt(x0 + band * (at + 0.5), y1 + 28, short(name, 12), "middle", "t")); });
-    var base = low <= 0 && 0 <= high ? y(0) : y1, many = d.series.length;
+    var base = low <= 0 && 0 <= high ? y(0) : y1, many = d.series.length, stacked = !!item.stacked;
     d.series.forEach(function (values, s) {
       if (kind === "column") {
-        var each = band * 0.76 / Math.max(many, 1);
+        var each = band * 0.76 / (stacked ? 1 : Math.max(many, 1));
         values.forEach(function (v, at) {
           if (v === null) return;
-          var left = x0 + band * at + band * 0.12 + s * each, top2 = y(v);
-          parts.push('<rect class="b ' + k(s) + '" x="' + num(left) + '" y="' + num(Math.min(top2, base)) + '" width="' +
-            num(Math.max(1, each - (many > 1 ? 2 : 0))) + '" height="' + num(Math.abs(top2 - base)) + '">' +
-            tip(d.names[s], d.categories[at], d.body[at][s + 1]) + "</rect>");
+          var left = x0 + band * at + band * 0.12 + (stacked ? 0 : s * each);
+          var start = stacked ? y(spans[s][at][0]) : base, end = stacked ? y(spans[s][at][1]) : y(v);
+          parts.push('<rect class="b ' + k(s) + '" x="' + num(left) + '" y="' + num(Math.min(start, end)) + '" width="' +
+            num(Math.max(1, each - (many > 1 && !stacked ? 2 : 0))) + '" height="' + num(Math.abs(end - start)) + '">' +
+            tip(d.names[s], d.categories[at], raw(item, d.body, s, at, spans)) + "</rect>");
         });
         return;
       }
@@ -167,23 +228,27 @@
     return parts;
   }
   function bars(item, top, bottom, width) {
-    var d = shapeData(item), marks = domain(d.series, true), low = marks[0], high = marks[marks.length - 1];
+    var d = shapeData(item), scaled = scale(item, d.series, true), marks = scaled[0], spans = scaled[1], label = scaled[2];
+    var low = marks[0], high = marks[marks.length - 1];
     var longest = d.categories.length ? Math.max.apply(null, d.categories.map(function (c) { return chars(short(c, 16)).length; })) : 1;
-    var x0 = PAD + Math.min(width * 0.35, longest * FONT_W + 16), x1 = width - PAD - 8, y0 = top + 4, y1 = Math.max(bottom - 34, y0 + 20), parts = [];
+    var x0 = PAD + (item.y_title ? AXIS : 0) + Math.min(width * 0.35, longest * FONT_W + 16), x1 = width - PAD - 8, y0 = top + 4;
+    var y1 = Math.max(bottom - 34 - (item.x_title ? AXIS : 0), y0 + 20), parts = [];
     function x(v) { return x0 + (v - low) / ((high - low) || 1) * (x1 - x0); }
     marks.forEach(function (m) {
       parts.push('<line class="g" x1="' + num(x(m)) + '" x2="' + num(x(m)) + '" y1="' + num(y0) + '" y2="' + num(y1) + '"/>');
-      parts.push(txt(x(m), y1 + 28, tickText(m), "middle", "t"));
+      parts.push(txt(x(m), y1 + 28, label(m), "middle", "t"));
     });
+    parts = parts.concat(axisTitles(item, x0, x1, y0, y1));
     var band = (y1 - y0) / Math.max(d.categories.length, 1);
     d.categories.forEach(function (name, at) { parts.push(txt(x0 - 10, y0 + band * (at + 0.5) + 8, short(name, 16), "end", "t")); });
-    var base = low <= 0 && 0 <= high ? x(0) : x0, many = d.series.length, each = band * 0.76 / Math.max(many, 1);
+    var base = low <= 0 && 0 <= high ? x(0) : x0, many = d.series.length, stacked = !!item.stacked;
+    var each = band * 0.76 / (stacked ? 1 : Math.max(many, 1));
     d.series.forEach(function (values, s) {
       values.forEach(function (v, at) {
         if (v === null) return;
-        var end = x(v);
-        parts.push('<rect class="b ' + k(s) + '" x="' + num(Math.min(end, base)) + '" y="' + num(y0 + band * at + band * 0.12 + s * each) + '" width="' +
-          num(Math.abs(end - base)) + '" height="' + num(Math.max(1, each - (many > 1 ? 2 : 0))) + '">' + tip(d.names[s], d.categories[at], d.body[at][s + 1]) + "</rect>");
+        var start = stacked ? x(spans[s][at][0]) : base, end = stacked ? x(spans[s][at][1]) : x(v);
+        parts.push('<rect class="b ' + k(s) + '" x="' + num(Math.min(start, end)) + '" y="' + num(y0 + band * at + band * 0.12 + (stacked ? 0 : s * each)) + '" width="' +
+          num(Math.abs(end - start)) + '" height="' + num(Math.max(1, each - (many > 1 && !stacked ? 2 : 0))) + '">' + tip(d.names[s], d.categories[at], raw(item, d.body, s, at, spans)) + "</rect>");
       });
     });
     parts.push('<line class="ax" x1="' + num(base) + '" x2="' + num(base) + '" y1="' + num(y0) + '" y2="' + num(y1) + '"/>');
@@ -256,6 +321,7 @@
         num(x1) + '" y1="' + num(y1) + '" x2="' + num(ex) + '" y2="' + num(ey) + '"/>' + head + "</svg></div>";
     }
     var width = +num(item.w * 16), height = +num(item.h * 9), fill = item.fill, ink = TEXT_ON[fill] || onColour(fill), drawn;
+    var turned = item.rot ? ";transform:rotate(" + num(item.rot) + "deg)" : "";
     if (kind === "ellipse") {
       drawn = '<ellipse cx="' + num(width / 2) + '" cy="' + num(height / 2) + '" rx="' + num(Math.max(0, width / 2 - 2)) + '" ry="' + num(Math.max(0, height / 2 - 2)) + '"/>';
     } else {
@@ -263,7 +329,7 @@
         (kind === "rounded" ? ' rx="' + num(Math.min(width, height) * 0.18) + '"' : "") + "/>";
     }
     var words = item.text ? '<span class="sl-shape-text">' + e(item.text) + "</span>" : "";
-    return '<div class="sl-obj sl-shape" data-obj="' + kind + '" style="' + place(item) + ";--f:" + paintVar(fill) + ";--s:" + stroke + ";--t:" + ink +
+    return '<div class="sl-obj sl-shape" data-obj="' + kind + '" style="' + place(item) + ";--f:" + paintVar(fill) + ";--s:" + stroke + ";--t:" + ink + turned +
       '"><svg viewBox="0 0 ' + num(width) + " " + num(height) + '" preserveAspectRatio="none" aria-hidden="true">' + drawn + "</svg>" + words + "</div>";
   }
   function html(item) {
@@ -271,8 +337,8 @@
     return shapeHtml(item);
   }
 
-  var api = { html: html, chart: chart, shape: shape, number: number, num: num, CHARTS: CHARTS, SHAPES: SHAPES, LINES: LINES,
-              PAINTS: PAINTS, NAMED: NAMED, MAX_ROWS: MAX_ROWS, MAX_SERIES: MAX_SERIES };
+  var api = { html: html, chart: chart, shape: shape, number: number, num: num, rotation: rotation, CHARTS: CHARTS, SHAPES: SHAPES,
+              LINES: LINES, PAINTS: PAINTS, NAMED: NAMED, MAX_ROWS: MAX_ROWS, MAX_SERIES: MAX_SERIES, STACKING: STACKING, AXES: AXES };
   root.CarlEgidSlideObjects = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

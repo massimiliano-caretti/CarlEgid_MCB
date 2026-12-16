@@ -145,10 +145,11 @@
     return objects.map(function (item) {
       var place = "x=" + num(item.x) + " y=" + num(item.y) + " w=" + num(item.w) + " h=" + num(item.h);
       if (item.chart) {
-        var head = "```chart " + item.chart + " " + place + (item.title ? ' title="' + encode(item.title) + '"' : "");
+        var head = "```chart " + item.chart + " " + place + (item.stacked ? " stacked=" + item.stacked : "") +
+          ["title", "x_title", "y_title"].map(function (key) { return item[key] ? " " + key + '="' + encode(item[key]) + '"' : ""; }).join("");
         return [head].concat(item.data.filter(filledRow).map(function (row) { return row.map(cellOut).join(", "); }), ["```"]).join("\n");
       }
-      var paints = LINES[item.shape] ? " stroke=" + item.stroke : " fill=" + item.fill + " stroke=" + item.stroke;
+      var paints = (LINES[item.shape] ? " stroke=" + item.stroke : " fill=" + item.fill + " stroke=" + item.stroke) + (item.rot ? " rot=" + num(item.rot) : "");
       var words = item.text && !LINES[item.shape] ? ' text="' + encode(item.text) + '"' : "";
       return "<!-- shape: " + item.shape + " " + place + paints + words + " -->";
     }).join("\n\n");
@@ -158,13 +159,14 @@
       var made = item.chart ? { chart: item.chart } : { shape: item.shape };
       ["x", "y", "w", "h"].forEach(function (key) { made[key] = item[key]; });
       if (item.chart) {
-        if (item.title) made.title = item.title;
+        ["title", "stacked", "x_title", "y_title"].forEach(function (key) { if (item[key]) made[key] = item[key]; });
         made.data = item.data.filter(filledRow).map(function (row, at) {
           return at === 0 ? row.slice() : [row[0]].concat(row.slice(1).map(function (cell) { return NUMBER.test(cell.trim()) ? Number(cell) : cell; }));
         });
       } else {
         if (!LINES[item.shape]) made.fill = item.fill;
         made.stroke = item.stroke;
+        if (item.rot) made.rot = item.rot;
         if (item.text && !LINES[item.shape]) made.text = item.text;
       }
       return made;

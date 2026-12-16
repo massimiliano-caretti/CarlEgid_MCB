@@ -13,6 +13,10 @@
 .sl-handle[data-h="se"] { left: 100%; top: 100%; cursor: nwse-resize; } .sl-handle[data-h="s"] { left: 50%; top: 100%; cursor: ns-resize; }
 .sl-handle[data-h="sw"] { left: 0; top: 100%; cursor: nesw-resize; } .sl-handle[data-h="w"] { left: 0; top: 50%; cursor: ew-resize; }
 .sl-handle[data-h="a"] { left: 0; top: 50%; cursor: crosshair; } .sl-handle[data-h="b"] { left: 100%; top: 50%; cursor: crosshair; }
+/* the turn handle: above the top side's middle, on a short stem (it turns with the shape) */
+.sl-handle[data-h="rot"] { left: 50%; top: calc(-1 * max(22px, 2.6cqw)); cursor: grab; background: var(--sl-accent); }
+.sl-handle[data-h="rot"]::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: max(16px, 2cqw);
+  background: var(--sl-accent); transform: translateX(-50%); }
 .sl-obj-menu { min-width: 300px; }
 .sl-obj-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
 .sl-pop .sl-obj-choice { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px;

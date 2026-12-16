@@ -19,7 +19,8 @@ is the slide's title; `Note:` / `Notes:` / `???` starts its speaker notes. Optio
   <!-- theme: dark -->     <!-- accent: #2a78d6 -->                     (the deck, on any slide)
   <!-- column -->          the split of a two-column slide's left and right
   ```chart column x=10 y=26 w=80 h=64 title="..."  and  <!-- shape: arrow x=10 y=50 w=30 h=0 -->   a chart and a
-                           shape placed on the slide, after its text (slides_objects.py; "objects" in slides.json)
+                           shape placed on the slide, after its text (slides_objects.py; "objects" in slides.json;
+                           stacked=normal|percent, x_title / y_title on a chart, rot on a box shape)
 The regions of a Markdown slide by layout: title / section -> subtitle = the text after the title; content -> body;
 two-column -> left, <!-- column -->, right; image-text -> the first ![alt](src) is the image, the rest the body;
 quote -> the "> " lines (or the text) and a last line "— name" as the attribution; big-number -> its first line is
