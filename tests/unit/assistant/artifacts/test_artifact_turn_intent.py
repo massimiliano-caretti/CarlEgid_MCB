@@ -199,6 +199,17 @@ def test_the_note_names_the_one_call_within_its_bound(kind, compute):
     assert ti.turn_note(None) == ""
 
 
+@pytest.mark.parametrize("asked", [{}, {"chosen": True}, {"proactive": True}])
+@pytest.mark.parametrize("compute", [False, True])
+def test_the_react_note_names_the_libraries_and_components_whole(asked, compute):
+    """The longest react notes keep their last line: the names fit in MAX_NOTE_CHARS, nothing is cut."""
+    note = ti.turn_note({"kind": "react", "compute": compute, **asked})
+    assert len(note) <= ti.MAX_NOTE_CHARS and note.endswith("never write the content in the chat.")
+    for name in ("three", "chart.js", "framer-motion", "@/components/ui/<name>", "calendar", "sonner toast",
+                 "carousel", "command", "chart", "form", "drawer", "input-otp", "resizable"):
+        assert name in note, name
+
+
 # ----- the open artifact's note (chat_turn.py): edits for a small change, a one-sheet book shown as CSV ---------------
 
 def test_the_open_artifact_note_offers_edits_and_shows_a_sheet_as_csv():

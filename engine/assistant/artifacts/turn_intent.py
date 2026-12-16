@@ -160,10 +160,11 @@ FORMATS = {
                  "row.",
     "whiteboard": "content = one item per line: 'title: ...', 'note: ...', 'box: ...', 'arrow: <text> -> <text>'.",
     "mermaid": "content = Mermaid source: 'flowchart LR', then lines like 'A[Start] --> B[End]'.",
-    "react": "content = App.jsx: one component with export default; imports from react, lucide-react, recharts, "
-             "@/components/ui/<name> (shadcn names); "
-             "Tailwind classes ok; colours from var(--bg), var(--surface), var(--ink), var(--muted), var(--border), "
-             "var(--accent) follow the light and dark theme.",
+    # every name costs: the longest react note (proactive, compute) stays under MAX_NOTE_CHARS, not cut
+    "react": "content = App.jsx: export default a component; imports: react, lucide-react, recharts, three, chart.js, "
+             "framer-motion, @/components/ui/<name> (shadcn names, also calendar, sonner toast, carousel, command, "
+             "chart, form, drawer, input-otp, resizable); Tailwind ok; colours var(--bg), var(--surface), var(--ink), "
+             "var(--muted), var(--border), var(--accent) fit light/dark.",
     "svg": "content = one <svg viewBox=...> element, inline styles, no script.",
     "code": "content = the code only (or files=[{\"path\": \"snippet.py\", \"content\": ...}] to name the language).",
     "voice": "content = the text to read aloud; an optional first line 'voice: <name>'.",
