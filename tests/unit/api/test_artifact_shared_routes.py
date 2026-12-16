@@ -40,7 +40,7 @@ def test_capabilities_only_publish_and_the_selection_button(isolated_settings):
         made = _ok(client.post("/api/artifacts", json=DOC))
         updated = _ok(client.put(f"/api/artifacts/{made['id']}", json={
             "files": [], "capabilities": {"connectors": ["todoist"]}, "label": "Connected"}))
-        assert updated["capabilities"] == {"connectors": ["todoist"]} and updated["current_version"] == 2
+        assert updated["capabilities"] == {"files": True, "connectors": ["todoist"]} and updated["current_version"] == 2   # a document declares files (pictures)
         page = client.get(updated["view_url"])
         assert page.status_code == 200 and "carlegid-ask" in page.text and "connectors.call" in page.text
         design = _ok(client.post("/api/artifacts", json={"title": "Canvas", "kind": "design",
