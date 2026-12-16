@@ -62,7 +62,10 @@ def test_normalize_is_forgiving_and_checks_the_accent():
 def test_the_page_is_escaped_self_contained_with_no_script(parse_html):
     html = kinds.render("infographic", {"infographic.md": TEXT.replace("Brazil", "<i>Brazil</i>")})["index.html"].decode()
     page = parse_html(html)
-    assert page.self_contained() and page.count("script") == 0 and "&lt;i&gt;Brazil&lt;/i&gt;" in html
+    assert page.self_contained() and "&lt;i&gt;Brazil&lt;/i&gt;" in html
+    assert page.count("script") == 1 and "edit_boot" not in html and 'id="ce-edit"' in html    # only the editor's boot
+    exported = kinds.export("infographic", "html", {"infographic.md": TEXT}).content.decode()
+    assert parse_html(exported).count("script") == 0
     assert "--ig-accent:var(--s3)" in html and "--w:100.00%" in html and "--w:45.95%" in html     # bars scaled to the top
     assert page.count("section", **{"class": "ig-block"}) == 7 and "70%" in html and "prefers-reduced-motion" in html
 

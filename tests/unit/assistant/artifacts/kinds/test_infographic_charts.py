@@ -88,7 +88,7 @@ def test_the_new_lines_make_blocks_and_read_back():
 
 
 def test_the_charts_are_accessible_svg_with_no_script(parse_html):
-    html = kinds.render("infographic", {"infographic.md": TEXT})["index.html"].decode()
+    html = kinds.export("infographic", "html", {"infographic.md": TEXT}).content.decode()   # the page, no editor
     page = parse_html(html)
     assert page.self_contained() and page.count("script") == 0
     assert "Flowers &lt;b&gt;15&lt;/b&gt;" in html and "<b>15</b>" not in html.replace("<b>15%</b>", "")

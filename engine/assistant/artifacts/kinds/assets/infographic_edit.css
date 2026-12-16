@@ -1,0 +1,30 @@
+/* The infographic kind's editor (assets/infographic_edit.js): the panel's block cards, their rows, the colour swatches;
+   the infographic beside it is drawn again as you type, without its entrance animation. */
+body.ce-editing .ig *, body.ce-editing .ig { animation: none !important; }
+body.ce-live .ig { margin-top: 0; }
+body.ce-editing .ig [data-b] { cursor: pointer; }
+body.ce-editing .ig [data-b]:hover { outline: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 3px; }
+.ige-heading { font-size: .8em; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2);
+  margin: 18px 0 10px; }
+.ige-list, .ige-rows { list-style: none; margin: 0; padding: 0; }
+.ige-card .ce-card-head { margin-bottom: 8px; }
+.ige-kind, .ige-row select { font: inherit; font-weight: 600; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 8px; padding: .35em .5em; min-height: 36px; }
+.ige-kind-name { font-weight: 650; }
+.ige-top { display: flex; gap: 10px; align-items: end; }
+.ige-top .ige-unit { width: 6.5em; flex: none; }
+.ige-rows { display: grid; gap: 8px; margin: 0 0 10px; }
+.ige-row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: end; padding: 8px; border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 70%, var(--surface)); border: 1px solid var(--border); }
+.ige-row .ce-field { margin: 0; }
+.ige-row .ige-l { flex: 1 1 9em; }
+.ige-row .ige-s { flex: 0 1 6.5em; }
+.ige-rows-steps .ige-row .ige-l:last-of-type, .ige-rows-facts .ige-row .ige-l { flex-basis: 100%; }
+.ige-row .ce-itools { margin-left: auto; padding-bottom: 1px; }
+.ige-row .ce-warn { flex-basis: 100%; margin: 0; }
+.ige-more { border-style: dashed; margin: 0 0 12px; }
+.ige-add button { font-size: .92em; }
+.ige-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.ige-swatch { width: 36px; min-width: 36px; height: 36px; padding: 0; border-radius: 50%; background: var(--sw);
+  border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--border); }
+.ige-swatch[aria-checked=true] { box-shadow: 0 0 0 3px var(--ink); }

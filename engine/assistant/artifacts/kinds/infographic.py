@@ -18,6 +18,11 @@ The infographic kind ("Infographic"): a single-page visual built from numbers an
                     numbers, bars and marks on the card and the page, white text >= 4.5:1 on the hero's lightest
                     stop; a failing #hex is replaced by blue with a small note. A share block keeps 7 parts and
                     "Other" (the theme's 8 colours, never cycled)
+  editor            for the owner or an editor only (kinds/edit_kit.py, assets/infographic_edit.js and
+                    infographic_view.js): the title, subtitle, colour, source and blocks added, written, reordered,
+                    duplicated and deleted in a panel beside the infographic, drawn again as you type by the page's
+                    own copy of this drawing; saved as infographic.json (cleaned as normalize cleans it: read back the
+                    same), an infographic.md it was made from removed. A reader's page carries only the boot
   EXPORTS           html, png (the whole page, page_media.py), png-square (1080 x 1080) and png-story (1080 x 1920:
                     the page scaled to fit the frame and centred, page_media.page_png_framed), pdf (pdf.py, A4: the
                     page's @page rule), mp4 (its entrance, then a scroll down to its end: the whole infographic),
@@ -29,17 +34,30 @@ from __future__ import annotations
 import json
 from html import escape
 
-from engine.assistant.artifacts.kinds import lenient
+from engine.assistant.artifacts.kinds import edit_kit, lenient
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds import infographic_charts as charts
 from engine.assistant.artifacts.kinds.infographic_text import normalize, parse, to_text
 from engine.assistant.artifacts.kinds.theme import page
+from engine.core.i18n import mark
 
 ENTRY = "infographic.json"
 SIMPLE = "infographic.md"
 FRAMES = {"png-square": (1080, 1080), "png-story": (1080, 1920)}     # social sizes of the PNG
 HERO_BLACK, HERO_GLOW = 0.30, 0.08    # assets/infographic.css: the hero's lightest stop and its glow
+EDIT_LABELS = (
+    mark("Infographic"), mark("Subtitle"), mark("Colour"), mark("Source"), mark("Blocks"), mark("Add a block"),
+    mark("This infographic has no blocks yet."), mark("Big numbers"), mark("Bar chart"), mark("100% bar"),
+    mark("Pie chart"), mark("Donut chart"), mark("Line chart"), mark("Pictogram"), mark("Steps"), mark("List of facts"),
+    mark("Quote"), mark("Text"), mark("Chart"), mark("Unit"), mark("Value"), mark("Label"), mark("Note"), mark("Out of"),
+    mark("Icon"), mark("Step"), mark("Fact"), mark("Who said it"), mark("Add a row"), mark("Remove the row"),
+    mark("Not a number"), mark("Only numbers of 0 or more"), mark("Custom colour"), mark("Blue"), mark("Green"),
+    mark("Orange"), mark("Violet"), mark("Pink"), mark("Teal"), mark("Red"), mark("Amber"), mark("Person"),
+    mark("Drop"), mark("Leaf"), mark("House"), mark("Car"), mark("Heart"), mark("Star"), mark("Circle"),
+)
+EDIT_SCRIPTS = ("infographic_view.js", "infographic_edit.js")
+EDIT_STYLES = ("infographic_edit.css",)
 SERIES = {"blue": "var(--s1)", "orange": "var(--s2)", "green": "var(--s3)", "amber": "var(--s4)",
           "pink": "var(--s5)", "teal": "var(--s6)", "violet": "var(--s7)", "red": "var(--s8)"}
 
@@ -153,7 +171,8 @@ def _block(block: dict, index: int) -> str:
     return f'<section class="ig-block ig-{kind}-block" style="--i:{index}">{title}{inner}</section>'
 
 
-def render_page(source: Source, title: str = "") -> str:
+def render_page(source: Source, title: str = "", marker: str = "") -> str:
+    """The page; `marker` is the editor's (edit_kit.editor), left out of the exports."""
     data = load(source)
     name = data["title"] or title.strip() or "Infographic"
     from engine.assistant.artifacts.charts.check import note_html
@@ -165,10 +184,10 @@ def render_page(source: Source, title: str = "") -> str:
     blocks = "".join(_block(block, index + 1) for index, block in enumerate(data["blocks"]))
     footer = f'<footer class="ig-foot"><p>{escape(data["source"])}</p></footer>' if data["source"] else ""
     icons = {item["icon"] for block in data["blocks"] if block["type"] == "pictogram" for item in block["items"]}
-    body = (f'{charts.symbols(icons)}<article class="ig" style="--ig-accent:{escape(colour)}"><header class="ig-hero">'
+    body = (f'{marker}{charts.symbols(icons)}<article class="ig" style="--ig-accent:{escape(colour)}"><header class="ig-hero">'
             f'<h1>{escape(name)}</h1>{subtitle}</header>{note_html(problems)}<div class="ig-body">{blocks}</div>{footer}'
             "</article>")
-    return page(name, body, asset("infographic.css"))
+    return page(name, body, asset("infographic.css"), asset(edit_kit.BOOT) if marker else "")
 
 
 # ----- the kind ----------------------------------------------------------------------------------------------------
@@ -184,7 +203,12 @@ def render(source: Source, title: str = "") -> Files:
         files[ENTRY] = None
     elif form == "json" and SIMPLE in source:             # a valid infographic.json wins
         files[SIMPLE] = None
-    files["index.html"] = render_page(source, title).encode("utf-8")
+    data = load(source)
+    marker, built = edit_kit.editor("infographic", EDIT_SCRIPTS, EDIT_STYLES, EDIT_LABELS,
+                                    {"infographic": data, "title": data["title"] or title.strip() or "Infographic",
+                                     "symbols": charts.symbols(set(charts.ICON_PATHS))})
+    files.update(built)
+    files["index.html"] = render_page(source, title, marker).encode("utf-8")
     return files
 
 
