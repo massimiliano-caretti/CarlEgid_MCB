@@ -13,6 +13,8 @@ through five names it exposes:
   read_asset(artifact, asset_id)  (bytes, type, name) of an asset, or None (optional: the speech downloads)
   role(artifact, viewer)          owner | editor | commenter | viewer (an account it is shared with) | None (optional:
                                   a stand-in without it has the owner and the link only)
+  read_source(artifact, path)     the bytes of a file of its current version, or None (optional: a form's responses)
+  remove_asset(artifact, asset_id)  a file of the asset store removed (optional: a deleted response's upload)
 
 `core(services)` is CoreAdapter over the engine's ArtifactService (the container's `artifacts` is the store); a test
 may put any object with the five names there instead. The
@@ -95,6 +97,28 @@ class CoreAdapter:
         if found is None:
             return None
         return self.service.store.read_blob(artifact["id"], found["sha256"], found["size"]), found["type"], found["name"]
+
+    def read_source(self, artifact: dict[str, Any], path: str) -> bytes | None:
+        """The bytes of a file of the artifact's current version, None when it has no such file."""
+        store = self.service.store
+        entry = store.manifest(artifact["id"], int(artifact["current_version"])).get(path)
+        return store.read_blob(artifact["id"], entry["sha256"], entry["size"]) if entry else None
+
+    def remove_asset(self, artifact: dict[str, Any], asset_id: str) -> bool:
+        """A file of the asset store removed; its bytes too unless another asset or a version still names them."""
+        store, artifact_id = self.service.store, artifact["id"]
+        found = store.asset(artifact_id, str(asset_id or "")[:64])
+        if found is None:
+            return False
+        with store.database.transaction() as connection:
+            connection.execute("DELETE FROM artifact_assets WHERE artifact_id = ? AND id = ?", (artifact_id, found["id"]))
+            kept = connection.execute(
+                "SELECT 1 FROM artifact_assets WHERE artifact_id = ? AND sha256 = ? UNION ALL SELECT 1 FROM "
+                "artifact_versions WHERE artifact_id = ? AND instr(manifest, ?) > 0 LIMIT 1",
+                (artifact_id, found["sha256"], artifact_id, found["sha256"])).fetchone()
+        if not kept:
+            (store._blob_folder(artifact_id) / found["sha256"]).unlink(missing_ok=True)   # content-addressed
+        return True
 
     def publish(self, artifact: dict[str, Any], files: dict[str, str | None], label: str = "", author: str = "page",
                 user_id: str | None = None, base_version: int | None = None, force: bool = False,

@@ -215,3 +215,32 @@ class CommentThread(Contract):
     updated_at: str
     comments: list[RuntimeComment]
     answering: bool = False           # CarlEgid's answer to its last comment is on its way
+
+
+class FormSubmitted(Contract):
+    """A response kept (runtime/form_responses.py): the respondent learns only its id and time."""
+
+    id: str
+    submitted_at: str
+
+
+class FormResponse(Contract):
+    id: str
+    submitted_at: str
+    account: str | None                   # the respondent's account id (None: the owner at this computer)
+    name: str                             # its display name, never an e-mail
+    answers: dict[str, Any]               # field id -> answer (a file: {asset, name, size, type})
+
+
+class FormResponses(Contract):
+    """A page of a form's responses, for its owner and editors only."""
+
+    responses: list[FormResponse]
+    next: str | None                      # the `after` of the following page (None: the last page)
+    count: int
+    limit: int                            # the most responses the form takes
+
+
+class FormResponseDeleted(Contract):
+    id: str
+    deleted: bool

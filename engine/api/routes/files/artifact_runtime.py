@@ -50,6 +50,7 @@ from engine.assistant.artifacts.runtime.publish import publish_from_page
 from engine.assistant.artifacts.runtime.access import Opened, RuntimeRefused, open_artifact, require, require_commenter, \
     require_owner
 from engine.assistant.artifacts.runtime.db import ArtifactDatabase
+from engine.assistant.artifacts.runtime.form_responses import private
 from engine.assistant.artifacts.runtime.storage import ViewerStorage
 from engine.assistant.artifacts.store import ArtifactError
 from engine.core.i18n import msg
@@ -238,16 +239,28 @@ async def storage_delete(key: str, opened: Opened = Depends(declared(STORAGE)),
 # The shared database
 # ------------------------------------------------------------------ #
 
+def _editors(opened: Opened) -> bool:
+    return opened.viewer.is_owner or opened.role == "editor"
+
+
+def guarded(opened: Opened, *collections: object) -> None:
+    """A form's responses (runtime/form_responses.py) are its owner's and editors' only, through any route."""
+    if not _editors(opened) and any(private(name) for name in collections):
+        raise RuntimeRefused(403, msg("Only the owner of the AppliCE and its editors see its responses"))
+
+
 @router.get("/db", **typed(DbOverview))
 async def db_overview(opened: Opened = Depends(declared(DB)), services: ConversationStorage = Depends(get_services)):
     store = ArtifactDatabase(services.database)
-    return {"collections": store.collections(opened.artifact_id), **store.usage(opened.artifact_id)}
+    listed = [row for row in store.collections(opened.artifact_id) if _editors(opened) or not private(row["name"])]
+    return {"collections": listed, **store.usage(opened.artifact_id)}
 
 
 @router.post("/db/batch", **typed(DbBatchResult))
 async def db_batch(body: RuntimeBatchBody, opened: Opened = Depends(declared(DB)),
                    services: ConversationStorage = Depends(get_services)):
     with answering():
+        guarded(opened, *(op.get("collection") for op in body.operations if isinstance(op, dict)))
         return {"results": ArtifactDatabase(services.database).batch(opened.artifact_id, body.operations,
                                                                     opened.viewer.author)}
 
@@ -256,6 +269,7 @@ async def db_batch(body: RuntimeBatchBody, opened: Opened = Depends(declared(DB)
 async def db_list(collection: str, after: str | None = None, limit: int | None = None,
                   opened: Opened = Depends(declared(DB)), services: ConversationStorage = Depends(get_services)):
     with answering():
+        guarded(opened, collection)
         return ArtifactDatabase(services.database).list(opened.artifact_id, collection, after, limit)
 
 
@@ -263,6 +277,7 @@ async def db_list(collection: str, after: str | None = None, limit: int | None =
 async def db_query(collection: str, body: RuntimeQueryBody, opened: Opened = Depends(declared(DB)),
                    services: ConversationStorage = Depends(get_services)):
     with answering():
+        guarded(opened, collection)
         return ArtifactDatabase(services.database).query(opened.artifact_id, collection, body.filters, body.order_by,
                                                          body.descending, body.limit, body.offset)
 
@@ -271,6 +286,7 @@ async def db_query(collection: str, body: RuntimeQueryBody, opened: Opened = Dep
 async def db_get(collection: str, doc_id: str, opened: Opened = Depends(declared(DB)),
                  services: ConversationStorage = Depends(get_services)):
     with answering():
+        guarded(opened, collection)
         document = ArtifactDatabase(services.database).get(opened.artifact_id, collection, doc_id)
     return {"found": document is not None, "document": document}
 
@@ -279,6 +295,7 @@ async def db_get(collection: str, doc_id: str, opened: Opened = Depends(declared
 async def db_set(collection: str, doc_id: str, body: RuntimeDocumentBody, opened: Opened = Depends(declared(DB)),
                  services: ConversationStorage = Depends(get_services)):
     with answering():
+        guarded(opened, collection)
         return ArtifactDatabase(services.database).set(opened.artifact_id, collection, doc_id, body.data,
                                                        opened.viewer.author, body.if_version)
 
@@ -287,6 +304,7 @@ async def db_set(collection: str, doc_id: str, body: RuntimeDocumentBody, opened
 async def db_update(collection: str, doc_id: str, body: RuntimeDocumentBody, opened: Opened = Depends(declared(DB)),
                     services: ConversationStorage = Depends(get_services)):
     with answering():
+        guarded(opened, collection)
         return ArtifactDatabase(services.database).update(opened.artifact_id, collection, doc_id, body.data,
                                                           opened.viewer.author, body.if_version)
 
@@ -295,6 +313,7 @@ async def db_update(collection: str, doc_id: str, body: RuntimeDocumentBody, ope
 async def db_delete(collection: str, doc_id: str, if_version: int | None = None,
                     opened: Opened = Depends(declared(DB)), services: ConversationStorage = Depends(get_services)):
     with answering():
+        guarded(opened, collection)
         deleted = ArtifactDatabase(services.database).delete(opened.artifact_id, collection, doc_id,
                                                              opened.viewer.author, if_version)
     return {"collection": collection, "id": doc_id, "deleted": deleted}

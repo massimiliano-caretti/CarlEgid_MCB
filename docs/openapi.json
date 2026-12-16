@@ -12855,6 +12855,127 @@
     "title": "ForkedConversation",
     "type": "object"
    },
+   "FormResponse": {
+    "additionalProperties": true,
+    "properties": {
+     "account": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Account"
+     },
+     "answers": {
+      "additionalProperties": true,
+      "title": "Answers",
+      "type": "object"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "submitted_at": {
+      "title": "Submitted At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "submitted_at",
+     "account",
+     "name",
+     "answers"
+    ],
+    "title": "FormResponse",
+    "type": "object"
+   },
+   "FormResponseDeleted": {
+    "additionalProperties": true,
+    "properties": {
+     "deleted": {
+      "title": "Deleted",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "deleted"
+    ],
+    "title": "FormResponseDeleted",
+    "type": "object"
+   },
+   "FormResponses": {
+    "additionalProperties": true,
+    "description": "A page of a form's responses, for its owner and editors only.",
+    "properties": {
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     },
+     "limit": {
+      "title": "Limit",
+      "type": "integer"
+     },
+     "next": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next"
+     },
+     "responses": {
+      "items": {
+       "$ref": "#/components/schemas/FormResponse"
+      },
+      "title": "Responses",
+      "type": "array"
+     }
+    },
+    "required": [
+     "responses",
+     "next",
+     "count",
+     "limit"
+    ],
+    "title": "FormResponses",
+    "type": "object"
+   },
+   "FormSubmitted": {
+    "additionalProperties": true,
+    "description": "A response kept (runtime/form_responses.py): the respondent learns only its id and time.",
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "submitted_at": {
+      "title": "Submitted At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "submitted_at"
+    ],
+    "title": "FormSubmitted",
+    "type": "object"
+   },
    "FreeBody": {
     "properties": {
      "token": {
@@ -40555,6 +40676,177 @@
      }
     },
     "summary": "Check Download",
+    "tags": [
+     "artifacts"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/artifacts/{artifact_id}/runtime/form/responses": {
+   "get": {
+    "operationId": "responses_api_artifacts__artifact_id__runtime_form_responses_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "after",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "After"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FormResponses"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Responses",
+    "tags": [
+     "artifacts"
+    ]
+   },
+   "post": {
+    "operationId": "submit_api_artifacts__artifact_id__runtime_form_responses_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FormSubmitted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Submit",
+    "tags": [
+     "artifacts"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/artifacts/{artifact_id}/runtime/form/responses/{response_id}": {
+   "delete": {
+    "operationId": "delete_api_artifacts__artifact_id__runtime_form_responses__response_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "response_id",
+      "required": true,
+      "schema": {
+       "title": "Response Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "artifact_id",
+      "required": true,
+      "schema": {
+       "title": "Artifact Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FormResponseDeleted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Delete",
     "tags": [
      "artifacts"
     ]

@@ -87,6 +87,9 @@ METHODS: dict[str, str | None] = {
     "files.list": CHAT_FILES, "files.read": CHAT_FILES,
     "comments.list": COMMENTS, "comments.create": COMMENTS, "comments.reply": COMMENTS, "comments.resolve": COMMENTS,
     "publish": None,                                  # the artifact's owner only (checked by the engine)
+    # a form that collects responses (runtime/form_responses.py): anyone who may open it submits; its responses are
+    # read and deleted by its owner and editors only (the engine checks the kind and the role)
+    "form.submit": None, "form.responses": None, "form.delete": None,
     "connectors.call": CONNECTORS,                    # reads only, each connector allowed by the owner
     # text to speech (runtime/speech.py); record, clone, delete, share and the samples: the owner only (the engine
     # checks); samples / sample: his voices' WAVs and his recordings (runtime/speech_samples.py)
@@ -337,6 +340,11 @@ BRIDGE_SOURCE = """(function () {
       return call("publish", sent, ASK_TIMEOUT);
     },
     ask: function (question) { return call("ask", { question: question }, ASK_TIMEOUT); },
+    form: {
+      submit: function (answers, files) { return call("form.submit", { answers: answers || {}, files: files || {} }, ASK_TIMEOUT); },
+      responses: function (options) { return call("form.responses", { after: options && options.after, limit: options && options.limit }); },
+      delete: function (id) { return call("form.delete", { id: id }); }
+    },
     selection: selection,
     refresh: function () { notify("reload", {}); },
     get askLabel() { return askLabel; },          // read late: the nonce (and label) may come by a hash change
@@ -398,6 +406,7 @@ BRIDGE_SOURCE = """(function () {
   };
   Object.freeze(api.storage); Object.freeze(api.db); Object.freeze(api.files); Object.freeze(api.comments);
   Object.freeze(api.connectors); Object.freeze(api.speech); Object.freeze(api.kernel); Object.freeze(api.assist);
+  Object.freeze(api.form);
   Object.defineProperty(window, "carlegid", { value: Object.freeze(api), writable: false, configurable: false });
 })();
 """ % {"protocol": PROTOCOL, "timeout": CALL_TIMEOUT_MS, "ask_timeout": ASK_TIMEOUT_MS,

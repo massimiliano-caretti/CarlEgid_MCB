@@ -308,6 +308,10 @@ class ArtifactService:
 
             found = ArtifactDatabase(self.store.database).get(record["id"], kanban.COLLECTION, kanban.DOCUMENT)
             return {kanban.LIVE: json.dumps(found["data"], ensure_ascii=False).encode("utf-8")} if found else {}
+        if record["kind"] == "form" and fmt == "csv":
+            from engine.assistant.artifacts.kinds import form
+            from engine.assistant.artifacts.runtime.form_responses import live_json
+            return {form.LIVE: live_json(self.store.database, record["id"])}     # export() checked the role
         if fmt not in EXPORT_ASSET_FORMATS.get(record["kind"], ()):
             return {}
         found: dict[str, bytes] = {}
@@ -434,9 +438,26 @@ class ArtifactService:
         number = int(version or record["current_version"])
         manifest = self.store.manifest(record["id"], number)
         read = lambda path, entry: self.store.read_blob(record["id"], entry["sha256"], entry["size"])  # noqa: E731
+        formats = self._formats(record, user, manifest, read)
+        if record["kind"] == "form" and str(fmt or "").lower() == "csv" and not at_least(self.role(record, user), EDITOR):
+            raise ArtifactForbidden(msg("Only the owner of the AppliCE and its editors see its responses"))
         wanted = rendering.export_assets(record["kind"], str(fmt or "").lower()[:10], manifest, read)
         result = rendering.export(record["kind"], str(fmt or "").lower()[:10], manifest, read, title=record["title"],
                                   assets=self._export_assets(record, str(fmt or "").lower(), number, wanted))
         return {"ok": result.ok, "filename": result.filename, "media_type": result.media_type,
                 "base64": base64.b64encode(result.content).decode("ascii") if result.ok else "",
-                "message": result.message, "formats": rendering.formats(record["kind"])}
+                "message": result.message, "formats": formats}
+
+    def _formats(self, record: dict, user: Any, manifest: dict, read: Any) -> list[str]:
+        """The kind's export formats; a form's responses (csv) only for its owner and editors, and only when it
+        collects them (runtime/form_responses.py)."""
+        formats = rendering.formats(record["kind"])
+        if record["kind"] != "form":
+            return formats
+        from engine.assistant.artifacts.kinds import form
+        from engine.assistant.artifacts.kinds.form_text import collecting
+        entry = manifest.get(form.ENTRY)
+        source = read(form.ENTRY, entry).decode("utf-8", "replace") if entry else ""
+        if at_least(self.role(record, user) or "", EDITOR) and collecting(form.load({form.ENTRY: source})):
+            return formats
+        return [name for name in formats if name != "csv"]
