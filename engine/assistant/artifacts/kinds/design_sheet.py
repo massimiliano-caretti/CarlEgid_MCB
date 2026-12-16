@@ -35,7 +35,7 @@ LABELS = (
     mark("Group (Ctrl+G)"), mark("Ungroup (Ctrl+Shift+G)"), mark("Grouped"), mark("Ungrouped"), mark("Copy CSS"), mark("CSS copied"),
     mark("X"), mark("Y"), mark("Width"), mark("Height"), mark("Colour"), mark("Stroke"), mark("Stroke width"),
     mark("Corner radius"), mark("Opacity"), mark("Font"), mark("Size"), mark("Weight"), mark("Normal"), mark("Bold"),
-    mark("Canvas"), mark("Background"), mark("{count} selected"), mark("Not an image"),
+    mark("Canvas"), mark("Backdrop"), mark("{count} selected"), mark("Not an image"),
     mark("The image is too large (at most {size} MB)"), HINT,
 )
 _HEX6 = re.compile(r"^#[0-9a-fA-F]{6}$")

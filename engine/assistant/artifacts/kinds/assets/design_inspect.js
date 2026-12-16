@@ -61,7 +61,7 @@
 
     // ----- the fields ----------------------------------------------------------------------------------------------
     function spec(shapes) {
-      if (!shapes.length) return [["canvas-w", "Width", "number"], ["canvas-h", "Height", "number"], ["background", "Background", "colour"]];
+      if (!shapes.length) return [["canvas-w", "Width", "number"], ["canvas-h", "Height", "number"], ["background", "Backdrop", "colour"]];
       var list = [["x", "X", "number"], ["y", "Y", "number"], ["w", "Width", "number", shapes.length > 1], ["h", "Height", "number", shapes.length > 1]];
       if (shapes.length === 1) {
         var s = shapes[0];

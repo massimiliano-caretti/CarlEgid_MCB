@@ -51,7 +51,7 @@ SVG_CSS = """main.svg-view { min-height: 100vh; display: flex; align-items: cent
 main.svg-view > svg { max-width: 100%; max-height: calc(100vh - 48px); height: auto; }
 @media print { main.svg-view { min-height: 0; padding: 0; } }
 """
-LABELS = (mark("Zoom in"), mark("Zoom out"), mark("Zoom to fit"), mark("Actual size (100%)"), mark("Background"),
+LABELS = (mark("Zoom in"), mark("Zoom out"), mark("Zoom to fit"), mark("Actual size (100%)"), mark("Backdrop"),
           mark("Transparent (checkerboard)"), mark("White"), mark("Dark"), mark("{width} × {height} px"),
           mark("Picture"))
 _LENGTH = re.compile(r"^\s*([0-9]*\.?[0-9]+(?:e[+-]?[0-9]+)?)\s*(px|pt|pc|mm|cm|in)?\s*$", re.IGNORECASE)
@@ -187,8 +187,8 @@ def _toolbar(size: tuple[float, float] | None) -> str:
             + tool("zoom-out", "Zoom out", icon("minus"))
             + tool("zoom-actual", "Actual size (100%)", "100%", ' class="zoom-level" aria-live="polite"')
             + tool("zoom-in", "Zoom in", icon("plus")) + tool("fit", "Zoom to fit", icon("fit"))
-            + f'<span class="svg-sep"></span><span class="svg-bgs" role="group" data-t-label="Background" '
-            f'aria-label="Background">{backgrounds}</span>{shown}</div>')
+            + f'<span class="svg-sep"></span><span class="svg-bgs" role="group" data-t-label="Backdrop" '
+            f'aria-label="Backdrop">{backgrounds}</span>{shown}</div>')
 
 
 def render_page(source: Source, title: str = "", for_export: bool = False) -> str:
