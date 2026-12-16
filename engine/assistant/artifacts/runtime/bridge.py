@@ -59,6 +59,10 @@ Protocol (version PROTOCOL):
            rewrites its own prefers-color-scheme rules to match, sets its color-scheme when it offers both, and fires
            the window event "carlegid-theme" (the Mermaid kind draws again). Chrome answers prefers-color-scheme in a
            frame from the system, not from the <iframe>'s color-scheme (measured, Chrome 159), hence all this.
+  export   carlegid.export(format) asks the interface for the engine's export of this page's version (the viewer's
+           export route, artifact_export_bridge.js), which the INTERFACE saves (its top window starts the download
+           even where the frame's sandbox cannot) and answers {name, size, type}; carlegid.exportFormats() lists the
+           kind's formats, refused where the viewer may not export (a share link's reader, a page opened alone).
   downloads "#carlegid-downloads=off" in the address: the interface framed the page in a sandbox without
            allow-downloads (another account's page, or the artifacts origin off), where Chrome drops a download
            without a word; carlegid.downloads is then false, so the page says so instead of claiming a download.
@@ -96,6 +100,9 @@ METHODS: dict[str, str | None] = {
     # a form that collects responses (runtime/form_responses.py): anyone who may open it submits; its responses are
     # read and deleted by its owner and editors only (the engine checks the kind and the role)
     "form.submit": None, "form.responses": None, "form.delete": None,
+    # the version this page shows exported by its kind (docx, pdf, xlsx, pptx...): whoever may export it from the
+    # viewer may (the engine's export route checks the role and the kind's formats); format "" lists the formats
+    "export": None,
     "connectors.call": CONNECTORS,                    # reads only, each connector allowed by the owner
     # text to speech (runtime/speech.py); record, clone, delete, share and the samples: the owner only (the engine
     # checks); samples / sample: his voices' WAVs and his recordings (runtime/speech_samples.py)
@@ -350,6 +357,8 @@ BRIDGE_SOURCE = """(function () {
       return call("publish", sent, ASK_TIMEOUT);
     },
     ask: function (question) { return call("ask", { question: question }, ASK_TIMEOUT); },
+    export: function (format) { return call("export", { format: String(format || "") }, ASK_TIMEOUT); },
+    exportFormats: function () { return call("export", { format: "" }).then(function (found) { return (found && found.formats) || []; }); },
     form: {
       submit: function (answers, files) { return call("form.submit", { answers: answers || {}, files: files || {} }, ASK_TIMEOUT); },
       responses: function (options) { return call("form.responses", { after: options && options.after, limit: options && options.limit }); },

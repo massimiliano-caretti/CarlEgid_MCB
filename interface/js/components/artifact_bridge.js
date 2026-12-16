@@ -19,6 +19,7 @@
  * to the viewer's onLiveNotice; command(event, data) sends the page "morph" / "pick" with the nonce (onBridge), and
  * "theme" when the user changes the interface's theme (artifact_theme.js; the frame's address carries it at first).
  * connectors.call: at its first use for a connector the owner decides (kept per artifact); the engine checks again.
+ * export: the engine's export of the page's version (the viewer's export route), saved by this window (artifact_export_bridge.js).
  * The owner's global choice (Settings > Artifacts, RuntimeInfo.policy): "never" refuses ask / connectors at once,
  * without the question. A viewer who is NOT the owner is warned once per artifact before his first write to its
  * shared db ("what you write here is visible to the owner and to the others"; confirmShared, remembered in this
@@ -60,6 +61,7 @@ export const METHODS = Object.freeze({
   "files.list": "chat_files", "files.read": "chat_files",
   "comments.list": "comments", "comments.create": "comments", "comments.reply": "comments", "comments.resolve": "comments",
   "publish": null, "form.submit": null, "form.responses": null, "form.delete": null,   // publish: the owner only; form: artifact_form_bridge.js (the engine checks both)
+  "export": null,                               // the engine's export of this version, saved here (artifact_export_bridge.js)
   "connectors.call": "connectors",              // reads only, each connector allowed by the owner
   // text to speech (artifact_speech_bridge.js); record, clone, delete, share: the owner only (engine checks)
   "speech.voices": "speech", "speech.speak": "speech", "speech.job": "speech", "speech.cancel": "speech",
@@ -389,16 +391,13 @@ export class ArtifactBridge {
       case "connectors.call": return this.connector(info, text(params.connector), text(params.operation), params.args);
       case "files.add": return this.addFile(params.file);
       case "form.submit": case "form.responses": case "form.delete": return (await import("./artifact_form_bridge.js")).formCall(this, method, params);
+      case "export": return (await import("./artifact_export_bridge.js")).exportCall(this, params);
       case "speech.voices": case "speech.speak": case "speech.job": case "speech.cancel": case "speech.preview": case "speech.record":
       case "speech.clone": case "speech.delete": case "speech.share": case "speech.download": case "speech.samples":
-      case "speech.sample": {
-        const { speechCall } = await import("./artifact_speech_bridge.js");
-        return speechCall(this, method, params);
-      }
+      case "speech.sample": return (await import("./artifact_speech_bridge.js")).speechCall(this, method, params);
       case "files.download": return this.download(params);
       case "files.list": return (await this.call(`/api/artifacts/${a}/runtime/chat-files`)).files;
-      case "files.read":
-        return this.call(`/api/artifacts/${a}/runtime/chat-files/read?name=${encodeURIComponent(text(params.name))}`);
+      case "files.read": return this.call(`/api/artifacts/${a}/runtime/chat-files/read?name=${encodeURIComponent(text(params.name))}`);
       case "comments.list":
         return this.call(`/api/artifacts/${a}/runtime/comments?include_resolved=${params.include_resolved === false ? "false" : "true"}`);
       case "comments.create":

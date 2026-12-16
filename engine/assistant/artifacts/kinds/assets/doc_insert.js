@@ -7,7 +7,9 @@
 //                 headings, refreshed while editing), footnote ([^n] at the caret, its text asked in a popover; the
 //                 notes listed at the end, numbered by where they are cited; a click on a mark or a note edits it)
 //   highlight     ==text== (a background colour while editing, a <mark> once saved); again on highlighted text removes it
-//   download      Markdown, web page (the document alone) and print / PDF (the browser's print), in view and edit mode
+//   download      Markdown, web page (the document alone) and print / PDF (the browser's print), in view and edit mode;
+//                 Word (.docx) and PDF (.pdf) made by the engine from the saved version (carlegid.export), offered only
+//                 where the bridge lists them (carlegid.exportFormats: not in an exported page nor a page opened alone)
 (function (root) {
   "use strict";
   var E = root.CarlEgidDocEditor, Office = root.CarlEgidOffice;
@@ -294,9 +296,17 @@
     var title = (document.title || "document").trim().replace(/[\\/:*?"<>|]+/g, "").slice(0, 80) || "document";
     return title + "." + ext;
   }
+  var note = document.createElement("div"), noteTimer = 0;      // what a download says, in view and edit mode alike
+  note.className = "doc-note";
+  note.setAttribute("role", "status");
+  document.body.appendChild(note);
+  function say(message) {
+    note.textContent = message;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(function () { note.textContent = ""; }, 6000);
+  }
   function save(name, text, type) {
-    var g = root.carlegid, status = document.querySelector(".office-status");
-    function say(message) { if (status) status.textContent = message; }
+    var g = root.carlegid;
     if (Office.downloadable()) { Office.download(name, text, type); return; }
     if (g && g.files && typeof g.files.download === "function") {
       Promise.resolve(g.files.download(name, text, type)).catch(function () { say(t(Office.NO_DOWNLOAD)); });
@@ -313,12 +323,37 @@
       "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>" + esc(document.title) + "</title><style>" +
       style.replace(/<\/style/gi, "<\\/style") + "</style></head><body>" + copy.outerHTML + "</body></html>\n";
   }
+  var ENGINE_EXPORTS = [["docx", "Word document (.docx)"], ["pdf", "PDF document (.pdf)"]], exportable = null;
+  function engineFormats() {        // asked once, at the menu's first opening; [] without a working bridge
+    var g = root.carlegid;
+    if (exportable) return exportable;
+    if (!g || typeof g.exportFormats !== "function") return Promise.resolve([]);
+    var late = new Promise(function (done) { setTimeout(function () { done(null); }, 1500); });
+    exportable = Promise.race([Promise.resolve(g.exportFormats()).catch(function () { return []; }), late]).then(function (found) {
+      if (found === null) exportable = null;       // no answer yet: asked again at the next opening
+      return Array.isArray(found) ? found : [];
+    });
+    return exportable;
+  }
+  function engineExport(format) {
+    if (E.control && E.control.isDirty()) { say(t("Save your changes first: the file is made from the saved version")); return; }
+    say(t("Preparing the file…"));
+    Promise.resolve(root.carlegid.export(format)).then(function (done) {
+      say(t("Downloaded {name}", { name: (done && done.name) || fileName(format) }));
+    }, function (error) { say((error && error.message) || t("Export failed")); });
+  }
   function downloadMenu(anchor) {
-    openMenu(anchor, [
-      ["md", t("Markdown (.md)"), function () { save(fileName("md"), root.CarlEgidMarkdown.fromNode(doc), "text/markdown"); }],
-      ["html", t("Web page (.html)"), function () { save(fileName("html"), webPage(), "text/html"); }],
-      ["print", t("Print or save as PDF"), function () { root.print(); }]
-    ]);
+    engineFormats().then(function (formats) {
+      var items = [
+        ["md", t("Markdown (.md)"), function () { save(fileName("md"), root.CarlEgidMarkdown.fromNode(doc), "text/markdown"); }],
+        ["html", t("Web page (.html)"), function () { save(fileName("html"), webPage(), "text/html"); }]
+      ];
+      ENGINE_EXPORTS.forEach(function (pair) {
+        if (formats.indexOf(pair[0]) >= 0) items.push([pair[0], t(pair[1]), function () { engineExport(pair[0]); }]);
+      });
+      items.push(["print", t("Print or save as PDF"), function () { root.print(); }]);
+      openMenu(anchor, items);
+    });
   }
 
   E.act("table-menu", function (b) { return tableMenu(b); });

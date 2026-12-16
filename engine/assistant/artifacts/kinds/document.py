@@ -2,7 +2,8 @@
 The document kind: index.md (Markdown) rendered as a styled, printable page (light / dark, phone width), with an
 editor in the page (assets/doc_editor.js: "Edit" -> rich text over contenteditable, saved back as Markdown through
 assets/md_convert.js and the runtime bridge as a new version; doc_find.js find and replace, doc_insert.js the table
-menu, contents, footnotes, page breaks, highlight and the download menu, doc_paste.js rich paste and image upload).
+menu, contents, footnotes, page breaks, highlight and the download menu, whose Word and PDF the engine makes through
+the bridge's carlegid.export, doc_paste.js rich paste and image upload).
 Text colour and a paragraph's alignment are not offered: Markdown has no syntax for them and the renderer lets no
 raw HTML through (markdown.py), so they would not survive a save; a table column's alignment is (the :--: marks).
 
@@ -56,6 +57,9 @@ LABELS = (
     mark("Page break"), mark("Table of contents"), mark("Table of contents: add headings to fill it"),
     mark("Footnote"), mark("Footnote text"), mark("Insert footnote"), mark("Apply"), mark("Highlight"),
     mark("Download"), mark("Markdown (.md)"), mark("Web page (.html)"), mark("Print or save as PDF"), mark("Contents"),
+    # the engine's exports through the bridge (carlegid.export)
+    mark("Word document (.docx)"), mark("PDF document (.pdf)"), mark("Preparing the file…"), mark("Downloaded {name}"),
+    mark("Save your changes first: the file is made from the saved version"), mark("Export failed"),
     # rich paste and images (doc_paste.js)
     mark("Image"), mark("Not an image"), mark("The image is too large (at most {size} MB)"), mark("Adding the image…"),
     mark("Upload from computer"), mark("Remove image"),

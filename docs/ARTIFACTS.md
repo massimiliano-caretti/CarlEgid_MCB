@@ -384,6 +384,12 @@ kinds (page, document, code, slides, react). That button opens a small menu of q
 Shorten, Translate, Ask... (the "selection" notice carries `action`); the message box gets a short instruction and
 the quote, and the message carries `artifact_action` (the turn note asks for an `edits` publish for improve /
 shorten, an answer in the chat for explain / translate).
+Without a capability (2026-12-16): carlegid.export(format) gives the page the engine's export of the version it
+shows (docx, pdf, xlsx, pptx..., what the kind exports), through the interface's bridge and the viewer's own export
+route (GET /api/artifacts/{id}/export: the same role check, formats and limits as the viewer's Download menu, the AI
+mark on a picture or a video), and the INTERFACE saves the file (the frame's sandbox may start no download); the page
+gets {name, size, type}. carlegid.exportFormats() lists the formats, and is refused where the viewer may not export
+(a share link's reader) or the page was opened alone, so a page offers these items only when it is answered.
 Pages written for a chat assistant work unchanged: `window.claude.complete(prompt)` is carlegid.ask (when ask is
 declared) and `window.fs.readFile(name, {encoding})` is carlegid.files.read (when chat_files is declared).
 
@@ -412,7 +418,10 @@ a respondent's page never loads it.
              in the document, at most 1600 px / 2 MB) and a picture's description (a click on it); pasted HTML keeps
              its headings, lists, bold / italic / underline / strike, links, code, quotes and tables, and nothing
              else (no script, style or attribute; a picture from elsewhere comes in as a link and is never fetched;
-             Ctrl+Shift+V pastes plain text); a Download menu in the page (.md, .html, print / save as PDF). Text
+             Ctrl+Shift+V pastes plain text); a Download menu in the page (.md, .html, print / save as PDF, and Word .docx /
+             PDF .pdf made by the engine from the saved version through carlegid.export, offered only when the
+             bridge lists them: not in an exported page nor a page opened alone; unsaved changes are asked to be
+             saved first; what a download says shows in a small note at the bottom, in view mode too). Text
              colour and a paragraph's alignment are not offered: Markdown has no syntax for them and the renderer
              lets no raw HTML through, so they would not survive a save. Export .md / .html / .pdf, .docx / .odt /
              .rtf through LibreOffice

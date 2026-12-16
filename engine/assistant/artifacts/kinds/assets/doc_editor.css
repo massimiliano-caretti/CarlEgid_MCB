@@ -95,6 +95,10 @@ main.document mark { background: rgba(250, 204, 21, .45); color: inherit; border
   body.editing .doc-tools .group { flex: none; }
   body.editing .doc-bar .spacer, body.editing .doc-bar .word-count { display: none; }
 }
-@media print { .doc-bar, .doc-pop, .doc-find, .doc-menu, .doc-table-btn { display: none !important; } }
+.doc-note { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 33; max-width: min(34rem, calc(100vw - 32px));
+  padding: 8px 14px; border-radius: 10px; background: var(--of-ink); color: var(--of-bg); font: 13px/1.4 system-ui, sans-serif;
+  box-shadow: var(--of-shadow); }
+.doc-note:empty { display: none; }
+@media print { .doc-bar, .doc-pop, .doc-find, .doc-menu, .doc-table-btn, .doc-note { display: none !important; } }
 body:not(.editing) .doc-bar [data-act="download"] { background: var(--of-surface); border: 1px solid var(--of-border);
   box-shadow: var(--of-shadow); border-radius: 999px; width: 34px; justify-content: center; }

@@ -240,3 +240,62 @@ def test_download_menu_and_phone_dark_layout(tmp_path):
         bar = page.locator(".doc-bar").bounding_box()
         assert bar["width"] <= 390
         assert errors == []
+
+
+EXPORTS = """window.__exports = [];
+(function wait() {
+  if (!window.carlegid) { setTimeout(wait, 0); return; }
+  window.carlegid.exportFormats = function () { return Promise.resolve(["docx", "html", "md", "odt", "pdf", "rtf"]); };
+  window.carlegid.export = function (format) {
+    window.__exports.push(format);
+    return format === "pdf" ? Promise.reject(new Error("PDF export needs Chrome")) : Promise.resolve({ name: "Report." + format });
+  };
+})();"""
+ALONE = """(function wait() {
+  if (!window.carlegid) { setTimeout(wait, 0); return; }
+  window.carlegid.exportFormats = function () { return Promise.reject(new Error("Open this page in CarlEgid")); };
+})();"""
+
+
+def _menu(page) -> list[str]:
+    page.locator('[data-act="download"]').click()
+    page.wait_for_selector(".doc-menu")
+    return page.locator(".doc-menu [data-menu]").evaluate_all("nodes => nodes.map((n) => n.dataset.menu)")
+
+
+def test_word_and_pdf_come_from_the_engine_through_the_bridge(tmp_path):
+    with opened(tmp_path, "document", {"index.md": "# Report\n\nBody text.\n"}, "Report") as (page, errors):
+        page.add_init_script(EXPORTS)
+        page.reload()
+        assert _menu(page) == ["md", "html", "docx", "pdf", "print"]
+        assert page.locator('.doc-menu [data-menu="docx"]').inner_text() == "Word document (.docx)"
+        page.locator('.doc-menu [data-menu="docx"]').click()
+        page.wait_for_function("document.querySelector('.doc-note').textContent.includes('Report.docx')")
+        assert page.locator(".doc-note").inner_text() == "Downloaded Report.docx"
+        _menu(page)
+        page.keyboard.press("ArrowDown")                                   # by keyboard: md, html, docx, pdf
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("Enter")
+        page.wait_for_function("document.querySelector('.doc-note').textContent.includes('Chrome')")
+        assert page.evaluate("window.__exports") == ["docx", "pdf"]         # the engine's refusal is said as it is
+        _edit(page, "main.document p")
+        page.keyboard.type(" More.")
+        _menu(page)
+        page.locator('.doc-menu [data-menu="docx"]').click()                # unsaved: made from the saved version
+        assert "Save your changes first" in page.locator(".doc-note").inner_text()
+        assert page.evaluate("window.__exports") == ["docx", "pdf"]
+        assert errors == []
+
+
+def test_no_engine_exports_without_a_working_bridge(tmp_path):
+    with opened(tmp_path, "document", {"index.md": "# Report\n"}, "Report") as (page, errors):
+        page.add_init_script(ALONE)                                         # a page opened alone: the call refuses
+        page.reload()
+        assert _menu(page) == ["md", "html", "print"]
+        assert errors == []
+    with opened(tmp_path / "bare", "document", {"index.md": "# Report\n"}, "Report", bridge=False) as (page, errors):
+        assert _menu(page) == ["md", "html", "print"]                       # no bridge at all
+        assert errors == []
+    exported = document.EXPORTS["html"].run({"index.md": b"# Report\n"}, "Report").content.decode("utf-8")
+    assert 'data-act="download"' not in exported and "exportFormats" not in exported
