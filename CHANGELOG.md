@@ -7,6 +7,18 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0729 - 2026-12-17
+
+React AppliCE get lighter libraries and four more components.
+
+- The React libraries CarlEgid ships are now minified when they are prepared (esbuild, used only at build time, never by the running app): three.js, date-fns, react-day-picker, sonner, cmdk and the others are 15-45 % smaller. A page with three.js went from 1.30 MB to 0.98 MB. Opening times did not change.
+- Four more libraries, downloaded once from npm with the same checks (integrity hash, MIT licence, no install script run): react-hook-form, vaul, input-otp and react-resizable-panels.
+- Four more interface components with the usual names: form (with validation messages in the page's language), drawer (from any side), input-otp (one-time codes) and resizable panels (also with the keyboard).
+- An import of zod or @hookform/resolvers is refused with what to write instead (the form's own rules).
+- The note given to the model when it writes a React AppliCE now names the new libraries and components.
+- React pages that import none of the new libraries are unchanged, byte for byte.
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0728 - 2026-12-16
 
 More libraries for React AppliCE, health data kept off online models, safer remote connectors, and longer narrated videos.
