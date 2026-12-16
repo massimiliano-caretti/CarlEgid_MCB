@@ -7,6 +7,14 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0725 - 2026-12-16
+
+Word and PDF from the document page, and turned shapes, stacked charts and axis titles on slides.
+
+- Document: the Download menu also offers Word (.docx) and PDF, made by the engine as in the AppliCE viewer (the same permissions and the AI mark); unsaved changes are saved first. Download messages now show in a small note at the bottom of the page.
+- Slides: rectangles, rounded rectangles and ellipses can be turned (a round handle, Shift for 15° steps, the keys ] [ and } {, or a Rotation field); column and bar charts can be stacked or stacked to 100%; column, bar and line charts take titles on their axes. All of it is kept in PowerPoint as native rotation, stacked charts and axis titles.
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0724 - 2026-12-16
 
 A code snippet runs and shows its result in its own page.
