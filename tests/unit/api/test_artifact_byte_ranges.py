@@ -101,3 +101,15 @@ def test_an_asset_and_an_example_answer_ranges_too(isolated_settings):
         assert page.status_code == 200 and page.headers["accept-ranges"] == "bytes"
         head = _page(client, frame, headers={"Range": "bytes=0-14", "Accept-Encoding": "identity"})
         assert head.status_code == 206 and head.content == page.content[:15]
+
+
+def test_download_asks_for_an_attachment_never_for_a_page(isolated_settings):
+    with _client() as client:
+        location = _audio_page(client)
+        saved = _page(client, location + "summary.mp3?download=1")
+        assert saved.status_code == 200 and saved.content == AUDIO
+        assert saved.headers["content-disposition"] == 'attachment; filename="summary.mp3"'
+        assert "content-disposition" not in _page(client, location + "summary.mp3").headers
+        assert "content-disposition" not in _page(client, location + "?download=1").headers
+        example = _page(client, "/a/_example/water_cycle_audio/summary.mp3?download=1")
+        assert example.headers["content-disposition"] == 'attachment; filename="summary.mp3"'

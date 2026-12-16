@@ -17,7 +17,7 @@
   var tools = shell.querySelector(".cm-tools");
   // a map left to the kind's choice reads better as a tree on a phone
   var mode = data.auto && stage.clientWidth && stage.clientWidth < NARROW ? "tree" : data.mode === "radial" ? "radial" : "tree";
-  var folded = {}, placed = null, active = "0", touched = false, ready = false;
+  var folded = {}, placed = null, active = "0", touched = false, ready = false, whole = false;
   var view = { x: 0, y: 0, k: 1 };
   var nodes = {}, edges = {}, byId = {}, order = [];
 
@@ -126,7 +126,7 @@
     shell.querySelectorAll(".cm-mode").forEach(function (button) {
       button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
     });
-    if (!touched) fit(false);
+    if (!touched) fit(false, whole);
     requestAnimationFrame(function () {
       shell.querySelectorAll(".cm-new").forEach(function (node) { node.classList.remove("cm-new"); });
     });
@@ -142,14 +142,15 @@
     viewport.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.k + ")";
   }
   function size() { var box = stage.getBoundingClientRect(); return { w: box.width || 800, h: box.height || 500 }; }
-  // The whole map in view. A map that would shrink below a readable size (a phone) fits one side instead and starts
-  // at its top (a tall map) or its left (a wide one): the rest is a drag away.
-  function fit(animate) {
+  // The whole map in view, with a small margin. The first, automatic view of a map that would shrink below a
+  // readable size (a phone) fits one side instead and starts at its top (a tall map) or its left (a wide one): the
+  // rest is a drag away. Asked for (`whole`: the Fit button, the key 0), every idea is in view, however small.
+  function fit(animate, whole) {
     if (!placed) return;
-    var box = placed.box, room = size();
-    var k = Math.max(MIN_K, Math.min(1.4, Math.min(room.w / box[2], room.h / box[3])));
+    var box = placed.box, room = size(), margin = 12;
+    var k = Math.max(MIN_K, Math.min(1.4, Math.min((room.w - 2 * margin) / box[2], (room.h - 2 * margin) / box[3])));
     var x = room.w / 2 - (box[0] + box[2] / 2) * k, y = room.h / 2 - (box[1] + box[3] / 2) * k;
-    if (k < READABLE) {
+    if (k < READABLE && !whole) {
       var tall = box[3] / room.h > box[2] / room.w;
       k = Math.max(k, Math.min(READABLE, tall ? room.w / box[2] : room.h / box[3]));
       x = tall ? room.w / 2 - (box[0] + box[2] / 2) * k : 8 - box[0] * k;
@@ -262,7 +263,7 @@
     var key = event.key, at = order.indexOf(active), item = byId[active];
     if (key === "+" || key === "=") zoom(1.25, undefined, undefined, true);
     else if (key === "-" || key === "_") zoom(0.8, undefined, undefined, true);
-    else if (key === "0") { touched = false; fit(true); }
+    else if (key === "0") { touched = false; whole = true; fit(true, true); }
     else if (!onNode) {
       if (event.target !== stage) return;
       var step = 60;
@@ -295,13 +296,13 @@
     if (!button) return;
     if (button.classList.contains("cm-zoom-in")) zoom(1.25, undefined, undefined, true);
     else if (button.classList.contains("cm-zoom-out")) zoom(0.8, undefined, undefined, true);
-    else if (button.classList.contains("cm-fit")) { touched = false; fit(true); }
+    else if (button.classList.contains("cm-fit")) { touched = false; whole = true; fit(true, true); }
     else if (button.classList.contains("cm-open-all")) { folded = {}; touched = false; draw(); }
     else if (button.classList.contains("cm-close-all")) { folded = every(data.root, "0", 0, {}); touched = false; draw(); }
     else if (button.dataset.mode && button.dataset.mode !== mode) { mode = button.dataset.mode; touched = false; draw(); }
   });
   if (typeof ResizeObserver === "function") {
-    new ResizeObserver(function () { if (!touched) fit(false); }).observe(stage);
+    new ResizeObserver(function () { if (!touched) fit(false, whole); }).observe(stage);
   }
   stage.setAttribute("tabindex", "0");
   stage.setAttribute("data-t-label", "Concept map");
