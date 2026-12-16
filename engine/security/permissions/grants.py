@@ -39,6 +39,10 @@ HOUR_S = 3600
 DEFAULT_PROJECT_DAYS = 30
 EXPIRED_CLEANUP_S = 600                  # how often the reads delete the expired grants
 PATH_CATEGORIES = {"file_write", "file_read_outside", "delete"}
+# "no_sandbox" (impact/model.py): its target names WHY nothing isolates the call here ("unisolated:missing",
+# "unisolated:apparmor"...). A grant covers only the same reason, never "*": an old "allow for this project" given
+# while bubblewrap was missing does not cover a later breakage of the isolation (e.g. after an AppArmor update).
+EXACT_CATEGORIES = {"no_sandbox"}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS permission_grants (
@@ -109,7 +113,7 @@ def _covers(category: str, granted: list[str], target: str) -> bool:
     if category in PATH_CATEGORIES and value and sensitive_target(Path(value)):
         return False                                   # secrets and the home's dot-files: asked every time
     for item in granted:
-        if item == "*" or item == value:
+        if item == value or (item == "*" and category not in EXACT_CATEGORIES):
             return True
         if category in PATH_CATEGORIES:
             try:

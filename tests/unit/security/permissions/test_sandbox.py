@@ -9,7 +9,8 @@ To-do list 2, block 1 S4-S7 (engine/sandbox/core.py, shell_session_tools.py, per
   S6  file-size limit (RLIMIT_FSIZE) among the resource limits, adaptive from the free disk space, with its own
       exit reason;
   S7  without bubblewrap the impact category "no_sandbox" asks once per project ("Allow for this project") instead
-      of a logged warning only; the dialog shows the install hint.
+      of a logged warning only; the dialog shows the install hint. The grant names the reason (bubblewrap missing,
+      AppArmor...): a different later loss of isolation asks again.
 """
 
 from __future__ import annotations
@@ -259,7 +260,17 @@ def test_missing_bubblewrap_asks_once_per_project(services, tmp_path, monkeypatc
     total = asyncio.run(scenario())
     assert total == 2
     grants = manager.grants.active(None)
-    assert any(g.kind == "project" and g.categories.get(CATEGORY_NO_SANDBOX) == ["*"] for g in grants)
+    assert any(g.kind == "project" and g.categories.get(CATEGORY_NO_SANDBOX) == ["unisolated:missing"] for g in grants)
+
+
+def test_a_no_sandbox_grant_covers_only_the_same_reason():
+    """An old 'allow for this project' must not cover a later, different loss of isolation (analysis 2026-12-16)."""
+    from engine.security.permissions.grants import _covers
+
+    assert _covers("no_sandbox", ["unisolated:missing"], "unisolated:missing")
+    assert not _covers("no_sandbox", ["unisolated:missing"], "unisolated:apparmor")   # bubblewrap broke later
+    assert not _covers("no_sandbox", ["*"], "unisolated:missing")                      # grants made before 0727
+    assert _covers("network", ["*"], "example.com")                                    # other categories unchanged
 
 
 def test_no_sandbox_category_only_when_isolation_is_missing(services, tmp_path, monkeypatch):

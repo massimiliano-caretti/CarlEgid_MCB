@@ -386,8 +386,8 @@ class PathRuleStore:
         # confirmed once per project ("Allow for this project"), with the install hint; host calls ask on their own.
         # A chosen container backend that is not ready refuses the run itself (nothing to confirm)
         if normalize_profile(getattr(agent, "sandbox", "")) != PROFILE_OFF and runs_unisolated(agent) and not impact.needs_host():
-            found[CATEGORY_NO_SANDBOX] = ["*"]
             status = sandbox_status(agent)
+            found[CATEGORY_NO_SANDBOX] = [f"unisolated:{status.get('warning_code') or 'unknown'}"]   # grants.py
             summary["no_sandbox"] = True
             summary["sandbox_hint"] = status.get("install_hint") or status.get("warning") or ""
         rules = policies(agent)
