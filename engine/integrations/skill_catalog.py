@@ -120,7 +120,9 @@ async def http_fetch(url: str, headers: dict[str, str], cap: int) -> tuple[int, 
                            headers={"User-Agent": USER_AGENT}) as client:
         async with client.stream("GET", url, headers=headers) as response:
             body, truncated = await read_truncated(response, cap + 1)
-            if truncated or len(body) > cap:
+            if "Range" in headers and (truncated or len(body) > cap):
+                body = body[:cap]  # only the head was asked: a server that ignores the Range is cut, not refused
+            elif truncated or len(body) > cap:
                 raise CatalogError(502, msg("The catalog answer is too large: {url}", url=url[:120]))
             return response.status_code, {k.lower(): v for k, v in response.headers.items()}, body
 
@@ -143,11 +145,17 @@ def _refused(status: int, headers: dict[str, str], now: float) -> CatalogError |
 
 
 async def _get(fetch: Fetch, url: str, now: float, *, etag: str = "", cap: int = MAX_API_BYTES,
-               api: bool = True) -> tuple[int, dict[str, str], bytes]:
+               api: bool = True, head_only: bool = False) -> tuple[int, dict[str, str], bytes]:
+    """
+    One GET. head_only: only the first `cap` bytes are wanted (a SKILL.md's frontmatter): a Range is asked, and a
+    206 answer is accepted like a 200.
+    """
     check_url(url)
     headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"} if api else {}
     if etag:
         headers["If-None-Match"] = etag
+    if head_only:
+        headers["Range"] = f"bytes=0-{cap - 1}"
     try:
         status, answer, body = await fetch(url, headers, cap)
     except CatalogError:
@@ -160,7 +168,7 @@ async def _get(fetch: Fetch, url: str, now: float, *, etag: str = "", cap: int =
         raise refused
     if status == 404:
         raise CatalogError(404, msg("Not found on GitHub: {url}", url=url[:160]))
-    if status not in (200, 304):
+    if status not in (200, 304) and not (head_only and status == 206):
         raise CatalogError(502, msg("GitHub answered {status} to {url}", status=status, url=url[:160]))
     return status, answer, body
 
@@ -227,6 +235,22 @@ def _entry(source: str, branch: str, folder: dict, meta: dict[str, str]) -> dict
             "skill_sha": folder["skill_sha"]}
 
 
+async def _skill_meta(fetch: Fetch, url: str, now: float) -> dict[str, str]:
+    """
+    name, description and license of one listed skill, from the head of its SKILL.md (the frontmatter comes first, so
+    a long SKILL.md is read only up to MAX_SKILL_FILE_BYTES). One skill that cannot be read is listed by its folder
+    name, without a description, instead of losing the whole catalog; a refusal of GitHub (rate limit) still stops it.
+    """
+    try:
+        _, _, raw = await _get(fetch, url, now, cap=MAX_SKILL_FILE_BYTES, api=False, head_only=True)
+    except CatalogError as error:
+        if error.status in (403, 429):
+            raise
+        logger.info("Skill catalog: %s not read: %s", url[:160], error)
+        return {}
+    return frontmatter(raw[:MAX_SKILL_FILE_BYTES].decode("utf-8", errors="replace"))
+
+
 async def source_catalog(settings: Any, source: str, fetch: Fetch, *, refresh: bool = False,
                          now: float | None = None) -> dict:
     """The catalog of one source (from the cache while it is fresh; revalidated with its ETags afterwards)."""
@@ -256,9 +280,7 @@ async def source_catalog(settings: Any, source: str, fetch: Fetch, *, refresh: b
         if previous is not None:
             meta = {key: previous.get(key, "") for key in ("name", "description", "license")}
         else:
-            _, _, raw = await _get(fetch, _raw_url(source, branch, f"{folder['path']}/{SKILL_FILE}"), now,
-                                   cap=MAX_SKILL_FILE_BYTES, api=False)
-            meta = frontmatter(raw.decode("utf-8", errors="replace"))
+            meta = await _skill_meta(fetch, _raw_url(source, branch, f"{folder['path']}/{SKILL_FILE}"), now)
         skills.append(_entry(source, branch, folder, meta))
     data = {"source": source, "branch": branch, "etag_repo": etag_repo, "etag_tree": headers.get("etag", ""),
             "checked_at": now, "fetched_at": now, "truncated": bool(tree.get("truncated")), "skills": skills}

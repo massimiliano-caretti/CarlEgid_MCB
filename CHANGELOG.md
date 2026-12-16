@@ -7,6 +7,11 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0712 - 2026-12-16
+
+- Skills > Official repositories loads again. One skill of Anthropic's repository has a SKILL.md longer than the 64 KB a listed file may have, and that one file made the whole catalog fail. The catalog now asks GitHub only for the beginning of each SKILL.md (where the name, description and licence are), and a single skill that cannot be read is listed by its folder name instead of hiding the others. A refusal of GitHub (its limit for requests) still stops the source, with the time to try again. Checked against the real repository: 20 skills listed, none missing.
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0711 - 2026-12-15
 
 - Skills follow the open Agent Skills standard (the SKILL.md format of Anthropic's tools), so skills made elsewhere work in CarlEgid and skills made here work elsewhere. A strict check covers the name (1-64 lowercase letters, digits and hyphens, equal to its folder), the description (what it does and when to use it, at most 1024 characters), the optional fields and the files the skill refers to. Skills you create, import or export must pass it; skills you already have keep working and only show suggestions.

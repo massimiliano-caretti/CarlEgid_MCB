@@ -89,6 +89,44 @@ def test_the_catalog_lists_the_skill_folders_with_their_licence(tmp_path):
     assert (tmp_path / "data" / "cache" / "skill_catalog" / "anthropics__skills.json").is_file()
 
 
+def test_only_the_head_of_a_skill_md_is_asked_and_one_unreadable_skill_does_not_hide_the_others(tmp_path):
+    """A long SKILL.md (115 KB in anthropics/skills) is read up to its frontmatter; a skill whose SKILL.md fails is
+    listed by its folder name, and the other skills of the source are still there, without an error for the source."""
+    github = FakeGitHub()
+    real = github.__call__
+
+    async def answer(url, headers, cap):
+        if url.endswith("skills/pdf/SKILL.md"):
+            github.calls.append((url, dict(headers)))
+            raise catalogs.CatalogError(502, catalogs.msg("The catalog answer is too large: {url}", url=url))
+        status, head, body = await real(url, headers, cap)
+        if url.startswith(RAW) and status == 200:
+            return 206, head, body                                         # GitHub's answer to a Range
+        return status, head, body
+
+    found = run(catalogs.catalog(settings(tmp_path), answer, now=1000.0))
+    assert found["errors"] == []
+    by_path = {skill["path"]: skill for skill in found["skills"]}
+    assert sorted(by_path) == ["skills/linked", "skills/pdf", "skills/skill-creator", "template"]
+    assert by_path["skills/pdf"]["name"] == "pdf" and by_path["skills/pdf"]["description"] == ""
+    assert by_path["template"]["name"] == "template-skill"                  # a 206 is read like a 200
+    raw_calls = [headers for url, headers in github.calls if url.startswith(RAW)]
+    assert raw_calls and all(h.get("Range") == f"bytes=0-{catalogs.MAX_SKILL_FILE_BYTES - 1}" for h in raw_calls)
+
+
+def test_a_rate_limit_on_a_skill_md_still_stops_the_source(tmp_path):
+    github = FakeGitHub()
+    real = github.__call__
+
+    async def answer(url, headers, cap):
+        if url.startswith(RAW):
+            return 429, {"retry-after": "60"}, b""
+        return await real(url, headers, cap)
+
+    found = run(catalogs.catalog(settings(tmp_path), answer, now=1000.0))
+    assert [error["source"] for error in found["errors"]] == ["anthropics/skills"] and found["skills"] == []
+
+
 def test_the_cache_and_the_etags(tmp_path):
     github = FakeGitHub()
     config = settings(tmp_path)
