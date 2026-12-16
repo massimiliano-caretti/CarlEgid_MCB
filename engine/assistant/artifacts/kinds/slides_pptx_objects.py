@@ -10,7 +10,6 @@ colours (the accent, then slides_layouts.series_colours; ink, muted, surface as 
 
 from __future__ import annotations
 
-from lxml import etree
 from pptx.chart.data import CategoryChartData
 from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
@@ -104,7 +103,7 @@ def _arrow_end(connector) -> None:
     line = connector.line._get_or_add_ln()
     for old in line.findall(qn("a:tailEnd")):
         line.remove(old)
-    etree.SubElement(line, qn("a:tailEnd"), {"type": "triangle", "w": "med", "len": "med"})
+    line.append(line.makeelement(qn("a:tailEnd"), {"type": "triangle", "w": "med", "len": "med"}))
 
 
 def _shape(page, item: dict, colours: dict) -> None:
