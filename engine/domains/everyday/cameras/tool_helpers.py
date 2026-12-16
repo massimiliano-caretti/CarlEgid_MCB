@@ -81,6 +81,10 @@ def publish(path: Path, context: ToolContext) -> Path:
         os.link(path, target)
     except OSError:
         shutil.copy2(path, target)
+    try:
+        _archive(context).note_copy(path, target)
+    except (OSError, ValueError):
+        pass                                  # the copy is made; only the retention's count would miss it
     return target
 
 

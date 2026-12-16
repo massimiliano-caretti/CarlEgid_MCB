@@ -33,10 +33,14 @@ class CameraArchiveCleanupTool(DomainTool):
             return ToolResult("Retention is off (cameras.retention_days: 0): everything is kept.")
         if not old:
             return ToolResult(f"No archived item is older than {days} days.")
+        copies = archive.chat_copies(old)
+        kept = (f"\n{copies} copies of these files shown in chats stay where they are (delete those chats or files "
+                "to remove them)." if copies else "")
         if not arguments.get("apply"):
             return ToolResult(f"{len(old)} items older than {days} days could go to CarlEgid's trash:\n"
-                              + "\n".join(_item_line(i) for i in old[:50]) + "\nAsk the user, then call with apply=true.")
+                              + "\n".join(_item_line(i) for i in old[:50]) + kept
+                              + "\nAsk the user, then call with apply=true.")
         from engine.storage.trash import Trash
         moved, problems = archive.to_trash(old, Trash.for_services(context.services), context.conversation_id)
-        text = f"{moved} files moved to CarlEgid's trash (restorable from the Trash view)."
+        text = f"{moved} files moved to CarlEgid's trash (restorable from the Trash view)." + kept
         return ToolResult(text + ("\n" + "\n".join(problems) if problems else ""))

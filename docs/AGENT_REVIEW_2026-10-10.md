@@ -367,7 +367,7 @@ CAMERAS
  Low MJPEG no read timeout ...................... DONE routes/devices/security_cameras.py _stream (1 s slices,
                                                    hard time limit)
  Low playbook line 11 stale ..................... N/A playbook rewritten (cameras.md)
- Low retention leaves outputs/ hardlinks ........ LEFT not re-checked in depth (archive.py)
+ Low retention leaves outputs/ hardlinks ........ DONE the chat copies stay (the user's), and the preview and result name how many (2026-12-16)
  Low identity filter misses "John is at the door"  FIXED 8c2f76f0d vision.without_identity
  Low 17 tools / merges .......................... COST
 GARMIN

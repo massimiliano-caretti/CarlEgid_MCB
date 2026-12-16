@@ -304,6 +304,33 @@ def test_archive_search_export_and_retention_to_trash(tmp_path):
     assert old_file.exists() and archive.get(old.id).description == "a cat crosses the lawn"
 
 
+def test_retention_names_the_copies_shown_in_chats(tmp_path):
+    """The chat's copy (a hard link in outputs/) is the user's: never moved, always counted."""
+    import os
+
+    from engine.domains.everyday.cameras.archive import CameraArchive
+    from engine.storage.trash import Trash
+
+    archive = CameraArchive(tmp_path)
+    clip = archive.media_path("garden", "clip", "mp4", datetime(2026, 8, 1, 22, 0).astimezone())
+    clip.write_bytes(b"old clip")
+    item = archive.add("garden", "clip", [clip], time="2026-08-01T22:00:00+02:00")
+    outputs = tmp_path / "chat" / "outputs"
+    outputs.mkdir(parents=True)
+    copy = outputs / clip.name
+    os.link(clip, copy)
+    assert archive.chat_copies(archive.expired(30)) == 1          # not recorded: found as a hard link
+    archive.note_copy(clip, copy)
+    assert archive.get(item.id).data["copies"] == [str(copy)]
+    expired = archive.expired(30)
+    assert archive.chat_copies(expired) == 1
+    moved, _ = archive.to_trash(expired, Trash(tmp_path / "trash"), "chat-1")
+    assert moved == 1 and not clip.exists() and copy.read_bytes() == b"old clip"
+    assert archive.chat_copies([archive.get(item.id)]) == 1      # still named after the move
+    copy.unlink()
+    assert archive.chat_copies([archive.get(item.id)]) == 0
+
+
 # --------------------------------------------------------------------------- #
 # Local vision
 # --------------------------------------------------------------------------- #

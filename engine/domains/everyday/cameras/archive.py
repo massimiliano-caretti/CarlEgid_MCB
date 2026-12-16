@@ -14,7 +14,9 @@ chat (outputs/).
 
 Retention: expired(days) lists the items older than cameras.retention_days; to_trash() MOVES their files into
 CarlEgid's trash (restorable from the Trash view, purged only after safety.trash_days) and marks the items as
-trashed. It runs only from the agent's tool after the user confirmed: nothing is ever removed silently.
+trashed. It runs only from the agent's tool after the user confirmed: nothing is ever removed silently. The copies
+of an item shown in a chat (outputs/, recorded in data["copies"] by publish()) are the user's and stay: the preview
+and the result name how many, so a retention never looks more complete than it is.
 """
 
 from __future__ import annotations
@@ -213,6 +215,29 @@ class CameraArchive:
             if moment is not None and moment < limit and not item.trashed and any(Path(f).exists() for f in item.files):
                 old.append(item)
         return old
+
+    def note_copy(self, source: Path | str, copy: Path | str) -> None:
+        """Remembers that a chat shows a copy of an archive file (the retention names those copies, never moves them)."""
+        item = self.find_by_file(source)
+        if item is not None:
+            copies = [c for c in item.data.get("copies") or [] if isinstance(c, str)] + [str(copy)]
+            self.update(item.id, data={**item.data, "copies": copies})
+
+    @staticmethod
+    def chat_copies(items: list[ArchiveItem]) -> int:
+        """How many copies of these items' files still exist in chats (recorded ones, else other hard links)."""
+        count = 0
+        for item in items:
+            recorded = [Path(c) for c in item.data.get("copies") or [] if isinstance(c, str)]
+            alive = [c for c in recorded if c.exists()]
+            count += len(alive)
+            if not recorded:                  # items published before the copies were recorded
+                for name in item.files:
+                    try:
+                        count += max(0, Path(name).stat().st_nlink - 1)
+                    except OSError:
+                        pass
+        return count
 
     def to_trash(self, items: list[ArchiveItem], trash: Any, conversation_id: str = "") -> tuple[int, list[str]]:
         """Moves the items' files into CarlEgid's trash; (files moved, problems). Only inside the archive folder."""
