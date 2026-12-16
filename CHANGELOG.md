@@ -7,6 +7,14 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0726 - 2026-12-16
+
+React AppliCE can use a ready set of interface components, as React artifacts elsewhere can.
+
+- A React AppliCE may import 28 components with the names people know (`@/components/ui/button`, card, input, label, textarea, badge, alert, separator, progress, skeleton, checkbox, switch, slider, tabs, dialog, select, table, accordion, tooltip, scroll-area, avatar, dropdown-menu, alert-dialog, sheet, popover, radio-group, toggle, collapsible) and `cn` from `@/lib/utils`. The code is CarlEgid's own (the names follow shadcn/ui; nothing is downloaded), works with the keyboard alone, follows light and dark, and a page carries only the components it imports. A misspelt component is refused with the near names. A new Vetrina example, "Settings panel", shows them.
+- React pages that import none of them are unchanged, byte for byte.
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0725 - 2026-12-16
 
 Word and PDF from the document page, and turned shapes, stacked charts and axis titles on slides.
