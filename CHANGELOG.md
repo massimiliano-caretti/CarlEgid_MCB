@@ -7,6 +7,26 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0728 - 2026-12-16
+
+More libraries for React AppliCE, health data kept off online models, safer remote connectors, and longer narrated videos.
+
+- Health data: a chat that read medical or health files (Garmin included) is never sent to an online model any more. A remote chat model, an expert call and the cloud step are refused, and the message says to choose a local model. Before, CarlEgid asked first with a warning; whoever wants that back can write `medimaging.remote_calls: ask` on purpose.
+- Remote MCP connectors and their sign-in (OAuth) now connect to the exact address the safety check approved, so a name that changes address between the check and the connection (DNS rebinding) cannot reach this computer or the home network. Redirects are checked again. Local connectors and certificate checks work as before.
+- Explainer: a narrated video may now last up to 180 seconds (it was 120). The time allowed to record it grows with its length: a real 180-second video took about 150 seconds to record.
+- Home Assistant: in a task that runs without you, a change to many devices at once is refused straight away instead of waiting for a confirmation nobody can give. The task says so, and you can ask for it in a chat.
+- Documents: the reading page is back to its weight before colours existed (about 182 KB). The colour filter and the Markdown converter now arrive only at the first Edit, Save or .md download; if they cannot load, nothing is saved and the page says so.
+- Documents: alignment also with Alt+Shift+L/E/R/J (next to Ctrl+Shift, which Chrome sometimes keeps for itself); the buttons show both.
+- Documents: the model is told, in one line and only when it writes a document, that it may use text colour and alignment.
+- React AppliCE can import three.js (3D, with OrbitControls), Chart.js, framer-motion (also as `motion/react`), date-fns, react-day-picker, sonner (notifications), embla (carousels), cmdk (command menus), clsx, tailwind-merge and class-variance-authority. They were downloaded once from npm, checked against the registry's integrity hash and licence, and are shipped with CarlEgid: a page never loads anything from the Internet, and a page carries only the libraries it imports.
+- Five new interface components with the usual names: calendar, sonner (toasts), carousel, command (with its dialog) and chart. The calendar follows the page's language.
+- `cn` from `@/lib/utils` now merges Tailwind classes like elsewhere (`cn("px-2", "px-4")` gives `px-4`).
+- React pages that import none of the new libraries are unchanged, byte for byte.
+- Licences: all MIT except class-variance-authority (Apache-2.0) and tslib inside cmdk (0BSD); the texts are in `docs/THIRD_PARTY_NOTICES.md`.
+- Physics: the report rounds each value to the last digit of its uncertainty and says whether a wavelength is in air or in vacuum.
+- Chemistry: the check of a Gibbs energy is now really independent. It recovers the enthalpy from the free energy at nearby temperatures, so a mix-up of kJ and J, or of degrees and kelvin, is caught.
+- Action: none. Nothing in `requirements/` changed. If you had written `medimaging.remote_calls: ask` yourself, it stays as you wrote it.
+
 ## G:001.0727 - 2026-12-16
 
 Safer backups and sandbox consent, text colours in documents, and four fixes from the review of the domain agents.
