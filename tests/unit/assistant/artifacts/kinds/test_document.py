@@ -20,7 +20,11 @@ def test_renders_a_themed_page_and_keeps_the_source(parse_html):
     assert "<title>Quarterly &lt;report&gt;</title>" in html
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html and "alert(1)" not in "".join(parsed.scripts)
     code = [script for script in parsed.scripts if not script.startswith("{")]           # not the JSON islands
-    assert len(code) == 1 and "CarlEgidMarkdown" in code[0]                              # only the editor
+    assert len(code) == 1 and "CarlEgidDocEditor" in code[0]                             # only the editor
+    # Save's converter and the sanitizer come on demand with the colour tools: a reader's page does not carry them
+    assert "CarlEgidMarkdown =" not in code[0] and "CarlEgidDocMarkup =" not in code[0]
+    bundle = next(data.decode() for path, data in files.items() if path.startswith("_build/document-format."))
+    assert bundle.index("CarlEgidDocMarkup =") < bundle.index("CarlEgidMarkdown =") < bundle.index("CarlEgidDocFormat")
     assert "prefers-color-scheme: dark" in html and 'name="viewport"' in html and "@media print" in html
     assert parsed.self_contained()
 

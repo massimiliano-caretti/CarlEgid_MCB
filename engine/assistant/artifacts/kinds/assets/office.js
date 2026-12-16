@@ -4,9 +4,11 @@
 //
 //   CarlEgidOffice.t(text, params)        the label in the page's language (the #carlegid-texts island, from the
 //                                         interface catalogs), English otherwise; {name} placeholders filled
-//   CarlEgidOffice.translate(root)        [data-t] text, [data-t-title], [data-t-label] (aria-label) translated
-//   CarlEgidOffice.editor(options)        {files(): {path: text}, label, status, dot, onSave(version)} -> controller
-//                                         {changed(), clean(), isDirty(), save()}; Ctrl+S saves
+//   CarlEgidOffice.translate(root)        [data-t] text, [data-t-title], [data-t-label] (aria-label) translated,
+//                                         [data-t-keys] shortcuts after the title
+//   CarlEgidOffice.editor(options)        {files(): {path: text}, label, status, dot, onSave(version), ready()} ->
+//                                         controller {changed(), clean(), isDirty(), save()}; Ctrl+S saves; ready: a
+//                                         promise files() waits for (a script loaded on demand), a refusal not saved
 //   CarlEgidOffice.asker()                -> {show(text, rect, anchor), hide()}: the floating "Ask CarlEgid" button
 //   CarlEgidOffice.download(name, text, type)   true when the browser saves it; false where the frame's sandbox
 //                                         starts no download (#carlegid-downloads=off, runtime/bridge.py)
@@ -33,9 +35,16 @@
   function translate(scope) {
     (scope || document).querySelectorAll("[data-t],[data-t-title],[data-t-label]").forEach(function (node) {
       if (node.hasAttribute("data-t")) node.textContent = t(node.getAttribute("data-t") || node.textContent);
-      if (node.hasAttribute("data-t-title")) node.title = t(node.getAttribute("data-t-title"));
+      if (node.hasAttribute("data-t-title")) node.title = t(node.getAttribute("data-t-title")) + keys(node);
       if (node.hasAttribute("data-t-label")) node.setAttribute("aria-label", t(node.getAttribute("data-t-label")));
     });
+  }
+  // a button's shortcuts after its title (data-t-keys "Ctrl+Shift+J, Alt+Shift+J"; on a Mac as its keys read)
+  function keys(node) {
+    var shown = node.getAttribute("data-t-keys");
+    if (!shown) return "";
+    if (/Mac|iPhone|iPad/.test(navigator.platform || "")) shown = shown.replace(/Ctrl\+/g, "\u2318").replace(/Alt\+/g, "\u2325").replace(/Shift\+/g, "\u21e7");
+    return " (" + shown + ")";
   }
   function bridge() { return root.carlegid && typeof root.carlegid.publish === "function" ? root.carlegid : null; }
   var NO_DOWNLOAD = "Download is not available in this preview: open the AppliCE on its own page";
@@ -100,6 +109,16 @@
     function clean() { dirty = false; mark(); }
     function save() {
       if (saving) return Promise.resolve(null);
+      if (!options.ready) return write();
+      saving = true;
+      say(t("Saving…"));
+      return Promise.resolve(options.ready()).then(function () { saving = false; return write(); }, function (error) {
+        saving = false;
+        say(t("Not saved: {reason}", { reason: (error && error.message) || String(error) }));
+        return null;
+      });
+    }
+    function write() {
       var files = options.files(), g = bridge();
       if (!g) {
         var name = Object.keys(files)[0];

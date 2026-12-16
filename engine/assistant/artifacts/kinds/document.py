@@ -3,9 +3,11 @@ The document kind: index.md (Markdown) rendered as a styled, printable page (lig
 editor in the page (assets/doc_editor.js: "Edit" -> rich text over contenteditable, saved back as Markdown through
 assets/md_convert.js and the runtime bridge as a new version; doc_find.js find and replace, doc_insert.js the table
 menu, contents, footnotes, page breaks, highlight and the download menu, whose Word and PDF the engine makes through
-the bridge's carlegid.export, doc_paste.js rich paste and image upload). The colour menus and the alignment tools
-(doc_format.js / .css, with their labels) are _build/document-format.<sha>.js (edit_kit.on_demand), which the editor
-loads at the first "Edit": a reader's page does not carry them.
+the bridge's carlegid.export, doc_paste.js rich paste and image upload). What only an editor or a download needs is
+_build/document-format.<sha>.js (edit_kit.on_demand): the sanitizer (doc_markup.js), the HTML -> Markdown converter
+(md_convert.js) and the colour menus and alignment tools (doc_format.js / .css, with their labels). The editor loads
+it at the first "Edit", and Save and the .md download wait for it (never written without it): a reader's page does
+not carry them.
 Text colour, highlight colour and a paragraph's or heading's alignment are a closed HTML subset in the Markdown
 (doc_markup.py, the same sanitizer as assets/doc_markup.js): <span style="color: #..; background-color: #.."> and
 <div align="center|right|justify"> around the blocks; anything else is stripped or stays text. The source is kept in
@@ -39,8 +41,9 @@ from engine.core.i18n import localized, mark, msg
 
 ENTRY = "index.md"
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg")
-EDITOR_SCRIPTS = ("office.js", "doc_markup.js", "md_convert.js", "doc_editor.js", "doc_find.js", "doc_insert.js",
-                  "doc_paste.js")
+EDITOR_SCRIPTS = ("office.js", "doc_editor.js", "doc_find.js", "doc_insert.js", "doc_paste.js")
+# loaded on demand (format_tools): the sanitizer first, then Save's converter, then the colour and alignment tools
+FORMAT_SCRIPTS = ("doc_markup.js", "md_convert.js", "doc_format.js")
 BLOCKS = (("p", mark("Paragraph")), ("h1", mark("Heading 1")), ("h2", mark("Heading 2")), ("h3", mark("Heading 3")),
           ("h4", mark("Heading 4")), ("h5", mark("Heading 5")), ("h6", mark("Heading 6")))
 # the presets of the colour menus (doc_markup.PRESETS), with their names as the page shows them
@@ -75,6 +78,8 @@ LABELS = (
     # the toolbar's text colour, highlight colour and alignment buttons (their tools: FORMAT_LABELS)
     mark("Text colour"), mark("Highlight colour"), mark("Align left"), mark("Align center"), mark("Align right"),
     mark("Justify"),
+    # Save or the .md download when the on-demand file could not be loaded (doc_editor.js)
+    mark("The editing tools did not load: try again"),
 )
 # the colour menus (assets/doc_format.js): in its own file, loaded at the first Edit
 FORMAT_LABELS = (mark("Automatic"), mark("No colour"), mark("Custom colour"), *(label for _, label in COLOURS))
@@ -125,7 +130,8 @@ def _toolbar() -> str:
         button("text-colour", "Text colour", "text-color", extra=' aria-haspopup="dialog" disabled')
         + button("fill-colour", "Highlight colour", "fill", extra=' aria-haspopup="dialog" disabled'),
         "".join(button(f"align-{how}", label, f"align-{how}", pressed=how == "left",
-                       extra=f' data-align="{how}" aria-keyshortcuts="Control+Shift+{key}" disabled')
+                       keys=f"Ctrl+Shift+{key}, Alt+Shift+{key}",            # Google Docs' and one Chrome leaves
+                       extra=f' data-align="{how}" aria-keyshortcuts="Control+Shift+{key} Alt+Shift+{key}" disabled')
                 for how, label, key in (("left", "Align left", "L"), ("center", "Align center", "E"),
                                         ("right", "Align right", "R"), ("justify", "Justify", "J"))),
         button("", "Bulleted list", "list", extra=' data-cmd="insertUnorderedList"', pressed=False)
@@ -148,8 +154,9 @@ def _toolbar() -> str:
 
 
 def format_tools() -> tuple[str, bytes]:
-    """(path, bytes) of the colour menus and the alignment tools, loaded by the editor at the first Edit."""
-    return edit_kit.on_demand("document", "format", ("doc_format.js",), FORMAT_LABELS, ("doc_format.css",))
+    """(path, bytes) of the sanitizer, the HTML -> Markdown converter and the colour and alignment tools, loaded by
+    the editor at the first Edit or before the first Save / .md download."""
+    return edit_kit.on_demand("document", "format", FORMAT_SCRIPTS, FORMAT_LABELS, ("doc_format.css",))
 
 
 def render_page(markdown: str, title: str = "", editor: bool = False, images: tuple[str, ...] = ()) -> str:

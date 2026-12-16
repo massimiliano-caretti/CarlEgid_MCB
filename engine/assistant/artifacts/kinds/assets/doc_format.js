@@ -1,12 +1,14 @@
 // The document kind, text colour, highlight colour and alignment (needs doc_markup.js and doc_editor.js; in
-// _build/document-format.<sha>.js with doc_format.css and its labels, window.CarlEgidDemandTexts, which the editor
-// loads at the first Edit: until then the toolbar's colour and alignment buttons are off):
+// _build/document-format.<sha>.js after doc_markup.js and md_convert.js, with doc_format.css and its labels,
+// window.CarlEgidDemandTexts, which the editor loads at the first Edit or before a Save / .md download: until then
+// the toolbar's colour and alignment buttons are off):
 //   colours     "Text colour" and "Highlight colour" open a small menu: the presets (doc_markup.PRESETS, readable in
 //               both themes), Automatic / No colour, and a custom colour; arrow keys move between the swatches,
 //               Escape goes back to the text. The selection gets the browser's own foreColor / hiliteColor (one
 //               native edit: Ctrl+Z undoes it); saved as <span style="color: #.."> (md_convert.js)
 //   alignment   left / centre / right / justify on the paragraphs and headings of the selection (Ctrl+Shift+L / E /
-//               R / J), the button of the caret's alignment pressed; not in a list, a table or a code block (the
+//               R / J, Google Docs' keys, or Alt+Shift+L / E / R / J, which Chrome never claims), the button of
+//               the caret's alignment pressed; not in a list, a table or a code block (the
 //               Markdown keeps a table column's alignment, a list item's has no place)
 //   dark theme  every coloured element carries its variants as --tc-light / --tc-dark / --hl-light / --hl-dark
 //               (doc_markup.variants, as the engine renders them): the page's CSS shows the one of its theme
@@ -23,6 +25,7 @@
                 purple: "Purple", pink: "Pink" };
   var COMMANDS = { left: "justifyLeft", center: "justifyCenter", right: "justifyRight", justify: "justifyFull" };
   var KEYS = { l: "left", e: "center", r: "right", j: "justify" };
+  var CODES = { KeyL: "left", KeyE: "center", KeyR: "right", KeyJ: "justify" };  // Option+Shift+letter on a Mac
   var last = { text: null, fill: null };
 
   // ----- the variants each theme shows ----------------------------------------------------------------------------
@@ -132,8 +135,9 @@
   }
 
   doc.addEventListener("keydown", function (event) {
-    if (!E.editing() || !(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey) return;
-    var how = KEYS[String(event.key || "").toLowerCase()];
+    var ctrl = event.ctrlKey || event.metaKey;
+    if (!E.editing() || !event.shiftKey || ctrl === event.altKey) return;       // Ctrl+Shift or Alt+Shift, not both
+    var how = KEYS[String(event.key || "").toLowerCase()] || (event.altKey && CODES[event.code]);
     if (!how) return;
     event.preventDefault();
     alignTo(how);

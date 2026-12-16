@@ -346,10 +346,19 @@
       }, function (error) { say(String((error && error.message) || error)); });
     });
   }
+  // the .md as Save writes it: md_convert.js and its sanitizer come in the on-demand file, waited for (never skipped)
+  function markdownFile() {
+    var wait = !root.CarlEgidMarkdown;
+    if (wait) say(t("Preparing the file…"));
+    E.tools().then(function () {
+      if (wait) say("");
+      save(fileName("md"), root.CarlEgidMarkdown.fromNode(doc), "text/markdown");
+    }, function (error) { say(String((error && error.message) || error)); });
+  }
   function downloadMenu(anchor) {
     engineFormats().then(function (formats) {
       var items = [
-        ["md", t("Markdown (.md)"), function () { save(fileName("md"), root.CarlEgidMarkdown.fromNode(doc), "text/markdown"); }],
+        ["md", t("Markdown (.md)"), markdownFile],
         ["html", t("Web page (.html)"), function () { save(fileName("html"), webPage(), "text/html"); }]
       ];
       ENGINE_EXPORTS.forEach(function (pair) {

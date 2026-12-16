@@ -423,14 +423,17 @@ a respondent's page never loads it.
              bridge lists them: not in an exported page nor a page opened alone; unsaved changes are saved
              first; what a download says shows in a small note at the bottom, in view mode too). Text
              colour, highlight colour (nine presets, Automatic / No colour, a custom colour) and a paragraph's or
-             heading's alignment (left / centre / right / justify, Ctrl+Shift+L / E / R / J) are a closed HTML
+             heading's alignment (left / centre / right / justify, Ctrl+Shift+L / E / R / J or Alt+Shift+L / E /
+             R / J, both in the buttons' tooltips) are a closed HTML
              subset in the Markdown (kinds/doc_markup.py = assets/doc_markup.js, compared in node):
              <span style="color: #..; background-color: #.."> and <div align="center|right|justify"> around the
              blocks, lowercase #rrggbb only; any other tag, attribute or CSS property is stripped or stays text.
              Dark theme: a preset shows its own dark variant, any other colour is mixed toward white (text) or
              black (highlight) in 5% steps until it reads at 4.5:1, carried as --tc-dark / --hl-dark on the span.
-             The colour menus and the alignment tools (doc_format.js / .css) are _build/document-format.<sha>.js,
-             loaded at the first Edit: a reader's page carries only the sanitizer (md_convert needs it to save).
+             The sanitizer (doc_markup.js), Save's converter (md_convert.js) and the colour menus and alignment
+             tools (doc_format.js / .css) are _build/document-format.<sha>.js, loaded at the first Edit; Save and
+             the .md download wait for it ("Saving…" / "Preparing the file…") and refuse rather than write without
+             it: a reader's page carries none of them (182.4 kB, 182.5 kB before colours).
              Export .md (the subset kept) / .html / .pdf, .docx / .odt / .rtf through LibreOffice (real run colour,
              shading and paragraph alignment; a .docx read back keeps them)
   slides     a deck from a Markdown or JSON outline (kinds/slides_model.py), seven layouts (title, title and content,

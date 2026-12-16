@@ -4,7 +4,8 @@ toolbar button markup that uses them.
 
   icon(name)                              the inline <svg> of an icon ("" for an unknown name)
   button(action, label, icon_name, ...)   a toolbar button: data-act, a translated title (data-t-title) and either the
-                                          icon or the label as its text (data-t)
+                                          icon or the label as its text (data-t); keys: its shortcuts, shown after
+                                          the title ("Justify (Ctrl+Shift+J, Alt+Shift+J)", data-t-keys)
 """
 
 from __future__ import annotations
@@ -110,12 +111,14 @@ def icon(name: str) -> str:
 
 
 def button(action: str, label: str, icon_name: str = "", extra: str = "", primary: bool = False,
-           pressed: bool | None = None) -> str:
+           pressed: bool | None = None, keys: str = "") -> str:
     """A toolbar button; the label (English, translated in the page) is its title, or its text without an icon."""
     classes = ' class="primary"' if primary else ""
     state = f' aria-pressed="{"true" if pressed else "false"}"' if pressed is not None else ""
     shown = icon(icon_name)
     inner = shown if shown else f'<span data-t="{escape(label, quote=True)}">{escape(label)}</span>'
+    title = f"{label} ({keys})" if keys else label
+    shortcut = f' data-t-keys="{escape(keys, quote=True)}"' if keys else ""
     return (f'<button type="button" data-act="{escape(action, quote=True)}"{classes}{state} '
-            f'data-t-title="{escape(label, quote=True)}" data-t-label="{escape(label, quote=True)}" '
-            f'title="{escape(label, quote=True)}"{extra}>{inner}</button>')
+            f'data-t-title="{escape(label, quote=True)}" data-t-label="{escape(label, quote=True)}"{shortcut} '
+            f'title="{escape(title, quote=True)}"{extra}>{inner}</button>')

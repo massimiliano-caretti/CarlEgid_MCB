@@ -5,7 +5,10 @@
 // view or edit mode offers "Ask CarlEgid". Typing "# ", "## ", "- ", "* ", "1. ", "> " or "```" at the start of a
 // paragraph turns it into that block, as the Markdown it stands for; Tab / Shift+Tab move between table cells (Tab in
 // the last cell adds a row); Enter on the empty last line of a code block, or on an empty quote line, leaves it.
-// Needs office.js and md_convert.js first. The rest of the editor builds on CarlEgidDocEditor (the API at the end):
+// Needs office.js first. md_convert.js and the sanitizer it uses (doc_markup.js) come with the colour and alignment
+// tools in the on-demand file the toolbar names (data-format, _build/document-format.<sha>.js): loaded at the first
+// Edit, and Save and the .md download wait for it (E.tools(): a promise; never a Markdown written without it).
+// The rest of the editor builds on CarlEgidDocEditor (the API at the end):
 // doc_find.js (find and replace), doc_insert.js (table menu, contents, footnotes, rules, highlight, download menu),
 // doc_paste.js (rich paste, image upload, paste and drop, the description of an image).
 (function (root) {
@@ -16,7 +19,7 @@
   var editing = false, savedRange = null, pop = null, acts = {}, hooks = { changed: [], editing: [] }, groups = [], redos = [];
   var control = Office.editor({
     files: function () { return { "index.md": root.CarlEgidMarkdown.fromNode(doc) }; }, label: t("Edited in the document"),
-    status: $(".office-status"), dot: $(".office-dot")
+    status: $(".office-status"), dot: $(".office-dot"), ready: formatTools
   });
 
   // the caret where it is when it is in the page (the remembered one lags: selectionchange is async), else where it was
@@ -183,15 +186,22 @@
     $('[data-act="block"]').value = /^h[1-6]$/.test(tag) ? tag : "p";
   }
 
-  // the colour menus and the alignment tools (doc_format.js): their file is loaded at the first Edit
-  var formatAsked = false;
+  // the on-demand file (the sanitizer, md_convert.js, the colour and alignment tools): loaded once, at the first Edit
+  // or before the first Save / .md download; a promise, refused (and asked again next time) when it does not load
+  var formatLoad = null;
   function formatTools() {
+    if (root.CarlEgidMarkdown && root.CarlEgidDocMarkup) return Promise.resolve();
+    if (formatLoad) return formatLoad;
     var src = bar.getAttribute("data-format");
-    if (formatAsked || !src) return;
-    formatAsked = true;
-    var script = document.createElement("script");
-    script.src = src;
-    document.head.appendChild(script);
+    formatLoad = new Promise(function (done, fail) {
+      var script = document.createElement("script");
+      function failed() { formatLoad = null; script.remove(); fail(new Error(t("The editing tools did not load: try again"))); }
+      script.onload = function () { if (root.CarlEgidMarkdown && root.CarlEgidDocMarkup) done(); else failed(); };
+      script.onerror = failed;
+      script.src = src || "";
+      if (src) document.head.appendChild(script); else failed();
+    });
+    return formatLoad;
   }
 
   // ----- edit mode ---------------------------------------------------------------------------------------------
@@ -204,7 +214,7 @@
     $('[data-act="done"]').hidden = !on;
     doc.querySelectorAll('input[type="checkbox"]').forEach(function (box) { box.disabled = !on; });
     if (on) {
-      formatTools();
+      formatTools().catch(function () { /* Save says it */ });
       try { document.execCommand("defaultParagraphSeparator", false, "p"); document.execCommand("styleWithCSS", false, false); } catch (e) { /* older browsers */ }
       doc.focus();
       count();
@@ -421,6 +431,7 @@
     blank: blank, caret: caret, cellOf: cellOf, blockOf: blockOf, popover: popover, field: field, action: action,
     closePop: closePop, rememberRange: rememberRange, restoreRange: restoreRange, group: group, control: control,
     range: function () { return savedRange; }, editing: function () { return editing; }, setEditing: setEditing,
+    tools: formatTools,
     act: function (name, fn) { acts[name] = fn; }, on: function (name, fn) { hooks[name].push(fn); },
     // a node replaced by new markup as one native edit (undone with Ctrl+Z like typing)
     replace: function (node, html) {

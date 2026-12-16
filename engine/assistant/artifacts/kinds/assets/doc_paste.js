@@ -173,12 +173,17 @@
     var data = event.clipboardData, asText = plain;
     plain = false;
     if (data.files && data.files.length && insertImages(data.files)) return;
-    var html = asText ? "" : data.getData("text/html");
-    var cell = E.cellOf(root.getSelection().anchorNode), cleaned = html ? sanitize(html) : "";
-    // in a table cell only the text goes in (a Markdown cell holds one line)
-    if (cleaned && !cell) document.execCommand("insertHTML", false, cleaned);
-    else document.execCommand("insertText", false, data.getData("text/plain"));
-    E.changed();
+    var html = asText ? "" : data.getData("text/html"), text = data.getData("text/plain");
+    function paste() {
+      var cell = E.cellOf(root.getSelection().anchorNode), cleaned = html ? sanitize(html) : "";
+      // in a table cell only the text goes in (a Markdown cell holds one line)
+      if (cleaned && !cell) document.execCommand("insertHTML", false, cleaned);
+      else document.execCommand("insertText", false, text);
+      E.changed();
+    }
+    // the colours a paste keeps need the sanitizer (the on-demand file, asked at Edit): a paste in the first moment
+    // waits for it
+    if (html && !root.CarlEgidDocMarkup) E.tools().then(paste, paste); else paste();
   });
   doc.addEventListener("dragover", function (event) { if (E.editing()) event.preventDefault(); });
   doc.addEventListener("drop", function (event) {

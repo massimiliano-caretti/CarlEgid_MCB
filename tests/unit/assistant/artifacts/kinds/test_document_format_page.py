@@ -1,8 +1,12 @@
 """The document editor's text colour, highlight colour and alignment (assets/doc_format.js) driven with real clicks and
 keys in headless Chrome: what the page does is what Save writes to index.md (doc_markup.py's canonical subset), each
-change is undone with Ctrl+Z, and every colour reads in the light and the dark theme."""
+change is undone with Ctrl+Z, and every colour reads in the light and the dark theme. The sanitizer and Save's
+converter come on demand with the tools: a reader's page has neither, Save and the .md download wait for them and
+never write without them."""
 
 from __future__ import annotations
+
+from pathlib import Path
 
 import pytest
 
@@ -97,6 +101,26 @@ def test_text_colour_highlight_and_alignment_from_the_toolbar_and_keys(tmp_path)
         assert "<div align=\"right\">" not in markdown and '<div align="justify">\n\nsecond' in markdown
         page.keyboard.press("Control+z")
         assert '<div align="center">\n\nsecond' in _save(page)
+        # Alt+Shift+L / E / R / J too (Chrome claims none of them), named with Google Docs' keys in the tooltips
+        assert page.locator('[data-act="align-center"]').get_attribute("title") == \
+            "Align center (Ctrl+Shift+E, Alt+Shift+E)"
+        assert page.locator('[data-act="align-justify"]').get_attribute(
+            "aria-keyshortcuts") == "Control+Shift+J Alt+Shift+J"
+        page.locator("main.document p", has_text="second").click()
+        page.keyboard.press("Alt+Shift+R")
+        assert page.locator('[data-act="align-right"]').get_attribute("aria-pressed") == "true"
+        page.locator("main.document h1").click()
+        page.keyboard.press("Alt+Shift+E")
+        markdown = _save(page)
+        assert '<div align="center">\n\n# Notes\n\n</div>' in markdown
+        assert '<div align="right">\n\nsecond' in markdown
+        page.keyboard.press("Alt+Shift+J")
+        assert '<div align="justify">\n\n# Notes' in _save(page)
+        page.keyboard.press("Alt+Shift+L")
+        page.locator("main.document p", has_text="second").click()
+        page.keyboard.press("Alt+Shift+E")
+        markdown = _save(page)
+        assert "# Notes" in markdown and "justify" not in markdown and '<div align="center">\n\nsecond' in markdown
         # not in a list: the buttons are off there, the keys do nothing
         page.locator("main.document li").click()
         page.wait_for_function("document.querySelector('[data-act=\"align-center\"]').disabled")
@@ -136,4 +160,46 @@ def test_colours_read_in_both_themes(tmp_path, scheme):
         purple = page.evaluate("getComputedStyle(document.querySelector('main.document span[style*=\"--tc-dark\"]'))"
                                ".color")
         assert purple in (_rgb(variants("#7b3fbf")[dark]),)
+        assert errors == []
+
+
+COLOURED = ('# Notes\n\n<div align="center">\n\nfirst <span style="color: #c5221f">word</span> here\n\n</div>\n\n'
+            'second <span style="background-color: #e6f4ea">line</span>\n')
+
+
+def test_a_readers_page_loads_the_sanitizer_only_for_the_md_download(tmp_path):
+    with opened(tmp_path, "document", {"index.md": COLOURED}, "Notes") as (page, errors):
+        loaded = "[!!window.CarlEgidDocMarkup, !!window.CarlEgidMarkdown, !!window.CarlEgidDocFormat]"
+        assert page.evaluate(loaded) == [False, False, False]
+        assert page.locator('script[src*="_build/document-format."]').count() == 0
+        page.locator('[data-act="download"]').click()
+        with page.expect_download() as got:
+            page.locator('.doc-menu [data-menu="md"]').click()               # waits for the file, then downloads
+        assert open(got.value.path(), encoding="utf-8").read() == COLOURED
+        assert page.evaluate(loaded) == [True, True, True]
+        assert page.locator('script[src*="_build/document-format."]').count() == 1
+        assert errors == []
+
+
+def test_save_waits_for_the_sanitizer_and_never_writes_without_it(tmp_path):
+    with opened(tmp_path, "document", {"index.md": COLOURED}, "Notes") as (page, errors):
+        bundle = next(Path(tmp_path, "page", "_build").glob("document-format.*.js"))
+        hidden = bundle.with_suffix(".off")
+        bundle.rename(hidden)                                                # the file cannot be loaded
+        page.locator('[data-act="edit"]').click()
+        page.locator("main.document h1").click()
+        page.keyboard.press("End")
+        page.keyboard.type(" more")
+        page.keyboard.press("Control+s")
+        page.wait_for_function("document.querySelector('.office-status').textContent.includes('did not load')")
+        assert page.locator(".office-status").inner_text() == \
+            "Not saved: The editing tools did not load: try again"
+        assert page.evaluate("window.__log.publish") == [] and page.locator(".office-dot.on").count() == 1
+        page.locator('[data-act="download"]').click()
+        page.locator('.doc-menu [data-menu="md"]').click()
+        page.wait_for_function("document.querySelector('.doc-note').textContent.includes('did not load')")
+        hidden.rename(bundle)                                                # back: asked again, then saved
+        markdown = _save(page)
+        assert markdown == COLOURED.replace("# Notes", "# Notes more")
+        assert page.locator('script[src*="_build/document-format."]').count() == 1
         assert errors == []

@@ -7688,6 +7688,7 @@
  "The documents feature is off on this computer: there are no collections.",
  "The documents of {service} could not be read: {error}",
  "The draft is empty: nothing to post",
+ "The editing tools did not load: try again",
  "The editor model {editor} carries out the plan of {architect}",
  "The editor starts: {command}",
  "The editor starts: {command} (scripts/install/install_cli.sh installs a shorter carlegid command).",
