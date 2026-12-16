@@ -173,7 +173,8 @@ CATALOG: list[dict[str, Any]] = [
      "fields": [], "permissions": [mark("Run Python code inside the open Blender"), mark("Change the open scene")],
      "network": "local", "files": "read-write", "risk": "high",
      "risk_note": mark("Each call runs code inside Blender: CarlEgid asks you before every call. Install the Blender add-on of mcp-for-blender first."),
-     "source": "PyPI mcp-for-blender (MIT)"},
+     # licence checked 2026-12-17: PyPI declares MIT, the LICENSE file of github.com/ahujasid/blender-mcp is GPL-3
+     "source": "PyPI mcp-for-blender (MIT on PyPI, GPL-3 in its repository)"},
     {"id": "freecad", "name": mark("FreeCAD (live)"),
      "description": mark("Drives a running FreeCAD through its add-on: parts, sketches, Python inside FreeCAD, FEM."),
      "command": "uvx", "args": ["freecad-mcp@0.1.32"], "always_ask": True,
