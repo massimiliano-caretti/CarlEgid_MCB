@@ -306,6 +306,33 @@ def test_audio_frequencies_and_beats(tmp_path):
         signals.audio(tmp_path / "bad.wav")
 
 
+
+@pytest.mark.parametrize("suffix", [".m4a", ".mp3", ".ogg", ".mp4"])
+def test_audio_other_formats_are_decoded_by_ffmpeg(tmp_path, suffix):
+    import shutil
+    import subprocess
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("FFmpeg is not installed")
+    rate = 22050
+    t = np.arange(0, 2, 1 / rate)
+    source = _wav(tmp_path / "tone.wav", 0.5 * np.sin(2 * np.pi * 440 * t), rate)
+    target = tmp_path / f"tone{suffix}"
+    extra = ["-f", "lavfi", "-i", "color=c=black:s=64x64:d=2", "-shortest"] if suffix == ".mp4" else []
+    subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", str(source), *extra, str(target)],
+                   check=True, timeout=60)
+    result = signals.audio(target, start_s=0.2, duration_s=1.5)
+    assert result["peaks"][0]["frequency_Hz"] == pytest.approx(440, abs=1.0)
+
+
+def test_audio_without_ffmpeg_says_how_to_convert(tmp_path, monkeypatch):
+    from engine.core.platform import os_support
+
+    monkeypatch.setattr(os_support, "find_program", lambda name: None)
+    (tmp_path / "talk.m4a").write_bytes(b"not audio")
+    with pytest.raises(signals.SignalError, match="FFmpeg .* is not installed; convert it first"):
+        signals.audio(tmp_path / "talk.m4a")
+
 def test_fringes_measure_and_digitize(tmp_path):
     from PIL import Image
 

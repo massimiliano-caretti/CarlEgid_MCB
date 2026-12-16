@@ -82,7 +82,7 @@ class PhysAnalyzeTool(DomainTool):
     description = (
         "Measures the user's physics files with CarlEgid's code (nothing written): columns (CSV / TSV / Excel: "
         "names, first rows), fit_file (weighted fit of two columns with error bars: chi^2, p-value, residuals), "
-        "audio (.wav: frequencies, beats, echo), fringes (photo of interference fringes), measure (distances on a "
+        "audio (a recording: frequencies, beats, echo), fringes (photo of interference fringes), measure (distances on a "
         "photo from a reference), digitize (data from a photo of a plot: show it and have it confirmed), tracker "
         "(.trk), fits (headers, HDUs, WCS), data_file (.h5 .nxs .nc .mat .ibw .pxp .sNp .root arrays, read by the "
         "sandboxed helper with the optional library of the format: availability: doctor / capability discovery). "

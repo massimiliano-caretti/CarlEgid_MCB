@@ -3,8 +3,9 @@ The user's recordings, pictures and project files for the Physics agent, read in
 and the standard library; the video tracker and the binary formats of the field run in the agent's Python, see
 engine/sandbox/helpers/physics_engine.py):
 
-  audio        WAV: dominant frequencies (Hann-windowed FFT, parabolic peak interpolation; the check is a zero-
-               crossing estimate of the strongest tone), beats (frequency of the envelope), echo delay
+  audio        WAV, or any audio / video file FFmpeg reads (decoded in the sandbox first): dominant frequencies
+               (Hann-windowed FFT, parabolic peak interpolation; the check is a zero-crossing estimate of the
+               strongest tone), beats (frequency of the envelope), echo delay
   fringes      a photographed interference / diffraction pattern: the intensity profile across the fringes, their
                period in pixels (FFT, checked by the mean distance of the maxima), and in metres with a scale; with
                the wavelength and the screen distance, the slit spacing d = lambda L / spacing
@@ -39,7 +40,50 @@ class SignalError(ValueError):
 # Audio
 # --------------------------------------------------------------------------- #
 
+DECODE_TIMEOUT_S = 120
+
+
+def _decoded_wav(path: Path, start_s: float, duration_s: float | None, work: Path) -> Path | None:
+    """`path` (mp3, m4a, mp4, ogg, flac...) decoded by FFmpeg into a 16-bit mono WAV in `work`, only the asked span
+    (at most MAX_AUDIO_SECONDS): in the sandbox (no network, writes only in `work`); None without FFmpeg."""
+    from engine.core.platform import os_support
+    from engine.formats.common.programs import ConversionFailed, run_program
+    from engine.formats.common.safety import UnsafeDocument
+
+    program = os_support.find_program("ffmpeg")
+    if not program:
+        return None
+    span = MAX_AUDIO_SECONDS if duration_s is None else min(float(duration_s), MAX_AUDIO_SECONDS)
+    output = work / "decoded.wav"
+    try:
+        run_program([program, "-nostdin", "-y", "-loglevel", "error", "-ss", f"{max(0.0, float(start_s)):.3f}",
+                     "-i", str(path.resolve()), "-t", f"{max(0.0, span):.3f}", "-vn", "-ac", "1",
+                     "-c:a", "pcm_s16le", str(output)], work, timeout_s=DECODE_TIMEOUT_S, readable=[path])
+    except (ConversionFailed, UnsafeDocument, OSError) as exc:
+        first = str(exc).strip().splitlines()[-1][:200] if str(exc).strip() else type(exc).__name__
+        raise SignalError(f"{path.name}: not a PCM WAV file, and FFmpeg could not read it as audio ({first})") from None
+    return output if output.is_file() and output.stat().st_size else None
+
+
 def read_wav(path: Path, start_s: float = 0.0, duration_s: float | None = None) -> tuple[np.ndarray, int]:
+    """Mono float samples in [-1, 1] and the sample rate of a PCM WAV file (8 / 16 / 24 / 32 bit); any other audio
+    or video file (mp3, m4a, mp4, ogg, flac...) is decoded by FFmpeg first when it is installed."""
+    try:
+        return _read_pcm_wav(path, start_s, duration_s)
+    except SignalError as exc:
+        if "not a PCM WAV file" not in str(exc):
+            raise
+        import tempfile
+
+        with tempfile.TemporaryDirectory(prefix="carlegid_signal_") as folder:
+            decoded = _decoded_wav(path, start_s, duration_s, Path(folder))
+            if decoded is None:
+                raise SignalError(f"{path.name}: not a PCM WAV file, and FFmpeg (which would read it) is not "
+                                  "installed; convert it first (e.g. ffmpeg -i in.m4a out.wav)") from None
+            return _read_pcm_wav(decoded)
+
+
+def _read_pcm_wav(path: Path, start_s: float = 0.0, duration_s: float | None = None) -> tuple[np.ndarray, int]:
     """Mono float samples in [-1, 1] and the sample rate of a PCM WAV file (8 / 16 / 24 / 32 bit)."""
     try:
         with wave.open(str(path), "rb") as handle:

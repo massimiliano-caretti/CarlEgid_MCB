@@ -17,7 +17,7 @@ boundary: >-
   design to mechanics
 inputs: >-
   A problem with its known quantities and units (text or a photo of the exercise), or the user's own measurements:
-  CSV / spreadsheet columns, phone videos with a scale in the frame, WAV recordings, photos of fringes or plots, FITS,
+  CSV / spreadsheet columns, phone videos with a scale in the frame, audio recordings, photos of fringes or plots, FITS,
   HDF5 / netCDF / MATLAB / Igor / Touchstone / ROOT files, Tracker projects.
 produces: >-
   Computed values with units, uncertainties and an independent check, fits with chi-square and residuals, PNG charts

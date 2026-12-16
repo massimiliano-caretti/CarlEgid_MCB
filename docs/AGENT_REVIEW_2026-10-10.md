@@ -409,7 +409,7 @@ PHYSICS
  Med dose, PDG, Fermi-Dirac, EM fields .......... LEFT features
  Med .vtu / .qu triggers without a reader ....... ROUTING (still listed in physics.md)
  Med exponential fit hint ....................... LEFT not re-checked
- Low no mp4 / m4a audio path .................... LEFT needs FFmpeg conversion; the error now says how
+ Low no mp4 / m4a audio path .................... DONE any recording FFmpeg reads is decoded in the sandbox (2026-12-16)
  Low playbook air vs vacuum, sig-figs ........... LEFT playbook text
 MECHANICS
  Med overlaps; missing standards / FEM .......... OVERLAP / LEFT features
