@@ -40850,10 +40850,7 @@
     "tags": [
      "artifacts"
     ]
-   },
-   "x-clients": [
-    "web"
-   ]
+   }
   },
   "/api/artifacts/{artifact_id}/runtime/grants/{capability}": {
    "put": {
