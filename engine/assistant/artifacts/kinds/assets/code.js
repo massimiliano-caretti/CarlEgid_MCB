@@ -2,6 +2,7 @@
 // clipboard is not allowed (a sandboxed frame), the code is selected so Ctrl+C / Cmd+C copies it. The button's words
 // are in the page's language (applice_kit.js, the #carlegid-texts island). A click on a line's number links to it:
 // #L10 (or #L10-L14) in the address marks the lines and scrolls to them.
+// Run and Preview (kinds/code.py): nothing runs before a press; without the local Pyodide, Run stays off and says why.
 (function () {
   "use strict";
   var Kit = window.CarlEgidKit;
@@ -24,6 +25,33 @@
     selection.removeAllRanges();
     selection.addRange(range);
     said("Selected");
+  }
+
+  // Run / Preview: assets/code_run.js loads at the first press (main.code[data-run]); Run off when the bridge says so
+  var main = document.querySelector("main.code"), g = window.carlegid, loading = null;
+  function runKit() {
+    return window.CarlEgidCodeRun ? Promise.resolve(window.CarlEgidCodeRun) : loading || (loading = new Promise(function (ok, no) {
+      var script = document.createElement("script"), src = main.getAttribute("data-run");
+      if (!src) { no(); return; }
+      script.src = src;
+      script.onload = function () { if (window.CarlEgidCodeRun) ok(window.CarlEgidCodeRun); else no(); };
+      script.onerror = function () { loading = null; no(); };
+      document.head.appendChild(script);
+    }));
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-action=run],[data-action=preview]"), function (tool) {
+    tool.addEventListener("click", function () { runKit().then(function (R) { R.press(tool, main, source); }, function () {}); });
+  });
+  var runTool = document.querySelector("[data-action=run]");
+  if (runTool && g && g.run && g.run.state) {
+    g.run.state().then(function (state) {
+      state = state || {};
+      if (state.on === false) runTool.hidden = true;
+      else if (state.python === false && runTool.getAttribute("data-runner") === "python") {
+        runTool.setAttribute("aria-disabled", "true");
+        runTool.title = t("Python is not installed here yet");
+      }
+    }, function () {});
   }
 
   if (!button || !code) return;

@@ -25,6 +25,7 @@ class RuntimeInfo(Contract):
     policy: dict[str, str] = {}       # the owner's global choice: {ask, connectors}: ask | never (Settings > Artifacts)
     consent: list[str] = []           # the capabilities the viewer is asked for before their first use (grants.py)
     always: list[str] = []            # the ones this viewer always allows
+    kind: str = ""                    # the artifact's kind (a code AppliCE's own Run: the interface's artifact_page_run.js)
 
 
 class GrantState(Contract):

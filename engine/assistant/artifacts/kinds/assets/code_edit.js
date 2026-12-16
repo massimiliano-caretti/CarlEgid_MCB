@@ -4,6 +4,9 @@
 // highlighting (Python, shell, Julia and R by their grammars; the C-like languages, SQL and the others by a small
 // tokenizer of keywords, strings, comments and numbers; the page highlights every language once saved), and the language,
 // which names the file (snippet.<extension>). Save publishes the file; a new extension removes the old file.
+// Preview (HTML, SVG, Markdown, CSS) shows the code beside the editor (below it on a phone) and follows the typing;
+// Run (Python, JavaScript) runs it in this browser, the output below: assets/code_run.js, loaded at the first press
+// from the file main.code[data-run] names, as for a reader.
 (function (root) {
   "use strict";
   var E = root.CarlEgidEdit, t = E.t, el = E.el, given = E.data || {};
@@ -17,6 +20,24 @@
   var path = given.path || "snippet.txt", present = [path];
   var start = { ext: path.slice("snippet.".length) || "txt", code: given.code || "" };
   var CM = null, cm = null, wrap = false, wraps = null, language = null;
+  var RUNNERS = { py: "python", js: "javascript", mjs: "javascript", cjs: "javascript" };
+  var PREVIEWS = { html: "html", htm: "html", svg: "svg", md: "markdown", markdown: "markdown", css: "css" };
+  var shown = null, output = null, loading = null;
+
+  function runKit() {                   // assets/code_run.js, as code.js loads it for a reader
+    if (root.CarlEgidCodeRun) return Promise.resolve(root.CarlEgidCodeRun);
+    if (!loading) {
+      loading = new Promise(function (resolve, reject) {
+        var src = view.getAttribute("data-run"), script = document.createElement("script");
+        if (!src) { reject(new Error("no run code")); return; }
+        script.src = src;
+        script.onload = function () { if (root.CarlEgidCodeRun) resolve(root.CarlEgidCodeRun); else reject(new Error("no run code")); };
+        script.onerror = function () { loading = null; reject(new Error("no run code")); };
+        document.head.appendChild(script);
+      });
+    }
+    return loading;
+  }
 
   function files(model) {
     var name = "snippet." + model.ext, out = {};
@@ -96,6 +117,8 @@
 
   function draw(host, model, ed) {
     if (cm) { cm.destroy(); cm = null; }
+    if (shown) { shown.destroy(); shown = null; }
+    if (output) { output.destroy(); output = null; }
     var bar = el("div", "co-bar");
     var pick = el("label", "ce-field co-lang");
     pick.appendChild(el("span", "ce-label", t("Language")));
@@ -112,6 +135,9 @@
       model.ext = select.value;
       name.textContent = "snippet." + model.ext;
       cm.dispatch({ effects: language.reconfigure(grammar(model.ext)) });
+      if (shown && !PREVIEWS[model.ext]) closePreview();
+      else if (shown) shown.show(PREVIEWS[model.ext], model.code, true);
+      tools();
       ed.changed();
     });
     pick.appendChild(select);
@@ -133,11 +159,46 @@
       cm.dispatch({ effects: wraps.reconfigure(wrap ? CM.EditorView.lineWrapping : []) });
     });
     lines.setAttribute("aria-pressed", String(wrap));
+    var work = el("div", "co-work"), below = el("div", "co-below");
+    function closePreview() {
+      if (shown) shown.destroy();
+      shown = null;
+      work.classList.remove("co-split");
+      tools();
+    }
+    var preview = ed.button("◧ " + t("Preview"), "", function () {
+      if (shown) { closePreview(); return; }
+      runKit().then(function (R) {
+        if (shown || !PREVIEWS[model.ext]) return;
+        shown = R.preview(work, view.getAttribute("data-md"), function () { closePreview(); preview.focus(); });
+        work.classList.add("co-split");
+        shown.show(PREVIEWS[model.ext], model.code, true);
+        tools();
+      }, function () {});
+    });
+    var runIt = ed.button("▶ " + t("Run"), "", function () {
+      runKit().then(function (R) {
+        if (!RUNNERS[model.ext]) return;
+        if (!output) output = R.output(below, function () { output.destroy(); output = null; runIt.focus(); });
+        output.run(RUNNERS[model.ext], model.code);
+      }, function () {});
+    });
+    function tools() {
+      preview.hidden = !PREVIEWS[model.ext];
+      preview.setAttribute("aria-pressed", String(!!shown));
+      runIt.hidden = !RUNNERS[model.ext];
+      if (output && !RUNNERS[model.ext]) { output.destroy(); output = null; }
+    }
+    tools();
     bar.appendChild(search);
     bar.appendChild(lines);
+    bar.appendChild(preview);
+    bar.appendChild(runIt);
     host.appendChild(bar);
     var box = el("div", "co-editor");
-    host.appendChild(box);
+    work.appendChild(box);
+    host.appendChild(work);
+    host.appendChild(below);
     language = new CM.Compartment();
     wraps = new CM.Compartment();
     cm = new CM.EditorView({
@@ -151,6 +212,7 @@
         CM.EditorView.updateListener.of(function (update) {
           if (!update.docChanged) return;
           model.code = update.state.doc.toString();
+          if (shown) shown.show(PREVIEWS[model.ext], model.code);       // debounced in code_run.js
           ed.changed("code");
         })
       ] })

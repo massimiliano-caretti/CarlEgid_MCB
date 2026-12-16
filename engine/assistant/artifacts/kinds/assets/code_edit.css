@@ -25,5 +25,9 @@
 .tok-string, .tok-string2 { color: var(--tk-str); } .tok-number, .tok-bool, .tok-atom { color: var(--tk-num); }
 .tok-comment { color: var(--tk-com); font-style: italic; } .tok-meta { color: var(--tk-fn); }
 .tok-variableName.tok-definition, .tok-function, .tok-className, .tok-macroName { color: var(--tk-fn); }
+.co-work.co-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.co-work.co-split .cr-preview { margin-top: 0; }
+.co-work.co-split .cr-frame { height: calc(60vh - 40px); }
+@media (max-width: 900px) { .co-work.co-split { grid-template-columns: minmax(0, 1fr); } .co-work.co-split .cr-preview { margin-top: 12px; } }
 @media (max-width: 600px) { .co-editor .cm-editor { min-height: 50vh; font-size: 13px; } .co-editor .cm-line { padding-left: 3.4em; }
   .co-editor .cm-line::before { width: 2.6em; } }

@@ -181,7 +181,8 @@ async def capabilities(opened: Opened = Depends(runtime_artifact),
             "role": opened.role,
             "ask_permission": asking.Permissions(services.database).state(opened.artifact_id),
             "policy": global_policy.current(_data_dir(services)),
-            "consent": granting.asking(opened, always), "always": sorted(always)}
+            "consent": granting.asking(opened, always), "always": sorted(always),
+            "kind": str(opened.artifact.get("kind") or "")}
 
 
 @router.put("/grants/{capability}", **typed(GrantState))

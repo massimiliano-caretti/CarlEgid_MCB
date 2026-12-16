@@ -26389,6 +26389,11 @@
       "title": "Declared",
       "type": "array"
      },
+     "kind": {
+      "default": "",
+      "title": "Kind",
+      "type": "string"
+     },
      "policy": {
       "additionalProperties": {
        "type": "string"

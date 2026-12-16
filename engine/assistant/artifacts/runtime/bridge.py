@@ -43,6 +43,12 @@ Protocol (version PROTOCOL):
            open, exec {cell_id, code}, interrupt, close), whose events come the same way with backend "browser".
            kernel.comm(commId, data): a message to a widget the kernel opened (interface.notebook_widgets:
            runtime/kernel_widgets.py); the kernel's comms come as events of kind "comm" / "comm_output".
+  run      a code AppliCE's own Run (kinds/assets/code_run.js; the interface's artifact_page_run.js): run.state()
+           {on, python, seconds, memory_mb}; run.start(language, code, run) Python or JavaScript in the Run panel's
+           opaque runner of the interface (never on this machine; only right after a click in the page: the
+           browser's user activation); run.stop(). Its output comes as interface -> page {carlegid: 1, nonce,
+           event: "run", payload: {run, type, ...}}, which carlegid.run.on(listener) receives. Any viewer of a code
+           AppliCE (the interface checks the kind), no capability to declare.
   assist   assist.complete(prefix, suffix, language): the completion MODEL's suggestion for the owner's cell editor
            (interface.notebook_assistant; the interface's bridge calls POST /api/editor/complete): invented text, never
            what the kernel holds, and the page shows it apart (notebook_editor.js).
@@ -107,6 +113,8 @@ METHODS: dict[str, str | None] = {
                                              "complete", "network", "folder", "runs", "redo", "environment",
                                              "browser", "comm", "switch")},
     "assist.complete": KERNEL,                        # the completion model's suggestion, not the kernel's
+    # a code AppliCE's Run: in the viewer's browser, in the interface's opaque runner (artifact_page_run.js)
+    "run.state": None, "run.start": None, "run.stop": None,
 }
 
 # notices the page sends without waiting for an answer
@@ -213,7 +221,7 @@ BRIDGE_SOURCE = """(function () {
     var told = early.splice(0);               // notices of that time: an error thrown while the page loaded
     for (var j = 0; j < told.length; j++) notify(told[j][0], told[j][1]);
   }
-  var waiting = [], early = [], WAIT_FOR_NONCE = 5000, kernelListeners = [];
+  var waiting = [], early = [], WAIT_FOR_NONCE = 5000, kernelListeners = [], runListeners = [];
   adopt();
   window.addEventListener("hashchange", adopt);
   if (themeDoc) themeDoc.addEventListener("DOMContentLoaded", function () { if (theme) restyle(); });   // the page's styles are in
@@ -223,8 +231,10 @@ BRIDGE_SOURCE = """(function () {
     if (event.source !== window.parent || window.parent === window) return;
     var data = event.data;
     if (data && data.carlegid === PROTOCOL && data.event === "theme" && nonce && data.nonce === nonce) { setTheme(data.theme); return; }
-    if (data && data.carlegid === PROTOCOL && data.event === "kernel" && nonce && data.nonce === nonce) {
-      kernelListeners.slice().forEach(function (listener) { try { listener(data.payload); } catch (error) { reportError(error); } });
+    if (data && data.carlegid === PROTOCOL && (data.event === "kernel" || data.event === "run") && nonce && data.nonce === nonce) {
+      (data.event === "run" ? runListeners : kernelListeners).slice().forEach(function (listener) {
+        try { listener(data.payload); } catch (error) { reportError(error); }
+      });
       return;
     }
     if (!data || data.carlegid !== PROTOCOL || typeof data.id !== "number" || !pending[data.id]) return;
@@ -392,6 +402,12 @@ BRIDGE_SOURCE = """(function () {
       switch: function (on, language) { return call("kernel.switch", { on: !!on, language: String(language || "python") }, ASK_TIMEOUT); },
       on: function (listener) { if (typeof listener === "function") kernelListeners.push(listener); }
     },
+    run: {
+      state: function () { return call("run.state"); },
+      start: function (language, code, run) { return call("run.start", { language: String(language || ""), code: String(code || ""), run: String(run || "") }); },
+      stop: function () { return call("run.stop"); },
+      on: function (listener) { if (typeof listener === "function") runListeners.push(listener); }
+    },
     assist: {
       complete: function (prefix, suffix, language) { return call("assist.complete", { prefix: String(prefix || ""), suffix: String(suffix || ""), language: String(language || "") }); }
     },
@@ -407,6 +423,7 @@ BRIDGE_SOURCE = """(function () {
   };
   Object.freeze(api.storage); Object.freeze(api.db); Object.freeze(api.files); Object.freeze(api.comments);
   Object.freeze(api.connectors); Object.freeze(api.speech); Object.freeze(api.kernel); Object.freeze(api.assist);
+  Object.freeze(api.run);
   Object.freeze(api.form);
   Object.defineProperty(window, "carlegid", { value: Object.freeze(api), writable: false, configurable: false });
 })();

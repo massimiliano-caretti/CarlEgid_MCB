@@ -6134,6 +6134,7 @@ export type RuntimeInfo = {
   ask_permission: string;
   consent?: Array<string>;
   declared: Array<string>;
+  kind?: string;
   policy?: Record<string, any>;
   viewer: RuntimeViewer;
   [key: string]: any;

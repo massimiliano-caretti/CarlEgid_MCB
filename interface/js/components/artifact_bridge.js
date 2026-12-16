@@ -55,7 +55,7 @@ export const METHODS = Object.freeze({
   "storage.get": "storage", "storage.set": "storage", "storage.delete": "storage", "storage.keys": "storage",
   "db.get": "db", "db.list": "db", "db.query": "db", "db.set": "db", "db.update": "db", "db.delete": "db",
   "db.batch": "db", "db.collections": "db",
-  "ask": "ask",
+  "ask": "ask", "run.state": null, "run.start": null, "run.stop": null,   // run: a code AppliCE's own Run (artifact_page_run.js)
   "files.add": "files", "files.download": "files",
   "files.list": "chat_files", "files.read": "chat_files",
   "comments.list": "comments", "comments.create": "comments", "comments.reply": "comments", "comments.resolve": "comments",
@@ -81,7 +81,7 @@ export const RELOAD_EVENT = "carlegid:artifact-reload";
 const MAX_NOTICE_CHARS = 2000;
 
 /** @typedef {{request: (path: string, options?: {method?: string, body?: any, headers?: Record<string, string>}) => Promise<any>}} RuntimeClient */
-/** @typedef {{artifact_id: string, declared: string[], viewer: {user_id: string|null, display_name: string, is_owner: boolean}, ask_permission: string, policy?: Record<string, string>, consent?: string[], always?: string[]}} RuntimeInfo */
+/** @typedef {{artifact_id: string, declared: string[], viewer: {user_id: string|null, display_name: string, is_owner: boolean}, ask_permission: string, policy?: Record<string, string>, consent?: string[], always?: string[], kind?: string}} RuntimeInfo */
 /** The db methods that write the artifact's shared data. */
 export const DB_WRITES = Object.freeze(["db.set", "db.update", "db.delete", "db.batch"]);
 export const SHARED_WARNED_KEY = "carlegid.artifactSharedWarned";
@@ -412,6 +412,7 @@ export class ArtifactBridge {
           method: "POST", body: { resolved: params.resolved !== false } });
       default:
         if (/^(kernel|assist)\./.test(method)) return (await import("./artifact_kernel_bridge.js")).kernelCall(this, info, method, params);
+        if (/^run\./.test(method)) return (await import("./artifact_page_run.js")).runCall(this, info, method, params);
         throw refusal(400, t("Unknown call"));
     }
   }
@@ -523,10 +524,7 @@ async function warnShared(title) {
 /** Saves a file through a temporary link. @param {Blob} blob @param {string} name */
 function saveBlob(blob, name) {
   const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.rel = "noopener";
+  const link = Object.assign(document.createElement("a"), { href: url, download: name, rel: "noopener" });
   document.body.append(link);
   link.click();
   link.remove();
