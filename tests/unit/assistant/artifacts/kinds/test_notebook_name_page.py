@@ -101,3 +101,16 @@ def test_a_named_notebook_saves_without_asking(tmp_path):
             assert page.locator(".nb-name").count() == 0
         finally:
             browser.close()
+
+
+def test_stored_outputs_are_not_labelled_as_saved(tmp_path):
+    """An output kept in the file says 'stored output [n]' ('Output memorizzato [n]'), not 'saved'."""
+    from tests.unit.assistant.artifacts.kinds.page_driver import opened
+
+    growth = Path(__file__).resolve().parents[4] / "fixtures" / "notebooks" / "growth.ipynb"
+    files = {notebook.ENTRY: growth.read_text(encoding="utf-8")}
+    with opened(tmp_path, "notebook", files, "Growth", locale="it-IT") as (page, errors):
+        page.wait_for_function(READY, timeout=20000)
+        heads = page.locator(".nb-out-head").all_text_contents()             # CSS writes it in capitals
+        assert heads and all(head.startswith("Output memorizzato [") for head in heads), heads
+        assert errors == []

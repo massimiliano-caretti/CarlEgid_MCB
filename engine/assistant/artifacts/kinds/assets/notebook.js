@@ -79,7 +79,7 @@
     var told = api.headOf ? api.headOf(index) : null;
     if (!(data.outputs || []).length && !told) return;
     var head = R.el("p", "nb-out-head" + (told && told.cls ? " " + told.cls : ""),
-                    told ? told.text : t("Stored") + (typeof data.execution_count === "number" ? " [" + data.execution_count + "]" : ""));
+                    told ? told.text : typeof data.execution_count === "number" ? t("Stored output [{n}]", { n: data.execution_count }) : t("Stored output"));
     box.appendChild(head);
     box.appendChild(R.el("p", "nb-stale", t("The code changed after this output was stored")));
     R.outputs(data).forEach(function (node) { box.appendChild(node); });

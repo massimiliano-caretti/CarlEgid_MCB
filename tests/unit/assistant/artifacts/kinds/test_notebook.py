@@ -70,11 +70,37 @@ def test_exports():
     assert script.ok and script.filename == "Growth.py"
     text = script.content.decode("utf-8")
     assert text.startswith("# %% [markdown]\n# # Growth of a culture\n#\n# A short analysis")
-    assert "# %%\n%matplotlib inline\nimport math" in text and "# %% [raw]\n# raw text" in text
+    assert "# %%\n# %matplotlib inline\nimport math" in text and "# %% [raw]\n# raw text" in text
+    compile(text, "Growth.py", "exec")                                          # the script parses
     page = kinds.export("notebook", "html", source(), "Growth")
     assert page.ok and page.filename == "Growth.html" and b"nb-data" in page.content
     julia = json.loads(ipynb.blank("julia"))
     assert notebook.script_text(json.dumps(julia))[0] == "jl"
+
+
+def _notebook(language: str, cells: list[str]) -> str:
+    data = json.loads(ipynb.blank(language))
+    data["cells"] = [{"cell_type": "code", "metadata": {}, "source": text, "outputs": [], "execution_count": None}
+                     for text in cells]
+    return json.dumps(data)
+
+
+def test_the_script_comments_magics_out_so_it_parses():
+    cells = ["%matplotlib inline\nimport math\nx = 10 % 3", "!ls -la\nfiles = !ls\nmath.sqrt?",
+             "%%time\ntotal = sum(range(10))\n%load_ext autoreload", "%%bash\necho hi\nfor f in *; do echo $f; done",
+             "%%timeit -n 3\nx != 4", "  %pip install numpy"]
+    extension, text = notebook.script_text(_notebook("python", cells))
+    assert extension == "py"
+    compile(text, "notebook.py", "exec")
+    assert "# %matplotlib inline\nimport math\nx = 10 % 3" in text
+    assert "# !ls -la\n# files = !ls\n# math.sqrt?" in text
+    assert "# %%time\ntotal = sum(range(10))\n# %load_ext autoreload" in text
+    assert "# %%bash\n# echo hi\n# for f in *; do echo $f; done" in text and "# %%timeit -n 3\nx != 4" in text
+    assert "#   %pip install numpy" in text
+    _, julia = notebook.script_text(_notebook("julia", ["]add Plots", "?sum", "x = 1 # ok"]))
+    assert "# %%\n# ]add Plots" in julia and "# %%\n# ?sum" in julia and "# %%\nx = 1 # ok" in julia
+    _, r = notebook.script_text(_notebook("r", ["x <- 5 %% 3"]))
+    assert "# %%\nx <- 5 %% 3" in r                                             # R's own %% is kept
 
 
 def test_the_page_says_it_runs_nothing_and_that_outputs_are_as_stored():

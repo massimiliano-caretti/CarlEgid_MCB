@@ -39,6 +39,7 @@ produced or checked.
 from __future__ import annotations
 
 import json
+import re
 from html import escape
 from pathlib import Path
 
@@ -72,7 +73,7 @@ KEYS = mark("Keys: Enter edits a cell, Esc leaves it, Shift+Enter goes to the ne
             "D D deletes it, Ctrl+S saves")
 READ_ONLY = mark("Read only: the owner and the editors change this CodiCEBook")
 LABELS = (
-    RUNS_NOTHING, STORED, OUT_OF_ORDER, KEYS, READ_ONLY, mark("Not running"), mark("Stored"),
+    RUNS_NOTHING, STORED, OUT_OF_ORDER, KEYS, READ_ONLY, mark("Not running"), mark("Stored output"), mark("Stored output [{n}]"),
     mark("The code changed after this output was stored"), mark("Add a code cell"), mark("Add a text cell"),
     mark("Comment on this cell"), mark("Cell {n}"), mark("Unsaved changes from your last visit"),
     mark("Show {count} more lines"), mark("Not shown: it needs a running kernel"),
@@ -348,16 +349,42 @@ def blank(title: str = "", language: str = "") -> dict[str, str]:
     return {ENTRY: ipynb.dumps(data)}
 
 
+_LINE_MAGIC = re.compile(r"^\s*(?:[\w.]+\s*=\s*)?(?:%{1,2}[A-Za-z]|!)|^\s*[\w.]+\?{1,2}\s*$")
+_PYTHON_BODIES = {"time", "timeit", "capture", "prun", "debug"}     # cell magics whose body is still Python
+
+
+def _commented(lines: list[str]) -> list[str]:
+    return [line if line.lstrip().startswith("#") else "# " + line for line in lines]
+
+
+def _code_for_script(body: str, language: str) -> str:
+    """A code cell's text with what is not the language commented out, as Jupytext does: IPython magics ('%matplotlib',
+    '!ls', 'files = !ls', 'len?'), a cell magic's line ('%%time') and, when its body is not Python ('%%bash'), the
+    whole cell; in Julia a cell started in help, shell or package mode ('?', ';', ']')."""
+    lines = body.split("\n")
+    if language == "python":
+        first = lines[0].strip() if lines else ""
+        if first.startswith("%%"):
+            name = first[2:].split(None, 1)[0] if first[2:].strip() else ""
+            return "\n".join(_commented(lines) if name not in _PYTHON_BODIES else _commented(lines[:1]) + [
+                "# " + line if _LINE_MAGIC.match(line) else line for line in lines[1:]])
+        return "\n".join("# " + line if _LINE_MAGIC.match(line) else line for line in lines)
+    if language == "julia" and body.lstrip()[:1] in ("?", ";", "]"):
+        return "\n".join(_commented(lines))
+    return body
+
+
 def script_text(text: str) -> tuple[str, str]:
     """(the extension, the notebook as a script in the "percent" format editors and Jupytext read: '# %%' cells,
-    Markdown as comments)."""
+    Markdown as comments, magics commented out so the script runs)."""
     data = ipynb.parse(text).data
-    extension = SCRIPT_EXTENSIONS.get(ipynb.language_key(data), "txt")
+    language = ipynb.language_key(data)
+    extension = SCRIPT_EXTENSIONS.get(language, "txt")
     parts = []
     for cell in data["cells"]:
         body = ipynb.source_text(cell).rstrip("\n")
         if cell.get("cell_type") == "code":
-            parts.append("# %%\n" + body)
+            parts.append("# %%\n" + _code_for_script(body, language))
         else:
             commented = "\n".join(("# " + line).rstrip() for line in body.splitlines())
             parts.append(f"# %% [{cell.get('cell_type')}]\n{commented}")
