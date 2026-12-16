@@ -25,6 +25,9 @@
     });
     var notes = section.querySelector(".notes");
     slide.notesHtml = notes ? notes.innerHTML : "";
+    section.querySelectorAll(":scope > .sl-objects > .sl-obj").forEach(function (node, at) {     // charts, shapes
+      if (slide.objects && slide.objects[at]) slide.objects[at].html = node.outerHTML;
+    });
   });
   if (!deck.slides.length) deck.slides.push(Model.blank("title"));
 

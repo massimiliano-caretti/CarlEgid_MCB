@@ -8,7 +8,8 @@
 //   CarlEgidSlideModel.element(doc, slide, index, options)   <section class="slide"> ({placeholder(name), editable})
 //   CarlEgidSlideModel.toMarkdown(deck) / toJSON(deck)        the outline text (regions' Markdown in slide.md)
 // A slide: {id, layout, align, size, fit ("contain" | "cover"), image, image_alt, md: {region: Markdown}, html: {region: safe HTML}, notes,
-// notesHtml, stale: {region: true}}; html comes from the engine's render (or the user's own typing), md is written
+// notesHtml, stale: {region: true}, objects: [chart or shape (slides_objects.py), its html the engine's markup until
+// it changes]}; html comes from the engine's render (or the user's own typing), md is written
 // again only for the stale regions (md_convert.js), so an untouched region keeps its Markdown as it was.
 // Pure apart from element(): runs in node for the tests.
 (function (root) {
@@ -37,7 +38,8 @@
       id: id(), layout: LAYOUTS[item.layout] ? item.layout : "content", align: item.align || "left",
       size: item.size | 0, fit: item.fit === "cover" ? "cover" : "contain", image: item.image || "", image_alt: item.image_alt || "", md: clone(item.md || {}),
       html: clone(item.html || {}), notes: item.notes || "", notesHtml: item.notesHtml || "", stale: {},
-      background: HEX.test(item.background || "") ? item.background.toLowerCase() : "", styles: cleanStyles(item.styles)
+      background: HEX.test(item.background || "") ? item.background.toLowerCase() : "", styles: cleanStyles(item.styles),
+      objects: clone(item.objects || [])
     };
   }
   // a text box's own colour and size (slides_model.py clean_styles): {region: {color: "#hex", size: -2..3}}, only set ones
@@ -125,16 +127,54 @@
     }
     return ["", lines];
   }
-  function autoLayout(index, title, rest) {
+  function autoLayout(index, title, rest, objects) {
     var lines = rest.split("\n").filter(function (line) { return line.trim(); });
     if (index === 0 && title && lines.length <= 3 && !lines.some(function (line) { return BLOCKY.test(line); })) return "title";
-    if (index > 0 && title && !lines.length) return "section";
+    if (index > 0 && title && !lines.length && !objects) return "section";
     return "content";
+  }
+  // ----- a slide's charts and shapes written back (slides_objects.py markdown / to_json) -------------------------
+  var SERIES_LIGHT = ["#2f6db3", "#2e7d4f", "#a86b12", "#7b4fa8", "#0f766e"];      // slides_layouts.py
+  var SERIES_DARK = ["#7fb2ec", "#7cc79a", "#e3b25c", "#b99be6", "#5cc8bd"];
+  var LINES = { line: 1, arrow: 1 }, NUMBER = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
+  function num(value) { var r = Math.floor(value * 10 + 0.5) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); }
+  function encode(text) { return text.replace(/%/g, "%25").replace(/"/g, "%22").replace(/>/g, "%3E").replace(/\n/g, "%0A"); }
+  function cellOut(text) { return /[,"]/.test(text) || /^[|`~]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text; }
+  function filledRow(row, at) { return at === 0 || row.some(function (cell) { return cell; }); }
+  function objectsMarkdown(objects) {
+    return objects.map(function (item) {
+      var place = "x=" + num(item.x) + " y=" + num(item.y) + " w=" + num(item.w) + " h=" + num(item.h);
+      if (item.chart) {
+        var head = "```chart " + item.chart + " " + place + (item.title ? ' title="' + encode(item.title) + '"' : "");
+        return [head].concat(item.data.filter(filledRow).map(function (row) { return row.map(cellOut).join(", "); }), ["```"]).join("\n");
+      }
+      var paints = LINES[item.shape] ? " stroke=" + item.stroke : " fill=" + item.fill + " stroke=" + item.stroke;
+      var words = item.text && !LINES[item.shape] ? ' text="' + encode(item.text) + '"' : "";
+      return "<!-- shape: " + item.shape + " " + place + paints + words + " -->";
+    }).join("\n\n");
+  }
+  function objectsJSON(objects) {
+    return objects.map(function (item) {
+      var made = item.chart ? { chart: item.chart } : { shape: item.shape };
+      ["x", "y", "w", "h"].forEach(function (key) { made[key] = item[key]; });
+      if (item.chart) {
+        if (item.title) made.title = item.title;
+        made.data = item.data.filter(filledRow).map(function (row, at) {
+          return at === 0 ? row.slice() : [row[0]].concat(row.slice(1).map(function (cell) { return NUMBER.test(cell.trim()) ? Number(cell) : cell; }));
+        });
+      } else {
+        if (!LINES[item.shape]) made.fill = item.fill;
+        made.stroke = item.stroke;
+        if (item.text && !LINES[item.shape]) made.text = item.text;
+      }
+      return made;
+    });
   }
   function toMarkdown(deck) {
     return deck.slides.map(function (slide, index) {
       var body = bodyMarkdown(slide), split = titleAndRest(body.split("\n"));
-      var settings = slide.layout === autoLayout(index, split[0], split[1].join("\n")) ? [] : ["layout: " + slide.layout];
+      var objects = slide.objects || [];
+      var settings = slide.layout === autoLayout(index, split[0], split[1].join("\n"), objects.length > 0) ? [] : ["layout: " + slide.layout];
       if (slide.align && slide.align !== "left") settings.push("align: " + slide.align);
       if (slide.size) settings.push("size: " + slide.size);
       if (slide.fit === "cover" && slide.image) settings.push("fit: cover");
@@ -150,6 +190,7 @@
       }
       if (settings.length) lines.push("<!-- " + settings.join("; ") + " -->");
       if (body) lines.push("", body);
+      if (objects.length) lines.push("", objectsMarkdown(objects));
       if ((slide.notes || "").trim()) lines.push("", "Notes: " + slide.notes.trim());
       return lines.join("\n").trim();
     }).join("\n\n---\n\n") + "\n";
@@ -168,6 +209,7 @@
       if (slide.fit === "cover" && slide.image) item.fit = "cover";
       if (slide.background) item.background = slide.background;
       if (slide.styles && Object.keys(slide.styles).length) item.styles = clone(slide.styles);
+      if ((slide.objects || []).length) item.objects = objectsJSON(slide.objects);
       return item;
     });
     return out;
@@ -186,7 +228,8 @@
       var ink = onColour(slide.background);
       section.setAttribute("data-bg", slide.background);
       section.setAttribute("style", "--sl-bg: " + slide.background + "; --sl-surface: " + slide.background + "; --sl-ink: " + ink +
-                           "; --sl-ink-2: color-mix(in srgb, " + ink + " 78%, " + slide.background + ");");
+                           "; --sl-ink-2: color-mix(in srgb, " + ink + " 78%, " + slide.background + ");" +
+                           (ink === "#ffffff" ? SERIES_DARK : SERIES_LIGHT).map(function (tone, at) { return " --sl-c" + (at + 2) + ": " + tone + ";"; }).join(""));
     }
     section.setAttribute("aria-roledescription", "slide");
     var plainTitle = String(slide.md.title || "").replace(/[*_`~=+\\]/g, "").trim();
@@ -224,6 +267,13 @@
       inner.appendChild(figure);
     }
     section.appendChild(inner);
+    if ((slide.objects || []).length) {             // charts and shapes: the engine's markup kept, or drawn again by
+      var layer = doc.createElement("div");         // assets/slides_objects.js (loaded with the editor's tools)
+      var draw = root.CarlEgidSlideObjects;
+      layer.className = "sl-objects";
+      layer.innerHTML = slide.objects.map(function (item) { return item.html || (draw ? draw.html(item) : ""); }).join("");
+      section.appendChild(layer);
+    }
     var notes = doc.createElement("aside");
     notes.className = "notes";
     notes.innerHTML = slide.notesHtml || "";
@@ -233,7 +283,8 @@
 
   var api = { LAYOUTS: function () { return LAYOUTS; }, INLINE: function () { return INLINE; }, create: create,
               blank: blank, copy: copy, setLayout: setLayout, toMarkdown: toMarkdown, toJSON: toJSON,
-              bodyMarkdown: bodyMarkdown, element: element, own: own, cleanStyles: cleanStyles, onColour: onColour };
+              bodyMarkdown: bodyMarkdown, element: element, own: own, cleanStyles: cleanStyles, onColour: onColour,
+              num: num };
   root.CarlEgidSlideModel = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

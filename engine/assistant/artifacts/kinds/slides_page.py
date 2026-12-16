@@ -3,11 +3,15 @@ The slides kind's page: the editor (a toolbar, the thumbnail strip, the slide be
 deck itself (one <section> per slide: what prints, and the page without script), the presentation and the presenter
 view; and the same deck without the editor for the html / pdf / png exports.
 
-  render_page(deck, title, images, editor=True, export=False)   the whole HTML page
+  render_page(deck, title, images, editor=True, extra_style="", marker="")   the whole HTML page
   LABELS        the page's labels (translated in the page: page_text.island)
+  OBJECT_SCRIPTS, OBJECT_STYLES, OBJECT_LABELS   the charts and shapes tools, loaded only for the owner or an editor
 The page's scripts: office.js (save, Ask CarlEgid, newer version), md_convert.js (the edited regions back to
 Markdown), slides_model.js (a slide's markup, slides.md / slides.json written back), slides_editor.js,
-slides_show.js (presentation, presenter view); the export page carries slides_show.js only.
+slides_show.js (presentation, presenter view); the export page carries slides_show.js only. The tools for charts and
+shapes (insert, move, resize, the data grid: slides_objects.js, slides_chart_grid.js, slides_objects_edit.js) are not
+in the page: edit_kit's boot loads them after the page, for the owner or an editor only (`marker`, slides.render); a
+reader's page shows the charts and shapes the engine drew (slides_draw.py).
 """
 
 from __future__ import annotations
@@ -15,6 +19,7 @@ from __future__ import annotations
 import json
 from html import escape
 
+from engine.assistant.artifacts.kinds import edit_kit
 from engine.assistant.artifacts.kinds.base import asset
 from engine.assistant.artifacts.kinds.office_icons import icon as office_icon
 from engine.assistant.artifacts.kinds.page_text import island
@@ -24,6 +29,20 @@ from engine.assistant.artifacts.kinds.theme import json_island, page
 from engine.core.i18n import mark
 
 EDITOR_SCRIPTS = ("office.js", "md_convert.js", "slides_model.js", "slides_show.js", "slides_editor.js", "slides_tools.js")
+OBJECT_SCRIPTS = ("slides_objects.js", "slides_chart_grid.js", "slides_objects_edit.js")
+OBJECT_STYLES = ("slides_objects_edit.css",)
+OBJECT_LABELS = (
+    mark("Insert a chart or a shape"), mark("Chart"), mark("Shape"), mark("Column chart"),
+    mark("Bar chart"), mark("Line chart"), mark("Pie chart"), mark("Doughnut chart"), mark("Rectangle"),
+    mark("Rounded rectangle"), mark("Ellipse"), mark("Line"), mark("Arrow"), mark("Chart type"), mark("Shape type"),
+    mark("Title"), mark("Fill colour"), mark("Outline colour"), mark("Line colour"), mark("Text"), mark("Accent colour"),
+    mark("Text colour"), mark("Soft text colour"), mark("Surface colour"), mark("No colour"), mark("Black"), mark("White"), mark("Red"), mark("Orange"), mark("Green"),
+    mark("Blue"), mark("Purple"), mark("Grey"), mark("Duplicate"), mark("Bring to front"), mark("Send to back"),
+    mark("Delete"), mark("Deleted: {name}"), mark("At most {count} objects on a slide"),
+    mark("Arrows move it (Shift: faster), Alt+arrows resize it, Delete removes it"), mark("Chart data"),
+    mark("Category"), mark("Value"), mark("Series {number}"), mark("Row {number}"), mark("Delete row {number}"),
+    mark("Delete the series {name}"), mark("Add a row"), mark("Add a series"),
+)
 # a text box's colour presets (slides_tools.js has the same list; slides_model.clean_styles keeps any #hex and -2..3)
 TEXT_COLOURS = {"": mark("Default colour"), "#1a1714": mark("Black"), "#ffffff": mark("White"), "#b91c1c": mark("Red"),
                 "#c2410c": mark("Orange"), "#15803d": mark("Green"), "#1d4ed8": mark("Blue"), "#7e22ce": mark("Purple"),
@@ -164,7 +183,8 @@ def page_data(deck: Deck, images: tuple[str, ...]) -> dict:
     """The editor's island: the deck's settings and each slide's Markdown regions (their HTML is the deck's)."""
     slides = [{"layout": slide.layout, "align": slide.align, "size": slide.size, "fit": slide.fit, "image": slide.image,
                "image_alt": slide.image_alt, "md": dict(slide.regions), "notes": slide.notes,
-               "background": slide.background, "styles": slide.styles} for slide in deck.slides]
+               "background": slide.background, "styles": slide.styles, **({"objects": slide.objects} if slide.objects else {})}
+              for slide in deck.slides]
     return {"title": deck.title, "theme": deck.theme, "accent": deck.accent, "format": deck.format,
             "system": deck.system, "layouts": {name: list(regions) for name, regions in LAYOUTS.items()},
             "inline": sorted(INLINE), "themes": list(THEMES), "placeholders": PLACEHOLDERS,
@@ -172,7 +192,8 @@ def page_data(deck: Deck, images: tuple[str, ...]) -> dict:
 
 
 def render_page(deck: Deck, title: str, images: tuple[str, ...] = (), editor: bool = True,
-                extra_style: str = "") -> str:
+                extra_style: str = "", marker: str = "") -> str:
+    """The page; `marker` is the charts and shapes tools' (edit_kit.editor), left out of the exports."""
     sections = "\n".join(slide_html(slide, index) for index, slide in enumerate(deck.slides))
     if not sections:
         sections = '<section class="slide" data-layout="section"><div class="slide-inner"><h1>(empty deck)</h1></div></section>'
@@ -189,5 +210,5 @@ def render_page(deck: Deck, title: str, images: tuple[str, ...] = (), editor: bo
     root = (f'<div class="sl-root sl-theme-{deck.theme}"{attribute}>{_toolbar(deck)}{_workspace()}{deck_html}'
             f'{_show()}</div>')
     data = json_island(json.dumps(page_data(deck, images), ensure_ascii=False))
-    return page(title, root + island(LABELS), css + asset("slides_editor.css"),
-                "\n".join(asset(name) for name in EDITOR_SCRIPTS), data)
+    scripts = "\n".join(asset(name) for name in EDITOR_SCRIPTS) + ("\n" + asset(edit_kit.BOOT) if marker else "")
+    return page(title, root + marker + island(LABELS), css + asset("slides_editor.css"), scripts, data)

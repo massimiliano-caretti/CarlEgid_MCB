@@ -18,6 +18,8 @@ is the slide's title; `Note:` / `Notes:` / `???` starts its speaker notes. Optio
   <!-- style: title color=#b91c1c size=2, body size=-1 -->   a text box's colour and size (-2..3), per region
   <!-- theme: dark -->     <!-- accent: #2a78d6 -->                     (the deck, on any slide)
   <!-- column -->          the split of a two-column slide's left and right
+  ```chart column x=10 y=26 w=80 h=64 title="..."  and  <!-- shape: arrow x=10 y=50 w=30 h=0 -->   a chart and a
+                           shape placed on the slide, after its text (slides_objects.py; "objects" in slides.json)
 The regions of a Markdown slide by layout: title / section -> subtitle = the text after the title; content -> body;
 two-column -> left, <!-- column -->, right; image-text -> the first ![alt](src) is the image, the rest the body;
 quote -> the "> " lines (or the text) and a last line "— name" as the attribution; big-number -> its first line is
@@ -33,7 +35,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from engine.assistant.artifacts.kinds import lenient
+from engine.assistant.artifacts.kinds import lenient, slides_objects
 from engine.assistant.artifacts.kinds.base import Source, text_of
 
 MARKDOWN_ENTRY = "slides.md"
@@ -91,6 +93,7 @@ class Slide:
     fit: str = "contain"                # the image: whole (contain) or filling its frame (cover)
     background: str = ""                # the slide's own background colour (#hex), "" for the theme's
     styles: dict[str, dict] = field(default_factory=dict)      # region -> {"color": "#hex", "size": -2..3}
+    objects: list[dict] = field(default_factory=list)          # charts and shapes placed on it (slides_objects.py)
 
     def text(self, region: str) -> str:
         return self.regions.get(region, "")
@@ -235,11 +238,12 @@ _STYLE_NOTE = re.compile(r"^\s*[*_]{0,2}(?:sfondo|background|font|tema|theme|col
                          r"decorazion[ei]|decorations?)[*_]{0,2}\s*:", re.IGNORECASE)
 
 
-def _markdown_slides(text: str) -> list[tuple[list[str], str, dict[str, str]]]:
-    """(body lines without the comment lines, notes, the slide's directives) of each slide."""
+def _markdown_slides(text: str) -> list[tuple[list[str], str, dict[str, str], list[dict]]]:
+    """(body lines without the comment lines, notes, the slide's directives, its charts and shapes) of each slide."""
     found = []
     for lines in _chunks(text):
         body, notes = _split_notes(lines)
+        body, objects = slides_objects.split(body)
         styling = [line.strip() for line in body if _STYLE_NOTE.match(line)]
         if styling:
             body = [line for line in body if not _STYLE_NOTE.match(line)]
@@ -255,7 +259,7 @@ def _markdown_slides(text: str) -> list[tuple[list[str], str, dict[str, str]]]:
                 key, _, value = part.partition(":")
                 if key.strip():
                     directives[key.strip().lower()] = value.strip()
-        found.append((kept, notes, directives))
+        found.append((kept, notes, directives, objects))
     return found
 
 
@@ -265,7 +269,7 @@ def outline(source: Source) -> tuple[str, list[Outline]]:
     if deck.format == "json":
         return deck.title, [Outline(_plain_title(slide), _slide_markdown(slide), slide.notes) for slide in deck.slides]
     slides = []
-    for lines, notes, _ in _markdown_slides(_markdown_text(source)):
+    for lines, notes, _, _ in _markdown_slides(_markdown_text(source)):
         body = "\n".join(line for line in lines if not _COLUMN.match(line)).strip()
         title = next((m.group(1) for line in lines if (m := _TITLE.match(line))), "")
         slides.append(Outline(title, body, notes))
@@ -292,11 +296,11 @@ def _title_and_rest(lines: list[str]) -> tuple[str, list[str]]:
     return "", lines
 
 
-def _auto_layout(index: int, title: str, rest: str) -> str:
+def _auto_layout(index: int, title: str, rest: str, objects: bool = False) -> str:
     lines = [line for line in rest.split("\n") if line.strip()]
     if index == 0 and title and len(lines) <= 3 and not any(_BLOCKY.match(line) for line in lines):
         return "title"
-    if index > 0 and title and not lines:
+    if index > 0 and title and not lines and not objects:          # a title with a chart is a content slide
         return "section"
     return "content"
 
@@ -340,18 +344,18 @@ def _regions_from_markdown(layout: str, title: str, rest_lines: list[str]) -> tu
 
 def _from_markdown(source: Source) -> Deck:
     deck = Deck(format="md")
-    for index, (lines, notes, directives) in enumerate(_markdown_slides(_markdown_text(source))[:MAX_SLIDES]):
+    for index, (lines, notes, directives, objects) in enumerate(_markdown_slides(_markdown_text(source))[:MAX_SLIDES]):
         if "theme" in directives:
             deck.theme = clean_theme(directives["theme"])
         if "accent" in directives:
             deck.accent = clean_accent(directives["accent"]) or deck.accent
         title, rest = _title_and_rest(lines)
-        layout = clean_layout(directives.get("layout")) or _auto_layout(index, title, "\n".join(rest))
+        layout = clean_layout(directives.get("layout")) or _auto_layout(index, title, "\n".join(rest), bool(objects))
         regions, image, alt = _regions_from_markdown(layout, title, rest)
         deck.slides.append(Slide(layout, regions, image, alt, notes, clean_align(directives.get("align")),
                                  clean_size(directives.get("size")), clean_fit(directives.get("fit")),
                                  clean_accent(directives.get("background")).lower(),
-                                 clean_styles(directives.get("style", ""))))
+                                 clean_styles(directives.get("style", "")), objects))
     return deck
 
 
@@ -391,7 +395,7 @@ def _json_slide(item, index: int) -> Slide | None:
     return Slide(layout, regions, image, str(item.get("image_alt") or item.get("alt") or "")[:300],
                  _text(item.get("notes")), clean_align(item.get("align")), clean_size(item.get("size")),
                  clean_fit(item.get("fit")), clean_accent(item.get("background")).lower(),
-                 clean_styles(item.get("styles")))
+                 clean_styles(item.get("styles")), slides_objects.from_json(item))
 
 
 def _from_json(source: Source) -> Deck:
@@ -447,7 +451,7 @@ def deck_markdown(deck: Deck) -> str:
         lines = []
         body = body_markdown(slide)
         title, rest = _title_and_rest(body.split("\n"))
-        auto = _auto_layout(index, title, "\n".join(rest))
+        auto = _auto_layout(index, title, "\n".join(rest), bool(slide.objects))
         settings = [] if slide.layout == auto else [f"layout: {slide.layout}"]
         if slide.align != "left":
             settings.append(f"align: {slide.align}")
@@ -471,6 +475,8 @@ def deck_markdown(deck: Deck) -> str:
             lines.append(f"<!-- {'; '.join(settings)} -->")
         if body:
             lines += ["", body]
+        if slide.objects:
+            lines += ["", slides_objects.markdown(slide.objects)]
         if slide.notes:
             lines += ["", f"Notes: {slide.notes}"]
         out.append("\n".join(lines).strip())
@@ -496,6 +502,8 @@ def deck_json(deck: Deck) -> dict:
             item["background"] = slide.background
         if slide.styles:
             item["styles"] = slide.styles
+        if slide.objects:
+            item["objects"] = slides_objects.to_json(slide.objects)
         slides.append(item)
     out: dict = {"title": deck.title, "theme": deck.theme}
     if deck.accent:

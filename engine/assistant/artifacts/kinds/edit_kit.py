@@ -1,6 +1,7 @@
 """
 The in-page editor of the small kinds (quiz, timeline, tracker, code, form, dashboard): what a page carries so that
-its owner (or an editor) can change it without the language model, and a reader pays nothing for it.
+its owner (or an editor) can change it without the language model, and a reader pays nothing for it. The slides use
+it too, without the core, for their chart and shape tools (slides_page.py).
 
 A reader's page gets only a hidden marker and a few lines of script (assets/edit_boot.js). After the page has loaded,
 the boot asks the runtime bridge who is looking (window.carlegid.capabilities(): the owner or an editor edit; a page
@@ -14,6 +15,7 @@ the version, as react loads its compiled component:
   _build/<kind>-data.<sha>.js   the version's data as the editor reads it (window.CarlEgidEditData)
 
   editor(kind, scripts, styles, labels, data)   (the marker for the page's body, the two files for the version)
+  on_demand(kind, name, scripts)                (path, bytes) of scripts a page loads when a reader first needs them
   BOOT                                          the boot script, inlined after the kind's own script
   LABELS                                        the labels of edit_core.js (every kind's editor carries them)
 """
@@ -43,21 +45,31 @@ def _sha(data: bytes) -> str:
 
 
 @lru_cache(maxsize=16)
-def _code(kind: str, scripts: tuple[str, ...], styles: tuple[str, ...], labels: tuple[str, ...]) -> tuple[str, bytes]:
-    css = "\n".join(asset(name) for name in ("edit_core.css",) + styles)
-    texts = translations(tuple(dict.fromkeys(LABELS + labels)), True)
+def _code(kind: str, scripts: tuple[str, ...], styles: tuple[str, ...], labels: tuple[str, ...],
+          core: bool = True) -> tuple[str, bytes]:
+    css = "\n".join(asset(name) for name in (("edit_core.css",) if core else ()) + styles)
+    texts = translations(tuple(dict.fromkeys((LABELS if core else ()) + labels)), core)
     code = ("(function () { var s = document.createElement(\"style\"); s.textContent = "
             + json.dumps(css, ensure_ascii=False) + "; document.head.appendChild(s); })();\n"
             "window.CarlEgidEditTexts = " + json.dumps(texts, ensure_ascii=False, separators=(",", ":")) + ";\n"
-            + "\n".join(asset(name) for name in ("edit_core.js",) + scripts) + "\n")
+            + "\n".join(asset(name) for name in (("edit_core.js",) if core else ()) + scripts) + "\n")
     data = code.encode("utf-8")
     return f"{BUILD}{kind}-edit.{_sha(data)}.js", data
 
 
+@lru_cache(maxsize=16)
+def on_demand(kind: str, name: str, scripts: tuple[str, ...]) -> tuple[str, bytes]:
+    """(_build/<kind>-<name>.<sha>.js, its bytes): scripts a page loads only when a reader first needs them (the
+    dashboard's PNG / CSV download); the same bytes at every publish."""
+    data = ("\n".join(asset(script) for script in scripts) + "\n").encode("utf-8")
+    return f"{BUILD}{kind}-{name}.{_sha(data)}.js", data
+
+
 def editor(kind: str, scripts: tuple[str, ...], styles: tuple[str, ...], labels: tuple[str, ...],
-           data: object) -> tuple[str, Files]:
-    """(the hidden marker the boot reads, {path: bytes} of the editor and of the data, to add to the version)."""
-    code_path, code = _code(kind, scripts, styles, labels)
+           data: object, core: bool = True) -> tuple[str, Files]:
+    """(the hidden marker the boot reads, {path: bytes} of the editor and of the data, to add to the version);
+    core=False leaves edit_core out: a kind whose page already is an editor (slides) adds only its own tools."""
+    code_path, code = _code(kind, scripts, styles, labels, core)
     payload = ("window.CarlEgidEditData = " + json.dumps(data, ensure_ascii=False, separators=(",", ":"))
                + ";\n").encode("utf-8")
     data_path = f"{BUILD}{kind}-data.{_sha(payload)}.js"

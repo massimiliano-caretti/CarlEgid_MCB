@@ -4,7 +4,8 @@ is installed): each layout's boxes where the page puts them, the theme's backgro
 deck's accent colour and an imported design system's included), bold / italic runs, bullet and numbered lists with
 their levels, Markdown tables as real tables (a header row in the accent, the columns' alignment kept), the slide's
 alignment and text size, the image of an image-text slide (a file of the version, an asset given to the export, or a
-data: image) shown whole or filling its frame (cropped) as the slide says, the speaker notes.
+data: image) shown whole or filling its frame (cropped) as the slide says, the speaker notes, and the slide's charts
+and shapes as native PowerPoint charts, shapes and connectors (slides_pptx_objects.py).
 
   draw(deck, colours, title, source) -> bytes
 """
@@ -24,6 +25,7 @@ from pptx.util import Emu, Inches, Pt
 
 from engine.assistant.artifacts.kinds.slides_layouts import on_colour
 from engine.assistant.artifacts.kinds.slides_model import Deck, Slide
+from engine.assistant.artifacts.kinds.slides_pptx_objects import draw as draw_objects
 
 WIDE, HIGH = Emu(12192000), Emu(6858000)          # 13.333 x 7.5 in, PowerPoint's own 16:9
 LEFT = 0.9
@@ -52,6 +54,15 @@ def _as_png(data: bytes) -> bytes | None:
     except Exception:                           # Pillow missing, or not a raster picture it reads
         return None
 
+
+
+def _mix(one: str, other: str, share: float) -> str:
+    """color-mix(in srgb, one share, other) as #hex (the page's --sl-ink-2 on a slide's own colour)."""
+    def channels(hex_colour: str) -> list[int]:
+        text = hex_colour.lstrip("#")
+        text = "".join(ch * 2 for ch in text) if len(text) == 3 else text
+        return [int(text[at:at + 2], 16) for at in (0, 2, 4)]
+    return "#" + "".join(f"{round(a * share + b * (1 - share)):02x}" for a, b in zip(channels(one), channels(other)))
 
 class _Region(str):
     """A region's Markdown that remembers its region (its own colour and size: Slide.styles)."""
@@ -373,6 +384,13 @@ class _Painter:
                 self.image(page, slide, (LEFT + half + .4, 1.95, half, 4.9))
             elif not columns:
                 self.text(page, slide, get("body"), (LEFT, 1.95, FULL, 4.9), 22, ink)
+        if slide.objects:                                      # charts and shapes, native (slides_pptx_objects.py)
+            paints, tones = c, self.deck.theme
+            if slide.background:                               # the page's inks on the slide's own colour
+                paints = {**c, "ink": ink, "ink2": _mix(ink, slide.background, .78), "bg": slide.background,
+                          "surface": slide.background}
+                tones = "dark" if ink == "#ffffff" else "warm"
+            draw_objects(page, slide.objects, paints, tones)
         self._drop_empty_title(page)
         if slide.notes:
             page.notes_slide.notes_text_frame.text = _LINK.sub(r"\1", _MARKS.sub("", slide.notes.replace("**", "")))

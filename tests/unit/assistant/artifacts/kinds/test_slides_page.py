@@ -1,5 +1,6 @@
-"""The slides editor driven with real clicks: the toolbar keeps Save on its row at 1280 px (English and Italian), and
-an image is shown whole until the viewer asks it to fill its frame (saved as 'fit: cover')."""
+"""The slides editor driven with real clicks: the toolbar keeps Save on its row at 1280 px (English and Italian, the
+charts and shapes tools loaded), and an image is shown whole until the viewer asks it to fill its frame (saved as
+'fit: cover')."""
 
 from __future__ import annotations
 
@@ -35,6 +36,7 @@ def _png(width: int, height: int) -> bytes:
 def test_save_stays_on_the_toolbar_row(tmp_path, locale):
     with opened(tmp_path, "slides", {"slides.md": DECK}, "Deck", locale=locale) as (page, errors):
         page.wait_for_selector('.sl-bar [data-act="save"]', state="visible", timeout=20000)
+        page.wait_for_selector(".sl-obj-tools", timeout=20000)                  # with the charts and shapes tools
         tops = page.evaluate("""() => ['undo', 'present', 'save'].map((name) =>
           Math.round(document.querySelector('.sl-bar [data-act="' + name + '"]').getBoundingClientRect().top))""")
         assert tops[0] == tops[1] == tops[2], tops

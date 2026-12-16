@@ -6,7 +6,12 @@ presentation (keys, 1-9, F, N, P, swipe) and a presenter view (current, next, no
 split in the page; print CSS gives one slide per landscape page.
 
   Outline     slides.md or slides.json, read by slides_model.py (layouts, regions, directives, themes)
-  render      {"index.html": the deck with its editor, the outline kept (a fenced slides.md unwrapped)}
+  render      {"index.html": the deck with its editor, the outline kept (a fenced slides.md unwrapped), and the charts
+              and shapes tools (_build/slides-edit.<sha>.js, edit_kit.py: loaded for the owner or an editor only)}
+  objects     a slide's charts (column, bar, line, pie, donut; data in a ```chart block) and shapes (rectangle,
+              rounded, ellipse, line, arrow; <!-- shape: ... -->): slides_objects.py reads them, slides_draw.py
+              draws them as SVG in the theme's colours, slides_pptx_objects.py makes native PowerPoint charts,
+              shapes and connectors
   EXPORTS     html (the deck with the presentation, no editor), the outline as md or json, pdf (printed through
               pdf.py; LibreOffice from the .pptx when no browser is there), pptx (slides_pptx.py: layouts, notes,
               theme colours, images; python-pptx only when installed), odp (that .pptx through LibreOffice), png
@@ -22,14 +27,14 @@ import base64
 import json
 import re
 
-from engine.assistant.artifacts.kinds import design_tokens, office
+from engine.assistant.artifacts.kinds import design_tokens, edit_kit, office
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, kept_sources,
                                                    size_problems, slug, text_export, text_of)
 from engine.assistant.artifacts.kinds import lenient
 from engine.assistant.artifacts.kinds.pdf import PDF_MEDIA_TYPE, html_to_pdf, missing_pdf_tool, pdf_printer
 from engine.assistant.artifacts.kinds.slides_model import (JSON_ENTRY, MARKDOWN_ENTRY, MAX_SLIDES, Deck, Outline,
                                                            deck_json, deck_markdown, json_problems, outline, read)
-from engine.assistant.artifacts.kinds.slides_page import render_page
+from engine.assistant.artifacts.kinds.slides_page import OBJECT_LABELS, OBJECT_SCRIPTS, OBJECT_STYLES, render_page
 from engine.core.i18n import localized, msg
 
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg")
@@ -103,7 +108,11 @@ def render(source: Source, title: str = "") -> Files:
         if unfenced != text_of(source, MARKDOWN_ENTRY):
             files[MARKDOWN_ENTRY] = unfenced.encode("utf-8")
             source = {**source, MARKDOWN_ENTRY: unfenced}
-    files["index.html"] = render_deck(source, title).encode("utf-8")
+    marker, built = edit_kit.editor("slides", OBJECT_SCRIPTS, OBJECT_STYLES, OBJECT_LABELS, {}, core=False)
+    deck, style = themed(source)
+    files["index.html"] = render_page(deck, deck_title(source, title), _images(source), extra_style=style,
+                                      marker=marker).encode("utf-8")
+    files.update(built)
     return files
 
 

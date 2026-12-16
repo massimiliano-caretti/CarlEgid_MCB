@@ -6,7 +6,9 @@ one slide by its layout (the same markup assets/slides_model.js builds in the ed
   theme_css()          the CSS custom properties of every theme (body.sl-theme-<name>)
   colours(deck)        the deck's colours with its accent applied (the .pptx export)
   on_colour(hex)       a readable ink (#ffffff or #1a1714) on that colour
-  slide_html(slide, index)   <section class="slide" data-layout ...> with a [data-region] element per region
+  slide_html(slide, index)   <section class="slide" data-layout ...> with a [data-region] element per region and its
+                       charts and shapes (slides_draw.py) over them
+  series_colours(theme)  a chart's series colours after the accent (--sl-c2..6)
 """
 
 from __future__ import annotations
@@ -14,7 +16,9 @@ from __future__ import annotations
 from html import escape
 
 from engine.assistant.artifacts.kinds.markdown import render_inline, render_markdown
+from engine.assistant.artifacts.kinds.slides_draw import objects_html
 from engine.assistant.artifacts.kinds.slides_model import INLINE, LAYOUTS, Deck, Slide
+from engine.assistant.artifacts.kinds.slides_objects import on_colour  # noqa: F401  (this module's API too)
 
 SERIF = 'Georgia, "Iowan Old Style", "Times New Roman", serif'
 SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif'
@@ -32,18 +36,13 @@ THEME_COLOURS: dict[str, dict[str, str]] = {
 }
 
 
-def on_colour(hex_colour: str) -> str:
-    """#ffffff or a near black, whichever reads better on the colour (WCAG relative luminance)."""
-    text = hex_colour.lstrip("#")
-    if len(text) == 3:
-        text = "".join(char * 2 for char in text)
-    try:
-        channels = [int(text[at:at + 2], 16) / 255 for at in (0, 2, 4)]
-    except ValueError:
-        return "#ffffff"
-    linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
-    luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
-    return "#1a1714" if (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05) else "#ffffff"
+# a chart's series colours after the accent (--sl-c2..6), checked at 3:1 or more on the theme's background
+SERIES_LIGHT = ("#2f6db3", "#2e7d4f", "#a86b12", "#7b4fa8", "#0f766e")
+SERIES_DARK = ("#7fb2ec", "#7cc79a", "#e3b25c", "#b99be6", "#5cc8bd")
+
+
+def series_colours(theme: str) -> tuple[str, ...]:
+    return SERIES_DARK if theme == "dark" else SERIES_LIGHT
 
 
 def colours(deck: Deck) -> dict[str, str]:
@@ -60,7 +59,8 @@ def theme_css() -> str:
         rules.append(f".sl-theme-{name} {{ --sl-bg: {theme['bg']}; --sl-surface: {theme['surface']}; "
                      f"--sl-ink: {theme['ink']}; --sl-ink-2: {theme['ink2']}; --sl-accent: {theme['accent']}; "
                      f"--sl-on-accent: {on_colour(theme['accent'])}; --sl-head: {theme['head']}; "
-                     f"--sl-body: {theme['body']}; --sl-weight: {theme['weight']}; }}")
+                     f"--sl-body: {theme['body']}; --sl-weight: {theme['weight']}; "
+                     + "".join(f"--sl-c{at}: {colour}; " for at, colour in enumerate(series_colours(name), 2)) + "}")
     return "\n".join(rules) + "\n"
 
 
@@ -77,12 +77,15 @@ def region_html(name: str, markdown: str) -> str:
 
 
 def background_attributes(colour: str) -> str:
-    """data-bg and the style of a slide with its own background: the theme's surfaces and inks follow it."""
+    """data-bg and the style of a slide with its own background: the theme's surfaces, inks and a chart's series
+    colours (the dark theme's on a dark colour) follow it."""
     if not colour:
         return ""
     ink = on_colour(colour)
+    series = "".join(f" --sl-c{at}: {tone};" for at, tone in
+                     enumerate(SERIES_DARK if ink == "#ffffff" else SERIES_LIGHT, 2))
     return (f'data-bg="{_a(colour)}" style="--sl-bg: {colour}; --sl-surface: {colour}; --sl-ink: {ink}; '
-            f'--sl-ink-2: color-mix(in srgb, {ink} 78%, {colour});" ')
+            f'--sl-ink-2: color-mix(in srgb, {ink} 78%, {colour});{series}" ')
 
 
 def region_style(style: dict | None) -> str:
@@ -108,7 +111,7 @@ def slide_html(slide: Slide, index: int) -> str:
     notes = render_markdown(slide.notes)[0] if slide.notes else ""
     return (f'<section class="slide" data-layout="{slide.layout}" data-align="{slide.align}" data-size="{slide.size}" data-fit="{slide.fit}" '
             f'{background_attributes(slide.background)}aria-label="{label}" aria-roledescription="slide">\n<div class="slide-inner">{"".join(parts)}</div>\n'
-            f'<aside class="notes">{notes}</aside>\n</section>')
+            f'{objects_html(slide.objects)}<aside class="notes">{notes}</aside>\n</section>')
 
 
 def deck_style(deck: Deck) -> str:
