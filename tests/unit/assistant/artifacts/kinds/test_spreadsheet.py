@@ -113,6 +113,18 @@ const sorted = {name: "S", freeze: 1, cells: {A1: {v: "n"}, A2: {v: 3}, A3: {v: 
 const wb = new F.Workbook({sheets: [sorted]}).recalc();
 O.sortRows(sorted, wb, 0, 0, 1, false);
 out.sorted = [sorted.cells.A1.v, sorted.cells.A2.v, sorted.cells.A3.v, sorted.cells.A4.v, sorted.cells.B2.v];
+const party = {name: "P", cells: {A1: {v: "Item", b: true}, B1: {v: "Qty", b: true}, C1: {v: "Price", b: true}, D1: {v: "Total", b: true},
+  A2: {v: "Pizza"}, B2: {v: 6}, C2: {v: 8.5}, D2: {f: "=B2*C2"}, A3: {v: "Drinks"}, B3: {v: 12}, C3: {v: 1.8}, D3: {f: "=B3*C3"},
+  A4: {v: "Cake"}, B4: {v: 1}, C4: {v: 24}, D4: {f: "=B4*C4+$F$1"}, A5: {v: "Total"}, D5: {f: "=SUM(D2:D4)"}, F1: {v: 0}}};
+const pb = new F.Workbook({sheets: [party]}).recalc(), table = O.region(party, 2, 1);
+const head = O.hasHeader(party, pb, 0, table), last = O.dataEnd(party, table, table.r1 + 1);
+O.sortRange(party, pb, 0, {r1: 1, c1: table.c1, r2: last, c2: table.c2}, [{col: 3, desc: true}]);
+pb.load({sheets: [party]}); pb.recalc();
+out.party = [table, head, last, [1, 2, 3, 4].map((r) => [pb.cellValue(0, r, 0), pb.cellValue(0, r, 3)]), party.cells.D2.f, party.cells.D3.f, party.cells.D4.f, party.cells.D5.f];
+const two = {name: "K", cells: {A1: {v: "b"}, B1: {v: 2}, A2: {v: "a"}, B2: {v: 9}, A3: {v: "b"}, B3: {v: 1}, A4: {v: "a"}, B4: {v: 3}}};
+const kb = new F.Workbook({sheets: [two]}).recalc();
+O.sortRange(two, kb, 0, {r1: 0, c1: 0, r2: 3, c2: 1}, [{col: 0, desc: false}, {col: 1, desc: true}]);
+out.twoKeys = [0, 1, 2, 3].map((r) => two.cells["A" + (r + 1)].v + two.cells["B" + (r + 1)].v);
 out.tsv = O.fromTsv(O.toTsv([["a", "b\tc"], ["\"q\"", ""]]));
 out.display = [O.display(0.256, {fmt: "percent", dec: 1}, "en-US"), O.display(45000, {fmt: "date"}, "it-IT"),
                O.display({error: "#N/A"}), O.display(1/3), O.display(45000, {fmt: "date"}, "en-US"),
@@ -137,6 +149,10 @@ def test_cell_operations():
     assert out["column"] == ["=SUM(B1:B2)", "=#REF!+1", "=S!B2"]
     assert out["fill"] == [6, 10, "=A2*10", "=A3*10"]
     assert out["sorted"] == ["n", 1, 2, 3, "a"]
+    assert out["party"] == [{"r1": 0, "c1": 0, "r2": 4, "c2": 3}, True, 3,     # the totals row stays below the data
+                            [["Pizza", 51], ["Cake", 24], ["Drinks", 21.6], ["Total", 96.6]],
+                            "=B2*C2", "=B3*C3+$F$1", "=B4*C4", "=SUM(D2:D4)"]     # each formula follows its row
+    assert out["twoKeys"] == ["a9", "a3", "b2", "b1"]
     assert out["tsv"] == [["a", "b\tc"], ['"q"', ""]]
     assert out["display"] == ["25.6%", "15/03/2023", "#N/A", "0.333333333333", "03/15/2023", "18:00", "1.234,50 €"]
     assert out["input"] == [{"v": 45000, "fmt": "date"}, {"f": "=A1"}, {"v": 0.5, "fmt": "percent"},

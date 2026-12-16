@@ -36,6 +36,7 @@ PATHS = {
     "col-delete": "M4 4h6v16H4zM14 12h6",
     "sort-asc": "M7 4v16M3.5 16.5 7 20l3.5-3.5M14 6h3M14 11h5M14 16h7",
     "sort-desc": "M7 4v16M3.5 16.5 7 20l3.5-3.5M14 6h7M14 11h5M14 16h3",
+    "sort-range": "M6 4v16M3 17l3 3 3-3M3 7l3-3 3 3M12 6h9M12 11h7M12 16h5M18 15l2 2 2-2",
     "freeze": "M4 5h16v14H4zM4 9h16",
     "decimals-more": "M4 17h.01M8 13a2 2 0 1 1 4 0v2a2 2 0 1 1-4 0zM15 15h6M18 12v6",
     "decimals-less": "M4 17h.01M8 13a2 2 0 1 1 4 0v2a2 2 0 1 1-4 0zM15 15h6",

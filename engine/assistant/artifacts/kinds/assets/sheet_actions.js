@@ -1,7 +1,7 @@
 // The spreadsheet kind, the toolbar's formatting and structure actions (a part of sheet.js, see CarlEgidSheetParts):
 // bold / italic / underline, alignment, wrap, text and fill colour, borders, number formats and decimals, merge,
-// clear formatting, insert / delete rows and columns, hide / show them, sort, freeze the first row or up to the
-// selection; and the toolbar's pressed states (green when on).
+// clear formatting, insert / delete rows and columns, hide / show them, freeze the first row or up to the selection;
+// and the toolbar's pressed states (green when on). Sorting is sheet_sort.js.
 (function (root) {
   "use strict";
   var F = root.CarlEgidFormula, Ops = root.CarlEgidSheetOps, Fmt = root.CarlEgidSheetFormat;
@@ -145,12 +145,6 @@
         }
       }, { props: true });
     };
-    function sortBy(descending) {
-      var s = ctx.sheet(), r = ctx.range(), first = Math.max(s.freeze || 0, 0);
-      ctx.change(function () { Ops.sortRows(s, ctx.book(), ctx.active(), r.c1, first, descending); });
-    }
-    A["sort-asc"] = function () { sortBy(false); };
-    A["sort-desc"] = function () { sortBy(true); };
     A.freeze = function () {
       var s = ctx.sheet();
       ctx.change(function () { if (s.freeze === 1 && !s.freezeCols) delete s.freeze; else { s.freeze = 1; delete s.freezeCols; } }, { props: true });

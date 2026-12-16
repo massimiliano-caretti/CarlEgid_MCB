@@ -1,0 +1,57 @@
+"""The spreadsheet page driven with real clicks and keys: sorting (the table around a cell, its header and totals rows
+kept, formulas re-based, the sort dialog with a second key)."""
+
+from __future__ import annotations
+
+import json
+
+from tests.unit.assistant.artifacts.kinds.page_driver import opened
+
+PARTY = {"sheets": [{"name": "Party", "freeze": 1, "cells": {
+    "A1": {"v": "Item", "b": True}, "B1": {"v": "Quantity", "b": True}, "C1": {"v": "Unit price", "b": True},
+    "D1": {"v": "Total", "b": True},
+    "A2": {"v": "Pizza"}, "B2": {"v": 6}, "C2": {"v": 8.5}, "D2": {"f": "=B2*C2"},
+    "A3": {"v": "Drinks"}, "B3": {"v": 12}, "C3": {"v": 1.8}, "D3": {"f": "=B3*C3"},
+    "A4": {"v": "Cake"}, "B4": {"v": 1}, "C4": {"v": 24}, "D4": {"f": "=B4*C4"},
+    "A5": {"v": "Decorations"}, "B5": {"v": 1}, "C5": {"v": 15}, "D5": {"f": "=B5*C5"},
+    "A6": {"v": "Total"}, "D6": {"f": "=SUM(D2:D5)"}, "A7": {"v": "Per guest (10)"}, "D7": {"f": "=ROUND(D6/10,2)"}}}],
+    "active": 0}
+READY = "window.CarlEgidSheet && document.querySelector('.grid-wrap .c')"
+GRID = """() => { const b = CarlEgidSheet.book(), out = [];
+  for (let r = 0; r < 7; r++) { const v = [0, 3].map((c) => b.cellValue(0, r, c)); out.push(v.map((x) => x && x.error ? x.error : x)); }
+  return out; }"""
+
+
+def _goto(page, ref):
+    page.locator(".name-box").click()
+    page.locator(".name-box").fill(ref)
+    page.keyboard.press("Enter")
+
+
+def test_sorting_the_table_around_a_cell_keeps_header_totals_and_formulas(tmp_path):
+    with opened(tmp_path, "spreadsheet", {"sheet.json": json.dumps(PARTY)}, "Party") as (page, errors):
+        page.wait_for_function(READY, timeout=20000)
+        _goto(page, "D3")
+        page.locator('[data-act="sort-desc"]').click()
+        assert page.evaluate(GRID) == [["Item", "Total"], ["Pizza", 51], ["Cake", 24], ["Drinks", 21.6],
+                                       ["Decorations", 15], ["Total", 111.6], ["Per guest (10)", 11.16]]
+        assert "A2:D5" in page.locator(".office-status").inner_text()
+        _goto(page, "A2:D6")                                     # an explicit range: its totals row still stays
+        page.locator('[data-act="sort-asc"]').click()
+        assert page.evaluate(GRID)[1:6] == [["Cake", 24], ["Decorations", 15], ["Drinks", 21.6], ["Pizza", 51],
+                                            ["Total", 111.6]]
+        page.keyboard.press("Control+z")
+        assert page.evaluate(GRID)[1][0] == "Pizza"
+
+        _goto(page, "B4")                                        # the dialog: quantity Z to A, then item A to Z
+        page.locator('[data-act="sort-range"]').click()
+        panel = page.locator(".sh-panel")
+        assert panel.locator("input[type=checkbox]").is_checked()
+        panel.locator("select").nth(0).select_option(label="Quantity")
+        panel.locator("select").nth(1).select_option("desc")
+        panel.locator("select").nth(2).select_option(label="Item")
+        panel.locator("button.primary").click()
+        assert [row[0] for row in page.evaluate(GRID)[1:5]] == ["Drinks", "Pizza", "Cake", "Decorations"]
+        formulas = page.evaluate("['D2','D3','D4','D5','D6'].map((n) => CarlEgidSheet.sheet().cells[n].f)")
+        assert formulas == ["=B2*C2", "=B3*C3", "=B4*C4", "=B5*C5", "=SUM(D2:D5)"]
+        assert errors == []

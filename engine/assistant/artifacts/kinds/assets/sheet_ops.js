@@ -1,6 +1,7 @@
 // The spreadsheet kind, operations on the cells (no DOM): references moved in formulas, rows / columns inserted and
-// deleted (with the sheet's merges, formats, validation, charts, filter and hidden rows / columns), sorting,
-// autofill, TSV copy / paste, number formats (sheet_format.js). CarlEgidSheetOps.*; formula.js comes first.
+// deleted (with the sheet's merges, formats, validation, charts, filter and hidden rows / columns), sorting (a range
+// or the table around a cell, formulas re-based), autofill, TSV copy / paste, number formats (sheet_format.js).
+// CarlEgidSheetOps.*; formula.js comes first.
 (function (root) {
   "use strict";
   var F = root.CarlEgidFormula;
@@ -14,7 +15,7 @@
   }
   // every reference of a formula through move(ref) -> {row, col} | null (#REF!), strings left alone
   function mapRefs(formula, move) {
-    return formula.split(STRING).map(function (part, index) {
+    return (formula.indexOf("\"") < 0 ? [formula] : formula.split(STRING)).map(function (part, index) {
       if (index % 2 === 1) return part;
       return part.replace(REF, function (all, prefix, absCol, letters, absRow, digits, offset, whole) {
         var before = whole.charAt(offset - 1);
@@ -98,26 +99,117 @@
     });
     return { rows: rows, cols: cols };
   }
-  // the rows from `first` on sorted by column `col` (values from book's computed values), empty last
-  function sortRows(sheet, book, sheetIndex, col, first, descending) {
-    var size = used(sheet), rows = [];
-    for (var r = first; r < size.rows; r++) {
+  function letterCache() { var letters = []; return function (c) { return letters[c] || (letters[c] = F.colName(c)); }; }
+  function filled(cell) { return !!cell && (!!cell.f || (cell.v !== undefined && cell.v !== null && cell.v !== "")); }
+  // the table around a cell, as Excel's current region: grown while a row or a column next to it (corners included)
+  // has a filled cell; a blank row or column ends it
+  function region(sheet, row, col) {
+    var cells = sheet.cells, b = { r1: row, c1: col, r2: row, c2: col }, letter = letterCache();
+    function rowFilled(r, c1, c2) { if (r < 0) return false; for (var c = Math.max(0, c1); c <= c2; c++) if (filled(cells[letter(c) + (r + 1)])) return true; return false; }
+    function colFilled(c, r1, r2) { if (c < 0) return false; var l = letter(c); for (var r = Math.max(0, r1); r <= r2; r++) if (filled(cells[l + (r + 1)])) return true; return false; }
+    var rows = true, cols = true;                     // a side is looked at again only when the other one grew
+    while (rows || cols) {
+      if (rows) {
+        rows = false;
+        while (rowFilled(b.r2 + 1, b.c1 - 1, b.c2 + 1)) { b.r2++; cols = true; }
+        while (rowFilled(b.r1 - 1, b.c1 - 1, b.c2 + 1)) { b.r1--; cols = true; }
+      }
+      if (cols) {
+        cols = false;
+        while (colFilled(b.c2 + 1, b.r1 - 1, b.r2 + 1)) { b.c2++; rows = true; }
+        while (colFilled(b.c1 - 1, b.r1 - 1, b.r2 + 1)) { b.c1--; rows = true; }
+      }
+    }
+    return b;
+  }
+  // the box's first row reads as a header: frozen, or text only over a column whose next row is not text, or bold
+  function hasHeader(sheet, book, index, box) {
+    if (box.r2 <= box.r1) return false;
+    if ((sheet.freeze || 0) > box.r1) return true;
+    var texts = 0, bold = false, under = false;
+    for (var c = box.c1; c <= box.c2; c++) {
+      var cell = sheet.cells[F.cellName(box.r1, c)], v = book.cellValue(index, box.r1, c);
+      if (v === null || v === "") continue;
+      if (typeof v !== "string" || (cell && cell.f)) return false;
+      texts++;
+      if (cell && cell.b) bold = true;
+      var below = book.cellValue(index, box.r1 + 1, c);
+      if (below !== null && below !== "" && typeof below !== "string") under = true;
+    }
+    return texts > 0 && (bold || under);
+  }
+  // the first of the box's last TAIL rows with a formula over a range of the rows above it (a totals row): it and the
+  // rows after it are not data and stay where they are; the last data row is returned
+  var TAIL = 10, RANGE = /(?:^|[^A-Za-z0-9_$.!])\$?[A-Za-z]{1,3}\$?([0-9]{1,7}):\$?[A-Za-z]{1,3}\$?([0-9]{1,7})(?![0-9])/g;
+  function dataEnd(sheet, box, first) {
+    var letter = letterCache();
+    for (var r = Math.max(first + 1, box.r2 - TAIL + 1); r <= box.r2; r++) {
+      for (var c = box.c1; c <= box.c2; c++) {
+        var cell = sheet.cells[letter(c) + (r + 1)];
+        if (!cell || !cell.f || cell.f.indexOf(":") < 0) continue;
+        var text = cell.f.split(STRING).filter(function (part, i) { return i % 2 === 0; }).join(" "), m;
+        RANGE.lastIndex = 0;
+        while ((m = RANGE.exec(text))) {
+          var a = Math.min(+m[1], +m[2]) - 1, z = Math.max(+m[1], +m[2]) - 1;
+          if (z < r && z >= first && a >= first - 1) return r - 1;
+        }
+      }
+    }
+    return box.r2;
+  }
+  // the rows of box (r1..r2, c1..c2) sorted by keys [{col, desc}] (values from the book's computed values; empty
+  // cells last, ties keep their order). A formula of the box keeps pointing at the same logical cells: a single
+  // reference to a cell of the box follows that cell to its new row; ranges and cells outside the box stay.
+  function sortRange(sheet, book, index, box, keys) {
+    var rows = [], place = {}, own = String(sheet.name || "").toLowerCase(), letter = letterCache();
+    for (var r = box.r1; r <= box.r2; r++) {
       var cells = [];
-      for (var c = 0; c < size.cols; c++) cells.push(sheet.cells[F.cellName(r, c)]);
-      rows.push({ key: book.cellValue(sheetIndex, r, col), cells: cells });
+      for (var c = box.c1; c <= box.c2; c++) cells.push(sheet.cells[letter(c) + (r + 1)]);
+      rows.push({ from: r, cells: cells, keys: keys.map(function (k) { return book.cellValue(index, r, k.col); }) });
     }
     rows.sort(function (a, b) {
-      var ae = a.key === null || a.key === "", be = b.key === null || b.key === "";
-      if (ae || be) return ae === be ? 0 : ae ? 1 : -1;
-      var x = F.compare(F.isErr(a.key) ? a.key.error : a.key, F.isErr(b.key) ? b.key.error : b.key);
-      return descending ? -x : x;
+      for (var i = 0; i < keys.length; i++) {
+        var x = a.keys[i], y = b.keys[i], xe = x === null || x === "", ye = y === null || y === "";
+        if (xe || ye) { if (xe !== ye) return xe ? 1 : -1; continue; }
+        var d = F.compare(F.isErr(x) ? x.error : x, F.isErr(y) ? y.error : y);
+        if (d) return keys[i].desc ? -d : d;
+      }
+      return a.from - b.from;
     });
-    rows.forEach(function (item, index) {
+    rows.forEach(function (item, i) { place[item.from] = box.r1 + i; });
+    function inBox(row, col) { return row >= box.r1 && row <= box.r2 && col >= box.c1 && col <= box.c2; }
+    function rebase(formula) {
+      if (formula.indexOf("\"") >= 0 || formula.indexOf("!") >= 0) {
+        return mapRefs(formula, function (ref) {
+          var here = ref.sheet === null || ref.sheet.toLowerCase() === own;
+          if (here && ref.end === "" && inBox(ref.row, ref.col)) return { row: place[ref.row], col: ref.col };
+          return { row: ref.row, col: ref.col };
+        });
+      }
+      // the common case (no text, no other sheet) without mapRefs' objects: 20k formulas sort at the speed of the rest
+      return formula.replace(REF, function (all, prefix, absCol, letters, absRow, digits, offset, whole) {
+        var before = whole.charAt(offset - 1), row = +digits - 1;
+        if ((before && /[A-Za-z0-9_.$:]/.test(before)) || whole.charAt(offset + all.length) === ":") return all;
+        if (!inBox(row, F.colIndex(letters.toUpperCase())) || place[row] === row) return all;
+        return absCol + letters + absRow + (place[row] + 1);
+      });
+    }
+    rows.forEach(function (item, i) {
       item.cells.forEach(function (cell, c) {
-        var name = F.cellName(first + index, c);
-        if (cell) sheet.cells[name] = cell; else delete sheet.cells[name];
+        var name = letter(box.c1 + c) + (box.r1 + i + 1);
+        if (!cell) { delete sheet.cells[name]; return; }
+        if (cell.f) { cell.f = rebase(cell.f); delete cell.v; delete cell.sp; delete cell.sa; }
+        sheet.cells[name] = cell;
       });
     });
+    return rows.length;
+  }
+  // the rows from `first` on sorted by column `col` over the used columns (the older call, kept for its callers)
+  function sortRows(sheet, book, sheetIndex, col, first, descending) {
+    var size = used(sheet);
+    if (size.rows <= first) return 0;
+    return sortRange(sheet, book, sheetIndex, { r1: first, c1: 0, r2: size.rows - 1, c2: Math.max(size.cols - 1, col) },
+                     [{ col: col, desc: !!descending }]);
   }
 
   // ----- autofill ----------------------------------------------------------------------------------------------
@@ -214,6 +306,7 @@
   }
 
   root.CarlEgidSheetOps = { mapRefs: mapRefs, shiftFormula: shiftFormula, copyCell: copyCell, insertDelete: insertDelete,
-                            sortRows: sortRows, autofill: autofill, display: display, parseInput: parseInput,
+                            sortRows: sortRows, sortRange: sortRange, region: region, hasHeader: hasHeader,
+                            dataEnd: dataEnd, filled: filled, autofill: autofill, display: display, parseInput: parseInput,
                             toTsv: toTsv, fromTsv: fromTsv, used: used, shiftRange: shiftRange };
 })(typeof window !== "undefined" ? window : globalThis);

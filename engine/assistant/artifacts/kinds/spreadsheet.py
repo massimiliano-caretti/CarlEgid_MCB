@@ -35,7 +35,7 @@ STATIC_ROWS, STATIC_COLS = 200, 30
 ENGINE = ("formula.js", "formula_graph.js", "formula_functions.js", "formula_math.js", "formula_text.js",
           "formula_lookup.js", "formula_dates.js")
 SCRIPTS = ("sheet_format.js", "sheet_ops.js", "office.js", "sheet_view.js", "sheet_actions.js", "sheet_panels.js",
-           "sheet_filter.js", "sheet_chart.js", "sheet.js")
+           "sheet_filter.js", "sheet_sort.js", "sheet_chart.js", "sheet.js")
 FORMATS = (("general", mark("General")), ("number", mark("Number")), ("percent", mark("Percent")),
            ("currency", mark("Currency")), ("date", mark("Date")), ("time", mark("Time")),
            ("datetime", mark("Date and time")), ("text", mark("Plain text")))
@@ -67,6 +67,10 @@ LABELS = (
     mark("Search"), mark("(empty)"), mark("Apply"), mark("Select all"), mark("Clear"), mark("Bar"), mark("Line"),
     mark("Pie"), mark("Area"), mark("Scatter"), mark("Chart"), mark("Update"), mark("Insert"), mark("Delete chart"),
     mark("Select at least two cells"), mark("Data range"), mark("Title"), mark("Stacked"),
+    # sorting (sheet_sort.js)
+    mark("Sort range"), mark("Sort by"), mark("Then by"), mark("Order"), mark("A to Z"), mark("Z to A"),
+    mark("Data has a header row"), mark("(none)"), mark("Column {name}"), mark("Sort"), mark("Nothing to sort"),
+    mark("Sorted {range}"),
 )
 
 
@@ -116,6 +120,7 @@ def _toolbar() -> str:
         + button("hide-rows", "Hide rows", "hide-rows") + button("hide-cols", "Hide columns", "hide-cols")
         + button("unhide", "Show hidden rows and columns", "unhide"),
         button("sort-asc", "Sort A to Z", "sort-asc") + button("sort-desc", "Sort Z to A", "sort-desc")
+        + button("sort-range", "Sort range", "sort-range")
         + button("filter", "Filter", "filter", pressed=False)
         + button("freeze", "Freeze first row", "freeze", pressed=False)
         + button("freeze-sel", "Freeze up to the selection", "freeze-sel", pressed=False),
