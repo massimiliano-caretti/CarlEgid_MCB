@@ -7,6 +7,15 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0716 - 2026-12-16
+
+What the whiteboard, the design page and the SVG image were missing next to the products people know.
+
+- Whiteboard: copy, cut, paste and duplicate (Ctrl+C, X, V, D and toolbar buttons; between two whiteboards through the clipboard), a Style panel with fills that read on light and dark and stroke colours and widths, arrow keys to nudge (Shift: 10 px), arrows and lines that stay attached to the shapes they join, pictures (pick, paste or drop, also in the SVG, PNG, PDF and HTML downloads; PDF is new), zoom to 100% and fit, pinch on touch screens, and a shortcuts panel (?). Dragging on a board with 1,000 items takes 0.1 ms per move instead of 22 ms.
+- Design: an Inspect panel for the selection (position, size, colour, stroke, corners, opacity, font) that also edits it and copies its CSS; zoom and pan (buttons, + − 0, Ctrl+wheel, pinch, Space+drag); several elements selected at once, aligned, distributed, grouped and ungrouped (Ctrl+G, Ctrl+Shift+G), all undoable; pictures, kept in the downloads.
+- SVG image: a viewer with zoom, pan and fit (buttons, keys, wheel, pinch, double-click), a background to check the drawing on (checkerboard, white or dark) and the image's size; printing and the video show the drawing alone. The drawing is cleaned exactly as before.
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0715 - 2026-12-16
 
 Fixes from the check of every AppliCE (second group: document, spreadsheet, slides, dashboard, form, tracker, board, timeline, CodiCEBook, code), each driven in a real browser.
