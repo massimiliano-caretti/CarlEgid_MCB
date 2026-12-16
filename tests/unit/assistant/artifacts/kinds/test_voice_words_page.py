@@ -105,3 +105,54 @@ def test_pauses_and_the_pronunciation_list(tmp_path):
         {"word": "Reggio E.", "say": "Reggio Emilia", "whole_word": False, "match_case": False, "on": True}]
     assert load({"voice.json": json.dumps(saved)})["pronunciation"] == saved["pronunciation"]   # read back the same
     assert clean_words([{"word": "a", "say": "b", "regex": True}, {"word": "", "say": "x"}, "x"]) == []
+
+
+def _bridge(role: str, can_speak: bool) -> str:
+    info = {"voices": VOICES, "is_owner": role == "owner", "can_speak": can_speak, "can_clone": False, "mp3": False,
+            "clone_engines": []}
+    return BRIDGE.replace("role: 'owner'", f"role: '{role}'").replace(
+        json.dumps({"voices": VOICES, "is_owner": True, "can_speak": True, "can_clone": False, "mp3": False,
+                    "clone_engines": []}), json.dumps(info))
+
+
+@pytest.mark.parametrize("role, can_speak, tools", [("owner", True, True), ("viewer", False, False),
+                                                    ("viewer", True, True)])
+def test_only_who_can_generate_gets_the_tools(tmp_path, role, can_speak, tools):
+    """A listener (a shared link the owner did not open to generating) loads neither the pause buttons nor the
+    pronunciation list's editor; the owner, and a viewer allowed to generate, get both, translated."""
+    index = render(tmp_path / "page", "voice", _source(), "Studio")
+    html = index.read_text(encoding="utf-8")
+    assert "Add a pronunciation" not in html and "vs-pauses" not in html and "Short pause" not in html
+    with playwright.sync_playwright() as p:
+        chrome = browser(p)
+        try:
+            page = chrome.new_page(locale="it-IT", viewport={"width": 1280, "height": 900})
+            errors = watch_errors(page)
+            asked: list[str] = []
+            page.on("request", lambda request: asked.append(request.url))
+            page.add_init_script(_bridge(role, can_speak))
+            page.goto(index.as_uri())
+            page.wait_for_function("() => window.CarlEgidVoiceStudio && window.CarlEgidVoiceStudio.state.info")
+            if tools:
+                page.wait_for_selector(".vs-pause")
+                assert page.locator(".vs-pause").all_inner_texts() == ["Pausa breve", "Pausa lunga"]
+                assert page.locator(".vs-words h2").text_content() == "Come si dice"
+                assert page.locator(".vs-word").count() == 1
+            else:
+                page.wait_for_timeout(300)
+                assert page.locator(".vs-pauses, .vs-words").count() == 0
+            assert any("voice-words." in url for url in asked) == tools
+            assert page.locator(".vs-player").count() == 1 and page.locator(".vs-history").count() == 1
+            assert errors == []
+        finally:
+            chrome.close()
+
+
+def test_the_listener_page_is_back_to_its_size():
+    """The page a listener receives carries no generator tools: about its size before they were added (193 927
+    bytes for this studio on 2026-12-16, 218 986 with them)."""
+    from engine.assistant.artifacts import kinds
+    files = kinds.render("voice", _source(), "Studio")
+    tools = [path for path in files if path.startswith("_build/voice-words.")]
+    assert len(tools) == 1 and b"Add a pronunciation" in files[tools[0]]
+    assert len(files["index.html"]) < 200_000

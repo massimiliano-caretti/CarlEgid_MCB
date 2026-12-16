@@ -13,7 +13,7 @@
 //   my voices     the owner's saved voices: clone one (record or upload a sample, a name, the engine, the consent
 //                 box), delete; "Upload a file" lists his recordings and samples first (voice_samples.js)
 //   how to say it this studio's own pronunciation list and the pause buttons (voice_words.js): the list is saved in
-//                 voice.json and sent with every generation (the engine rewrites the words before the voice reads)
+//                 voice.json and sent with every generation; their file (data-tools) is loaded only for who can speak
 (function (root) {
   "use strict";
   var O = root.CarlEgidOffice, t = O.t;
@@ -266,11 +266,18 @@
     $(".vs-share").hidden = !info.is_owner;
     $('[data-input="share"]').checked = info.shared === "allowed";
     generateButton.disabled = !info.can_speak;
+    if (info.can_speak) loadTools();
     document.dispatchEvent(new CustomEvent("vs-busy"));
     if (!info.can_speak) notice(t("The owner has not allowed generating audio from a shared link."));
     counter();
   }
 
+  var toolsAsked = false;          // the generator's tools (pauses, "How to say it"): a listener never loads them
+  function loadTools() {
+    var script = document.createElement("script"), src = $(".vs-main").getAttribute("data-tools");
+    if (toolsAsked || !src) return;
+    toolsAsked = true; script.src = src; document.head.appendChild(script);
+  }
   // ----- settings and text ---------------------------------------------------------------------------------------
   function showSettings() {
     ["speed", "pitch", "exaggeration", "cfg"].forEach(function (name) {

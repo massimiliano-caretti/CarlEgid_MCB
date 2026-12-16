@@ -632,7 +632,10 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              (assets/voice_paragraph.js) sends that paragraph alone with the newest audio's id, spans and index
              (with that audio's voice and settings), and runtime/speech.py says it through the same queue and
              splices it into a copy of that audio (speech_audio.splice: the 16-bit audio cut as bytes, so the rest
-             stays exactly as it was), a new history entry with the whole text
+             stays exactly as it was), a new history entry with the whole text. The pause buttons and the
+             pronunciation list's editor (assets/voice_words.js, voice_words.css and their labels) are only for who
+             can generate: _build/voice-words.<sha>.js (edit_kit.on_demand), loaded by voice.js once the bridge
+             says can_speak; a listener's page does not carry them (195.8 kB against 219.0 kB with them inline)
   design     a free canvas of shapes, text and pictures, edited by the user in the page (office.js: Save, Ctrl+S, the
              newer-version notice), saved as a new version. Several elements are selected with Shift+click or a drag
              on empty space; aligned (left, centre, right, top, middle, bottom: to the selection, or to the canvas

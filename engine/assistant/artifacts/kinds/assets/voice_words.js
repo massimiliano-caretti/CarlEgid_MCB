@@ -1,4 +1,7 @@
-// Pauses and "How to say it" in the voice studio (kinds/voice.py; after voice.js).
+// Pauses and "How to say it" in the voice studio (kinds/voice.py tools(): _build/voice-words.<sha>.js, with its labels
+// in window.CarlEgidDemandTexts and voice_words.css). voice.js loads it only for who can generate (can_speak): a
+// listener's page has neither the buttons nor the list's editor. This file builds them, next to the text and in the
+// side panel.
 //   pauses         Short pause / Long pause write '[pause 0.5s]' / '[pause 1.5s]' where the cursor is; the engine
 //                  makes them silence and never reads them (runtime/speech_audio.py marked_pieces), also when one
 //                  paragraph is said again. A marker can be typed too: [pause 2s], [pause 300ms], [pause]
@@ -10,9 +13,35 @@
 (function (root) {
   "use strict";
   var studio = root.CarlEgidVoiceStudio;
-  if (!studio) return;
-  var t = studio.t, make = studio.make, text = studio.text, state = studio.state;
+  if (!studio || document.querySelector(".vs-pauses")) return;
+  var make = studio.make, text = studio.text, state = studio.state;
+  var lang = (document.documentElement.getAttribute("data-lang") || navigator.language || "en").slice(0, 2).toLowerCase();
+  var own = (root.CarlEgidDemandTexts || {})[lang] || {};
+  function t(label, params) { return own[label] ? studio.t(own[label], params) : studio.t(label, params); }
   var MAX_WORDS = 500, MAX_WORD = 80, MAX_SAY = 200;
+  var PAUSE_HELP = "Insert a pause where the cursor is: the voice stays silent there";
+
+  // the buttons under the text, the card in the side panel
+  var pauses = make("div", "vs-pauses");
+  [["pause-short", "0.5s", "Short pause"], ["pause-long", "1.5s", "Long pause"]].forEach(function (one) {
+    var b = make("button", "vs-pause", t(one[2]));
+    b.type = "button";
+    b.setAttribute("data-act", one[0]);
+    b.setAttribute("data-pause", one[1]);
+    b.title = t(PAUSE_HELP);
+    pauses.append(b);
+  });
+  text.insertAdjacentElement("afterend", pauses);
+  var card = make("section", "vs-card vs-words"), head = make("div", "vs-card-head");
+  var add = make("button", "vs-link", t("Add a pronunciation"));
+  add.type = "button";
+  add.setAttribute("data-act", "word-add");
+  head.append(make("h2", "", t("How to say it")), add);
+  var list = make("ul", "vs-word-list");
+  var empty = make("p", "vs-note vs-words-empty", t("No pronunciations yet: add a word, an acronym or a place name and how to say it."));
+  card.append(head, make("p", "vs-note", t("Words this voice studio says in its own way, before the voice reads the text")), list, empty);
+  var side = document.querySelector(".vs-side"), share = document.querySelector(".vs-share");
+  if (side) side.insertBefore(card, share && share.parentNode === side ? share : null);
 
   // ----- pauses ------------------------------------------------------------------------------------------------------
   function insertPause(length) {
@@ -30,9 +59,6 @@
   });
 
   // ----- how to say it -----------------------------------------------------------------------------------------------
-  var list = document.querySelector(".vs-word-list"), empty = document.querySelector(".vs-words-empty");
-  var add = document.querySelector('[data-act="word-add"]');
-  if (!list || !add) return;
 
   function checkbox(entry, key, label, title) {
     var wrap = make("label", "vs-word-flag"), box = make("input");

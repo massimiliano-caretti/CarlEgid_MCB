@@ -13,11 +13,14 @@ which the kind declares by itself (CAPABILITIES): a voice artifact always has it
                 applied before the voice reads, runtime/speech.py; edited in the page, assets/voice_words.js)}
   pauses       '[pause 1s]', '[pause 500ms]', '[pause]' in the text: silence where it stands (runtime/speech_audio.py
                marked_pieces), never read aloud; the page's Short pause / Long pause buttons write them
+  tools        the pause buttons and the pronunciation list's editor are only for who can generate: they are in
+               _build/voice-words.<sha>.js (edit_kit.on_demand, with their labels and style), which voice.js loads
+               once the bridge says this viewer may speak (can_speak); a listener's page does not carry them
   simple       script.txt (or voice.txt / voice.md, or plain text written into voice.json): the text to read, with
                optional first lines "voice: sara", "speed: 1.1", "language: it", "format: mp3" (also in Italian:
                voce, velocità, lingua, formato); a fenced or slightly broken voice.json is repaired, never refused
   render       {"index.html": the studio (assets/voice.js, voice.css, office.js / office.css), voice.json (cleaned;
-                a script.txt it was made from is removed: None)}; "Regenerate this paragraph" (assets/voice_paragraph.js)
+                a script.txt it was made from is removed: None), the tools' file (tools())}; "Regenerate this paragraph" (assets/voice_paragraph.js)
                 says again the paragraph the cursor is in and splices it into the newest audio (runtime/speech.py),
                 when that audio was made from as many paragraphs as the text has
   EXPORTS      txt (the script), json (voice.json), html (the page), wav / mp3 (the newest generation's audio:
@@ -35,7 +38,7 @@ import math
 import re
 from html import escape
 
-from engine.assistant.artifacts.kinds import lenient
+from engine.assistant.artifacts.kinds import edit_kit, lenient
 from engine.assistant.artifacts.kinds.base import Export, ExportResult, Files, Kind, Source, asset, kept_sources, \
     size_problems, slug, text_export, text_of
 from engine.assistant.artifacts.kinds.office_icons import button
@@ -98,13 +101,20 @@ LABELS = (
     mark("Regenerate this paragraph"),
     mark("Say again only the paragraph the cursor is in, keeping the rest of the audio"),
     mark("Paragraph {n} said again"), mark("female {n}"), mark("male {n}"), mark("voice {n}"),
-    # pauses and the pronunciation list (assets/voice_words.js)
+)
+# pauses and the pronunciation list (assets/voice_words.js): in the tools' own file, not in the page
+WORDS_LABELS = (
     mark("Short pause"), mark("Long pause"), mark("Insert a pause where the cursor is: the voice stays silent there"),
     mark("How to say it"), mark("Words this voice studio says in its own way, before the voice reads the text"),
     mark("Written as"), mark("Say it as"), mark("Whole words only"), mark("Same capitals"),
     mark("Add a pronunciation"), mark("Remove this pronunciation"), mark("Used: off, the line is kept"),
     mark("No pronunciations yet: add a word, an acronym or a place name and how to say it."),
 )
+
+
+def tools() -> tuple[str, bytes]:
+    """(path, bytes) of the generator's tools: pause buttons and the pronunciation list (assets/voice_words.js)."""
+    return edit_kit.on_demand("voice", "words", ("voice_words.js",), WORDS_LABELS, ("voice_words.css",))
 
 
 def _number(value, low: float, high: float, fallback: float) -> float:
@@ -281,13 +291,6 @@ def _sidebar() -> str:
         '<div class="vs-row"><button type="button" data-act="clone-cancel" data-t="Cancel">Cancel</button>'
         '<button type="button" class="primary" data-act="clone-create" disabled data-t="Create voice">Create voice'
         '</button></div><p class="vs-clone-status vs-note" aria-live="polite"></p></div></section>'
-        '<section class="vs-card vs-words"><div class="vs-card-head"><h2 data-t="How to say it">How to say it</h2>'
-        '<button type="button" class="vs-link" data-act="word-add" data-t="Add a pronunciation">Add a pronunciation'
-        '</button></div><p class="vs-note" data-t="Words this voice studio says in its own way, before the voice reads '
-        'the text">Words this voice studio says in its own way, before the voice reads the text</p>'
-        '<ul class="vs-word-list"></ul><p class="vs-note vs-words-empty" data-t="No pronunciations yet: add a word, an '
-        'acronym or a place name and how to say it.">No pronunciations yet: add a word, an acronym or a place name and '
-        'how to say it.</p></section>'
         '<section class="vs-card vs-share" hidden><label class="vs-consent"><input type="checkbox" '
         'data-input="share"> <span data-t="People who open the shared link may generate audio (never with your '
         'voices)">People who open the shared link may generate audio (never with your voices)</span></label>'
@@ -296,17 +299,10 @@ def _sidebar() -> str:
 
 def _main(data: dict) -> str:
     return (
-        '<main class="vs-main"><section class="vs-editor">'
+        f'<main class="vs-main" data-tools="{escape(tools()[0])}"><section class="vs-editor">'
         f'<label class="visually-hidden" for="vs-text" data-t="Text to read">Text to read</label>'
         f'<textarea id="vs-text" class="vs-text" spellcheck="true" data-t-placeholder="Write or paste the text to read '
         f'aloud…">{escape(data["text"])}</textarea>'
-        '<div class="vs-pauses">'
-        '<button type="button" class="vs-pause" data-act="pause-short" data-pause="0.5s" data-t="Short pause" '
-        'data-t-title="Insert a pause where the cursor is: the voice stays silent there" title="Insert a pause where the '
-        'cursor is: the voice stays silent there">Short pause</button>'
-        '<button type="button" class="vs-pause" data-act="pause-long" data-pause="1.5s" data-t="Long pause" '
-        'data-t-title="Insert a pause where the cursor is: the voice stays silent there" title="Insert a pause where the '
-        'cursor is: the voice stays silent there">Long pause</button></div>'
         '<div class="vs-editor-foot"><span class="vs-count"></span><span class="vs-notice" aria-live="polite"></span>'
         '<button type="button" class="vs-redo" data-act="redo" data-t="Regenerate this paragraph" disabled '
         'data-t-title="Say again only the paragraph the cursor is in, keeping the rest of the audio" '
@@ -337,7 +333,7 @@ def render_page(source: Source, title: str = "") -> str:
             "</div>" + island(LABELS))
     island_data = json_island(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     scripts = "\n".join(asset(script) for script in ("office.js", "voice_samples.js", "voice_labels.js", "voice.js",
-                                                      "voice_paragraph.js", "voice_words.js"))
+                                                      "voice_paragraph.js"))
     return page(name, body, asset("office.css") + asset("voice.css"), scripts, island_data)
 
 
@@ -352,6 +348,8 @@ def render(source: Source, title: str = "") -> Files:
         files[ENTRY] = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     files.update({path: None for path in folded})
     files["index.html"] = render_page(source, title).encode("utf-8")
+    path, code = tools()
+    files[path] = code
     return files
 
 
