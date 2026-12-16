@@ -19,14 +19,16 @@ LICENSES = {"react": "LICENSE-react", "react-dom": "LICENSE-react-dom", "babel":
             "framer-motion": "LICENSE-framer-motion", "clsx": "LICENSE-clsx", "tailwind-merge": "LICENSE-tailwind-merge",
             "class-variance-authority": "LICENSE-class-variance-authority", "date-fns": "LICENSE-date-fns",
             "react-day-picker": "LICENSE-react-day-picker", "react-day-picker-css": "LICENSE-react-day-picker",
-            "sonner": "LICENSE-sonner", "embla-carousel-react": "LICENSE-embla-carousel-react", "cmdk": "LICENSE-cmdk"}
+            "sonner": "LICENSE-sonner", "embla-carousel-react": "LICENSE-embla-carousel-react", "cmdk": "LICENSE-cmdk",
+            "react-hook-form": "LICENSE-react-hook-form", "vaul": "LICENSE-vaul", "input-otp": "LICENSE-input-otp",
+            "react-resizable-panels": "LICENSE-react-resizable-panels"}
 # the license each one is published under, and words of its text
 LICENSE_TEXT = {"MIT": ("Permission is hereby granted",), "ISC": ("ISC", "Permission to use, copy, modify"),
                 "Apache-2.0": ("Apache License", "Version 2.0")}
 KIND_OF_LICENSE = {"lucide-react": "ISC", "d3": "ISC", "xlsx": "Apache-2.0", "mathjs": "Apache-2.0",
                    "dompurify": "Apache-2.0", "class-variance-authority": "Apache-2.0"}
 NOTICES = {"NOTICE-recharts-bundled.txt", "NOTICE-mathjs-bundled.txt", "NOTICE-codemirror-bundled.txt",
-           "NOTICE-cmdk-bundled.txt", "NOTICE-react-day-picker-bundled.txt"}
+           "NOTICE-cmdk-bundled.txt", "NOTICE-react-day-picker-bundled.txt", "NOTICE-vaul-bundled.txt"}
 
 
 @pytest.mark.parametrize("name", sorted(vendored.FILES))
@@ -86,8 +88,9 @@ def test_files_tags_and_inlining():
 
 
 def test_the_bundled_libraries_name_their_packages_and_the_lock_pins_every_one():
-    """The files bundled by scripts/dev/vendor_react_libs carry a banner naming each package and version they hold;
-    lock.json pins every package with its sha512 integrity and a license among the accepted ones."""
+    """The files bundled by scripts/dev/vendor_react_libs carry a banner naming each package and version they hold and
+    the esbuild that minified them; lock.json pins every package with its sha512 integrity and a license among the
+    accepted ones, esbuild's platform package marked as a build tool (no file of the vendor folder comes from it)."""
     import json
     from pathlib import Path
     lock = json.loads((Path(__file__).resolve().parents[5] / "scripts" / "dev" / "vendor_react_libs" / "lock.json")
@@ -95,10 +98,19 @@ def test_the_bundled_libraries_name_their_packages_and_the_lock_pins_every_one()
     assert {pin["license"] for pin in lock.values()} <= {"MIT", "Apache-2.0", "ISC", "0BSD"}
     assert all(pin["integrity"].startswith("sha512-") and pin["tarball"].startswith("https://registry.npmjs.org/")
                for pin in lock.values())
-    for name in ("three", "tailwind-merge", "class-variance-authority", "date-fns", "react-day-picker", "sonner",
-                 "cmdk"):
-        head = vendored.data(name)[:4000].decode("utf-8")
-        assert head.startswith(f"/*! {vendored.FILES[name]}: {name} {lock[name]['version']} (")
-    notice = (vendored.VENDOR / "NOTICE-cmdk-bundled.txt").read_text(encoding="utf-8")
-    assert all(f"{name} {pin['version']}" in notice for name, pin in lock.items()
-               if name.startswith("@radix-ui/") or name in ("tslib", "aria-hidden", "react-remove-scroll"))
+    tools = {name for name, pin in lock.items() if pin.get("build_tool")}
+    assert tools == {"@esbuild/linux-x64"}
+    minifier = f"minified by esbuild {lock['@esbuild/linux-x64']['version']} "
+    for name in ("three", "three-orbit-controls", "tailwind-merge", "class-variance-authority", "date-fns",
+                 "react-day-picker", "sonner", "cmdk", "vaul", "input-otp", "react-resizable-panels"):
+        package = "three" if name == "three-orbit-controls" else name
+        assert vendored.FILES[name].endswith(".min.js")
+        text = vendored.data(name).decode("utf-8")
+        assert text.startswith(f"/*! {vendored.FILES[name]}: {package} {lock[package]['version']} (")
+        banner, _, code = text.partition("*/")
+        assert banner.endswith(minifier) and "\n" not in banner
+        assert code.startswith("(function(){") and code.endswith("})();\n")      # no global but the library's
+    for notice_file in ("NOTICE-cmdk-bundled.txt", "NOTICE-vaul-bundled.txt"):
+        notice = (vendored.VENDOR / notice_file).read_text(encoding="utf-8")
+        assert all(f"{name} {pin['version']}" in notice for name, pin in lock.items()
+                   if name.startswith("@radix-ui/") or name in ("tslib", "aria-hidden", "react-remove-scroll"))

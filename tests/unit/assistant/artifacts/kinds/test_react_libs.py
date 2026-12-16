@@ -51,6 +51,11 @@ def _app(imports: str, body: str = "<p>hi</p>") -> str:
     ('import useEmblaCarousel from "embla-carousel-react";', "embla-carousel-react", "EmblaCarouselReact",
      ["embla-carousel-react"]),
     ('import { Command } from "cmdk";', "cmdk", "Cmdk", ["cmdk"]),
+    ('import { useForm, Controller } from "react-hook-form";', "react-hook-form", "ReactHookForm", ["react-hook-form"]),
+    ('import { Drawer } from "vaul";', "vaul", "Vaul", ["vaul"]),
+    ('import { OTPInput, REGEXP_ONLY_DIGITS } from "input-otp";', "input-otp", "InputOTP", ["input-otp"]),
+    ('import { Group, Panel, Separator } from "react-resizable-panels";', "react-resizable-panels",
+     "ReactResizablePanels", ["react-resizable-panels"]),
 ])
 def test_each_library_maps_to_its_global_and_ships_alone(statement, module, global_name, files, monkeypatch):
     monkeypatch.setenv(react_compile.NODE_ENV, "off")
@@ -84,6 +89,10 @@ def test_unknown_modules_and_missing_names_are_refused_briefly():
     assert 'no export Camra' in problems[0] and "Camera" in problems[0]
     assert 'no export LineChar' in problems[1] and "LineChart" in problems[1]
     assert react_libs.name_problems('import { type Props, debounce as d } from "lodash";', "App.tsx") == []
+    problems = react.validate({"App.jsx": _app('import { zodResolver } from "@hookform/resolvers/zod";\n'
+                                               'import * as z from "zod";')})
+    assert len(problems) == 2 and all("not available offline (validate with FormField rules={{ required:" in problem
+                                      for problem in problems)
 
 
 def test_every_listed_library_has_its_exports_listed():

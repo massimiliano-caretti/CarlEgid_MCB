@@ -1,4 +1,4 @@
-cmdk-1.1.1.js bundles cmdk 1.1.1 (LICENSE-cmdk) and these packages it needs
+cmdk-1.1.1.min.js bundles cmdk 1.1.1 (LICENSE-cmdk) and these packages it needs
 (scripts/dev/vendor_react_libs/lock.json), each under its own license below:
 
   @radix-ui/primitive 1.2.0 (MIT)

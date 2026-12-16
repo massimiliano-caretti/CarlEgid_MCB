@@ -1,10 +1,10 @@
 """
 The react kind: one JSX / TSX component file (App.jsx, App.tsx, App.js or App.ts) whose default export is a React
 component, shown as a page, like a React artifact. Works offline: React 18, ReactDOM, Babel and the libraries a
-component may import (react_libs.py: lucide-react, recharts, lodash, papaparse, xlsx, d3, mathjs) are vendored
-(vendored.py) and shipped as files of the version; a version ships only the libraries its component imports. CarlEgid's
-own UI components (react_ui.py: "@/components/ui/button"... with shadcn/ui's names) ship the same way, as
-_build/ui.<sha>.js and their CSS in the page, only those imported.
+component may import (react_libs.py: lucide-react, recharts, lodash, papaparse, xlsx, d3, mathjs, three, chart.js,
+framer-motion, react-hook-form...) are vendored (vendored.py) and shipped as files of the version; a version ships
+only the libraries its component imports. CarlEgid's own UI components (react_ui.py: "@/components/ui/button"...
+with shadcn/ui's names) ship the same way, as _build/ui.<sha>.js and their CSS in the page, only those imported.
 
   publish     the component is compiled once on the server (react_compile.py: the vendored Babel in Node.js, in the
               sandbox) into _build/app.<sha>.js; a syntax error refuses the publish with its line. Without Node.js the
@@ -80,8 +80,8 @@ def validate(source: Source) -> list[str]:
     for name in imported_modules(code):
         if react_libs.resolve(name) is None:
             problems.append(react_ui.unknown(name, present[0])
-                            or f'{present[0]} imports "{name}": not available offline; available: '
-                               f"{', '.join(react_libs.available())} (write the rest in the component)")
+                            or f'{present[0]} imports "{name}": not available offline{react_libs.instead(name)}; '
+                               f"available: {', '.join(react_libs.available())} (write the rest in the component)")
     problems += react_libs.name_problems(code, present[0])
     if not _DEFAULT.search(code) and not _APP.search(code):
         problems.append(f"{present[0]} needs a default export (export default function App() {{...}})")

@@ -9,6 +9,7 @@ set a global; the page's `require` maps each module name to its global (assets/r
   postludes_for(mods), styles_for(mods)   the inline scripts run after a library, the style sheets it brings
   globals_for(mods)  {module: global expression} for the page's require ("_.debounce" for "lodash/debounce")
   name_problems(code)  named imports a library does not export ({ Camra } from "lucide-react"), with near names
+  instead(module)    what to write instead of a module models often reach for with these (zod: FormField's rules)
 
 CarlEgid's own UI components ("@/components/ui/<name>", "@/lib/utils", react_ui.py) resolve here too: their global
 under window.CarlEgidUI, with the vendored libraries a few of them build on (react_ui.VENDORED: the calendar on
@@ -71,6 +72,10 @@ LIBRARIES: dict[str, Library] = {
     "sonner": Library(("sonner",), "Sonner"),
     "embla-carousel-react": Library(("embla-carousel-react",), "EmblaCarouselReact"),
     "cmdk": Library(("cmdk",), "Cmdk"),
+    "react-hook-form": Library(("react-hook-form",), "ReactHookForm"),
+    "vaul": Library(("vaul",), "Vaul"),
+    "input-otp": Library(("input-otp",), "InputOTP"),
+    "react-resizable-panels": Library(("react-resizable-panels",), "ReactResizablePanels"),
 }
 ALIASES = {"chart.js/auto": "chart.js", "motion/react": "framer-motion",
            **{f"three/{folder}/controls/OrbitControls{end}": ORBIT
@@ -80,6 +85,10 @@ D3_PACKAGES = frozenset(f"d3-{name}" for name in (
     "array", "axis", "brush", "chord", "color", "contour", "delaunay", "dispatch", "drag", "dsv", "ease", "fetch",
     "force", "format", "geo", "hierarchy", "interpolate", "path", "polygon", "quadtree", "random", "scale",
     "scale-chromatic", "selection", "shape", "time", "time-format", "timer", "transition", "zoom"))
+# what to write instead of a module models often import with these (the refusal says it)
+INSTEAD = {"zod": "validate with FormField rules={{ required: \"...\", pattern: {...} }} (react-hook-form)",
+           "@hookform/resolvers": "validate with FormField rules={{ required: \"...\", pattern: {...} }} "
+                                  "(react-hook-form)"}
 LODASH_PATH = re.compile(r"^lodash/([A-Za-z_$][\w$]*)(?:\.js)?$")
 _NAMED = re.compile(r"""^\s*import\s+(?:type\s+)?(?:[\w$]+\s*,\s*)?\{([^}]*)\}\s*from\s*["']([^"']+)["']""", re.M)
 _COMMENTS = re.compile(r"/\*.*?\*/|(?<![:\"'\w])//[^\n]*", re.S)
@@ -88,6 +97,14 @@ _COMMENTS = re.compile(r"/\*.*?\*/|(?<![:\"'\w])//[^\n]*", re.S)
 def available() -> list[str]:
     """The importable module names, for messages (short)."""
     return [name for name in LIBRARIES if name != "react-dom/client"] + [react_ui.PREFIX + "<name>", react_ui.UTILS]
+
+
+def instead(module: str) -> str:
+    """" (<what to write instead>)" for a module INSTEAD names ("@hookform/resolvers/zod" included), else ""."""
+    for name, hint in INSTEAD.items():
+        if module == name or module.startswith(name + "/"):
+            return f" ({hint})"
+    return ""
 
 
 def _base(module: str) -> str | None:

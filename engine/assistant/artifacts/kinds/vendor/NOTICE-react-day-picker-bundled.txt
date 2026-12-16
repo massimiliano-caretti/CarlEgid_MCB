@@ -1,5 +1,5 @@
-react-day-picker-10.0.2.js bundles react-day-picker 10.0.2 (LICENSE-react-day-picker) with @date-fns/tz 1.5.0 and
-date-fns 4.4.0's en-US locale (the rest of date-fns is date-fns-4.4.0.js, LICENSE-date-fns), each under the MIT
+react-day-picker-10.0.2.min.js bundles react-day-picker 10.0.2 (LICENSE-react-day-picker) with @date-fns/tz 1.5.0 and
+date-fns 4.4.0's en-US locale (the rest of date-fns is date-fns-4.4.0.min.js, LICENSE-date-fns), each under the MIT
 license below:
 
 ----- @date-fns/tz 1.5.0 (MIT) -----

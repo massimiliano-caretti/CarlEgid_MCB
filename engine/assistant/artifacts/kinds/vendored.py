@@ -2,9 +2,10 @@
 The libraries the kinds ship with their pages (vendor/, listed in vendor/VENDOR.md): React, ReactDOM, Babel
 (standalone), Mermaid, the libraries a React component may import (react_libs.py: lucide-react, recharts with
 react-is, lodash, papaparse, xlsx, d3, mathjs; three.js, Chart.js, framer-motion, clsx, tailwind-merge,
-class-variance-authority, date-fns, react-day-picker, sonner, embla-carousel-react and cmdk, those with no browser build
-bundled by scripts/dev/vendor_react_libs/build.py) and the notebook kind's marked, DOMPurify, KaTeX and CodeMirror 6 (built
-by scripts/dev/vendor_codemirror/build.sh). They are pinned, kept offline and never fetched from a CDN when a page is
+class-variance-authority, date-fns, react-day-picker, sonner, embla-carousel-react, cmdk, react-hook-form, vaul,
+input-otp and react-resizable-panels, those with no browser build bundled and minified by
+scripts/dev/vendor_react_libs/build.py) and the notebook kind's marked, DOMPurify, KaTeX and CodeMirror 6 (built by
+scripts/dev/vendor_codemirror/build.sh). They are pinned, kept offline and never fetched from a CDN when a page is
 viewed. A new version of a library gets a new file name (the served files are cached as immutable, serving.py).
 
   PREFIX                     "_vendor/": where a version keeps them; a page loads them with a relative <script src>
@@ -43,14 +44,15 @@ FILES = {"react": "react.production.min.js", "react-dom": "react-dom.production.
          # its cell editor: CodeMirror 6, built (not downloaded) by scripts/dev/vendor_codemirror/build.sh
          "codemirror": "codemirror-6.44.2.min.js",
          # the React libraries of 2026-12-16 (VENDOR.md "AP-5"): COPIED browser builds or BUNDLED by
-         # scripts/dev/vendor_react_libs/build.py from the npm tarballs
-         "three": "three-0.187.0.js", "three-orbit-controls": "three-orbit-controls-0.187.0.js",
+         # scripts/dev/vendor_react_libs/build.py from the npm tarballs (and minified by esbuild, a build tool only)
+         "three": "three-0.187.0.min.js", "three-orbit-controls": "three-orbit-controls-0.187.0.min.js",
          "chart.js": "chart-4.6.2.umd.min.js", "framer-motion": "framer-motion-14.14.0.min.js",
-         "clsx": "clsx-2.1.1.min.js", "tailwind-merge": "tailwind-merge-3.7.3.js",
-         "class-variance-authority": "class-variance-authority-0.7.1.js", "date-fns": "date-fns-4.4.0.js",
-         "react-day-picker": "react-day-picker-10.0.2.js", "react-day-picker-css": "react-day-picker-10.0.2.css",
-         "sonner": "sonner-2.0.8.js", "embla-carousel-react": "embla-carousel-react-8.6.0.umd.js",
-         "cmdk": "cmdk-1.1.1.js"}
+         "clsx": "clsx-2.1.1.min.js", "tailwind-merge": "tailwind-merge-3.7.3.min.js",
+         "class-variance-authority": "class-variance-authority-0.7.1.min.js", "date-fns": "date-fns-4.4.0.min.js",
+         "react-day-picker": "react-day-picker-10.0.2.min.js", "react-day-picker-css": "react-day-picker-10.0.2.css",
+         "sonner": "sonner-2.0.8.min.js", "embla-carousel-react": "embla-carousel-react-8.6.0.umd.js",
+         "cmdk": "cmdk-1.1.1.min.js", "react-hook-form": "react-hook-form-7.92.0.umd.js", "vaul": "vaul-1.1.2.min.js",
+         "input-otp": "input-otp-1.5.0.min.js", "react-resizable-panels": "react-resizable-panels-4.27.0.min.js"}
 # KaTeX's style sheet and fonts, beside its script (the style sheet names the fonts by a relative address)
 KATEX_DIR = "katex-0.16.11"
 KATEX_STYLE = f"{KATEX_DIR}/katex.min.css"
@@ -76,19 +78,23 @@ SHA256 = {
     "purify-3.1.6.min.js": "c0845096a7c4a6741f362ac506c94c1c7d27dc603bcc1bf64a587f76f2dbe3a1",
     "katex-0.16.11.min.js": "e6bfe5deebd4c7ccd272055bab63bd3ab2c73b907b6e6a22d352740a81381fd4",
     "codemirror-6.44.2.min.js": "3cf243fef2c22ea905fb6fcd294b154c7b2a469dc34d5b84155900db5c38e774",
-    "three-0.187.0.js": "474471a4470d4069917ac90b4f4e389cdea4f255e135e33720c253318558796e",
-    "three-orbit-controls-0.187.0.js": "8893182d6a8a26618838f8c4da2d439fc98afd3baf77e22bcc6b122a83666da5",
+    "three-0.187.0.min.js": "1a9715bc79a61f61685686c9c402a667709f2f34cdab1198e83e7fb8689ced7a",
+    "three-orbit-controls-0.187.0.min.js": "17d00af28e5c9675e2c65d0f0ea49b2b18f75384598797892e3fb031b3b59896",
     "chart-4.6.2.umd.min.js": "3f288f4f26882c26b58931fb586a9b4f30370b5de38d69dc005b0bd05b08e113",
     "framer-motion-14.14.0.min.js": "1a9c48a6075d03b990844ef2d8170cb51b7464fe011d2595ccb6c6554e34d1c1",
     "clsx-2.1.1.min.js": "232113196916be666253d1565e76e6924d82e4309bb877f0e44c07c73c32e665",
-    "tailwind-merge-3.7.3.js": "dc243044fd59e58ef0d3a7d639b10d9f4a257dc3cd528bc4509cd7810c590d02",
-    "class-variance-authority-0.7.1.js": "d7962d5fe141dcc3c9d5a0d76865fc070a089963d1830735444f52a6c6d1c6fd",
-    "date-fns-4.4.0.js": "aafbb0e49e00761e57fa09c89864a69811b22e7a7941307e4983538b560cf0bd",
-    "react-day-picker-10.0.2.js": "fe9738301ce84b53b287c6cd8572657e45d8bf894607e5955df3db59b9356ef7",
+    "tailwind-merge-3.7.3.min.js": "9be43d337e163b96492239d96df77558fadd6a7435457ca624f2964a8d1d28e1",
+    "class-variance-authority-0.7.1.min.js": "1b3df2c334ea245752d9f5930650c6e5e084b50eb548ddde73004a9684032699",
+    "date-fns-4.4.0.min.js": "4089aa51b89e1fec3cb55ae329f1f47db33226ff654c7c369c5b11e155ba3b96",
+    "react-day-picker-10.0.2.min.js": "6287baa0e52820d651f920f8deb62a9fa10563aa0bdd946034a355b23655983a",
     "react-day-picker-10.0.2.css": "996ebdae962c70f68f1f8dfec7651485f4a5b0faff0814f344da5036a5837a98",
-    "sonner-2.0.8.js": "9cd6c5f3c54bfc7d13d30f207e8afaf8915921e7251809befa1ee1a365189fd9",
+    "sonner-2.0.8.min.js": "dfd50dea1d566b6f9b797f061e532c4803129db1c1873ec19a03e7f7a3b66875",
     "embla-carousel-react-8.6.0.umd.js": "9055b1a034a49f50c48cee46ceab83faf5a32adb763c41b37d68cd7cc0a03c66",
-    "cmdk-1.1.1.js": "20dbd8974853a3e767f715d7a84c0e33e598900bc07a49195b9447b70802aa66",
+    "cmdk-1.1.1.min.js": "902749e91d822e0a00b322a16e39ea667b52919f741f1e4ce681af3e554e6c1d",
+    "react-hook-form-7.92.0.umd.js": "3ccfa784901f0f5ee70a1db8a1c167b75f4c03610eaa7433f97305639e5af824",
+    "vaul-1.1.2.min.js": "15f01ba6d5ad6a92b11a3a3baea8262c001b2bdbd50421c013b86e91ba36b656",
+    "input-otp-1.5.0.min.js": "a3cc8fd7367ff37684fcebbb605da72fe9784959f2921631ebddac6d5eeb5466",
+    "react-resizable-panels-4.27.0.min.js": "fc6e8903fb5df1f3469abb2e65cffcdcd1f1bba0ad8e4a9d4f735216f17337bb",
     "katex-0.16.11/katex.min.css": "717bc9ae7853b61f0f76455dddf0ecd4f527a783f42de2ac24684899c1c46258",
     "katex-0.16.11/fonts/KaTeX_AMS-Regular.woff2": "0cdd387c9590a1a9f9794560022dbb59654a7d86f187aa0c81495ad42d3a7308",
     "katex-0.16.11/fonts/KaTeX_Caligraphic-Bold.woff2": "de7701e42cf1f4cf0b766c03fb27977207eee2f4fd5d76fa82188406da43ea4c",

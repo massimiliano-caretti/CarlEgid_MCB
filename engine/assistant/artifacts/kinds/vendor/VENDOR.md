@@ -58,42 +58,74 @@ date-fns, sonner, embla-carousel-react, cmdk). Every version was the newest at l
 2026-12-02); the dependencies were resolved with `npm install --package-lock-only --ignore-scripts --before=2026-12-02`
 (metadata only: nothing installed, nothing run). Each tarball came from registry.npmjs.org and was accepted only when
 its sha512 matched the registry's integrity, which `scripts/dev/vendor_react_libs/lock.json` pins with the version and
-license of each of the 37 packages. No package has an install script, and none was run.
+license of each package. No package has an install script, and none was run.
+
+A second approval of the same day added react-hook-form 7.92.0 (the form component), vaul 1.1.2 (the drawer), input-otp
+1.5.0 (the one-time code field) and react-resizable-panels 4.27.0 (the resizable panels), with the same checks and the
+same cut-off (vaul's Radix packages resolved to the versions cmdk already bundles), and esbuild as a build-time
+minifier. @hookform/resolvers was not taken: the form validates with react-hook-form's own rules.
 
 Two ways, by what a package publishes:
-  COPIED   its own browser build (UMD), byte for byte: Chart.js, framer-motion, clsx, embla-carousel-react, and
-           react-day-picker's style sheet.
+  COPIED   its own browser build (UMD), byte for byte: Chart.js, framer-motion, clsx, embla-carousel-react,
+           react-hook-form and react-day-picker's style sheet.
   BUNDLED  no browser build (ES modules or CommonJS only): `scripts/dev/vendor_react_libs/build.py` rewrites each module
            with the vendored Babel (bundle.cjs: ES modules to CommonJS, comments dropped but @license ones, whitespace
-           compacted; names are not shortened) into one script that sets a global, its banner naming the packages and
-           versions inside. The same tarballs give the same bytes (built twice, compared). React's automatic JSX
-           runtime, which React 18's browser build lacks, is mapped to React.createElement.
+           compacted) into one script that sets a global, its banner naming the packages and versions inside, then
+           minifies it with esbuild (names shortened; the `/*!` banner and the `@license` comments kept where they
+           are; target ES2022, the syntax the inputs already use, so nothing is rewritten into helpers and the file
+           stays the banner and one function, no global but the library's). The same tarballs give the same bytes
+           (built twice, compared). React's automatic JSX runtime, which React 18's browser build lacks, is
+           mapped to React.createElement.
+
+esbuild 0.28.2 is a BUILD tool only (MIT, docs/THIRD_PARTY_NOTICES.md): never shipped, never run by CarlEgid. build.py
+takes its platform package `@esbuild/linux-x64` (pinned in lock.json, `"build_tool"`), whose tarball carries the
+binary, so the `esbuild` package and its install script are never used. The tarball is kept outside the repository in
+`~/.cache/carlegid-vendor-build/` (or `CARLEGID_VENDOR_BUILD_CACHE`), checked against its sha512 at every build and
+unpacked into the build's own folder; another platform needs its own `@esbuild/<platform>` pin first.
 
 To check or rebuild: `python scripts/dev/vendor_react_libs/build.py <empty folder>` downloads the tarballs again,
 checks them against lock.json, builds twice and prints each file's size and sha256 (the table below), and writes the
 exported names (exports.json's entries for these libraries, read with Node.js in a vm, no network). Chart.js's browser
 build leaves out three names its module exports (registerables, plugins, scales): `react_libs.CHART_POSTLUDE` adds them
-in the page, so `Chart.register(...registerables)` works as written.
+in the page, so `Chart.register(...registerables)` works as written. vaul and cmdk each bundle their own copy of the
+Radix dialog packages (a page that imports both loads that part twice).
+
+Minified by esbuild on 2026-12-16 (the files took a new name, `.min.js`: the served copies are cached as immutable):
+
+| Library | Before | gzip | After | gzip | Raw | gzip |
+|---|---|---|---|---|---|---|
+| three | 1,136,725 | 223,624 | 817,852 | 198,710 | -28% | -11% |
+| three-orbit-controls | 24,721 | 5,123 | 20,980 | 4,785 | -15% | -7% |
+| tailwind-merge | 52,466 | 11,905 | 32,056 | 9,950 | -39% | -16% |
+| class-variance-authority | 2,550 | 1,006 | 1,410 | 811 | -45% | -19% |
+| date-fns | 326,057 | 39,031 | 209,373 | 31,773 | -36% | -19% |
+| react-day-picker | 147,106 | 26,606 | 94,308 | 22,564 | -36% | -15% |
+| sonner | 49,960 | 11,674 | 36,351 | 10,287 | -27% | -12% |
+| cmdk | 148,892 | 31,911 | 95,574 | 28,217 | -36% | -12% |
 
 Not vendored: date-fns' locales (1.1 MB; the calendar names months and days through the browser's Intl in the page's
-language), react-hook-form (not approved: no form component), the motion package (`motion/react` is mapped to
+language), @hookform/resolvers and zod (FormField's rules validate), the motion package (`motion/react` is mapped to
 framer-motion, the same code).
 
 | File | Package | Version | How | Size | gzip | sha256 | License |
 |---|---|---|---|---|---|---|---|
-| three-0.187.0.js | three | 0.187.0 | bundled: build/three.module.js + three.core.js (three publishes ES modules only since r160) | 1,136,725 | 223,624 | 474471a4470d4069917ac90b4f4e389cdea4f255e135e33720c253318558796e | MIT (LICENSE-three) |
-| three-orbit-controls-0.187.0.js | three (OrbitControls) | 0.187.0 | bundled: examples/jsm/controls/OrbitControls.js, three external | 24,721 | 5,123 | 8893182d6a8a26618838f8c4da2d439fc98afd3baf77e22bcc6b122a83666da5 | MIT (LICENSE-three) |
+| three-0.187.0.min.js | three | 0.187.0 | bundled: build/three.module.js + three.core.js (three publishes ES modules only since r160) | 817,852 | 198,710 | 1a9715bc79a61f61685686c9c402a667709f2f34cdab1198e83e7fb8689ced7a | MIT (LICENSE-three) |
+| three-orbit-controls-0.187.0.min.js | three (OrbitControls) | 0.187.0 | bundled: examples/jsm/controls/OrbitControls.js, three external | 20,980 | 4,785 | 17d00af28e5c9675e2c65d0f0ea49b2b18f75384598797892e3fb031b3b59896 | MIT (LICENSE-three) |
 | chart-4.6.2.umd.min.js | chart.js | 4.6.2 | copied: dist/chart.umd.min.js | 212,619 | 71,941 | 3f288f4f26882c26b58931fb586a9b4f30370b5de38d69dc005b0bd05b08e113 | MIT (LICENSE-chart.js; bundled: @kurkle/color 0.6.6, MIT, its banner kept in the file) |
 | framer-motion-14.14.0.min.js | framer-motion | 14.14.0 | copied: dist/framer-motion.js (its UMD build, React 18 or 19) | 237,265 | 80,537 | 1a9c48a6075d03b990844ef2d8170cb51b7464fe011d2595ccb6c6554e34d1c1 | MIT (LICENSE-framer-motion; bundled: motion-dom 14.14.0, motion-utils 14.7.0, MIT, same authors) |
 | clsx-2.1.1.min.js | clsx | 2.1.1 | copied: dist/clsx.min.js | 543 | 305 | 232113196916be666253d1565e76e6924d82e4309bb877f0e44c07c73c32e665 | MIT (LICENSE-clsx) |
-| tailwind-merge-3.7.3.js | tailwind-merge | 3.7.3 | bundled: dist/bundle-cjs.js | 52,466 | 11,905 | dc243044fd59e58ef0d3a7d639b10d9f4a257dc3cd528bc4509cd7810c590d02 | MIT (LICENSE-tailwind-merge) |
-| class-variance-authority-0.7.1.js | class-variance-authority | 0.7.1 | bundled: dist/index.js, clsx external | 2,550 | 1,006 | d7962d5fe141dcc3c9d5a0d76865fc070a089963d1830735444f52a6c6d1c6fd | Apache-2.0 (LICENSE-class-variance-authority) |
-| date-fns-4.4.0.js | date-fns | 4.4.0 | bundled: index.js (every function; no locale but en-US) | 326,057 | 39,031 | aafbb0e49e00761e57fa09c89864a69811b22e7a7941307e4983538b560cf0bd | MIT (LICENSE-date-fns) |
-| react-day-picker-10.0.2.js | react-day-picker | 10.0.2 | bundled: dist/cjs, date-fns external (date-fns-4.4.0.js), @date-fns/tz 1.5.0 and date-fns' en-US locale inside | 147,106 | 26,606 | fe9738301ce84b53b287c6cd8572657e45d8bf894607e5955df3db59b9356ef7 | MIT (LICENSE-react-day-picker; bundled: NOTICE-react-day-picker-bundled.txt) |
+| tailwind-merge-3.7.3.min.js | tailwind-merge | 3.7.3 | bundled: dist/bundle-cjs.js | 32,056 | 9,950 | 9be43d337e163b96492239d96df77558fadd6a7435457ca624f2964a8d1d28e1 | MIT (LICENSE-tailwind-merge) |
+| class-variance-authority-0.7.1.min.js | class-variance-authority | 0.7.1 | bundled: dist/index.js, clsx external | 1,410 | 811 | 1b3df2c334ea245752d9f5930650c6e5e084b50eb548ddde73004a9684032699 | Apache-2.0 (LICENSE-class-variance-authority) |
+| date-fns-4.4.0.min.js | date-fns | 4.4.0 | bundled: index.js (every function; no locale but en-US) | 209,373 | 31,773 | 4089aa51b89e1fec3cb55ae329f1f47db33226ff654c7c369c5b11e155ba3b96 | MIT (LICENSE-date-fns) |
+| react-day-picker-10.0.2.min.js | react-day-picker | 10.0.2 | bundled: dist/cjs, date-fns external (date-fns-4.4.0.min.js), @date-fns/tz 1.5.0 and date-fns' en-US locale inside | 94,308 | 22,564 | 6287baa0e52820d651f920f8deb62a9fa10563aa0bdd946034a355b23655983a | MIT (LICENSE-react-day-picker; bundled: NOTICE-react-day-picker-bundled.txt) |
 | react-day-picker-10.0.2.css | react-day-picker | 10.0.2 | copied: src/style.css (`import "react-day-picker/style.css"`) | 11,314 | 2,215 | 996ebdae962c70f68f1f8dfec7651485f4a5b0faff0814f344da5036a5837a98 | MIT (LICENSE-react-day-picker) |
-| sonner-2.0.8.js | sonner | 2.0.8 | bundled: dist/index.js (it writes its own style sheet) | 49,960 | 11,674 | 9cd6c5f3c54bfc7d13d30f207e8afaf8915921e7251809befa1ee1a365189fd9 | MIT (LICENSE-sonner) |
+| sonner-2.0.8.min.js | sonner | 2.0.8 | bundled: dist/index.js (it writes its own style sheet) | 36,351 | 10,287 | dfd50dea1d566b6f9b797f061e532c4803129db1c1873ec19a03e7f7a3b66875 | MIT (LICENSE-sonner) |
 | embla-carousel-react-8.6.0.umd.js | embla-carousel-react | 8.6.0 | copied: embla-carousel-react.umd.js (embla-carousel and embla-carousel-reactive-utils 8.6.0 inside) | 19,108 | 7,532 | 9055b1a034a49f50c48cee46ceab83faf5a32adb763c41b37d68cd7cc0a03c66 | MIT (LICENSE-embla-carousel-react: the package ships none, the text is its repository's LICENSE at tag v8.6.0) |
-| cmdk-1.1.1.js | cmdk | 1.1.1 | bundled: dist/index.js with the 25 packages it needs (Radix dialog and its parts) | 148,892 | 31,911 | 20dbd8974853a3e767f715d7a84c0e33e598900bc07a49195b9447b70802aa66 | MIT (LICENSE-cmdk; bundled: NOTICE-cmdk-bundled.txt, all MIT but tslib 0BSD) |
+| cmdk-1.1.1.min.js | cmdk | 1.1.1 | bundled: dist/index.js with the 25 packages it needs (Radix dialog and its parts) | 95,574 | 28,217 | 902749e91d822e0a00b322a16e39ea667b52919f741f1e4ce681af3e554e6c1d | MIT (LICENSE-cmdk; bundled: NOTICE-cmdk-bundled.txt, all MIT but tslib 0BSD) |
+| react-hook-form-7.92.0.umd.js | react-hook-form | 7.92.0 | copied: dist/index.umd.js | 48,838 | 16,371 | 3ccfa784901f0f5ee70a1db8a1c167b75f4c03610eaa7433f97305639e5af824 | MIT (LICENSE-react-hook-form) |
+| vaul-1.1.2.min.js | vaul | 1.1.2 | bundled: dist/index.js with the same 25 packages as cmdk (it writes its own style sheet) | 113,415 | 32,628 | 15f01ba6d5ad6a92b11a3a3baea8262c001b2bdbd50421c013b86e91ba36b656 | MIT (LICENSE-vaul; bundled: NOTICE-vaul-bundled.txt, all MIT but tslib 0BSD) |
+| input-otp-1.5.0.min.js | input-otp | 1.5.0 | bundled: dist/index.js (it writes its own style sheet) | 11,285 | 4,664 | a3cc8fd7367ff37684fcebbb605da72fe9784959f2921631ebddac6d5eeb5466 | MIT (LICENSE-input-otp) |
+| react-resizable-panels-4.27.0.min.js | react-resizable-panels | 4.27.0 | bundled: dist/react-resizable-panels.cjs (already minified; Group, Panel, Separator, and its Grid and Workspace) | 181,416 | 60,279 | fc6e8903fb5df1f3469abb2e65cffcdcd1f1bba0ad8e4a9d4f735216f17337bb | MIT (LICENSE-react-resizable-panels) |
 
 ## The notebook kind's libraries (CodiCEBook)
 
