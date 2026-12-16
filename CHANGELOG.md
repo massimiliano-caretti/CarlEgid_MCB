@@ -7,6 +7,14 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0721 - 2026-12-16
+
+Charts and shapes on slides, and a dashboard that filters across its charts, as in the presentation and dashboard products people know.
+
+- Slides: charts (column, bar, line, pie, doughnut) and free shapes (rectangle, rounded rectangle, ellipse, line, arrow, with text inside), placed, moved and resized with the mouse, the keys or a finger, with a panel for the chart's data (paste from a spreadsheet works) and the shape's colours; every change can be undone. They export to PowerPoint as real, editable charts and shapes (checked also in LibreOffice), and to PDF, PNG and HTML as they look in the page. The tools load only for the owner and editors.
+- Dashboard: a click on a bar, slice or point filters the other charts and tables (a chip clears it; it works with the keyboard too), titles on the x and y axes, and a Download menu on every card for its PNG and CSV.
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0720 - 2026-12-16
 
 The form AppliCE collects responses, like the online form products people know; forms that compute results work exactly as before.
