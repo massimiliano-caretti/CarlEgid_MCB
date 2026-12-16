@@ -92,6 +92,7 @@
     "js/components/artifact_writing.js",
     "js/components/artifact_live.js",
     "js/components/artifact_live_notice.js",
+    "js/components/artifact_page_run.js",
     "js/components/artifact_pick.js",
     "js/components/artifact_push.js",
     "js/components/artifact_visual_diff.js",

@@ -54,7 +54,7 @@ def test_undeclared_capabilities_and_private_artifacts_are_refused(isolated_sett
         info = _ok(local.get(f"{url}/capabilities", headers=as_alice))
         assert info == {"artifact_id": "art1", "declared": ["db"], "ask_permission": "unset", "role": "owner",
                         "viewer": {"user_id": alice["id"], "display_name": "Alice", "is_owner": True},
-                        "policy": {"ask": "ask", "connectors": "ask"}, "consent": ["db"], "always": []}
+                        "policy": {"ask": "ask", "connectors": "ask"}, "consent": ["db"], "always": [], "kind": "page"}
         assert local.get(f"{url}/viewer", headers=as_alice).status_code == 403
         assert local.get(f"{url}/storage", headers=as_alice).status_code == 403
         assert local.get(f"{url}/comments", headers=as_alice).status_code == 403
