@@ -4933,7 +4933,7 @@
  "Not sent to the page: {problem}",
  "Not sent to the remote model {model}: this chat holds confidential data and the request was not approved.",
  "Not sent to the remote model {model}: this chat holds confidential data, which never leaves this computer from a user connected from the network.",
- "Not sent to the remote model {model}: this chat holds health data, which stays on this computer (medimaging.remote_calls: refuse).",
+ "Not sent to the remote model {model}: this chat holds health data, which never leaves this computer. Choose a local model to go on.",
  "Not sent to the remote model {model}: this chat never leaves this computer (set by {where}).",
  "Not sent: {reason}",
  "Not shared with any group yet: choose Can read or Can write on a group.",

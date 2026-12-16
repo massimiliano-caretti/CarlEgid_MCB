@@ -268,13 +268,13 @@ class MedImagingSettings:
     """
     Medical images (engine/formats/medical_imaging: DICOM files, series, DICOMDIR folders; NIfTI, NRRD, MetaImage, Analyze):
     inspect_file, medical_image, anonymize_dicom, the slice viewer of the right panel. CarlEgid is not a medical
-    device: every result says so. Health data stays on this computer: in a chat that read such files an expert call
-    (agent.expert_calls) asks first with a health-data warning even when expert_calls_approval is auto, or never
-    goes out (remote_calls: refuse); the medical tools refuse to answer to a chat model that runs remotely.
+    device: every result says so. Health data stays on this computer: a chat that read such files never goes to a
+    remote model (remote_calls: refuse, the default; "ask" = always the dialog with a health-data warning, even when
+    expert_calls_approval is auto); the medical tools refuse to answer to a chat model that runs remotely.
     """
     describe_attachments: bool = True        # an uploaded medical image gets a one-line description (no identifiers)
     open_canvas: bool = True                 # the slice viewer opens in the right canvas panel
-    remote_calls: str = "ask"                # ask | refuse: an expert call of a chat with health data
+    remote_calls: str = "refuse"             # refuse (default) | ask: a remote model for a chat with health data
     max_file_mb: int = 2048                  # larger files are not read
     max_files: int = 4000                    # files read from one folder / DICOMDIR
     max_voxels: int = 0                      # voxels of a volume in memory; 0 = from the free memory (larger ones are read with a stride)

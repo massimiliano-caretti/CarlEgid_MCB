@@ -137,6 +137,7 @@ def test_expert_call_of_a_marked_chat_always_asks_with_the_category(services, mo
 
 
 def test_expert_call_of_a_marked_chat_denied_sends_nothing(services, monkeypatch):
+    services.settings.medimaging.remote_calls = "ask"   # the dialog mode, written on purpose (default: refuse)
     from tests.unit.agents.strategy.test_models_expert_call import fake_transport
 
     configure_expert(services, monkeypatch, approval="auto")

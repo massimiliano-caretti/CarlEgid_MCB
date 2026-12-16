@@ -226,7 +226,22 @@ def test_health_data_with_remote_calls_refuse_is_never_sent(services):
     mark_sensitive(cid, HEALTH, "scan.dcm")
     events = asyncio.run(drain(ChatRunner(services).stream_turn(remote_request(cid, "What does the scan show?"))))
     assert server.requests == [] and not [a for a in asked if a["tool"] == remote_gate.PERMISSION_TOOL]
-    assert "medimaging.remote_calls" in json.dumps([e for e in events if e["type"] == "error"])
+    assert "Choose a local model" in json.dumps([e for e in events if e["type"] == "error"])
+
+
+def test_health_data_is_refused_by_default(services):
+    """The owner's rule (2026-12-16): health data never goes to an online model unless "ask" is written on purpose."""
+    from engine.core.settings import MedImagingSettings
+
+    server = RemoteServer([])
+    remote_services(services, server)
+    asked = asked_permissions(services)
+    services.settings.medimaging.remote_calls = MedImagingSettings().remote_calls
+    cid = services.conversations.create_conversation()["id"]
+    mark_sensitive(cid, HEALTH, "sleep.fit")
+    events = asyncio.run(drain(ChatRunner(services).stream_turn(remote_request(cid, "How did I sleep?"))))
+    assert server.requests == [] and not [a for a in asked if a["tool"] == remote_gate.PERMISSION_TOOL]
+    assert "Choose a local model" in json.dumps([e for e in events if e["type"] == "error"])
 
 
 @pytest.mark.parametrize("allowed", [False, True])

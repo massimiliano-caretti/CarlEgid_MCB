@@ -197,6 +197,7 @@ def test_health_requests_get_the_tool(text):
 # --------------------------------------------------------------------------- #
 
 def test_expert_call_in_a_health_chat_asks_even_with_auto(services, monkeypatch):
+    services.settings.medimaging.remote_calls = "ask"   # the dialog mode, written on purpose (default: refuse)
     from engine.agents.strategy import expert_call as ec
     from engine.security.permissions.permission_manager import ALLOW_ONCE, DENY
     from tests.unit.security.permissions.test_misc_expert_approval import answering, configure
@@ -225,6 +226,7 @@ def test_expert_call_in_a_health_chat_asks_even_with_auto(services, monkeypatch)
 
 
 def test_expert_call_ask_mode_in_a_health_chat_shows_the_warning(services, monkeypatch):
+    services.settings.medimaging.remote_calls = "ask"   # the dialog mode, written on purpose (default: refuse)
     from engine.agents.strategy import expert_call as ec
     from engine.security.permissions.permission_manager import DENY
     from tests.unit.security.permissions.test_misc_expert_approval import answering, configure

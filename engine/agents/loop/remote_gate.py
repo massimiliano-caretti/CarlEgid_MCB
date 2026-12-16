@@ -117,8 +117,8 @@ async def before_send(model: str, destination: str) -> None:
                                      "never leaves this computer from a user connected from the network.", model=model))
     settings = getattr(services, "settings", None)
     if HEALTH in categories and (settings is None or _health_refused(settings)):
-        raise RemoteModelRefused(msg("Not sent to the remote model {model}: this chat holds health data, which stays "
-                                     "on this computer (medimaging.remote_calls: refuse).", model=model))
+        raise RemoteModelRefused(msg("Not sent to the remote model {model}: this chat holds health data, which never leaves "
+                                     "this computer. Choose a local model to go on.", model=model))
     permissions = getattr(services, "permissions", None)
     if context is None or permissions is None:
         raise RemoteModelRefused(msg("Not sent to the remote model {model}: this chat holds confidential data and "

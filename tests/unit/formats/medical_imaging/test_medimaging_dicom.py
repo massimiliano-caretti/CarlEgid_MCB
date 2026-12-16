@@ -610,6 +610,7 @@ def expert_session(services, conversation_id, approval, answer=True):
 
 
 def test_expert_call_of_a_chat_with_health_data_always_asks_with_a_warning(services):
+    services.settings.medimaging.remote_calls = "ask"   # the dialog mode, written on purpose (default: refuse)
     from engine.formats.medical_imaging.health import mark_chat
 
     # unmarked chat, approval auto: sent without a dialog (unchanged behaviour)
@@ -805,7 +806,7 @@ def test_settings_defaults():
     from engine.core.settings import MedImagingSettings, get_settings
 
     defaults = MedImagingSettings()
-    assert (defaults.describe_attachments, defaults.open_canvas, defaults.remote_calls) == (True, True, "ask")
+    assert (defaults.describe_attachments, defaults.open_canvas, defaults.remote_calls) == (True, True, "refuse")
     assert get_settings().medimaging.remote_calls in ("ask", "refuse")
 
 

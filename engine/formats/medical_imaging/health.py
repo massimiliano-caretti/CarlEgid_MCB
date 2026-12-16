@@ -7,9 +7,11 @@ Health-data rules of the medical images (I55 / I56): medical files stay on this 
     (mark_chat -> engine/formats/health/privacy.py mark_health_data: an owner-only file, kept across restarts);
   - an expert call (engine/agents/strategy/expert_call.py) of a marked chat, or whose payload carries the notice of a medical
     result, follows medimaging.remote_calls (expert_call_rule):
-        "ask"     (default) the permission dialog ALWAYS appears, with an explicit health-data warning above the
-                  exact payload, even when agent.expert_calls_approval is "auto"; denied or unanswered = not sent
-        "refuse"  never sent (logged as refused); any other value is read as "refuse"
+        "refuse"  (default, the owner's rule of 2026-12-16: health data never goes to an online model) never sent
+                  (logged as refused); the local model answers instead; any value but "ask" is read as "refuse"
+        "ask"     written on purpose: the permission dialog ALWAYS appears, with an explicit health-data warning
+                  above the exact payload, even when agent.expert_calls_approval is "auto"; denied or unanswered =
+                  not sent
   - the medical tools do not answer a chat model that runs on another computer (remote_chat_model): an Ollama
     base_url that is not this computer / a private address, or an Ollama cloud model (":cloud" / "-cloud" tags).
     The user sees why; nothing derived from the files is handed to that model.
@@ -65,7 +67,7 @@ def chat_has_health_data(settings: Any, conversation_id: str | None) -> bool:
 
 def remote_rule(settings: Any) -> str:
     """medimaging.remote_calls: "ask" only when written so; anything else refuses (the safe reading)."""
-    value = str(getattr(medimaging_settings(settings), "remote_calls", ASK) or "").strip().lower()
+    value = str(getattr(medimaging_settings(settings), "remote_calls", REFUSE) or "").strip().lower()
     return ASK if value == ASK else REFUSE
 
 

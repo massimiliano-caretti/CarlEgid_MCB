@@ -159,8 +159,8 @@ class CloudStep:
         self.destination = backend.destination(self.model)
         self.categories = tuple(sensitive_categories(self.context))
         if HEALTH in self.categories and _health_refused(self.settings):
-            return HEALTH_DATA, msg("Not sent to the remote model {model}: this chat holds health data, which stays "
-                                    "on this computer (medimaging.remote_calls: refuse).", model=self.model)
+            return HEALTH_DATA, msg("Not sent to the remote model {model}: this chat holds health data, which never leaves "
+                                    "this computer. Choose a local model to go on.", model=self.model)
         if self.price is None:
             return NO_PRICE, msg("Cloud step skipped: no price is declared for {model} (agent.cloud_prices), so its "
                                  "cost could not be counted.", model=self.model)

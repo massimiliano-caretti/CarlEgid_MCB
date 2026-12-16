@@ -2255,7 +2255,7 @@ diagrams:                              # diagrams: create_diagram, inspect_file 
 medimaging:                            # medical images: DICOM (.dcm, series, DICOMDIR), NIfTI, NRRD, MetaImage, Analyze (inspect_file, medical_image, anonymize_dicom). Not a medical device: never for diagnosis
   describe_attachments: true           # an uploaded medical image gets a one-line description (patient identifiers never included)
   open_canvas: true                    # the slice viewer (planes, slider, window) opens in the right canvas panel
-  remote_calls: ask                    # health data stays local: ask = an expert call of a chat that read medical files always asks with a health-data warning (even with expert_calls_approval: auto); refuse = never sent
+  remote_calls: refuse                 # health data stays local: refuse (default, owner 2026-12-16) = a chat that read medical or health files never goes to a remote model, the local model answers; ask = always the dialog with a health-data warning (even with expert_calls_approval: auto)
   max_file_mb: 2048                    # larger files are not read
   max_files: 4000                      # files read from one folder / DICOMDIR
   max_voxels: 0                        # voxels of a volume in memory; 0 = from the free memory (larger volumes are read with a stride)
