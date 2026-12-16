@@ -33,17 +33,18 @@ KOKORO_GENDERS = {"f": "female", "m": "male"}
 PIPER_GENDERS = {"paola": "female", "riccardo": "male"}
 LANGUAGE_ORDER = ("it", "en", "es", "fr", "de", "pt", "ja", "zh", "hi")
 # The sentence a voice says when its preview button is pressed: data in the voice's own language (a voice reading
-# another language mispronounces it). {name} is the voice's name
+# another language mispronounces it). It names no one: a voice is not a person (the page labels it "Italian ·
+# female 1", assets/voice_labels.js)
 PREVIEWS = {
-    "it": "Ciao, sono {name}. Posso leggere ad alta voce i tuoi testi, con calma e chiarezza.",
-    "en": "Hello, I am {name}. I can read your texts aloud, calmly and clearly.",
-    "es": "Hola, soy {name}. Puedo leer tus textos en voz alta, con calma y claridad.",
-    "fr": "Bonjour, je suis {name}. Je peux lire vos textes à voix haute, calmement et clairement.",
-    "de": "Hallo, ich bin {name}. Ich kann deine Texte ruhig und deutlich vorlesen.",
-    "pt": "Olá, eu sou {name}. Posso ler os seus textos em voz alta, com calma e clareza.",
-    "ja": "こんにちは、{name}です。あなたの文章を落ち着いてはっきりと読み上げます。",
-    "zh": "你好，我是{name}。我可以清楚、平静地朗读你的文字。",
-    "hi": "नमस्ते, मैं {name} हूँ। मैं आपके लेख शांति और स्पष्टता से पढ़ सकती हूँ।",
+    "it": "Ciao. Posso leggere ad alta voce i tuoi testi, con calma e chiarezza.",
+    "en": "Hello. I can read your texts aloud, calmly and clearly.",
+    "es": "Hola. Puedo leer tus textos en voz alta, con calma y claridad.",
+    "fr": "Bonjour. Je peux lire vos textes à voix haute, calmement et clairement.",
+    "de": "Hallo. Ich kann deine Texte ruhig und deutlich vorlesen.",
+    "pt": "Olá. Posso ler os seus textos em voz alta, com calma e clareza.",
+    "ja": "こんにちは。あなたの文章を落ち着いてはっきりと読み上げます。",
+    "zh": "你好。我可以清楚、平静地朗读你的文字。",
+    "hi": "नमस्ते। मैं आपके लेख शांति और स्पष्टता से पढ़ सकती हूँ।",
 }
 
 
@@ -70,8 +71,9 @@ class Voice:
         return shown
 
 
-def preview_sentence(language: str, name: str) -> str:
-    return PREVIEWS.get(language, PREVIEWS["en"]).format(name=name)
+def preview_sentence(language: str, name: str = "") -> str:
+    """The preview sentence in `language` (English otherwise); `name` is not said (a voice is not a person)."""
+    return PREVIEWS.get(language, PREVIEWS["en"])
 
 
 def hub_caches() -> list[Path]:

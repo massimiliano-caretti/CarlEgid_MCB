@@ -13,7 +13,9 @@ which the kind declares by itself (CAPABILITIES): a voice artifact always has it
                voce, velocità, lingua, formato); a fenced or slightly broken voice.json is repaired, never refused
   render       {"index.html": the studio (assets/voice.js, voice.css, office.js / office.css), voice.json (cleaned;
                 a script.txt it was made from is removed: None)}
-  EXPORTS      txt (the script), json (voice.json), html (the page)
+  EXPORTS      txt (the script), json (voice.json), html (the page), wav / mp3 (the newest generation's audio:
+               rendering.export_assets hands its file from the asset store as "_assets/<id>"; converted with ffmpeg
+               when it was made in the other format)
   blank(title) an empty studio with DEFAULT_VOICE (an Italian Kokoro voice)
 The audio itself lives in the artifact's asset store (the page plays it from there): a version holds only the script,
 the choices and the history's references.
@@ -27,8 +29,8 @@ import re
 from html import escape
 
 from engine.assistant.artifacts.kinds import lenient
-from engine.assistant.artifacts.kinds.base import Files, Kind, Source, asset, kept_sources, size_problems, text_export, \
-    text_of
+from engine.assistant.artifacts.kinds.base import Export, ExportResult, Files, Kind, Source, asset, kept_sources, \
+    size_problems, slug, text_export, text_of
 from engine.assistant.artifacts.kinds.office_icons import button
 from engine.assistant.artifacts.kinds.page_text import island
 from engine.assistant.artifacts.kinds.theme import json_island, page
@@ -82,6 +84,8 @@ LABELS = (
     mark("Your recordings and samples"), mark("Other file from the computer…"), mark("Recording"),
     mark("Sample of {name}"), mark("No recordings yet: press Record, or choose a file from the computer."),
     mark("Loading…"),
+    # neutral voice labels (assets/voice_labels.js): "Italian · female 1", never a person's name
+    mark("female {n}"), mark("male {n}"), mark("voice {n}"),
 )
 
 
@@ -272,7 +276,7 @@ def render_page(source: Source, title: str = "") -> str:
     body = (f'<h1 class="visually-hidden">{escape(name)}</h1>{bar}<div class="vs-layout">{_main(data)}{_sidebar()}'
             "</div>" + island(LABELS))
     island_data = json_island(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
-    scripts = "\n".join(asset(script) for script in ("office.js", "voice_samples.js", "voice.js"))
+    scripts = "\n".join(asset(script) for script in ("office.js", "voice_samples.js", "voice_labels.js", "voice.js"))
     return page(name, body, asset("office.css") + asset("voice.css"), scripts, island_data)
 
 
@@ -298,12 +302,39 @@ def blank(title: str = "", language: str = "") -> dict[str, str]:
     return {ENTRY: json.dumps(normalize({"voice": DEFAULT_VOICE}), ensure_ascii=False)}
 
 
+def audio_assets(source: Source) -> tuple[str, ...]:
+    """The asset id of the newest generation's audio (the history's first entry), () when nothing was generated."""
+    history = load(source)["history"]
+    return (history[0]["asset_id"],) if history else ()
+
+
+def _audio(fmt: str):
+    media = {"wav": "audio/wav", "mp3": "audio/mpeg"}[fmt]
+
+    def run(source: Source, title: str) -> ExportResult:
+        history = load(source)["history"]
+        found = source.get(f"_assets/{history[0]['asset_id']}") if history else None
+        if not found:
+            return ExportResult(False, message="No audio yet: write a text and press Generate in the studio")
+        data = found if isinstance(found, bytes) else str(found).encode("utf-8")
+        if history[0]["format"] != fmt:
+            from engine.assistant.artifacts.runtime import speech_audio
+            data = speech_audio.to_mp3(data) if fmt == "mp3" else speech_audio.convert(data, ".mp3", ["-ac", "1"], ".wav")
+            if data is None:
+                return ExportResult(False, message="MP3 needs ffmpeg, which is not on this computer")
+        return ExportResult(True, f"{slug(title or 'voice')}.{fmt}", media, data)
+
+    return Export(fmt, media, run)
+
+
 EXPORTS = {
     "txt": text_export("txt", "text/plain; charset=utf-8", lambda source, title: load(source)["text"].encode("utf-8")),
     "json": text_export("json", "application/json",
                         lambda source, title: json.dumps(load(source), ensure_ascii=False, indent=1).encode("utf-8")),
     "html": text_export("html", "text/html; charset=utf-8",
                         lambda source, title: render_page(source, title).encode("utf-8")),
+    "wav": _audio("wav"),
+    "mp3": _audio("mp3"),
 }
 
 KIND = Kind("voice", ENTRY, render, validate, EXPORTS,

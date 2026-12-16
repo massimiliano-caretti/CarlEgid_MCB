@@ -125,7 +125,7 @@ def test_voices_and_a_generation_kept_in_the_asset_store(isolated_settings, tmp_
         assert "kokoro:af_heart" in ids and listed["is_owner"] and listed["can_speak"] and listed["can_clone"]
         sara = next(voice for voice in listed["voices"] if voice["id"] == "kokoro:if_sara")
         assert sara == {"id": "kokoro:if_sara", "name": "Sara", "engine": "kokoro", "language": "it",
-                        "gender": "female", "preview": sara["preview"]} and "Sara" in sara["preview"]
+                        "gender": "female", "preview": sara["preview"]} and "Sara" not in sara["preview"]
         job = _ok(_speak(local, "art1", text="Prima frase. Seconda frase!\n\nUn altro paragrafo 😀.", headers=as_alice,
                          speed=1.3, format="wav"))
         assert job["status"] in ("queued", "running", "done") and job["total"] == 2    # paragraphs, then sentences

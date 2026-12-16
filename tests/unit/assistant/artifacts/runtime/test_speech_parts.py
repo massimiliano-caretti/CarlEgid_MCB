@@ -42,7 +42,7 @@ def test_catalog_order_and_find(tmp_path, monkeypatch):
     assert catalogue.find(voices, "Sara").id == "kokoro:if_sara"
     assert catalogue.find(voices, "if_sara").id == "kokoro:if_sara"
     assert catalogue.find(voices, "PAOLA").id == "piper:paola" and catalogue.find(voices, "x") is None
-    assert "code" not in voices[0].public() and "Paola" in voices[0].preview
+    assert "code" not in voices[0].public() and "Paola" not in voices[0].preview          # a voice names no one
 
 
 def test_pieces_join_and_peaks():

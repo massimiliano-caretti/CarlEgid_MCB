@@ -90,6 +90,14 @@ def export(kind: str, fmt: str, manifest: dict, read: Read, title: str = "",
     return kinds.export(kind, fmt, source, title=title)
 
 
+def export_assets(kind: str, fmt: str, manifest: dict, read: Read) -> tuple[str, ...]:
+    """The asset store's files an export of this version needs, by id (a voice studio's newest audio)."""
+    if kind != "voice" or fmt not in ("wav", "mp3"):
+        return ()
+    from engine.assistant.artifacts.kinds import voice
+    return voice.audio_assets(_sources(manifest, read))
+
+
 def formats(kind: str) -> list[str]:
     found = kinds.kind(kind)
     return sorted(found.exports) if found is not None else ["html", *PAGE_MEDIA]

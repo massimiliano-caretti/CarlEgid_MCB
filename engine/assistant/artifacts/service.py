@@ -291,9 +291,17 @@ class ArtifactService:
         return {**{k: v for k, v in asset.items() if k != "user_id"},
                 "url": serving.page_prefix(record["id"]) + f"_assets/{asset['id']}"}
 
-    def _export_assets(self, record: dict, fmt: str, number: int) -> dict[str, bytes]:
+    def _export_assets(self, record: dict, fmt: str, number: int,
+                       wanted: tuple[str, ...] = ()) -> dict[str, bytes]:
         """The pictures of the asset store (images added from the page: a deck, a whiteboard, a design) for the
-        exports that draw them; a board's live state (its db document) for an export of its current version."""
+        exports that draw them; a board's live state (its db document) for an export of its current version; the
+        audio a voice studio's export names (`wanted`: asset ids, kinds/voice.py audio_assets)."""
+        if wanted:
+            listed = {asset["id"]: asset for asset in self.store.assets(record["id"])}
+            return {f"_assets/{asset_id}": self.store.read_blob(record["id"], listed[asset_id]["sha256"],
+                                                                listed[asset_id]["size"])
+                    for asset_id in wanted if asset_id in listed
+                    and int(listed[asset_id]["size"]) <= MAX_EXPORT_ASSET_BYTES}
         if record["kind"] == "board" and number == int(record["current_version"]):
             from engine.assistant.artifacts.kinds import kanban
             from engine.assistant.artifacts.runtime.db import ArtifactDatabase
@@ -425,10 +433,10 @@ class ArtifactService:
         record = self.get_as(artifact_id, user, VIEWER)
         number = int(version or record["current_version"])
         manifest = self.store.manifest(record["id"], number)
-        result = rendering.export(record["kind"], str(fmt or "").lower()[:10], manifest,
-                                  lambda path, entry: self.store.read_blob(record["id"], entry["sha256"],
-                                                                          entry["size"]),
-                                  title=record["title"], assets=self._export_assets(record, str(fmt or "").lower(), number))
+        read = lambda path, entry: self.store.read_blob(record["id"], entry["sha256"], entry["size"])  # noqa: E731
+        wanted = rendering.export_assets(record["kind"], str(fmt or "").lower()[:10], manifest, read)
+        result = rendering.export(record["kind"], str(fmt or "").lower()[:10], manifest, read, title=record["title"],
+                                  assets=self._export_assets(record, str(fmt or "").lower(), number, wanted))
         return {"ok": result.ok, "filename": result.filename, "media_type": result.media_type,
                 "base64": base64.b64encode(result.content).decode("ascii") if result.ok else "",
                 "message": result.message, "formats": rendering.formats(record["kind"])}

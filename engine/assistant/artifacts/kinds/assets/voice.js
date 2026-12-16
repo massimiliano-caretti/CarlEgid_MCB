@@ -30,8 +30,8 @@
   };
   var MISSING = { environment: "its environment is not installed", helper: "its helper is missing",
                   models: "its models are not downloaded" };
-  var LANGS = { it: "Italian", en: "English", es: "Spanish", fr: "French", de: "German", pt: "Portuguese", ja: "Japanese",
-                zh: "Chinese", hi: "Hindi", multi: "Multilingual" };
+  var Names = root.CarlEgidVoiceLabels, LANGS = Names.LANGS;      // voice_labels.js: never a person's name on screen
+  function named(v) { return Names.label(v, t); }
   var ENGINES = { piper: "Piper", kokoro: "Kokoro", cloned: "Saved voice" };
   var SVG = function (body, fill) {
     return '<svg viewBox="0 0 24 24" fill="' + (fill ? "currentColor" : "none") + '" stroke="' + (fill ? "none" : "currentColor") +
@@ -100,7 +100,8 @@
     return "hsl(" + h + ", 42%, 46%)";
   }
   function avatar(v) {
-    var a = make("span", "vs-avatar" + (v && v.engine === "cloned" ? " cloned" : ""), v ? v.name.slice(0, 1).toUpperCase() : "?");
+    var a = make("span", "vs-avatar" + (v && v.engine === "cloned" ? " cloned" : ""),
+      !v ? "?" : v.engine === "cloned" ? v.name.slice(0, 1).toUpperCase() : String(v.language || "").slice(0, 2).toUpperCase());
     a.style.setProperty("--vs-hue", hue(v ? v.id : "?"));
     a.setAttribute("aria-hidden", "true");
     return a;
@@ -112,13 +113,13 @@
   }
   function voiceText(v, fallback) {
     var box = make("span", "vs-vtext");
-    box.append(make("span", "vs-vname", v ? v.name : fallback), make("span", "vs-vmeta", v ? meta(v) : t("Choose a voice")));
+    box.append(make("span", "vs-vname", v ? named(v) : fallback), make("span", "vs-vmeta", v ? meta(v) : t("Choose a voice")));
     box.lastChild.style.display = box.firstChild.style.display = "block";
     return box;
   }
   function renderCurrent() {
     var v = selected(), button = $(".vs-current");
-    button.replaceChildren(avatar(v), voiceText(v, state.voice || t("Choose a voice")));
+    button.replaceChildren(avatar(v), voiceText(v, state.voice ? Names.fromId(state.voice, t) : t("Choose a voice")));
     var chevron = make("span", "vs-chevron");
     chevron.innerHTML = ICON.chevron;
     chevron.firstChild.setAttribute("width", "18");
@@ -183,7 +184,7 @@
   function matches(v) {
     var q = $(".vs-search").value.trim().toLowerCase();
     var f = function (name) { return $('[data-filter="' + name + '"]').value; };
-    return (!q || (v.name + " " + meta(v)).toLowerCase().indexOf(q) >= 0) && (!f("language") || v.language === f("language")) &&
+    return (!q || (named(v) + " " + meta(v)).toLowerCase().indexOf(q) >= 0) && (!f("language") || v.language === f("language")) &&
       (!f("engine") || v.engine === f("engine")) && (!f("gender") || v.gender === f("gender"));
   }
   function renderVoices() {
@@ -199,7 +200,7 @@
       row.tabIndex = 0;
       row.append(avatar(v), voiceText(v));
       if (current && current.id === v.id) { var c = make("span", "vs-check"); c.innerHTML = ICON.check; row.append(c); }
-      row.append(iconButton("vs-preview", "play", t("Listen") + ": " + v.name, function (event) { preview(v, event.currentTarget); }));
+      row.append(iconButton("vs-preview", "play", t("Listen") + ": " + named(v), function (event) { preview(v, event.currentTarget); }));
       var choose = function () { state.voice = v.id; editor.changed(); renderCurrent(); renderVoices(); };
       row.addEventListener("click", choose);
       row.addEventListener("keydown", function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(); } });
@@ -233,7 +234,7 @@
     if (!g) { notice(t("Open this AppliCE in CarlEgid to generate audio.")); generateButton.disabled = true; renderCurrent(); return; }
     g.speech.voices().then(function (info) {
       state.info = info;
-      state.voices = info.voices || [];
+      state.voices = Names.number(info.voices || []);
       if (select) state.voice = select;
       if (!selected() && state.voices.length && !state.voice) state.voice = state.voices[0].id;
       fillFilters();
@@ -439,7 +440,7 @@
       var body = make("div");
       var when = entry.created ? new Date(entry.created).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : "";
       body.append(make("div", "vs-h-text", entry.text), make("div", "vs-h-meta",
-        [v ? v.name : entry.voice, clock(entry.duration), (entry.format || "wav").toUpperCase(), when].filter(Boolean).join(" · ")));
+        [v ? named(v) : Names.fromId(entry.voice, t), clock(entry.duration), (entry.format || "wav").toUpperCase(), when].filter(Boolean).join(" · ")));
       var actions = make("div", "vs-h-actions");
       actions.append(
         iconButton("vs-icon", "download", t(entry.format === "mp3" ? "Download MP3" : "Download WAV"), function () { download(entry, entry.format || "wav"); }),

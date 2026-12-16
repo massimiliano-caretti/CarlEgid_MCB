@@ -511,7 +511,14 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              (saved voices) with Reset, Generate with progress, a player with the waveform (play, seek, download wav
              / mp3), the history (play, download, reuse settings, delete), "My voices" (clone from a recording or a
              file with the consent box; delete). An artifact of the kind always declares `speech`
-             (Kind.capabilities, merged on create and publish); exports .txt, .json, .html
+             (Kind.capabilities, merged on create and publish); exports .txt, .json, .html, and .wav / .mp3: the
+             newest generation's audio (the history's first entry), which the service hands from the asset store to
+             the export (rendering.export_assets), converted with ffmpeg when it was made in the other format.
+             The page names no person: the engines' voices (Kokoro "if_..." codes, Piper speakers) are shown as
+             "Italian · female 1" (language, gender, a number within them in engine then id order;
+             assets/voice_labels.js), a voice no longer installed by what its id tells ("Italian · Female"); the ids
+             stay in voice.json and the settings only. A voice the owner saved keeps the name he gave it. The
+             preview sentences (runtime/speech_voices.PREVIEWS) say no name either
   design     a free canvas of shapes, text and pictures, edited by the user in the page (office.js: Save, Ctrl+S, the
              newer-version notice), saved as a new version. Several elements are selected with Shift+click or a drag
              on empty space; aligned (left, centre, right, top, middle, bottom: to the selection, or to the canvas
