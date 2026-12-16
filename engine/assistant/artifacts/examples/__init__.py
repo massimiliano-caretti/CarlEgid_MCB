@@ -49,6 +49,8 @@ EXAMPLES: tuple[Example, ...] = (
             mark("A five-slide deck with speaker notes, from the Sun to the Kuiper Belt.")),
     Example("tic_tac_toe", "page", mark("Tic-tac-toe"),
             mark("A plain HTML game against a computer that never loses, with a running score.")),
+    Example("settings_panel", "react", mark("Settings panel"),
+            mark("Ready-made UI components: tabs, a select, switches, a slider, a menu and a confirm dialog.")),
     Example("flashcards", "react", mark("Capitals flashcards"),
             mark("A flashcard quiz: reveal the answer, mark what you knew, see your score at the end.")),
     Example("sign_in_flow", "mermaid", mark("Sign-in flow"),
