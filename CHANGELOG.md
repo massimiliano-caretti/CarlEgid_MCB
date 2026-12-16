@@ -7,6 +7,14 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0723 - 2026-12-16
+
+New question types and time limits in the quiz, pictures and a story mode in the timeline.
+
+- Quiz: matching questions (drag an answer onto its item, or pick it from a list) and ordering questions (drag, the grip on touch screens, the arrow buttons or Alt+arrows); questions, answers or both in a new random order at every attempt (`shuffle:`); a time limit for the whole quiz or for each question (`time: 10m`, `time: 20s each`), with a countdown that screen readers announce, kept across a reload. A timed quiz starts with a Start screen; an answer not given in time counts as unanswered. Results, the review of mistakes and saved progress keep working.
+- Timeline: a picture (with its alternative text) and a link for each event; a Story mode that shows one event at a time, large, with buttons, arrows, a swipe and Escape (full screen on a phone); export as PNG (light or dark) and as an A4 landscape PDF that never splits an event across pages.
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0722 - 2026-12-16
 
 The infographic is edited in its page, the animated explanation speaks, and the voice studio takes pauses and a pronunciation list.
