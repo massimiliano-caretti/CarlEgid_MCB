@@ -3,7 +3,8 @@ The design kind's page parts: the toolbar (shapes, fill colour, the token colour
 token sheet of a design system (its colours, fonts, spacing, radii and text sizes, edited in place by
 assets/design_tokens.js). Every value comes checked by design.py / design_tokens.py and is escaped here again.
 
-  toolbar(design)       the office-style toolbar
+  toolbar(design)       the office-style toolbar (shapes, picture, fill, tokens, history, arrange, zoom, Inspect)
+  inspect_panel()       the Inspect panel's frame (align / distribute / group buttons; design_inspect.js fills it)
   token_sheet(design)   the sheet ("" for a design that is not a system)
   LABELS                the page's labels (translated in the page: page_text.island)
 """
@@ -16,6 +17,9 @@ from html import escape
 from engine.assistant.artifacts.kinds.office_icons import button, icon
 from engine.core.i18n import mark
 
+HINT = mark("Drag to move, Shift+click or a drag on empty space selects several, the corner handle resizes, "
+            "double-click a text to edit it; arrows nudge, Del removes; Ctrl+wheel or + − 0 zoom, the wheel or "
+            "Space+drag pans.")
 GROUP_NAMES = {"colors": mark("Colours"), "fonts": mark("Fonts"), "spacing": mark("Spacing"), "radii": mark("Radii"),
                "sizes": mark("Text sizes")}
 LABELS = (
@@ -25,6 +29,14 @@ LABELS = (
     mark("Add"), mark("Name"), mark("Token colours"), mark("Edited in the design"), mark("Added {type}"),
     mark("Drag to move, the corner handle resizes, double-click a text to edit it; arrows nudge, Del removes."),
     *GROUP_NAMES.values(),
+    mark("Picture"), mark("Zoom in"), mark("Zoom out"), mark("Zoom to fit"), mark("Reset zoom to 100%"),
+    mark("Inspect"), mark("Align"), mark("Align left"), mark("Align centre"), mark("Align right"), mark("Align top"),
+    mark("Align middle"), mark("Align bottom"), mark("Distribute horizontally"), mark("Distribute vertically"),
+    mark("Group (Ctrl+G)"), mark("Ungroup (Ctrl+Shift+G)"), mark("Grouped"), mark("Ungrouped"), mark("Copy CSS"), mark("CSS copied"),
+    mark("X"), mark("Y"), mark("Width"), mark("Height"), mark("Colour"), mark("Stroke"), mark("Stroke width"),
+    mark("Corner radius"), mark("Opacity"), mark("Font"), mark("Size"), mark("Weight"), mark("Normal"), mark("Bold"),
+    mark("Canvas"), mark("Background"), mark("{count} selected"), mark("Not an image"),
+    mark("The image is too large (at most {size} MB)"), HINT,
 )
 _HEX6 = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -58,12 +70,42 @@ def toolbar(design: dict) -> str:
     arrange = history + (f'<button type="button" data-tool="front" data-t-title="Bring to front" title="Bring to front">'
                f'{icon("front")}</button><button type="button" data-tool="delete" data-t-title="Delete" '
                f'title="Delete (Del)">{icon("trash")}</button>')
+    picture = (f'<button type="button" data-tool="image" data-t-title="Picture" title="Picture">{icon("image")}'
+               '<span data-t="Picture">Picture</span></button>')
+    zoom = (_tool("zoom-out", "Zoom out", "minus")
+            + _tool("zoom-reset", "Reset zoom to 100%", "", ' class="zoom-level" aria-live="polite"', "100%")
+            + _tool("zoom-in", "Zoom in", "plus") + _tool("fit", "Zoom to fit", "fit")
+            + _tool("inspect", "Inspect", "inspect", ' aria-pressed="false"'))
     return ('<div class="office-bar design-bar toolbar" role="toolbar" '
-            f'aria-label="Design tools"><span class="group">{shapes}</span><span class="group">{fill}</span>'
-            f'{_swatches(design)}<span class="group">{arrange}</span>{source}<span class="spacer"></span>'
+            f'aria-label="Design tools"><span class="group">{shapes}{picture}</span><span class="group">{fill}</span>'
+            f'{_swatches(design)}<span class="group">{arrange}</span><span class="group">{zoom}</span>{source}'
+            '<span class="spacer"></span>'
             '<span class="office-status status" aria-live="polite"></span><span class="office-dot"></span>'
             + button("save", "Save", primary=True).replace('data-act="save"', 'data-tool="save" data-act="save"')
-            + "</div>")
+            + '</div><input type="file" class="design-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>')
+
+
+def _tool(tool: str, label: str, icon_name: str, extra: str = "", text: str = "") -> str:
+    return (f'<button type="button" data-tool="{tool}" data-t-title="{label}" data-t-label="{label}" title="{label}"'
+            f'{extra}>{icon(icon_name) if icon_name else escape(text)}</button>')
+
+
+ALIGN = (("left", "Align left", "obj-left"), ("centre", "Align centre", "obj-center"),
+         ("right", "Align right", "obj-right"), ("top", "Align top", "obj-top"),
+         ("middle", "Align middle", "obj-middle"), ("bottom", "Align bottom", "obj-bottom"),
+         ("dist-h", "Distribute horizontally", "dist-h"), ("dist-v", "Distribute vertically", "dist-v"),
+         ("group", "Group (Ctrl+G)", "group"), ("ungroup", "Ungroup (Ctrl+Shift+G)", "ungroup"))
+
+
+def inspect_panel() -> str:
+    """The Inspect panel's frame (assets/design_inspect.js fills in the fields and the CSS)."""
+    tools = "".join(f'<button type="button" data-align="{what}" data-t-title="{label}" data-t-label="{label}" '
+                    f'title="{label}" aria-label="{label}" disabled>{icon(name)}</button>' for what, label, name in ALIGN)
+    return ('<aside class="inspect" data-t-label="Inspect" aria-label="Inspect" hidden>'
+            f'<div class="in-align" role="toolbar" data-t-label="Align" aria-label="Align">{tools}</div>'
+            '<h2 class="in-title"></h2><div class="in-fields"></div>'
+            '<div class="in-code"><pre class="in-css"><code></code></pre>'
+            '<button type="button" data-inspect="copy" data-t="Copy CSS">Copy CSS</button></div></aside>')
 
 
 def _item(group: str, name: str, value) -> str:

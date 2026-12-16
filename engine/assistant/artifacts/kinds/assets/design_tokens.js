@@ -2,7 +2,8 @@
 // swatches of the toolbar (a click gives the selected shape that token), the token sheet of a design system (each
 // value edited in place, "Add" for a new one), and design.json written back with the references kept.
 //
-//   CarlEgidDesignTokens.attach(design, {selected(), changed(note)}) -> {refresh(), applyToken(ref), saved()}
+//   CarlEgidDesignTokens.attach(design, {selected(), selection(), changed(note)}) -> {refresh(), applyToken(ref), saved()}
+//                                         (a swatch gives every selected shape the token: selection(), else selected())
 //   CarlEgidDesignTokens.saved(design)    the design as design.json keeps it (mirrors design.py saved)
 // Values are checked as design_tokens.py checks them before anything is drawn.
 (function (root) {
@@ -74,14 +75,15 @@
       paintSwatches(tokens);
     }
     function applyToken(ref) {
-      var shape = hooks.selected();
-      if (!shape) return;
-      var tokens = merged(design), field = shape.type === "text" ? "color" : shape.type === "line" ? "stroke" : "fill";
-      var value = resolve(tokens, ref, "colour");
-      if (value === null) return;
-      shape[field] = value;
-      shape.refs = shape.refs || {};
-      shape.refs[field] = ref;
+      var shapes = (hooks.selection ? hooks.selection() : [hooks.selected()]).filter(function (s) { return s && s.type !== "image"; });
+      var value = resolve(merged(design), ref, "colour");
+      if (!shapes.length || value === null) return;
+      shapes.forEach(function (shape) {
+        var field = shape.type === "text" ? "color" : shape.type === "line" ? "stroke" : "fill";
+        shape[field] = value;
+        shape.refs = shape.refs || {};
+        shape.refs[field] = ref;
+      });
       hooks.changed();
     }
     function paintSwatches(tokens) {

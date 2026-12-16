@@ -1,14 +1,17 @@
 """
-The design kind: a free canvas of shapes and text that the user edits in the page (assets/design.js: select, drag,
-resize, edit text, add, delete, colour, arrange; assets/design_tokens.js: the design's tokens) and saves as a new
-version.
+The design kind: a free canvas of shapes, text and pictures that the user edits in the page (assets/design.js:
+select one or several, drag, resize, edit text, add, delete, colour, arrange, undo / redo; design_view.js: zoom and
+pan; design_inspect.js: the Inspect panel with every value, its CSS, align / distribute, group / ungroup;
+assets/design_tokens.js: the design's tokens) and saves as a new version.
 
   design.json   {"width": 1200, "height": 800, "background": colour,
                  "role": "system" (optional: this design is a design system others import),
                  "system": "<artifact id>" (optional: import that design system's tokens),
                  "tokens": {"colors": {...}, "fonts": {...}, "spacing": {...}, "radii": {...}, "sizes": {...}},
-                 "shapes": [{"id", "type": rect | ellipse | line | text, "x", "y", "w", "h", "fill", "stroke",
-                             "stroke_width", "radius", "text", "size", "color", "weight", "font"}]}
+                 "shapes": [{"id", "type": rect | ellipse | line | text | image, "x", "y", "w", "h", "fill", "stroke",
+                             "stroke_width", "radius", "text", "size", "color", "weight", "font",
+                             "opacity" (0-1, kept when below 1), "group" (shapes with the same group move and align
+                             together), "src" (image: an asset of the AppliCE or a data: picture, image_refs.py)}]}
                 a shape's value may name a token: "fill": "{colors.primary}", "radius": "{radii.md}", "font":
                 "{fonts.heading}", "size": "{sizes.title}", "x": "{spacing.lg}" (design_tokens.py)
   tokens        the imported system's (the snapshot _system/tokens.json the core writes at publish, design_systems.py
@@ -19,7 +22,7 @@ version.
                 dot, Ctrl+S, the newer-version notice); outside CarlEgid the page downloads the JSON
   EXPORTS       json (the design, references kept), svg (the drawing), html (the page), png (CarlEgid's rasterizer),
                 pdf (the drawing printed at its size through pdf.py), zip (the design's files: design.json, design.svg,
-                index.html, tokens.json when it has tokens)
+                index.html, tokens.json when it has tokens); the svg, png, pdf, html and zip carry the pictures inside
 Colours, fonts and numbers are checked here (normalize) so neither the static SVG nor the editor sees anything else.
 """
 
@@ -31,16 +34,16 @@ import re
 import zipfile
 from html import escape
 
-from engine.assistant.artifacts.kinds import design_tokens
+from engine.assistant.artifacts.kinds import design_tokens, image_refs
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, json_problems,
                                                    kept_sources, size_problems, slug, text_export, text_of)
-from engine.assistant.artifacts.kinds.design_sheet import LABELS, token_sheet, toolbar
+from engine.assistant.artifacts.kinds.design_sheet import HINT, LABELS, inspect_panel, token_sheet, toolbar
 from engine.assistant.artifacts.kinds.page_text import island
 from engine.assistant.artifacts.kinds.pdf import PDF_MEDIA_TYPE, html_to_pdf, missing_pdf_tool
 from engine.assistant.artifacts.kinds.theme import json_island, page
 
 ENTRY = "design.json"
-SHAPE_TYPES = ("rect", "ellipse", "line", "text")
+SHAPE_TYPES = ("rect", "ellipse", "line", "text", "image")
 MAX_SHAPES = 2000
 MAX_SIDE = 10000
 MAX_TEXT = 5000
@@ -100,6 +103,16 @@ def normalize_shape(shape: dict, index: int, tokens: dict | None = None) -> dict
     if kind in ("rect", "ellipse"):
         clean["fill"] = colour(read.get("fill", "colour"), "#2a78d6" if kind == "rect" else "#1baf7a")
         clean["radius"] = _number(read.get("radius", "number"), 0, 0, 1000) if kind == "rect" else 0
+    if kind == "image":
+        clean["src"] = image_refs.clean_src(shape.get("src"))
+        if not clean["src"]:
+            return None
+    opacity = _number(shape.get("opacity"), 1, 0, 1)
+    if opacity < 1:
+        clean["opacity"] = opacity
+    group = re.sub(r"[^\w-]", "", str(shape.get("group") or ""))[:40]
+    if group:
+        clean["group"] = group
     if kind == "text":
         clean["text"] = str(shape.get("text") or "")[:MAX_TEXT]
         clean["size"] = _number(read.get("size", "number"), 24, 4, 400)
@@ -168,9 +181,18 @@ def _a(value) -> str:
     return escape(str(value), quote=True)
 
 
-def shape_svg(shape: dict) -> str:
-    common = f'data-id="{_a(shape["id"])}" stroke="{_a(shape["stroke"])}" stroke-width="{shape["stroke_width"]}"'
+def shape_svg(shape: dict, source: Source | None = None) -> str:
+    """One shape as SVG; with `source` (an export) a picture is carried inside as a data: address."""
+    seen = f' opacity="{shape["opacity"]}"' if "opacity" in shape else ""
+    common = (f'data-id="{_a(shape["id"])}" stroke="{_a(shape["stroke"])}" stroke-width="{shape["stroke_width"]}"'
+              + seen)
     x, y, w, h = shape["x"], shape["y"], shape["w"], shape["h"]
+    if shape["type"] == "image":
+        src = image_refs.inline(shape["src"], source) if source is not None else shape["src"]
+        if not src:                                    # its bytes are not there: an empty frame keeps its place
+            return f'<rect data-id="{_a(shape["id"])}" x="{x}" y="{y}" width="{w}" height="{h}" fill="#f1f1f1"/>'
+        return (f'<image data-id="{_a(shape["id"])}" href="{_a(src)}" x="{x}" y="{y}" width="{w}" height="{h}" '
+                f'preserveAspectRatio="none"{seen}/>')
     if shape["type"] == "rect":
         return (f'<rect {common} x="{x}" y="{y}" width="{w}" height="{h}" rx="{shape["radius"]}" '
                 f'fill="{_a(shape["fill"])}"/>')
@@ -184,7 +206,7 @@ def shape_svg(shape: dict) -> str:
                     for i, line in enumerate(lines))
     font = f' font-family="{_a(shape["font"])}"' if shape.get("font") else ""
     return (f'<text data-id="{_a(shape["id"])}" x="{x}" y="{y + shape["size"]}" font-size="{shape["size"]}" '
-            f'font-weight="{shape["weight"]}"{font} fill="{_a(shape["color"])}">{spans}</text>')
+            f'font-weight="{shape["weight"]}"{font} fill="{_a(shape["color"])}"{seen}>{spans}</text>')
 
 
 # the page's own font stack (theme.py's body), written on the drawing so an export (svg, png, pdf) is drawn in it
@@ -192,26 +214,35 @@ def shape_svg(shape: dict) -> str:
 FONT_STACK = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'DejaVu Sans', Arial, sans-serif"
 
 
-def design_svg(design: dict, standalone: bool = False) -> str:
+def design_svg(design: dict, standalone: bool = False, source: Source | None = None) -> str:
+    """The canvas as SVG; with `source` (an export) its pictures carried inside."""
     width, height = design["width"], design["height"]
-    shapes = "".join(shape_svg(shape) for shape in design["shapes"])
+    shapes = "".join(shape_svg(shape, source) for shape in design["shapes"])
     size = f' width="{width}" height="{height}"' if standalone else ""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" class="canvas-svg" viewBox="0 0 {width} {height}"{size} '
             f'font-family="{FONT_STACK}" role="img" aria-label="Design canvas"><rect class="canvas-bg" width="{width}" height="{height}" '
             f'fill="{_a(design["background"])}"/>{shapes}</svg>')
 
 
-def render_design(source: Source, title: str = "") -> str:
+def _carried(design: dict, source: Source) -> dict:
+    """The design with its pictures carried inside (a downloaded page has no asset store to load them from)."""
+    shapes = [{**shape, "src": image_refs.inline(shape["src"], source) or shape["src"]} if shape["type"] == "image"
+              else shape for shape in design["shapes"]]
+    return {**design, "shapes": shapes}
+
+
+def render_design(source: Source, title: str = "", carry: bool = False) -> str:
     design = load(source)
+    if carry:
+        design = _carried(design, source)
     name = title.strip() or "Design"
     body = (f'<main class="design"><h1 class="visually-hidden">{escape(name)}</h1>{toolbar(design)}'
-            f'{token_sheet(design)}<div class="stage">{design_svg(design)}</div>'
-            '<p class="hint muted" data-t="Drag to move, the corner handle resizes, double-click a text to edit it; '
-            'arrows nudge, Del removes.">Drag to move, the corner handle resizes, double-click a text to edit it; '
-            'arrows nudge, Del removes.</p></main>')
+            f'{token_sheet(design)}<div class="design-body"><div class="stage">{design_svg(design)}</div>'
+            f'{inspect_panel()}</div><p class="hint muted" data-t="{_a(HINT)}">{escape(HINT)}</p></main>')
     data = json_island(json.dumps(design, ensure_ascii=False))
+    scripts = ("office.js", "picture_files.js", "design_tokens.js", "design_view.js", "design_inspect.js", "design.js")
     return page(name, body + island(LABELS), asset("office.css") + asset("design.css"),
-                "\n".join(asset(name) for name in ("office.js", "design_tokens.js", "design.js")), data)
+                "\n".join(asset(name) for name in scripts), data)
 
 
 def render(source: Source, title: str = "") -> Files:
@@ -242,15 +273,19 @@ def _json(source: Source, title: str) -> bytes:
     return json.dumps(saved(load(source)), ensure_ascii=False, indent=2).encode("utf-8")
 
 
+def _drawing(source: Source) -> str:
+    return design_svg(load(source), standalone=True, source=source)
+
+
 def _png(source: Source, title: str) -> ExportResult:
     from engine.assistant.artifacts.kinds.svg import rasterize
-    return rasterize(design_svg(load(source), standalone=True), f"{slug(title or 'design')}.png")
+    return rasterize(_drawing(source), f"{slug(title or 'design')}.png")
 
 
 def _pdf(source: Source, title: str) -> ExportResult:
     design = load(source)
     width, height = design["width"], design["height"]
-    html = page(title or "Design", design_svg(design, standalone=True),
+    html = page(title or "Design", _drawing(source),
                 f"@page {{ size: {width}px {height}px; margin: 0; }} html, body {{ margin: 0; background: #fff; }} "
                 "svg { display: block; width: 100vw; height: auto; }")
     return html_to_pdf(html, f"{slug(title or 'design')}.pdf")
@@ -261,8 +296,8 @@ def _zip(source: Source, title: str) -> ExportResult:
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("design.json", _json(source, title))
-        archive.writestr("design.svg", design_svg(design, standalone=True))
-        archive.writestr("index.html", render_design(source, title))
+        archive.writestr("design.svg", _drawing(source))
+        archive.writestr("index.html", render_design(source, title, carry=True))
         tokens = design_tokens.merge(design.get("imported", {}), design.get("tokens", {}))
         if tokens:
             archive.writestr("tokens.json", json.dumps(tokens, ensure_ascii=False, indent=2))
@@ -271,15 +306,17 @@ def _zip(source: Source, title: str) -> ExportResult:
 
 EXPORTS = {
     "json": text_export("json", "application/json", _json),
-    "svg": text_export("svg", "image/svg+xml",
-                       lambda source, title: design_svg(load(source), standalone=True).encode("utf-8")),
+    "svg": text_export("svg", "image/svg+xml", lambda source, title: _drawing(source).encode("utf-8")),
     "html": text_export("html", "text/html; charset=utf-8",
-                        lambda source, title: render_design(source, title).encode("utf-8")),
+                        lambda source, title: render_design(source, title, carry=True).encode("utf-8")),
     "png": Export("png", "image/png", _png),
     "pdf": Export("pdf", PDF_MEDIA_TYPE, _pdf, missing_pdf_tool),
     "zip": Export("zip", "application/zip", _zip),
 }
 
+# pictures added in the page go to the AppliCE's asset store (files.add), also for a design made before
+CAPABILITIES = {"files": True}
+
 KIND = Kind("design", ENTRY, render, validate, EXPORTS,
-            "a free canvas of shapes and text with design tokens (a design system too), edited in the page and saved "
-            "as a new version; png, pdf, svg and zip exports")
+            "a free canvas of shapes, text and pictures with design tokens (a design system too), edited in the page "
+            "and saved as a new version; png, pdf, svg and zip exports", capabilities=CAPABILITIES)

@@ -62,7 +62,7 @@ def test_colours():
 
 
 def test_validate_and_exports():
-    assert KIND.validate({}) and KIND.validate(source()) == ["shape 5: type must be one of rect, ellipse, line, text"]
+    assert KIND.validate({}) and KIND.validate(source()) == ["shape 5: type must be one of rect, ellipse, line, text, image"]
     assert KIND.validate({"design.json": '{"shapes": []}'}) == []
     svg = kinds.export("design", "svg", source())
     assert svg.ok and svg.content.startswith(b"<svg") and svg.media_type == "image/svg+xml"

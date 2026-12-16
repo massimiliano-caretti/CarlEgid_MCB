@@ -512,15 +512,27 @@ slides (titles, bullets, tables, notes). Formats Python cannot read go through L
              / mp3), the history (play, download, reuse settings, delete), "My voices" (clone from a recording or a
              file with the consent box; delete). An artifact of the kind always declares `speech`
              (Kind.capabilities, merged on create and publish); exports .txt, .json, .html
-  design     a free canvas of shapes and text, edited by the user in the page (office.js: Save, Ctrl+S, the newer-
-             version notice), saved as a new version; design tokens in design.json ("tokens": colors, fonts, spacing,
+  design     a free canvas of shapes, text and pictures, edited by the user in the page (office.js: Save, Ctrl+S, the
+             newer-version notice), saved as a new version. Several elements are selected with Shift+click or a drag
+             on empty space; aligned (left, centre, right, top, middle, bottom: to the selection, or to the canvas
+             for one element), distributed, grouped (Ctrl+G; "group" in design.json: a group is selected, moved and
+             aligned as one) and ungrouped (Ctrl+Shift+G), duplicated (Ctrl+D), every step undoable. The Inspect
+             panel (beside the canvas, below it on a phone, the toolbar's Inspect button) shows and edits the
+             position, size, colours (hex, the token a value comes from), stroke, corner radius, font, size, weight
+             and opacity ("opacity" 0-1), the canvas's size and background when nothing is selected, and the CSS of
+             the selection with Copy CSS. Zoom (Ctrl+wheel or a trackpad pinch, two fingers, + - 0, Shift+0 for 100%)
+             and pan (the wheel, Space+drag, the middle button) change only the view (the SVG's viewBox,
+             design_view.js); a print shows the whole canvas. Pictures from a file (Picture), pasted or dropped: the
+             asset store (files.add; the kind declares `files`), else a data: picture in design.json
+             (image_refs.py). Design tokens in design.json ("tokens": colors, fonts, spacing,
              radii, sizes) that shapes name ("fill": "{colors.primary}", "radius": "{radii.md}"), kept as references
              on save; a design with "role": "system" is a design system (a token sheet edited in place) that other
              designs and decks import with "system": "<artifact id>": the core reads it at publish for the artifact's
              owner (design_systems.py: his own, or one shared with him that he opened with its current link, never
              another account's private one) and keeps a snapshot _system/tokens.json in the version (exports and
              restores look the same); a deck takes the system's accent and fonts. Export .json .svg .html .png .pdf
-             .zip (design.json, design.svg, index.html, tokens.json)
+             .zip (design.json, design.svg, index.html, tokens.json); the svg, png, pdf, html and zip carry the
+             pictures inside
   react      one component file (App.jsx / App.tsx, default export) mounted with the vendored React 18; it may import
              react, react-dom, lucide-react, recharts, lodash (and lodash/<fn>), papaparse, xlsx, d3 (and d3-*),
              mathjs, all vendored, a version shipping only those it imports; a misspelt named import is refused
