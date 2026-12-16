@@ -32,6 +32,7 @@ The dashboard kind: data files (CSV / JSON) plus chart specs, drawn by CarlEgid'
   cross-filter     a bar, a slice or a point clicked (Enter on it) filters the other charts and the tables by its
                    category (assets/dashboard.js); a chip says by what and clears it
   card menu        every chart card's Download menu (assets/dashboard_card.js): the chart as PNG, its data as CSV
+                   (assets/dashboard_card_save.js, loaded on the first use from _build/dashboard-save.<sha>.js)
   EXPORTS          html (the page), json (the spec), csv (the first data file)
   blank(title)     blanks.py: data.csv and a bar chart with a table
   editor           for the owner or an editor only (kinds/edit_kit.py, assets/dashboard_edit.js): the title, the
@@ -177,8 +178,12 @@ def page_config(spec: dict, charts: list[dict], files: dict[str, list[dict]]) ->
             "refresh": int(refresh) if isinstance(refresh, (int, float)) and refresh >= 60 else 0}
 
 
-def render_dashboard(source: Source, title: str = "", marker: str = "") -> str:
-    """The page; `marker` is the editor's (edit_kit.editor), left out of the exports."""
+SAVE_SCRIPTS = ("image_export.js", "dashboard_card_save.js")
+
+
+def render_dashboard(source: Source, title: str = "", marker: str = "", save_code: str = "") -> str:
+    """The page; `marker` is the editor's (edit_kit.editor), left out of the exports; `save_code` the file the card
+    menu loads its PNG / CSV maker from (edit_kit.on_demand): without it (an export) that code is in the page."""
     source = normalize(source)[0]
     spec = _spec(source)
     files = data_files(source)
@@ -194,7 +199,8 @@ def render_dashboard(source: Source, title: str = "", marker: str = "") -> str:
     grid = "".join(figure for kpi, figure in figures if not kpi)
     description = f'<p class="muted">{escape(str(spec["description"]))}</p>' if spec.get("description") else ""
     tables = data_tables(files)
-    body = (marker + f'<main class="dashboard"><header><h1>{escape(name)}</h1>{description}'
+    saved = f' data-save="{escape(save_code)}"' if save_code else ""
+    body = (marker + f'<main class="dashboard"{saved}><header><h1>{escape(name)}</h1>{description}'
             f'<div class="dash-toolbar" hidden></div><p class="live-state muted" hidden></p></header>'
             + (f'<div class="kpis">{tiles}</div>' if tiles else "")
             + f'<div class="grid">{grid or ("" if tiles else "<p class=muted>No charts.</p>")}</div>{tables}</main>'
@@ -202,7 +208,7 @@ def render_dashboard(source: Source, title: str = "", marker: str = "") -> str:
     island = json_island(json.dumps(page_config(spec, charts, files), ensure_ascii=False, separators=(",", ":")))
     scripts = asset("office.js") + "\n" + asset("dashboard_draw.js") + "\n" + asset("dashboard.js") + (
         "\n" + asset("dashboard_table.js") if tables else "") + "\n" + asset("dashboard_view.js") + "\n" + (
-        asset("image_export.js") + "\n" + asset("dashboard_card.js")) + (
+        asset("dashboard_card.js") + ("" if save_code else "\n" + "\n".join(asset(name) for name in SAVE_SCRIPTS))) + (
         "\n" + asset(edit_kit.BOOT) if marker else "")
     return page(name, body, asset("dashboard.css"), scripts, island)
 
@@ -263,7 +269,9 @@ def render(source: Source, title: str = "") -> Files:
         "spec": spec, "tables": tables, "title": title.strip() or str(spec.get("title") or ""),
         "fresh": _untouched_blank(spec, tables)})
     files.update(built)
-    files["index.html"] = render_dashboard(work, title, marker).encode("utf-8")
+    save_path, save_code = edit_kit.on_demand("dashboard", "save", SAVE_SCRIPTS)
+    files[save_path] = save_code
+    files["index.html"] = render_dashboard(work, title, marker, save_path).encode("utf-8")
     return files
 
 

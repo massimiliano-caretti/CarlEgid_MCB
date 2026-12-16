@@ -1,7 +1,8 @@
 """The dashboard's everyday tools (AP-3), driven in headless Chrome with real clicks, keys and taps: cross-filtering (a
 bar, a slice or a point filters the other charts and the data table; the same mark again or the chip clears it; Enter
 from the keyboard), the axis titles (dashboard.json, the engine's SVG, the page's redraw, the in-page editor), and every
-card's Download menu (the chart as PNG, its data as CSV: quoting, CRLF, a UTF-8 BOM, the filters applied)."""
+card's Download menu (the chart as PNG, its data as CSV: quoting, CRLF, a UTF-8 BOM, the filters applied; the code
+that makes them loaded on the first use)."""
 
 from __future__ import annotations
 
@@ -28,6 +29,18 @@ READY = "document.querySelectorAll('.chart-svg [data-x]').length > 0"
 ROWS = "() => [...document.querySelectorAll('.data-view tbody tr')].filter((r) => !r.hidden).length"
 KPI = "() => document.querySelector('[data-chart=\"0\"] .kpi-value').textContent"
 DOTS = "() => document.querySelectorAll('[data-chart=\"3\"] .dot').length"
+
+
+def test_the_download_code_comes_only_when_asked_and_inline_in_the_export():
+    from engine.assistant.artifacts import kinds
+
+    built = kinds.render("dashboard", FILES, "Sales")
+    page = built["index.html"].decode("utf-8")
+    saves = [name for name in built if name.startswith("_build/dashboard-save.")]
+    assert len(saves) == 1 and f'data-save="{saves[0]}"' in page
+    assert b"root.CarlEgidImage = " in built[saves[0]] and "root.CarlEgidImage = " not in page   # not for a reader
+    exported = kinds.export("dashboard", "html", FILES, "Sales").content.decode("utf-8")
+    assert "data-save=" not in exported and "root.CarlEgidImage = " in exported       # a downloaded page has it inside
 
 
 def test_axis_titles_in_the_engines_svg():
