@@ -24,7 +24,7 @@
 .as-row button:active { transform: scale(.94); }
 .as-row button svg, .as-dl svg { width: 22px; height: 22px; }
 .as-row button svg text { font-size: 7px; font-weight: 700; fill: currentColor; text-anchor: middle; }
-.as-row .as-play { width: 52px; height: 52px; border: none; background: var(--accent); color: #fff;
+.as-row .as-play { width: 52px; height: 52px; border: none; background: var(--accent-fill, var(--accent)); color: #fff;
   box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent); }
 .as-row .as-play:hover { background: color-mix(in srgb, var(--accent) 86%, #000); }
 .as-play svg { width: 26px; height: 26px; fill: currentColor; }

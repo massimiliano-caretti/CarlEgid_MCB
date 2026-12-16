@@ -140,8 +140,10 @@
     var date = /^\d{4}-\d{1,2}-\d{1,2}([ T]\d{1,2}:\d{2}(:\d{2})?)?$|^\d{1,2}[/.]\d{1,2}[/.]\d{4}$/.test(trimmed) ? F.parseDate(trimmed) : null;
     F.locale.dayFirst = saved;
     var time = /^\d{1,2}:\d{2}(:\d{2})?(\s*[AaPp][Mm])?$/.test(trimmed) ? F.parseTime(trimmed) : null;
+    // "1.234" or "1.234.567" where the dot groups thousands (it, de, es...): 1234, as Excel and Sheets read it there
+    var dotGroups = /^[-+]?\d{1,3}(?:\.\d{3})+$/.test(trimmed) && separators(locale || LOCALE).group === ".";
     if (upper === "TRUE" || upper === "FALSE") out.v = upper === "TRUE";
-    else if (/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(trimmed)) out.v = Number(trimmed);
+    else if (!dotGroups && /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(trimmed)) out.v = Number(trimmed);
     else if (/^[-+]?\d+(\.\d+)?%$/.test(trimmed)) { out.v = Number(trimmed.slice(0, -1)) / 100; if (!out.fmt) out.fmt = "percent"; }
     else if (date === null && (number = localNumber(trimmed, locale || LOCALE))) {
       out.v = number.v;

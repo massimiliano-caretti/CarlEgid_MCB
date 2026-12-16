@@ -46,7 +46,7 @@
 .ex-dot.ex-run { opacity: 1; }
 
 .ex-big { position: absolute; left: 50%; top: 50%; width: 84px; height: 84px; margin: -42px 0 0 -42px; border: none;
-  border-radius: 50%; background: var(--accent); color: #fff; cursor: pointer; display: grid; place-items: center;
+  border-radius: 50%; background: var(--accent-fill, var(--accent)); color: #fff; cursor: pointer; display: grid; place-items: center;
   box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 45%, transparent); transition: transform .15s; }
 .ex-big:hover { transform: scale(1.06); }
 .ex-big svg { width: 40px; height: 40px; fill: currentColor; margin-left: 4px; }
@@ -66,7 +66,7 @@
 .ex-bar button:hover { border-color: var(--accent); }
 .ex-bar button:active { transform: scale(.94); }
 .ex-bar svg { width: 20px; height: 20px; fill: currentColor; }
-.ex-bar .ex-play { width: 50px; height: 50px; border: none; background: var(--accent); color: #fff; }
+.ex-bar .ex-play { width: 50px; height: 50px; border: none; background: var(--accent-fill, var(--accent)); color: #fff; }
 .ex-bar .ex-play svg { width: 24px; height: 24px; }
 .ex-i-pause, .ex-playing .ex-i-play { display: none; }
 .ex-playing .ex-i-pause { display: inline; }
@@ -95,7 +95,7 @@
 .ex-num { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
   border: 1px solid var(--border); font-size: .82em; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ex-step[aria-current] { background: color-mix(in srgb, var(--accent) 11%, transparent); color: var(--ink); }
-.ex-step[aria-current] .ex-num, .ex-done .ex-num { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ex-step[aria-current] .ex-num, .ex-done .ex-num { background: var(--accent-fill, var(--accent)); border-color: var(--accent); color: #fff; }
 .ex-keys { margin: 18px 0 0; font-size: .85em; color: var(--muted); }
 .ex-keys[hidden] { display: none; }
 .ex-keys kbd { display: inline-block; min-width: 1.6em; padding: 0 .35em; margin: 0 .1em; border-radius: 5px;

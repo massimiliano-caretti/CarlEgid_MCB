@@ -9,8 +9,8 @@ from engine.assistant.artifacts.kinds.base import ASSETS
 from engine.assistant.artifacts.kinds.theme import DARK_COLOURS, LIGHT_COLOURS
 
 WHITE = "#ffffff"
-# the kinds another change owns (their white-on-accent buttons move to --accent-fill there)
-NOT_HERE = ("explainer.css", "audiosummary.css")
+# every kind now puts white text on --accent-fill (none exempted)
+NOT_HERE: tuple[str, ...] = ()
 
 
 def _luminance(colour: str) -> float:

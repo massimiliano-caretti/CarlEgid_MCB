@@ -171,7 +171,8 @@ def test_cell_operations():
                             [{"v": -5.25, "fmt": "currency", "cur": "USD"}, "-$5.25"],
                             [{"v": 1234.5, "fmt": "number", "dec": 2}, "1234,50"],
                             [{"v": 1234.5, "fmt": "number", "dec": 2}, "1,234.50"],
-                            [{"v": 1.5, "fmt": "number", "dec": 1}, "1,5"], [{"v": "1,5"}, "1,5"], [{"v": 1.234}, "1.234"]]
+                            [{"v": 1.5, "fmt": "number", "dec": 1}, "1,5"], [{"v": "1,5"}, "1,5"],
+                            [{"v": 1234, "fmt": "number", "dec": 0}, "1234"]]   # Italian "1.234": the dot groups thousands
     assert out["dated"] == [{"f": "=TODAY()", "fmt": "date"}, "12/16/2026", "3"]
     assert out["tsv"] == [["a", "b\tc"], ['"q"', ""]]
     assert out["display"] == ["25.6%", "15/03/2023", "#N/A", "0.333333333333", "03/15/2023", "18:00", "1.234,50 €"]
