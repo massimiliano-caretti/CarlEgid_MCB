@@ -196,11 +196,14 @@ def test_run_past_the_file_size_limit_is_reported(tmp_path, monkeypatch):
     code = "open('big.bin', 'wb').write(b'0' * 3_000_000); print('WRITTEN')"
     result = asyncio.run(sb.run_sandboxed(plan, [PYTHON, "-c", code], tmp_path, 60))
     assert result.exit_reason == sb.EXIT_FILE_SIZE, (result.code, result.output)
-    assert "WRITTEN" not in result.output and "1 MB" in sb.exit_text(result.exit_reason, plan)
+    # the print never ran: no output line is exactly WRITTEN (Python 3.13's traceback quotes the source line, which
+    # contains the word, so a plain substring test would fail there)
+    assert "WRITTEN" not in [line.strip() for line in result.output.splitlines()]
+    assert "1 MB" in sb.exit_text(result.exit_reason, plan)
     assert (tmp_path / "big.bin").stat().st_size <= 1024 * 1024
     # Bash writers are killed by the signal: the reason is the same
     shell = asyncio.run(sb.run_sandboxed(plan, "head -c 3000000 /dev/zero > big2.bin && echo WRITTEN", tmp_path, 60))
-    assert shell.exit_reason == sb.EXIT_FILE_SIZE and "WRITTEN" not in shell.output
+    assert shell.exit_reason == sb.EXIT_FILE_SIZE and "WRITTEN" not in [line.strip() for line in shell.output.splitlines()]
 
 
 # --------------------------------------------------------------------------- #
