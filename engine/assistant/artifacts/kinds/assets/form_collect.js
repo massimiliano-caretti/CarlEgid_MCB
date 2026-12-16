@@ -172,7 +172,7 @@
       tried = true;
       var wrong = fields.filter(function (field) { return !!checkOne(field); });
       if (wrong.length) {
-        say(t("{count} answers need attention", { count: wrong.length }), true);
+        say(wrong.length === 1 ? t("One answer needs attention") : t("{count} answers need attention", { count: wrong.length }), true);
         var first = target(wrong[0]);
         var focusable = first.tagName === "FIELDSET" ? first.querySelector("input:checked, input") : first;
         if (focusable) focusable.focus();

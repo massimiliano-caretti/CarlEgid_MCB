@@ -175,7 +175,7 @@ def test_the_owner_makes_a_form_that_collects(tmp_path):
             assert page.locator(".fm-collect #f-overall .fm-point").count() == 10       # the live view
             page.locator(".fm-collect #f-your_e_mail").fill("x")
             page.locator(".fm-collect .fm-submit").click()
-            assert page.locator(".fm-collect .fm-status").inner_text() == "1 answers need attention"
+            assert page.locator(".fm-collect .fm-status").inner_text() == "One answer needs attention"
             page.locator(".fm-collect #f-your_e_mail").fill("a@example.org")
             page.locator(".fm-collect .fm-submit").click()
             assert page.locator(".fm-collect .fm-status").inner_text() == "This is a preview: nothing was sent"

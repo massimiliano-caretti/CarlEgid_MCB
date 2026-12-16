@@ -32,7 +32,8 @@ LABELS = (
     mark("At least {value}"), mark("At most {value}"), mark("At least {count} characters"),
     mark("At most {count} characters"), mark("The answer does not have the expected format"),
     mark("The file is larger than {size} MB"), mark("Accepted files: {types}"), mark("Choose…"),
-    mark("Up to {size} MB"), mark("{count} answers need attention"), mark("Not sent: {reason}"),
+    mark("Up to {size} MB"), mark("{count} answers need attention"), mark("One answer needs attention"),
+    mark("Not sent: {reason}"),
     mark("This is a preview: nothing was sent"), mark("Open this form in CarlEgid to send it"), THANKS,
     mark("{done} of {total} answered"), mark("Form"), mark("This form has no fields yet."),
 )
