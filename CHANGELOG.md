@@ -7,6 +7,14 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0724 - 2026-12-16
+
+A code snippet runs and shows its result in its own page.
+
+- Code snippet: Preview shows HTML, SVG, Markdown and CSS in a closed frame that cannot reach the page, the network or your data (beside the code on a wide screen, below it on a phone; in the editor it follows your typing). Run executes Python and JavaScript in your browser with the runtime CarlEgid already has, the output written under the code, with Stop and the usual time and memory limits. Nothing runs until you press a button; the code for it is loaded only then. Other languages show a short note instead.
+- Spreadsheet: named ranges are kept also in .ods files (checked through LibreOffice).
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0723 - 2026-12-16
 
 New question types and time limits in the quiz, pictures and a story mode in the timeline.
