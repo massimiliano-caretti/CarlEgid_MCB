@@ -205,7 +205,7 @@ console.log(JSON.stringify({ frame: [frame.attrs.src, frame.attrs.sandbox], post
   filtered: [filterExamples(EXAMPLES.examples, { q: "flow" }).length, filterExamples(EXAMPLES.examples, { kind: "react" }).length,
     filterExamples(EXAMPLES.examples, { q: "diagram" }).length, filterExamples(EXAMPLES.examples, {}).length] }));
 """)
-    assert out["frame"] == ["http://engine/a/_example/focus_timer/", "allow-scripts"]
+    assert out["frame"] == ["http://engine/a/_example/focus_timer/", "allow-scripts allow-downloads"]   # our own page
     assert out["post"]["path"] == "/api/artifacts" and out["post"]["body"] == out["body"]
     assert out["body"]["kind"] == "react" and out["body"]["files"][0]["path"] == "App.jsx"
     assert out["copied"] == "new1"

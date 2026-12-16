@@ -232,8 +232,8 @@ console.log(JSON.stringify({ preselected, first, tools, more, versionRows, old, 
   rows: diffRows("+a\\n-b\\n@@ c\\n d").map((r) => r.cls), sandboxConst: FRAME_SANDBOX, open: layer.children.includes(dialog) }));
 """)
     assert out["sandboxConst"] == "allow-scripts"
-    assert out["first"] == {"sandbox": "allow-scripts", "src": "http://engine/a/a1/", "referrer": "no-referrer"}
-    assert "allow-same-origin" not in out["old"]["sandbox"] and out["old"]["src"] == "http://engine/a/a1/v/1/"
+    assert out["first"] == {"sandbox": "allow-scripts", "src": "http://engine/a/a1/#carlegid-downloads=off", "referrer": "no-referrer"}
+    assert "allow-same-origin" not in out["old"]["sandbox"] and out["old"]["src"] == "http://engine/a/a1/v/1/#carlegid-downloads=off"
     assert "version 1" in out["old"]["banner"] and "3" in out["old"]["banner"]
     for tool in ("Previous version", "Next version", "Copy", "Download", "Share", "More actions", "Close"):
         assert tool in out["tools"], tool
@@ -369,3 +369,23 @@ def test_the_strings_are_in_every_catalog():
             assert catalog.get(key), (code, key)
     for path in (ROOT / "interface" / "i18n").glob("*.json"):
         assert path.read_text(encoding="utf-8").endswith("\n"), path.name
+
+
+@needs_node
+def test_a_frame_without_allow_downloads_is_told_so_and_never_widened():
+    out = run_node("""
+const { markDownloads, OWN_ORIGIN_SANDBOX } = await import("__JS__/components/artifacts_api.js");
+const { EXAMPLE_SANDBOX } = await import("__JS__/components/artifact_examples.js");
+const { FRAME_SANDBOX } = await import("__JS__/components/artifact_viewer.js");
+console.log(JSON.stringify({
+  opaque: markDownloads("http://engine/a/a1/#carlegid-theme=dark", FRAME_SANDBOX),
+  again: markDownloads("http://engine/a/a1/#carlegid-downloads=off", "allow-scripts"),
+  own: markDownloads("http://art/a/a1/@k/#carlegid-theme=light&carlegid-downloads=off", OWN_ORIGIN_SANDBOX),
+  example: markDownloads("http://engine/a/_example/x/", EXAMPLE_SANDBOX), none: markDownloads("", "allow-scripts"),
+  sandboxes: [FRAME_SANDBOX, EXAMPLE_SANDBOX] }));
+""")
+    assert out["opaque"] == "http://engine/a/a1/#carlegid-theme=dark&carlegid-downloads=off"
+    assert out["again"] == "http://engine/a/a1/#carlegid-downloads=off"
+    assert out["own"] == "http://art/a/a1/@k/#carlegid-theme=light"
+    assert out["example"] == "http://engine/a/_example/x/" and out["none"] == ""
+    assert out["sandboxes"] == ["allow-scripts", "allow-scripts allow-downloads"]

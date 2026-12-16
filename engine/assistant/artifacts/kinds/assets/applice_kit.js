@@ -8,6 +8,9 @@
 //   CarlEgidKit.say(node, text)       a polite announcement for screen readers (a live region)
 //   CarlEgidKit.found(answer)         the value of a storage / db answer ({found, value} or {found, document})
 //   CarlEgidKit.hash(text)            a short, stable hash (ids of the cards and nodes)
+//   CarlEgidKit.downloadable()        false in a frame whose sandbox starts no download (the interface says so:
+//                                     #carlegid-downloads=off, runtime/bridge.py); the page then says so, never "downloaded"
+//   CarlEgidKit.download(name, blob)  the file saved by the browser; false (nothing done) where downloadable() is false
 (function (root) {
   "use strict";
   var texts = {};
@@ -75,7 +78,24 @@
     return h.toString(36);
   }
 
+  function downloadable() {
+    var g = root.carlegid;
+    if (g && g.downloads === false) return false;
+    return !/(^#|&)carlegid-downloads=off(?=&|$)/.test(root.location.hash || "");
+  }
+
+  function download(name, blob) {
+    if (!downloadable()) return false;
+    var link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    setTimeout(function () { URL.revokeObjectURL(link.href); link.remove(); }, 1000);
+    return true;
+  }
+
   translate(document);
   root.CarlEgidKit = { t: t, translate: translate, lang: lang, reduced: reduced, serial: serial, say: say,
-                       found: found, hash: hash };
+                       found: found, hash: hash, downloadable: downloadable, download: download };
 })(window);

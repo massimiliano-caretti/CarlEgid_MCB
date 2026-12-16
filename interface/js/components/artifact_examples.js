@@ -18,7 +18,10 @@ import { openDialog } from "./dialog.js";
 import { showToast } from "./toast.js";
 import { KINDS, announceChange, artifactAddress, artifactsApi, kindOf } from "./artifacts_api.js";
 import { startChatWith } from "./artifact_chat_actions.js";
-import { PREVIEW_SANDBOX } from "./artifact_tiles.js";
+
+/** The sandbox of an example shown large: CarlEgid's own shipped page, so its Save / SVG / audio downloads may start
+ * (allow-downloads); still opaque, nothing else (a stored page of another account never gets allow-downloads). */
+export const EXAMPLE_SANDBOX = "allow-scripts allow-downloads";
 
 /** The examples the search (title, description, kind label) and the kind filter keep. */
 export function filterExamples(list, { q = "", kind = "" } = {}) {
@@ -68,7 +71,7 @@ export function openExample(client, example, { onCopied } = {}) {
   body.append(
     el("p.artifact-example-lead", {}, [el("span.artifact-example-kind", {}, [icon(kind.icon), t(kind.label)]),
       el("span", { text: t(example.description || "") })]),
-    el("iframe.artifact-example-frame", { src: artifactAddress(client, example.frame_url), sandbox: PREVIEW_SANDBOX,
+    el("iframe.artifact-example-frame", { src: artifactAddress(client, example.frame_url), sandbox: EXAMPLE_SANDBOX,
       referrerpolicy: "no-referrer", title: t("Example: {title}", { title: t(example.title || "") }) }),
   );
   const useAsBase = el("button.button.primary.artifact-example-use", { type: "button", onclick: async () => {

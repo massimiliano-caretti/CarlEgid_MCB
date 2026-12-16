@@ -177,6 +177,22 @@ export function frameSandbox(client, src, opaque = "allow-scripts") {
 }
 export const OWN_ORIGIN_SANDBOX = "allow-scripts allow-same-origin allow-popups allow-modals allow-downloads allow-forms";
 
+export const DOWNLOADS_PARAMETER = "carlegid-downloads";      // = runtime/bridge.py DOWNLOADS_PARAMETER
+/**
+ * The frame's address, told in its fragment that no download can start in it when its sandbox has no
+ * allow-downloads (Chrome drops one without a word there): the page then says so instead of claiming a download
+ * (bridge.py: carlegid.downloads false; the kinds' download helpers read the fragment too). The sandbox is never widened.
+ * @param {string} src
+ * @param {string} sandbox
+ */
+export function markDownloads(src, sandbox) {
+  if (!src) return src;
+  const [address, fragment = ""] = String(src).split("#", 2);
+  const kept = fragment.split("&").filter((part) => part && !part.startsWith(`${DOWNLOADS_PARAMETER}=`));
+  const parts = String(sandbox || "").split(/\s+/).includes("allow-downloads") ? kept : [...kept, `${DOWNLOADS_PARAMETER}=off`];
+  return parts.length ? `${address}#${parts.join("&")}` : address;
+}
+
 /**
  * The address the frame loads. The session token never goes in it: the page runs untrusted code and can read its own
  * address. The engine gives the address to frame (a short-lived view link) as frame_url / url when it needs one; an

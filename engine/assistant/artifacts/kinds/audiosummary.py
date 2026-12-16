@@ -28,7 +28,7 @@ from engine.assistant.artifacts.kinds.audiosummary_text import (MAX_CHARS, parse
                                                                 to_markdown)
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
-from engine.assistant.artifacts.kinds.page_text import island, span
+from engine.assistant.artifacts.kinds.page_text import NO_DOWNLOAD, island, span
 from engine.assistant.artifacts.kinds.theme import json_island, page
 from engine.core.i18n import mark
 
@@ -60,7 +60,7 @@ LABELS = (
     mark("Download the audio"), mark("Beginning"), mark("Keys"), mark("play / pause"), mark("back / forward"),
     mark("Not spoken yet: ask CarlEgid to read this summary aloud."),
     mark("The text changed after the audio was made: ask CarlEgid to read it again."),
-    mark("The audio could not be loaded."), mark("This summary has no text yet."),
+    mark("The audio could not be loaded."), mark("This summary has no text yet."), NO_DOWNLOAD,
 )
 
 
@@ -126,10 +126,11 @@ def _player(found: dict, audio: str, state: str, starts: list[float]) -> str:
             f'<span class="as-time"><span class="as-now">0:00</span> / {_clock(total)}</span>'
             f'<label class="as-speed"><span>{span("Speed")}</span>'
             f'<select data-t-label="Speed" aria-label="Speed">{speeds}</select></label>'
-            f'<a class="as-dl" href="{escape(audio)}" download data-t-title="Download the audio" '
+            f'<a class="as-dl" href="{escape(audio)}?download=1" download="{escape(audio)}" data-t-title="Download the audio" '
             f'title="Download the audio" aria-label="Download the audio" data-t-label="Download the audio">'
             f'{ICONS["download"]}</a>'
-            f'</div><p class="as-note as-error" hidden>{span("The audio could not be loaded.")}</p></section>')
+            f'</div><p class="as-note as-error" hidden>{span("The audio could not be loaded.")}</p>'
+            f'<p class="as-note as-nodl" role="status" hidden>{span(NO_DOWNLOAD)}</p></section>')
 
 
 def render_page(source: Source, title: str = "") -> str:

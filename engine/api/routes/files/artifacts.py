@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import asyncio
 import mimetypes
+import re
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlencode
@@ -458,8 +459,18 @@ async def page(artifact_id: str, rest: str, request: Request, access: Access = D
         page_html = compat.inject(data.decode("utf-8", "replace"), service.capabilities(record))
         page_html = bridge.inject(page_html, record["kind"])
         data = (page_html if sandboxed else serving.shared_vendor(isolation.inject(page_html))).encode("utf-8")
-    return _cached_response(request, data, mime, origin.policy(record["id"], sandboxed), address.path,
-                            bool(address.asset))
+    return _attachment(request, _cached_response(request, data, mime, origin.policy(record["id"], sandboxed),
+                                                 address.path, bool(address.asset)), address.path, mime)
+
+
+def _attachment(request: Request, response: Response, path: str, mime: str) -> Response:
+    """?download=1 on a file that is not a page: saved by the browser (Content-Disposition: attachment) instead of
+    shown, so a sandboxed page's download link (an audio summary's) never replaces the page: its opaque origin makes
+    the link's own download attribute count as another origin's, which the browser ignores."""
+    if request.query_params.get("download") and not serving.media_type(mime).startswith("text/html"):
+        name = re.sub(r"[^\w.-]+", "_", path.rsplit("/", 1)[-1], flags=re.ASCII).strip("._") or "download"
+        response.headers["Content-Disposition"] = f'attachment; filename="{name[:120]}"'
+    return response
 
 
 async def _app_file(service: ArtifactService, record: dict, address: serving.PageAddress, origin: "_Origin") -> Response:
@@ -561,4 +572,5 @@ async def _example_page(rest: str, request: Request, services: ConversationStora
     if found is None:
         raise _not_found()
     data, mime = found
-    return _cached_response(request, data, mime, origin.policy(f"{examples.PREFIX}/{name}", True), path, False)
+    return _attachment(request, _cached_response(request, data, mime, origin.policy(f"{examples.PREFIX}/{name}", True),
+                                                 path, False), path, mime)

@@ -58,7 +58,7 @@ console.log(JSON.stringify({ opened, resized, full, left, second, frames, closed
 """)
     opened = out["opened"]
     assert opened["hidden"] is False and opened["width"] == "520px" and opened["dialogs"] == 0
-    assert opened["sandbox"] == "allow-scripts" and opened["src"] == "http://engine/a/a1/"
+    assert opened["sandbox"] == "allow-scripts" and opened["src"] == "http://engine/a/a1/#carlegid-downloads=off"   # opaque: no download starts
     assert opened["title"] == "Budget <b>2026</b>"                     # the title as text, never markup
     for tool in ("Previous version", "Next version", "Copy", "Download", "Share", "More actions", "Full screen", "Close"):
         assert tool in opened["tools"], tool
@@ -101,9 +101,9 @@ console.log(JSON.stringify({ start, back, oldest, current, view, copied, toast: 
   multiline: codeLines("/* a\nb */ x", "script").map((line) => line.map((t) => t.cls)) }));
 """)
     assert out["start"] == {"label": "v3 of 3", "nextDisabled": True}
-    assert out["back"]["label"] == "v2 of 3" and out["back"]["src"] == "http://engine/a/a1/v/2/" and out["back"]["banner"] is False
-    assert out["oldest"] == {"label": "v1 of 3", "src": "http://engine/a/a1/v/1/", "prevDisabled": True}
-    assert out["current"] == {"label": "v3 of 3", "src": "http://engine/a/a1/", "banner": True}
+    assert out["back"]["label"] == "v2 of 3" and out["back"]["src"] == "http://engine/a/a1/v/2/#carlegid-downloads=off" and out["back"]["banner"] is False
+    assert out["oldest"] == {"label": "v1 of 3", "src": "http://engine/a/a1/v/1/#carlegid-downloads=off", "prevDisabled": True}
+    assert out["current"] == {"label": "v3 of 3", "src": "http://engine/a/a1/#carlegid-downloads=off", "banner": True}
     view = out["view"]
     assert view["frameHidden"] is True and view["lines"] == 4 and view["numbers"] == ["1", "2", "3", "4"]
     assert {"tok-comment", "tok-tag", "tok-attr", "tok-string"} <= set(view["classes"]) and view["markup"] == 0

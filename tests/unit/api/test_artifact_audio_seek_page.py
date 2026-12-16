@@ -1,14 +1,16 @@
 """
-The shipped audio summary seeks in headless Chrome when served by the engine's own route (byte ranges, 206): +10 s,
-a chapter and the waveform move the player instead of starting it again from 0. The browser's requests go to the
-FastAPI TestClient through Playwright's routing: no port is opened.
+The shipped audio summary in headless Chrome, served by the engine's own route: it seeks (byte ranges, 206: +10 s, a
+chapter and the waveform move the player instead of starting it again from 0), and its download link saves the mp3
+(?download=1, an attachment) without replacing the page, or, in a frame whose sandbox starts no download, says so.
+The browser's requests go to the FastAPI TestClient through Playwright's routing: no port is opened.
 """
 
 from __future__ import annotations
 
 import pytest
 
-from tests.support.applice_browser import browser, watch_errors
+from engine.assistant.artifacts.kinds.page_text import NO_DOWNLOAD
+from tests.support.applice_browser import browser, framed, watch_errors
 from tests.unit.api.test_web_contracts_owner_devices import _client
 
 playwright = pytest.importorskip("playwright.sync_api")
@@ -53,5 +55,33 @@ def test_the_audio_summary_seeks(isolated_settings):
             duration = page.evaluate("() => document.querySelector('.as-audio').duration")
             assert abs(page.evaluate(at) - duration / 2) < duration * 0.15
             assert errors == []
+        finally:
+            chrome.close()
+
+
+def test_the_download_link_saves_the_audio_and_never_replaces_the_page(isolated_settings):
+    example = "http://testserver/a/_example/water_cycle_audio/"
+    with _client() as client, playwright.sync_playwright() as p:
+        chrome = browser(p)
+        try:
+            context = chrome.new_context(accept_downloads=True)
+            _serve(context, client)
+            page, frame = framed(context, example, "allow-scripts allow-downloads", host="http://testserver/_host/")   # frame-ancestors: this host
+            frame.locator(".as-dl").wait_for(timeout=10000)
+            with page.expect_download(timeout=10000) as saved:
+                frame.locator(".as-dl").click()
+            assert saved.value.suggested_filename == "summary.mp3"
+            assert open(saved.value.path(), "rb").read(3) in (b"ID3", b"\xff\xfb", b"\xff\xf3")
+            page.wait_for_timeout(300)
+            assert page.frames[1].url == example and frame.locator(".as-play").count() == 1
+
+            page, frame = framed(context, example + "#carlegid-downloads=off", "allow-scripts", host="http://testserver/_host2/")
+            frame.locator(".as-dl").wait_for(timeout=10000)
+            seen = []
+            page.on("download", lambda download: seen.append(download))
+            frame.locator(".as-dl").click()
+            page.wait_for_timeout(500)
+            assert frame.locator(".as-nodl").inner_text() == NO_DOWNLOAD and seen == []
+            assert page.frames[1].url.startswith(example) and frame.locator(".as-play").count() == 1
         finally:
             chrome.close()

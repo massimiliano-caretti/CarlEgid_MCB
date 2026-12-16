@@ -1,6 +1,8 @@
 """
 The mermaid kind: diagram.mmd (Mermaid text: flowchart, sequence, class, state, ER, gantt, pie...) drawn in the page
-by the vendored Mermaid (vendored.py, securityLevel strict), light / dark, with an SVG download button.
+by the vendored Mermaid (vendored.py, securityLevel strict), light / dark, with zoom (buttons, Ctrl+wheel, + - 0),
+pan (drag) and fit, and SVG / PNG downloads of the portable drawing (light colours, labels as SVG text: the same
+drawing as the svg export, which Inkscape and office programs draw as it is).
 
   render      {"index.html": the page, "diagram.mmd" kept, "_vendor/mermaid.min.js"}
   validate    diagram.mmd present and not empty, within the size limit (the syntax is Mermaid's: errors are shown in
@@ -21,24 +23,38 @@ from pathlib import Path
 from engine.assistant.artifacts.kinds import vendored
 from engine.assistant.artifacts.kinds.base import (Export, ExportResult, Files, Kind, Source, asset, kept_sources,
                                                    size_problems, slug, text_export, text_of)
+from engine.assistant.artifacts.kinds.office_icons import icon
+from engine.assistant.artifacts.kinds.page_text import NO_DOWNLOAD, island
 from engine.assistant.artifacts.kinds.theme import json_island, page
+from engine.core.i18n import mark
 
 ENTRY = "diagram.mmd"
 SVG_TIMEOUT_S = 60
 NO_SVG_TOOL = ("SVG export of a Mermaid diagram needs Google Chrome or Chromium (to run Mermaid) and none is installed. "
                "Open the page and use its SVG button, or install one of them (CarlEgid never installs it by itself).")
 
-MERMAID_CSS = """main.diagram { max-width: 100%; padding: 2rem 16px 3rem; display: flex; flex-direction: column;
+LABELS = (mark("Zoom in"), mark("Zoom out"), mark("Zoom to fit"), mark("Download the diagram as SVG"),
+          mark("Download the diagram as PNG"), NO_DOWNLOAD)
+MERMAID_CSS = """main.diagram { max-width: 100%; padding: 3.2rem 16px 2rem; display: flex; flex-direction: column;
   align-items: center; gap: 1rem; }
-#diagram { width: 100%; display: flex; justify-content: center; overflow-x: auto; }
-#diagram svg { max-width: 100%; height: auto; }
-.diagram-tools { position: fixed; top: 10px; right: 12px; }
+#diagram { width: 100%; height: calc(100vh - 6rem); min-height: 12rem; display: flex; justify-content: center;
+  align-items: flex-start; overflow: hidden; touch-action: none; cursor: grab; }
+#diagram.dragging { cursor: grabbing; }
+#diagram svg { max-width: 100%; max-height: 100%; height: auto; transform-origin: 50% 0; }
+.diagram-tools { position: fixed; top: 10px; right: 12px; display: flex; gap: 4px; align-items: center; z-index: 2; }
+.diagram-tools button { display: inline-flex; align-items: center; justify-content: center; min-width: 2.2rem;
+  padding: .3rem .55rem; }
+.diagram-tools .zoom-level { min-width: 3.2em; text-align: center; font-size: 12px; color: var(--ink-2); }
+.diagram-note { position: fixed; top: 52px; right: 12px; margin: 0; max-width: 24rem; padding: .6em .8em;
+  border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-size: 13px; z-index: 2; }
+.diagram-note[hidden] { display: none; }
 .carlegid-error { margin: 0; padding: .9em 1em; border-radius: 8px; border: 1px solid var(--s8); max-width: 46rem;
   width: 100%; background: var(--surface); font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace;
   white-space: pre-wrap; }
 .carlegid-error[hidden] { display: none; }
 .carlegid-error strong { color: var(--s8); }
-@media print { .diagram-tools { display: none; } main.diagram { padding: 0; } }
+@media print { .diagram-tools, .diagram-note { display: none; } main.diagram { padding: 0; }
+  #diagram { height: auto; overflow: visible; } #diagram svg { transform: none !important; } }
 """
 _SVG_OUT = re.compile(r'id="carlegid-svg-out"[^>]*data-svg="([A-Za-z0-9+/=]+)"|data-svg="([A-Za-z0-9+/=]+)"[^>]*'
                       r'id="carlegid-svg-out"')
@@ -52,13 +68,20 @@ def validate(source: Source) -> list[str]:
 
 
 def render_page(source: Source, title: str = "", for_export: bool = False) -> str:
-    island = json_island(json.dumps({"code": text_of(source, ENTRY), "export": for_export}, ensure_ascii=False))
-    body = ('<main class="diagram">\n<div class="diagram-tools"><button type="button" data-action="svg" '
-            'title="Download the diagram as SVG">SVG</button></div>\n'
+    data = json_island(json.dumps({"code": text_of(source, ENTRY), "export": for_export}, ensure_ascii=False))
+    def tool(action: str, label: str, inner: str) -> str:
+        return (f'<button type="button" data-action="{action}" data-t-title="{label}" data-t-label="{label}" '
+                f'title="{label}" aria-label="{label}">{inner}</button>')
+    tools = (tool("zoom-out", "Zoom out", icon("minus")) + '<span class="zoom-level" aria-live="polite">100%</span>'
+             + tool("zoom-in", "Zoom in", icon("plus")) + tool("fit", "Zoom to fit", icon("fit"))
+             + tool("svg", "Download the diagram as SVG", "SVG") + tool("png", "Download the diagram as PNG", "PNG"))
+    body = (f'<main class="diagram">\n<div class="diagram-tools" role="toolbar" aria-label="Diagram">{tools}</div>\n'
+            f'<p class="diagram-note" role="status" hidden data-t="{NO_DOWNLOAD}">{NO_DOWNLOAD}</p>\n'
             '<div id="diagram" role="img" aria-label="Diagram"></div>\n'
             '<pre id="carlegid-error" class="carlegid-error" role="alert" hidden></pre>\n</main>\n'
-            + vendored.script_tags("mermaid"))
-    return page(title.strip() or "Diagram", body, MERMAID_CSS, asset("mermaid.js"), island)
+            + island(LABELS, common=False) + vendored.script_tags("mermaid"))
+    script = asset("applice_kit.js") + "\n" + asset("mermaid.js")
+    return page(title.strip() or "Diagram", body, MERMAID_CSS, script, data)
 
 
 def render(source: Source, title: str = "") -> Files:

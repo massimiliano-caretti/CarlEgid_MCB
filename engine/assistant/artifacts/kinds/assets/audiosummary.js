@@ -37,6 +37,14 @@
   var now = root.querySelector(".as-now");
   var speed = root.querySelector(".as-speed select");
   var error = root.querySelector(".as-error");
+  // the download link (?download=1: the engine sends it as an attachment, the page stays); where the frame's sandbox
+  // starts no download, the page says so instead (applice_kit.js downloadable)
+  var link = root.querySelector(".as-dl"), noDownload = root.querySelector(".as-nodl");
+  if (link && noDownload) link.addEventListener("click", function (event) {
+    if (kit.downloadable()) return;
+    event.preventDefault();
+    noDownload.hidden = false;
+  });
   var current = -1, chapter = -1, frame = 0, followUntil = 0, dragging = false;
 
   function clock(seconds) {

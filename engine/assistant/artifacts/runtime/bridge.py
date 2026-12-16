@@ -53,6 +53,9 @@ Protocol (version PROTOCOL):
            rewrites its own prefers-color-scheme rules to match, sets its color-scheme when it offers both, and fires
            the window event "carlegid-theme" (the Mermaid kind draws again). Chrome answers prefers-color-scheme in a
            frame from the system, not from the <iframe>'s color-scheme (measured, Chrome 159), hence all this.
+  downloads "#carlegid-downloads=off" in the address: the interface framed the page in a sandbox without
+           allow-downloads (another account's page, or the artifacts origin off), where Chrome drops a download
+           without a word; carlegid.downloads is then false, so the page says so instead of claiming a download.
 
 The interface accepts a message only when it comes from ITS frame (event.source is the frame's window), from the
 frame's origin (the string "null" for the sandboxed, opaque origin) and carries the nonce; the page accepts an answer
@@ -113,6 +116,7 @@ MAX_SELECTION_NOTICES = 50
 LABEL_PARAMETER = "carlegid-ask"                      # the button's label, in the viewer's language (the fragment)
 ACTIONS_PARAMETER = "carlegid-actions"                # the quick actions' labels, "|" separated, in ACTIONS order
 THEME_PARAMETER = "carlegid-theme"                    # the interface's theme, light | dark (artifact_theme.js)
+DOWNLOADS_PARAMETER = "carlegid-downloads"            # "off": no download can start in this frame (artifacts_api.js)
 ACTIONS = ("improve", "explain", "shorten", "translate", "ask")
 CODE_ACTIONS = ("refactor", "tests", "bugs", "fix")   # sent by a CodiCEBook cell's own menu, not by the button
 # the kinds whose pages are text a person reads and asks about (not a canvas, a chart or a picture)
@@ -124,7 +128,7 @@ BRIDGE_SOURCE = """(function () {
   var PROTOCOL = %(protocol)d, TIMEOUT = %(timeout)d, ASK_TIMEOUT = %(ask_timeout)d;
   var MAX_NOTICES = %(max_notices)d, MAX_CHARS = %(max_chars)d;
   var MAX_SELECTION = %(max_selection)d, MAX_SELECTIONS = %(max_selections)d, selections = 0, lastSelection = 0;
-  var nonce = "", askLabel = "", askActions = [], ACTIONS = %(actions)s, CODE_ACTIONS = %(code_actions)s;
+  var nonce = "", askLabel = "", askActions = [], downloads = true, ACTIONS = %(actions)s, CODE_ACTIONS = %(code_actions)s;
   // the interface's theme ("light" / "dark"; "" = the system's, untouched): the page's [data-theme] rules, its
   // prefers-color-scheme rules (their media text rewritten, the original kept) and its color-scheme when it offers
   // both follow it. A page whose root element names its own data-theme keeps it. Only the page's own look changes.
@@ -181,6 +185,8 @@ BRIDGE_SOURCE = """(function () {
   function adopt() {          // the nonce of the address; again at a hash change while none (the page loaded first)
     var themed = /(^#|&)%(theme_parameter)s=(light|dark)(?=&|$)/.exec(location.hash || "");
     if (themed) setTheme(themed[2]);
+    var blocked = /(^#|&)%(downloads_parameter)s=off(?=&|$)/.exec(location.hash || "");
+    if (blocked) downloads = false;
     var found = /(^#|&)%(parameter)s=([A-Za-z0-9_-]{16,128})/.exec(location.hash || "");
     if (nonce || !found) return;
     nonce = found[2];
@@ -196,6 +202,7 @@ BRIDGE_SOURCE = """(function () {
       if (labelled) rest = rest.replace(/(^#|&)%(label)s=[^&]*/, "$1").replace(/^#&/, "#").replace(/&&/, "&").replace(/&$/, "");
       if (acts) rest = rest.replace(/(^#|&)%(actions_parameter)s=[^&]*/, "$1").replace(/^#&/, "#").replace(/&&/, "&").replace(/&$/, "");
       if (themed) rest = rest.replace(/(^#|&)%(theme_parameter)s=[^&]*/, "$1").replace(/^#&/, "#").replace(/&&/, "&").replace(/&$/, "");
+      if (blocked) rest = rest.replace(/(^#|&)%(downloads_parameter)s=[^&]*/, "$1").replace(/^#&/, "#").replace(/&&/, "&").replace(/&$/, "");
       history.replaceState(null, "", location.pathname + location.search + (rest === "#" ? "" : rest));
     } catch (error) { /* an opaque origin may refuse it: the nonce stays only in this page */ }
     var queued = waiting.splice(0);           // calls made before the nonce arrived (a page from the cache)
@@ -302,6 +309,7 @@ BRIDGE_SOURCE = """(function () {
   /*carlegid-live*/
   var api = {
     version: PROTOCOL,
+    get downloads() { return downloads; },      // false: the frame's sandbox starts no download (DOWNLOADS_PARAMETER)
     capabilities: function () { return call("capabilities"); },
     viewer: function () { return call("viewer.get"); },
     storage: {
@@ -395,7 +403,7 @@ BRIDGE_SOURCE = """(function () {
 """ % {"protocol": PROTOCOL, "timeout": CALL_TIMEOUT_MS, "ask_timeout": ASK_TIMEOUT_MS,
        "parameter": NONCE_PARAMETER, "max_notices": MAX_ERROR_NOTICES, "max_chars": MAX_ERROR_CHARS,
        "max_selection": MAX_SELECTION_CHARS, "max_selections": MAX_SELECTION_NOTICES, "label": LABEL_PARAMETER,
-       "actions_parameter": ACTIONS_PARAMETER, "actions": json.dumps(list(ACTIONS)), "theme_parameter": THEME_PARAMETER,
+       "actions_parameter": ACTIONS_PARAMETER, "actions": json.dumps(list(ACTIONS)), "theme_parameter": THEME_PARAMETER, "downloads_parameter": DOWNLOADS_PARAMETER,
        "code_actions": json.dumps(list(CODE_ACTIONS))}
 
 # The "Ask CarlEgid" button over a selection: in a closed shadow root (the page's styles never reach it, its own

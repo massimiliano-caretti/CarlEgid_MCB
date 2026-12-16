@@ -8,7 +8,9 @@
 //   CarlEgidOffice.editor(options)        {files(): {path: text}, label, status, dot, onSave(version)} -> controller
 //                                         {changed(), clean(), isDirty(), save()}; Ctrl+S saves
 //   CarlEgidOffice.asker()                -> {show(text, rect, anchor), hide()}: the floating "Ask CarlEgid" button
-//   CarlEgidOffice.download(name, text, type)
+//   CarlEgidOffice.download(name, text, type)   true when the browser saves it; false where the frame's sandbox
+//                                         starts no download (#carlegid-downloads=off, runtime/bridge.py)
+//   CarlEgidOffice.NO_DOWNLOAD            what the page says then (never "downloaded", the unsaved dot stays)
 // A newer version: the interface posts {carlegid: 1, event: "version", version} to the page; a clean page reloads,
 // a page with unsaved changes asks "Reload" / "Keep my changes" (keeping them, the next save is merged with the newer
 // version by the engine, or the interface asks Keep mine / Take theirs when both changed the same lines).
@@ -36,13 +38,21 @@
     });
   }
   function bridge() { return root.carlegid && typeof root.carlegid.publish === "function" ? root.carlegid : null; }
+  var NO_DOWNLOAD = "Download is not available in this preview: open the AppliCE on its own page";
+  function downloadable() {
+    var g = root.carlegid;
+    if (g && g.downloads === false) return false;
+    return !/(^#|&)carlegid-downloads=off(?=&|$)/.test(root.location.hash || "");
+  }
   function download(name, text, type) {
+    if (!downloadable()) return false;
     var link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([text], { type: type || "application/octet-stream" }));
     link.download = name;
     document.body.appendChild(link);
     link.click();
     setTimeout(function () { URL.revokeObjectURL(link.href); link.remove(); }, 1000);
+    return true;
   }
   // the frame is loaded again by the interface (a fresh bridge); alone, the page reloads itself
   function reloadPage() {
@@ -93,7 +103,7 @@
       var files = options.files(), g = bridge();
       if (!g) {
         var name = Object.keys(files)[0];
-        download(name, files[name], "application/json");
+        if (!download(name, files[name], "application/json")) { say(t(NO_DOWNLOAD)); return Promise.resolve(null); }
         clean();
         say(t("Downloaded {name} (open it in CarlEgid to save versions)", { name: name }));
         return Promise.resolve(null);
@@ -188,7 +198,7 @@
   }
 
   root.CarlEgidOffice = { follow: follow, t: t, translate: translate, editor: editor, asker: asker, download: download,
-                          notify: notify,
+                          notify: notify, downloadable: downloadable, NO_DOWNLOAD: NO_DOWNLOAD,
                           MAX_SELECTION: MAX_SELECTION };
   translate(document);
 })(window);

@@ -10,6 +10,7 @@ scripts/i18n/extract_i18n.py collects them into interface/i18n/<code>.json like 
   span(label, **params)   a <span data-t> showing the English label (params filled in), which the page's script
                     translates (assets/applice_kit.js); the params ride as data-* attributes
   COMMON            the labels of office.js (save, unsaved, ask, newer version)
+  NO_DOWNLOAD       what a page says where its frame starts no download (office.js, applice_kit.js)
 """
 
 from __future__ import annotations
@@ -21,8 +22,9 @@ from html import escape
 from engine.core.i18n import _read, catalog_codes, mark
 from engine.assistant.artifacts.kinds.theme import json_island
 
+NO_DOWNLOAD = mark("Download is not available in this preview: open the AppliCE on its own page")
 COMMON = (
-    mark("Save"), mark("Saving…"), mark("Saved"), mark("Saved as version {version}"), mark("Not saved: {reason}"),
+    NO_DOWNLOAD, mark("Save"), mark("Saving…"), mark("Saved"), mark("Saved as version {version}"), mark("Not saved: {reason}"),
     mark("Unsaved changes"), mark("Downloaded {name} (open it in CarlEgid to save versions)"), mark("Ask CarlEgid"),
     mark("Sent to the chat"), mark("There is a newer version"), mark("Reload"), mark("Keep my changes"),
     mark("Undo"), mark("Redo"), mark("Edited in the page"),

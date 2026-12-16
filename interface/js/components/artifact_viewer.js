@@ -32,7 +32,7 @@ import { copyToClipboard, downloadBlob, el, formatBytes, icon } from "../utils/d
 import { LUCIDE } from "../utils/lucide_icons.js";
 import { confirmDialog } from "./dialog.js";
 import { showToast } from "./toast.js";
-import { announceChange, artifactsApi, canEdit, exportBlob, frameSandbox, frameUrl, isMine, pagePath } from "./artifacts_api.js";
+import { announceChange, artifactsApi, canEdit, exportBlob, frameSandbox, frameUrl, isMine, markDownloads, pagePath } from "./artifacts_api.js";
 import { artifactMenu, moreItems, renderHeader } from "./artifact_header.js";
 import { renderVersionsSide, versionStep } from "./artifact_versions.js";
 import { renderCode } from "./artifact_code_view.js";
@@ -97,9 +97,10 @@ export function setCommentsPanel(renderer) { commentsRenderer = typeof renderer 
 /** The sandboxed frame of a version of the page (null = the current one); another account's page (shared with this
  * one) always opaque: the engine sandboxes a member's key too. */
 export function artifactFrame(client, artifact, version = null) {
-  const src = themedSrc(frameUrl(client, artifact, version));       // light or dark as the interface (artifact_theme.js)
+  const themed = themedSrc(frameUrl(client, artifact, version));    // light or dark as the interface (artifact_theme.js)
+  const sandbox = isMine(artifact) ? frameSandbox(client, themed, FRAME_SANDBOX) : FRAME_SANDBOX;
   return el("iframe.artifact-frame", {
-    src, sandbox: isMine(artifact) ? frameSandbox(client, src, FRAME_SANDBOX) : FRAME_SANDBOX, referrerpolicy: "no-referrer",
+    src: markDownloads(themed, sandbox), sandbox, referrerpolicy: "no-referrer",
     title: kindText(artifact, TEXTS.titled, { title: artifact.title || artifact.id }),
   });
 }

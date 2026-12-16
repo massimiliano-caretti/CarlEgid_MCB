@@ -1,21 +1,34 @@
 // The mermaid kind: the diagram text (JSON island carlegid-source: {code, export}) drawn by the vendored Mermaid
-// (securityLevel strict), light or dark as the page is, drawn again when the colour scheme changes. "SVG" downloads
-// the drawing. In export mode (the server's headless export), labels are plain SVG text and the serialized SVG is
-// left, base64, in #carlegid-svg-out. Errors are shown in #carlegid-error and thrown again for the error handler.
+// (securityLevel strict), light or dark as the page is, drawn again when the colour scheme changes. Zoom (the
+// buttons, Ctrl+wheel, the keys + - 0), pan (drag) and fit. "SVG" and "PNG" download the PORTABLE drawing: drawn
+// again in the light theme with plain SVG text labels (no foreignObject, which Inkscape and office programs do not
+// draw), the same drawing as the server's svg export; the PNG on white, at twice the size. Where the frame's sandbox
+// starts no download (applice_kit.js downloadable), the page says so. In export mode (the server's headless export)
+// the serialized SVG is left, base64, in #carlegid-svg-out. Errors are shown in #carlegid-error and thrown again.
 (function () {
   "use strict";
+  var Kit = window.CarlEgidKit;
   var island = document.getElementById("carlegid-source");
   var source = JSON.parse((island && island.textContent) || "{}");
   var out = document.getElementById("diagram");
   var box = document.getElementById("carlegid-error");
-  var save = document.querySelector("[data-action=svg]");
+  var note = document.querySelector(".diagram-note");
+  var level = document.querySelector(".zoom-level");
   var scheme = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-  var count = 0;
+  var FONT = "system-ui, -apple-system, Segoe UI, Roboto, sans-serif", MIN_ZOOM = 0.2, MAX_ZOOM = 8, PNG_SCALE = 2;
+  var count = 0, view = { x: 0, y: 0, z: 1 }, drag = null;
+  var plain = Boolean(source["export"]);
 
   function dark() {
     var forced = document.documentElement.getAttribute("data-theme");
-    if (source["export"] || forced === "light") return false;
+    if (plain || forced === "light") return false;
     return forced === "dark" || Boolean(scheme && scheme.matches);
+  }
+  function options(portable) {
+    var text = portable || plain;
+    return { startOnLoad: false, securityLevel: "strict", suppressErrorRendering: true,
+             theme: portable ? "default" : dark() ? "dark" : "default", htmlLabels: !text,
+             flowchart: { htmlLabels: !text }, fontFamily: FONT };
   }
 
   function report(error) {
@@ -35,15 +48,12 @@
 
   function render() {
     if (!window.mermaid) { report(new Error("Mermaid did not load (_vendor/mermaid.min.js missing)")); return; }
-    var plain = Boolean(source["export"]);
-    window.mermaid.initialize({
-      startOnLoad: false, securityLevel: "strict", suppressErrorRendering: true,
-      theme: dark() ? "dark" : "default", htmlLabels: !plain, flowchart: { htmlLabels: !plain }, fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
-    });
+    window.mermaid.initialize(options(false));
     count += 1;
     window.mermaid.render("carlegid-mermaid-" + count, source.code || "").then(function (result) {
       out.innerHTML = result.svg;
       box.hidden = true;
+      place();
       if (plain) {
         var done = document.createElement("div");
         done.id = "carlegid-svg-out";
@@ -53,19 +63,102 @@
     }, report);
   }
 
-  if (save) {
-    save.addEventListener("click", function () {
-      var text = serialized();
-      if (!text) return;
-      var link = document.createElement("a");
-      link.href = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
-      link.download = (document.title || "diagram").replace(/[^\w\-]+/g, "_") + ".svg";
-      document.body.appendChild(link);
-      link.click();
-      setTimeout(function () { URL.revokeObjectURL(link.href); link.remove(); }, 1000);
+  // ----- zoom, pan, fit ------------------------------------------------------------------------------------------
+  function place() {
+    var svg = out.querySelector("svg");
+    if (svg) svg.style.transform = "translate(" + view.x + "px, " + view.y + "px) scale(" + view.z + ")";
+    if (level) level.textContent = Math.round(view.z * 100) + "%";
+  }
+  function zoom(factor) {
+    var z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.z * factor));
+    view.x *= z / view.z;
+    view.y *= z / view.z;
+    view.z = z;
+    place();
+  }
+  function fit() { view = { x: 0, y: 0, z: 1 }; place(); }   // the whole drawing: max-width and max-height 100%
+  out.addEventListener("wheel", function (event) {
+    if (!(event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    zoom(Math.exp(-event.deltaY * 0.0025));
+  }, { passive: false });
+  out.addEventListener("pointerdown", function (event) {
+    if (event.button !== 0) return;
+    drag = { sx: event.clientX, sy: event.clientY, x: view.x, y: view.y };
+    out.classList.add("dragging");
+    try { out.setPointerCapture(event.pointerId); } catch (error) { /* a synthetic pointer */ }
+  });
+  out.addEventListener("pointermove", function (event) {
+    if (!drag) return;
+    view.x = drag.x + event.clientX - drag.sx;
+    view.y = drag.y + event.clientY - drag.sy;
+    place();
+  });
+  function stop() { drag = null; out.classList.remove("dragging"); }
+  out.addEventListener("pointerup", stop);
+  out.addEventListener("pointercancel", stop);
+  document.addEventListener("keydown", function (event) {
+    var tag = event.target && event.target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "+" || event.key === "=") zoom(1.25);
+    else if (event.key === "-" || event.key === "_") zoom(0.8);
+    else if (event.key === "0") fit();
+  });
+
+  // ----- downloads -----------------------------------------------------------------------------------------------
+  // the portable drawing ({text, width, height}): Mermaid run again in the light theme with text labels
+  function portable() {
+    count += 1;
+    window.mermaid.initialize(options(true));
+    var drawn = window.mermaid.render("carlegid-mermaid-export-" + count, source.code || "");
+    function back() { window.mermaid.initialize(options(false)); }
+    return drawn.then(function (result) {
+      back();
+      var doc = new DOMParser().parseFromString(result.svg, "image/svg+xml"), svg = doc.documentElement;
+      var parts = String(svg.getAttribute("viewBox") || "").split(/[\s,]+/).map(Number);
+      var width = parts.length === 4 && parts[2] > 0 ? parts[2] : 800, height = parts.length === 4 && parts[3] > 0 ? parts[3] : 600;
+      svg.setAttribute("width", String(Math.ceil(width)));
+      svg.setAttribute("height", String(Math.ceil(height)));
+      svg.style.removeProperty("max-width");
+      return { text: new XMLSerializer().serializeToString(doc), width: width, height: height };
+    }, function (error) { back(); throw error; });
+  }
+  function onWhite(drawing) {
+    return new Promise(function (resolve, reject) {
+      var picture = new Image(), address = URL.createObjectURL(new Blob([drawing.text], { type: "image/svg+xml" }));
+      picture.onload = function () {
+        var canvas = document.createElement("canvas");
+        canvas.width = Math.ceil(drawing.width * PNG_SCALE);
+        canvas.height = Math.ceil(drawing.height * PNG_SCALE);
+        var context = canvas.getContext("2d");
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(address);
+        canvas.toBlob(function (blob) { if (blob) resolve(blob); else reject(new Error("PNG")); }, "image/png");
+      };
+      picture.onerror = function () { URL.revokeObjectURL(address); reject(new Error("PNG")); };
+      picture.src = address;
     });
   }
-  if (scheme && scheme.addEventListener && !source["export"]) scheme.addEventListener("change", render);
-  if (!source["export"]) window.addEventListener("carlegid-theme", render);   // the interface's theme changed (bridge.py)
+  function name(extension) { return (document.title || "diagram").replace(/[^\w\-]+/g, "_") + "." + extension; }
+  function save(extension) {
+    if (!Kit.downloadable()) { note.hidden = false; return; }
+    portable().then(function (drawing) {
+      if (extension === "svg") return Kit.download(name("svg"), new Blob([drawing.text], { type: "image/svg+xml" }));
+      return onWhite(drawing).then(function (blob) { return Kit.download(name("png"), blob); });
+    }).catch(report);
+  }
+
+  document.querySelector(".diagram-tools").addEventListener("click", function (event) {
+    var button = event.target.closest("[data-action]");
+    var action = button && button.getAttribute("data-action");
+    if (action === "zoom-in") zoom(1.25);
+    else if (action === "zoom-out") zoom(0.8);
+    else if (action === "fit") fit();
+    else if (action === "svg" || action === "png") save(action);
+  });
+  if (scheme && scheme.addEventListener && !plain) scheme.addEventListener("change", render);
+  if (!plain) window.addEventListener("carlegid-theme", render);   // the interface's theme changed (bridge.py)
   render();
 })();
