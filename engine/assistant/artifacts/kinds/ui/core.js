@@ -1,4 +1,4 @@
-// CarlEgid's own UI components for React AppliCEs (kinds/react_ui.py): the core every component file needs, shipped
+// CarlEgid's own UI components for React AppliCE (kinds/react_ui.py): the core every component file needs, shipped
 // first in the page's _build/ui.<sha>.js. The import paths and export names mirror shadcn/ui (import { Button } from
 // "@/components/ui/button") so the code models write runs as written; the code is CarlEgid's own, written from
 // scratch (no shadcn/ui or Radix source).
