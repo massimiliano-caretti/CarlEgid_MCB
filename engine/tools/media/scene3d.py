@@ -1,12 +1,14 @@
 """
 create_3d_scene: a 3D video rendered by Blender from a short spec (docs/SCENE3D.md). The model never writes Blender
-code: it fills a few fields (place, sea, sky, people, gulls, shot, length); engine/formats/scene3d turns them into a
-plan of tested kits that Blender runs in the task sandbox (network off), on the GPU (EEVEE) held through the GPU
+code: it fills a few fields (setting, light, objects by plain name with where they stand and how they move, people,
+shot and camera move, length); engine/formats/scene3d turns them into a plan of tested kits (the general composer:
+docs/SCENE3D.md) that Blender runs in the task sandbox (network off), on the GPU (EEVEE) held through the GPU
 coordinator with the language models' VRAM freed first (generation.exclusive_gpu, as for ComfyUI), or on the CPU
 (Cycles) when the GPU cannot be used. The frames become an MP4 with a poster, marked as AI-generated.
 
 Refused before anything runs: a turn about news or real events (a made-up video of a real event is a fake,
-generation.made_up_event); a request for real or named people (people are synthetic, MakeHuman); a length over
+generation.made_up_event); a request for real or named people (people are synthetic, MakeHuman; human figures
+among the objects are faceless mannequins); a length over
 scene3d.max_seconds. Off by default (scene3d.enabled): with it off the tool is not registered, so no prompt changes.
 It is offered only by keyword (tool_selector OPTIONAL_KEYWORD_TOOLS: 3D scene / animation / video, Blender render),
 never as a semantic extra, and through `carlegid mcp-serve` only when integrations.mcp_serve.allow_modifying names it.
@@ -92,6 +94,36 @@ async def _short_of_vram() -> str:
     return ""
 
 
+def _count(entry: dict) -> int:
+    try:
+        return max(1, int(entry.get("count") or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _has_figures(spec) -> bool:
+    """Whether an object of the scene is a human figure (the library draws it as a faceless mannequin)."""
+    from engine.formats.scene3d.library import match_item
+
+    return any(match_item(obj.name)[0] == "mannequin" for obj in spec.objects)
+
+
+def scene_line(spec, plan: dict) -> str:
+    """The answer's line on what the scene holds: the composer's summary, or the beach's fields."""
+    people = ", ".join(f"{g.count} {g.kind}s ({g.pace})" for g in spec.actors.groups) or "no people"
+    env = spec.environment
+    summary = plan.get("summary") or {}
+    if summary:
+        light = summary.get("light") or env.sky.time_of_day
+        things = "; ".join(summary.get("objects") or []) or "no objects"
+        assets = summary.get("assets") or []
+        return (f"Scene: {summary.get('setting') or env.kind}, {light} light; {things}; {people}; "
+                f"{spec.camera.shot} shot, camera {spec.camera.move}"
+                + (f"; CC0 assets: {', '.join(assets)}" if assets else "") + ".")
+    return (f"Scene: {env.kind}, waves {env.sea.waves:g}, {env.sky.time_of_day}, clouds {env.sky.clouds:g}; "
+            f"{people}; {spec.birds.count} gulls; {spec.camera.shot} shot.")
+
+
 class Create3DSceneTool(Tool):
     name = TOOL_NAME
     title = "Create a 3D video scene"
@@ -104,10 +136,13 @@ class Create3DSceneTool(Tool):
                                   open_world_hint=False)
 
     def permission_summary(self, arguments: dict) -> str:
-        people = sum(int(g.get("count") or 0) for g in arguments.get("people") or [] if isinstance(g, dict))
-        return msg("Render a 3D video with Blender (long operation, uses the GPU): {seconds} s, {people} people, "
-                   "{gulls} gulls", seconds=arguments.get("seconds") or 8, people=people,
-                   gulls=arguments.get("gulls") or 0)
+        people = sum(_count(g) for g in arguments.get("people") or [] if isinstance(g, dict))
+        things = arguments.get("objects") or []
+        objects = sum(_count(o) for o in things if isinstance(o, dict)) + sum(1 for o in things if isinstance(o, str))
+        return msg("Render a 3D video with Blender (long operation, uses the GPU): {seconds} s, {setting}, "
+                   "{objects} objects, {people} people", seconds=arguments.get("seconds") or 8,
+                   setting=str(arguments.get("setting") or arguments.get("place") or "beach"), objects=objects,
+                   people=people)
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         from engine.formats.mesh3d.programs import find_blender
@@ -125,7 +160,7 @@ class Create3DSceneTool(Tool):
             spec, notes = parse_spec(to_spec(arguments), float(settings.max_seconds), str(settings.default_quality))
         except SpecError as error:
             return ToolResult.failure(f"Not rendered: {error}.", ERROR_INVALID_INPUT)
-        if spec.actors.groups and LIKENESS.search(request_of(context).lower()):
+        if (spec.actors.groups or _has_figures(spec)) and LIKENESS.search(request_of(context).lower()):
             return ToolResult.failure(REAL_PEOPLE)
         blender = find_blender(getattr(getattr(app_settings(context), "model3d", None), "blender", "") or "")
         if not blender:
@@ -138,6 +173,7 @@ class Create3DSceneTool(Tool):
                                             threads=int(settings.threads), assets_dir=str(settings.assets_dir or ""),
                                             kits=plans.available_kits())
         missing = [n for n in plan_notes if n.startswith("not installed")]
+        notes += [n for n in plan_notes if not n.startswith("not installed")]
         run, job_dir, plan = await self._render(context, settings, blender, plan)
         retry = run.gpu_memory or not run.first("frame")        # EEVEE could not start, or ran out of GPU memory
         if not run.ok and engine == "eevee" and settings.render == "auto" and retry:
@@ -238,12 +274,9 @@ class Create3DSceneTool(Tool):
         timings = {"build_s": float(built.get("seconds") or 0.0), "render_s": round(sum(frames), 2),
                    "per_frame_s": round(sum(frames) / len(frames), 3) if frames else 0.0,
                    "encode_s": done.encode_s, "total_s": round(run.seconds + done.encode_s, 2)}
-        people = ", ".join(f"{g.count} {g.kind}s ({g.pace})" for g in spec.actors.groups) or "no people"
-        env = spec.environment
         lines = [f"3D video rendered ({spec.seconds:g} s, {spec.frames} frames at {spec.fps} fps, {width}x{height}, "
                  f"{built.get('engine') or plan['render']['engine']} on the {built.get('device') or ''}): {done.video}",
-                 f"Scene: {env.kind}, waves {env.sea.waves:g}, {env.sky.time_of_day}, clouds {env.sky.clouds:g}; "
-                 f"{people}; {spec.birds.count} gulls; {spec.camera.shot} shot.",
+                 scene_line(spec, plan),
                  f"Timings: build {timings['build_s']:g} s, render {timings['render_s']:g} s "
                  f"({timings['per_frame_s']:g} s a frame), encode {timings['encode_s']:g} s."]
         if done.poster:
@@ -251,6 +284,8 @@ class Create3DSceneTool(Tool):
         lines += [f"Note: {note}" for note in notes]
         if spec.actors.groups and not missing:
             lines.append("The people are synthetic (MakeHuman), not anyone real: never present them as a real person.")
+        elif _has_figures(spec):
+            lines.append("The figures are faceless mannequins, not anyone real: never present them as a real person.")
         lines.append("The video carries the AI-generated mark in its metadata.")
         structured = {"files": [str(f) for f in done.files], "video": str(done.video), "seconds": spec.seconds,
                       "frames": spec.frames, "fps": spec.fps, "resolution": f"{width}x{height}",

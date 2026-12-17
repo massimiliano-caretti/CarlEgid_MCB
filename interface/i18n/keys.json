@@ -6246,7 +6246,7 @@
  "Rename the chat",
  "Rename the column",
  "Rename this chat",
- "Render a 3D video with Blender (long operation, uses the GPU): {seconds} s, {people} people, {gulls} gulls",
+ "Render a 3D video with Blender (long operation, uses the GPU): {seconds} s, {setting}, {objects} objects, {people} people",
  "Rendering an audition of {name}",
  "Rendering the 3D video: frame {done} of {total} ({percent}%, about {left} s left)",
  "Rendering the audio preview",

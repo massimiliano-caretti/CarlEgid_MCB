@@ -147,6 +147,11 @@ def test_refused_while_off(services):
     ({"seconds": 600}, "un video 3d lungo", "at most 60 s"),
     ({"shot": "drone"}, "un video 3d", "not one of wide, tracking"),
     ({"people": [{"kind": "runner", "name": "Usain Bolt"}]}, "un video 3d", "synthetic"),
+    ({"setting": "room", "objects": [{"what": "uomo", "motion": "walk"}]}, "un video 3d di un uomo identico a un vip",
+     "never a real or named person"),
+    ({"objects": [{"what": "goldfish", "name": "Nemo"}, {"what": "x", "where": "zigzag"}]}, "un video 3d",
+     "is not one of on, in, under"),
+    ({"objects": [{"count": 2}]}, "un video 3d", "say what the object is"),
 ])
 def test_refusals_come_before_anything_runs(services, on, arguments, request_text, words):
     result, _ = _run(services, arguments, request_text)
@@ -173,6 +178,23 @@ def test_a_good_call_delivers_the_video_with_its_structured_result(services, on)
     assert on.calls == [{"engine": "cycles", "gpu": False, "frames": 24}]
     texts = " | ".join(str(status) for status in statuses)
     assert "Building the 3D scene" in texts and "frame 24 of 24" in texts and "Encoding the 3D video" in texts
+
+
+@needs_ffmpeg
+def test_the_owners_goldfish_scene_is_composed_and_said(services, on, monkeypatch):
+    monkeypatch.setattr("engine.formats.scene3d.plan.available_kits",
+                        lambda folder=None: set(KITS) | {"setting", "lighting", "objects", "shot"})
+    result, _ = _run(services, {"seconds": 1, "setting": "room", "objects": [
+        {"what": "pesce rosso", "where": "in", "of": "acquario sferico", "motion": "swim"},
+        {"what": "acquario sferico", "where": "on", "of": "tavolo rotondo"}, {"what": "tavolo rotondo"},
+        {"what": "zorblax"}]},
+        "un'animazione 3D di un pesce rosso dentro un acquario sferico su un tavolo in una sala")
+    assert result.ok, result.output
+    assert "Scene: room, window light; 1 goldfish (swim) in the acquario sferico; 1 fishbowl on the tavolo rotondo"\
+        in result.output
+    assert "'zorblax' is not in the object library: drawn as a simple shape" in result.output
+    assert Path(result.structured["video"]).name == "scene3d_room_tracking.mp4"
+    assert "synthetic (MakeHuman)" not in result.output and "mannequins" not in result.output
 
 
 @needs_ffmpeg
@@ -229,7 +251,10 @@ def test_a_failed_render_says_nothing_was_saved(services, monkeypatch):
 def test_the_permission_summary_counts_what_will_be_rendered():
     text = Create3DSceneTool().permission_summary({"seconds": 12, "gulls": 4,
                                                    "people": [{"count": 3}, {"count": 2}, "junk"]})
-    assert "12 s, 5 people, 4 gulls" in text
+    assert "12 s, beach, 0 objects, 5 people" in text
+    text = Create3DSceneTool().permission_summary({"setting": "room", "objects": [
+        {"what": "goldfish", "count": 3}, {"what": "fishbowl"}, "table", {"what": "x", "count": "many"}]})
+    assert "8 s, room, 6 objects, 0 people" in text
 
 
 def _validator(schema: dict):
@@ -270,10 +295,15 @@ def test_through_mcp_serve_only_when_named_strict_and_structured(services, on):
 def test_the_schema_is_small_and_flat():
     from engine.tools.media.scene3d_schemas import INPUT_SCHEMA, to_spec
 
-    assert len(INPUT_SCHEMA["properties"]) <= 9 and "required" not in INPUT_SCHEMA
+    assert len(INPUT_SCHEMA["properties"]) <= 10 and "required" not in INPUT_SCHEMA
+    objects = INPUT_SCHEMA["properties"]["objects"]["items"]["properties"]
+    assert set(objects) == {"what", "count", "where", "of", "motion"}         # colour, material, size: in the name
     spec = to_spec({"seconds": 4, "waves": 0.9, "people": [{"kind": "runner", "count": 3}], "gulls": 2, "glb": True,
                     "environment": {"sky": {"clouds": 0.2}}, "extra": 1})
     assert spec == {"seconds": 4, "environment": {"sky": {"clouds": 0.2}, "sea": {"waves": 0.9}},
                     "actors": {"groups": [{"kind": "runner", "count": 3}]}, "birds": {"count": 2},
                     "outputs": {"glb": True}, "extra": 1}
+    spec = to_spec({"setting": "room", "light": "lamp", "move": "orbit", "objects": [{"what": "cat"}]})
+    assert spec == {"environment": {"kind": "room", "light": "lamp"}, "camera": {"move": "orbit"},
+                    "objects": [{"what": "cat"}]}
     assert scene3d.scene3d_settings(SimpleNamespace(services=SimpleNamespace(settings=None))).enabled is False
