@@ -91,7 +91,12 @@ integrations:
 
 ## Security (same rules for every /v1 route)
 
-- Without `integrations.openai_api.api_key` only requests from this computer are accepted.
+- Without `integrations.openai_api.api_key` only requests from this computer are accepted. With the local owner
+  proof on (`server.local_owner_proof`, on by default with `lan_access`; [configuration](manual/configuration.md))
+  "this computer" also means the `X-CarlEgid-Local-Proof` header with the key of `data/run/local_owner.key`: the
+  `carlegid` CLI, the VS Code extension and the Python client (given `engine_dir`, or `CARLEGID_LOCAL_KEY_FILE`)
+  send it by themselves, and a program that has only an API key slot may put the same key there
+  (`Authorization: Bearer <key>`, as `carlegid start AGENT` does); any other program uses an API key.
 - With an `api_key`, clients must send `Authorization: Bearer <key>` (Anthropic clients may also send
   `x-api-key: <key>`).
 - Actions of the `carlegid` agent that need permission are **denied** (there is no window to approve

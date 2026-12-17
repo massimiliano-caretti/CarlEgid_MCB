@@ -257,9 +257,53 @@ ordinary account may use (Settings > Users and network > Groups: chat models, to
 collections). A group that lists nothing of a kind limits nothing of that kind; the owner is never limited.
 `server.account_required` (on in the shipped settings) makes the web interface open on the sign-in dialog on this
 computer too; it does not lock the computer itself: the local programs (the terminal client, VS Code, MCP, the API on
-127.0.0.1) keep working without a sign-in, as the owner's. A
+127.0.0.1) keep working without a sign-in, as the owner's (with the local owner proof below they prove it by
+themselves). A
 document collection can also be shared with whole groups, to read or to write
 ([Collections shared with people and groups](capabilities.md#collections-shared-with-people-and-groups)).
+
+### Proof of the owner on this computer (`server.local_owner_proof`)
+
+A request that comes from this computer counts as you, the owner, with no sign-in. A reverse proxy is handled by
+`server.trusted_proxy`, but a tunnel that adds no header of its own (`ssh -R`, `socat`, some TCP forwards, a
+container's port forward) makes every remote request look like it comes from this computer. With the local owner
+proof on, a request from this computer is the owner only when it also proves it comes from your own user account here:
+
+- **Local programs** (the terminal client `carlegid`, the VS Code extension, `carlegid mcp-serve`, the launchers)
+  read a random key from `data/run/local_owner.key`, a file only your user account can read (mode 0600, an
+  owner-only permission on Windows), and send it in the `X-CarlEgid-Local-Proof` header. They send it only to an
+  engine on 127.0.0.1, never to another host. CarlEgid makes the key at its first start; it is never logged.
+- **The browser** cannot read files, so the launcher (`start_carlegid.sh`, `open_carlegid.sh`, `carlegid open`, the
+  desktop icon, `python -m engine.launch open`) asks the engine for a one-time code (valid 60 seconds, usable once)
+  and opens the interface with it in the part of the address after `#`, which is never sent to a server. The page
+  removes it from the address bar and the history at once and trades it for a local session, kept in the browser like
+  an account's session and valid 30 days. Opening CarlEgid with the launcher again gives a fresh one.
+- **Without the proof** a request from this computer is treated exactly like one from the local network: it needs an
+  account, and only an administrator account has the owner's powers. The sign-in dialog then says how to open
+  CarlEgid with its launcher. The public addresses (health, version, the sign-in itself) stay public.
+- **A sandboxed program** of CarlEgid is never the owner, and a client named by a trusted proxy follows the network
+  rules, with or without the proof, as before.
+- **Artifact pages** (`/a/...`) still open by the key in their address; their calls back to CarlEgid go through the
+  interface, so they need the same proof as any other request. WebSockets follow the same rule as HTTP.
+
+| Value | Meaning |
+|---|---|
+| `auto` (default) | on when `lan_access` is true or `trusted_proxy` is not empty (CarlEgid can be reached from other devices), off otherwise: the personal setup on 127.0.0.1 works exactly as before |
+| `on` | always, also on the personal setup |
+| `off` | never |
+
+What to do once after turning it on (or after setting `lan_access`): restart CarlEgid, then open it with its launcher
+(the desktop icon, `open_carlegid.sh` or `carlegid open`). A bookmark or an installed app window opened before has no
+proof: sign in with your administrator account there, or open CarlEgid once with the launcher. The terminal client
+and the VS Code extension need nothing (VS Code installed from Settings > Integrations knows where the key is; one run
+from the engine folder finds it by itself; `CARLEGID_LOCAL_KEY_FILE` names another place). An OpenAI-compatible
+program that calls `/v1` without the header uses an API key (Settings > Integrations > API keys), as from the network;
+a coding agent started with `carlegid start AGENT` while `integrations.openai_api.api_key` is empty gets the local key
+as its API key by itself (the engine accepts the key also as `Authorization: Bearer <key>`, from this computer only).
+
+A new key: `carlegid rotate-key` (or `python -m engine.launch rotate-key`). The running engine uses it at once, every
+local session ends (open CarlEgid again with its launcher) and the local programs read the new file by themselves. If
+the engine is not running the new key is written for its next start. Code: `engine/security/auth/local_proof.py`.
 
 A company can bring its own accounts, all off by default and set in Settings > Users and network > **Company sign-in**
 (or in `config/settings.local.yaml`):
