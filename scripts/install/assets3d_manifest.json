@@ -1,5 +1,5 @@
 {
- "note": "Pinned 3D asset packs that scripts/assets/fetch_3d_assets.py may download (CC0 only, owner's OK 2026-12-17). A pack is installed only when the archive's SHA-256 and every extracted file's SHA-256 match these pins.",
+ "note": "Pinned 3D asset packs that scripts/install/fetch_3d_assets.py may download (CC0 only, owner's OK 2026-12-17). A pack is installed only when the archive's SHA-256 and every extracted file's SHA-256 match these pins.",
  "packs": {
   "quaternius_ual1": {
    "title": "Universal Animation Library (Standard) by Quaternius",

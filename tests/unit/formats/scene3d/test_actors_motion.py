@@ -153,7 +153,7 @@ def _planted_leg_ratios(target, cycle) -> list[float]:
 def test_library_gait_when_installed(target):
     path, _note = motion_cycles.find_library("")
     if not path:
-        pytest.skip("the CC0 animation library is not installed (scripts/assets/fetch_3d_assets.py)")
+        pytest.skip("the CC0 animation library is not installed (scripts/install/fetch_3d_assets.py)")
     for kind, pace_name in (("runner", "race"), ("runner", "easy"), ("walker", "easy")):
         speed, cadence, duty, clip = motion_gait.pace(kind, pace_name)
         source = motion_cycles.retarget(motion_cycles.load_library(path), clip, target)

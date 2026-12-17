@@ -1,7 +1,7 @@
 """
 Fetch the pinned CC0 3D asset packs used by the 3D scenes (docs/SCENE3D_ACTORS.md), once, outside the repository.
 
-    python scripts/assets/fetch_3d_assets.py [--dir DIR] [--pack NAME] [--from-file ZIP] [--list] [--force]
+    python scripts/install/fetch_3d_assets.py [--dir DIR] [--pack NAME] [--from-file ZIP] [--list] [--force]
 
   - the packs and their pins are in assets3d_manifest.json next to this script (today: the Quaternius Universal
     Animation Library, Standard, CC0); nothing else can be fetched;

@@ -2,7 +2,7 @@
 Where the gait loops come from, and the pipeline that fits one to a body and a pace (pure Python).
 
 Source, in order of preference:
-  1. the Quaternius Universal Animation Library (CC0), downloaded by scripts/assets/fetch_3d_assets.py into
+  1. the Quaternius Universal Animation Library (CC0), downloaded by scripts/install/fetch_3d_assets.py into
      <assets_dir>/quaternius/universal_animation_library/ and checked here against the pinned SHA-256 (a file that
      does not match is refused: the procedural loop is used and the notes say why);
   2. the procedural loop (motion_procedural), always available.
@@ -72,7 +72,7 @@ def _find_library(assets_dir: str) -> tuple[str | None, str]:
         if "CC0" not in licence:
             return None, f"animation library at {folder} has no CC0 manifest: not used"
         return path, f"motion: {LIBRARY_LICENCE}"
-    return None, "motion: animation library not installed (scripts/assets/fetch_3d_assets.py): procedural gait"
+    return None, "motion: animation library not installed (scripts/install/fetch_3d_assets.py): procedural gait"
 
 
 def load_library(path: str) -> Rig:

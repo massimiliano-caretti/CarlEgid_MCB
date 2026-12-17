@@ -1,5 +1,5 @@
 """
-The one-time CC0 3D asset download (scripts/assets/fetch_3d_assets.py, docs/SCENE3D_ACTORS.md), offline: a small
+The one-time CC0 3D asset download (scripts/install/fetch_3d_assets.py, docs/SCENE3D_ACTORS.md), offline: a small
 fake archive and a fake pin stand in for the real pack.
   - the real pins are consistent: one CC0 pack, an itch.io store page, the GLB pin equal to the one the Blender kit
     checks (motion_cycles.LIBRARY_GLB_SHA256), every target a safe relative path;
@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 PROJECT = Path(__file__).resolve().parents[2]
-SCRIPT = PROJECT / "scripts" / "assets" / "fetch_3d_assets.py"
+SCRIPT = PROJECT / "scripts" / "install" / "fetch_3d_assets.py"
 MEMBERS = {"Pack/Model.glb": b"glb bytes " * 50, "Pack/License.txt": b"CC0 1.0 Universal", "Pack/extra.exe": b"MZ"}
 
 

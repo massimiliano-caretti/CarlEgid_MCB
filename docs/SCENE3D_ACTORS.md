@@ -95,9 +95,9 @@ links to, https://quaternius.itch.io/universal-animation-library (a free file, n
 quaternius.com page says "License: CC0", the itch.io page "Creative Commons Zero v1.0 Universal", the pack's
 License.txt "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication").
 
-    python scripts/assets/fetch_3d_assets.py            # once; --list, --dir DIR, --from-file ZIP, --force
+    python scripts/install/fetch_3d_assets.py            # once; --list, --dir DIR, --from-file ZIP, --force
 
-The pins are in scripts/assets/assets3d_manifest.json: archive 15,904,933 bytes, SHA-256
+The pins are in scripts/install/assets3d_manifest.json: archive 15,904,933 bytes, SHA-256
 `cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724`; the script keeps only
 `Unreal-Godot/UAL1_Standard.glb` (SHA-256 `69591853...67997`), License.txt and README.txt, each checked, never runs
 anything from the archive, and installs into `~/.local/share/carlegid/assets3d/quaternius/universal_animation_library/`
