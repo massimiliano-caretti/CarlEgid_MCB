@@ -28,7 +28,7 @@ chat request --keyword gate--> create_3d_scene(flat arguments)
 |---|---|---|
 | tool, schema, refusals | `engine/tools/media/scene3d.py`, `scene3d_schemas.py` | engine |
 | spec, plan, runner, delivery | `engine/formats/scene3d/{spec,plan,runner,render}.py` | engine (lazy imports) |
-| general composer: library, names, request completion, layout, motions, installed assets | `engine/formats/scene3d/{compose,library,library_words,completion,layout,motions,assets,assets_quaternius}.py` | engine |
+| general composer: library, names, spec tidy, request completion, layout, motions, capabilities, validator, installed assets | `engine/formats/scene3d/{compose,library,library_words,tidy,completion,layout,motions,capabilities,validator,assets,assets_quaternius}.py` | engine |
 | composer kits and their pure maths | `blender_side/kits/{setting,lighting,objects,shot,materials}.py`, `{meshes,lib_*,compose_motion,shot_math,asset_models}.py` | Blender (the pure modules are also tested without it) |
 | entry point, kit contract, shared node helpers | `engine/formats/scene3d/blender_side/{main,kit_api,nodes}.py` | Blender |
 | kits | `engine/formats/scene3d/blender_side/kits/*.py` | Blender |
@@ -127,6 +127,49 @@ not in the prompt:
   lens. The slab of the table is at most a little wider than the bowl, and a wide or aerial shot takes in more of the
   table but stays within 1.5 times that view. A small swimmer or flier that roams has a view of at most eight body lengths, not two metres of air.
 
+### The spec is tidied, the scene validated
+
+The same request reached qwen3.5:4b again on 0733: one object, "spherical glass aquarium with water, containing one
+goldfish", swimming `in` a round table. The glass bowl flew round the room, the fish was lost and the table was a
+small rectangular bench. Each fix is a general rule, never a case of that sentence:
+
+- **Tidy** (`tidy.tidy(spec)`, called by the tool before the completion and again by the composer; idempotent). A
+  compound name "X containing Y", "X with Y inside", "X holding Y", "X con dentro Y", "X che contiene Y" (five
+  languages, `library_words.HOLDS_WORDS`, `INSIDE_WORDS`) is split: X is the container, Y its own object `in` X (`on`
+  a support), "one", "two", "due" its count; a Y the scene already has is put in X instead. An `of` naming a thing
+  the scene lacks adds it once ("round table"), and a shape in an `of` reaches the thing it names. `in` a support that
+  is no container (a table, a shelf) is `on` it; `above` for a thing that cannot fly is `on`. A motion a thing cannot
+  do goes to what it holds if that can do it (the bowl cannot swim: its goldfish does), else it is dropped with a
+  note.
+- **Capabilities** (`capabilities.py`): one data table, a class for every library item (and for the Poly Haven
+  category of a model standing in for an unknown name): the motions it can do, where it lives (ground, water, air,
+  wall, or a water surface), whether it is a container, holds water, or is a support. Every rule reads it, never an
+  item's name. An unknown name is the safe class: grounded and still.
+- **Validator** (`validator.validate`, after the motions and before Blender, about 0.05 ms for a usual scene, 1.5 ms
+  at the 95th percentile of the fuzz, 110 ms for its worst nonsense scene). From each motion's parameters it takes
+  the box the object's centre is in on every frame (the region a swimmer is clamped into, a path's polyline, an
+  orbit's circle, a bob's span) and checks: a thing moves only with a motion its class can do (a container never);
+  a ground thing rests on its support on every frame unless its motion leaves it and it can do it (a ball bounces);
+  what moves on a top stays on it and, indoors, in the room; a swimmer moves only inside water (its container's, or
+  the sea), a flier between the floor and the ceiling; contents stay inside their container; nothing passes through
+  another thing (a walker's path sampled every third of its size), no two still things share space. A break is
+  repaired: the object put down on its support, the motion dropped, a walk moved to a smaller loop round a free spot
+  or a line moved aside, else the object is left out; each repair is noted. A scene still broken after the repairs
+  is refused (`InvalidScene`), never rendered. The camera's subject must be inside its frame (grown to it if not).
+  Tests check the same invariants frame by frame with the Blender side's own motion maths: every non-flying item
+  with every motion, in a room and on a table, and 2500 seeded random specs with nonsense combinations and compound
+  names (`tests/unit/formats/scene3d/test_scene3d_invariants.py`).
+- **Water in a name** is made, never noted: "with water", "pieno d'acqua", "rempli d'eau" on a bowl or tank is what
+  it is; a vase, glass, jar or bowl asked with water, or holding a swimmer, is filled (`library.FILL`).
+- **Shapes** (`library.shape_of`, `SHAPES`): a square table has equal sides, a long one is half as long again, an oval
+  one is the round table stretched; a round or square one asked of the other kind switches (a square round table is
+  a table). An installed model stands in only if its name or tags say the same shape (`assets.SHAPE_TAGS`: a round
+  table is never the rectangular "small wooden table"), else the procedural builder draws it.
+- **Water you can see.** The bowl's water has a surface a hair above the body, a little milky and glossy, and a
+  bright meniscus ring against the glass. EEVEE refracts one layer only, so the water behind the glass wall would
+  vanish: there the glass itself carries it, a faint blue-green below the waterline and a thin bright band on it
+  (`materials._glass_with_water`); the fish stays in plain view.
+
 ## Where it is offered
 
 - **In the chat:** the tool is keyword-only (`OPTIONAL_KEYWORD_TOOLS`, only while it is registered). It is offered
@@ -143,9 +186,11 @@ not in the prompt:
 A scene with objects, or any setting but the bare beach, goes through `compose.compose_steps`:
 
 ```text
-spec.objects --library.resolve--> item, size, colour, material (+ an installed asset when one matches)
+spec --tidy.tidy--> compound names split, `of` things added, motions to what can do them, swimmers given water
+   -> library.resolve  item, size, colour, material, shape, water (+ an installed asset when one matches)
    -> layout.place     the stage of the setting, every instance placed from bounding boxes and relations
    -> motions.motion_for   a region, path, orbit or swing for each instance, kept where it must stay
+   -> validator.validate   the physical invariants on every frame (capabilities.py), repaired or refused
    -> steps            setting, sky, lighting, objects, shot (+ actors, gulls, look as for the beach)
 ```
 
@@ -204,7 +249,8 @@ downloads). Names in Italian, English, French, Spanish and German (`library_word
 | space | planet, moon, star |
 
 **Materials** (`materials.py`, shared node helpers in `nodes.py`): glass and water with real transmission in EEVEE
-(ray-traced refraction, slab and sphere thickness) and Cycles (more transmission bounces when a scene holds them),
+(ray-traced refraction, slab and sphere thickness; a container's glass shows its water and waterline) and Cycles
+(more transmission bounces when a scene holds them),
 wood, metal, plastic, fabric (lamp shades glow), ceramic, stone (pebbles, bands, craters), sand, grass, leaf, bark,
 plaster, paint, wax, rubber, paper, fur, skin, scales, emissive, cloud, window, facade.
 
