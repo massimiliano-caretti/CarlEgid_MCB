@@ -39,6 +39,8 @@ HDRI_TAGS = {
     "sunset": ("sunset", "sunrise-sunset", "dusk"), "overcast": ("overcast", "cloudy"),
     "night": ("night",), "studio": ("studio",), "window": ("indoor",), "lamp": ("indoor", "night"),
 }
+# a sky with contrast shapes the land (low-contrast skies light everything flat): score added by its tag
+HDRI_CONTRAST = {"high contrast": 4, "medium contrast": 2}
 # setting -> HDRI tags that suit it (preferred, not required)
 SETTING_TAGS = {"meadow": ("nature", "field", "outdoor", "rural"), "road": ("road", "rural", "field", "outdoor"),
                 "street": ("urban", "city", "street"), "beach": ("sea", "beach", "coast"), "studio": ("studio",),
@@ -207,6 +209,8 @@ class Index:
             if light not in ("night", "lamp") and "night" in words:
                 continue                                    # a night sky never stands in for a day light
             score = 100 - 10 * min(hits) + sum(5 for tag in suits if _words(tag) <= words)
+            score += 5 * (_words(wanted[0]) <= named)          # the light in its name: a sunset, not a dawn
+            score += max((v for k, v in HDRI_CONTRAST.items() if _words(k) <= words), default=0)
             scored.append((score, asset_id, asset, words))
         need = _words(SETTING_NEEDS.get(setting, ""))
         scored = [s[:3] for s in scored if need and need <= s[3]] or [s[:3] for s in scored]
