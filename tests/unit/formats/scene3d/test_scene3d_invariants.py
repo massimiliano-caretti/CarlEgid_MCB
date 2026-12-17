@@ -5,9 +5,13 @@ of the validator's envelopes:
   - the capabilities table covers every library item, and every rule reads it;
   - the library x motion sweep: every item that cannot fly, placed with every motion of the spec, ends grounded and
     still unless the motion is one it can do, in a room and on a table;
-  - a seeded fuzz of a few thousand random specs (random items, relations, motions, counts, nonsense names and
-    compound names "X containing Y"): after the repairs every plan keeps every invariant on every frame, or the scene
-    is refused (InvalidScene) and never rendered;
+  - a seeded fuzz of a few thousand random specs (random items, relations, motions, counts, nonsense names,
+    compound names "X containing Y", containment written backwards "X around Y", names repeated or translated in
+    brackets): after the repairs every plan keeps every invariant on every frame, or the scene is refused
+    (InvalidScene) and never rendered;
+  - a seeded fuzz of request sentences in Italian and English stating "A in B on C" while the spec leaves the three
+    unrelated, half related, related to nothing or backwards: the request's relations are applied, every invariant
+    holds, and an object's own names are never noted as not made;
   - the qwen3.5:4b spec of 2026-12-17 (the glass bowl flew round the room): the bowl rests on its table, still;
   - the validator stays fast (well under 50 ms for a normal scene).
 """
@@ -21,10 +25,11 @@ import time
 import pytest
 
 from engine.formats.scene3d import plan as plans
+from engine.formats.scene3d.completion import complete
 from engine.formats.scene3d.blender_side.kits import compose_motion
 from engine.formats.scene3d.capabilities import CLASSES, ITEM_CLASS, can_do, capability
 from engine.formats.scene3d.layout_geometry import box_of, overlaps
-from engine.formats.scene3d.library import ITEMS, canonical
+from engine.formats.scene3d.library import ITEMS, canonical, family, match_item
 from engine.formats.scene3d.spec import MOTIONS, RELATIONS, parse_spec
 from engine.formats.scene3d.tidy import tidy
 from engine.formats.scene3d.validator import InvalidScene
@@ -124,8 +129,19 @@ def _flat_covering(item: dict) -> bool:
     return item.get("key") == "rug" or (item.get("decor") and item["size"][2] <= 0.03 and item["location"][2] <= 0.03)
 
 
-def _related(a: dict, b: dict) -> bool:
-    return a["support"] == b["id"] or b["support"] == a["id"] or {"under", "above"} & {a["relation"], b["relation"]} \
+def _rests_on(a: dict, b: dict, items: dict) -> bool:
+    """`a` on or in `b`, directly or through what it stands in (the apple in the jar on the chair)."""
+    seen, at = set(), a
+    while at is not None and at["support"] and at["support"] not in seen:
+        if at["support"] == b["id"]:
+            return True
+        seen.add(at["support"])
+        at = items.get(at["support"])
+    return False
+
+
+def _related(a: dict, b: dict, items: dict) -> bool:
+    return _rests_on(a, b, items) or _rests_on(b, a, items) or {"under", "above"} & {a["relation"], b["relation"]} \
         or (a["relation"] == b["relation"] == "in" and a["support"] == b["support"]) \
         or _flat_covering(a) or _flat_covering(b)
 
@@ -136,7 +152,7 @@ def _passing_through(plan: dict, items: dict) -> list[str]:
     still = [o for o in items.values() if not o.get("motion") or o["motion"]["kind"] in ("idle", "rotate", "sway")]
     for i, a in enumerate(still):
         for b in still[i + 1:]:
-            if not _related(a, b) and overlaps(box_of(a["location"], a["size"], a["yaw"]),
+            if not _related(a, b, items) and overlaps(box_of(a["location"], a["size"], a["yaw"]),
                                                box_of(b["location"], b["size"], b["yaw"])):
                 out.append(f"{a['id']} and {b['id']} share space")
     for a in items.values():
@@ -146,7 +162,7 @@ def _passing_through(plan: dict, items: dict) -> list[str]:
         reach = max(a["size"][0], a["size"][1])
         track = compose_motion.track(motion, plan["frame_end"], plan["fps"]).positions
         for b in still:
-            if b["id"] != a["id"] and not _related(a, b) and any(
+            if b["id"] != a["id"] and not _related(a, b, items) and any(
                     overlaps(box_of((x, y, z - a["size"][2] / 2), (reach * 0.7, reach * 0.7, a["size"][2])),
                              box_of(b["location"], b["size"], b["yaw"])) for x, y, z in track[::4]):
                 out.append(f"{a['id']} passes through {b['id']}")
@@ -206,6 +222,16 @@ def test_every_item_with_every_motion_is_grounded_and_still_unless_capable(key):
 # ---- the fuzz
 
 NAMES = [canonical(key) for key in ITEMS if key != "primitive"] + ["zorblax", "glowing thing", "a strange shape"]
+# the Italian name of some items: a gloss in brackets ("goldfish (pesce rosso)"), a request sentence in Italian
+ITALIAN = {"goldfish": "pesce rosso", "fishbowl": "boccia", "aquarium": "acquario", "bowl": "ciotola",
+           "jar": "barattolo", "apple": "mela", "table": "tavolo", "table_round": "tavolino", "chair": "sedia",
+           "cabinet": "credenza", "bench": "panchina", "cat": "gatto", "dog": "cane", "vase": "vaso"}
+
+
+def _own_name(rng: random.Random, key: str) -> str:
+    """An item's name as a weak model writes it: plain, repeated, or with its translation in brackets."""
+    plain, other = canonical(key), ITALIAN.get(key, canonical(key))
+    return rng.choice([plain, other, f"{plain} {plain}", f"{plain} ({other})", f"{other} {plain}"])
 
 
 def _random_spec(rng: random.Random) -> dict:
@@ -219,6 +245,8 @@ def _random_spec(rng: random.Random) -> dict:
             held = rng.choice(NAMES)
             name = f"{canonical(holder)} {rng.choice(['containing', 'with', 'con dentro', 'holding'])} " \
                    f"{rng.choice(['one', 'two', 'a', 'un'])} {held}" + (" inside" if rng.random() < 0.3 else "")
+        elif roll < 0.25:
+            name = _own_name(rng, rng.choice(sorted(ITALIAN)))
         else:
             name = rng.choice(NAMES)
         names.append(name)
@@ -228,6 +256,12 @@ def _random_spec(rng: random.Random) -> dict:
             entry["where"] = rng.choice(RELATIONS)
             entry["of"] = rng.choice(names + [rng.choice(NAMES)])[:60]
         objects.append(entry)
+    if rng.random() < 0.2:                                    # containment written backwards: "X around Y"
+        holder, held = rng.choice([("fishbowl", "goldfish"), ("aquarium", "goldfish"), ("jar", "apple"),
+                                   ("bowl", "apple"), ("glass", "goldfish"), ("vase", "ball")])
+        objects += [{"what": _own_name(rng, held), "motion": rng.choice(MOTIONS)},
+                    {"what": canonical(holder), "where": rng.choice(["around", "in"]), "of": canonical(held),
+                     "motion": rng.choice(MOTIONS)}]
     return {"setting": rng.choice(["room", "room", "studio", "meadow", "road", "street", "underwater", "space",
                                    "beach"]), "seconds": 1, "seed": rng.randint(0, 10_000), "objects": objects}
 
@@ -245,6 +279,65 @@ def test_random_specs_keep_every_invariant_after_the_repairs():
         problems = broken(plan)
         assert problems == [], (case, raw, problems)
     assert refused <= cases // 100
+
+
+# ---- the request fuzz: "A in B on C" said in the request, left out of the spec
+
+CHAINS = [("goldfish", "fishbowl"), ("goldfish", "aquarium"), ("apple", "bowl"), ("apple", "jar")]
+SUPPORTS = ["table", "table_round", "chair", "cabinet", "bench"]
+IN_WORDS = {"it": ["dentro un", "dentro la", "nel", "nella", "in una"], "en": ["inside a", "in a", "within the"]}
+ON_WORDS = {"it": ["su un", "sul", "sulla", "sopra il", "sopra un"], "en": ["on a", "on top of the", "upon a"]}
+VERBS = {"it": ["", "che sta ", "che nuota "], "en": ["", "swimming ", "that sits "]}
+LEAD = {"it": ["creami un animazione 3d di un", "fammi un video di un", "un"], "en": ["a 3D video of a", "a"]}
+TAIL = {"it": ["", " in una sala", " in salotto"], "en": ["", " in a room", " in the living room"]}
+
+
+def _spoken(key: str, lang: str) -> str:
+    return ITALIAN[key] if lang == "it" else canonical(key)
+
+
+def _request_case(rng: random.Random) -> tuple[dict, str, tuple[str, str, str]]:
+    """(a spec leaving the three things unrelated in some way, the request sentence stating the chain, the keys)."""
+    held, holder = rng.choice(CHAINS)
+    support = rng.choice([s for s in SUPPORTS if max(ITEMS[s].size) > max(ITEMS[holder].size)])
+    lang = rng.choice(["it", "en"])
+    request = (f"{rng.choice(LEAD[lang])} {_spoken(held, lang)} {rng.choice(VERBS[lang])}"
+               f"{rng.choice(IN_WORDS[lang])} {_spoken(holder, lang)} {rng.choice(ON_WORDS[lang])} "
+               f"{_spoken(support, lang)}{rng.choice(TAIL[lang])}")
+    objects = []
+    for at, key in enumerate((held, holder, support)):
+        if at and rng.random() < 0.4:
+            continue                                          # left out: the request completion adds it
+        entry = {"what": _own_name(rng, key), "motion": rng.choice(MOTIONS)}
+        roll = rng.random()
+        if roll < 0.3:
+            entry["where"] = rng.choice(RELATIONS)            # a relation with nothing to relate to
+        elif roll < 0.5:
+            entry.update(where=rng.choice(("in", "on")), of="zorblax")
+        objects.append(entry)
+    if rng.random() < 0.3 and len(objects) > 1 and objects[1]["what"] and match_item(objects[1]["what"])[0] == holder:
+        objects[1].update(where="around", of=objects[0]["what"])          # the holder written around the thing
+    rng.shuffle(objects)
+    return {"setting": "room", "seconds": 1, "seed": rng.randint(0, 10_000), "objects": objects}, request, \
+        (held, holder, support)
+
+
+def test_relations_the_request_states_are_applied_and_keep_every_invariant():
+    rng = random.Random(20261218)
+    for case in range(400):
+        raw, request, (held, holder, support) = _request_case(rng)
+        spec, notes = parse_spec(to_spec(raw))
+        spec, tidied = tidy(spec)
+        spec, completed = complete(spec, request)
+        plan, more = plans.build_plan(spec, engine="eevee", device="GPU")
+        problems = broken(plan)
+        assert problems == [], (case, raw, request, problems)
+        objects = {family(o["key"]): o for o in _step(plan, "objects")["objects"] if not o.get("decor")}
+        thing, box, top = objects[family(held)], objects[family(holder)], objects[family(support)]
+        assert (thing["relation"], thing["support"]) == ("in", box["id"]), (case, raw, request)
+        assert (box["relation"], box["support"]) == ("on", top["id"]), (case, raw, request)
+        assert "motion" not in box
+        assert not any("not made" in n for n in notes + tidied + completed + more), (case, raw, request)
 
 
 # ---- the qwen3.5:4b spec of 2026-12-17

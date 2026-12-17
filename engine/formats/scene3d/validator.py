@@ -160,10 +160,22 @@ def _contained(box, p: Placed, layout: Layout) -> bool:
     return all(low[i] - TOLERANCE <= box[i] and box[i + 3] <= high[i] + TOLERANCE for i in range(3))
 
 
+def _rests_on(a: Placed, b: Placed, layout: Layout) -> bool:
+    """Whether `a` rests on or inside `b`, directly or through what it stands in (the apple in the jar on the chair:
+    the chair's box, back included, holds the jar and the apple both)."""
+    seen, at = set(), a
+    while at is not None and at.support and at.support not in seen:
+        if at.support == b.id:
+            return True
+        seen.add(at.support)
+        at = layout.by_id(at.support)
+    return False
+
+
 def _related(a: Placed, b: Placed, layout: Layout) -> bool:
-    """Pairs allowed to share space: one rests on or inside the other, is under or above it, or both are inside the
-    same container (a school of fish)."""
-    if a.support == b.id or b.support == a.id:
+    """Pairs allowed to share space: one rests on or inside the other (or on what rests there), is under or above
+    it, or both are inside the same container (a school of fish)."""
+    if _rests_on(a, b, layout) or _rests_on(b, a, layout):
         return True
     if (a.ref == b.id and a.relation in ("under", "above")) or (b.ref == a.id and b.relation in ("under", "above")):
         return True
