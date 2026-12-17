@@ -19,9 +19,17 @@ guess; the first frames are a measurement. So:
    the caller makes the whole video shorter with an honest note; while rendering it never stops (every frame made is
    kept) and the frames made by the time limit are delivered as a shorter video, said so.
 
-    after_probe(top, probe, pace_s, done, left_s, can_eevee) -> Decision
-    while_rendering(current, pace_s, frames_left, left_s) -> Decision | None
-    Pacer(job_dir, top, setup, left, can_eevee)        the engine's side of one Blender run (runner's `pacer`)
+    predict(new, ref, pace_s, fixed_s) -> float        a frame's seconds under another setup, from a measured pace
+    after_probe(top, probe, pace_s, done, left_s, can_eevee, fixed) -> Decision
+    while_rendering(current, pace_s, frames_left, left_s, fixed=fixed) -> Decision | None
+    Pacer(job_dir, top, setup, left, can_eevee, fixed) the engine's side of one Blender run (runner's `pacer`)
+
+**The scene's own cost.** The cost model scales a frame with its pixels and samples. A landscape also costs a
+fixed time a frame that neither removes (measured 2026-12-17, the horse's forest, lake and mountains, EEVEE on a
+free RTX 3070 Laptop: 1.84 s a frame at 960x540, 1.83 at 640x360): there only twos help. `fixed` (seconds a frame,
+per engine and device) is learned per kind of scene (scene3d_budget) and measured by the Pacer itself from two plans
+of one engine (pace = fixed + k x model); `predict` keeps it, and the ladder then skips the steps that would cost
+the picture and save nothing.
 """
 
 from __future__ import annotations
@@ -68,14 +76,27 @@ def chunk_frames(pace_s: float) -> int:
     return max(1, min(48, int(round(CHUNK_S / max(0.01, pace_s)))))
 
 
+def predict(new: Setup, ref: Setup, pace_s: float, fixed_s: float = 0.0) -> float:
+    """
+    A frame's seconds under `new` from the pace measured under `ref` (same engine): the scene's own share (fixed_s,
+    at most the pace) stays, the rest scales with the cost model. Another engine: the measured pace scaled
+    by the model, never under that engine's own fixed_s.
+    """
+    if new.key != ref.key:
+        return max(fixed_s, pace_s * ratio(new, ref))
+    fixed = max(0.0, min(fixed_s, pace_s))
+    return fixed + (pace_s - fixed) * ratio(new, ref)
+
+
 def after_probe(top: Setup, probe: Setup, pace_s: float, done: int, left_s: float, can_eevee: bool = True,
-                probe_frames: int = PROBE_FRAMES) -> Decision:
+                probe_frames: int = PROBE_FRAMES, fixed: dict | None = None) -> Decision:
     """
     The plan after the probe (module docstring, 1): top is the best setup the call may have (the asked quality, on
     the engine the plan chose), probe the setup the probe frames were rendered with, pace_s their measured seconds
     a frame (not the first), done the frames of the video already made (the probe's included), left_s the seconds
-    left for rendering (the encoding kept aside).
+    left for rendering (the encoding kept aside), fixed the scene's own seconds a frame per engine (learned).
     """
+    fixed = fixed or {}
     candidates = [top] + ladder(top, can_eevee and probe.key == "cycles/GPU")
     best = None
     for setup in candidates:
@@ -83,7 +104,7 @@ def after_probe(top: Setup, probe: Setup, pace_s: float, done: int, left_s: floa
         kept = done - (probe_frames if redo else 0)
         frames = math.ceil(max(0, top.frames - kept) / max(1, setup.step))
         warm = FIRST_FRAME_S.get(setup.key, 1.0) if setup.engine != probe.engine else 0.0
-        frame = pace_s * ratio(setup, probe)
+        frame = predict(setup, probe, pace_s, fixed.get(setup.key, 0.0))
         needed = warm + frame * frames + _chunks(frame, frames)
         best = Decision(setup, needed * SAFETY <= left_s, redo, round(needed, 1))
         if best.fits:
@@ -91,11 +112,13 @@ def after_probe(top: Setup, probe: Setup, pace_s: float, done: int, left_s: floa
     return best if best is not None else Decision(top, False)
 
 
-def while_rendering(current: Setup, pace_s: float, frames_left: int, left_s: float, chunk: int = 0) -> Decision | None:
+def while_rendering(current: Setup, pace_s: float, frames_left: int, left_s: float, chunk: int = 0,
+                    fixed: float = 0.0) -> Decision | None:
     """
     None while the frames left (video frames, the skipped ones of twos included) at pace_s fit in left_s; else the
     first cheaper setup that fits (samples, denoiser, scale, on twos: module docstring, 2), or the cheapest with fits
-    False. chunk: frames Blender still renders under the current plan before it reads a new one.
+    False. chunk: frames Blender still renders under the current plan before it reads a new one; fixed: the
+    scene's own seconds a frame on this engine (predict).
     """
     to_render = math.ceil(frames_left / max(1, current.step))
     if pace_s * to_render * RUN_SAFETY <= left_s:
@@ -110,7 +133,7 @@ def while_rendering(current: Setup, pace_s: float, frames_left: int, left_s: flo
                                                                                                 "denoise", "scale"))]
     decision = None
     for setup in rungs:
-        frame = pace_s * ratio(setup, current)
+        frame = predict(setup, current, pace_s, fixed)
         frames = math.ceil(rest / max(1, setup.step))
         needed = frame * frames + _chunks(frame, frames)
         decision = Decision(setup, needed * SAFETY <= rest_s, False, round(needed + pace_s * chunk, 1))
@@ -149,6 +172,7 @@ class Pacer:
     setup: Setup
     left: Callable[[], float]
     can_eevee: bool = True
+    fixed: dict = field(default_factory=dict)               # the scene's own seconds a frame, per engine (learned)
     probe_frames: int = PROBE_FRAMES
     seq: int = 0
     settings: dict = field(default_factory=dict)            # control seq -> its Setup
@@ -206,7 +230,7 @@ class Pacer:
         self.done = int(event.get("done") or self.done)
         top = self.top if self.top.engine == self.setup.engine else eevee_of(self.top)
         decision = after_probe(top, self.setup, pace, self.done, self.left(), self.can_eevee,
-                               int(event.get("frames") or self.probe_frames))
+                               int(event.get("frames") or self.probe_frames), self.fixed)
         self.chosen = decision.setup
         self._write(decision.setup, decision.redo)
         if decision.redo:
@@ -225,7 +249,9 @@ class Pacer:
         frames_left = max(0, self.top.frames - self.done)
         if not frames_left:
             return ""
-        decision = while_rendering(self.current, pace, frames_left, self.left())
+        self.fixed.update(self.measured_fixed())
+        decision = while_rendering(self.current, pace, frames_left, self.left(),
+                                   fixed=self.fixed.get(self.current.key, 0.0))
         if decision is None:
             return ""
         if decision.setup != self.current:
@@ -238,6 +264,27 @@ class Pacer:
                          f"{decision.needed_s:.0f} s for the {frames_left} frames left and "
                          f"{max(0.0, self.left()):.0f} s were left")
         return ""
+
+    def measured_fixed(self) -> dict:
+        """
+        The scene's own seconds a frame per engine, from two plans of that engine with different costs (at least
+        PACE_FRAMES frames each): pace = fixed + k x model through the cheapest and the dearest; a cheaper plan that
+        was no faster means all of it is the scene's ({} until measured).
+        """
+        paces: dict[str, list[tuple[float, float]]] = {}
+        for seq, setup in self.settings.items():
+            mine = [seconds for tag, seconds in self.timed if tag == seq]
+            if len(mine) >= PACE_FRAMES:
+                paces.setdefault(setup.key, []).append((frame_seconds(setup), statistics.median(mine[-5:])))
+        out = {}
+        for key, points in paces.items():
+            (low_m, low_p), (high_m, high_p) = min(points), max(points)
+            if high_m - low_m < 0.05 * high_m:
+                continue                                     # the same cost (twos only): nothing to learn
+            k = (high_p - low_p) / (high_m - low_m)
+            fixed = low_p - max(0.0, k) * low_m
+            out[key] = round(max(0.0, min(fixed, low_p, high_p)), 3)
+        return out
 
     def factors(self) -> dict:
         """The measured speed over the cost model per engine and device ({"eevee/GPU": 3.1}): the median over the

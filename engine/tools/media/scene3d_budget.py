@@ -18,9 +18,11 @@ default): a render that cannot finish in it was killed with nothing for the pers
 ceiling (0 = off) the Blender limit scene3d.timeout_s is the budget.
 
 The speed file (version 2, still read by version 1, which reads only "factors"): {"factors": {"eevee/GPU": 1.3},
-"kinds": {"forest+lake|eevee/GPU|standard": 3.1}}: the measured seconds a frame over the cost model, per engine and
-device and per kind of scene, engine, device and quality (a landscape with 3000 grass clumps is not a room). The
-estimate takes the kind's factor when there is one, else the engine's; this call's own measurement wins over both.
+"kinds": {"forest+lake|eevee/GPU|standard": 3.1}, "fixed": {"forest+lake|eevee/GPU|standard": 1.8}}: the measured
+seconds a frame over the cost model, per engine and device and per kind of scene, engine, device and quality (a
+landscape with 3000 grass clumps is not a room), and the scene's own seconds a frame that no smaller render removes
+(pacing.py). The estimate takes the kind's factor when there is one, else the engine's; this call's own measurement
+wins over both.
 """
 
 from __future__ import annotations
@@ -68,15 +70,16 @@ def _numbers(table) -> dict:
         if isinstance(table, dict) else {}
 
 
-def load_speeds(path: Path) -> tuple[dict, dict]:
-    """({"engine/device": factor}, {"kind|engine/device|quality": factor}) of the last renders ({} when none)."""
+def load_speeds(path: Path) -> tuple[dict, dict, dict]:
+    """({"engine/device": factor}, {"kind|engine/device|quality": factor}, {"kind|engine/device|quality": fixed s})
+    of the last renders ({} when none)."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return {}, {}
+        return {}, {}, {}
     if not isinstance(data, dict):
-        return {}, {}
-    return _numbers(data.get("factors")), _numbers(data.get("kinds"))
+        return {}, {}, {}
+    return _numbers(data.get("factors")), _numbers(data.get("kinds")), _numbers(data.get("fixed"))
 
 
 def load_factors(path: Path) -> dict:
@@ -153,10 +156,11 @@ class Budget:
     """One call's clock (a monotonic deadline) and the machine's speed factors (per engine, per kind of scene)."""
 
     def __init__(self, deadline: float, factors: dict | None = None, path: Path | None = None,
-                 kinds: dict | None = None, kind: str = ""):
+                 kinds: dict | None = None, kind: str = "", fixed: dict | None = None):
         self.deadline = deadline
         self.factors = dict(factors or {})
         self.kinds = dict(kinds or {})
+        self.fixed = dict(fixed or {})
         self.kind = kind
         self.now: dict = {}                                 # this call's own measurement, per engine and device
         self.path = path
@@ -174,6 +178,11 @@ class Budget:
         out.update(self.now)
         return out
 
+    def fixed_for(self, quality: str) -> dict:
+        """The scene's own seconds a frame per engine and device, learned for this kind of scene ({} when none)."""
+        return {key: self.fixed[f"{self.kind}|{key}|{quality}"] for key in KEYS
+                if f"{self.kind}|{key}|{quality}" in self.fixed}
+
     def fitted(self, spec: Any, plan: dict, planned: Callable, can_eevee: bool = True, done: int = 0) -> Fitted:
         """The plan degraded until it finishes in the time left (render_budget.fit); .fit.fits False if none does."""
         setup = setup_of(spec, plan, done)
@@ -185,7 +194,8 @@ class Budget:
     def pacer(self, job_dir: Path, top: Setup, setup: Setup, can_eevee: bool = True) -> Pacer:
         """The probe and the watch of one run (pacing.Pacer): the time it has is what is left less the encoding."""
         encode = budgets.encode_seconds(setup)
-        return Pacer(Path(job_dir), top, setup, lambda: self.left() - encode, can_eevee)
+        return Pacer(Path(job_dir), top, setup, lambda: self.left() - encode, can_eevee,
+                     fixed=self.fixed_for(setup.quality))
 
     def pace(self, setup: Setup) -> Callable[[list[float], int], str]:
         """The early-abort check of a render (runner.run_command pace_check): the encoding's time kept aside."""
@@ -201,12 +211,18 @@ class Budget:
         """The Blender run's own time limit: what is left less the encoding (at least a few seconds)."""
         return max(5.0, self.left() - budgets.encode_seconds(setup))
 
-    def learn(self, setup: Setup, seconds: list[float], measured: dict | None = None) -> None:
+    def learn(self, setup: Setup, seconds: list[float], measured: dict | None = None, fixed: dict | None = None) -> None:
         """
         A render's real speed folded into the factors (per engine and per kind of scene) and saved (atomic; a
         failure only logged). measured: {"engine/device": speed over the model} (pacing.Pacer.factors, a run whose
-        plan changed); without it, from the frame times of one setup (render_budget.calibrated).
+        plan changed); without it, from the frame times of one setup (render_budget.calibrated). fixed: the scene's
+        own seconds a frame the run measured (pacing.Pacer.measured_fixed), kept per kind.
         """
+        if self.kind:
+            for key, value in (fixed or {}).items():
+                name = f"{self.kind}|{key}|{setup.quality}"
+                old = self.fixed.get(name)
+                self.fixed[name] = round(value if old is None else (old + value) / 2, 3)
         if not measured:
             measured = {key: value for key, value in budgets.calibrated({}, setup, seconds).items()}
         if not measured:
@@ -229,8 +245,8 @@ class Budget:
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             temporary = self.path.with_suffix(".tmp")
-            temporary.write_text(json.dumps({"version": SPEED_VERSION, "factors": self.factors, "kinds": self.kinds},
-                                            sort_keys=True, indent=1), encoding="utf-8")
+            temporary.write_text(json.dumps({"version": SPEED_VERSION, "factors": self.factors, "kinds": self.kinds,
+                                             "fixed": self.fixed}, sort_keys=True, indent=1), encoding="utf-8")
             temporary.replace(self.path)
         except OSError as error:
             logger.warning("scene3d: the render speed could not be saved (%s)", error)

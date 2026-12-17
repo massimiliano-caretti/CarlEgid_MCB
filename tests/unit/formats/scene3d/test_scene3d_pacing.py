@@ -126,7 +126,8 @@ def test_the_measured_speed_is_per_engine(tmp_path):
 def test_learned_speeds_per_kind_of_scene(tmp_path):
     path = tmp_path / "scene3d_speed.json"
     path.write_text(json.dumps({"version": 1, "factors": {"eevee/GPU": 1.5}}))      # an older file
-    factors, kinds = load_speeds(path)
+    factors, kinds, fixed = load_speeds(path)
+    assert (kinds, fixed) == ({}, {})
     budget = Budget(0.0, factors, path, kinds, kind="forest+lake+mountains")
     assert budget.factors_for("standard")["eevee/GPU"] == 1.5
     budget.learn(EEVEE_20, [], {"eevee/GPU": 13.0})
@@ -134,9 +135,9 @@ def test_learned_speeds_per_kind_of_scene(tmp_path):
     assert data["version"] == 2 and data["kinds"] == {"forest+lake+mountains|eevee/GPU|standard": 13.0}
     assert data["factors"]["eevee/GPU"] == pytest.approx(7.25)                      # half old, half new
     assert load_factors(path) == data["factors"]                                     # the previous reader
-    room = Budget(0.0, *load_speeds(path)[:1], path, load_speeds(path)[1], kind="room")
+    room = Budget(0.0, load_speeds(path)[0], path, load_speeds(path)[1], kind="room")
     assert room.factors_for("standard")["eevee/GPU"] == pytest.approx(7.25)        # no room learned: the engine's
-    forest = Budget(0.0, *load_speeds(path)[:1], path, load_speeds(path)[1], kind="forest+lake+mountains")
+    forest = Budget(0.0, load_speeds(path)[0], path, load_speeds(path)[1], kind="forest+lake+mountains")
     assert forest.factors_for("standard")["eevee/GPU"] == 13.0
     assert forest.factors_for("high")["eevee/GPU"] == pytest.approx(7.25)
 
@@ -177,3 +178,30 @@ def test_frames_on_twos_are_filled_and_a_smaller_render_scaled_up_on_encode(tmp_
     assert render.frame_path(tmp_path, 8).read_bytes() == b"png7"
     command = " ".join(render.encode_command(Path("/j"), 24, "standard", Path("/o.mp4"), size=(1280, 720)))
     assert "scale=1280:720:flags=lanczos" in command
+
+
+def test_the_scenes_own_cost_is_kept_and_then_twos_come_before_a_smaller_picture(tmp_path):
+    # measured 2026-12-17 on the horse's landscape: EEVEE 1.84 s a frame at 960x540, 1.83 at 640x360
+    at_75 = dataclasses.replace(EEVEE_20, samples=8, scale=75)
+    at_50 = dataclasses.replace(at_75, scale=50)
+    assert pacing.predict(at_50, at_75, 1.84) == pytest.approx(1.84 * 0.085 / 0.191, rel=0.02)    # the model alone
+    assert pacing.predict(at_50, at_75, 1.84, fixed_s=1.8) == pytest.approx(1.82, abs=0.01)
+    decision = pacing.while_rendering(at_75, 1.84, 400, 450, fixed=1.8)
+    assert decision.fits and decision.setup == dataclasses.replace(at_75, step=2)      # twos, not 640x360
+    pacer = pacing.Pacer(tmp_path, EEVEE_20, at_75, lambda: 2000.0)
+    pacer.settings[1] = at_50
+    pacer.timed = [(0, 1.836)] * 5 + [(1, 1.83)] * 5
+    assert pacer.measured_fixed() == {"eevee/GPU": pytest.approx(1.825, abs=0.01)}
+    pacer.settings[1] = dataclasses.replace(at_75, step=2)                              # twos only: no news
+    assert pacer.measured_fixed() == {}
+
+
+def test_the_scenes_own_cost_is_learned_per_kind(tmp_path):
+    path = tmp_path / "scene3d_speed.json"
+    budget = Budget(0.0, {}, path, {}, kind="forest+lake+mountains")
+    budget.learn(EEVEE_20, [], {"eevee/GPU": 9.6}, {"eevee/GPU": 1.8})
+    factors, kinds, fixed = load_speeds(path)
+    assert fixed == {"forest+lake+mountains|eevee/GPU|standard": 1.8}
+    again = Budget(0.0, factors, path, kinds, kind="forest+lake+mountains", fixed=fixed)
+    assert again.fixed_for("standard") == {"eevee/GPU": 1.8} and again.fixed_for("high") == {}
+    assert again.pacer(tmp_path, EEVEE_20, EEVEE_20).fixed == {"eevee/GPU": 1.8}

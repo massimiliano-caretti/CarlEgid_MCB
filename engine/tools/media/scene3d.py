@@ -186,8 +186,9 @@ class Create3DSceneTool(Tool):
         if made_up_event(context):
             return ToolResult.failure(NO_FAKE_VIDEO)
         speeds = speed_path(context)
-        budget = Budget(time.monotonic() + call_seconds(self, arguments, context, settings), *load_speeds(speeds)[:1],
-                        speeds, load_speeds(speeds)[1])
+        factors, kinds, fixed = load_speeds(speeds)               # the speeds learned, per kind of scene too
+        budget = Budget(time.monotonic() + call_seconds(self, arguments, context, settings), factors, speeds, kinds,
+                        fixed=fixed)
         data, named = name_objects(to_spec(arguments), request_of(context))      # names a weak model put elsewhere
         try:
             spec, notes = parse_spec(data, float(settings.max_seconds), str(settings.default_quality))
@@ -263,7 +264,7 @@ class Create3DSceneTool(Tool):
             top = self._top(setup, samples, plan["render"]["engine"] == asked_engine)
             run, job_dir, plan, pacer = await self._render(context, settings, blender, plan, budget, setup, top,
                                                            can_eevee and auto)
-            done_runs.append((run, job_dir, spec, plan, self._paced(list(fitted.notes), pacer), pacer))
+            done_runs.append((run, job_dir, spec, plan, self._paced(list(fitted.notes), pacer, run.ok), pacer))
             if run.ok:
                 break
             memory = run.gpu_memory or not run.first("frame")        # could not start, or ran out of GPU memory
@@ -314,13 +315,13 @@ class Create3DSceneTool(Tool):
         return dataclasses.replace(setup, samples=max(best, setup.samples), scale=100, step=1, denoise="")
 
     @staticmethod
-    def _paced(fit_notes: list[str], pacer) -> list[str]:
+    def _paced(fit_notes: list[str], pacer, finished: bool = True) -> list[str]:
         """The notes of a run: the probe's plan (against the best on the plan's engine) replaces the estimate's
         samples, size and twos; the estimate's engine and length stay (the probe cannot undo them)."""
         if pacer is None or pacer.chosen is None:
             return fit_notes
         kept = [n for n in fit_notes if n.startswith(("rendered with EEVEE instead", "the video is shorter"))]
-        return kept + list(pacer.notes) + ([pacer.late] if pacer.late else [])
+        return kept + list(pacer.notes) + ([pacer.late] if pacer.late and not finished else [])
 
     @staticmethod
     def _done(context: ToolContext, plan: dict) -> int:
@@ -427,7 +428,7 @@ class Create3DSceneTool(Tool):
         finally:
             relaying.cancel()
         if not run.gpu_memory:                              # a GPU short of memory is not the machine's speed
-            budget.learn(setup, run.frame_seconds(), pacer.factors())    # for the fallback and the next estimate
+            budget.learn(setup, run.frame_seconds(), pacer.factors(), pacer.measured_fixed())     # for what follows
         last_line = None
         while not statuses.empty():
             last_line = statuses.get_nowait()
