@@ -36,6 +36,8 @@ chat request --keyword gate--> create_3d_scene(flat arguments)
 | entry point, kit contract, shared node helpers | `engine/formats/scene3d/blender_side/{main,kit_api,nodes}.py` | Blender |
 | kits | `engine/formats/scene3d/blender_side/kits/*.py` | Blender |
 | keyword gate | `engine/agents/tool_choice/tool_selector/scene3d_words.py` | engine |
+| assets from the web: gaps, your 3D library, credits | `engine/formats/scene3d/{fidelity,assets_user,asset_pick,credits}.py`, `engine/tools/media/scene3d_assets.py` | engine |
+| find_3d_asset / fetch_3d_asset: catalogues, search, checked download | `engine/tools/media/assets3d.py`, `engine/integrations/assets3d/{catalogues,client,fetch}.py` | engine |
 
 ## Calling it
 
@@ -676,6 +678,125 @@ The fishbowl's weed (`lib_leaves.py`) is a tuft of thin, curved ribbon leaves fo
 gravel on the far side of the bowl from the camera and arching away from it, swaying in a slow travelling wave (the
 same two shape keys).
 
+## Assets from the web
+
+Sometimes a scene asks for something the libraries do not have, or have only as a stylized stand-in. The live case
+was "a realistic horse": the only horse is the low-poly Quaternius one, and Poly Haven has no animals. CarlEgid then
+**proposes** a search online. It downloads a model only after your OK. This works for any asset: animals, vehicles,
+props, characters, HDRI skies and textures.
+
+```text
+create_3d_scene  -> the video, plus "gaps": what came out stylized or as a simple shape when you asked for realism,
+                    or what no library has, each with English search words. find_3d_asset is enabled, and the model
+                    is told it may OFFER a search. It never searches on its own.
+you say yes      -> find_3d_asset(query, kind, animated, realistic, cc0_only): a few candidates, best first, with
+                    name, author, exact licence and its URL, format, size, faces, animated + clips when known,
+                    preview image, source page. Read-only, nothing downloaded. fetch_3d_asset is enabled.
+you pick one     -> fetch_3d_asset(id): the permission dialog always asks (full access too) and shows licence,
+                    author, size and source. The files are checked and kept in your 3D library.
+next scene       -> the composer prefers your library's model for the items it names (a realistic horse instead of
+                    the Quaternius one). A CC BY asset is credited automatically.
+```
+
+**Gaps** (`engine/formats/scene3d/fidelity.py`). Each source has a fidelity: the procedural builders are stylized,
+a simple shape is a placeholder, Poly Haven is realistic, Quaternius is stylized, and a downloaded asset has the
+fidelity its catalogue entry suggests. Realism is asked by words such as "realistic", "photoreal", "realistico",
+"fotorealistico", "réaliste", "realista", "realistisch", "lifelike" ("real-time" does not count). A realism word
+next to a thing ("un cavallo realistico") applies to that thing; one next to the scene ("a realistic 3D video")
+applies to everything in it. A thing asked as realistic and made from a stylized source, or a thing no library has
+(drawn as a simple shape), is a gap:
+`{"what", "reason": "stylized" | "missing", "made_from", "query", "animated"}`. The structured result carries
+`gaps` (and `credits`) only when there are some. Realism words are not reported as "details not made".
+
+**Catalogues** (`engine/integrations/assets3d/catalogues.py`, `client.py`). The order of preference is CC0 first,
+then CC BY. Nothing else (NonCommercial, NoDerivs, Standard, Editorial) is ever offered.
+
+| Catalogue | Licence | What it gives | Notes |
+|---|---|---|---|
+| Poly Haven (`api.polyhaven.com`) | CC0 | about 520 realistic models (furniture, props, plants, rocks; no animals, no rigs), 1000+ HDRIs, 870+ textures | size and MD5 per file; models as 1k glTF with their textures |
+| ambientCG (`ambientcg.com/api/v2`) | CC0 | textures (1K JPG zips) and HDRIs | size published, no hash; its 3D models (34 OBJ props) are left out: OBJ is not imported |
+| Sketchfab (`api.sketchfab.com/v3`) | CC0 or CC BY 4.0 (ShareAlike and others left out) | millions of models, including realistic and rigged, animated animals | only with `assets3d.sketchfab: true`; only downloadable models; downloads need **your own** API token |
+| Smithsonian Open Access 3D | (CC0) | scans of museum objects | not used: its 3D API gives no licence per item, and the Open Access API needs an api.data.gov key |
+| Quaternius, Kenney, Poly Pizza | CC0 | stylized low-poly packs | no public search API (Quaternius is installed by `fetch_3d_assets.py`; Poly Pizza needs a key) |
+
+Ranking: a candidate must hold the query's words (in its name or tags). Then CC0 comes before CC BY, the better
+match first, animated first when movement is needed, realistic first when realism is asked, then smaller and more
+popular. `cc0_only` drops CC BY. Anything larger than `assets3d.max_download_mb` is dropped. Sketchfab's server-side
+licence and animation filters time out (HTTP 504, tried 2026-12-17), so these are applied on CarlEgid's side to the
+`downloadable=true` search. Each catalogue is limited to 1-2 requests a second. The User-Agent is
+`carlegid-asset-search` and nothing personal is sent. Poly Haven's full list is kept an hour, and a search
+`assets3d.cache_minutes`. A catalogue that fails becomes a note, and the others still answer.
+
+Honestly, about animated animals: there is no CC0 catalogue of realistic, rigged, animated animals with a search
+API. Poly Haven and ambientCG have none. Quaternius's are CC0 but low-poly. On Sketchfab, realistic animated
+animals exist, mostly under CC BY (a few are CC0). So the realistic horse usually means Sketchfab, a token, and a
+credit in the video.
+
+**The Sketchfab token.** It is off by default. Turn on `assets3d.sketchfab`, then give your token
+(sketchfab.com > Settings > Password & API) in the environment variable `CARLEGID_SKETCHFAB_TOKEN`, or alone in
+`<data_dir>/secrets/sketchfab_api_token` (readable only by you, like the other secrets). The token is sent only to
+`api.sketchfab.com` for a download, never to a file host and never with a search.
+
+**Download checks** (`engine/integrations/assets3d/fetch.py`):
+
+- The dialog first. The tool confirms itself: one dialog, always asked, showing the real size (Poly Haven's file
+  list is read before asking). Without someone to answer it (a scheduled or non-interactive run) nothing is
+  downloaded. A restricted (network) user cannot add assets.
+- Size. A download over `assets3d.max_download_mb` is refused before asking. Each file is streamed with at most its
+  published size (or the cap), and a different size is refused.
+- Integrity. The MD5 is checked where it is published (Poly Haven), and a SHA-256 of every kept file goes in the
+  index.
+- File types. Only the kinds a scene uses are kept: glTF/GLB, .bin, jpg/png/webp/ktx2, hdr/exr. Each file's bytes
+  must match its kind (magic numbers). An executable (ELF, PE, Mach-O, a script) or an archive under any name is
+  refused.
+- glTF. It must be glTF 2. Every URI must be `data:` or a relative path to a file that came with it. A web address
+  or a path out of its folder is refused.
+- ZIP (ambientCG). Unsafe names (absolute, `..`, backslashes), links, more than 300 members, a member that unpacks
+  to more than 200 times its size, or a total over the cap are refused. Only the maps the scene uses are extracted,
+  flat. Nothing in the archive is ever run.
+- https only, redirects too. The usual network limits of the web tools apply (public hosts only).
+- Blender only imports. It runs with `--factory-startup --disable-autoexec` in the sandbox (network off). The
+  library folder is readable there only when the plan uses it.
+- Files land in `<library>/.incoming/<random>` and are moved to `<library>/<source>/<id>/` only after every check.
+  A refused download keeps nothing.
+
+**The library** (`engine/formats/scene3d/assets_user.py`, `asset_pick.py`). Its place is `assets3d.library_dir`, by
+default `<data_dir>/assets3d_library`: under CarlEgid's data, never the shared asset folders. `index.json` (written
+atomically) holds one entry per asset: type, name, tags, the library item it stands for (from the search words),
+source and page, author, licence and its URL, attribution needed or not, fidelity, files and their SHA-256,
+download date, and for a model its clips, the clips by role (walk, run, idle, swim), a turn and its approximate size.
+The composer looks in it first. For an item (horse, chair) it takes the best entry for that item (realistic before
+unknown before stylized), under the same rules as the other libraries: a colour or material asked for that the
+model cannot show keeps the builder. A thing the object library does not know takes an entry named like it. Then
+it looks in Poly Haven, then Quaternius. Without a library, plans are byte for byte the same as before.
+
+**Credits** (`engine/formats/scene3d/credits.py`). Every library asset a video shows is listed. A CC BY (or any
+attribution) asset gets a TASL line: title, author, source, licence with its URL, and "changes: placed, scaled, lit
+and animated in a 3D scene". The line goes:
+
+- in the tool's answer;
+- in the MP4's `description` and `copyright` metadata (beside the AI-generated mark, which `engine/storage/ai_mark.py`
+  still writes: both are kept);
+- in the poster PNG's text chunks;
+- on an end card of `assets3d.credits_seconds` seconds (`assets3d.credits_card`, on by default).
+
+A CC0 asset needs no credit. Its provenance (author, source, page) is still in the answer and the index.
+
+**Through `carlegid mcp-serve`:** `find_3d_asset` when `integrations.mcp_serve.tools` names it (read-only). Also
+`fetch_3d_asset` when `allow_modifying` names it, and then its dialog goes to the client. **Permission policies:**
+`find_3d_asset: auto` (read-only, and it only runs after you said yes in the chat), `fetch_3d_asset: ask`. Both
+tools are keyword-only: a request to find or download 3D models, HDRIs or textures
+(`scene3d_words.ASSET3D_REQUEST`), or enabled by the tool before.
+
+Limits today:
+
+- Downloaded HDRIs and textures are kept and indexed, but the composer does not use them yet.
+- Only glTF/GLB models are fetched: Sketchfab's GLB archive, Poly Haven's 1k glTF.
+- A Sketchfab model's forward axis and scale are not published. The composer scales it to the item's real length
+  and assumes glTF's +Z forward (a 90-degree turn).
+- Search words are English. The model translates them.
+- A model must name the item in its search words or name to replace a library item.
+
 ## Rendering engines
 
 `engine_choice.py` decides per scene (`scene3d.render: auto`):
@@ -766,7 +887,7 @@ It runs in the task sandbox (`engine.sandbox.core.plan_for` / `run_sandboxed`, t
   (`<data_dir>/scene3d_cache`, given as `XDG_CACHE_HOME`).
 - **Readable:** the Blender install, `blender_side/`, the MPFB extension and its data
   (`~/.config/blender/<version>/extensions/user_default/mpfb` and `.../.user/user_default/mpfb/data`), and
-  `scene3d.assets_dir`.
+  `scene3d.assets_dir`, and the 3D library (`assets3d.library_dir`) only when the plan uses one of its assets.
 
 **The GPU.** Blender 5.3 renders EEVEE through **Vulkan** and Cycles through **OptiX** on the NVIDIA card. The
 sandbox's `gpu` option binds `/dev`, and that is enough: measured inside bubblewrap, both render on the GPU.
@@ -827,6 +948,18 @@ size.
 
 The Blender program comes from `model3d.blender`, or the PATH when that is empty. The sandbox's memory limits are the
 task sandbox's own (agent settings).
+
+### `assets3d:` (find_3d_asset / fetch_3d_asset, [Assets from the web](#assets-from-the-web))
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | true | with `scene3d.enabled`, the two tools exist; nothing is searched unless you agree, nothing downloaded without the dialog |
+| `sketchfab` | false | also Sketchfab's downloadable CC0 / CC BY models; downloads need your token (`CARLEGID_SKETCHFAB_TOKEN` or `<data_dir>/secrets/sketchfab_api_token`) |
+| `max_download_mb` | 150 | one asset larger than this is never downloaded (nor offered) |
+| `library_dir` | "" | where downloaded assets are kept; "" = `<data_dir>/assets3d_library` |
+| `credits_card` | true | a video with a CC BY asset ends with a credits card (the credits are always in the answer and the metadata) |
+| `credits_seconds` | 4 | how long the card stays |
+| `cache_minutes` | 30 | search results kept this long |
 
 ## Measured (Blender 5.3.1, RTX 3070 Laptop 8 GB, 20 CPU threads, 2026-12-17)
 
