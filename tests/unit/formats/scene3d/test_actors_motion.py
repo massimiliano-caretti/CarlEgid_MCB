@@ -5,7 +5,7 @@ The pure-Python motion of the actors kit (engine/formats/scene3d/blender_side/ki
   - the bone map pairs the library's names with the MPFB "game_engine" rig regardless of case;
   - the fitted gait loops (procedural always; the CC0 library when it is installed) keep the planted foot still at
     the target ground speed (slide under 2 cm), never put a sole under the ground, loop without a jump, and play at
-    the cadence of the pace; the 2-bone IK reaches its goal;
+    the cadence of the pace; the library's deep game-style crouch is limited; the 2-bone IK reaches its goal;
   - gait timing: per-person phase and speed, side lean.
 The MPFB rig at rest is a fixture (tests/fixtures/scene3d/mpfb_game_engine_rest.json, read from MPFB 2.0.18).
 """
@@ -27,7 +27,7 @@ from engine.formats.scene3d.blender_side.kits.motion_math import (q_axis_angle, 
                                                                   q_mul, q_rotate, q_slerp, to_z_up_quat,
                                                                   to_z_up_vec)
 from engine.formats.scene3d.blender_side.kits.motion_procedural import procedural_cycle
-from engine.formats.scene3d.blender_side.kits.motion_retarget import TargetRest, default_bone_map
+from engine.formats.scene3d.blender_side.kits.motion_retarget import TargetRest, default_bone_map, forward_points
 
 REST = Path(__file__).resolve().parents[3] / "fixtures" / "scene3d" / "mpfb_game_engine_rest.json"
 
@@ -136,15 +136,34 @@ def test_procedural_gait_is_planted_grounded_and_seamless(target, kind, pace_nam
     assert cycle.samples == len(cycle.rotations) == len(cycle.pelvis)
 
 
+def _planted_leg_ratios(target, cycle) -> list[float]:
+    """hip-to-ankle distance / leg length of every planted leg over the loop (1 = straight)."""
+    bones = target.by_name()
+    points = {f"{k}_{s}": (bones[b].name, bones[b].head) for s in ("l", "r")
+              for k, b in (("hip", f"thigh_{s}"), ("ankle", f"foot_{s}"))}
+    length = math.dist(bones["thigh_l"].head, bones["calf_l"].head) + math.dist(bones["calf_l"].head,
+                                                                                 bones["foot_l"].head)
+    out = []
+    for world, pelvis, labels in zip(cycle.rotations, cycle.pelvis, cycle.contacts):
+        where = forward_points(target, world, pelvis, points)
+        out += [math.dist(where[f"hip_{s}"], where[f"ankle_{s}"]) / length for s in {x[-1] for x in labels}]
+    return out
+
+
 def test_library_gait_when_installed(target):
     path, _note = motion_cycles.find_library("")
     if not path:
         pytest.skip("the CC0 animation library is not installed (scripts/assets/fetch_3d_assets.py)")
-    for kind, pace_name in (("runner", "race"), ("walker", "easy")):
+    for kind, pace_name in (("runner", "race"), ("runner", "easy"), ("walker", "easy")):
         speed, cadence, duty, clip = motion_gait.pace(kind, pace_name)
         source = motion_cycles.retarget(motion_cycles.load_library(path), clip, target)
-        _cycle, report = motion_cycles.fit(target, source, speed, cadence, duty, 24.0)
+        cycle, report = motion_cycles.fit(target, source, speed, cadence, duty, 24.0)
         assert report.max_slide_cm < 2.0 and report.min_sole_z_cm > -0.5 and report.seam_deg < 3.0
+        assert report.max_float_cm < 2.5                                 # no planted foot hovering
+        # the game clip's deep crouch (knee ~90 deg, ratio 0.69) is limited: ratio 0.85 = knee ~60 deg at worst
+        assert min(_planted_leg_ratios(target, cycle)) > 0.85
+        if kind == "runner":
+            assert 0.12 <= report.contact_time <= 0.3 and report.max_flight_cm < 25.0
 
 
 def test_paces_are_believable():

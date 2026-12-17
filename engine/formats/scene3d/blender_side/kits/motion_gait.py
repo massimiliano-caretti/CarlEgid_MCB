@@ -34,11 +34,14 @@ PACES = {
     ("cyclist", "easy"): (7.00, 0.0, 0.0, ""),                  # ~25 km/h
     ("cyclist", "race"): (9.00, 0.0, 0.0, ""),                  # ~32 km/h
 }
-CONTACT_Z = 0.025            # a sole point closer than this to the loop's lowest point counts as touching
-STRIDE_LIMITS = (0.6, 1.25)  # how much the hip swing may be scaled
+CONTACT_Z = 0.04             # a sole point closer than this to the loop's lowest point counts as touching
+STRIDE_LIMITS = {"run": (0.6, 1.0),   # how much the hip swing may be scaled: a wider run swing turns into a split
+                 "walk": (0.6, 1.25)}  # leap in flight (looked at); a walk needs it for the step length
 SHOE_HEEL = 0.065            # the back of a shoe's heel behind the ankle (MPFB shoes05/06: 5.5-6.8 cm)
 SHOE_TOE = 0.012             # the shoe's tip beyond the toe bone's end (1-1.2 cm)
 BOUNCE_KEEP = 0.4            # share of the clip's own pelvis rise kept in flight (game clips bounce 2-3x too much)
+FLIGHT_CLEARANCE = 0.06      # ... but in flight the lower foot stays this high (else flight looks like a lunge)
+CROUCH_LIMIT = {"run": 0.93, "walk": 0.965}   # planted leg's hip-ankle distance / leg length, at least
 
 
 def pace(kind: str, pace_name: str) -> tuple[float, float, float, str]:
@@ -161,7 +164,7 @@ def ground_solve(target: TargetRest, cycle: Cycle) -> Cycle:
 def damp_bounce(target: TargetRest, cycle: Cycle, keep: float = BOUNCE_KEEP) -> Cycle:
     """The pelvis rise in flight cut to `keep` of the clip's (stylised game runs bounce 20 cm; real ones 6-10 cm):
     each flight sample is pulled towards the cosine blend of the planted heights around it, but never so far that
-    a sole would go under the ground."""
+    a sole would come closer to the ground than FLIGHT_CLEARANCE."""
     labels = contact_labels(target, cycle)
     planted = [i for i, t in enumerate(labels) if t]
     n = len(labels)
@@ -177,14 +180,14 @@ def damp_bounce(target: TargetRest, cycle: Cycle, keep: float = BOUNCE_KEEP) -> 
         w = 0.5 - 0.5 * math.cos(math.pi * (i - before) / (after - before))
         base = cycle.pelvis[before % n][2] * (1.0 - w) + cycle.pelvis[after % n][2] * w
         drop = (1.0 - keep) * max(0.0, pelvis[i][2] - base)
-        drop = min(drop, max(0.0, min(v[2] for v in found[i].values())))
+        drop = min(drop, max(0.0, min(v[2] for v in found[i].values()) - FLIGHT_CLEARANCE))
         pelvis[i] = (pelvis[i][0], pelvis[i][1], pelvis[i][2] - drop)
     return Cycle(cycle.name, cycle.duration, cycle.rotations, pelvis, cycle.notes + [f"bounce x{keep:.2f}"], labels)
 
 
-def anchor_runs(found, labels, dt):
-    """(label, [sample indices]) for every unbroken run of samples during which a point is its foot's anchor;
-    the loop is walked twice so a run across the seam is whole (indices keep growing past n)."""
+def anchor_runs(found, labels, dt, shortest: int = 2):
+    """(label, [sample indices]) for every unbroken run of at least `shortest` samples during which a point is its
+    foot's anchor; the loop is walked twice so a run across the seam is whole (indices keep growing past n)."""
     n = len(found)
     feet = anchors(found, labels)
     runs, current = [], {}
@@ -196,7 +199,7 @@ def anchor_runs(found, labels, dt):
         for label in now:
             current.setdefault(label, []).append(step)
     runs.extend(current.items())
-    return [(label, steps) for label, steps in runs if len(steps) >= 2 and steps[0] < n]
+    return [(label, steps) for label, steps in runs if len(steps) >= shortest and steps[0] < n]
 
 
 def stance_speed(target: TargetRest, cycle: Cycle) -> float:

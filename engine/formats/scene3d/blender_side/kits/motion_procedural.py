@@ -58,7 +58,7 @@ def procedural_cycle(target: TargetRest, kind: str = "run", sample_rate: float =
     samples = max(8, round(style["duration"] * sample_rate))
     rotations = []
     for k in range(samples):
-        phase = k / samples
+        phase = (k / samples + 0.1) % 1.0              # the seam falls just after a heel strike: no jump
         world: dict[str, Quat] = {}
         twist = style["twist"] * math.cos(2.0 * math.pi * phase)
         lean = _rx(style["lean"])

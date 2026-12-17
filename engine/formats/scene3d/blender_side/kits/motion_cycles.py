@@ -16,8 +16,8 @@ import hashlib
 import json
 import os
 
-from .motion_footlock import clear_ground, lock_feet
-from .motion_gait import (STRIDE_LIMITS, GaitReport, analyse, damp_bounce, detect_contacts, ground_solve,
+from .motion_footlock import clear_ground, limit_crouch, lock_feet
+from .motion_gait import (CROUCH_LIMIT, STRIDE_LIMITS, GaitReport, analyse, damp_bounce, detect_contacts, ground_solve,
                           interval_rates, pace, scale_stride, warp)
 from .motion_gltf import Rig, read_glb
 from .motion_procedural import procedural_cycle
@@ -84,8 +84,8 @@ def load_library(path: str) -> Rig:
 
 def fit(target: TargetRest, source: Cycle, speed: float, cadence: float, duty: float,
         samples_per_second: float) -> tuple[Cycle, GaitReport]:
-    """Contacts -> stride scale -> ground solve -> bounce damping -> time warp -> foot lock -> analysis, for one
-    body at one pace.
+    """Contacts -> stride scale -> ground solve -> bounce damping -> time warp -> crouch limit -> foot lock ->
+    analysis, for one body at one pace.
 
     The stride scale is solved so the time the feet spend planted (at the no-slide rates) is duty / cadence per step
     for a run, or the whole step time for a walk (duty 1)."""
@@ -99,15 +99,18 @@ def fit(target: TargetRest, source: Cycle, speed: float, cadence: float, duty: f
         planted = sum(dt / r for r in interval_rates(target, cycle, speed) if r is not None)
         if planted <= 1e-6:
             break
-        factor = max(STRIDE_LIMITS[0], min(STRIDE_LIMITS[1], factor * wanted / planted))
+        low, high = STRIDE_LIMITS["walk" if duty >= 1.0 else "run"]
+        factor = max(low, min(high, factor * wanted / planted))
         cycle = ground_solve(target, scale_stride(target, source, factor))
     cycle = damp_bounce(target, cycle)
     timed = ground_solve(target, warp(target, cycle, speed, cadence, samples_per_second))
+    timed, raised = limit_crouch(target, timed, CROUCH_LIMIT["walk" if duty >= 1.0 else "run"])
     timed, worst = lock_feet(target, timed, speed)
     timed, lifted = clear_ground(target, timed)
     report = analyse(target, timed, speed)
     report.stride_scale = factor
-    report.notes.append(f"foot lock: largest correction {100.0 * worst:.1f} cm, ground guard {100.0 * lifted:.1f} cm")
+    report.notes.append(f"crouch limit: pelvis up to {100.0 * raised:.1f} cm; foot lock: largest correction "
+                        f"{100.0 * worst:.1f} cm, ground guard {100.0 * lifted:.1f} cm")
     return timed, report
 
 
