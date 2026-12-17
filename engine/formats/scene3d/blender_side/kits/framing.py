@@ -9,6 +9,7 @@ frame, and an aperture that keeps the subject sharp while what is behind it goes
     keep_in_frame(cams, looks, lens, box, limit) -> cams   each camera moved back along its view until the box fits
     orbit_span(seconds) -> degrees                         a slow arc: about 7 degrees a second, 14-60 degrees
     aperture(distance, depth, lens) -> f-stop              the depth of field about `depth` metres deep at `distance`
+    rim_elevation(distance, radius, depth, above) -> deg   how high the camera stands to see into an opaque bowl
     subject_view(cam, look, lens, corners, blockers) -> (share, hidden)
                                                            how much of the picture the subject takes, how much of it
                                                            nearer things cover (the goldfish and its bowl's weed)
@@ -149,6 +150,42 @@ def aperture(distance: float, depth: float, lens: float, low: float = 2.0, high:
     d = max(distance, 2 * f)
     n = depth * f * f / (2 * c * d * d)
     return round(max(low, min(high, n)), 2)
+
+RIM_MARGIN = 4.0              # degrees above the elevation that just grazes the rim
+RIM_HIGHEST = 70.0
+
+
+def over_rim(cam, rim_centre, radius: float, depth: float) -> bool:
+    """Whether a camera sees, over the near rim of an opening of this radius (rim_centre: its middle, at the rim's
+    height), the point `depth` below the rim on the opening's axis."""
+    dx, dy = cam[0] - rim_centre[0], cam[1] - rim_centre[1]
+    flat = math.hypot(dx, dy)
+    if flat <= radius:                                      # right above the opening
+        return True
+    height = cam[2] - rim_centre[2]
+    return height * radius >= depth * (flat - radius)       # the sight line passes the near rim above it
+
+
+def rim_elevation(distance: float, radius: float, depth: float, above: float = 0.0,
+                  margin: float = RIM_MARGIN) -> float:
+    """
+    The camera's elevation (degrees, about the point it circles at `distance`, the rim `above` that point) at which a
+    small subject `depth` below the rim of an opaque container (a goldfish in a ceramic bowl) is seen over the near
+    rim, plus a margin; at most RIM_HIGHEST. A low camera sees only the bowl's side: the subject was invisible on
+    every frame.
+    """
+    if depth <= 0 or radius <= 0:
+        return 0.0
+    low, high = 0.0, RIM_HIGHEST
+    for _ in range(50):
+        mid = (low + high) / 2
+        e = math.radians(mid)
+        cam = (distance * math.cos(e), 0.0, distance * math.sin(e) - above)
+        if over_rim(cam, (0.0, 0.0, 0.0), radius, depth):
+            high = mid
+        else:
+            low = mid
+    return min(RIM_HIGHEST, high + margin)
 
 
 # ---- what the picture shows of the subject ------------------------------------------------------------------------

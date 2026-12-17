@@ -6,6 +6,9 @@ compose_motion._to_front, lib_leaves.weed, framing.subject_view, lib_fish.scale_
   - it swims in the half of the water nearer the camera's mean position, and the bowl's weed grows on the far side;
   - on the two live specs of 2026-12-17 (lamp-lit, a slow orbit), on every 8th frame the fish's box takes a
     readable share of the picture and the weed covers at most 30% of it (it covered 98% before);
+  - a small hero inside an opaque container (goldfish in a ceramic bowl) is seen over the rim on every frame: the
+    camera is raised (framing.rim_elevation), they swim in the far half, and in EEVEE the water's surface is a clear
+    sheet (it was a grey disc hiding them);
   - the fish's colour: a goldfish asked red, orange or gold is a goldfish's orange (hue 28-36 degrees in its albedo:
     measured on a Cycles still under AgX, docs/SCENE3D.md), any other colour on scales keeps its hue, deepened.
 """
@@ -171,3 +174,67 @@ def test_other_colours_on_scales_keep_their_hue_deepened(named):
     assert got[2] == pytest.approx(asked[2] * 0.78, abs=0.02)
     silver = hsv_of(scale_palette((0.7, 0.72, 0.75), "goldfish")[0])
     assert silver[1] < 0.2                                        # a silver goldfish is not turned orange
+
+
+# ---- a small hero inside an opaque container: seen over the rim ---------------------------------------------------
+
+CERAMIC = {"setting": "room", "objects": [{"what": "table"}, {"what": "bowl", "where": "on", "of": "table"},
+                                         {"what": "goldfish", "where": "in", "of": "bowl", "motion": "swim",
+                                          "count": 3}]}
+
+
+@pytest.mark.parametrize("distance, radius, depth, above", [(0.5, 0.064, 0.033, 0.0), (0.35, 0.064, 0.033, 0.035),
+                                                            (1.2, 0.1, 0.06, 0.05), (2.0, 0.3, 0.1, 0.1)])
+def test_rim_elevation_is_the_lowest_camera_that_sees_over_the_near_rim(distance, radius, depth, above):
+    need = framing.rim_elevation(distance, radius, depth, above, margin=0.0)
+
+    def sees(elevation):
+        e = math.radians(elevation)
+        return framing.over_rim((distance * math.cos(e), 0.0, distance * math.sin(e) - above), (0.0, 0.0, 0.0),
+                                radius, depth)
+
+    assert sees(need + 0.01) and not sees(need - 0.5)
+    assert framing.rim_elevation(distance, radius, depth * 2, above) > framing.rim_elevation(distance, radius, depth,
+                                                                                              above)
+    assert framing.rim_elevation(distance, radius, 0.0, above) == 0.0      # nothing below the rim: no constraint
+
+
+def test_over_rim_geometry():
+    rim = (0.0, 0.0, 1.0)
+    assert framing.over_rim((0.05, 0.0, 1.5), rim, 0.1, 0.05)                 # right above the opening
+    assert not framing.over_rim((1.0, 0.0, 1.05), rim, 0.1, 0.05)             # low: only the bowl's side
+    assert framing.over_rim((1.0, 0.0, 1.46), rim, 0.1, 0.05)                 # height x radius >= depth x run
+
+
+def test_fish_in_an_opaque_bowl_are_seen_over_its_rim_on_every_frame_and_swim_in_its_far_half():
+    _spec, plan, _notes = _tool_path(CERAMIC, "a table with a bowl and three goldfish swimming in it")
+    items = _step(plan, "objects")["objects"]
+    bowl = next(item for item in items if item["key"] == "bowl")
+    fish = [item for item in items if item["key"] == "goldfish"]
+    assert bowl["material"] != "glass" and len(fish) == 3
+    shot = _step(plan, "shot")
+    rim = shot["over_rim"]
+    assert rim["rim"] == pytest.approx(bowl["location"][2] + bowl["size"][2], abs=1e-3) and rim["depth"] > 0
+    frames, fps = plan["frame_end"], plan["fps"]
+    kwargs = dict(walls=shot.get("walls"), ceiling=shot.get("ceiling", 0.0), seconds=frames / fps,
+                  focus=shot.get("focus"))
+    cams, _looks, _lens = shot_math.plan_shot(shot["frame"], frames, shot["shot"], shot["move"], shot["lens_mm"],
+                                              rim=rim, **kwargs)
+    centre = (*rim["centre"], rim["rim"])
+    assert all(framing.over_rim(cam, centre, rim["radius"], rim["depth"]) for cam in cams)
+    low, _looks, _lens = shot_math.plan_shot(shot["frame"], frames, shot["shot"], shot["move"], shot["lens_mm"],
+                                             **kwargs)
+    assert not any(framing.over_rim(cam, centre, rim["radius"], rim["depth"]) for cam in low)   # it was hidden
+    toward = subject.toward_camera(shot["shot"])
+    for item in fish:                                     # the far half is the one seen over the near rim
+        assert item["motion"]["region"]["front"] == pytest.approx([-toward[0], -toward[1]])
+
+
+def test_glass_keeps_the_low_camera_and_an_opaque_vessels_water_is_a_clear_sheet():
+    _spec, plan, _notes = _tool_path(INKLING_LAMP)
+    assert "over_rim" not in _step(plan, "shot")
+    ceramic = {p.name: p for p in lib_registry.build_parts("bowl", (0.16, 0.16, 0.07), (0.9, 0.9, 0.9), "ceramic",
+                                                           1, water=0.75)}
+    glass = {p.name: p for p in lib_registry.build_parts("bowl", (0.16, 0.16, 0.07), (0.9, 0.9, 0.9), "glass", 1,
+                                                         water=0.75)}
+    assert ceramic["surface"].shade.get("sheet") and not glass["surface"].shade.get("sheet")

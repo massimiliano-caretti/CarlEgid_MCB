@@ -2,7 +2,7 @@
 The composer's camera as numbers (pure Python, no bpy): where the camera stands and what it looks at on every frame,
 for any size of subject, from a goldfish bowl to a car on a road.
 
-    plan_shot(frame_box, frames, shot, move, lens_mm, subject=None, walls=None, ceiling=0, floor=None)
+    plan_shot(frame_box, frames, shot, move, lens_mm, subject=None, walls=None, ceiling=0, floor=None, rim=None)
         -> (cameras, targets, lens_mm)
 
 The frame box (x0, y0, z0, x1, y1, z1) is what must stay in view; its bounding sphere and the lens give the distance.
@@ -10,7 +10,9 @@ The frame box (x0, y0, z0, x1, y1, z1) is what must stay in view; its bounding s
 high up; orbit: going round). How close: framing.FILL (the framed box's share of the picture), checked on every
 frame (framing.keep_in_frame). Moves: static, push_in (a slow dolly in), orbit (a slow arc, framing.orbit_span), pan (the camera
 turns across the scene), follow (beside a moving subject, keeping pace). In a room the camera stays inside the walls
-and under the ceiling; when that brings it closer, the lens widens so the subject still fits.
+and under the ceiling; when that brings it closer, the lens widens so the subject still fits. A subject inside an
+opaque container (`rim`: {"radius", "depth"}, a goldfish in a ceramic bowl) raises the camera until it sees over the
+near rim (framing.rim_elevation).
 """
 
 from __future__ import annotations
@@ -87,7 +89,7 @@ def _heading(subject: list, i: int) -> tuple:
 
 def plan_shot(frame_box, frames: int, shot: str = "tracking", move: str = "push_in", lens_mm: float = 40.0,
               subject: list | None = None, walls=None, ceiling: float = 0.0, floor=None, view: int = 1,
-              seconds: float = 0.0, focus=None):
+              seconds: float = 0.0, focus=None, rim: dict | None = None):
     azimuth, elevation, margin = SHOTS.get(shot, SHOTS["tracking"])
     if view < 0:                                          # the camera on the +Y side, looking towards -Y
         azimuth += 180.0
@@ -103,6 +105,13 @@ def plan_shot(frame_box, frames: int, shot: str = "tracking", move: str = "push_
         distance = fit_distance(frame_box, elevation, lens, margin)
     else:                                                 # the framed box fills its share of the picture (framing)
         distance = framing.fit_distance(frame_box, _offset(azimuth, elevation, 1.0), lens, fill)
+        for _ in range(3 if rim else 0):                  # high enough to see into an opaque bowl (framing)
+            need = framing.rim_elevation(distance * (1.12 if move == "push_in" else 1.0), rim["radius"],
+                                         rim["depth"], float(rim.get("rim", centre[2])) - centre[2])
+            if need <= elevation + 0.01:
+                break
+            elevation = need
+            distance = framing.fit_distance(frame_box, _offset(azimuth, elevation, 1.0), lens, fill)
     arc = framing.orbit_span(seconds or frames / 24.0)
     cams, looks = [], []
     if follow:

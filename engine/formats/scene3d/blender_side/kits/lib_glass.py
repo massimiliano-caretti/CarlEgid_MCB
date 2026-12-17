@@ -25,15 +25,16 @@ def _waterline(top: float, height: float) -> dict:
     return {"waterline": round(top, 5), "band": round(max(0.0012, 0.008 * height), 5)} if top > 0 else {}
 
 
-def _surface(radius: float, top: float, sy: float = 1.0) -> list:
+def _surface(radius: float, top: float, sy: float = 1.0, opaque: bool = False) -> list:
     """The water's surface (a disc a hair above the body's top) and its meniscus against the glass, so the waterline
-    is readable in EEVEE as well as in Cycles."""
+    is readable in EEVEE as well as in Cycles; in an opaque vessel, seen only from above, the disc is a clear
+    reflecting sheet (shade "sheet": what swims below stays in view)."""
     lift = 0.0004
     rise = max(0.0015, 0.012 * radius)
     disc = lathe([(0.0, top + lift), (radius - 0.0005, top + lift)], 40, cap_bottom=False, cap_top=False, sy=sy)
     rim = lathe([(radius - max(0.003, 0.05 * radius), top + lift), (radius - 0.0004, top + lift + rise)], 40,
                 cap_bottom=False, cap_top=False, sy=sy)
-    return [Part("surface", disc, "water", WATER, shade={"surface": True}),
+    return [Part("surface", disc, "water", WATER, shade={"surface": True, **({"sheet": True} if opaque else {})}),
             Part("meniscus", rim, "water", WATER, shade={"meniscus": True})]
 
 
@@ -130,7 +131,7 @@ def _vessel(profile_fractions, size, material, color, wall_fraction=0.06, segmen
                 bevel=0.0)
 
 
-def _vessel_water(profile_fractions, size, water: float, wall_fraction=0.06) -> list:
+def _vessel_water(profile_fractions, size, water: float, wall_fraction=0.06, opaque: bool = False) -> list:
     """The water of a vessel filled to `water` of its height: a body inside its wall, its surface and meniscus."""
     if not water:
         return []
@@ -149,7 +150,7 @@ def _vessel_water(profile_fractions, size, water: float, wall_fraction=0.06) -> 
     levels = sorted({max(wall + 0.0006, fz * h) for _fr, fz in profile_fractions[1:] if fz * h < top} | {top})
     body = lathe([(0.0, wall + 0.0006)] + [(inner_at(z), z) for z in levels] + [(0.0, top)], 32,
                  cap_bottom=False, cap_top=False, sy=d / w)
-    return [Part("water", body, "water", WATER, role="water")] + _surface(inner_at(top), top, d / w)
+    return [Part("water", body, "water", WATER, role="water")] + _surface(inner_at(top), top, d / w, opaque)
 
 
 VASE = [(0.0, 0.0), (0.55, 0.0), (0.85, 0.2), (1.0, 0.45), (0.75, 0.75), (0.55, 0.9), (0.66, 1.0)]
@@ -159,7 +160,8 @@ BOWL = [(0.0, 0.0), (0.45, 0.0), (0.5, 0.08), (0.8, 0.35), (0.97, 0.75), (1.0, 1
 
 
 def vase(size, color, material, rng, inner=None, water=0.0):
-    return [_clear(_vessel(VASE, size, material, color), water, size[2])] + _vessel_water(VASE, size, water)
+    return [_clear(_vessel(VASE, size, material, color), water, size[2])] + _vessel_water(
+        VASE, size, water, opaque=material != "glass")
 
 
 def _clear(part: Part, water: float, height: float) -> Part:
@@ -170,12 +172,12 @@ def _clear(part: Part, water: float, height: float) -> Part:
 
 def drinking_glass(size, color, material, rng, inner=None, water=0.0):
     body = _clear(_vessel(GLASS, size, "glass" if material == "glass" else material, color, 0.05), water, size[2])
-    return [body] + _vessel_water(GLASS, size, water, 0.05)
+    return [body] + _vessel_water(GLASS, size, water, 0.05, opaque=material != "glass")
 
 
 def jar(size, color, material, rng, inner=None, water=0.0):
     body = _clear(_vessel(JAR, size, "glass" if material == "glass" else material, color, 0.05), water, size[2])
-    return [body] + _vessel_water(JAR, size, water, 0.05)
+    return [body] + _vessel_water(JAR, size, water, 0.05, opaque=material != "glass")
 
 
 def bottle(size, color, material, rng, inner=None, water=0.0):
@@ -208,7 +210,8 @@ def _xbounds(mesh):
 
 
 def bowl(size, color, material, rng, inner=None, water=0.0):
-    return [_vessel(BOWL, size, material, color, 0.07)] + _vessel_water(BOWL, size, water, 0.07)
+    return [_vessel(BOWL, size, material, color, 0.07)] + _vessel_water(BOWL, size, water, 0.07,
+                                                                         opaque=material != "glass")
 
 
 def plate(size, color, material, rng, inner=None, water=0.0):

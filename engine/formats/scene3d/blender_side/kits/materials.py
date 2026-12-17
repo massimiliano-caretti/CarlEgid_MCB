@@ -213,6 +213,8 @@ def _water(mat, tree, rgba, shade, engine):
     ripple = _noise(tree, coords, 60.0, 3.0)
     normal = _bump(tree, ripple.outputs["Fac"], 0.05, 0.002)
     transmission, rough, coat = 1.0, 0.02, 0.0
+    if shade.get("sheet"):                         # an opaque vessel's water, seen only from above
+        return _surface_sheet(mat, tree, tuple(0.85 * c for c in rgba[:3]) + (1.0,), normal)
     if shade.get("surface"):
         tint = tuple(0.85 * c for c in rgba[:3]) + (1.0,)
         transmission, rough, coat = 0.72, 0.04, 1.0
@@ -225,6 +227,19 @@ def _water(mat, tree, rgba, shade, engine):
     mat.thickness_mode = "SPHERE"
     return _bsdf(tree, tint, Roughness=rough, IOR=1.333, Transmission_Weight=transmission, Coat_Weight=coat,
                  Coat_Roughness=0.03, Normal=normal).outputs[0]
+
+
+def _surface_sheet(mat, tree, tint, normal):
+    """EEVEE: an opaque vessel's water surface as a clear sheet reflecting at grazing angles (Fresnel), not a second
+    refracting layer, which hid what swims below (goldfish in a ceramic bowl were a grey disc). Glass keeps its disc."""
+    sheen = _bsdf(tree, tint, Roughness=0.04, Coat_Weight=1.0, Coat_Roughness=0.03, Normal=normal)
+    mix = nodes.add(tree, "ShaderNodeMixShader")
+    nodes.link(tree, nodes.add(tree, "ShaderNodeLayerWeight", Blend=0.25).outputs["Fresnel"], mix.inputs[0])
+    nodes.link(tree, nodes.add(tree, "ShaderNodeBsdfTransparent").outputs[0], mix.inputs[1])
+    nodes.link(tree, sheen.outputs[0], mix.inputs[2])
+    mat.use_transparent_shadow = True
+    mat.surface_render_method = "BLENDED"
+    return mix.outputs[0]
 
 
 def _wood(mat, tree, rgba, shade, engine):
@@ -285,18 +300,14 @@ def _fabric(mat, tree, rgba, shade, engine):
 
 
 def _dim_in_glass(tree, surface, amount: float):
-    """
-    A glowing surface (a lamp's shade) seen dimmer by the rays a glass or water reflects or lets through (Cycles'
-    light path), so a fish bowl shows it as a soft reflection, not a bright flat patch; seen straight it is unchanged.
-    The darkened share is mixed with a black emission, which only takes light away.
-    """
+    """A glowing surface (a lamp's shade) dimmer to the rays a glass or water reflects or lets through (Cycles' light
+    path: a soft reflection in a fish bowl, not a bright flat patch), mixed with a black emission; straight, as is."""
     path = nodes.add(tree, "ShaderNodeLightPath")
     seen = nodes.math(tree, "MAXIMUM", path.outputs["Is Glossy Ray"], path.outputs["Is Transmission Ray"])
-    black = nodes.add(tree, "ShaderNodeEmission", Strength=0.0)
     mix = nodes.add(tree, "ShaderNodeMixShader")
     nodes.link(tree, nodes.math(tree, "MULTIPLY", seen, amount), mix.inputs[0])
     nodes.link(tree, surface, mix.inputs[1])
-    nodes.link(tree, black.outputs[0], mix.inputs[2])
+    nodes.link(tree, nodes.add(tree, "ShaderNodeEmission", Strength=0.0).outputs[0], mix.inputs[2])
     return mix.outputs[0]
 
 

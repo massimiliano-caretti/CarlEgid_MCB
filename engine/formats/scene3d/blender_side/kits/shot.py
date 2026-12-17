@@ -8,7 +8,8 @@ ground outdoors, and sets the depth of field on what it looks at (framing.py: ho
 kept in frame on every frame, the aperture).
 
 params: {"shot", "move", "subject": id | "", "frame": [x0, y0, z0, x1, y1, z1], "outdoor", "kind", "walls",
-         "ceiling", "lens_mm", "size_m", "speed_mps", "actors": bool, "view": 1 | -1}
+         "ceiling", "lens_mm", "size_m", "speed_mps", "actors": bool, "view": 1 | -1, "focus": box,
+         "over_rim": {"centre", "rim", "radius", "depth"} (a small subject in an opaque container: seen from above)}
 result: {"objects": ["Camera", "Camera Target"], "shot", "move", "lens_mm", "subject"}
 """
 
@@ -58,7 +59,8 @@ def build(ctx, params: dict) -> dict:
     cams, looks, lens = plan_shot(frame_box, len(frames), shot, move, float(params.get("lens_mm") or 40.0),
                                   subject=subject, walls=params.get("walls"), ceiling=float(params.get("ceiling") or 0),
                                   floor=floor, view=int(params.get("view") or 1), seconds=len(frames) / ctx.fps,
-                                  focus=params.get("focus") if subject is None else None)
+                                  focus=params.get("focus") if subject is None else None,
+                                  rim=params.get("over_rim") if subject is None else None)
     hidden = _hide_blockers(ctx, cams, looks, frame_box, following, blockers)
     data = bpy.data.cameras.new("Camera")
     data.lens = lens

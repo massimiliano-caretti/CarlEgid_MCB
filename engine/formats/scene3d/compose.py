@@ -29,7 +29,7 @@ from engine.formats.scene3d.library import (FILL, ITEMS, STRAIGHT_OF, Resolved, 
                                             normalise, resolve)
 from engine.formats.scene3d.motions import ROAMING, motion_for, travels
 from engine.formats.scene3d.spec import MAX_OBJECTS, OUTDOOR, SETTING_WORDS, SceneObject, SceneSpec
-from engine.formats.scene3d.subject import face_camera, toward_camera
+from engine.formats.scene3d.subject import face_camera, rim_view, toward_camera
 from engine.formats.scene3d.tidy import tidy
 from engine.formats.scene3d.validator import InvalidScene, frame_violation, subject_box, validate
 
@@ -301,7 +301,8 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "") -> tupl
         "assets": sorted({a["id"] for a in assets if a} | {t["id"] for t in textures.values()}
                          | ({hdri["id"]} if hdri else set()))}
     if instances or kind not in OUTDOOR:
-        steps.append({"kit": "shot", "params": _framed(_shot(spec, stage, layout, hero, motions), hero, motions)})
+        shot = {**_shot(spec, stage, layout, hero, motions), **rim_view(instances, hero.id if hero else "")}
+        steps.append({"kit": "shot", "params": _framed(shot, hero, motions)})
     return steps, notes, summary
 
 
