@@ -223,7 +223,9 @@ NEUTRAL_WORDS = (
     r"swimming|swims?|nuota|nuotano|nuotare|flying|flies|vola|volano|walking|walks|cammina|camminano|running|runs|"
     r"corre|corrono|nage|nagent|nada|nadan|schwimmt|schwimmen|"
     r"beautiful|nice|cute|pretty|bello|bella|bel|belle|belli|carin[oaie]|grazios[oaie]|joli\w*|bonit[oa]s?|"
-    r"schon\w*|realistic\w*|realistic[oaie]|3d")
+    r"schon\w*|realistic\w*|realistic[oaie]|3d|"
+    # realism (five languages): never a missing detail, fidelity.py reports it as a gap the model may offer to fill
+    r"realist\w*|photoreal\w*|fotoreal\w*|fotorrealist\w*|hyperreal\w*|iperrealist\w*|lifelike|lebensecht\w*")
 
 # shape adjectives other than round (ROUND_WORDS): a square, long or oval table, rug or box is made in that shape,
 # and an installed model stands in only if its name or tags say the same shape (assets.SHAPE_TAGS)

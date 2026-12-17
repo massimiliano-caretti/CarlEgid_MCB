@@ -145,8 +145,11 @@ def template(ctx, asset: dict, templates: dict, notes: list):
         return templates[ident]
     files = asset.get("files") or {}
     relative = files.get("gltf") or files.get("glb") or files.get("fbx") or ""
-    path = os.path.join(os.path.expanduser(ctx.assets_dir or ""), asset.get("pack", "polyhaven"), relative)
-    if not ctx.assets_dir or not relative or not os.path.isfile(path):
+    # a pack under the assets folder, or the person's own library (its "root": assets_user.py, read-only here too)
+    base = asset.get("root") or (os.path.join(os.path.expanduser(ctx.assets_dir), asset.get("pack", "polyhaven"))
+                                 if ctx.assets_dir else "")
+    path = os.path.join(base, relative) if base else ""
+    if not base or not relative or not os.path.isfile(path):
         notes.append(f"asset {ident} is not installed here: built procedurally")
         templates[ident] = None
         return None

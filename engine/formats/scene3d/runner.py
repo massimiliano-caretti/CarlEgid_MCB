@@ -133,6 +133,16 @@ def readable_paths(blender: str, assets_dir: str = "") -> list[Path]:
     return [path for path in found if path.exists()]
 
 
+def user_library(plan_path: Path) -> list[Path]:
+    """The person's downloaded assets (the plan's library_dir, set when the scene uses one): read-only for Blender."""
+    try:
+        folder = str(json.loads(Path(plan_path).read_text(encoding="utf-8")).get("library_dir") or "")
+    except (OSError, ValueError, AttributeError):
+        return []
+    path = Path(os.path.expanduser(folder)) if folder else None
+    return [path] if path is not None and path.is_dir() else []
+
+
 def job_environment(cache_dir: Path) -> dict[str, str]:
     """The variables of a job: no bytecode files, Blender's and the driver's shader caches kept between jobs."""
     return {"PYTHONDONTWRITEBYTECODE": "1", "XDG_CACHE_HOME": str(cache_dir),
@@ -218,7 +228,8 @@ async def run_blender(context: Any, blender: str, plan_path: Path, job_dir: Path
 
     cache_dir.mkdir(parents=True, exist_ok=True)
     env = job_environment(cache_dir)
-    sandbox = plan_for(context, purpose=PURPOSE_SCRIPT, readable=readable_paths(blender, assets_dir),
+    readable = readable_paths(blender, assets_dir) + user_library(plan_path)
+    sandbox = plan_for(context, purpose=PURPOSE_SCRIPT, readable=readable,
                        writable=[job_dir, cache_dir], cwd=job_dir, network=False, gpu=gpu, include_project=False,
                        timeout_s=timeout_s)
 

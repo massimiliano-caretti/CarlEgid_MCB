@@ -79,14 +79,15 @@ def available_kits(folder: Path = KITS_DIR) -> set[str]:
 
 
 def build_plan(spec: SceneSpec, engine: str = "eevee", device: str = "GPU", threads: int = 0, assets_dir: str = "",
-               kits: set[str] | None = None, room: str = "") -> tuple[dict, list[str]]:
-    """The plan of a spec and the notes of what could not be included (a kit that is not installed)."""
+               kits: set[str] | None = None, room: str = "", library_dir: str = "") -> tuple[dict, list[str]]:
+    """The plan of a spec and the notes of what could not be included (a kit that is not installed). library_dir:
+    the person's downloaded assets (assets_user.py), read-only for Blender too when a scene uses one."""
     notes: list[str] = []
     summary: dict = {}
     if spec.composed:
         from engine.formats.scene3d.compose import compose_steps
 
-        steps, more, summary = compose_steps(spec, assets_dir, room)
+        steps, more, summary = compose_steps(spec, assets_dir, room, library_dir)
         notes += more
     else:
         steps = list(STEPS[spec.environment.kind](spec))
@@ -132,6 +133,8 @@ def build_plan(spec: SceneSpec, engine: str = "eevee", device: str = "GPU", thre
     }
     if summary:
         plan["summary"] = summary
+    if library_dir and any((source.get("asset") or {}).get("pack") == "user" for source in summary.get("sources") or ()):
+        plan["library_dir"] = library_dir                 # runner.run_blender lets Blender read it
     plan["hash"] = plan_hash(plan)
     return plan, notes
 

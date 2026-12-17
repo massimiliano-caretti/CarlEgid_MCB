@@ -230,6 +230,7 @@ def clip_for(asset: dict, motion: dict | None, size) -> dict | None:
     the speed (a cycle covers STRIDE times the body's length); a still animal idles. None: no clip.
     """
     clips = {str(name).split("|")[-1].lower(): str(name) for name in asset.get("clips") or ()}
+    clips.update(asset.get("clip_roles") or {})          # a downloaded rig's "Horse_Walk" is its walk (assets_user)
     if not clips:
         return None
     motion = motion or {}

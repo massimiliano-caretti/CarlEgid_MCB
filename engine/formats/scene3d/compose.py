@@ -22,9 +22,11 @@ import dataclasses
 
 from engine.formats.scene3d.assets import Index, load_index
 from engine.formats.scene3d.capabilities import capability
-from engine.formats.scene3d.assets_quaternius import WANTS, Shelf, acts_for, clip_for, load_shelf, matched_speed
+from engine.formats.scene3d.asset_pick import asset_for as _asset_for
+from engine.formats.scene3d.assets_quaternius import acts_for, clip_for, load_shelf, matched_speed
+from engine.formats.scene3d.assets_user import load_library
 from engine.formats.scene3d.layout import Entry, Placed, Stage, place, stage_for
-from engine.formats.scene3d.library import (FILL, ITEMS, STRAIGHT_OF, Resolved, canonical, family, item_color, match_item,
+from engine.formats.scene3d.library import (FILL, ITEMS, Resolved, canonical, family, match_item,
                                             normalise, resolve)
 from engine.formats.scene3d.motions import motion_for
 from engine.formats.scene3d.spec import MAX_OBJECTS, OUTDOOR, SETTING_WORDS, SceneObject, SceneSpec
@@ -148,60 +150,6 @@ def _filled(number: int, found: Resolved, spec: SceneSpec, resolved: list[Resolv
     return 0.0
 
 
-def _asset_for(index: Index | None, found: Resolved, name: str, seed: int,
-               holds: frozenset = frozenset(), shelf: Shelf | None = None) -> tuple[dict | None, tuple, str]:
-    """
-    (asset for the plan or None, the size to use, a note): an installed model stands in for the builder. A library
-    item takes only a model named like it (a cup is never a tea set tagged "cup") and of a size close to its own; a
-    name the library does not know takes the best name or tag match. A material asked for must be in the model's
-    name or tags (a "round wooden table" is never the marble coffee table: assets.MATERIAL_TAGS), else the builder
-    draws it of that material. The procedural builder stays where the person asked for a colour or a material other
-    than the item's own (the model has its own; a Quaternius car's paint or fish takes a colour), and where
-    the layout needs its exact surfaces (holds: the relations other objects have with it): a seat's top, a
-    container's inside, the room under a table. Poly Haven first, then the Quaternius packs (the only ones with
-    animals: animated, they swim, walk and run).
-    """
-    if index is None and shelf is None:
-        return None, found.size, ""
-    item = ITEMS[found.key]
-    made_of = found.material if found.material_asked else ""     # a model must be of the material asked
-    if found.key == "primitive":
-        pick = index.model([normalise(name)], seed, material=made_of) if index is not None else None
-        if pick is None and shelf is not None:
-            got = shelf.named(name, seed, made_of)
-            if got is not None:
-                return got[0].as_plan(), got[1], f"{name}: Quaternius model {got[0].id} (CC0)"
-        if pick is None:
-            return None, found.size, ""
-        size = tuple(round(v, 4) for v in pick.dims) if pick.dims and all(v > 0 for v in pick.dims) else found.size
-        return pick.as_plan(), size, f"{name}: Poly Haven model {pick.id} (CC0)"
-    if "in" in holds or "under" in holds or ("on" in holds and item.top < 0.95) or item.inner or found.variant:
-        return None, found.size, ""             # (a variant: blue fins, a double tail are the builder's)
-    if found.material != item.material:
-        return None, found.size, ""         # a material was asked for: the builder draws it so
-    recoloured = found.color != item_color(found.key)
-    # a round table is never a rectangular model: the shape asked (or the item's own) must be in its name or tags
-    shape = found.shape or ("round" if found.key in STRAIGHT_OF else "")
-    if index is not None and item.asset_ok and item.terms and not recoloured:
-        pick = index.model(list(item.terms), seed, named_only=True, near=item.size, shape=shape, material=made_of)
-        if pick is not None:
-            size = found.size
-            if pick.dims and all(v > 0 for v in pick.dims):
-                scale = max(found.size) / max(item.size)
-                size = tuple(round(v * scale, 4) for v in pick.dims)
-            return pick.as_plan(), size, ""
-    if shelf is None or shape:
-        return None, found.size, ""
-    asked = recoloured or found.color_asked
-    takes = asked and bool(getattr(WANTS.get(found.key), "recolour", ""))
-    if asked and not takes:
-        return None, found.size, ""
-    got = shelf.for_item(found.key, found.size, seed, name, found.color if takes else None, made_of)
-    if got is None:
-        return None, found.size, ""
-    return got[0].as_plan(), got[1], ""
-
-
 def _stage(spec: SceneSpec, resolved: list[Resolved], counts: list[int]) -> Stage:
     footprint = sum(found.size[0] * found.size[1] * count for found, count in zip(resolved, counts)
                     if ITEMS[found.key].group in FLOOR_GROUPS and not ITEMS[found.key].hang)
@@ -225,7 +173,7 @@ def _said(obj, found: Resolved, entry: Entry, asset: dict | None) -> str:
     """One object of the summary: "1 goldfish (swim) in the fishbowl", "1 'zorblax' (a simple shape)"."""
     name = canonical(found.key)
     if found.key == "primitive":
-        source = "Quaternius" if asset and asset.get("pack") == "quaternius" else "Poly Haven"
+        source = {"quaternius": "Quaternius", "user": "your library"}.get((asset or {}).get("pack"), "Poly Haven")
         name = f"{obj.name!r} (" + (f"{source} {asset['id']}" if asset else "a simple shape") + ")"
     text = f"{obj.count} {name}"
     if obj.sequence:                              # what it does over time: "(run, then walk, then graze)"
@@ -240,11 +188,13 @@ def _said(obj, found: Resolved, entry: Entry, asset: dict | None) -> str:
     return text
 
 
-def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "") -> tuple[list[dict], list[str], dict]:
+def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "",
+                  library_dir: str = "") -> tuple[list[dict], list[str], dict]:
     """
     The environment, object and camera steps of a composed scene, the notes, and a summary (setting, light, objects,
-    hero) for the tool's answer. Actors, gulls and look are added by plan.build_plan as for the beach. room: the kind
-    of room the request names (dressing.room_kind), "" for a living room.
+    hero, and each object's source for fidelity.gaps) for the tool's answer. Actors, gulls and look are added by
+    plan.build_plan as for the beach. room: the kind of room the request names (dressing.room_kind), "" for a
+    living room. library_dir: the person's own downloaded assets (assets_user.py), preferred for their items.
     """
     spec, notes = tidy(spec)
     features = features_of(spec)                         # an open landscape (compose_landscape.py), None otherwise
@@ -258,7 +208,7 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "") -> tupl
     env = spec.environment
     kind = env.kind
     index = load_index(assets_dir)
-    shelf = load_shelf(assets_dir)
+    shelf, library = load_shelf(assets_dir), load_library(library_dir)
     resolved: list[Resolved] = []
     assets: list[dict | None] = []
     for number, obj in enumerate(spec.objects):
@@ -266,7 +216,7 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "") -> tupl
         found, swapped = _substitute(found, kind)
         holds = frozenset(other.where for other in spec.objects if other.of and other is not obj
                           and match_item(other.of)[0] == found.key)
-        asset, size, note = _asset_for(index, found, obj.name, spec.seed + number, holds, shelf)
+        asset, size, note = _asset_for(index, found, obj.name, spec.seed + number, holds, shelf, library)
         said = [n for n in found.notes if not (asset and "not in the object library" in n)]
         notes += said + ([swapped] if swapped else []) + ([note] if note else [])
         if size != found.size:
@@ -315,10 +265,13 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "") -> tupl
         notes += dress_room(steps, stage, _windows(stage), layout.placed, spec.seed, spec.seconds, index, room,
                             motions)
     hero = hero_of(spec, layout, motions)
+    sources = [{"name": obj.name, "key": found.key, "motion": obj.motion,       # fidelity.gaps reads them
+                "asset": {"pack": a["pack"], "id": a["id"]} if a else None}
+               for obj, found, a in zip(spec.objects, resolved, assets)]
     shown = [f for f in features or () if f != kind]
     summary = {"setting": kind + (f" with {', '.join(shown)}" if shown else ""), "light": env.light or "", "objects": [
         _said(obj, found, entry, asset) for obj, found, entry, asset in zip(spec.objects, resolved, entries, assets)],
-        "hero": hero.id if hero else "",
+        "hero": hero.id if hero else "", "sources": sources,
         "assets": sorted({a["id"] for a in assets if a} | {t["id"] for t in textures.values()}
                          | ({hdri["id"]} if hdri else set()))}
     if instances or kind not in OUTDOOR:
