@@ -115,6 +115,9 @@ def _isolated_config_template() -> tuple[str, tuple[tuple[str, str], ...]]:
         config["history"]["zim_path"] = (versioned.get("history") or {}).get("zim_path", "")
     # video analysis (settings.local.yaml, 2026-10-27): the versioned defaults
     config["video"] = versioned.get("video") or {}
+    # 3D scenes (settings.local.yaml, 2026-12-17: on for the owner): the versioned defaults (off), or a test that
+    # expects the refusal while off renders with the real Blender on the GPU of the owner's chat
+    config["scene3d"] = versioned.get("scene3d") or {}
     # this computer's extra engines (Strata on 8797, remote endpoints) and the engine selector (settings.local.yaml,
     # 2026-12-09): the versioned defaults, or the route tests on the owner's machine reach a port the suite does not
     # open (the network guard fails them) and see choices no other machine has
