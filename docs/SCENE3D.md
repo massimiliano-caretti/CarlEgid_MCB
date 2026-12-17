@@ -308,10 +308,11 @@ water and waterline, with a surface disc and a meniscus ring that are invisible 
 transmission bounces when a scene holds them; the glass with the faint green of soda-lime glass, the water with a
 blue-green absorption volume and its own meniscus just under the rim; both clear to shadow rays, so what is inside a
 bowl gets its direct light instead of reading pale and grey),
-fish scales (small outlined scales, a darker back and a paler belly, a thin coat; the named colour deepened so a
-goldfish stays orange under the view transform), fins (translucent membranes with rays, a pale and transparent free
+fish scales (small outlined scales, a darker back and a paler belly, a thin coat; the named colour deepened with its
+hue kept, a goldfish's in any warm colour turned to a goldfish's orange: `lib_fish.scale_palette`, see
+[The procedural fish](#the-procedural-fish)), fins (translucent membranes with rays, a pale and transparent free
 edge),
-wood, metal, plastic, fabric (lamp shades glow), ceramic, stone (pebbles, bands, craters), sand, grass, leaf, bark,
+wood, metal, plastic, fabric (lamp shades glow, dimmed as a glass or water shows them), ceramic, stone (pebbles, bands, craters), sand, grass, leaf, bark,
 plaster, paint, wax, rubber, paper, fur, skin, scales, emissive, cloud, window, facade.
 
 **Installed CC0 assets** (`assets.py`). Nothing is downloaded by CarlEgid. When the owner's installer has put Poly
@@ -354,6 +355,24 @@ image and fixes it). It is not enabled: an object marked as a snippet is drawn a
   the rest falls off gently, between f/2 and f/16: the goldfish's bowl seen at about a metre with a 50 mm lens gets
   about f/4, and the dressed room behind it goes soft; a landscape at tens of metres stays sharp anyway.
 - The person's explicit `shot` and `move` are kept: only the distance, the arc and the aperture are worked out.
+- **The subject reads** (`engine/formats/scene3d/subject.py`). A swimmer in a container is sized to it: its length
+  grows (never shrinks, at most 1.6 times, less for a shoal, never when the name asked a size) to 0.45 of the inner
+  width, so a goldfish's body is about 0.28 of its bowl's (it was 0.18 and got lost). It swims in the half of the
+  water nearer the camera's mean position (`region["front"]`, `compose_motion._to_front`: the depth seen from the
+  camera squeezed, the motion across the view kept), and the bowl's weed grows on the far side
+  (`inner["back"]`, `lib_leaves.weed`). `framing.subject_view` measures, without Blender, the share of the picture
+  the fish's box takes and how much of it nearer things cover: on the two live lamp-lit orbit specs of 2026-12-17,
+  on every 8th frame the fish's box is at least 0.5 % of the picture (0.25 % before) and the weed covers none of it
+  (98 % on some frames before); `test_scene3d_subject.py` holds it.
+- **Into an opaque container.** A small hero inside a container whose walls hide it (a goldfish in a ceramic bowl:
+  anything not glass) gets the shot an `over_rim` (`subject.rim_view`: the rim's height, the opening's radius, the
+  depth of the middle of where it swims): `shot_math.plan_shot` raises the camera to `framing.rim_elevation`, the
+  lowest elevation from which the camera sees that depth over the near rim, plus 4 degrees (the farthest point of a
+  push-in counts). Swimmers in it keep to the far half of the water, the one seen over the near rim. Three goldfish
+  in a 16 cm bowl on a table: a tracking shot at 14 degrees saw only the bowl's white side on every frame; now about
+  32 degrees, the fish in view on every frame (Cycles and EEVEE). In EEVEE an opaque vessel's water surface is a
+  clear sheet that reflects at grazing angles (`materials._surface_sheet`), no longer a second refracting layer,
+  which hid everything below it as a grey disc; a glass vessel keeps its refracting disc.
 
 ### Rooms dressed
 
@@ -385,6 +404,15 @@ are placed). A room setting is furnished so it reads as the room it is:
 - **Light.** The room keeps its window light (sun and sky through the windows) and gets the floor lamp's warm light;
   the soft shadows come from the windows' area lights. An interior HDRI is not used as the world: in a closed room
   the world is only seen through the windows, where the outdoor sky of the hour belongs.
+- **Nothing fake in a glass.** The windows' area lights, the ceiling bounce, the night ceiling lamp and every lamp's
+  bulb light the room by their diffuse light and shadows only (`lighting.out_of_glass`: Cycles' glossy and
+  transmission ray visibility off, EEVEE's specular factor 0). Their flat rectangles showed in the fish bowl as pale
+  square blotches and the ceiling lamp as a hard white dot on the rim (found by hiding one thing at a time on a
+  still). A glass now reflects what is there: the window with its frame, the curtains, the lamp's shade, whose glow
+  is seen at 30 % by the rays a glass or water reflects or lets through (`materials._dim_in_glass`). The ceiling
+  lamp's radius is 0.25 m, a bulb's soft size 1.5 times the bulb (at most 0.15 m): softer shadows. Cycles got
+  faster: 1.29-1.30 s a frame instead of 1.40-1.41 (lamp-lit orbit, 1280x720, 16 samples, frames 101-111), 1.56
+  instead of 1.64 for the second live spec.
 
 ## The kits
 
@@ -579,9 +607,16 @@ body (`FISH_STYLES`), at the proportions of each library item so fitting it to t
   their own. A dolphin's or a whale's wave is vertical.
 - **Skin:** the `scales` material (outlined scales, darker back, paler belly, a thin coat and a faint sheen, a little
   subsurface light) for the goldfish and the fish; smooth skin for the shark, the dolphin and the whale.
+- **Colour** (`scale_palette`): a named colour on scales is deepened (value x0.78) with its hue and saturation kept
+  (a red fish stays red, a blue one blue). A goldfish asked red, orange or gold ("pesce rosso" is a red fish by name)
+  is a goldfish's orange, hue 28-36 degrees in its albedo, with a lighter gold belly and a redder back; its fins
+  take the same orange. The view transform stays AgX. Measured on Cycles stills (the fish's pixels found by a second
+  render with its body in flat green): before, the "red goldfish" read 15 degrees (salmon red); after, 28-28.5 degrees
+  in the lamp-lit room (saturation 0.94-0.99) and 25 degrees by daylight.
 
 The fishbowl's weed (`lib_leaves.py`) is a tuft of thin, curved ribbon leaves folded along the midrib, rooted on the
-gravel towards the back of the bowl and swaying in a slow travelling wave (the same two shape keys).
+gravel on the far side of the bowl from the camera and arching away from it, swaying in a slow travelling wave (the
+same two shape keys).
 
 ## Rendering engines
 
