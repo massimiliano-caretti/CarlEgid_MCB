@@ -165,7 +165,16 @@ small rectangular bench. Each fix is a general rule, never a case of that senten
 - **Tidy** (`tidy.tidy(spec)`, called by the tool before the completion and again by the composer; idempotent). A
   compound name "X containing Y", "X with Y inside", "X holding Y", "X con dentro Y", "X che contiene Y" (five
   languages, `library_words.HOLDS_WORDS`, `INSIDE_WORDS`) is split: X is the container, Y its own object `in` X (`on`
-  a support), "one", "two", "due" its count; a Y the scene already has is put in X instead. An `of` naming a thing
+  a support), "one", "two", "due" its count; a Y the scene already has is put in X instead. A relation phrase inside
+  a name, "X on Y", "X sul Y", "X dentro Y", "X sous Y", "X neben Y", "Y con sopra X" (the request completion's
+  relation words, five languages; never inside a thing's own name, "pictures on the wall", nor a material, "vase en
+  verre") is two things too: X keeps the name and takes the relation when its own is missing or impossible, Y is
+  added unless the scene has one of its kind, chains split ("a goldfish in a bowl on a table"). A thing said twice
+  (same resolved item, colour, material and details asked, no count, no different relation) is kept once, with the
+  relation and motion either says, and noted ("said twice: kept one ..."): live 2026-12-17, qwen3.5:4b added
+  "spherical glass aquarium on wooden table" to a spec that had the bowl and the table, and a second bowl made of
+  wood stood on the floor, with false "not made: 'on'" notes; now one glass bowl stands on the wooden table. Two
+  chairs by two different things, a box on a box, counts and different details stay two things. An `of` naming a thing
   the scene lacks adds it once ("round table"), and a shape in an `of` reaches the thing it names. `in` a support that
   is no container (a table, a shelf) is `on` it; `above` for a thing that cannot fly is `on`. Containment written
   backwards (a container `around` a thing that fits in it, or `in` a thing that holds nothing: qwen3.5:4b's "spherical
@@ -191,11 +200,13 @@ small rectangular bench. Each fix is a general rule, never a case of that senten
   is refused (`InvalidScene`), never rendered. The camera's subject must be inside its frame (grown to it if not).
   Tests check the same invariants frame by frame with the Blender side's own motion maths: every non-flying item
   with every motion, in a room and on a table, 2500 seeded random specs with nonsense combinations, compound names,
-  containment written backwards, counted names with variants and names repeated or translated in brackets, 300
+  relation phrases inside names in the five languages, containment written backwards, counted names with variants and names repeated or translated in brackets, 300
   scenes of counted names with variants in the five languages (the count is the name's, the variant reaches the
   plan, nothing supported is noted as not made), and 400 request sentences in Italian
   and English stating "A in B on C" while the spec leaves the three unrelated, half related or backwards: the
-  request's relations are applied, no invariant breaks and no name is noted as not made
+  request's relations are applied, no invariant breaks and no name is noted as not made, and 300 specs in the five
+  languages naming a thing, its support and the thing again as "X on/under/next to/in Y" with materials on both: one
+  of each, the thing in its place, each made of its own material, no false note
   (`tests/unit/formats/scene3d/test_scene3d_invariants.py`).
 - **Water in a name** is made, never noted: "with water", "pieno d'acqua", "rempli d'eau" on a bowl or tank is what
   it is; a vase, glass, jar or bowl asked with water, or holding a swimmer, is filled (`library.FILL`).
@@ -238,7 +249,8 @@ small rectangular bench. Each fix is a general rule, never a case of that senten
 A scene with objects, or any setting but the bare beach, goes through `compose.compose_steps`:
 
 ```text
-spec --tidy.tidy--> compound names split, `of` things added, motions to what can do them, swimmers given water
+spec --tidy.tidy--> compound names and relation phrases split, things said twice kept once, `of` things added,
+                    motions to what can do them, swimmers given water
    -> library.resolve  item, size, colour, material, shape, water (+ an installed asset when one matches)
    -> layout.place     the stage of the setting, every instance placed from bounding boxes and relations
    -> motions.motion_for   a region, path, orbit or swing for each instance, kept where it must stay
