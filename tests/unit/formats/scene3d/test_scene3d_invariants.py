@@ -12,6 +12,9 @@ of the validator's envelopes:
   - a seeded fuzz of counted names with variants in the five languages ("tre pesci rossi con la coda doppia",
     "three spotted dogs", "zwei Katzen mit weissem Schwanz"): every invariant holds, the count is the name's, the
     variant reaches the plan and no supported variant is noted as not made;
+  - a seeded fuzz of specs in the five languages naming a thing, its support and the thing again as "X on / under /
+    next to / in Y", materials on both (the qwen3.5:4b slip of 2026-12-17): one of each, the thing in its place, each
+    made of its own material, no false note; relation phrases inside random names in the 2500-spec fuzz too;
   - a seeded fuzz of request sentences in Italian and English stating "A in B on C" while the spec leaves the three
     unrelated, half related, related to nothing or backwards: the request's relations are applied, every invariant
     holds, and an object's own names are never noted as not made;
@@ -32,7 +35,7 @@ from engine.formats.scene3d.completion import complete
 from engine.formats.scene3d.blender_side.kits import compose_motion
 from engine.formats.scene3d.capabilities import CLASSES, ITEM_CLASS, can_do, capability
 from engine.formats.scene3d.layout_geometry import box_of, overlaps
-from engine.formats.scene3d.library import ITEMS, canonical, family, match_item
+from engine.formats.scene3d.library import ITEMS, canonical, family, match_item, resolve
 from engine.formats.scene3d.spec import MOTIONS, RELATIONS, parse_spec
 from engine.formats.scene3d.tidy import tidy
 from engine.formats.scene3d.validator import InvalidScene
@@ -252,6 +255,9 @@ def _random_spec(rng: random.Random) -> dict:
             name = _own_name(rng, rng.choice(sorted(ITALIAN)))
         elif roll < 0.35:
             name = _counted_name(rng)[0]
+        elif roll < 0.45:                                     # a relation phrase inside a name, any two things
+            lang = rng.choice(sorted(LANGS))
+            name = f"{rng.choice(NAMES)} {rng.choice(SAID[rng.choice(sorted(SAID))][lang])} {rng.choice(NAMES)}"
         else:
             name = rng.choice(NAMES)
         names.append(name)
@@ -348,6 +354,90 @@ def test_random_specs_keep_every_invariant_after_the_repairs():
         problems = broken(plan)
         assert problems == [], (case, raw, problems)
     assert refused <= cases // 100
+
+
+# ---- relation phrases inside names, and things said twice, in the five languages
+
+LANGS = {"it": 0, "en": 1, "fr": 2, "es": 3, "de": 4}
+# library item -> its name in it, en, fr, es, de
+SPOKEN = {"vase": ("vaso", "vase", "vase", "jarron", "Vase"), "bowl": ("ciotola", "bowl", "bol", "cuenco", "Schale"),
+          "box": ("scatola", "box", "boite", "caja", "Kiste"), "cat": ("gatto", "cat", "chat", "gato", "Katze"),
+          "dog": ("cane", "dog", "chien", "perro", "Hund"), "lamp": ("lampada", "lamp", "lampe", "lampara", "Lampe"),
+          "goldfish": ("pesce rosso", "goldfish", "poisson rouge", "pez dorado", "Goldfisch"),
+          "apple": ("mela", "apple", "pomme", "manzana", "Apfel"),
+          "fishbowl": ("boccia", "fishbowl", "bocal", "pecera redonda", "Goldfischglas"),
+          "table": ("tavolo", "table", "table", "mesa", "Tisch"),
+          "bench": ("panchina", "bench", "banc", "banco", "Bank"),
+          "cabinet": ("credenza", "cabinet", "commode", "armario", "Schrank"),
+          "sofa": ("divano", "sofa", "canape", "sofa", "Sofa")}
+# material -> how it is said after (it, fr, es, de) or before (en) the thing
+MADE = {"glass": ("di vetro", "glass", "en verre", "de vidrio", "aus Glas"),
+        "wood": ("di legno", "wooden", "en bois", "de madera", "aus Holz"),
+        "metal": ("di metallo", "metal", "en metal", "de metal", "aus Metall")}
+SAID = {"on": {"it": ["sul", "sopra il", "su un"], "en": ["on", "on top of the", "upon a"], "fr": ["sur la", "sur le"],
+               "es": ["sobre la", "encima de la"], "de": ["auf dem", "auf einem"]},
+        "under": {"it": ["sotto il", "sotto un"], "en": ["under the", "beneath a"], "fr": ["sous la"],
+                  "es": ["debajo de la", "bajo la"], "de": ["unter dem"]},
+        "next_to": {"it": ["accanto al", "vicino al"], "en": ["next to the", "beside a"], "fr": ["a cote de la"],
+                    "es": ["junto a la", "al lado de la"], "de": ["neben dem"]},
+        "in": {"it": ["dentro la", "nella"], "en": ["inside the", "in a"], "fr": ["dans le"], "es": ["dentro de la"],
+               "de": ["in dem"]}}
+# (thing, material, relation, the other thing, its material): the thing said alone and again in a relation phrase
+SCENES = [(thing, made, "on", support, "wood") for thing in ("vase", "bowl", "box", "lamp")
+          for made in ("glass", "metal") for support in ("table", "bench", "cabinet")] + \
+    [(thing, "", "under", "table", "wood") for thing in ("cat", "dog", "box")] + \
+    [(thing, "", "next_to", other, made) for thing in ("cat", "dog") for other, made in (("sofa", ""),
+                                                                                      ("table", "metal"))] + \
+    [(thing, "", "in", "fishbowl", "glass") for thing in ("goldfish",)] + [("apple", "", "in", "bowl", "glass")]
+
+
+def _made(rng: random.Random, key: str, made: str, lang: str) -> str:
+    name = SPOKEN[key][LANGS[lang]]
+    if not made:
+        return name
+    words = MADE[made][LANGS[lang]]
+    return f"{words} {name}" if lang == "en" else f"{name} {words}"
+
+
+def _said_twice_case(rng: random.Random) -> tuple[dict, tuple]:
+    """A spec naming a thing and its support, then the thing again as "X on Y" (the live qwen3.5:4b slip)."""
+    thing, made, relation, other, other_made = rng.choice(SCENES)      # "glass bowl" is the fishbowl
+    lang = rng.choice(sorted(LANGS))
+    first, second = _made(rng, thing, made, lang), _made(rng, other, other_made, lang)
+    phrase = f"{first} {rng.choice(SAID[relation][lang])} {second}"
+    own = rng.choice([{}, {"where": "in"}, {"where": "on"}, {"where": relation, "of": second}])
+    objects = [{"what": first, "motion": "swim" if thing == "goldfish" else "none"}, {"what": second},
+               {"what": phrase, **own}]
+    if rng.random() < 0.3:
+        objects.append({"what": second})                      # the support said twice as well
+    if rng.random() < 0.5:
+        objects[0].update(where=relation, of=second)          # the thing placed the first time too
+    rng.shuffle(objects)
+    return {"setting": "room", "seconds": 1, "seed": rng.randint(0, 10_000), "objects": objects}, \
+        (resolve(first).key, made, relation, resolve(second).key, other_made)
+
+
+def test_a_thing_said_again_in_a_relation_phrase_is_one_thing_in_its_place_made_of_its_own_material():
+    rng = random.Random(20261220)
+    for number in range(300):
+        raw, (thing, made, relation, other, other_made) = _said_twice_case(rng)
+        spec, notes = parse_spec(to_spec(raw))
+        spec, tidied = tidy(spec)
+        assert tidy(spec) == (spec, []), (number, raw)        # idempotent
+        plan, more = plans.build_plan(spec, engine="eevee", device="GPU")
+        assert broken(plan) == [], (number, raw)
+        placed = [o for o in _step(plan, "objects")["objects"] if not o.get("decor")]
+        mine = [o for o in placed if o["key"] == thing]
+        theirs = [o for o in placed if family(o["key"]) == family(other)]
+        assert len(mine) == 1 and len(theirs) == 1, (number, raw, [o["key"] for o in placed])
+        assert mine[0]["material"] == (made or ITEMS[thing].material), (number, raw)       # never the other's
+        assert theirs[0]["material"] == (other_made or ITEMS[theirs[0]["key"]].material), (number, raw)
+        expected = "on" if relation == "in" and not capability(other).container else relation
+        assert mine[0]["relation"] == expected, (number, raw, mine[0]["relation"])
+        if expected in ("on", "in"):
+            assert mine[0]["support"] == theirs[0]["id"], (number, raw)
+        assert not any("not made" in n for n in notes + tidied + more), (number, raw, tidied)
+        assert any(n.startswith("said twice") for n in tidied), (number, raw, tidied)
 
 
 # ---- the request fuzz: "A in B on C" said in the request, left out of the spec
