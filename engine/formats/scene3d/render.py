@@ -7,8 +7,8 @@ are checked before a resume (a frame cut mid-write is removed, so Blender render
     tidy_frames(frames_dir) -> int              broken or partial frames removed before a run (resume)
     black_frame(frames_dir, frame) -> str       why a frame is unusable (black lower half: EEVEE out of GPU memory)
     drop_frames_from(frames_dir, frame) -> int  the frames from a black one on removed
-    encode_command(frames_dir, fps, quality, target)
-    deliver(context, job_dir, plan, stem, keep_frames) -> Delivery
+    encode_command(frames_dir, fps, quality, target, tags, card)    (credits: MP4 tags, an end card)
+    deliver(context, job_dir, plan, stem, keep_frames, credits, card_seconds) -> Delivery
 """
 
 from __future__ import annotations
@@ -88,23 +88,37 @@ def drop_frames_from(frames_dir: Path, frame: int) -> int:
     return removed
 
 
-def encode_command(frames_dir: Path, fps: int, quality: str, target: Path, ffmpeg: str = "ffmpeg") -> list[str]:
+def encode_command(frames_dir: Path, fps: int, quality: str, target: Path, ffmpeg: str = "ffmpeg",
+                   tags: dict[str, str] | None = None, card: tuple | None = None) -> list[str]:
+    """ffmpeg's command. tags: MP4 metadata (credits.metadata); card: (PNG, seconds, width, height) appended at the
+    end (credits.card_inputs)."""
     preset, crf = ENCODING.get(quality, ENCODING["standard"])
-    return [ffmpeg, "-y", "-loglevel", "error", "-framerate", str(fps), "-start_number", "1",
-            "-i", str(frames_dir / "frame_%04d.png"), "-c:v", "libx264", "-preset", preset, "-crf", str(crf),
-            "-pix_fmt", "yuv420p", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-movflags", "+faststart",
-            "-r", str(fps), str(target)]
+    command = [ffmpeg, "-y", "-loglevel", "error", "-framerate", str(fps), "-start_number", "1",
+               "-i", str(frames_dir / "frame_%04d.png")]
+    if card:
+        from engine.formats.scene3d.credits import card_inputs
+
+        inputs, graph = card_inputs(card[0], fps, card[1], card[2], card[3])
+        command += inputs + ["-filter_complex", graph, "-map", "[v]"]
+    else:
+        command += ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]
+    command += ["-c:v", "libx264", "-preset", preset, "-crf", str(crf), "-pix_fmt", "yuv420p",
+                "-movflags", "+faststart"]
+    for key, value in sorted((tags or {}).items()):
+        command += ["-metadata", f"{key}={value}"]
+    return command + ["-r", str(fps), str(target)]
 
 
-async def encode(frames_dir: Path, fps: int, quality: str, target: Path) -> str:
-    """The MP4 from the frames; "" when made, else the reason."""
+async def encode(frames_dir: Path, fps: int, quality: str, target: Path, tags: dict[str, str] | None = None,
+                 card: tuple | None = None) -> str:
+    """The MP4 from the frames (with its credits' tags and card); "" when made, else the reason."""
     from engine.core.platform import spawn
     from engine.core.platform.os_support import new_session_options
     from engine.core.platform.processes import communicate
 
     if shutil.which("ffmpeg") is None:
         return "ffmpeg is not installed"
-    process = await spawn.start(*encode_command(frames_dir, fps, quality, target),
+    process = await spawn.start(*encode_command(frames_dir, fps, quality, target, tags=tags, card=card),
                                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
                                 **new_session_options())
     try:
@@ -128,10 +142,16 @@ class Delivery:
     size_bytes: int = 0
 
 
-async def deliver(context: Any, job_dir: Path, plan: dict, stem: str, keep_frames: bool = False) -> Delivery:
-    """Encodes, copies the poster and the extra files into outputs/, marks them; frames removed unless kept."""
+async def deliver(context: Any, job_dir: Path, plan: dict, stem: str, keep_frames: bool = False,
+                  credits: list[dict] | None = None, card_seconds: float = 0.0) -> Delivery:
+    """
+    Encodes, copies the poster and the extra files into outputs/, marks them; frames removed unless kept. credits:
+    the downloaded assets the scene shows (credits.py): those that ask for attribution go into the MP4's tags and,
+    with card_seconds > 0, onto a credits card at the end.
+    """
     import time
 
+    from engine.formats.scene3d import credits as credit_text
     from engine.storage import ai_mark
 
     outputs = context.workspace / "outputs"
@@ -140,7 +160,13 @@ async def deliver(context: Any, job_dir: Path, plan: dict, stem: str, keep_frame
     done = Delivery()
     began = time.monotonic()
     video = outputs / f"{stem}.mp4"
-    done.error = await encode(frames_dir, int(plan["fps"]), str(plan["quality"]), video)
+    tags = credit_text.metadata(credits or [])
+    card = None
+    if tags and card_seconds > 0:
+        width, height = (list(plan.get("resolution") or ()) + [1280, 720])[:2]
+        path = await asyncio.to_thread(credit_text.card, job_dir / "credits_card.png", (width, height), credits or [])
+        card = (path, card_seconds, int(width), int(height))
+    done.error = await encode(frames_dir, int(plan["fps"]), str(plan["quality"]), video, tags=tags, card=card)
     done.encode_s = round(time.monotonic() - began, 2)
     if done.error:
         return done
@@ -150,6 +176,8 @@ async def deliver(context: Any, job_dir: Path, plan: dict, stem: str, keep_frame
     if middle.is_file() and (plan.get("outputs") or {}).get("poster", True):
         done.poster = outputs / f"{stem}_poster.png"
         shutil.copyfile(middle, done.poster)
+        if tags:                                           # the poster carries the credits too (PNG text chunks)
+            await asyncio.to_thread(credit_text.tag_png, done.poster, tags)
         done.files.append(done.poster)
     for name, attribute in (("scene.glb", "glb"), ("scene.blend", "blend")):
         source = job_dir / name
