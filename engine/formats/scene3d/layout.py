@@ -58,20 +58,45 @@ class Stage:
         return data
 
 
+OUTDOOR_GROWTH = 3.0                                            # an outdoor stage grows at most this much each way
+COVERED = 1.0 / 4.0                                             # of an outdoor stage the things may cover at most
+
+
+def grown(area: tuple, footprint: float, along_y: bool = True, most: float = OUTDOOR_GROWTH) -> tuple:
+    """An outdoor stage's area grown about its middle until what stands on it (footprint, m^2) covers at most COVERED
+    of it (five large trees in a meadow spread out instead of being dropped), at most `most` times each way; only
+    along X when `along_y` is False (the strip beside a road)."""
+    x0, y0, x1, y1 = area
+    room = (x1 - x0) * (y1 - y0)
+    if footprint <= 0 or room <= 0:
+        return area
+    need = footprint / COVERED / room
+    if need <= 1.0:
+        return area
+    gx = gy = min(most, math.sqrt(need)) if along_y else 1.0
+    if not along_y:
+        gx = min(most, need)
+    cx, cy, hx, hy = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2 * gx, (y1 - y0) / 2 * gy
+    return (round(cx - hx, 3), round(cy - hy, 3), round(cx + hx, 3), round(cy + hy, 3))
+
+
 def stage_for(kind: str, footprint: float = 0.0) -> Stage:
-    """The stage of a setting; a room grows with the floor area its furniture needs (footprint, m^2)."""
+    """The stage of a setting; a room grows with the floor area its furniture needs (footprint, m^2), an outdoor
+    stage with what stands on it (grown)."""
     if kind == "beach":
         # the camera stands inland and looks out to sea, as the beach's own camera does; things stand on the dry
         # sand around the people's track (y = 4)
-        return Stage("beach", (-12.0, 1.5, 12.0, 9.0), snap=True, fly=(3.0, 12.0),
+        return Stage("beach", grown((-12.0, 1.5, 12.0, 9.0), footprint, along_y=False), snap=True, fly=(3.0, 12.0),
                      water=(-25.0, -40.0, -2.0, 25.0, -8.0, -0.4), surface=0.0,
                      float_area=(-20.0, -30.0, 20.0, -9.0), view=-1)
     if kind == "meadow":
-        return Stage("meadow", (-10.0, -5.0, 10.0, 10.0), fly=(2.5, 14.0))
+        return Stage("meadow", grown((-10.0, -5.0, 10.0, 10.0), footprint), fly=(2.5, 14.0))
     if kind == "road":
-        return Stage("road", (-12.0, 5.5, 12.0, 14.0), fly=(3.0, 16.0), lanes=(-1.75, 1.75))
+        return Stage("road", grown((-12.0, 5.5, 12.0, 14.0), footprint, along_y=False), fly=(3.0, 16.0),
+                     lanes=(-1.75, 1.75))
     if kind == "street":
-        return Stage("street", (-12.0, 4.6, 12.0, 6.8), fly=(4.0, 18.0), lanes=(-2.0, 2.0))
+        return Stage("street", grown((-12.0, 4.6, 12.0, 6.8), footprint, along_y=False), fly=(4.0, 18.0),
+                     lanes=(-2.0, 2.0))
     if kind == "studio":
         return Stage("studio", (-3.0, -2.0, 3.0, 3.0), walls=(-5.0, -6.0, 5.0, 4.0), ceiling=6.0, fly=(1.0, 3.5),
                      outdoor=False)

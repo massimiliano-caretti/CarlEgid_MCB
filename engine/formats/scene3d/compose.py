@@ -42,7 +42,7 @@ WINDOW_TIME = {"window": "afternoon", "lamp": "night", "studio": "afternoon"}
 # the sun's azimuth through a room's left window (from -X, a little from the back)
 ROOM_SUN_AZIMUTH = 300.0
 WATER_SETTINGS = ("beach", "underwater")       # settings with water of their own (layout.Stage.water)
-MOUNTAIN_AIR_M = 11000.0                        # the haze's visibility round mountains (sky kit: 4200 m otherwise)
+MOUNTAIN_AIR_M = 28000.0                        # the haze's visibility round mountains (sky kit: 4200 m otherwise)
 FLOOR_GROUPS = ("furniture", "vehicle", "building", "plant", "nature", "thing", "person", "container", "animal")
 
 
@@ -150,10 +150,14 @@ def _filled(number: int, found: Resolved, spec: SceneSpec, resolved: list[Resolv
     return 0.0
 
 
+def _footprint(resolved: list[Resolved], counts: list[int]) -> float:
+    """The ground (m^2) what stands on the floor or the ground takes."""
+    return sum(found.size[0] * found.size[1] * count for found, count in zip(resolved, counts)
+               if ITEMS[found.key].group in FLOOR_GROUPS and not ITEMS[found.key].hang)
+
+
 def _stage(spec: SceneSpec, resolved: list[Resolved], counts: list[int]) -> Stage:
-    footprint = sum(found.size[0] * found.size[1] * count for found, count in zip(resolved, counts)
-                    if ITEMS[found.key].group in FLOOR_GROUPS and not ITEMS[found.key].hang)
-    return stage_for(spec.environment.kind, footprint)
+    return stage_for(spec.environment.kind, _footprint(resolved, counts))
 
 
 def _substitute(found: Resolved, kind: str) -> tuple[Resolved, str]:
@@ -189,7 +193,7 @@ def _said(obj, found: Resolved, entry: Entry, asset: dict | None) -> str:
 
 
 def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "",
-                  library_dir: str = "") -> tuple[list[dict], list[str], dict]:
+                  library_dir: str = "", engine: str = "cycles") -> tuple[list[dict], list[str], dict]:
     """
     The environment, object and camera steps of a composed scene, the notes, and a summary (setting, light, objects,
     hero, and each object's source for fidelity.gaps) for the tool's answer. Actors, gulls and look are added by
@@ -235,7 +239,7 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "",
     land = None
     if features:
         land = land_for(features, lines, spec.seed)
-        stage = land.stage(kind)
+        stage = land.stage(kind, _footprint(resolved, [obj.count for obj in spec.objects]))
     else:
         stage = _stage(spec, resolved, [obj.count for obj in spec.objects])
     layout = place(stage, entries, spec.seed)
@@ -250,7 +254,7 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "",
     lamps = sum(1 for item in instances if item.get("light"))
     steps = _environment_steps(spec, stage, textures, hdri, lamps)
     if land is not None:                                  # the landscape stands for the setting kit's ground
-        steps[0] = landscape_step(spec, land, layout, motions, index, shelf)
+        steps[0] = landscape_step(spec, land, layout, motions, index, shelf, engine)
         for step in steps:                                # mountain air is clear: kilometres of visibility
             if step["kit"] == "sky" and land.mountains:
                 step["params"]["visibility_m"] = round(MOUNTAIN_AIR_M * (1.0 - 0.45 * env.sky.clouds))
