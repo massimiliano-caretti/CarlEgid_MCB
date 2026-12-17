@@ -28,8 +28,8 @@ chat request --keyword gate--> create_3d_scene(flat arguments)
 |---|---|---|
 | tool, schema, refusals | `engine/tools/media/scene3d.py`, `scene3d_schemas.py` | engine |
 | spec, plan, runner, delivery | `engine/formats/scene3d/{spec,plan,runner,render}.py` | engine (lazy imports) |
-| general composer: library, names, layout, motions, installed assets | `engine/formats/scene3d/{compose,library,library_words,layout,motions,assets}.py` | engine |
-| composer kits and their pure maths | `blender_side/kits/{setting,lighting,objects,shot,materials}.py`, `{meshes,lib_*,compose_motion,shot_math}.py` | Blender (the pure modules are also tested without it) |
+| general composer: library, names, layout, motions, installed assets | `engine/formats/scene3d/{compose,library,library_words,layout,motions,assets,assets_quaternius}.py` | engine |
+| composer kits and their pure maths | `blender_side/kits/{setting,lighting,objects,shot,materials}.py`, `{meshes,lib_*,compose_motion,shot_math,asset_models}.py` | Blender (the pure modules are also tested without it) |
 | entry point, kit contract, shared node helpers | `engine/formats/scene3d/blender_side/{main,kit_api,nodes}.py` | Blender |
 | kits | `engine/formats/scene3d/blender_side/kits/*.py` | Blender |
 | keyword gate | `engine/agents/tool_choice/tool_selector/scene3d_words.py` | engine |
@@ -151,11 +151,13 @@ and a glowing shade), a three-point studio, the star light of space, the sun fro
 the one that moves, else the first animal), its container and a slab of the top under it (the goldfish's bowl and
 the table round it), a support of comparable size (the sofa under the cat), and what stands next to or on any of
 them, within three times the first view. A travelling hero is followed (the camera keeps pace beside it); otherwise
-the move is a slow push in, an orbit, a pan or static. In a room the camera stays inside the walls and under the
-ceiling and widens its lens when it must come closer; outdoors it stays above the ground; still objects standing
+the move is a slow push in, an orbit, a pan or static. A hero that roams a wide region (a shark in the sea) has that
+region, up to three times its size, in the frame, so it does not swim out of view. In a room the camera stays inside
+the walls and under the ceiling and widens its lens when it must come closer; under water it stays under the surface;
+outdoors it stays above the ground; still objects standing
 between the camera and the subject leave the render. Depth of field focuses on the subject.
 
-**Object library** (`library.py`, builders in `blender_side/kits/lib_*.py`, 82 items with real-world sizes, no
+**Object library** (`library.py`, builders in `blender_side/kits/lib_*.py`, 87 items with real-world sizes, no
 downloads). Names in Italian, English, French, Spanish and German (`library_words.py`):
 
 | Group | Items |
@@ -163,7 +165,7 @@ downloads). Names in Italian, English, French, Spanish and German (`library_word
 | containers | fishbowl (round bowl with water, gravel and swaying weed), aquarium, vase, glass, jar, bowl |
 | things | bottle, cup, plate, candle, fence, street light, balloon, ball, box, book, apple, fruit, sphere, cylinder, cone, pyramid, torus, simple shape |
 | furniture | round table, table, chair, armchair, sofa, bed, shelf with books, cabinet, rug, floor lamp, table lamp, TV, piano, painting, clock, bench |
-| animals | goldfish, fish, shark, dolphin, turtle, bird, duck, butterfly, cat, dog, horse, cow, sheep, rabbit (gulls: the gulls kit) |
+| animals | goldfish, fish, shark, dolphin, whale, manta ray, turtle, bird, duck, butterfly, cat, dog, horse, cow, sheep, pig, llama, zebra, rabbit (gulls: the gulls kit) |
 | people | faceless mannequin (runners, walkers, cyclists: the actors kit) |
 | plants and nature | tree, pine, palm, bush, plant, flower, grass, mushroom, rock, cloud |
 | buildings and vehicles | house, tower, car, truck, bus, bicycle, boat, plane, hot-air balloon, rocket |
@@ -186,8 +188,11 @@ composer uses it:
 - **HDRIs** for the sky and the light, by tags (a night sky never stands in for the day); in a room the view out of
   the windows (the sky of the hour, never an interior).
 - **PBR textures** (box-projected) for floors, walls, roads, pavements and wooden, stone or fabric objects. Without the index every lookup returns nothing and the scene is made exactly as without assets.
-The sandbox reads the folder read-only. Other CC0 packs (Kenney, Quaternius) plug in the same way: one index, one
-lookup in `assets.Index`.
+- **Quaternius models** (`assets_quaternius.py`, when `<assets_dir>/quaternius/index.json` is there): see
+  [The Quaternius packs](#the-quaternius-packs-cc0). Poly Haven is tried first for the items it can serve (trees,
+  rocks, plants); animals, cars and farm buildings come from Quaternius.
+
+The sandbox reads the folder read-only. Another CC0 pack (Kenney) would plug in the same way: one index, one lookup.
 
 **Custom Blender code, later.** The objects step carries `"snippets": {}`, the place where a sandboxed custom snippet
 per object or per scene will go (the model writes Blender code for something the library lacks, checks a preview
@@ -213,7 +218,7 @@ A kit is one module in `blender_side/kits/` with `KIT`, `ORDER` and `build(ctx, 
 | `camera` | 70 | shots wide / tracking / low / orbit / aerial | follows the actors' focus Empty, else the `track` or `shoreline` path; distances scale with the group's own size (the actors' bounds minus the distance the group travels); zero-phase smoothing; a BVH clearance over sand and sea; depth of field from standard up |
 | `setting` | 10 | the composer's places: meadow, road, street, room, studio, space, underwater | room walls with window holes, procedural floors and walls (or Poly Haven textures); registers `track` outdoors |
 | `lighting` | 17 | the composer's lights: windows, bounce, lamps at night, studio three-point, space, underwater | sets the exposure the look kit uses |
-| `objects` | 35 | every object of the plan: procedural parts or an installed glTF, materials, bulb lights, motions, part animations | shared meshes per (item, size, colour, material); returns the tracks and boxes for the shot |
+| `objects` | 35 | every object of the plan: procedural parts or an installed model (glTF, or FBX with its armature and clips: `asset_models.py`), materials, bulb lights, motions, part animations | shared meshes per (item, size, colour, material); a model is imported once and copied; its clip loops as an NLA strip in step with the speed; returns the tracks and boxes for the shot |
 | `shot` | 70 | the composer's camera (the beach without objects keeps `camera`) | frames, follows, stays in the room, hides still objects in the way |
 | `look` | 85 | engine settings by quality | EEVEE: TAA samples 8 / 16 / 32, screen-space ray tracing, fast GI from standard, motion blur from standard. Cycles: 8 / 12 / 32 samples with OpenImageDenoise. Both: AgX Medium High Contrast, exposure by time of day, a bloom in the compositor |
 
@@ -337,8 +342,30 @@ python scripts/install/fetch_3d_assets.py           # all of them; --pack NAME f
   | `approx_size_m` | glTF only: `[x, y, z]` in Blender axes (Z up), metres, from the meshes' accessor bounds through the node transforms |
   | `bytes`, `note` | the file's size; a note only when the file could not be read |
 
-  `engine/formats/scene3d/assets.py` reads only the Poly Haven index today. This one is ready for the same kind of
-  lookup.
+- **How the composer uses it** (`engine/formats/scene3d/assets_quaternius.py`, the Blender side in
+  `blender_side/kits/asset_models.py`). Without the index, or for a pack whose licence is not CC0, nothing changes.
+  - Which item takes which model (`WANTS`): fish (Fish 1-3), shark, dolphin, whale, manta ray, horse, cow, sheep, pig,
+    llama, zebra, dog (the pug), tree (common and birch trees, not the snow, dead or autumn ones), pine, palm, bush,
+    rock, grass, flowers, car (normal, sports or SUV; "taxi" and "police" pick the taxi and the cop car), and the
+    farm buildings by name (barn, windmill, silo, well, water tower, chicken coop) where the library has no item.
+    The choice among the equal best models is fixed by the seed.
+  - The goldfish stays procedural: Fish 1-3 tinted orange looked like a yellow sardine or a dark angelfish beside the
+    procedural goldfish in the same bowl (rendered and compared).
+  - Size: an animal keeps its item's real length and the model's own proportions; the metric packs (cars, farm and
+    city buildings, Stylized Nature) must be 0.4-2 times the item's size, as for Poly Haven; otherwise the item's
+    size is kept.
+  - Colour and material: a colour or a material asked keeps the procedural builder, except that fish are tinted
+    ("pesci gialli") and a car's paint takes the colour ("macchina rossa"); every other material of the model stays.
+    Where the layout needs exact surfaces (a bowl with water, a table something stands on) the builder stays too.
+  - Import (FBX or glTF): the fish, farm animals and cars face -Y and are turned to go along +X; FBX units are not
+    trusted, the model is scaled from its rest-pose mesh bounds. The importer's side effects are undone: the scene
+    frame rate it sets is restored, the clips' keys on the armature object (which would reset the scale) are
+    dropped, and the materials it makes transparent (alpha 0) are made opaque.
+  - Clips (`clip_for`): swim for the swimmers at a rate from the speed; walk-slow, walk or run by speed over body
+    length (a "walk" never becomes a run); idle when still. The clip loops as an NLA strip over the shot while the
+    composer's path moves the root, so legs and tails keep step. The pug, pig, sheep and llama have no walk clip:
+    their IK foot targets are stepped from the path (the stance foot stays on the ground, no sliding). Car wheels
+    spin by the distance travelled.
 - Tests: `tests/tooling/test_fetch_3d_assets.py` (pins, refusals, idempotent install) and
   `tests/tooling/test_assets3d_index.py` (tiny synthetic GLB, glTF and binary FBX files, the index), offline.
 
@@ -446,12 +473,17 @@ model, so `unload_all` would not free it. EEVEE therefore had about 0.9-1.6 GB.
 |---|---|
 | composing the plan (spec to steps, engine side) | 2-18 ms (5-19 ms with the Poly Haven index of 2401 assets; reading the index 21 ms, once) |
 | importing Poly Haven models in Blender | 0.3 s for chairs, a table and a plant; 4 s for a photoscanned tree |
-| building the whole object library (82 items, pure Python) | about 0.05 s |
+| building the whole object library (87 items, pure Python) | about 0.05 s |
 | scene build in Blender, composed scenes (setting + objects + shot + look) | 0.10-0.37 s (objects 0.006-0.07 s, setting up to 0.07 s) |
 | goldfish in a bowl, EEVEE 640x360, 32 samples | 0.6-1.5 s a frame after a 2-9 s first frame |
 | goldfish in a bowl, Cycles CPU 480x270, 16 samples | about 5 s a frame (glass and water: more bounces) |
 | other settings, EEVEE 640x360, 32 samples | 0.3-0.8 s a frame |
 | nine composed scenes at 160x90, Cycles CPU, in the sandbox (integration test) | about 70 s in all, with the two beach tests |
+| composing with the Quaternius index (406 models) | 3-17 ms a scene; reading the index 0.1 s, once |
+| objects kit with Quaternius models | 0.05-0.3 s (shark and fish, pug, zebra, pig, llama, barn); 2.7-6.4 s when Poly Haven trees are in the scene |
+| horse and cows, pug, red car, shark: EEVEE 640x360 preview | 0.1-0.45 s a frame |
+| the same five scenes, Cycles CPU 320x180, 8 samples, 24 frames | 27-33 s each including Blender start (shark 68 s); the goldfish is hardly visible through glass and water at so few samples |
+| four Quaternius scenes at 160x90, Cycles CPU, in the sandbox (integration test) | about 20 s |
 
 **The 8-second target.** An 8 s 1280x720 standard shot is 192 frames. At 1.15 s a frame, plus about 10 s for the
 first frame, it takes about 3 min 50 s of rendering. That misses the goal of "well under 3 minutes".
