@@ -3,7 +3,9 @@ Glass and containers of the object library (pure Python): a round fish bowl with
 fish tank, a vase, a drinking glass, a bottle, a jar, a cup, a bowl, a plate and a candle. The glass has a real wall
 (outer and inner surfaces) so light refracts through it in Cycles and EEVEE; the water is its own body, a hair inside
 the glass, its surface the meniscus. The inner sizes follow library.ITEMS (inner, water), which the plan passes as
-"inner" so the fish swim exactly inside.
+"inner" so the fish swim exactly inside. Water reads as water: a faint blue-green body, a surface just under the rim
+that catches the light (a little reflective, slightly tinted) and a bright meniscus line where it meets the glass
+(_surface); a vase, a glass, a jar or a bowl asked "with water" (or holding a swimmer) is filled the same way.
 """
 
 from __future__ import annotations
@@ -14,6 +16,24 @@ from .lib_parts import LEAF, Part, tint
 from .meshes import box, cylinder, lathe, merge, moved, tube
 
 WALL = 0.004               # glass thickness (m), scaled down for small things
+WATER = (0.74, 0.92, 0.88)  # the water's faint blue-green (a transmission tint: the fish stays in plain view)
+
+
+def _waterline(top: float, height: float) -> dict:
+    """The glass's shade for EEVEE, which draws the water on the glass (materials._glass_with_water); {} when dry."""
+    return {"waterline": round(top, 5), "band": round(max(0.0012, 0.008 * height), 5)} if top > 0 else {}
+
+
+def _surface(radius: float, top: float, sy: float = 1.0) -> list:
+    """The water's surface (a disc a hair above the body's top) and its meniscus against the glass, so the waterline
+    is readable in EEVEE as well as in Cycles."""
+    lift = 0.0004
+    rise = max(0.0015, 0.012 * radius)
+    disc = lathe([(0.0, top + lift), (radius - 0.0005, top + lift)], 40, cap_bottom=False, cap_top=False, sy=sy)
+    rim = lathe([(radius - max(0.003, 0.05 * radius), top + lift), (radius - 0.0004, top + lift + rise)], 40,
+                cap_bottom=False, cap_top=False, sy=sy)
+    return [Part("surface", disc, "water", WATER, shade={"surface": True}),
+            Part("meniscus", rim, "water", WATER, shade={"meniscus": True})]
 
 
 def _bowl_profile(radius: float, centre_z: float, height: float, wall: float, steps: int = 18):
@@ -39,14 +59,15 @@ def fishbowl(size, color, material, rng, inner=None, water=0.8):
     outer, in_profile = _bowl_profile(radius, centre_z, h, wall)
     lip = [(outer[-1][0], h), (in_profile[0][0], h)]
     glass = lathe(outer + lip[1:] + in_profile[1:] + [(0.0, wall)], 40, cap_bottom=False, cap_top=False)
-    parts = [Part("glass", glass, "glass", color, subsurf=0)]
+    parts = [Part("glass", glass, "glass", color, subsurf=0, shade=_waterline(water * h, h))]
     if water:
         top = water * h
         inside = radius - wall - 0.0006
         w_outer, _ = _bowl_profile(inside, centre_z, top, 0.0)
         body = lathe([(0.0, wall + 0.0006)] + [(r, max(z, wall + 0.0006)) for r, z in w_outer[1:]] + [(0.0, top)],
                      40, cap_bottom=False, cap_top=False)
-        parts.append(Part("water", body, "water", (0.8, 0.9, 0.92), role="water"))
+        parts.append(Part("water", body, "water", WATER, role="water"))
+        parts += _surface(math.sqrt(max(0.0, inside ** 2 - (top - centre_z) ** 2)), top)
         floor_r = math.sqrt(max(0.0, (inside - 0.004) ** 2 - (wall + 0.006 - centre_z) ** 2))
         gravel = lathe([(0.0, wall + 0.001), (floor_r * 0.95, wall + 0.001), (floor_r * 0.9, wall + 0.006),
                         (floor_r * 0.5, wall + 0.012), (0.0, wall + 0.013)], 24, cap_bottom=False, cap_top=False)
@@ -76,14 +97,22 @@ def aquarium(size, color, material, rng, inner=None, water=0.88):
                            (wall, d - 2 * wall, -w / 2 + wall / 2, 0), (wall, d - 2 * wall, w / 2 - wall / 2, 0)):
         walls.append(box(sx, sy, h - rim, (cx, cy, (h - rim) / 2)))
     walls.append(box(w, d, wall, (0, 0, wall / 2)))
-    parts = [Part("glass", merge(*walls), "glass", color, smooth=False),
+    parts = [Part("glass", merge(*walls), "glass", color, smooth=False, shade=_waterline(water * h, h)),
              Part("frame", merge(box(w, d, rim, (0, 0, h - rim / 2)), box(w, d, rim * 0.8, (0, 0, rim * 0.4))),
                   "plastic", (0.02, 0.02, 0.02), smooth=False, bevel=0.002)]
     if water:
         top = water * h
         parts.append(Part("water", box(w - 2 * wall - 0.001, d - 2 * wall - 0.001, top - wall - 0.001,
-                                       (0, 0, wall + (top - wall) / 2)), "water", (0.8, 0.9, 0.92), smooth=False,
+                                       (0, 0, wall + (top - wall) / 2)), "water", WATER, smooth=False,
                           role="water"))
+        inner_w, inner_d = w - 2 * wall - 0.001, d - 2 * wall - 0.001
+        parts.append(Part("surface", box(inner_w, inner_d, 0.0008, (0, 0, top + 0.0004)), "water", WATER,
+                          smooth=False, shade={"surface": True}))
+        band = max(0.002, 0.01 * h)
+        parts.append(Part("meniscus", merge(*[box(sx, sy, band, (cx, cy, top + band / 2)) for sx, sy, cx, cy in (
+            (inner_w, 0.002, 0, -inner_d / 2 + 0.001), (inner_w, 0.002, 0, inner_d / 2 - 0.001),
+            (0.002, inner_d, -inner_w / 2 + 0.001, 0), (0.002, inner_d, inner_w / 2 - 0.001, 0))]), "water", WATER,
+            smooth=False, shade={"meniscus": True}))
         parts.append(Part("gravel", box(w - 2 * wall - 0.004, d - 2 * wall - 0.004, 0.02,
                                         (0, 0, wall + 0.011)), "stone", (0.35, 0.28, 0.2), smooth=False,
                           shade={"pebbles": True}))
@@ -102,19 +131,52 @@ def _vessel(profile_fractions, size, material, color, wall_fraction=0.06, segmen
                 bevel=0.0)
 
 
+def _vessel_water(profile_fractions, size, water: float, wall_fraction=0.06) -> list:
+    """The water of a vessel filled to `water` of its height: a body inside its wall, its surface and meniscus."""
+    if not water:
+        return []
+    w, d, h = size
+    r = w / 2
+    wall = max(0.0015, wall_fraction * r)
+    top = water * h
+
+    def inner_at(z: float) -> float:
+        points = [(fr * r - wall - 0.0006, fz * h) for fr, fz in profile_fractions[1:]]
+        for (r0, z0), (r1, z1) in zip(points, points[1:]):
+            if z0 <= z <= z1 and z1 > z0:
+                return max(0.001, r0 + (r1 - r0) * (z - z0) / (z1 - z0))
+        return max(0.001, points[-1][0])
+
+    levels = sorted({max(wall + 0.0006, fz * h) for _fr, fz in profile_fractions[1:] if fz * h < top} | {top})
+    body = lathe([(0.0, wall + 0.0006)] + [(inner_at(z), z) for z in levels] + [(0.0, top)], 32,
+                 cap_bottom=False, cap_top=False, sy=d / w)
+    return [Part("water", body, "water", WATER, role="water")] + _surface(inner_at(top), top, d / w)
+
+
+VASE = [(0.0, 0.0), (0.55, 0.0), (0.85, 0.2), (1.0, 0.45), (0.75, 0.75), (0.55, 0.9), (0.66, 1.0)]
+GLASS = [(0.0, 0.0), (0.82, 0.0), (0.86, 0.05), (1.0, 1.0)]
+JAR = [(0.0, 0.0), (0.95, 0.0), (1.0, 0.08), (1.0, 0.85), (0.86, 0.9), (0.86, 1.0)]
+BOWL = [(0.0, 0.0), (0.45, 0.0), (0.5, 0.08), (0.8, 0.35), (0.97, 0.75), (1.0, 1.0)]
+
+
 def vase(size, color, material, rng, inner=None, water=0.0):
-    shape = [(0.0, 0.0), (0.55, 0.0), (0.85, 0.2), (1.0, 0.45), (0.75, 0.75), (0.55, 0.9), (0.66, 1.0)]
-    return [_vessel(shape, size, material, color)]
+    return [_clear(_vessel(VASE, size, material, color), water, size[2])] + _vessel_water(VASE, size, water)
+
+
+def _clear(part: Part, water: float, height: float) -> Part:
+    if part.material == "glass":
+        part.shade = _waterline(water * height, height)
+    return part
 
 
 def drinking_glass(size, color, material, rng, inner=None, water=0.0):
-    shape = [(0.0, 0.0), (0.82, 0.0), (0.86, 0.05), (1.0, 1.0)]
-    return [_vessel(shape, size, "glass" if material == "glass" else material, color, 0.05)]
+    body = _clear(_vessel(GLASS, size, "glass" if material == "glass" else material, color, 0.05), water, size[2])
+    return [body] + _vessel_water(GLASS, size, water, 0.05)
 
 
 def jar(size, color, material, rng, inner=None, water=0.0):
-    shape = [(0.0, 0.0), (0.95, 0.0), (1.0, 0.08), (1.0, 0.85), (0.86, 0.9), (0.86, 1.0)]
-    return [_vessel(shape, size, "glass" if material == "glass" else material, color, 0.05)]
+    body = _clear(_vessel(JAR, size, "glass" if material == "glass" else material, color, 0.05), water, size[2])
+    return [body] + _vessel_water(JAR, size, water, 0.05)
 
 
 def bottle(size, color, material, rng, inner=None, water=0.0):
@@ -147,8 +209,7 @@ def _xbounds(mesh):
 
 
 def bowl(size, color, material, rng, inner=None, water=0.0):
-    shape = [(0.0, 0.0), (0.45, 0.0), (0.5, 0.08), (0.8, 0.35), (0.97, 0.75), (1.0, 1.0)]
-    return [_vessel(shape, size, material, color, 0.07)]
+    return [_vessel(BOWL, size, material, color, 0.07)] + _vessel_water(BOWL, size, water, 0.07)
 
 
 def plate(size, color, material, rng, inner=None, water=0.0):

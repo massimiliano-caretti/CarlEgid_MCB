@@ -22,12 +22,14 @@ def _legs(w, d, h, inset, thick, round_legs=False):
 
 
 def table_round(size, color, material, rng, **_):
+    """A round table on one stem; an oval one when its depth is less than its length."""
     w, d, h = size
     top_t = 0.035 * h / 0.75
-    top = cylinder(w / 2, top_t, (0, 0, h - top_t), 48)
-    stem = cylinder(w * 0.045, h - top_t - 0.04, (0, 0, 0.04), 16)
+    oval = min(1.0, d / w)
+    top = lathe([(w / 2, 0.0), (w / 2, top_t)], 48, (0, 0, h - top_t), sy=oval)
+    stem = cylinder(min(w, d) * 0.045, h - top_t - 0.04, (0, 0, 0.04), 16)
     foot = lathe([(0.0, 0.0), (w * 0.28, 0.0), (w * 0.27, 0.025), (w * 0.08, 0.045), (0.0, 0.045)], 32,
-                 cap_bottom=False, cap_top=False)
+                 cap_bottom=False, cap_top=False, sy=oval)
     return [Part("top", top, material, color, bevel=0.006),
             Part("stem", merge(stem, foot), material, tint(color, 0.8), bevel=0.003)]
 

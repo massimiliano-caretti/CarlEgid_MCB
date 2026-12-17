@@ -19,6 +19,7 @@ import os
 from .. import nodes
 
 _CACHE: dict = {}
+WATER_TINT = (0.76, 0.92, 0.88)     # what the water does to the light through a glass that holds it (EEVEE)
 KINDS = ("glass", "glass_dark", "water", "wood", "metal", "plastic", "fabric", "ceramic", "stone", "emissive",
          "rubber", "paper", "fur", "skin", "scales", "paint", "wax", "leaf", "bark", "sand", "grass", "plaster",
          "cloud", "window", "facade")
@@ -111,6 +112,8 @@ def _bump(tree, height, strength=0.3, distance=0.01):
 
 def _glass(mat, tree, rgba, shade, engine):
     tint = tuple(0.92 + 0.08 * c for c in rgba[:3]) + (1.0,)
+    if shade.get("waterline") and engine != "cycles":
+        return _glass_with_water(mat, tree, tint, shade)
     bsdf = _bsdf(tree, tint, Roughness=0.01, IOR=1.45, Transmission_Weight=1.0)
     if engine != "cycles":
         mat.surface_render_method = "DITHERED"
@@ -123,22 +126,65 @@ def _glass(mat, tree, rgba, shade, engine):
     return bsdf.outputs[0]
 
 
+def _glass_with_water(mat, tree, tint, shade):
+    """
+    EEVEE: a container's glass that shows its water. EEVEE refracts one layer, so the water body behind the glass
+    cannot be seen through it; the glass itself carries the water: a faint blue-green below the waterline (shade
+    waterline: its height in the part's own coordinates) and a thin, brighter, less clear band on the line, the
+    meniscus, which reads as the water's edge all round the bowl. The fish stays in plain view (measured on stills).
+    """
+    line, band = float(shade["waterline"]), float(shade.get("band", 0.003))
+    z = nodes.add(tree, "ShaderNodeSeparateXYZ")
+    nodes.link(tree, _object_coords(tree), z.inputs[0])
+    below = nodes.math(tree, "LESS_THAN", z.outputs["Z"], line)
+    edge = nodes.math(tree, "LESS_THAN", nodes.math(tree, "ABSOLUTE", nodes.math(tree, "SUBTRACT", z.outputs["Z"],
+                                                                                  line)), band)
+    water = tuple(c * w for c, w in zip(tint[:3], WATER_TINT)) + (1.0,)
+    color = nodes.mix_color(tree, edge, nodes.mix_color(tree, below, tint, water), (0.95, 1.0, 1.0, 1.0))
+    bsdf = _bsdf(tree, color, Roughness=nodes.math(tree, "ADD", 0.01, nodes.math(tree, "MULTIPLY", edge, 0.25)),
+                 IOR=1.45, Transmission_Weight=nodes.math(tree, "SUBTRACT", 1.0,
+                                                          nodes.math(tree, "MULTIPLY", edge, 0.45)))
+    mat.surface_render_method = "DITHERED"
+    mat.use_raytrace_refraction = True
+    mat.thickness_mode = "SLAB"
+    thickness = nodes.add(tree, "ShaderNodeValue")
+    thickness.outputs[0].default_value = 0.004
+    nodes.link(tree, thickness.outputs[0], nodes.output(tree).inputs["Thickness"])
+    mat.use_transparent_shadow = True
+    return bsdf.outputs[0]
+
+
 def _glass_dark(mat, tree, rgba, shade, engine):
     return _bsdf(tree, rgba, Roughness=0.05, Metallic=0.0, Coat_Weight=1.0, Specular_IOR_Level=0.8).outputs[0]
 
 
 def _water(mat, tree, rgba, shade, engine):
-    tint = (0.86, 0.95, 0.96, 1.0)
+    """
+    Water with the part's faint blue-green tint; its surface (shade surface) a little milkier and glossier so the
+    waterline reads from the side, its meniscus (shade meniscus) a thin bright line against the glass, traced as
+    real transmission. EEVEE refracts one layer only: seen through the glass wall the water would vanish, so there
+    the glass itself carries it (_glass_with_water); seen from above, through the opening, it is drawn here.
+    """
+    tint = rgba if rgba[:3] != (1.0, 1.0, 1.0) else (0.86, 0.95, 0.96, 1.0)
     coords = _object_coords(tree)
     ripple = _noise(tree, coords, 60.0, 3.0)
-    bsdf = _bsdf(tree, tint, Roughness=0.02, IOR=1.333, Transmission_Weight=1.0,
-                 Normal=_bump(tree, ripple.outputs["Fac"], 0.05, 0.002))
-    if engine != "cycles":
-        mat.surface_render_method = "DITHERED"
-        mat.use_raytrace_refraction = True
-        mat.thickness_mode = "SPHERE"
+    normal = _bump(tree, ripple.outputs["Fac"], 0.05, 0.002)
+    transmission, rough, coat = 1.0, 0.02, 0.0
+    if shade.get("surface"):
+        tint = tuple(0.85 * c for c in rgba[:3]) + (1.0,)
+        transmission, rough, coat = 0.72, 0.04, 1.0
+    elif shade.get("meniscus"):
+        tint = tuple(min(1.0, 0.25 + c) for c in rgba[:3]) + (1.0,)
+        transmission, rough, coat = 0.35, 0.12, 1.0
     mat.use_transparent_shadow = True
-    return bsdf.outputs[0]
+    if engine == "cycles":
+        return _bsdf(tree, tint, Roughness=rough, IOR=1.333, Transmission_Weight=transmission, Coat_Weight=coat,
+                     Coat_Roughness=0.03, Normal=normal).outputs[0]
+    mat.surface_render_method = "DITHERED"
+    mat.use_raytrace_refraction = True
+    mat.thickness_mode = "SPHERE"
+    return _bsdf(tree, tint, Roughness=rough, IOR=1.333, Transmission_Weight=transmission, Coat_Weight=coat,
+                 Coat_Roughness=0.03, Normal=normal).outputs[0]
 
 
 def _wood(mat, tree, rgba, shade, engine):
