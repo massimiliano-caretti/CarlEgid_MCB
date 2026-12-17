@@ -95,7 +95,9 @@ links to, https://quaternius.itch.io/universal-animation-library (a free file, n
 quaternius.com page says "License: CC0", the itch.io page "Creative Commons Zero v1.0 Universal", the pack's
 License.txt "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication").
 
-    python scripts/install/fetch_3d_assets.py            # once; --list, --dir DIR, --from-file ZIP, --force
+    python scripts/install/fetch_3d_assets.py --pack quaternius_ual1   # once; --list, --dir DIR, --from-file ZIP, --force
+
+(without --pack the script fetches every pinned Quaternius pack: docs/SCENE3D.md, "The Quaternius packs")
 
 The pins are in scripts/install/assets3d_manifest.json: archive 15,904,933 bytes, SHA-256
 `cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724`; the script keeps only
@@ -174,6 +176,7 @@ within 2 cm of the sand at every frame (tests/integration/test_scene3d_actors_bl
 | tests/unit/formats/scene3d/test_actors_plan.py | params, track beside the shoreline, speeds, direction, no overlaps in a 60-actor crowd on a curve, bands, seeds, catalogue, bib place |
 | tests/unit/formats/scene3d/test_actors_bicycle.py | frame proportions, valid meshes, rolling and gearing, saddle height |
 | tests/tooling/test_fetch_3d_assets.py | pins agree with the kit, refusals (hash, size, member, symlink, unsafe path), idempotent install, trusted hosts |
+| tests/tooling/test_assets3d_index.py | the Quaternius models index: GLB/glTF/FBX clip names, sizes, damaged files, determinism |
 | tests/integration/test_scene3d_actors_blender.py | real Blender + MPFB (skipped without): build, no T-pose, feet on the sand every frame, a tiny CPU render (~10 s) |
 
 The MPFB rig at rest used by the pure tests is tests/fixtures/scene3d/mpfb_game_engine_rest.json.

@@ -1,8 +1,10 @@
 """
 The one-time CC0 3D asset download (scripts/install/fetch_3d_assets.py, docs/SCENE3D_ACTORS.md), offline: a small
 fake archive and a fake pin stand in for the real pack.
-  - the real pins are consistent: one CC0 pack, an itch.io store page, the GLB pin equal to the one the Blender kit
-    checks (motion_cycles.LIBRARY_GLB_SHA256), every target a safe relative path;
+  - the real pins are consistent: CC0 Quaternius packs only, each from the author's itch.io store page, under 1 GB
+    in all, each in its own folder under quaternius/, every target a safe relative path, every .gltf's .bin
+    pinned beside it, the GLB pin equal to the one the Blender kit checks
+    (motion_cycles.LIBRARY_GLB_SHA256);
   - an archive whose size or SHA-256 differs from the pin is refused and nothing is installed;
   - only the pinned members are copied out, each checked; a missing member, a symlink member, a member that differs
     from its pin, an unsafe target path refuse the whole install; the download folder is always removed;
@@ -58,14 +60,27 @@ def _pack(archive: Path, members=MEMBERS, to=None) -> dict:
             "target": "maker/pack", "files": files}
 
 
-def test_real_pins_are_one_cc0_pack_matching_the_kit():
+def test_real_pins_are_cc0_quaternius_packs_matching_the_kit():
     fetch = _module()
     packs = fetch.load_packs()
-    assert list(packs) == ["quaternius_ual1"]
+    assert list(packs)[0] == "quaternius_ual1" and len(packs) == 8
+    assert sum(pack["size"] for pack in packs.values()) < 1_000_000_000
+    targets = [pack["target"] for pack in packs.values()]
+    assert len(set(targets)) == len(targets) and all(t.startswith("quaternius/") for t in targets)
+    for name, pack in packs.items():
+        assert name.startswith("quaternius_") and pack["licence"].startswith("CC0"), name
+        assert pack["store"].startswith("https://quaternius.itch.io/") and pack["page"].startswith(
+            "https://quaternius.com/packs/"), name
+        assert "CC0" in pack["licence_evidence"] and pack["tags"], name
+        assert len(pack["sha256"]) == 64 and 100_000 < pack["size"] < fetch.MAX_ARCHIVE, name
+        tos = [pin["to"] for pin in pack["files"].values()]
+        assert len(set(tos)) == len(tos) and all(fetch.safe_name(to) for to in tos), name
+        assert all(len(pin["sha256"]) == 64 and pin["size"] > 0 for pin in pack["files"].values()), name
+        assert any(to.endswith((".glb", ".gltf", ".fbx")) for to in tos), name
+        for to in tos:                                      # a .gltf needs its .bin beside it
+            if to.endswith(".gltf"):
+                assert to[:-5] + ".bin" in tos, to
     pack = packs["quaternius_ual1"]
-    assert pack["licence"].startswith("CC0") and pack["store"].startswith("https://quaternius.itch.io/")
-    assert len(pack["sha256"]) == 64 and pack["size"] > 1_000_000
-    assert all(fetch.safe_name(pin["to"]) for pin in pack["files"].values())
     from engine.formats.scene3d.blender_side.kits import motion_cycles
     glb = [pin for pin in pack["files"].values() if pin["to"] == motion_cycles.LIBRARY_GLB.replace("\\", "/")]
     assert glb and glb[0]["sha256"] == motion_cycles.LIBRARY_GLB_SHA256

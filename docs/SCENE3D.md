@@ -286,6 +286,62 @@ python scripts/install/fetch_polyhaven.py           # everything at 1k (about 8.
   `dimensions_m` (models; Poly Haven gives millimetres), its files (paths relative to `polyhaven/`) and their MD5s.
 - Tests: `tests/tooling/test_fetch_polyhaven.py`, offline, against a fake Poly Haven on 127.0.0.1.
 
+## The Quaternius packs (CC0)
+
+Low-poly models by Quaternius (https://quaternius.com): animated animals, nature, cars and city pieces. Every pack
+is CC0 1.0 Universal (public domain dedication, no attribution needed:
+https://creativecommons.org/publicdomain/zero/1.0/). Downloading them was approved by the owner on 2026-12-17.
+CarlEgid never downloads them by itself. You fetch them once (about 390 MB of archives, 160 MB kept):
+
+```text
+python scripts/install/fetch_3d_assets.py --list    # the pinned packs, nothing downloaded
+python scripts/install/fetch_3d_assets.py           # all of them; --pack NAME for one, --index-only, --dir DIR
+```
+
+| pack | what | kept | archive |
+|---|---|---|---|
+| `quaternius_ual1` | Universal Animation Library: a mannequin with 43 clips (the actors kit's motion) | 1 GLB | 15.9 MB |
+| `quaternius_fish` | Fish Pack Animated: Dolphin, Fish 1-3, Manta ray, Shark, Whale, each with a swim clip | 7 FBX | 1.1 MB |
+| `quaternius_farm_animals` | Farm Animals Animated: Cow, Horse, Llama, Pig, Pug, Sheep, Zebra (idle, jump; cow, horse and zebra also walk, run, death) | 7 FBX | 7.0 MB |
+| `quaternius_ultimate_nature` | Ultimate Nature Pack: 150 trees (birch, common, pine, palm, willow, autumn, snow, dead), bushes, plants, rocks, logs | 150 FBX | 23.0 MB |
+| `quaternius_stylized_nature` | Stylized Nature MegaKit (Standard): 68 textured trees, grass, flowers, ferns, mushrooms, rocks and pebbles | 68 glTF | 104.1 MB |
+| `quaternius_cars` | Realistic Car Pack: Cop, Normal car 1-2, Sports car 1-2, SUV, Taxi | 7 FBX | 2.8 MB |
+| `quaternius_farm_buildings` | Farm Buildings: barns, silo, windmills, water tower, well, chicken coop, fences | 13 FBX | 3.6 MB |
+| `quaternius_downtown_city` | Downtown City MegaKit (Standard): 153 modular PBR pieces (3 whole buildings, walls, roofs, streets, sidewalks, props) | 153 glTF | 234.8 MB |
+
+- Source and licence: each pack is a free "name your own price" file on the author's itch.io page (no account). The
+  older packs' quaternius.com download links lead to Google Drive folders, which refuse automated downloads ("Quota
+  exceeded"), so the same packs are taken from the author's itch.io page. The licence was checked on quaternius.com
+  ("License: CC0"), on itch.io ("Creative Commons Zero v1.0 Universal" or "CC0 License") and in the archive's
+  License.txt when it has one (the fish, farm animals and farm buildings archives have none). The evidence is kept
+  per pack in `scripts/install/assets3d_manifest.json` and in each installed `manifest.json`.
+- Not available this way: the Ultimate Animated Animal pack (wolf, fox, deer, dogs, horses), Cute Fish, the furniture
+  and home interior packs and the ships are only on Google Drive; Quaternius has no bird pack.
+- Checks: the archive's size and SHA-256 are pinned. Only the pinned members are copied out (no `extractall`, no
+  links, no `..`), and each one is checked against its own SHA-256. glTF is kept where the pack has it (with its .bin
+  and only the textures it names). Otherwise FBX is kept, with its animations and colours in one file. Sources,
+  previews, OBJ, Blend files and duplicate exports are left in the archive.
+- Where: `~/.local/share/carlegid/assets3d/quaternius/<pack folder>/` (`$XDG_DATA_HOME` and `--dir` are respected).
+- `quaternius/index.json`, the catalogue for the composer. It is rebuilt after every run of the script, or with
+  `--index-only` (`scripts/install/assets3d_index.py`). The same files always give the same bytes. Only installed
+  packs whose manifest matches the pin, and only pinned files, are listed. Its `packs` map holds title, folder, pages,
+  licence and evidence. Its `models` list (sorted by id) has one entry per model file:
+
+  | key | meaning |
+  |---|---|
+  | `id` | `<pack>/<file stem>`, e.g. `quaternius_fish/Manta_ray` |
+  | `pack`, `name` | the pack's name in the manifest; the stem in words (`Manta ray`, `Common tree 1`) |
+  | `tags` | the pack's tags, the words of the name and a few synonyms (shark: fish; pug: dog, pet; pine: tree), plus `animated` when it has clips |
+  | `file`, `format` | the path relative to `quaternius/`; `glb`, `gltf` or `fbx` |
+  | `animations` | clip names as stored: glTF animations, FBX animation stacks (Blender exports name them `Armature\|Swim`) |
+  | `approx_size_m` | glTF only: `[x, y, z]` in Blender axes (Z up), metres, from the meshes' accessor bounds through the node transforms |
+  | `bytes`, `note` | the file's size; a note only when the file could not be read |
+
+  `engine/formats/scene3d/assets.py` reads only the Poly Haven index today. This one is ready for the same kind of
+  lookup.
+- Tests: `tests/tooling/test_fetch_3d_assets.py` (pins, refusals, idempotent install) and
+  `tests/tooling/test_assets3d_index.py` (tiny synthetic GLB, glTF and binary FBX files, the index), offline.
+
 ## Running Blender
 
 The job runs as:
