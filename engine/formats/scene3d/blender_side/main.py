@@ -71,7 +71,7 @@ def _empty_scene(plan: dict) -> None:
     scene.frame_start, scene.frame_end = int(plan["frame_start"]), int(plan["frame_end"])
     scene.render.fps = int(plan["fps"])
     scene.render.resolution_x, scene.render.resolution_y = (int(v) for v in plan["resolution"])
-    scene.render.resolution_percentage = 100
+    scene.render.resolution_percentage = int((plan.get("render") or {}).get("scale") or 100)    # scaled up on encode
     scene.unit_settings.system = "METRIC"
 
 
@@ -118,10 +118,20 @@ def _blender_version() -> str:
     return bpy.app.version_string
 
 
-def render_frames(plan: dict, ctx) -> dict:
-    """The missing frames rendered into <job>/frames/frame_####.png; one progress line per frame."""
+def render_frames(plan: dict, ctx, look=None, pacing=None) -> dict:
+    """
+    The missing frames rendered into <job>/frames/frame_####.png, one progress line per frame. With plan["pace"]
+    (engine/formats/scene3d/pacing.py) the first frames are a probe: Blender says so and waits for the engine's plan
+    (control.json), then renders in chunks of a few seconds and reads a newer plan between two (samples, render
+    scale, denoiser, engine, on twos: look.pace applies it). On twos, the frame after each rendered one is left to
+    the encoder (the previous frame repeated).
+    """
     import bpy
 
+    if pacing is None:
+        import importlib
+
+        pacing = importlib.import_module(f"{os.path.basename(os.path.dirname(os.path.abspath(__file__)))}.pacing")
     scene = bpy.context.scene
     frames_dir = os.path.join(ctx.job_dir, "frames")
     os.makedirs(frames_dir, exist_ok=True)
@@ -135,8 +145,11 @@ def render_frames(plan: dict, ctx) -> dict:
     scene.render.use_overwrite = False
     scene.render.use_placeholder = False
     scene.render.use_file_extension = True
-    state = {"done": len(present), "rendered": 0, "last": time.perf_counter()}
-    if len(present) >= total:
+    pace = dict(plan.get("pace") or {})
+    queue = [f for f in range(ctx.frame_start, ctx.frame_end + 1) if f not in present]
+    state = {"done": len(present), "rendered": 0, "last": time.perf_counter(), "ctl": 0, "first": True,
+             "step": max(1, int((plan.get("render") or {}).get("step") or 1)), "skip": {}, "chunk": [], "pace": 0.0}
+    if not queue:
         return {"rendered": 0, "skipped": len(present)}
     # Each frame written to a temporary name, renamed whole: a stop mid-write leaves no broken frame_####.png
     scene.render.filepath = os.path.join(frames_dir, "part_####")
@@ -149,34 +162,67 @@ def render_frames(plan: dict, ctx) -> dict:
         if os.path.isfile(part):
             os.replace(part, os.path.join(frames_dir, f"frame_{frame:04d}.png"))
         now = time.perf_counter()
-        state["done"] += 1
+        seconds = now - state["last"]
+        state["done"] += 1 + len(state["skip"].get(frame, ()))
         state["rendered"] += 1
-        emit("frame", frame=frame, done=state["done"], of=total, seconds=round(now - state["last"], 3))
+        chunk = state["chunk"]
+        left = len(chunk) - chunk.index(frame) - 1 if frame in chunk else 0
+        left += -(-len(queue) // state["step"])
+        emit("frame", frame=frame, done=state["done"], of=total, seconds=round(seconds, 3), ctl=state["ctl"],
+             first=state["first"], left=left)
+        if not state["first"]:
+            state["pace"] = seconds
+        state["first"] = False
         state["last"] = now
+
+    def render(rendered: list[int], skipped: list[int]) -> None:
+        state["chunk"] = rendered
+        state["skip"] = {f: [s for s in skipped if rendered[i] < s < (rendered[i + 1] if i + 1 < len(rendered)
+                                                                      else s + 1)]
+                         for i, f in enumerate(rendered)}
+        scene.frame_start, scene.frame_end, scene.frame_step = rendered[0], rendered[-1], state["step"]
+        state["last"] = time.perf_counter()
+        bpy.ops.render.render(animation=True)
+
+    def follow(control: dict | None) -> None:
+        if not control:
+            return
+        engine = scene.render.engine
+        if look is not None:
+            look.pace(scene, ctx.quality, control, dict(ctx.results.get("_render") or {}))
+        state["ctl"] = int(control.get("seq") or state["ctl"])
+        state["step"] = max(1, int(control.get("step") or state["step"]))
+        state["first"] = state["first"] or scene.render.engine != engine        # a new engine compiles again
 
     bpy.app.handlers.render_write.append(written)
     try:
-        for start, end in _missing_runs(ctx.frame_start, ctx.frame_end, present):
-            scene.frame_start, scene.frame_end = start, end
-            bpy.ops.render.render(animation=True)
+        probe = int(pace.get("probe") or 0)
+        if probe and len(queue) > probe:
+            rendered, skipped = pacing.next_chunk(queue, state["step"], probe)
+            del queue[:len(rendered) + len(skipped)]
+            render(rendered, skipped)
+            emit("probe", frames=len(rendered), done=state["done"])
+            control = pacing.wait_control(ctx.job_dir, 0, float(pace.get("wait_s") or 5.0))
+            if control and control.get("redo"):                  # another size or engine: the probe made again
+                for frame in rendered:
+                    path = os.path.join(frames_dir, f"frame_{frame:04d}.png")
+                    if os.path.isfile(path):
+                        os.remove(path)
+                state["done"] -= len(rendered) + len(skipped)
+                queue[:0] = sorted(rendered + skipped)
+            follow(control)
+        while queue:
+            if pace:
+                follow(pacing.read_control(ctx.job_dir, state["ctl"]))
+            size = pacing.chunk_size(state["pace"], float(pace.get("chunk_s") or 8.0)) if pace and state["pace"] \
+                else (pacing.NO_LIMIT if not pace else 4)
+            rendered, skipped = pacing.next_chunk(queue, state["step"], size)
+            del queue[:len(rendered) + len(skipped)]
+            render(rendered, skipped)
     finally:
         bpy.app.handlers.render_write.remove(written)
-        scene.frame_start, scene.frame_end = ctx.frame_start, ctx.frame_end
+        scene.frame_start, scene.frame_end, scene.frame_step = ctx.frame_start, ctx.frame_end, 1
     return {"rendered": state["rendered"], "skipped": len(present)}
-
-
-def _missing_runs(first: int, last: int, present: set[int]) -> list[tuple[int, int]]:
-    """The missing frames as (start, end) runs: one animation render per run (the renderer stays warm inside one)."""
-    runs: list[tuple[int, int]] = []
-    start = None
-    for frame in range(first, last + 2):
-        missing = frame <= last and frame not in present
-        if missing and start is None:
-            start = frame
-        elif not missing and start is not None:
-            runs.append((start, frame - 1))
-            start = None
-    return runs
 
 
 def export(plan: dict, ctx) -> None:
@@ -216,7 +262,7 @@ def main(argv: list[str]) -> int:
             emit("done", seconds=round(time.perf_counter() - began, 3), rendered=0, skipped=0)
             return 0
         export(plan, ctx)
-        counts = render_frames(plan, ctx)
+        counts = render_frames(plan, ctx, kit_api.discover().get("look"))
         emit("done", seconds=round(time.perf_counter() - began, 3), **counts)
         return 0
     except SystemExit:

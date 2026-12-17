@@ -2,8 +2,9 @@
 The render time budget of a 3D scene (engine/formats/scene3d/render_budget.py), pure Python:
   - the cost model gives the measured numbers of docs/SCENE3D.md (and the live 16 s a frame at quality high);
   - a render that fits is left as it is; one that does not is degraded step by step, in this order, each with a
-    note: fewer samples (never below 16; 12 on the CPU), a lower resolution (never below 960x540), EEVEE instead of
-    Cycles (on the GPU only), fewer seconds (the last resort); when even the shortest video does not fit, fits False;
+    note: fewer samples (never below the preview's), a smaller render scaled up on encode (never under 640 pixels
+    wide), the faster denoiser, EEVEE instead of Cycles (on the GPU only), on twos, fewer seconds (the last resort);
+    when even the shortest video does not fit, fits False;
   - the early abort: judged on the real frame times after the first, never on one slow frame;
   - the machine's measured speed folded into the model.
 """
@@ -55,9 +56,9 @@ def test_a_render_that_fits_is_left_as_it_is():
 def test_the_live_high_render_is_degraded_samples_first_then_resolution():
     chosen = fit(LIVE_HIGH, CALL)
     assert chosen.fits and chosen.setup.engine == "cycles" and chosen.setup.seconds == 8
-    assert (chosen.setup.samples, chosen.setup.size) == (16, (1280, 720))
-    assert chosen.notes == ("fewer samples to finish in time: Cycles on the GPU 64 -> 16",
-                            "a lower resolution to finish in time: 1920x1080 -> 1280x720")
+    assert (chosen.setup.samples, chosen.setup.rendered, chosen.setup.size) == (12, (1440, 810), (1920, 1080))
+    assert chosen.notes == ("fewer samples to finish in time: Cycles on the GPU 64 -> 12",
+                            "rendered at 1440x810 and scaled up to 1920x1080 to finish in time")
     assert chosen.estimate.total_s * rb.SAFETY <= CALL
 
 
@@ -66,18 +67,32 @@ def test_more_samples_are_kept_when_the_time_allows():
     assert chosen.fits and chosen.setup.samples == 32 and chosen.setup.resolution == "high"
 
 
-def test_then_eevee_then_fewer_seconds():
-    lowest = fit(LIVE_HIGH, 450)                             # Cycles down to 960x540 before EEVEE
-    assert lowest.fits and lowest.setup.engine == "cycles" and lowest.setup.size == (960, 540)
-    chosen = fit(LIVE_HIGH, 250)
-    assert chosen.fits and chosen.setup.engine == "eevee" and chosen.setup.seconds == 8
-    assert chosen.notes[-1].startswith("rendered with EEVEE instead of Cycles to finish in time")
-    assert chosen.setup.size == (1280, 720)                  # the best size EEVEE affords
-    shorter = fit(LIVE_HIGH, 60)
+def test_then_eevee_then_twos_then_fewer_seconds():
+    lowest = fit(LIVE_HIGH, 250)                             # Cycles down to 960x540 before EEVEE
+    assert lowest.fits and lowest.setup.engine == "cycles" and lowest.setup.rendered == (960, 540)
+    chosen = fit(STANDARD, 80)
+    assert chosen.fits and chosen.setup.engine == "eevee" and chosen.setup.seconds == 8 and chosen.setup.step == 1
+    assert chosen.notes[0].startswith("rendered with EEVEE instead of Cycles to finish in time")
+    twos = fit(STANDARD, 50)
+    assert twos.fits and twos.setup.step == 2 and twos.setup.seconds == 8
+    assert twos.notes[-1] == "rendered on twos to finish in time: 12 pictures a second, each shown twice, so the " \
+        "video keeps its 8 s"
+    shorter = fit(STANDARD, 40)
     assert shorter.fits and shorter.setup.engine == "eevee" and rb.MIN_SECONDS <= shorter.setup.seconds < 8
     assert shorter.notes[-1].startswith("the video is shorter to finish in the time one call has: 8 s -> ")
-    assert shorter.estimate.total_s * rb.SAFETY <= 60
+    assert not any("keeps its" in note for note in shorter.notes)
+    assert shorter.estimate.total_s * rb.SAFETY <= 40
     assert not fit(LIVE_HIGH, 10).fits                       # not even 2 s: nothing is started
+
+
+def test_the_ladder_keeps_every_step_and_ends_on_the_cheapest():
+    rungs = rb.ladder(STANDARD)
+    costs = [frame_seconds(rung) / rung.step for rung in rungs]
+    assert costs[-1] == min(costs) and rungs[-1].step == 2 and rungs[-1].engine == "eevee"
+    assert [rung.engine for rung in rungs].index("eevee") > [rung.denoise for rung in rungs].index("fast")
+    assert all(rung.rendered[0] >= rb.MIN_RENDER_WIDTH for rung in rungs)
+    assert rb.ladder(dataclasses.replace(STANDARD, device="CPU"))[-1].engine == "cycles"      # never EEVEE for time
+    assert all(rung.engine == "cycles" for rung in rb.ladder(STANDARD, can_eevee=False))
 
 
 @pytest.mark.parametrize("available", [20, 40, 60, 90, 150, 250, 400, 570, 900, 1500, 3000])
@@ -86,9 +101,9 @@ def test_then_eevee_then_fewer_seconds():
                                    dataclasses.replace(STANDARD, quality="preview", resolution="preview", samples=12)])
 def test_never_below_the_floors_and_always_within_the_time(setup, available):
     chosen = fit(setup, available)
-    floor = min(setup.samples, rb.SAMPLE_FLOOR[chosen.setup.key])
-    assert chosen.setup.samples >= min(floor, rb.EEVEE_SAMPLES[setup.quality])
-    assert chosen.setup.size[0] >= 960 and chosen.setup.size[1] >= 540
+    assert chosen.setup.samples >= min(setup.samples, rb.SAMPLE_FLOOR[chosen.setup.key])
+    assert chosen.setup.rendered[0] >= rb.MIN_RENDER_WIDTH or chosen.setup.scale == 100
+    assert chosen.setup.size == setup.size                   # the video's own size never changes
     assert chosen.setup.seconds <= setup.seconds
     if chosen.fits:
         assert chosen.estimate.total_s * rb.SAFETY <= available
@@ -127,7 +142,7 @@ def test_the_measured_speed_is_learned():
     again = rb.calibrated(factors, STANDARD, [3.0, 1.64, 1.64, 1.64])
     assert again["cycles/GPU"] == pytest.approx(1.5, rel=0.02)           # half way back
     assert rb.calibrated({}, STANDARD, [3.0, 1.0]) == {}                  # too few frames to say
-    assert rb.calibrated({}, STANDARD, [1, 100, 100, 100])["cycles/GPU"] == rb.FACTOR_RANGE[1]
+    assert rb.calibrated({}, STANDARD, [1, 1000, 1000, 1000])["cycles/GPU"] == rb.FACTOR_RANGE[1]
     slow = estimate(STANDARD, {"cycles/GPU": 2.0})
     assert slow.frame_s == pytest.approx(2 * estimate(STANDARD).frame_s)
     assert not fit(STANDARD, CALL, {"cycles/GPU": 2.0}).setup == STANDARD    # learned: it no longer fits as is

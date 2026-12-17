@@ -152,7 +152,8 @@ def job_environment(cache_dir: Path) -> dict[str, str]:
 async def run_command(command: list[str], cwd: Path, timeout_s: float, env: dict[str, str],
                       on_event: Callable[[dict], None] | None = None, runner: Any = None,
                       frame_check: Callable[[int], str] | None = None,
-                      pace_check: Callable[[list[float], int], str] | None = None) -> BlenderRun:
+                      pace_check: Callable[[list[float], int], str] | None = None,
+                      pacer: Callable[[dict], str] | None = None) -> BlenderRun:
     """
     The command with its progress parsed as it comes. `runner(command, on_output) -> (code, output, timed_out)`
     runs it (the sandbox in run_blender); without one it runs as a plain process group (tests).
@@ -160,6 +161,8 @@ async def run_command(command: list[str], cwd: Path, timeout_s: float, env: dict
     (the process group ends as on a Stop) and the run fails with {"event": "error", "kind": "gpu_memory"}.
     pace_check(frame seconds so far, frames left) -> reason ("" = fine), on every frame: a reason stops the job the
     same way, with {"event": "error", "kind": "too_slow"} (render_budget.too_slow: it would not finish in time).
+    pacer(event) -> reason ("" = fine), on every event (pacing.Pacer: the probe's plan, the watch): a reason stops
+    the job the same way (even the cheapest plan cannot finish the video asked).
     """
     import asyncio
     import time
@@ -179,6 +182,13 @@ async def run_command(command: list[str], cwd: Path, timeout_s: float, env: dict
     def watch(event: dict) -> None:
         if on_event is not None:
             on_event(event)
+        if pacer is not None and not stopped:
+            reason = pacer(event)
+            if reason:
+                stopped.append({"event": "error", "kind": "too_slow", "frame": int(event.get("frame") or 0),
+                                "message": f"stopped early, it would not finish in time: {reason}"})
+                me.cancel()
+                return
         if pace_check is not None and event.get("event") == "frame" and not stopped:
             paced.append(float(event.get("seconds") or 0.0))
             left = int(event.get("of") or 0) - int(event.get("done") or 0)
@@ -221,7 +231,8 @@ async def run_command(command: list[str], cwd: Path, timeout_s: float, env: dict
 
 async def run_blender(context: Any, blender: str, plan_path: Path, job_dir: Path, *, timeout_s: float, gpu: bool,
                       cache_dir: Path, assets_dir: str = "", on_event: Callable[[dict], None] | None = None,
-                      pace_check: Callable[[list[float], int], str] | None = None) -> BlenderRun:
+                      pace_check: Callable[[list[float], int], str] | None = None,
+                      pacer: Callable[[dict], str] | None = None) -> BlenderRun:
     """One job in the task sandbox (see the module docstring)."""
     from engine.sandbox.core import PURPOSE_SCRIPT, plan_for, run_sandboxed
     from engine.sandbox.core.exits import EXIT_TIMEOUT
@@ -244,7 +255,7 @@ async def run_blender(context: Any, blender: str, plan_path: Path, job_dir: Path
     frames = job_dir / "frames"
     run = await run_command(blender_command(blender, plan_path), job_dir, timeout_s, env, on_event, sandboxed,
                             frame_check=(lambda frame: black_frame(frames, frame)) if gpu else None,
-                            pace_check=pace_check)
+                            pace_check=pace_check, pacer=pacer)
     if run.gpu_memory:
         bad = next(e for e in run.events if e.get("kind") == "gpu_memory")
         drop_frames_from(frames, int(bad.get("frame") or 0))         # a resume never keeps a black frame

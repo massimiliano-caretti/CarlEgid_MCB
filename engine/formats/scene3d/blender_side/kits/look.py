@@ -139,6 +139,32 @@ def _cycles(scene, quality: str, samples: int, device: str, threads: int, transm
     return "CPU", ""
 
 
+def _fast_denoise(scene) -> None:
+    """The faster denoiser (the pace's choice when time is short: engine/formats/scene3d/pacing.py)."""
+    scene.cycles.denoising_prefilter = "FAST"
+    scene.cycles.denoising_quality = "FAST"
+
+
+def pace(scene, quality: str, control: dict, render: dict) -> None:
+    """
+    The engine's plan for the frames left (control.json, engine/formats/scene3d/pacing.py): EEVEE instead of
+    Cycles, the samples, the render scale (scaled up on encode), the faster denoiser. Applied between two chunks.
+    """
+    if control.get("engine") == "eevee" and scene.render.engine != "BLENDER_EEVEE":
+        scene.render.use_persistent_data = False             # Cycles' kept scene freed before EEVEE starts
+        scene.render.engine = "BLENDER_EEVEE"
+        _eevee(scene, quality, int(control.get("samples") or EEVEE_SAMPLES.get(quality, 16)), render)
+    samples = int(control.get("samples") or 0)
+    if samples > 0:
+        if scene.render.engine == "BLENDER_EEVEE":
+            scene.eevee.taa_render_samples = samples
+        else:
+            scene.cycles.samples = samples
+    scene.render.resolution_percentage = max(10, min(100, int(control.get("scale") or 100)))
+    if control.get("denoise") == "fast" and scene.render.engine == "CYCLES":
+        _fast_denoise(scene)
+
+
 def _bloom(scene, strength: float) -> bool:
     """A soft bloom on the brightest highlights (sun glints on the sea); False when the compositor refused it."""
     import bpy
@@ -180,6 +206,8 @@ def build(ctx, params: dict) -> dict:
                                   int(render.get("threads") or 0), bool(params.get("transmission")),
                                   bool(render.get("gpu_denoise", True)), bool(render.get("caustics", True)),
                                   bool(params.get("outdoor")))
+        if render.get("denoise") == "fast":
+            _fast_denoise(scene)
     else:
         samples = int(render.get("samples") or EEVEE_SAMPLES.get(quality, 32))
         scene.render.engine = "BLENDER_EEVEE"

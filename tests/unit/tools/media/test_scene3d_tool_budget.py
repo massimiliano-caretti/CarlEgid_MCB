@@ -28,36 +28,7 @@ QWEN_HIGH = {"objects": [{"count": 1, "motion": "swim", "what": "pesce rosso (re
              "light": "sunset", "quality": "high", "move": "follow", "shot": "wide"}
 
 
-class Timed(FakeBlender):
-    """The fake Blender that also keeps the time limit it was given, and may play a scripted slow or timed-out run."""
-
-    def __init__(self, first: str = "", frame_s: float = 16.0, frames: int = 4):
-        super().__init__()
-        self.first, self.frame_s, self.frames, self.limits = first, frame_s, frames, []
-
-    async def __call__(self, context, blender, plan_path, job_dir, *, timeout_s, gpu, cache_dir, assets_dir="",
-                       on_event=None, pace_check=None):
-        from PIL import Image
-
-        self.limits.append(timeout_s)
-        if not self.first or self.calls:
-            return await super().__call__(context, blender, plan_path, job_dir, timeout_s=timeout_s, gpu=gpu,
-                                          cache_dir=cache_dir, assets_dir=assets_dir, on_event=on_event)
-        plan = json.loads(Path(plan_path).read_text(encoding="utf-8"))
-        self.calls.append({"engine": plan["render"]["engine"], "gpu": gpu, "frames": plan["frame_end"]})
-        (Path(job_dir) / "frames").mkdir(exist_ok=True)
-        events, seconds = [{"event": "start"}, {"event": "built", "seconds": 0.2}], []
-        for frame in range(1, self.frames + 1):
-            Image.new("RGB", (32, 18), (200, 180, 140)).save(Path(job_dir) / "frames" / f"frame_{frame:04d}.png")
-            events.append({"event": "frame", "frame": frame, "done": frame, "of": plan["frame_end"],
-                           "seconds": self.frame_s})
-            seconds.append(self.frame_s)
-            reason = pace_check(seconds, plan["frame_end"] - frame) if self.first == "slow" else ""
-            if reason:
-                stop = {"event": "error", "kind": "too_slow", "message": f"stopped early, it would not finish in "
-                        f"time: {reason}"}                    # as runner.run_command says it
-                return runner.BlenderRun(3, events + [stop])
-        return runner.BlenderRun(-1, events, "Timed out", 30.0, timed_out=True)
+Timed = FakeBlender
 
 
 @pytest.fixture
@@ -107,16 +78,31 @@ def test_high_quality_asked_is_kept(timed, monkeypatch):
     assert "high quality was not asked" not in result.output
 
 
+def _loaded(load, resolution: str = "standard", quality: str = "standard", seconds: float = 8):
+    """A machine whose frames take `load(frame)` times the cost model's seconds for the plan in force."""
+    from engine.formats.scene3d.render_budget import Setup, default_samples, frame_seconds
+
+    def frame_s(frame: int, control: dict) -> float:
+        engine = control.get("engine") or "eevee"
+        device = "CPU" if engine == "cycles" and control.get("device") == "CPU" else "GPU"
+        setup = Setup(engine, device, quality, resolution,
+                      int(control.get("samples") or default_samples(engine, device, quality)), seconds, 24,
+                      scale=int(control.get("scale") or 100), step=int(control.get("step") or 1),
+                      denoise=str(control.get("denoise") or ""))
+        return load(frame) * frame_seconds(setup)
+
+    return frame_s
+
+
 @needs_ffmpeg
-def test_with_little_time_eevee_draws_it_and_with_less_it_is_shorter(timed, monkeypatch):
-    fake = _with(monkeypatch, Timed(), seconds=120)
+def test_with_little_time_the_plan_is_cheaper_and_shorter_only_last(timed, monkeypatch):
+    fake = _with(monkeypatch, Timed(frame_s=_loaded(lambda frame: 1.0)), seconds=120)
     result, _ = _run(timed, QWEN_HIGH, REQUEST)
-    assert result.ok and fake.calls[0]["engine"] == "eevee" and fake.calls[0]["frames"] == 192
-    assert "rendered with EEVEE instead of Cycles to finish in time" in result.output
-    assert "glass and water: rendered with Cycles" not in result.output
-    fake = _with(monkeypatch, Timed(), seconds=60)
+    assert result.ok and fake.calls[0]["frames"] == 192 and result.structured["frames"] == 192
+    assert "shorter" not in result.output and "Pacing: probe" in result.output
+    fake = _with(monkeypatch, Timed(frame_s=_loaded(lambda frame: 1.0)), seconds=45)
     result, _ = _run(timed, QWEN_HIGH, REQUEST)
-    assert result.ok and fake.calls[0]["engine"] == "eevee" and fake.calls[0]["frames"] < 192
+    assert result.ok and fake.calls[0]["frames"] < 192
     assert "the video is shorter to finish in the time one call has: 8 s -> " in result.output
     assert result.structured["frames"] == fake.calls[0]["frames"]
 
@@ -125,30 +111,79 @@ def test_nothing_starts_when_even_the_shortest_video_cannot_finish(timed, monkey
     fake = _with(monkeypatch, Timed(), seconds=8)
     result, _ = _run(timed, QWEN_HIGH, REQUEST)
     assert not result.ok and fake.calls == []
-    assert "NOT rendered: even a 2 s video (EEVEE, 960x540) would take about" in result.output
+    assert "NOT rendered: even a 2 s video (EEVEE 640x360 8 samples scaled up to 1280x720, on twos) would take " \
+        "about" in result.output
     assert "Nothing was started" in result.output
 
 
 @needs_ffmpeg
-def test_a_render_much_slower_than_estimated_stops_early_and_eevee_makes_it(timed, monkeypatch):
-    fake = _with(monkeypatch, Timed(first="slow", frame_s=16.0, frames=10))
+def test_cycles_much_slower_than_estimated_gives_way_to_eevee_after_the_probe_in_the_same_run(timed, monkeypatch):
+    fake = _with(monkeypatch, Timed(frame_s=lambda frame, control: 16.0 if control["engine"] == "cycles" else 0.6))
     result, _ = _run(timed, QWEN_HIGH, REQUEST)
-    assert result.ok and [call["engine"] for call in fake.calls] == ["cycles", "eevee"]
-    assert "Cycles on the GPU failed (stopped early, it would not finish in time: rendering at 16.0 s a frame" \
-        in result.output and "rendered with EEVEE on the GPU" in result.output
-    factors = json.loads((Path(timed.settings.paths.data_dir) / "scene3d_speed.json").read_text())["factors"]
-    assert factors["cycles/GPU"] > 2                                     # the slow speed is remembered
+    assert result.ok and len(fake.calls) == 1 and fake.calls[0]["engine"] == "cycles"      # no rebuild
+    assert fake.controls[0]["engine"] == "eevee" and fake.controls[0]["redo"]               # the probe made again
+    assert result.structured["frames"] == 192
+    assert "rendered with EEVEE instead of Cycles to finish in time" in result.output
+    assert "Pacing: probe 16.00 s a frame (Cycles GPU 1280x720 16 samples); plan EEVEE" in result.output
+    data = json.loads((Path(timed.settings.paths.data_dir) / "scene3d_speed.json").read_text())
+    assert data["version"] == 2 and data["factors"]["cycles/GPU"] > 2                    # the slow speed is remembered
+    assert data["kinds"]["room|cycles/GPU|standard"] > 2 and "room|eevee/GPU|standard" in data["kinds"]
+
+
+@needs_ffmpeg
+def test_the_live_horse_on_a_loaded_machine_keeps_its_20_seconds(timed, monkeypatch):
+    from tests.unit.formats.scene3d.test_scene3d_nameless import HORSE, LIVE_SECOND
+
+    fake = _with(monkeypatch, Timed(frame_s=_loaded(lambda frame: 13.0, seconds=20)))   # 6.4 s for 0.48 s
+    result, _ = _run(timed, LIVE_SECOND, HORSE)
+    assert result.ok, result.output
+    assert len(fake.calls) == 1 and result.structured["seconds"] == 20 and result.structured["frames"] == 480
+    assert "shorter" not in result.output and "Pacing: probe" in result.output
+    assert any(word in result.output for word in ("scaled up", "on twos", "fewer samples"))
+
+
+@needs_ffmpeg
+def test_a_probe_faster_than_the_learned_speed_goes_back_to_the_asked_quality(timed, monkeypatch):
+    speeds = Path(timed.settings.paths.data_dir) / "scene3d_speed.json"
+    speeds.parent.mkdir(parents=True, exist_ok=True)
+    speeds.write_text(json.dumps({"version": 2, "factors": {"cycles/GPU": 6.0, "eevee/GPU": 6.0}}))
+    fake = _with(monkeypatch, Timed(frame_s=_loaded(lambda frame: 1.0)))
+    result, _ = _run(timed, QWEN_HIGH, REQUEST)
+    assert result.ok and fake.controls[0]["scale"] == 100 and fake.controls[0]["samples"] == 16
+    assert "Note: rendered at" not in result.output and "Note: fewer samples" not in result.output
+
+
+@needs_ffmpeg
+def test_a_render_that_slows_down_is_made_cheaper_for_its_remaining_frames(timed, monkeypatch):
+    fake = _with(monkeypatch, Timed(frame_s=_loaded(lambda frame: 1.0 if frame < 60 else 6.0)))
+    result, _ = _run(timed, QWEN_HIGH, REQUEST)
+    assert result.ok and len(fake.calls) == 1 and result.structured["frames"] == 192    # every frame kept
+    assert len(fake.controls) >= 2 and fake.controls[1]["seq"] == 2 and not fake.controls[1]["redo"]
+    assert "while rendering" in result.output
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("render,name,load", [("eevee", "EEVEE", 16.0), ("cycles", "Cycles on the CPU", 1.5)])
+def test_when_even_the_cheapest_cannot_finish_the_whole_video_is_shorter_with_a_note(timed, monkeypatch, render,
+                                                                                     name, load):
+    timed.settings.scene3d.render = render
+    fake = _with(monkeypatch, Timed(frame_s=_loaded(lambda frame: load, seconds=20)), seconds=120)
+    result, _ = _run(timed, {"setting": "room", "seconds": 20, "objects": [{"what": "red ball"}]}, "a red ball")
+    assert result.ok, result.output
+    assert len(fake.calls) == 2 and fake.calls[1]["frames"] < 480 and fake.calls[1]["engine"] == render
+    assert f"{name} was slower than estimated: made again to finish in time" in result.output
+    assert "the video is shorter to finish in the time one call has: 20 s -> " in result.output
 
 
 @needs_ffmpeg
 def test_out_of_time_the_frames_rendered_are_a_shorter_video(timed, monkeypatch):
     timed.settings.scene3d.render = "cycles"                             # the CPU: no faster engine to fall back to
-    fake = _with(monkeypatch, Timed(first="timeout", frame_s=1.0, frames=30), seconds=3000)
+    fake = _with(monkeypatch, Timed(frame_s=1.0, timeout_after=30), seconds=3000)
     result, _ = _run(timed, {"setting": "room", "seconds": 4, "objects": [{"what": "red ball"}]}, "a red ball")
     assert result.ok and len(fake.calls) == 1
     assert result.structured["frames"] == 30 and result.structured["seconds"] == 1.25
     assert "the render ran out of time" in result.output and "first 1.25 s of 4" in result.output
-    few = _with(monkeypatch, Timed(first="timeout", frame_s=1.0, frames=5), seconds=3000)
+    few = _with(monkeypatch, Timed(frame_s=1.0, timeout_after=5), seconds=3000)
     result, _ = _run(timed, {"setting": "room", "seconds": 3, "objects": [{"what": "blue ball"}]}, "a blue ball")
     assert not result.ok and len(few.calls) == 1 and "NOT rendered" in result.output     # under a second: no video
 

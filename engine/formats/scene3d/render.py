@@ -7,7 +7,9 @@ are checked before a resume (a frame cut mid-write is removed, so Blender render
     tidy_frames(frames_dir) -> int              broken or partial frames removed before a run (resume)
     black_frame(frames_dir, frame) -> str       why a frame is unusable (black lower half: EEVEE out of GPU memory)
     drop_frames_from(frames_dir, frame) -> int  the frames from a black one on removed
-    encode_command(frames_dir, fps, quality, target, tags, card)    (credits: MP4 tags, an end card)
+    fill_gaps(frames_dir, first, last) -> int   frames left out on twos: the one before repeated (pacing.py)
+    encode_command(frames_dir, fps, quality, target, tags, card, size)    (credits: MP4 tags, an end card; frames
+                                                rendered smaller are scaled up to the plan's size)
     deliver(context, job_dir, plan, stem, keep_frames, credits, card_seconds) -> Delivery
 """
 
@@ -88,10 +90,34 @@ def drop_frames_from(frames_dir: Path, frame: int) -> int:
     return removed
 
 
+def fill_gaps(frames_dir: Path, first: int, last: int) -> int:
+    """
+    Every frame missing between the first rendered one and `last` is the frame before it (a hard link, else a copy):
+    the frames on twos (pacing.py) shown twice, so the video keeps its length. Returns how many were filled.
+    """
+    filled = 0
+    previous = None
+    for frame in range(first, last + 1):
+        path = frame_path(frames_dir, frame)
+        if path.is_file():
+            previous = path
+            continue
+        if previous is None:
+            continue
+        try:
+            path.hardlink_to(previous)
+        except OSError:
+            shutil.copyfile(previous, path)
+        filled += 1
+    return filled
+
+
 def encode_command(frames_dir: Path, fps: int, quality: str, target: Path, ffmpeg: str = "ffmpeg",
-                   tags: dict[str, str] | None = None, card: tuple | None = None) -> list[str]:
+                   tags: dict[str, str] | None = None, card: tuple | None = None,
+                   size: tuple[int, int] | None = None) -> list[str]:
     """ffmpeg's command. tags: MP4 metadata (credits.metadata); card: (PNG, seconds, width, height) appended at the
-    end (credits.card_inputs)."""
+    end (credits.card_inputs); size: the video's size, frames rendered smaller (the pace's render scale) scaled up
+    to it (Lanczos)."""
     preset, crf = ENCODING.get(quality, ENCODING["standard"])
     command = [ffmpeg, "-y", "-loglevel", "error", "-framerate", str(fps), "-start_number", "1",
                "-i", str(frames_dir / "frame_%04d.png")]
@@ -100,6 +126,8 @@ def encode_command(frames_dir: Path, fps: int, quality: str, target: Path, ffmpe
 
         inputs, graph = card_inputs(card[0], fps, card[1], card[2], card[3])
         command += inputs + ["-filter_complex", graph, "-map", "[v]"]
+    elif size:
+        command += ["-vf", f"scale={max(2, int(size[0]) // 2 * 2)}:{max(2, int(size[1]) // 2 * 2)}:flags=lanczos"]
     else:
         command += ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]
     command += ["-c:v", "libx264", "-preset", preset, "-crf", str(crf), "-pix_fmt", "yuv420p",
@@ -110,7 +138,7 @@ def encode_command(frames_dir: Path, fps: int, quality: str, target: Path, ffmpe
 
 
 async def encode(frames_dir: Path, fps: int, quality: str, target: Path, tags: dict[str, str] | None = None,
-                 card: tuple | None = None) -> str:
+                 card: tuple | None = None, size: tuple[int, int] | None = None) -> str:
     """The MP4 from the frames (with its credits' tags and card); "" when made, else the reason."""
     from engine.core.platform import spawn
     from engine.core.platform.os_support import new_session_options
@@ -118,7 +146,7 @@ async def encode(frames_dir: Path, fps: int, quality: str, target: Path, tags: d
 
     if shutil.which("ffmpeg") is None:
         return "ffmpeg is not installed"
-    process = await spawn.start(*encode_command(frames_dir, fps, quality, target, tags=tags, card=card),
+    process = await spawn.start(*encode_command(frames_dir, fps, quality, target, tags=tags, card=card, size=size),
                                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
                                 **new_session_options())
     try:
@@ -166,7 +194,10 @@ async def deliver(context: Any, job_dir: Path, plan: dict, stem: str, keep_frame
         width, height = (list(plan.get("resolution") or ()) + [1280, 720])[:2]
         path = await asyncio.to_thread(credit_text.card, job_dir / "credits_card.png", (width, height), credits or [])
         card = (path, card_seconds, int(width), int(height))
-    done.error = await encode(frames_dir, int(plan["fps"]), str(plan["quality"]), video, tags=tags, card=card)
+    size = tuple(int(v) for v in (list(plan.get("resolution") or ()) + [1280, 720])[:2])
+    await asyncio.to_thread(fill_gaps, frames_dir, int(plan["frame_start"]), int(plan["frame_end"]))   # twos
+    done.error = await encode(frames_dir, int(plan["fps"]), str(plan["quality"]), video, tags=tags, card=card,
+                              size=size)
     done.encode_s = round(time.monotonic() - began, 2)
     if done.error:
         return done

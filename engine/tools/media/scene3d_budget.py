@@ -1,19 +1,26 @@
 """
-The time budget of one create_3d_scene call (engine/formats/scene3d/render_budget.py does the arithmetic): how long
-the call has, the plan fitted to it, the pace watch during the render, and the machine's measured speed kept
-between renders.
+The time budget of one create_3d_scene call (engine/formats/scene3d/render_budget.py does the arithmetic, pacing.py
+the probe and the watch): how long the call has, the plan fitted to it, the pace followed during the render, and the
+machine's measured speed kept between renders, per kind of scene.
 
     call_seconds(tool, arguments, context, settings) -> float     the call's ceiling less RESERVE_S
-    Budget(deadline, factors, path)                                  one call's clock and the speed factors
+    scene_kind(spec) -> str                                          "forest+lake+mountains", "room", "beach+people"
+    Budget(deadline, factors, path, kinds)                           one call's clock and the speed factors
         .left() -> float                                             seconds still left
         .fitted(spec, plan, planned, can_eevee, done) -> Fitted      the plan that finishes in time, or fits False
-        .pace(setup) -> callable                                     the early-abort check for runner.run_command
-        .learn(setup, frame_seconds)                                 a render's real speed saved (scene3d_speed.json)
+        .pacer(job_dir, top, setup, can_eevee) -> Pacer              the probe and the watch of one Blender run
+        .pace(setup) -> callable                                     the early-abort check (runs without a pacer)
+        .learn(setup, frame_seconds, factor)                         a render's real speed saved (scene3d_speed.json)
     frames_on_disk(frames_dir) -> int                                the whole frames from 1 on (a partial video)
 
 The call's ceiling is the agent loop's own (agent.tool_call_ceiling_s through call_ceiling.ceiling_for, 600 s by
 default): a render that cannot finish in it was killed with nothing for the person (live 2026-12-17). Without a
 ceiling (0 = off) the Blender limit scene3d.timeout_s is the budget.
+
+The speed file (version 2, still read by version 1, which reads only "factors"): {"factors": {"eevee/GPU": 1.3},
+"kinds": {"forest+lake|eevee/GPU|standard": 3.1}}: the measured seconds a frame over the cost model, per engine and
+device and per kind of scene, engine, device and quality (a landscape with 3000 grass clumps is not a room). The
+estimate takes the kind's factor when there is one, else the engine's; this call's own measurement wins over both.
 """
 
 from __future__ import annotations
@@ -27,12 +34,15 @@ from pathlib import Path
 from typing import Any, Callable
 
 from engine.formats.scene3d import render_budget as budgets
+from engine.formats.scene3d.pacing import Pacer
 from engine.formats.scene3d.render_budget import Fit, Setup
 
 logger = logging.getLogger(__name__)
 
 RESERVE_S = 30.0               # the language models unloaded, the answer written: never spent on the render
 SPEED_FILE = "scene3d_speed.json"
+SPEED_VERSION = 2
+KEYS = ("eevee/GPU", "cycles/GPU", "cycles/CPU")
 
 
 def call_seconds(tool: Any, arguments: dict, context: Any, settings: Any) -> float:
@@ -53,14 +63,35 @@ def speed_path(context: Any) -> Path:
     return Path(folder) / SPEED_FILE
 
 
-def load_factors(path: Path) -> dict:
-    """{"engine/device": factor} of the last renders; {} when there is none (the model's own numbers)."""
+def _numbers(table) -> dict:
+    return {str(k): float(v) for k, v in (table or {}).items() if isinstance(v, (int, float))} \
+        if isinstance(table, dict) else {}
+
+
+def load_speeds(path: Path) -> tuple[dict, dict]:
+    """({"engine/device": factor}, {"kind|engine/device|quality": factor}) of the last renders ({} when none)."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return {}
-    factors = data.get("factors") if isinstance(data, dict) else None
-    return {str(k): float(v) for k, v in (factors or {}).items() if isinstance(v, (int, float))}
+        return {}, {}
+    if not isinstance(data, dict):
+        return {}, {}
+    return _numbers(data.get("factors")), _numbers(data.get("kinds"))
+
+
+def load_factors(path: Path) -> dict:
+    """{"engine/device": factor} of the last renders; {} when there is none (the model's own numbers)."""
+    return load_speeds(path)[0]
+
+
+def scene_kind(spec: Any) -> str:
+    """The kind of a scene for its learned speed: the setting, its landscape features, people ("forest+lake")."""
+    environment = getattr(spec, "environment", None)
+    kind = str(getattr(environment, "kind", "") or "")
+    parts = [kind] + [f for f in getattr(environment, "features", ()) or () if f != kind]
+    if getattr(getattr(spec, "actors", None), "groups", None):
+        parts.append("people")
+    return "+".join(part for part in parts if part)
 
 
 def frames_on_disk(frames_dir: Path) -> int:
@@ -106,34 +137,59 @@ def applied(fit: Fit, spec: Any, plan: dict, planned: Callable) -> tuple[Any, di
         plan, _ = planned(spec, chosen.engine, chosen.device)
     elif (chosen.engine, chosen.device) != (render.get("engine"), render.get("device")):
         plan, _ = planned(spec, chosen.engine, chosen.device)
+    render = dict(plan["render"])
     if chosen.samples != budgets.default_samples(chosen.engine, chosen.device, chosen.quality):
-        plan = dict(plan, render=dict(plan["render"], samples=chosen.samples))
+        render["samples"] = chosen.samples
+    for key, value, usual in (("scale", chosen.scale, 100), ("step", chosen.step, 1), ("denoise", chosen.denoise, "")):
+        if value != usual:
+            render[key] = value
+    if render != plan["render"]:
+        plan = dict(plan, render=render)
         plan["hash"] = plan_hash(plan)
     return spec, plan
 
 
 class Budget:
-    """One call's clock (a monotonic deadline) and the machine's speed factors."""
+    """One call's clock (a monotonic deadline) and the machine's speed factors (per engine, per kind of scene)."""
 
-    def __init__(self, deadline: float, factors: dict | None = None, path: Path | None = None):
+    def __init__(self, deadline: float, factors: dict | None = None, path: Path | None = None,
+                 kinds: dict | None = None, kind: str = ""):
         self.deadline = deadline
         self.factors = dict(factors or {})
+        self.kinds = dict(kinds or {})
+        self.kind = kind
+        self.now: dict = {}                                 # this call's own measurement, per engine and device
         self.path = path
 
     def left(self) -> float:
         return self.deadline - time.monotonic()
 
+    def factors_for(self, quality: str) -> dict:
+        """The factors an estimate uses: this call's measurement, else the kind's, else the engine's."""
+        out = dict(self.factors)
+        for key in KEYS:
+            learned = self.kinds.get(f"{self.kind}|{key}|{quality}")
+            if learned is not None:
+                out[key] = learned
+        out.update(self.now)
+        return out
+
     def fitted(self, spec: Any, plan: dict, planned: Callable, can_eevee: bool = True, done: int = 0) -> Fitted:
         """The plan degraded until it finishes in the time left (render_budget.fit); .fit.fits False if none does."""
         setup = setup_of(spec, plan, done)
-        fit = budgets.fit(setup, self.left(), self.factors, can_eevee=can_eevee)
+        fit = budgets.fit(setup, self.left(), self.factors_for(setup.quality), can_eevee=can_eevee)
         if fit.fits and fit.setup != setup:
             spec, plan = applied(fit, spec, plan, planned)
         return Fitted(spec, plan, fit.setup, fit)
 
+    def pacer(self, job_dir: Path, top: Setup, setup: Setup, can_eevee: bool = True) -> Pacer:
+        """The probe and the watch of one run (pacing.Pacer): the time it has is what is left less the encoding."""
+        encode = budgets.encode_seconds(setup)
+        return Pacer(Path(job_dir), top, setup, lambda: self.left() - encode, can_eevee)
+
     def pace(self, setup: Setup) -> Callable[[list[float], int], str]:
         """The early-abort check of a render (runner.run_command pace_check): the encoding's time kept aside."""
-        expected = budgets.frame_seconds(setup, budgets._factor(self.factors, setup.key))
+        expected = budgets.frame_seconds(setup, budgets._factor(self.factors_for(setup.quality), setup.key))
         encode = budgets.encode_seconds(setup)
 
         def check(seconds: list[float], frames_left: int) -> str:
@@ -145,19 +201,36 @@ class Budget:
         """The Blender run's own time limit: what is left less the encoding (at least a few seconds)."""
         return max(5.0, self.left() - budgets.encode_seconds(setup))
 
-    def learn(self, setup: Setup, seconds: list[float]) -> None:
-        """A render's real speed folded into the factors and saved (atomic; a failure only logged)."""
-        factors = budgets.calibrated(self.factors, setup, seconds)
-        if factors == self.factors:
+    def learn(self, setup: Setup, seconds: list[float], measured: dict | None = None) -> None:
+        """
+        A render's real speed folded into the factors (per engine and per kind of scene) and saved (atomic; a
+        failure only logged). measured: {"engine/device": speed over the model} (pacing.Pacer.factors, a run whose
+        plan changed); without it, from the frame times of one setup (render_budget.calibrated).
+        """
+        if not measured:
+            measured = {key: value for key, value in budgets.calibrated({}, setup, seconds).items()}
+        if not measured:
             return
-        self.factors = factors
+        weight, low, high = budgets.CALIBRATION_WEIGHT, *budgets.FACTOR_RANGE
+        for key in KEYS:            # the same load on the same device, for this call's fallback (never saved)
+            same = [value for name, value in measured.items() if name.split("/")[1] == key.split("/")[1]]
+            if same and key not in measured:
+                self.now[key] = min(high, max(low, max(same)))
+        for key, value in measured.items():
+            value = min(high, max(low, float(value)))
+            self.now[key] = value
+            kind = f"{self.kind}|{key}|{setup.quality}"
+            for table, name in ((self.factors, key), (self.kinds if self.kind else None, kind)):
+                if table is not None:
+                    old = table.get(name)
+                    table[name] = round(value if old is None else (1 - weight) * old + weight * value, 3)
         if self.path is None:
             return
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             temporary = self.path.with_suffix(".tmp")
-            temporary.write_text(json.dumps({"version": 1, "factors": factors}, sort_keys=True, indent=1),
-                                 encoding="utf-8")
+            temporary.write_text(json.dumps({"version": SPEED_VERSION, "factors": self.factors, "kinds": self.kinds},
+                                            sort_keys=True, indent=1), encoding="utf-8")
             temporary.replace(self.path)
         except OSError as error:
             logger.warning("scene3d: the render speed could not be saved (%s)", error)

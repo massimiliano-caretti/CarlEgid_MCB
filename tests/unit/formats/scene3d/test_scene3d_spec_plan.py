@@ -148,10 +148,13 @@ def _blender_main():
 
 
 def test_only_the_missing_frames_are_rendered_in_runs():
-    runs = _blender_main()._missing_runs
-    assert runs(1, 10, set()) == [(1, 10)]
-    assert runs(1, 10, {1, 2, 5, 10}) == [(3, 4), (6, 9)]
-    assert runs(1, 3, {1, 2, 3}) == []
+    from engine.formats.scene3d.blender_side.pacing import next_chunk
+
+    assert next_chunk(list(range(1, 11))) == (list(range(1, 11)), [])
+    queue = [3, 4, 6, 7, 8, 9]                                  # 1, 2, 5 and 10 on disk
+    assert next_chunk(queue) == ([3, 4], []) and next_chunk(queue[2:]) == ([6, 7, 8, 9], [])
+    assert next_chunk([]) == ([], [])
+    assert callable(_blender_main().render_frames)               # stdlib only at import
 
 
 def test_the_camera_frames_the_group_not_its_whole_run():

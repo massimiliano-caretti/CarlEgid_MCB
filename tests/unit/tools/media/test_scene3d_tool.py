@@ -34,33 +34,81 @@ needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg
 
 
 class FakeBlender:
-    """run_blender's stand-in: frames written as small PNGs, the events Blender prints; a scripted failure first."""
+    """
+    run_blender's stand-in: frames written as small PNGs, the events Blender prints (the probe, and the plan it reads
+    back from control.json between two frames, as blender_side/main.py does), each passed to the pacer as the runner
+    does; a scripted failure first. frame_s: a frame's seconds, or frame_s(frame, plan in force) for a machine whose
+    load changes; timeout_after: frames rendered before Blender's time limit ends the run.
+    """
 
-    def __init__(self, fail_first: dict | None = None):
+    def __init__(self, fail_first: dict | None = None, frame_s=0.5, first_s: float = 0.5,
+                 timeout_after: int = 0):
         self.calls: list[dict] = []
         self.fail_first = fail_first
+        self.frame_s, self.first_s, self.timeout_after = frame_s, first_s, timeout_after
+        self.controls: list[dict] = []
+        self.limits: list[float] = []
+
+    def seconds(self, frame: int, control: dict) -> float:
+        if frame == 1:
+            return self.first_s
+        return self.frame_s(frame, control) if callable(self.frame_s) else self.frame_s
 
     async def __call__(self, context, blender, plan_path, job_dir, *, timeout_s, gpu, cache_dir, assets_dir="",
-                       on_event=None, pace_check=None):
+                       on_event=None, pace_check=None, pacer=None):
         from PIL import Image
 
+        self.limits.append(timeout_s)
         plan = json.loads(Path(plan_path).read_text(encoding="utf-8"))
         self.calls.append({"engine": plan["render"]["engine"], "gpu": gpu, "frames": plan["frame_end"]})
         if self.fail_first and len(self.calls) == 1:
             return runner.BlenderRun(3, [{"event": "start"}, {"event": "frame", "done": 1, "of": 24},
                                          {"event": "error", **self.fail_first}])
         engine = "BLENDER_EEVEE" if plan["render"]["engine"] == "eevee" else "CYCLES"
-        events = [{"event": "start", "kits": [s["kit"] for s in plan["steps"]]},
-                  {"event": "built", "seconds": 0.2, "engine": engine, "device": "GPU" if gpu else "CPU"}]
-        (Path(job_dir) / "frames").mkdir(exist_ok=True)
-        for frame in range(1, plan["frame_end"] + 1):
-            Image.new("RGB", (32, 18), (200, 180, 140)).save(Path(job_dir) / "frames" / f"frame_{frame:04d}.png")
-            events.append({"event": "frame", "frame": frame, "done": frame, "of": plan["frame_end"], "seconds": 0.5})
-        events.append({"event": "done", "seconds": 3.0, "rendered": plan["frame_end"], "skipped": 0})
-        for event in events:
+        events: list[dict] = []
+
+        def say(event: dict) -> str:
+            events.append(event)
             if on_event:
                 on_event(event)
+            return pacer(event) if pacer else ""
+
+        say({"event": "start", "kits": [s["kit"] for s in plan["steps"]]})
+        say({"event": "built", "seconds": 0.2, "engine": engine, "device": "GPU" if gpu else "CPU"})
+        frames = Path(job_dir) / "frames"
+        frames.mkdir(exist_ok=True)
+        total, probe_n = plan["frame_end"], int((plan.get("pace") or {}).get("probe") or 0)
+        control = {"seq": 0, **{key: plan["render"][key] for key in ("engine", "device", "samples", "scale", "step",
+                                                                     "denoise") if key in plan["render"]}}
+        frame, rendered = 1, 0
+        while frame <= total:
+            Image.new("RGB", (32, 18), (200, 180, 140)).save(frames / f"frame_{frame:04d}.png")
+            rendered += 1
+            step = int(control.get("step") or 1)
+            done = min(total, frame + step - 1)
+            reason = say({"event": "frame", "frame": frame, "done": done, "of": total, "ctl": control["seq"],
+                          "first": frame == 1, "seconds": self.seconds(frame, control)})
+            if not reason and probe_n and rendered == probe_n and total > probe_n:
+                reason = say({"event": "probe", "frames": probe_n, "done": done})
+            written = Path(job_dir) / "control.json"
+            newer = json.loads(written.read_text()) if written.is_file() else {}
+            if not reason and newer.get("seq", 0) > control["seq"]:
+                self.controls.append(newer)
+                control = newer
+                if newer.get("redo"):
+                    for old in range(1, done + 1):
+                        (frames / f"frame_{old:04d}.png").unlink(missing_ok=True)
+                    frame = 1
+                    continue
+            if reason:
+                stop = {"event": "error", "kind": "too_slow", "message": f"stopped early, it would not finish in "
+                        f"time: {reason}"}
+                return runner.BlenderRun(3, events + [stop])
+            if self.timeout_after and rendered >= self.timeout_after:
+                return runner.BlenderRun(-1, events, "Timed out", 30.0, timed_out=True)
+            frame = done + 1
             await asyncio.sleep(0)                            # Blender's lines arrive over time
+        events.append({"event": "done", "seconds": 3.0, "rendered": rendered, "skipped": 0})
         return runner.BlenderRun(0, events, "", 3.0)
 
 

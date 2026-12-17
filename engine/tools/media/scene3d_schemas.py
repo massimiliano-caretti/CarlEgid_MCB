@@ -65,6 +65,7 @@ OUTPUT_SCHEMA = {
         "device": {"type": "string"},
         "timings": {"type": "object", "additionalProperties": {"type": "number"}},
         "notes": {"type": "array", "items": {"type": "string"}},
+        "pacing": {"type": "string"},                                  # the probe's pace and the plan it chose
         "partial": {"type": "array", "items": {"type": "string"}},
         "gaps": {"type": "array", "items": {"type": "object"}},        # fidelity.gaps: what the libraries lacked
         "credits": {"type": "array", "items": {"type": "object"}},     # downloaded assets shown, with their licence

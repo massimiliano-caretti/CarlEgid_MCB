@@ -148,6 +148,9 @@ def plan_hash(plan: dict) -> str:
     frames["render"] = {key: render.get(key) for key in ("engine", "samples", "motion_blur", "raytracing", "fast_gi")}
     if render.get("engine") == "cycles" and render.get("device") == "GPU":
         frames["render"]["device"] = "GPU"                # its own sample budget (the CPU's plans keep their hash)
+    for key, usual in (("scale", 100), ("step", 1), ("denoise", "")):    # the pace's choices (render_budget)
+        if render.get(key) not in (None, usual):
+            frames["render"][key] = render[key]
     text = json.dumps(frames, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
