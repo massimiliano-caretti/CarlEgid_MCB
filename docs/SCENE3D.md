@@ -93,9 +93,31 @@ Numbers are clamped, and each clamp is listed in the result's notes: waves and c
 at most 4 groups, gulls 0-40, fps 24 / 25 / 30, 1-24 of one object, 80 objects in a scene.
 
 Never refused, always noted: what an object's name asks and the library cannot make is never dropped in silence
-(`library.details`). A detail is named ("not made: 'con due code' (the library's goldfish is drawn in its usual
-form)"). A colour or material tied to a part ("pinne blu", "blue fins", "coda bianca", "gambe di metallo") leaves
-the whole object in its own colour and material, with "part colours are not supported yet: 'pinne blu'". The part
+(`library.details`). A detail is named ("not made: 'con un cassetto' (the library's table is drawn in its usual
+form)"). A colour or material tied to a part never changes the whole object: the variant makes it when the builder
+has that part, else it is noted ("part colours are not supported yet: 'tetto rosso'" of a house; "part materials
+are not supported yet: 'gambe di metallo'").
+
+**Counts in names** (`counts.py`, `tidy` rule 0): a number before the thing in its name, in the five languages, words,
+digits and phrases up to 30 ("tre pesci rossi", "three goldfish", "deux chats", "una coppia di", "a dozen", "vingt
+et un", "12 sedie"), is the object's count when the spec's count is 1, capped at 24 of one kind and 80 in a scene
+(with a note); the number leaves the name and is never noted. Only articles, "of" and adjectives may stand between
+the number and the thing ("three spotted dogs"); a number after it ("con tre code") is no count. Plurals resolve as
+the singular.
+
+**Variants** (`variants.py`, plain data, the Blender side's `lib_variants.py`): the details the builders make, read
+into a small `variant` object each plan object carries (none: the builder's usual look; an object with one is never
+replaced by an installed model). `PARTS`: a colour next to a part colours that part, in the five languages ("pinne
+blu", "blue fins", "coda bianca", "aletas azules", "blauen Flossen"); fins, tail, eyes, wings, crest, beak, legs,
+ears, head, top, seat, roof, wheels are parts' own colours; belly and rim are bands of the material. `FEATURES`: a
+fantail's double tail ("coda doppia", "due code", "fantail", "double queue", "cola doble", "Doppelschwanz"), a veil
+tail, bulging eyes, a bird's crest, a two-tone vehicle, spots and stripes ("a pois", "tigrato", "spotted",
+"gestreift"; "macchie nere": their colour); "a tre gambe" gives a table one stem, two trestles, three or more legs.
+`LACKS` lists the parts an item's builder does not have, so a colour asked for one stays a note; a test checks the
+table against the builders. Twin tails splay sideways and a veil tail is longer and hangs lower: the item's box
+grows by the measured factor (`SIZE_FACTORS`) so the body keeps its proportions. Marks (spots, dots on a vase or
+bowl, stripes, belly, rim, a second colour on a bus) are mixed over the part's own material
+(`materials_marks.py`), in the mesh's undeformed coordinates, so a swimming goldfish keeps its spots. The part
 words (`library_words.PART_WORDS`) are in the five languages, and so are the words that ask for nothing
 (`NEUTRAL_WORDS`: "con", "a forma", "che nuota"...). "glass vase" is a vase made of glass, and "acquario a forma
 sferica" or "mesa circular" is the round one. The item's own names ask nothing, repeated, reordered or translated in
@@ -169,7 +191,9 @@ small rectangular bench. Each fix is a general rule, never a case of that senten
   is refused (`InvalidScene`), never rendered. The camera's subject must be inside its frame (grown to it if not).
   Tests check the same invariants frame by frame with the Blender side's own motion maths: every non-flying item
   with every motion, in a room and on a table, 2500 seeded random specs with nonsense combinations, compound names,
-  containment written backwards and names repeated or translated in brackets, and 400 request sentences in Italian
+  containment written backwards, counted names with variants and names repeated or translated in brackets, 300
+  scenes of counted names with variants in the five languages (the count is the name's, the variant reaches the
+  plan, nothing supported is noted as not made), and 400 request sentences in Italian
   and English stating "A in B on C" while the spec leaves the three unrelated, half related or backwards: the
   request's relations are applied, no invariant breaks and no name is noted as not made
   (`tests/unit/formats/scene3d/test_scene3d_invariants.py`).
@@ -418,6 +442,9 @@ contract:
   `lib_*.py` files: `build(size, color, material, rng, inner=None, water=0.0) -> [Part]`, origin at the bottom centre,
   facing -Y (things, furniture, people) or going along +X (animals, vehicles). `lib_registry.normalise` makes the
   parts exactly the item's size. `tests/unit/formats/scene3d/test_composer_library.py` checks every builder.
+- **A variant:** a part's words or a phrase in `variants.PARTS` / `FEATURES` (five languages, the families that have
+  it), what it does to the parts in `lib_variants.apply` (the part names in `PART_NAMES`), and a size factor when it
+  changes the box. `tests/unit/formats/scene3d/test_scene3d_variants.py` checks the two sides agree.
 
 ## The Poly Haven library (CC0)
 
