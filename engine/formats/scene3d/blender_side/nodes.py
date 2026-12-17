@@ -223,8 +223,38 @@ def haze_group():
 
 
 def hazed(tree, shader_socket):
-    """The shader socket through the shared haze group (aerial perspective). Returns the group node's output."""
+    """The shader socket through the shared haze group (aerial perspective). Returns the group node's output.
+
+    The haze is an emission, and Cycles would put every triangle of every hazed material in its light tree: 9 million
+    emitters for a forest, 9 s of light-tree building a frame. The haze lights nothing, so a material whose own
+    shader has no emission is not sampled as a light (glows and lamps keep their sampling)."""
     node = tree.nodes.new("ShaderNodeGroup")
     node.node_tree = haze_group()
     link(tree, shader_socket, node.inputs[0])
+    if not _emits(tree):
+        _not_a_light(tree)
     return node.outputs[0]
+
+
+def _emits(tree) -> bool:
+    """True when the material's own nodes give light: an Emission node or a Principled BSDF with emission."""
+    for node in tree.nodes:
+        if node.type == "EMISSION":
+            return True
+        if node.type == "BSDF_PRINCIPLED":
+            strength = node.inputs.get("Emission Strength")
+            color = node.inputs.get("Emission Color")
+            if strength is not None and (strength.is_linked or strength.default_value > 0.0) and (
+                    color is None or color.is_linked or any(c > 0.0 for c in color.default_value[:3])):
+                return True
+    return False
+
+
+def _not_a_light(tree) -> None:
+    """The material owning this node tree is never sampled as a light by Cycles."""
+    import bpy
+
+    for material in bpy.data.materials:
+        if material.node_tree == tree:
+            material.cycles.emission_sampling = "NONE"
+            return

@@ -87,7 +87,7 @@ def build_plan(spec: SceneSpec, engine: str = "eevee", device: str = "GPU", thre
     if spec.composed:
         from engine.formats.scene3d.compose import compose_steps
 
-        steps, more, summary = compose_steps(spec, assets_dir, room, library_dir)
+        steps, more, summary = compose_steps(spec, assets_dir, room, library_dir=library_dir, engine=engine)
         notes += more
     else:
         steps = list(STEPS[spec.environment.kind](spec))
@@ -111,6 +111,8 @@ def build_plan(spec: SceneSpec, engine: str = "eevee", device: str = "GPU", thre
     look: dict = {}
     if transmissive(steps):
         look["transmission"] = True                       # light through glass and water: more bounces in Cycles
+    if any(step["kit"] == "landscape" for step in steps):
+        look["outdoor"] = True                            # open sky light: few bounces are enough, see look.OUTDOOR
     steps.append({"kit": "look", "params": look})
     if engine == "auto":                                  # the scene decides: Cycles on the GPU for glass and water
         choice = choose(steps, spec.quality, "auto", gpu=device == "GPU")

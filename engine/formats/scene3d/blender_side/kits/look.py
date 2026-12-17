@@ -29,6 +29,9 @@ CYCLES_SAMPLES = {"preview": 8, "standard": 12, "high": 32}
 # Measured at 1280x720 on an RTX 3070 Laptop (goldfish bowl in a dressed room): the cost is linear in the samples,
 # about 0.09 s each, and after OpenImageDenoise with albedo and normals 16 samples look the same as 128
 # (16: 1.7 s a frame, 32: 3.1 s, 128: 11 s; EEVEE 0.48 s). Motion blur and refractive caustics cost nothing measurable
+# Landscapes are lit by the open sky: after two diffuse bounces the light is already right, and the lake needs only its
+# reflection and one refraction into the shallows. Capping the paths keeps thousands of instanced leaves cheap.
+OUTDOOR = {"bounces": 6, "diffuse": 2, "glossy": 2, "transmission": 4, "transparent": 4}
 CYCLES_GPU = {
     "preview": {"samples": 12, "threshold": 0.08, "min_samples": 4, "bounces": 10, "transmission": 8, "clamp": 8.0},
     "standard": {"samples": 16, "threshold": 0.05, "min_samples": 8, "bounces": 12, "transmission": 10,
@@ -80,8 +83,16 @@ def _gpu_devices(kind_order=("OPTIX", "CUDA", "HIP", "ONEAPI", "METAL")) -> str:
     return ""
 
 
+def _outdoor(cycles) -> None:
+    """The light paths of an open landscape (OUTDOOR): sky light needs few bounces, leaves and water stay cheap."""
+    cycles.max_bounces, cycles.diffuse_bounces = OUTDOOR["bounces"], OUTDOOR["diffuse"]
+    cycles.glossy_bounces, cycles.transmission_bounces = OUTDOOR["glossy"], OUTDOOR["transmission"]
+    cycles.transparent_max_bounces, cycles.volume_bounces = OUTDOOR["transparent"], 0
+    cycles.caustics_refractive = False
+
+
 def _cycles(scene, quality: str, samples: int, device: str, threads: int, transmission: bool = False,
-            gpu_denoise: bool = True, caustics: bool = True) -> tuple[str, str]:
+            gpu_denoise: bool = True, caustics: bool = True, outdoor: bool = False) -> tuple[str, str]:
     """Cycles on the CPU (the fallback) or on the GPU (glass and water, high quality: CYCLES_GPU): (device, backend)."""
     cycles = scene.cycles
     backend = _gpu_devices() if device == "GPU" else ""
@@ -108,6 +119,8 @@ def _cycles(scene, quality: str, samples: int, device: str, threads: int, transm
         cycles.denoising_prefilter = "ACCURATE"
         cycles.denoising_quality = "HIGH" if quality == "high" else "BALANCED"
         scene.render.use_persistent_data = True           # the still room is synced and built once, not every frame
+        if outdoor:
+            _outdoor(cycles)
         return "GPU", backend
     cycles.samples = samples
     cycles.adaptive_threshold = 0.04 if quality == "preview" else 0.02
@@ -118,6 +131,8 @@ def _cycles(scene, quality: str, samples: int, device: str, threads: int, transm
     cycles.transparent_max_bounces, cycles.transmission_bounces = 8, 2
     if transmission:                       # glass wall, water, glass wall again, and back out
         cycles.max_bounces, cycles.transmission_bounces = 10, 8
+    if outdoor:
+        _outdoor(cycles)
     if threads > 0:
         scene.render.threads_mode = "FIXED"
         scene.render.threads = threads
@@ -163,7 +178,8 @@ def build(ctx, params: dict) -> dict:
         scene.render.engine = "CYCLES"
         device, backend = _cycles(scene, quality, samples, str(render.get("device", "CPU")),
                                   int(render.get("threads") or 0), bool(params.get("transmission")),
-                                  bool(render.get("gpu_denoise", True)), bool(render.get("caustics", True)))
+                                  bool(render.get("gpu_denoise", True)), bool(render.get("caustics", True)),
+                                  bool(params.get("outdoor")))
     else:
         samples = int(render.get("samples") or EEVEE_SAMPLES.get(quality, 32))
         scene.render.engine = "BLENDER_EEVEE"
