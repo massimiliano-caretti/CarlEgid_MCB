@@ -120,11 +120,11 @@ fi
 if [ "${1:-}" != "--no-browser" ]; then
     # With the local owner proof on (server.local_owner_proof) the address carries a one-time code for this browser
     # (engine/app/launch.py url); otherwise it is the address above
-    OPEN_URL="$(cd "$PROJECT_DIR" && "$PYTHON" -m engine.launch url 2>/dev/null || true)"
-    [ -n "$OPEN_URL" ] || OPEN_URL="$URL"
+    OWNER_URL="$(cd "$PROJECT_DIR" && "$PYTHON" -m engine.launch url 2>/dev/null || true)"
+    [ -z "$OWNER_URL" ] || URL="$OWNER_URL"
     if [ "$(uname -s 2>/dev/null)" = "Darwin" ]; then
-        open "$OPEN_URL" >/dev/null 2>&1 || true            # macOS: the default browser
+        open "$URL" >/dev/null 2>&1 || true                 # macOS: the default browser
     else
-        xdg-open "$OPEN_URL" >/dev/null 2>&1 || true
+        xdg-open "$URL" >/dev/null 2>&1 || true
     fi
 fi

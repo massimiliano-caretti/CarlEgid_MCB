@@ -38,7 +38,7 @@ def test_cli_launcher_survives_dollar_and_quotes_in_the_project_path(tmp_path):
     package.mkdir(parents=True)
     (package / "__init__.py").write_text("", encoding="utf-8")
     (package / "__main__.py").write_text("import sys\nprint('ARGS', sys.argv[1:])\n", encoding="utf-8")
-    for name in ("client.py", "sse.py", "local_tls.py"):     # the engine folder is recorded with them
+    for name in ("client.py", "sse.py", "local_tls.py", "local_proof.py"):     # the engine folder is recorded with them
         shutil.copy2(PROJECT / "integrations" / "cli" / "carlegid_cli" / name, package / name)
     home = tmp_path / "home"
     home.mkdir()

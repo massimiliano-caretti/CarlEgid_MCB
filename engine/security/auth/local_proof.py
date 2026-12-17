@@ -250,9 +250,11 @@ class LocalProof:
 
 def at_start(settings: Any) -> None:
     """The engine's start (engine/app/main.py): the key is made whatever server.local_owner_proof says, so the local
-    programs always find it and switching the proof on later needs nothing more."""
+    programs always find it and switching the proof on later needs nothing more. No data folder: nothing to do."""
+    data_dir = getattr(getattr(settings, "paths", None), "data_dir", None)
     try:
-        ensure_key(settings.paths.data_dir)
+        if data_dir is not None:
+            ensure_key(data_dir)
     except OSError as exc:
         logger.warning("Local owner key not written: %s", exc)
     if is_required(settings.server):

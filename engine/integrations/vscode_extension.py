@@ -124,10 +124,11 @@ def ports(settings: Any) -> dict[str, int]:
 
 def packaged(settings: Any) -> dict[str, Any]:
     """lib/engine_ports.json: this engine's ports and where its local owner key is (SEC-16b, lib/local_proof.js reads
-    it; the path only, never the key)."""
+    it; the path only, never the key). No data folder: the ports only, the extension then looks for the key itself."""
     from engine.security.auth.local_proof import key_path
 
-    return {**ports(settings), "local_key_file": str(key_path(settings.paths.data_dir))}
+    data_dir = getattr(getattr(settings, "paths", None), "data_dir", None)
+    return {**ports(settings), **({"local_key_file": str(key_path(data_dir))} if data_dir is not None else {})}
 
 
 def status(settings: Any) -> dict[str, Any]:
