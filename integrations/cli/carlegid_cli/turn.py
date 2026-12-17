@@ -10,6 +10,11 @@ permission requests.
 
 Permission requests: on an interactive terminal the user answers y/n/a (allow once / deny /
 always for this chat); otherwise they are denied, unless --yes approves them automatically.
+
+The end of a turn is its "done" event (a recipe's: "recipe_result"). A stream that ends before it (the connection
+dropped) is never a success: the CLI follows the turn again (GET /api/chat/{id}/stream, as the web page reconnects:
+what was shown already is not shown twice), reads the answer the engine saved when the turn ended meanwhile, and
+otherwise says so and exits with an error.
 """
 
 from __future__ import annotations
@@ -22,6 +27,7 @@ from typing import Any, Callable, TextIO
 
 from carlegid_cli.client import PROJECT_DIR, BackgroundStream, EngineClient, EngineError, SigintLatch
 from carlegid_cli.render import BOLD, DIM, RED, RESET, YELLOW, MarkdownStream, terminal_safe
+from carlegid_cli.turn_follow import INCOMPLETE, MAX_REATTACH, REATTACH_MARKERS, Replay, saved_answer
 
 EXIT_OK, EXIT_ERROR, EXIT_DENIED = 0, 1, 2
 
@@ -271,6 +277,11 @@ class TurnPrinter:
         self.status = StatusLine(err, self.err_terminal and not options.json_mode, options.color_err)
         self.activity: dict | None = None
         self.saw_activity = False                    # an engine without activity events keeps the old notes
+        self.end_types = ("done",)                   # the event that ends the turn (a recipe: "recipe_result")
+        self.ended = False
+        self.turn_seq: int | None = None             # seq of the person's message of this turn ("history")
+        self.replay: Replay | None = None            # a reattached stream repeating the turn so far
+        self.resumed = False                         # its "resume" marker arrived
 
     # -- helpers ------------------------------------------------------------
 
@@ -316,8 +327,29 @@ class TurnPrinter:
 
     # -- events -------------------------------------------------------------
 
+    def follow_again(self) -> None:
+        """The stream is opened again: what was shown so far is skipped when the engine repeats it."""
+        self.replay, self.resumed = Replay(self.result.events), False
+
     def handle(self, event: dict) -> None:
         kind = event.get("type")
+        if kind in REATTACH_MARKERS:
+            self.resumed = True                      # a reattachment's markers: the replay follows
+            return
+        if self.replay is not None:
+            if kind in self.end_types and not self.resumed:
+                return                               # ended before the stream opened again: its saved answer is read
+            admitted = self.replay.admit(event)
+            if self.replay.over:
+                self.replay = None
+            if admitted is None:
+                return
+            event = admitted
+        if kind in self.end_types:
+            self.ended = True
+        if kind == "history":
+            seqs = [m.get("seq") for m in event.get("messages") or [] if isinstance(m, dict)]
+            self.turn_seq = max((seq for seq in seqs if isinstance(seq, int)), default=self.turn_seq)
         self.result.events.append(event)
         if kind == "conversation" and isinstance(event.get("conversation"), dict):
             self.result.conversation_id = event["conversation"].get("id") or self.result.conversation_id
@@ -441,8 +473,12 @@ def run_turn(client: EngineClient, body: dict, options: TurnOptions,
     out, err = out or sys.stdout, err or sys.stderr
     result = TurnResult(conversation_id=body.get("conversation_id"))
     printer = TurnPrinter(client, options, out, err, result)
-    stream = BackgroundStream(client.stream_chat(body, path) if path != "/api/chat" else client.stream_chat(body))
+    chat = path == "/api/chat"
+    if not chat:
+        printer.end_types = ("recipe_result",)
+    stream = BackgroundStream(client.stream_chat(body) if chat else client.stream_chat(body, path))
     stopping = stop_sent = False
+    attempts = 0
 
     def send_stop() -> bool:
         """The stop request, once the chat id is known (a new chat or a recipe learns it from the stream)."""
@@ -466,6 +502,23 @@ def run_turn(client: EngineClient, body: dict, options: TurnOptions,
         stop_sent = send_stop()
         return False
 
+    def follow_again() -> BackgroundStream | None:
+        """The stream ended before the end of the turn: the turn's stream again while it runs (None = no more)."""
+        nonlocal attempts
+        if printer.ended or result.interrupted or not chat or not result.conversation_id or attempts >= MAX_REATTACH:
+            return None
+        attempts += 1
+        try:
+            running = client.busy(result.conversation_id)
+        except EngineError:
+            return None
+        if not running:
+            saved_answer(client, printer)            # ended meanwhile: the answer the engine saved, if any
+            return None
+        printer.note("· the connection to the engine dropped: following the turn again…", YELLOW)
+        printer.follow_again()
+        return BackgroundStream(client.resume_stream(result.conversation_id))
+
     with SigintLatch() as latch:          # Ctrl+C is counted while waiting, never raised mid-queue
         while True:
             try:
@@ -474,7 +527,11 @@ def run_turn(client: EngineClient, body: dict, options: TurnOptions,
                 try:
                     event = stream.next()
                 except StopIteration:
-                    break
+                    again = follow_again()
+                    if again is None:
+                        break
+                    stream = again
+                    continue
                 if event is not None:
                     with latch.raising():          # printing and permission prompts stay interruptible
                         printer.handle(event)
@@ -488,9 +545,13 @@ def run_turn(client: EngineClient, body: dict, options: TurnOptions,
         printer.markdown.finish()
         if printer.status.enabled and result.stats and not result.interrupted:
             printer.note(turn_summary(result.stats))          # "34 s · 2.1k tokens · 12 t/s"
-    if stream.failure and not result.interrupted:
-        result.error = stream.failure.detail
-        printer.note(f"error: {stream.failure.detail}", RED)
+    if not printer.ended and not result.interrupted:
+        # never a silent success: a turn whose end never arrived is an error (exit code 1)
+        detail = stream.failure.detail if stream.failure else INCOMPLETE
+        if result.conversation_id:
+            detail += f" (chat {result.conversation_id}: the answer may still arrive there)"
+        result.error = result.error or detail
+        printer.note(f"error: {detail}", RED)
     return result
 
 

@@ -270,9 +270,22 @@ class EngineClient:
         except (EngineError, KeyError, TypeError):
             return set()
 
+    def busy(self, conversation_id: str) -> bool:
+        """GET /api/chat/{id}/busy: a turn of the chat is still running on the engine."""
+        return bool((self.get(f"/api/chat/{urllib.parse.quote(conversation_id)}/busy") or {}).get("busy"))
+
     def stream_chat(self, body: dict, path: str = "/api/chat") -> Iterator[dict]:
         """POST /api/chat (or another streaming route: /api/recipes/run) and yields the SSE events until the end."""
-        response = self._open("POST", path, body, timeout=None)
+        yield from self._events(self._open("POST", path, body, timeout=None))
+
+    def resume_stream(self, conversation_id: str) -> Iterator[dict]:
+        """GET /api/chat/{id}/stream: the running turn again, as the web page reconnects ("resume", the turn so far in
+        compact form, then the live events); only "done" when the turn has ended already."""
+        yield from self._events(self._open("GET", f"/api/chat/{urllib.parse.quote(conversation_id)}/stream",
+                                           timeout=None))
+
+    @staticmethod
+    def _events(response: Any) -> Iterator[dict]:
         with response:
             for item in events_from_lines(response):          # the shared parser (sse.py)
                 event = json_event(item)

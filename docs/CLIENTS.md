@@ -692,9 +692,14 @@ rules are refused with 400 before the turn starts. `system_prompt_append` and `m
 pass the same instructions on every turn of a chat to keep the prompt cache (the REPL does).
 
 Exit codes: `0` the answer completed (a call refused by a deny rule fails, the turn goes on), `1` an error (engine
-not reachable, error in the turn, interrupted, an answer that does not follow `--output-schema`), `2` a permission
-request was denied (non-interactive runs deny every dialog unless `--yes`), or a usage error before anything ran;
-`carlegid review`: `3` a confirmed high finding.
+not reachable, error in the turn, interrupted, an answer that does not follow `--output-schema`, a stream that closed
+before the end of the turn), `2` a permission request was denied (non-interactive runs deny every dialog unless
+`--yes`), or a usage error before anything ran; `carlegid review`: `3` a confirmed high finding.
+
+A turn ends with its `done` event. When the stream closes before it (the connection dropped), the CLI follows the
+turn again while the engine still runs it (`GET /api/chat/{id}/stream`, as the web page reconnects; nothing is shown
+twice), shows the answer the engine saved when the turn ended meanwhile, and otherwise prints the chat's id with an
+error (exit code 1): never an empty success (carlegid_cli/turn_follow.py).
 
 ```bash
 carlegid run --cwd . --permission-mode accept_edits --allowed-tools "Bash(pytest:*)" \
