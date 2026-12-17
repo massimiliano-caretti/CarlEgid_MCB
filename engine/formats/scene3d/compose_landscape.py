@@ -12,7 +12,7 @@ The general composer's landscapes and sequences (pure Python): what compose.comp
     land_for(features, timelines, seed) -> Land                   the landscape round the hero's route
     sequence_motion(placed, steps, land, hero, seed, base) -> dict    the motion parameters (kind "sequence")
     plan_motions(spec, stage, layout, lines, land, motion_for) -> {id: motion}    sequences and the others
-    landscape_step(spec, land, layout, motions, index, shelf) -> dict  the landscape kit's step (plants placed)
+    landscape_step(spec, land, layout, motions, index, shelf, engine) -> dict   the landscape kit's step (plants placed)
 """
 
 from __future__ import annotations
@@ -29,18 +29,33 @@ from engine.formats.scene3d.spec import FEATURES, SceneSpec
 TREE_KEYS = ("tree", "pine", "palm")
 # the installed models each kind of plant takes, best first: (pack, id prefix or exact id); several variants each
 FLORA = {
-    "trees": (("polyhaven", "fir_sapling"), ("polyhaven", "pine_sapling_small")),      # near: real conifers
-    "far_trees": (("polyhaven", "fir_sapling"), ("polyhaven", "pine_sapling_small"),
-                  ("quaternius", "quaternius_stylized_nature/Pine_")),   # instanced: one copy, whatever the count
+    "trees": (("polyhaven", "fir_sapling_medium"),),            # young firs' crowns on bare trunks: mature firs
+    "broadleaves": (("polyhaven", "tree_small_02"),),
+    "saplings": (("polyhaven", "fir_sapling"), ("polyhaven", "pine_sapling_small")),
+    "far_trees": (("polyhaven", "fir_sapling_medium"), ("quaternius", "quaternius_stylized_nature/Pine_")),  # the same
+    "shrubs": (("polyhaven", "shrub_04"), ("polyhaven", "shrub_03"), ("polyhaven", "nettle_plant")),
+    "ferns": (("polyhaven", "fern_02"), ("quaternius", "quaternius_stylized_nature/Fern_1")),
+    "deadwood": (("polyhaven", "tree_stump_01"), ("polyhaven", "tree_stump_02"), ("polyhaven", "dead_tree_trunk"),
+                 ("polyhaven", "dead_tree_trunk_02")),
     "grass": (("polyhaven", "grass_medium_01"), ("polyhaven", "grass_medium_02")),
-    "ferns": (("polyhaven", "fern_02"), ("polyhaven", "shrub_02"), ("quaternius", "quaternius_stylized_nature/Fern_1")),
     "rocks": (("polyhaven", "rock_moss_set_01"), ("polyhaven", "rock_moss_set_02"), ("polyhaven", "boulder_01")),
+    "pebbles": (("polyhaven", "rock_07"), ("polyhaven", "rock_09"),
+                ("quaternius", "quaternius_stylized_nature/Pebble_Round_")),
+    "reeds": (("polyhaven", "grass_medium_02"), ("polyhaven", "grass_medium_01")),
 }
-# the ground's textures by zone: Poly Haven texture sets, best first
+# how the Blender side shapes each kind (blender_side/kits/landscape_flora.py): "crown" makes mature trees of young
+# ones (the crown's share of the height, one variant each), "real" keeps a model's own size (the point's size is a
+# factor), "slender" narrows a clump (tall grass at the water's edge reads as reeds)
+# far trees keep the model's whole shape: a wood's edge is branched to the ground (cut crowns there read as a fence
+# of poles across the water), and the uncut meshes cost nothing to build
+FORMS = {"trees": {"crown": [0.42, 0.58]}, "shrubs": {"real": True},
+         "deadwood": {"real": True}, "pebbles": {"real": True}, "reeds": {"slender": 0.4}}
+# the ground's textures by zone: Poly Haven texture sets, best first (and the trunks' bark)
 GROUND = {"grass": ("leafy_grass", "grass_ground", "sparse_grass"),
           "forest": ("forrest_ground_01", "leaves_forest_ground", "forest_leaves_02"),
           "rock": ("gray_rocks", "mossy_rock", "rocky_terrain", "cliff_side"),
-          "shore": ("pebbles", "clean_pebbles", "gravel")}
+          "shore": ("pebbles", "clean_pebbles", "gravel"),
+          "bark": ("pine_bark", "bark_brown_02", "bark_brown_01")}
 MAPS = ("diffuse", "normal", "rough", "ao", "displacement")
 
 
@@ -169,13 +184,14 @@ def plan_motions(spec: SceneSpec, stage, layout, lines: dict, land, motion_for) 
     return out
 
 
-def landscape_step(spec: SceneSpec, land, layout, motions: dict, index, shelf) -> dict:
-    """The landscape kit's step for the placed scene: its plants and rocks kept off the objects and their paths."""
-    from engine.formats.scene3d.landscape import flora
+def landscape_step(spec: SceneSpec, land, layout, motions: dict, index, shelf, engine: str = "cycles") -> dict:
+    """The landscape kit's step for the placed scene: its plants and rocks kept off the objects and their paths (fewer
+    trees for EEVEE, which draws every triangle of every instance)."""
+    from engine.formats.scene3d.forest import flora
 
     boxes = [p.box for p in layout.placed]
     paths = [m["path"] for m in motions.values() if m and m.get("path")]
-    plants = flora(land, boxes, paths, spec.seed, spec.quality)
+    plants = flora(land, boxes, paths, spec.seed, spec.quality, engine)
     sky = spec.environment.sky
     return step(land, plants, flora_assets(index, shelf), ground_textures(index), spec.environment.light,
                 sky.time_of_day)
@@ -221,4 +237,5 @@ def ground_textures(index) -> dict:
 def step(land, flora: dict, picks: dict, textures: dict, light: str, time_of_day: str) -> dict:
     """The landscape kit's step: the land's zones, its plants and rocks, their models and the ground's textures."""
     return {"kit": "landscape", "params": {**land.as_plan(), "flora": flora, "assets": picks, "textures": textures,
+                                           "forms": {k: v for k, v in FORMS.items() if k in flora},
                                            "light": light, "time_of_day": time_of_day, "seed": land.seed}}

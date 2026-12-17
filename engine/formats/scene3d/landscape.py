@@ -6,7 +6,7 @@ tree in the lake, the path clear); the landscape kit (blender_side/kits/landscap
 
     land = plan_land(features, steps, seed)       zones, the hero's route, the relief (Land)
     stage = land.stage(kind)                       the layout's stage: the clearing, the lake's water for swimmers
-    flora(land, boxes, paths, seed, quality, pick) -> {"trees": [...], "grass": [...], ...}   after the layout
+    forest.flora(land, boxes, paths, seed, quality) -> {"trees": [...], "grass": [...], ...}   after the layout
 
 Conventions (layout.py): metres, +Z up, the camera on the -Y side looking towards +Y. The action ends at the origin
 E (the clearing): a hero's route comes from -X and ends there; the places of its sequence are zones along the route
@@ -28,17 +28,21 @@ from engine.formats.scene3d import sequence as seq
 
 SHORE = 5.0                          # metres from the clearing's middle to the lake's near shore
 CLEAR = 3.0                          # the route's half width kept free of trees and rocks
-CAMERA_BAND = 18.0                   # metres on the camera's side of the route kept free (the follow shot stands there)
+CAMERA_BAND = 26.0                   # metres on the camera's side of the route kept free (the follow shot stands there:
+#                                      compose_shot keeps the camera within CAMERA_BAND - CAMERA_ROOM of the route)
+CAMERA_ROOM = 4.0
+CLEARING_HALF = 14.0                 # the clearing round E without a route: its half width, and the camera's side
+CLEARING_Y = (-40.0, 8.0)
+STAGE_REACH = 30.0                   # metres from E the layout's stage may grow to (the ground is flat there)
 FLAT = 60.0                          # the flat ground round the action
-MOUNTAINS_NEAR = 900.0
-WATER_MARGIN = 2.5                   # no tree nearer the water than this
-NEAR_TREES = 75.0                    # metres from the action: real (heavy) tree models nearer, light ones further
-# how many of each kind of plant, by quality (the grass only near the camera, the heavy trees only near: LOD)
-BUDGET = {"preview": {"trees": 50, "far_trees": 160, "grass": 3000, "ferns": 80, "rocks": 24},
-          "standard": {"trees": 90, "far_trees": 320, "grass": 7000, "ferns": 180, "rocks": 40},
-          "high": {"trees": 140, "far_trees": 520, "grass": 14000, "ferns": 320, "rocks": 60}}
-GRASS_SPACING = 0.8                  # metres between grass clumps near the camera
-GRASS_HEIGHT = (0.2, 0.42)           # metres: a clump of meadow grass (the models are made about this tall)
+LAKE_RY = (85.0, 130.0)              # metres: a lake's half depth (its half width 1.5-1.9 times that): a lake, not a pond
+FAR_WOOD = 380.0                     # metres of forest beyond a lake's far shore, up the valley's sides
+VALLEY_FROM = 25.0                   # metres beyond the far shore where the valley's sides start to climb
+VALLEY_MIN = 240.0                   # metres from the action: where they climb when there is no lake
+MOUNTAINS_NEAR = 1600.0              # metres: far enough to read big (the haze), near enough to fill the view
+# trees per 100 m^2 of each kind of wood (a forest's 3 is a tree every 33 m^2: a closed forest)
+FOREST, THINNING, SHORES, SCENERY, SCATTERED = 3.0, 0.5, 2.2, 2.4, 0.06
+OPENING = 30.0                       # metres over which the forest thins before the place it opens onto
 
 
 @dataclass(frozen=True)
@@ -93,6 +97,7 @@ class Land:
     streams: tuple = ()
     woods: tuple = ()                # (x0, y0, x1, y1, density: trees per 100 m^2)
     route: list = field(default_factory=list)          # the hero's path [(x, y)], from its start to E
+    band: float = CAMERA_BAND        # metres kept open on the camera's side of the route
     hills: float = 2.0               # metres of the rolling relief round the flat ground
     mountains: dict | None = None
     seed: int = 0
@@ -119,17 +124,17 @@ class Land:
         """The route and the camera's side of it (the follow shot), or the clearing and the camera's side of it."""
         ry = self.route_y(x)
         if ry is not None:
-            return ry - CAMERA_BAND - margin <= y <= ry + CLEAR + margin
-        if abs(x) <= 14.0 + margin:                           # the clearing and the camera in front of it
-            return -40.0 - margin <= y <= 8.0 + margin
+            return ry - self.band - margin <= y <= ry + CLEAR + margin
+        if abs(x) <= CLEARING_HALF + margin:                  # the clearing and the camera in front of it
+            return CLEARING_Y[0] - margin <= y <= CLEARING_Y[1] + margin
         return False
 
-    def stage(self, kind: str):
+    def stage(self, kind: str, footprint: float = 0.0):
         """
         The layout's stage: the dry clearing round E (up to a metre short of a lake's shore); the water of a lake (a
         box inscribed in it), else of a river where it passes nearest the clearing, for swimmers and boats.
         """
-        from engine.formats.scene3d.layout import Stage
+        from engine.formats.scene3d.layout import Stage, grown
 
         water = surface = floats = None
         if self.pools:
@@ -144,8 +149,10 @@ class Land:
         if self.pools or self.streams:
             water = (cx - hx, cy - hy, level - depth + 0.4, cx + hx, cy + hy, level - 0.15)
             surface, floats = level, (cx - hx, cy - hy, cx + hx, cy + hy)
-        return Stage(kind, (-12.0, -6.0, 12.0, SHORE - 1.0 if self.pools else 10.0), fly=(2.5, 16.0), water=water,
-                     surface=surface, float_area=floats, wet=self)
+        far = SHORE - 1.0 if self.pools else 10.0
+        x0, y0, x1, y1 = grown((-12.0, -6.0, 12.0, far), footprint)     # more room for more (layout.grown), on the
+        area = (max(x0, -STAGE_REACH), max(y0, -STAGE_REACH), min(x1, STAGE_REACH), min(y1, far))  # flat ground
+        return Stage(kind, area, fly=(2.5, 16.0), water=water, surface=surface, float_area=floats, wet=self)
 
     def end_at(self, x: float, y: float) -> None:
         """The route moved so it ends where the layout put its hero (the clearing's middle, give or take)."""
@@ -201,7 +208,7 @@ def plan_land(features, steps: list | None = None, seed: int = 0) -> Land:
     land = Land(features=features, route=route, seed=seed, hills=9.0 if "hills" in features else 2.5)
     pools, streams, woods = [], [], []
     if "lake" in features:
-        ry = rng.uniform(30.0, 42.0)
+        ry = rng.uniform(*LAKE_RY)
         rx = ry * rng.uniform(1.5, 1.9)
         pools.append(Pool(cx=round(rx * 0.12, 3), cy=round(SHORE + ry, 3), rx=round(rx, 3), ry=round(ry, 3)))
     if "river" in features:
@@ -226,113 +233,21 @@ def plan_land(features, steps: list | None = None, seed: int = 0) -> Land:
                 reach = _point_at(route, seq.gone(points, end_t))[0]
         if reach is not None:                                # the forest the route runs through, then thinning
             start = route[0][0]
-            woods.append((start - 90.0, -70.0, reach, 150.0, 1.0))
-            woods.append((reach, -70.0, reach + 22.0, 150.0, 0.35))
+            woods.append((start - 90.0, -70.0, reach, 150.0, FOREST))
+            woods.append((reach, -70.0, reach + OPENING, 150.0, THINNING))     # the forest opens onto the place
         else:
-            woods.append((-160.0, 14.0, 160.0, 170.0, 0.8))
-            woods.append((-160.0, -60.0, -26.0, 14.0, 0.7))
-            woods.append((26.0, -60.0, 160.0, 14.0, 0.7))
+            woods.append((-160.0, 14.0, 160.0, 170.0, SCENERY))
+            woods.append((-160.0, -60.0, -26.0, 14.0, SCENERY * 0.85))
+            woods.append((26.0, -60.0, 160.0, 14.0, SCENERY * 0.85))
         if pools:                                            # the far shores wooded
             pool = pools[0]
             woods.append((pool.cx - pool.rx - 40.0, pool.cy - 10.0, pool.cx + pool.rx + 40.0,
-                          pool.cy + pool.ry + 120.0, 0.9))
+                          pool.cy + pool.ry + FAR_WOOD, SHORES))
     else:
-        woods.append((-200.0, 40.0, 200.0, 220.0, 0.06))         # a few trees far off, as in a meadow
+        woods.append((-200.0, 40.0, 200.0, 220.0, SCATTERED))   # a few trees far off, as in a meadow
     land.pools, land.streams, land.woods = tuple(pools), tuple(streams), tuple(woods)
     if "mountains" in features:
-        land.mountains = {"near": MOUNTAINS_NEAR, "far": 4200.0, "height": round(rng.uniform(1100.0, 1500.0), 1),
-                          "snow": round(rng.uniform(0.42, 0.52), 3), "seed": rng.randint(0, 9999)}
+        land.mountains = {"near": MOUNTAINS_NEAR, "far": 6000.0, "height": round(rng.uniform(1300.0, 1800.0), 1),
+                          "snow": round(rng.uniform(0.42, 0.52), 3), "seed": rng.randint(0, 9999),
+                          "valley": round(max([p.cy + p.ry + VALLEY_FROM for p in pools] + [VALLEY_MIN]), 1)}
     return land
-
-
-def _grid(rng: random.Random, x0: float, y0: float, x1: float, y1: float, spacing: float):
-    """Jittered grid points (one per cell): an even, natural spread with no two closer than about spacing / 3."""
-    nx, ny = max(1, int((x1 - x0) / spacing)), max(1, int((y1 - y0) / spacing))
-    for i in range(nx):
-        for j in range(ny):
-            yield (x0 + (i + rng.uniform(0.15, 0.85)) * spacing, y0 + (j + rng.uniform(0.15, 0.85)) * spacing)
-
-
-def _free(x: float, y: float, boxes, margin: float) -> bool:
-    return not any(b[0] - margin <= x <= b[3] + margin and b[1] - margin <= y <= b[4] + margin for b in boxes)
-
-
-def _near_first(points: list, cap: int, centre=(0.0, 0.0)) -> list:
-    points.sort(key=lambda p: math.hypot(p[0] - centre[0], p[1] - centre[1]))
-    return points[:cap]
-
-
-def _action_distance(land: Land, x: float, y: float) -> float:
-    """How far a point is from the route (or from E without one)."""
-    if len(land.route) < 2:
-        return math.hypot(x, y)
-    return min(math.hypot(x - px, y - py) for px, py in land.route[::4] + [land.route[-1]])
-
-
-def flora(land: Land, boxes, paths, seed: int, quality: str = "standard") -> dict:
-    """
-    Where the plants and rocks stand: trees in the woods (dense where the forest is, far apart elsewhere), grass
-    clumps near the camera's view (LOD: none far away; real tree models within NEAR_TREES of the action, light
-    ones beyond), ferns and bushes under the trees near the action, rocks along
-    the shore and in the wood. Never in or by the water, never on the route or the camera's side of it, never on a
-    placed object or an object's path. Each point is [x, y, variant 0-999, scale, yaw degrees]; the Blender side
-    picks the model from the variant and fits it to `scale` metres of height.
-    """
-    rng = random.Random(f"{seed}:flora")
-    budget = BUDGET.get(quality, BUDGET["standard"])
-    walked = [(x, y) for path in paths for x, y, *_z in path]
-
-    def ok(x, y, wet_margin, clear_margin=0.0, box_margin=1.0):
-        if land.wet(x, y, wet_margin) or land.kept_clear(x, y, clear_margin):
-            return False
-        if not _free(x, y, boxes, box_margin):
-            return False
-        return all(math.hypot(x - px, y - py) > CLEAR for px, py in walked)
-
-    trees = []
-    for x0, y0, x1, y1, density in land.woods:
-        spacing = 10.0 / math.sqrt(max(1e-3, density))
-        for x, y in _grid(rng, x0, y0, x1, y1, spacing):
-            if ok(x, y, WATER_MARGIN, 1.0, 2.0):
-                trees.append([round(x, 2), round(y, 2), rng.randint(0, 999), round(rng.uniform(9.0, 17.0), 2),
-                              round(rng.uniform(0, 360), 1)])
-    centre = land.route[len(land.route) * 2 // 3] if land.route else (0.0, 12.0)
-    near = [t for t in trees if _action_distance(land, t[0], t[1]) <= NEAR_TREES]
-    far = [t for t in trees if _action_distance(land, t[0], t[1]) > NEAR_TREES]
-    trees = _near_first(near, budget["trees"], centre)
-    far_trees = _near_first(far, budget["far_trees"], centre)
-    grass, ferns, rocks = [], [], []
-    xs = [p[0] for p in land.route] or [0.0]
-    gx0, gx1 = min(xs) - 25.0, max(xs) + 30.0
-    for x, y in _grid(rng, gx0, -30.0, gx1, 42.0, GRASS_SPACING):
-        base = land.route_y(x)
-        base = 0.0 if base is None else base
-        if not (base - 9.0 <= y <= base + 34.0):
-            continue                                             # near the camera's view only
-        if land.wet(x, y, 0.6) or not _free(x, y, boxes, 0.2):
-            continue
-        grass.append([round(x, 2), round(y, 2), rng.randint(0, 999), round(rng.uniform(*GRASS_HEIGHT), 2),
-                      round(rng.uniform(0, 360), 1)])
-    grass = _near_first(grass, budget["grass"], centre)
-    wooded = [w for w in land.woods if w[4] >= 0.3]
-    for x0, y0, x1, y1, _density in wooded:
-        for x, y in _grid(rng, x0, y0, x1, y1, 4.5):
-            if ok(x, y, 1.0, 0.5, 0.6):
-                ferns.append([round(x, 2), round(y, 2), rng.randint(0, 999), round(rng.uniform(0.5, 1.3), 2),
-                              round(rng.uniform(0, 360), 1)])
-    ferns = _near_first(ferns, budget["ferns"], centre)
-    for pool in land.pools:
-        for k in range(40):
-            a = 2 * math.pi * k / 40 + rng.uniform(-0.05, 0.05)
-            r = 1.0 + rng.uniform(0.02, 0.09)
-            x, y = pool.cx + pool.rx * r * math.cos(a), pool.cy + pool.ry * r * math.sin(a)
-            if ok(x, y, 0.4, 0.5, 0.8) and rng.random() < 0.55:
-                rocks.append([round(x, 2), round(y, 2), rng.randint(0, 999), round(rng.uniform(0.4, 1.6), 2),
-                              round(rng.uniform(0, 360), 1)])
-    for x0, y0, x1, y1, _density in wooded:
-        for x, y in _grid(rng, x0, y0, x1, y1, 24.0):
-            if ok(x, y, 1.0, 0.5, 1.0):
-                rocks.append([round(x, 2), round(y, 2), rng.randint(0, 999), round(rng.uniform(0.5, 2.2), 2),
-                              round(rng.uniform(0, 360), 1)])
-    rocks = _near_first(rocks, budget["rocks"], centre)
-    return {"trees": trees, "far_trees": far_trees, "grass": grass, "ferns": ferns, "rocks": rocks}
