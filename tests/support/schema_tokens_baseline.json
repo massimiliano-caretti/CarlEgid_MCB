@@ -281,6 +281,10 @@
   "fab_model": 547,
   "fab_slice": 532,
   "fab_workshop": 1637,
+  "fetch_3d_asset": {
+   "tokens": 109,
+   "owner_ok": "2026-12-17 owner: approved explicitly (\"Sì, approvo\") the online 3D asset search: find_3d_asset (read-only search of CC0/CC BY catalogues) and fetch_3d_asset (download only after the user's OK in the permission dialog); loaded only for 3D requests, fetch only after a search."
+  },
   "fetch_webpage": {
    "tokens": 206,
    "owner_ok": "2026-11-06 owner: T4/T5 run_shell timeout_s and fetch_webpage question (the answer, not the page; \"implementa tutto\")"
@@ -302,6 +306,10 @@
   },
   "fin_tax": 297,
   "financial_files": 497,
+  "find_3d_asset": {
+   "tokens": 202,
+   "owner_ok": "2026-12-17 owner: approved explicitly (\"Sì, approvo\") the online 3D asset search: find_3d_asset (read-only search of CC0/CC BY catalogues) and fetch_3d_asset (download only after the user's OK in the permission dialog); loaded only for 3D requests, fetch only after a search."
+  },
   "find_files": {
    "tokens": 147,
    "owner_ok": "2026-11-06 owner: T3 full grep (multiline, type, before/after, paging, hidden) for search_code/find_files"
