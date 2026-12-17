@@ -38,14 +38,15 @@ class FakeBlender:
     run_blender's stand-in: frames written as small PNGs, the events Blender prints (the probe, and the plan it reads
     back from control.json between two frames, as blender_side/main.py does), each passed to the pacer as the runner
     does; a scripted failure first. frame_s: a frame's seconds, or frame_s(frame, plan in force) for a machine whose
-    load changes; timeout_after: frames rendered before Blender's time limit ends the run.
+    load changes; timeout_after: frames rendered before Blender's time limit ends the run; build_s: the build it says
+it took (learned per kind of scene: 6 s and Blender's start are the model's 8 s).
     """
 
     def __init__(self, fail_first: dict | None = None, frame_s=0.5, first_s: float = 0.5,
-                 timeout_after: int = 0):
+                 timeout_after: int = 0, build_s: float = 6.0):
         self.calls: list[dict] = []
         self.fail_first = fail_first
-        self.frame_s, self.first_s, self.timeout_after = frame_s, first_s, timeout_after
+        self.frame_s, self.first_s, self.timeout_after, self.build_s = frame_s, first_s, timeout_after, build_s
         self.controls: list[dict] = []
         self.limits: list[float] = []
 
@@ -74,7 +75,7 @@ class FakeBlender:
             return pacer(event) if pacer else ""
 
         say({"event": "start", "kits": [s["kit"] for s in plan["steps"]]})
-        say({"event": "built", "seconds": 0.2, "engine": engine, "device": "GPU" if gpu else "CPU"})
+        say({"event": "built", "seconds": self.build_s, "engine": engine, "device": "GPU" if gpu else "CPU"})
         frames = Path(job_dir) / "frames"
         frames.mkdir(exist_ok=True)
         total, probe_n = plan["frame_end"], int((plan.get("pace") or {}).get("probe") or 0)

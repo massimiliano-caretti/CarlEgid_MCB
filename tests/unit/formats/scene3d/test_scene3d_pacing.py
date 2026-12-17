@@ -126,8 +126,8 @@ def test_the_measured_speed_is_per_engine(tmp_path):
 def test_learned_speeds_per_kind_of_scene(tmp_path):
     path = tmp_path / "scene3d_speed.json"
     path.write_text(json.dumps({"version": 1, "factors": {"eevee/GPU": 1.5}}))      # an older file
-    factors, kinds, fixed = load_speeds(path)
-    assert (kinds, fixed) == ({}, {})
+    factors, kinds, fixed, build = load_speeds(path)
+    assert (kinds, fixed, build) == ({}, {}, {})
     budget = Budget(0.0, factors, path, kinds, kind="forest+lake+mountains")
     assert budget.factors_for("standard")["eevee/GPU"] == 1.5
     budget.learn(EEVEE_20, [], {"eevee/GPU": 13.0})
@@ -140,6 +140,31 @@ def test_learned_speeds_per_kind_of_scene(tmp_path):
     forest = Budget(0.0, load_speeds(path)[0], path, load_speeds(path)[1], kind="forest+lake+mountains")
     assert forest.factors_for("standard")["eevee/GPU"] == 13.0
     assert forest.factors_for("high")["eevee/GPU"] == pytest.approx(7.25)
+
+
+def test_a_kinds_build_is_learned_and_a_landscape_starts_from_its_own(tmp_path):
+    """The landscape build took 25-30 s (the forest's trees) where the model said 8: the estimate before building
+    starts from a landscape's own default, then from the build measured for that kind of scene."""
+    from engine.formats.scene3d.render_budget import BUILD_S, estimate
+    from engine.formats.scene3d.spec import parse_spec
+    from engine.tools.media.scene3d_budget import BLENDER_START_S, setup_of
+
+    forest, _ = parse_spec({"seconds": 20, "environment": {"kind": "forest", "features": ["lake", "mountains"]}})
+    room, _ = parse_spec({"seconds": 20, "environment": {"kind": "room"}})
+    plan = {"render": {"engine": "eevee", "device": "GPU"}, "steps": []}
+    assert estimate(setup_of(forest, plan)).build_s > 25.0
+    assert estimate(setup_of(room, plan)).build_s == BUILD_S
+    path = tmp_path / "scene3d_speed.json"
+    budget = Budget(1e12, path=path, kind="forest+lake+mountains")
+    budget.learn_build(40.0)
+    budget.learn_build(30.0)
+    assert load_speeds(path)[3] == {"forest+lake+mountains": pytest.approx(35.0 + BLENDER_START_S)}
+    planned = lambda spec, engine, device: (plan, [])        # noqa: E731
+    fitted = Budget(1e12, path=path, kind="forest+lake+mountains", build=load_speeds(path)[3]).fitted(
+        forest, plan, planned)
+    assert fitted.fit.estimate.build_s == pytest.approx(35.0 + BLENDER_START_S)
+    other = Budget(1e12, path=path, kind="room", build=load_speeds(path)[3]).fitted(room, plan, planned)
+    assert other.fit.estimate.build_s == BUILD_S                                     # another kind: the model's
 
 
 def test_the_kind_of_a_scene():
@@ -200,7 +225,7 @@ def test_the_scenes_own_cost_is_learned_per_kind(tmp_path):
     path = tmp_path / "scene3d_speed.json"
     budget = Budget(0.0, {}, path, {}, kind="forest+lake+mountains")
     budget.learn(EEVEE_20, [], {"eevee/GPU": 9.6}, {"eevee/GPU": 1.8})
-    factors, kinds, fixed = load_speeds(path)
+    factors, kinds, fixed, _ = load_speeds(path)
     assert fixed == {"forest+lake+mountains|eevee/GPU|standard": 1.8}
     again = Budget(0.0, factors, path, kinds, kind="forest+lake+mountains", fixed=fixed)
     assert again.fixed_for("standard") == {"eevee/GPU": 1.8} and again.fixed_for("high") == {}

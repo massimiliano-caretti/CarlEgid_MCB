@@ -895,7 +895,9 @@ and was killed at 600 s: the person got nothing after ten minutes. Now (`render_
 1. **The time.** The call has the ceiling less 30 s (`RESERVE_S`: the language models unloaded, the answer); with no
    ceiling, `scene3d.timeout_s`. Blender's own time limit is what is left less the encoding, so a run ends with a
    clear failure or a video, never at the ceiling.
-2. **The estimate before Blender starts.** Build (8 s, 21 s with MakeHuman people) + first frame (EEVEE 15 s of
+2. **The estimate before Blender starts.** Build (8 s; an open landscape 28 s, its planner and the forest's
+   broadleaf trees: 25-30 s measured; 13 s more with MakeHuman people; then the build measured for this kind of
+   scene, 6. below) + first frame (EEVEE 15 s of
    shaders, Cycles GPU 3 s) + frames x seconds a frame + encoding. Seconds a frame at 1280x720 = fixed + per sample x
    samples, times the pixels rendered: EEVEE 0.2 + 0.0175 x samples (0.48 s at 16), Cycles on the GPU 0.2 + 0.09 x
    samples (1.64 s at 16, 5.96 at 64), Cycles on the CPU 0.3 + 0.66 x samples (3.3 times for glass and water);
@@ -939,10 +941,11 @@ and was killed at 600 s: the person got nothing after ten minutes. Now (`render_
    (`Pacer.factors`, per engine and device: a run may switch engine after its probe) are folded in, half old and
    half new, between 0.25 and 16, per engine and device and per kind of scene, engine, device and quality (`kind`:
    the setting, its landscape features, people: `forest+lake+mountains|eevee/GPU|standard`), in
-   `<data_dir>/scene3d_speed.json` (version 2: `factors`, `kinds`, `fixed`; version 1 read only `factors`, which
-   stays). The next estimate takes
-   the kind's factor, else the engine's; within one call the speed just measured wins. A run short of GPU memory is
-   not counted.
+   `<data_dir>/scene3d_speed.json` (version 2: `factors`, `kinds`, `fixed`, `build`; version 1 read only
+   `factors`, which stays). The next estimate takes the kind's factor, else the engine's; within one call the speed
+   just measured wins. A run short of GPU memory is not counted. The build is learned too, per kind (`build`: the
+   `built` event's seconds and 2 s of Blender's start, half old and half new): the probe always prices the frames
+   with the time really left after the build, the estimate before Blender starts needs the build's own number.
 7. **Out of time anyway** (a timeout, or a stop after the probe with no faster way left): the frames rendered, a
    second or more, are delivered as a shorter video with a note ("the video is its first 1.25 s of 4"); under a
    second, a clear failure. Cycles on the CPU is never a fallback for time.

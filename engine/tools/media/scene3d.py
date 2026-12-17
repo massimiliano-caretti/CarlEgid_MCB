@@ -186,9 +186,9 @@ class Create3DSceneTool(Tool):
         if made_up_event(context):
             return ToolResult.failure(NO_FAKE_VIDEO)
         speeds = speed_path(context)
-        factors, kinds, fixed = load_speeds(speeds)               # the speeds learned, per kind of scene too
+        factors, kinds, fixed, build = load_speeds(speeds)        # the speeds learned, per kind of scene too
         budget = Budget(time.monotonic() + call_seconds(self, arguments, context, settings), factors, speeds, kinds,
-                        fixed=fixed)
+                        fixed=fixed, build=build)
         data, named = name_objects(to_spec(arguments), request_of(context))      # names a weak model put elsewhere
         try:
             spec, notes = parse_spec(data, float(settings.max_seconds), str(settings.default_quality))
@@ -429,6 +429,9 @@ class Create3DSceneTool(Tool):
             relaying.cancel()
         if not run.gpu_memory:                              # a GPU short of memory is not the machine's speed
             budget.learn(setup, run.frame_seconds(), pacer.factors(), pacer.measured_fixed())     # for what follows
+        built = run.first("built")
+        if built:
+            budget.learn_build(float(built.get("seconds") or 0.0))       # a forest's trees take longer than a room
         last_line = None
         while not statuses.empty():
             last_line = statuses.get_nowait()

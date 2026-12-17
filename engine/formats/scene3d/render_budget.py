@@ -57,6 +57,9 @@ HIGH_COST = {"eevee": 1.5, "cycles": 1.2}                 # quality high: more b
 TRANSMISSIVE_CPU = 3.3                                    # glass and water on the CPU (the GPU numbers include them)
 FIRST_FRAME_S = {"eevee/GPU": 15.0, "cycles/GPU": 3.0, "cycles/CPU": 1.0}   # shaders, kernels, the BVH
 BUILD_S = 8.0                                             # Blender start, the scene, Poly Haven models
+# an open landscape's planner and its trees (the forest's broadleaf import: 25-30 s measured 2026-12-17), until the
+# build of its kind is learned (scene3d_budget: the speed file's "build")
+LANDSCAPE_BUILD_S = 20.0
 PEOPLE_BUILD_S = 13.0                                     # MakeHuman bodies (measured 12.4 s for 11 people)
 ENCODE_S = 3.0                                            # ffmpeg start
 ENCODE_PER_MEGAPIXEL_FRAME = 0.03                         # medium preset; slow (high) twice as long
@@ -84,6 +87,7 @@ class Setup:
     scale: int = 100                # render scale, per cent: the frames scaled up to `size` on encode
     step: int = 1                   # 2: on twos, every second frame rendered and shown twice
     denoise: str = ""               # "fast": the faster denoiser (Cycles)
+    build_s: float = 0.0            # the scene's build learned for its kind (0: the model's, build_seconds)
 
     @property
     def key(self) -> str:
@@ -161,6 +165,11 @@ def frame_seconds(setup: Setup, factor: float = 1.0) -> float:
     return seconds * factor
 
 
+def build_seconds(landscape: bool = False, people: bool = False) -> float:
+    """The model's build of a scene: Blender, the scene, the models; a landscape's planner and trees; people."""
+    return BUILD_S + (LANDSCAPE_BUILD_S if landscape else 0.0) + (PEOPLE_BUILD_S if people else 0.0)
+
+
 def encode_seconds(setup: Setup) -> float:
     width, height = setup.size
     slow = 2.0 if setup.quality == "high" else 1.0
@@ -171,7 +180,7 @@ def estimate(setup: Setup, factors: dict | None = None) -> Estimate:
     """How long the render of a setup takes on this machine (see the module docstring)."""
     factor = _factor(factors, setup.key)
     left = setup.to_render
-    build = BUILD_S + (PEOPLE_BUILD_S if setup.people else 0.0)
+    build = setup.build_s or build_seconds(people=setup.people)
     first = FIRST_FRAME_S.get(setup.key, 1.0) if left else 0.0
     return Estimate(round(build, 2), first, round(frame_seconds(setup, factor), 4), left,
                     round(encode_seconds(setup), 2))
