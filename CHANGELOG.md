@@ -7,6 +7,18 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0731 - 2026-12-17
+
+A proof that a request really comes from the owner's own computer, and a fix for the backup model when the main one stalls.
+
+- New: when CarlEgid is open to the home network (`server.lan_access`) or sits behind a proxy or tunnel (`server.trusted_proxy`), a request from this computer counts as the owner only with a proof: a key in `data/run/local_owner.key` that only your user can read. Before, a stranger whose request reached CarlEgid through a proxy running on this computer looked like the owner. Setting `server.local_owner_proof`: `auto` (the default: on only with the network or a proxy), `on` or `off`. With the network off, as on most installs, nothing changes. See docs/manual/configuration.md.
+- The terminal, the command line, the Python client, the coding agents and the VS Code extension read the key by themselves. The browser gets a one-time code, valid for 60 seconds, when CarlEgid is opened with its launcher; the page trades it for a session of 30 days. A browser opened by hand asks for an account, as one from the network does.
+- VS Code: "Open in browser", the board, the remote control and the chat links now open the page you asked for already signed in, with the one-time code. The companion window gets it too.
+- The OpenAI-compatible API (`/v1`) now says plainly when a request from this computer lacks the local owner proof, instead of asking for a key.
+- Fixed: when the main local model (for example Inkling, on llama-server) gave no answer, CarlEgid tried a lighter model but asked Ollama to unload the stalled one, which Ollama does not run. The stalled model kept the GPU and the lighter one failed with "cudaMalloc failed: out of memory". Now the stalled model's own server is stopped first.
+- Tests: the 3D scenes always use the default settings, so a test never renders with the real Blender on the owner's GPU.
+- Action: none. Nothing in `requirements/` changed. The new setting has a safe default; a copy open to the network should open the browser through CarlEgid's launcher (or sign in with an account).
+
 ## G:001.0730 - 2026-12-17
 
 3D scenes from the chat, React AppliCE over several files, and a fix for a local model that could not start.
