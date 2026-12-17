@@ -52,6 +52,11 @@ SURFACE_TAGS = {
 }
 
 
+# a shape a name asks for (library.shape_of) -> the words an asset's name or tags must hold for it
+SHAPE_TAGS = {"round": frozenset({"round", "circle", "circular"}), "square": frozenset({"square"}),
+              "long": frozenset({"long", "rectangular"}), "oval": frozenset({"oval"})}
+
+
 @dataclass(frozen=True)
 class Pick:
     """
@@ -123,15 +128,19 @@ class Index:
         best = [(asset_id, asset) for score, asset_id, asset in scored if score == top]
         return best[seed % len(best)]
 
-    def model(self, terms, seed: int = 0, named_only: bool = False, near=None) -> Pick | None:
+    def model(self, terms, seed: int = 0, named_only: bool = False, near=None, shape: str = "") -> Pick | None:
         """
         A model whose name or tags hold every word of one term (a name match beats a tag match). named_only: the
-        name must hold it. near: a real size (x, y, z m) the model must be alike (_alike).
+        name must hold it. near: a real size (x, y, z m) the model must be alike (_alike). shape: a shape the name
+        or tags must say (SHAPE_TAGS: a round table is never a rectangular one).
         """
         scored = []
+        wanted = SHAPE_TAGS.get(shape, frozenset())
         for asset_id, asset, named, tagged in self._of("model"):
             gltf = asset["files"].get("gltf")
             if not isinstance(gltf, str) or not gltf:
+                continue
+            if wanted and not wanted & (named | tagged):
                 continue
             dims = [float(v) for v in asset.get("dimensions_m") or () if isinstance(v, (int, float))]
             if near and len(dims) == 3 and not _alike(dims, near):

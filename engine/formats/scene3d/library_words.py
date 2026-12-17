@@ -10,6 +10,9 @@ expressions with word boundaries added by the resolver.
     STOP_WORDS    articles and prepositions dropped before matching
     RELATION_PHRASES  relation -> regex of the words that say it in a request ("dentro", "sull", "next to")
     WITH_WORDS, ROUND_WORDS   "con", "with"...; "sferico", "round"... (the request completion, completion.py)
+    SHAPE_WORDS   shape -> regex ("quadrato", "long", "ovale"): a square, long or oval table is made so (library.py)
+    WATER_WORDS   "with water", "pieno d'acqua": a container's water, made (never a detail noted as missing)
+    HOLDS_WORDS, INSIDE_WORDS   "X containing Y", "X con dentro Y"; "X with Y inside": a compound name split (tidy.py)
     PART_WORDS    the parts of a thing ("pinne", "tail", "roof"): a colour or material next to one is that part's
     BINDERS, NEUTRAL_WORDS   between a part and its colour ("le", "di"); words that ask for nothing ("con", "a forma")
 """
@@ -221,3 +224,21 @@ NEUTRAL_WORDS = (
     r"corre|corrono|nage|nagent|nada|nadan|schwimmt|schwimmen|"
     r"beautiful|nice|cute|pretty|bello|bella|bel|belle|belli|carin[oaie]|grazios[oaie]|joli\w*|bonit[oa]s?|"
     r"schon\w*|realistic\w*|realistic[oaie]|3d")
+
+# shape adjectives other than round (ROUND_WORDS): a square, long or oval table, rug or box is made in that shape,
+# and an installed model stands in only if its name or tags say the same shape (assets.SHAPE_TAGS)
+SHAPE_WORDS: dict[str, str] = {
+    "square": r"square|quadrat[oaie]|quadrato|carre\w*|cuadrad\w*|quadratisch\w*",
+    "long": (r"long|lung[oaie]|lunghi|longue?s?|alargad\w*|lang\w*|rectangular|rettangolar\w*|rectangulaire\w*|"
+             r"rechteckig\w*"),
+    "oval": r"ovals?|oval[ei]|ovale?s?|ovalad\w*",
+}
+# water in a container ("with water", "full of water", "pieno d'acqua", "rempli d'eau", "lleno de agua", "mit Wasser")
+WATER_WORDS = r"water|acqua|eau|agua|wasser"
+FULL_WORDS = r"full|filled|fill|pien[oaie]|riempit[oaie]|colm[oaie]|plein\w*|rempli\w*|llen[oa]s?|voll|gefullt\w*"
+# a compound name of a container and what it holds: "a bowl containing a goldfish", "una boccia con dentro un pesce"
+HOLDS_WORDS = (r"containing|that contains?|which contains?|holding|that holds?|which holds?|with inside|filled with|"
+               r"con dentro|con all interno|contenente|che contiene|che contengono|contenant|qui contient|avec dedans|"
+               r"que contiene|conteniendo|con dentro|enthaltend|der enthalt|die enthalt|das enthalt|mit darin")
+# "a bowl with a goldfish inside / in it": the words after the held thing
+INSIDE_WORDS = r"inside|in it|within|dentro|all interno|dedans|a l interieur|adentro|darin|drin|innen"

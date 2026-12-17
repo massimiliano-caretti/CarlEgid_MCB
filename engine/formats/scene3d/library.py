@@ -21,8 +21,9 @@ import unicodedata
 from dataclasses import dataclass, field
 from functools import lru_cache
 
-from engine.formats.scene3d.library_words import (BINDERS, COLOR_WORDS, ITEM_WORDS, MATERIAL_WORDS, NEUTRAL_WORDS,
-                                                  PART_WORDS, ROUND_WORDS, SIZE_WORDS, STOP_WORDS)
+from engine.formats.scene3d.library_words import (BINDERS, COLOR_WORDS, FULL_WORDS, ITEM_WORDS, MATERIAL_WORDS,
+                                                  NEUTRAL_WORDS, PART_WORDS, ROUND_WORDS, SHAPE_WORDS, SIZE_WORDS,
+                                                  STOP_WORDS, WATER_WORDS)
 
 MATERIALS = ("glass", "water", "wood", "metal", "plastic", "fabric", "ceramic", "stone", "emissive", "rubber",
              "paper", "fur", "scales", "paint", "wax", "leaf", "bark", "sand", "grass", "plaster", "skin")
@@ -78,7 +79,7 @@ ITEMS: dict[str, Item] = {item.key: item for item in (
     _i("candle", (0.06, 0.06, 0.15), "thing", "wax", "beige", light=4.0, asset_ok=False),
     # ---- furniture
     _i("table_round", (1.0, 1.0, 0.75), "furniture", "wood", "brown", under=0.92,
-       terms=("round table", "coffee table")),
+       terms=("round table", "round coffee table", "circular table")),
     _i("table", (1.6, 0.9, 0.75), "furniture", "wood", "brown", under=0.92, terms=("table", "desk")),
     _i("chair", (0.46, 0.50, 0.90), "furniture", "wood", "brown", top=0.50, terms=("chair", "stool")),
     _i("armchair", (0.85, 0.85, 0.90), "furniture", "fabric", "green", top=0.52, wall=True,
@@ -201,6 +202,8 @@ class Resolved:
     matched: str = ""                          # the words that chose the item ("" = unknown name)
     notes: tuple[str, ...] = field(default_factory=tuple)
     color_asked: bool = False                  # the colour came from the request, not from the item
+    water: float = 0.0                         # filled with water to this fraction (the item's own, or asked for)
+    shape: str = ""                            # a shape the name asks for (SHAPES): an asset must have it too
 
     @property
     def item(self) -> Item:
@@ -280,8 +283,40 @@ def material_of(text: str) -> str:
     return ""
 
 
-# a round or spherical aquarium is the fishbowl, a round table the round one
+# a round or spherical aquarium is the fishbowl, a round table the round one; a square or long one the straight kind
 ROUND_OF = {"aquarium": "fishbowl", "table": "table_round"}
+STRAIGHT_OF = {value: key for key, value in ROUND_OF.items()}
+# the shapes a name may ask for besides round, and the items the library makes in them (a square table is a table
+# with equal sides, a long one is half as long again, an oval one is the round table stretched)
+SHAPES = {"square": frozenset({"table", "rug", "box", "painting", "aquarium", "cabinet"}),
+          "long": frozenset({"table", "rug", "bench", "sofa", "aquarium", "shelf", "cabinet", "box", "painting"}),
+          "oval": frozenset({"table_round"})}
+FILL = 0.75                                     # a container asked "with water" that has none of its own
+
+
+def shape_of(name: str) -> str:
+    """The shape a name asks for: "round", "square", "long", "oval" or ""."""
+    words = normalise(name).split()
+    patterns = _detail_patterns()
+    for shape in ("square", "long", "oval"):
+        if any(patterns[shape].fullmatch(word) for word in words):
+            return shape
+    return "round" if any(patterns["round"].fullmatch(word) for word in words) else ""
+
+
+def _shaped(key: str, shape: str, dims: tuple) -> tuple[str, tuple]:
+    """The item and its size for a shape the name asks for (unchanged when the library does not make it)."""
+    if shape in ("square", "long") and key in STRAIGHT_OF:
+        key, dims = STRAIGHT_OF[key], ITEMS[STRAIGHT_OF[key]].size
+    elif shape == "oval" and key in ROUND_OF:
+        key, dims = ROUND_OF[key], ITEMS[ROUND_OF[key]].size
+    if key not in SHAPES.get(shape, ()):
+        return key, dims
+    x, y, z = dims
+    if shape == "square":
+        side = (x * y) ** 0.5
+        return key, (side, side, z)
+    return key, (max(x, y) * 1.5, min(x, y), z)
 
 
 @lru_cache(maxsize=1)
@@ -291,10 +326,12 @@ def _detail_patterns():
 
     return {"color": whole("|".join(w for w, _rgb in COLOR_WORDS.values())),
             "material": whole("|".join(MATERIAL_WORDS.values())), "size": whole("|".join(SIZE_WORDS)),
-            "part": whole(PART_WORDS), "neutral": whole(NEUTRAL_WORDS), "round": whole(ROUND_WORDS)}
+            "part": whole(PART_WORDS), "neutral": whole(NEUTRAL_WORDS), "round": whole(ROUND_WORDS),
+            "water": whole(WATER_WORDS), "full": whole(FULL_WORDS),
+            **{shape: whole(words) for shape, words in SHAPE_WORDS.items()}}
 
 
-def _kind(word: str, item_words: set[str]) -> str:
+def _kind(word: str, item_words: set[str], key: str = "") -> str:
     if word in item_words:
         return "item"
     found = _detail_patterns()
@@ -304,6 +341,11 @@ def _kind(word: str, item_words: set[str]) -> str:
     if word in STOP_WORDS or found["neutral"].fullmatch(word) or \
             found["round"].fullmatch(word):
         return "neutral"
+    item = ITEMS.get(key)
+    if item is not None and item.inner and (found["water"].fullmatch(word) or found["full"].fullmatch(word)):
+        return "neutral"                        # a bowl "with water", "pieno d'acqua": it holds water, made so
+    if any(found[shape].fullmatch(word) and key in SHAPES[shape] for shape in SHAPES):
+        return "neutral"                        # a square or long table: made so
     return "other"
 
 
@@ -314,7 +356,7 @@ def details(name: str, matched: str, key: str) -> tuple[str, list[str]]:
     fins": the whole is never recoloured for it) and any other detail ("con due code"). Never silent.
     """
     words = normalise(name).split()
-    kinds = [_kind(word, set(matched.split())) for word in words]
+    kinds = [_kind(word, set(matched.split()), key) for word in words]
     notes: list[str] = []
     for at, kind in enumerate(kinds):
         if kind not in ("color", "material"):
@@ -365,6 +407,8 @@ def resolve(name: str, color: str = "", material: str = "", size: float = 0.0) -
         notes.append(f"{name!r} is not in the object library: drawn as a simple shape")
     if key in ROUND_OF and any(_detail_patterns()["round"].fullmatch(w) for w in normalise(name).split()):
         key = ROUND_OF[key]                     # "acquario a forma sferica", "mesa circular"
+    shape = shape_of(name) if key != "primitive" else ""
+    key, shaped = _shaped(key, shape, ITEMS[key].size)
     item = ITEMS[key]
     rest, unmade = details(name, matched, key)  # the whole object's words; what a part asks, what is not made
     notes += unmade
@@ -385,12 +429,16 @@ def resolve(name: str, color: str = "", material: str = "", size: float = 0.0) -
         if pattern.search(rest):
             scale = factor
             break
-    dims = tuple(v * scale for v in item.size)
+    dims = tuple(v * scale for v in shaped)
     if size and size > 0:
         wanted = min(MAX_SIZE, max(MIN_SIZE, float(size)))
         if wanted != size:
             notes.append(f"size {size:g} m -> {wanted:g} m")
-        factor = wanted / max(item.size)
-        dims = tuple(v * factor for v in item.size)
+        factor = wanted / max(shaped)
+        dims = tuple(v * factor for v in shaped)
+    water = item.water
+    if item.inner and not water and any(_detail_patterns()["water"].fullmatch(w) for w in normalise(name).split()):
+        water = FILL                            # "un vaso con acqua": the vase is filled
     return Resolved(key=key, size=tuple(round(v, 4) for v in dims), color=tuple(rgb), material=chosen,
-                    matched=matched, notes=tuple(notes), color_asked=asked)
+                    matched=matched, notes=tuple(notes), color_asked=asked, water=water,
+                    shape=shape if key in SHAPES.get(shape, ()) or shape == "round" else "")
