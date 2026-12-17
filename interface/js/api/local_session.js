@@ -8,10 +8,14 @@
  * a local session (POST /api/auth/local/session) and keeps the session in this browser, beside the account's token.
  * The session then goes with every request as the X-CarlEgid-Local-Proof header, and as ?local_proof= on the links and
  * WebSockets the browser opens itself (engine_client.js authHeaders / withToken). Signing out of an account keeps it.
+ * A program that opens one page of the interface (the VS Code extension: a chat, the board, a "/" command) adds it as
+ * #local_code=<code>&next=<route>: the address becomes #<route> (a hash route such as /c/<id>; letters, digits and
+ * / - _ . only, never "//": nothing that could name another site). A malformed route is ignored: the page opens at home.
  */
 
 const STORAGE_KEY = "carlegid.localProof";
-const CODE_PATTERN = /^#local_code=([A-Za-z0-9_-]{16,128})$/;
+const CODE_PATTERN = /^#local_code=([A-Za-z0-9_-]{16,128})(?:&next=(.*))?$/;
+const ROUTE_PATTERN = /^\/[A-Za-z0-9\/_.-]{0,256}$/;
 export const LOCAL_PROOF_HEADER = "X-CarlEgid-Local-Proof";
 
 /** The local session kept in this browser, or null. */
@@ -39,8 +43,19 @@ export function withLocalProof(url) {
 }
 
 /**
+ * The page to show after the code: a hash route of the interface ("/c/<id>", "/board"), or "" (home, also when malformed).
+ * @param {string|null|undefined} route
+ * @returns {string}
+ */
+export function safeRoute(route) {
+  const text = String(route || "");
+  return ROUTE_PATTERN.test(text) && !text.includes("//") ? text : "";
+}
+
+/**
  * The one-time code of the launcher, if the page was opened with one: out of the address first (it never stays in
- * the history), then traded for the local session. Resolves to the client, whatever happens (no code: nothing done).
+ * the history; a valid &next= route takes its place, read by the router of main.js after this resolves), then traded
+ * for the local session. Resolves to the client, whatever happens (no code: nothing done).
  * @template {{baseUrl: string}} T
  * @param {T} client
  * @returns {Promise<T>}
@@ -48,7 +63,8 @@ export function withLocalProof(url) {
 export async function claimLocalSession(client) {
   const found = location.hash.match(CODE_PATTERN);
   if (!found) return client;
-  history.replaceState(null, "", location.pathname + location.search);
+  const route = safeRoute(found[2]);
+  history.replaceState(null, "", location.pathname + location.search + (route ? `#${route}` : ""));
   try {
     const response = await fetch(`${client.baseUrl}/api/auth/local/session`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: found[1] }),
