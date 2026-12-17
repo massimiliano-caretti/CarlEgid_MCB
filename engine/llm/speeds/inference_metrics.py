@@ -161,7 +161,18 @@ class Call:
         self.ended = True
         self._store.running.pop(self.id, None)
         self._note_engine_load()
-        return self._store.add(self._record(engine, outcome, error), self)
+        record = self._record(engine, outcome, error)
+        self._note_model_time(record)
+        return self._store.add(record, self)
+
+    @staticmethod
+    def _note_model_time(record: dict[str, Any]) -> None:
+        """The call's model time (its GPU wait and model load left out) for the turn's budget: what a slow model
+        took beyond the reference speeds is not the turn's work (model_waits.py model_time)."""
+        seconds = ((record["e2e_ms"] or 0.0) - (record["queue_ms"] or 0.0) - (record["load_ms"] or 0.0)) / 1000
+        fresh = record["fresh_tokens"]
+        model_waits.note_model_time(seconds, fresh if fresh is not None else record["prompt_tokens"],
+                                    record["generated_tokens"])
 
     def _note_engine_load(self) -> None:
         """Ollama's own load of the model for this call (load_duration): the turn's wait for it (model_waits.py),
