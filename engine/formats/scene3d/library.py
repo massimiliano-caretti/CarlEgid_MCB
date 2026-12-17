@@ -349,14 +349,32 @@ def _kind(word: str, item_words: set[str], key: str = "") -> str:
     return "other"
 
 
+def _own_words(text: str, key: str) -> set[int]:
+    """
+    The positions of the words of a normalised name that name the item itself in any of the library's languages, or
+    an item of its family: "fish red goldfish (pesce rosso)" repeats the goldfish three times and asks nothing more.
+    """
+    starts = [m.start() for m in re.finditer(r"\S+", text)]
+    own: set[int] = set()
+    for other, pattern in _compiled()[0]:
+        if key == "primitive" or family(other) != family(key):
+            continue
+        for found in pattern.finditer(text):
+            own |= {i for i, at in enumerate(starts) if found.start() <= at < found.end()}
+    return own
+
+
 def details(name: str, matched: str, key: str) -> tuple[str, list[str]]:
     """
     The words of a name that ask for the WHOLE object's colour, material and size (what resolve may use), and the
     notes of what the name asks that the library does not make: a colour or material of a part ("pinne blu", "blue
-    fins": the whole is never recoloured for it) and any other detail ("con due code"). Never silent.
+    fins": the whole is never recoloured for it) and any other detail ("con due code"). Never silent; but the item's
+    own names, repeated, reordered or translated in brackets ("fish red goldfish (pesce rosso)"), ask nothing.
     """
-    words = normalise(name).split()
-    kinds = [_kind(word, set(matched.split()), key) for word in words]
+    text = normalise(name)
+    words = text.split()
+    own = _own_words(text, key)
+    kinds = ["item" if at in own else _kind(word, set(matched.split()), key) for at, word in enumerate(words)]
     notes: list[str] = []
     for at, kind in enumerate(kinds):
         if kind not in ("color", "material"):

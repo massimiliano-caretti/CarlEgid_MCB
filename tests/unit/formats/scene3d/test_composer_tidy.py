@@ -184,6 +184,24 @@ def test_water_in_a_container_is_made_never_noted(name, key):
     assert found.water == (ITEMS[key].water or FILL)
 
 
+@pytest.mark.parametrize("name, key", [
+    ("fish red goldfish (pesce rosso)", "goldfish"), ("goldfish goldfish", "goldfish"), ("red fish gold", "fish"),
+    ("acquario aquarium (boccia)", "aquarium"), ("spherical aquarium (acquario sferico)", "fishbowl"),
+    ("tavolo table (mesa)", "table"), ("gatto cat (chat)", "cat"), ("dog (Hund)", "dog"), ("vase (vaso)", "vase"),
+])
+def test_the_items_own_names_repeated_or_translated_ask_nothing(name, key):
+    found = resolve(name)
+    assert found.key == key and found.notes == (), (name, found.notes)
+
+
+@pytest.mark.parametrize("name, words", [
+    ("goldfish with two tails (pesce rosso)", "two tails"), ("pesce rosso con pinne blu", "pinne blu"),
+    ("goldfish (kingyo)", "kingyo"), ("fish goldfish cat", "cat"),
+])
+def test_a_real_detail_beside_the_names_is_still_noted(name, words):
+    assert any(words in n for n in resolve(name).notes), resolve(name).notes
+
+
 def test_water_on_what_holds_none_is_still_noted():
     assert any("not made" in n for n in resolve("a table with water").notes)
 
