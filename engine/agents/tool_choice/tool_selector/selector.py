@@ -18,14 +18,13 @@ from engine.tools.framework.base import Tool
 from engine.tools.framework.registry import ToolRegistry
 
 from engine.agents.tool_choice.tool_selector.keywords import (
-    ARTIFACT_INTENT,
-    ARTIFACT_RIVALS,
     KEYWORD_ONLY_TOOLS,
     OPTIONAL_KEYWORD_TOOLS,
     compiled,
     keyword_tool_names,
 )
 from engine.agents.tool_choice.tool_selector import coding_base as _coding_base
+from engine.agents.tool_choice.tool_selector import displacement
 from engine.agents.tool_choice.tool_selector import keywords as _keywords_module   # patched names: read at call time
 
 logger = logging.getLogger("engine.agents.tool_choice.tool_selector")
@@ -249,10 +248,11 @@ class ToolSelector:
             chosen = self._duplicates(chosen, computer_access, False, permits)
             self.__dict__.setdefault("_provenance", {})[conversation_id] = {
                 name: sources.get(name, "sticky") for name in chosen}
-        if not coding and ARTIFACT_INTENT.search(lowered):      # an artifact by name: no file-making rival
-            chosen = [name for name in chosen if name not in ARTIFACT_RIVALS]
         selected = self._registry.select(chosen, computer_access=computer_access)
-        return selected if toolbox is None else toolbox.filter(selected)
+        selected = selected if toolbox is None else toolbox.filter(selected)
+        # a tool that takes the job displaces its rivals (an artifact by name: no file-making tool; a 3D video:
+        # no AI video generator), on the final list so a rule's taker is really offered (displacement.py)
+        return displacement.without_displaced(selected, lowered, coding)
 
     async def _core_selection(self, request_text: str, base: list[str], computer_access: bool,
                               conversation_id: str | None, coding: bool, toolbox: Any) -> list[Tool]:
@@ -262,10 +262,9 @@ class ToolSelector:
             chosen = self._sticky_selection(conversation_id, chosen, essential=set(base), base_size=len(base))
             self.__dict__.setdefault("_provenance", {})[conversation_id] = {
                 name: "base" if name in base else "sticky" for name in chosen}
-        if not coding and ARTIFACT_INTENT.search(request_text.lower()):
-            chosen = [name for name in chosen if name not in ARTIFACT_RIVALS]
         selected = self._registry.select(chosen, computer_access=computer_access)
-        return selected if toolbox is None else toolbox.filter(selected)
+        selected = selected if toolbox is None else toolbox.filter(selected)
+        return displacement.without_displaced(selected, request_text.lower(), coding)
 
     def _duplicates(self, names: list[str], computer_access: bool, rank: bool, permits=None,
                     replaced: dict | None = None, present=()) -> list[str]:

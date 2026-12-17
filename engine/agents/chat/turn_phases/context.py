@@ -43,6 +43,7 @@ from engine.agents.specialists.specialists import specialist_summaries
 from engine.agents.runs import compact_history
 from engine.agents.runs.transcripts import PersistentTranscript
 from engine.agents.tool_choice import workflow_examples
+from engine.agents.tool_choice.tool_selector import displacement
 from engine.agents.strategy import turn_classification as turn_classes
 from engine.agents.strategy.strategy_overrides import agent_of
 from engine.llm.catalogue import model_card
@@ -246,6 +247,9 @@ async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
                                                     documents_note,
                                                       collection_note, speech_note,
                                                     model_families.turn_hint(turn.model, services.settings),
+                                                    displacement.note(   # a 3D video: Blender's tool (or "")
+                                                        turn.user_text, [t.name for t in turn.tools or []],
+                                                        turn.coding_task),
                                                     READ_ONLY_TURN_NOTE if turn.read_only_request else "",
                                                     _net_blocked_note(request),
                                                     _agents_blocked_note(request),

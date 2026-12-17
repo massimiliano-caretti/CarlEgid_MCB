@@ -22,3 +22,5 @@ SHOWCASE_WORDS = (r"\bvetrin[ae]\b|\bshowcase\b|\bvitrine\b|\bschaufenster\b|\be
 ARTIFACT_INTENT = re.compile(ARTIFACT_WORDS)
 ARTIFACT_RIVALS = frozenset({"create_spreadsheet", "create_document", "create_svg", "create_diagram",
                              "compile_latex", "write_file", "text_to_audio", "speak_with_voice"})   # voice: the studio
+# The same rule in the displacement table (displacement.py): always, in a non-coding turn, nothing keeps a rival
+DISPLACES = {"intent": ARTIFACT_WORDS, "rivals": dict.fromkeys(sorted(ARTIFACT_RIVALS), "")}

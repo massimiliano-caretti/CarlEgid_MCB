@@ -26,3 +26,29 @@ ASSET3D_REQUEST = (rf"{_FIND}.{{0,50}}{_ASSET}|{_ASSET}.{{0,50}}(?:online|on lin
                    rf"da internet|from the web)|\b(?:sketchfab|poly ?haven|ambientcg)\b|\b(?:find|fetch)_3d_asset\b")
 # keywords.OPTIONAL_KEYWORD_TOOLS entries: a 3D video rendered by Blender (scene3d), 3D assets from the web (assets3d)
 KEYWORD_TOOLS = [(SCENE3D_REQUEST, ("create_3d_scene",)), (ASSET3D_REQUEST, ("find_3d_asset", "fetch_3d_asset"))]
+
+# A 3D video takes the job of the video generators (displacement.py): with create_3d_scene offered, a SCENE3D_REQUEST
+# turn leaves out generate_video (ComfyUI's AI video, the image-to-video path included) and generate_image (the
+# tool's MP4 comes with its own poster), unless the request asks in so many words for an AI-generated video
+# (AI_VIDEO: both stay) or, for generate_image, also for a still picture (STILL_PICTURE). Multilingual user-input
+# data (it, en, fr, es, pt, de, ru, zh, ja), matched on the lower-cased request. The bare "ai" / "ia" / "ki" count
+# only after a preposition or before "generated" / "video": Italian "ai" is also "to the".
+_AI_NAME = (r"(?:intelligenza artificiale|artificial intelligence|intelligence artificielle|inteligencia artificial|"
+            r"intelig[eê]ncia artificial|k[üu]nstliche\w* intelligenz|искусственн\w* интеллект\w*|人工智能|人工知能)")
+_AI_SHORT = r"(?:ia|ai|ki|ии)"
+_BY = (r"(?:\b(?:con|com|tramite|mediante|usando|with|by|using|via|through|avec|par|por|mit|durch|von|при помощи|с)"
+       r"\s+(?:l'|la\s+|el\s+|a\s+|les?\s+|die\s+|der\s+|an\s+)?|\b(?:dall|dell|all|coll|de\s+l|par\s+l)')")
+AI_VIDEO = (rf"{_AI_NAME}|{_BY}{_AI_SHORT}\b|\b{_AI_SHORT}[- ]?(?:generat\w*|generiert\w*|g[ée]n[ée]r[ée]\w*|"
+            r"generad\w*|gerad\w*|videos?\b|vid[ée]os?\b)|generativ\w*|g[ée]n[ée]rati[fv]\w*|генератив\w*|生成式|"
+            r"text[- ]?to[- ]?video|txt2vid|\bt2v\b|image[- ]?to[- ]?video|img2vid|\bi2v\b|"
+            r"da (?:un'?\s*)?immagine a video|\bdiffusion\w*|\bcomfy\w*|\bwan ?2\b|\bwan ?2\.\d|\bltx\w*|\bhunyuan\w*|"
+            r"stable video|\bsora\b|\bveo ?\d?\b|\brunway\b|\bkling\b|\bgenerate_video\b")
+STILL_PICTURE = (r"\bimmagin[ei]\b|\bfoto(?:s|grafi\w*)?\b|\bimages?\b|\bpictures?\b|\bphotos?\b|photograph\w*|"
+                 r"\bposters?\b|\blocandin\w*|\bcopertin\w*|\bcover\b|thumbnail|\bminiatur\w*|wallpaper|"
+                 r"\billustra\w*|\bdisegn[oi]\b|\bdrawings?\b|\bdipint\w*|\bpaintings?\b|\britratt\w*|\bportraits?\b|"
+                 r"\bbild(?:er)?\b|\bimagen(?:es)?\b|\bimage[mn]s?\b|\bdessins?\b|\baffiches?\b|\bcartel\w*|"
+                 r"изображени\w*|картин\w*|фото\w*|постер\w*|图片|图像|照片|海报|画像|写真|ポスター|\bgenerate_image\b")
+SCENE3D_NOTE = ("A 3D video, animation or render is made with create_3d_scene (Blender): not with code, not with "
+                "generate_video.")
+DISPLACES = {"intent": SCENE3D_REQUEST, "takers": ("create_3d_scene",), "coding": True, "note": SCENE3D_NOTE,
+             "rivals": {"generate_video": AI_VIDEO, "generate_image": f"{AI_VIDEO}|{STILL_PICTURE}"}}
