@@ -7,6 +7,18 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0734 - 2026-12-17
+
+3D scenes that look real, follow physics and always arrive in time; chat turns that do not lose their time to a model starting.
+
+- 3D scenes (still off by default, `scene3d.enabled: true`): glass and water are rendered with Cycles on the GPU, so a glass bowl looks like glass and its water shows, with a faint blue-green and a meniscus under the rim. A goldfish is a smooth fish with see-through fins that swims with a wave of its body. Rooms are furnished from the installed Poly Haven library (sofa, armchair, rug, lamp, plants, pictures, curtains) according to the room the request names, and the camera frames a small subject close, with the room softly blurred behind.
+- Physics is checked on every frame before Blender starts. A bowl, a vase or a table never flies or moves: things rest on the floor or on what they stand on, swimmers stay in water, the contents of a container stay inside it, and nothing passes through anything. What cannot be made right is left out with a note; a scene that still breaks a rule is never rendered. A table of what each object can do drives these rules, and thousands of random, deliberately wrong scenes are checked by the tests.
+- The request's own words fix what a small model gets wrong: "a fish in a bowl on a table" puts the bowl on the table even when the model forgot to say where it goes, a container written "around" its contents holds them, a motion a thing cannot do goes to what can do it, and an asked shape or material ("round", "wooden") is honoured when a model is picked from the library. Repeated or translated names no longer give false "not made" notes.
+- A 3D render always fits in the time a call has: the time is estimated first and, if needed, the quality is lowered step by step (with a note); a render that turns out too slow switches to the fast renderer instead of being stopped with nothing. High quality is used only when the request asks for it. Cycles on the GPU takes about 1.7 s a frame at 1280x720 on an 8 GB laptop GPU (about 5-7 minutes for 8-10 s).
+- Chat turns: the time spent waiting for a model to start or for the GPU no longer counts against the turn's 5 minutes, and it is shown as waiting. An answer that only repeats the request (a small model's echo) is withdrawn and asked again once.
+- `carlegid ask` (CLI): a stream that closes before the end of the turn rejoins the running turn, or shows the answer already saved, or exits with an error; it never looks like an empty success.
+- Action: none. Nothing in `requirements/` changed. For the richer 3D scenes, the optional libraries remain `python scripts/install/fetch_polyhaven.py` and `python scripts/install/fetch_3d_assets.py`.
+
 ## G:001.0733 - 2026-12-17
 
 3D scenes: a short or incomplete answer from a small model no longer gives an empty room.
