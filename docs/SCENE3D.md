@@ -31,7 +31,7 @@ chat request --keyword gate--> create_3d_scene(flat arguments)
 | tool, schema, refusals | `engine/tools/media/scene3d.py`, `scene3d_schemas.py` | engine |
 | spec, plan, renderer choice, time budget, runner, delivery | `engine/formats/scene3d/{spec,plan,engine_choice,render_budget,runner,render}.py` | engine (lazy imports) |
 | the call's clock, the pace watch, the measured speed | `engine/tools/media/scene3d_budget.py` | engine |
-| general composer: library, names, spec tidy, request completion, layout, room dressing, motions, capabilities, validator, installed assets | `engine/formats/scene3d/{compose,library,library_words,tidy,completion,layout,dressing,motions,capabilities,validator,assets,assets_quaternius}.py` | engine |
+| general composer: library, names, spec tidy, request completion, layout, room dressing, motions, capabilities, validator, installed assets | `engine/formats/scene3d/{compose,library,library_words,nameless,tidy,completion,layout,dressing,motions,capabilities,validator,assets,assets_quaternius}.py` | engine |
 | composer kits and their pure maths | `blender_side/kits/{setting,lighting,objects,shot,materials,room_decor}.py`, `{meshes,lib_*,compose_motion,shot_math,framing,asset_models}.py` (fish: `lib_fish.py`, leaves and weed: `lib_leaves.py`) | Blender (the pure modules are also tested without it) |
 | entry point, kit contract, shared node helpers | `engine/formats/scene3d/blender_side/{main,kit_api,nodes}.py` | Blender |
 | kits | `engine/formats/scene3d/blender_side/kits/*.py` | Blender |
@@ -173,6 +173,16 @@ The same request reached qwen3.5:4b again on 0733: one object, "spherical glass 
 goldfish", swimming `in` a round table. The glass bowl flew round the room, the fish was lost and the table was a
 small rectangular bench. Each fix is a general rule, never a case of that sentence:
 
+- **Names put elsewhere** (`nameless.name_objects(data, request)`, on the spec dict before `parse_spec`). Live
+  2026-12-17, qwen3.5:4b, the horse request: two calls were refused "objects[0].what: say what the object is"
+  because the model wrote `{"motion": "run", "of": "bosco verde"}` and `{"what": "horse"}` as two entries, or a place
+  in `of` with no name (`{"motion": "path", "of": "lago blu"}`). Now, each with a note: an `of` that names a place
+  (`spec.setting_of`, five languages) becomes a feature of a landscape setting and the entry keeps only its motion
+  (left out when it has none); an entry with a motion and no name merges with the nearest bare named entry that can
+  do that motion (`capabilities.can_do`: the horse runs, a tree does not); an `of` that names a thing no other entry
+  is becomes the entry's name; a motion still without a subject takes the first thing the request names that can do
+  it and the spec lacks ("un cavallo che corre"); what is still nameless is left out when the scene keeps a named
+  object. Only a spec with nothing recoverable is refused as before.
 - **Tidy** (`tidy.tidy(spec)`, called by the tool before the completion and again by the composer; idempotent). A
   compound name "X containing Y", "X with Y inside", "X holding Y", "X con dentro Y", "X che contiene Y" (five
   languages, `library_words.HOLDS_WORDS`, `INSIDE_WORDS`) is split: X is the container, Y its own object `in` X (`on`

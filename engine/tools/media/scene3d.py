@@ -169,6 +169,7 @@ class Create3DSceneTool(Tool):
         from engine.formats.scene3d import plan as plans
         from engine.formats.scene3d.completion import complete, honour_quality
         from engine.formats.scene3d.dressing import room_kind
+        from engine.formats.scene3d.nameless import name_objects
         from engine.formats.scene3d.spec import SpecError, parse_spec
         from engine.formats.scene3d.storyline import complete_story
         from engine.formats.scene3d.tidy import tidy
@@ -184,8 +185,10 @@ class Create3DSceneTool(Tool):
         speeds = speed_path(context)
         budget = Budget(time.monotonic() + call_seconds(self, arguments, context, settings), load_factors(speeds),
                         speeds)
+        data, named = name_objects(to_spec(arguments), request_of(context))      # names a weak model put elsewhere
         try:
-            spec, notes = parse_spec(to_spec(arguments), float(settings.max_seconds), str(settings.default_quality))
+            spec, notes = parse_spec(data, float(settings.max_seconds), str(settings.default_quality))
+            notes = named + notes
         except SpecError as error:
             return ToolResult.failure(f"Not rendered: {error}.", ERROR_INVALID_INPUT)
         spec, tidied = tidy(spec)                       # compound names split, motions to what can do them

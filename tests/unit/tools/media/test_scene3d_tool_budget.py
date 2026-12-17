@@ -163,3 +163,15 @@ def test_the_speed_file_is_read_back(tmp_path):
     assert scene3d_budget.load_factors(path) == {"eevee/GPU": pytest.approx(1 / 0.48, rel=0.01)}
     path.write_text("not json", encoding="utf-8")
     assert scene3d_budget.load_factors(path) == {}
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("live", ["first", "second"])
+def test_the_live_horse_specs_are_rendered_not_refused(timed, monkeypatch, live):
+    from tests.unit.formats.scene3d.test_scene3d_nameless import HORSE, LIVE_FIRST, LIVE_SECOND
+
+    fake = _with(monkeypatch, Timed())
+    result, _ = _run(timed, LIVE_FIRST if live == "first" else LIVE_SECOND, HORSE)
+    assert result.ok, result.output
+    assert fake.calls[0]["frames"] == 480 and result.structured["seconds"] == 20       # the 20 s asked
+    assert "say what the object is" not in result.output
