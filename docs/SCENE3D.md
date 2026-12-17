@@ -28,7 +28,7 @@ chat request --keyword gate--> create_3d_scene(flat arguments)
 |---|---|---|
 | tool, schema, refusals | `engine/tools/media/scene3d.py`, `scene3d_schemas.py` | engine |
 | spec, plan, runner, delivery | `engine/formats/scene3d/{spec,plan,runner,render}.py` | engine (lazy imports) |
-| general composer: library, names, layout, motions, installed assets | `engine/formats/scene3d/{compose,library,library_words,layout,motions,assets,assets_quaternius}.py` | engine |
+| general composer: library, names, request completion, layout, motions, installed assets | `engine/formats/scene3d/{compose,library,library_words,completion,layout,motions,assets,assets_quaternius}.py` | engine |
 | composer kits and their pure maths | `blender_side/kits/{setting,lighting,objects,shot,materials}.py`, `{meshes,lib_*,compose_motion,shot_math,asset_models}.py` | Blender (the pure modules are also tested without it) |
 | entry point, kit contract, shared node helpers | `engine/formats/scene3d/blender_side/{main,kit_api,nodes}.py` | Blender |
 | kits | `engine/formats/scene3d/blender_side/kits/*.py` | Blender |
@@ -91,9 +91,35 @@ at most 4 groups, gulls 0-40, fps 24 / 25 / 30, 1-24 of one object, 80 objects i
 
 Never refused, always noted: an object name the library does not know is drawn as a simple shape of its colour; a
 relation that cannot hold (in a thing with no inside, under a thing with no room under it) falls back to on or next
-to; a swimmer with no water goes into the bowl or tank of the scene; MakeHuman people and gulls asked as objects go to
+to; a swimmer with no water goes into the bowl or tank of the scene, and when the scene has none a fishbowl is added
+(an aquarium for a fish too big for it), where the swimmer was put, else on a table of the scene, else on a small
+round table added in a room or a studio, else on the ground; MakeHuman people and gulls asked as objects go to
 their kits outdoors, and indoors become faceless mannequins and small birds. Human figures among the objects are
 faceless mannequins, and the likeness check covers them as it covers the people.
+
+### The request completes a weak model's spec
+
+A small local model often leaves out what the person asked for. On 2026-12-17 "creami un animazione 3d di un pesce
+rosso che sta dentro un acquario a forma sferica su un tavolo in una sala" reached qwen3.5:4b, which called the tool
+with only `setting: room, shot: orbit, objects: [goldfish, swim]`. The goldfish swam in a box the size of the room, in
+the air, and the camera showed an empty room. The guards are in code (`completion.py`, `compose.water_for_swimmers`),
+not in the prompt:
+
+- **Completion** (`completion.complete(spec, request)`, called by the tool with the turn's own words). The library's
+  item words are found in the request, in the five languages, the longest first. "acquario a forma sferica" or
+  "acquario sferico" is the fishbowl, "acquario" alone the aquarium, "tavolo rotondo" the round table. The relation
+  word nearest a thing, followed only by articles and adjectives, links it to the thing named before it ("dentro un",
+  "sull", "next to the", "auf einem"). "con sopra" / "with" turn it round, and "con" / "with" alone means in or on.
+  A thing the spec has no item of its kind for is added once (the goldfish stands for a fish, an aquarium for the
+  round bowl, a table for the round table), and the relation fills only an empty `where`: the model's own choices
+  stay. A relation the sizes cannot hold is dropped. Never added: people, the gulls and other kit items, the sky,
+  space things outside space, buildings indoors. A colour word that is also a thing ("rosa", "orange") stays a colour,
+  and two things side by side ("pesce palla") are one thing of unknown kind, so neither is used. The result says
+  "added from your request: fishbowl, table" and "placed as your request says: ...".
+- **Water** as above, with or without the request.
+- **Camera** for a small hero (under 0.5 m): the container and the top under it, whatever the shot, with the 50 mm
+  lens. The slab of the table is at most a little wider than the bowl, and a wide or aerial shot takes in more of the
+  table but stays within 1.5 times that view. A small swimmer or flier that roams has a view of at most eight body lengths, not two metres of air.
 
 ## Where it is offered
 
