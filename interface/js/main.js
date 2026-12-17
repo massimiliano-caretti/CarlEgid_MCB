@@ -3,7 +3,7 @@
  * chat controller and loads configuration, account, models, profiles and history.
  */
 
-import { EngineClient } from "./api/engine_client.js";
+import { EngineClient, claimLocalSession } from "./api/engine_client.js";
 import { ChatController } from "./chat_controller.js";
 import { AccountPanel, completeOidcSignIn } from "./components/account_panel.js";
 import { applyFeatures, featureOn } from "./state/features.js";
@@ -327,7 +327,7 @@ async function main() {
   await setLanguage(await chooseLanguage(appState.get("preferences").language));
   translateStaticPage();
   const runtime = await loadRuntimeConfig();
-  const client = new EngineClient(runtime.engine_url, runtime.engine_direct_url);
+  const client = await claimLocalSession(new EngineClient(runtime.engine_url, runtime.engine_direct_url));   // SEC-16b
   appearanceEngine(client);              // the Earth wallpaper can fetch its live data before any sign-in
   setEngineBaseUrl(client.baseUrl);
   setTokenDecorator((url) => client.withToken(url));

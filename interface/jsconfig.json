@@ -17,6 +17,7 @@
   "include": [
     "js/types/*.d.ts",
     "js/api/engine_client.js",
+    "js/api/local_session.js",
     "js/chat_events.js",
     "js/state/app_state.js",
     "js/state/effort_levels.js",

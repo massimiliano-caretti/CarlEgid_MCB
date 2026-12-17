@@ -2161,6 +2161,7 @@ export type ConfigAccess = {
   ai_disclosure: boolean;
   invite_required: boolean;
   local: boolean;
+  local_proof_missing?: boolean | null;
   login_required: boolean;
   owner: boolean;
   registration: boolean;
@@ -4061,6 +4062,20 @@ export type LlamaCppUpdated = {
   [key: string]: any;
 };
 
+/** SEC-16b: a one-time code for the launcher's browser (null when the local owner proof is not asked). */
+export type LocalCode = {
+  code?: string | null;
+  expires_in?: number | null;
+  required: boolean;
+  [key: string]: any;
+};
+
+/** SEC-16b: a new local owner key was written; every local session and code ended. */
+export type LocalKeyRotated = {
+  rotated: boolean;
+  [key: string]: any;
+};
+
 export type LocalServer = {
   enabled: boolean;
   error: string;
@@ -4077,6 +4092,13 @@ export type LocalServer = {
 
 export type LocalServerChange = {
   enabled: boolean;
+  [key: string]: any;
+};
+
+/** SEC-16b: the browser's local session, traded for a one-time code (sent as X-CarlEgid-Local-Proof). */
+export type LocalSession = {
+  expires_in: number;
+  token: string;
   [key: string]: any;
 };
 
@@ -6363,6 +6385,11 @@ export type Served = {
   backup: string | null;
   name: string;
   written: boolean;
+  [key: string]: any;
+};
+
+export type SessionBody = {
+  code: string;
   [key: string]: any;
 };
 

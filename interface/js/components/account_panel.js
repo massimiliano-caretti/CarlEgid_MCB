@@ -125,7 +125,10 @@ export class AccountPanel {
       ? el("label.form-field", {}, [access.invite_required ? t("Invite code from the owner") : t("Invite code (if the owner gave you one)"), invite])
       : null;
 
-    const intro = required
+    // SEC-16b: on this computer, but not opened by its launcher (server.local_owner_proof): how to be its owner again
+    const intro = access.local_proof_missing
+      ? t("You are on this computer, but CarlEgid was not opened with its launcher: open it with open_carlegid.sh, start_carlegid.sh or carlegid open to use it as its owner, or sign in with your account.")
+      : required
       ? (access.local ? t("To use CarlEgid sign in with your account, or create one: your chats and memory are yours.")
         : t("You are connecting from another device: sign in with your account. Chats, memory and files stay personal."))
       : t("The account is optional: it lets you have personal chats, memory and instructions. Everything stays on your computer.");

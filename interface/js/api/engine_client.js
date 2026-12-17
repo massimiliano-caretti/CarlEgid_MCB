@@ -5,7 +5,9 @@
  */
 
 import { currentLanguage, tEngine } from "../i18n/index.js";
+import { localProofHeaders, withLocalProof } from "./local_session.js";
 import "../utils/sse_stream.js";
+export { claimLocalSession } from "./local_session.js";   // SEC-16b: the launcher's one-time code (main.js)
 
 const Sse = globalThis.CarlEgidSse;                // the shared Server-Sent Events parser (utils/sse_stream.js)
 
@@ -45,12 +47,13 @@ export class EngineClient {
     } catch (_) { /* storage not available */ }
   }
 
-  authHeaders() { return this.token ? { Authorization: `Bearer ${this.token}` } : {}; }
+  /** The account's token and this computer's local session (local_session.js), each when there is one. */
+  authHeaders() { return { ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}), ...localProofHeaders() }; }
 
-  /** Adds the token as a parameter (for links opened by the browser, which send no headers). */
+  /** Adds the token (and the local session) as parameters (for links opened by the browser, which send no headers). */
   withToken(url) {
-    if (!this.token) return url;
-    return `${url}${url.includes("?") ? "&" : "?"}token=${encodeURIComponent(this.token)}`;
+    const signed = this.token ? `${url}${url.includes("?") ? "&" : "?"}token=${encodeURIComponent(this.token)}` : url;
+    return withLocalProof(signed);
   }
 
   /**
