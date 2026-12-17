@@ -17,6 +17,7 @@ import math
 import os
 import re
 import shutil
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -62,10 +63,7 @@ async def run_comfy_workflow(context: ToolContext, workflow: dict, start_image: 
         for node_id, path in uploads.items():
             workflow[node_id]["inputs"]["image"] = await run.upload(path)
 
-        gpu = services.ollama.gpu
-        if gpu.generation_busy:
-            await context.status(msg("Queued for the GPU: {count} generations before this one", count=gpu.queued_generations))
-        async with gpu.exclusive():
+        async with exclusive_gpu(context, free_llm=services.settings.comfyui.free_llm_vram_before):
             files = await _generate_with_exclusive_gpu(context, run.place(workflow), run)
         await ai_mark.mark_for(context, files)              # images, edits, upscales, video (WEBP), music (MP3)
         return files
@@ -73,14 +71,28 @@ async def run_comfy_workflow(context: ToolContext, workflow: dict, start_image: 
         await run.finish()
 
 
+@asynccontextmanager
+async def exclusive_gpu(context: ToolContext, free_llm: bool = True):
+    """
+    The whole GPU for one generation (engine/llm/residency/gpu_coordinator.py): queued behind the others (the queue
+    told in the status), the requests in progress finished, the background jobs paused, then the language models'
+    VRAM freed when `free_llm` (ComfyUI's generations, Blender's 3D scenes: engine/tools/media/scene3d.py).
+    """
+    services: ModelMedia = context.services
+    gpu = services.ollama.gpu
+    if gpu.generation_busy:
+        await context.status(msg("Queued for the GPU: {count} generations before this one", count=gpu.queued_generations))
+    async with gpu.exclusive():
+        if free_llm:
+            await context.status(msg("Freeing the GPU from the language models"))
+            await services.ollama.unload_all()
+        yield
+
+
 async def _generate_with_exclusive_gpu(context: ToolContext, workflow: dict, run) -> list[Path]:
     """Part of the generation that holds the GPU on its own (see llm/gpu_coordinator.py)."""
     services: ModelMedia = context.services
     settings = services.settings.comfyui
-    if settings.free_llm_vram_before:
-        await context.status(msg("Freeing the GPU from the language models"))
-        await services.ollama.unload_all()
-
     try:
         from engine.integrations.comfyui.self_heal import queue_with_recovery
 
