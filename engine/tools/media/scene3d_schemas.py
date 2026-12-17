@@ -3,12 +3,24 @@ Description, input and output schemas of create_3d_scene (engine/tools/media/sce
 purpose (a 9B model fills flat fields well, and every token travels with each request that offers the tool); to_spec()
 maps it onto the nested spec of engine/formats/scene3d/spec.py, which validates it (the nested form is accepted too).
 Objects carry their colour, material and size words in their name ("small red glass vase": engine/formats/scene3d/
-library.py reads them); the older flat fields (time_of_day, clouds, gulls, glb, pace...) are still accepted.
+library.py reads them); the older flat fields (time_of_day, clouds, gulls, glb, pace...) are still accepted, and so
+are two fields the schema does not advertise (their tokens would travel with every request): `features` (more
+landscapes in one setting: ["lake", "mountains"]) and an object's `then` / `sequence` (what it does over time).
+
+choice_words(arguments) maps the model's own words onto the declared choices before the strict check (the tool's
+Tool.choice_words hook, engine/tools/framework/arguments.py): a setting "forest with a lake" is setting forest plus
+the feature lake, "bosco" is forest, an object's motion "run then graze" is motion run then graze. A word that means
+nothing the tool can make is left as written, and the strict check names the valid choices.
 """
 
 from __future__ import annotations
 
-from engine.formats.scene3d.spec import ACTOR_KINDS, LIGHTS, MOTIONS, MOVES, QUALITIES, RELATIONS, SETTINGS, SHOTS
+from engine.formats.scene3d.spec import (ACTOR_KINDS, LIGHT_WORDS, LIGHTS, MOTION_WORDS, MOTIONS, MOVE_WORDS, MOVES,
+                                         QUALITIES, RELATION_WORDS, RELATIONS, SETTINGS, SHOTS, SpecError,
+                                         motion_and_sequence, setting_of)
+
+# the settings the schema lists: the others are a meadow with that feature (hills, a river), which choice_words maps
+SHOWN_SETTINGS = tuple(kind for kind in SETTINGS if kind not in ("hills", "river"))
 
 DESCRIPTION = (
     "A NEW 3D video (MP4 + poster) rendered by Blender; takes minutes of GPU. Any scene: a setting, objects by "
@@ -21,7 +33,7 @@ INPUT_SCHEMA = {
     "type": "object",
     "properties": {
         "seconds": {"type": "number", "default": 8, "description": "Video length"},
-        "setting": {"type": "string", "enum": list(SETTINGS), "description": "Place"},
+        "setting": {"type": "string", "enum": list(SHOWN_SETTINGS), "description": "Place"},
         "light": {"type": "string", "enum": list(LIGHTS), "description": "Lighting"},
         "objects": {"type": "array", "description": "Things in the scene", "items": {"type": "object", "properties": {
             "what": {"type": "string", "description": "Name, e.g. goldfish, round table"},
@@ -60,6 +72,7 @@ OUTPUT_SCHEMA = {
 
 # flat argument -> (path in the nested spec)
 FLAT = {"place": ("environment", "kind"), "setting": ("environment", "kind"), "light": ("environment", "light"),
+        "features": ("environment", "features"),
         "waves": ("environment", "sea", "waves"),
         "time_of_day": ("environment", "sky", "time_of_day"), "clouds": ("environment", "sky", "clouds"),
         "sun": ("environment", "sky", "sun"), "people": ("actors", "groups"), "direction": ("actors", "direction"),
@@ -85,3 +98,51 @@ def to_spec(arguments: dict) -> dict:
     for key in set(arguments) - set(TOP) - set(FLAT):
         spec[key] = arguments[key]                  # parse_spec refuses identity keys and notes the others as ignored
     return spec
+
+
+def _word(value, choices: tuple, words: dict):
+    """A declared choice for the model's word (synonym, other case, spaces), else the value as written."""
+    if not isinstance(value, str) or value in choices:
+        return value
+    text = value.strip().lower().replace(" ", "_").replace("-", "_")
+    found = words.get(text, text)
+    return found if found in choices else value
+
+
+def choice_words(arguments: dict) -> dict:
+    """The call's arguments with the model's words mapped onto the declared choices (module docstring)."""
+    out = dict(arguments)
+    setting = out.get("setting")
+    if isinstance(setting, str) and setting not in SHOWN_SETTINGS:
+        kind, features = setting_of(setting)
+        if kind and kind not in SHOWN_SETTINGS:                 # hills, a river: a meadow with them
+            kind, features = "meadow", ("meadow", *features)
+        if kind:
+            out["setting"] = kind
+            if len(features) > 1 and not out.get("features"):
+                out["features"] = list(features[1:])
+    out["light"] = _word(out.get("light"), LIGHTS, LIGHT_WORDS)
+    out["move"] = _word(out.get("move"), MOVES, MOVE_WORDS)
+    objects = out.get("objects")
+    if isinstance(objects, list):
+        mapped = []
+        for entry in objects:
+            if isinstance(entry, dict):
+                entry = dict(entry, where=_word(entry.get("where"), RELATIONS, RELATION_WORDS))
+                motion = entry.get("motion")
+                if isinstance(motion, str) and _word(motion, MOTIONS, MOTION_WORDS) not in MOTIONS:
+                    try:                              # "run then graze", "graze": a sequence of actions
+                        found = motion_and_sequence(entry, "motion", [])
+                    except SpecError:
+                        found = None
+                    if found is not None:
+                        entry = dict(entry, motion=found["motion"])
+                        if found["sequence"]:
+                            entry["sequence"] = [f"{action}@{place}" if place else action
+                                                 for action, place in found["sequence"]]
+                else:
+                    entry["motion"] = _word(motion, MOTIONS, MOTION_WORDS)
+                entry = {key: value for key, value in entry.items() if value is not None}
+            mapped.append(entry)
+        out["objects"] = mapped
+    return {key: value for key, value in out.items() if value is not None or key in arguments}

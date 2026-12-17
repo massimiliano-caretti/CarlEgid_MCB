@@ -9,7 +9,9 @@ memory falls back: Cycles on the GPU -> EEVEE -> Cycles on the CPU. The frames b
 request's own words name and a weak model left out of the spec (the bowl and the table of "un pesce rosso dentro un
 acquario sferico su un tavolo") is added by engine/formats/scene3d/completion.py, with a note, after
 engine/formats/scene3d/tidy.py has split a compound name ("a bowl containing a goldfish") and given a motion to what
-can do it (the fish swims, never the bowl). Quality high only when the request asks for it
+can do it (the fish swims, never the bowl); the length, the landscapes and what a thing does over time that the
+request states ("20 secondi", "un bosco ... un lago tra le montagne", "corre ... arriva ... si ferma a pascolare")
+win over the model's spec (engine/formats/scene3d/storyline.py). Quality high only when the request asks for it
 (completion.honour_quality). No render starts that cannot finish in the time the call has (the agent loop's ceiling):
 the plan is fitted first (fewer samples, smaller, EEVEE, shorter: render_budget.py), a render much slower than
 estimated is stopped early and made again faster, and frames rendered before the time ran out are delivered as a
@@ -34,7 +36,7 @@ from engine.core.i18n import msg
 from engine.core.service_views import SettingsView, ToolCatalogue
 from engine.tools.framework.base import ERROR_INVALID_INPUT, Tool, ToolContext, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
-from engine.tools.media.scene3d_schemas import DESCRIPTION, INPUT_SCHEMA, OUTPUT_SCHEMA, to_spec
+from engine.tools.media.scene3d_schemas import DESCRIPTION, INPUT_SCHEMA, OUTPUT_SCHEMA, choice_words, to_spec
 
 TOOL_NAME = "create_3d_scene"
 # Asking for a real or named person's likeness, in the interface languages (the people are always synthetic)
@@ -148,6 +150,11 @@ class Create3DSceneTool(Tool):
     annotations = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False,
                                   open_world_hint=False)
 
+    @staticmethod
+    def choice_words(arguments: dict) -> dict:
+        """The model's own words mapped onto the declared choices ("bosco e lago" -> forest + lake: scene3d_schemas)."""
+        return choice_words(arguments)
+
     def permission_summary(self, arguments: dict) -> str:
         people = sum(_count(g) for g in arguments.get("people") or [] if isinstance(g, dict))
         things = arguments.get("objects") or []
@@ -163,6 +170,7 @@ class Create3DSceneTool(Tool):
         from engine.formats.scene3d.completion import complete, honour_quality
         from engine.formats.scene3d.dressing import room_kind
         from engine.formats.scene3d.spec import SpecError, parse_spec
+        from engine.formats.scene3d.storyline import complete_story
         from engine.formats.scene3d.tidy import tidy
         from engine.tools.media.generation import made_up_event
         from engine.tools.media.photo_style import request_of
@@ -182,6 +190,11 @@ class Create3DSceneTool(Tool):
             return ToolResult.failure(f"Not rendered: {error}.", ERROR_INVALID_INPUT)
         spec, tidied = tidy(spec)                       # compound names split, motions to what can do them
         spec, completed = complete(spec, request_of(context))     # what the request names and the spec left out
+        try:                                            # its length, landscapes and what things do over time
+            spec, story = complete_story(spec, request_of(context), float(settings.max_seconds))
+        except SpecError as error:
+            return ToolResult.failure(f"Not rendered: {error}.", ERROR_INVALID_INPUT)
+        completed += story
         spec, gated = honour_quality(spec, request_of(context), str(settings.default_quality))  # high only if asked
         notes += tidied + completed + gated
         if (spec.actors.groups or _has_figures(spec)) and LIKENESS.search(request_of(context).lower()):

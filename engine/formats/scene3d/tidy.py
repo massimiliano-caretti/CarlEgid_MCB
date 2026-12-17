@@ -413,12 +413,19 @@ def _motions(objects: list[SceneObject], notes: list[str]) -> list[SceneObject]:
     return out
 
 
+def _own_kind(objects: list[SceneObject]) -> list[SceneObject]:
+    """An `of` with no relation that names the object's own kind ("realistic horse running" of "horse": live qwen
+    2026-12-17) says what it is, not where: it is dropped, and the layout puts it freely without a note."""
+    return [dataclasses.replace(obj, of="") if obj.of and not obj.where and _key(obj.name)
+            and _key(obj.of) == _key(obj.name) else obj for obj in objects]
+
+
 def tidy(spec: SceneSpec) -> tuple[SceneSpec, list[str]]:
     """The spec with the rules of the module docstring applied, and a note of each change."""
     if not spec.objects:
         return spec, []
     notes: list[str] = []
-    objects = _relate(_split(list(spec.objects), notes), spec.environment.kind, notes)
+    objects = _relate(_split(_own_kind(list(spec.objects)), notes), spec.environment.kind, notes)
     objects = _merge(_count(objects, notes), notes)
     objects = _refer(objects, spec.environment.kind, notes)
     objects = _relations(_inverted(objects, notes), notes)

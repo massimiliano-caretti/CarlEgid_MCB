@@ -9,7 +9,8 @@ capable, swimmers inside water, fliers in the air, containers still, contents in
     can_do(key, motion, asset=None) -> bool
 
 A Capability:
-    motions     the motions (spec.MOTIONS) it can do; "none" always
+    motions     the motions (spec.MOTIONS) it can do, and the still acts of a sequence (graze, drink, look: an
+                animal's head down to the grass or the water, a look round); "none" and "stop" always
     lives       "ground" (rests on the floor, the ground or the top of what it stands on), "water" (a swimmer: only
                 inside water), "air" (flies or floats: birds, planes, clouds, planets), "wall" (hangs on a wall),
                 "surface" (floats on water when there is some, else stands on the ground: boats)
@@ -37,7 +38,7 @@ class Capability:
     support: bool = False
 
     def can(self, motion: str) -> bool:
-        return motion in ("", "none") or motion in self.motions
+        return motion in ("", "none", "stop") or motion in self.motions
 
 
 def _c(motions: str, lives: str = "ground", **flags) -> Capability:
@@ -53,10 +54,10 @@ CLASSES: dict[str, Capability] = {
     "tableware": _c("rotate path orbit bob fall sway", support=True),
     "toy": _c("rotate path orbit bob fall sway", support=True),
     "fish": _c("swim rotate orbit drift bob", lives="water"),
-    "amphibian": _c("swim walk run path orbit rotate sway fall bob drift"),
-    "land_animal": _c("swim walk run path orbit rotate sway fall"),
-    "flier": _c("fly walk path orbit drift bob fall sway rotate", lives="air"),
-    "person": _c("walk run drive ride path orbit rotate sway"),
+    "amphibian": _c("swim walk run path orbit rotate sway fall bob drift graze drink look"),
+    "land_animal": _c("swim walk run path orbit rotate sway fall graze drink look"),
+    "flier": _c("fly walk path orbit drift bob fall sway rotate look", lives="air"),
+    "person": _c("walk run drive ride path orbit rotate sway drink look"),
     "plant": _c("sway rotate"),
     "rock": _c("rotate fall path", support=True),
     "building": _c(""),

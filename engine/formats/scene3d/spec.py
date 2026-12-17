@@ -7,10 +7,13 @@ a wrong type or an unknown choice is refused with the valid choices named; numbe
     parse_spec(data, max_seconds=60, default_quality="standard") -> (SceneSpec, notes)     SpecError when refused
 
 The scene in general terms (the composer, engine/formats/scene3d/compose.py):
-  - a setting (environment.kind): beach, meadow, road, street, room, studio, space, underwater;
+  - a setting (environment.kind): beach, meadow, road, street, room, studio, space, underwater, and the landscapes
+    forest, lake, mountains, hills, river; a landscape may hold more of them (environment.features, in the order the
+    request names them: "a forest that opens onto a lake among mountains" is forest + lake + mountains);
   - a light (environment.light): sun, morning, sunset, overcast, night, window, lamp, studio;
   - objects: a free name ("goldfish", "tavolo rotondo"), count, colour, material, size, where it is relative to
-    another object (on, in, under, next_to, in_front_of, behind, around, above, scattered) and its motion;
+    another object (on, in, under, next_to, in_front_of, behind, around, above, scattered) and its motion, or a
+    sequence of actions over time ("runs through the forest, reaches the lake, stops and grazes": SceneObject.sequence);
   - the camera: a shot and a move (static, push_in, orbit, follow, pan).
 The beach without objects is the same beach as before (its own kits, the old camera).
 
@@ -43,8 +46,17 @@ IDENTITY_KEYS = frozenset({"name", "names", "person", "people_names", "celebrity
                            "who", "athlete", "famous", "real_person", "lookalike"})
 
 
-SETTINGS = ("beach", "meadow", "road", "street", "room", "studio", "space", "underwater")
-OUTDOOR = ("beach", "meadow", "road", "street")
+SETTINGS = ("beach", "meadow", "road", "street", "room", "studio", "space", "underwater", "forest", "lake", "mountains",
+            "hills", "river")
+# the open landscapes (engine/formats/scene3d/landscape.py): one terrain whose features can be combined
+FEATURES = ("forest", "lake", "river", "mountains", "hills")
+LANDSCAPES = ("meadow",) + FEATURES
+OUTDOOR = ("beach", "meadow", "road", "street") + FEATURES
+# what an object can do over time (SceneObject.sequence): its motions that go somewhere, and the actions in place
+TRAVEL_ACTIONS = ("walk", "run", "swim", "fly")
+STILL_ACTIONS = ("stop", "graze", "drink", "look")
+ACTIONS = TRAVEL_ACTIONS + STILL_ACTIONS
+MAX_ACTS = 6
 LIGHTS = ("sun", "morning", "sunset", "overcast", "night", "window", "lamp", "studio")
 RELATIONS = ("on", "in", "under", "next_to", "in_front_of", "behind", "around", "above", "scattered")
 MOTIONS = ("none", "swim", "fly", "walk", "run", "drive", "ride", "orbit", "path", "rotate", "bob", "sway", "fall",
@@ -54,48 +66,9 @@ MAX_OBJECTS = 12               # entries in the objects list
 MAX_COUNT = 24                 # of one entry
 MAX_INSTANCES = 80             # objects in a scene, all entries together
 MAX_NAME = 60
-# What a small model may write instead of the exact choice (all lower case, spaces as "_")
-SETTING_WORDS = {"landscape": "meadow", "countryside": "meadow", "field": "meadow", "park": "meadow",
-                 "garden": "meadow", "forest": "meadow", "hill": "meadow", "hills": "meadow", "outdoor": "meadow",
-                 "country_road": "road", "highway": "road", "city": "street", "city_street": "street",
-                 "town": "street", "living_room": "room", "kitchen": "room", "bedroom": "room", "interior": "room",
-                 "indoor": "room", "indoors": "room", "house": "room", "hall": "room", "sea": "beach",
-                 "ocean": "beach", "coast": "beach", "seaside": "beach", "outer_space": "space", "sea_floor": "underwater",
-                 "seabed": "underwater", "under_water": "underwater",
-                 # the model may answer in the person's language: the commonest Italian words
-                 "spiaggia": "beach", "mare": "beach", "prato": "meadow", "campagna": "meadow", "parco": "meadow",
-                 "giardino": "meadow", "bosco": "meadow", "strada": "road", "strada_di_campagna": "road",
-                 "città": "street", "via": "street", "stanza": "room", "sala": "room", "salotto": "room",
-                 "soggiorno": "room", "cucina": "room", "camera": "room", "casa": "room", "spazio": "space",
-                 "sott'acqua": "underwater", "sottacqua": "underwater", "fondale": "underwater"}
-LIGHT_WORDS = {"day": "sun", "sunny": "sun", "daylight": "sun", "noon": "sun", "afternoon": "sun", "clear": "sun",
-               "dawn": "morning", "sunrise": "morning", "dusk": "sunset", "evening": "sunset", "golden_hour": "sunset",
-               "cloudy": "overcast", "grey": "overcast", "moonlight": "night", "dark": "night",
-               "window_light": "window", "indoor": "window", "lamplight": "lamp", "candlelight": "lamp",
-               "sole": "sun", "giorno": "sun", "mattina": "morning", "alba": "morning", "tramonto": "sunset",
-               "sera": "sunset", "nuvoloso": "overcast", "notte": "night", "finestra": "window", "lampada": "lamp"}
-RELATION_WORDS = {"inside": "in", "into": "in", "within": "in", "on_top_of": "on", "onto": "on", "upon": "on",
-                  "over": "above", "beneath": "under", "below": "under", "underneath": "under", "near": "next_to",
-                  "beside": "next_to", "by": "next_to", "next": "next_to", "close_to": "next_to",
-                  "in_front": "in_front_of", "front": "in_front_of", "before": "in_front_of", "back": "behind",
-                  "around_of": "around", "scatter": "scattered", "everywhere": "scattered", "among": "scattered",
-                  "at": "next_to", "dentro": "in", "sopra": "on", "su": "on", "sotto": "under", "accanto": "next_to",
-                  "vicino": "next_to", "davanti": "in_front_of", "dietro": "behind", "intorno": "around",
-                  "attorno": "around", "sparsi": "scattered", "sparse": "scattered", "sopra_a": "above"}
-MOTION_WORDS = {"swimming": "swim", "flying": "fly", "walking": "walk", "running": "run", "driving": "drive",
-                "riding": "ride", "orbiting": "orbit", "rotating": "rotate", "spin": "rotate", "spinning": "rotate",
-                "turn": "rotate", "turning": "rotate", "float": "bob", "floating": "bob", "bobbing": "bob",
-                "swaying": "sway", "falling": "fall", "drop": "fall", "drifting": "drift", "move": "path",
-                "moving": "path", "follow_path": "path", "glide": "fly", "hop": "walk", "jump": "bob",
-                "still": "none", "static": "none", "idle": "none", "": "none", "nuota": "swim", "nuotare": "swim",
-                "vola": "fly", "volare": "fly", "cammina": "walk", "camminare": "walk", "corre": "run",
-                "correre": "run", "guida": "drive", "pedala": "ride", "ruota": "rotate", "gira": "rotate",
-                "galleggia": "bob", "ondeggia": "sway", "cade": "fall", "fermo": "none"}
-MOVE_WORDS = {"push": "push_in", "push-in": "push_in", "dolly_in": "push_in", "zoom_in": "push_in",
-              "zoom": "push_in", "circle": "orbit", "around": "orbit", "track": "follow", "tracking": "follow",
-              "fixed": "static", "still": "static", "pan_left": "pan", "pan_right": "pan", "orbita": "orbit",
-              "giro": "orbit", "segui": "follow", "fissa": "static", "fisso": "static", "avvicina": "push_in",
-              "panoramica": "pan"}
+# What a small model may write instead of the exact choice: spec_words.py (re-exported here)
+from engine.formats.scene3d.spec_words import (  # noqa: E402,F401 - the word tables, re-exported
+    ACTION_WORDS, LIGHT_WORDS, MOTION_WORDS, MOVE_WORDS, RELATION_WORDS, SETTING_JOINS, SETTING_WORDS)
 
 
 SPEC_KEYS = frozenset({"seconds", "fps", "quality", "resolution", "seed", "environment", "actors", "birds", "camera",
@@ -128,17 +101,19 @@ class Beach:
 
 @dataclass(frozen=True)
 class Place:
-    """Every setting but the beach: the kind and its light (the sky's time of day and clouds follow the light)."""
+    """Every setting but the beach: the kind and its light (the sky's time of day and clouds follow the light); a
+    landscape's features in the order they were named (the kind's own first: forest, lake, mountains)."""
 
     kind: str = "meadow"
     light: str = "sun"
     sky: Sky = field(default_factory=Sky)
+    features: tuple[str, ...] = ()
 
 
 ENVIRONMENTS: dict[str, type] = {"beach": Beach, **{kind: Place for kind in SETTINGS if kind != "beach"}}
 # the light each setting has when none is asked
 DEFAULT_LIGHT = {"beach": "sun", "meadow": "sun", "road": "sun", "street": "sun", "room": "window",
-                 "studio": "studio", "space": "night", "underwater": "sun"}
+                 "studio": "studio", "space": "night", "underwater": "sun", **{kind: "sun" for kind in FEATURES}}
 # a light outdoors -> the sky's (time of day, least clouds)
 SKY_OF_LIGHT = {"sun": ("afternoon", 0.0), "morning": ("morning", 0.0), "sunset": ("sunset", 0.0),
                 "overcast": ("noon", 0.92), "night": ("night", 0.0), "window": ("afternoon", 0.0),
@@ -157,6 +132,9 @@ class SceneObject:
     where: str = ""                # a RELATIONS choice, "" = wherever it fits
     of: str = ""                   # the other object's name for the relation
     motion: str = "none"
+    # what it does over time, in order: (action, place) with an ACTIONS action and a place ("" = where it is, a
+    # landscape feature such as "lake", or another object's name); () = its motion all along
+    sequence: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -219,6 +197,16 @@ class SceneSpec:
         data = asdict(self)
         data["actors"]["groups"] = [dict(group) for group in data["actors"]["groups"]]
         data["objects"] = [dict(item) for item in data["objects"]]
+        for item in data["objects"]:                   # a plain motion keeps the dict it had before sequences
+            if not item.get("sequence"):
+                item.pop("sequence", None)
+            else:
+                item["sequence"] = [list(act) for act in item["sequence"]]
+        if "features" in data["environment"]:
+            if data["environment"]["features"]:
+                data["environment"]["features"] = list(data["environment"]["features"])
+            else:
+                data["environment"].pop("features")
         return data
 
     @property
@@ -293,8 +281,50 @@ def _word_choice(value: Any, choices: tuple, words: dict, default: str, where: s
     return _choice(words.get(text, text), choices, default, where)
 
 
+def _place_word(word: str) -> str:
+    """A setting's name from one word or phrase in the model's words ("" when it names none)."""
+    import unicodedata
+
+    text = unicodedata.normalize("NFKD", word.strip().lower()).encode("ascii", "ignore").decode("ascii")
+    text = text.replace(" ", "_").replace("-", "_")
+    found = SETTING_WORDS.get(text, text)
+    if found in ENVIRONMENTS:
+        return found
+    if text.endswith("s") and SETTING_WORDS.get(text[:-1], text[:-1]) in ENVIRONMENTS:
+        return SETTING_WORDS.get(text[:-1], text[:-1])                 # "forests", "lakes"
+    return ""
+
+
+def setting_of(value: Any) -> tuple[str, tuple[str, ...]]:
+    """
+    (kind, landscape features) of a setting as the model wrote it: one choice ("forest"), a synonym ("bosco",
+    "lakeside"), or places joined ("forest with a lake", "bosco e lago tra le montagne": the first is the kind, the
+    other landscapes its features, in order). ("", ()) when nothing in it is a setting.
+    """
+    if value is None or str(value).strip() == "":
+        return "", ()
+    text = str(value)
+    whole = _place_word(text)
+    if whole:
+        return whole, ((whole,) if whole in FEATURES else ())
+    import re
+
+    places = [_place_word(word) for word in re.split(r"[^\w']+", text.lower()) if word and word not in SETTING_JOINS]
+    places = [place for place in places if place]
+    if not places:
+        return "", ()
+    kind = places[0]
+    if kind not in LANDSCAPES:
+        return kind, ()
+    features = tuple(dict.fromkeys(place for place in places if place in FEATURES))
+    return kind, features
+
+
 def _environment(data: dict, notes: list[str]):
-    kind = _word_choice(data.get("kind"), tuple(ENVIRONMENTS), SETTING_WORDS, "beach", "environment.kind")
+    kind, named = setting_of(data.get("kind"))
+    if data.get("kind") not in (None, "") and not kind:
+        raise SpecError(f"environment.kind: {data.get('kind')!r} is not one of {', '.join(SETTINGS)}")
+    kind = kind or "beach"
     sea = _object(data.get("sea"), "environment.sea")
     sky = _object(data.get("sky"), "environment.sky")
     light = _word_choice(data.get("light"), LIGHTS, LIGHT_WORDS, "", "environment.light")
@@ -323,7 +353,16 @@ def _environment(data: dict, notes: list[str]):
                      sky=built_sky, light=light)
     if sea:
         notes.append(f"environment.sea is only for the beach: ignored in {kind}")
-    return Place(kind=kind, light=light or DEFAULT_LIGHT[kind], sky=built_sky)
+    features: tuple[str, ...] = ()
+    if kind in LANDSCAPES:
+        extra = data.get("features") or ()
+        if isinstance(extra, str):
+            extra = [extra]
+        if not isinstance(extra, (list, tuple)):
+            raise SpecError("environment.features must be a list of landscapes")
+        more = [setting_of(word)[0] for word in extra if isinstance(word, str)]
+        features = tuple(dict.fromkeys([*named, *(f for f in more if f in FEATURES)]))
+    return Place(kind=kind, light=light or DEFAULT_LIGHT[kind], sky=built_sky, features=features)
 
 
 def _text(value: Any, where: str, notes: list[str], limit: int = MAX_NAME) -> str:
@@ -336,6 +375,64 @@ def _text(value: Any, where: str, notes: list[str], limit: int = MAX_NAME) -> st
         notes.append(f"{where} cut to {limit} characters")
         text = text[:limit].rstrip()
     return text
+
+
+def _action(value: Any, where: str) -> tuple[str, str]:
+    """(action, place) of one step: "graze", "run@lake", {"action": "run", "to": "lake"}."""
+    place = ""
+    if isinstance(value, dict):
+        place = str(value.get("place") or value.get("to") or value.get("at") or "")
+        value = value.get("action") or value.get("motion") or value.get("do") or ""
+    text = str(value).strip().lower()
+    if "@" in text:
+        text, place = (part.strip() for part in text.split("@", 1))
+    text = text.replace(" ", "_").replace("-", "_")
+    action = ACTION_WORDS.get(text, MOTION_WORDS.get(text, text))
+    action = {"none": "stop", "path": "walk", "drift": "stop"}.get(action, action)
+    if action not in ACTIONS:
+        raise SpecError(f"{where}: {value!r} is not one of {', '.join(ACTIONS)}")
+    return action, " ".join(place.split())[:MAX_NAME]
+
+
+def _steps(value: Any) -> list:
+    """A sequence as written: a list, or a text of actions joined ("run, then graze", "run > stop > graze")."""
+    if isinstance(value, (list, tuple)):
+        return list(value)
+    import re
+
+    words = re.split(r"\s*(?:,|;|>|->|\bthen\b|\band\b|\bpoi\b|\be\b)\s*", str(value).strip().lower())
+    return [word for word in words if word]
+
+
+def motion_and_sequence(entry: dict, where: str, notes: list[str]) -> dict:
+    """The object's motion and its sequence (SceneObject.sequence): `sequence` / `actions` the whole of it, `then`
+    what follows the motion; a motion written as several actions ("run then graze") is a sequence too."""
+    raw_motion = entry.get("motion")
+    try:
+        motion, acts = _word_choice(raw_motion, MOTIONS, MOTION_WORDS, "none", f"{where}.motion"), []
+    except SpecError as error:                          # "run then graze", "graze": actions, checked one by one
+        steps = _steps(raw_motion or "")
+        try:
+            acts, motion = [_action(step, f"{where}.motion") for step in steps], "none"
+        except SpecError:
+            if len(steps) > 1:
+                raise
+            raise error from None                       # one unknown word: the motions are the choices
+    whole = entry.get("sequence") or entry.get("actions")
+    after = entry.get("then")
+    if whole:
+        acts = [_action(step, f"{where}.sequence") for step in _steps(whole)]
+    elif after:
+        first = [(motion, "")] if motion in TRAVEL_ACTIONS else acts
+        acts = first + [_action(step, f"{where}.then") for step in _steps(after)]
+    if len(acts) > MAX_ACTS:
+        notes.append(f"{where}: at most {MAX_ACTS} actions in a sequence, the rest left out")
+        acts = acts[:MAX_ACTS]
+    if acts and motion == "none":
+        motion = next((action for action, _place in acts if action in TRAVEL_ACTIONS), "none")
+    keep = len(acts) > 1 or (acts and acts[0][0] in STILL_ACTIONS[1:])      # "graze" alone: it grazes all along
+    return {"motion": motion, "sequence": tuple(acts) if keep else ()}
+
 
 
 def _objects(value: Any, notes: list[str]) -> tuple[SceneObject, ...]:
@@ -368,7 +465,7 @@ def _objects(value: Any, notes: list[str]) -> tuple[SceneObject, ...]:
             where=_word_choice(entry.get("where") or entry.get("relation"), RELATIONS, RELATION_WORDS, "",
                                f"{where}.where"),
             of=_text(entry.get("of") or entry.get("target"), f"{where}.of", notes),
-            motion=_word_choice(entry.get("motion"), MOTIONS, MOTION_WORDS, "none", f"{where}.motion")))
+            **motion_and_sequence(entry, where, notes)))
     total = 0
     capped = []
     for item in parsed:

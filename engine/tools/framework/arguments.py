@@ -11,6 +11,8 @@ Policy (unchanged from before the canonical tool model, deliberate for small loc
     a protocol error (ToolResult.error_kind "protocol").
   - schema problems that remain after the normalisation (a required argument missing, a wrong type, a value outside
     the enum) are REPORTED (ArgumentCheck.problems: trace, telemetry, constrained recovery);
+  - a tool's own words (Tool.choice_words, optional) are mapped onto its declared choices first ("bosco" -> "forest"
+    for create_3d_scene's setting): what the tool can do is never refused for its wording;
   - strict mode (agent.tool_argument_validation "strict", the default; "report" = the behaviour before it): the
     whole input schema is the contract. Two more normalisations apply first, at every depth: an enum value written
     in another case ("Beam" -> "beam", only when exactly one value matches) and the conversions above inside nested
@@ -61,13 +63,33 @@ def check_arguments(arguments, schema, *, strict: bool = False, tool: Any = None
     """
     if not isinstance(arguments, dict) or INVALID_ARGUMENTS_KEY in arguments:
         return ArgumentCheck(arguments, malformed=True)          # passed on as it is: the loop refuses it
-    coerced, converted = coerce_arguments(arguments, schema, deep=strict)
+    worded = _tool_words(tool, arguments)
+    coerced, converted = coerce_arguments(worded, schema, deep=strict)
+    if worded is not arguments:
+        converted = ["choice words", *converted]
     check = ArgumentCheck(coerced, converted, schema_problems(coerced, schema))
     if strict and isinstance(schema, dict):
         from engine.tools.framework.validation import strict_check
 
         strict_check(check, schema, tool, original=arguments)
     return check
+
+
+def _tool_words(tool: Any, arguments: dict) -> dict:
+    """
+    The tool's own words mapped onto its declared choices before the check (Tool.choice_words, optional): a
+    synonym or a value in the person's language that the tool knows ("forest" or "bosco e lago" for a setting) is
+    the declared choice it means, so a call the tool can make is never refused for its wording. A NEW dict when
+    something changed; the same one otherwise (and when the hook fails: the check then speaks).
+    """
+    words = getattr(tool, "choice_words", None)
+    if not callable(words):
+        return arguments
+    try:
+        mapped = words(arguments)
+    except Exception:                                     # the strict check reports the arguments as written
+        return arguments
+    return mapped if isinstance(mapped, dict) and mapped != arguments else arguments
 
 
 def tool_argument_check(tool: Any, arguments, strict: bool) -> ArgumentCheck:
