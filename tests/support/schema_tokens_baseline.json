@@ -208,8 +208,8 @@
   "cooking_recipes": 636,
   "create_3d_model": 626,
   "create_3d_scene": {
-   "tokens": 405,
-   "owner_ok": "2026-12-17 owner: create_3d_scene approved explicitly (\"Sì, approvo\"); 3D scenes and videos from the chat with Blender and MakeHuman: keyword-only, off by default"
+   "tokens": 519,
+   "owner_ok": "2026-12-17 owner: create_3d_scene approved explicitly (\"Sì, approvo\"); 3D scenes and videos from the chat with Blender and MakeHuman: keyword-only, off by default. 2026-12-17 owner: 405 -> 519 for the general scene composer approved explicitly (\"Sì, approvo 519\")"
   },
   "create_chord_sheet": 446,
   "create_daw_project": 288,
