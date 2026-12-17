@@ -235,10 +235,14 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
                                                       language=turn.tool_context.language, effort=request.effort,
                                                       recorder=turn.recorder)
     # From here the turn's clock runs (chat_budget.py): its waits for a model to load or start, and for the GPU, are
-    # not its work. The meter is this task's, so the delegated runs it starts share it (engine/llm/residency/model_waits.py)
+    # not its work, nor a slow model's time beyond the reference speeds. The meter is this task's, so the delegated
+    # runs it starts share it (engine/llm/residency/model_waits.py)
     tracker = activity.current()
+    agent_settings = services.settings.agent
     turn.delegation_turn.model_waits = model_waits.ModelWaits(
-        on_wait=tracker.model_waited if tracker is not None else None)
+        on_wait=tracker.model_waited if tracker is not None else None,
+        prefill_tps=getattr(agent_settings, "chat_turn_reference_prefill_tps", 0),
+        decode_tps=getattr(agent_settings, "chat_turn_reference_decode_tps", 0))
     model_waits.install(turn.delegation_turn.model_waits)
     turn.tool_context.delegation = turn.delegation_turn
     # Coding verification level of this turn: project override > user's choice > settings (review/levels.py)

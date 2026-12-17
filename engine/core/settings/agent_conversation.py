@@ -192,6 +192,16 @@ class ConversationContinuitySettings:
     # chat_turn_seconds: wall-clock budget of a chat turn, delegated work included; past it the turn closes at the next
     # step boundary with an answer from what it has, no tools (engine/agents/loop/chat_budget.py). 0 = off
     chat_turn_seconds: int = 300
+    # A slow model's extra time is not the turn's work (owner 2026-12-17): each model call counts at most its tokens at
+    # these reference speeds, a normal local model on a GPU (a 7-9B model at Q4 on a consumer GPU reads 1000-3000
+    # prompt tokens/s and writes 30-60 tokens/s: the low end, so a normal model's call counts as it is), the rest is
+    # left out like a model load (engine/llm/residency/model_waits.py). 0 = off (all model time counted)
+    chat_turn_reference_prefill_tps: float = 1000
+    chat_turn_reference_decode_tps: float = 30
+    # chat_turn_max_seconds: the absolute wall-clock cap of a budgeted chat turn, nothing left out (model loads, GPU
+    # waits, slow-model time) can take it past this; the user's time on a permission dialog is still not counted.
+    # Never below the turn's own budget. 0 = no cap
+    chat_turn_max_seconds: int = 1200
     # A chat turn that can be retried (engine/agents/loop/model_stall.py): after agent.first_token_warning_s, from
     # first_token_stall_s a model on the CPU with the GPU memory free is aborted and retried once (0 = off)
     first_token_stall_s: float = 120

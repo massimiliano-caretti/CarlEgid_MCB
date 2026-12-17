@@ -12,9 +12,15 @@ for a coding or plan turn), so a long coding task, and a coder started from a ch
            (delegation/helpers.py repeat_refusal), and the main run then closes the same way
   retry    the automatic retry of a run of a chat turn fits in what is left of the run's own budget (retry_steps)
 
-Not the turn's work, so not on its clock: the user's time on a permission dialog (paused), and the time the turn waited
+Not the turn's work, so not on its clock: the user's time on a permission dialog (paused), the time the turn waited
 for a model to load or start, or for the GPU (live 2026-12-17: a cold llama-server took 85 s inside the first call and
-the turn closed after 2 of 15 steps): the turn's ModelWaits (engine/llm/residency/model_waits.py, waited()).
+the turn closed after 2 of 15 steps), and a slow model's time beyond the reference speeds (owner 2026-12-17: a model
+partly in RAM closed the turn after 5 of 15 steps, before its tool call): the turn's ModelWaits
+(engine/llm/residency/model_waits.py, excluded() = waited() + slow()).
+
+  cap      agent.chat_turn_max_seconds (default 1200, 0 = none, never below the budget): the turn's wall-clock time
+           from its start, model waits and slow-model time included, closes it the same way; the permission dialogs
+           still move its start (paused), so the user's time is never on this clock either
 """
 
 from __future__ import annotations
@@ -47,9 +53,13 @@ def chat_run(loop: Any) -> bool:
     return bool(getattr(config, "stream_to_user", False)) or turn_of(loop) is not None
 
 
+def _agent(loop: Any) -> Any:
+    return getattr(getattr(getattr(loop, "_services", None), "settings", None), "agent", None)
+
+
 def _turn_seconds(loop: Any, turn: Any) -> float:
     """agent.chat_turn_seconds for this turn (0 = no time budget: off, or deep / heavy effort)."""
-    agent = getattr(getattr(getattr(loop, "_services", None), "settings", None), "agent", None)
+    agent = _agent(loop)
     seconds = getattr(agent, "chat_turn_seconds", 0)
     if not isinstance(seconds, (int, float)) or seconds <= 0 or getattr(turn, "effort", "") in LONG_EFFORTS:
         return 0.0
@@ -61,23 +71,47 @@ def _turn_seconds(loop: Any, turn: Any) -> float:
     return float(seconds)
 
 
-def model_waited(turn: Any) -> float:
-    """Seconds the turn waited for a model to load or start, or for the GPU (0.0 without its meter)."""
+def _meter(turn: Any, name: str) -> float:
     waits = getattr(turn, "model_waits", None)
     try:
-        return max(0.0, float(waits.waited())) if waits is not None else 0.0
+        return max(0.0, float(getattr(waits, name)())) if waits is not None else 0.0
     except (AttributeError, TypeError, ValueError):
         return 0.0
 
 
+def model_waited(turn: Any) -> float:
+    """Seconds the turn's budget leaves out: its waits for a model to load or start, or for the GPU, and a slow
+    model's time beyond the reference speeds (0.0 without its meter)."""
+    return _meter(turn, "excluded")
+
+
+def slow_model(turn: Any) -> float:
+    """The slow-model part of model_waited()."""
+    return _meter(turn, "slow")
+
+
+def _cap_seconds(loop: Any, seconds: float) -> float:
+    """agent.chat_turn_max_seconds for a turn with the budget `seconds` (0.0 = no cap), never below the budget."""
+    cap = getattr(_agent(loop), "chat_turn_max_seconds", 0)
+    if not seconds or not isinstance(cap, (int, float)) or isinstance(cap, bool) or cap <= 0:
+        return 0.0
+    return max(float(cap), seconds)
+
+
 def _elapsed(turn: Any) -> float:
-    """The turn's own time so far: its model waits left out."""
+    """The turn's own time so far: its model waits and slow-model time left out."""
     return time.monotonic() - turn.started - model_waited(turn)
+
+
+def _capped(loop: Any, turn: Any, seconds: float) -> bool:
+    """The turn's wall-clock time (only the permission dialogs left out) reached its absolute cap."""
+    cap = _cap_seconds(loop, seconds)
+    return bool(cap) and time.monotonic() - turn.started >= cap
 
 
 def _time_over(loop: Any, turn: Any) -> bool:
     seconds = _turn_seconds(loop, turn)
-    return bool(seconds) and _elapsed(turn) >= seconds
+    return bool(seconds) and (_elapsed(turn) >= seconds or _capped(loop, turn, seconds))
 
 
 def time_left(loop: Any) -> tuple[float, float] | None:
@@ -86,7 +120,13 @@ def time_left(loop: Any) -> tuple[float, float] | None:
     if turn is None or getattr(getattr(loop, "_config", None), "coding", True):
         return None
     seconds = _turn_seconds(loop, turn)
-    return (max(0.0, seconds - _elapsed(turn)), seconds) if seconds else None
+    if not seconds:
+        return None
+    left = seconds - _elapsed(turn)
+    cap = _cap_seconds(loop, seconds)
+    if cap:
+        left = min(left, cap - (time.monotonic() - turn.started))
+    return max(0.0, left), seconds
 
 
 def paused(loop: Any, seconds: float) -> None:
@@ -113,9 +153,12 @@ def must_close(loop: Any) -> bool:
     refused = turn.must_answer and loop._config.stream_to_user      # the other agents of a parallel call may finish
     if not refused and not _time_over(loop, turn):
         return False
-    loop._trace.event("chat_turn_closed", "a delegation refused" if refused else "time budget of the chat turn over",
+    capped = not refused and _capped(loop, turn, _turn_seconds(loop, turn))
+    loop._trace.event("chat_turn_closed", "a delegation refused" if refused else
+                      "absolute time cap of the chat turn reached" if capped else "time budget of the chat turn over",
                       problem=False)
     loop._closed_by_time = not refused
+    loop._closed_by_cap = capped
     return True
 
 
@@ -126,9 +169,15 @@ def stop_text(loop: Any) -> str:
     if getattr(loop, "_closed_by_attempt_time", False) is True:
         return f"stopped by the time share of its best-of-N attempt after {getattr(loop, 'steps', 0)} of {steps} steps"
     if getattr(loop, "_closed_by_time", False) is True:
-        waited = model_waited(turn_of(loop))
-        left_out = f" ({waited:.0f} s of waiting for the model not counted)" if waited >= 1 else ""
-        return f"stopped by the time budget of the chat turn after {getattr(loop, 'steps', 0)} of {steps} steps{left_out}"
+        turn = turn_of(loop)
+        slow = slow_model(turn)
+        waited = model_waited(turn) - slow
+        parts = ([f"{waited:.0f} s of waiting for the model"] if waited >= 1 else []) + \
+            ([f"{slow:.0f} s of slow-model time"] if slow >= 1 else [])
+        left_out = f" ({' and '.join(parts)} not counted)" if parts else ""
+        cap = _cap_seconds(loop, _turn_seconds(loop, turn)) if getattr(loop, "_closed_by_cap", False) is True else 0
+        limit = f"the absolute {cap:.0f} s cap of the chat turn" if cap else "the time budget of the chat turn"
+        return f"stopped by {limit} after {getattr(loop, 'steps', 0)} of {steps} steps{left_out}"
     return f"stopped at the limit of {steps} steps"
 
 
@@ -213,4 +262,4 @@ def retry_steps(loop: Any) -> int | None:
 
 
 __all__ = ["chat_run", "closing_notice", "incomplete", "model_waited", "must_close", "paused", "ready_part",
-           "retry_steps", "stop_text", "time_left", "turn_of"]
+           "retry_steps", "slow_model", "stop_text", "time_left", "turn_of"]

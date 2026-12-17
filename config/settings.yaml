@@ -1082,6 +1082,13 @@ agent:
   chat_turn_seconds: 300               # a chat turn, delegated work included: past this the turn answers with what it has
                                        # (never a coding turn, nor deep / heavy effort). 0 = off. Waiting for a model
                                        # to load or start, or for the GPU, is not counted (llm/residency/model_waits.py)
+  chat_turn_reference_prefill_tps: 1000  # owner 2026-12-17: a model call counts at most its new prompt tokens at this
+  chat_turn_reference_decode_tps: 30   # reading speed plus its written tokens at this writing speed (a normal 7-9B
+                                       # model on a GPU: 1000-3000 / 30-60 tok/s, the low end); a slower model's extra
+                                       # time is not counted ("slow_model_s" in the turn's phases). 0 = off
+  chat_turn_max_seconds: 1200          # absolute cap of a chat turn with a time budget: model loads, GPU waits and
+                                       # slow-model time are left out only up to here (permission dialogs still not
+                                       # counted). Never below the turn's budget; 0 = no cap
   wrap_up_note_budgeted: true          # a turn with a time budget from its caller (benchmark, automation) gets the
                                        # wrap-up notes even with wrap_up_note off: one at 20% of the time left, one at
                                        # the last 3 steps. Turns without such a budget are unchanged
