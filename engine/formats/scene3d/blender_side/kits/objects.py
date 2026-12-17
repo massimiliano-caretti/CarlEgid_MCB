@@ -3,15 +3,16 @@ Objects: every object of a composed scene, where the layout put it, moving as it
 
 Each object is a root Empty (its place, its turn, its motion) with its parts as children: the procedural builder's
 parts (lib_registry.build_parts, exact size, shared meshes between identical objects) or an installed CC0 model
-(glTF, imported once, fitted to the size the layout placed). Parts that move (tails, fins, wings, legs, wheels) are
-keyed from compose_motion.part_angles; a "bulb" part gets a point light of the object's watts; a candle flickers.
+(asset_models.py: a glTF or FBX imported once, fitted to the size the layout placed; an animated one plays its clip
+in step with its speed). Parts that move (tails, fins, wings, legs, wheels) are keyed from compose_motion.part_angles;
+a "bulb" part gets a point light of the object's watts; a candle flickers.
 On uneven ground (the beach) heights come from ray casts onto the tagged ground, every frame for what moves.
 
 params: {"stage": {...}, "objects": [{"id", "key", "size", "location", "yaw", "color", "material", "relation",
          "support", "snap", "forward_deg", "source": "procedural|asset|snippet", "asset": {...}, "inner": {...},
          "water", "light", "motion": {...}}], "seconds", "textures": {kind: pick}, "snippets": {}}
 result: {"objects": [names], "tracks": {id: [centre per frame]}, "boxes": {id: [x0, y0, z0, x1, y1, z1]},
-         "notes": [...], "lights": n, "parts": n, "timings": {...}}
+         "notes": [...], "lights": n, "parts": n, "models": n, "animated": n (playing a clip or stepping), "timings"}
 
 "snippet" objects (a later step: the model's own Blender code, checked on a preview) are not run today: a primitive
 stands in, with a note.
@@ -140,78 +141,6 @@ def _procedural(ctx, item: dict, cache: dict, collection, root, base_offset: flo
     return objects
 
 
-def _asset_template(ctx, asset: dict, templates: dict, notes: list):
-    """The imported model's mesh objects (hidden templates) and their joint bounds; None when it cannot be read."""
-    bpy = _bpy()
-    ident = asset.get("id", "")
-    if ident in templates:
-        return templates[ident]
-    root = os.path.join(ctx.assets_dir or "", asset.get("pack", "polyhaven"))
-    path = os.path.join(root, (asset.get("files") or {}).get("gltf", ""))
-    if not ctx.assets_dir or not os.path.isfile(path):
-        notes.append(f"asset {ident} is not installed here: built procedurally")
-        templates[ident] = None
-        return None
-    before = set(bpy.data.objects)
-    try:
-        bpy.ops.import_scene.gltf(filepath=path)
-    except RuntimeError as error:
-        notes.append(f"asset {ident} could not be imported ({str(error)[:80]}): built procedurally")
-        templates[ident] = None
-        return None
-    from mathutils import Vector
-
-    new = [o for o in bpy.data.objects if o not in before]
-    bpy.context.view_layer.update()
-    meshes = [o for o in new if o.type == "MESH"]
-    if not meshes:
-        templates[ident] = None
-        return None
-    corners = [o.matrix_world @ Vector(c) for o in meshes for c in o.bound_box]
-    low = Vector((min(c.x for c in corners), min(c.y for c in corners), min(c.z for c in corners)))
-    high = Vector((max(c.x for c in corners), max(c.y for c in corners), max(c.z for c in corners)))
-    hidden = bpy.data.collections.get("Asset templates") or bpy.data.collections.new("Asset templates")
-    for obj in new:
-        for owner in list(obj.users_collection):
-            owner.objects.unlink(obj)
-        hidden.objects.link(obj)
-        obj.hide_render = True
-        obj.hide_viewport = True
-    templates[ident] = {"meshes": meshes, "low": low, "high": high,
-                        "world": {o.name: o.matrix_world.copy() for o in meshes}}
-    return templates[ident]
-
-
-def _asset(ctx, item: dict, templates: dict, collection, root, base_offset: float, notes: list) -> list | None:
-    from mathutils import Matrix, Vector
-
-    template = _asset_template(ctx, item["asset"], templates, notes)
-    if template is None:
-        return None
-    low, high = template["low"], template["high"]
-    extent = high - low
-    w, d, h = item["size"]
-    turn = Matrix.Identity(4)
-    if (extent.x >= extent.y) != (w >= d) and abs(extent.x - extent.y) > 0.05 * max(extent.x, extent.y):
-        turn = Matrix.Rotation(math.radians(90.0), 4, "Z")
-        extent = Vector((extent.y, extent.x, extent.z))
-    scale = min(w / max(1e-6, extent.x), d / max(1e-6, extent.y), h / max(1e-6, extent.z))
-    centre = (low + high) / 2
-    to_origin = Matrix.Translation(Vector((-centre.x, -centre.y, -low.z)))
-    fit = Matrix.Translation(Vector((0.0, 0.0, base_offset))) @ Matrix.Scale(scale, 4) @ turn @ to_origin
-    objects = []
-    for source in template["meshes"]:
-        copy = source.copy()
-        collection.objects.link(copy)
-        copy.hide_render = False
-        copy.hide_viewport = False
-        copy.parent = root
-        copy.matrix_parent_inverse = Matrix.Identity(4)
-        copy.matrix_basis = fit @ template["world"][source.name]
-        objects.append((None, copy))
-    return objects
-
-
 def _bulb_light(item: dict, part, root, collection, base_offset: float):
     bpy = _bpy()
     watts = float(item.get("light") or 0.0)
@@ -231,7 +160,7 @@ def _bulb_light(item: dict, part, root, collection, base_offset: float):
 
 
 def build(ctx, params: dict) -> dict:
-    from . import materials
+    from . import asset_models, materials
     from .compose_motion import Track, flicker, part_angles, track
     from .. import nodes
 
@@ -249,7 +178,7 @@ def build(ctx, params: dict) -> dict:
     cache: dict = {}
     templates: dict = {}
     made, tracks, boxes, still = [], {}, {}, []
-    lights = parts_count = 0
+    lights = parts_count = models = animated = 0
     for item in params.get("objects") or []:
         t0 = time.perf_counter()
         motion = item.get("motion") or {}
@@ -267,8 +196,11 @@ def build(ctx, params: dict) -> dict:
         if item.get("source") == "snippet":
             notes.append(f"{item['id']}: custom Blender code is not enabled yet: a simple shape stands in")
         children = None
+        model = None
         if item.get("source") == "asset" and item.get("asset"):
-            children = _asset(ctx, item, templates, collection, root, base_offset, notes)
+            model = asset_models.template(ctx, item["asset"], templates, notes)
+            if model is not None:
+                children = asset_models.place(item, model, collection, root, base_offset)
         if children is None:
             children = _procedural(ctx, item, cache, collection, root, base_offset, notes)
         made.append(root.name)
@@ -297,6 +229,9 @@ def build(ctx, params: dict) -> dict:
                       math.radians(float(item.get("yaw") or 0.0)), snap)
         elif snap is not None:
             root.location[2] = snap[0]
+        if model is not None:
+            models += 1
+            animated += asset_models.animate(ctx, item, model, children, moved, frames, fps)
         for part, obj in children:
             if part is None or not part.anim:
                 continue
@@ -314,6 +249,6 @@ def build(ctx, params: dict) -> dict:
         timings[item["key"]] = round(timings.get(item["key"], 0.0) + time.perf_counter() - t0, 4)
     bpy.context.view_layer.update()
     ctx.progress(f"objects: {len(params.get('objects') or [])} objects, {parts_count} parts, {lights} lights, "
-                 f"{time.perf_counter() - started:.2f} s")
+                 f"{models} models ({animated} animated), {time.perf_counter() - started:.2f} s")
     return {"objects": made, "tracks": tracks, "boxes": boxes, "still": still, "notes": notes, "lights": lights,
-            "parts": parts_count, "timings": timings}
+            "parts": parts_count, "models": models, "animated": animated, "timings": timings}

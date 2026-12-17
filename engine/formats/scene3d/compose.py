@@ -2,7 +2,8 @@
 The general scene composer, engine side: a spec with a setting, a light, objects and a camera move becomes the plan's
 steps (engine/formats/scene3d/plan.py calls compose_steps). Pure Python and deterministic for a seed.
 
-    names -> library.resolve (multilingual, never fails) -> installed asset or procedural builder (assets.py)
+    names -> library.resolve (multilingual, never fails) -> installed asset or procedural builder (assets.py: Poly
+          Haven; assets_quaternius.py: Quaternius animated animals, nature, cars, buildings)
           -> layout.place (relations, no floating, no intersections) -> motions.motion_for (parameters)
           -> steps: setting | beach+ocean+sky, sky (outdoors, the view out of a window), lighting, objects,
                     actors, gulls, shot (the composer's camera) or camera (no objects), look
@@ -17,6 +18,7 @@ from __future__ import annotations
 import math
 
 from engine.formats.scene3d.assets import Index, load_index
+from engine.formats.scene3d.assets_quaternius import WANTS, Shelf, clip_for, load_shelf
 from engine.formats.scene3d.layout import Entry, Layout, Placed, Stage, place, stage_for
 from engine.formats.scene3d.library import ITEMS, Resolved, item_color, match_item, normalise, resolve
 from engine.formats.scene3d.motions import ROAMING, motion_for, travels
@@ -26,6 +28,7 @@ from engine.formats.scene3d.spec import OUTDOOR, SceneSpec
 WINDOW_TIME = {"window": "afternoon", "lamp": "night", "studio": "afternoon"}
 # the sun's azimuth through a room's left window (from -X, a little from the back)
 ROOM_SUN_AZIMUTH = 300.0
+UNDERWATER_CEILING = 7.5                     # under the setting kit's water surface (8 m)
 FLOOR_GROUPS = ("furniture", "vehicle", "building", "plant", "nature", "thing", "person", "container", "animal")
 
 
@@ -49,36 +52,52 @@ def _entry_of(name: str, resolved: list[Resolved], spec_objects, me: int) -> int
 
 
 def _asset_for(index: Index | None, found: Resolved, name: str, seed: int,
-               holds: frozenset = frozenset()) -> tuple[dict | None, tuple, str]:
+               holds: frozenset = frozenset(), shelf: Shelf | None = None) -> tuple[dict | None, tuple, str]:
     """
     (asset for the plan or None, the size to use, a note): an installed model stands in for the builder. A library
     item takes only a model named like it (a cup is never a tea set tagged "cup") and of a size close to its own; a
     name the library does not know takes the best name or tag match. The procedural builder stays where the person
-    asked for a colour or a material (the model has its own), and where the layout
-    needs its exact surfaces (holds: the relations other objects have with it): a seat's top, a container's inside,
-    the room under a table.
+    asked for a colour or a material (the model has its own; a Quaternius car's paint or fish takes it), and where
+    the layout needs its exact surfaces (holds: the relations other objects have with it): a seat's top, a
+    container's inside, the room under a table. Poly Haven first, then the Quaternius packs (the only ones with
+    animals: animated, they swim, walk and run).
     """
-    if index is None:
+    if index is None and shelf is None:
         return None, found.size, ""
     item = ITEMS[found.key]
     if found.key == "primitive":
-        pick = index.model([normalise(name)], seed)
-    elif item.asset_ok and item.terms:
-        if found.color != item_color(found.key) or found.material != item.material:
-            return None, found.size, ""     # a colour or material was asked for: the builder draws it so
-        if "in" in holds or "under" in holds or ("on" in holds and item.top < 0.95) or item.inner:
+        pick = index.model([normalise(name)], seed) if index is not None else None
+        if pick is None and shelf is not None:
+            got = shelf.named(name, seed)
+            if got is not None:
+                return got[0].as_plan(), got[1], f"{name}: Quaternius model {got[0].id} (CC0)"
+        if pick is None:
             return None, found.size, ""
+        size = tuple(round(v, 4) for v in pick.dims) if pick.dims and all(v > 0 for v in pick.dims) else found.size
+        return pick.as_plan(), size, f"{name}: Poly Haven model {pick.id} (CC0)"
+    if "in" in holds or "under" in holds or ("on" in holds and item.top < 0.95) or item.inner:
+        return None, found.size, ""
+    if found.material != item.material:
+        return None, found.size, ""         # a material was asked for: the builder draws it so
+    recoloured = found.color != item_color(found.key)
+    if index is not None and item.asset_ok and item.terms and not recoloured:
         pick = index.model(list(item.terms), seed, named_only=True, near=item.size)
-    else:
+        if pick is not None:
+            size = found.size
+            if pick.dims and all(v > 0 for v in pick.dims):
+                scale = max(found.size) / max(item.size)
+                size = tuple(round(v * scale, 4) for v in pick.dims)
+            return pick.as_plan(), size, ""
+    if shelf is None:
         return None, found.size, ""
-    if pick is None:
+    asked = recoloured or found.color_asked
+    takes = asked and bool(getattr(WANTS.get(found.key), "recolour", ""))
+    if asked and not takes:
         return None, found.size, ""
-    size = found.size
-    if pick.dims and all(v > 0 for v in pick.dims):
-        scale = 1.0 if found.key == "primitive" else max(found.size) / max(item.size)
-        size = tuple(round(v * scale, 4) for v in pick.dims)
-    note = f"{name}: Poly Haven model {pick.id} (CC0)" if found.key == "primitive" else ""
-    return pick.as_plan(), size, note
+    got = shelf.for_item(found.key, found.size, seed, name, found.color if takes else None)
+    if got is None:
+        return None, found.size, ""
+    return got[0].as_plan(), got[1], ""
 
 
 def _stage(spec: SceneSpec, resolved: list[Resolved], counts: list[int]) -> Stage:
@@ -96,14 +115,15 @@ def _substitute(found: Resolved, kind: str) -> tuple[Resolved, str]:
     swapped = resolve(other, material=found.material)
     note = f"{found.key} in a {kind} drawn as a {other}"
     return Resolved(other, swapped.size, found.color if found.key != "gull" else swapped.color,
-                    swapped.material, found.matched, found.notes), note
+                    swapped.material, found.matched, found.notes, found.color_asked), note
 
 
 def _said(obj, found: Resolved, entry: Entry, asset: dict | None) -> str:
     """One object of the summary: "1 goldfish (swim) in the fishbowl", "1 'zorblax' (a simple shape)"."""
     name = found.key.replace("_", " ")
     if found.key == "primitive":
-        name = f"{obj.name!r} (" + (f"Poly Haven {asset['id']}" if asset else "a simple shape") + ")"
+        source = "Quaternius" if asset and asset.get("pack") == "quaternius" else "Poly Haven"
+        name = f"{obj.name!r} (" + (f"{source} {asset['id']}" if asset else "a simple shape") + ")"
     text = f"{obj.count} {name}"
     if obj.motion != "none":
         text += f" ({obj.motion})"
@@ -123,6 +143,7 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "") -> tuple[list[dict], li
     env = spec.environment
     kind = env.kind
     index = load_index(assets_dir)
+    shelf = load_shelf(assets_dir)
     resolved: list[Resolved] = []
     assets: list[dict | None] = []
     for number, obj in enumerate(spec.objects):
@@ -130,11 +151,12 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "") -> tuple[list[dict], li
         found, swapped = _substitute(found, kind)
         holds = frozenset(other.where for other in spec.objects if other.of and other is not obj
                           and match_item(other.of)[0] == found.key)
-        asset, size, note = _asset_for(index, found, obj.name, spec.seed + number, holds)
+        asset, size, note = _asset_for(index, found, obj.name, spec.seed + number, holds, shelf)
         said = [n for n in found.notes if not (asset and "not in the object library" in n)]
         notes += said + ([swapped] if swapped else []) + ([note] if note else [])
         if size != found.size:
-            found = Resolved(found.key, size, found.color, found.material, found.matched, found.notes)
+            found = Resolved(found.key, size, found.color, found.material, found.matched, found.notes,
+                             found.color_asked)
         resolved.append(found)
         assets.append(asset)
     entries = []
@@ -179,6 +201,9 @@ def _instance(p: Placed, found: Resolved, asset: dict | None, motion: dict | Non
             "source": "asset" if asset else "procedural"}
     if asset:
         data["asset"] = asset
+        clip = clip_for(asset, motion, p.size) if asset.get("clips") else None
+        if clip:
+            data["asset"] = {**asset, "clip": clip}
     if item.inner:
         from engine.formats.scene3d.layout import inner_region
 
@@ -329,6 +354,28 @@ def _frame_box(hero: Placed, layout: Layout, join: bool = True) -> list[float]:
     return [round(v, 4) for v in frame]
 
 
+def _roam_box(motion: dict | None, hero: Placed) -> tuple | None:
+    """
+    The box a swimmer or flier wanders in (its region plus half its size, at most three times its own size about the
+    region's middle: a shark in the open sea stays big enough to see), None when it does not roam.
+    """
+    if not motion or motion.get("kind") not in ROAMING or not motion.get("region"):
+        return None
+    region = motion["region"]
+    w, d, h = hero.size
+    reach = max(w, d) / 2
+    if region.get("shape") == "box":
+        (x0, y0, z0), (x1, y1, z1) = region["min"], region["max"]
+    else:
+        cx, cy = region["centre"][0], region["centre"][1]
+        r = region["radius"]
+        x0, y0, z0, x1, y1, z1 = cx - r, cy - r, region["zmin"], cx + r, cy + r, region["zmax"]
+    low, high = (x0 - reach, y0 - reach, z0 - h / 2), (x1 + reach, y1 + reach, z1 + h / 2)
+    half = max(3.0 * max(w, d, h), 2.0) / 2
+    mids = [(a + b) / 2 for a, b in zip(low, high)]
+    return (*[max(a, m - half) for a, m in zip(low, mids)], *[min(b, m + half) for b, m in zip(high, mids)])
+
+
 def _largest(box) -> float:
     return max(box[3] - box[0], box[4] - box[1], box[5] - box[2])
 
@@ -344,6 +391,9 @@ def _shot(spec: SceneSpec, stage: Stage, layout: Layout, hero: Placed | None, mo
         x0, y0, x1, y1 = stage.area
         scene_boxes = [(x0, y0, 0.0, x1, y1, 1.5)]
     frame = _frame_box(hero, layout, join=not follow) if hero is not None else _union(scene_boxes)
+    roam = _roam_box(motions.get(hero.id), hero) if hero is not None and hero.relation != "in" else None
+    if roam is not None:                    # a shark wandering the sea stays in view, not only where it starts
+        frame = [round(v, 4) for v in _union([tuple(frame), roam])]
     if shot in ("wide", "aerial") and scene_boxes:
         frame = [round(v, 4) for v in _union(scene_boxes + [tuple(frame)])]
     params = {"shot": shot, "move": move, "subject": hero.id if (hero is not None and follow) else "",
@@ -354,6 +404,9 @@ def _shot(spec: SceneSpec, stage: Stage, layout: Layout, hero: Placed | None, mo
     if stage.walls and stage.kind == "room":
         params["walls"] = list(stage.walls)
         params["ceiling"] = stage.ceiling
+    elif stage.kind == "underwater" and stage.water:    # the camera stays in the water, under the surface (z 8)
+        x0, y0, _z0, x1, y1, _z1 = stage.water
+        params["walls"], params["ceiling"] = [x0 - 8.0, y0 - 8.0, x1 + 8.0, y1 + 8.0], UNDERWATER_CEILING
     size = max(frame[3] - frame[0], frame[4] - frame[1], frame[5] - frame[2])
     params["size_m"] = round(max(0.05, size), 4)
     params["lens_mm"] = 50.0 if size < 0.6 else (40.0 if size < 4 else 32.0)

@@ -1,7 +1,8 @@
 """
 Animals and the faceless mannequin of the object library (pure Python), stylised and light: fish (goldfish, fish,
-shark, dolphin) whose tail and fins beat as they swim, a turtle, a small bird and a butterfly that flap, a duck, and
-four-legged animals (cat, dog, horse, cow, sheep, rabbit) from one parametric body whose legs swing and tail wags.
+shark, dolphin, whale) whose tail and fins beat as they swim, a manta ray that flaps, a turtle, a small bird and a
+butterfly that flap, a duck, and four-legged animals (cat, dog, horse, cow, sheep, pig, llama, zebra, rabbit) from one
+parametric body whose legs swing and tail wags.
 Animals go forward along +X; the mannequin faces -Y (layout.forward_deg). Moving parts carry a pivot and an anim
 (lib_parts): "stride" is the metres of one leg cycle, so the objects kit beats them in step with the speed.
 """
@@ -91,6 +92,8 @@ FISH_STYLES = {
               "fin_material": "skin", "fin_tint": 0.95},
     "dolphin": {"body": 0.82, "body_h": 0.7, "tail_h": 0.6, "dorsal": 0.5, "wag": 8.0, "hz": 1.0, "scales": False,
                 "fin_material": "skin", "fin_tint": 0.95},
+    "whale": {"body": 0.84, "body_h": 0.62, "tail_h": 0.9, "dorsal": 0.15, "wag": 6.0, "hz": 0.35, "scales": False,
+              "fin_material": "skin", "fin_tint": 0.9},
 }
 
 
@@ -108,6 +111,29 @@ def shark(size, color, material, rng, **_):
 
 def dolphin(size, color, material, rng, **_):
     return _fish(size, color, FISH_STYLES["dolphin"])
+
+
+def whale(size, color, material, rng, **_):
+    return _fish(size, color, FISH_STYLES["whale"])
+
+
+def manta_ray(size, color, material, rng, **_):
+    """A flat diamond body with a thin tail; its two wings flap slowly about the body's long axis."""
+    w, d, h = size
+    cz = h / 2
+    body = ellipsoid(w * 0.22, d * 0.16, h * 0.45, (w * 0.12, 0.0, cz), 8, 12)
+    tail = tube((-w * 0.08, 0.0, cz), (-w / 2, 0.0, cz), h * 0.08, 5, 0.0005)
+    parts = [Part("body", merge(body, tail), "skin", color, subsurf=1),
+             Part("eyes", merge(_eye(w * 0.3, -d * 0.1, cz + h * 0.2, h * 0.06),
+                                _eye(w * 0.3, d * 0.1, cz + h * 0.2, h * 0.06)), "plastic", BLACK)]
+    for side in (-1, 1):
+        root = (w * 0.12, side * d * 0.1, cz)
+        wing = ([root, (w * 0.3, side * d * 0.2, cz), (w * 0.05, side * d / 2, cz + h * 0.1),
+                 (-w * 0.1, side * d * 0.2, cz)], [(0, 1, 2, 3), (3, 2, 1, 0)])
+        parts.append(Part(f"wing{side}", wing, "skin", tint(color, 0.9), smooth=False, pivot=root,
+                          anim={"kind": "swing", "axis": 0, "deg": -side * 22.0, "hz": 0.5, "phase": 0.0,
+                                "when": "always"}, shade={"thin": True}))
+    return parts
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -203,6 +229,12 @@ QUADRUPEDS = {
             "ears": ("side", 0.5), "tail": (0.4, -0.6), "stride": 1.1, "spots": True},
     "sheep": {"leg": 0.42, "body": 0.66, "body_h": 0.5, "head": 0.2, "neck": 0.3, "snout": 0.5,
               "ears": ("side", 0.4), "tail": (0.1, -0.3), "stride": 0.6, "wool": True},
+    "pig": {"leg": 0.3, "body": 0.72, "body_h": 0.55, "head": 0.24, "neck": 0.15, "snout": 0.5,
+            "ears": ("floppy", 0.5), "tail": (0.08, 0.4), "stride": 0.5},
+    "llama": {"leg": 0.42, "body": 0.6, "body_h": 0.22, "head": 0.1, "neck": 2.6, "snout": 0.6,
+              "ears": ("pointed", 0.7), "tail": (0.12, 0.2), "stride": 1.0},
+    "zebra": {"leg": 0.55, "body": 0.6, "body_h": 0.27, "head": 0.18, "neck": 0.9, "snout": 1.1,
+              "ears": ("pointed", 0.45), "tail": (0.35, -0.3), "stride": 1.6, "stripes": True},
     "rabbit": {"leg": 0.25, "body": 0.55, "body_h": 0.5, "head": 0.28, "neck": 0.3, "snout": 0.25,
                "ears": ("long", 1.4), "tail": (0.08, 0.3), "stride": 0.35},
 }
@@ -230,7 +262,8 @@ def _quadruped(size, color, style):
     snout = ellipsoid(max(head_r * 0.35, snout_len / 2 + head_r * 0.2), head_r * 0.5, head_r * 0.45,
                       (head_x + head_r * 0.55 + snout_len * 0.3, 0.0, head_z - head_r * 0.25), 6, 10)
     parts = [Part("body", merge(body, chest, neck), fur, color, subsurf=1,
-                  shade={"spots": bool(style.get("spots")), "wool": bool(style.get("wool"))}),
+                  shade={"spots": bool(style.get("spots")), "wool": bool(style.get("wool")),
+                         "stripes": bool(style.get("stripes"))}),
              Part("head", merge(head, snout), fur if not style.get("wool") else "fur",
                   color if not style.get("wool") else (0.1, 0.08, 0.07), subsurf=1)]
     nose_x = head_x + head_r * 0.55 + snout_len * 0.3 + max(head_r * 0.35, snout_len / 2 + head_r * 0.2)
@@ -317,7 +350,8 @@ def mannequin(size, color, material, rng, **_):
     return parts
 
 
-BUILDERS = {"goldfish": goldfish, "fish": fish, "shark": shark, "dolphin": dolphin, "bird": bird,
+BUILDERS = {"goldfish": goldfish, "fish": fish, "shark": shark, "dolphin": dolphin, "whale": whale,
+            "manta_ray": manta_ray, "bird": bird,
             "butterfly": butterfly, "duck": duck, "turtle": turtle, "mannequin": mannequin,
             **{name: _quad(name) for name in QUADRUPEDS}}
 

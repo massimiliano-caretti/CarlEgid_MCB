@@ -10,7 +10,8 @@ are listed):
                          "files": {"gltf": "models/<id>/<id>_1k.gltf"} | {"hdr": "hdris/<id>.hdr"} |
                                   {"diffuse", "normal", "rough", "ao", "displacement"}}}}
 Paths are relative to the polyhaven folder. Without the index (not installed, unreadable, not CC0) every lookup
-returns None and the scene is made exactly as without assets.
+returns None and the scene is made exactly as without assets. The Quaternius packs (animated animals, nature, cars,
+buildings) have their own index and lookup in assets_quaternius.py.
 
     index = load_index(assets_dir)            cached by the file's mtime; None when absent
     index.model(terms, seed) -> Pick          an object model matching one of the English terms
@@ -53,19 +54,24 @@ SURFACE_TAGS = {
 
 @dataclass(frozen=True)
 class Pick:
-    """One asset chosen: its id, kind, files (relative to the pack folder) and real size (models, may be empty)."""
+    """
+    One asset chosen: its id, kind, files (relative to the pack folder), real size (models, may be empty) and what
+    else the Blender side needs to show it (extra: a turn, clips, a tint; assets_quaternius.py).
+    """
 
     id: str
     kind: str
     files: dict = field(default_factory=dict)
     dims: tuple = ()
     pack: str = POLYHAVEN
+    extra: dict = field(default_factory=dict)
 
     def as_plan(self) -> dict:
         """JSON-safe form for the plan (the Blender side joins the files to <assets_dir>/<pack>/)."""
         data = {"pack": self.pack, "id": self.id, "kind": self.kind, "files": dict(sorted(self.files.items()))}
         if self.dims:
             data["dims"] = [round(float(v), 4) for v in self.dims]
+        data.update(self.extra)
         return data
 
 

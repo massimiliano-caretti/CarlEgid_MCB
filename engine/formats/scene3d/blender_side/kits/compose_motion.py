@@ -4,6 +4,7 @@ centre is, which way it faces, how fast it goes, how far it has gone; and the an
 
     track(motion, frames, fps, yaw0_deg) -> Track(positions, yaw, pitch, roll, speed, travelled, scale_z)
     part_angles(anim, track, fps) -> [radians per frame]       a tail's wag, a leg's swing, a wheel's spin
+    foot_steps(track, fps, stride, phase) -> [(forward, up)]   a foot's place on a rig without a walk clip
 
 Roaming (swim, fly) is a sum of slow sines per axis scaled to the region and pushed back inside it (a sphere, a
 cylinder or a box), so a goldfish never leaves its bowl; the heading follows the velocity, smoothed, with a small
@@ -255,6 +256,31 @@ def part_angles(anim: dict, track_: Track, fps: float) -> list:
         cycle += rate / fps
         angles.append(amp * level * math.sin(2 * math.pi * cycle + phase))
     return angles
+
+
+def foot_steps(track_: Track, fps: float, stride: float, phase: float = 0.0, duty: float = 0.6,
+               lift: float = 0.35) -> list:
+    """
+    (forward, up) metres of a foot from its rest place on every frame, for a rig whose feet are IK targets: back
+    along the ground while it bears the body (`duty` of the cycle), then lifted and brought forward. A cycle covers
+    `stride` metres of travel, so the foot moves back exactly as fast as the body goes forward and never slides; the
+    step shrinks to nothing when the body stops. phase: the cycle's start (0-1; the diagonal pair is half a cycle on).
+    """
+    reach = max(0.0, stride) * duty / 2
+    out, cycle = [], phase % 1.0
+    for i in range(len(track_.positions)):
+        speed = track_.speed[i] if track_.moving and track_.speed else 0.0
+        if stride > 0:
+            cycle += speed / stride / fps
+        level = min(1.0, speed / 0.05)
+        u = cycle % 1.0
+        if u < duty:
+            forward, up = reach * (1.0 - 2.0 * u / duty), 0.0
+        else:
+            s = (u - duty) / (1.0 - duty)
+            forward, up = -reach + 2.0 * reach * (0.5 - 0.5 * math.cos(math.pi * s)), lift * reach * math.sin(math.pi * s)
+        out.append((forward * level, up * level))
+    return out
 
 
 def flicker(frames: int, fps: float, phase: float = 0.0) -> list:

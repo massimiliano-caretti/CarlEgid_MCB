@@ -282,6 +282,12 @@ def _fur(mat, tree, rgba, shade, engine):
         nodes.link(tree, coords, cells.inputs["Vector"])
         spot = nodes.math(tree, "LESS_THAN", cells.outputs["Distance"], 0.32)
         color = nodes.mix_color(tree, spot, color, (0.03, 0.025, 0.02, 1.0))
+    if shade.get("stripes"):                                    # a zebra's dark bands across the body
+        bands = nodes.add(tree, "ShaderNodeTexWave", wave_type="BANDS", bands_direction="X", Scale=1.6,
+                          Distortion=3.0, Detail=1.0)
+        nodes.link(tree, coords, bands.inputs["Vector"])
+        band = nodes.math(tree, "GREATER_THAN", bands.outputs["Fac"], 0.55)
+        color = nodes.mix_color(tree, band, color, (0.02, 0.02, 0.02, 1.0))
     strands = _noise(tree, coords, 400.0, 2.0)
     return _bsdf(tree, color, Roughness=0.75, Sheen_Weight=0.8, Sheen_Roughness=0.35,
                  Normal=_bump(tree, strands.outputs["Fac"], 0.25, 0.002)).outputs[0]

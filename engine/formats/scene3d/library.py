@@ -99,6 +99,8 @@ ITEMS: dict[str, Item] = {item.key: item for item in (
     _i("fish", (0.26, 0.06, 0.10), "animal", "scales", "silver", speed=0.35, idle="swim", asset_ok=False),
     _i("shark", (2.6, 0.70, 0.90), "animal", "skin", "grey", speed=1.4, idle="swim", asset_ok=False),
     _i("dolphin", (2.2, 0.50, 0.60), "animal", "skin", "grey", speed=2.5, idle="swim", asset_ok=False),
+    _i("whale", (14.0, 5.0, 4.0), "animal", "skin", "grey", speed=2.0, idle="swim", asset_ok=False),
+    _i("manta_ray", (4.0, 3.0, 0.5), "animal", "skin", "grey", speed=1.2, idle="swim", asset_ok=False),
     _i("turtle", (0.60, 0.45, 0.20), "animal", "skin", "green", speed=0.25, asset_ok=False),
     _i("gull", (0.55, 1.30, 0.20), "animal", "fur", "white", speed=7.0, idle="fly", kit="gulls", asset_ok=False),
     _i("bird", (0.17, 0.26, 0.10), "animal", "fur", "brown", speed=4.0, asset_ok=False),
@@ -109,6 +111,9 @@ ITEMS: dict[str, Item] = {item.key: item for item in (
     _i("horse", (2.3, 0.60, 1.70), "animal", "fur", "brown", speed=2.0, asset_ok=False),
     _i("cow", (2.2, 0.75, 1.45), "animal", "fur", "white", speed=1.0, asset_ok=False),
     _i("sheep", (1.1, 0.45, 0.85), "animal", "fur", "white", speed=1.0, asset_ok=False),
+    _i("pig", (1.5, 0.55, 0.75), "animal", "skin", "pink", speed=0.9, asset_ok=False),
+    _i("llama", (1.6, 0.5, 1.9), "animal", "fur", "beige", speed=1.1, asset_ok=False),
+    _i("zebra", (2.3, 0.6, 1.6), "animal", "fur", "white", speed=1.8, asset_ok=False),
     _i("rabbit", (0.36, 0.16, 0.26), "animal", "fur", "grey", speed=1.5, asset_ok=False),
     # ---- people: the actors kit's anonymous MakeHuman people outdoors, a faceless mannequin elsewhere
     _i("runner", (0.5, 0.4, 1.75), "person", "fabric", "blue", speed=3.2, kit="actors", asset_ok=False),
@@ -175,6 +180,7 @@ class Resolved:
     material: str
     matched: str = ""                          # the words that chose the item ("" = unknown name)
     notes: tuple[str, ...] = field(default_factory=tuple)
+    color_asked: bool = False                  # the colour came from the request, not from the item
 
     @property
     def item(self) -> Item:
@@ -268,8 +274,10 @@ def resolve(name: str, color: str = "", material: str = "", size: float = 0.0) -
     rgb = color_rgb(color) if color else None
     if color and rgb is None:
         notes.append(f"colour {color!r} not known: {item.color} used")
+    asked = rgb is not None
     if rgb is None:
         found = next((value for _n, pattern, value in _compiled()[1] if pattern.search(rest)), None)
+        asked = found is not None
         rgb = found or _named_color(item.color)
     chosen = material_of(material) if material else ""
     if material and not chosen:
@@ -288,4 +296,4 @@ def resolve(name: str, color: str = "", material: str = "", size: float = 0.0) -
         factor = wanted / max(item.size)
         dims = tuple(v * factor for v in item.size)
     return Resolved(key=key, size=tuple(round(v, 4) for v in dims), color=tuple(rgb), material=chosen,
-                    matched=matched, notes=tuple(notes))
+                    matched=matched, notes=tuple(notes), color_asked=asked)
