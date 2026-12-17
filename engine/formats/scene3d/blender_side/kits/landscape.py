@@ -30,7 +30,13 @@ TILE = {"grass": 2.6, "forest": 3.2, "shore": 1.8, "rock": 9.0}
 # the installed ground textures are dry (Poly Haven's grass sets average a beige-brown): a summer meadow's green
 TINT = {"grass": (0.58, 0.9, 0.38), "forest": (0.85, 0.88, 0.72), "rock": (0.6, 0.63, 0.68)}
 WOODED = (0.028, 0.05, 0.024)                # a mountainside under conifers, seen from far away
+ALPINE = (0.075, 0.1, 0.035)                 # alpine meadows above the trees
 SNOW = (0.82, 0.84, 0.88)
+# the mountains' rock seen from kilometres: strata of lighter and darker grey, cooler and warmer stretches
+STRATA = [(0.0, (0.22, 0.22, 0.23, 1.0)), (0.4, (0.3, 0.29, 0.28, 1.0)), (0.7, (0.25, 0.25, 0.26, 1.0)),
+          (1.0, (0.36, 0.35, 0.33, 1.0))]
+STRATA_M = 70.0                              # metres between two strata (soft bands, never fine lines far away)
+CRAGS_M = 22.0                               # metres: the crags and gullies the coarse far grid cannot carry
 DEEP = (0.018, 0.045, 0.04)                  # the colour of the bed seen through a few metres of lake water
 DEEP_M = 1.6                                 # metres of water over which the bed fades to DEEP
 
@@ -94,7 +100,8 @@ def _mix(tree, factor, a, b, data_type: str = "RGBA"):
 
 def _ground_material(ctx, params: dict):
     """The ground's material: the zones' textures blended by the mesh's weights (w_forest, w_shore, w_rock, w_snow,
-    w_wood)."""
+    w_wood, w_alpine); the mountains' rock in strata with crags (_strata), meadows in patches, the shore wet at the
+    water's edge."""
     from .. import nodes
 
     mat, tree = nodes.material("Landscape ground")
@@ -107,7 +114,7 @@ def _ground_material(ctx, params: dict):
         if layers[zone] is None:
             layers[zone] = (fallback[zone], 0.85, (0.5, 0.5, 1.0, 1.0))
     weight = {}
-    for zone in ("forest", "shore", "rock", "snow", "wood"):
+    for zone in ("forest", "shore", "rock", "snow", "wood", "alpine", "wet"):
         node = nodes.add(tree, "ShaderNodeAttribute", attribute_type="GEOMETRY")
         node.attribute_name = f"w_{zone}"
         weight[zone] = node.outputs["Fac"]
@@ -120,7 +127,10 @@ def _ground_material(ctx, params: dict):
         colour = _mix(tree, weight[zone], colour, c)
         rough = _mix(tree, weight[zone], rough, r, "FLOAT")
         normal = _mix(tree, weight[zone], normal, n)
+    position = nodes.add(tree, "ShaderNodeNewGeometry").outputs["Position"]
+    colour = _mix(tree, weight["rock"], colour, _strata(tree, position, coords, layers["rock"][0]))
     colour = _mix(tree, weight["wood"], colour, (*WOODED, 1.0))
+    colour = _mix(tree, weight["alpine"], colour, _patchy(tree, coords, ALPINE))
     colour = _mix(tree, weight["snow"], colour, (*SNOW, 1.0))
     rough = _mix(tree, weight["snow"], rough, 0.55, "FLOAT")
     # large patches of lighter and darker ground, so a tiled texture never reads as tiles from afar
@@ -136,6 +146,11 @@ def _ground_material(ctx, params: dict):
         depth = nodes.math(tree, "DIVIDE", nodes.math(tree, "SUBTRACT", level, height.outputs["Z"]), DEEP_M,
                            clamp=True)
         colour = _mix(tree, depth, colour, (*DEEP, 1.0))
+    if level is not None:                    # the wet edge: darker and glossy just above the water
+        wet = weight["wet"]
+        colour = nodes.mix_color(tree, wet, colour, nodes.mix_color(tree, 1.0, colour, (0.5, 0.5, 0.48, 1.0),
+                                                                    blend="MULTIPLY"))
+        rough = _mix(tree, wet, rough, 0.18, "FLOAT")
     bsdf = nodes.add(tree, "ShaderNodeBsdfPrincipled")
     nodes.link(tree, colour, bsdf.inputs["Base Color"])
     if isinstance(rough, float):
@@ -147,9 +162,46 @@ def _ground_material(ctx, params: dict):
         normal_map.inputs["Color"].default_value = normal
     else:
         nodes.link(tree, normal, normal_map.inputs["Color"])
-    nodes.link(tree, normal_map.outputs["Normal"], bsdf.inputs["Normal"])
+    # crags and gullies on the mountains, which the far grid is too coarse to carry: a bump, rock and snow only
+    crags = nodes.add(tree, "ShaderNodeTexNoise", Scale=1.0 / CRAGS_M, Detail=6.0, Roughness=0.62)
+    nodes.link(tree, coords, crags.inputs["Vector"])
+    bump = nodes.add(tree, "ShaderNodeBump", Distance=6.0)
+    nodes.link(tree, nodes.math(tree, "ADD", weight["rock"], weight["snow"], clamp=True), bump.inputs["Strength"])
+    nodes.link(tree, crags.outputs["Fac"], bump.inputs["Height"])
+    nodes.link(tree, normal_map.outputs["Normal"], bump.inputs["Normal"])
+    nodes.link(tree, bump.outputs["Normal"], bsdf.inputs["Normal"])
     nodes.link(tree, nodes.hazed(tree, bsdf.outputs[0]), nodes.output(tree).inputs["Surface"])
     return mat
+
+
+def _strata(tree, position, coords, texture):
+    """The mountains' rock colour: strata along the height, bent by a slow noise, over cooler and warmer stretches,
+    with the installed rock texture's detail on top (it matters only near)."""
+    from .. import nodes
+
+    bend = nodes.add(tree, "ShaderNodeTexNoise", Scale=0.004, Detail=2.0)
+    nodes.link(tree, coords, bend.inputs["Vector"])
+    z = nodes.add(tree, "ShaderNodeSeparateXYZ")
+    nodes.link(tree, position, z.inputs[0])
+    band = nodes.math(tree, "PINGPONG", nodes.math(tree, "DIVIDE", nodes.math(
+        tree, "ADD", z.outputs["Z"], nodes.math(tree, "MULTIPLY", bend.outputs["Fac"], 240.0)), STRATA_M), 1.0)
+    strata = nodes.ramp(tree, band, STRATA).outputs[0]
+    warm = nodes.add(tree, "ShaderNodeTexNoise", Scale=0.0012, Detail=1.0)
+    nodes.link(tree, coords, warm.inputs["Vector"])
+    hue = nodes.ramp(tree, warm.outputs["Fac"], [(0.35, (0.92, 0.96, 1.05, 1.0)), (0.65, (1.08, 1.0, 0.9, 1.0))])
+    strata = nodes.mix_color(tree, 1.0, strata, hue.outputs[0], blend="MULTIPLY")
+    detail = nodes.mix_color(tree, 1.0, texture, (2.4, 2.4, 2.4, 1.0), blend="MULTIPLY")
+    return nodes.mix_color(tree, 0.35, strata, nodes.mix_color(tree, 1.0, strata, detail, blend="MULTIPLY"))
+
+
+def _patchy(tree, coords, colour: tuple):
+    """A colour in large lighter and darker, yellower and greener patches (meadows seen from far away)."""
+    from .. import nodes
+
+    noise = nodes.add(tree, "ShaderNodeTexNoise", Scale=0.006, Detail=3.0)
+    nodes.link(tree, coords, noise.inputs["Vector"])
+    shade = nodes.ramp(tree, noise.outputs["Fac"], [(0.3, (0.7, 0.75, 0.6, 1.0)), (0.7, (1.25, 1.15, 0.95, 1.0))])
+    return nodes.mix_color(tree, 1.0, (*colour, 1.0), shade.outputs[0], blend="MULTIPLY")
 
 
 def _ground(ctx, params: dict, collection):
@@ -212,7 +264,7 @@ def _water(ctx, params: dict, collection) -> list:
     import math
 
     from .. import nodes
-    from .landscape_terrain import BANK
+    from .landscape_terrain import BANK, _short
 
     material = _water_material(ctx)
     made = []
@@ -221,7 +273,7 @@ def _water(ctx, params: dict, collection) -> list:
         segments, rings = 128, 14
         verts = [(cx, cy, level)]
         for ring in range(1, rings + 1):
-            r = (1.0 + BANK * 0.7) * ring / rings
+            r = (1.0 + BANK * 0.7 / _short(pool)) * ring / rings
             verts += [(cx + rx * r * math.cos(2 * math.pi * s / segments), cy + ry * r * math.sin(2 * math.pi * s /
                                                                                                     segments), level)
                       for s in range(segments)]
@@ -270,7 +322,7 @@ def build(ctx, params: dict) -> dict:
     features = list(params.get("features") or ["meadow"])
     counts = flora.get("counts") or {}
     ctx.progress(f"landscape: {', '.join(features)}, {len(ground.data.vertices)} ground vertices, "
-                 + ", ".join(f"{n['points']} {kind}" for kind, n in counts.items())
+                 + ", ".join(f"{n['points']} {kind} ({n.get('seconds', 0)} s)" for kind, n in counts.items())
                  + f", {time.perf_counter() - started:.1f} s")
     return {"objects": made, "ground": ground.name, "kind": features[0], "flora": counts,
             "vertices": len(ground.data.vertices), "notes": flora.get("notes") or []}

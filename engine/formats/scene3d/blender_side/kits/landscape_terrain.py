@@ -3,8 +3,8 @@ The relief of a landscape (pure numpy, no bpy: tested from the engine side): hei
 ground for the landscape plan (engine/formats/scene3d/landscape.py: Land.as_plan).
 
     height(x, y, plan) -> z                       numpy arrays in, numpy array out
-    zones(x, y, z, plan, slope) -> {"forest", "shore", "rock", "snow", "wood"}   weights 0-1 of the ground's
-                                                  materials (slope: rise over run, else found by finite differences)
+    zones(x, y, z, plan, slope) -> {"forest", "shore", "rock", "snow", "wood", "alpine", "wet"}   weights 0-1 of
+                                                  the ground's materials (slope: rise over run, else found by finite differences)
     axes(plan, quality) -> (xs, ys)               the grid: fine round the action, coarser out to the mountains
 
 The ground is exactly flat (z 0) within FLAT_IN metres of the hero's route and of the clearing, so what the layout
@@ -20,9 +20,13 @@ import math
 
 FLAT_IN = 22.0                       # metres from the route / the clearing where the ground is exactly flat
 FLAT_OUT = 75.0                      # where the hills reach their full height
-BANK = 0.22                          # of a lake's radius: the bank's width outside the water
+BANK = 10.0                          # metres: the bank's width outside a lake's water
+SHORE_M = (1.5, 4.5)                 # metres from the water: pebbles, fading into the grass
+WET_M = (0.3, 1.6)                   # metres from the water: the wet edge
 FAR_STEP = 28.0                      # metres between the grid's lines out on the mountains
-RISE = 1400.0                        # metres over which the mountains grow to their height
+VALLEY_SIDES = 0.09                  # of the mountains' height: how high the valley's sides climb before them
+RISE = 1800.0                        # metres over which the mountains grow to their height
+FARTHER = 3500.0                     # metres from the action beyond which the grid's lines are FAR_STEP * 2.5 apart
 SLOPE_STEP = 6.0                     # metres: the step of the slope's finite differences
 CLEARING = 14.0                      # the clearing's radius round E when there is no route
 
@@ -105,6 +109,11 @@ def action_distance(x, y, plan: dict):
     return near
 
 
+def _short(pool: dict) -> float:
+    """A lake's shorter radius: metres along its shore become shares of its radius with it."""
+    return max(1.0, min(float(pool["radii"][0]), float(pool["radii"][1])))
+
+
 def _pool_radius(x, y, pool: dict):
     """The ellipse's normalised radius at each point: below 1 in the water."""
     import numpy as np
@@ -132,12 +141,15 @@ def height(x, y, plan: dict):
         ridged = _ridged(x, y, 1500.0, int(mountains.get("seed", 0)) + seed, 6)
         massif = 0.75 + 0.35 * value_noise(x, y, 3000.0, seed + 9)          # higher and lower stretches of the range
         foothills = _smooth(near * 0.55, near, r) * (1.0 - grow) * 0.12 * top * (0.5 + 0.5 * _fbm(x, y, 400.0, seed + 5))
-        z = z + grow * top * (0.25 + 0.75 * ridged) * massif + foothills
+        valley = float(mountains.get("valley", 0.0))     # the valley's sides climb from beyond the lake: the far
+        sides = 0.0 if valley <= 0.0 else (               # woods stand on a slope, not in one row on the flat
+            _smooth(valley, near * 0.6, r) * VALLEY_SIDES * top * (0.55 + 0.45 * _fbm(x, y, 260.0, seed + 6)))
+        z = z + grow * top * (0.25 + 0.75 * ridged) * massif + foothills + sides
     for pool in plan.get("pools") or []:
         s = _pool_radius(x, y, pool)
         level, depth = float(pool["level"]), float(pool["depth"])
         bed = level - 0.3 - (depth - 0.3) * _smooth(1.0, 0.45, s)
-        bank = _smooth(1.0, 1.0 + BANK, s)
+        bank = _smooth(1.0, 1.0 + BANK / _short(pool), s)
         z = np.where(s < 1.0, bed, (level + 0.05) * (1.0 - bank) + z * bank)
     for river in plan.get("streams") or []:
         d = _polyline_distance(x, y, river["points"])
@@ -150,7 +162,8 @@ def height(x, y, plan: dict):
 
 def zones(x, y, z, plan: dict, slope=None) -> dict:
     """Weights 0-1 of the ground's materials at each point: forest floor under the woods, pebbles by the water,
-    the mountains' wooded lower slopes, rock above them, snow above the snow line."""
+    the mountains' wooded lower slopes, alpine meadows above the trees, rock above them and on every cliff, snow
+    above the snow line where the slope holds it."""
     import numpy as np
 
     x, y, z = (np.asarray(v, dtype=np.float64) for v in (x, y, z))
@@ -163,28 +176,34 @@ def zones(x, y, z, plan: dict, slope=None) -> dict:
         forest = np.maximum(forest, inside * min(1.0, density))
     forest = forest * (1.0 - _smooth(FLAT_IN * 0.3, 0.0, action_distance(x, y, plan)) * 0.6)
     shore = np.zeros_like(x)
+    wet = np.zeros_like(x)
     for pool in plan.get("pools") or []:
         s = _pool_radius(x, y, pool)
-        shore = np.maximum(shore, 1.0 - _smooth(1.0 + BANK * 0.35, 1.0 + BANK * 0.8, s))
+        r = _short(pool)
+        shore = np.maximum(shore, 1.0 - _smooth(1.0 + SHORE_M[0] / r, 1.0 + SHORE_M[1] / r, s))
+        wet = np.maximum(wet, 1.0 - _smooth(1.0 + WET_M[0] / r, 1.0 + WET_M[1] / r, s))
     for river in plan.get("streams") or []:
         d = _polyline_distance(x, y, river["points"])
         shore = np.maximum(shore, 1.0 - _smooth(float(river["half"]) * 1.2, float(river["half"]) * 1.8, d))
+        wet = np.maximum(wet, 1.0 - _smooth(float(river["half"]) + WET_M[0], float(river["half"]) + WET_M[1], d))
     if slope is None:                                              # rise over run (a grid passes its own)
         step = SLOPE_STEP
         slope = np.hypot(height(x + step, y, plan) - height(x - step, y, plan),
                          height(x, y + step, plan) - height(x, y - step, plan)) / (2 * step)
     steep = _smooth(0.55, 0.95, slope)                             # cliffs show their rock
     rock = steep
-    snow = wood = np.zeros_like(x)
+    snow = wood = alpine = np.zeros_like(x)
     mountains = plan.get("mountains")
     if mountains:
         top = float(mountains["height"])
-        rock = np.maximum(steep, _smooth(0.1 * top, 0.22 * top, z + 0.06 * top * value_noise(x, y, 260.0, 41)))
-        wood = _smooth(20.0, 80.0, z) * (1.0 - rock)              # the lower slopes: dark with conifers
+        z_ = z + 0.05 * top * value_noise(x, y, 260.0, 41)       # the zones' lines are never level
+        rock = np.maximum(steep, _smooth(0.16 * top, 0.3 * top, z_))
+        wood = _smooth(20.0, 80.0, z) * (1.0 - _smooth(0.07 * top, 0.13 * top, z_)) * (1.0 - steep)
+        alpine = _smooth(0.06 * top, 0.12 * top, z_) * (1.0 - rock)   # meadows above the trees, below the rock
         line = float(mountains.get("snow", 0.66)) * top
         snow = _smooth(line, line + 0.08 * top, z + 0.06 * top * value_noise(x, y, 180.0, 77)) * \
             (1.0 - _smooth(0.7, 1.15, slope))                     # snow lies where the slope holds it
-    return {"forest": forest, "shore": shore, "rock": rock, "snow": snow, "wood": wood}
+    return {"forest": forest, "shore": shore, "rock": rock, "snow": snow, "wood": wood, "alpine": alpine, "wet": wet}
 
 
 def axes(plan: dict, quality: str) -> tuple[list[float], list[float]]:
@@ -201,9 +220,10 @@ def axes(plan: dict, quality: str) -> tuple[list[float], list[float]]:
 
     def axis(lo: float, hi: float) -> list[float]:
         values: set[float] = set()
+        far = FAR_STEP if mountains else 400.0
         spans = [(lo, hi, fine), (lo - 300.0, lo, fine * 6), (hi, hi + 300.0, fine * 6),
-                 (-reach, lo - 300.0, FAR_STEP if mountains else 400.0),
-                 (hi + 300.0, reach, FAR_STEP if mountains else 400.0)]
+                 (-FARTHER, lo - 300.0, far), (hi + 300.0, FARTHER, far),
+                 (-reach, -FARTHER, far * 2.5), (FARTHER, reach, far * 2.5)]
         for start, end, step in spans:
             if end <= start:
                 continue

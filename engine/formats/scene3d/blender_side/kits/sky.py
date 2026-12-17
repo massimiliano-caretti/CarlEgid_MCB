@@ -133,6 +133,24 @@ def _night_world(ctx, clouds: float):
     return world
 
 
+HORIZON_DEG = (1.0, 8.0)    # the band of an HDRI's sky whose colour the far land fades into
+HDRI_AIR = 0.6              # of that colour: a photo's horizon outshines the land it lights (full strength: milk)
+
+
+def horizon_colour(pixels, width: int, height: int) -> tuple | None:
+    """The median colour of an equirectangular sky's band just above the horizon (HORIZON_DEG), all round: the
+    colour of the air distant mountains fade into (the median: the sun's disc in the band does not count)."""
+    import numpy as np
+
+    data = np.asarray(pixels, dtype=np.float32).reshape(height, width, -1)[:, :, :3]
+    rows = [int((90.0 + e) / 180.0 * height) for e in HORIZON_DEG]   # Blender keeps the bottom row first
+    band = data[min(rows):max(rows) + 1].reshape(-1, 3)
+    if not len(band):
+        return None
+    colour = np.median(band, axis=0)
+    return tuple(float(v) for v in np.clip(colour, 0.0, 50.0))
+
+
 def _hdri_world(ctx, hdri: dict) -> bool:
     import os
 
@@ -170,6 +188,16 @@ def build(ctx, params: dict) -> dict:
     clouds = max(0.0, min(1.0, float(params.get("clouds", 0.35))))
     low_sun = elevation < 10.0
     hdri = bool(params.get("hdri")) and _hdri_world(ctx, params["hdri"])
+    if hdri:                      # the air takes the photo's own colour at the horizon (aerial perspective)
+        image = next((n.image for n in bpy.context.scene.world.node_tree.nodes if n.type == "TEX_ENVIRONMENT"), None)
+        if image is not None and image.size[0] and image.size[1]:
+            import numpy as np
+
+            pixels = np.empty(image.size[0] * image.size[1] * image.channels, dtype=np.float32)
+            image.pixels.foreach_get(pixels)
+            seen = horizon_colour(pixels.reshape(-1, image.channels)[:, :3] if image.channels != 4 else pixels,
+                                  image.size[0], image.size[1])
+            haze_color = seen or haze_color
     if hdri:
         params = {**params, "sun": False}                      # the photo's own sun lights the scene
     elif time_of_day == "night":
@@ -191,7 +219,7 @@ def build(ctx, params: dict) -> dict:
     group = nodes.haze_group()
     group.nodes["HazeColor"].outputs[0].default_value = (*haze_color, 1.0)
     group.nodes["Visibility"].outputs[0].default_value = float(params.get("visibility_m") or 4200.0 - 1800.0 * clouds)
-    group.nodes["HazeStrength"].outputs[0].default_value = 1.0 if not low_sun else 0.55
+    group.nodes["HazeStrength"].outputs[0].default_value = HDRI_AIR if hdri else (1.0 if not low_sun else 0.55)
     if params.get("interior"):
         group.nodes["Visibility"].outputs[0].default_value = 1.0e9      # no haze across a room
     ctx.progress(f"sky: {time_of_day}, sun {elevation:.0f} deg, clouds {clouds:.2f}" + (", HDRI" if hdri else ""))
