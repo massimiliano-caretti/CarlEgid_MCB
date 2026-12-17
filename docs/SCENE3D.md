@@ -263,6 +263,16 @@ small rectangular bench. Each fix is a general rule, never a case of that senten
   when the request talks about a 3D scene, 3D animation, 3D video or a Blender render, in Italian, English, French,
   Spanish, Portuguese, German, Russian, Chinese and Japanese. It is never a semantic extra, so unrelated turns keep
   byte-identical prompts. A 3D print or a 3D model stays with `create_3d_model`.
+- **It displaces the video generators:** on such a request, while `create_3d_scene` is offered, the turn does not
+  offer `generate_video` (ComfyUI's AI video, the image-to-video path included) nor `generate_image` (the MP4 comes
+  with its own poster), and the turn note says in one line that a 3D video is made with `create_3d_scene`, not with
+  code or `generate_video`. Measured 2026-12-17: qwen3.5:4b, given both, called `generate_video` for "un video 3d
+  renderizzato" and ran out of GPU memory. The request keeps `generate_video` (and `generate_image`) when it asks for
+  an AI-generated video in so many words ("con l'IA", "generato con l'intelligenza artificiale", "AI-generated",
+  "text-to-video", "par l'IA", "mit KI"...: `scene3d_words.AI_VIDEO`); it keeps `generate_image` when it also asks
+  for a still picture ("immagine", "poster", "locandina"...: `STILL_PICTURE`). `run_python` stays offered. The rule is
+  the selector's general one (`tool_selector/displacement.py`: a tool that takes a job displaces its rivals unless
+  the request's words keep them; the artifact rule is the other entry), its data in `scene3d_words.DISPLACES`.
 - **Through `carlegid mcp-serve`:** only when `integrations.mcp_serve.allow_modifying` names it, like any modifying
   tool. The arguments are checked strictly, the output is structured, and the annotations are readOnly false,
   destructive false, idempotent false, openWorld false.
