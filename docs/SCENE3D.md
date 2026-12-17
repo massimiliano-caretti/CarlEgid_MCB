@@ -373,13 +373,46 @@ a flat meadow with five trees and a horse running in place. Now:
   its features instead of a refusal; an enum error still lists the choices. A swimmer or a boat in a landscape with
   no water gets a lake, with a note (`compose_landscape.lake_for_water`).
 - **The land** (`landscape.plan_land`, the `landscape` kit): a seeded plan of the terrain (a flat clearing round the
-  action, rolling ground, foothills, mountains 900 m away and 1.1-1.5 km high with snow on the summits and rock on
-  steep slopes), the lake (an ellipse with a shore and a sloping bed) and the river (a meandering strip with banks).
-  The flora is placed engine side: near trees in the forest zone, keeping a corridor round the hero's route and out
-  of the water, far trees on the hills, grass clumps near the camera only, ferns and rocks; each kind has a budget by
-  quality (trees 50 / 90 / 140, grass 3000 / 7000 / 14000 at preview / standard / high), instanced by geometry nodes
-  so a thousand trees cost one mesh each. The sky gets a mountain air (visibility 11 km, less with clouds) so the far
-  range turns blue-grey; the shot rises 6 degrees and widens 2.2 times to show the land.
+  action, rolling ground, a lake 85-130 m across its short side with a 10 m bank, the valley's sides climbing from
+  25 m beyond the far shore to 9 % of the mountains' height, foothills, mountains from 1.6 km, 1.3-1.8 km high),
+  the lake (an ellipse with a shore and a sloping bed) and the river (a meandering strip with banks). The ground's
+  zones are in metres, not shares of the lake: pebbles 1.5-4.5 m from the water, a wet dark edge 0.3-1.6 m, forest
+  floor under the woods, a dark wooded band on the mountains' lower slopes, alpine meadows in patches above it,
+  rock in 70 m strata with crags, snow above the snow line where the slope holds it.
+- **The forest** (`forest.py`, engine side, numpy): mature conifers 15-26 m (a young Poly Haven fir with its lower
+  part cut off and its crown set on a code-built bark trunk with a Poly Haven bark texture, `landscape_flora.
+  crown_lift`), broadleaves in stands where the wood thins, saplings in the gaps, undergrowth (shrubs round the
+  trunks and along the path's far edge, ferns, fallen trunks and stumps), grass along the whole route's band on the
+  camera's side, rocks, pebbles at the waterline, reeds in the shallows (never on the open stretch of shore where the
+  action ends). Trees come in clusters (Thomas cluster process plus a vectorised Poisson-disk thinning on a grid,
+  `forest.spaced`), lower at a wood's edge; the route runs between trees on its far side; the far shore's wood
+  climbs the valley's side 380 m deep, its trees whole (branched to the ground: cut crowns there read as a fence of
+  poles), the treelines first. Nothing solid stands within `REACH` metres per unit of its size of the route (a two-
+  metre boulder farther than a fern), no tree within 2.5 m of the water nor in the camera's band. Budgets by quality
+  (preview / standard / high): trees 90 / 150 / 220, far trees 1500 / 2600 / 4000, grass 9000 / 16000 / 26000
+  (fewer for EEVEE, which draws every triangle); everything is instanced by geometry nodes, each model's mesh built
+  once and shared by every kind that uses it. Planning the owner's horse scene takes 31-41 ms (it was 68-70 ms with
+  the old per-point checks, which blocked the engine's event loop for 212 ms live).
+- **The sky**: an HDRI whose name says the light ("qwantani_sunset", not a dawn tagged sunrise-sunset) and with
+  medium or high contrast is preferred (`assets.HDRI_CONTRAST`): a low-contrast sky lit the land flat. The haze takes
+  the photo's own horizon colour (the median of the band 1-8 degrees up) at 0.6 of its strength, with a mountain air
+  of 28 km (less with clouds).
+- **The follow shot** (`compose_shot.LANDSCAPE`, `blender_side/kits/shot_follow.py`): the hero takes 0.12 of the
+  frame's height in the first 3 s (the place), then about 0.3 while it runs, 0.24 once it rests; a 55 mm lens from
+  the hero's side and a little ahead, at eye height (0.35-1.6 m by the hero's size), no further than the open band
+  (22 m): beyond it the lens widens instead. Once the hero stops the camera rises slowly (a crane) and the water and
+  the far shore open up. The lens and the focus distance are animated, the aperture keeps the hero sharp and the land
+  soft. `test_scene3d_landscape_look.py` checks the share on every frame of the owner's scene.
+- **Grazing** (`blender_side/kits/graze.py`, pure; `asset_acts.head_down`): on the pose the animal really has while
+  it eats (its idle clip at that frame) and on its mesh's head vertices, the neck chain (shoulders, neck, head) bends
+  about the body's side axis, shared the most natural way that reaches (`PROFILES`, no joint past 95 degrees), until
+  the lowest head vertex is 6 % of the rig's height above the hooves' ground; the nibble only lifts. The Quaternius
+  horse's muzzle comes to about 0.26 m, inside the 0.2-0.42 m grass (its proportions do not reach lower).
+- **The coat** (`asset_models._coat`): a low-poly rigged animal gets subtle patches of its coat colour, darker lower
+  legs, a soft sheen tinted by the coat, and its mane and tail darker; stylized, not pretending to be real.
+- **Large things in the open** (`layout.grown`): an outdoor stage grows with what it holds (up to 3 times, the things
+  covering at most a quarter of it; a beach, road or street along its length only, a meadow both ways), so five or
+  nine tall trees in a meadow are all placed instead of "not enough free room".
 - **Water zones** (`layout.Stage.wet`, validator rule "dry"): the lake and the river are wet ground. Nothing that
   stands is placed or moves on them (a walker's or runner's path is checked on every frame), swimmers are placed and
   clamped inside them, floaters lie on them. The fuzz (`test_scene3d_landscape_fuzz.py`) checks this on random
@@ -394,6 +427,13 @@ a flat meadow with five trees and a horse running in place. Now:
   The camera follows the route and settles when the hero stops.
 - **Engine**: a landscape with a lake or a river is transmissive, so Cycles is chosen when the budget allows it
   (`engine_choice`), with the usual order of cuts (samples, then size, then EEVEE, the length last and noted).
+  A landscape is `outdoor` for the look kit: 6 bounces, 2 diffuse, 2 glossy, 4 transmission, 4 transparent
+  (`look.OUTDOOR`; the open sky needs no more).
+- **The haze is not a light.** The aerial perspective is an emission mixed into every hazed material, and Cycles put
+  every triangle of them in its light tree: 9 million emitters for the forest, about 9 s of light-tree building on
+  every frame whatever the samples (`--debug-cycles`: "Use light tree with 9063001 emitters"). A hazed material
+  whose own shader gives no light is now never sampled as a light (`nodes.hazed`: emission sampling none): the
+  owner's scene went from 10.4 to 1.0 s a frame on the GPU at preview. This helps every scene with haze.
 
 ### Director's framing
 
@@ -490,7 +530,7 @@ A kit is one module in `blender_side/kits/` with `KIT`, `ORDER` and `build(ctx, 
 | `actors` | 40 | runners, walkers and cyclists (MakeHuman MPFB bodies, CC0 motion, a procedural road bike) along the `track` | its own design document: [SCENE3D_ACTORS.md](SCENE3D_ACTORS.md); returns a `focus` Empty and the group's `bounds`; a plan without it (not installed) leaves the people out with a PARTIAL note |
 | `gulls` | 50 | a procedural low-poly gull (lathe body, two-part wings), a seeded flock gliding and flapping over the sea | 2.6-3.4 Hz flaps in bursts, banking, shared meshes |
 | `camera` | 70 | shots wide / tracking / low / orbit / aerial | follows the actors' focus Empty, else the `track` or `shoreline` path; distances scale with the group's own size (the actors' bounds minus the distance the group travels); zero-phase smoothing; a BVH clearance over sand and sea; depth of field from standard up |
-| `landscape` | 10 | forest, lake, mountains, hills, river and any mix of them (`landscape_terrain.py`, `landscape_flora.py`) | a numpy heightfield with ridged-noise mountains, lake and river beds, banks; ground zones (grass, forest floor, shore, rock, snow, from height and slope) blending Poly Haven textures; a water surface (Cycles transmission, EEVEE dark reflective); trees, far trees, grass, ferns and rocks instanced by geometry nodes from Poly Haven and Quaternius models (code-built trees when none is installed); registers `track` |
+| `landscape` | 10 | forest, lake, mountains, hills, river and any mix of them (`landscape_terrain.py`, `landscape_flora.py`) | a numpy heightfield with ridged-noise mountains, valley sides, lake and river beds, banks; ground zones (grass, forest floor, shore, wet edge, wooded slopes, alpine meadows, rock strata with crags, snow, from height and slope) blending Poly Haven textures; a water surface (Cycles transmission, EEVEE dark reflective); mature conifers (crown-lifted Poly Haven firs on bark trunks), broadleaves, saplings, far trees, shrubs, ferns, deadwood, grass, rocks, pebbles and reeds instanced by geometry nodes from Poly Haven and Quaternius models (code-built trees when none is installed), each mesh built once; registers `track` |
 | `setting` | 10 | the composer's places: meadow, road, street, room, studio, space, underwater | room walls with window holes, procedural floors and walls (or Poly Haven textures); registers `track` outdoors |
 | `lighting` | 17 | the composer's lights: windows, bounce, lamps at night, studio three-point, space, underwater | sets the exposure the look kit uses |
 | `objects` | 35 | every object of the plan: procedural parts or an installed model (glTF, or FBX with its armature and clips: `asset_models.py`), materials, bulb lights, motions, part animations | shared meshes per (item, size, colour, material); a model is imported once and copied; its clip loops as an NLA strip in step with the speed; returns the tracks and boxes for the shot |
@@ -1002,7 +1042,8 @@ model, so `unload_all` would not free it. EEVEE therefore had about 0.9-1.6 GB.
 | the same five scenes, Cycles CPU 320x180, 8 samples, 24 frames | 27-33 s each including Blender start (shark 68 s); the goldfish is hardly visible through glass and water at so few samples |
 | four Quaternius scenes at 160x90, Cycles CPU, in the sandbox (integration test) | about 20 s |
 | the horse request before (qwen's meadow spec, 8 s): Cycles CPU 960x540, 8 samples, 14 threads | build 4.3 s, 5.5-5.9 s a frame |
-| the horse request now (forest, lake, mountains, run then graze, 20 s), same settings | build 11.8 s (landscape kit 11.1 s: 265k ground vertices, 50 trees, 160 far trees, 3000 grass clumps, 80 ferns, 24 rocks), 12.7-14.0 s a frame; Cycles GPU (OptiX, 12 samples, GPU free) about 1.8 s a frame |
+| the horse request, first landscapes (forest, lake, mountains, run then graze, 20 s), same settings | build 11.8 s (landscape kit 11.1 s: 265k ground vertices, 50 trees, 160 far trees, 3000 grass clumps, 80 ferns, 24 rocks), 12.7-14.0 s a frame; Cycles GPU (OptiX, 12 samples, GPU free) 2.8-3.0 s a frame (4.2 s the first) |
+| the horse request now (real forest, valley, haze not a light, outdoor light paths), same settings | composing 31-41 ms (68-70 ms before); build 24-27 s (landscape kit: 90 trees, 30 broadleaves, 40 saplings, 1500 far trees, 7700 grass clumps, undergrowth, pebbles, reeds; the 2-million-triangle broadleaf model alone takes 7 s to import); Cycles CPU 7.7-8.6 s a frame; Cycles GPU preview 960x540 (GPU free) 1.44-1.47 s a frame, 7.4 s the first; standard 1280x720 2.0-5.9 s a frame with another Blender job starting on the card (not a clean number); high not measured (the card was busy) |
 
 **The 8-second target.** An 8 s 1280x720 standard shot is 192 frames. At 1.15 s a frame, plus about 10 s for the
 first frame, it takes about 3 min 50 s of rendering. That misses the goal of "well under 3 minutes".
