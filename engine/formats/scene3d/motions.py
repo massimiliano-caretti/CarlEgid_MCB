@@ -106,14 +106,16 @@ def motion_for(placed: Placed, motion: str, stage: Stage, layout: Layout, second
             out["speed"] = speed * min(1.0, 0.6 + ratio)
         elif stage.water:
             x0, y0, z0, x1, y1, z1 = stage.water
-            span = max(2.0, speed * seconds * 0.6, max(w, d))   # a whale has room to turn
+            # a whale has room to turn; a goldfish in the sea keeps to a few body lengths (the camera's view)
+            span = max(min(2.0, 10.0 * max(w, d, h)), speed * seconds * 0.6, max(w, d))
             side = max(span / 2, max(w, d))
             depth = max(0.6, 4.0 * h)                     # a school keeps roughly to its depth
             out["region"] = shrink(_box(max(x0, x - span), max(y0, y - side), max(z0, centre[2] - depth),
                                         min(x1, x + span), min(y1, y + side), min(z1, centre[2] + depth)),
                                    (max(w, d) / 2,) * 2 + (h / 2,), 0.1)
         else:
-            out["region"] = shrink(_box(x - 1.5, y - 1.0, z, x + 1.5, y + 1.0, z + 2.0),
+            reach = min(1.0, 6.0 * max(w, d, h))         # no water at all (rare: compose gives swimmers a bowl)
+            out["region"] = shrink(_box(x - 1.5 * reach, y - reach, z, x + 1.5 * reach, y + reach, z + 2.0 * reach),
                                    (max(w, d) / 2,) * 2 + (h / 2,), 0.05)
     elif kind == "fly":
         if ref is not None and placed.relation in ("above", "around"):

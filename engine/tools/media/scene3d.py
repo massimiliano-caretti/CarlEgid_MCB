@@ -4,7 +4,9 @@ code: it fills a few fields (setting, light, objects by plain name with where th
 shot and camera move, length); engine/formats/scene3d turns them into a plan of tested kits (the general composer:
 docs/SCENE3D.md) that Blender runs in the task sandbox (network off), on the GPU (EEVEE) held through the GPU
 coordinator with the language models' VRAM freed first (generation.exclusive_gpu, as for ComfyUI), or on the CPU
-(Cycles) when the GPU cannot be used. The frames become an MP4 with a poster, marked as AI-generated.
+(Cycles) when the GPU cannot be used. The frames become an MP4 with a poster, marked as AI-generated. What the
+request's own words name and a weak model left out of the spec (the bowl and the table of "un pesce rosso dentro un
+acquario sferico su un tavolo") is added by engine/formats/scene3d/completion.py, with a note.
 
 Refused before anything runs: a turn about news or real events (a made-up video of a real event is a fake,
 generation.made_up_event); a request for real or named people (people are synthetic, MakeHuman; human figures
@@ -147,6 +149,7 @@ class Create3DSceneTool(Tool):
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         from engine.formats.mesh3d.programs import find_blender
         from engine.formats.scene3d import plan as plans
+        from engine.formats.scene3d.completion import complete
         from engine.formats.scene3d.spec import SpecError, parse_spec
         from engine.tools.media.generation import made_up_event
         from engine.tools.media.photo_style import request_of
@@ -160,6 +163,8 @@ class Create3DSceneTool(Tool):
             spec, notes = parse_spec(to_spec(arguments), float(settings.max_seconds), str(settings.default_quality))
         except SpecError as error:
             return ToolResult.failure(f"Not rendered: {error}.", ERROR_INVALID_INPUT)
+        spec, completed = complete(spec, request_of(context))     # what the request names and the spec left out
+        notes += completed
         if (spec.actors.groups or _has_figures(spec)) and LIKENESS.search(request_of(context).lower()):
             return ToolResult.failure(REAL_PEOPLE)
         blender = find_blender(getattr(getattr(app_settings(context), "model3d", None), "blender", "") or "")

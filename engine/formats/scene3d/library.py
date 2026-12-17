@@ -169,6 +169,26 @@ ITEMS: dict[str, Item] = {item.key: item for item in (
 for _key in ITEM_WORDS:
     assert _key in ITEMS, f"library_words names {_key!r}, which is not an item"
 
+# items that stand for one another when a name or a request is matched against a scene: the model's "fish" is the
+# request's goldfish, an aquarium the request's round bowl, a table the round table
+FAMILIES = {"goldfish": "fish", "fish": "fish", "fishbowl": "tank", "aquarium": "tank", "table": "table",
+            "table_round": "table", "lamp": "lamp", "lamp_floor": "lamp"}
+
+
+def family(key: str) -> str:
+    """The kind an item stands for (itself when it has no family)."""
+    return FAMILIES.get(key, key)
+
+
+# the plain English name of an item when its key is not one ("round table" resolves back to table_round)
+CANON = {"table_round": "round table", "lamp_floor": "floor lamp", "manta_ray": "manta ray",
+         "hot_air_balloon": "hot-air balloon", "grass": "grass tuft"}
+
+
+def canonical(key: str) -> str:
+    """The plain English name of a library item, which resolves back to it."""
+    return CANON.get(key, key.replace("_", " "))
+
 
 @dataclass(frozen=True)
 class Resolved:

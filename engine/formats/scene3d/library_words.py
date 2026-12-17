@@ -8,6 +8,8 @@ expressions with word boundaries added by the resolver.
     COLOR_WORDS   colour name -> (regex, linear RGB)
     SIZE_WORDS    regex -> scale factor
     STOP_WORDS    articles and prepositions dropped before matching
+    RELATION_PHRASES  relation -> regex of the words that say it in a request ("dentro", "sull", "next to")
+    WITH_WORDS, ROUND_WORDS   "con", "with"...; "sferico", "round"... (the request completion, completion.py)
 """
 
 from __future__ import annotations
@@ -90,7 +92,7 @@ ITEM_WORDS: dict[str, str] = {
     "tower": r"towers?|torr[ei]|tours?|torres?|turme?|skyscrapers?|grattaciel\w*|palazz[oi]|buildings?|edifici\w*",
     "fence": r"fences?|recinz\w*|staccionat\w*|cloture|valla|zaun",
     "streetlight": r"street ?lights?|lampion\w*|lampioni|street ?lamps?|lampadaires? de rue|farolas?|strassenlaterne\w*",
-    "bench": r"benches?|panchin[ae]|panch[ei]|bancs?|bancos?|banke?",
+    "bench": r"bench(?:es)?|panchin[ae]|panch[ei]|bancs?|bancos?|banke?",
     "car": r"cars?|automobil\w*|auto|macchin[ae]|voitures?|coches?|autos?|wagen|sports? car",
     "truck": r"trucks?|lorr(?:y|ies)|camion\w*|furgon\w*|vans?|lkw",
     "bus": r"bus(?:es)?|autobus|pullman|autobuses",
@@ -161,3 +163,28 @@ STOP_WORDS = frozenset("""
 the a an of with some one two three il lo la i gli le un uno una di del della dello dei degli delle con qualche
 le la les un une des du de avec el los las unos unas con der die das ein eine einen mit
 """.split())
+
+# Where one thing is relative to another, as a request says it (completion.py reads the request with them). Italian
+# articulated prepositions are written out ("sull acquario" after normalise); ambiguous short words that are rarely
+# a place (German "um", "an") are left out on purpose.
+_IT_ART = r"(?: (?:a|al|allo|alla|all|ai|agli|alle|il|lo|la|l|i|gli|le|un|uno|una|di|del|della|dello))?"
+RELATION_PHRASES: dict[str, str] = {
+    "in_front_of": (rf"in front of|davanti{_IT_ART}|di fronte{_IT_ART}|devant|en face d\w*|delante d\w*|"
+                    r"enfrente d\w*|vor(?: dem| der| den)?"),
+    "next_to": (rf"next to|beside|near|close to|by|accanto{_IT_ART}|vicino{_IT_ART}|a fianco d\w*|di fianco"
+                rf"{_IT_ART}|a cote d\w*|pres d\w*|junto a\w*|al lado d\w*|cerca d\w*|neben(?: dem| der| den)?"),
+    "behind": rf"behind|dietro{_IT_ART}|derriere|detras d\w*|hinter(?: dem| der| den)?",
+    "around": (rf"around|intorno{_IT_ART}|attorno{_IT_ART}|autour d\w*|alrededor d\w*|"
+               r"rund um(?: den| die| das)?"),
+    "above": r"above|over|al di sopra d\w*|au dessus d\w*|por encima d\w*|uber(?: dem| der| den)?",
+    "under": rf"under(?:neath)?|beneath|below|sotto{_IT_ART}|sous|debajo d\w*|bajo|unter(?: dem| der| den)?",
+    "on": (rf"on top of|on|onto|upon|atop|su|sul|sullo|sulla|sull|sui|sugli|sulle|sopra{_IT_ART}|sur|sobre|"
+           r"encima d\w*|auf(?: dem| der| den)?"),
+    "in": (rf"inside(?: of)?|into|within|in|dentro{_IT_ART}|nel|nello|nella|nell|nei|negli|nelle|dans|"
+           r"a l interieur d\w*|en|im|in(?: dem| der| den)|innerhalb"),
+}
+# "a bowl with a fish": the second thing is in or on the first
+WITH_WORDS = r"with|con|avec|mit|containing|contenente|che contiene|qui contient|que contiene"
+# a round or spherical aquarium is the fishbowl; a round table is the round one
+ROUND_WORDS = (r"round|spherical|sphere|circular|sferic\w*|sfera|tond\w*|rotond\w*|circolar\w*|rond\w*|"
+               r"spherique\w*|circulaire\w*|redond\w*|esferic\w*|circular\w*|rund\w*|kugel\w*")

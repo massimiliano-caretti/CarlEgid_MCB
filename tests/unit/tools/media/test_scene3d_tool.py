@@ -6,7 +6,8 @@ writes small frames (the real Blender: tests/integration/test_scene3d_blender.py
     create_3d_model keeps its own words;
   - refused before anything runs: the switch off, a news turn (a made-up video of a real event), a real or named
     person, a length over the limit, an unknown choice, an identity key;
-  - a good call: MP4 + poster in outputs/, structured result, status lines; EEVEE with too little GPU memory free,
+  - a good call: MP4 + poster in outputs/, structured result, status lines; a weak model's spec completed from the
+    request's own words (the bowl and the table it left out); EEVEE with too little GPU memory free,
     or a black frame, is redone with Cycles on the CPU with a note;
   - through `carlegid mcp-serve`: listed only when allow_modifying names it, strict input check, structured output
     conforming to its schema.
@@ -195,6 +196,20 @@ def test_the_owners_goldfish_scene_is_composed_and_said(services, on, monkeypatc
     assert "'zorblax' is not in the object library: drawn as a simple shape" in result.output
     assert Path(result.structured["video"]).name == "scene3d_room_tracking.mp4"
     assert "synthetic (MakeHuman)" not in result.output and "mannequins" not in result.output
+
+
+@needs_ffmpeg
+def test_a_weak_models_spec_is_completed_from_the_request(services, on, monkeypatch):
+    """The live run of 2026-12-17: qwen3.5:4b gave only the goldfish; the request names the bowl and the table."""
+    monkeypatch.setattr("engine.formats.scene3d.plan.available_kits",
+                        lambda folder=None: set(KITS) | {"setting", "lighting", "objects", "shot"})
+    result, _ = _run(services, {"seconds": 1, "setting": "room", "shot": "orbit",
+                                "objects": [{"what": "goldfish", "motion": "swim"}]},
+                     "creami un animazione 3d di un pesce rosso che sta dentro un acquario a forma sferica su un "
+                     "tavolo in una sala")
+    assert result.ok, result.output
+    assert "Note: added from your request: fishbowl, table" in result.output
+    assert "1 goldfish (swim) in the fishbowl; 1 fishbowl on the table; 1 table" in result.output
 
 
 @needs_ffmpeg

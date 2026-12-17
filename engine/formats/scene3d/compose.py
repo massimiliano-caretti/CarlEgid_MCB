@@ -15,20 +15,24 @@ may carry {"source": "snippet", "snippet": id} and the plan a "snippets" table; 
 
 from __future__ import annotations
 
+import dataclasses
 import math
 
 from engine.formats.scene3d.assets import Index, load_index
 from engine.formats.scene3d.assets_quaternius import WANTS, Shelf, clip_for, load_shelf
 from engine.formats.scene3d.layout import Entry, Layout, Placed, Stage, place, stage_for
-from engine.formats.scene3d.library import ITEMS, Resolved, item_color, match_item, normalise, resolve
+from engine.formats.scene3d.library import ITEMS, Resolved, canonical, family, item_color, match_item, normalise, resolve
 from engine.formats.scene3d.motions import ROAMING, motion_for, travels
-from engine.formats.scene3d.spec import OUTDOOR, SceneSpec
+from engine.formats.scene3d.spec import MAX_OBJECTS, OUTDOOR, SceneObject, SceneSpec
 
 # a light -> the time of day of the sky seen through a window (rooms) or overhead
 WINDOW_TIME = {"window": "afternoon", "lamp": "night", "studio": "afternoon"}
 # the sun's azimuth through a room's left window (from -X, a little from the back)
 ROOM_SUN_AZIMUTH = 300.0
+SMALL_HERO = 0.5                             # metres: a hero this small is framed with what holds it, whatever the shot
+SMALL_VIEW = 8.0                             # a small roamer's view: at most this many body lengths (2 m at most)
 UNDERWATER_CEILING = 7.5                     # under the setting kit's water surface (8 m)
+WATER_SETTINGS = ("beach", "underwater")       # settings with water of their own (layout.Stage.water)
 FLOOR_GROUPS = ("furniture", "vehicle", "building", "plant", "nature", "thing", "person", "container", "animal")
 
 
@@ -48,7 +52,66 @@ def _entry_of(name: str, resolved: list[Resolved], spec_objects, me: int) -> int
     for index, obj in enumerate(spec_objects):
         if index != me and words & set(normalise(obj.name).split()):
             return index
+    for index, found in enumerate(resolved):              # "in the aquarium" when the scene has a fishbowl
+        if index != me and key and family(found.key) == family(key):
+            return index
     return None
+
+
+def _swims(obj: SceneObject, key: str) -> bool:
+    item = ITEMS[key] if key else None
+    return obj.motion == "swim" or (obj.motion == "none" and item is not None and item.idle == "swim")
+
+
+def _container(name: str) -> bool:
+    key = match_item(name)[0] if name else ""
+    return bool(key and ITEMS[key].inner)
+
+
+def water_for_swimmers(spec: SceneSpec) -> tuple[SceneSpec, list[str]]:
+    """
+    A swimmer where there is no sea goes into the water of the scene: the bowl or tank asked for, else a fishbowl
+    (an aquarium for a fish too big for it) that is added. The bowl stands where the swimmer was put (the goldfish "on
+    the table": its bowl on the table), else on a table of the scene, else on a small round table added in a room or
+    a studio, else on the ground. A swimmer already in a container (a glass, a vase) stays there.
+    """
+    if spec.environment.kind in WATER_SETTINGS or not spec.objects:
+        return spec, []
+    objects = list(spec.objects)
+    keys = [match_item(obj.name)[0] for obj in objects]
+    holders = [i for i, key in enumerate(keys) if key and ITEMS[key].inner and ITEMS[key].water]
+    dry = [i for i, (obj, key) in enumerate(zip(objects, keys)) if key and _swims(obj, key) and i not in holders
+           and not (obj.where == "in" and _container(obj.of))]
+    if not dry:
+        return spec, []
+    notes: list[str] = []
+    if holders:
+        tank = holders[0]
+    else:
+        if len(objects) >= MAX_OBJECTS:
+            return spec, ["a swimmer with no water: no room for a bowl in the scene"]
+        big = max(max(ITEMS[keys[i]].size) for i in dry) > 0.6 * max(ITEMS["fishbowl"].size)
+        name = "aquarium" if big else "fishbowl"
+        placed = next(((objects[i].where, objects[i].of) for i in dry if objects[i].where not in ("", "in")
+                       and objects[i].of), None)
+        tables = [i for i, key in enumerate(keys) if key and family(key) == "table"]
+        added = [name]
+        if placed is None and tables:
+            placed = ("on", objects[tables[0]].name)
+        elif placed is None and spec.environment.kind in ("room", "studio") and len(objects) + 2 <= MAX_OBJECTS:
+            placed = ("on", "small round table")
+            objects.append(SceneObject(name="small round table"))
+            keys.append("table_round")
+            added.append("small round table")
+        where, of = placed or ("", "")
+        objects.append(SceneObject(name=name, where=where, of=of))
+        keys.append(name)
+        tank = len(objects) - 1
+        notes.append(f"added for the swimmer's water: {', '.join(added)}")
+    for i in dry:
+        objects[i] = dataclasses.replace(objects[i], where="in", of=objects[tank].name)
+        notes.append(f"{keys[i]}: put in the {keys[tank]} (it needs water)")
+    return dataclasses.replace(spec, objects=tuple(objects)), notes
 
 
 def _asset_for(index: Index | None, found: Resolved, name: str, seed: int,
@@ -120,7 +183,7 @@ def _substitute(found: Resolved, kind: str) -> tuple[Resolved, str]:
 
 def _said(obj, found: Resolved, entry: Entry, asset: dict | None) -> str:
     """One object of the summary: "1 goldfish (swim) in the fishbowl", "1 'zorblax' (a simple shape)"."""
-    name = found.key.replace("_", " ")
+    name = canonical(found.key)
     if found.key == "primitive":
         source = "Quaternius" if asset and asset.get("pack") == "quaternius" else "Poly Haven"
         name = f"{obj.name!r} (" + (f"{source} {asset['id']}" if asset else "a simple shape") + ")"
@@ -139,7 +202,7 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "") -> tuple[list[dict], li
     The environment, object and camera steps of a composed scene, the notes, and a summary (setting, light, objects,
     hero) for the tool's answer. Actors, gulls and look are added by plan.build_plan as for the beach.
     """
-    notes: list[str] = []
+    spec, notes = water_for_swimmers(spec)
     env = spec.environment
     kind = env.kind
     index = load_index(assets_dir)
@@ -329,8 +392,13 @@ def _frame_box(hero: Placed, layout: Layout, join: bool = True) -> list[float]:
             boxes.append(holder.box)
             inside.add(holder.id)
         else:
-            boxes.append((cx - (x1 - x0) * slab, cy - (y1 - y0) * slab, z1 - 0.02, cx + (x1 - x0) * slab,
-                          cy + (y1 - y0) * slab, z1))
+            # the slab is at most a little wider than what stands on it: a long table does not shrink the bowl
+            # and it lies round that thing, on the top
+            reach = 0.6 * _largest(boxes[0])
+            hx, hy = min((x1 - x0) * slab, reach), min((y1 - y0) * slab, reach)
+            bx, by = (boxes[0][0] + boxes[0][3]) / 2, (boxes[0][1] + boxes[0][4]) / 2
+            cx, cy = min(x1 - hx, max(x0 + hx, bx)), min(y1 - hy, max(y0 + hy, by))
+            boxes.append((cx - hx, cy - hy, z1 - 0.02, cx + hx, cy + hy, z1))
     same = [p for p in layout.of_entry(hero.entry)] if hero.relation != "in" else [hero]
     boxes += [p.box for p in same]
     inside |= {p.id for p in same}
@@ -371,9 +439,31 @@ def _roam_box(motion: dict | None, hero: Placed) -> tuple | None:
         r = region["radius"]
         x0, y0, z0, x1, y1, z1 = cx - r, cy - r, region["zmin"], cx + r, cy + r, region["zmax"]
     low, high = (x0 - reach, y0 - reach, z0 - h / 2), (x1 + reach, y1 + reach, z1 + h / 2)
-    half = max(3.0 * max(w, d, h), 2.0) / 2
+    size = max(w, d, h)
+    half = max(3.0 * size, min(2.0, SMALL_VIEW * size)) / 2     # a goldfish is not lost in two metres of air
     mids = [(a + b) / 2 for a, b in zip(low, high)]
     return (*[max(a, m - half) for a, m in zip(low, mids)], *[min(b, m + half) for b, m in zip(high, mids)])
+
+
+def _holders(hero: Placed, layout: Layout) -> list:
+    """The boxes of what holds the hero, down to the floor (the bowl, the table under it)."""
+    boxes, seen = [], set()
+    holder = layout.by_id(hero.support) if hero.support else None
+    while holder is not None and holder.id not in seen:
+        seen.add(holder.id)
+        boxes.append(holder.box)
+        holder = layout.by_id(holder.support) if holder.support else None
+    return boxes
+
+
+def _within(box, around, size: float) -> list[float]:
+    """The box cut to at most `size` on every side, about the middle of `around` (which it keeps whole)."""
+    out = list(box)
+    for axis in range(3):
+        mid = (around[axis] + around[axis + 3]) / 2
+        half = max(size / 2, (around[axis + 3] - around[axis]) / 2)
+        out[axis], out[axis + 3] = max(box[axis], mid - half), min(box[axis + 3], mid + half)
+    return out
 
 
 def _largest(box) -> float:
@@ -395,7 +485,11 @@ def _shot(spec: SceneSpec, stage: Stage, layout: Layout, hero: Placed | None, mo
     if roam is not None:                    # a shark wandering the sea stays in view, not only where it starts
         frame = [round(v, 4) for v in _union([tuple(frame), roam])]
     if shot in ("wide", "aerial") and scene_boxes:
-        frame = [round(v, 4) for v in _union(scene_boxes + [tuple(frame)])]
+        if hero is not None and max(hero.size) < SMALL_HERO:  # a goldfish: its bowl and the table, not the room
+            wide = _union([tuple(frame)] + _holders(hero, layout))
+            frame = [round(v, 4) for v in _within(wide, frame, 1.5 * _largest(frame))]
+        else:
+            frame = [round(v, 4) for v in _union(scene_boxes + [tuple(frame)])]
     params = {"shot": shot, "move": move, "subject": hero.id if (hero is not None and follow) else "",
               "frame": frame, "outdoor": stage.outdoor, "kind": stage.kind,
               "speed_mps": round(float((motions.get(hero.id) or {}).get("speed", 0.0)) if hero else 0.0, 3)}
@@ -409,7 +503,8 @@ def _shot(spec: SceneSpec, stage: Stage, layout: Layout, hero: Placed | None, mo
         params["walls"], params["ceiling"] = [x0 - 8.0, y0 - 8.0, x1 + 8.0, y1 + 8.0], UNDERWATER_CEILING
     size = max(frame[3] - frame[0], frame[4] - frame[1], frame[5] - frame[2])
     params["size_m"] = round(max(0.05, size), 4)
-    params["lens_mm"] = 50.0 if size < 0.6 else (40.0 if size < 4 else 32.0)
+    small = hero is not None and max(hero.size) < SMALL_HERO
+    params["lens_mm"] = 50.0 if size < 0.6 or small else (40.0 if size < 4 else 32.0)
     if math.isnan(params["size_m"]):
         params["size_m"] = 1.0
     return params
