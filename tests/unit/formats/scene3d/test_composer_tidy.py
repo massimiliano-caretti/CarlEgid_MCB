@@ -293,7 +293,7 @@ def test_the_items_own_names_repeated_or_translated_ask_nothing(name, key):
 
 
 @pytest.mark.parametrize("name, words", [
-    ("goldfish with two tails (pesce rosso)", "two tails"), ("pesce rosso con pinne blu", "pinne blu"),
+    ("goldfish with three tails (pesce rosso)", "three tails"), ("pesce rosso con le corna", "corna"),
     ("goldfish (kingyo)", "kingyo"), ("fish goldfish cat", "cat"),
 ])
 def test_a_real_detail_beside_the_names_is_still_noted(name, words):

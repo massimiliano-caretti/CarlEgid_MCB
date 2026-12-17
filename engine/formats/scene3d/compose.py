@@ -173,8 +173,8 @@ def _asset_for(index: Index | None, found: Resolved, name: str, seed: int,
             return None, found.size, ""
         size = tuple(round(v, 4) for v in pick.dims) if pick.dims and all(v > 0 for v in pick.dims) else found.size
         return pick.as_plan(), size, f"{name}: Poly Haven model {pick.id} (CC0)"
-    if "in" in holds or "under" in holds or ("on" in holds and item.top < 0.95) or item.inner:
-        return None, found.size, ""
+    if "in" in holds or "under" in holds or ("on" in holds and item.top < 0.95) or item.inner or found.variant:
+        return None, found.size, ""             # (a variant: blue fins, a double tail are the builder's)
     if found.material != item.material:
         return None, found.size, ""         # a material was asked for: the builder draws it so
     recoloured = found.color != item_color(found.key)
@@ -215,7 +215,8 @@ def _substitute(found: Resolved, kind: str) -> tuple[Resolved, str]:
     swapped = resolve(other, material=found.material)
     note = f"{found.key} in a {kind} drawn as a {other}"
     return dataclasses.replace(swapped, color=found.color if found.key != "gull" else swapped.color,
-                               matched=found.matched, notes=found.notes, color_asked=found.color_asked), note
+                               matched=found.matched, notes=found.notes, color_asked=found.color_asked,
+                               variant=found.variant), note
 
 
 def _said(obj, found: Resolved, entry: Entry, asset: dict | None) -> str:
@@ -337,6 +338,8 @@ def _instance(p: Placed, found: Resolved, asset: dict | None, motion: dict | Non
         clip = clip_for(asset, motion, p.size) if asset.get("clips") else None
         if clip:
             data["asset"] = {**asset, "clip": clip}
+    if found.variant and not asset:
+        data["variant"] = found.variant         # a double tail, blue fins, spots (variants.py, lib_variants.py)
     if item.inner:
         from engine.formats.scene3d.layout import inner_region
 

@@ -218,10 +218,10 @@ def test_what_an_object_name_asks_and_is_not_made_reaches_the_result(services, o
     monkeypatch.setattr("engine.formats.scene3d.plan.available_kits",
                         lambda folder=None: set(KITS) | {"setting", "lighting", "objects", "shot"})
     result, _ = _run(services, {"seconds": 1, "setting": "room", "objects": [
-        {"what": "pesce rosso con due code"}, {"what": "gatto con la coda bianca"}]}, "un pesce rosso e un gatto")
+        {"what": "pesce rosso con tre code"}, {"what": "gatto con il naso blu"}]}, "un pesce rosso e un gatto")
     assert result.ok, result.output
-    assert "Note: not made: 'con due code' (the library's goldfish is drawn in its usual form)" in result.output
-    assert "Note: part colours are not supported yet: 'coda bianca'" in result.output
+    assert "Note: not made: 'con tre code' (the library's goldfish is drawn in its usual form)" in result.output
+    assert "Note: part colours are not supported yet: 'naso blu'" in result.output
 
 
 @needs_ffmpeg

@@ -56,7 +56,7 @@ def test_an_unknown_name_is_a_simple_shape_with_a_note():
 
 
 @pytest.mark.parametrize("name, key, note", [
-    ("pesce rosso con due code", "goldfish", "not made: 'con due code' (the library's goldfish is drawn in its usual "
+    ("pesce rosso con tre code", "goldfish", "not made: 'con tre code' (the library's goldfish is drawn in its usual "
                                              "form)"),
     ("cat with three tails", "cat", "not made: 'with three tails' (the library's cat is drawn in its usual form)"),
     ("tavolo con un cassetto", "table", "not made: 'con un cassetto' (the library's table is drawn in its usual "
@@ -70,25 +70,31 @@ def test_a_detail_the_library_cannot_make_is_named(name, key, note):
     assert found.color == resolve(key).color
 
 
-@pytest.mark.parametrize("name, key, part, whole", [
-    ("pesce rosso con le pinne blu", "goldfish", "pinne blu", None),
-    ("a goldfish with blue fins", "goldfish", "blue fins", None),
-    ("gatto con la coda bianca", "cat", "coda bianca", None),
-    ("un pesce blu con pinne rosse", "fish", "pinne rosse", "blue"),
-    ("poisson rouge aux nageoires bleues", "goldfish", "nageoires bleues", None),
-    ("pez con aletas azules", "fish", "aletas azules", None),
-    ("Katze mit weissem Schwanz", "cat", "weissem schwanz", None),
-    ("casa di pietra con il tetto rosso", "house", "tetto rosso", None),
-    ("pesce rosso con le pinne di colore blu", "goldfish", "pinne di colore blu", None),
+@pytest.mark.parametrize("name, key, part, colour, whole", [
+    ("pesce rosso con le pinne blu", "goldfish", "fins", "blue", None),
+    ("a goldfish with blue fins", "goldfish", "fins", "blue", None),
+    ("gatto con la coda bianca", "cat", "tail", "white", None),
+    ("un pesce blu con pinne rosse", "fish", "fins", "red", "blue"),
+    ("poisson rouge aux nageoires bleues", "goldfish", "fins", "blue", None),
+    ("pez con aletas azules", "fish", "fins", "blue", None),
+    ("Katze mit weissem Schwanz", "cat", "tail", "white", None),
+    ("pesce rosso con le pinne di colore blu", "goldfish", "fins", "blue", None),
+    ("tavolo con le gambe nere", "table", "legs", "black", None),
 ])
-def test_a_parts_colour_never_recolours_the_whole(name, key, part, whole):
+def test_a_parts_colour_is_that_parts_and_never_recolours_the_whole(name, key, part, colour, whole):
     found = resolve(name)
-    assert found.key == key
-    assert found.notes == (f"part colours are not supported yet: {part!r}",)
+    assert found.key == key and found.notes == ()
+    assert found.variant["colors"][part] == pytest.approx(color_rgb(colour))
     if whole is None:
         assert found.color == resolve(key).color and not found.color_asked
     else:
         assert found.color == color_rgb(whole) and found.color_asked
+
+
+def test_a_part_colour_the_library_has_no_part_for_is_noted():
+    house = resolve("casa di pietra con il tetto rosso")
+    assert house.key == "house" and house.notes == ("part colours are not supported yet: 'tetto rosso'",)
+    assert house.color == resolve("house").color and not house.variant
 
 
 def test_a_parts_material_never_changes_the_whole_and_plain_names_say_nothing():

@@ -4,6 +4,9 @@ deterministic, idempotent: a tidy spec comes back unchanged). General rules, nev
 
     tidy(spec) -> (spec, notes)
 
+    0. count      a number before the thing in its name ("tre pesci rossi", "a pair of swans", "12 sedie": counts.py,
+                  five languages, 1 to 30) is its count when the spec's count is 1, never above MAX_COUNT nor the
+                  scene's MAX_INSTANCES; the number leaves the name either way (applied after the split).
     1. split      a compound name "X containing Y", "X with Y inside", "X holding Y", "X con dentro Y", "X che
                   contiene Y" (library_words.HOLDS_WORDS, INSIDE_WORDS) is two things: X the container, Y its own
                   object `in` X (`on` X when X is furniture); "one", "two", "un", "due" before Y are its count. A Y
@@ -29,17 +32,15 @@ import dataclasses
 import re
 from functools import lru_cache
 
+from engine.formats.scene3d import variants
 from engine.formats.scene3d.capabilities import can_do, capability
 from engine.formats.scene3d.completion import _allowed, _key
 from engine.formats.scene3d.completion import target_index as _target
-from engine.formats.scene3d.library import ITEMS, family, normalise, shape_of
+from engine.formats.scene3d.counts import counted, number_at
+from engine.formats.scene3d.library import ITEMS, family, match_item, normalise, shape_of, word_kind
 from engine.formats.scene3d.library_words import HOLDS_WORDS, INSIDE_WORDS, WITH_WORDS
 from engine.formats.scene3d.spec import MAX_COUNT, MAX_INSTANCES, MAX_OBJECTS, SceneObject, SceneSpec
 
-NUMBERS = {"a": 1, "an": 1, "one": 1, "un": 1, "uno": 1, "una": 1, "une": 1, "ein": 1, "eine": 1, "einen": 1,
-           "two": 2, "due": 2, "deux": 2, "dos": 2, "zwei": 2, "three": 3, "tre": 3, "trois": 3, "tres": 3,
-           "drei": 3, "four": 4, "quattro": 4, "quatre": 4, "cuatro": 4, "vier": 4, "five": 5, "cinque": 5,
-           "cinq": 5, "cinco": 5, "funf": 5}
 ARTICLES = frozenset("the some il lo la i gli le l les los las el der die das den dem di del della dei degli delle "
                      "of de du des qualche alcuni alcune".split())
 RELATED = ("in", "on")
@@ -53,16 +54,47 @@ def _patterns() -> tuple[re.Pattern, re.Pattern]:
 
 
 def _counted(text: str) -> tuple[str, int]:
-    """("goldfish", 2) of "two goldfish"; the articles before a thing dropped."""
+    """("goldfish", 2) of "two goldfish", "a pair of goldfish"; the articles before a thing dropped."""
     words = text.split()
     count = 1
-    while words and (words[0] in NUMBERS or words[0] in ARTICLES or words[0].isdigit()):
-        word = words.pop(0)
-        if word.isdigit():
-            count = max(1, min(MAX_COUNT, int(word)))
-        elif word in NUMBERS:
-            count = NUMBERS[word]
-    return " ".join(words), count
+    while words:
+        found = number_at(words, 0)
+        if found is not None:
+            count, words = found[0], words[found[1]:]
+        elif words[0] in ARTICLES or words[0].isdigit():
+            words.pop(0)
+        else:
+            break
+    return " ".join(words), max(1, min(MAX_COUNT, count))
+
+
+def name_count(name: str) -> tuple[int, str] | None:
+    """
+    (how many, the name without the number) when a name says a number before its thing: (3, "pesci rossi con la
+    coda doppia") of "tre pesci rossi con la coda doppia"; None when it says none. Only articles, "of" and
+    adjectives (colours, sizes, materials, the variants': "three spotted dogs") may stand between the number and
+    the thing.
+    """
+    key, matched = match_item(name)
+    if not key:
+        return None
+    words = normalise(name).split()
+    first = matched.split()
+    start = next((i for i in range(len(words)) if words[i:i + len(first)] == first),
+                 words.index(first[0]) if first and first[0] in words else 0)
+    detail = {words[at] for at in variants.read(words, key).used}         # "three spotted dogs", "two fantail ..."
+    found = counted(words, start, lambda word: word in detail or
+                    word_kind(word, key) in ("color", "size", "material", "neutral"))
+    if found is None:
+        return None
+    value, used = found
+    kept, at = [], 0
+    for raw in name.split():                            # the person's own words kept as written, the number left out
+        tokens = normalise(raw).split()
+        if not tokens or not set(range(at, at + len(tokens))) <= set(used):
+            kept.append(raw)
+        at += len(tokens)
+    return value, " ".join(kept)
 
 
 def compound(name: str) -> tuple[str, str, int] | None:
@@ -116,6 +148,27 @@ def _split(objects: list[SceneObject], notes: list[str]) -> list[SceneObject]:
             continue
         out.append(SceneObject(name=held, count=count, where=relation, of=outer))
         notes.append(f"{obj.name!r} read as a {outer} with {count} {held} {relation} it")
+    return out
+
+
+def _count(objects: list[SceneObject], notes: list[str]) -> list[SceneObject]:
+    out = list(objects)
+    for index, obj in enumerate(objects):
+        said = name_count(obj.name) if compound(obj.name) is None else None
+        if said is None or said[0] < 2 or not said[1]:
+            continue                                        # "a goldfish", "un gatto": one, the name as it is
+        value, name = said
+        count = obj.count
+        if obj.count == 1 and value > 1:
+            room = MAX_INSTANCES - sum(o.count for i, o in enumerate(out) if i != index)
+            count = max(1, min(value, MAX_COUNT, room))
+            notes.append(f"{obj.name!r}: {count} of them, as the name says" +
+                         (f" ({value} asked; at most {MAX_COUNT} of one kind, {MAX_INSTANCES} in a scene)"
+                          if count < value else ""))
+        for other in range(len(out)):                       # what pointed at the old name points at the new one
+            if other != index and out[other].of and normalise(out[other].of) == normalise(obj.name):
+                out[other] = dataclasses.replace(out[other], of=name)
+        out[index] = dataclasses.replace(out[index], name=name, count=count)
     return out
 
 
@@ -207,11 +260,11 @@ def _motions(objects: list[SceneObject], notes: list[str]) -> list[SceneObject]:
 
 
 def tidy(spec: SceneSpec) -> tuple[SceneSpec, list[str]]:
-    """The spec with the four rules of the module docstring applied, and a note of each change."""
+    """The spec with the rules of the module docstring applied, and a note of each change."""
     if not spec.objects:
         return spec, []
     notes: list[str] = []
-    objects = _split(list(spec.objects), notes)
+    objects = _count(_split(list(spec.objects), notes), notes)
     objects = _refer(objects, spec.environment.kind, notes)
     objects = _relations(_inverted(objects, notes), notes)
     objects = _motions(objects, notes)

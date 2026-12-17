@@ -21,6 +21,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from functools import lru_cache
 
+from engine.formats.scene3d import variants
+from engine.formats.scene3d.counts import is_number_word
 from engine.formats.scene3d.library_words import (BINDERS, COLOR_WORDS, FULL_WORDS, ITEM_WORDS, MATERIAL_WORDS,
                                                   NEUTRAL_WORDS, PART_WORDS, ROUND_WORDS, SHAPE_WORDS, SIZE_WORDS,
                                                   STOP_WORDS, WATER_WORDS)
@@ -205,6 +207,7 @@ class Resolved:
     water: float = 0.0                         # filled with water to this fraction (the item's own, or asked for)
     shape: str = ""                            # a shape the name asks for (SHAPES): an asset must have it too
     material_asked: bool = False               # the material came from the spec or the name: an asset must have it too
+    variant: dict = field(default_factory=dict, hash=False)   # what the builder makes of the name (variants.py)
 
     @property
     def item(self) -> Item:
@@ -340,14 +343,19 @@ def _kind(word: str, item_words: set[str], key: str = "") -> str:
         if found[kind].fullmatch(word):
             return kind
     if word in STOP_WORDS or found["neutral"].fullmatch(word) or \
-            found["round"].fullmatch(word):
-        return "neutral"
+            found["round"].fullmatch(word) or is_number_word(word):
+        return "neutral"                        # "tre pesci": the count (tidy.py), never a detail
     item = ITEMS.get(key)
     if item is not None and item.inner and (found["water"].fullmatch(word) or found["full"].fullmatch(word)):
         return "neutral"                        # a bowl "with water", "pieno d'acqua": it holds water, made so
     if any(found[shape].fullmatch(word) and key in SHAPES[shape] for shape in SHAPES):
         return "neutral"                        # a square or long table: made so
     return "other"
+
+
+def word_kind(word: str, key: str = "") -> str:
+    """What one normalised word of a name is: "item", "part", "color", "material", "size", "neutral" or "other"."""
+    return _kind(word, set(), key)
 
 
 def _own_words(text: str, key: str) -> set[int]:
@@ -365,29 +373,33 @@ def _own_words(text: str, key: str) -> set[int]:
     return own
 
 
-def details(name: str, matched: str, key: str) -> tuple[str, list[str]]:
+def details(name: str, matched: str, key: str) -> tuple[str, list[str], dict]:
     """
-    The words of a name that ask for the WHOLE object's colour, material and size (what resolve may use), and the
-    notes of what the name asks that the library does not make: a colour or material of a part ("pinne blu", "blue
-    fins": the whole is never recoloured for it) and any other detail ("con due code"). Never silent; but the item's
-    own names, repeated, reordered or translated in brackets ("fish red goldfish (pesce rosso)"), ask nothing.
+    The words of a name that ask for the WHOLE object's colour, material and size (what resolve may use), the
+    notes of what the name asks that the library does not make, and the variant the builder makes (variants.py: a
+    part's colour, "pinne blu"; a double tail, "con la coda doppia"; spots, "a pois"). A colour or material of a part
+    the variant does not cover ("tetto rosso" of a house) is noted and never recolours the whole; any other detail
+    ("con un cassetto") is named. Never silent; but the item's own names, repeated, reordered or translated in
+    brackets ("fish red goldfish (pesce rosso)"), and a number before the thing ("tre pesci") ask nothing.
     """
     text = normalise(name)
     words = text.split()
     own = _own_words(text, key)
-    kinds = ["item" if at in own else _kind(word, set(matched.split()), key) for at, word in enumerate(words)]
+    variant = variants.read(words, key, skip=own)
+    kinds = ["item" if at in own else "done" if at in variant.used else _kind(word, set(matched.split()), key)
+             for at, word in enumerate(words)]
+    for at in variant.parts:                    # a part the thing has, named bare: "con la coda", "with fins"
+        before, after = _beside(words, at, -1), _beside(words, at, 1)
+        asks = ("other", "color", "material", "size")   # "tre code", "gambe di metallo": not bare
+        if kinds[at] == "part" and not (before >= 0 and (is_number_word(words[before]) or kinds[before] in asks)) \
+                and not (after >= 0 and kinds[after] in asks):
+            kinds[at] = "done"
     notes: list[str] = []
     for at, kind in enumerate(kinds):
         if kind not in ("color", "material"):
             continue
-        part = None
-        for step in (-1, 1):                    # "pinne blu", "le pinne blu", "gambe di metallo", "blue fins"
-            j = at + step
-            while 0 <= j < len(words) and words[j] in BINDERS:
-                j += step
-            if 0 <= j < len(words) and kinds[j] == "part":
-                part = j
-                break
+        part = next((j for j in (_beside(words, at, -1), _beside(words, at, 1)) if j >= 0 and kinds[j] == "part"),
+                    None)               # "pinne blu", "le pinne blu", "gambe di metallo", "blue fins"
         if part is not None:
             lo, hi = min(at, part), max(at, part)
             noun = "colours" if kind == "color" else "materials"
@@ -408,7 +420,15 @@ def details(name: str, matched: str, key: str) -> tuple[str, list[str]]:
             phrase = " ".join(words[start:run[-1] + 1])
             notes.append(f"not made: {phrase!r} (the library's {canonical(key)} is drawn in its usual form)")
     whole = " ".join(w for w, kind in zip(words, kinds) if kind in ("color", "material", "size"))
-    return whole, notes
+    return whole, notes, variant.params
+
+
+def _beside(words: list[str], at: int, step: int) -> int:
+    """The word next to `at` in direction `step` past the binders ("le", "di", "colore"); -1 when none."""
+    j = at + step
+    while 0 <= j < len(words) and words[j] in BINDERS:
+        j += step
+    return j if 0 <= j < len(words) else -1
 
 
 def resolve(name: str, color: str = "", material: str = "", size: float = 0.0) -> Resolved:
@@ -416,8 +436,9 @@ def resolve(name: str, color: str = "", material: str = "", size: float = 0.0) -
     The item a free name means, with its size (the largest dimension set to `size` when given, else the real-world
     size times a size word), colour (given, else a colour word in the name, else the item's) and material. An unknown
     name becomes a "primitive" (a rounded block) and says so in the notes; nothing here fails. What the name asks
-    and the library cannot make is noted, never dropped in silence (details): a part's colour ("pinne blu") leaves
-    the whole in its own colour; any other detail ("con due code") is named.
+    and the builder makes is its variant (variants.py: "pinne blu" colours the fins, "con la coda doppia" makes a
+    fantail); what the library cannot make is noted, never dropped in silence (details), and a part's colour never
+    recolours the whole.
     """
     notes: list[str] = []
     key, matched = match_item(name)
@@ -429,7 +450,7 @@ def resolve(name: str, color: str = "", material: str = "", size: float = 0.0) -
     shape = shape_of(name) if key != "primitive" else ""
     key, shaped = _shaped(key, shape, ITEMS[key].size)
     item = ITEMS[key]
-    rest, unmade = details(name, matched, key)  # the whole object's words; what a part asks, what is not made
+    rest, unmade, variant = details(name, matched, key)   # the whole's words; what is not made; the variant
     notes += unmade
     rgb = color_rgb(color) if color else None
     if color and rgb is None:
@@ -450,6 +471,7 @@ def resolve(name: str, color: str = "", material: str = "", size: float = 0.0) -
         if pattern.search(rest):
             scale = factor
             break
+    shaped = tuple(v * f for v, f in zip(shaped, variants.size_factor(variant)))    # a veil tail is longer
     dims = tuple(v * scale for v in shaped)
     if size and size > 0:
         wanted = min(MAX_SIZE, max(MIN_SIZE, float(size)))
@@ -463,4 +485,4 @@ def resolve(name: str, color: str = "", material: str = "", size: float = 0.0) -
     return Resolved(key=key, size=tuple(round(v, 4) for v in dims), color=tuple(rgb), material=chosen,
                     matched=matched, notes=tuple(notes), color_asked=asked, water=water,
                     shape=shape if key in SHAPES.get(shape, ()) or shape == "round" else "",
-                    material_asked=material_asked)
+                    material_asked=material_asked, variant=variant)
