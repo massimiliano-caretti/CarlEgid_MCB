@@ -36,7 +36,7 @@ from engine.formats.scene3d.blender_side.kits import compose_motion
 from engine.formats.scene3d.capabilities import CLASSES, ITEM_CLASS, can_do, capability
 from engine.formats.scene3d.layout_geometry import box_of, overlaps
 from engine.formats.scene3d.library import ITEMS, canonical, family, match_item, resolve
-from engine.formats.scene3d.spec import MOTIONS, RELATIONS, parse_spec
+from engine.formats.scene3d.spec import ACTIONS, MOTIONS, RELATIONS, parse_spec
 from engine.formats.scene3d.tidy import tidy
 from engine.formats.scene3d.validator import InvalidScene
 from engine.tools.media.scene3d_schemas import to_spec
@@ -180,7 +180,7 @@ def _passing_through(plan: dict, items: dict) -> list[str]:
 def test_the_table_covers_the_library_and_only_names_real_motions():
     assert set(ITEM_CLASS) == set(ITEMS)
     for name, cap in CLASSES.items():
-        assert cap.motions <= set(MOTIONS), name
+        assert cap.motions <= set(MOTIONS) | set(ACTIONS), name           # motions, and the acts of a sequence
         assert cap.lives in ("ground", "water", "air", "wall", "surface"), name
         assert "none" in cap.motions
     for key, item in ITEMS.items():                       # the table agrees with the library's own data

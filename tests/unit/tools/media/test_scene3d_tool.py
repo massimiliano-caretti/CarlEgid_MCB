@@ -371,3 +371,26 @@ def test_the_schema_is_small_and_flat():
     assert spec == {"environment": {"kind": "room", "light": "lamp"}, "camera": {"move": "orbit"},
                     "objects": [{"what": "cat"}]}
     assert scene3d.scene3d_settings(SimpleNamespace(services=SimpleNamespace(settings=None))).enabled is False
+
+
+@needs_ffmpeg
+def test_the_owners_horse_by_the_lake_is_twenty_seconds_of_landscape(services, on, monkeypatch):
+    """Live 2026-12-17 (qwen3.5:4b): asked "forest" (refused then), got 8 s of a flat meadow and a horse running in
+    place. Now: the request's 20 s, a forest that opens onto a lake among mountains, the horse's sequence."""
+    services.settings.scene3d.render = "auto"
+    _gpu_with(monkeypatch, 6000)
+    monkeypatch.setattr("engine.formats.scene3d.plan.available_kits",
+                        lambda folder=None: set(KITS) | {"setting", "landscape", "lighting", "objects", "shot"})
+    result, _ = _run(services, {"seconds": 8, "setting": "forest", "light": "sunset", "objects": [
+        {"count": 1, "motion": "run", "of": "horse", "what": "realistic horse running"},
+        {"count": 5, "motion": "sway", "of": "trees", "what": "tall trees"}], "shot": "tracking", "move": "follow",
+        "quality": "high"},
+        "voglio che mi crei un video 3d di 20 secondi renderizzato dove si vede un cavallo che corre in un bosco tra "
+        "gli alberi e arriva ad un lago bellissimo tra le montagne e li si ferma a pascolare")
+    assert result.ok, result.output
+    assert on.calls == [{"engine": "cycles", "gpu": True, "frames": 480}]           # 20 s, Cycles for the lake
+    assert "length as your request says: 20 s (not 8)" in result.output
+    assert "landscape as your request says: forest with lake, mountains" in result.output
+    assert "run to the forest, then run to the lake, then graze" in result.output
+    assert "Scene: forest with lake, mountains, sunset light; 1 horse (run, then graze)" in result.output
+    assert "shorter" not in result.output
