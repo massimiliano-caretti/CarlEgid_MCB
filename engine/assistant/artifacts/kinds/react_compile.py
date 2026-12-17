@@ -6,8 +6,11 @@ in a temporary folder, resource limits, a time limit), with the runner's own opt
   compile_component(path, code)   Compiled(code) | Compiled(error="App.jsx line 3, column 12: Unexpected token ...")
                                   | None when it cannot run here (no node, the run failed): the page then compiles
                                   in the browser as before, so CarlEgid works on any machine
-  factory_file(code)              the compiled module as a script that defines window.__carlegidApp, named by its
+  compile_many([(path, code)])    {path: Compiled} for every file of a multi-file component, ONE node run for the
+                                  files not cached yet (react_modules.py); None when it cannot run here
+  factory_file(code)              the compiled entry as a script that defines window.__carlegidApp, named by its
                                   sha256 under _build/ (immutable, so a browser caches it for good)
+  module_file(path, code)         another compiled file of the component, registered in window.__carlegidModules
 
 Results are kept in memory (COMPILE_CACHE entries), so validate and render of one publish run Babel once.
 """
@@ -75,43 +78,64 @@ def _error_text(path: str, code: str, found: dict) -> str:
     return f"{path}{where}: {message}{shown}"
 
 
-def _run(node: str, path: str, code: str) -> Compiled | None:
+def _run(node: str, items: list[tuple[str, str]]) -> dict[str, Compiled]:
     from engine.formats.common.programs import run_program
     babel = vendored.VENDOR / vendored.FILES["babel"]
     vendored.data("babel")                                   # the pinned sha256 checked before node reads it
     with tempfile.TemporaryDirectory(prefix="carlegid-jsx-") as folder:
         work = Path(folder)
-        (work / "in.json").write_text(json.dumps({"path": path, "code": code}), encoding="utf-8")
+        files = [{"path": path, "code": code} for path, code in items]
+        (work / "in.json").write_text(json.dumps({"files": files}), encoding="utf-8")
         run_program([node, str(SCRIPT), str(babel), str(ASSETS / "react.js"), str(work / "in.json"),
                      str(work / "out.json")], work, timeout_s=TIMEOUT_S,
                     readable=[SCRIPT.parent, vendored.VENDOR, ASSETS], max_output_bytes=MAX_OUTPUT_BYTES)
-        found = json.loads((work / "out.json").read_text(encoding="utf-8"))
-    if found.get("ok"):
-        return Compiled(code=str(found.get("code") or ""))
-    return Compiled(error=_error_text(path, code, found))
+        results = json.loads((work / "out.json").read_text(encoding="utf-8")).get("results") or []
+    compiled = {}
+    for (path, code), found in zip(items, results):
+        compiled[path] = (Compiled(code=str(found.get("code") or "")) if found.get("ok")
+                          else Compiled(error=_error_text(path, code, found)))
+    return compiled
 
 
-def compile_component(path: str, code: str) -> Compiled | None:
-    if len(code.encode("utf-8")) > MAX_SOURCE_BYTES:
+def _key(path: str, code: str) -> str:
+    return hashlib.sha256(f"{path}\0{code}".encode("utf-8")).hexdigest()
+
+
+def compile_many(items: list[tuple[str, str]]) -> dict[str, Compiled] | None:
+    """Every file compiled (cached ones from memory, the others in one node run); None when node cannot run here."""
+    if any(len(code.encode("utf-8")) > MAX_SOURCE_BYTES for _, code in items):
         return None
     node = node_program()
     if node is None:
         return None
-    key = hashlib.sha256(f"{path}\0{code}".encode("utf-8")).hexdigest()
+    done: dict[str, Compiled] = {}
     with _lock:
-        if key in _cache:
-            _cache.move_to_end(key)
-            return _cache[key]
-    try:
-        result = _run(node, path, code)
-    except Exception as exc:                                # no sandbox, a timeout, a crash: compile in the page
-        logger.warning("The React component was not compiled at publish (%s): the page compiles it", exc)
-        return None
-    with _lock:
-        _cache[key] = result
-        while len(_cache) > COMPILE_CACHE:
-            _cache.popitem(last=False)
-    return result
+        for path, code in items:
+            key = _key(path, code)
+            if key in _cache:
+                _cache.move_to_end(key)
+                done[path] = _cache[key]
+    missing = [(path, code) for path, code in items if path not in done]
+    if missing:
+        try:
+            fresh = _run(node, missing)
+        except Exception as exc:                            # no sandbox, a timeout, a crash: compile in the page
+            logger.warning("The React component was not compiled at publish (%s): the page compiles it", exc)
+            return None
+        if len(fresh) != len(missing):
+            return None
+        with _lock:
+            for path, code in missing:
+                _cache[_key(path, code)] = fresh[path]
+            while len(_cache) > COMPILE_CACHE:
+                _cache.popitem(last=False)
+        done.update(fresh)
+    return {path: done[path] for path, _ in items}
+
+
+def compile_component(path: str, code: str) -> Compiled | None:
+    compiled = compile_many([(path, code)])
+    return None if compiled is None else compiled[path]
 
 
 def factory_file(code: str) -> tuple[str, bytes]:
@@ -119,3 +143,13 @@ def factory_file(code: str) -> tuple[str, bytes]:
     keeps them, retainLines) are the component's own lines in an error's stack."""
     data = (FACTORY + code + "\n};\n").encode("utf-8")
     return f"{vendored.BUILD}app.{hashlib.sha256(data).hexdigest()[:16]}.js", data
+
+
+MODULE_FACTORY = "(window.__carlegidModules=window.__carlegidModules||{{}})[{path}]=function(require,module,exports,React,ReactDOM){{"
+
+
+def module_file(path: str, code: str) -> tuple[str, bytes]:
+    """(path, bytes) of another compiled file of the component: registered by its artifact path in
+    window.__carlegidModules, the factory on the first line as in factory_file."""
+    data = (MODULE_FACTORY.format(path=json.dumps(path)) + code + "\n};\n").encode("utf-8")
+    return f"{vendored.BUILD}mod.{hashlib.sha256(data).hexdigest()[:16]}.js", data

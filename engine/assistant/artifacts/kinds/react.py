@@ -1,6 +1,7 @@
 """
-The react kind: one JSX / TSX component file (App.jsx, App.tsx, App.js or App.ts) whose default export is a React
-component, shown as a page, like a React artifact. Works offline: React 18, ReactDOM, Babel and the libraries a
+The react kind: a JSX / TSX component (App.jsx, App.tsx, App.js or App.ts) whose default export is a React
+component, shown as a page, like a React artifact. It may import other files of the artifact by relative path
+("./components/Chart", "./styles.css": react_modules.py), each compiled like the entry. Works offline: React 18, ReactDOM, Babel and the libraries a
 component may import (react_libs.py: lucide-react, recharts, lodash, papaparse, xlsx, d3, mathjs, three, chart.js,
 framer-motion, react-hook-form...) are vendored (vendored.py) and shipped as files of the version; a version ships
 only the libraries its component imports. CarlEgid's own UI components (react_ui.py: "@/components/ui/button"...
@@ -14,10 +15,10 @@ with shadcn/ui's names) ship the same way, as _build/ui.<sha>.js and their CSS i
               "modules") and mounts the default export (or a component named App) under an error boundary.
               Tailwind-style class names get their CSS written at publish (tailwind.py). Syntax, load and render
               errors are shown in the page and thrown again so the page's error handler sees them.
-  validate    exactly one entry file; every import is one of the vendored modules or of the UI components (anything
-              else is refused with its name and the list, a misspelt component with the near names); named imports a
-              library or a component does not export; a default export or a component named App; the syntax (when
-              Node.js is here)
+  validate    exactly one entry file; every import is one of the vendored modules, of the UI components or a file of
+              the artifact (anything else is refused with its name and the list, a misspelt component with the near
+              names); named imports a library or a component does not export; a default export or a component named
+              App in the entry; the syntax of every file reached (when Node.js is here, one run for all)
   EXPORTS     jsx (the component as written), html (one standalone page with the libraries inlined)
 """
 
@@ -28,7 +29,8 @@ import re
 from dataclasses import dataclass, field
 from html import escape
 
-from engine.assistant.artifacts.kinds import page_text, react_compile, react_libs, react_ui, tailwind, vendored
+from engine.assistant.artifacts.kinds import (page_text, react_compile, react_libs, react_modules, react_ui, tailwind,
+                                              vendored)
 from engine.assistant.artifacts.kinds.base import (Files, Kind, Source, asset, kept_sources, size_problems,
                                                    text_export, text_of)
 from engine.assistant.artifacts.kinds.theme import json_island, page
@@ -38,14 +40,7 @@ ENTRIES = ("App.jsx", "App.tsx", "App.js", "App.ts")
 MODULES = tuple(react_libs.LIBRARIES)
 LIBRARIES = ("react", "react-dom", "babel")          # what a page that imports nothing loads without Node.js
 
-_COMMENTS = re.compile(r"/\*.*?\*/|(?<![:\"'\w])//[^\n]*", re.S)
-# a statement starts a line or follows a ";" / "}" on the same line (a one-line component: import ...; export default ...)
-_START = r"(?:^|(?<=[;}]))\s*"
-_IMPORTS = (
-    re.compile(_START + r"""import\s+(?:type\s+)?(?:[\w$*{}\s,]+?\s+from\s+)?["']([^"']+)["']""", re.M),
-    re.compile(_START + r"""export\s+(?:type\s+)?(?:\*(?:\s+as\s+[\w$]+)?|\{[^}]*\})\s+from\s+["']([^"']+)["']""", re.M),
-    re.compile(r"""(?<![\w$.])(?:require|import)\s*\(\s*["']([^"']+)["']\s*\)"""),
-)
+_START = react_modules.START
 _DEFAULT = re.compile(_START + r"export\s+default\b|" + _START + r"export\s*\{[^}]*\bas\s+default\b", re.M)
 _APP = re.compile(_START + r"(?:export\s+)?(?:function\s+App\b|(?:const|let|var|class)\s+App\b)", re.M)
 
@@ -63,11 +58,7 @@ def entry_of(source: Source) -> str | None:
     return next((path for path in ENTRIES if path in source), None)
 
 
-def imported_modules(code: str) -> list[str]:
-    """The modules the component imports, re-exports or requires, in order, each once (comments ignored)."""
-    text = _COMMENTS.sub(" ", code)
-    found = sorted(((match.start(), match.group(1)) for pattern in _IMPORTS for match in pattern.finditer(text)))
-    return list(dict.fromkeys(name for _, name in found))
+imported_modules = react_modules.imported_modules
 
 
 def validate(source: Source) -> list[str]:
@@ -76,19 +67,22 @@ def validate(source: Source) -> list[str]:
         return [f"a react artifact needs {ENTRY} (one component file, its default export the component; "
                 f"or App.tsx)"] + size_problems(source)
     problems = [f"give only one component file, not {', '.join(present)}"] if len(present) > 1 else []
-    code = text_of(source, present[0])
-    for name in imported_modules(code):
-        if react_libs.resolve(name) is None:
-            problems.append(react_ui.unknown(name, present[0])
-                            or f'{present[0]} imports "{name}": not available offline{react_libs.instead(name)}; '
-                               f"available: {', '.join(react_libs.available())} (write the rest in the component)")
-    problems += react_libs.name_problems(code, present[0])
-    if not _DEFAULT.search(code) and not _APP.search(code):
+    found = react_modules.graph(source, present[0])
+    problems += found.problems
+    files = found.code(source)
+    for path, code in files.items():
+        for name in imported_modules(code):
+            if not react_modules.is_local(name) and react_libs.resolve(name) is None:
+                problems.append(react_ui.unknown(name, path)
+                                or f'{path} imports "{name}": not available offline{react_libs.instead(name)}; '
+                                   f"available: {', '.join(react_libs.available())} (write the rest in the component)")
+        problems += react_libs.name_problems(code, path)
+    entry_code = files[present[0]]
+    if not _DEFAULT.search(entry_code) and not _APP.search(entry_code):
         problems.append(f"{present[0]} needs a default export (export default function App() {{...}})")
     if not problems:
-        compiled = react_compile.compile_component(present[0], code)
-        if compiled is not None and compiled.error:
-            problems.append(compiled.error)
+        compiled = react_compile.compile_many(list(files.items()))
+        problems += [result.error for result in (compiled or {}).values() if result.error]
     return problems + size_problems(source)
 
 
@@ -106,22 +100,32 @@ class Plan:
     ui_labels: tuple[str, ...] = ()      # their visible labels, translated in the page
     postludes: dict[str, str] = field(default_factory=dict)   # inline scripts run after a library
     lib_css: str = ""                    # the style sheets the imported libraries bring (react-day-picker/style.css)
+    others: dict[str, str] = field(default_factory=dict)      # the other files reached: path -> code (in-page Babel)
+    links: dict[str, dict[str, str]] = field(default_factory=dict)   # file -> {relative import: artifact file}
+    module_builds: tuple[tuple[str, bytes], ...] = ()         # the other files compiled (react_compile.module_file)
+    own_css: str = ""                    # the .css files the component imports, in order
 
 
 def plan(source: Source) -> Plan:
     path = entry_of(source) or ENTRY
-    code = text_of(source, path)
-    modules = imported_modules(code)
-    compiled = react_compile.compile_component(path, code)
-    build = react_compile.factory_file(compiled.code) if compiled is not None and compiled.code else None
+    found = react_modules.graph(source, path)
+    files = found.code(source)
+    code = files[path]
+    modules = found.outside
+    compiled = react_compile.compile_many(list(files.items()))
+    usable = compiled is not None and all(result.code for result in compiled.values())
+    build = react_compile.factory_file(compiled[path].code) if usable else None
+    others = {name: text for name, text in files.items() if name != path}
+    module_builds = tuple(react_compile.module_file(name, compiled[name].code) for name in others) if usable else ()
     libraries = react_libs.vendored_for(modules) + ([] if build else ["babel"])
-    css = tailwind.stylesheet(code)
+    css = tailwind.stylesheet("\n".join(files.values()))
     ui_css = react_ui.stylesheet(modules)
     if ui_css and tailwind.LIGHT_ONLY in css:
         ui_css = react_ui.LIGHT + ui_css
+    own_css = "\n".join(text_of(source, name) for name in found.styles)
     return Plan(path, code, libraries, react_libs.preludes_for(modules), react_libs.globals_for(modules), build, css,
                 react_ui.bundle(modules), ui_css, react_ui.labels(modules), react_libs.postludes_for(modules),
-                react_libs.styles_for(modules))
+                react_libs.styles_for(modules), others, found.links, module_builds, own_css)
 
 
 def _scripts(chosen: Plan) -> str:
@@ -130,19 +134,23 @@ def _scripts(chosen: Plan) -> str:
                    + (f"<script>{chosen.postludes[name]}</script>\n" if name in chosen.postludes else "")
                    for name in chosen.libraries)
     tags += f'<script src="{escape(chosen.ui[0])}"></script>\n' if chosen.ui else ""
+    tags += "".join(f'<script src="{escape(built[0])}"></script>\n' for built in chosen.module_builds)
     return tags + (f'<script src="{escape(chosen.build[0])}"></script>\n' if chosen.build else "")
 
 
 def render_page(source: Source, title: str = "", chosen: Plan | None = None) -> str:
     chosen = chosen or plan(source)
     data = {"path": chosen.path, "modules": chosen.modules}
-    data.update({"compiled": True} if chosen.build else {"code": chosen.code})
+    data.update({"compiled": True} if chosen.build else {"code": chosen.code, "files": chosen.others})
+    if chosen.links:
+        data["links"] = chosen.links
     island = json_island(json.dumps(data, ensure_ascii=False))
     body = ('<div id="root"></div>\n<pre id="carlegid-error" class="carlegid-error" role="alert" hidden></pre>\n'
             + (page_text.island(chosen.ui_labels, common=False) + "\n" if chosen.ui_labels else "")
             + _scripts(chosen))
     script = asset("react.js") + "\n" + asset("contrast_guard.js")      # text always readable on its background
-    return page(title.strip() or "React component", body, REACT_CSS + chosen.lib_css + chosen.ui_css + chosen.css,
+    css = REACT_CSS + chosen.lib_css + chosen.ui_css + chosen.css + chosen.own_css
+    return page(title.strip() or "React component", body, css,
                 script, island,
                 base=not chosen.css)
 
@@ -151,7 +159,7 @@ def render(source: Source, title: str = "") -> Files:
     chosen = plan(source)
     files = {path: data for path, data in kept_sources(source).items() if not vendored.is_vendored(path)}
     files.update(vendored.files(*chosen.libraries))
-    for built in (chosen.ui, chosen.build):
+    for built in (chosen.ui, *chosen.module_builds, chosen.build):
         if built:
             files[built[0]] = built[1]
     files["index.html"] = render_page(source, title, chosen).encode("utf-8")
@@ -162,7 +170,7 @@ def standalone(source: Source, title: str = "") -> bytes:
     """One page with everything inlined: the libraries and the compiled component (or Babel)."""
     chosen = plan(source)
     html = vendored.inline(render_page(source, title, chosen), *chosen.libraries)
-    for built in (chosen.ui, chosen.build):
+    for built in (chosen.ui, *chosen.module_builds, chosen.build):
         if built:
             code = re.sub(r"</(script)", r"<\\/\1", built[1].decode("utf-8"), flags=re.IGNORECASE)
             html = html.replace(f'<script src="{escape(built[0])}"></script>', "<script>" + code + "</script>", 1)

@@ -5,6 +5,8 @@
 // "_.debounce"}), and its default export is mounted under an error boundary. The artifact CSP has no 'unsafe-eval',
 // so an in-page transpiled module runs as an inline <script> element. Every error is shown in #carlegid-error and
 // thrown again (asynchronously) so the page's error handler sees it.
+// Other files (react_modules.py): compiled in window.__carlegidModules or the island's "files"; "links" maps each
+// relative import to its file; each runs once (CommonJS cache); a .css import is {} (its text is in the page).
 (function () {
   "use strict";
   var MODULES = { "react": "React", "react-dom": "ReactDOM", "react-dom/client": "ReactDOM" };
@@ -75,11 +77,40 @@
     return factory;
   }
 
-  function evaluate(factory, modules) {
+  function loader(source, entryFactory) {
+    var links = source.links || {};
+    var codes = source.files || {};
+    var compiled = window.__carlegidModules || {};
+    var outside = requireFrom(window, source.modules);
+    var cache = {};
+    function factoryFor(path) {
+      if (path === source.path) return entryFactory;
+      if (typeof compiled[path] === "function") return compiled[path];
+      if (Object.prototype.hasOwnProperty.call(codes, path) && window.Babel) {
+        return factoryOf(compile(window.Babel, codes[path], path));
+      }
+      return null;
+    }
+    function load(path) {
+      if (cache[path]) return cache[path].exports;
+      if (/\.css$/.test(path)) return {};
+      var factory = factoryFor(path);
+      if (typeof factory !== "function") throw new Error('the file "' + path + '" could not be loaded');
+      var module = { exports: {} };
+      cache[path] = module;
+      factory(function (name) {
+        var own = links[path];
+        if (own && Object.prototype.hasOwnProperty.call(own, name)) return load(own[name]);
+        return outside(name);
+      }, module, module.exports, window.React, window.ReactDOM);
+      return module.exports;
+    }
+    return load;
+  }
+
+  function evaluate(factory, source) {
     if (typeof factory !== "function") throw new Error("the component could not be loaded");
-    var module = { exports: {} };
-    factory(requireFrom(window, modules), module, module.exports, window.React, window.ReactDOM);
-    return module.exports;
+    return loader(source, factory)(source.path || "App.jsx");
   }
 
   function boundary(React) {
@@ -113,7 +144,7 @@
     }
     var App;
     try {
-      App = component(evaluate(factory, source.modules));
+      App = component(evaluate(factory, source));
       if (typeof App !== "function" && !(App && App.$$typeof)) {
         throw new Error("the file has no default export that is a component (export default function App() {...})");
       }
