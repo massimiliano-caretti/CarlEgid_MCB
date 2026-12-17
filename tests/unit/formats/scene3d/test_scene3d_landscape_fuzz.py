@@ -2,7 +2,9 @@
 Landscapes and sequences under random specs (seeded, so a failure is reproducible): every scene the model can ask in
 an open landscape keeps the physical rules, whatever it combines.
   - no land animal, person or vehicle has a point of its path, or its place, on a lake or a river; swimmers and boats
-    are in the water; no tree, fern or rock stands in the water;
+    are in the water; no tree, fern or rock stands in the water (reeds only in a lake's shallow margin); no tree
+    stands within forest.WATER_MARGIN of the water nor on the route's kept-clear band, and nothing solid reaches the
+    route (forest.REACH by its size);
   - a sequence's steps cover the whole clip, one after the other; its path is exactly as long as its speed profile
     takes it (the feet keep step); the clip's rates stay in the range the clip can play;
   - the story read from the request is idempotent and the plan deterministic.
@@ -15,6 +17,7 @@ import random
 
 import pytest
 
+from engine.formats.scene3d import forest
 from engine.formats.scene3d import plan as plans
 from engine.formats.scene3d import sequence as seq
 from engine.formats.scene3d.capabilities import capability
@@ -30,6 +33,7 @@ LAND = ("horse", "dog", "cow", "sheep", "deer horse", "rabbit", "runner", "car",
 SWIM = ("goldfish", "duck", "boat", "turtle")
 ACTS = ("run", "walk", "stop", "graze", "drink", "look")
 CASES = 80
+TREES = ("trees", "broadleaves", "saplings", "far_trees")
 
 
 def _water(land_step: dict) -> Land:
@@ -80,9 +84,20 @@ def test_random_landscapes_keep_the_rules(case):
     land_step = steps.get("landscape")
     assert land_step is not None, arguments["setting"]
     land = _water(land_step)
+    land.route = [tuple(p) for p in land_step.get("route") or []]
+    route = forest.coarse(land.route)
     for kind, points in land_step["flora"].items():
-        for x, y, *_rest in points:
+        for x, y, _variant, size, _yaw in points:
+            if kind == "reeds":
+                assert not land.wet(x, y) or forest.shallow(land, x, y), (case, kind, x, y)
+                continue
             assert not land.wet(x, y), (case, kind, x, y)
+            if kind in TREES:
+                assert not land.wet(x, y, forest.WATER_MARGIN - 0.01), (case, kind, "by the water", x, y)
+                assert not forest.kept_clear(land, x, y), (case, kind, "on the route's band", x, y)
+            if len(route) >= 2 and kind in forest.REACH:
+                reach = forest.CLEAR + forest.REACH[kind] * size
+                assert forest.polyline_distance(x, y, route) >= reach - 0.05, (case, kind, "on the route", x, y)
     seconds = plan["frame_end"] / plan["fps"]
     for item in (steps.get("objects") or {}).get("objects") or []:
         cap = capability(item["key"])

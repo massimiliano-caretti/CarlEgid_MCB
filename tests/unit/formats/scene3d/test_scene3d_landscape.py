@@ -22,6 +22,7 @@ import math
 import numpy as np
 import pytest
 
+from engine.formats.scene3d import forest
 from engine.formats.scene3d import plan as plans
 from engine.formats.scene3d import sequence as seq
 from engine.formats.scene3d.assets_quaternius import RATE, STRIDE, acts_for
@@ -179,7 +180,11 @@ def test_the_horse_never_walks_on_the_water_and_no_tree_stands_in_the_lake():
             assert not lake.wet(x, y), (x, y)
     for kind, points in land["flora"].items():
         for x, y, *_rest in points:
-            assert not lake.wet(x, y, 0.3 if kind != "grass" else 0.0), (kind, x, y)
+            if kind == "reeds":                            # reeds stand in the shallows, never out in the lake
+                assert not lake.wet(x, y) or forest.shallow(lake, x, y), (kind, x, y)
+                continue
+            margin = {"grass": 0.0, "pebbles": 0.0}.get(kind, 0.3)
+            assert not lake.wet(x, y, margin), (kind, x, y)
 
 
 def test_the_feet_keep_step_with_the_ground():
