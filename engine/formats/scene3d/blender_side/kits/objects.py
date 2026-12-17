@@ -10,7 +10,7 @@ On uneven ground (the beach) heights come from ray casts onto the tagged ground,
 
 params: {"stage": {...}, "objects": [{"id", "key", "size", "location", "yaw", "color", "material", "relation",
          "support", "snap", "forward_deg", "source": "procedural|asset|snippet", "asset": {...}, "inner": {...},
-         "water", "light", "motion": {...}}], "seconds", "textures": {kind: pick}, "snippets": {}}
+         "water", "light", "motion": {...}, "variant": {...}}], "seconds", "textures": {kind: pick}, "snippets": {}}
 result: {"objects": [names], "tracks": {id: [centre per frame]}, "boxes": {id: [x0, y0, z0, x1, y1, z1]},
          "notes": [...], "lights": n, "parts": n, "models": n, "animated": n (playing a clip or stepping), "timings"}
 
@@ -20,6 +20,7 @@ stands in, with a note.
 
 from __future__ import annotations
 
+import json
 import math
 import os
 import time
@@ -147,10 +148,12 @@ def _procedural(ctx, item: dict, cache: dict, collection, root, base_offset: flo
         inner = region
     variant = sum(ord(c) for c in item["id"]) % 3 if key in ("tree", "bush", "rock", "plant", "pine", "cloud") else 0
     own = item.get("texture") or None                  # a decor rug's own fabric (dressing.py)
-    cache_key = (key, size, tuple(item["color"]), item.get("material"), variant, (own or {}).get("id", ""))
+    asked = item.get("variant") if isinstance(item.get("variant"), dict) else None   # blue fins, a double tail
+    cache_key = (key, size, tuple(item["color"]), item.get("material"), variant, (own or {}).get("id", ""),
+                 json.dumps(asked, sort_keys=True) if asked else "")
     if cache_key not in cache:
         parts = build_parts(key, size, item["color"], item.get("material", ""), ctx.seed + variant, inner=inner,
-                            water=float(item.get("water") or 0.0))
+                            water=float(item.get("water") or 0.0), variant=asked)
         textures = ctx.results.get("_textures") or {}
         root_dir = ctx.results.get("_assets_root", "")
         made = []

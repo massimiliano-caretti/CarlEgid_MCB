@@ -1,18 +1,19 @@
 """
 Every procedural builder of the object library by key (pure Python), and the one call the objects kit makes:
 
-    parts = build_parts(key, size, color, material, seed, inner=None, water=0.0)
+    parts = build_parts(key, size, color, material, seed, inner=None, water=0.0, variant=None)
 
 The parts come back fitted to exactly `size` (origin at the bottom centre): a builder may overshoot a little (a
 roof's overhang, a tail), and the normaliser scales every part and pivot so the whole object is the size the layout
-placed. An unknown key builds the primitive, so a plan from a newer engine never breaks an older Blender side.
+placed. An unknown key builds the primitive, so a plan from a newer engine never breaks an older Blender side. A
+variant (a double tail, blue fins, spots: lib_variants.py) is made on the builder's parts; none keeps their look.
 """
 
 from __future__ import annotations
 
 import random
 
-from . import lib_animals, lib_furniture, lib_glass, lib_nature, lib_things, lib_vehicles
+from . import lib_animals, lib_furniture, lib_glass, lib_nature, lib_things, lib_variants, lib_vehicles
 from .lib_parts import Part, parts_bounds
 
 BUILDERS = {**lib_glass.BUILDERS, **lib_furniture.BUILDERS, **lib_animals.BUILDERS, **lib_nature.BUILDERS,
@@ -37,9 +38,11 @@ def normalise(parts: list[Part], size) -> list[Part]:
     return parts
 
 
-def build_parts(key: str, size, color, material: str, seed: int, inner=None, water: float = 0.0) -> list[Part]:
+def build_parts(key: str, size, color, material: str, seed: int, inner=None, water: float = 0.0,
+                variant: dict | None = None) -> list[Part]:
     builder = BUILDERS.get(key, BUILDERS["primitive"])
     rng = random.Random(f"{seed}:{key}")
     size = tuple(max(1e-4, float(v)) for v in size)
     parts = builder(size, tuple(color), material, rng, inner=inner, water=water)
-    return normalise([p for p in parts if p.mesh[0]], size)
+    parts = lib_variants.apply(key, parts, variant, size, tuple(color), material)
+    return lib_variants.finish(normalise([p for p in parts if p.mesh[0]], size))

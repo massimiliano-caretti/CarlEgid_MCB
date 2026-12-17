@@ -51,6 +51,10 @@ def get(kind: str, color, shade: dict | None = None, engine: str = "eevee", text
     surface = builder(mat, tree, rgba, shade, engine)
     if texture and root and kind in ("wood", "stone", "fabric", "metal", "plaster", "sand", "grass"):
         surface = _textured(tree, surface, texture, root, shade) or surface
+    if shade.get("marks") and surface is not None:          # spots, stripes, a belly, a rim (lib_variants)
+        from .materials_marks import marked
+
+        surface = marked(tree, surface, shade["marks"])
     if surface is not None:
         nodes.link(tree, nodes.hazed(tree, surface), nodes.output(tree).inputs["Surface"])
     if shade.get("thin"):
