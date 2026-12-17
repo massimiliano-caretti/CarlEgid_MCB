@@ -3,7 +3,7 @@ Lighting: the lights the sky does not give (outdoors and through windows the sky
 
     room        soft daylight through each window (an area light in the opening, coloured by the time of day), a
                 faint bounce from the ceiling; at night a dim blue window and, without a lamp among the objects, a
-                ceiling light
+                ceiling light; none of them is seen in a glass as a flat blotch or a hard dot (out_of_glass)
     studio      three-point lighting (key, fill, rim) on a neutral world, or an installed studio HDRI
     space       black sky with stars and a faint nebula, a hard key light like a far sun, a weak blue fill
     underwater  blue light from above, the shared haze turned into water (blue, a few metres of visibility)
@@ -56,6 +56,19 @@ def _light(collection, name, kind, energy, color, location, target=None, size=1.
     return obj
 
 
+def out_of_glass(obj) -> None:
+    """
+    A light that lights by its diffuse light and its shadows only, never seen in a glass or on water (Cycles' ray
+    visibility, EEVEE's specular factor). The room's fill lights stand in for daylight and a bounce: their flat
+    rectangles showed in a fish bowl as pale square blotches, over the real window's reflection. A practical lamp
+    (the ceiling light, a lamp's bulb) made a hard white dot on the bowl's rim. What a glass reflects now is what is
+    there: the window with its frame, the curtains, the lamp's glowing shade (dimmed there: materials._dim_in_glass).
+    """
+    obj.visible_glossy = False
+    obj.visible_transmission = False
+    obj.data.specular_factor = 0.0
+
+
 def _world(name: str):
     bpy = _bpy()
     world = bpy.data.worlds.new(name)
@@ -95,20 +108,26 @@ def _room(ctx, params, collection):
         else:
             location, target = (cx, cy - 0.05, cz), (cx, cy - 3.0, cz - 0.6)
         scale = 1.0 if window["wall"] == "left" else 0.55
-        made.append(_light(collection, f"Window light {index}", "AREA", energy * scale * w * h, color, location,
-                           target, size=w, size_y=h).name)
+        light = _light(collection, f"Window light {index}", "AREA", energy * scale * w * h, color, location, target,
+                       size=w, size_y=h)
+        out_of_glass(light)
+        made.append(light.name)
     stage = params.get("stage") or {}
     x0, y0, x1, y1 = stage.get("walls") or (-2.5, -2.1, 2.5, 2.1)
     ceiling = float(stage.get("ceiling") or 2.7)
     centre = ((x0 + x1) / 2, (y0 + y1) / 2)
     lamps = int(params.get("lamps") or 0)
     bounce = 35.0 if not night else (9.0 if lamps else 4.0)
-    made.append(_light(collection, "Ceiling bounce", "AREA", bounce * (x1 - x0) * (y1 - y0) / 20.0,
-                       (1.0, 0.97, 0.92) if not night else (1.0, 0.8, 0.6), (centre[0], centre[1], ceiling - 0.05), rotation=(0.0, 0.0, 0.0),
-                       size=(x1 - x0) * 0.8, size_y=(y1 - y0) * 0.8).name)
-    if night and not lamps:
-        made.append(_light(collection, "Ceiling lamp", "POINT", 120.0, (1.0, 0.82, 0.6),
-                           (centre[0], centre[1] + 0.2, ceiling - 0.35), size=0.15).name)
+    light = _light(collection, "Ceiling bounce", "AREA", bounce * (x1 - x0) * (y1 - y0) / 20.0,
+                   (1.0, 0.97, 0.92) if not night else (1.0, 0.8, 0.6), (centre[0], centre[1], ceiling - 0.05),
+                   rotation=(0.0, 0.0, 0.0), size=(x1 - x0) * 0.8, size_y=(y1 - y0) * 0.8)
+    out_of_glass(light)
+    made.append(light.name)
+    if night and not lamps:                 # a ceiling fitting's diffuser: a broad, soft source
+        lamp = _light(collection, "Ceiling lamp", "POINT", 120.0, (1.0, 0.82, 0.6),
+                      (centre[0], centre[1] + 0.2, ceiling - 0.35), size=0.25)
+        out_of_glass(lamp)
+        made.append(lamp.name)
     exposure = 0.0 if not night else 0.6
     return made, exposure
 

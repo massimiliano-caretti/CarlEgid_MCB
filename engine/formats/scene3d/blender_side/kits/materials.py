@@ -49,7 +49,8 @@ def get(kind: str, color, shade: dict | None = None, engine: str = "eevee", text
     mat, tree = nodes.material(f"{kind} {len(_CACHE) + 1}")
     builder = globals().get(f"_{kind}", _plastic)
     surface = builder(mat, tree, rgba, shade, engine)
-    if texture and root and kind in ("wood", "stone", "fabric", "metal", "plaster", "sand", "grass"):
+    if texture and root and kind in ("wood", "stone", "fabric", "metal", "plaster", "sand", "grass") and \
+            not shade.get("glow"):                           # a lamp's shade keeps its glow (_fabric)
         surface = _textured(tree, surface, texture, root, shade) or surface
     if shade.get("marks") and surface is not None:          # spots, stripes, a belly, a rim (lib_variants)
         from .materials_marks import marked
@@ -278,7 +279,24 @@ def _fabric(mat, tree, rgba, shade, engine):
                       Emission_Strength=4.0 * float(shade["glow"]))
     if shade.get("petal"):
         inputs.update(Subsurface_Weight=0.4, Roughness=0.5)
-    return _bsdf(tree, color, **inputs).outputs[0]
+    surface = _bsdf(tree, color, **inputs).outputs[0]
+    return _dim_in_glass(tree, surface, 0.7) if shade.get("glow") else surface
+
+
+def _dim_in_glass(tree, surface, amount: float):
+    """
+    A glowing surface (a lamp's shade) seen dimmer by the rays a glass or water reflects or lets through (Cycles'
+    light path), so a fish bowl shows it as a soft reflection, not a bright flat patch; seen straight it is unchanged.
+    The darkened share is mixed with a black emission, which only takes light away.
+    """
+    path = nodes.add(tree, "ShaderNodeLightPath")
+    seen = nodes.math(tree, "MAXIMUM", path.outputs["Is Glossy Ray"], path.outputs["Is Transmission Ray"])
+    black = nodes.add(tree, "ShaderNodeEmission", Strength=0.0)
+    mix = nodes.add(tree, "ShaderNodeMixShader")
+    nodes.link(tree, nodes.math(tree, "MULTIPLY", seen, amount), mix.inputs[0])
+    nodes.link(tree, surface, mix.inputs[1])
+    nodes.link(tree, black.outputs[0], mix.inputs[2])
+    return mix.outputs[0]
 
 
 def _ceramic(mat, tree, rgba, shade, engine):

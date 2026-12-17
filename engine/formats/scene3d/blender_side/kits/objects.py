@@ -150,7 +150,7 @@ def _procedural(ctx, item: dict, cache: dict, collection, root, base_offset: flo
     own = item.get("texture") or None                  # a decor rug's own fabric (dressing.py)
     asked = item.get("variant") if isinstance(item.get("variant"), dict) else None   # blue fins, a double tail
     cache_key = (key, size, tuple(item["color"]), item.get("material"), variant, (own or {}).get("id", ""),
-                 json.dumps(asked, sort_keys=True) if asked else "")
+                 json.dumps(asked, sort_keys=True) if asked else "", tuple((inner or {}).get("back") or ()))
     if cache_key not in cache:
         parts = build_parts(key, size, item["color"], item.get("material", ""), ctx.seed + variant, inner=inner,
                             water=float(item.get("water") or 0.0), variant=asked)
@@ -180,6 +180,8 @@ def _procedural(ctx, item: dict, cache: dict, collection, root, base_offset: flo
 
 
 def _bulb_light(item: dict, part, root, collection, base_offset: float):
+    from .lighting import out_of_glass
+
     bpy = _bpy()
     watts = float(item.get("light") or 0.0)
     if watts <= 0:
@@ -189,9 +191,11 @@ def _bulb_light(item: dict, part, root, collection, base_offset: float):
     data = bpy.data.lights.new(f"{item['id']} light", "POINT")
     data.energy = watts
     data.color = (1.0, 0.78, 0.52) if item["key"] != "streetlight" else (1.0, 0.85, 0.65)
-    data.shadow_soft_size = max(0.01, min(0.08, (max(xs) - min(xs)) / 2))
+    # the light leaves through the shade, a broad soft source; glass shows the glowing shade, not a hard dot
+    data.shadow_soft_size = max(0.01, min(0.15, 1.5 * (max(xs) - min(xs))))
     light = bpy.data.objects.new(f"{item['id']} light", data)
     collection.objects.link(light)
+    out_of_glass(light)
     light.parent = root
     light.location = centre
     return light
