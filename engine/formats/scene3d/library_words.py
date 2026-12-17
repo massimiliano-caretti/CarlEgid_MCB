@@ -242,3 +242,16 @@ HOLDS_WORDS = (r"containing|that contains?|which contains?|holding|that holds?|w
                r"que contiene|conteniendo|con dentro|enthaltend|der enthalt|die enthalt|das enthalt|mit darin")
 # "a bowl with a goldfish inside / in it": the words after the held thing
 INSIDE_WORDS = r"inside|in it|within|dentro|all interno|dedans|a l interieur|adentro|darin|drin|innen"
+# the person asks for high quality (completion.honour_quality): only then a model's quality "high" (1920x1080, 64
+# Cycles samples, minutes a frame of a slow render) is kept; normalised text (no accents, ß as ss)
+HIGH_QUALITY_WORDS = (
+    r"high(?:est)? quality|high res(?:olution)?|top quality|best (?:possible )?quality|max(?:imum)? quality|"
+    r"quality (?:high|max(?:imum)?|best)|4k|uhd|ultra hd|full hd|1080p?|2160p?|cinematic|film quality|"
+    r"alta qualita|altissima qualita|massima qualita|qualita (?:alta|altissima|massima|migliore|cinema\w*)|"
+    r"migliore qualita|miglior qualita|alta definizione|alta risoluzione|cinematografic\w*|"
+    r"haute qualite|qualite (?:maximale|maximum|optimale|cinema)|meilleure qualite|haute definition|"
+    r"haute resolution|cinematographique\w*|"
+    r"alta calidad|maxima calidad|calidad (?:maxima|alta|cine)|mejor calidad|alta definicion|alta resolucion|"
+    r"cinematografic\w*|"
+    r"hohe[rn]? qualitat|hochste[rn]? qualitat|beste[rn]? qualitat|maximale[rn]? qualitat|hochauflosend\w*|"
+    r"kinoqualitat|filmqualitat|kinoreif\w*")

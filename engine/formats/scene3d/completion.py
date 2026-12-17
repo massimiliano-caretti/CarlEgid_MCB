@@ -5,6 +5,7 @@ acquario sferico su un tavolo" -> objects [goldfish]); the scene then lacks the 
 for. The guard is here, in code, not in the prompt.
 
     complete(spec, request) -> (spec, notes)
+    honour_quality(spec, request, default) -> (spec, notes)    quality "high" only when the request asks for it
 
     1. mentions   the library's item words found in the request (library_words.ITEM_WORDS, five languages), the
                   longest first, never overlapping; a colour word that is also a thing ("rosa", "orange") is a colour;
@@ -35,8 +36,8 @@ from functools import lru_cache
 
 from engine.formats.scene3d.capabilities import capability
 from engine.formats.scene3d.library import ITEMS, ROUND_OF, _compiled, canonical, family, match_item, normalise
-from engine.formats.scene3d.library_words import (COLOR_WORDS, MATERIAL_WORDS, RELATION_PHRASES, ROUND_WORDS,
-                                                  SIZE_WORDS, STOP_WORDS, WITH_WORDS)
+from engine.formats.scene3d.library_words import (COLOR_WORDS, HIGH_QUALITY_WORDS, MATERIAL_WORDS, RELATION_PHRASES,
+                                                  ROUND_WORDS, SIZE_WORDS, STOP_WORDS, WITH_WORDS)
 from engine.formats.scene3d.spec import MAX_INSTANCES, MAX_OBJECTS, SceneObject, SceneSpec
 
 MAX_GAP = 7                     # words between two things for a relation between them
@@ -306,3 +307,27 @@ def complete(spec: SceneSpec, request: str) -> tuple[SceneSpec, list[str]]:
     if related:
         notes.append(f"placed as your request says: {'; '.join(related)}")
     return dataclasses.replace(spec, objects=tuple(objects)), notes
+
+
+def asks_high_quality(request: str) -> bool:
+    """Whether the person's words ask for high quality (library_words.HIGH_QUALITY_WORDS, five languages)."""
+    return bool(_boundary(HIGH_QUALITY_WORDS).search(normalise(request)))
+
+
+def honour_quality(spec: SceneSpec, request: str, default: str = "standard") -> tuple[SceneSpec, list[str]]:
+    """
+    A model's quality (or resolution) "high" kept only when the request asks for it: live 2026-12-17 qwen3.5:4b set
+    quality high on "un pesce rosso dentro un acquario sferico", and the 1920x1080 Cycles render (16 s a frame) was
+    stopped at the call's ceiling with nothing to show. Otherwise the default quality (standard unless the owner set
+    high in scene3d.default_quality), with a note. With no request text (a direct call) the arguments stand.
+    """
+    fallback = default if default in ("preview", "standard") else ""
+    if not request.strip() or not fallback or "high" not in (spec.quality, spec.resolution):
+        return spec, []
+    if asks_high_quality(request):
+        return spec, []
+    quality = fallback if spec.quality == "high" else spec.quality
+    resolution = fallback if spec.resolution == "high" else spec.resolution
+    return dataclasses.replace(spec, quality=quality, resolution=resolution), [
+        f"high quality was not asked in the request: made at {fallback} quality (much faster); ask for high "
+        "quality to get it"]

@@ -21,7 +21,7 @@ import pytest
 
 from engine.formats.scene3d import plan as plans
 from engine.formats.scene3d.blender_side.kits import lib_registry
-from engine.formats.scene3d.completion import complete
+from engine.formats.scene3d.completion import complete, honour_quality
 from engine.formats.scene3d.library import FILL, ITEMS, resolve
 from engine.formats.scene3d.spec import parse_spec
 from engine.formats.scene3d.tidy import compound, tidy
@@ -46,7 +46,16 @@ QWEN_AROUND = {"seconds": 8, "setting": "room", "light": "window", "objects": [
     {"count": 1, "motion": "path", "of": "fish red goldfish", "what": "spherical aquarium", "where": "around"}],
     "people": [], "shot": "wide", "move": "pan", "quality": "standard"}
 POOR = {"setting": "room", "objects": [{"what": "goldfish", "motion": "swim"}]}
-LIVE = {"qwen_around": QWEN_AROUND, "qwen_containing": QWEN, "poor": POOR, "inkling": INKLING}
+# 2026-12-17 12:5x: qwen3.5:4b named only the fish (and set quality high on its own); Inkling put the table "in" the room
+QWEN_FISH = {"objects": [{"count": 1, "motion": "swim", "what": "pesce rosso (red goldfish)"}], "setting": "room",
+             "light": "sunset", "quality": "high", "move": "follow", "shot": "wide"}
+INKLING_LAMP = {"light": "lamp", "move": "orbit", "objects": [
+    {"motion": "none", "of": "room", "what": "round wooden table", "where": "in"},
+    {"motion": "none", "of": "round wooden table", "what": "spherical glass aquarium filled with water", "where": "on"},
+    {"motion": "swim", "of": "spherical glass aquarium filled with water", "what": "red goldfish", "where": "in"}],
+    "quality": "standard", "seconds": 10, "setting": "room", "shot": "orbit"}
+LIVE = {"qwen_around": QWEN_AROUND, "qwen_containing": QWEN, "poor": POOR, "inkling": INKLING, "qwen_fish": QWEN_FISH,
+        "inkling_lamp": INKLING_LAMP}
 
 
 def _spec(raw: dict):
@@ -114,6 +123,30 @@ def test_the_bowl_around_the_fish_is_the_fish_in_the_bowl_put_on_the_table_the_r
         ("fish red goldfish (pesce rosso)", "in", "spherical aquarium", "swim"),
         ("spherical aquarium", "on", "table", "none"), ("table", "", "", "none")]
     assert "placed as your request says: spherical aquarium on the table" in notes
+
+
+def test_the_fish_alone_gets_the_bowl_and_the_table_from_the_request_and_standard_quality():
+    spec, plan, notes = _tool_path(QWEN_FISH)
+    assert [(o.name, o.where, o.of) for o in spec.objects] == [
+        ("pesce rosso (red goldfish)", "in", "fishbowl"), ("fishbowl", "on", "table"), ("table", "", "")]
+    assert "added from your request: fishbowl, table" in notes
+    gated, said = honour_quality(spec, REQUEST)
+    assert (gated.quality, gated.resolution, gated.size) == ("standard", "standard", (1280, 720))
+    assert said == ["high quality was not asked in the request: made at standard quality (much faster); ask for "
+                    "high quality to get it"]
+
+
+@pytest.mark.parametrize("asked", ["in alta qualità", "qualità massima", "in 4K", "high quality please",
+                                   "cinematic", "en haute qualité", "en máxima calidad", "in höchster Qualität",
+                                   "alla migliore qualità possibile"])
+def test_high_quality_stays_only_when_the_request_asks_for_it(asked):
+    spec = _tool_path(QWEN_FISH)[0]
+    assert honour_quality(spec, f"{REQUEST} {asked}") == (spec, [])
+    assert honour_quality(spec, "") == (spec, [])                          # a direct call: its arguments stand
+    assert honour_quality(spec, REQUEST, default="high") == (spec, [])     # the owner's own default
+    plain = _spec({"setting": "room", "resolution": "high", "objects": [{"what": "goldfish"}]})
+    assert honour_quality(plain, REQUEST)[0].resolution == "standard"
+    assert honour_quality(_spec(POOR), REQUEST) == (_spec(POOR), [])       # nothing high: nothing to say
 
 
 def test_the_inkling_spec_says_nothing_about_water():
