@@ -41,7 +41,7 @@ class FakeBlender:
         self.fail_first = fail_first
 
     async def __call__(self, context, blender, plan_path, job_dir, *, timeout_s, gpu, cache_dir, assets_dir="",
-                       on_event=None):
+                       on_event=None, pace_check=None):
         from PIL import Image
 
         plan = json.loads(Path(plan_path).read_text(encoding="utf-8"))

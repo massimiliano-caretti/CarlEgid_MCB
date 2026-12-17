@@ -103,6 +103,28 @@ def test_a_black_frame_stops_the_job_at_once(tmp_path):
     assert not _alive(int(marker.read_text()))
 
 
+def test_a_render_too_slow_to_finish_stops_early(tmp_path):
+    command = _fake(tmp_path, """
+        import time
+        for frame in range(1, 200):
+            print('SCENE3D {"event": "frame", "frame": %d, "done": %d, "of": 199, "seconds": 16.0}' % (frame, frame),
+                  flush=True)
+            time.sleep(0.02)
+        print('SCENE3D {"event": "done"}', flush=True)
+    """)
+    seen: list[tuple[int, int]] = []
+
+    def pace(seconds: list[float], left: int) -> str:
+        seen.append((len(seconds), left))
+        return "too slow" if len(seconds) >= 4 else ""
+
+    began = time.monotonic()
+    run = asyncio.run(runner.run_command(command, tmp_path, 60, {}, pace_check=pace))
+    assert time.monotonic() - began < 5 and not run.ok and run.too_slow and run.out_of_time and run.code == 3
+    assert seen[:4] == [(1, 198), (2, 197), (3, 196), (4, 195)] and not run.first("done")
+    assert "would not finish in time: too slow" in run.error and not run.gpu_memory
+
+
 def test_a_timeout_is_named(tmp_path):
     run = asyncio.run(runner.run_command(_fake(tmp_path, "import time; time.sleep(30)"), tmp_path, 0.5, {}))
     assert run.timed_out and "time limit" in run.error

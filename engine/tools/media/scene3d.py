@@ -9,7 +9,11 @@ memory falls back: Cycles on the GPU -> EEVEE -> Cycles on the CPU. The frames b
 request's own words name and a weak model left out of the spec (the bowl and the table of "un pesce rosso dentro un
 acquario sferico su un tavolo") is added by engine/formats/scene3d/completion.py, with a note, after
 engine/formats/scene3d/tidy.py has split a compound name ("a bowl containing a goldfish") and given a motion to what
-can do it (the fish swims, never the bowl).
+can do it (the fish swims, never the bowl). Quality high only when the request asks for it
+(completion.honour_quality). No render starts that cannot finish in the time the call has (the agent loop's ceiling):
+the plan is fitted first (fewer samples, smaller, EEVEE, shorter: render_budget.py), a render much slower than
+estimated is stopped early and made again faster, and frames rendered before the time ran out are delivered as a
+shorter video (scene3d_budget.py, docs/SCENE3D.md "The time one call has").
 
 Refused before anything runs: a scene the composer's validator cannot make physically sound (a bowl flying round
 the room is repaired; what cannot be is never rendered: engine/formats/scene3d/validator.py); a turn about news or
@@ -156,26 +160,30 @@ class Create3DSceneTool(Tool):
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         from engine.formats.mesh3d.programs import find_blender
         from engine.formats.scene3d import plan as plans
-        from engine.formats.scene3d.completion import complete
+        from engine.formats.scene3d.completion import complete, honour_quality
         from engine.formats.scene3d.dressing import room_kind
-        from engine.formats.scene3d.engine_choice import REASONS
         from engine.formats.scene3d.spec import SpecError, parse_spec
         from engine.formats.scene3d.tidy import tidy
         from engine.tools.media.generation import made_up_event
         from engine.tools.media.photo_style import request_of
+        from engine.tools.media.scene3d_budget import Budget, call_seconds, load_factors, speed_path
 
         settings = scene3d_settings(context)
         if not settings.enabled:
             return ToolResult.failure("3D scenes are off (scene3d.enabled in the settings): nothing was rendered.")
         if made_up_event(context):
             return ToolResult.failure(NO_FAKE_VIDEO)
+        speeds = speed_path(context)
+        budget = Budget(time.monotonic() + call_seconds(self, arguments, context, settings), load_factors(speeds),
+                        speeds)
         try:
             spec, notes = parse_spec(to_spec(arguments), float(settings.max_seconds), str(settings.default_quality))
         except SpecError as error:
             return ToolResult.failure(f"Not rendered: {error}.", ERROR_INVALID_INPUT)
         spec, tidied = tidy(spec)                       # compound names split, motions to what can do them
         spec, completed = complete(spec, request_of(context))     # what the request names and the spec left out
-        notes += tidied + completed
+        spec, gated = honour_quality(spec, request_of(context), str(settings.default_quality))  # high only if asked
+        notes += tidied + completed + gated
         if (spec.actors.groups or _has_figures(spec)) and LIKENESS.search(request_of(context).lower()):
             return ToolResult.failure(REAL_PEOPLE)
         blender = find_blender(getattr(getattr(app_settings(context), "model3d", None), "blender", "") or "")
@@ -189,35 +197,113 @@ class Create3DSceneTool(Tool):
 
         room = room_kind(request_of(context))                     # the room the request names, dressed to match
 
-        def planned(engine: str, device: str):
+        def planned(spec, engine: str, device: str):
             return plans.build_plan(spec, engine=engine, device=device, threads=int(settings.threads),
                                     assets_dir=str(settings.assets_dir or ""), kits=plans.available_kits(), room=room)
 
         try:
-            plan, plan_notes = planned(engine, "CPU" if engine == "cycles" else "GPU")
+            plan, plan_notes = planned(spec, engine, "CPU" if engine == "cycles" else "GPU")
         except InvalidScene as error:                   # the validator could not make it physically sound
             return ToolResult.failure(f"Not rendered: {error}. Nothing was made; offer a simpler scene.",
                                       ERROR_INVALID_INPUT)
         missing = [n for n in plan_notes if n.startswith("not installed")]
         notes += [n for n in plan_notes if not n.startswith("not installed")]
-        run, job_dir, plan = await self._render(context, settings, blender, plan)
-        retry = run.gpu_memory or not run.first("frame")        # it could not start, or ran out of GPU memory
-        if not run.ok and retry and plan["render"]["engine"] == "cycles" and plan["render"]["device"] == "GPU":
-            notes = [n for n in notes if not n.startswith(REASONS)]
-            notes.append(f"Cycles on the GPU failed ({run.error[:160]}): rendered with EEVEE on the GPU")
-            plan, _ = planned("eevee", "GPU")
-            run, job_dir, plan = await self._render(context, settings, blender, plan)
-            retry = run.gpu_memory or not run.first("frame")
-        if not run.ok and plan["render"]["engine"] == "eevee" and settings.render == "auto" and retry:
-            notes.append(f"EEVEE failed ({run.error[:160]}): rendered with Cycles on the CPU")
-            spec = _cpu_sized(spec, notes)
-            plan, _ = planned("cycles", "CPU")
-            run, job_dir, plan = await self._render(context, settings, blender, plan)
+        return await self._render_in_time(context, settings, blender, budget, spec, plan, planned, notes, missing)
+
+    async def _render_in_time(self, context: ToolContext, settings, blender: str, budget, spec, plan: dict, planned,
+                              notes: list[str], missing: list[str]) -> ToolResult:
+        """
+        The render fitted to the call's time (scene3d_budget), then the fallbacks, each fitted again from the scene
+        as asked to the time left and the speed just measured: Cycles on the GPU short of memory or too slow ->
+        EEVEE on the GPU; EEVEE too slow -> EEVEE again, smaller or shorter; EEVEE short of memory -> Cycles on the
+        CPU (never for time: it is slower). A render out of time with a second of frames or more is delivered
+        shorter rather than lost.
+        """
+        from engine.formats.scene3d.engine_choice import REASONS
+
+        auto = str(settings.render or "auto").lower() == "auto"
+        can_eevee = plan["render"]["device"] == "GPU" and str(settings.render or "auto").lower() != "cycles"
+        asked, tried, done_runs = spec, set(), []
+        fitted = budget.fitted(spec, plan, planned, can_eevee, self._done(context, plan))
+        while True:
+            if not fitted.fit.fits:
+                if done_runs:
+                    break
+                return self._no_time(budget, fitted)
+            if fitted.setup.engine != "cycles" or fitted.setup.device != "GPU":
+                notes = [n for n in notes if not n.startswith(REASONS)]
+            spec, plan, setup = fitted.spec, fitted.plan, fitted.setup
+            run, job_dir, plan = await self._render(context, settings, blender, plan, budget, setup)
+            done_runs.append((run, job_dir, spec, plan, list(fitted.notes)))
+            if run.ok:
+                break
+            memory = run.gpu_memory or not run.first("frame")        # could not start, or ran out of GPU memory
+            engine, device = plan["render"]["engine"], plan["render"]["device"]
+            if engine == "cycles" and device == "GPU" and (memory or run.out_of_time) and "eevee" not in tried:
+                step, why = ("eevee", "GPU"), f"Cycles on the GPU failed ({run.error[:160]})"
+                then = "rendered with EEVEE on the GPU"
+            elif engine == "eevee" and run.too_slow and "eevee_again" not in tried:
+                step, why, then = ("eevee", "GPU"), "EEVEE was slower than estimated", "made again to finish in time"
+                tried.add("eevee")
+                tried.add("eevee_again")
+            elif engine == "eevee" and auto and memory and not run.out_of_time and "cpu" not in tried:
+                step, why, then = ("cycles", "CPU"), f"EEVEE failed ({run.error[:160]})", "rendered with Cycles on the CPU"
+            else:
+                break
+            tried.add("cpu" if step[1] == "CPU" else "eevee")
+            base = _cpu_sized(asked, notes) if step[1] == "CPU" else asked
+            plan, _ = planned(base, *step)
+            fitted = budget.fitted(base, plan, planned, False, self._done(context, plan))
+            notes.append(f"{why}: {then if fitted.fit.fits else 'no time left to make it again'}")
+        run, job_dir, spec, plan, fit_notes = next((r for r in reversed(done_runs) if r[0].ok), done_runs[-1])
+        if not run.ok and any(r[0].out_of_time for r in done_runs):
+            for run, job_dir, spec, plan, fit_notes in reversed(done_runs):     # the latest frames that make a video
+                said = notes + fit_notes
+                short = self._partial(spec, plan, job_dir, run, said) if run.out_of_time else None
+                if short is not None:
+                    spec, plan = short
+                    return await self._deliver(context, settings, spec, plan, run, job_dir, said, missing)
+        notes = notes + fit_notes
         if not run.ok:
             return ToolResult.failure(f"3D video NOT rendered: {run.error}. No video was saved; tell the person the "
                                       "render did not finish and offer to try again (a shorter or preview video is "
                                       "faster).")
         return await self._deliver(context, settings, spec, plan, run, job_dir, notes, missing)
+
+    @staticmethod
+    def _done(context: ToolContext, plan: dict) -> int:
+        from engine.tools.media.scene3d_budget import frames_on_disk
+
+        return frames_on_disk(context.workspace / "scene3d" / plan["hash"] / "frames")
+
+    @staticmethod
+    def _no_time(budget, fitted) -> ToolResult:
+        import dataclasses
+
+        from engine.formats.scene3d.render_budget import MIN_SECONDS, estimate
+
+        least = dataclasses.replace(fitted.setup, seconds=min(MIN_SECONDS, fitted.setup.seconds), done=0)
+        name = "EEVEE" if least.engine == "eevee" else f"Cycles on the {least.device}"
+        return ToolResult.failure(
+            f"3D video NOT rendered: even a {least.seconds:g} s video ({name}, {least.size[0]}x{least.size[1]}) "
+            f"would take about {estimate(least, budget.factors).total_s:.0f} s and this call has "
+            f"{max(0.0, budget.left()):.0f} s left. Nothing was started; tell the person and offer a shorter or "
+            "simpler scene.")
+
+    @staticmethod
+    def _partial(spec, plan: dict, job_dir: Path, run, notes: list[str]):
+        """(spec, plan) of the frames already rendered when the time ran out (a second of video or more), else None."""
+        import dataclasses
+
+        from engine.tools.media.scene3d_budget import frames_on_disk
+
+        frames = frames_on_disk(job_dir / "frames")
+        if frames < int(plan["fps"]):
+            return None
+        seconds = round(frames / int(plan["fps"]), 2)
+        notes.append(f"the render ran out of time ({run.error[:160]}): the video is its first {seconds:g} s of "
+                     f"{spec.seconds:g}")
+        return dataclasses.replace(spec, seconds=seconds), dict(plan, frame_end=frames)
 
     @staticmethod
     def _engine(settings) -> tuple[str, str]:
@@ -231,7 +317,7 @@ class Create3DSceneTool(Tool):
         return "cycles", "no GPU device here: rendered with Cycles on the CPU (slower)"
 
     @staticmethod
-    async def _render(context: ToolContext, settings, blender: str, plan: dict):
+    async def _render(context: ToolContext, settings, blender: str, plan: dict, budget, setup):
         import asyncio
 
         from engine.formats.scene3d import plan as plans
@@ -261,6 +347,13 @@ class Create3DSceneTool(Tool):
         gpu = plan["render"]["device"] == "GPU"
         cache = Path(getattr(app_settings(context).paths, "data_dir", context.workspace)) / "scene3d_cache"
         relaying = asyncio.create_task(relay())
+
+        async def blender_run() -> BlenderRun:            # its time: what the call has left, less the encoding
+            return await run_blender(context, blender, plan_path, job_dir, gpu=gpu, cache_dir=cache,
+                                     timeout_s=min(float(settings.timeout_s), budget.blender_seconds(setup)),
+                                     assets_dir=str(settings.assets_dir or ""), on_event=on_event,
+                                     pace_check=budget.pace(setup))
+
         try:
             if gpu:
                 async with exclusive_gpu(context, free_llm=True):
@@ -268,15 +361,13 @@ class Create3DSceneTool(Tool):
                     if short:
                         refused = [{"event": "error", "kind": "gpu_memory", "message": short}]
                         return BlenderRun(1, refused), job_dir, plan
-                    run = await run_blender(context, blender, plan_path, job_dir, timeout_s=float(settings.timeout_s),
-                                            gpu=True, cache_dir=cache, assets_dir=str(settings.assets_dir or ""),
-                                            on_event=on_event)
+                    run = await blender_run()
             else:
-                run = await run_blender(context, blender, plan_path, job_dir, timeout_s=float(settings.timeout_s),
-                                        gpu=False, cache_dir=cache, assets_dir=str(settings.assets_dir or ""),
-                                        on_event=on_event)
+                run = await blender_run()
         finally:
             relaying.cancel()
+        if not run.gpu_memory:                              # a GPU short of memory is not the machine's speed
+            budget.learn(setup, run.frame_seconds())      # the real speed, for the next estimate and the fallback
         last_line = None
         while not statuses.empty():
             last_line = statuses.get_nowait()
