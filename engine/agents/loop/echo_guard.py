@@ -22,6 +22,11 @@ Live 2026-10-24 (seq 9936-9940, the same line three times): the answer still hel
 of reasoning next to a line of 80, so the copy never reached the threshold. think_tags now moves the block on Ollama;
 normalised() drops one here too, for any backend. Over the 200 answers since 10-17 no copy passes the threshold after
 that fix, also against the last five answers: the guard stays on the last one (plain_talk's pairs stay a log).
+Live 2026-12-17 (qwen3.5:4b, the first message of a new chat, `carlegid ask`): the whole answer was the person's own
+message as the prompt shows it, "User: [Thu 17/12/2026 10:57] creami un animazione 3d...", and it was saved as the
+answer. parrots_request(): an answer that opens with a speaker label or the prompt's time stamp and then repeats the
+person's message is withdrawn the same way (PARROT_NOTE), once per turn with the echo above. Without the label or the
+stamp the rule never fires: a corrected or reformatted copy of the person's text can be the right answer.
 """
 
 from __future__ import annotations
@@ -42,7 +47,13 @@ ECHO_SIMILARITY = 0.9                   # difflib ratio of the normalised texts
 OFFLOAD_CHARS = 2000                    # both texts together above this: the ratio runs in a worker thread
 ECHO_NOTE = ("[System note] Your answer repeated your previous answer almost word for word, so it was not shown. "
              "Read the person's NEW message and answer that, in new words.")
+PARROT_NOTE = ("[System note] Your answer only repeated the person's message, so it was not shown. Do not copy it: "
+               "answer it, or do what it asks.")
 OPENING_THOUGHT = re.compile(r"^\s*<think>.*?</think>", re.DOTALL)
+# A transcript's speaker label ("User:", "**Utente:**") or the time stamp the prompt puts before a message
+# ("[Thu 17/12/2026 10:57]", engine/core/awareness/time_awareness.py) at the start of an answer
+SPEAKER_OR_STAMP = re.compile(r"^\s*(?:\*\*)?(?:user|utente|human)(?:\*\*)?\s*:\s*(?:\*\*)?|"
+                              r"^\s*\[[^\]\n]{0,24}\d{1,2}[/:.-]\d{1,2}[^\]\n]{0,24}\]", re.IGNORECASE)
 REPEAT_REQUEST = re.compile(
     r"\b(ripet\w*|ridimmi|ridillo|di nuovo|ancora una volta|un'altra volta|repeat\w*|again|say (it|that) again|"
     r"once more|wiederhol\w*|noch ?mal|r[ée]p[éè]t\w*|de nouveau|repit\w*|otra vez|repet\w*|de novo)\b",
@@ -148,6 +159,28 @@ def is_echo(answer: str, previous: str, request_text: str = "") -> bool:
     if len(normalised(answer)) < ECHO_MIN_CHARS or not previous or asks_again(request_text, previous):
         return False
     return similarity(answer, previous) >= ECHO_SIMILARITY
+
+
+def parrots_request(answer: str, request_text: str) -> bool:
+    """The answer is the person's own message under a speaker label or the prompt's time stamp (module docstring)."""
+    text, labelled = OPENING_THOUGHT.sub("", str(answer or "")), False
+    for _ in range(2):                                  # "User: [Thu 17/12/2026 10:57] ..." carries both
+        found = SPEAKER_OR_STAMP.match(text)
+        if found is None:
+            break
+        text, labelled = text[found.end():], True
+    request = normalised(request_text)
+    if not labelled or not request or REPEAT_REQUEST.search(request_text or ""):
+        return False
+    return similarity(text, request) >= ECHO_SIMILARITY
+
+
+async def echo_note(answer: str, previous: str, request_text: str = "") -> str:
+    """The note that asks the answer again: it copied the person's message (PARROT_NOTE) or the previous answer
+    (ECHO_NOTE); "" when it is no copy."""
+    if parrots_request(answer, request_text):
+        return PARROT_NOTE
+    return ECHO_NOTE if previous and await check(answer, previous, request_text) else ""
 
 
 async def check(answer: str, previous: str, request_text: str = "") -> bool:

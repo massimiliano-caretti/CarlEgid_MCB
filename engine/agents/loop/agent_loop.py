@@ -262,23 +262,23 @@ class AgentLoop(PromptMixin, ThinkingMixin, ProgressMixin, RecallMixin, ModelCal
             log_context.unbind(tokens)
 
     async def _withdraw_echo(self, turn, message_id: str) -> bool:
-        """A final answer that copies the chat's previous answer (loop/echo_guard.py): withdrawn, never saved, a note
-        asks for an answer to the new message (once per turn). First an earlier reply of THIS turn: loop/single_reply.py.
-        """
-        from engine.agents.loop.echo_guard import ECHO_NOTE, check, spared
+        """A final answer copying the previous answer or the person's message (loop/echo_guard.py): withdrawn, never
+        saved, a note asks for a real answer (once per turn). First an earlier reply of THIS turn: single_reply.py."""
+        from engine.agents.loop.echo_guard import ECHO_NOTE, echo_note, spared
         from engine.agents.loop.single_reply import replace_earlier
         await replace_earlier(self, turn)                # one message, one reply (agent.single_reply)
-        if self._echo_used or not self._previous_answer or spared(self) or not await check(
-                turn.content, self._previous_answer, self.echo_request or self._request_text):
+        note = "" if self._echo_used or spared(self) else await echo_note(
+            turn.content, self._previous_answer or "", self.echo_request or self._request_text)
+        if not note:
             return False
-        self._echo_used = True
-        logger.info("Final answer repeats the previous answer of the chat: withdrawn, asking for a new one")
-        self._trace.event("echo", "final answer repeated the previous one: rewritten", problem=True)
+        self._echo_used, copied = True, "the previous one" if note == ECHO_NOTE else "the person's message"
+        logger.info("Final answer repeats %s: withdrawn, asking for a new one", copied)
+        self._trace.event("echo", f"final answer repeated {copied}: rewritten", problem=True)
         if self._config.stream_to_user:
             # the interfaces remove the streamed copy (clients that do not know the event ignore it)
             await self._ctx.emit(stream_events.StreamEvent("message_withdrawn", {"id": message_id}))
             await self._ctx.emit(stream_events.message_end({"id": message_id, "role": "assistant", "content": ""}))
-        self.add_note(ECHO_NOTE)
+        self.add_note(note)
         return True
 
     def _notify_safe_point_hook(self, name: str) -> None:
