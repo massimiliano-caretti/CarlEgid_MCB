@@ -37,7 +37,9 @@ class Scene3DSettings:
     enabled: bool = False                    # the create_3d_scene tool (3D animations rendered with Blender, GPU)
     max_seconds: float = 60                  # longest video one call may render
     default_quality: str = "standard"        # preview (960x540) | standard (1280x720) | high (1920x1080)
-    render: str = "auto"                     # auto (EEVEE on the GPU, Cycles on the CPU when the GPU is not usable) | eevee | cycles
+    # auto (EEVEE on the GPU, Cycles on the GPU for glass and water or high quality, Cycles on the CPU when the GPU is
+    # not usable) | eevee (always EEVEE on the GPU) | cycles (always Cycles on the CPU)
+    render: str = "auto"
     assets_dir: str = "~/.local/share/carlegid/assets3d"   # read-only assets the kits may use (animations, models)
     timeout_s: float = 1800                  # longest Blender run (build + render) of one video
     threads: int = 0                         # CPU threads of a Cycles render (0 = all)

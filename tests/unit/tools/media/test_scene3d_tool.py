@@ -7,8 +7,9 @@ writes small frames (the real Blender: tests/integration/test_scene3d_blender.py
   - refused before anything runs: the switch off, a news turn (a made-up video of a real event), a real or named
     person, a length over the limit, an unknown choice, an identity key;
   - a good call: MP4 + poster in outputs/, structured result, status lines; a weak model's spec completed from the
-    request's own words (the bowl and the table it left out); EEVEE with too little GPU memory free,
-    or a black frame, is redone with Cycles on the CPU with a note;
+    request's own words (the bowl and the table it left out); glass and water render with Cycles on the GPU, and
+    EEVEE draws them when too little GPU memory is free for Cycles; EEVEE with too little GPU memory free, or a
+    black frame, is redone with Cycles on the CPU with a note;
   - through `carlegid mcp-serve`: listed only when allow_modifying names it, strict input check, structured output
     conforming to its schema.
 """
@@ -245,6 +246,43 @@ def test_too_little_gpu_memory_means_cycles_with_a_note(services, on, monkeypatc
     assert result.ok and on.calls == [{"engine": "cycles", "gpu": False, "frames": 24}]
     assert "only 600 MiB of GPU memory free" in result.output and "Cycles on the CPU" in result.output
     assert result.structured["resolution"] == "960x540" and "made at 960x540" in result.output
+
+
+BOWL = {"seconds": 1, "setting": "room", "objects": [
+    {"what": "goldfish", "where": "in", "of": "spherical glass bowl", "motion": "swim"},
+    {"what": "spherical glass bowl", "where": "on", "of": "round wooden table"}, {"what": "round wooden table"}]}
+
+
+def _gpu_with(monkeypatch, free_mb: int) -> None:
+    monkeypatch.setattr(runner, "gpu_usable", lambda: True)
+    monkeypatch.setattr("engine.formats.scene3d.plan.available_kits",
+                        lambda folder=None: set(KITS) | {"setting", "lighting", "objects", "shot"})
+
+    async def memory():
+        return SimpleNamespace(available=True, free_mb=free_mb)
+
+    monkeypatch.setattr("engine.llm.residency.gpu_memory.query_gpu_memory", memory)
+
+
+@needs_ffmpeg
+def test_glass_and_water_render_with_cycles_on_the_gpu(services, on, monkeypatch):
+    services.settings.scene3d.render = "auto"
+    _gpu_with(monkeypatch, 6000)
+    result, _ = _run(services, BOWL, "a goldfish in a glass bowl on a round table in a living room")
+    assert result.ok and on.calls == [{"engine": "cycles", "gpu": True, "frames": 24}]
+    assert "glass and water: rendered with Cycles on the GPU" in result.output
+    assert "room dressed as a living room" in result.output
+
+
+@needs_ffmpeg
+def test_too_little_memory_for_cycles_on_the_gpu_means_eevee(services, on, monkeypatch):
+    services.settings.scene3d.render = "auto"
+    _gpu_with(monkeypatch, 1800)                        # enough for EEVEE (1400 MiB), not for Cycles (2200 MiB)
+    result, _ = _run(services, BOWL, "a goldfish in a glass bowl on a round table")
+    assert result.ok and on.calls == [{"engine": "eevee", "gpu": True, "frames": 24}]
+    assert "only 1800 MiB of GPU memory free" in result.output and "rendered with EEVEE on the GPU" in result.output
+    assert "glass and water: rendered with Cycles" not in result.output
+    assert result.structured["resolution"] == "1280x720"
 
 
 @needs_ffmpeg

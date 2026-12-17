@@ -2,9 +2,10 @@
 create_3d_scene: a 3D video rendered by Blender from a short spec (docs/SCENE3D.md). The model never writes Blender
 code: it fills a few fields (setting, light, objects by plain name with where they stand and how they move, people,
 shot and camera move, length); engine/formats/scene3d turns them into a plan of tested kits (the general composer:
-docs/SCENE3D.md) that Blender runs in the task sandbox (network off), on the GPU (EEVEE) held through the GPU
-coordinator with the language models' VRAM freed first (generation.exclusive_gpu, as for ComfyUI), or on the CPU
-(Cycles) when the GPU cannot be used. The frames become an MP4 with a poster, marked as AI-generated. What the
+docs/SCENE3D.md) that Blender runs in the task sandbox (network off), on the GPU held through the GPU coordinator
+with the language models' VRAM freed first (generation.exclusive_gpu, as for ComfyUI): EEVEE, or Cycles for glass
+and water and high quality (engine_choice.py); Cycles on the CPU when the GPU cannot be used. A GPU job short of
+memory falls back: Cycles on the GPU -> EEVEE -> Cycles on the CPU. The frames become an MP4 with a poster, marked as AI-generated. What the
 request's own words name and a weak model left out of the spec (the bowl and the table of "un pesce rosso dentro un
 acquario sferico su un tavolo") is added by engine/formats/scene3d/completion.py, with a note, after
 engine/formats/scene3d/tidy.py has split a compound name ("a bowl containing a goldfish") and given a motion to what
@@ -42,7 +43,7 @@ REAL_PEOPLE = ("Not rendered: the people in a 3D scene are synthetic (MakeHuman)
 NO_FAKE_VIDEO = ("Not rendered: this request is about news or real events, and a made-up video of a real event is a "
                  "fake. Do not make one and do not say a video was made.")
 # Measured peak of a 1280x720 EEVEE job (Blender 5.3, RTX 3070 Laptop): about 1.2 GB; with 0.9 GB free the ground and
-# the sea came out black after the first frame (docs/SCENE3D.md)
+# the sea came out black after the first frame; Cycles on the GPU 1.9 GB (docs/SCENE3D.md, engine_choice.MIN_FREE_MB)
 EEVEE_MIN_FREE_MB = 1400
 INSTALL = "install Blender (blender.org; 5.3.1 is the tested version) and set model3d.blender if it is not on the PATH"
 
@@ -88,14 +89,17 @@ def _cpu_sized(spec, notes: list[str]):
     return dataclasses.replace(spec, resolution="preview")
 
 
-async def _short_of_vram() -> str:
-    """Why EEVEE should not start ("" when it may): too little GPU memory free once the language models are out."""
+async def _short_of_vram(engine: str = "eevee") -> str:
+    """Why a GPU job should not start ("" when it may): too little GPU memory free once the language models are out."""
+    from engine.formats.scene3d.engine_choice import MIN_FREE_MB
     from engine.llm.residency.gpu_memory import query_gpu_memory
 
+    need = EEVEE_MIN_FREE_MB if engine == "eevee" else MIN_FREE_MB.get(engine, EEVEE_MIN_FREE_MB)
     memory = await query_gpu_memory()
-    if memory.available and memory.free_mb < EEVEE_MIN_FREE_MB:
-        return (f"only {int(memory.free_mb)} MiB of GPU memory free after freeing the language models (EEVEE needs "
-                f"about {EEVEE_MIN_FREE_MB} MiB, else it renders black frames)")
+    if memory.available and memory.free_mb < need:
+        name = "EEVEE" if engine == "eevee" else "Cycles on the GPU"
+        return (f"only {int(memory.free_mb)} MiB of GPU memory free after freeing the language models ({name} needs "
+                f"about {need} MiB, else it renders black frames or runs out of memory)")
     return ""
 
 
@@ -153,6 +157,8 @@ class Create3DSceneTool(Tool):
         from engine.formats.mesh3d.programs import find_blender
         from engine.formats.scene3d import plan as plans
         from engine.formats.scene3d.completion import complete
+        from engine.formats.scene3d.dressing import room_kind
+        from engine.formats.scene3d.engine_choice import REASONS
         from engine.formats.scene3d.spec import SpecError, parse_spec
         from engine.formats.scene3d.tidy import tidy
         from engine.tools.media.generation import made_up_event
@@ -181,22 +187,31 @@ class Create3DSceneTool(Tool):
             spec = _cpu_sized(spec, notes)
         from engine.formats.scene3d.validator import InvalidScene
 
+        room = room_kind(request_of(context))                     # the room the request names, dressed to match
+
+        def planned(engine: str, device: str):
+            return plans.build_plan(spec, engine=engine, device=device, threads=int(settings.threads),
+                                    assets_dir=str(settings.assets_dir or ""), kits=plans.available_kits(), room=room)
+
         try:
-            plan, plan_notes = plans.build_plan(spec, engine=engine, device="GPU" if engine == "eevee" else "CPU",
-                                                threads=int(settings.threads),
-                                                assets_dir=str(settings.assets_dir or ""), kits=plans.available_kits())
+            plan, plan_notes = planned(engine, "CPU" if engine == "cycles" else "GPU")
         except InvalidScene as error:                   # the validator could not make it physically sound
             return ToolResult.failure(f"Not rendered: {error}. Nothing was made; offer a simpler scene.",
                                       ERROR_INVALID_INPUT)
         missing = [n for n in plan_notes if n.startswith("not installed")]
         notes += [n for n in plan_notes if not n.startswith("not installed")]
         run, job_dir, plan = await self._render(context, settings, blender, plan)
-        retry = run.gpu_memory or not run.first("frame")        # EEVEE could not start, or ran out of GPU memory
-        if not run.ok and engine == "eevee" and settings.render == "auto" and retry:
+        retry = run.gpu_memory or not run.first("frame")        # it could not start, or ran out of GPU memory
+        if not run.ok and retry and plan["render"]["engine"] == "cycles" and plan["render"]["device"] == "GPU":
+            notes = [n for n in notes if not n.startswith(REASONS)]
+            notes.append(f"Cycles on the GPU failed ({run.error[:160]}): rendered with EEVEE on the GPU")
+            plan, _ = planned("eevee", "GPU")
+            run, job_dir, plan = await self._render(context, settings, blender, plan)
+            retry = run.gpu_memory or not run.first("frame")
+        if not run.ok and plan["render"]["engine"] == "eevee" and settings.render == "auto" and retry:
             notes.append(f"EEVEE failed ({run.error[:160]}): rendered with Cycles on the CPU")
             spec = _cpu_sized(spec, notes)
-            plan, _ = plans.build_plan(spec, engine="cycles", device="CPU", threads=int(settings.threads),
-                                       assets_dir=str(settings.assets_dir or ""), kits=plans.available_kits())
+            plan, _ = planned("cycles", "CPU")
             run, job_dir, plan = await self._render(context, settings, blender, plan)
         if not run.ok:
             return ToolResult.failure(f"3D video NOT rendered: {run.error}. No video was saved; tell the person the "
@@ -212,7 +227,7 @@ class Create3DSceneTool(Tool):
         if wanted == "cycles":
             return "cycles", ""
         if gpu_usable():
-            return "eevee", ""
+            return ("auto" if wanted == "auto" else "eevee"), ""       # auto: the scene decides (engine_choice)
         return "cycles", "no GPU device here: rendered with Cycles on the CPU (slower)"
 
     @staticmethod
@@ -243,13 +258,13 @@ class Create3DSceneTool(Tool):
             while True:
                 await context.status(await statuses.get())
 
-        gpu = plan["render"]["engine"] == "eevee"
+        gpu = plan["render"]["device"] == "GPU"
         cache = Path(getattr(app_settings(context).paths, "data_dir", context.workspace)) / "scene3d_cache"
         relaying = asyncio.create_task(relay())
         try:
             if gpu:
                 async with exclusive_gpu(context, free_llm=True):
-                    short = await _short_of_vram()
+                    short = await _short_of_vram(plan["render"]["engine"])
                     if short:
                         refused = [{"event": "error", "kind": "gpu_memory", "message": short}]
                         return BlenderRun(1, refused), job_dir, plan

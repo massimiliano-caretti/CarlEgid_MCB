@@ -3,6 +3,7 @@ Spec -> plan: the JSON that Blender runs (engine/formats/scene3d/blender_side/ma
 and render choice give the same plan byte for byte, and the same plan hash.
 
     build_plan(spec, engine="eevee", device="GPU", threads=0, assets_dir="", kits=None) -> (plan, notes)
+                           engine "auto": engine_choice.choose decides (Cycles on the GPU for glass and water)
                            room: the kind of room the request names (dressing.room_kind; "" a living room)
     plan_hash(plan)        sha256 of everything that changes the frames (not the extra outputs, not the threads)
     available_kits()       the kits installed in blender_side/kits, read from their files (no import, no Blender)
@@ -29,6 +30,7 @@ import re
 from pathlib import Path
 from typing import Callable
 
+from engine.formats.scene3d.engine_choice import choose, transmissive
 from engine.formats.scene3d.spec import SceneSpec
 
 PLAN_VERSION = 1
@@ -106,10 +108,13 @@ def build_plan(spec: SceneSpec, engine: str = "eevee", device: str = "GPU", thre
         shot["params"]["actors"] = bool(spec.actors.groups)
         steps.append(shot)
     look: dict = {}
-    if any(o.get("material") in ("glass", "water") or o.get("water") for step in steps if step["kit"] == "objects"
-           for o in step["params"]["objects"]):
+    if transmissive(steps):
         look["transmission"] = True                       # light through glass and water: more bounces in Cycles
     steps.append({"kit": "look", "params": look})
+    if engine == "auto":                                  # the scene decides: Cycles on the GPU for glass and water
+        choice = choose(steps, spec.quality, "auto", gpu=device == "GPU")
+        engine, device = choice.engine, choice.device
+        notes += [choice.reason] if choice.reason else []
     if kits is not None:
         missing = [step["kit"] for step in steps if step["kit"] not in kits]
         if missing:
@@ -136,6 +141,8 @@ def plan_hash(plan: dict) -> str:
     frames = {key: plan.get(key) for key in FRAME_KEYS}
     render = dict(plan.get("render") or {})
     frames["render"] = {key: render.get(key) for key in ("engine", "samples", "motion_blur", "raytracing", "fast_gi")}
+    if render.get("engine") == "cycles" and render.get("device") == "GPU":
+        frames["render"]["device"] = "GPU"                # its own sample budget (the CPU's plans keep their hash)
     text = json.dumps(frames, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
