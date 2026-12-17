@@ -123,6 +123,37 @@ contract:
 
 Nothing else changes. `tests/unit/formats/scene3d/test_scene3d_spec_plan.py` shows a "studio" added this way.
 
+## The Poly Haven library (CC0)
+
+The general scene composer can use the whole Poly Haven library (https://polyhaven.com): models, HDRI skies and
+textures. All of it is under CC0 1.0 Universal (public domain dedication, no attribution needed:
+https://polyhaven.com/license). Downloading it was approved by the owner on 2026-12-17. CarlEgid never downloads it
+by itself. You fetch it once:
+
+```text
+python scripts/install/fetch_polyhaven.py --list    # count and size only, nothing downloaded
+python scripts/install/fetch_polyhaven.py           # everything at 1k (about 6.4 GB)
+    # --types models,hdris,textures  --res 1k|2k  --only ID[,ID]  --limit N  --dir DIR
+```
+
+- What and how much at 1k: about 520 models (glTF with its .bin and jpg textures, about 2.1 GB), about 1000 HDRI
+  skies (.hdr, about 1.6 GB) and about 880 texture sets (jpg maps Diffuse, nor_gl, Rough, AO, Displacement, plus
+  arm/Metal where present, about 2.7 GB).
+- Where: `~/.local/share/carlegid/assets3d/polyhaven/` (`$XDG_DATA_HOME` and `--dir` are respected), in
+  `models/<id>/<id>_1k.gltf` (with its relative `textures/`), `hdris/<id>.hdr` and `textures/<id>/`. A resolution
+  other than 1k goes into `polyhaven_<res>/`.
+- Checks: only `api.polyhaven.com` and `dl.polyhaven.org` are contacted, over https, and a redirect anywhere else is
+  refused. Every file must match the size and MD5 that Poly Haven publishes. A file that does not match is deleted
+  and only its asset fails. Unsafe paths (`..`, absolute paths, backslashes) are refused. A file is written to
+  `.part` and renamed into place only after it is checked.
+- Politeness and resuming: the script sends a descriptive User-Agent, runs at most 4 downloads at once and retries
+  with backoff. A second run skips the files already in place that still match, so an interrupted run can simply be
+  started again.
+- `polyhaven/index.json`: the composer reads this file. It is written atomically after each type and lists only
+  the verified assets: licence, resolution, and for each asset its type, name, categories, tags, authors,
+  `dimensions_m` (models; Poly Haven gives millimetres), its files (paths relative to `polyhaven/`) and their MD5s.
+- Tests: `tests/tooling/test_fetch_polyhaven.py`, offline, against a fake Poly Haven on 127.0.0.1.
+
 ## Running Blender
 
 The job runs as:
