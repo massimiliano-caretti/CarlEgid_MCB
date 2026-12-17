@@ -241,6 +241,10 @@ class OllamaClient:
         self._ps_cache = None
         self.warm.forget_model(model)
         self.prefill.forget(model)
+        for backend in self._backends_for(model, []):    # a model of llama-server (Inkling): Ollama does not have it
+            unload = getattr(backend, "unload", None)
+            if unload is not None and await unload(model):
+                return
         try:
             answer = await self._client().post(f"{self._base_url}/api/generate",
                                                json={"model": self._wire(model), "keep_alive": 0}, timeout=60)

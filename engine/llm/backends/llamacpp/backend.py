@@ -163,6 +163,17 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
             await self._stop_server()
         return server.model
 
+    async def unload(self, model: str) -> bool:
+        """The server of `model` stopped and its VRAM freed (OllamaClient.unload_model: a stalled model before the
+        retry on a lighter one, engine/agents/loop/model_stall.py), never under a running request. True when stopped."""
+        async with self._lock:
+            server = self._server
+            if server is None or self._active or server.model != model:
+                return False
+            await self._stop_server()
+        logger.info("llama-server of %s stopped: its GPU memory is free", model)
+        return True
+
     async def shutdown(self) -> None:
         if self._watchdog:
             self._watchdog.cancel()

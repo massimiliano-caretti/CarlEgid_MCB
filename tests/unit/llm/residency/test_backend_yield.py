@@ -280,3 +280,23 @@ def test_the_model_switch_stops_the_idle_server_never_a_busy_one_and_starts_only
     monkeypatch.setattr(idle, "handles", lambda model, messages=None: model == CODER)
     assert run(idle.load_for_switch("qwen3.5:4b")) is False and calls == []      # not served here: Ollama loads it
     assert run(idle.load_for_switch(CODER)) is True and calls == [CODER] and idle._active == 0   # released at once
+
+
+def test_a_stalled_llama_server_model_is_unloaded_by_its_backend_not_asked_of_ollama(monkeypatch):
+    """2026-12-17: Inkling gave no first token, the retry "unloaded" it by asking Ollama (which does not have it), so
+    llama-server kept its VRAM and the lighter Ollama model failed with cudaMalloc out of memory."""
+    busy = backend_holding(active=1)
+    assert run(busy.unload(CODER)) is False and not busy._server.stopped           # a request runs: left alone
+    idle = backend_holding()
+    assert run(idle.unload("qwen3.5:4b")) is False and idle._server is not None     # another model: not this server
+    server = idle._server
+    client = OllamaClient("http://ollama.test")
+    client.dispatch = idle
+    monkeypatch.setattr(idle, "handles", lambda model, messages=None: model == CODER)
+
+    def no_ollama():
+        raise AssertionError("Ollama asked to unload a model of llama-server")
+
+    monkeypatch.setattr(client, "_client", no_ollama)
+    run(client.unload_model(CODER))
+    assert server.stopped and idle._server is None
