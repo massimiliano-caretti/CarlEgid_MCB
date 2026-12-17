@@ -80,3 +80,24 @@ class ScimToken(Contract):
 
     token: str
     enabled: bool
+
+
+class LocalCode(Contract):
+    """SEC-16b: a one-time code for the launcher's browser (null when the local owner proof is not asked)."""
+
+    required: bool
+    code: str | None = None
+    expires_in: int | None = None
+
+
+class LocalSession(Contract):
+    """SEC-16b: the browser's local session, traded for a one-time code (sent as X-CarlEgid-Local-Proof)."""
+
+    token: str
+    expires_in: int
+
+
+class LocalKeyRotated(Contract):
+    """SEC-16b: a new local owner key was written; every local session and code ended."""
+
+    rotated: bool

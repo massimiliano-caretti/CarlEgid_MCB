@@ -3,7 +3,8 @@ Network filter applied to every HTTP and WebSocket request (pure ASGI middleware
 so the streaming of the answers and the interruption from the browser stay intact).
 
 The rules are in engine/security/auth/access_policy.py: nothing from the Internet, from the
-local network only with an account, from this computer everything as before. Before them,
+local network only with an account, from this computer everything as before (with
+server.local_owner_proof: only with its proof, engine/security/auth/local_proof.py). Before them,
 the browser protections: the Host must name this computer (DNS rebinding) and requests that
 change something must not come from another web page (cross-site requests).
 """
@@ -20,20 +21,21 @@ from starlette.websockets import WebSocketClose
 
 from engine.api.dependencies import session_token
 from engine.security.auth.access_policy import (FORWARDED_SCOPE_KEY, browser_problem, forwarded_client, gate_problem,
-                                       is_interface_origin, trusted_networks)
+                                       is_interface_origin, settle_this_computer, trusted_networks)
 from engine.api.errors import error_body
 
 
 class NetworkGateMiddleware:
     def __init__(self, app, interface_port: int = 8781, lan_access: bool = False,
                  extension_origin: Callable[[str], bool] | None = None, extra_host_names: Iterable[str] = (),
-                 trusted_proxies: Iterable[str] = ()):
+                 trusted_proxies: Iterable[str] = (), local_proof=None):
         self.app = app
         self.interface_port = interface_port
         self.lan_access = lan_access
         self.extension_origin = extension_origin          # origins of the browser extension (on /api/browser/ only)
         self.extra_host_names = tuple(extra_host_names)
         self.trusted_proxies = trusted_networks(trusted_proxies)   # server.trusted_proxy (none by default)
+        self.local_proof = local_proof          # server.local_owner_proof (local_proof.LocalProof; None = not asked)
 
     async def __call__(self, scope, receive, send):
         if scope["type"] not in ("http", "websocket"):
@@ -51,6 +53,7 @@ class NetworkGateMiddleware:
             problem = browser_problem(connection, interface_port=self.interface_port, lan_access=self.lan_access,
                                       extension_origin=self.extension_origin, extra_names=self.extra_host_names)
         if problem is None:
+            settle_this_computer(connection, self.local_proof)     # once: the gate and the routes read the verdict
             problem = gate_problem(connection,
                                    lambda: services.users.user_for_token(session_token(connection)) if services else None)
         if problem is None:

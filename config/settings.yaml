@@ -34,6 +34,15 @@ server:
   # otherwise count as you, the owner). With a trusted proxy the forwarded client follows the normal rules
   # (from the network: an account, no computer access); add the proxy's public name to allowed_hosts.
   trusted_proxy: []
+  # Proof of the owner on this computer: a request from this computer counts as you, the owner, only when it proves
+  # it comes from your own user account here. The local programs (terminal client, VS Code, MCP, scripts) read a key
+  # that only you can read (data/run/local_owner.key) and send it; the browser gets a one-time code when you open
+  # CarlEgid with its launcher (start_carlegid.sh, open_carlegid.sh, carlegid open). Without the proof a request from
+  # this computer is treated like one from the network: it needs an account (an administrator account keeps every
+  # power). This stops a tunnel that hides the real client (ssh -R, socat, a port forward) from being taken for you.
+  # auto = on when lan_access is true or trusted_proxy is not empty, off otherwise | on = always | off = never.
+  # A new key: carlegid rotate-key (or python -m engine.launch rotate-key); docs/manual/configuration.md
+  local_owner_proof: auto
   single_address: true       # the page's address carries the engine too (/api/ forwarded): one certificate per device
   interface_host_check: true # the interface answers only at this computer's addresses / names / allowed_hosts (DNS rebinding)
   rebinding_guard: true      # webhooks and network users' push notifications connect to the address that was checked;

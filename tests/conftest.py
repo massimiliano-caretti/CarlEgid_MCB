@@ -133,6 +133,9 @@ def _isolated_config_template() -> tuple[str, tuple[tuple[str, str], ...]]:
     # the mandatory account (2026-11-06, on in the versioned settings): off in tests written for the guest owner;
     # tests/interface/test_account_required.py covers it
     config.setdefault("server", {})["account_required"] = False
+    # the local owner proof (SEC-16b, on with lan_access in this computer's overlay): off in tests written for the
+    # owner at this computer; tests/unit/security/auth/test_local_owner_proof.py sets each mode itself
+    config["server"]["local_owner_proof"] = "off"
     config = fake_home(config)
     config["paths"]["data_dir"] = placeholder("data")
     config["mcp_servers"] = {}

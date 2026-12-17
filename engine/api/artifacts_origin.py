@@ -5,8 +5,8 @@ artifact pages ONLY, so a page is another origin than the interface without an o
 ArtifactsOriginMiddleware (outermost, pure ASGI) acts on the requests that reached that socket, told apart by the
 port of the scope's "server" (the socket itself: no header a client could forge):
   - only GET / HEAD of /a/... go on; any other path, method or a WebSocket answers 404;
-  - no credential is accepted there: Cookie, Authorization and the X-CarlEgid-* headers are dropped and a ?token=
-    removed, so a page opens by the key in its address only (the owner's signed key or the share token);
+  - no credential is accepted there: Cookie, Authorization and the X-CarlEgid-* headers are dropped and a ?token= (or
+    ?local_proof=) removed, so a page opens by the key in its address only (the owner's signed key or the share token);
   - no cookie is ever set there (Set-Cookie dropped from the answer);
   - the scope is marked (ARTIFACTS_SCOPE_KEY) for the page route.
 The network gate, the Host check (DNS rebinding) and the TLS certificate are the engine's own (certificates name
@@ -25,7 +25,7 @@ ARTIFACTS_SCOPE_KEY = "carlegid.artifacts_origin"
 PAGE_PREFIX = "/a/"
 DROPPED_HEADERS = (b"cookie", b"authorization", b"proxy-authorization")
 DROPPED_PREFIX = b"x-carlegid-"
-DROPPED_QUERY = {"token", "access_token"}
+DROPPED_QUERY = {"token", "access_token", "local_proof"}       # local_proof: SEC-16b, a local session
 
 
 def artifacts_port(server: Any) -> int:

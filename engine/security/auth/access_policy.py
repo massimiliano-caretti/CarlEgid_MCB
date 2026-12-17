@@ -4,7 +4,9 @@ Who can do what when several people use CarlEgid together.
 Two levels:
   owner         whoever uses CarlEgid from this computer, or an account with the
                 "admin" role. Has every power: access to the computer (code, shell,
-                desktop, email), any file, settings, backups, users.
+                desktop, email), any file, settings, backups, users. With
+                server.local_owner_proof (on with lan_access or a trusted proxy)
+                "this computer" must also prove it is its own user (local_proof.py).
   user          an account connected from another device of the network. Has its own
                 chats, memory, documents and generations, but no access to the
                 computer: the agent can use only the files of its chats and open
@@ -27,6 +29,7 @@ from starlette.requests import HTTPConnection
 
 from engine.core.i18n import msg
 from engine.core.platform.network import is_local_network, is_this_computer
+from engine.security.auth.local_proof import HEADER as PROOF_HEADER, QUERY as PROOF_QUERY, SESSION_PREFIX
 
 ROLE_ADMIN = "admin"
 ROLE_USER = "user"
@@ -92,9 +95,61 @@ def from_sandbox(connection: HTTPConnection) -> bool:
     return found
 
 
-def from_this_computer(connection: HTTPConnection) -> bool:
-    """A request of this computer's own user: its address is this computer's and it is not a sandboxed process."""
+def peer_on_this_computer(connection: HTTPConnection) -> bool:
+    """The connection's address is this computer's and it is not a sandboxed process (no proof asked: local_proof.py)."""
     return is_this_computer(client_host(connection)) and not from_sandbox(connection)
+
+
+# The network gate decides once per request whether it is this computer's own user and keeps the answer in the scope
+# (the routes read it: no second check); a request that never went through the gate (unit tests of a bare route) is
+# decided by its address alone, as before SEC-16b
+THIS_COMPUTER_SCOPE_KEY = "carlegid.this_computer"
+PROOF_MISSING_SCOPE_KEY = "carlegid.local_proof_missing"   # from this computer, the proof asked and not given
+
+
+def presented_proof(connection: HTTPConnection) -> str | None:
+    """The local proof the request carries: its header, or (GET / HEAD / WebSocket) ?local_proof= with a session."""
+    value = connection.headers.get(PROOF_HEADER)
+    if value is not None:
+        return value.strip()
+    scope = connection.scope
+    if b"local_proof=" not in (scope.get("query_string") or b""):
+        return None
+    if scope["type"] != "websocket" and (scope.get("method") or "").upper() not in ("GET", "HEAD"):
+        return None
+    value = connection.query_params.get(PROOF_QUERY) or ""
+    return value if value.startswith(SESSION_PREFIX) else None     # the key itself never travels in an address
+
+
+def _bearer(connection: HTTPConnection) -> str | None:
+    """The key as "Authorization: Bearer <key>": the API key slot of an OpenAI / Anthropic-compatible program of this
+    computer (`carlegid start AGENT`, CarlEgid's /v1 with no api_key set) that cannot add a header of its own."""
+    value = connection.headers.get("authorization") or ""
+    return value[7:].strip() if value[:7].lower() == "bearer " else None
+
+
+def settle_this_computer(connection: HTTPConnection, proof: Any = None) -> bool:
+    """
+    The gate's verdict, kept in the scope: this computer's own user = its address (not a sandbox) and, when
+    server.local_owner_proof asks for it, a proof (the key or a local session: local_proof.LocalProof).
+    """
+    verdict = peer_on_this_computer(connection)
+    if verdict and proof is not None and proof.required and not proof.proves(presented_proof(connection)) \
+            and not proof.is_key(_bearer(connection)):
+        verdict = False
+        connection.scope[PROOF_MISSING_SCOPE_KEY] = True
+    connection.scope[THIS_COMPUTER_SCOPE_KEY] = verdict
+    return verdict
+
+
+def proof_missing(connection: HTTPConnection) -> bool:
+    return bool(connection.scope.get(PROOF_MISSING_SCOPE_KEY))
+
+
+def from_this_computer(connection: HTTPConnection) -> bool:
+    """A request of this computer's own user: the gate's verdict (settle_this_computer), else its address."""
+    verdict = connection.scope.get(THIS_COMPUTER_SCOPE_KEY)
+    return peer_on_this_computer(connection) if verdict is None else verdict
 
 
 def is_local_request(connection: HTTPConnection) -> bool:
@@ -108,7 +163,8 @@ def user_is_owner(user: dict[str, Any] | None) -> bool:
 
 # Routes reachable from the network without signing in (the others require an account)
 PUBLIC_PATHS = {"/api/health", "/api/version", "/api/tls/authority.crt", "/api/config", "/api/auth/login", "/api/auth/register", "/api/auth/me",
-                "/api/auth/oidc/start", "/api/auth/oidc/complete"}    # FEAT-20: the provider's sign-in (link: signed in)
+                "/api/auth/oidc/start", "/api/auth/oidc/complete",    # FEAT-20: the provider's sign-in (link: signed in)
+                "/api/auth/local/session"}    # SEC-16b: a one-time code traded for a local session (this computer only)
 
 
 def gate_problem(connection: HTTPConnection, find_user: Callable[[], dict[str, Any] | None]) -> tuple[int, str] | None:
@@ -138,6 +194,9 @@ def gate_problem(connection: HTTPConnection, find_user: Callable[[], dict[str, A
             and not path.endswith("/by-path")):
         return None
     if find_user() is None:
+        if proof_missing(connection):
+            return 401, msg("Sign-in required: sign in with your account, or open CarlEgid with its launcher on this "
+                            "computer (start_carlegid.sh, open_carlegid.sh or carlegid open)")
         return 401, msg("Sign-in required: sign in with your account")
     return None
 

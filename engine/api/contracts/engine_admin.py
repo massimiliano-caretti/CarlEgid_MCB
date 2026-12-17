@@ -18,6 +18,7 @@ class ConfigAccess(Contract):
     registration: bool
     ai_disclosure: bool          # the network user is told he talks to an AI (GR11)
     invite_required: bool        # a network sign-up needs the owner's invite code (UNS-22)
+    local_proof_missing: bool | None = None   # SEC-16b: this computer without its proof (only sent then)
 
 
 class InterfaceConfig(Contract):

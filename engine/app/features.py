@@ -140,6 +140,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("core", "engine.api.routes.system.invites:router"),               # invite codes and the phone QR (UNS-22)
     ("core", "engine.api.routes.system.user_groups:router"),           # groups of accounts and their limits (FEAT-19)
     ("core", "engine.api.routes.system.oidc_auth:router"),             # sign-in with the identity provider (FEAT-20)
+    ("core", "engine.api.routes.system.local_owner:router"),           # the local owner proof (SEC-16b)
     ("core", "engine.api.routes.chat.team_channels:router"),           # the shared team channels (FEAT-18)
     ("core", "engine.api.routes.system.scim:router"),                  # SCIM provisioning by the provider (FEAT-20)
     ("core", "engine.api.routes.system.scim:owner_router"),            # its token, made by the owner

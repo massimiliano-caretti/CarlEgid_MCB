@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from engine.agents.prompts.identity import FRAMEWORK_NAME
 from engine.api.dependencies import get_access, get_services, require_owner
 from engine.security.auth import ai_disclosure
-from engine.security.auth.access_policy import Access
+from engine.security.auth.access_policy import Access, proof_missing
 from engine.core.features import active as _active_features
 from engine.core.i18n import msg
 from engine.core.platform.network import lan_ipv4_addresses
@@ -109,7 +109,8 @@ def _reading_voice(services: MediaBackends, access: Access) -> str:
 
 
 @router.get("/config", **typed(InterfaceConfig))
-async def interface_config(services: ModelMedia = Depends(get_services), access: Access = Depends(get_access)):
+async def interface_config(request: Request, services: ModelMedia = Depends(get_services),
+                           access: Access = Depends(get_access)):
     settings = services.settings
     from engine.core import version as carlegid_version
 
@@ -130,6 +131,8 @@ async def interface_config(services: ModelMedia = Depends(get_services), access:
             "invite_required": not access.local and bool(getattr(settings.server, "registration_invites", False)),
             "ai_disclosure": ai_disclosure.shown_to(settings, access.owner),   # network users only (GR11)
             "oidc": _oidc_state(settings),                                    # FEAT-20: the sign-in button
+            # SEC-16b: from this computer without its proof, the sign-in dialog says how to open CarlEgid as its owner
+            **({"local_proof_missing": True} if proof_missing(request) else {}),
         },
         "network": network_info(services) if access.owner else None,
         # CarlEgid before sign-in and for a user with no person yet; his reference person's name once he has one

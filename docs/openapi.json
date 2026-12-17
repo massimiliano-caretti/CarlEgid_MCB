@@ -9366,6 +9366,17 @@
       "title": "Local",
       "type": "boolean"
      },
+     "local_proof_missing": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Local Proof Missing"
+     },
      "login_required": {
       "title": "Login Required",
       "type": "boolean"
@@ -17700,6 +17711,58 @@
     "title": "LlamaCppUpdated",
     "type": "object"
    },
+   "LocalCode": {
+    "additionalProperties": true,
+    "description": "SEC-16b: a one-time code for the launcher's browser (null when the local owner proof is not asked).",
+    "properties": {
+     "code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Code"
+     },
+     "expires_in": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expires In"
+     },
+     "required": {
+      "title": "Required",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "required"
+    ],
+    "title": "LocalCode",
+    "type": "object"
+   },
+   "LocalKeyRotated": {
+    "additionalProperties": true,
+    "description": "SEC-16b: a new local owner key was written; every local session and code ended.",
+    "properties": {
+     "rotated": {
+      "title": "Rotated",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "rotated"
+    ],
+    "title": "LocalKeyRotated",
+    "type": "object"
+   },
    "LocalServer": {
     "additionalProperties": true,
     "properties": {
@@ -17780,6 +17843,26 @@
      "enabled"
     ],
     "title": "LocalServerChange",
+    "type": "object"
+   },
+   "LocalSession": {
+    "additionalProperties": true,
+    "description": "SEC-16b: the browser's local session, traded for a one-time code (sent as X-CarlEgid-Local-Proof).",
+    "properties": {
+     "expires_in": {
+      "title": "Expires In",
+      "type": "integer"
+     },
+     "token": {
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "expires_in"
+    ],
+    "title": "LocalSession",
     "type": "object"
    },
    "LoginBody": {
@@ -27400,6 +27483,19 @@
      "backup"
     ],
     "title": "Served",
+    "type": "object"
+   },
+   "SessionBody": {
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     }
+    },
+    "required": [
+     "code"
+    ],
+    "title": "SessionBody",
     "type": "object"
    },
    "SessionContainerState": {
@@ -43372,6 +43468,112 @@
    "x-clients": [
     "web"
    ]
+  },
+  "/api/auth/local/code": {
+   "post": {
+    "description": "The launcher of this computer, with the key: a code its browser trades for a local session.",
+    "operationId": "local_code_api_auth_local_code_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LocalCode"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Local Code",
+    "tags": [
+     "accounts"
+    ]
+   }
+  },
+  "/api/auth/local/rotate": {
+   "post": {
+    "description": "A new local owner key: the local programs read it at their next request, the browsers open CarlEgid again.",
+    "operationId": "rotate_key_api_auth_local_rotate_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LocalKeyRotated"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Rotate Key",
+    "tags": [
+     "accounts"
+    ]
+   }
+  },
+  "/api/auth/local/session": {
+   "post": {
+    "description": "A browser of this computer trades its one-time code for a local session.",
+    "operationId": "local_session_api_auth_local_session_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SessionBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LocalSession"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Local Session",
+    "tags": [
+     "accounts"
+    ]
+   }
   },
   "/api/auth/login": {
    "post": {

@@ -90,6 +90,9 @@ NETWORK_REACHABLE = {
         "POST /api/auth/oidc/start",         # FEAT-20: sign-in with the identity provider (off by default: 409)
         "POST /api/auth/oidc/complete",      # verified ID token, single-use state; failures count toward the limit
     },
+    # SEC-16b: a browser of this computer trades the launcher's one-time code for its local session (403 to any other
+    # peer, 401 without a valid code: tests/unit/security/auth/test_local_owner_proof.py)
+    "routes.system.local_owner": {"POST /api/auth/local/session"},
     "routes.system.auth": {
         "POST /api/auth/register",           # UNS-22: also redeems an invite code (always an ordinary user account)
         "POST /api/auth/login",

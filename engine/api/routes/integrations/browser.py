@@ -35,7 +35,7 @@ from pydantic import BaseModel
 from engine.agents.chat.runner import ChatAccessError, ChatRunner, ChatTurnRequest
 from engine.agents.prompts.prompts import FRAMEWORK_NAME
 from engine.api.dependencies import get_access, get_chat_runner, get_services, owned_conversation
-from engine.security.auth.access_policy import Access, is_local_request
+from engine.security.auth.access_policy import Access, is_local_request, peer_on_this_computer
 from engine.core.i18n import msg
 from engine.integrations.browser_extension import (
     TOKEN_PREFIX, BrowserRequest, build_browser_message, decode_image, normalize_language, page_file_content,
@@ -80,7 +80,9 @@ def extension_access(request: Request, services: BrowserChats = Depends(get_serv
     pairing = services.browser_tokens.lookup(token) if token.startswith(TOKEN_PREFIX) else None
     if pairing is None:
         raise HTTPException(status_code=401, detail=msg("Invalid extension token: generate one in CarlEgid Settings > Integrations"))
-    local = is_local_request(request)
+    # SEC-16b: a pairing made with nobody signed in is a secret only the owner's browser holds, so it is this computer's
+    # proof too (the extension cannot read the local owner key); the address must still be this computer's
+    local = is_local_request(request) or (not pairing["user_id"] and peer_on_this_computer(request))
     user = services.users.get(pairing["user_id"]) if pairing["user_id"] else None
     if pairing["user_id"] and user is None:
         raise HTTPException(status_code=401, detail=msg("Invalid extension token: generate one in CarlEgid Settings > Integrations"))

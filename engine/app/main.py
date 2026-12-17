@@ -33,6 +33,7 @@ from engine.core.logging_setup import configure_logging
 from engine.core.platform.network import lan_ipv4_addresses
 from engine.core.settings import get_settings, integration_options
 from engine.core.platform.tls import ensure_certificate
+from engine.security.auth import local_proof
 from engine.integrations.mcp_bridge import McpBridge
 from engine.llm.residency import quiet
 from engine.assistant.scheduler.scheduler_service import SchedulerService
@@ -494,11 +495,12 @@ def create_app() -> FastAPI:
     _add_v1_monitor(app, settings)                 # innermost: it sees the status the error handlers gave
     from engine.llm.speeds import inference_metrics
     inference_metrics.reset()                      # a fresh application: its own live metrics (the Metrics page)
+    app.state.local_proof = local_proof.LocalProof.from_settings(settings)   # SEC-16b: "this computer" proves it
     # First the network gate (Host / Origin / who is asking), then CORS (added last = outermost: refusals have the
     # CORS headers too)
     app.add_middleware(NetworkGateMiddleware, interface_port=port, lan_access=lan_access,
                        extension_origin=BrowserExtensionCorsMiddleware(None, extension_origins).allows,
-                       extra_host_names=extra_names,
+                       extra_host_names=extra_names, local_proof=app.state.local_proof,
                        trusted_proxies=tuple(getattr(settings.server, "trusted_proxy", None) or ())
                        + (("127.0.0.1/32", "::1/128") if getattr(settings.server, "single_address", False) else ()))
     # The interface is opened at an address of this computer (on the network e.g. https://192.168.1.10:8781)
@@ -581,6 +583,7 @@ def _serve(settings) -> None:
         tls = {"ssl_certfile": str(certificate), "ssl_keyfile": str(key)}
     if server.lan_access:
         logger.info("Multi-user on the local network active: %s", ", ".join(lan_ipv4_addresses()) or "no address")
+    local_proof.at_start(settings)          # SEC-16b: the key of the local programs, made at the first start
     # proxy_headers=False: uvicorn would otherwise trust X-Forwarded-For from 127.0.0.1 by itself; the network gate
     # decides with server.trusted_proxy (engine/security/auth/access_policy.py forwarded_client)
     # Two sockets, one server: the engine's port and the artifacts origin (engine/app/listeners.py)

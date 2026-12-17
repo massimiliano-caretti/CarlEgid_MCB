@@ -203,6 +203,11 @@ class ServerSettings:
     # Reverse proxies allowed to name the real client in X-Forwarded-For (addresses or networks, e.g. "127.0.0.1").
     # [] = none: a request from this computer with proxy headers is refused instead of counting as the owner
     trusted_proxy: list[str] = field(default_factory=list)
+    # local_owner_proof (SEC-16b, engine/security/auth/local_proof.py): a request from this computer is the owner only
+    # with a proof only this computer's user can have (the key in <data_dir>/run/local_owner.key, or the local session
+    # of a browser opened by the launcher), so a tunnel that adds no header (ssh -R, socat, a port forward) is not taken
+    # for the owner. auto = on with lan_access or a trusted_proxy, off otherwise | on = always | off = never
+    local_owner_proof: str = "auto"
     # single_address (the owner, 2026-11-06): the page's address carries the engine too (interface/serve_interface.py
     # forwards /api/), so a device accepts ONE certificate; the engine then trusts the forwarding from this computer
     # only (127.0.0.1 / ::1 as trusted proxies). False = the page calls the engine at its own port (as before)
