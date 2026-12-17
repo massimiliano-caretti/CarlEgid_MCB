@@ -7,6 +7,22 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0730 - 2026-12-17
+
+3D scenes from the chat, React AppliCE over several files, and a fix for a local model that could not start.
+
+- New, off by default: 3D scenes and short videos from the chat (create_3d_scene). Ask for a beach with a rough sea, sun, clouds, gulls, runners, walkers and cyclists, and CarlEgid builds the scene in Blender with people made by MakeHuman, renders it and gives back an MP4 with the AI mark (and the 3D file if asked). The model only fills in choices (how many people, how rough the sea, time of day, which shot); the scene itself is built by tested pieces ("kits"), so a small local model does not have to write Blender code. Turn it on with `scene3d.enabled: true`. See docs/SCENE3D.md and docs/SCENE3D_ACTORS.md.
+- 3D scenes run in the sandbox with the network off. They use the GPU (EEVEE) when enough memory is free after the language models are unloaded, and the CPU (Cycles, 960x540) otherwise. A frame that comes out black, which EEVEE does when the GPU memory runs out, stops the render, and the video is redone on the CPU with a note.
+- Requests to show real or named people, or a news event, are refused before anything runs. The people are always made up.
+- Measured on an RTX 3070 Laptop: an 8-second 1280x720 shot takes about 4 minutes; a preview is much faster.
+- Image and video generation and the 3D scenes now share one way of taking the GPU (queue, exclusive use, language models unloaded first).
+- React AppliCE can be split over several files, as on other assistants: `./components/Chart`, `../lib/data.js`, `./style.css`. Every file is compiled in one go when the AppliCE is saved, and a page carries only the files it uses. A wrong import is reported with the file name and the files that exist.
+- Fixed: a local mixture-of-experts model (for example Inkling) could fail to start with "TypeError: '<=' not supported between instances of 'NoneType' and 'int'" when another program held the GPU. It now says clearly that the model does not fit in the free GPU memory.
+- Fixed: a llama-server started by CarlEgid now stops when the engine stops, even when the engine is killed. One left behind had held 6.5 GB of the GPU for 27 hours. At start-up the engine also stops llama-servers left behind by an earlier run of this same installation (only those whose slot folder is this installation's).
+- The MCP catalog's note on the Blender server says what was found: MIT on PyPI, GPL-3 in its repository.
+- Action: to make 3D scenes, install Blender (5.3.1 is the tested version) and its MPFB extension (MakeHuman) with the MakeHuman system assets (CC0), then set `scene3d.enabled: true`. Optional: `python scripts/install/fetch_3d_assets.py` downloads once the CC0 Quaternius animation library (16 MB) for more natural running and walking; without it a built-in gait is used.
+- Action: none for everything else. Nothing in `requirements/` changed.
+
 ## G:001.0729 - 2026-12-17
 
 React AppliCE get lighter libraries and four more components.
