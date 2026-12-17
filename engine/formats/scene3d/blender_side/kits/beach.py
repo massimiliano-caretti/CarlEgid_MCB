@@ -5,7 +5,8 @@ the camera works (near the shore, |x| < 120 m) and coarse towards the horizon, w
 
 params: {"length_m": 600, "wet_band_m": 3.0, "dunes": 0.6}
 result: {"objects": [...], "ground": "Sand", "shore_slope": 0.045, "beach_slope": 0.035}
-registers ctx.paths["shoreline"]: y = 0, z = 0, along +X, every 10 m.
+registers ctx.paths["shoreline"]: y = 0, z = 0, along +X, every 10 m; and ctx.paths["track"] (unless a kit made
+one): TRACK_Y m inland, every 2 m, z on the sand, where the people run (result "ground": the sand object's name).
 """
 
 from __future__ import annotations
@@ -26,6 +27,9 @@ def _axis(fine: float, spans: list[tuple[float, float, float]], far: list[float]
         count = max(1, int(round((end - start) / step)))
         values.update(round(start + (end - start) * i / count, 4) for i in range(count + 1))
     return sorted(values)
+
+
+TRACK_Y = 4.0                  # the people's track: firm sand just above the wet band, before the dunes (38 m on)
 
 
 def terrain_height(x, y, rng_values: list[float], dunes: float):
@@ -104,6 +108,12 @@ def build(ctx, params: dict) -> dict:
     sand.data.materials.append(_sand_material(wet_band))
     nodes.tag_ground(sand)
     ctx.paths["shoreline"] = [(float(x), 0.0, 0.0) for x in range(int(-half), int(half) + 1, 10)]
+    # The people's track on the firm sand, ON the ground (the actors kit keeps the path's z under the soles)
+    import numpy as np
+
+    track_x = np.arange(-half, half + 0.1, 2.0)
+    track_z = terrain_height(track_x, np.full_like(track_x, TRACK_Y), seeds, dunes)
+    ctx.paths.setdefault("track", [(float(x), TRACK_Y, float(z)) for x, z in zip(track_x, track_z)])
     ctx.progress(f"beach: {len(sand.data.vertices)} vertices")
     return {"objects": [sand.name], "ground": sand.name, "shore_slope": UNDERWATER_SLOPE,
             "beach_slope": BEACH_SLOPE, "wet_band_m": wet_band, "vertices": len(sand.data.vertices)}

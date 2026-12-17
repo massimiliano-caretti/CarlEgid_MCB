@@ -130,6 +130,18 @@ def _unit(v: tuple) -> tuple:
     return tuple(c / norm for c in v)
 
 
+def group_size(bounds: list, subject: list) -> float:
+    """
+    How wide the group itself is (metres): the actors' bounds cover the whole shot, so the distance the group's centre
+    travels is taken off (else a fast pack looked like a 50 m crowd and the camera stood 36 m away: measured).
+    """
+    if len(bounds) != 6 or not subject:
+        return 4.0
+    travel_x = abs(subject[-1][0] - subject[0][0])
+    travel_y = abs(subject[-1][1] - subject[0][1])
+    return max(2.0, abs(bounds[3] - bounds[0]) - travel_x, abs(bounds[4] - bounds[1]) - travel_y)
+
+
 def place(shot: str, subject: list, frames: int, size: float = 4.0) -> tuple[list, list]:
     """
     (camera positions, look-at points) for every frame of a shot around the smoothed subject positions; `size`: how
@@ -195,7 +207,7 @@ def build(ctx, params: dict) -> dict:
     subject = _subject_from_object(focus, frames) if following else _subject_from_path(ctx, params, frames)
     subject = smooth(subject, passes=1, strength=0.6)
     bounds = (ctx.results.get("actors") or {}).get("bounds") or []
-    size = max(abs(bounds[3] - bounds[0]), abs(bounds[4] - bounds[1])) if len(bounds) == 6 else 4.0
+    size = group_size(bounds, subject)
     cams, looks = place(shot, subject, len(frames), size)
     waves = float((ctx.results.get("ocean") or {}).get("wave_height_m", 0.5))
     ground = Ground(extra_margin=0.0)

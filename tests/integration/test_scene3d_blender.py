@@ -67,3 +67,40 @@ def test_a_tiny_beach_renders_in_the_sandbox_and_resumes(services):
     done = asyncio.run(deliver(context, job, plan, "tiny_beach"))
     assert not done.error and done.video.stat().st_size > 1000 and done.poster.is_file()
     assert not (job / "frames").exists()                           # frames removed once the video is made
+
+
+def test_the_full_beach_with_people_in_the_sandbox(services):
+    """Environment + actors (MPFB, read from the user's extension inside the sandbox) + gulls + camera following."""
+    from pathlib import Path
+
+    from engine.tools.framework.base import ToolContext
+
+    if not any(Path.home().glob(".config/blender/*/extensions/user_default/mpfb/__init__.py")):
+        pytest.skip("the MakeHuman MPFB extension is not installed")
+    services.settings.agent.sandbox = "task"
+
+    async def emit(event):
+        return None
+
+    context = ToolContext(conversation_id="scene3d-people", model_name="m", services=services, emit=emit)
+    spec, _ = parse_spec({"seconds": 1, "quality": "preview", "seed": 3, "birds": {"count": 2},
+                          "actors": {"groups": [{"kind": "runner", "count": 2, "pace": "race"},
+                                                {"kind": "cyclist", "count": 1}]}})
+    plan, notes = plans.build_plan(spec, engine="cycles", device="CPU", threads=2, kits=plans.available_kits())
+    assert notes == []
+    plan.update(resolution=[160, 90], frame_end=2)
+    plan["render"]["samples"] = 2
+    plan["hash"] = plans.plan_hash(plan)
+    job = context.workspace / "scene3d" / plan["hash"]
+    job.mkdir(parents=True, exist_ok=True)
+    (job / "plan.json").write_text(plans.dumps(plan), encoding="utf-8")
+    events: list[dict] = []
+    run = asyncio.run(run_blender(context, shutil.which("blender"), job / "plan.json", job, timeout_s=240, gpu=False,
+                                  cache_dir=services.settings.paths.data_dir / "scene3d_cache",
+                                  on_event=events.append))
+    assert run.ok, run.error
+    steps = [e["kit"] for e in events if e["event"] == "step"]
+    assert steps == ["beach", "ocean", "sky", "actors", "gulls", "camera", "look"]
+    camera = next(e["text"] for e in events if e["event"] == "note" and e["text"].startswith("camera:"))
+    assert "subject path" not in camera                     # it follows the actors' focus
+    assert len(list((job / "frames").glob("frame_*.png"))) == 2

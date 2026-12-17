@@ -152,3 +152,11 @@ def test_only_the_missing_frames_are_rendered_in_runs():
     assert runs(1, 10, set()) == [(1, 10)]
     assert runs(1, 10, {1, 2, 5, 10}) == [(3, 4), (6, 9)]
     assert runs(1, 3, {1, 2, 3}) == []
+
+
+def test_the_camera_frames_the_group_not_its_whole_run():
+    from engine.formats.scene3d.blender_side.kits.camera import group_size
+
+    subject = [(-20.0, 4.0, 1.1), (0.0, 4.0, 1.1), (24.0, 4.0, 1.1)]       # 44 m run along the beach
+    assert group_size([-26.0, 1.0, 0.0, 30.0, 7.0, 1.9], subject) == 12.0   # 56 m of bounds, 12 m of group
+    assert group_size([], subject) == 4.0 and group_size([0, 0, 0, 1, 1, 1], subject) == 2.0

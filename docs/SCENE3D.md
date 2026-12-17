@@ -86,12 +86,12 @@ A kit is one module in `blender_side/kits/` with `KIT`, `ORDER` and `build(ctx, 
 
 | Kit | ORDER | What it makes | Notes |
 |---|---|---|---|
-| `beach` | 10 | sand terrain: sea floor, beach slope, dunes, far hills (numpy heightfield, denser near the camera) | procedural sand with ripples, grain and dune grass; a wet band at the shoreline; registers `shoreline` |
+| `beach` | 10 | sand terrain: sea floor, beach slope, dunes, far hills (numpy heightfield, denser near the camera) | procedural sand with ripples, grain and dune grass; a wet band at the shoreline; registers `shoreline` and the people's `track` 4 m inland with z on the sand (flat firm sand, the dunes start at 38 m); result `ground` names the sand object |
 | `ocean` | 12 | Ocean modifier (displace) animated over time, damped towards the shore by a geometry-nodes fade | wave size, wind and choppiness from `waves`; colour by depth; a swash foam band; sparse crest foam from the modifier's foam layer; reflections tinted to the sea's colour |
 | `sky` | 15 | Blender's physical sky (multiple scattering), a sun lamp aimed from the time of day, clouds drawn in the world shader | clouds are a 4D noise projected on a plane 1 km up, drifting with time: no geometry, no volumes, almost free on EEVEE |
-| `actors` | 30-59 | synthetic people and cyclists (MPFB) | owned by the people kits (another work package); left out with a note while it is not installed |
+| `actors` | 40 | runners, walkers and cyclists (MakeHuman MPFB bodies, CC0 motion, a procedural road bike) along the `track` | its own design document: [SCENE3D_ACTORS.md](SCENE3D_ACTORS.md); returns a `focus` Empty and the group's `bounds`; a plan without it (not installed) leaves the people out with a PARTIAL note |
 | `gulls` | 50 | a procedural low-poly gull (lathe body, two-part wings), a seeded flock gliding and flapping over the sea | 2.6-3.4 Hz flaps in bursts, banking, shared meshes |
-| `camera` | 70 | shots wide / tracking / low / orbit / aerial | follows the actors' focus Empty, else the `track` or `shoreline` path; zero-phase smoothing; a BVH clearance over sand and sea; depth of field from standard up |
+| `camera` | 70 | shots wide / tracking / low / orbit / aerial | follows the actors' focus Empty, else the `track` or `shoreline` path; distances scale with the group's own size (the actors' bounds minus the distance the group travels); zero-phase smoothing; a BVH clearance over sand and sea; depth of field from standard up |
 | `look` | 85 | engine settings by quality | EEVEE: TAA samples 8 / 16 / 32, screen-space ray tracing, fast GI from standard, motion blur from standard. Cycles: 8 / 12 / 32 samples with OpenImageDenoise. Both: AgX Medium High Contrast, exposure by time of day, a bloom in the compositor |
 
 All the kits share one aerial-perspective shader group, "Scene3D Haze" in `nodes.py`. Distant sand and sea fade into
@@ -217,6 +217,9 @@ model, so `unload_all` would not free it. EEVEE therefore had about 0.9-1.6 GB.
 | tiny job 160x90, 3 frames, Cycles CPU, in the sandbox | about 10 s including Blender start |
 | ffmpeg encode | 0.04-0.2 s for 24-72 small frames; a 3 s 640x360 clip is about 45 KB |
 | black-frame check | 4-14 ms a frame |
+| full beach with 6 runners, 3 cyclists, 2 walkers, 8 gulls: build | 12.6 s (actors 12.4 s: MakeHuman bodies), everything else 0.2 s |
+| the same, EEVEE 640x360 preview, 24 frames, 1.1 GB VRAM free | 0.39 s a frame after a 8.9 s first frame; peak VRAM +1.1 GB, Blender RSS 2.0 GB; no black frame |
+| the same, Cycles CPU 480x270 preview, 48 frames | 1.5 s a frame |
 
 **The 8-second target.** An 8 s 1280x720 standard shot is 192 frames. At 1.15 s a frame, plus about 10 s for the
 first frame, it takes about 3 min 50 s of rendering. That misses the goal of "well under 3 minutes".
