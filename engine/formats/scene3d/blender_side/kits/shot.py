@@ -1,0 +1,110 @@
+"""
+Shot: the composer's camera (a composed scene with objects; the beach without objects keeps the camera kit).
+
+It frames params["frame"] (what the layout says must be seen: the goldfish's bowl and the table top under it, a car,
+the whole scene for a wide shot) with shot_math.plan_shot, follows params["subject"] (an object that travels) from the
+objects kit's tracks, or the actors' focus when people are the subject, stays inside a room's walls and above the
+ground outdoors, and sets the depth of field on what it looks at.
+
+params: {"shot", "move", "subject": id | "", "frame": [x0, y0, z0, x1, y1, z1], "outdoor", "kind", "walls",
+         "ceiling", "lens_mm", "size_m", "speed_mps", "actors": bool, "view": 1 | -1}
+result: {"objects": ["Camera", "Camera Target"], "shot", "move", "lens_mm", "subject"}
+"""
+
+from __future__ import annotations
+
+KIT = "shot"
+ORDER = 70
+
+
+def build(ctx, params: dict) -> dict:
+    import bpy
+
+    from .. import nodes
+    from .camera import Ground, _look_rotation, _subject_from_object
+    from .shot_math import blockers, plan_shot
+
+    frames = list(range(ctx.frame_start, ctx.frame_end + 1))
+    shot = str(params.get("shot") or "tracking")
+    move = str(params.get("move") or "push_in")
+    frame_box = list(params.get("frame") or [-1, -1, 0, 1, 1, 1.5])
+    subject = None
+    following = ""
+    tracks = (ctx.results.get("objects") or {}).get("tracks") or {}
+    if params.get("subject") and params["subject"] in tracks:
+        subject = list(tracks[params["subject"]])
+        following = params["subject"]
+    elif params.get("actors") and (ctx.results.get("actors") or {}).get("focus") in bpy.data.objects:
+        subject = _subject_from_object(ctx.results["actors"]["focus"], frames)
+        following = "actors"
+        bounds = (ctx.results.get("actors") or {}).get("bounds") or []
+        if len(bounds) == 6 and not params.get("subject"):
+            width = max(3.0, min(12.0, abs(bounds[4] - bounds[1]) + 2.0))
+            p = subject[len(subject) // 2]
+            frame_box = [p[0] - width / 2, p[1] - width / 2, 0.0, p[0] + width / 2, p[1] + width / 2, 2.0]
+    if subject is not None and move not in ("follow", "static"):
+        move = "follow"
+    floor = None
+    if params.get("outdoor"):
+        ground = Ground(extra_margin=0.0)
+        floor = ground.height if ground.trees else None
+    if subject is not None:
+        width = max(frame_box[3] - frame_box[0], frame_box[4] - frame_box[1], frame_box[5] - frame_box[2])
+        mid = subject[len(subject) // 2]
+        frame_box = [mid[0] - width / 2, mid[1] - width / 2, mid[2] - width / 2, mid[0] + width / 2,
+                     mid[1] + width / 2, mid[2] + width / 2]
+    cams, looks, lens = plan_shot(frame_box, len(frames), shot, move, float(params.get("lens_mm") or 40.0),
+                                  subject=subject, walls=params.get("walls"), ceiling=float(params.get("ceiling") or 0),
+                                  floor=floor, view=int(params.get("view") or 1))
+    hidden = _hide_blockers(ctx, cams, looks, frame_box, following, blockers)
+    data = bpy.data.cameras.new("Camera")
+    data.lens = lens
+    data.sensor_width = 36.0
+    near = min(((c[0] - t[0]) ** 2 + (c[1] - t[1]) ** 2 + (c[2] - t[2]) ** 2) ** 0.5 for c, t in zip(cams, looks))
+    data.clip_start = max(0.005, min(0.15, near * 0.05))
+    data.clip_end = 30000.0
+    camera = bpy.data.objects.new("Camera", data)
+    target = bpy.data.objects.new("Camera Target", None)
+    for obj in (camera, target):
+        bpy.context.scene.collection.objects.link(obj)
+    bpy.context.scene.camera = camera
+    camera.rotation_mode = "QUATERNION"
+    quats, previous = [], None
+    for cam, look in zip(cams, looks):
+        quat = _look_rotation(cam, look)
+        if previous is not None and previous.dot(quat) < 0:
+            quat.negate()
+        quats.append(quat)
+        previous = quat
+    for axis in range(3):
+        nodes.animate(camera, "location", axis, frames, [c[axis] for c in cams], interpolation="LINEAR")
+        nodes.animate(target, "location", axis, frames, [p[axis] for p in looks], interpolation="LINEAR")
+    for axis in range(4):
+        nodes.animate(camera, "rotation_quaternion", axis, frames, [q[axis] for q in quats], interpolation="LINEAR")
+    size = float(params.get("size_m") or 1.0)
+    data.dof.use_dof = ctx.quality != "preview" and shot not in ("wide", "aerial")
+    if data.dof.use_dof:
+        data.dof.focus_object = target
+        data.dof.aperture_fstop = 8.0 if size < 0.8 else 4.0
+    ctx.progress(f"shot: {shot}, {move}, {lens:.0f} mm, subject {following or 'the frame'}"
+                 + (f", {len(hidden)} in the way hidden" if hidden else ""))
+    return {"objects": [camera.name, target.name], "shot": shot, "move": move, "lens_mm": lens,
+            "subject": following or "frame", "hidden": hidden}
+
+
+def _hide_blockers(ctx, cams, looks, frame_box, following, blockers) -> list[str]:
+    """Still objects between the camera and its subject leave the render (never the subject or what it frames)."""
+    import bpy
+
+    found = ctx.results.get("objects") or {}
+    still = set(found.get("still") or [])
+    boxes = {k: v for k, v in (found.get("boxes") or {}).items() if k in still}
+    hidden = blockers(cams, looks, boxes, keep={following}, frame_box=frame_box)
+    for name in hidden:
+        root = bpy.data.objects.get(name)
+        if root is None:
+            continue
+        for obj in [root] + list(root.children_recursive):
+            obj.hide_render = True
+            obj.hide_viewport = True
+    return hidden
