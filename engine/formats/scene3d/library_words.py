@@ -1,0 +1,158 @@
+"""
+The words of the 3D scene composer (engine/formats/scene3d/library.py): what a free object name means, which colour a
+colour word is, which size word makes a thing bigger or smaller. Multilingual user-input data (English, Italian,
+French, Spanish, German), matched on the lower-cased name with the accents removed (library.normalise), as regular
+expressions with word boundaries added by the resolver.
+
+    ITEM_WORDS    library key -> one regex of its names (the longest match in a name wins)
+    COLOR_WORDS   colour name -> (regex, linear RGB)
+    SIZE_WORDS    regex -> scale factor
+    STOP_WORDS    articles and prepositions dropped before matching
+"""
+
+from __future__ import annotations
+
+# Order matters only for a tie of the same length: put the more specific key first.
+ITEM_WORDS: dict[str, str] = {
+    # ---- glass and containers
+    "fishbowl": (r"fish ?bowl|goldfish bowl|(?:round|spherical|sphere|glass) (?:aquarium|fish ?tank|bowl)|"
+                 r"glass sphere|acquari\w* (?:sferic\w*|tond\w*|rotond\w*)|boccia(?: per (?:i )?pesci)?|"
+                 r"bocc[ei]a di vetro|vaschetta (?:per (?:i )?pesci|tonda|rotonda)|sfera di vetro|"
+                 r"ciotola di vetro|bocal(?: a poissons?)?|pecera(?: redonda)?|goldfischglas|fischglas|glaskugel"),
+    "aquarium": r"aquarium|fish ?tank|acquari\w*|vasca (?:per|dei) pesci|pecera|acuario|aquarien",
+    "vase": r"vases?|vas[oi]|jarr[oó]n|jarrones|florero|vase",
+    "glass": r"(?:drinking )?glass(?:es)?|bicchier[ei]|verres?|trinkglas",
+    "bottle": r"bottles?|bottigli[ae]|bouteilles?|botellas?|flaschen?",
+    "jar": r"jars?|barattol[oi]|vasett[oi]|bocaux?|tarros?",
+    "cup": r"cups?|mugs?|tazz[ae]|tazzin[ae]|tasses?|tazas?|becher|tassen?",
+    "bowl": r"bowls?|ciotol[ae]|scodell[ae]|bols?|cuencos?|schalen?|schussel\w*",
+    "plate": r"plates?|dish(?:es)?|piatt[oi]|assiettes?|platos?|teller",
+    "candle": r"candles?|candel[ae]|bougies?|velas?|kerzen?",
+    # ---- furniture
+    "table_round": (r"round table|coffee table|tavol\w* (?:rotond\w*|tond\w*)|tavolino|table (?:ronde|basse)|"
+                    r"mesa (?:redonda|baja|de centro)|runder tisch|couchtisch"),
+    "table": r"tables?|tavol[oi]|tavoli|mesas?|tisch\w*|scrivani[ae]|desks?",
+    "chair": r"chairs?|sedi[ae]|sedie|chaises?|sillas?|stuhl|stuhle|stools?|sgabell[oi]",
+    "armchair": r"armchairs?|poltron[ae]|fauteuils?|sillon(?:es)?|sessel",
+    "sofa": r"sofas?|couch(?:es)?|divan[oi]|canape\w*|sofa",
+    "bed": r"beds?|lett[oi]|lits?|camas?|bett(?:en)?",
+    "shelf": r"(?:book)?shel(?:f|ves)|bookcases?|librer\w*|scaffal\w*|mensol[ae]|etageres?|estanter\w*|regal\w*",
+    "cabinet": r"cabinets?|cupboards?|dressers?|armadi\w*|credenz[ae]|cassettier\w*|commodes?|armarios?|schrank",
+    "rug": r"rugs?|carpets?|tappet[oi]|tapis|alfombras?|teppich\w*",
+    "lamp_floor": r"floor lamps?|standing lamps?|lampad\w* da terra|piantan\w*|lampadaire|lampara de pie|stehlampe",
+    "lamp": r"lamps?|lampad\w*|abat-?jour|lampe|lamparas?|lampe",
+    "tv": r"tv|televisions?|televisor\w*|televisione|fernseher",
+    "piano": r"pianos?|pianoforte|klavier",
+    "painting": r"paintings?|pictures? on the wall|quadr[oi]|dipint[oi]|tableaux?|cuadros?|gemalde",
+    "clock": r"clocks?|orolog\w*|horloges?|relojes?|reloj|uhr",
+    # ---- animals
+    "goldfish": r"goldfish|pesc[ei] ross[oi]|pesciolin[oi] ross[oi]|poissons? rouges?|pez dorado|peces dorados|goldfisch\w*",
+    "fish": r"fish(?:es)?|pesc[ei]|pesciolin[oi]|poissons?|pez|peces|fische?",
+    "shark": r"sharks?|squal[oi]|requins?|tiburon(?:es)?",
+    "dolphin": r"dolphins?|delfin[oi]|dauphins?|delfines|delfin(?:e)?",
+    "turtle": r"turtles?|tortoises?|tartarug[ah]e?|tortues?|tortugas?|schildkrote",
+    "gull": r"(?:sea)?gulls?|gabbian[oi]|mouettes?|goelands?|gaviotas?|mowen?",
+    "bird": r"birds?|uccell[oi]|uccellin[oi]|passer[oi]|oiseaux?|pajar[oi]s?|aves?|vogel|vogeln?|sparrows?|robins?",
+    "duck": r"ducks?|anatr[ae]|papere?|canards?|patos?|enten?",
+    "butterfly": r"butterfl(?:y|ies)|farfall[ae]|papillons?|mariposas?|schmetterling\w*",
+    "cat": r"cats?|kittens?|gatt[oi]|gattin[oi]|micio|chats?|gatos?|katzen?|katze",
+    "dog": r"dogs?|pupp(?:y|ies)|can[ei]|cagnolin[oi]|cucciol[oi]|chiens?|perros?|hunde?",
+    "horse": r"horses?|cavall[oi]|chevaux|cheval|caballos?|pferde?",
+    "cow": r"cows?|mucc[ah]e?|vacch[ae]|vaches?|vacas?|kuhe?",
+    "sheep": r"sheep|pecor[ae]|moutons?|ovejas?|schafe?",
+    "rabbit": r"rabbits?|bunn(?:y|ies)|conigli\w*|lapins?|conejos?|hasen?|kaninchen",
+    # ---- people (faceless mannequins; anonymous runners and cyclists are the actors kit's)
+    "runner": r"runners?|joggers?|marathoner\w*|maratonet\w*|corridor[ei]|podist\w*|coureurs?|corredor(?:es)?|laufer",
+    "cyclist": r"cyclists?|bikers?|ciclist\w*|cyclistes?|ciclistas?|radfahrer\w*",
+    "walker": r"walkers?|passers?-?by|pedestrians?|passant[ei]|pedon[ei]|escursionist\w*|pietons?|peatones?|fussganger",
+    "mannequin": (r"mannequins?|manichin[oi]|persons?|people|man|men|woman|women|child|children|boy|girl|uom[oi]|"
+                  r"donn[ae]|bambin[oi]|ragazz[oi]|ragazz[ae]|personn?es?|hommes?|femmes?|enfants?|personas?|"
+                  r"hombres?|mujer(?:es)?|ninos?|menschen?|mann|frau(?:en)?|kind(?:er)?"),
+    # ---- nature
+    "pine": r"pines?|fir(?: trees?)?|conifers?|christmas trees?|pin[oi]|abet[ei]|sapins?|pinos?|tann\w*|kiefer\w*",
+    "palm": r"palms?(?: trees?)?|palm[ae]|palmiers?|palmeras?|palmen?",
+    "tree": r"trees?|alber[oi]|arbres?|arbol(?:es)?|baume?|oaks?|quercia|querce",
+    "bush": r"bush(?:es)?|shrubs?|hedges?|cespugli\w*|siep[ei]|arbustes?|buissons?|arbustos?|busche?|strauch\w*",
+    "plant": (r"(?:potted |house)?plants?|piant[ae]|piantin[ae]|vas[oi] di fiori|plantes?|plantas?|pflanzen?|"
+              r"cactus|cact[ie]"),
+    "flower": r"flowers?|fior[ei]|fiorellin[oi]|ros[ae]|roses?|tulip\w*|daisy|daisies|margherit\w*|fleurs?|flor(?:es)?|blumen?",
+    "rock": r"rocks?|stones?|boulders?|pebbles?|sass[oi]|rocc(?:e|ia)|pietr[ae]|mass[oi]|rochers?|pierres?|rocas?|piedras?|steine?|felsen?|asteroids?|asteroid[ei]",
+    "grass": r"grass tufts?|tufts?|ciuff\w* d'erba|erba alta|tall grass",
+    "mushroom": r"mushrooms?|fung(?:o|hi)|champignons?|setas?|pilze?",
+    "cloud": r"clouds?|nuvol[ae]|nuages?|nubes?|wolken?",
+    # ---- buildings and vehicles
+    "house": r"houses?|homes?|cottages?|cas[ae]|casett[ae]|villett[ae]|maisons?|casas?|hauser|haus",
+    "tower": r"towers?|torr[ei]|tours?|torres?|turme?|skyscrapers?|grattaciel\w*|palazz[oi]|buildings?|edifici\w*",
+    "fence": r"fences?|recinz\w*|staccionat\w*|cloture|valla|zaun",
+    "streetlight": r"street ?lights?|lampion\w*|lampioni|street ?lamps?|lampadaires? de rue|farolas?|strassenlaterne\w*",
+    "bench": r"benches?|panchin[ae]|panch[ei]|bancs?|bancos?|banke?",
+    "car": r"cars?|automobil\w*|auto|macchin[ae]|voitures?|coches?|autos?|wagen|sports? car",
+    "truck": r"trucks?|lorr(?:y|ies)|camion\w*|furgon\w*|vans?|lkw",
+    "bus": r"bus(?:es)?|autobus|pullman|autobuses",
+    "bicycle": r"bicycles?|bikes?|biciclett\w*|bici|velos?|bicicletas?|fahrrad\w*",
+    "boat": r"boats?|sailboats?|barc[ah]e?|barchett[ae]|bateaux?|barcos?|boote?|yachts?|ships?|navi|nave",
+    "plane": r"(?:air)?planes?|aircraft|aere\w*|aviones?|avions?|flugzeug\w*",
+    "hot_air_balloon": (r"hot[- ]air balloons?|mongolfier\w*|montgolfieres?|globos? aerostaticos?|"
+                        r"heissluftballon\w*"),
+    "balloon": r"balloons?|palloncin\w*|ballons? de baudruche|globos?|luftballon\w*",
+    "rocket": r"rockets?|razz[oi]|spaceships?|astronav\w*|navicell\w*|fusees?|cohetes?|raketen?",
+    # ---- space
+    "planet": r"planets?|pianet[ai]|planetes?|planetas?|planeten?|jupiter|saturn\w*|giove|mars|marte",
+    "moon": r"moons?|luna|lune|mond",
+    "star": r"suns?|stars?|sole|stell[ae]|soleil|etoiles?|sol|estrellas?|sonne|sterne?",
+    # ---- things
+    "ball": r"balls?|footballs?|soccer balls?|pall[ae]|palloni?|ballons? de foot|pelotas?|balle|balle?",
+    "box": r"box(?:es)?|crates?|cubes?|scatol[ae]|cass[ae]|cub[oi]|boites?|cajas?|kisten?|wurfel|kartons?",
+    "book": r"books?|libr[oi]|livres?|libros?|bucher|buch",
+    "apple": r"apples?|mel[ae]|pommes?|manzanas?|apfel",
+    "fruit": r"fruits?|frutt[ae]|frutti|oranges?|aranc[ei]|lemons?|limon[ei]|frutas?|obst",
+    "sphere": r"spheres?|sfer[ae]|orbs?|globes?|esferas?|kugeln?",
+    "cylinder": r"cylinders?|cilindr[oi]|cylindres?|cilindros?|zylinder|columns?|colonn[ae]|pillars?|pilastr[oi]",
+    "cone": r"cones?|con[oi]|kegel|cono",
+    "pyramid": r"pyramids?|piramid[ei]|pyramides?|piramides?|pyramiden?",
+    "torus": r"torus|tori|donuts?|ciambell[ae]|anell[oi]|rings?|anneaux?",
+}
+
+# colour -> (regex of its words, linear RGB used as Base Color)
+COLOR_WORDS: dict[str, tuple[str, tuple[float, float, float]]] = {
+    "red": (r"red|ross[oaie]|rouges?|roj[oa]s?|rot\w*", (0.62, 0.035, 0.03)),
+    "orange": (r"orange|arancion[ei]|arancio|naranjas?|orangen?", (0.85, 0.22, 0.02)),
+    "yellow": (r"yellow|giall[oaie]|jaunes?|amarill[oa]s?|gelb\w*", (0.85, 0.62, 0.04)),
+    "gold": (r"gold(?:en)?|dorat[oaie]|d'oro|oro|dore\w*|dorad[oa]s?", (0.80, 0.52, 0.12)),
+    "green": (r"green|verd[ei]|verts?|vertes?|grun\w*", (0.06, 0.35, 0.06)),
+    "blue": (r"blue|blu|azzurr[oaie]|celest[ei]|bleus?|bleues?|azul(?:es)?|blau\w*", (0.04, 0.14, 0.62)),
+    "purple": (r"purple|violet|viola|porpora|violett\w*|morad[oa]s?|lila", (0.25, 0.06, 0.45)),
+    "pink": (r"pink|ros[ae]|rosa|roses?|rosad[oa]s?", (0.85, 0.32, 0.45)),
+    "brown": (r"brown|marron[ei]?|marro[nm]|castan[oaie]|brun\w*|braun\w*", (0.18, 0.08, 0.03)),
+    "black": (r"black|ner[oaie]|noir\w*|negr[oa]s?|schwarz\w*", (0.012, 0.012, 0.014)),
+    "white": (r"white|bianc[oaie]|bianchi|blanc\w*|blanc[oa]s?|weiss\w*", (0.82, 0.82, 0.80)),
+    "grey": (r"gr[ae]y|grigi[oaie]?|gris\w*|grau\w*", (0.22, 0.22, 0.23)),
+    "silver": (r"silver|argent\w*|plata|silber\w*", (0.72, 0.72, 0.74)),
+    "beige": (r"beige|cream|crema|panna|avorio|ivory", (0.62, 0.50, 0.34)),
+}
+
+# material words found in a name ("glass vase", "vaso di vetro") or given as the material
+MATERIAL_WORDS: dict[str, str] = {
+    "glass": r"glass|vetro|di vetro|cristal\w*|verre|vidrio|glas",
+    "wood": r"wood(?:en)?|legno|di legno|bois|madera|holz\w*",
+    "metal": r"metal\w*|steel|iron|chrome|acciaio|ferro|metallo|metallic[oa]|metal|acier|fer|hierro|stahl|eisen",
+    "plastic": r"plastic|plastica|di plastica|plastique|plastico|kunststoff",
+    "fabric": r"fabric|cloth|velvet|leather|stoffa|tessuto|velluto|pelle|tissu|tela|cuero|stoff|leder",
+    "ceramic": r"ceramic\w*|porcelain|terracotta|porcellana|ceramica|ceramique|porcelaine|keramik|porzellan",
+    "stone": r"stone|marble|granite|pietra|marmo|granito|pierre|marbre|piedra|marmol|stein|marmor",
+    "emissive": r"glowing|neon|luminous|luminos\w*|fluorescent\w*|incandescent\w*|brillant\w*|leuchtend\w*",
+    "rubber": r"rubber|gomma|caoutchouc|goma|gummi",
+    "paper": r"paper|cardboard|carta|cartone|papier|carton|papel|karton|pappe",
+}
+
+SIZE_WORDS: dict[str, float] = {
+    r"tiny|minuscol\w*|piccolissim\w*|minuscule|diminut\w*|winzig\w*": 0.45,
+    r"small|little|piccol\w*|petit\w*|pequen\w*|klein\w*": 0.7,
+    r"big|large|grand[ei]|grosso|grossa|gros|grosse|grande|grandes|gross\w*": 1.4,
+    r"huge|giant|enorm\w*|gigant\w*|immens\w*|riesig\w*": 2.2,
+}
+
+STOP_WORDS = frozenset("""
+the a an of with some one two three il lo la i gli le un uno una di del della dello dei degli delle con qualche
+le la les un une des du de avec el los las unos unas con der die das ein eine einen mit
+""".split())
