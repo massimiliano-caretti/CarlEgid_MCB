@@ -5,7 +5,8 @@ cached, so twenty goldfish share one material.
     get(kind, color, shade={}, engine="eevee", texture=None, root="") -> bpy material
 
 Kinds: glass (a real transmissive wall: Cycles refracts it, EEVEE ray-traces the refraction), glass_dark (car and
-house windows), water, wood, metal, plastic, fabric, ceramic, stone, emissive, rubber, paper, fur, skin, scales,
+house windows), water, fin (a fish's thin membrane: translucent, its rays and pale edge from the mesh's fin_u / fin_v
+attributes), wood, metal, plastic, fabric, ceramic, stone, emissive, rubber, paper, fur, skin, scales,
 paint, wax, leaf, bark, sand, grass, plaster, cloud, window, facade. `shade` adds a finish a builder asked for
 (pebbles, pattern, spots, wool, bands, craters, stripes, tiles, glossy, strength, thin, glow, screen, painting...).
 `texture` is an installed PBR set ({"files": {"diffuse", "normal", "rough"}}) laid on with box projection, so no UVs.
@@ -14,6 +15,7 @@ Every material goes through the shared haze (nodes.hazed), as the beach's do.
 
 from __future__ import annotations
 
+import math
 import os
 
 from .. import nodes
@@ -22,7 +24,7 @@ _CACHE: dict = {}
 WATER_TINT = (0.76, 0.92, 0.88)     # what the water does to the light through a glass that holds it (EEVEE)
 KINDS = ("glass", "glass_dark", "water", "wood", "metal", "plastic", "fabric", "ceramic", "stone", "emissive",
          "rubber", "paper", "fur", "skin", "scales", "paint", "wax", "leaf", "bark", "sand", "grass", "plaster",
-         "cloud", "window", "facade")
+         "cloud", "window", "facade", "fin")
 
 
 def reset() -> None:
@@ -111,10 +113,11 @@ def _bump(tree, height, strength=0.3, distance=0.01):
 # ---- kinds ---------------------------------------------------------------------------------------------------------
 
 def _glass(mat, tree, rgba, shade, engine):
-    tint = tuple(0.92 + 0.08 * c for c in rgba[:3]) + (1.0,)
+    # clear glass with the faint green of real soda-lime glass, seen most through its rim
+    tint = tuple((0.92 + 0.08 * c) * g for c, g in zip(rgba[:3], (0.97, 1.0, 0.98))) + (1.0,)
     if shade.get("waterline") and engine != "cycles":
         return _glass_with_water(mat, tree, tint, shade)
-    bsdf = _bsdf(tree, tint, Roughness=0.01, IOR=1.45, Transmission_Weight=1.0)
+    bsdf = _bsdf(tree, tint, Roughness=0.005, IOR=1.5, Transmission_Weight=1.0)
     if engine != "cycles":
         mat.surface_render_method = "DITHERED"
         mat.use_raytrace_refraction = True
@@ -123,7 +126,23 @@ def _glass(mat, tree, rgba, shade, engine):
         thickness.outputs[0].default_value = 0.004
         nodes.link(tree, thickness.outputs[0], nodes.output(tree).inputs["Thickness"])
     mat.use_transparent_shadow = True
-    return bsdf.outputs[0]
+    return _shadow_clear(tree, bsdf.outputs[0], tint) if engine == "cycles" else bsdf.outputs[0]
+
+
+def _shadow_clear(tree, surface, tint):
+    """
+    Cycles: the surface as it is to the camera, but clear (a little tinted) to shadow rays. A path tracer's shadow
+    rays stop at a refracting surface, so what is inside a glass bowl full of water (the fish, the gravel) would get
+    no direct light at all, only faint, filtered caustics, and read pale and grey behind the glass's reflections.
+    """
+    path = nodes.add(tree, "ShaderNodeLightPath")
+    clear = nodes.add(tree, "ShaderNodeBsdfTransparent")
+    clear.inputs["Color"].default_value = tint
+    mix = nodes.add(tree, "ShaderNodeMixShader")
+    nodes.link(tree, path.outputs["Is Shadow Ray"], mix.inputs[0])
+    nodes.link(tree, surface, mix.inputs[1])
+    nodes.link(tree, clear.outputs[0], mix.inputs[2])
+    return mix.outputs[0]
 
 
 def _glass_with_water(mat, tree, tint, shade):
@@ -160,11 +179,29 @@ def _glass_dark(mat, tree, rgba, shade, engine):
 
 def _water(mat, tree, rgba, shade, engine):
     """
-    Water with the part's faint blue-green tint; its surface (shade surface) a little milkier and glossier so the
-    waterline reads from the side, its meniscus (shade meniscus) a thin bright line against the glass, traced as
-    real transmission. EEVEE refracts one layer only: seen through the glass wall the water would vanish, so there
-    the glass itself carries it (_glass_with_water); seen from above, through the opening, it is drawn here.
+    Water. Cycles: a clear body with a faint blue-green absorption volume, its own surface and meniscus traced
+    (the EEVEE helper parts, shade surface/meniscus, are invisible there). EEVEE refracts one layer only: seen
+    through the glass wall the water would vanish, so there the glass itself carries it (_glass_with_water) and the
+    surface and meniscus parts draw the waterline seen from above.
     """
+    if engine == "cycles":
+        if shade.get("surface") or shade.get("meniscus"):
+            mat.use_transparent_shadow = True
+            clear = nodes.add(tree, "ShaderNodeBsdfTransparent")
+            clear.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+            return clear.outputs[0]
+        tint = (0.88, 0.97, 0.95, 1.0)
+        coords = _object_coords(tree)
+        ripple = _noise(tree, coords, 60.0, 3.0)
+        bsdf = _bsdf(tree, tint, Roughness=0.02, IOR=1.333, Transmission_Weight=1.0,
+                     Normal=_bump(tree, ripple.outputs["Fac"], 0.05, 0.002))
+        # a faint blue-green body: the deeper the water the light crosses, the greener it gets (a bowl's 25 cm
+        # tint a little; the far side of a tank more)
+        absorb = nodes.add(tree, "ShaderNodeVolumeAbsorption", Density=1.6)
+        absorb.inputs["Color"].default_value = (0.62, 0.9, 0.84, 1.0)
+        nodes.link(tree, absorb.outputs[0], nodes.output(tree).inputs["Volume"])
+        mat.use_transparent_shadow = True
+        return _shadow_clear(tree, bsdf.outputs[0], (1.0, 1.0, 1.0, 1.0))
     tint = rgba if rgba[:3] != (1.0, 1.0, 1.0) else (0.86, 0.95, 0.96, 1.0)
     coords = _object_coords(tree)
     ripple = _noise(tree, coords, 60.0, 3.0)
@@ -177,9 +214,6 @@ def _water(mat, tree, rgba, shade, engine):
         tint = tuple(min(1.0, 0.25 + c) for c in rgba[:3]) + (1.0,)
         transmission, rough, coat = 0.35, 0.12, 1.0
     mat.use_transparent_shadow = True
-    if engine == "cycles":
-        return _bsdf(tree, tint, Roughness=rough, IOR=1.333, Transmission_Weight=transmission, Coat_Weight=coat,
-                     Coat_Roughness=0.03, Normal=normal).outputs[0]
     mat.surface_render_method = "DITHERED"
     mat.use_raytrace_refraction = True
     mat.thickness_mode = "SPHERE"
@@ -275,8 +309,11 @@ def _stone(mat, tree, rgba, shade, engine):
     if shade.get("pebbles"):
         cells = nodes.add(tree, "ShaderNodeTexVoronoi", Scale=350.0)
         nodes.link(tree, coords, cells.inputs["Vector"])
-        tone = nodes.ramp(tree, cells.outputs["Color"], [(0.0, (0.05, 0.04, 0.03, 1)), (0.5, (0.22, 0.17, 0.12, 1)),
-                                                          (1.0, (0.42, 0.34, 0.25, 1))])
+        # aquarium gravel: pebbles of the colour asked, darker and lighter, a few nearly white
+        tone = nodes.ramp(tree, cells.outputs["Color"], [(0.0, tuple(c * 0.3 for c in rgba[:3]) + (1,)),
+                                                          (0.45, tuple(c * 0.75 for c in rgba[:3]) + (1,)),
+                                                          (0.85, tuple(min(1.0, c * 1.15) for c in rgba[:3]) + (1,)),
+                                                          (1.0, (0.85, 0.83, 0.78, 1))])
         return _bsdf(tree, tone.outputs[0], Roughness=0.7,
                      Normal=_bump(tree, cells.outputs["Distance"], 0.8, 0.002)).outputs[0]
     color, noise = _varied(tree, rgba, 0.35, 3.0, coords)
@@ -349,19 +386,72 @@ def _skin(mat, tree, rgba, shade, engine):
 
 
 def _scales(mat, tree, rgba, shade, engine):
+    """Fish scales: rows of small scales (outlined), a darker back and a pale, golden belly, a pearly sheen and light
+    scattering under the skin (a goldfish glows orange where the light comes through)."""
+    # the named colour deepened (a live fish's albedo is darker than a paint chip's): a bright orange body under the
+    # key light otherwise reaches the view transform's highlights and turns peach; leaning red, it lands on orange
+    rgba = (rgba[0] * 0.6, rgba[1] * 0.35, rgba[2] * 0.1, 1.0)
     coords = _object_coords(tree)
-    cells = nodes.add(tree, "ShaderNodeTexVoronoi", Scale=900.0)
-    nodes.link(tree, coords, cells.inputs["Vector"])
-    belly = nodes.add(tree, "ShaderNodeSeparateXYZ")
-    nodes.link(tree, nodes.add(tree, "ShaderNodeTexCoord").outputs["Generated"], belly)
-    pale = nodes.math(tree, "SUBTRACT", 1.0, nodes.math(tree, "DIVIDE", belly.outputs["Z"], 0.5), clamp=True)
-    color = nodes.mix_color(tree, nodes.math(tree, "MULTIPLY", pale, 0.35), rgba,
-                            tuple(min(1.0, c * 1.15 + 0.12) for c in rgba[:3]) + (1.0,))
-    bsdf = _bsdf(tree, color, Roughness=0.3, Metallic=0.05, Coat_Weight=0.4, Coat_Roughness=0.08,
-                 Thin_Film_Thickness=180.0, Normal=_bump(tree, cells.outputs["Distance"], 0.25, 0.0005))
+    stretch = nodes.add(tree, "ShaderNodeMapping")
+    stretch.inputs["Scale"].default_value = (520.0, 760.0, 760.0)
+    nodes.link(tree, coords, stretch.inputs["Vector"])
+    cells = nodes.add(tree, "ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE")
+    nodes.link(tree, stretch.outputs[0], cells.inputs["Vector"])
+    outline = nodes.math(tree, "SUBTRACT", 1.0, nodes.math(tree, "DIVIDE", cells.outputs["Distance"], 0.12),
+                         clamp=True)
+    height = nodes.add(tree, "ShaderNodeSeparateXYZ")
+    nodes.link(tree, nodes.add(tree, "ShaderNodeTexCoord").outputs["Generated"], height)
+    belly = nodes.math(tree, "SUBTRACT", 1.0, nodes.math(tree, "DIVIDE", height.outputs["Z"], 0.42), clamp=True)
+    back = nodes.math(tree, "SUBTRACT", nodes.math(tree, "MULTIPLY", height.outputs["Z"], 1.8), 1.0, clamp=True)
+    dark = tuple(c * 0.5 for c in rgba[:3]) + (1.0,)
+    pale = tuple(min(1.0, c * 0.8 + 0.2 * w) for c, w in zip(rgba[:3], (1.0, 0.7, 0.2))) + (1.0,)
+    color = nodes.mix_color(tree, nodes.math(tree, "MULTIPLY", belly, 0.45), rgba, pale)
+    color = nodes.mix_color(tree, back, color, dark)
+    color = nodes.mix_color(tree, nodes.math(tree, "MULTIPLY", outline, 0.35), color, dark)
+    glint = nodes.math(tree, "MULTIPLY", nodes.math(tree, "GREATER_THAN", cells.outputs["Distance"], 0.3), 0.35)
+    # a thin, clear coat and a faint sheen: heavier ones (and a thin film) wash the orange out to peach in Cycles
+    bsdf = _bsdf(tree, color, Roughness=0.32, Metallic=glint, Specular_IOR_Level=0.35, Coat_Weight=0.25,
+                 Coat_Roughness=0.15,
+                 Sheen_Weight=0.05, Sheen_Roughness=0.3, Subsurface_Weight=0.15, Subsurface_Scale=0.003,
+                 Subsurface_Radius=(1.0, 0.35, 0.1), Normal=_bump(tree, outline, 0.45, 0.0004))
     if shade.get("thin"):
         bsdf.inputs["Transmission Weight"].default_value = 0.35
     return bsdf.outputs[0]
+
+
+def _fin(mat, tree, rgba, shade, engine):
+    """A fin: translucent membrane, the body's colour at its root fading to a pale, clear edge, with fine rays."""
+    edge = nodes.add(tree, "ShaderNodeAttribute", attribute_name="fin_u", attribute_type="GEOMETRY")
+    across = nodes.add(tree, "ShaderNodeAttribute", attribute_name="fin_v", attribute_type="GEOMETRY")
+    u = edge.outputs["Fac"]
+    rays = nodes.math(tree, "ABSOLUTE", nodes.math(tree, "SINE", nodes.math(tree, "MULTIPLY", across.outputs["Fac"],
+                                                                        math.pi * 14.0)))
+    ray_line = nodes.math(tree, "MULTIPLY", nodes.math(tree, "POWER", rays, 6.0),
+                          nodes.math(tree, "SUBTRACT", 1.0, u, clamp=True))
+    pale = tuple(min(1.0, c * 0.75 + 0.25 * w) for c, w in zip(rgba[:3], (1.0, 0.8, 0.55))) + (1.0,)
+    color = nodes.mix_color(tree, nodes.math(tree, "POWER", u, 1.6), rgba, pale)
+    color = nodes.mix_color(tree, nodes.math(tree, "MULTIPLY", ray_line, 0.45), color,
+                            tuple(c * 0.6 for c in rgba[:3]) + (1.0,))
+    surface = _bsdf(tree, color, Roughness=0.35, Coat_Weight=0.3, Subsurface_Weight=0.2,
+                    Subsurface_Radius=(1.0, 0.5, 0.25), Subsurface_Scale=0.002)
+    through = nodes.add(tree, "ShaderNodeBsdfTranslucent")
+    nodes.link(tree, color, through.inputs["Color"])
+    membrane = nodes.add(tree, "ShaderNodeMixShader")
+    membrane.inputs[0].default_value = 0.45
+    nodes.link(tree, surface.outputs[0], membrane.inputs[1])
+    nodes.link(tree, through.outputs[0], membrane.inputs[2])
+    # opacity: nearly solid at the root, clear towards the free edge (the soft, silky edge of a goldfish's tail)
+    fade = nodes.math(tree, "MULTIPLY", nodes.math(tree, "POWER", u, 2.5), 0.6)
+    opacity = nodes.math(tree, "SUBTRACT", 0.96, fade, clamp=True)
+    clear = nodes.add(tree, "ShaderNodeBsdfTransparent")
+    mix = nodes.add(tree, "ShaderNodeMixShader")
+    nodes.link(tree, opacity, mix.inputs[0])
+    nodes.link(tree, clear.outputs[0], mix.inputs[1])
+    nodes.link(tree, membrane.outputs[0], mix.inputs[2])
+    mat.use_backface_culling = False
+    if engine != "cycles":
+        mat.surface_render_method = "DITHERED"
+    return mix.outputs[0]
 
 
 def _paint(mat, tree, rgba, shade, engine):

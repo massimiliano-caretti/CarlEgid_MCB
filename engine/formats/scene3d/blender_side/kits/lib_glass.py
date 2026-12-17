@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import math
 
-from .lib_parts import LEAF, Part, tint
+from .lib_leaves import weed
+from .lib_parts import Part, tint
 from .meshes import box, cylinder, lathe, merge, moved, tube
 
 WALL = 0.004               # glass thickness (m), scaled down for small things
@@ -57,34 +58,32 @@ def fishbowl(size, color, material, rng, inner=None, water=0.8):
     centre_z = float(inner["centre"][2]) if inner and inner.get("shape") == "sphere" else 0.52 * h
     wall = min(WALL, 0.02 * w)
     outer, in_profile = _bowl_profile(radius, centre_z, h, wall)
-    lip = [(outer[-1][0], h), (in_profile[0][0], h)]
-    glass = lathe(outer + lip[1:] + in_profile[1:] + [(0.0, wall)], 40, cap_bottom=False, cap_top=False)
+    # a rounded lip where the glass is cut: the rim catches the light and shows the glass's thickness
+    lip_r = wall * 0.75
+    mid = (outer[-1][0] + in_profile[0][0]) / 2
+    lip = [(mid + lip_r * math.cos(a), h - lip_r * 0.4 + lip_r * math.sin(a))
+           for a in (math.radians(v) for v in (0, 50, 90, 130, 180))]
+    glass = lathe(outer + lip + in_profile[1:] + [(0.0, wall)], 48, cap_bottom=False, cap_top=False)
     parts = [Part("glass", glass, "glass", color, subsurf=0, shade=_waterline(water * h, h))]
     if water:
         top = water * h
         inside = radius - wall - 0.0006
         w_outer, _ = _bowl_profile(inside, centre_z, top, 0.0)
-        body = lathe([(0.0, wall + 0.0006)] + [(r, max(z, wall + 0.0006)) for r, z in w_outer[1:]] + [(0.0, top)],
-                     40, cap_bottom=False, cap_top=False)
+        # the surface: flat, rising a hair where it meets the glass (the meniscus), so its edge catches the light
+        edge_r = w_outer[-1][0]
+        surface = [(edge_r * 0.96, top - 0.0012), (edge_r * 0.85, top - 0.0016), (edge_r * 0.5, top - 0.0017),
+                   (0.0, top - 0.0017)]
+        body = lathe([(0.0, wall + 0.0006)] + [(r, max(z, wall + 0.0006)) for r, z in w_outer[1:]] + surface,
+                     48, cap_bottom=False, cap_top=False)
         parts.append(Part("water", body, "water", WATER, role="water"))
+        # EEVEE draws the waterline with these two; in Cycles the body's own surface and meniscus are traced
         parts += _surface(math.sqrt(max(0.0, inside ** 2 - (top - centre_z) ** 2)), top)
         floor_r = math.sqrt(max(0.0, (inside - 0.004) ** 2 - (wall + 0.006 - centre_z) ** 2))
-        gravel = lathe([(0.0, wall + 0.001), (floor_r * 0.95, wall + 0.001), (floor_r * 0.9, wall + 0.006),
-                        (floor_r * 0.5, wall + 0.012), (0.0, wall + 0.013)], 24, cap_bottom=False, cap_top=False)
-        parts.append(Part("gravel", gravel, "stone", (0.35, 0.28, 0.2), shade={"pebbles": True}))
-        weed = []
-        for k in range(5):
-            a = rng.uniform(0, 2 * math.pi)
-            base = (math.cos(a) * floor_r * 0.4, math.sin(a) * floor_r * 0.4, wall + 0.01)
-            tip = (base[0] + rng.uniform(-0.01, 0.01), base[1] + rng.uniform(-0.01, 0.01),
-                   wall + 0.01 + rng.uniform(0.35, 0.6) * (top - wall))
-            bend = ((base[0] + tip[0]) / 2 + rng.uniform(-0.012, 0.012), (base[1] + tip[1]) / 2 +
-                    rng.uniform(-0.012, 0.012), (base[2] + tip[2]) / 2)
-            weed.append(tube(base, bend, 0.004, 6, 0.003))
-            weed.append(tube(bend, tip, 0.003, 6, 0.0008))
-        parts.append(Part("weed", merge(*weed), "leaf", LEAF,
-                          anim={"kind": "swing", "axis": 0, "deg": 4.0, "hz": 0.4, "phase": 0.0, "when": "always"},
-                          pivot=(0.0, 0.0, wall)))
+        mound = [(0.0, wall + 0.001), (floor_r * 0.97, wall + 0.001), (floor_r * 0.93, wall + 0.008),
+                 (floor_r * 0.7, wall + 0.016), (floor_r * 0.35, wall + 0.021), (0.0, wall + 0.022)]
+        gravel = lathe(mound, 32, cap_bottom=False, cap_top=False)
+        parts.append(Part("gravel", gravel, "stone", (0.62, 0.55, 0.45), shade={"pebbles": True}))
+        parts.append(weed(rng, floor_r, wall + 0.012, (top - wall) * 0.8))
     return parts
 
 

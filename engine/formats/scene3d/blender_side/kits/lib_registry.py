@@ -33,6 +33,7 @@ def normalise(parts: list[Part], size) -> list[Part]:
     for part in parts:
         part.mesh = ([move(v) for v in part.mesh[0]], part.mesh[1])
         part.pivot = move(part.pivot)
+        part.keys = {name: [move(v) for v in points] for name, points in part.keys.items()}
     return parts
 
 

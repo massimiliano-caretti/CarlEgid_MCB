@@ -49,7 +49,37 @@ def _mesh_data(name: str, part):
             mesh.set_sharp_from_angle(angle=math.radians(50.0))
     else:
         mesh.shade_flat()
+    for attr_name, values in (part.attrs or {}).items():        # fin_u / fin_v: the fin material's coordinates
+        attribute = mesh.attributes.new(attr_name, "FLOAT", "POINT")
+        attribute.data.foreach_set("value", [float(v) for v in values])
     return mesh
+
+
+def _shape_keys(obj, part) -> None:
+    """The part's shape keys (a fish's swimming wave) on its own copy of the mesh, sliders from -1 to 1."""
+    px, py, pz = part.pivot
+    obj.data = obj.data.copy()                      # a shared mesh would make every fish beat as one
+    obj.shape_key_add(name="Basis", from_mix=False)
+    for name, points in part.keys.items():
+        block = obj.shape_key_add(name=name, from_mix=False)
+        block.slider_min, block.slider_max = -1.0, 1.0
+        block.data.foreach_set("co", [c for x, y, z in points for c in (x - px, y - py, z - pz)])
+
+
+def _wave(obj, part, moved, frames, fps, phase: float) -> None:
+    """The travelling wave keyed: "wave_sin" at cos(phase of the beat), "wave_cos" at -sin, the beat following the
+    swimming speed as a tail's swing does (compose_motion.part_angles)."""
+    from .. import nodes
+    from .compose_motion import part_angles
+
+    key = obj.data.shape_keys
+    if key is None:
+        return
+    unit = {**part.anim, "kind": "swing", "deg": math.degrees(1.0)}
+    cosine = part_angles({**unit, "phase": phase + math.pi / 2}, moved, fps)
+    sine = part_angles({**unit, "phase": phase}, moved, fps)
+    nodes.animate(key, 'key_blocks["wave_sin"].value', 0, frames, cosine, "LINEAR")
+    nodes.animate(key, 'key_blocks["wave_cos"].value', 0, frames, [-v for v in sine], "LINEAR")
 
 
 def _finish(obj, part, quality: str) -> None:
@@ -116,7 +146,8 @@ def _procedural(ctx, item: dict, cache: dict, collection, root, base_offset: flo
             region["centre"] = [region["centre"][0] - lx, region["centre"][1] - ly, region["centre"][2] - lz]
         inner = region
     variant = sum(ord(c) for c in item["id"]) % 3 if key in ("tree", "bush", "rock", "plant", "pine", "cloud") else 0
-    cache_key = (key, size, tuple(item["color"]), item.get("material"), variant)
+    own = item.get("texture") or None                  # a decor rug's own fabric (dressing.py)
+    cache_key = (key, size, tuple(item["color"]), item.get("material"), variant, (own or {}).get("id", ""))
     if cache_key not in cache:
         parts = build_parts(key, size, item["color"], item.get("material", ""), ctx.seed + variant, inner=inner,
                             water=float(item.get("water") or 0.0))
@@ -127,6 +158,8 @@ def _procedural(ctx, item: dict, cache: dict, collection, root, base_offset: flo
             mesh = _mesh_data(f"{key}.{part.name}", part)
             material = part.material
             texture = textures.get(material) if material in ("wood", "stone", "fabric", "metal") else None
+            if own and material == item.get("material"):
+                texture = own
             mesh.materials.append(materials.get(material, part.color, part.shade, engine, texture, root_dir))
             made.append((part, mesh))
         cache[cache_key] = made
@@ -134,6 +167,8 @@ def _procedural(ctx, item: dict, cache: dict, collection, root, base_offset: flo
     for part, mesh in cache[cache_key]:
         obj = bpy.data.objects.new(f"{item['id']}.{part.name}", mesh)
         collection.objects.link(obj)
+        if part.keys:
+            _shape_keys(obj, part)
         obj.parent = root
         obj.location = (part.pivot[0], part.pivot[1], part.pivot[2] + base_offset)
         _finish(obj, part, ctx.quality)
@@ -237,6 +272,9 @@ def build(ctx, params: dict) -> dict:
                 continue
             if part.anim.get("kind") == "flicker":
                 nodes.animate(obj, "scale", 2, frames, flicker(len(frames), fps), "LINEAR")
+                continue
+            if part.anim.get("kind") == "wave":
+                _wave(obj, part, moved, frames, fps, (sum(ord(c) for c in item["id"]) % 628) / 100.0)
                 continue
             axis = int(part.anim.get("axis", 2))
             angles = part_angles(part.anim, moved, fps)

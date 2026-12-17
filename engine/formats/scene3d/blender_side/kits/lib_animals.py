@@ -1,6 +1,6 @@
 """
 Animals and the faceless mannequin of the object library (pure Python), stylised and light: fish (goldfish, fish,
-shark, dolphin, whale) whose tail and fins beat as they swim, a manta ray that flaps, a turtle, a small bird and a
+shark, dolphin, whale: lib_fish.py, a smooth body bending in a travelling wave, membrane fins), a manta ray that flaps, a turtle, a small bird and a
 butterfly that flap, a duck, and four-legged animals (cat, dog, horse, cow, sheep, pig, llama, zebra, rabbit) from one
 parametric body whose legs swing and tail wags.
 Animals go forward along +X; the mannequin faces -Y (layout.forward_deg). Moving parts carry a pivot and an anim
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 
+from .lib_fish import FISH_STYLES, build_fish
 from .lib_parts import BLACK, WHITE, Part, mix, tint
 from .meshes import box, ellipsoid, lathe, merge, moved, prism, sphere, tube, turned_x, turned_y, turned_z
 
@@ -23,98 +24,24 @@ def _eye(x, y, z, r):
 # fish
 # --------------------------------------------------------------------------------------------------------------------
 
-def _fish(size, color, style):
-    w, d, h = size
-    body_len = w * style["body"]
-    tail_len = w - body_len
-    body_h = h * style["body_h"]
-    cz = h / 2
-    x_tail = -w / 2 + tail_len
-    # a body tapering to the tail: an ellipsoid stretched towards +X, its rear narrowed by a lathe along X
-    rings = 14
-    profile = []
-    for k in range(rings + 1):
-        t = k / rings
-        radius = math.sin(math.pi * min(1.0, t * 1.05)) ** 0.8 * (0.35 + 0.65 * min(1.0, t * 1.6))
-        profile.append((max(0.0, radius) if 0 < k < rings else 0.0, t))
-    verts, faces = lathe(profile, 14, cap_bottom=False, cap_top=False)
-    # the lathe's axis (z, 0..1) runs along +X from the tail to the nose; its radius spans the depth and the height
-    # swapping two axes mirrors the mesh: the faces are turned back so they face out
-    body = ([(x_tail + vz * body_len, vy * d / 2, cz + vx * body_h / 2) for vx, vy, vz in verts],
-            [tuple(reversed(f)) for f in faces])
-    parts = [Part("body", body, "scales" if style["scales"] else "skin", color, subsurf=1)]
-    # tail fin: a thin fan behind the body, beating about Z at the body's end
-    spread = h * style["tail_h"] / 2
-    fan = [(x_tail + 0.15 * tail_len, 0.0, cz), (x_tail - tail_len * 0.9, 0.0, cz + spread),
-           (x_tail - tail_len, 0.0, cz + spread * 0.2), (x_tail - tail_len, 0.0, cz - spread * 0.2),
-           (x_tail - tail_len * 0.9, 0.0, cz - spread)]
-    thick = max(0.0008, d * 0.05)
-    fan_mesh = ([(x, y - thick / 2, z) for x, y, z in fan] + [(x, y + thick / 2, z) for x, y, z in fan],
-                [(4, 3, 2, 1, 0), (5, 6, 7, 8, 9)] + [(5 + k, 5 + (k + 1) % 5, (k + 1) % 5, k) for k in range(5)])
-    fin_color = tint(color, style.get("fin_tint", 1.15))
-    parts.append(Part("tail", fan_mesh, style.get("fin_material", "scales"), fin_color, smooth=False,
-                      pivot=(x_tail + 0.1 * tail_len, 0.0, cz),
-                      anim={"kind": "swing", "axis": 2, "deg": style["wag"], "hz": style["hz"], "phase": 0.0,
-                            "when": "always", "busy": 2.2}, shade={"thin": True}))
-    # dorsal fin
-    top = cz + body_h / 2
-    dx = x_tail + body_len * 0.45
-    dorsal_h = min(h - top, body_h * style["dorsal"])
-    dorsal = ([(dx - body_len * 0.18, -thick / 2, top - body_h * 0.1), (dx + body_len * 0.12, -thick / 2, top - 0.1 *
-                                                                           body_h),
-               (dx - body_len * 0.12, -thick / 2, top + dorsal_h)], [])
-    dorsal_mesh = (dorsal[0] + [(x, thick / 2, z) for x, _y, z in dorsal[0]],
-                   [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)])
-    parts.append(Part("dorsal", dorsal_mesh, style.get("fin_material", "scales"), fin_color, smooth=False,
-                      shade={"thin": True}))
-    # pectoral fins: small, beating
-    for side in (-1, 1):
-        px, py = x_tail + body_len * 0.7, side * d * 0.42
-        pec = ([(px, py, cz - body_h * 0.15), (px - body_len * 0.18, py + side * d * 0.08, cz - body_h * 0.35),
-                (px - body_len * 0.08, py + side * d * 0.06, cz - body_h * 0.05)], [(0, 1, 2), (2, 1, 0)])
-        parts.append(Part(f"pectoral{side}", pec, style.get("fin_material", "scales"), fin_color, smooth=False,
-                          pivot=(px, py, cz - body_h * 0.15),
-                          anim={"kind": "swing", "axis": 0, "deg": 18.0, "hz": style["hz"] * 1.3,
-                                "phase": 1.0 if side > 0 else 2.6, "when": "always"}, shade={"thin": True}))
-    eye_r = max(0.0015, body_h * 0.09)
-    ex = x_tail + body_len * 0.86
-    for side in (-1, 1):
-        parts.append(Part(f"eye{side}", _eye(ex, side * d * 0.28, cz + body_h * 0.12, eye_r), "plastic", BLACK,
-                          shade={"glossy": True}))
-    return parts
-
-
-FISH_STYLES = {
-    "goldfish": {"body": 0.7, "body_h": 0.8, "tail_h": 0.75, "dorsal": 0.3, "wag": 24.0, "hz": 2.2,
-                 "scales": True, "fin_tint": 1.25},
-    "fish": {"body": 0.78, "body_h": 0.8, "tail_h": 0.9, "dorsal": 0.25, "wag": 16.0, "hz": 2.5, "scales": True},
-    "shark": {"body": 0.8, "body_h": 0.55, "tail_h": 0.95, "dorsal": 0.8, "wag": 10.0, "hz": 0.8, "scales": False,
-              "fin_material": "skin", "fin_tint": 0.95},
-    "dolphin": {"body": 0.82, "body_h": 0.7, "tail_h": 0.6, "dorsal": 0.5, "wag": 8.0, "hz": 1.0, "scales": False,
-                "fin_material": "skin", "fin_tint": 0.95},
-    "whale": {"body": 0.84, "body_h": 0.62, "tail_h": 0.9, "dorsal": 0.15, "wag": 6.0, "hz": 0.35, "scales": False,
-              "fin_material": "skin", "fin_tint": 0.9},
-}
-
-
 def goldfish(size, color, material, rng, **_):
-    return _fish(size, color, FISH_STYLES["goldfish"])
+    return build_fish(size, color, FISH_STYLES["goldfish"])
 
 
 def fish(size, color, material, rng, **_):
-    return _fish(size, color, FISH_STYLES["fish"])
+    return build_fish(size, color, FISH_STYLES["fish"])
 
 
 def shark(size, color, material, rng, **_):
-    return _fish(size, color, FISH_STYLES["shark"])
+    return build_fish(size, color, FISH_STYLES["shark"])
 
 
 def dolphin(size, color, material, rng, **_):
-    return _fish(size, color, FISH_STYLES["dolphin"])
+    return build_fish(size, color, FISH_STYLES["dolphin"])
 
 
 def whale(size, color, material, rng, **_):
-    return _fish(size, color, FISH_STYLES["whale"])
+    return build_fish(size, color, FISH_STYLES["whale"])
 
 
 def manta_ray(size, color, material, rng, **_):
