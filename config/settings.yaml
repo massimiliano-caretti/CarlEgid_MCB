@@ -1622,6 +1622,8 @@ agent:
     create_spreadsheet: auto
     create_3d_model: auto               # 3D models (STL, 3MF, OBJ, GLB, Blender script) in the chat's outputs folder
     create_3d_scene: ask                # scene3d: a 3D video rendered by Blender (minutes of GPU, the chat models leave VRAM)
+    find_3d_asset: auto                 # assets3d: searches public 3D catalogues (read-only, nothing downloaded)
+    fetch_3d_asset: ask                 # assets3d: downloads one asset into the 3D library; ALWAYS asks, with its licence, author, size and source
     create_midi: auto                   # MIDI files (+ piano-roll PNG, WAV rendering) in the chat's outputs folder
     edit_fritzing: auto                 # Fritzing sketches: an edited COPY in the chat's outputs folder (original untouched)
     create_fritzing: auto               # new Fritzing sketches in the chat's outputs folder
@@ -1988,6 +1990,15 @@ scene3d:                               # 3D scenes and videos rendered by Blende
   timeout_s: 1800                      # longest Blender run (build + render) of one video
   threads: 0                           # CPU threads of a Cycles render (0 = all)
   keep_frames: false                   # true = keep the rendered PNG frames beside the MP4 (else removed once the video is made)
+
+assets3d:                              # 3D assets searched and downloaded online for the 3D scenes: find_3d_asset / fetch_3d_asset (docs/SCENE3D.md "Assets from the web")
+  enabled: true                        # with scene3d.enabled: the two tools exist; nothing is searched unless the person agrees, nothing downloaded without the permission dialog
+  sketchfab: false                     # true = also Sketchfab's CC0 and CC-BY models (downloads need your token: CARLEGID_SKETCHFAB_TOKEN or data/secrets/sketchfab_api_token)
+  max_download_mb: 150                 # one asset larger than this is never downloaded
+  library_dir: ""                      # where downloaded assets are kept; "" = <data_dir>/assets3d_library
+  credits_card: true                   # a video with a CC-BY asset ends with a credits card (the credits are always in the answer and the video's metadata)
+  credits_seconds: 4                   # how long the credits card stays on screen
+  cache_minutes: 30                    # search results kept this long
 
 midi:                                  # MIDI files: create_midi, inspect_file / summarize_document on .mid/.midi/.kar (engine/formats/midi)
   soundfont: ""                        # path of a .sf2/.sf3 SoundFont ("" = looked for in /usr/share/sounds/sf2, /usr/share/soundfonts, ~/.local/share/soundfonts, <carlegid_tools env>/share/soundfonts)

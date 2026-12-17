@@ -39,6 +39,7 @@ from engine.core.settings.domain_agents import (
     TranslationSettings,
     TravelSettings,
 )
+from engine.core.settings.assets3d import Assets3DSettings
 from engine.core.settings.llm_wiki import LlmWikiSettings
 from engine.core.settings.formats import (
     CadSettings,
@@ -320,6 +321,7 @@ def _construct_settings(raw: dict) -> Settings:
         location=LocationSettings(**_section(raw, "location")),
         model3d=Model3DSettings(**_section(raw, "model3d")),
         scene3d=Scene3DSettings(**_section(raw, "scene3d")),
+        assets3d=Assets3DSettings(**_section(raw, "assets3d")),
         midi=MidiSettings(**_section(raw, "midi")),
         fritzing=FritzingSettings(**_section(raw, "fritzing")),
         safety=SafetySettings(**_section(raw, "safety")),

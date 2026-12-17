@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**257 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 117 opt-in by design, 35 waiting for its A/B, 14 waiting for its GPU run, 25 waiting for its live check.
+**258 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 118 opt-in by design, 35 waiting for its A/B, 14 waiting for its GPU run, 25 waiting for its live check.
 
 ## server
 
@@ -285,6 +285,12 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 |---|---|---|---|---|---|
 | `scene3d.enabled` | `false` | true = the create_3d_scene tool exists (a 3D video of a beach, sea, sky, gulls... rendered with Blender on the GPU); false = not even registered | opt-in by design | tests/unit/formats/scene3d and tests/unit/tools/media/test_scene3d_tool.py (fake Blender); tests/integration/test_scene3d_blender.py renders 3 tiny frames on the CPU when Blender is installed |  |
 | `scene3d.keep_frames` | `false` | true = keep the rendered PNG frames beside the MP4 (else removed once the video is made) | opt-in by design | tests/unit/formats/scene3d/test_scene3d_render.py |  |
+
+## assets3d
+
+| Setting | Default | What it does | Status | Evidence / item | On when |
+|---|---|---|---|---|---|
+| `assets3d.sketchfab` | `false` | true = also Sketchfab's CC0 and CC-BY models (downloads need your token: CARLEGID_SKETCHFAB_TOKEN or data/secrets/sketchfab_api_token) | opt-in by design | tests/unit/integrations/assets3d (recorded Sketchfab answers: licence filter, ranking, token only to api.sketchfab.com) |  |
 
 ## safety
 
