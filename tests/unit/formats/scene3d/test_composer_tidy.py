@@ -57,7 +57,8 @@ def _step(plan: dict, kit: str) -> dict:
 
 
 def _objects(plan: dict) -> dict:
-    return {item["key"]: item for item in _step(plan, "objects")["objects"]}
+    """The person's objects by key; the room's dressing (decor, dressing.py) is left aside."""
+    return {item["key"]: item for item in _step(plan, "objects")["objects"] if not item.get("decor")}
 
 
 # ---- the two live specs

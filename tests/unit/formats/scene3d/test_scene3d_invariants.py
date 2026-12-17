@@ -119,9 +119,15 @@ def broken(plan: dict) -> list[str]:
     return out + _passing_through(plan, items)
 
 
+def _flat_covering(item: dict) -> bool:
+    """A rug or a mat lying on the floor (the room's dressing puts one under the person's objects on purpose)."""
+    return item.get("key") == "rug" or (item.get("decor") and item["size"][2] <= 0.03 and item["location"][2] <= 0.03)
+
+
 def _related(a: dict, b: dict) -> bool:
     return a["support"] == b["id"] or b["support"] == a["id"] or {"under", "above"} & {a["relation"], b["relation"]} \
-        or (a["relation"] == b["relation"] == "in" and a["support"] == b["support"])
+        or (a["relation"] == b["relation"] == "in" and a["support"] == b["support"]) \
+        or _flat_covering(a) or _flat_covering(b)
 
 
 def _passing_through(plan: dict, items: dict) -> list[str]:

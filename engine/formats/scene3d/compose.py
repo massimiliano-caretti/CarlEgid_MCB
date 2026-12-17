@@ -280,7 +280,8 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "") -> tupl
     if kind == "room":                    # furniture and decor so the room reads as the room it is (dressing.py)
         from engine.formats.scene3d.dressing import apply as dress_room
 
-        notes += dress_room(steps, stage, _windows(stage), layout.placed, spec.seed, spec.seconds, index, room)
+        notes += dress_room(steps, stage, _windows(stage), layout.placed, spec.seed, spec.seconds, index, room,
+                            motions)
     hero = _hero(spec, layout, motions)
     summary = {"setting": kind, "light": env.light or "", "objects": [
         _said(obj, found, entry, asset) for obj, found, entry, asset in zip(spec.objects, resolved, entries, assets)],

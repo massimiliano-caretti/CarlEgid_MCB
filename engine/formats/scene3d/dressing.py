@@ -150,11 +150,11 @@ def _texture(index, ids: tuple[str, ...]) -> dict | None:
 class _Room:
     """The free floor and wall of one room while it is dressed."""
 
-    def __init__(self, stage, windows: list[dict], placed: list):
+    def __init__(self, stage, windows: list[dict], placed: list, motions: dict | None = None):
         self.walls = stage.walls
         self.ceiling = stage.ceiling or 2.7
         self.windows = windows
-        self.taken = [self._grown(p.box) for p in placed]
+        self.taken = [self._grown(_swept(p, (motions or {}).get(p.id))) for p in placed]
         self.decor: list[tuple] = []
         mids = [((p.box[0] + p.box[3]) / 2, (p.box[1] + p.box[4]) / 2) for p in placed if p.support == ""]
         x0, y0, x1, y1 = self.walls
@@ -235,6 +235,8 @@ class _Room:
         x0, y0, x1, y1 = self.walls
         if box[0] < x0 + 0.1 or box[3] > x1 - 0.1:
             return False
+        if any(overlaps(box, other) for other in self.taken):    # a clock or a shelf the person asked for
+            return False
         for other, _x, _name, hung in self.decor:
             if overlaps(box, other):
                 return False
@@ -244,7 +246,22 @@ class _Room:
         return True
 
 
-def dress(stage, windows: list[dict], placed: list, seed: int, index=None, kind: str = "") -> Dressing:
+def _swept(p, motion: dict | None) -> tuple:
+    """The space an object takes over the whole clip: its box, grown by the box its centre moves in (a walk's loop,
+    a drive's lane, an orbit's circle; validator.centres), so no piece of furniture stands in its way."""
+    if not motion:
+        return p.box
+    from engine.formats.scene3d.validator import centres
+
+    c = centres(p, motion)
+    reach = max(p.size[0], p.size[1]) / 2             # it turns as it goes: its longest side, whichever way it faces
+    h = p.size[2]
+    return (min(p.box[0], c[0] - reach), min(p.box[1], c[1] - reach), min(p.box[2], c[2] - h / 2),
+            max(p.box[3], c[3] + reach), max(p.box[4], c[4] + reach), max(p.box[5], c[5] + h / 2))
+
+
+def dress(stage, windows: list[dict], placed: list, seed: int, index=None, kind: str = "",
+          motions: dict | None = None) -> Dressing:
     """The furniture and decor of a room (see the module docstring); an empty Dressing outside a room."""
     out = Dressing(kind=kind or "living_room")
     if stage.kind != "room" or not stage.walls or kind == "empty":
@@ -252,7 +269,7 @@ def dress(stage, windows: list[dict], placed: list, seed: int, index=None, kind:
     rng = random.Random(f"{seed}:dressing")
     style = STYLES[seed % len(STYLES)]
     asked = {family(p.key) for p in placed} | {p.key for p in placed}
-    room = _Room(stage, windows, placed)
+    room = _Room(stage, windows, placed, motions)
     wall = _texture(index, style["walls"])
     if wall:
         out.textures["wall"] = wall
@@ -292,9 +309,10 @@ def dress(stage, windows: list[dict], placed: list, seed: int, index=None, kind:
 
 
 def apply(steps: list[dict], stage, windows: list[dict], placed: list, seed: int, seconds: float, index=None,
-          kind: str = "") -> list[str]:
-    """The room's dressing put into the composer's steps (one call from compose.compose_steps)."""
-    found = dress(stage, windows, placed, seed, index, kind)
+          kind: str = "", motions: dict | None = None) -> list[str]:
+    """The room's dressing put into the composer's steps (one call from compose.compose_steps); `motions` (by object
+    id) keeps the furniture out of every moving thing's way."""
+    found = dress(stage, windows, placed, seed, index, kind, motions)
     if not (found.objects or found.textures or found.curtains):
         return found.notes
     setting = next((step for step in steps if step["kit"] == "setting"), None)
