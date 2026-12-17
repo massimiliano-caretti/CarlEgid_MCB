@@ -40,8 +40,9 @@ chat request --keyword gate--> create_3d_scene(flat arguments)
 ## Calling it
 
 The input is deliberately flat. A 9B model fills flat fields well, and every schema token goes out with every
-request that offers the tool. The measured schema is 519 tokens with the general composer (it was 405 for the beach
-alone; the new size waits for the owner's OK in `tests/support/schema_tokens_baseline.json`).
+request that offers the tool. The measured schema is 631 tokens (405 for the beach alone, 519 with the general
+composer, 622 with a description on every field, 631 with the landscapes: within the 2% tolerance of the owner's
+622 in `tests/support/schema_tokens_baseline.json`).
 
 ```json
 {"seconds": 6, "setting": "room", "light": "window", "move": "push_in",
@@ -58,12 +59,12 @@ alone; the new size waits for the owner's OK in `tests/support/schema_tokens_bas
 
 | Field | Values |
 |---|---|
-| `setting` | beach, meadow, road, street, room, studio, space, underwater |
+| `setting` | beach, meadow, road, street, room, studio, space, underwater, forest, lake, mountains (hills and river are accepted too: a meadow with that feature; the model's own words are mapped, "bosco con lago" is a forest with a lake, never refused when it can be made) |
 | `light` | sun, morning, sunset, overcast, night, window, lamp, studio |
 | `objects[]` | `what` (a plain name in any language, with its colour, material and size words: "piccolo vaso di vetro rosso"), `count`, `where` (on, in, under, next_to, in_front_of, behind, around, above, scattered), `of` (the other object's name), `motion` (none, swim, fly, walk, run, drive, ride, orbit, path, rotate, bob, sway, fall, drift) |
 | `people[]` | `kind` runner / walker / cyclist, `count` (synthetic MakeHuman people, beach and outdoor settings) |
 | `shot`, `move` | wide / tracking / low / orbit / aerial; auto / static / push_in / orbit / follow / pan |
-| `waves`, `quality`, `seconds` | sea 0-1 (beach); preview / standard / high; length |
+| `waves`, `quality`, `seconds` | sea 0-1 (beach); preview / standard / high; length (a length said in the request wins) |
 
 The older flat fields (`time_of_day`, `clouds`, `gulls`, `pace`, `glb`, `place`...) are still accepted, and so are
 Italian words for the choices ("soggiorno", "tramonto", "dentro", "nuota"...).
@@ -152,6 +153,14 @@ not in the prompt:
   and two things side by side ("pesce palla") are one thing of unknown kind, so neither is used. The result says
   "added from your request: fishbowl, table" and "placed as your request says: ...".
 - **Water** as above, with or without the request.
+- **Story** (`storyline.complete_story(spec, request, max_seconds)`, after the completion; words in
+  `landscape_words.py`, five languages). A length said in the request ("20 secondi", "half a minute", "1 minuto",
+  "30 s", "zwanzig Sekunden") wins over the model's `seconds`, up to the tool's ceiling (above it: the ceiling and a
+  note). Landscape words ("bosco", "lago", "montagne", "forêt", "río", "Berge"...) set or join the setting: a forest
+  that "arriva a un lago tra le montagne" is a forest with a lake and mountains. A sequence of actions on one thing
+  ("corre ... e poi si ferma a pascolare", "runs until it reaches the lake and grazes", "court puis broute") becomes
+  its `sequence` of acts (travel acts: walk, run, swim, fly; still acts: stop, graze, drink, look; at most
+  six), only for a thing whose class can do them (the trees "among" which the horse runs get none).
 - **Camera** for a small hero (under 0.5 m): the container and the top under it, whatever the shot, with the 50 mm
   lens. The slab of the table is at most a little wider than the bowl, and a wide or aerial shot takes in more of the
   table but stays within 1.5 times that view. A small swimmer or flier that roams has a view of at most eight body lengths, not two metres of air.
@@ -349,6 +358,41 @@ The sandbox reads the folder read-only. Another CC0 pack (Kenney) would plug in 
 per object or per scene will go (the model writes Blender code for something the library lacks, checks a preview
 image and fixes it). It is not enabled: an object marked as a snippet is drawn as a simple shape with a note.
 
+### Landscapes and sequences
+
+Live 2026-12-17, qwen3.5:4b, "un cavallo che corre in un bosco tra gli alberi e arriva ad un lago bellissimo tra le
+montagne e lì si ferma a pascolare", 20 s: the model asked `setting: forest`, which was refused, and rendered 8 s of
+a flat meadow with five trees and a horse running in place. Now:
+
+- **Settings and features** (`spec.LANDSCAPES`, `spec.FEATURES`): forest, lake and mountains are settings, hills and
+  river are features of a meadow, and any setting outdoors takes features (`Place.features`): forest, lake,
+  mountains, hills, river. The model's own words for a setting are mapped before the strict enum check
+  (`Tool.choice_words`, `scene3d_schemas.choice_words`): "bosco", "forest with a lake", "hills" become a setting and
+  its features instead of a refusal; an enum error still lists the choices. A swimmer or a boat in a landscape with
+  no water gets a lake, with a note (`compose_landscape.lake_for_water`).
+- **The land** (`landscape.plan_land`, the `landscape` kit): a seeded plan of the terrain (a flat clearing round the
+  action, rolling ground, foothills, mountains 900 m away and 1.1-1.5 km high with snow on the summits and rock on
+  steep slopes), the lake (an ellipse with a shore and a sloping bed) and the river (a meandering strip with banks).
+  The flora is placed engine side: near trees in the forest zone, keeping a corridor round the hero's route and out
+  of the water, far trees on the hills, grass clumps near the camera only, ferns and rocks; each kind has a budget by
+  quality (trees 50 / 90 / 140, grass 3000 / 7000 / 14000 at preview / standard / high), instanced by geometry nodes
+  so a thousand trees cost one mesh each. The sky gets a mountain air (visibility 11 km, less with clouds) so the far
+  range turns blue-grey; the shot rises 6 degrees and widens 2.2 times to show the land.
+- **Water zones** (`layout.Stage.wet`, validator rule "dry"): the lake and the river are wet ground. Nothing that
+  stands is placed or moves on them (a walker's or runner's path is checked on every frame), swimmers are placed and
+  clamped inside them, floaters lie on them. The fuzz (`test_scene3d_landscape_fuzz.py`) checks this on random
+  landscapes, objects and sequences.
+- **Sequences** (`SceneObject.sequence`, `sequence.py`): an object's acts are laid out over the whole length: the
+  still acts at the end share 38% of it (at least 2.5 s each), a run before a still act slows to a walk for 1.4 s,
+  the travel acts share the rest. The speed is a profile of points (changing over 0.6 s round each boundary), the distance is its exact integral, and the route is laid out at that
+  length, ending where the hero is placed (by the lake's shore): the feet do not slide because each act's speed is the
+  model's own clip stride times its rate (`assets_quaternius.matched_speed`; the Quaternius horse: Run 1.4 m a
+  cycle, Walk 0.62, Idle for stop). In Blender (`asset_acts.play`) every act is an NLA strip of the model's clip with
+  a cross-fade into the next; graze and drink also bend the neck chain down towards the ground with a slow nibble.
+  The camera follows the route and settles when the hero stops.
+- **Engine**: a landscape with a lake or a river is transmissive, so Cycles is chosen when the budget allows it
+  (`engine_choice`), with the usual order of cuts (samples, then size, then EEVEE, the length last and noted).
+
 ### Director's framing
 
 `blender_side/kits/framing.py` (pure maths, used by `shot_math.plan_shot` and the shot kit):
@@ -444,9 +488,11 @@ A kit is one module in `blender_side/kits/` with `KIT`, `ORDER` and `build(ctx, 
 | `actors` | 40 | runners, walkers and cyclists (MakeHuman MPFB bodies, CC0 motion, a procedural road bike) along the `track` | its own design document: [SCENE3D_ACTORS.md](SCENE3D_ACTORS.md); returns a `focus` Empty and the group's `bounds`; a plan without it (not installed) leaves the people out with a PARTIAL note |
 | `gulls` | 50 | a procedural low-poly gull (lathe body, two-part wings), a seeded flock gliding and flapping over the sea | 2.6-3.4 Hz flaps in bursts, banking, shared meshes |
 | `camera` | 70 | shots wide / tracking / low / orbit / aerial | follows the actors' focus Empty, else the `track` or `shoreline` path; distances scale with the group's own size (the actors' bounds minus the distance the group travels); zero-phase smoothing; a BVH clearance over sand and sea; depth of field from standard up |
+| `landscape` | 10 | forest, lake, mountains, hills, river and any mix of them (`landscape_terrain.py`, `landscape_flora.py`) | a numpy heightfield with ridged-noise mountains, lake and river beds, banks; ground zones (grass, forest floor, shore, rock, snow, from height and slope) blending Poly Haven textures; a water surface (Cycles transmission, EEVEE dark reflective); trees, far trees, grass, ferns and rocks instanced by geometry nodes from Poly Haven and Quaternius models (code-built trees when none is installed); registers `track` |
 | `setting` | 10 | the composer's places: meadow, road, street, room, studio, space, underwater | room walls with window holes, procedural floors and walls (or Poly Haven textures); registers `track` outdoors |
 | `lighting` | 17 | the composer's lights: windows, bounce, lamps at night, studio three-point, space, underwater | sets the exposure the look kit uses |
 | `objects` | 35 | every object of the plan: procedural parts or an installed model (glTF, or FBX with its armature and clips: `asset_models.py`), materials, bulb lights, motions, part animations | shared meshes per (item, size, colour, material); a model is imported once and copied; its clip loops as an NLA strip in step with the speed; returns the tracks and boxes for the shot |
+| (`asset_acts.py`) | - | an object's sequence of acts (run, then graze) | one NLA track per act with cross-fades between the model's own clips; graze and drink bend the neck chain down to the ground with a nibble (a COMBINE strip over the idle clip) |
 | `shot` | 70 | the composer's camera (the beach without objects keeps `camera`) | frames, follows, stays in the room, hides still objects in the way |
 | `look` | 85 | engine settings by quality | EEVEE: TAA samples 8 / 16 / 32, screen-space ray tracing, fast GI from standard, motion blur from standard. Cycles on the GPU (OptiX, else CUDA, HIP, oneAPI, Metal): 16 samples (standard) or 64 (high), adaptive sampling, OpenImageDenoise on the GPU with albedo and normals, 12-16 bounces with 10-12 for transmission, refractive caustics with an indirect clamp, persistent data. Cycles on the CPU: 8 / 12 / 32 samples with OpenImageDenoise. All: AgX Medium High Contrast, exposure by time of day, a bloom in the compositor |
 
@@ -822,6 +868,8 @@ model, so `unload_all` would not free it. EEVEE therefore had about 0.9-1.6 GB.
 | horse and cows, pug, red car, shark: EEVEE 640x360 preview | 0.1-0.45 s a frame |
 | the same five scenes, Cycles CPU 320x180, 8 samples, 24 frames | 27-33 s each including Blender start (shark 68 s); the goldfish is hardly visible through glass and water at so few samples |
 | four Quaternius scenes at 160x90, Cycles CPU, in the sandbox (integration test) | about 20 s |
+| the horse request before (qwen's meadow spec, 8 s): Cycles CPU 960x540, 8 samples, 14 threads | build 4.3 s, 5.5-5.9 s a frame |
+| the horse request now (forest, lake, mountains, run then graze, 20 s), same settings | build 11.8 s (landscape kit 11.1 s: 265k ground vertices, 50 trees, 160 far trees, 3000 grass clumps, 80 ferns, 24 rocks), 12.7-14.0 s a frame; Cycles GPU (OptiX, 12 samples, GPU free) about 1.8 s a frame |
 
 **The 8-second target.** An 8 s 1280x720 standard shot is 192 frames. At 1.15 s a frame, plus about 10 s for the
 first frame, it takes about 3 min 50 s of rendering. That misses the goal of "well under 3 minutes".
