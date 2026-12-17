@@ -69,8 +69,11 @@ class LlamaServerProcess:
             self._log_file.parent.mkdir(parents=True, exist_ok=True)
             self._log_offset = self._log_file.stat().st_size if self._log_file.exists() else 0
             with self._log_file.open("ab") as log_handle:
-                self._process = subprocess.Popen(self.args, stdout=log_handle, stderr=subprocess.STDOUT,
-                                                 stdin=subprocess.DEVNULL, start_new_session=True, env=self.env)
+                # it dies with the engine, also on SIGKILL (orphans.py: one left behind held the GPU for 27 hours)
+                from engine.llm.backends.llamacpp.orphans import with_parent_death
+                self._process = subprocess.Popen(with_parent_death(self.args), stdout=log_handle,
+                                                 stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                                 start_new_session=True, env=self.env)
         self.started_at = time.time()
 
     @property

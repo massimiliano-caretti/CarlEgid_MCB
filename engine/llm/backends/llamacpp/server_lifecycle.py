@@ -96,6 +96,10 @@ class ServerLifecycleMixin:
         binary = self.binary()
         if not binary:
             raise BackendUnavailable("llama-server binary not found")
+        if not getattr(self, "_orphans_reaped", False):      # once per engine: servers an earlier engine left running
+            self._orphans_reaped = True                       # hold GPU memory this plan would count as taken
+            from engine.llm.backends.llamacpp import orphans
+            await asyncio.to_thread(orphans.reap, self._data_dir / "llamacpp_slots")
         profile = await self.profile(model)
         own = self.local_model(model)                     # llamacpp.local_models: a GGUF without Ollama
         yarn = self._yarn.get(model)
@@ -158,6 +162,9 @@ class ServerLifecycleMixin:
             if cpu_layers is None:
                 self._not_applicable(model)
                 raise BackendUnavailable("attention and KV cache of the extended context do not fit in the VRAM")
+        elif cpu_layers is None:                             # a local MoE model: no Ollama to fall back on
+            raise BackendUnavailable(f"attention and KV cache do not fit in the free GPU memory ({gpu.free_mb} MB "
+                                     "free): another program is using the GPU; close it or choose a smaller context")
         elif not cpu_layers and local is None:
             self._not_applicable(model)
             raise BackendUnavailable("the model fits in VRAM or attention does not fit: Ollama is used")
