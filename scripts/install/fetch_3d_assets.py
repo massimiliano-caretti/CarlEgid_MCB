@@ -2,16 +2,20 @@
 Fetch the pinned CC0 3D asset packs used by the 3D scenes (docs/SCENE3D_ACTORS.md), once, outside the repository.
 
     python scripts/install/fetch_3d_assets.py [--dir DIR] [--pack NAME] [--from-file ZIP] [--list] [--force]
+                                              [--index-only]
 
-  - the packs and their pins are in assets3d_manifest.json next to this script (today: the Quaternius Universal
-    Animation Library, Standard, CC0); nothing else can be fetched;
+  - the packs and their pins are in assets3d_manifest.json next to this script (today eight Quaternius packs, all
+    CC0: the Universal Animation Library, animated fish and farm animals, two nature packs, cars, farm buildings and
+    the Downtown City MegaKit; docs/SCENE3D.md); nothing else can be fetched;
   - the archive is downloaded from the pack's official store page (itch.io, the page quaternius.com links to: a
     free "name your own price" file, no account) into a NEW empty folder, and refused unless its size and SHA-256
     are the pinned ones (--from-file ZIP: a copy the owner downloaded by hand, checked the same way);
   - the archive is read as data only: just the files the pin lists are copied out (no extractall, no links, no
     absolute paths, no "..", size limits), each checked against its own pinned SHA-256; nothing in it is ever run;
   - the result goes to <dir>/<pack target>/ in one rename, with a manifest.json (source, licence, hashes, files) that
-    the Blender kits check before they use anything. Default dir: ~/.local/share/carlegid/assets3d.
+    the Blender kits check before they use anything. Default dir: ~/.local/share/carlegid/assets3d;
+  - after every run (and alone with --index-only) <dir>/quaternius/index.json, the catalogue of the installed models
+    for the scene composer, is rebuilt from the installed files (assets3d_index.py next to this script).
 
 Standard library only; the engine is not imported.
 """
@@ -20,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -199,7 +204,8 @@ def install(name: str, pack: dict, base: Path, archive: Path | None = None, forc
         (staged / "manifest.json").write_text(json.dumps({
             "pack": name, "title": pack["title"], "source": source, "page": pack["page"],
             "licence": pack["licence"], "licence_url": pack["licence_url"],
-            "licence_evidence": pack["licence_evidence"], "sha256": pack["sha256"], "size": pack["size"],
+            "licence_evidence": pack["licence_evidence"], "tags": pack.get("tags", []), "sha256": pack["sha256"],
+            "size": pack["size"],
             "fetched": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "files": files}, indent=1) + "\n", encoding="utf-8")
         if final.exists():
             shutil.rmtree(final)
@@ -210,6 +216,16 @@ def install(name: str, pack: dict, base: Path, archive: Path | None = None, forc
         shutil.rmtree(work, ignore_errors=True)
 
 
+def rebuild_index(base: Path, log=print) -> Path:
+    """Rebuild <base>/quaternius/index.json (assets3d_index.py, loaded from this folder: -I keeps it off sys.path)."""
+    spec = importlib.util.spec_from_file_location("assets3d_index", HERE / "assets3d_index.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    out = module.build_index(base, load_packs())
+    log(f"index: {out} ({len(json.loads(out.read_text(encoding='utf-8'))['models'])} models)")
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--dir", type=Path, default=None, help="assets folder (default ~/.local/share/carlegid/assets3d)")
@@ -217,6 +233,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--from-file", type=Path, default=None, help="use this archive instead of downloading")
     parser.add_argument("--list", action="store_true", help="list the pinned packs and exit")
     parser.add_argument("--force", action="store_true", help="install again even if already in place")
+    parser.add_argument("--index-only", action="store_true", help="only rebuild quaternius/index.json and exit")
     args = parser.parse_args(argv)
     packs = load_packs()
     if args.list:
@@ -228,13 +245,19 @@ def main(argv: list[str] | None = None) -> int:
     if unknown or (args.from_file and len(chosen) != 1):
         parser.error(f"unknown pack {unknown}" if unknown else "--from-file needs exactly one --pack")
     base = args.dir or default_dir()
+    status = 0
     try:
-        for name in chosen:
+        for name in [] if args.index_only else chosen:
             install(name, packs[name], base, args.from_file, args.force)
     except (FetchError, OSError, zipfile.BadZipFile, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
-        return 1
-    return 0
+        status = 1
+    try:
+        rebuild_index(base)                                   # the packs in place, whatever failed above
+    except (OSError, ValueError) as error:
+        print(f"error: index not rebuilt: {error}", file=sys.stderr)
+        status = 1
+    return status
 
 
 if __name__ == "__main__":
