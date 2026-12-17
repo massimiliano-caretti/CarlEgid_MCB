@@ -7,6 +7,18 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0732 - 2026-12-17
+
+3D scenes of anything, not only the beach.
+
+- 3D scenes (still off by default, `scene3d.enabled: true`) are no longer limited to the beach. Describe any scene: a place (room, studio, meadow, road, street, beach, underwater, space), the objects by their plain name with colour, material and size ("a small red glass vase"), where each one goes ("on the table", "in the bowl", "under", "next to", "around", "scattered"), how things move (swim, fly, walk, run, drive, orbit, follow a path, sway, fall...), the light (sun, sunset, overcast, night, window, lamp, studio) and the camera (wide, tracking, low, orbit, aerial; static, push in, orbit, follow, pan). Example: "a goldfish swimming in a round glass bowl on a wooden table in a living room".
+- Objects are placed by their real size: nothing floats or goes through something else, and a fish stays inside its bowl on every frame. The camera frames the subject and follows it when it travels.
+- 87 objects are built by CarlEgid itself (furniture, containers, animals, plants, vehicles, buildings, things), with real glass and water. A name it does not know becomes a simple shape, with a note.
+- When the free CC0 libraries are installed, CarlEgid uses their models, skies and materials: Poly Haven (furniture, plants, props, 1004 skies, 876 materials) and Quaternius (animated fish, shark, dolphin, whale, horse, cow, sheep, dog and more, cars, farm buildings, nature). Animals move with their real swim, walk and run animations, in step with their speed. Without the libraries, everything still works with CarlEgid's own objects.
+- Unchanged: real or named people and news events are refused, the people are always made up, every video carries the AI mark, Blender runs in the sandbox with the network off.
+- New installers, CC0 only, every file checked against the checksum its source publishes: `scripts/install/fetch_polyhaven.py` (all of Poly Haven at 1k, about 8.3 GB) and more Quaternius packs in `scripts/install/fetch_3d_assets.py` (about 160 MB kept). See docs/SCENE3D.md.
+- Action: optional, for richer 3D scenes: `python scripts/install/fetch_polyhaven.py` (about 8.3 GB) and `python scripts/install/fetch_3d_assets.py` (the Quaternius packs). Nothing in `requirements/` changed.
+
 ## G:001.0731 - 2026-12-17
 
 A proof that a request really comes from the owner's own computer, and a fix for the backup model when the main one stalls.
