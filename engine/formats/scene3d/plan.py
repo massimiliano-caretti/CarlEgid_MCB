@@ -1,0 +1,121 @@
+"""
+Spec -> plan: the JSON that Blender runs (engine/formats/scene3d/blender_side/main.py). Deterministic: the same spec
+and render choice give the same plan byte for byte, and the same plan hash.
+
+    build_plan(spec, engine="eevee", device="GPU", threads=0, assets_dir="", kits=None) -> (plan, notes)
+    plan_hash(plan)        sha256 of everything that changes the frames (not the extra outputs, not the threads)
+    available_kits()       the kits installed in blender_side/kits, read from their files (no import, no Blender)
+
+The plan:
+    {"version": 1, "seed", "fps", "frame_start": 1, "frame_end", "resolution": [w, h], "quality",
+     "render": {"engine": "eevee|cycles", "device": "GPU|CPU", "threads", "motion_blur", "png_compression"},
+     "assets_dir", "steps": [{"kit", "params"}], "outputs": {"glb", "blend", "poster"}, "extensions": [], "hash"}
+
+STEPS maps an environment kind to its kits: a new environment adds its spec class (spec.ENVIRONMENTS), its kits and
+one entry here. Actors, birds, camera and look are shared by every environment.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+from pathlib import Path
+from typing import Callable
+
+from engine.formats.scene3d.spec import SceneSpec
+
+PLAN_VERSION = 1
+KITS_DIR = Path(__file__).resolve().parent / "blender_side" / "kits"
+# metres per second of each kind of person at each pace (the camera and the gulls keep up with them)
+SPEEDS = {("runner", "easy"): 3.2, ("runner", "race"): 5.5, ("walker", "easy"): 1.3, ("walker", "race"): 1.9,
+          ("cyclist", "easy"): 6.5, ("cyclist", "race"): 10.0}
+DOLLY_SPEED = 2.5            # the camera's own slow move along the beach when nobody is there
+FRAME_KEYS = ("version", "seed", "fps", "frame_start", "frame_end", "resolution", "quality", "steps", "extensions")
+
+
+def _beach(spec: SceneSpec) -> list[dict]:
+    env = spec.environment
+    return [{"kit": "beach", "params": {"dunes": 0.6, "wet_band_m": round(2.0 + 3.0 * env.sea.waves, 2)}},
+            {"kit": "ocean", "params": {"waves": env.sea.waves, "direction_deg": 90.0}},
+            {"kit": "sky", "params": {"time_of_day": env.sky.time_of_day, "clouds": env.sky.clouds,
+                                      "sun": env.sky.sun}}]
+
+
+STEPS: dict[str, Callable[[SceneSpec], list[dict]]] = {"beach": _beach}
+
+
+def subject_speed(spec: SceneSpec) -> float:
+    """The speed the action moves at: the people's average (weighted by count), else the camera's slow dolly."""
+    groups = spec.actors.groups
+    people = sum(group.count for group in groups)
+    if not people:
+        return DOLLY_SPEED
+    return round(sum(SPEEDS[(group.kind, group.pace)] * group.count for group in groups) / people, 3)
+
+
+def spread(spec: SceneSpec) -> float:
+    """How wide the group of people is (metres): grows with the square root of the number of people."""
+    people = sum(group.count for group in spec.actors.groups)
+    return round(min(24.0, max(3.0, 1.6 * math.sqrt(max(1, people)) * 1.5)), 2)
+
+
+def available_kits(folder: Path = KITS_DIR) -> set[str]:
+    """The KIT names declared in the kit files (a regex over the source: the Blender side is never imported here)."""
+    found = set()
+    for path in folder.glob("*.py"):
+        match = re.search(r'^KIT\s*=\s*["\']([\w\-]+)["\']', path.read_text(encoding="utf-8"), re.MULTILINE)
+        if match:
+            found.add(match.group(1))
+    return found
+
+
+def build_plan(spec: SceneSpec, engine: str = "eevee", device: str = "GPU", threads: int = 0, assets_dir: str = "",
+               kits: set[str] | None = None) -> tuple[dict, list[str]]:
+    """The plan of a spec and the notes of what could not be included (a kit that is not installed)."""
+    notes: list[str] = []
+    steps = list(STEPS[spec.environment.kind](spec))
+    speed = subject_speed(spec)
+    direction = spec.actors.direction
+    if spec.actors.groups:
+        groups = [{"kind": g.kind, "count": g.count, "pace": g.pace, "variety": g.variety} for g in spec.actors.groups]
+        steps.append({"kit": "actors", "params": {"groups": groups, "direction": direction, "spread_m": spread(spec)}})
+    if spec.birds.count:
+        steps.append({"kit": "gulls", "params": {"count": spec.birds.count, "speed_mps": round(max(speed, 5.0), 3),
+                                                 "direction": direction}})
+    follow = spec.camera.follow if spec.actors.groups else "none"
+    steps.append({"kit": "camera", "params": {"shot": spec.camera.shot, "follow": follow, "direction": direction,
+                                              "speed_mps": speed}})
+    steps.append({"kit": "look", "params": {}})
+    if kits is not None:
+        missing = [step["kit"] for step in steps if step["kit"] not in kits]
+        if missing:
+            notes.append(f"not installed, left out: {', '.join(missing)}")
+            steps = [step for step in steps if step["kit"] in kits]
+    width, height = spec.size
+    plan = {
+        "version": PLAN_VERSION, "seed": spec.seed, "fps": spec.fps, "frame_start": 1, "frame_end": spec.frames,
+        "resolution": [width, height], "quality": spec.quality,
+        "render": {"engine": engine, "device": device, "threads": int(threads), "png_compression": 15,
+                   "motion_blur": spec.quality != "preview"},
+        "assets_dir": assets_dir, "steps": steps,
+        "outputs": {"glb": spec.outputs.glb, "blend": spec.outputs.blend, "poster": spec.outputs.poster},
+        "extensions": [],
+    }
+    plan["hash"] = plan_hash(plan)
+    return plan, notes
+
+
+def plan_hash(plan: dict) -> str:
+    """sha256 (hex, 16 chars) of what changes the frames: a rerun with the same hash may reuse the frames on disk."""
+    frames = {key: plan.get(key) for key in FRAME_KEYS}
+    render = dict(plan.get("render") or {})
+    frames["render"] = {key: render.get(key) for key in ("engine", "samples", "motion_blur", "raytracing", "fast_gi")}
+    text = json.dumps(frames, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def dumps(plan: dict) -> str:
+    """The plan file's text (sorted keys: the same plan is the same file)."""
+    return json.dumps(plan, sort_keys=True, indent=1)
