@@ -44,6 +44,7 @@ from tests.support import response_contract_guard as guard
 # JSON operations an external client calls that have no response model, with the reason (a list that only shrinks)
 UNTYPED_EXTERNAL = {
     "POST /api/chat": "Server-Sent Events (engine/core/stream_event_types.py)",
+    "GET /api/chat/{conversation_id}/stream": "Server-Sent Events (a running turn rejoined: the web page and the CLI)",
     "POST /api/browser/ask": "Server-Sent Events",
     "POST /api/recipes/run": "Server-Sent Events",
     "POST /api/mcp-serve/call": "Server-Sent Events",
