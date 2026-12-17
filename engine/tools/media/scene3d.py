@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 from engine.core.i18n import msg
+from engine.core.service_views import SettingsView, ToolCatalogue
 from engine.tools.framework.base import ERROR_INVALID_INPUT, Tool, ToolContext, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.media.scene3d_schemas import DESCRIPTION, INPUT_SCHEMA, OUTPUT_SCHEMA, to_spec
@@ -36,13 +37,19 @@ NO_FAKE_VIDEO = ("Not rendered: this request is about news or real events, and a
 # Measured peak of a 1280x720 EEVEE job (Blender 5.3, RTX 3070 Laptop): about 1.2 GB; with 0.9 GB free the ground and
 # the sea came out black after the first frame (docs/SCENE3D.md)
 EEVEE_MIN_FREE_MB = 1400
-INSTALL = "install Blender (blender.org, version 4.2 or later) and set model3d.blender if it is not on the PATH"
+INSTALL = "install Blender (blender.org; 5.3.1 is the tested version) and set model3d.blender if it is not on the PATH"
+
+
+def app_settings(context: ToolContext):
+    """The engine settings, through the narrowest view (engine/core/service_views)."""
+    services: SettingsView = context.services
+    return services.settings
 
 
 def scene3d_settings(context: ToolContext):
     from engine.core.settings import Scene3DSettings
 
-    return getattr(context.services.settings, "scene3d", None) or Scene3DSettings()
+    return getattr(app_settings(context), "scene3d", None) or Scene3DSettings()
 
 
 def _status_line(event: dict, began: float) -> str | None:
@@ -120,7 +127,7 @@ class Create3DSceneTool(Tool):
             return ToolResult.failure(f"Not rendered: {error}.", ERROR_INVALID_INPUT)
         if spec.actors.groups and LIKENESS.search(request_of(context).lower()):
             return ToolResult.failure(REAL_PEOPLE)
-        blender = find_blender(getattr(getattr(context.services.settings, "model3d", None), "blender", "") or "")
+        blender = find_blender(getattr(getattr(app_settings(context), "model3d", None), "blender", "") or "")
         if not blender:
             return ToolResult.failure(f"Not rendered: Blender is not installed on this computer ({INSTALL}).")
         engine, engine_note = self._engine(settings)
@@ -185,7 +192,7 @@ class Create3DSceneTool(Tool):
                 await context.status(await statuses.get())
 
         gpu = plan["render"]["engine"] == "eevee"
-        cache = Path(getattr(context.services.settings.paths, "data_dir", context.workspace)) / "scene3d_cache"
+        cache = Path(getattr(app_settings(context).paths, "data_dir", context.workspace)) / "scene3d_cache"
         relaying = asyncio.create_task(relay())
         try:
             if gpu:
@@ -253,10 +260,10 @@ class Create3DSceneTool(Tool):
         if missing:
             result = result.partial({"kits": f"{missing[0]}; the video was made without them"})
         card = viewer_card(context, [done.glb], "3D scene", done.poster) if done.glb else None
-        return with_viewer(result, card, getattr(context.services.settings, "model3d", None))
+        return with_viewer(result, card, getattr(app_settings(context), "model3d", None))
 
 
-def register_scene3d_tool(services) -> bool:
+def register_scene3d_tool(services: ToolCatalogue) -> bool:
     """Adds create_3d_scene to the registry when scene3d.enabled is on (once). True when registered."""
     settings = getattr(getattr(services, "settings", None), "scene3d", None)
     if not getattr(settings, "enabled", False):
