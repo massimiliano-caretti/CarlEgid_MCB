@@ -132,13 +132,18 @@ by itself. You fetch it once:
 
 ```text
 python scripts/install/fetch_polyhaven.py --list    # count and size only, nothing downloaded
-python scripts/install/fetch_polyhaven.py           # everything at 1k (about 6.4 GB)
-    # --types models,hdris,textures  --res 1k|2k  --only ID[,ID]  --limit N  --dir DIR
+python scripts/install/fetch_polyhaven.py           # everything at 1k (about 8.4 GB)
+    # --types models,hdris,textures  --res 1k|2k  --only ID[,ID]  --limit N  --dir DIR  --with-arm
 ```
 
-- What and how much at 1k: about 520 models (glTF with its .bin and jpg textures, about 2.1 GB), about 1000 HDRI
-  skies (.hdr, about 1.6 GB) and about 880 texture sets (jpg maps Diffuse, nor_gl, Rough, AO, Displacement, plus
-  arm/Metal where present, about 2.7 GB).
+- What and how much at 1k (measured with `--list` on 2026-12-17): 521 models (glTF with its .bin and jpg
+  textures, 4.1 GB; the .bin holds the full mesh, the same at every resolution, and is about 60% of it), 1004 HDRI
+  skies (.hdr, 1.6 GB) and 876 texture sets (jpg maps Diffuse, nor_gl, Rough, AO, Displacement, plus Metal where
+  present, about 2.7 GB). The packed `arm` map (AO, Rough and Metal in one image) repeats maps already fetched, so it
+  is left out; `--with-arm` adds it (about 0.5 GB more). A model's own glTF textures are always fetched as the glTF
+  names them.
+- An asset that Poly Haven does not publish at the chosen resolution (today one model, `decorative_book_set_01`,
+  which has no glTF) is reported as "unavailable" and skipped. This is not a failure.
 - Where: `~/.local/share/carlegid/assets3d/polyhaven/` (`$XDG_DATA_HOME` and `--dir` are respected), in
   `models/<id>/<id>_1k.gltf` (with its relative `textures/`), `hdris/<id>.hdr` and `textures/<id>/`. A resolution
   other than 1k goes into `polyhaven_<res>/`.

@@ -4,6 +4,8 @@ API and download host on 127.0.0.1 stand in for the real ones (the client is tol
   - a run fetches one model (glTF + bin + texture), one HDRI and one texture set into polyhaven/, and index.json
     lists them with licence, name, tags, authors, metres, relative paths and MD5s;
   - a second run downloads nothing; a damaged file is fetched again; a type run alone keeps the others' entries;
+  - the packed "arm" texture map is left out unless asked for (with_arm / --with-arm); a model with no glTF at
+    the resolution is "unavailable": skipped and reported, not a failure, not in the index;
   - a file whose MD5 or size differs from /files is deleted and fails only its asset (never listed in the index);
   - an include path with "..", an absolute path or a backslash fails the asset and writes nothing outside;
   - an address or a redirect outside the trusted hosts is refused; a 503 is retried;
@@ -101,10 +103,13 @@ def fake():
         "nor_gl": {"1k": {"jpg": server.blob("rock_01_nor_gl_1k.jpg", b"norm" * 100)}},
         "nor_dx": {"1k": {"jpg": server.blob("rock_01_nor_dx_1k.jpg", b"dx")}},
         "Rough": {"1k": {"jpg": server.blob("rock_01_rough_1k.jpg", b"rough" * 50)}},
+        "arm": {"1k": {"jpg": server.blob("rock_01_arm_1k.jpg", b"arm" * 30)}},
         "Displacement": {"2k": {"jpg": server.blob("rock_01_disp_2k.jpg", b"disp")}}}
+    server.json["/files/Books_01"] = {"blend": {"1k": {"blend": server.blob("Books_01.blend", b"blend")}}, "gltf": {}}
     server.json["/assets?t=models"] = {"Chair_01": {
         "name": "Chair 01", "type": 2, "categories": ["furniture"], "tags": ["chair", "wood"],
-        "authors": {"Someone": "All"}, "dimensions": [500.0, 450.0, 1000.0]}}
+        "authors": {"Someone": "All"}, "dimensions": [500.0, 450.0, 1000.0]},
+        "Books_01": {"name": "Books 01", "type": 2, "tags": [], "authors": {}}}
     server.json["/assets?t=hdris"] = {"sky_01": {"name": "Sky 01", "type": 0, "categories": ["outdoor"],
                                                  "tags": ["sky"], "authors": {"A": "photography", "B": "processing"}}}
     server.json["/assets?t=textures"] = {"rock_01": {"name": "Rock 01", "type": 1, "categories": ["rock"],
@@ -128,6 +133,7 @@ def test_full_run_writes_files_and_index(tmp_path, fake):
     fetch = _module()
     summary = _run(fetch, fake, tmp_path)
     assert summary["done"] == 3 and not summary["failed"] and summary["bytes"] > 0
+    assert set(summary["unavailable"]) == {"Books_01"} and summary["per_type"]["models"]["unavailable"] == 1
     root = tmp_path / "polyhaven"
     assert (root / "models/Chair_01/Chair_01_1k.gltf").is_file()
     assert (root / "models/Chair_01/Chair_01.bin").is_file()
@@ -154,6 +160,21 @@ def test_full_run_writes_files_and_index(tmp_path, fake):
         "diffuse": "textures/rock_01/rock_01_diff_1k.jpg", "normal": "textures/rock_01/rock_01_nor_gl_1k.jpg",
         "rough": "textures/rock_01/rock_01_rough_1k.jpg"}
     assert "/dl/rock_01_nor_dx_1k.jpg" not in fake.hits and "/dl/sky_01_1k.exr" not in fake.hits
+    assert "/dl/rock_01_arm_1k.jpg" not in fake.hits and "/dl/Books_01.blend" not in fake.hits
+    assert "Books_01" not in index["assets"] and not (root / "models/Books_01").exists()
+
+
+def test_arm_map_only_when_asked(tmp_path, fake, monkeypatch, capsys):
+    fetch = _module()
+    summary = _run(fetch, fake, tmp_path, types=["textures"], with_arm=True)
+    assert summary["done"] == 1 and fake.hits["/dl/rock_01_arm_1k.jpg"] == 1
+    rock = json.loads((tmp_path / "polyhaven/index.json").read_text())["assets"]["rock_01"]
+    assert rock["files"]["arm"] == "textures/rock_01/rock_01_arm_1k.jpg"
+    client = _client(fetch, fake)
+    monkeypatch.setattr(fetch, "Client", lambda: client)
+    assert fetch.main(["--types", "models", "--dir", str(tmp_path / "b")]) == 0      # unavailable is not a failure
+    out = capsys.readouterr().out
+    assert "unavailable Books_01: no 1k glTF published" in out and "0 failed" in out
 
 
 def test_second_run_skips_and_damage_is_refetched(tmp_path, fake):
@@ -242,6 +263,9 @@ def test_list_counts_and_sizes_without_downloading(tmp_path, fake, monkeypatch, 
                                                   "/dl/sky_01_1k.hdr", "/dl/rock_01_diff_1k.jpg",
                                                   "/dl/rock_01_nor_gl_1k.jpg", "/dl/rock_01_rough_1k.jpg"))
     assert summary["bytes"] == expected and summary["per_type"]["models"]["assets"] == 1
+    assert summary["per_type"]["models"]["unavailable"] == ["Books_01"] and not summary["failed"]
+    with_arm = _run(fetch, fake, tmp_path, list_only=True, types=["textures"], with_arm=True)
+    assert with_arm["bytes"] == sum(len(fake.blobs[f"/dl/rock_01_{m}_1k.jpg"]) for m in ("diff", "nor_gl", "rough", "arm"))
     assert fake.downloads() == 0 and not (tmp_path / "polyhaven").exists()
     client = _client(fetch, fake)
     monkeypatch.setattr(fetch, "Client", lambda: client)
