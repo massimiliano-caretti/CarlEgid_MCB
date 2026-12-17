@@ -53,7 +53,7 @@ def _box(item: dict) -> tuple:
 
 def test_the_goldfish_in_a_bowl_on_a_table_in_a_room():
     plan, notes = _plan(GOLDFISH)
-    assert notes == []
+    assert notes == ["room dressed as a living room: rug, sofa, armchair, shelf, picture"]     # dressing.py
     assert [step["kit"] for step in plan["steps"]] == ["setting", "sky", "lighting", "objects", "shot", "look"]
     assert _step(plan, "look") == {"transmission": True}                   # glass and water: deeper light paths
     objects = _objects(plan)
@@ -87,8 +87,8 @@ def test_on_and_next_to_rest_and_never_touch():
     assert cat["support"] == sofa["id"] and sofa["location"][2] < cat["location"][2] < sofa["size"][2]
     stage = _step(plan, "setting")["stage"]
     x0, y0, x1, y1 = stage["walls"]
-    floor = [o for o in objects.values() if not o["support"] and o["location"][2] == 0.0]
-    assert lamp in floor and len(floor) >= 9
+    floor = [o for o in objects.values() if not o["support"] and o["location"][2] == 0.0 and o["key"] != "rug"]
+    assert lamp in floor and len(floor) >= 9                     # the dressing's rug lies flat under the others
     for a in floor:
         bx = _box(a)
         assert x0 - 1e-6 <= bx[0] and bx[3] <= x1 + 1e-6 and y0 - 1e-6 <= bx[1] and bx[4] <= y1 + 1e-6

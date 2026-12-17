@@ -3,6 +3,7 @@ Spec -> plan: the JSON that Blender runs (engine/formats/scene3d/blender_side/ma
 and render choice give the same plan byte for byte, and the same plan hash.
 
     build_plan(spec, engine="eevee", device="GPU", threads=0, assets_dir="", kits=None) -> (plan, notes)
+                           room: the kind of room the request names (dressing.room_kind; "" a living room)
     plan_hash(plan)        sha256 of everything that changes the frames (not the extra outputs, not the threads)
     available_kits()       the kits installed in blender_side/kits, read from their files (no import, no Blender)
 
@@ -76,14 +77,14 @@ def available_kits(folder: Path = KITS_DIR) -> set[str]:
 
 
 def build_plan(spec: SceneSpec, engine: str = "eevee", device: str = "GPU", threads: int = 0, assets_dir: str = "",
-               kits: set[str] | None = None) -> tuple[dict, list[str]]:
+               kits: set[str] | None = None, room: str = "") -> tuple[dict, list[str]]:
     """The plan of a spec and the notes of what could not be included (a kit that is not installed)."""
     notes: list[str] = []
     summary: dict = {}
     if spec.composed:
         from engine.formats.scene3d.compose import compose_steps
 
-        steps, more, summary = compose_steps(spec, assets_dir)
+        steps, more, summary = compose_steps(spec, assets_dir, room)
         notes += more
     else:
         steps = list(STEPS[spec.environment.kind](spec))

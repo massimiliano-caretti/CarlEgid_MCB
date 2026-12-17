@@ -355,6 +355,9 @@ def _room(ctx, params, collection):
     outside = _obj("Lawn outside", box(400.0, 400.0, 0.1, (0, 0, -0.35)), collection,
                    materials.get("grass", (0.08, 0.2, 0.04), None, _engine(ctx)))
     made.append(outside.name)
+    from .room_decor import curtains
+
+    made += curtains(ctx, params, collection, (x0, y0, x1, y1))          # a dressed room's curtains
     return made, floor.name
 
 

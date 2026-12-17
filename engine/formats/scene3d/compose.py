@@ -225,10 +225,11 @@ def _said(obj, found: Resolved, entry: Entry, asset: dict | None) -> str:
     return text
 
 
-def compose_steps(spec: SceneSpec, assets_dir: str = "") -> tuple[list[dict], list[str], dict]:
+def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "") -> tuple[list[dict], list[str], dict]:
     """
     The environment, object and camera steps of a composed scene, the notes, and a summary (setting, light, objects,
-    hero) for the tool's answer. Actors, gulls and look are added by plan.build_plan as for the beach.
+    hero) for the tool's answer. Actors, gulls and look are added by plan.build_plan as for the beach. room: the kind
+    of room the request names (dressing.room_kind), "" for a living room.
     """
     spec, notes = tidy(spec)
     spec, more = water_for_swimmers(spec)
@@ -276,6 +277,10 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "") -> tuple[list[dict], li
             "stage": stage.as_plan(), "objects": instances, "seconds": spec.seconds,
             "textures": {k: v for k, v in textures.items() if k in ("wood", "stone", "fabric")},
             "snippets": {}}})
+    if kind == "room":                    # furniture and decor so the room reads as the room it is (dressing.py)
+        from engine.formats.scene3d.dressing import apply as dress_room
+
+        notes += dress_room(steps, stage, _windows(stage), layout.placed, spec.seed, spec.seconds, index, room)
     hero = _hero(spec, layout, motions)
     summary = {"setting": kind, "light": env.light or "", "objects": [
         _said(obj, found, entry, asset) for obj, found, entry, asset in zip(spec.objects, resolved, entries, assets)],
