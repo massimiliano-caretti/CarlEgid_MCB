@@ -109,3 +109,19 @@ test("every place that opens the interface in the browser goes through app.openI
   const uses = files.map((name) => (fs.readFileSync(path.join(root, name), "utf8").match(/\.openInterface\(/g) || []).length);
   assert.ok(uses.reduce((a, b) => a + b, 0) >= 6, "extension.js, chat_commands (2), chat_links, chat_panel, project_view");
 });
+
+test("app.localSignInCode (the companion window): the same code, or null", async () => {
+  const fake = createFakeVscode({ settings: { engineUrl: "http://127.0.0.1:8780", interfaceUrl: "" } });
+  await withFakeVscode(fake.vscode, async () => {
+    const { CarlEgidApp } = require("../src/app");
+    const app = new CarlEgidApp(fakeContext());
+    app.localKey = { current: () => KEY };
+    let reply = answer({ required: true, code: CODE });
+    app.client.fetchImpl = async () => reply;
+    assert.equal(await app.localSignInCode(), CODE);
+    reply = answer({ required: false });
+    assert.equal(await app.localSignInCode(), null);
+    app.localKey = { current: () => null };
+    assert.equal(await app.localSignInCode(), null);
+  });
+});

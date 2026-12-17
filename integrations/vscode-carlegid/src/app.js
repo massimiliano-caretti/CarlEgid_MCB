@@ -21,7 +21,7 @@ const vscode = require("vscode");
 const { EngineClient } = require("../lib/engine_client");
 const { EngineLocator } = require("../lib/engine_detect");
 const { createLocalFetch, isLoopback } = require("../lib/local_fetch");
-const { LocalKey, keyFile, interfaceAddress } = require("../lib/local_proof");
+const { LocalKey, keyFile, interfaceAddress, signInCode } = require("../lib/local_proof");
 const { Session } = require("../lib/session");
 const version = require("../lib/version");
 const { translator, chosenLanguage } = require("../lib/l10n");
@@ -483,9 +483,19 @@ class CarlEgidApp {
    */
   async openInterface(route = "") {
     await this.locator.detect().catch(() => {});
-    const url = await interfaceAddress({ interfaceBase: this.locator.interfaceBase(), engineBase: this.locator.engineBase(),
-      route, key: () => this.localKey.current(), isLoopback, fetchImpl: (...args) => this.client.fetchImpl(...args) });
+    const url = await interfaceAddress({ interfaceBase: this.locator.interfaceBase(), route, ...this.codeAsking() });
     return vscode.env.openExternal(vscode.Uri.parse(url));
+  }
+
+  /** A one-time code for a page of the interface opened outside it (the companion window), or null (as openInterface). */
+  async localSignInCode() {
+    await this.locator.detect().catch(() => {});
+    return signInCode(this.codeAsking());
+  }
+
+  codeAsking() {
+    return { engineBase: this.locator.engineBase(), key: () => this.localKey.current(), isLoopback,
+      fetchImpl: (...args) => this.client.fetchImpl(...args) };
   }
 
   // ------------------------------------------------------------------ sign-in

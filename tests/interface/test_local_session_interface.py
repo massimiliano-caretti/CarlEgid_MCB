@@ -108,3 +108,9 @@ def test_main_trades_the_code_before_its_router_reads_the_address():
         assert claim < body.index(reader), reader
     assert not re.search(r"location\.hash", body[:claim]), "nothing reads the address before the code is traded"
     assert 'BOARD_HASH = "#/board"' in (JS / "components" / "agents_badge.js").read_text(encoding="utf-8")
+
+
+def test_the_companion_page_trades_the_extensions_code_before_it_starts():
+    source = (JS / "companion_page.js").read_text(encoding="utf-8")
+    assert "await claimLocalSession(new EngineClient(" in source        # its window has a browser profile of its own
+    assert source.index("await claimLocalSession(") < source.index("new CarlEgidCompanion(")

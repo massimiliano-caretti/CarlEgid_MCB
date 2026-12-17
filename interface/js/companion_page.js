@@ -1,11 +1,12 @@
 /**
  * Startup of CarlEgid's companion window for VS Code (interface/companion.html, components/carlegid_companion.js):
  * the theme and language of this browser's CarlEgid (the language the extension passes, ?lang=, first), the engine
- * from /runtime-config.json, the session of the interface (its token in this browser, or the owner at this computer),
- * then only the companion: nothing of the chat starts here.
+ * from /runtime-config.json, the session of the interface (its token in this browser, or the owner at this computer:
+ * with server.local_owner_proof on, the extension's one-time code is traded first, as main.js does), then only the
+ * companion: nothing of the chat starts here.
  */
 
-import { EngineClient } from "./api/engine_client.js";
+import { EngineClient, claimLocalSession } from "./api/engine_client.js";
 import { CarlEgidCompanion } from "./components/carlegid_companion.js";
 import { VoiceOutput } from "./components/voice_output.js";
 import { loadRuntimeConfig } from "./config.js";
@@ -36,7 +37,8 @@ async function start() {
   const asked = new URLSearchParams(location.search).get("lang");
   await setLanguage(asked && isSupported(asked) ? asked : await chooseLanguage(preferences.language));
   const runtime = await loadRuntimeConfig();
-  const client = new EngineClient(runtime.engine_url, runtime.engine_direct_url);
+  // SEC-16b: the extension's one-time code (#local_code=, its window has a browser profile of its own)
+  const client = await claimLocalSession(new EngineClient(runtime.engine_url, runtime.engine_direct_url));
   const voiceOutput = new VoiceOutput(client, () => appState.get("preferences").voice || null);
   const onTop = new URLSearchParams(location.search).get("ontop") === "1";     // the extension keeps it on top
   const companion = new CarlEgidCompanion({ client, voiceOutput, root: document.getElementById("companion-root"), onTop });

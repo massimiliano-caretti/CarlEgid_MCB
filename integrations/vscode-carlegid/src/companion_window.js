@@ -11,9 +11,10 @@
  * to keep it above and brings it forward; clicking the face again brings the same window forward, never a second one.
  * The page is told (?ontop=1) and offers no float button. Its profile trusts only CarlEgid's own certificate authority
  * (the one the extension pinned, by its key: --ignore-certificate-errors-spki-list), and it is the owner at this
- * computer (nobody signed in in that profile: the engine's rule for this computer).
+ * computer (nobody signed in in that profile: the engine's rule for this computer; with server.local_owner_proof on,
+ * through the one-time code in its address, companion.js).
  *
- * Pure helpers (tested with `node --test`): onTopPossible(), ownWindowArgs(), authorityKeyHash().
+ * Pure helpers (tested with `node --test`): onTopPossible(), ownWindowArgs(), authorityKeyHash(), withOnTop().
  */
 
 "use strict";
@@ -69,6 +70,12 @@ function keeper(args, { run = childProcess.execFile, timeoutMs = 25000 } = {}) {
   });
 }
 
+/** The page told it is kept on top (?ontop=1), before the "#" of a sign-in code (companion.js companionUrl). */
+function withOnTop(url) {
+  const at = url.indexOf("#");
+  return at < 0 ? `${url}&ontop=1` : `${url.slice(0, at)}&ontop=1${url.slice(at)}`;
+}
+
 /**
  * Opens (or brings forward) his own on-top window: "raised" (it was open), "ontop" (opened and kept above), "opened"
  * (opened, the window manager not asked: no python3) or "" (could not start: the caller falls back).
@@ -79,7 +86,7 @@ async function openOwnWindow(app, browser, url, size, { spawn = childProcess.spa
     : (app.context && app.context.globalState ? app.context.globalState.get("carlegid.localAuthority") : "");
   let child;
   try {
-    child = spawn(browser, ownWindowArgs(`${url}&ontop=1`, profileDir(app.context), size, authorityKeyHash(authority)),
+    child = spawn(browser, ownWindowArgs(withOnTop(url), profileDir(app.context), size, authorityKeyHash(authority)),
       { detached: true, stdio: "ignore" });
     child.unref();
   } catch (_) {
@@ -90,4 +97,4 @@ async function openOwnWindow(app, browser, url, size, { spawn = childProcess.spa
   return Promise.race([failed, kept]);
 }
 
-module.exports = { WINDOW_CLASS, authorityKeyHash, keeper, onTopPossible, openOwnWindow, ownWindowArgs };
+module.exports = { WINDOW_CLASS, authorityKeyHash, keeper, onTopPossible, openOwnWindow, ownWindowArgs, withOnTop };

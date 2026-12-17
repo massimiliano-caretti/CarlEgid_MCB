@@ -66,36 +66,47 @@ const ROUTE_PATTERN = /^\/[A-Za-z0-9\/_.-]{0,256}$/;     // the interface's rule
 const CODE_TIMEOUT_MS = 3000;
 
 /**
- * The address that opens the interface at `route` (a hash route: "/c/<id>", "/board", "" = home). When the engine is
- * on the loopback and the key is readable, with a one-time code so that this computer's browser is the owner
- * (server.local_owner_proof); the plain address when the engine does not ask for the proof ({required: false}), when
- * there is no key, the engine is another host, or anything fails. Never throws.
- * @param {{ interfaceBase: string, engineBase: string, route?: string, key: () => string|null,
- *           isLoopback: (url: string) => boolean, fetchImpl: Function, timeoutMs?: number }} options
- * @returns {Promise<string>}
+ * A one-time code for this computer's browser (POST /api/auth/local/code with the key, as the launchers ask), or null:
+ * the engine does not ask for the proof ({required: false}), there is no key, the engine is another host (the key never
+ * leaves this computer), or anything fails. Never throws.
+ * @param {{ engineBase: string, key: () => string|null, isLoopback: (url: string) => boolean, fetchImpl: Function,
+ *           timeoutMs?: number }} options
+ * @returns {Promise<string|null>}
  */
-async function interfaceAddress({ interfaceBase, engineBase, route = "", key, isLoopback, fetchImpl, timeoutMs = CODE_TIMEOUT_MS }) {
-  const base = String(interfaceBase || "");                 // as app.interfaceUrl: the plain address unchanged
-  const plain = route ? `${base}/#${route}` : base;
-  if (route && (!ROUTE_PATTERN.test(route) || route.includes("//"))) return plain;   // never a route the page refuses
+async function signInCode({ engineBase, key, isLoopback, fetchImpl, timeoutMs = CODE_TIMEOUT_MS }) {
   let secret = null;
   try {
     secret = isLoopback(engineBase) ? key() : null;
-  } catch (_) { /* unreadable: the plain address */ }
-  if (!secret) return plain;
+  } catch (_) { /* unreadable: no code */ }
+  if (!secret) return null;
   try {
     const response = await fetchImpl(`${String(engineBase).replace(/\/+$/, "")}/api/auth/local/code`, {
       method: "POST", headers: { "Content-Type": "application/json", [HEADER]: secret }, body: "{}",
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!response || !response.ok) return plain;
+    if (!response || !response.ok) return null;
     const answer = await response.json();
     const code = answer && answer.required !== false && typeof answer.code === "string" ? answer.code : "";
-    if (!CODE_PATTERN.test(code)) return plain;
-    return `${base}/#local_code=${code}${route ? `&next=${route}` : ""}`;
+    return CODE_PATTERN.test(code) ? code : null;
   } catch (_) {
-    return plain;
+    return null;
   }
 }
 
-module.exports = { HEADER, LocalKey, keyFile, interfaceAddress };
+/**
+ * The address that opens the interface at `route` (a hash route: "/c/<id>", "/board", "" = home): with a one-time
+ * code (signInCode) so that this computer's browser is the owner when server.local_owner_proof asks for it, else the
+ * plain address, exactly as before. Never throws.
+ * @param {{ interfaceBase: string, engineBase: string, route?: string, key: () => string|null,
+ *           isLoopback: (url: string) => boolean, fetchImpl: Function, timeoutMs?: number }} options
+ * @returns {Promise<string>}
+ */
+async function interfaceAddress({ interfaceBase, route = "", ...asking }) {
+  const base = String(interfaceBase || "");                 // as app.interfaceUrl: the plain address unchanged
+  const plain = route ? `${base}/#${route}` : base;
+  if (route && (!ROUTE_PATTERN.test(route) || route.includes("//"))) return plain;   // never a route the page refuses
+  const code = await signInCode(asking);
+  return code ? `${base}/#local_code=${code}${route ? `&next=${route}` : ""}` : plain;
+}
+
+module.exports = { HEADER, LocalKey, keyFile, interfaceAddress, signInCode };

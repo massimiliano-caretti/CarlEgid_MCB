@@ -57,6 +57,8 @@ test("a Chromium browser per system, the setting first, else the default browser
   assert.deepEqual(companion.defaultFirst(linux, ""), linux);
   const url = companion.companionUrl("https://127.0.0.1:8781/", "it");
   assert.equal(url, "https://127.0.0.1:8781/companion.html?lang=it");
+  assert.equal(companion.companionUrl("https://127.0.0.1:8781", "it", "c0de_C0DE-c0de_C0DE"),
+    "https://127.0.0.1:8781/companion.html?lang=it#local_code=c0de_C0DE-c0de_C0DE");      // SEC-16b: after "#", as the launchers
   assert.deepEqual(companion.companionArgs(url), [`--app=${url}`, "--window-size=320,440"]);
 });
 
@@ -67,7 +69,7 @@ test("opening: an app window when a browser is found, else the default browser",
   fake.vscode.Uri = { parse: (value) => value };
   let relayOpened = 0;
   const app = { language: "it", locator: { detect: async () => "https://127.0.0.1:8780" },
-    interfaceUrl: () => "https://127.0.0.1:8781", companionRelay: { opened: () => { relayOpened += 1; } } };
+    interfaceUrl: () => "https://127.0.0.1:8781", localSignInCode: async () => null, companionRelay: { opened: () => { relayOpened += 1; } } };
   const spawned = [];
   const spawn = (file, args, options) => {
     spawned.push({ file, args, options });
@@ -180,6 +182,8 @@ test("with an X server: ONE own window kept on top, clicked again the same one c
   assert.equal(windowing.onTopPossible("linux", { DISPLAY: ":0" }), true);
   assert.equal(windowing.onTopPossible("linux", {}), false);
   assert.equal(windowing.onTopPossible("darwin", { DISPLAY: ":0" }), false);
+  assert.equal(windowing.withOnTop("https://h/companion.html?lang=en"), "https://h/companion.html?lang=en&ontop=1");
+  assert.equal(windowing.withOnTop("https://h/companion.html?lang=en#local_code=abc"), "https://h/companion.html?lang=en&ontop=1#local_code=abc");
   const os = require("os");
   const storage = require("fs").mkdtempSync(path.join(os.tmpdir(), "companion-"));
   let open = false;
@@ -192,8 +196,9 @@ test("with an X server: ONE own window kept on top, clicked again the same one c
   };
   const spawned = [];
   const spawn = (file, args) => { spawned.push(args); return { on() {}, unref() {} }; };
+  let code = null;                                              // SEC-16b: app.localSignInCode (null: proof not asked)
   const app = { language: "en", locator: { detect: async () => "" }, interfaceUrl: () => "https://127.0.0.1:8781",
-    context: { globalStorageUri: { fsPath: storage }, globalState: { get: () => pem } } };
+    localSignInCode: async () => code, context: { globalStorageUri: { fsPath: storage }, globalState: { get: () => pem } } };
   let listening = 0;
   const asks = { start: () => { listening += 1; } };
   const options = { spawn, run, asks, exists: (file) => file === "/usr/bin/google-chrome", defaultBrowser: () => "",
@@ -211,6 +216,10 @@ test("with an X server: ONE own window kept on top, clicked again the same one c
   assert.deepEqual(calls, ["--class carlegid-companion --raise-only", "--class carlegid-companion --wait 20",
     "--class carlegid-companion --raise-only"]);
   assert.equal(listening, 2);
+  open = false;                                                 // closed; the proof asked now: its own profile gets a code
+  code = "c0de_C0DE-c0de_C0DE";
+  assert.equal(await withFakeVscode(fake.vscode, () => companion.openCompanion(app, options)), "ontop");
+  assert.ok(spawned[1].includes("--app=https://127.0.0.1:8781/companion.html?lang=en&ontop=1#local_code=c0de_C0DE-c0de_C0DE"));
 });
 
 test("his spoken requests: sent as messages until no companion window has been open for a while", async () => {

@@ -68,9 +68,14 @@ function chooseBrowser(setting, candidates, exists = (file) => fs.existsSync(fil
   return candidates.find((file) => exists(file)) || "";
 }
 
-/** The page's address (the extension's language passed on) and the app window's arguments (the system places it). */
-function companionUrl(interfaceBase, language) {
-  return `${String(interfaceBase).replace(/\/+$/, "")}/companion.html?lang=${encodeURIComponent(language || "en")}`;
+/**
+ * The page's address (the extension's language passed on; with server.local_owner_proof on, the one-time code of
+ * app.localSignInCode after "#", as the launchers do: the page trades it, interface/js/companion_page.js) and the app
+ * window's arguments (the system places it).
+ */
+function companionUrl(interfaceBase, language, code = null) {
+  const page = `${String(interfaceBase).replace(/\/+$/, "")}/companion.html?lang=${encodeURIComponent(language || "en")}`;
+  return code ? `${page}#local_code=${code}` : page;
 }
 
 function companionArgs(url) {
@@ -86,7 +91,7 @@ function companionArgs(url) {
 async function openCompanion(app, { spawn = childProcess.spawn, exists, defaultBrowser = systemDefault, asks = null,
   run, pinned, platform = process.platform, env = process.env } = {}) {
   await app.locator.detect().catch(() => {});
-  const url = companionUrl(app.interfaceUrl(""), app.language);
+  const url = companionUrl(app.interfaceUrl(""), app.language, await app.localSignInCode());   // SEC-16b: its own profile too
   const setting = vscode.workspace.getConfiguration("carlegid").get("companionBrowser");
   const browser = chooseBrowser(setting, defaultFirst(browserCandidates(), setting ? "" : defaultBrowser()), exists);
   app.companionRelay?.opened();
