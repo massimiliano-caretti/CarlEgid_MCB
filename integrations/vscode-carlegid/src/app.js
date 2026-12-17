@@ -20,7 +20,8 @@
 const vscode = require("vscode");
 const { EngineClient } = require("../lib/engine_client");
 const { EngineLocator } = require("../lib/engine_detect");
-const { createLocalFetch } = require("../lib/local_fetch");
+const { createLocalFetch, isLoopback } = require("../lib/local_fetch");
+const { LocalKey, keyFile } = require("../lib/local_proof");
 const { Session } = require("../lib/session");
 const version = require("../lib/version");
 const { translator, chosenLanguage } = require("../lib/l10n");
@@ -59,12 +60,14 @@ class CarlEgidApp {
     this.locator = new EngineLocator({ fetchImpl: (...args) => this.client.fetchImpl(...args), engineSetting: () => settings().get("engineUrl"),
       interfaceSetting: () => settings().get("interfaceUrl") });
     this.session = new Session({ secrets: secretsOf(context), state });
+    this.localKey = new LocalKey(keyFile());          // this computer's proof (server.local_owner_proof)
     this.signInPrompt = null;         // the sign-in asked after a 401 (one at a time)
     this.engineVersion = "";          // CarlEgid's version as the engine says it ("" = unknown / an older engine)
     this.client = new EngineClient({
       baseUrl: () => this.locator.engineBase(),
       fetchImpl: this.fetchImpl,
       token: () => this.session.current(),
+      localProof: () => (isLoopback(this.locator.engineBase()) ? this.localKey.current() : null),   // SEC-16b
       prepare: () => Promise.all([this.locator.detect(), this.session.load()]),
       onUnreachable: () => this.locator.forget(),
       onUnauthorized: () => this.unauthorized(),

@@ -7,7 +7,7 @@ scripts/install/install_vscode_extension.sh, which calls this module.
                       Linux, macOS and Windows; None = VS Code is not installed (the interface proposes installing it)
   status(settings)    {vscode, cli, vscode_version, installed, installed_version, available_version, install_hint, ...}
   install(settings)   packs the extension into a .vsix with THIS engine's ports inside (lib/engine_ports.json, read by
-                      lib/engine_detect.js), then `code --install-extension <vsix> --force`; without `code` (older
+                      lib/engine_detect.js; with the path of its local owner key, lib/local_proof.js), then `code --install-extension <vsix> --force`; without `code` (older
                       VS Code) the folder is copied into ~/.vscode/extensions instead
   uninstall()         `code --uninstall-extension carlegid.carlegid-vscode` and the copied folders removed
 
@@ -122,6 +122,14 @@ def ports(settings: Any) -> dict[str, int]:
     return {"engine": int(server.engine_port), "interface": int(server.interface_port)}
 
 
+def packaged(settings: Any) -> dict[str, Any]:
+    """lib/engine_ports.json: this engine's ports and where its local owner key is (SEC-16b, lib/local_proof.js reads
+    it; the path only, never the key)."""
+    from engine.security.auth.local_proof import key_path
+
+    return {**ports(settings), "local_key_file": str(key_path(settings.paths.data_dir))}
+
+
 def status(settings: Any) -> dict[str, Any]:
     cli = find_cli()
     installed = installed_version(cli)
@@ -138,7 +146,7 @@ def _files() -> list[Path]:
     return files
 
 
-def pack(target: Path, engine_ports: dict[str, int]) -> Path:
+def pack(target: Path, engine_ports: dict[str, Any]) -> Path:
     """The .vsix (a zip: the manifest VS Code reads, the content types, the extension's files under extension/)."""
     package = json.loads((SOURCE / "package.json").read_text(encoding="utf-8"))
     identity = {key: escape(str(package[key]), {'"': "&quot;"}) for key in ("name", "version", "publisher")}
@@ -193,7 +201,7 @@ class InstallError(RuntimeError):
 def install(settings: Any) -> dict[str, Any]:
     """Installs (or updates) the extension with this engine's ports; returns the new status."""
     cli = find_cli()
-    engine_ports = ports(settings)
+    engine_ports = packaged(settings)
     if cli:
         try:                                                  # a clean slate, as the script always did
             _run(cli, "--uninstall-extension", EXTENSION_ID)
@@ -211,7 +219,7 @@ def install(settings: Any) -> dict[str, Any]:
     return status(settings)
 
 
-def _run_copy(engine_ports: dict[str, int]) -> None:
+def _run_copy(engine_ports: dict[str, Any]) -> None:
     _remove_copies()
     _forget_obsolete()
     target = _extensions_dir() / f"{EXTENSION_ID}-{available_version()}"

@@ -2,7 +2,8 @@
  * HTTP client of the CarlEgid engine (only the configured engine address: no other network access).
  *
  * Authentication: the signed-in user's session token (lib/session.js, kept in VS Code's SecretStorage) goes with
- * every request as "Authorization: Bearer"; a 401 calls onUnauthorized (the token is cleared, sign-in asked again);
+ * every request as "Authorization: Bearer", and this computer's local owner key (lib/local_proof.js, SEC-16b) as
+ * "X-CarlEgid-Local-Proof" when localProof gives one; a 401 calls onUnauthorized (the token is cleared, sign-in asked again);
  * a request that cannot reach the engine calls onUnreachable (the address is detected again: lib/engine_detect.js).
  * Feature detection: GET /api/editor/capabilities lists what the engine offers; an older engine answers 404 and
  * the extension falls back to the endpoints every engine has (chat, conversations, checkpoints).
@@ -13,6 +14,7 @@
 "use strict";
 
 const { readEventStream } = require("./sse");
+const { HEADER: LOCAL_PROOF_HEADER } = require("./local_proof");
 
 class EngineError extends Error {
   constructor(message, status = 0) {
@@ -23,23 +25,25 @@ class EngineError extends Error {
 
 class EngineClient {
   /**
-   * @param {{ baseUrl: () => string, fetchImpl?: Function, token?: () => string|null,
+   * @param {{ baseUrl: () => string, fetchImpl?: Function, token?: () => string|null, localProof?: () => string|null,
    *           onUnauthorized?: Function, onUnreachable?: Function, prepare?: () => Promise<any> }} options
    */
-  constructor({ baseUrl, fetchImpl, token, onUnauthorized, onUnreachable, prepare }) {
+  constructor({ baseUrl, fetchImpl, token, localProof, onUnauthorized, onUnreachable, prepare }) {
     this.baseUrl = baseUrl;
     this.prepare = prepare || (async () => {});   // before every request: the address detected, the token loaded
     this.fetchImpl = fetchImpl || ((...args) => globalThis.fetch(...args));
     this.token = token || (() => null);
+    this.localProof = localProof || (() => null);   // the local owner key, to a loopback engine only (app.js)
     this.onUnauthorized = onUnauthorized || (() => {});
     this.onUnreachable = onUnreachable || (() => {});
     this.capabilitiesPromise = null;
   }
 
-  /** The Authorization header of the signed-in user ({} when signed out or for a sign-in call). */
+  /** The Authorization header of the signed-in user ({} when signed out or for a sign-in call) and the local proof. */
   auth(anonymous = false) {
     const token = anonymous ? null : this.token();
-    return token ? { Authorization: `Bearer ${token}` } : {};
+    const proof = this.localProof();
+    return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(proof ? { [LOCAL_PROOF_HEADER]: proof } : {}) };
   }
 
   async failed(response) {
