@@ -19,6 +19,14 @@ SMALL_VIEW = 8.0                             # a small roamer's view: at most th
 UNDERWATER_CEILING = 7.5                     # under the setting kit's water surface (8 m)
 LANDSCAPE_ELEVATION = 6.0                    # degrees: a landscape's tracking shot, near eye level
 LANDSCAPE_VIEW = 2.2                         # a landscape's shot holds this many times its hero's size
+# a landscape's follow shot (blender_side/kits/shot_follow.py): the hero's share of the frame's height when it opens
+# (the place first), while it follows, and when the hero has stopped (the place it reached); the long lens; where the
+# hero's middle sits in the frame and the room ahead of it
+LANDSCAPE = {"open": 0.12, "follow": 0.3, "rest": 0.24, "open_s": 3.0, "ease_s": 2.5, "lens_mm": 55.0,
+             "frame_y": -0.22, "rest_frame_y": -0.34, "lead": 0.1}
+REST_RISE = (2.6, 4.5)                       # once the hero has stopped the camera rises this many times, at most (m)
+OPENING_SHARE = 0.16                         # of the clip at most: the wide opening
+EYE = (0.35, 0.85, 1.6)                      # the camera's height: at least, of the hero's height, at most (metres)
 
 
 def hero(spec: SceneSpec, layout: Layout, motions: dict) -> Placed | None:
@@ -198,6 +206,8 @@ def shot(spec: SceneSpec, stage: Stage, layout: Layout, hero: Placed | None, mot
               "speed_mps": round(float((motions.get(hero.id) or {}).get("speed", 0.0)) if hero else 0.0, 3)}
     if stage.wet is not None and shot in ("tracking", "orbit"):
         params["elevation_deg"] = LANDSCAPE_ELEVATION    # near eye level: the horizon and the mountains in view
+    if stage.wet is not None and follow and shot in ("tracking", "low"):
+        params["hero"] = follow_plan(hero, spec.seconds)
     if stage.view != 1:
         params["view"] = stage.view
     if stage.walls and stage.kind == "room":
@@ -216,6 +226,20 @@ def shot(spec: SceneSpec, stage: Stage, layout: Layout, hero: Placed | None, mot
     if math.isnan(params["size_m"]):
         params["size_m"] = 1.0
     return params
+
+
+def follow_plan(hero: Placed, seconds: float) -> dict:
+    """A landscape's follow shot for this hero (LANDSCAPE): its size, the camera's eye height (about its own, so a
+    rabbit is seen at a rabbit's height), how far the camera may stand (the side the land keeps open)."""
+    from engine.formats.scene3d.landscape import CAMERA_BAND, CAMERA_ROOM
+
+    w, d, h = hero.size
+    low, share, high = EYE
+    eye = min(high, max(low, share * h))
+    return {**LANDSCAPE, "height": round(h, 4), "length": round(max(w, d), 4),
+            "open_s": round(min(LANDSCAPE["open_s"], OPENING_SHARE * seconds), 3),
+            "eye_m": round(eye, 3), "rest_eye_m": round(min(REST_RISE[1], REST_RISE[0] * eye), 3),
+            "max_m": CAMERA_BAND - CAMERA_ROOM}
 
 
 def framed(params: dict, hero: Placed | None, motions: dict) -> dict:

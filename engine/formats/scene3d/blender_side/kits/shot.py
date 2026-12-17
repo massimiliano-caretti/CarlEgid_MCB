@@ -11,7 +11,9 @@ params: {"shot", "move", "subject": id | "", "frame": [x0, y0, z0, x1, y1, z1], 
          "ceiling", "lens_mm", "size_m", "speed_mps", "actors": bool, "view": 1 | -1, "focus": box,
          "over_rim": {"centre", "rim", "radius", "depth"} (a small subject in an opaque container: seen from above),
          "elevation_deg": the camera's angle above the subject when the composer sets it (a landscape: near eye level,
-         the horizon and the mountains in the picture)}
+         the horizon and the mountains in the picture),
+         "hero": a landscape's follow shot (shot_follow.py: the hero's share of the frame over the shot, the eye
+         height, the long lens, how far the camera may stand)}
 result: {"objects": ["Camera", "Camera Target"], "shot", "move", "lens_mm", "subject"}
 """
 
@@ -58,12 +60,22 @@ def build(ctx, params: dict) -> dict:
         mid = subject[len(subject) // 2]
         frame_box = [mid[0] - width / 2, mid[1] - width / 2, mid[2] - width / 2, mid[0] + width / 2,
                      mid[1] + width / 2, mid[2] + width / 2]
-    cams, looks, lens = plan_shot(frame_box, len(frames), shot, move, float(params.get("lens_mm") or 40.0),
-                                  subject=subject, walls=params.get("walls"), ceiling=float(params.get("ceiling") or 0),
-                                  floor=floor, view=int(params.get("view") or 1), seconds=len(frames) / ctx.fps,
-                                  focus=params.get("focus") if subject is None else None,
-                                  rim=params.get("over_rim") if subject is None else None,
-                                  elevation_deg=params.get("elevation_deg"))
+    lenses = focus = None
+    if subject is not None and params.get("hero") and len(subject) == len(frames):     # a landscape's follow shot
+        from .shot_follow import plan_follow
+
+        cams, looks, lenses, focus = plan_follow(subject, params["hero"], ctx.fps, int(params.get("view") or 1))
+        if floor is not None:
+            cams = [(x, y, max(z, floor(x, y) + 0.4)) for x, y, z in cams]
+        lens = min(lenses)
+    else:
+        cams, looks, lens = plan_shot(frame_box, len(frames), shot, move, float(params.get("lens_mm") or 40.0),
+                                      subject=subject, walls=params.get("walls"),
+                                      ceiling=float(params.get("ceiling") or 0), floor=floor,
+                                      view=int(params.get("view") or 1), seconds=len(frames) / ctx.fps,
+                                      focus=params.get("focus") if subject is None else None,
+                                      rim=params.get("over_rim") if subject is None else None,
+                                      elevation_deg=params.get("elevation_deg"))
     hidden = _hide_blockers(ctx, cams, looks, frame_box, following, blockers)
     data = bpy.data.cameras.new("Camera")
     data.lens = lens
@@ -95,7 +107,16 @@ def build(ctx, params: dict) -> dict:
     sharp = params.get("focus") if subject is None and params.get("focus") else frame_box
     depth = max(sharp[3] - sharp[0], sharp[4] - sharp[1])
     data.dof.use_dof = ctx.quality != "preview"
-    if data.dof.use_dof:
+    if lenses:                    # the follow shot's lens changes (a wide opening, then the long lens) and so does
+        nodes.animate(data, "lens", 0, frames, lenses, interpolation="LINEAR")       # its focus: on the hero
+        hero = params["hero"]
+        depth = SHARP * 2.0 * max(float(hero.get("length", 1.0)), float(hero.get("height", 1.0)))
+        if data.dof.use_dof:
+            nodes.animate(data, "dof.focus_distance", 0, frames, focus, interpolation="LINEAR")
+            i = len(focus) // 2
+            data.dof.aperture_fstop = aperture(focus[i], depth, lenses[i])
+            data.dof.aperture_blades = 7
+    elif data.dof.use_dof:
         data.dof.focus_object = target
         data.dof.aperture_fstop = aperture(near_mid(cams, looks), SHARP * depth, lens)
         data.dof.aperture_blades = 7
