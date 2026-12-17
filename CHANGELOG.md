@@ -7,6 +7,17 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0735 - 2026-12-17
+
+3D scenes read the request better and show the subject clearly.
+
+- Details asked for are made, not only noted: "a goldfish with a double tail", "blue fins", "spots", a veil tail, bulging eyes; colours and patterns on parts of birds, cats, dogs, vehicles, furniture and vases.
+- Numbers inside names work: "three goldfish" gives three fish.
+- A goldfish is goldfish orange, and any colour asked on scales keeps its hue.
+- The subject reads: a small animal is sized to its container and swims in front of the weed; a small subject inside an opaque container is seen over its rim; lamps no longer leave white spots on the glass.
+- A name that holds a place ("an aquarium on a wooden table", in five languages) becomes the two things in their places; a thing said twice is made once, with a note; a material stays on its own thing; place words are never reported as "not made".
+- Action: none. Nothing in `requirements/` changed and no model, package or setting is needed.
+
 ## G:001.0734 - 2026-12-17
 
 3D scenes that look real, follow physics and always arrive in time; chat turns that do not lose their time to a model starting.
