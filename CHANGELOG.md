@@ -7,6 +7,17 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0733 - 2026-12-17
+
+3D scenes: a short or incomplete answer from a small model no longer gives an empty room.
+
+- When the model forgets things your request names ("a goldfish in a round bowl on a table in a living room"), CarlEgid adds them from your own words: the bowl, the table, the room.
+- A fish, a shark or anything that swims is always put in water: in a bowl on a table indoors, in the sea outdoors. It never floats in the air.
+- A small subject (a fish, a bird, a cup) is framed close, so it is clearly visible and not a speck.
+- A detail the object library cannot make ("a goldfish with two tails") is no longer dropped in silence: the answer says what was made and what was not.
+- The colour of one part ("a goldfish with blue fins") no longer recolours the whole object.
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0732 - 2026-12-17
 
 3D scenes of anything, not only the beach.
