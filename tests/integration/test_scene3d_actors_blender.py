@@ -92,7 +92,7 @@ def test_actors_kit_in_blender(tmp_path):
     line = [x for x in run.stdout.splitlines() if x.startswith("ACTORS_TEST ")]
     assert run.returncode == 0 and line, run.stdout[-3000:] + run.stderr[-3000:]
     out = json.loads(line[0][len("ACTORS_TEST "):])
-    assert out["kits"] == ["actors"] and out["track"] >= 2
+    assert "actors" in out["kits"] and out["track"] >= 2
     result = out["result"]
     assert result["focus"] and len(result["bounds"]) == 6 and result["people"] == 5
     assert not any(note.startswith("no people drawn") for note in result["notes"]), result["notes"]

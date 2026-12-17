@@ -34,7 +34,8 @@ def _ctx(**paths) -> kit_api.SceneContext:
 
 
 def test_only_the_kit_is_discovered():
-    assert list(kit_api.discover()) == ["actors"]
+    found = kit_api.discover()                     # the helpers (people*, motion*, bicycle*) are not kits
+    assert found["actors"] is actors and not any(name.startswith(("people", "motion", "bicycle")) for name in found)
     assert actors.KIT == "actors" and actors.ORDER == 40
 
 

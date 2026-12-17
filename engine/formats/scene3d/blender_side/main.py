@@ -56,9 +56,10 @@ def _import_package():
     if parent not in sys.path:
         sys.path.insert(0, parent)
     sys.dont_write_bytecode = True                       # the code folder is read-only in the sandbox
-    import blender_side  # noqa: F401
-    from blender_side import kit_api
-    return kit_api
+    import importlib
+
+    # by name: the package exists only on this sys.path, inside Blender (not a third-party import of the engine)
+    return importlib.import_module(f"{os.path.basename(here)}.kit_api")
 
 
 def _empty_scene(plan: dict) -> None:

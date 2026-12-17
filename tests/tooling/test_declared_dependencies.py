@@ -41,8 +41,6 @@ OTHER_ENVIRONMENTS = {
     ROOT / "engine/llm/activation_steering/decode_linears.py": "the steering worker (steering.python)",
     ROOT / "engine/llm/activation_steering/int4_gemv.py": "the steering worker (steering.python)",
     ROOT / "engine/llm/activation_steering/int4_triton.py": "the steering worker's Python with triton (a GPU)",
-    # 3D scenes: run by `blender --python` (bpy, mathutils, MPFB come with Blender), never imported by the engine
-    ROOT / "engine/formats/scene3d/blender_side": "Blender's own Python (docs/SCENE3D.md)",
 }
 
 # Imported only inside a function or under try / except ImportError, used when installed, and not an ENGINE
