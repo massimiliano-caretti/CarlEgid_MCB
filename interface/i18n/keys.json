@@ -8397,6 +8397,7 @@
  "This repository has no model card.",
  "This repository is not in the skill catalogs: {source}",
  "This repository is not watched",
+ "This request comes from this computer but without the local owner proof: send the X-CarlEgid-Local-Proof header (or Authorization: Bearer) with the key of data/run/local_owner.key, or an account's API key",
  "This request has no worktree with changes",
  "This result depends on itself",
  "This review is unknown or expired: open the package again",

@@ -176,6 +176,37 @@ def test_a_tunnel_that_adds_no_header_is_not_the_owner(engine):
         engine.proof.required = False
 
 
+def _v1_refusal(client: TestClient, path: str = "/v1/files", **headers) -> tuple[int, str]:
+    answer = client.get(path, headers=headers)
+    body = answer.json()
+    return answer.status_code, (body.get("error") or {}).get("message") or body.get("detail") or ""
+
+
+NETWORK_TEXT = "To use the API from the network set integrations.openai_api.api_key"
+
+
+def test_the_v1_refusal_says_the_local_proof_is_missing_only_when_it_is(engine):
+    """/v1 from this computer without the proof: the 401 names the missing proof, not a network API key; the other
+    refusals keep their text (from the network, the proof not asked, a wrong account API key)."""
+    tunnel = TestClient(engine.app, client=LOCAL, base_url=BASE)
+    lan = TestClient(engine.app, client=LAN, base_url=BASE)
+    engine.proof.required = True
+    try:
+        for path in ("/v1/files", "/v1/models"):        # refused before any model server is asked
+            status, text = _v1_refusal(tunnel, path)
+            assert status == 401 and "this computer" in text and "local owner proof" in text, text
+            assert "X-CarlEgid-Local-Proof" in text and "local_owner.key" in text and NETWORK_TEXT not in text
+        assert _v1_refusal(tunnel, **{HEADER: "x" * 43})[1] == _v1_refusal(tunnel)[1]        # a wrong key: still missing
+        assert _v1_refusal(tunnel, **{HEADER: engine.key})[0] == 200
+        assert _v1_refusal(lan) == (401, NETWORK_TEXT)                                       # from the network: as before
+        assert _v1_refusal(lan, **{HEADER: engine.key}) == (401, NETWORK_TEXT)
+        assert _v1_refusal(tunnel, Authorization="Bearer gk_" + "x" * 40) == (401, "Invalid API key")    # unchanged
+    finally:
+        engine.proof.required = False
+    assert _v1_refusal(tunnel)[0] == 200                                                     # the proof not asked
+    assert _v1_refusal(lan) == (401, NETWORK_TEXT)
+
+
 def test_the_launchers_one_time_code_becomes_a_local_session(engine):
     engine.proof.required = True
     try:

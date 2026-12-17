@@ -96,7 +96,9 @@ integrations:
   "this computer" also means the `X-CarlEgid-Local-Proof` header with the key of `data/run/local_owner.key`: the
   `carlegid` CLI, the VS Code extension and the Python client (given `engine_dir`, or `CARLEGID_LOCAL_KEY_FILE`)
   send it by themselves, and a program that has only an API key slot may put the same key there
-  (`Authorization: Bearer <key>`, as `carlegid start AGENT` does); any other program uses an API key.
+  (`Authorization: Bearer <key>`, as `carlegid start AGENT` does); any other program uses an API key. A request
+  from this computer that lacks the proof gets a 401 that says so (and names the header and the key file), not the
+  network's "set integrations.openai_api.api_key".
 - With an `api_key`, clients must send `Authorization: Bearer <key>` (Anthropic clients may also send
   `x-api-key: <key>`).
 - Actions of the `carlegid` agent that need permission are **denied** (there is no window to approve

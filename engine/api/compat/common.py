@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, AsyncIterator
 
 from fastapi import HTTPException, Request
 
-from engine.security.auth.access_policy import is_local_request
+from engine.security.auth.access_policy import is_local_request, proof_missing
 from engine.security.auth.api_keys import (
     SCOPE_CHAT,
     SCOPE_COLLECTION,
@@ -131,6 +131,11 @@ def check_api_key(request: Request, services: ConversationStorage, allow_x_api_k
     if allow_trigger:                               # the trigger route accepts only its own scoped key
         raise HTTPException(status_code=401, detail=msg("Invalid API key"))
     if not expected and not is_local_request(request):
+        if proof_missing(request):                  # SEC-16b: this computer, server.local_owner_proof asked, none given
+            raise HTTPException(status_code=401, detail=msg(
+                "This request comes from this computer but without the local owner proof: send the "
+                "X-CarlEgid-Local-Proof header (or Authorization: Bearer) with the key of data/run/local_owner.key, "
+                "or an account's API key"))
         raise HTTPException(status_code=401, detail=msg("To use the API from the network set integrations.openai_api.api_key"))
     if not expected:
         return None
