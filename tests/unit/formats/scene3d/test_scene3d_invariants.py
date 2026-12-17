@@ -9,6 +9,9 @@ of the validator's envelopes:
     compound names "X containing Y", containment written backwards "X around Y", names repeated or translated in
     brackets): after the repairs every plan keeps every invariant on every frame, or the scene is refused
     (InvalidScene) and never rendered;
+  - a seeded fuzz of counted names with variants in the five languages ("tre pesci rossi con la coda doppia",
+    "three spotted dogs", "zwei Katzen mit weissem Schwanz"): every invariant holds, the count is the name's, the
+    variant reaches the plan and no supported variant is noted as not made;
   - a seeded fuzz of request sentences in Italian and English stating "A in B on C" while the spec leaves the three
     unrelated, half related, related to nothing or backwards: the request's relations are applied, every invariant
     holds, and an object's own names are never noted as not made;
@@ -247,6 +250,8 @@ def _random_spec(rng: random.Random) -> dict:
                    f"{rng.choice(['one', 'two', 'a', 'un'])} {held}" + (" inside" if rng.random() < 0.3 else "")
         elif roll < 0.25:
             name = _own_name(rng, rng.choice(sorted(ITALIAN)))
+        elif roll < 0.35:
+            name = _counted_name(rng)[0]
         else:
             name = rng.choice(NAMES)
         names.append(name)
@@ -264,6 +269,70 @@ def _random_spec(rng: random.Random) -> dict:
                      "motion": rng.choice(MOTIONS)}]
     return {"setting": rng.choice(["room", "room", "studio", "meadow", "road", "street", "underwater", "space",
                                    "beach"]), "seconds": 1, "seed": rng.randint(0, 10_000), "objects": objects}
+
+
+# counted names with variants: (number, value) per language; plural names; variant phrases per family and language
+COUNTS = {"it": [("due", 2), ("tre", 3), ("quattro", 4), ("una coppia di", 2)],
+          "en": [("two", 2), ("three", 3), ("a pair of", 2), ("4", 4)], "fr": [("deux", 2), ("trois", 3)],
+          "es": [("dos", 2), ("tres", 3), ("cuatro", 4)], "de": [("zwei", 2), ("drei", 3), ("vier", 4)]}
+PLURALS = {"goldfish": {"it": "pesci rossi", "en": "goldfish", "fr": "poissons rouges", "es": "peces dorados",
+                        "de": "Goldfische"},
+           "cat": {"it": "gatti", "en": "cats", "fr": "chats", "es": "gatos", "de": "Katzen"},
+           "dog": {"it": "cani", "en": "dogs", "fr": "chiens", "es": "perros", "de": "Hunde"},
+           "bird": {"it": "uccelli", "en": "birds", "fr": "oiseaux", "es": "pajaros", "de": "Vogel"},
+           "vase": {"it": "vasi", "en": "vases", "fr": "vases", "es": "jarrones", "de": "Vasen"},
+           "bowl": {"it": "ciotole", "en": "bowls", "fr": "bols", "es": "cuencos", "de": "Schalen"}}
+PHRASES = {
+    "goldfish": {"it": ["con la coda doppia", "con le pinne blu", "con la coda a velo", "con gli occhi sporgenti",
+                        "a pois", "con la pancia dorata", "con la coda doppia e le pinne blu"],
+                 "en": ["with double tails", "with blue fins", "with spots", "with bulging eyes"],
+                 "fr": ["aux nageoires bleues", "a double queue"], "es": ["con aletas azules", "con cola doble"],
+                 "de": ["mit blauen Flossen", "mit Doppelschwanz", "mit Glotzaugen"]},
+    "cat": {"it": ["con la coda bianca", "tigrati", "a macchie"], "en": ["with white tails", "striped"],
+            "fr": ["tachetes", "a la queue blanche"], "es": ["con manchas negras", "rayados"],
+            "de": ["mit weissem Schwanz", "gestreift"]},
+    "bird": {"it": ["con la cresta rossa", "con le ali blu"], "en": ["with a red crest", "with blue wings"],
+             "fr": ["aux ailes bleues"], "es": ["con alas azules"], "de": ["mit blauen Flugeln"]},
+    "vase": {"it": ["a righe blu", "a pois", "con il bordo dorato"], "en": ["with blue stripes", "with a gold rim"],
+             "fr": ["a rayures", "au bord dore"], "es": ["a rayas", "con borde dorado"],
+             "de": ["gestreift", "mit goldenem Rand"]},
+}
+PHRASES["dog"], PHRASES["bowl"] = PHRASES["cat"], PHRASES["vase"]
+
+
+def _counted_name(rng: random.Random) -> tuple[str, str, int, str]:
+    """(a counted name with a variant, its item, its count, its language): "tre gatti tigrati", "two fantail ..."."""
+    key = rng.choice(sorted(PLURALS))
+    lang = rng.choice(sorted(COUNTS))
+    number, value = rng.choice(COUNTS[lang])
+    phrase = rng.choice(PHRASES[key][lang])
+    return f"{number} {PLURALS[key][lang]} {phrase}", key, value, lang
+
+
+def test_counted_names_with_variants_keep_every_invariant_and_their_count():
+    rng = random.Random(20261219)
+    refused, cases = 0, 300
+    for case in range(cases):
+        named = [_counted_name(rng) for _ in range(rng.randint(1, 3))]
+        objects = [{"what": name, **({"motion": rng.choice(MOTIONS)} if rng.random() < 0.5 else {})}
+                   for name, _key, _value, _lang in named]
+        raw = {"setting": "room", "seconds": 1, "seed": rng.randint(0, 10_000), "objects": objects}
+        spec, notes = parse_spec(to_spec(raw))
+        spec, tidied = tidy(spec)
+        try:
+            plan, more = plans.build_plan(spec, engine="eevee", device="GPU")
+        except InvalidScene:
+            refused += 1
+            continue
+        assert broken(plan) == [], (case, raw)
+        said = notes + tidied + more
+        assert not any("not made" in n or "not supported" in n for n in said), (case, raw, said)
+        placed = [o for o in _step(plan, "objects")["objects"] if not o.get("decor")]
+        for name, key, value, _lang in named:
+            mine = [o for o in placed if o["key"] == key]
+            assert len(mine) >= value, (case, name, len(mine))
+            assert all(o.get("variant") for o in mine), (case, name)
+    assert refused <= cases // 50
 
 
 def test_random_specs_keep_every_invariant_after_the_repairs():
