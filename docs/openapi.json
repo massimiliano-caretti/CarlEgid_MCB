@@ -33520,6 +33520,20 @@
       "title": "Prompt Tokens",
       "type": "integer"
      },
+     "slow_model_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Slow Model S"
+     },
      "tools_s": {
       "anyOf": [
        {

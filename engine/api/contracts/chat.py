@@ -118,6 +118,7 @@ class TurnPhases(Contract):
     decode_s: Number | None              # the backend writing
     model_unsplit_s: Number              # model calls whose backend did not report the split
     tools_s: Number
+    slow_model_s: Number | None = None   # inside prefill / decode: a slow model's time the chat budget did not count
     permission_s: Number | None          # waiting for the user's approval
     overhead_s: Number | None            # CarlEgid's own work: context building, retrieval, the rest
     prompt_tokens: int

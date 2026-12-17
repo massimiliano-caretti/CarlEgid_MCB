@@ -7750,6 +7750,7 @@ export type TurnPhases = {
   prefill_tokens_per_s: number | null;
   prompt_new_tokens: number | null;
   prompt_tokens: number;
+  slow_model_s?: number | null;
   tools_s: number;
   total_s: number | null;
   unsplit_calls: number;

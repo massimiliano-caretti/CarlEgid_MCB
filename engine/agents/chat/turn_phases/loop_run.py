@@ -217,6 +217,8 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
     turn.loop.self_note_facts = turn.self_note               # the self note as built (nothing reads it now)
     from engine.agents.runs import activity
     turn.loop.trace.activity = activity.current()   # the turn's waiting and total for its phases (phase_split.py)
+    if getattr(turn.delegation_turn, "chat_turn", False) is True:    # the budget's slow-model time (slow_model_s)
+        turn.loop.trace.model_waits = getattr(turn.delegation_turn, "model_waits", None)
     if telemetry.active():          # telemetry.enabled / .prometheus (off: nothing imported, nothing attached)
         from engine.agents.runs import turn_telemetry
         turn.telemetry = turn_telemetry.start(services, turn.tool_context, turn.model.name, turn.coding_task)

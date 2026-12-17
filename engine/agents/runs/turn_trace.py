@@ -189,6 +189,7 @@ class TurnTrace:
         self._tool_observers: list[Any] = []    # the observers with on_trace_tool (none: a tool call costs nothing)
         self.totals = PhaseTotals()             # where the time went (phase_split.py): sums, whatever the mode
         self.activity: Any = None               # the main turn's activity tracker: its waiting, permission and total
+        self.model_waits: Any = None            # the chat turn's ModelWaits: its slow-model time (slow_model_s)
 
     def add_observer(self, observer: Any) -> None:
         """
@@ -305,7 +306,8 @@ class TurnTrace:
 
     def phases(self) -> dict:
         """Where the turn's time went so far (engine/agents/runs/phase_split.py)."""
-        return self.totals.summary(**ledger_times(self.activity))
+        slow = getattr(self.model_waits, "slow", None)
+        return self.totals.summary(**ledger_times(self.activity), slow_model_s=slow() if callable(slow) else None)
 
     def should_write(self) -> bool:
         return self.enabled and (self.mode == "always" or self.problems > 0 or self.sampled)

@@ -13,6 +13,9 @@ CarlEgid cannot see inside the model, so the phases are the ones it can tell apa
   model_unsplit_s model calls whose backend reported no prefill / decode split (a remote API, a call that failed):
                   their whole wall time, never divided by a guess
   tools_s         tool execution (and `by_tool`: per tool, calls and seconds)
+  slow_model_s    the part of prefill_s + decode_s + model_unsplit_s the chat turn's time budget did not count: the
+                  model's time beyond the reference speeds (engine/llm/residency/model_waits.py slow()); inside the
+                  model phases, not a phase of its own. None without the chat turn's meter
   permission_s    waiting for the user's approval (human time, from the ledger; None without one)
   overhead_s      the rest of the turn: CarlEgid's own work (context building, retrieval, checks between steps,
                   transport); None when the turn's total time is unknown
@@ -83,8 +86,9 @@ class PhaseTotals:
         self.tools_s += seconds
 
     def summary(self, total_s: float | None = None, waiting_s: float | None = None,
-                permission_s: float | None = None) -> dict:
-        """The phases of the turn (module docstring); total_s / waiting_s / permission_s from the ledger, if any."""
+                permission_s: float | None = None, slow_model_s: float | None = None) -> dict:
+        """The phases of the turn (module docstring); total_s / waiting_s / permission_s from the ledger, if any,
+        slow_model_s from the chat turn's meter."""
         prefill = self.prefill_ns / NS if self.split_calls else None
         decode = self.decode_ns / NS if self.split_calls else None
         parts = [waiting_s, prefill, decode, self.unsplit_s, self.tools_s, permission_s]
@@ -94,6 +98,7 @@ class PhaseTotals:
         return {
             "total_s": _round(total_s), "waiting_s": _round(waiting_s), "prefill_s": _round(prefill),
             "decode_s": _round(decode), "model_unsplit_s": round(self.unsplit_s, 2), "tools_s": round(self.tools_s, 2),
+            "slow_model_s": _round(slow_model_s),
             "permission_s": _round(permission_s), "overhead_s": _round(overhead),
             "prompt_tokens": self.prompt_tokens, "prompt_new_tokens": self.new_tokens if self.new_known else None,
             "decoded_tokens": self.decoded_tokens,
