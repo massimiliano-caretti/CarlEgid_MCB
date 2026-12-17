@@ -8,7 +8,8 @@ centre is, which way it faces, how fast it goes, how far it has gone; and the an
 
 Roaming (swim, fly) is a sum of slow sines per axis scaled to the region and pushed back inside it (a sphere, a
 cylinder or a box), so a goldfish never leaves its bowl; the heading follows the velocity, smoothed, with a small
-bank into the turns. Paths are followed at the object's speed (a loop goes round, a line is crossed once).
+bank into the turns; a region with a "front" keeps the swimmer in the half nearer the camera (_to_front). Paths
+are followed at the object's speed (a loop goes round, a line is crossed once).
 """
 
 from __future__ import annotations
@@ -17,6 +18,8 @@ import math
 from dataclasses import dataclass, field
 
 G = 9.81
+FRONT_KEEP = 0.45            # the share of the depth (seen from the camera) a swimmer in a container still wanders
+FRONT_SHIFT = 0.42           # how far forwards (of the region's half width) the middle of its wander moves
 
 
 @dataclass
@@ -81,8 +84,24 @@ def _wander(motion: dict, frames: int, fps: float) -> list:
                 value += amp * math.sin(omega * mult * (0.8 + 0.17 * axis) * t + phase * (axis + 1.3) + k * 1.7)
             scale = (half[axis] / 1.65) * (0.35 if axis == 2 else 1.0)
             p.append(centre[axis] + value * scale)
-        out.append(_inside(region, tuple(p)))
+        out.append(_inside(region, _to_front(region, centre, half, p)))
     return out
+
+
+def _to_front(region: dict, centre: tuple, half: tuple, p: list) -> tuple:
+    """
+    A wandering point moved into the part of the region nearer the camera when the region says where the camera is
+    ("front": the unit (x, y) towards it, engine subject.py): the depth seen from the camera squeezed to FRONT_KEEP
+    and pushed FRONT_SHIFT of the half width forwards, the motion across the view untouched. A goldfish then swims
+    in front of its bowl's weed, never long behind it.
+    """
+    front = region.get("front")
+    if not front:
+        return tuple(p)
+    tx, ty = front
+    depth = (p[0] - centre[0]) * tx + (p[1] - centre[1]) * ty
+    moved = FRONT_SHIFT * half[0] + FRONT_KEEP * depth - depth
+    return (p[0] + moved * tx, p[1] + moved * ty, p[2])
 
 
 def _along(path: list, s: float, loop: bool) -> tuple:

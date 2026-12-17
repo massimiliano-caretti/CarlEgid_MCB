@@ -29,6 +29,7 @@ from engine.formats.scene3d.library import (FILL, ITEMS, STRAIGHT_OF, Resolved, 
                                             normalise, resolve)
 from engine.formats.scene3d.motions import ROAMING, motion_for, travels
 from engine.formats.scene3d.spec import MAX_OBJECTS, OUTDOOR, SETTING_WORDS, SceneObject, SceneSpec
+from engine.formats.scene3d.subject import face_camera, toward_camera
 from engine.formats.scene3d.tidy import tidy
 from engine.formats.scene3d.validator import InvalidScene, frame_violation, subject_box, validate
 
@@ -278,6 +279,7 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "") -> tupl
     caps = {p.id: capability(p.key, _asset_info(index, assets[p.entry])) for p in layout.placed}
     notes += validate(stage, layout, motions, caps)
     instances = [_instance(p, resolved[p.entry], assets[p.entry], motions[p.id]) for p in layout.placed]
+    face_camera(instances, toward_camera(spec.camera.shot, stage.view))     # the fish in front, the weed behind
     textures = _textures(index, kind, resolved, spec.seed)
     hdri = _hdri(index, spec, kind)
     lamps = sum(1 for item in instances if item.get("light"))

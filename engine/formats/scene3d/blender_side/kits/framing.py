@@ -9,6 +9,9 @@ frame, and an aperture that keeps the subject sharp while what is behind it goes
     keep_in_frame(cams, looks, lens, box, limit) -> cams   each camera moved back along its view until the box fits
     orbit_span(seconds) -> degrees                         a slow arc: about 7 degrees a second, 14-60 degrees
     aperture(distance, depth, lens) -> f-stop              the depth of field about `depth` metres deep at `distance`
+    subject_view(cam, look, lens, corners, blockers) -> (share, hidden)
+                                                           how much of the picture the subject takes, how much of it
+                                                           nearer things cover (the goldfish and its bowl's weed)
 
 FILL is the share of the frame (its height, or its width when that binds) the framed box takes for each shot: a
 wide shot leaves room round the subject, a tracking shot comes close. SUBJECT_FILL is the same for a small subject's
@@ -146,3 +149,100 @@ def aperture(distance: float, depth: float, lens: float, low: float = 2.0, high:
     d = max(distance, 2 * f)
     n = depth * f * f / (2 * c * d * d)
     return round(max(low, min(high, n)), 2)
+
+
+# ---- what the picture shows of the subject ------------------------------------------------------------------------
+
+FRAME = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+
+
+def box_corners(centre, size, yaw: float = 0.0) -> list:
+    """The 8 corners of a box of this size about its centre, turned by yaw (radians) about Z (a fish's heading)."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    out = []
+    for x in (-size[0] / 2, size[0] / 2):
+        for y in (-size[1] / 2, size[1] / 2):
+            for z in (-size[2] / 2, size[2] / 2):
+                out.append((centre[0] + c * x - s * y, centre[1] + s * x + c * y, centre[2] + z))
+    return out
+
+
+def hull(points: list) -> list:
+    """The convex hull (counter-clockwise) of 2D points (monotone chain)."""
+    points = sorted(set(points))
+    if len(points) < 3:
+        return points
+
+    def turn(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower, upper = [], []
+    for p in points:
+        while len(lower) >= 2 and turn(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(points):
+        while len(upper) >= 2 and turn(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def area(polygon: list) -> float:
+    return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(polygon, polygon[1:] + polygon[:1]))) / 2
+
+
+def clip(polygon: list, window: list) -> list:
+    """The part of a polygon inside a convex counter-clockwise window (Sutherland-Hodgman)."""
+    out = list(polygon)
+    for a, b in zip(window, window[1:] + window[:1]):
+        if not out:
+            break
+        given, out = out, []
+
+        def inside(p):
+            return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0
+
+        def cross(p, q):
+            dx, dy = q[0] - p[0], q[1] - p[1]
+            ex, ey = b[0] - a[0], b[1] - a[1]
+            den = dx * ey - dy * ex
+            t = ((a[0] - p[0]) * ey - (a[1] - p[1]) * ex) / den if abs(den) > 1e-12 else 0.0
+            return (p[0] + t * dx, p[1] + t * dy)
+
+        for p, q in zip(given, given[1:] + given[:1]):
+            if inside(q):
+                if not inside(p):
+                    out.append(cross(p, q))
+                out.append(q)
+            elif inside(p):
+                out.append(cross(p, q))
+    return out
+
+
+def _outline(cam, look, lens: float, points: list) -> tuple[list, float]:
+    """The projected outline of points (in frame units) and their mean depth; ([], depth) when behind the camera."""
+    projected = [project(cam, look, lens, p) for p in points]
+    depth = sum(p[2] for p in projected) / len(projected)
+    if any(p[2] <= 1e-6 for p in projected):
+        return [], depth
+    return hull([(p[0], p[1]) for p in projected]), depth
+
+
+def subject_view(cam, look, lens: float, corners: list, blockers: list) -> tuple[float, float]:
+    """
+    (share, hidden): the share of the picture the subject's box (its corners) takes inside the frame, and the share
+    of that the blockers (lists of corners) cover where they stand nearer the camera than the subject's middle (a
+    weed in front of the fish; one behind it hides nothing). The blockers are taken as solid: an upper bound.
+    """
+    outline, depth = _outline(cam, look, lens, corners)
+    seen = clip(outline, FRAME) if outline else []
+    whole = area(seen)
+    if whole <= 0:
+        return 0.0, 1.0
+    covered = 0.0
+    for blocker in blockers:
+        shape, near = _outline(cam, look, lens, blocker)
+        if shape and near < depth:
+            covered += area(clip(seen, shape))
+    return whole / area(FRAME), min(1.0, covered / whole)

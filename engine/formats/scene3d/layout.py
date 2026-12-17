@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from engine.formats.scene3d.layout_geometry import (  # noqa: F401 - re-exported (motions, compose, tests)
     EPS, Box, box_of, inner_region, inside_rect, overlaps, region_half_extent, spiral, top_region)
 from engine.formats.scene3d.library import ITEMS, Item
+from engine.formats.scene3d.subject import swimmer_size
 
 ROOM = (5.0, 4.2, 2.7)                                          # default room: width (X), depth (Y), height
 ROOM_MAX = (12.0, 9.0, 3.2)
@@ -383,6 +384,8 @@ def _place_one(resolver: _Resolver, entry: Entry, number: int, relation: str, re
         out.notes.append(f"{entry.key}: no free room on the {ref.key}, placed next to it")
         relation = "next_to"
     if relation == "in" and ref is not None:
+        if swims and item.group == "animal" and ref.item.inner:     # a goldfish sized to its bowl (subject.py)
+            size = swimmer_size(size, inner_region(ref), entry.count, asked=tuple(size) != tuple(item.size))
         spot, size2, note, _region = resolver.inside(entry, number, ref, size, swims or entry.motion in MOVING)
         resolver.add(entry, number, spot, size2, relation="in", support=ref.id, note=note, ref=ref.id)
         return

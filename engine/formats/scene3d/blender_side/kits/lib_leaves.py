@@ -5,7 +5,7 @@ wave (two shape keys, anim kind "wave", as a fish's body: lib_fish.py).
 
     ribbon(base, heading, length, width, lean, curl, twist, rows) -> (vertices, faces)
     sway_keys(points, base_z, height, amount, waves) -> (sin key, cos key)
-    weed(rng, floor_radius, z0, height, count) -> Part        a tuft of swaying ribbons for a bowl or a tank
+    weed(rng, floor_radius, z0, height, count, back) -> Part  a tuft of swaying ribbons behind the fish
 """
 
 from __future__ import annotations
@@ -57,17 +57,26 @@ def sway_keys(points, base_z: float, height: float, amount: float, waves: float 
     return sin_key, cos_key
 
 
-def weed(rng, floor_radius: float, z0: float, height: float, count: int = 7, color=WEED) -> Part:
-    """A tuft of water weed (long, thin, curved ribbons) off the centre of a bowl's floor, swaying slowly."""
+def weed(rng, floor_radius: float, z0: float, height: float, count: int = 7, color=WEED, back=None) -> Part:
+    """
+    A tuft of water weed (long, thin, curved ribbons) on the far side of a bowl's floor, swaying slowly: `back` is
+    the unit (x, y) away from the camera (the container's inner["back"], engine subject.py; +Y when unknown), so the
+    weed stands behind the fish and its leaves arch away from the view, never across it.
+    """
+    bx, by = back or (0.0, 1.0)
+    norm = math.hypot(bx, by) or 1.0
+    bx, by = bx / norm, by / norm
+    along, across = rng.uniform(0.45, 0.6) * floor_radius, rng.uniform(-0.25, 0.25) * floor_radius
+    cx, cy = bx * along - by * across, by * along + bx * across
+    away = math.atan2(by, bx)
     leaves = []
-    cx = rng.uniform(-0.35, 0.35) * floor_radius          # the tuft grows towards the back (+Y), off the middle
-    cy = rng.uniform(0.3, 0.5) * floor_radius
     for k in range(count):
         a = 2 * math.pi * k / count + rng.uniform(-0.4, 0.4)
-        r = rng.uniform(0.0, 0.3) * floor_radius
+        r = rng.uniform(0.0, 0.25) * floor_radius
         base = (cx + math.cos(a) * r, cy + math.sin(a) * r, z0)
-        leaves.append(ribbon(base, a, height * rng.uniform(0.5, 0.95), max(0.002, floor_radius * 0.08), lean=0.08,
-                             curl=rng.uniform(0.08, 0.3), twist=rng.uniform(-1.4, 1.4), rows=14))
+        leaves.append(ribbon(base, away + rng.uniform(-1.1, 1.1), height * rng.uniform(0.5, 0.95),
+                             max(0.002, floor_radius * 0.08), lean=0.08, curl=rng.uniform(0.08, 0.3),
+                             twist=rng.uniform(-1.4, 1.4), rows=14))
     mesh = merge(*leaves)
     sin_key, cos_key = sway_keys(mesh[0], z0, height, 0.12)
     return Part("weed", mesh, "leaf", color, shade={"thin": True}, keys={"wave_sin": sin_key, "wave_cos": cos_key},

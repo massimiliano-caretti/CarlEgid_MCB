@@ -83,7 +83,7 @@ def fishbowl(size, color, material, rng, inner=None, water=0.8):
                  (floor_r * 0.7, wall + 0.016), (floor_r * 0.35, wall + 0.021), (0.0, wall + 0.022)]
         gravel = lathe(mound, 32, cap_bottom=False, cap_top=False)
         parts.append(Part("gravel", gravel, "stone", (0.62, 0.55, 0.45), shade={"pebbles": True}))
-        parts.append(weed(rng, floor_r, wall + 0.012, (top - wall) * 0.8))
+        parts.append(weed(rng, floor_r, wall + 0.012, (top - wall) * 0.8, back=(inner or {}).get("back")))
     return parts
 
 
