@@ -19,6 +19,7 @@ chat request --keyword gate--> create_3d_scene(flat arguments)
    -> spec.py      parse_spec: strict choices, clamped numbers (noted), length limit, synthetic people only
    -> plan.py      build_plan: kits + params, frames, render settings, seed, plan hash
                    (a scene with objects or another setting: compose.py, the general composer, below)
+   -> render_budget.py   the plan fitted to the time the call has (fewer samples, smaller, EEVEE, shorter)
    -> runner.py    Blender in the task sandbox, SCENE3D progress lines -> chat status
                    (EEVEE, or Cycles for glass and water, on the GPU held through the GPU coordinator, language
                    models unloaded first; engine_choice.py)
@@ -28,7 +29,8 @@ chat request --keyword gate--> create_3d_scene(flat arguments)
 | Part | File | Runs in |
 |---|---|---|
 | tool, schema, refusals | `engine/tools/media/scene3d.py`, `scene3d_schemas.py` | engine |
-| spec, plan, renderer choice, runner, delivery | `engine/formats/scene3d/{spec,plan,engine_choice,runner,render}.py` | engine (lazy imports) |
+| spec, plan, renderer choice, time budget, runner, delivery | `engine/formats/scene3d/{spec,plan,engine_choice,render_budget,runner,render}.py` | engine (lazy imports) |
+| the call's clock, the pace watch, the measured speed | `engine/tools/media/scene3d_budget.py` | engine |
 | general composer: library, names, spec tidy, request completion, layout, room dressing, motions, capabilities, validator, installed assets | `engine/formats/scene3d/{compose,library,library_words,tidy,completion,layout,dressing,motions,capabilities,validator,assets,assets_quaternius}.py` | engine |
 | composer kits and their pure maths | `blender_side/kits/{setting,lighting,objects,shot,materials,room_decor}.py`, `{meshes,lib_*,compose_motion,shot_math,framing,asset_models}.py` (fish: `lib_fish.py`, leaves and weed: `lib_leaves.py`) | Blender (the pure modules are also tested without it) |
 | entry point, kit contract, shared node helpers | `engine/formats/scene3d/blender_side/{main,kit_api,nodes}.py` | Blender |
@@ -177,6 +179,20 @@ small rectangular bench. Each fix is a general rule, never a case of that senten
   one is the round table stretched; a round or square one asked of the other kind switches (a square round table is
   a table). An installed model stands in only if its name or tags say the same shape (`assets.SHAPE_TAGS`: a round
   table is never the rectangular "small wooden table"), else the procedural builder draws it.
+- **Materials** (`assets.MATERIAL_TAGS`, `material_fit`): a material asked in the name or the spec ("round wooden
+  table", "tavolo di legno", "metal chair", "runder Tisch aus Holz") must be in an installed model's name or tags too,
+  a model of that material alone first (Poly Haven and Quaternius alike). Live 2026-12-17 Inkling's "round wooden
+  table" came out as Poly Haven's `coffee_table_round_01`, a marble top on metal legs: the table item is wooden by
+  default, so the material was taken as not asked and any round model was used. Now it is `round_wooden_table_01` or
+  `_02`, and with no wooden round model installed the procedural round table is drawn in wood. A name that asks no
+  material keeps the old choice. An `of` naming the setting itself ("in the room" in a room) is no relation and no
+  note.
+- **Quality** (`completion.honour_quality`): a model's `quality` or `resolution` "high" is kept only when the request
+  asks for it (high quality, best quality, 4K, 1080p, cinematic, alta qualità, massima qualità, haute qualité,
+  máxima calidad, höchste Qualität..., `library_words.HIGH_QUALITY_WORDS`); otherwise the scene is made at the
+  default quality (standard) with a note. Live 2026-12-17 qwen3.5:4b set quality high on its own for the goldfish
+  bowl; the 1920x1080 Cycles render ran at 16 s a frame and was killed at the call's ceiling. A call with no request
+  text (a direct call) and the owner's own `scene3d.default_quality: high` keep it.
 - **Water you can see.** The bowl's water has a surface a hair above the body, a little milky and glossy, and a
   bright meniscus ring against the glass. EEVEE refracts one layer only, so the water behind the glass wall would
   vanish: there the glass itself carries it, a faint blue-green below the waterline and a thin bright band on it
@@ -575,6 +591,46 @@ measurable. After the denoiser 16 samples look the same as 128 on this scene, so
 costs about 3.5 times EEVEE. With another program holding most of the card (0.85 GB free) Cycles at 1280x720 ran out
 of memory in the GPU denoiser: the 2200 MiB check now sends such a job to EEVEE instead.
 
+## The time one call has
+
+A tool call of the agent loop is stopped at `agent.tool_call_ceiling_s` (600 s by default,
+`engine/agents/loop/call_ceiling.py`); create_3d_scene is not among the tools that are never cut. Live 2026-12-17 a
+quality-high goldfish render (Cycles on the GPU, 64 samples, 1920x1080) reached frame 36 of 192 at about 16 s a frame
+and was killed at 600 s: the person got nothing after ten minutes. Now (`render_budget.py`, `scene3d_budget.py`):
+
+1. **The time.** The call has the ceiling less 30 s (`RESERVE_S`: the language models unloaded, the answer); with no
+   ceiling, `scene3d.timeout_s`. Blender's own time limit is what is left less the encoding, so a run ends with a
+   clear failure or a video, never at the ceiling.
+2. **The estimate before Blender starts.** Build (8 s, 21 s with MakeHuman people) + first frame (EEVEE 15 s of
+   shaders, Cycles GPU 3 s) + frames x seconds a frame + encoding. Seconds a frame at 1280x720 = fixed + per sample x
+   samples, scaled by the pixels: EEVEE 0.2 + 0.0175 x samples (0.48 s at 16), Cycles on the GPU 0.2 + 0.09 x samples
+   (1.64 s at 16, 5.96 at 64), Cycles on the CPU 0.3 + 0.66 x samples (3.3 times for glass and water); quality high
+   x1.2 (Cycles) or x1.5 (EEVEE). The live high render: the model 16.1 s a frame, measured 16 s (12.7 s on a free GPU).
+   Frames already on disk (a resumed job) are not counted again. It must fit with 15 % to spare.
+3. **Degrading, each step with a note, in this order:** fewer samples (halved, never below 16; 12 for Cycles on the
+   CPU), a lower resolution (1920x1080 -> 1280x720 -> 960x540, never below), EEVEE instead of Cycles on the GPU (at
+   the best size EEVEE affords), fewer seconds (the last resort, at least 2 s). When even 2 s do not fit, nothing
+   starts and the answer says so at once.
+4. **The pace watch.** Every frame's real time goes to `render_budget.too_slow`: from the fourth frame on (the first,
+   with its shaders, left out; the median of the last five, so one slow frame never stops it) a render whose frames
+   left will not finish in the time left is stopped at once (`runner.run_command` `pace_check`, the process group
+   ended as on a Stop, `{"event": "error", "kind": "too_slow"}`). Cycles on the GPU then gives way to EEVEE, EEVEE to
+   a smaller or shorter EEVEE, each fitted again to the time left from the scene as asked; Cycles on the CPU is
+   never a fallback for time.
+5. **Out of time anyway** (a timeout or a stop with no faster way left): the frames rendered, a second or more, are
+   delivered as a shorter video with a note ("the video is its first 1.25 s of 4"); under a second, a clear failure.
+6. **The machine's speed.** After each render the measured seconds a frame (the median after the first) over the
+   model's give a factor per engine and device, half old and half new, between 0.5 and 4, kept in
+   `<data_dir>/scene3d_speed.json`; the next estimate uses it. A run short of GPU memory is not counted.
+
+Measured with the real tool path (Blender 5.3.1, RTX 3070 Laptop, free GPU, 2026-12-17):
+
+| Case | Decision | Measured |
+|---|---|---|
+| the live qwen spec (fish only, quality high not asked) | standard quality, Cycles on the GPU 16 samples, 1280x720, 8 s: about 6 min estimated, fits in 570 s | 1.71-1.74 s a frame after a 4.2 s first frame |
+| the same, "in alta qualità" | high kept; 64 -> 16 samples, 1920x1080 -> 1280x720 | 1.76-1.78 s a frame |
+| the same at 1920x1080 and 64 samples forced to start, 150 s for the call | stopped after 4 frames (12.7 s a frame, 20 frames left would need 254 s, 69 s left) | EEVEE fitted to the 88 s left: 960x540, 16 samples, 5.4 s; 0.36 s a frame after a 14 s first frame; a video within 80 s |
+
 ## Running Blender
 
 The job runs as:
@@ -601,7 +657,7 @@ error. `runner.ProgressReader` parses the lines as they arrive. The tool turns t
 
 **Stop and failures:**
 
-- A Stop or a timeout (`scene3d.timeout_s`) ends the whole process group.
+- A Stop or a timeout (`scene3d.timeout_s`, or less: the time the call has left) ends the whole process group.
 - A non-zero exit, an `error` line, or a run without `done` is a failure. The failure message says why, and no video
   is claimed.
 
@@ -645,7 +701,7 @@ size.
 | `default_quality` | standard | preview 960x540 / standard 1280x720 / high 1920x1080 |
 | `render` | auto | auto (EEVEE, Cycles on the GPU for glass and water or high quality, Cycles CPU fallback) / eevee (always EEVEE) / cycles (always Cycles on the CPU) |
 | `assets_dir` | `~/.local/share/carlegid/assets3d` | read-only assets for the kits; never downloaded by CarlEgid |
-| `timeout_s` | 1800 | longest Blender run |
+| `timeout_s` | 1800 | longest Blender run (also capped by the time the call has left: [The time one call has](#the-time-one-call-has)) |
 | `threads` | 0 | Cycles CPU threads (0 = all) |
 | `keep_frames` | false | keep the PNG frames beside the MP4 |
 
