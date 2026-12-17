@@ -2,8 +2,8 @@
 The composer's camera as numbers (pure Python, no bpy): where the camera stands and what it looks at on every frame,
 for any size of subject, from a goldfish bowl to a car on a road.
 
-    plan_shot(frame_box, frames, shot, move, lens_mm, subject=None, walls=None, ceiling=0, floor=None, rim=None)
-        -> (cameras, targets, lens_mm)
+    plan_shot(frame_box, frames, shot, move, lens_mm, subject=None, walls=None, ceiling=0, floor=None, rim=None,
+              elevation_deg=None) -> (cameras, targets, lens_mm)
 
 The frame box (x0, y0, z0, x1, y1, z1) is what must stay in view; its bounding sphere and the lens give the distance.
 `view` -1 puts the camera on the +Y side looking towards -Y (the beach: inland, facing the sea). Shots set the angle (tracking: a little above and to the side; wide: higher and further; low: from below; aerial: from
@@ -80,17 +80,31 @@ def smooth(points: list, radius: int = 6) -> list:
     return out
 
 
-def _heading(subject: list, i: int) -> tuple:
+def _heading(subject: list, i: int) -> tuple | None:
     a, b = subject[max(0, i - 6)], subject[min(len(subject) - 1, i + 6)]
     dx, dy = b[0] - a[0], b[1] - a[1]
     n = math.hypot(dx, dy)
-    return (dx / n, dy / n) if n > 1e-6 else (1.0, 0.0)
+    return (dx / n, dy / n) if n > 1e-6 else None
+
+
+def headings(subject: list) -> list[tuple]:
+    """The subject's heading on every frame; where it stands still, the heading it last had (it stopped, it did not
+    turn: the follow camera stays where it was), or the first it will have, else +X."""
+    found = [_heading(subject, i) for i in range(len(subject))]
+    first = next((h for h in found if h is not None), (1.0, 0.0))
+    out, last = [], first
+    for h in found:
+        last = h if h is not None else last
+        out.append(last)
+    return out
 
 
 def plan_shot(frame_box, frames: int, shot: str = "tracking", move: str = "push_in", lens_mm: float = 40.0,
               subject: list | None = None, walls=None, ceiling: float = 0.0, floor=None, view: int = 1,
-              seconds: float = 0.0, focus=None, rim: dict | None = None):
+              seconds: float = 0.0, focus=None, rim: dict | None = None, elevation_deg: float | None = None):
     azimuth, elevation, margin = SHOTS.get(shot, SHOTS["tracking"])
+    if elevation_deg is not None:                         # the composer's own angle (a landscape: near eye level)
+        elevation = float(elevation_deg)
     if view < 0:                                          # the camera on the +Y side, looking towards -Y
         azimuth += 180.0
     lens = float(lens_mm)
@@ -116,6 +130,7 @@ def plan_shot(frame_box, frames: int, shot: str = "tracking", move: str = "push_
     cams, looks = [], []
     if follow:
         subject = smooth(subject, 10)
+        heads = headings(subject)
     for i in range(frames):
         t = i / max(1, frames - 1)
         az, d = azimuth, distance
@@ -128,7 +143,7 @@ def plan_shot(frame_box, frames: int, shot: str = "tracking", move: str = "push_
             span = radius * 0.6
             target = (centre[0] - span + 2 * span * _ease(t), centre[1], centre[2])
         if follow:
-            hx, hy = _heading(subject, i)
+            hx, hy = heads[i]
             side = (hy, -hx)                              # perpendicular to the motion...
             if side[1] * view > 0:                        # ...on the viewer's side, a little ahead
                 side = (-side[0], -side[1])

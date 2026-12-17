@@ -9,7 +9,9 @@ kept in frame on every frame, the aperture).
 
 params: {"shot", "move", "subject": id | "", "frame": [x0, y0, z0, x1, y1, z1], "outdoor", "kind", "walls",
          "ceiling", "lens_mm", "size_m", "speed_mps", "actors": bool, "view": 1 | -1, "focus": box,
-         "over_rim": {"centre", "rim", "radius", "depth"} (a small subject in an opaque container: seen from above)}
+         "over_rim": {"centre", "rim", "radius", "depth"} (a small subject in an opaque container: seen from above),
+         "elevation_deg": the camera's angle above the subject when the composer sets it (a landscape: near eye level,
+         the horizon and the mountains in the picture)}
 result: {"objects": ["Camera", "Camera Target"], "shot", "move", "lens_mm", "subject"}
 """
 
@@ -60,7 +62,8 @@ def build(ctx, params: dict) -> dict:
                                   subject=subject, walls=params.get("walls"), ceiling=float(params.get("ceiling") or 0),
                                   floor=floor, view=int(params.get("view") or 1), seconds=len(frames) / ctx.fps,
                                   focus=params.get("focus") if subject is None else None,
-                                  rim=params.get("over_rim") if subject is None else None)
+                                  rim=params.get("over_rim") if subject is None else None,
+                                  elevation_deg=params.get("elevation_deg"))
     hidden = _hide_blockers(ctx, cams, looks, frame_box, following, blockers)
     data = bpy.data.cameras.new("Camera")
     data.lens = lens

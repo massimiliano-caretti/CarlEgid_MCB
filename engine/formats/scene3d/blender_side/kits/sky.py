@@ -8,7 +8,8 @@ horizon's colour, so far sand and sea melt into this sky.
 
 params: {"time_of_day": "morning|noon|afternoon|sunset|night", "clouds": 0..1, "sun": true,
          "azimuth_deg": the sun's direction instead of the time of day's (a room's window),
-         "interior": true (seen through windows: no haze), "hdri": an installed sky (assets.py pick)}
+         "interior": true (seen through windows: no haze), "hdri": an installed sky (assets.py pick),
+         "visibility_m": the haze's visibility (a landscape's mountain air: kilometres more than the default)}
 result: {"objects": ["Sun"], "sun_direction": [x, y, z], "sun_elevation_deg": e}
 
 Night: a dark blue sky with faint stars and a cool moon (a weak Sun light high up). An installed HDRI (Poly Haven)
@@ -189,7 +190,7 @@ def build(ctx, params: dict) -> dict:
         objects.append(sun.name)
     group = nodes.haze_group()
     group.nodes["HazeColor"].outputs[0].default_value = (*haze_color, 1.0)
-    group.nodes["Visibility"].outputs[0].default_value = 4200.0 - 1800.0 * clouds
+    group.nodes["Visibility"].outputs[0].default_value = float(params.get("visibility_m") or 4200.0 - 1800.0 * clouds)
     group.nodes["HazeStrength"].outputs[0].default_value = 1.0 if not low_sun else 0.55
     if params.get("interior"):
         group.nodes["Visibility"].outputs[0].default_value = 1.0e9      # no haze across a room

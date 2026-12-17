@@ -9,7 +9,9 @@ centre is, which way it faces, how fast it goes, how far it has gone; and the an
 Roaming (swim, fly) is a sum of slow sines per axis scaled to the region and pushed back inside it (a sphere, a
 cylinder or a box), so a goldfish never leaves its bowl; the heading follows the velocity, smoothed, with a small
 bank into the turns; a region with a "front" keeps the swimmer in the half nearer the camera (_to_front). Paths
-are followed at the object's speed (a loop goes round, a line is crossed once).
+are followed at the object's speed (a loop goes round, a line is crossed once); a sequence (run, then walk, then
+stop and graze: engine sequence.py) goes along its path as far as its speed profile has taken it at each moment, and
+keeps its heading while it stands.
 """
 
 from __future__ import annotations
@@ -188,6 +190,16 @@ def track(motion: dict, frames: int, fps: float, yaw0_deg: float = 0.0) -> Track
         if kind == "drift":
             out.yaw = None
         out.pitch = None
+    elif kind == "sequence" and motion.get("path"):
+        path = [tuple(p) for p in motion["path"]]
+        points = [tuple(p) for p in motion.get("profile") or [(0.0, 0.0)]]
+        loop = bool(motion.get("loop"))
+        offset = (phase / (2 * math.pi)) * _path_length(path) if loop else 0.0
+        positions = [_along(path, offset + gone(points, t), loop) for t in times]
+        out.positions, out.moving = positions, bool(times) and gone(points, times[-1]) > 0.01
+        out.yaw, out.pitch, out.roll, _speed = _headings(positions, fps, forward, yaw0, bank=0.02)
+        out.speed = [speed_at(points, t) for t in times]      # the profile's own speed: the clips' rates match it
+        out.pitch = None
     elif kind == "orbit":
         centre = motion.get("centre") or start
         radius = float(motion.get("radius", 1.0))
@@ -224,6 +236,31 @@ def track(motion: dict, frames: int, fps: float, yaw0_deg: float = 0.0) -> Track
         travelled.append(total)
     out.travelled = travelled
     return out
+
+
+def speed_at(points: list, t: float) -> float:
+    """The speed of a sequence's profile at time t (linear between its (t, speed) points)."""
+    if not points:
+        return 0.0
+    if t <= points[0][0]:
+        return float(points[0][1])
+    for (t0, v0), (t1, v1) in zip(points, points[1:]):
+        if t <= t1:
+            return float(v0 + (v1 - v0) * (t - t0) / (t1 - t0)) if t1 > t0 else float(v1)
+    return float(points[-1][1])
+
+
+def gone(points: list, t: float) -> float:
+    """The distance a sequence has travelled by time t: the exact integral of its linear speed profile (the engine's
+    sequence.gone, which laid the path out at this length)."""
+    total = 0.0
+    for (t0, v0), (t1, v1) in zip(points, points[1:]):
+        if t <= t0:
+            break
+        end = min(t, t1)
+        if t1 > t0:
+            total += (v0 + v0 + (v1 - v0) * (end - t0) / (t1 - t0)) / 2 * (end - t0)
+    return total
 
 
 def fall_height(height: float, t: float, restitution: float = 0.35) -> float:

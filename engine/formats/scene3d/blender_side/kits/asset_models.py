@@ -7,7 +7,7 @@ for) or painted (a car's body) when the plan says so.
 
 An animated model plays its clip as a looping NLA strip, at the rate the engine chose (assets_quaternius.clip_for:
 the legs in step with the speed, the tail beating faster when it swims faster), from its own phase, while the objects
-kit moves the root along the path. A rig without a walk clip plays its idle clip and steps its IK feet in step with
+kit moves the root along the path; a sequence of acts plays one clip after another (asset_acts.py). A rig without a walk clip plays its idle clip and steps its IK feet in step with
 the speed (compose_motion.foot_steps). A car's wheels spin with the distance travelled.
 
     template(ctx, asset, templates, notes) -> dict | None     the imported model, once per asset id
@@ -118,6 +118,25 @@ def _clean_fbx(meshes, glossy: bool) -> None:
                 material.surface_render_method = "DITHERED"
 
 
+def _organic(meshes, quality: str) -> None:
+    """A rigged animal's body as a living one, not a faceted toy: smooth shading and a subdivision after the
+    skinning (the low-poly Quaternius horse has 375 faces), and a coat's soft sheen instead of plastic."""
+    for obj in meshes:
+        obj.data.shade_smooth()
+        if not any(m.type == "SUBSURF" for m in obj.modifiers):
+            sub = obj.modifiers.new("Subdivision", "SUBSURF")
+            sub.levels, sub.render_levels = 0, 1 if quality == "preview" else 2
+            sub.boundary_smooth = "PRESERVE_CORNERS"
+        for slot in obj.material_slots:
+            tree = slot.material.node_tree if slot.material is not None else None
+            for node in (tree.nodes if tree is not None else ()):
+                if node.type == "BSDF_PRINCIPLED":
+                    for key, value in (("Roughness", 0.6), ("Sheen Weight", 0.45), ("Sheen Roughness", 0.4),
+                                       ("Coat Weight", 0.0)):
+                        if key in node.inputs and not node.inputs[key].is_linked:
+                            node.inputs[key].default_value = value
+
+
 def template(ctx, asset: dict, templates: dict, notes: list):
     """The imported model (hidden), its meshes, armatures, rest bounds and clips; None when it cannot be read."""
     bpy = _bpy()
@@ -148,6 +167,8 @@ def template(ctx, asset: dict, templates: dict, notes: list):
     armatures = [o for o in new if o.type == "ARMATURE"]
     if relative.lower().endswith(".fbx"):
         _clean_fbx(meshes, glossy=bool(asset.get("wheels")))
+    if armatures and not asset.get("wheels"):
+        _organic(meshes, str(getattr(ctx, "quality", "standard")))
     actions = {}
     for action in bpy.data.actions:
         if action not in before_actions:
@@ -365,7 +386,12 @@ def animate(ctx, item: dict, template: dict, children: list, track, frame_list: 
     clip = asset.get("clip") or {}
     rigs = [obj for _p, obj in children if obj.type == "ARMATURE"]
     moving = 0
-    if clip and rigs:
+    if clip.get("acts") and rigs:                            # a sequence: one clip per act, cross-faded
+        from .asset_acts import play
+
+        for rig in rigs:
+            moving = 1 if play(rig, template, clip, frame_list[0], fps) else moving
+    elif clip and rigs:
         action = template["actions"].get(str(clip.get("name", "")).split("|")[-1].lower())
         for rig in rigs:
             if action is not None:
