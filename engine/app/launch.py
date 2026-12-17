@@ -16,6 +16,9 @@ scripts/launch/macos (.command) call it. The Linux .sh scripts stay as they are.
   open                  start --no-browser, then the interface in an app window: Chrome / Chromium / Edge with
                         --app=<url> when installed, else the default browser.
   status                which processes run and the address.
+  url                   the interface's address to open on this computer: with a one-time code in its fragment when
+                        the engine asks for the local owner proof (server.local_owner_proof, SEC-16b).
+  rotate-key            a new local owner key (<data_dir>/run/local_owner.key): every local session ends.
 
 CARLEGID_CONFIG selects another configuration file (as for the .sh scripts). The processes are started with the
 Python that runs the launcher (sys.executable), from the project folder.
@@ -187,6 +190,56 @@ def wait_for(url: str, timeout_s: float = READY_TIMEOUT_S) -> bool:
     return False
 
 
+def _post_local(config: dict, path: str) -> dict | None:
+    """POST to this engine with the local owner key (SEC-16b); None when it does not answer or refuses."""
+    import json
+
+    from engine.security.auth import local_proof
+
+    key = local_proof.read_key(data_dir(config))
+    if not key:
+        return None
+    base = health_url(config).rsplit("/api/", 1)[0]
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}),
+                                         urllib.request.HTTPSHandler(context=ssl._create_unverified_context()))
+    request = urllib.request.Request(base + path, data=b"{}", method="POST",
+                                     headers={"Content-Type": "application/json", local_proof.HEADER: key})
+    try:
+        with opener.open(request, timeout=5) as response:          # the loopback only: never another host
+            return json.loads(response.read() or b"{}")
+    except Exception:
+        return None
+
+
+def owner_url(config: dict, url: str) -> str:
+    """The interface's address to open on this computer: with a one-time code when the engine asks for the local
+    owner proof (server.local_owner_proof), in the fragment (never sent to a server, removed by the page)."""
+    from types import SimpleNamespace
+
+    from engine.security.auth.local_proof import CODE_FRAGMENT, is_required
+
+    if not is_required(SimpleNamespace(**(config.get("server") or {}))):
+        return url                                 # the proof is not asked: the address as before, no request
+    answer = _post_local(config, "/api/auth/local/code") or {}
+    code = answer.get("code") if isinstance(answer.get("code"), str) else None
+    return f"{url.rstrip('/')}/#{CODE_FRAGMENT}={code}" if code else url
+
+
+def rotate_key(config: dict) -> int:
+    """A new local owner key: through the running engine (used at once), else written for its next start."""
+    from engine.security.auth import local_proof
+
+    if (_post_local(config, "/api/auth/local/rotate") or {}).get("rotated"):
+        print("New local owner key: the local programs read it by themselves; open CarlEgid again with its launcher")
+        return 0
+    if wait_for(health_url(config), 1):
+        print("The engine refused the new key (is this its folder? CARLEGID_CONFIG): nothing changed")
+        return 1
+    local_proof.write_new_key(data_dir(config))
+    print("New local owner key written: the engine uses it from its next start")
+    return 0
+
+
 # ---------------------------------------------------------------------------
 # Browser
 # ---------------------------------------------------------------------------
@@ -239,7 +292,7 @@ def start(config: dict, browser: bool = True) -> int:
     wait_for(url, 10)
     print(f"CarlEgid is ready: {url}")
     if browser:
-        webbrowser.open(url)
+        webbrowser.open(owner_url(config, url))
     return 0
 
 
@@ -269,7 +322,7 @@ def status(config: dict) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m engine.launch", description="Start, stop or open CarlEgid.")
-    parser.add_argument("command", choices=("start", "stop", "open", "status"))
+    parser.add_argument("command", choices=("start", "stop", "open", "status", "url", "rotate-key"))
     parser.add_argument("--no-browser", action="store_true", help="start: do not open the browser")
     parser.add_argument("--force", action="store_true", help="stop: even while a chat runs or a person sleeps")
     arguments = parser.parse_args(argv)
@@ -283,8 +336,13 @@ def main(argv: list[str] | None = None) -> int:
         return stop(config, force=arguments.force)
     if arguments.command == "status":
         return status(config)
+    if arguments.command == "url":                 # the address the .sh launchers open (with its one-time code)
+        print(owner_url(config, interface_url(config)))
+        return 0
+    if arguments.command == "rotate-key":
+        return rotate_key(config)
     start(config, browser=False)
-    open_app_window(interface_url(config))
+    open_app_window(owner_url(config, interface_url(config)))
     return 0
 
 

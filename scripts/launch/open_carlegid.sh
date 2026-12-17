@@ -36,6 +36,9 @@ if ! curl -fsk --max-time 2 -o /dev/null "$URL/" 2>/dev/null && command -v notif
         "Starting... the page opens as soon as it is ready." >/dev/null 2>&1 || true
 fi
 "$PROJECT_DIR/scripts/launch/start_carlegid.sh" --no-browser >/dev/null
+# With the local owner proof on (server.local_owner_proof) the address carries a one-time code for this browser
+OWNER_URL="$(cd "$PROJECT_DIR" && "$PYTHON" -m engine.launch url 2>/dev/null || true)"
+[ -n "$OWNER_URL" ] && URL="$OWNER_URL"
 if [ "$MODE" = tab ]; then
     [ "$(uname -s 2>/dev/null)" = "Darwin" ] && exec open "$URL"    # macOS: a tab of the default browser
     exec xdg-open "$URL"

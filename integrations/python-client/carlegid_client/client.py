@@ -3,7 +3,8 @@ CarlEgidClient: a small client of CarlEgid's HTTP API (the same routes the web i
 
 Standard library only (urllib). Authentication: accounts are mandatory and every chat belongs to its account: pass
 the session token as `token` (or set CARLEGID_TOKEN), or call login(username, password, code=None) once; it is sent
-as "Authorization: Bearer ...". The address: `base_url`, else CARLEGID_URL, else the engine of this computer found
+as "Authorization: Bearer ..." (with the engine's server.local_owner_proof on, a client on this computer also sends
+the local owner key: local_proof.py). The address: `base_url`, else CARLEGID_URL, else the engine of this computer found
 over HTTPS then HTTP (detect_url). HTTPS is verified against CarlEgid's local certificate authority (local_tls.py:
 the engine folder's own with `engine_dir`, an explicit `ca_file`, or pinned on first use from the loopback into
 ~/.config/carlegid/authority.pem, 0600); an engine of before (self-signed, no authority) only on loopback.
@@ -28,7 +29,7 @@ from typing import Any, Callable, Iterator
 
 from pathlib import Path
 
-from carlegid_client import local_tls
+from carlegid_client import local_proof, local_tls
 from carlegid_client.sse import events_from_lines, json_event
 
 DEFAULT_URL = "http://127.0.0.1:8780"                     # kept for importers: the engine found is detect_url()
@@ -85,6 +86,8 @@ class CarlEgidClient:
         self._loopback = _loopback(parsed.hostname or "")
         self._ca_file = ca_file
         self._ssl: ssl.SSLContext | None = local_tls.context(self.base_url, self.config_dir, self.engine_dir, ca_file)
+        # SEC-16b: this computer's proof (server.local_owner_proof), to an engine on the loopback only (local_proof.py)
+        self._local_key = local_proof.LocalKey(local_proof.key_file(self.engine_dir) if self._loopback else None)
 
     # -- low level ----------------------------------------------------------
 
@@ -95,6 +98,9 @@ class CarlEgidClient:
             headers["Content-Type"] = "application/json"
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
+        key = self._local_key.current()
+        if key:
+            headers[local_proof.HEADER] = key
         request = urllib.request.Request(self.base_url + path, data=data, method=method, headers=headers)
         try:
             try:

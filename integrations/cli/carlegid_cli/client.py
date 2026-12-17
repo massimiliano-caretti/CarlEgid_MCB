@@ -4,7 +4,8 @@ HTTP client of the engine (standard library only).
 Authentication: accounts are mandatory and every chat belongs to its account, so sign in once with
 `carlegid login` (the session token is kept 0600 in ~/.config/carlegid/cli.json, never printed) or give it with
 CARLEGID_TOKEN: it is sent as "Authorization: Bearer ...", as the web interface does. A request from this computer
-without a token is still the owner for the engine's permissions, but sees no account's chats.
+without a token is still the owner for the engine's permissions, but sees no account's chats; with the engine's
+server.local_owner_proof on it also carries the local owner key (local_proof.py), to the loopback only.
 
 Address and TLS: CARLEGID_ENGINE_URL / --engine / "engine_url" of cli.json win; otherwise the address of the
 settings (config/settings.yaml with its settings.local.yaml) is tried, then the other scheme on the same port
@@ -28,7 +29,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Iterator
 
-from carlegid_cli import local_tls
+from carlegid_cli import local_proof, local_tls
 from carlegid_cli.sse import events_from_lines, json_event
 
 PROJECT_DIR = Path(__file__).resolve().parents[3]
@@ -140,6 +141,8 @@ class EngineClient:
         self._loopback = _is_loopback(parsed.hostname or "")
         # verified against CarlEgid's local authority (local_tls.py); an engine of before: unverified, loopback only
         self._ssl: ssl.SSLContext | None = local_tls.context(self.base_url, CLI_CONFIG.parent, engine_dir())
+        # SEC-16b: this computer's proof, to an engine on the loopback only (local_proof.py)
+        self._local_key = local_proof.LocalKey(local_proof.key_file(engine_dir()) if self._loopback else None)
 
     # -- low level ----------------------------------------------------------
 
@@ -154,6 +157,9 @@ class EngineClient:
             headers["Content-Type"] = "application/json"
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
+        key = self._local_key.current()
+        if key:
+            headers[local_proof.HEADER] = key
         request = urllib.request.Request(self.base_url + path, data=data, method=method, headers=headers)
         try:
             try:
@@ -187,6 +193,11 @@ class EngineClient:
         with self._open(method, path, body, timeout=self.timeout if timeout is self._DEFAULT else timeout) as response:
             raw = response.read()
         return json.loads(raw) if raw else None
+
+    def local_key(self) -> str | None:
+        """This computer's local owner key for a loopback engine (None otherwise): the API key of a coding agent the
+        CLI starts on /v1 when the engine has none (agents.py)."""
+        return self._local_key.current()
 
     def get(self, path: str) -> Any:
         return self.request("GET", path)

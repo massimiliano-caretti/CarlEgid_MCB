@@ -218,6 +218,8 @@ def cmd_start_agent(args, extra: list[str], out: TextIO, err: TextIO, *, client=
             err.write("error: no installed coding model: choose one with --model NAME (or --model carlegid)\n")
             return EXIT_ERROR
         base, key, trust, window = endpoint(client, model)
+        if key == "local":                          # no api_key: this computer's own proof (SEC-16b), when it has one
+            key = getattr(client, "local_key", lambda: None)() or key
     except EngineError as exc:
         err.write("error: " + ("CarlEgid is not running: start it first with `carlegid start`" if exc.status == 0
                                else exc.detail) + "\n")

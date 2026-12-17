@@ -191,3 +191,27 @@ def test_the_parser_names_every_agent_without_loading_the_table():
     from carlegid_cli import launch
 
     assert launch.AGENT_NAMES == tuple(agents.AGENTS)
+
+
+def test_without_an_api_key_the_agent_gets_this_computers_proof():
+    """SEC-16b: with no api_key the agent's key slot carries the local owner proof (when this computer has one)."""
+    keyless = {**CONFIGS, "clients": [{"id": "claude_code", "text": f"export ANTHROPIC_BASE_URL={BASE}\n"}]}
+
+    class Keyless(FakeClient):
+        def __init__(self, proof):
+            super().__init__()
+            self.proof = proof
+
+        def get(self, path):
+            self.paths.append(path)
+            return keyless
+
+        def local_key(self):
+            return self.proof
+
+    _, ((_, env),), _, _ = start("claude", client=Keyless("k" * 43))
+    assert env["ANTHROPIC_AUTH_TOKEN"] == "k" * 43
+    _, ((_, env),), _, _ = start("claude", client=Keyless(None))
+    assert env["ANTHROPIC_AUTH_TOKEN"] == "local"                       # no proof file: as before
+    _, ((_, env),), _, _ = start("claude")
+    assert env["ANTHROPIC_AUTH_TOKEN"] == KEY                           # a configured api_key always wins

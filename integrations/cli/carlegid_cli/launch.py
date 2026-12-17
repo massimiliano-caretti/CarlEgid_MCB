@@ -1,5 +1,5 @@
 """
-`carlegid start | stop | open | status | update`: the engine's launchers from the terminal (update:
+`carlegid start | stop | open | status | rotate-key | update`: the engine's launchers from the terminal (update:
 carlegid_cli/update.py, FEAT-2). `carlegid start AGENT` starts an
 installed coding agent on the running engine's endpoint instead (carlegid_cli/agents.py).
 
@@ -22,7 +22,7 @@ from typing import Mapping, TextIO
 
 from carlegid_cli.client import load_cli_config
 
-LAUNCHERS = ("start", "stop", "open", "status")
+LAUNCHERS = ("start", "stop", "open", "status", "rotate-key")
 COMMANDS = (*LAUNCHERS, "login", "logout", "update")  # login / logout: account.py; update: update.py (FEAT-2)
 SHELL_SCRIPTS = ("start", "stop", "open")             # scripts/launch/<command>_carlegid.sh
 AGENT_NAMES = ("claude", "opencode", "pi", "codex", "aider", "qwen")   # carlegid_cli/agents.py AGENTS (loaded on use)
@@ -37,7 +37,9 @@ def add_parsers(commands) -> None:
     helps = {"start": "start the engine and the web interface (in the background), or AGENT: a coding agent on it",
              "stop": "stop the engine and the web interface",
              "open": "start CarlEgid when needed and open it in an app window",
-             "status": "which CarlEgid processes run, and the address"}
+             "status": "which CarlEgid processes run, and the address",
+             "rotate-key": "a new local owner key (server.local_owner_proof): every browser opens CarlEgid again "
+                           "with its launcher"}
     for name in LAUNCHERS:
         command = commands.add_parser(name, help=helps[name],
                                       description=f"{helps[name][0].upper()}{helps[name][1:]}. The engine folder: "
