@@ -7,7 +7,8 @@ reaches the ground, found from the rig's own rest bones (any quadruped with bone
 nibble while it eats, faded in and out like the clips.
 
     play(rig, template, clip, frame_start, fps) -> int      tracks made
-    head_down(rig) -> {bone: (axis, share)} | None          the bones that lower the head and how (rest maths)
+    head_down(rig, frame) -> {bone: (axis, angle)} | None   the bones that lower the head and how (graze.py, on the
+                                                            pose at that frame and the mesh's own muzzle)
 """
 
 from __future__ import annotations
@@ -16,10 +17,8 @@ import math
 
 NIBBLE_S = 1.8                     # seconds of one nibble while it grazes
 NIBBLE_DEG = 7.0                   # how far the head moves while it nibbles
-CLEARANCE = 0.04                   # of the rig's height: the mouth stops this far above the ground
-HEAD_TILT = 0.35                   # of the neck's bend, added to the head (the muzzle points down)
-NECK_DOWN = 62.0                   # degrees below level the neck may point at most (a grazing horse's)
-SHOULDER_SHARE = 0.2               # of the bend taken by a shoulders bone above the neck (the base of the neck)
+CLEARANCE = 0.06                   # of the rig's height: the muzzle stops this far above the hooves' ground (in the
+#                                    grass: a horse's muzzle 10 cm up, the grass round it 20-40 cm tall)
 
 
 def _bpy():
@@ -66,67 +65,96 @@ def play(rig, template: dict, clip: dict, frame_start: int, fps: float) -> int:
     return made
 
 
-def head_down(rig) -> dict | None:
+def head_down(rig, frame: int | None = None) -> dict | None:
     """
-    {bone name: (local axis, angle radians)} that bring the head down to the ground, from the rest pose: the neck
-    (and a shoulders bone above it) turned about the body's side axis until the mouth (the head bone's tip) is
-    CLEARANCE above the lowest bone, solved by bisection on the rigid chain, never past NECK_DOWN degrees below level
-    (a short neck stops there, its mouth in the grass); the head tilted a little more.
+    {bone name: (local axis, angle radians)} that bring the muzzle down into the grass (graze.reach_down): the neck
+    chain (a shoulders bone at the base of the neck, the neck, the head) turned about the body's side axis, the bend
+    shared along it the most natural way that reaches, until the lowest of the head's vertices is CLEARANCE above the
+    hooves (the mesh's lowest point), on the pose the rig has at `frame` (its idle clip while it eats; the rest pose
+    without a frame); no joint past graze.JOINT_MAX (a short neck stops there).
     """
-    from mathutils import Matrix, Vector
+    from mathutils import Vector
 
-    _bpy().context.view_layer.update()                      # the rig's world matrix as placed (its up axis)
-    bones = rig.data.bones
+    from .graze import reach_down
+
+    bpy = _bpy()
+    scene = bpy.context.scene
+    keep = scene.frame_current
+    if frame is not None:
+        scene.frame_set(int(frame))
+    bpy.context.view_layer.update()
+    try:
+        return _bend(rig, Vector, reach_down)
+    finally:
+        if frame is not None:
+            scene.frame_set(keep)
+
+
+def _bend(rig, Vector, reach_down) -> dict | None:
+    bones = rig.pose.bones
     neck = next((b for b in bones if "neck" in b.name.lower()), None)
     head = next((b for b in bones if b.name.lower() == "head"), None) or \
         next((b for b in bones if "head" in b.name.lower() and "end" not in b.name.lower()), None)
     if neck is None or head is None:
         return None
     up = (rig.matrix_world.inverted().to_3x3() @ Vector((0.0, 0.0, 1.0))).normalized()
-    low = min(b.head_local.dot(up) for b in bones)
-    high = max(max(b.head_local.dot(up), b.tail_local.dot(up)) for b in bones)
-    forward = head.head_local - neck.head_local
+    forward = head.head - neck.head
     forward -= up * forward.dot(up)
     if forward.length < 1e-6:
         return None
     forward.normalize()
-    tips = [head.head_local, head.tail_local] + [p for b in head.children_recursive for p in (b.head_local,
-                                                                                               b.tail_local)]
-    mouth = max(tips, key=lambda p: p.dot(forward)).copy()   # the muzzle: the head's furthest point forwards
     side = forward.cross(up).normalized()
+    heads = {head.name} | {b.name for b in head.children_recursive}
+    points, lowest = _mesh_points(rig, heads)
+    if not points:                                           # no skinned mesh: the head bones' own points
+        points = [head.head, head.tail] + [p for b in head.children_recursive for p in (b.head, b.tail)]
+        lowest = min(min(b.head.dot(up), b.tail.dot(up)) for b in bones)
+    high = max(max(b.head.dot(up), b.tail.dot(up)) for b in bones)
     shoulders = neck.parent if neck.parent is not None and "should" in neck.parent.name.lower() else None
-    target = low + CLEARANCE * (high - low)
-
-    def mouth_at(angle: float) -> float:
-        point = mouth.copy()
-        if shoulders is not None:
-            turn = Matrix.Rotation(angle * SHOULDER_SHARE, 3, side)
-            point = shoulders.head_local + turn @ (point - shoulders.head_local)
-            pivot = shoulders.head_local + turn @ (neck.head_local - shoulders.head_local)
-            rest = 1.0 - SHOULDER_SHARE
-        else:
-            pivot, rest = neck.head_local, 1.0
-        point = pivot + Matrix.Rotation(angle * rest, 3, side) @ (point - pivot)
-        return point.dot(up)
-
-    sign = 1.0 if mouth_at(0.2) < mouth_at(-0.2) else -1.0
-    reach = mouth - neck.head_local                         # the neck never bends past NECK_DOWN below level
-    lo, hi = 0.0, max(0.0, math.atan2(reach.dot(up), reach.dot(forward)) + math.radians(NECK_DOWN))
-    if mouth_at(sign * hi) > target:                        # a short neck: as low as a neck goes, the muzzle down
-        angle = hi
-    else:
-        for _ in range(40):
-            mid = (lo + hi) / 2
-            lo, hi = (mid, hi) if mouth_at(sign * mid) > target else (lo, mid)
-        angle = (lo + hi) / 2
-    angle *= sign
+    joints = ([shoulders] if shoulders is not None else []) + [neck, head]
+    shares, angle, _height = reach_down([tuple(p) for p in points], [tuple(b.head) for b in joints], tuple(side),
+                                        tuple(up), lowest + CLEARANCE * (high - lowest), tuple(forward),
+                                        _hooves_front(bones, joints, forward))
     out = {}
-    shares = ([(shoulders, SHOULDER_SHARE), (neck, 1.0 - SHOULDER_SHARE)] if shoulders is not None
-              else [(neck, 1.0)]) + [(head, HEAD_TILT)]
-    for bone, share in shares:
-        local = (bone.matrix_local.to_3x3().inverted() @ side).normalized()
+    for bone, share in zip(joints, shares):                  # about the side axis seen in each bone's posed frame
+        local = (bone.matrix.to_3x3().inverted() @ side).normalized()
         out[bone.name] = (tuple(local), angle * share)
     return out
+
+
+def _hooves_front(bones, chain: list, forward) -> float:
+    """How far forward the body's own joints reach (the front legs and hooves; the neck chain and the tips of bones,
+    which point anywhere, left out)."""
+    skip = {b.name for b in chain} | {c.name for b in chain for c in b.children_recursive}
+    return max((b.head.dot(forward) for b in bones if b.name not in skip and not b.name.lower().endswith("_end")),
+               default=0.0)
+
+
+def _mesh_points(rig, heads: set) -> tuple[list, float]:
+    """The rig's skinned meshes as posed now, in the rig's frame: the vertices the head bones carry most, and the
+    height (along the rig's up) of the lowest vertex of all (the hooves on the ground)."""
+    from mathutils import Vector
+
+    bpy = _bpy()
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    inverse = rig.matrix_world.inverted()
+    up = (inverse.to_3x3() @ Vector((0.0, 0.0, 1.0))).normalized()
+    points, lowest = [], math.inf
+    for obj in rig.children_recursive:
+        if obj.type != "MESH" or obj.find_armature() is not rig:
+            continue
+        groups = {g.index for g in obj.vertex_groups if g.name in heads}
+        carried = [v.index for v in obj.data.vertices
+                   if v.groups and max(v.groups, key=lambda g: g.weight).group in groups]
+        evaluated = obj.evaluated_get(depsgraph)
+        mesh = evaluated.to_mesh()
+        to_rig = inverse @ evaluated.matrix_world
+        if len(mesh.vertices) == len(obj.data.vertices):
+            for k in carried:
+                points.append(to_rig @ mesh.vertices[k].co)
+            lowest = min(lowest, min((to_rig @ v.co).dot(up) for v in mesh.vertices))
+        evaluated.to_mesh_clear()
+    return points, lowest
 
 
 def _pose(rig, data, pose: dict, frame_start: int, fps: float, blend: float) -> int:
@@ -134,7 +162,8 @@ def _pose(rig, data, pose: dict, frame_start: int, fps: float, blend: float) -> 
     from mathutils import Quaternion, Vector
 
     bpy = _bpy()
-    bend = head_down(rig)
+    middle = frame_start + (float(pose["t0"]) + float(pose["t1"])) / 2 * fps
+    bend = head_down(rig, int(round(middle)))                # on the pose it has while it eats (its idle clip)
     if not bend:
         return 0
     action = bpy.data.actions.new(f"{rig.name} {pose.get('pose', 'graze')}")
@@ -147,7 +176,9 @@ def _pose(rig, data, pose: dict, frame_start: int, fps: float, blend: float) -> 
         rig.pose.bones[name].rotation_mode = "QUATERNION"
         keys = []
         for frame in range(0, cycle + 1, max(1, cycle // 8)):
-            extra = math.radians(NIBBLE_DEG) * math.sin(2 * math.pi * frame / cycle) if nibble and name == head else 0.0
+            # the nibble lifts the muzzle off the grass and lowers it back, never into the ground
+            lift = 0.5 - 0.5 * math.cos(2 * math.pi * frame / cycle)
+            extra = -math.copysign(math.radians(NIBBLE_DEG) * lift, angle) if nibble and name == head else 0.0
             keys.append((frame, Quaternion(Vector(axis), angle + extra)))
         for index in range(4):
             curve = bag.fcurves.new(f'pose.bones["{name}"].rotation_quaternion', index=index)

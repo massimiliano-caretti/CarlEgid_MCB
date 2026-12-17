@@ -118,9 +118,17 @@ def _clean_fbx(meshes, glossy: bool) -> None:
                 material.surface_render_method = "DITHERED"
 
 
+COAT = {"Roughness": 0.62, "Sheen Weight": 0.22, "Sheen Roughness": 0.35, "Coat Weight": 0.0}
+HAIR = {"Roughness": 0.42, "Sheen Weight": 0.35, "Sheen Roughness": 0.25, "Coat Weight": 0.0}
+DARK = 0.06                       # a material darker than this is the mane, tail, hooves or eyes: hair, not coat
+
+
 def _organic(meshes, quality: str) -> None:
     """A rigged animal's body as a living one, not a faceted toy: smooth shading and a subdivision after the
-    skinning (the low-poly Quaternius horse has 375 faces), and a coat's soft sheen instead of plastic."""
+    skinning (the low-poly Quaternius horse has 375 faces); the coat a soft sheen tinted by its own colour, with
+    patches a little lighter and darker and darker lower legs (_coat), the dark parts (mane, tail) a hair's glint.
+    Stylised still: it does not pretend to be a photograph."""
+    seen = set()
     for obj in meshes:
         obj.data.shade_smooth()
         if not any(m.type == "SUBSURF" for m in obj.modifiers):
@@ -128,13 +136,36 @@ def _organic(meshes, quality: str) -> None:
             sub.levels, sub.render_levels = 0, 1 if quality == "preview" else 2
             sub.boundary_smooth = "PRESERVE_CORNERS"
         for slot in obj.material_slots:
-            tree = slot.material.node_tree if slot.material is not None else None
-            for node in (tree.nodes if tree is not None else ()):
+            if slot.material is None or slot.material in seen or slot.material.node_tree is None:
+                continue
+            seen.add(slot.material)
+            for node in list(slot.material.node_tree.nodes):
                 if node.type == "BSDF_PRINCIPLED":
-                    for key, value in (("Roughness", 0.6), ("Sheen Weight", 0.45), ("Sheen Roughness", 0.4),
-                                       ("Coat Weight", 0.0)):
-                        if key in node.inputs and not node.inputs[key].is_linked:
-                            node.inputs[key].default_value = value
+                    _coat(slot.material.node_tree, node)
+
+
+def _coat(tree, node) -> None:
+    from .. import nodes
+
+    base = node.inputs["Base Color"]
+    colour = tuple(base.default_value)
+    dark = max(colour[:3]) < DARK
+    for key, value in (HAIR if dark else COAT).items():
+        if key in node.inputs and not node.inputs[key].is_linked:
+            node.inputs[key].default_value = value
+    if "Sheen Tint" in node.inputs:                       # the sheen of the coat's own colour, not white
+        node.inputs["Sheen Tint"].default_value = tuple(min(1.0, 2.2 * c) for c in colour[:3]) + (1.0,)
+    if base.is_linked or dark:
+        return
+    coords = nodes.add(tree, "ShaderNodeTexCoord").outputs["Generated"]   # the rest shape's own box: it moves along
+    patches = nodes.add(tree, "ShaderNodeTexNoise", Scale=7.0, Detail=3.0, Roughness=0.55)
+    nodes.link(tree, coords, patches.inputs["Vector"])
+    shade = nodes.ramp(tree, patches.outputs["Fac"], [(0.3, (0.86, 0.86, 0.86, 1.0)), (0.7, (1.12, 1.1, 1.08, 1.0))])
+    height = nodes.add(tree, "ShaderNodeSeparateXYZ")
+    nodes.link(tree, coords, height.inputs[0])
+    legs = nodes.ramp(tree, height.outputs["Z"], [(0.12, (0.5, 0.48, 0.47, 1.0)), (0.38, (1.0, 1.0, 1.0, 1.0))])
+    tinted = nodes.mix_color(tree, 1.0, colour, shade.outputs[0], blend="MULTIPLY")
+    nodes.link(tree, nodes.mix_color(tree, 1.0, tinted, legs.outputs[0], blend="MULTIPLY"), base)
 
 
 def template(ctx, asset: dict, templates: dict, notes: list):
