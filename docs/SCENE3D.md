@@ -20,16 +20,17 @@ chat request --keyword gate--> create_3d_scene(flat arguments)
    -> plan.py      build_plan: kits + params, frames, render settings, seed, plan hash
                    (a scene with objects or another setting: compose.py, the general composer, below)
    -> runner.py    Blender in the task sandbox, SCENE3D progress lines -> chat status
-                   (EEVEE on the GPU held through the GPU coordinator, language models unloaded first)
+                   (EEVEE, or Cycles for glass and water, on the GPU held through the GPU coordinator, language
+                   models unloaded first; engine_choice.py)
    -> render.py    frames -> MP4 (H.264, yuv420p, +faststart) + poster, AI-generated mark, outputs/ folder
 ```
 
 | Part | File | Runs in |
 |---|---|---|
 | tool, schema, refusals | `engine/tools/media/scene3d.py`, `scene3d_schemas.py` | engine |
-| spec, plan, runner, delivery | `engine/formats/scene3d/{spec,plan,runner,render}.py` | engine (lazy imports) |
-| general composer: library, names, spec tidy, request completion, layout, motions, capabilities, validator, installed assets | `engine/formats/scene3d/{compose,library,library_words,tidy,completion,layout,motions,capabilities,validator,assets,assets_quaternius}.py` | engine |
-| composer kits and their pure maths | `blender_side/kits/{setting,lighting,objects,shot,materials}.py`, `{meshes,lib_*,compose_motion,shot_math,asset_models}.py` | Blender (the pure modules are also tested without it) |
+| spec, plan, renderer choice, runner, delivery | `engine/formats/scene3d/{spec,plan,engine_choice,runner,render}.py` | engine (lazy imports) |
+| general composer: library, names, spec tidy, request completion, layout, room dressing, motions, capabilities, validator, installed assets | `engine/formats/scene3d/{compose,library,library_words,tidy,completion,layout,dressing,motions,capabilities,validator,assets,assets_quaternius}.py` | engine |
+| composer kits and their pure maths | `blender_side/kits/{setting,lighting,objects,shot,materials,room_decor}.py`, `{meshes,lib_*,compose_motion,shot_math,framing,asset_models}.py` (fish: `lib_fish.py`, leaves and weed: `lib_leaves.py`) | Blender (the pure modules are also tested without it) |
 | entry point, kit contract, shared node helpers | `engine/formats/scene3d/blender_side/{main,kit_api,nodes}.py` | Blender |
 | kits | `engine/formats/scene3d/blender_side/kits/*.py` | Blender |
 | keyword gate | `engine/agents/tool_choice/tool_selector/scene3d_words.py` | engine |
@@ -198,7 +199,8 @@ spec --tidy.tidy--> compound names split, `of` things added, motions to what can
 facing the sea as the beach's own camera does. Meadow: rolling grass, far trees and hills. Road: a country road with
 lane marks, trees and fields. Street: a road with pavements, a row of buildings beyond it and street lights (lit at
 night). Room: floor, walls with windows (the light comes in through them), ceiling, skirting and a lawn outside; it
-grows with the furniture asked for, from 5 x 4.2 m up to 12 x 9 m. Studio: a seamless cyclorama with three-point
+grows with the furniture asked for, from 5 x 4.2 m up to 12 x 9 m, and is then furnished (see
+[Rooms dressed](#rooms-dressed)). Studio: a seamless cyclorama with three-point
 light. Space: stars, a nebula and a star light. Underwater: a sandy sea floor with moving caustics, the surface seen
 from below, rocks, blue haze.
 
@@ -224,7 +226,8 @@ in step with their speed (fish tails, bird wings, legs with a stride), candles f
 window light by the time of day in a room, a warm lamp-lit room at night (every lamp object carries its bulb's light
 and a glowing shade), a three-point studio, the star light of space, the sun from above under water.
 
-**Camera** (`shot` kit, `shot_math.py`). It frames what the scene is about: the hero (the thing that travels, else
+**Camera** (`shot` kit, `shot_math.py`, `framing.py`: see [Director's framing](#directors-framing)). It frames what
+the scene is about: the hero (the thing that travels, else
 the one that moves, else the first animal), its container and a slab of the top under it (the goldfish's bowl and
 the table round it), a support of comparable size (the sofa under the cat), and what stands next to or on any of
 them, within three times the first view. A travelling hero is followed (the camera keeps pace beside it); otherwise
@@ -249,8 +252,14 @@ downloads). Names in Italian, English, French, Spanish and German (`library_word
 | space | planet, moon, star |
 
 **Materials** (`materials.py`, shared node helpers in `nodes.py`): glass and water with real transmission in EEVEE
-(ray-traced refraction, slab and sphere thickness; a container's glass shows its water and waterline) and Cycles
-(more transmission bounces when a scene holds them),
+(ray-traced refraction, slab and sphere thickness; EEVEE refracts one layer, so a container's glass itself shows its
+water and waterline, with a surface disc and a meniscus ring that are invisible in Cycles) and Cycles (more
+transmission bounces when a scene holds them; the glass with the faint green of soda-lime glass, the water with a
+blue-green absorption volume and its own meniscus just under the rim; both clear to shadow rays, so what is inside a
+bowl gets its direct light instead of reading pale and grey),
+fish scales (small outlined scales, a darker back and a paler belly, a thin coat; the named colour deepened so a
+goldfish stays orange under the view transform), fins (translucent membranes with rays, a pale and transparent free
+edge),
 wood, metal, plastic, fabric (lamp shades glow), ceramic, stone (pebbles, bands, craters), sand, grass, leaf, bark,
 plaster, paint, wax, rubber, paper, fur, skin, scales, emissive, cloud, window, facade.
 
@@ -276,6 +285,56 @@ The sandbox reads the folder read-only. Another CC0 pack (Kenney) would plug in 
 per object or per scene will go (the model writes Blender code for something the library lacks, checks a preview
 image and fixes it). It is not enabled: an object marked as a snippet is drawn as a simple shape with a note.
 
+### Director's framing
+
+`blender_side/kits/framing.py` (pure maths, used by `shot_math.plan_shot` and the shot kit):
+
+- **Close on a small subject.** When the hero is small (a goldfish, a cup), the composer gives the shot a `focus` box:
+  the container the hero is in (the bowl), or the hero itself when it stays put. The camera distance is solved on the
+  exact projection of that box's corners (`fit_distance`), so the box fills `SUBJECT_FILL` of the frame (0.66 for a
+  wide shot, 0.74 for an orbit, 0.78 for tracking): the bowl takes about half the frame's height and the table round
+  it may leave the frame. Other subjects fill `FILL` of the frame the same way.
+- **Gentle motion.** An orbit turns about 7 degrees a second, between 14 and 60 degrees over the shot (`orbit_span`),
+  never a spin; a push-in moves from 1.12 to 0.92 of the distance with an ease.
+- **Always in frame.** After smoothing, every frame whose view cuts the subject's box (beyond 94 % of the frame) moves
+  back along its line of sight until it fits (`keep_in_frame`); the walls' limits and the lens widening come after.
+- **Shallow depth of field, focused on the subject** (Cycles and EEVEE, every quality but preview). The f-stop is
+  solved with the thin-lens formula so that the middle half of the subject's depth is fully sharp (`SHARP` = 0.5) and
+  the rest falls off gently, between f/2 and f/16: the goldfish's bowl seen at about a metre with a 50 mm lens gets
+  about f/4, and the dressed room behind it goes soft; a landscape at tens of metres stays sharp anyway.
+- The person's explicit `shot` and `move` are kept: only the distance, the arc and the aperture are worked out.
+
+### Rooms dressed
+
+`engine/formats/scene3d/dressing.py` (pure Python, one call from `compose.compose_steps` after the person's objects
+are placed). A room setting is furnished so it reads as the room it is:
+
+| Room kind (from the request's words, five languages) | Pieces, in order |
+|---|---|
+| living room (also when the request names no room) | rug, sofa, floor lamp beside it, armchair, side table beside it, shelf, plant, picture |
+| bedroom | rug, bed, nightstand, chest of drawers, chair, plant, picture |
+| kitchen | cabinet, stove beside it, shelves, stool, plant, wall clock |
+| office | rug, desk, chair beside it, shelves, plant, floor lamp, picture |
+| empty ("a bare room", "una stanza vuota") | nothing |
+
+- Each piece is a Poly Haven model when installed (the table `ROOMS` names them, best first), else the library's own
+  item; a piece with neither is left out. Nothing is downloaded.
+- **Where.** Along the walls the camera sees: the back wall behind the subject (a sofa, a bed, a desk, which fall back
+  to a side wall when the person's objects stand too near the back), the side walls' far half, the corners, a
+  picture hung above what stands under it. Never within 0.4 m of the person's objects, never in the camera's half of
+  the room, never across a window (below the sill is fine), never on another piece. The rug lies flat under the
+  person's objects.
+- **One style.** The seed picks one of two styles (`STYLES`: warm or calm): the wall paint (a Poly Haven texture), the
+  rug's fabric and colour, the curtains' fabric and colour, and the order the models are tried in, so a room does not
+  mix styles. The same request and seed always give the same room.
+- **Curtains** (`room_decor.py`, setting kit): two pleated panels on a rail at every window, in the style's fabric.
+- **Only furniture and decor.** The table holds no people, animals or vehicles. A piece the person asked for (their
+  own sofa, their own painting) is not added again. The result says what was added ("room dressed as a living room:
+  rug, sofa, ...").
+- **Light.** The room keeps its window light (sun and sky through the windows) and gets the floor lamp's warm light;
+  the soft shadows come from the windows' area lights. An interior HDRI is not used as the world: in a closed room
+  the world is only seen through the windows, where the outdoor sky of the hour belongs.
+
 ## The kits
 
 A kit is one module in `blender_side/kits/` with `KIT`, `ORDER` and `build(ctx, params) -> dict`. The contract is in
@@ -298,7 +357,7 @@ A kit is one module in `blender_side/kits/` with `KIT`, `ORDER` and `build(ctx, 
 | `lighting` | 17 | the composer's lights: windows, bounce, lamps at night, studio three-point, space, underwater | sets the exposure the look kit uses |
 | `objects` | 35 | every object of the plan: procedural parts or an installed model (glTF, or FBX with its armature and clips: `asset_models.py`), materials, bulb lights, motions, part animations | shared meshes per (item, size, colour, material); a model is imported once and copied; its clip loops as an NLA strip in step with the speed; returns the tracks and boxes for the shot |
 | `shot` | 70 | the composer's camera (the beach without objects keeps `camera`) | frames, follows, stays in the room, hides still objects in the way |
-| `look` | 85 | engine settings by quality | EEVEE: TAA samples 8 / 16 / 32, screen-space ray tracing, fast GI from standard, motion blur from standard. Cycles: 8 / 12 / 32 samples with OpenImageDenoise. Both: AgX Medium High Contrast, exposure by time of day, a bloom in the compositor |
+| `look` | 85 | engine settings by quality | EEVEE: TAA samples 8 / 16 / 32, screen-space ray tracing, fast GI from standard, motion blur from standard. Cycles on the GPU (OptiX, else CUDA, HIP, oneAPI, Metal): 16 samples (standard) or 64 (high), adaptive sampling, OpenImageDenoise on the GPU with albedo and normals, 12-16 bounces with 10-12 for transmission, refractive caustics with an indirect clamp, persistent data. Cycles on the CPU: 8 / 12 / 32 samples with OpenImageDenoise. All: AgX Medium High Contrast, exposure by time of day, a bloom in the compositor |
 
 All the kits share one aerial-perspective shader group, "Scene3D Haze" in `nodes.py`. Distant sand and sea fade into
 the sky's haze colour, which the `sky` kit sets.
@@ -428,7 +487,8 @@ python scripts/install/fetch_3d_assets.py           # all of them; --pack NAME f
     farm buildings by name (barn, windmill, silo, well, water tower, chicken coop) where the library has no item.
     The choice among the equal best models is fixed by the seed.
   - The goldfish stays procedural: Fish 1-3 tinted orange looked like a yellow sardine or a dark angelfish beside the
-    procedural goldfish in the same bowl (rendered and compared).
+    procedural goldfish in the same bowl (rendered and compared); Poly Haven has no fish. See
+    [The procedural fish](#the-procedural-fish).
   - Size: an animal keeps its item's real length and the model's own proportions; the metric packs (cars, farm and
     city buildings, Stylized Nature) must be 0.4-2 times the item's size, as for Poly Haven; otherwise the item's
     size is kept.
@@ -447,6 +507,63 @@ python scripts/install/fetch_3d_assets.py           # all of them; --pack NAME f
 - Tests: `tests/tooling/test_fetch_3d_assets.py` (pins, refusals, idempotent install) and
   `tests/tooling/test_assets3d_index.py` (tiny synthetic GLB, glTF and binary FBX files, the index), offline.
 
+### The procedural fish
+
+`blender_side/kits/lib_fish.py` (pure Python) draws the goldfish, fish, shark, dolphin and whale from one parametric
+body (`FISH_STYLES`), at the proportions of each library item so fitting it to the item's box never squashes it:
+
+- **Body:** a smooth loft of 26 rounded (superellipse) sections, deepest just behind the head, narrowing to the tail
+  stalk and closing in a round snout; subdivided once in Blender.
+- **Fins:** thin membranes made as grids, each with two per-vertex attributes the `fin` material reads: `fin_u` (0
+  at the body, 1 at the free edge, where the fin turns pale and transparent) and `fin_v` (across it: the fin rays). A
+  goldfish has a broad, flowing, slightly forked fan tail, a tall dorsal, an anal and paired pelvic fins; a shark or
+  a dolphin has a crescent tail (a dolphin's and a whale's flukes lie flat).
+- **Eyes:** a glossy iris and a pupil on each side.
+- **Swimming:** a travelling wave down the body, `A(s) sin(k s - w t)`, growing towards the tail. It is exactly two
+  shape keys, `wave_sin` and `wave_cos`, keyed `cos(w t)` and `-sin(w t)` (anim kind `wave`, `objects.py`), at a beat
+  that follows the swimming speed, so the body, the tail and the fins on it bend together; the pectoral fins beat on
+  their own. A dolphin's or a whale's wave is vertical.
+- **Skin:** the `scales` material (outlined scales, darker back, paler belly, a thin coat and a faint sheen, a little
+  subsurface light) for the goldfish and the fish; smooth skin for the shark, the dolphin and the whale.
+
+The fishbowl's weed (`lib_leaves.py`) is a tuft of thin, curved ribbon leaves folded along the midrib, rooted on the
+gravel towards the back of the bowl and swaying in a slow travelling wave (the same two shape keys).
+
+## Rendering engines
+
+`engine_choice.py` decides per scene (`scene3d.render: auto`):
+
+| Scene | Engine | Why |
+|---|---|---|
+| glass or water (a bowl, an aquarium, a glass vase), or `quality: high` | Cycles on the GPU | real refraction, the fish seen through the bowl and its water, soft caustics; a note says so |
+| everything else | EEVEE on the GPU | fast |
+| `quality: preview` | EEVEE on the GPU, also with glass | a preview stays fast |
+| no GPU device | Cycles on the CPU at 960x540 | the fallback, with a note |
+| `scene3d.render: eevee` / `cycles` | always EEVEE on the GPU / always Cycles on the CPU | the owner's choice |
+
+Cycles on the GPU uses OptiX on NVIDIA (else CUDA, HIP, oneAPI or Metal), 16 samples with adaptive sampling (64 at
+high quality), OpenImageDenoise on the GPU with the albedo and normal passes, 12 bounces of which 10 may be
+transmission (glass, water, glass again, out), refractive caustics with the indirect light clamped, and persistent
+data (the still room is built once, not every frame). A GPU job short of memory falls back: Cycles on the GPU (needs
+2200 MiB free) -> EEVEE on the GPU (1400 MiB) -> Cycles on the CPU, each step with a note. Progress, Stop, the GPU
+coordinator, the sandbox (network off) and the AI-generated mark are the same for every engine.
+
+**Measured on a free GPU** (RTX 3070 Laptop 8 GB, the goldfish bowl on a round table in a dressed living room,
+1280x720, 2026-12-17):
+
+| Engine | Seconds a frame | 8 s clip (192 frames) | Peak VRAM |
+|---|---|---|---|
+| EEVEE, 16 samples (standard) | 0.48 (first frame 15 s, shaders) | about 1 min 50 s | about 1.2 GB |
+| Cycles GPU, 16 samples (standard) | 1.64-1.67 (first frame 2.9 s) | about 5 min 20 s | 1.9 GB |
+| Cycles GPU, 32 samples | 3.1 | about 10 min | |
+| Cycles GPU, 64 samples | 5.8 | | |
+| Cycles GPU, 128 samples | 11.0 | | |
+
+The cost is linear in the samples (about 0.09 s each at 1280x720); motion blur and refractive caustics cost nothing
+measurable. After the denoiser 16 samples look the same as 128 on this scene, so the standard budget is 16: Cycles
+costs about 3.5 times EEVEE. With another program holding most of the card (0.85 GB free) Cycles at 1280x720 ran out
+of memory in the GPU denoiser: the 2200 MiB check now sends such a job to EEVEE instead.
+
 ## Running Blender
 
 The job runs as:
@@ -464,8 +581,8 @@ It runs in the task sandbox (`engine.sandbox.core.plan_for` / `run_sandboxed`, t
   (`~/.config/blender/<version>/extensions/user_default/mpfb` and `.../.user/user_default/mpfb/data`), and
   `scene3d.assets_dir`.
 
-**The GPU.** Blender 5.3 renders EEVEE through **Vulkan** on the NVIDIA card. The sandbox's `gpu` option binds
-`/dev`, and that is enough: measured inside bubblewrap, EEVEE renders on the GPU.
+**The GPU.** Blender 5.3 renders EEVEE through **Vulkan** and Cycles through **OptiX** on the NVIDIA card. The
+sandbox's `gpu` option binds `/dev`, and that is enough: measured inside bubblewrap, both render on the GPU.
 
 **Progress.** `main.py` prints one `SCENE3D {json}` line per event: start, note, step, built, frame, export, done,
 error. `runner.ProgressReader` parses the lines as they arrive. The tool turns them into chat statuses, for example
@@ -489,7 +606,7 @@ shared with ComfyUI:
 3. It unloads the language models.
 
 Then the tool checks the free VRAM. Below 1400 MiB it does not start EEVEE: a 1280x720 EEVEE job peaks at about
-1.2 GB.
+1.2 GB. Below 2200 MiB it does not start Cycles on the GPU (peak 1.9 GB) and EEVEE draws the scene instead.
 
 **Black frames.** EEVEE short of GPU memory does not fail: it renders the ground and the sea black and carries on.
 This was measured with 0.9 GB free: frame 1 was correct, every later frame was black. So the engine checks every
@@ -497,12 +614,14 @@ rendered frame (`render.black_frame`, lower half under 2 % brightness, a few ms 
 
 1. A black frame stops the job at once.
 2. The frames from that one on are dropped.
-3. `scene3d.render: auto` redoes the video with Cycles on the CPU, with a note.
+3. `scene3d.render: auto` redoes the video with Cycles on the CPU, with a note (after Cycles on the GPU fails it
+   tries EEVEE first).
 
 The check runs on the engine side because loading the image inside Blender's `render_write` handler crashed Blender
 5.3 (segfault, reproduced).
 
-**Cycles on the CPU.** This is the fallback when the GPU cannot be used (no device, not enough VRAM, a black frame).
+**Cycles on the CPU.** This is the last fallback when the GPU cannot be used (no device, not enough VRAM, a black
+frame).
 In `auto` mode the fallback renders at 960x540 to keep the wait reasonable. `scene3d.render: cycles` keeps the asked
 size.
 
@@ -513,7 +632,7 @@ size.
 | `enabled` | false | the tool exists (off-by-default feature, `eval/off_status.yaml`) |
 | `max_seconds` | 60 | longest video one call may render |
 | `default_quality` | standard | preview 960x540 / standard 1280x720 / high 1920x1080 |
-| `render` | auto | auto (EEVEE, Cycles CPU fallback) / eevee / cycles |
+| `render` | auto | auto (EEVEE, Cycles on the GPU for glass and water or high quality, Cycles CPU fallback) / eevee (always EEVEE) / cycles (always Cycles on the CPU) |
 | `assets_dir` | `~/.local/share/carlegid/assets3d` | read-only assets for the kits; never downloaded by CarlEgid |
 | `timeout_s` | 1800 | longest Blender run |
 | `threads` | 0 | Cycles CPU threads (0 = all) |
@@ -571,3 +690,6 @@ first frame, it takes about 3 min 50 s of rendering. That misses the goal of "we
 
 These are the levers. They were not changed without a run on a free GPU, because the owner's model held the card
 during all the measurements.
+
+On a free GPU (2026-12-17, the dressed goldfish room) EEVEE standard at 1280x720 is 0.48 s a frame, so an 8 s clip
+takes about 1 min 50 s; Cycles on the GPU for glass and water about 5 min 20 s ([Rendering engines](#rendering-engines)).
