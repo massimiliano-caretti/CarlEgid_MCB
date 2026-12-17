@@ -11,6 +11,14 @@ deterministic, idempotent: a tidy spec comes back unchanged). General rules, nev
                   contiene Y" (library_words.HOLDS_WORDS, INSIDE_WORDS) is two things: X the container, Y its own
                   object `in` X (`on` X when X is furniture); "one", "two", "un", "due" before Y are its count. A Y
                   the scene already has is put in X instead of being added twice.
+    1b. relate    a relation phrase inside a name, "X on Y", "X sul Y", "X dentro Y", "X under Y", "X next to Y",
+                  "Y con sopra X" (completion's RELATION_PHRASES, five languages) is two things: X keeps the name and
+                  takes the relation from the phrase when its own is missing or impossible (completion.holds); Y is
+                  its own object, added unless the scene has one of its kind. "wooden" of the table never reaches
+                  the bowl, and neither the relation words nor Y's name are noted as not made.
+    1c. merge     a thing said twice (same resolved item and asked details, no count asked, no different relation:
+                  "spherical glass aquarium" and, from "spherical glass aquarium on wooden table", the same bowl
+                  again) is kept once, with the relation and motion either says; a note says so.
     2. refer      an `of` that names a library thing the scene does not have adds it, once ("the bowl on the round
                   table" with no table: a round table); an `of` naming a shape of a thing the scene has in no shape
                   ("round table" for the scene's "table") gives that thing the shape.
@@ -34,10 +42,12 @@ from functools import lru_cache
 
 from engine.formats.scene3d import variants
 from engine.formats.scene3d.capabilities import can_do, capability
-from engine.formats.scene3d.completion import _allowed, _key
+from engine.formats.scene3d.completion import _allowed, _filler, _key, _sane, holds, mentions
+from engine.formats.scene3d.completion import _patterns as _request_words
 from engine.formats.scene3d.completion import target_index as _target
 from engine.formats.scene3d.counts import counted, number_at
-from engine.formats.scene3d.library import ITEMS, family, match_item, normalise, shape_of, word_kind
+from engine.formats.scene3d.library import (ITEMS, _compiled, family, match_item, normalise, resolve, shape_of,
+                                           word_kind)
 from engine.formats.scene3d.library_words import HOLDS_WORDS, INSIDE_WORDS, WITH_WORDS
 from engine.formats.scene3d.spec import MAX_COUNT, MAX_INSTANCES, MAX_OBJECTS, SceneObject, SceneSpec
 
@@ -148,6 +158,150 @@ def _split(objects: list[SceneObject], notes: list[str]) -> list[SceneObject]:
             continue
         out.append(SceneObject(name=held, count=count, where=relation, of=outer))
         notes.append(f"{obj.name!r} read as a {outer} with {count} {held} {relation} it")
+    return out
+
+
+def _relation_hits(text: str) -> list[tuple[int, int, str]]:
+    """(start, end, relation) of the relation words of a normalised name, never inside a thing's own name."""
+    *_rest, relations, _with, _round = _request_words()
+    things = [(m.start(), m.end()) for _key_, pattern in _compiled()[0] for m in pattern.finditer(text)]
+    found = sorted(((m.start(), m.end(), name) for name, pattern in relations for m in pattern.finditer(text)),
+                   key=lambda hit: (hit[0], hit[0] - hit[1]))
+    out: list[tuple[int, int, str]] = []
+    for start, end, name in found:                      # "on top of" before "on"; "pictures on the wall" is a thing
+        if out and start < out[-1][1] or any(a <= start and end <= b and b - a > end - start for a, b in things):
+            continue
+        out.append((start, end, name))
+    return out
+
+
+def related(name: str) -> tuple[str, str, str, int, str, bool] | None:
+    """
+    (X, relation, Y, how many Y, the words from Y on, reversed) of a name with a relation phrase between two things:
+    ("spherical glass aquarium", "on", "wooden table", 1, "wooden table", False) of "spherical glass aquarium on
+    wooden table"; ("tavolo", "on", "vaso", 1, "vaso", True) of "un tavolo con sopra un vaso" (the vase on the
+    table). Only articles, a number and adjectives may stand between the relation and Y; a relation inside a thing's
+    own name ("pictures on the wall") or before a material ("vaso in vetro") is none. None when the name is one
+    thing, or two of one kind.
+    """
+    text = normalise(name)
+    _colors, materials, *_rest, with_words, _round = _request_words()
+    hits = _relation_hits(text)
+    for at, (start, end, relation) in enumerate(hits):
+        segment = text[end:hits[at + 1][0] if at + 1 < len(hits) else len(text)].strip()
+        found = mentions(segment)
+        head = text[:start].strip()
+        if not found or not _filler(_counted(segment[:found[0].start])[0]) or not _key(head) or \
+                materials.fullmatch(found[0].words):    # "un vase en verre", "vaso in vetro": what it is made of
+            continue
+        said = re.search(rf"(?<![a-z0-9])(?:{with_words.pattern})\s*$", head)
+        head = head[:said.start()].strip() if said else head
+        bare, many = _counted(head)
+        head = bare if many == 1 else head              # "a goldfish" -> goldfish; "tre pesci": the count rule's
+        rest = text[end:].strip()
+        chain = related(rest)                           # "X on a table en bois": the table is "table en bois"
+        held, count = _counted(chain[0] if chain else rest)
+        if not head or not held or family(_key(head)) == family(found[0].key):
+            continue
+        return head, relation, held, count, rest, bool(said)
+    return None
+
+
+def _relate(objects: list[SceneObject], kind: str, notes: list[str]) -> list[SceneObject]:
+    out = list(objects)
+    index = 0
+    while index < len(out):                             # what is added is read too: "X in Y on Z"
+        obj, parts = out[index], related(out[index].name)
+        index += 1
+        if parts is None:
+            continue
+        head, relation, held, count, rest, reverse = parts
+        me, thing = index - 1, _key(held)
+        same = next((i for i, o in enumerate(out) if i != me and _key(o.name)
+                     and family(_key(o.name)) == family(thing)), None)
+        if same is None and not _allowed(thing, kind):
+            continue                                    # never people, kit items, the sky: the name stays
+        out[me] = dataclasses.replace(obj, name=head)
+        for other in range(len(out)):                   # what pointed at the whole name points at X
+            if other != me and out[other].of and normalise(out[other].of) == normalise(obj.name):
+                out[other] = dataclasses.replace(out[other], of=head)
+        subject, target = (thing, _key(head)) if reverse else (_key(head), thing)
+        sound = _sane(subject, relation, target) == (subject, relation, target)
+        placed = reverse and sound
+        if same is None:
+            if len(out) >= MAX_OBJECTS or sum(o.count for o in out) + count > MAX_INSTANCES:
+                notes.append(f"{obj.name!r}: no room for the {held} in the scene")
+                continue
+            out.append(SceneObject(name=rest if related(rest) else held, count=count,   # a chain is read in turn
+                                   where=relation if placed else "", of=head if placed else ""))
+            same = len(out) - 1
+        elif placed and not holds(out, same):
+            out[same] = dataclasses.replace(out[same], where=relation, of=head)
+        if not reverse and sound and not holds(out, me):
+            chain = related(out[same].name)             # the name Y will have once its own chain is split
+            out[me] = dataclasses.replace(out[me], where=relation, of=chain[0] if chain else out[same].name)
+        words = relation.replace("_", " ")
+        notes.append(f"{obj.name!r} read as the {held} {words} the {head}" if reverse else
+                     f"{obj.name!r} read as the {head} {words} the {held}")
+    return out
+
+
+def _signature(obj: SceneObject) -> tuple | None:
+    """What an object is, as the composer makes it (item, size, colour, material, shape, variant, what is not made)."""
+    found = resolve(obj.name, obj.color, obj.material, obj.size)
+    if found.key == "primitive":
+        return None                                     # two unknown names are never known to be one thing
+    return (found.key, found.size, found.color, found.color_asked, found.material, found.material_asked,
+            found.shape, found.water, sorted(found.variant.items(), key=str), found.notes)
+
+
+def _place(objects: list[SceneObject], index: int) -> tuple | None:
+    """An object's relation as (where, the object it names), None when it has none that names something."""
+    obj = objects[index]
+    target = _target(objects, obj.of, index) if obj.of else None
+    if not obj.where or (target is None and obj.where != "scattered"):
+        return None
+    return obj.where, target
+
+
+def _restated(objects: list[SceneObject], index: int, signatures: list) -> int | None:
+    """The earlier object this one says again, None when it is a thing of its own."""
+    obj = objects[index]
+    if obj.count != 1 or signatures[index] is None:
+        return None
+    mine = _place(objects, index)
+    for other in range(index):
+        if signatures[other] != signatures[index]:
+            continue
+        theirs = _place(objects, other)
+        if (mine and mine[1] == other) or (theirs and theirs[1] == index):
+            continue                                    # a box on a box: two boxes
+        if mine and theirs and mine != theirs:
+            continue                                    # a chair by the table and one by the sofa: two chairs
+        return other
+    return None
+
+
+def _merge(objects: list[SceneObject], notes: list[str]) -> list[SceneObject]:
+    out = list(objects)
+    signatures = [_signature(o) for o in out]
+    index = 1
+    while index < len(out):
+        kept_at = _restated(out, index, signatures)
+        if kept_at is None:
+            index += 1
+            continue
+        kept, said = out[kept_at], out[index]
+        if _place(out, kept_at) is None and _place(out, index) is not None:
+            kept = dataclasses.replace(kept, where=said.where, of=said.of)
+        if kept.motion == "none" and said.motion != "none":
+            kept = dataclasses.replace(kept, motion=said.motion)
+        out[kept_at] = kept
+        for other, o in enumerate(out):                 # what pointed at the one said again points at the kept one
+            if other != index and o.of and _target(out, o.of, other) == index:
+                out[other] = dataclasses.replace(o, of=kept.name)
+        del out[index], signatures[index]
+        notes.append(f"said twice: kept one {kept.name}")
     return out
 
 
@@ -264,7 +418,8 @@ def tidy(spec: SceneSpec) -> tuple[SceneSpec, list[str]]:
     if not spec.objects:
         return spec, []
     notes: list[str] = []
-    objects = _count(_split(list(spec.objects), notes), notes)
+    objects = _relate(_split(list(spec.objects), notes), spec.environment.kind, notes)
+    objects = _merge(_count(objects, notes), notes)
     objects = _refer(objects, spec.environment.kind, notes)
     objects = _relations(_inverted(objects, notes), notes)
     objects = _motions(objects, notes)

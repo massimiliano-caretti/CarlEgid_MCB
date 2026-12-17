@@ -7,6 +7,8 @@ animazione 3d di un pesce rosso che sta dentro un acquario a forma sferica su un
     round table: the glass bowl flew round the room, the fish was lost, the table was a rectangular bench.
   - a later qwen3.5:4b spec named the fish "fish red goldfish (pesce rosso)", `in` nothing, and the bowl `around`
     it on a path: the bowl stood on the floor next to the table, with false "not made: 'fish'" notes.
+  - qwen3.5:4b said the bowl again as "spherical glass aquarium on wooden table": a second, wooden bowl on the floor,
+    with false "not made: 'on'" notes (a relation phrase in a name is two things; a thing said twice is kept once).
 Each rule is general (a compound name, a motion to what can do it, `in` a table, containment written backwards, a
 relation the request states, a shape asked, the item's own names asking nothing) and is tested on other words too,
 in several languages.
@@ -24,7 +26,7 @@ from engine.formats.scene3d.blender_side.kits import lib_registry
 from engine.formats.scene3d.completion import complete, honour_quality
 from engine.formats.scene3d.library import FILL, ITEMS, resolve
 from engine.formats.scene3d.spec import parse_spec
-from engine.formats.scene3d.tidy import compound, tidy
+from engine.formats.scene3d.tidy import compound, related, tidy
 from engine.tools.media.scene3d_schemas import to_spec
 from tests.unit.formats.scene3d.test_composer_request import _framing
 
@@ -46,7 +48,8 @@ QWEN_AROUND = {"seconds": 8, "setting": "room", "light": "window", "objects": [
     {"count": 1, "motion": "path", "of": "fish red goldfish", "what": "spherical aquarium", "where": "around"}],
     "people": [], "shot": "wide", "move": "pan", "quality": "standard"}
 POOR = {"setting": "room", "objects": [{"what": "goldfish", "motion": "swim"}]}
-# 2026-12-17 12:5x: qwen3.5:4b named only the fish (and set quality high on its own); Inkling put the table "in" the room
+# 2026-12-17 12:5x: qwen3.5:4b named only the fish (and set quality high on its own); Inkling put the table "in"
+# the room
 QWEN_FISH = {"objects": [{"count": 1, "motion": "swim", "what": "pesce rosso (red goldfish)"}], "setting": "room",
              "light": "sunset", "quality": "high", "move": "follow", "shot": "wide"}
 INKLING_LAMP = {"light": "lamp", "move": "orbit", "objects": [
@@ -54,8 +57,16 @@ INKLING_LAMP = {"light": "lamp", "move": "orbit", "objects": [
     {"motion": "none", "of": "round wooden table", "what": "spherical glass aquarium filled with water", "where": "on"},
     {"motion": "swim", "of": "spherical glass aquarium filled with water", "what": "red goldfish", "where": "in"}],
     "quality": "standard", "seconds": 10, "setting": "room", "shot": "orbit"}
+# 2026-12-17: qwen3.5:4b said the bowl twice, the second time as "spherical glass aquarium on wooden table": a second
+# bowl, made of wood, stood on the floor, with false "not made: 'on'", "not made: 'table'" notes
+QWEN_TWICE = {"seconds": 10, "setting": "room", "light": "lamp", "objects": [
+    {"count": 1, "motion": "swim", "what": "red goldfish", "where": "in"},
+    {"count": 1, "motion": "none", "what": "spherical glass aquarium", "where": "on"},
+    {"count": 1, "motion": "none", "what": "wooden table", "where": "in"},
+    {"count": 1, "motion": "none", "what": "spherical glass aquarium on wooden table", "where": "in"}],
+    "people": [], "shot": "orbit", "move": "orbit", "quality": "high"}
 LIVE = {"qwen_around": QWEN_AROUND, "qwen_containing": QWEN, "poor": POOR, "inkling": INKLING, "qwen_fish": QWEN_FISH,
-        "inkling_lamp": INKLING_LAMP}
+        "inkling_lamp": INKLING_LAMP, "qwen_twice": QWEN_TWICE}
 
 
 def _spec(raw: dict):
@@ -147,6 +158,79 @@ def test_high_quality_stays_only_when_the_request_asks_for_it(asked):
     plain = _spec({"setting": "room", "resolution": "high", "objects": [{"what": "goldfish"}]})
     assert honour_quality(plain, REQUEST)[0].resolution == "standard"
     assert honour_quality(_spec(POOR), REQUEST) == (_spec(POOR), [])       # nothing high: nothing to say
+
+
+def test_the_bowl_said_twice_is_one_glass_bowl_on_the_wooden_table_with_the_fish_in_it():
+    spec, plan, notes = _tool_path(QWEN_TWICE)
+    assert [(o.name, o.where, o.of) for o in spec.objects] == [
+        ("red goldfish", "in", "spherical glass aquarium"), ("spherical glass aquarium", "on", "wooden table"),
+        ("wooden table", "in", "")]
+    placed = [o for o in _step(plan, "objects")["objects"] if not o.get("decor")]
+    assert sorted(o["key"] for o in placed) == ["fishbowl", "goldfish", "table"]       # one bowl, never a wooden one
+    objects = _objects(plan)
+    bowl, fish, table = objects["fishbowl"], objects["goldfish"], objects["table"]
+    assert bowl["material"] == "glass" and table["material"] == "wood"
+    assert (bowl["relation"], bowl["support"]) == ("on", table["id"])
+    assert (fish["relation"], fish["support"]) == ("in", bowl["id"]) and fish["motion"]["kind"] == "swim"
+    assert "said twice: kept one spherical glass aquarium" in notes
+    assert not any("not made" in n for n in notes), notes
+
+
+@pytest.mark.parametrize("name, parts", [
+    ("spherical glass aquarium on wooden table", ("spherical glass aquarium", "on", "wooden table", 1, False)),
+    ("un vaso di vetro sul tavolo di legno", ("vaso di vetro", "on", "tavolo di legno", 1, False)),
+    ("un gatto sotto il tavolo", ("gatto", "under", "tavolo", 1, False)),
+    ("a dog next to the sofa", ("dog", "next_to", "sofa", 1, False)),
+    ("un vase en verre sur la table en bois", ("vase en verre", "on", "table en bois", 1, False)),
+    ("un gato debajo de la mesa", ("gato", "under", "mesa", 1, False)),
+    ("eine Vase aus Glas auf dem Tisch aus Holz", ("vase aus glas", "on", "tisch aus holz", 1, False)),
+    ("un tavolo con sopra due vasi", ("tavolo", "on", "vasi", 2, True)),
+    ("a goldfish in a bowl on a table", ("goldfish", "in", "bowl", 1, False)),
+])
+def test_a_relation_phrase_in_a_name_is_two_things(name, parts):
+    found = related(name)
+    assert found is not None and (found[:4] + (found[5],)) == parts, found
+
+
+@pytest.mark.parametrize("name", ["a picture on the wall", "goldfish in red", "mesa baja", "a bowl in a bowl",
+                                  "vaso in vetro", "un vase en verre", "pesce rosso", "lampada da terra"])
+def test_a_name_with_no_second_thing_is_never_split(name):
+    assert related(name) is None
+
+
+def test_a_chain_in_one_name_is_three_things_and_the_material_stays_with_its_thing():
+    spec, notes = tidy(_spec({"setting": "room", "objects": [
+        {"what": "a goldfish in a glass bowl on a wooden table", "motion": "swim"}]}))
+    assert [(o.name, o.where, o.of) for o in spec.objects] == [
+        ("goldfish", "in", "glass bowl"), ("glass bowl", "on", "wooden table"), ("wooden table", "", "")]
+    assert tidy(spec) == (spec, [])
+    spec, _ = tidy(_spec({"setting": "room", "objects": [{"what": "un tavolo con sopra un vaso"}]}))
+    assert [(o.name, o.where, o.of) for o in spec.objects] == [("tavolo", "", ""), ("vaso", "on", "tavolo")]
+
+
+@pytest.mark.parametrize("objects, kept", [
+    ([{"what": "goldfish"}, {"what": "goldfish", "where": "in", "of": "fishbowl"}, {"what": "fishbowl"}], 1),
+    ([{"what": "cat", "where": "on", "of": "sofa"}, {"what": "sofa"}, {"what": "cat", "where": "on", "of": "sofa"}],
+     1),
+])
+def test_a_thing_said_twice_is_kept_once_with_its_place(objects, kept):
+    spec, notes = tidy(_spec({"setting": "room", "objects": objects}))
+    name = objects[0]["what"]
+    mine = [o for o in spec.objects if o.name == name]
+    assert len(mine) == kept and mine[0].where and any(n.startswith("said twice") for n in notes)
+
+
+@pytest.mark.parametrize("objects", [
+    [{"what": "chair", "where": "next_to", "of": "table"}, {"what": "chair", "where": "next_to", "of": "sofa"},
+     {"what": "table"}, {"what": "sofa"}],                                   # two places: two chairs
+    [{"what": "box", "where": "on", "of": "box"}, {"what": "box"}],          # a box on a box: two boxes
+    [{"what": "goldfish", "count": 2}, {"what": "goldfish", "count": 3}],    # counts asked
+    [{"what": "red cat"}, {"what": "cat"}], [{"what": "glass vase"}, {"what": "vase"}],   # details asked
+    [{"what": "zorblax"}, {"what": "zorblax"}],                              # unknown names are never one thing
+])
+def test_things_that_differ_are_never_merged(objects):
+    spec, notes = tidy(_spec({"setting": "room", "objects": objects}))
+    assert len(spec.objects) == len(objects) and not any(n.startswith("said twice") for n in notes)
 
 
 def test_the_inkling_spec_says_nothing_about_water():
