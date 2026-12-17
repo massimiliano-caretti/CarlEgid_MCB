@@ -1,7 +1,7 @@
 """
-The public 3D catalogues played offline for the asset tests: their recorded answers (fixtures/, recorded 2026-12-17
-from api.polyhaven.com, ambientcg.com and api.sketchfab.com, trimmed, authors' names replaced) and the files a
-download asks for, served by an httpx.MockTransport. Tiny glTF / GLB / JPEG files are made here.
+The public 3D catalogues played offline for the asset tests: their recorded answers (tests/fixtures/assets3d/,
+recorded 2026-12-17 from api.polyhaven.com, ambientcg.com and api.sketchfab.com, trimmed, authors' names replaced)
+and the files a download asks for, served by an httpx.MockTransport. Tiny glTF / GLB / JPEG files are made here.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import httpx
 
-FIXTURES = Path(__file__).parent / "fixtures"
+FIXTURES = Path(__file__).resolve().parents[3] / "fixtures" / "assets3d"
 SKETCHFAB_UID = "c4f1c0a3a1b54f0e9b2f8a7d6e5c4b3a"          # an animated CC BY horse shaped like the recorded results
 
 
