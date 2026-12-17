@@ -6,11 +6,14 @@ docs/SCENE3D.md) that Blender runs in the task sandbox (network off), on the GPU
 coordinator with the language models' VRAM freed first (generation.exclusive_gpu, as for ComfyUI), or on the CPU
 (Cycles) when the GPU cannot be used. The frames become an MP4 with a poster, marked as AI-generated. What the
 request's own words name and a weak model left out of the spec (the bowl and the table of "un pesce rosso dentro un
-acquario sferico su un tavolo") is added by engine/formats/scene3d/completion.py, with a note.
+acquario sferico su un tavolo") is added by engine/formats/scene3d/completion.py, with a note, after
+engine/formats/scene3d/tidy.py has split a compound name ("a bowl containing a goldfish") and given a motion to what
+can do it (the fish swims, never the bowl).
 
-Refused before anything runs: a turn about news or real events (a made-up video of a real event is a fake,
-generation.made_up_event); a request for real or named people (people are synthetic, MakeHuman; human figures
-among the objects are faceless mannequins); a length over
+Refused before anything runs: a scene the composer's validator cannot make physically sound (a bowl flying round
+the room is repaired; what cannot be is never rendered: engine/formats/scene3d/validator.py); a turn about news or
+real events (a made-up video of a real event is a fake, generation.made_up_event); a request for real or named people
+(people are synthetic, MakeHuman; human figures among the objects are faceless mannequins); a length over
 scene3d.max_seconds. Off by default (scene3d.enabled): with it off the tool is not registered, so no prompt changes.
 It is offered only by keyword (tool_selector OPTIONAL_KEYWORD_TOOLS: 3D scene / animation / video, Blender render),
 never as a semantic extra, and through `carlegid mcp-serve` only when integrations.mcp_serve.allow_modifying names it.
@@ -151,6 +154,7 @@ class Create3DSceneTool(Tool):
         from engine.formats.scene3d import plan as plans
         from engine.formats.scene3d.completion import complete
         from engine.formats.scene3d.spec import SpecError, parse_spec
+        from engine.formats.scene3d.tidy import tidy
         from engine.tools.media.generation import made_up_event
         from engine.tools.media.photo_style import request_of
 
@@ -163,8 +167,9 @@ class Create3DSceneTool(Tool):
             spec, notes = parse_spec(to_spec(arguments), float(settings.max_seconds), str(settings.default_quality))
         except SpecError as error:
             return ToolResult.failure(f"Not rendered: {error}.", ERROR_INVALID_INPUT)
+        spec, tidied = tidy(spec)                       # compound names split, motions to what can do them
         spec, completed = complete(spec, request_of(context))     # what the request names and the spec left out
-        notes += completed
+        notes += tidied + completed
         if (spec.actors.groups or _has_figures(spec)) and LIKENESS.search(request_of(context).lower()):
             return ToolResult.failure(REAL_PEOPLE)
         blender = find_blender(getattr(getattr(app_settings(context), "model3d", None), "blender", "") or "")
@@ -174,9 +179,15 @@ class Create3DSceneTool(Tool):
         notes += [engine_note] if engine_note else []
         if engine_note:
             spec = _cpu_sized(spec, notes)
-        plan, plan_notes = plans.build_plan(spec, engine=engine, device="GPU" if engine == "eevee" else "CPU",
-                                            threads=int(settings.threads), assets_dir=str(settings.assets_dir or ""),
-                                            kits=plans.available_kits())
+        from engine.formats.scene3d.validator import InvalidScene
+
+        try:
+            plan, plan_notes = plans.build_plan(spec, engine=engine, device="GPU" if engine == "eevee" else "CPU",
+                                                threads=int(settings.threads),
+                                                assets_dir=str(settings.assets_dir or ""), kits=plans.available_kits())
+        except InvalidScene as error:                   # the validator could not make it physically sound
+            return ToolResult.failure(f"Not rendered: {error}. Nothing was made; offer a simpler scene.",
+                                      ERROR_INVALID_INPUT)
         missing = [n for n in plan_notes if n.startswith("not installed")]
         notes += [n for n in plan_notes if not n.startswith("not installed")]
         run, job_dir, plan = await self._render(context, settings, blender, plan)

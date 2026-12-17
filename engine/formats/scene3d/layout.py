@@ -101,6 +101,7 @@ class Placed:
     ref: str = ""                                 # id of the object its relation names (around, above, next to...)
     snap: bool = False                            # its height is found on the uneven ground in Blender
     scale_note: str = ""
+    water: float = 0.0                            # a container's water (fraction of its height), 0 = its item's
 
     @property
     def item(self) -> Item:
@@ -126,6 +127,7 @@ class Entry:
     where: str = ""
     of: int | None = None                         # the entry it relates to
     motion: str = "none"
+    water: float = 0.0                            # a container filled with water (fraction), 0 = its item's
 
 
 @dataclass
@@ -169,7 +171,8 @@ class _Resolver:
         placed = Placed(id=f"{key}_{entry.index + 1}_{number + 1}", entry=entry.index, key=key,
                         size=tuple(round(v, 4) for v in size),
                         location=tuple(round(v, 4) for v in location), yaw=round(yaw, 3), relation=relation,
-                        support=support, ref=ref, snap=self.stage.snap and not support, scale_note=note)
+                        support=support, ref=ref, snap=self.stage.snap and not support, scale_note=note,
+                        water=entry.water)
         if note:
             self.out.notes.append(note)
         self.out.placed.append(placed)
@@ -328,7 +331,7 @@ def _order(entries: list[Entry]) -> list[Entry]:
 
 def place(stage: Stage, entries: list[Entry], seed: int = 0) -> Layout:
     """Every entry's instances placed on the stage (see the module docstring)."""
-    water_containers = [e for e in entries if ITEMS[e.key].inner and ITEMS[e.key].water]
+    water_containers = [e for e in entries if ITEMS[e.key].inner and (e.water or ITEMS[e.key].water)]
     moved_in = []
     if water_containers and not stage.water:      # a swimmer with nowhere to swim goes into the bowl or the tank
         fixed = []
@@ -503,6 +506,10 @@ def _default(resolver: _Resolver, entry: Entry, number: int, size, swims: bool) 
         lane = stage.lanes[number % len(stage.lanes)]
         x = -number * (size[0] + 6.0)
         yaw = 0.0 if lane < 0 else 180.0
+        for _ in range(40):                         # another entry's vehicle may hold the spot: further back
+            if resolver.free(box_of((x, lane, 0.0), size, yaw)):
+                break
+            x -= size[0] + 6.0
         resolver.add(entry, number, (x, lane, 0.0), size, yaw=yaw)
         return
     prefer = None

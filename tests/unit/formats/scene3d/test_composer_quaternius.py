@@ -120,7 +120,7 @@ def test_animals_take_their_animated_model_at_their_real_size(tmp_path):
     assert cow["asset"]["id"].endswith("/Cow") and dog["asset"]["id"].endswith("/Pug")
     assert dog["size"][0] == pytest.approx(0.6)                                    # a pug is a small dog
     assert {"quaternius_farm_animals/Horse", "quaternius_farm_animals/Pug"} <= set(plan["summary"]["assets"])
-    assert notes == []
+    assert notes == ["horse: its walk would pass through the cow: it goes another way"]    # the validator
 
 
 def test_the_goldfish_stays_procedural_and_fish_come_from_the_pack(tmp_path):

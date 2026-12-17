@@ -2,9 +2,12 @@
 The general scene composer, engine side: a spec with a setting, a light, objects and a camera move becomes the plan's
 steps (engine/formats/scene3d/plan.py calls compose_steps). Pure Python and deterministic for a seed.
 
+    spec -> tidy.tidy (compound names split, motions to what can do them) -> water_for_swimmers
     names -> library.resolve (multilingual, never fails) -> installed asset or procedural builder (assets.py: Poly
           Haven; assets_quaternius.py: Quaternius animated animals, nature, cars, buildings)
           -> layout.place (relations, no floating, no intersections) -> motions.motion_for (parameters)
+          -> validator.validate (the physical invariants on every frame, from capabilities.py: repaired, else the
+             scene is refused with InvalidScene), then the camera: its subject inside its frame
           -> steps: setting | beach+ocean+sky, sky (outdoors, the view out of a window), lighting, objects,
                     actors, gulls, shot (the composer's camera) or camera (no objects), look
 
@@ -19,11 +22,15 @@ import dataclasses
 import math
 
 from engine.formats.scene3d.assets import Index, load_index
+from engine.formats.scene3d.capabilities import capability
 from engine.formats.scene3d.assets_quaternius import WANTS, Shelf, clip_for, load_shelf
 from engine.formats.scene3d.layout import Entry, Layout, Placed, Stage, place, stage_for
-from engine.formats.scene3d.library import ITEMS, Resolved, canonical, family, item_color, match_item, normalise, resolve
+from engine.formats.scene3d.library import (FILL, ITEMS, STRAIGHT_OF, Resolved, canonical, family, item_color, match_item,
+                                            normalise, resolve)
 from engine.formats.scene3d.motions import ROAMING, motion_for, travels
 from engine.formats.scene3d.spec import MAX_OBJECTS, OUTDOOR, SceneObject, SceneSpec
+from engine.formats.scene3d.tidy import tidy
+from engine.formats.scene3d.validator import InvalidScene, frame_violation, subject_box, validate
 
 # a light -> the time of day of the sky seen through a window (rooms) or overhead
 WINDOW_TIME = {"window": "afternoon", "lamp": "night", "studio": "afternoon"}
@@ -114,6 +121,25 @@ def water_for_swimmers(spec: SceneSpec) -> tuple[SceneSpec, list[str]]:
     return dataclasses.replace(spec, objects=tuple(objects)), notes
 
 
+def _filled(number: int, found: Resolved, spec: SceneSpec, resolved: list[Resolved]) -> float:
+    """
+    A container's water when its item has none of its own: what the name asks ("un vaso con acqua"), or enough for
+    a swimmer put in it (a goldfish in a glass swims in water, never in air).
+    """
+    item = ITEMS[found.key]
+    if not item.inner or item.water:
+        return 0.0
+    if found.water:
+        return found.water
+    for index, obj in enumerate(spec.objects):
+        if index == number or obj.where != "in":
+            continue
+        key = match_item(obj.name)[0]
+        if key and _swims(obj, key) and _entry_of(obj.of, resolved, spec.objects, index) == number:
+            return FILL
+    return 0.0
+
+
 def _asset_for(index: Index | None, found: Resolved, name: str, seed: int,
                holds: frozenset = frozenset(), shelf: Shelf | None = None) -> tuple[dict | None, tuple, str]:
     """
@@ -143,15 +169,17 @@ def _asset_for(index: Index | None, found: Resolved, name: str, seed: int,
     if found.material != item.material:
         return None, found.size, ""         # a material was asked for: the builder draws it so
     recoloured = found.color != item_color(found.key)
+    # a round table is never a rectangular model: the shape asked (or the item's own) must be in its name or tags
+    shape = found.shape or ("round" if found.key in STRAIGHT_OF else "")
     if index is not None and item.asset_ok and item.terms and not recoloured:
-        pick = index.model(list(item.terms), seed, named_only=True, near=item.size)
+        pick = index.model(list(item.terms), seed, named_only=True, near=item.size, shape=shape)
         if pick is not None:
             size = found.size
             if pick.dims and all(v > 0 for v in pick.dims):
                 scale = max(found.size) / max(item.size)
                 size = tuple(round(v * scale, 4) for v in pick.dims)
             return pick.as_plan(), size, ""
-    if shelf is None:
+    if shelf is None or shape:
         return None, found.size, ""
     asked = recoloured or found.color_asked
     takes = asked and bool(getattr(WANTS.get(found.key), "recolour", ""))
@@ -177,8 +205,8 @@ def _substitute(found: Resolved, kind: str) -> tuple[Resolved, str]:
     other = "bird" if item.kit == "gulls" else "mannequin"
     swapped = resolve(other, material=found.material)
     note = f"{found.key} in a {kind} drawn as a {other}"
-    return Resolved(other, swapped.size, found.color if found.key != "gull" else swapped.color,
-                    swapped.material, found.matched, found.notes, found.color_asked), note
+    return dataclasses.replace(swapped, color=found.color if found.key != "gull" else swapped.color,
+                               matched=found.matched, notes=found.notes, color_asked=found.color_asked), note
 
 
 def _said(obj, found: Resolved, entry: Entry, asset: dict | None) -> str:
@@ -202,7 +230,9 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "") -> tuple[list[dict], li
     The environment, object and camera steps of a composed scene, the notes, and a summary (setting, light, objects,
     hero) for the tool's answer. Actors, gulls and look are added by plan.build_plan as for the beach.
     """
-    spec, notes = water_for_swimmers(spec)
+    spec, notes = tidy(spec)
+    spec, more = water_for_swimmers(spec)
+    notes += more
     env = spec.environment
     kind = env.kind
     index = load_index(assets_dir)
@@ -218,8 +248,7 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "") -> tuple[list[dict], li
         said = [n for n in found.notes if not (asset and "not in the object library" in n)]
         notes += said + ([swapped] if swapped else []) + ([note] if note else [])
         if size != found.size:
-            found = Resolved(found.key, size, found.color, found.material, found.matched, found.notes,
-                             found.color_asked)
+            found = dataclasses.replace(found, size=size)
         resolved.append(found)
         assets.append(asset)
     entries = []
@@ -229,12 +258,14 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "") -> tuple[list[dict], li
             notes.append(f"{obj.name}: {obj.of!r} is not in the scene, placed freely")
         entries.append(Entry(index=number, key=found.key, size=found.size, count=obj.count,
                              where=obj.where if (target is not None or obj.where == "scattered") else "",
-                             of=target, motion=obj.motion))
+                             of=target, motion=obj.motion, water=_filled(number, found, spec, resolved)))
     stage = _stage(spec, resolved, [obj.count for obj in spec.objects])
     layout = place(stage, entries, spec.seed)
     notes += layout.notes
     motions = {p.id: motion_for(p, spec.objects[p.entry].motion, stage, layout, spec.seconds, spec.seed)
                for p in layout.placed}
+    caps = {p.id: capability(p.key, _asset_info(index, assets[p.entry])) for p in layout.placed}
+    notes += validate(stage, layout, motions, caps)
     instances = [_instance(p, resolved[p.entry], assets[p.entry], motions[p.id]) for p in layout.placed]
     textures = _textures(index, kind, resolved, spec.seed)
     hdri = _hdri(index, spec, kind)
@@ -252,8 +283,32 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "") -> tuple[list[dict], li
         "assets": sorted({a["id"] for a in assets if a} | {t["id"] for t in textures.values()}
                          | ({hdri["id"]} if hdri else set()))}
     if instances or kind not in OUTDOOR:
-        steps.append({"kit": "shot", "params": _shot(spec, stage, layout, hero, motions)})
+        steps.append({"kit": "shot", "params": _framed(_shot(spec, stage, layout, hero, motions), hero, motions)})
     return steps, notes, summary
+
+
+def _asset_info(index: Index | None, asset: dict | None) -> dict | None:
+    """The model standing in for an object, with its Poly Haven categories (capabilities.ASSET_CLASS reads them)."""
+    if not asset:
+        return None
+    if index is not None and asset.get("pack") == "polyhaven":
+        return {**asset, "categories": list((index.assets.get(asset["id"]) or {}).get("categories") or ())}
+    return asset
+
+
+def _framed(params: dict, hero: Placed | None, motions: dict) -> dict:
+    """The shot whose frame holds its subject (validator.frame_violation): grown to it if not, else refused."""
+    follow = bool(params.get("subject"))
+    motion = motions.get(hero.id) if hero is not None else None
+    if hero is None or not frame_violation(params["frame"], hero, motion, follow):
+        return params
+    body = subject_box(hero, motion, follow)
+    frame = [round(v, 4) for v in _union([tuple(params["frame"]), tuple(body)])]
+    params = {**params, "frame": frame, "size_m": round(max(0.05, _largest(frame)), 4)}
+    problem = frame_violation(frame, hero, motion, follow)
+    if problem:
+        raise InvalidScene(problem)
+    return params
 
 
 def _instance(p: Placed, found: Resolved, asset: dict | None, motion: dict | None) -> dict:
@@ -271,8 +326,8 @@ def _instance(p: Placed, found: Resolved, asset: dict | None, motion: dict | Non
         from engine.formats.scene3d.layout import inner_region
 
         data["inner"] = inner_region(p)
-    if item.water:
-        data["water"] = item.water
+    if p.water or item.water:
+        data["water"] = p.water or item.water
     if item.light:
         data["light"] = round(item.light * (p.size[2] / item.size[2]) ** 2, 3)
     if motion:

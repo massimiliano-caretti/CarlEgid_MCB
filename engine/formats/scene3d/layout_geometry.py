@@ -51,7 +51,8 @@ def inner_region(container: Placed) -> dict | None:
         return None
     x, y, z = container.location
     w, d, h = container.size
-    top_water = z + container.item.water * h if container.item.water else None
+    fill = container.water or container.item.water
+    top_water = z + fill * h if fill else None
     if inner[0] == "sphere":
         _shape, centre_z, radius = inner
         region = {"shape": "sphere", "centre": [x, y, z + centre_z * h], "radius": radius * min(w, d),
