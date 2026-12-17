@@ -47,6 +47,9 @@ OTHER_ENVIRONMENTS = {
 # dependency of a domain agent (those are declared there: engine/domains/framework/spec.Dependency, the doctor lists
 # them). name -> why it is optional. Only shrinks.
 OPTIONAL = {
+    "bpy": "Blender's own module: the 3D scene kits (formats/scene3d/blender_side) run inside Blender and import it "
+           "inside their functions",
+    "mathutils": "Blender's maths module, the same as bpy",
     "FlagEmbedding": "reranker backend (knowledge/reranker.py), the fallback when sentence-transformers is missing",
     "sentence_transformers": "reranker backend (knowledge/reranker.py), off unless installed",
     "pygments": "code highlighting of the artifact kinds (assistant/artifacts/kinds/highlight.py), plain code without it",
