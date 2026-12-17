@@ -8,11 +8,13 @@ from engine.tools.framework.registry import default_tools
 
 def setting_tools() -> list[Tool]:
     """Tools registered only while their setting is on that carry a schema-token baseline of their own (the owner's
-    OK): measured and linted like the registry's (mod_create: interface.mods, RG-9; create_3d_scene: scene3d)."""
+    OK): measured and linted like the registry's (mod_create: interface.mods, RG-9; create_3d_scene: scene3d;
+    find_3d_asset / fetch_3d_asset: scene3d and assets3d)."""
+    from engine.tools.media.assets3d import FetchAssetTool, FindAssetTool
     from engine.tools.media.scene3d import Create3DSceneTool
     from engine.tools.personal.mod_create import ModCreateTool
 
-    return [ModCreateTool(), Create3DSceneTool()]
+    return [ModCreateTool(), Create3DSceneTool(), FindAssetTool(), FetchAssetTool()]
 
 
 def registered_tools() -> list[Tool]:

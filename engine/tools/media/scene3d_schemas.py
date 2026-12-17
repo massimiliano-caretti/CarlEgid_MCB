@@ -66,6 +66,8 @@ OUTPUT_SCHEMA = {
         "timings": {"type": "object", "additionalProperties": {"type": "number"}},
         "notes": {"type": "array", "items": {"type": "string"}},
         "partial": {"type": "array", "items": {"type": "string"}},
+        "gaps": {"type": "array", "items": {"type": "object"}},        # fidelity.gaps: what the libraries lacked
+        "credits": {"type": "array", "items": {"type": "object"}},     # downloaded assets shown, with their licence
     },
     "required": ["files", "video", "seconds", "frames", "fps", "resolution", "engine"],
 }

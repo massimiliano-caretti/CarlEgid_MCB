@@ -209,10 +209,14 @@ class Create3DSceneTool(Tool):
         from engine.formats.scene3d.validator import InvalidScene
 
         room = room_kind(request_of(context))                     # the room the request names, dressed to match
+        from engine.tools.media.scene3d_assets import library_folder
+
+        library = library_folder(context)                         # the person's downloaded assets, preferred
 
         def planned(spec, engine: str, device: str):
             return plans.build_plan(spec, engine=engine, device=device, threads=int(settings.threads),
-                                    assets_dir=str(settings.assets_dir or ""), kits=plans.available_kits(), room=room)
+                                    assets_dir=str(settings.assets_dir or ""), kits=plans.available_kits(), room=room,
+                                    library_dir=library)
 
         try:
             plan, plan_notes = planned(spec, engine, "CPU" if engine == "cycles" else "GPU")
@@ -393,6 +397,7 @@ class Create3DSceneTool(Tool):
                        missing: list[str]) -> ToolResult:
         from engine.formats.scene3d.render import deliver
         from engine.security.guards.user_files import free_stem
+        from engine.tools.media import scene3d_assets
         from engine.tools.media.model3d import viewer_card, with_viewer
 
         await context.status(msg("Encoding the 3D video"))
@@ -400,7 +405,10 @@ class Create3DSceneTool(Tool):
         outputs.mkdir(parents=True, exist_ok=True)
         stem = free_stem(outputs, f"scene3d_{spec.environment.kind}_{spec.camera.shot}",
                          [".mp4", "_poster.png", ".glb", ".blend"])
-        done = await deliver(context, job_dir, plan, stem, keep_frames=bool(settings.keep_frames))
+        credits = scene3d_assets.credits(context, plan)                  # downloaded assets the scene shows
+        card_s = scene3d_assets.card_seconds(context, credits)
+        done = await deliver(context, job_dir, plan, stem, keep_frames=bool(settings.keep_frames), credits=credits,
+                             card_seconds=card_s)
         if done.error or done.video is None:
             return ToolResult.failure(f"3D video NOT made: {done.error}. The frames are in {job_dir / 'frames'}.")
         frames = run.frame_seconds()
@@ -421,12 +429,16 @@ class Create3DSceneTool(Tool):
             lines.append("The people are synthetic (MakeHuman), not anyone real: never present them as a real person.")
         elif _has_figures(spec):
             lines.append("The figures are faceless mannequins, not anyone real: never present them as a real person.")
+        found, extra, enable = scene3d_assets.report(context, plan, credits, card_s)   # credits, gaps to offer
+        lines += found
         lines.append("The video carries the AI-generated mark in its metadata.")
         structured = {"files": [str(f) for f in done.files], "video": str(done.video), "seconds": spec.seconds,
                       "frames": spec.frames, "fps": spec.fps, "resolution": f"{width}x{height}",
                       "engine": str(built.get("engine") or plan["render"]["engine"]),
-                      "device": str(built.get("device") or ""), "timings": timings, "notes": notes}
-        result = ToolResult("\n".join(lines), files=list(done.files), structured=structured)
+                      "device": str(built.get("device") or ""), "timings": timings, "notes": notes,
+                      **{key: value for key, value in extra.items() if value}}
+        result = ToolResult("\n".join(lines), files=list(done.files), structured=structured,
+                            enable_tools=enable or None)
         if missing:
             result = result.partial({"kits": f"{missing[0]}; the video was made without them"})
         card = viewer_card(context, [done.glb], "3D scene", done.poster) if done.glb else None

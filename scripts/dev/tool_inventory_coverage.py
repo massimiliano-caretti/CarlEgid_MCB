@@ -11,7 +11,7 @@ The census is every descriptor CarlEgid can show a model or an MCP client:
                   investigation: agent.investigation; wiki_read / wiki_search / wiki_add / wiki_check:
                   llm_wiki.enabled;
                   delegate_to_harness: coding_harnesses.enabled; mod_create: interface.mods; create_3d_scene:
-                  scene3d.enabled)
+                  scene3d.enabled; find_3d_asset / fetch_3d_asset: scene3d.enabled and assets3d.enabled)
   domain:<agent>  a domain agent's main-loop and own tools (DomainAgent.main_tools / agent_tools)
   turn            tools installed for one turn (engine/agents/loop/turn_tools.py: run_helper, code_mode, think,
                   run_skill)
@@ -68,6 +68,7 @@ class Entry:
 def _setting_tools() -> list:
     from engine.tools.personal.chats import ListOpenChatsTool, SendToChatTool
     from engine.tools.personal.investigation import InvestigationTool
+    from engine.tools.media.assets3d import FetchAssetTool, FindAssetTool
     from engine.tools.media.scene3d import Create3DSceneTool
     from engine.tools.personal.mod_create import ModCreateTool
     from engine.tools.personal.photo_memory import RecallWhereTool, RememberWhereTool
@@ -80,7 +81,8 @@ def _setting_tools() -> list:
 
     return [ListOpenChatsTool, SendToChatTool, RememberWhereTool, RecallWhereTool, InvestigationTool,
             WikiReadTool, WikiSearchTool, WikiAddTool, WikiCheckTool, DelegateToHarnessTool,
-            ExternalChatsTool, ExternalChatSendTool, ModCreateTool, Create3DSceneTool]
+            ExternalChatsTool, ExternalChatSendTool, ModCreateTool, Create3DSceneTool,
+            FindAssetTool, FetchAssetTool]
 
 
 def _turn_tools() -> list:

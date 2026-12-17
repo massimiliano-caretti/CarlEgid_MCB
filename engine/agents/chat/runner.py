@@ -109,6 +109,8 @@ class ChatRunner(TurnStreamingMixin, TurnPreparationMixin, TurnContextMixin, Tur
         if getattr(getattr(services.settings, "scene3d", None), "enabled", False) is True:   # off: not even imported
             from engine.tools.media.scene3d import register_scene3d_tool
             register_scene3d_tool(services)              # create_3d_scene (docs/SCENE3D.md)
+            from engine.tools.media.assets3d import register_asset_tools
+            register_asset_tools(services)               # find_3d_asset / fetch_3d_asset (assets3d.enabled)
         if getattr(getattr(services.settings, "llm_wiki", None), "enabled", False) is True:   # off: not even imported
             from engine.assistant.llm_wiki.register import register_llm_wiki_tools
             register_llm_wiki_tools(services)            # the LLM Wiki's four tools (LW1)
