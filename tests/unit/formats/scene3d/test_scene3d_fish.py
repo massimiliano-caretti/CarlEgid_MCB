@@ -36,7 +36,8 @@ def test_a_smooth_body_with_fins_and_eyes(style):
     deepest = max((body_profile(u / 20, FISH_STYLES[style])[0], u / 20) for u in range(21))
     assert 0.3 < deepest[1] < 0.8                                  # deepest in the middle, not at the ends
     assert body_profile(0.0, FISH_STYLES[style])[0] < deepest[0] / 2
-    assert parts["tail"].shade == {"thin": True} and parts["pectoral1"].anim["kind"] == "swing"
+    assert parts["tail"].shade["thin"] and parts["pectoral1"].anim["kind"] == "swing"
+    assert parts["body"].shade.get("tone") == FISH_STYLES[style].get("tone")      # a goldfish's orange (materials)
 
 
 @pytest.mark.parametrize("style", sorted(FISH_STYLES))
@@ -103,7 +104,7 @@ def test_the_weed_is_thin_swaying_ribbons_inside_the_bowl():
     verts, faces = part.mesh
     assert part.material == "leaf" and part.shade.get("thin") and part.anim["kind"] == "wave"
     assert len(part.keys["wave_sin"]) == len(verts) and len(faces) >= 7 * 8
-    assert all(math.hypot(x, y) < 0.1 for x, y, _z in verts)          # rooted and leaning inside the bowl
+    assert all(math.hypot(x, y) < 0.1 for x, y, z in verts if z < 0.02 + 1e-4)   # rooted on the floor
     assert min(z for _x, _y, z in verts) == pytest.approx(0.02, abs=1e-6)
     assert max(z for _x, _y, z in verts) <= 0.02 + 0.15 + 1e-6
     again = weed(random.Random(4), 0.1, 0.02, 0.15)

@@ -15,10 +15,18 @@ follows the swimming speed, so the body, the tail and the fins on it bend togeth
     build_fish(size, color, style) -> [Part]          FISH_STYLES: goldfish, fish, shark, dolphin, whale
     body_profile(u, style) -> (half height, half width, centre z)   the loft (u 0 tail stalk .. 1 snout)
     wave_offsets(points, style, x_nose, x_tail) -> (sin key, cos key)
+    scale_palette(color, tone) -> (base, belly, back)   the colours of scales (materials._scales, _fin)
+
+Colour: a named colour on scales is deepened as a live fish's albedo is (a paint chip's would reach the view
+transform's highlights and wash out), keeping its hue and saturation; a goldfish ("tone": "goldfish" on its body and
+fins) asked in any warm colour (red, orange, gold: "pesce rosso" is a red fish by name) is a goldfish's orange,
+hue GOLDFISH_HUE, with a lighter gold belly: measured on a Cycles still under the AgX view transform, the body reads
+orange (hue 25-35 degrees), not the salmon red a red paint gives.
 """
 
 from __future__ import annotations
 
+import colorsys
 import math
 
 from .lib_parts import BLACK, Part, tint
@@ -38,8 +46,8 @@ FISH_STYLES = {
     # waves up and down (dolphin, whale); tail_len and fin sizes in body lengths; wave: amplitude at the tail tip
     # (body lengths) and waves along the body; hz: beats a second when cruising. The sizes give each fish about the
     # proportions of its library item, so fitting it to the item's box does not squash the body
-    "goldfish": {"body": GOLDFISH_BODY, "tail": "fan", "tail_len": 0.62, "tail_spread": 0.42, "dorsal": 0.20,
-                 "dorsal_span": (0.30, 0.72), "anal": 0.13, "pelvic": 0.14, "pectoral": 0.15, "wave": 0.10,
+    "goldfish": {"body": GOLDFISH_BODY, "tone": "goldfish", "tail": "fan", "tail_len": 0.62, "tail_spread": 0.42,
+                 "dorsal": 0.20, "dorsal_span": (0.30, 0.72), "anal": 0.13, "pelvic": 0.14, "pectoral": 0.15, "wave": 0.10,
                  "waves": 0.85, "hz": 2.4, "skin": "scales", "fin": "fin", "eye": 0.042, "iris": (0.85, 0.55, 0.12)},
     "fish": {"body": SLENDER_BODY, "tail": "fan", "tail_len": 0.36, "tail_spread": 0.26, "dorsal": 0.12,
              "dorsal_span": (0.35, 0.68), "anal": 0.08, "pelvic": 0.08, "pectoral": 0.10, "wave": 0.08,
@@ -56,6 +64,8 @@ FISH_STYLES = {
               "wave": 0.04, "waves": 0.45, "hz": 0.35, "skin": "skin", "fin": "skin", "eye": 0.012,
               "iris": (0.05, 0.05, 0.05)},
 }
+GOLDFISH_HUE = (28.0, 36.0)  # degrees (sRGB hue) a goldfish's body keeps to, whatever warm colour it was asked in
+WARM = (-35.0, 55.0)         # the hues that are a goldfish's own (red through orange to gold)
 RING = 24                    # points round a cross-section
 STATIONS = 26                # cross-sections along the body
 
@@ -261,6 +271,40 @@ def wave_offsets(points, style: dict, x_nose: float, x_tail: float) -> tuple[lis
     return sin_key, cos_key
 
 
+def _srgb(value: float) -> float:
+    value = max(0.0, min(1.0, value))
+    return value * 12.92 if value <= 0.0031308 else 1.055 * value ** (1 / 2.4) - 0.055
+
+
+def _linear(value: float) -> float:
+    value = max(0.0, min(1.0, value))
+    return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+
+
+def hsv_of(color) -> tuple[float, float, float]:
+    """(hue in degrees -180..180, saturation, value) of a linear RGB colour, as it is seen (sRGB)."""
+    h, sat, v = colorsys.rgb_to_hsv(*(_srgb(c) for c in tuple(color)[:3]))
+    return ((h * 360.0 + 180.0) % 360.0) - 180.0, sat, v
+
+
+def from_hsv(hue: float, sat: float, value: float) -> tuple[float, float, float]:
+    """The linear RGB of a seen (sRGB) hue in degrees, saturation and value."""
+    return tuple(round(_linear(c), 4) for c in colorsys.hsv_to_rgb((hue % 360.0) / 360.0, sat, value))
+
+
+def scale_palette(color, tone: str = "") -> tuple[tuple, tuple, tuple]:
+    """(base, belly, back) linear colours of scales in this named colour: a goldfish's warm colour turned to its
+    orange with a gold belly and a redder back; any other colour deepened with its hue and saturation kept."""
+    hue, sat, value = hsv_of(color)
+    if tone == "goldfish" and sat >= 0.45 and WARM[0] <= hue <= WARM[1]:
+        hue = min(GOLDFISH_HUE[1], max(GOLDFISH_HUE[0], hue))
+        base = from_hsv(hue, 0.93, 0.8)
+        return base, from_hsv(hue + 10.0, 0.62, 0.9), from_hsv(hue - 7.0, 0.95, 0.5)
+    value = value * 0.78
+    return (from_hsv(hue, sat, value), from_hsv(hue + 6.0, sat * 0.6, min(1.0, value * 1.25 + 0.08)),
+            from_hsv(hue, sat, value * 0.55))
+
+
 def build_fish(size, color, style: dict) -> list[Part]:
     """Every part of a fish of this style (pure numbers; lib_registry fits them to exactly `size`)."""
     fin_color = tint(color, 1.12)
@@ -273,7 +317,8 @@ def build_fish(size, color, style: dict) -> list[Part]:
         part.anim = dict(wave)
         return part
 
-    parts = [waved(Part("body", _body(style), style["skin"], color, subsurf=1))]
+    tone = {"tone": style["tone"]} if style.get("tone") else {}
+    parts = [waved(Part("body", _body(style), style["skin"], color, subsurf=1, shade=dict(tone)))]
     fins = [("tail", _tail(style))]
     if style["dorsal"] > 0:
         fins.append(("dorsal", _dorsal(style)))
@@ -281,15 +326,15 @@ def build_fish(size, color, style: dict) -> list[Part]:
         fins.append(("anal", _anal(style)))
     for name, (mesh, fin_u, fin_v) in fins:
         parts.append(waved(Part(name, mesh, style["fin"], fin_color, subsurf=1,
-                                shade={"thin": True}, attrs={"fin_u": fin_u, "fin_v": fin_v})))
+                                shade={"thin": True, **tone}, attrs={"fin_u": fin_u, "fin_v": fin_v})))
     for side in (-1, 1):
         if style["pelvic"] > 0:
             mesh, fin_u, fin_v, _base = _paired(style, 0.50, style["pelvic"], side, 0.85, 0.35)
             parts.append(waved(Part(f"pelvic{side}", mesh, style["fin"], fin_color, subsurf=1,
-                                    shade={"thin": True}, attrs={"fin_u": fin_u, "fin_v": fin_v})))
+                                    shade={"thin": True, **tone}, attrs={"fin_u": fin_u, "fin_v": fin_v})))
         mesh, fin_u, fin_v, base = _paired(style, 0.74, style["pectoral"], side, 0.45, 0.75)
         parts.append(Part(f"pectoral{side}", mesh, style["fin"], fin_color, subsurf=1, pivot=base,
-                          shade={"thin": True}, attrs={"fin_u": fin_u, "fin_v": fin_v},
+                          shade={"thin": True, **tone}, attrs={"fin_u": fin_u, "fin_v": fin_v},
                           anim={"kind": "swing", "axis": 2, "deg": 22.0 * side, "hz": style["hz"] * 0.9,
                                 "phase": 0.0 if side > 0 else math.pi, "when": "always"}))
     radius = style["eye"]

@@ -19,6 +19,7 @@ import math
 import os
 
 from .. import nodes
+from .lib_fish import scale_palette
 
 _CACHE: dict = {}
 WATER_TINT = (0.76, 0.92, 0.88)     # what the water does to the light through a glass that holds it (EEVEE)
@@ -410,9 +411,10 @@ def _skin(mat, tree, rgba, shade, engine):
 def _scales(mat, tree, rgba, shade, engine):
     """Fish scales: rows of small scales (outlined), a darker back and a pale, golden belly, a pearly sheen and light
     scattering under the skin (a goldfish glows orange where the light comes through)."""
-    # the named colour deepened (a live fish's albedo is darker than a paint chip's): a bright orange body under the
-    # key light otherwise reaches the view transform's highlights and turns peach; leaning red, it lands on orange
-    rgba = (rgba[0] * 0.6, rgba[1] * 0.35, rgba[2] * 0.1, 1.0)
+    # the named colour deepened (a live fish's albedo is darker than a paint chip's), a goldfish's turned to its orange
+    # with a gold belly (lib_fish.scale_palette: measured on a Cycles still, the body reads orange, not salmon)
+    base, belly_rgb, back_rgb = scale_palette(rgba, str(shade.get("tone") or ""))
+    rgba = base + (1.0,)
     coords = _object_coords(tree)
     stretch = nodes.add(tree, "ShaderNodeMapping")
     stretch.inputs["Scale"].default_value = (520.0, 760.0, 760.0)
@@ -425,11 +427,11 @@ def _scales(mat, tree, rgba, shade, engine):
     nodes.link(tree, nodes.add(tree, "ShaderNodeTexCoord").outputs["Generated"], height)
     belly = nodes.math(tree, "SUBTRACT", 1.0, nodes.math(tree, "DIVIDE", height.outputs["Z"], 0.42), clamp=True)
     back = nodes.math(tree, "SUBTRACT", nodes.math(tree, "MULTIPLY", height.outputs["Z"], 1.8), 1.0, clamp=True)
-    dark = tuple(c * 0.5 for c in rgba[:3]) + (1.0,)
-    pale = tuple(min(1.0, c * 0.8 + 0.2 * w) for c, w in zip(rgba[:3], (1.0, 0.7, 0.2))) + (1.0,)
-    color = nodes.mix_color(tree, nodes.math(tree, "MULTIPLY", belly, 0.45), rgba, pale)
+    dark = back_rgb + (1.0,)
+    color = nodes.mix_color(tree, nodes.math(tree, "MULTIPLY", belly, 0.6), rgba, belly_rgb + (1.0,))
     color = nodes.mix_color(tree, back, color, dark)
-    color = nodes.mix_color(tree, nodes.math(tree, "MULTIPLY", outline, 0.35), color, dark)
+    color = nodes.mix_color(tree, nodes.math(tree, "MULTIPLY", outline, 0.35), color,
+                            tuple(c * 0.5 for c in rgba[:3]) + (1.0,))
     glint = nodes.math(tree, "MULTIPLY", nodes.math(tree, "GREATER_THAN", cells.outputs["Distance"], 0.3), 0.35)
     # a thin, clear coat and a faint sheen: heavier ones (and a thin film) wash the orange out to peach in Cycles
     bsdf = _bsdf(tree, color, Roughness=0.32, Metallic=glint, Specular_IOR_Level=0.35, Coat_Weight=0.25,
@@ -443,6 +445,8 @@ def _scales(mat, tree, rgba, shade, engine):
 
 def _fin(mat, tree, rgba, shade, engine):
     """A fin: translucent membrane, the body's colour at its root fading to a pale, clear edge, with fine rays."""
+    if shade.get("tone"):                          # a goldfish's fins: its orange, a little lighter (lib_fish)
+        rgba = tuple(min(1.0, c * 1.12) for c in scale_palette(rgba, str(shade["tone"]))[0]) + (1.0,)
     edge = nodes.add(tree, "ShaderNodeAttribute", attribute_name="fin_u", attribute_type="GEOMETRY")
     across = nodes.add(tree, "ShaderNodeAttribute", attribute_name="fin_v", attribute_type="GEOMETRY")
     u = edge.outputs["Fac"]
