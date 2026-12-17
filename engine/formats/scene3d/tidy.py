@@ -12,7 +12,10 @@ deterministic, idempotent: a tidy spec comes back unchanged). General rules, nev
                   table" with no table: a round table); an `of` naming a shape of a thing the scene has in no shape
                   ("round table" for the scene's "table") gives that thing the shape.
     3. relations  `in` a support that is no container (a table, a shelf, a desk) is `on` it; `above` for a thing
-                  that does not live in the air is `on` a support (it would float).
+                  that does not live in the air is `on` a support (it would float). Containment written backwards
+                  (a container `around` a thing that fits inside it, or `in` a thing that holds nothing: "the bowl
+                  around the goldfish") is the thing `in` the container; the container takes the place the thing
+                  had (the fish on the table: the bowl on the table).
     4. motions    a motion the thing cannot do (capabilities.can_do: a bowl does not swim, a table does not walk)
                   goes to what it holds if that can do it (the goldfish in the bowl swims), else it is dropped with
                   a note: a container never moves.
@@ -27,8 +30,9 @@ import re
 from functools import lru_cache
 
 from engine.formats.scene3d.capabilities import can_do, capability
-from engine.formats.scene3d.completion import _allowed
-from engine.formats.scene3d.library import ITEMS, family, match_item, normalise, shape_of
+from engine.formats.scene3d.completion import _allowed, _key
+from engine.formats.scene3d.completion import target_index as _target
+from engine.formats.scene3d.library import ITEMS, family, normalise, shape_of
 from engine.formats.scene3d.library_words import HOLDS_WORDS, INSIDE_WORDS, WITH_WORDS
 from engine.formats.scene3d.spec import MAX_COUNT, MAX_INSTANCES, MAX_OBJECTS, SceneObject, SceneSpec
 
@@ -46,10 +50,6 @@ def _patterns() -> tuple[re.Pattern, re.Pattern]:
     holds = re.compile(rf"(?<![a-z0-9])(?:{HOLDS_WORDS})(?![a-z0-9])")
     inside = re.compile(rf"^(.*?)(?<![a-z0-9])(?:{WITH_WORDS})(?![a-z0-9])(.+?)(?<![a-z0-9])(?:{INSIDE_WORDS})\s*$")
     return holds, inside
-
-
-def _key(name: str) -> str:
-    return match_item(name)[0] if name else ""
 
 
 def _counted(text: str) -> tuple[str, int]:
@@ -88,22 +88,6 @@ def compound(name: str) -> tuple[str, str, int] | None:
     if not (able.container or able.support) or max(ITEMS[thing].size) >= max(ITEMS[holder].size):
         return None
     return outer, held, count
-
-
-def _target(objects: list[SceneObject], name: str, me: int) -> int | None:
-    """The object an `of` names (as compose._entry_of: same name, same item, a word in common, same family)."""
-    if not name:
-        return None
-    text = normalise(name)
-    key = _key(name)
-    tests = (lambda o: normalise(o.name) == text, lambda o: bool(key) and _key(o.name) == key,
-             lambda o: bool(set(text.split()) & set(normalise(o.name).split())),
-             lambda o: bool(key) and bool(_key(o.name)) and family(_key(o.name)) == family(key))
-    for test in tests:
-        for index, obj in enumerate(objects):
-            if index != me and test(obj):
-                return index
-    return None
 
 
 def _split(objects: list[SceneObject], notes: list[str]) -> list[SceneObject]:
@@ -164,6 +148,30 @@ def _refer(objects: list[SceneObject], kind: str, notes: list[str]) -> list[Scen
     return out
 
 
+def _inverted(objects: list[SceneObject], notes: list[str]) -> list[SceneObject]:
+    """A container `around` what fits inside it (or `in` what holds nothing) holds it: the relation turned round."""
+    out = list(objects)
+    for index in range(len(out)):
+        obj = out[index]
+        found = _target(out, obj.of, index) if obj.where in ("around", "in") and obj.of else None
+        if found is None:
+            continue
+        outer, inner = _key(obj.name), _key(out[found].name)
+        if not outer or not inner or not capability(outer).container:
+            continue
+        held = capability(inner)
+        if max(ITEMS[inner].size) >= max(ITEMS[outer].size) or held.container or \
+                (obj.where == "in" and held.support):
+            continue
+        thing = out[found]
+        before = _target(out, thing.of, found) if thing.where and thing.of else None
+        where, of = (thing.where, thing.of) if before is not None and before != index else ("", "")
+        out[index] = dataclasses.replace(obj, where=where, of=of)
+        out[found] = dataclasses.replace(thing, where="in", of=obj.name)
+        notes.append(f"{obj.name} {obj.where} the {thing.name}: the {thing.name} put in it")
+    return out
+
+
 def _relations(objects: list[SceneObject], notes: list[str]) -> list[SceneObject]:
     out = list(objects)
     for index, obj in enumerate(out):
@@ -205,7 +213,7 @@ def tidy(spec: SceneSpec) -> tuple[SceneSpec, list[str]]:
     notes: list[str] = []
     objects = _split(list(spec.objects), notes)
     objects = _refer(objects, spec.environment.kind, notes)
-    objects = _relations(objects, notes)
+    objects = _relations(_inverted(objects, notes), notes)
     objects = _motions(objects, notes)
     if tuple(objects) == spec.objects:
         return spec, notes

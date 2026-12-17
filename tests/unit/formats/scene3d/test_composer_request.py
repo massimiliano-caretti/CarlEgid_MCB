@@ -206,6 +206,27 @@ def test_the_completion_never_duplicates_and_keeps_the_models_choices():
                                                             "placed as your request says: fishbowl on the table"]
 
 
+@pytest.mark.parametrize("request_text", [
+    "un gatto sulla sedia", "a cat on the chair", "un chat sur la chaise", "un gato sobre la silla",
+    "eine Katze auf dem Stuhl", "il gatto sopra una sedia vicino al tavolo"])
+@pytest.mark.parametrize("cat", [{"what": "gatto"}, {"what": "cat", "where": "on"},             # none, no `of`
+                                 {"what": "cat", "where": "in", "of": "zorblax"},                # names nothing
+                                 {"what": "cat", "where": "on", "of": "mela"}])                  # far too small
+def test_a_relation_the_request_states_fills_one_missing_or_impossible(request_text, cat):
+    spec, notes = complete(_spec({"setting": "room", "objects": [cat, {"what": "sedia"}, {"what": "mela"}]}),
+                           request_text)
+    assert (spec.objects[0].where, spec.objects[0].of) == ("on", "sedia"), (request_text, cat)
+    assert any(n.startswith("placed as your request says: ") for n in notes)
+
+
+def test_a_sound_relation_of_the_model_stays_and_no_loop_is_made():
+    spec = _spec({"setting": "room", "objects": [{"what": "cat", "where": "under", "of": "chair"},
+                                                 {"what": "chair"}]})
+    assert complete(spec, "a cat on the chair") == (spec, [])
+    spec = _spec({"setting": "room", "objects": [{"what": "cat", "where": "next_to", "of": "dog"}, {"what": "dog"}]})
+    assert complete(spec, "a dog next to the cat") == (spec, [])        # the dog by the cat by the dog: no
+
+
 def test_the_completion_never_adds_people_kits_or_the_sky():
     request = ("fammi un video 3D di maratoneti e ciclisti che corrono sulla spiaggia, mare mosso, sole, nuvole e "
                "qualche gabbiano")

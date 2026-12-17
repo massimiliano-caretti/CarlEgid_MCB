@@ -5,8 +5,11 @@ animazione 3d di un pesce rosso che sta dentro un acquario a forma sferica su un
   - Inkling's spec was good, but the answer said "with water" was not made: a bowl holds water by definition;
   - qwen3.5:4b wrote one object "spherical glass aquarium with water, containing one goldfish", swimming, `in` a
     round table: the glass bowl flew round the room, the fish was lost, the table was a rectangular bench.
-Each rule is general (a compound name, a motion to what can do it, `in` a table, a shape asked) and is tested on
-other words too, in several languages.
+  - a later qwen3.5:4b spec named the fish "fish red goldfish (pesce rosso)", `in` nothing, and the bowl `around`
+    it on a path: the bowl stood on the floor next to the table, with false "not made: 'fish'" notes.
+Each rule is general (a compound name, a motion to what can do it, `in` a table, containment written backwards, a
+relation the request states, a shape asked, the item's own names asking nothing) and is tested on other words too,
+in several languages.
 """
 
 from __future__ import annotations
@@ -37,6 +40,13 @@ QWEN = {"setting": "room", "light": "morning", "objects": [
     {"count": 1, "motion": "swim", "of": "round table", "where": "in",
      "what": "spherical glass aquarium with water, containing one goldfish"}],
     "move": "pan", "shot": "wide", "quality": "standard"}
+
+QWEN_AROUND = {"seconds": 8, "setting": "room", "light": "window", "objects": [
+    {"count": 1, "motion": "swim", "what": "fish red goldfish (pesce rosso)", "where": "in"},
+    {"count": 1, "motion": "path", "of": "fish red goldfish", "what": "spherical aquarium", "where": "around"}],
+    "people": [], "shot": "wide", "move": "pan", "quality": "standard"}
+POOR = {"setting": "room", "objects": [{"what": "goldfish", "motion": "swim"}]}
+LIVE = {"qwen_around": QWEN_AROUND, "qwen_containing": QWEN, "poor": POOR, "inkling": INKLING}
 
 
 def _spec(raw: dict):
@@ -84,6 +94,28 @@ def test_the_qwen_spec_gives_the_fish_swimming_in_the_bowl_on_a_round_table():
     assert "spherical glass aquarium with water: cannot swim; the goldfish in it does" in notes
 
 
+@pytest.mark.parametrize("name", sorted(LIVE))
+def test_every_live_spec_gives_the_fish_swimming_in_the_bowl_on_a_table_and_no_false_note(name):
+    _spec_, plan, notes = _tool_path(LIVE[name])
+    objects = _objects(plan)
+    bowl, fish = objects["fishbowl"], objects["goldfish"]
+    table = objects.get("table_round") or objects["table"]
+    assert bowl["relation"] == "on" and bowl["support"] == table["id"] and "motion" not in bowl, name
+    assert bowl["location"][2] == pytest.approx(table["location"][2] + table["size"][2], abs=1e-3)
+    assert fish["relation"] == "in" and fish["support"] == bowl["id"] and fish["motion"]["kind"] == "swim"
+    inside, share = _framing(plan, bowl)
+    assert inside and share >= 0.33, (name, share)                     # the bowl is the camera's subject
+    assert not any("not made" in n or "what?" in n for n in notes), (name, notes)
+
+
+def test_the_bowl_around_the_fish_is_the_fish_in_the_bowl_put_on_the_table_the_request_names():
+    spec, plan, notes = _tool_path(QWEN_AROUND)
+    assert [(o.name, o.where, o.of, o.motion) for o in spec.objects] == [
+        ("fish red goldfish (pesce rosso)", "in", "spherical aquarium", "swim"),
+        ("spherical aquarium", "on", "table", "none"), ("table", "", "", "none")]
+    assert "placed as your request says: spherical aquarium on the table" in notes
+
+
 def test_the_inkling_spec_says_nothing_about_water():
     _spec_, plan, notes = _tool_path(INKLING)
     assert not any("water" in n for n in notes), notes
@@ -93,7 +125,7 @@ def test_the_inkling_spec_says_nothing_about_water():
 
 
 def test_tidy_is_idempotent():
-    for raw in (QWEN, INKLING):
+    for raw in LIVE.values():
         once, _ = tidy(_spec(raw))
         assert tidy(once) == (once, [])
 
@@ -150,6 +182,39 @@ def test_in_a_support_is_on_it_and_what_cannot_fly_is_never_above():
         {"what": "acquario"}]}))
     where = {o.name: o.where for o in spec.objects}
     assert where["book"] == "on" and where["vaso"] == "on" and where["bird"] == "above" and where["fish"] == "in"
+
+
+@pytest.mark.parametrize("raw, held, holder", [
+    ({"what": "ciotola", "where": "around", "of": "mela"}, "mela", "ciotola"),
+    ({"what": "boccia", "where": "in", "of": "pesce rosso"}, "pesce rosso", "boccia"),
+    ({"what": "bocal", "where": "around", "of": "poisson rouge"}, "poisson rouge", "bocal"),
+    ({"what": "pecera", "where": "around", "of": "pez dorado"}, "pez dorado", "pecera"),
+    ({"what": "Glaskugel", "where": "around", "of": "Goldfisch"}, "Goldfisch", "Glaskugel"),
+    ({"what": "jar", "where": "around", "of": "apple"}, "apple", "jar"),
+])
+def test_containment_written_backwards_is_turned_round(raw, held, holder):
+    spec, notes = tidy(_spec({"setting": "room", "objects": [raw, {"what": raw["of"]}]}))
+    got = {o.name: (o.where, o.of) for o in spec.objects}
+    assert got[holder] == ("", "") and got[held] == ("in", holder) and notes
+
+
+def test_the_container_takes_the_place_its_contents_had():
+    spec, _ = tidy(_spec({"setting": "room", "objects": [
+        {"what": "goldfish", "where": "on", "of": "table"}, {"what": "fishbowl", "where": "around", "of": "goldfish"},
+        {"what": "table"}]}))
+    got = {o.name: (o.where, o.of) for o in spec.objects}
+    assert got["goldfish"] == ("in", "fishbowl") and got["fishbowl"] == ("on", "table")
+
+
+@pytest.mark.parametrize("raw", [
+    {"what": "table", "where": "around", "of": "cat"},            # a table holds nothing inside
+    {"what": "glass", "where": "around", "of": "dog"},            # a dog does not fit in a glass
+    {"what": "fishbowl", "where": "around", "of": "vase"},        # a container is never put in another so
+    {"what": "vase", "where": "in", "of": "table"},               # a table holds things: on it, never turned round
+])
+def test_containment_that_is_not_backwards_stays(raw):
+    spec, _ = tidy(_spec({"setting": "room", "objects": [raw, {"what": raw["of"]}]}))
+    assert spec.objects[1].where == ""
 
 
 # ---- 4. motions

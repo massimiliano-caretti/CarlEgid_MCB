@@ -15,8 +15,11 @@ for. The guard is here, in code, not in the prompt.
                   to... the second; "con" / "with" before it turns it round ("un tavolo con sopra un acquario"), alone
                   it means in or on ("un acquario con un pesce"); a relation whose sizes cannot hold is dropped
     3. merge      a named thing the spec has no item of its kind for (goldfish = fish, fishbowl = aquarium, table =
-                  round table) is added, once; the relations fill only an object's empty `where`: the model's own
-                  choices stay
+                  round table) is added, once; a relation the request states fills an object that has none, or one
+                  that cannot hold (holds(): `in` with no `of`, an `of` naming nothing in the scene, `in` / `on`
+                  something smaller, `in` what has neither an inside nor a top): the model's sound choices stay.
+                  Chains work ("un pesce dentro un acquario su un tavolo": the fish in the bowl, the bowl on the
+                  table); a relation that would close a loop (the table on the bowl on the table) is never made
 
 Never added: people (synthetic people are the model's and the likeness check's business), the gulls and other kit
 items, the sky and space things outside space, buildings indoors. Nothing is ever invented: only what the request
@@ -30,6 +33,7 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 
+from engine.formats.scene3d.capabilities import capability
 from engine.formats.scene3d.library import ITEMS, ROUND_OF, _compiled, canonical, family, match_item, normalise
 from engine.formats.scene3d.library_words import (COLOR_WORDS, MATERIAL_WORDS, RELATION_PHRASES, ROUND_WORDS,
                                                   SIZE_WORDS, STOP_WORDS, WITH_WORDS)
@@ -192,6 +196,54 @@ def _sane(subject: str, relation: str, target: str) -> tuple[str, str, str] | No
     return subject, relation, target
 
 
+def _key(name: str) -> str:
+    return match_item(name)[0] if name else ""
+
+
+def target_index(objects, name: str, me: int) -> int | None:
+    """The object an `of` names (as compose._entry_of: same name, same item, a word in common, same family)."""
+    if not name:
+        return None
+    text = normalise(name)
+    key = _key(name)
+    tests = (lambda o: normalise(o.name) == text, lambda o: bool(key) and _key(o.name) == key,
+             lambda o: bool(set(text.split()) & set(normalise(o.name).split())),
+             lambda o: bool(key) and bool(_key(o.name)) and family(_key(o.name)) == family(key))
+    for test in tests:
+        for index, obj in enumerate(objects):
+            if index != me and test(obj):
+                return index
+    return None
+
+
+def holds(objects, index: int) -> bool:
+    """Whether an object's relation is complete and physically possible (the capabilities table and the sizes)."""
+    obj = objects[index]
+    if not obj.where or (obj.where == "scattered" and not obj.of):
+        return False
+    found = target_index(objects, obj.of, index)
+    if found is None:
+        return False
+    own, other = _key(obj.name), _key(objects[found].name)
+    if not own or not other or obj.where not in ("in", "on"):
+        return True
+    if max(ITEMS[own].size) > max(ITEMS[other].size):
+        return False
+    able = capability(other)
+    return obj.where != "in" or able.container or able.support
+
+
+def _loops(objects, subject: int, target: int) -> bool:
+    """Whether putting `subject` in relation to `target` closes a loop (target rests, through others, on subject)."""
+    seen, at = set(), target
+    while at is not None and at not in seen:
+        if at == subject:
+            return True
+        seen.add(at)
+        at = target_index(objects, objects[at].of, at) if objects[at].where and objects[at].of else None
+    return False
+
+
 def _allowed(key: str, kind: str) -> bool:
     item = ITEMS[key]
     if key == "primitive" or item.kit or item.group in ("person", "sky"):
@@ -242,8 +294,8 @@ def complete(spec: SceneSpec, request: str) -> tuple[SceneSpec, list[str]]:
         if one is None or other is None:
             continue
         obj = objects[one]
-        if obj.where or obj.of:
-            continue                                    # the model's own choice stays
+        if holds(objects, one) or _loops(objects, one, other):
+            continue                                    # the model's own sound choice stays
         objects[one] = dataclasses.replace(obj, where=relation, of=objects[other].name)
         related.append(f"{objects[one].name} {relation.replace('_', ' ')} the {objects[other].name}")
     if not added and not related:
