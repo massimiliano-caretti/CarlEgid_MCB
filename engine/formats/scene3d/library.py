@@ -204,6 +204,7 @@ class Resolved:
     color_asked: bool = False                  # the colour came from the request, not from the item
     water: float = 0.0                         # filled with water to this fraction (the item's own, or asked for)
     shape: str = ""                            # a shape the name asks for (SHAPES): an asset must have it too
+    material_asked: bool = False               # the material came from the spec or the name: an asset must have it too
 
     @property
     def item(self) -> Item:
@@ -441,7 +442,9 @@ def resolve(name: str, color: str = "", material: str = "", size: float = 0.0) -
     chosen = material_of(material) if material else ""
     if material and not chosen:
         notes.append(f"material {material!r} not known: {item.material} used")
-    chosen = chosen or material_of(rest) or item.material
+    chosen = chosen or material_of(rest)
+    material_asked = bool(chosen)
+    chosen = chosen or item.material
     scale = 1.0
     for pattern, factor in _compiled()[2]:
         if pattern.search(rest):
@@ -459,4 +462,5 @@ def resolve(name: str, color: str = "", material: str = "", size: float = 0.0) -
         water = FILL                            # "un vaso con acqua": the vase is filled
     return Resolved(key=key, size=tuple(round(v, 4) for v in dims), color=tuple(rgb), material=chosen,
                     matched=matched, notes=tuple(notes), color_asked=asked, water=water,
-                    shape=shape if key in SHAPES.get(shape, ()) or shape == "round" else "")
+                    shape=shape if key in SHAPES.get(shape, ()) or shape == "round" else "",
+                    material_asked=material_asked)

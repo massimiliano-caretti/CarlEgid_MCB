@@ -26,7 +26,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from engine.formats.scene3d.assets import Pick, _alike, _words
+from engine.formats.scene3d.assets import Pick, _alike, _words, material_fit
 from engine.formats.scene3d.library import ITEMS, normalise
 
 QUATERNIUS = "quaternius"
@@ -128,12 +128,15 @@ class Shelf:
             self._rows = rows
         return self._rows
 
-    def _candidates(self, phrases, avoid=()) -> list[tuple[str, dict]]:
+    def _candidates(self, phrases, avoid=(), material: str = "") -> list[tuple[str, dict]]:
+        """The models named like one phrase; with a material asked, only those whose name or tags say it."""
         wanted = [_phrase(p) for p in phrases]
         out = []
         for model_id, model, named in self._table():
             if any(words and words <= named for words in wanted) and not (set(avoid) & named):
-                out.append((model_id, model))
+                tags = set().union(*(_phrase(t) for t in model.get("tags") or () if isinstance(t, str)))
+                if material_fit(material, named | tags) >= 0:
+                    out.append((model_id, model))
         return out
 
     @staticmethod
@@ -154,12 +157,13 @@ class Shelf:
             data["wheels"] = True
         return Pick(model_id, "model", {str(model["format"]): model["file"]}, (), QUATERNIUS, data)
 
-    def for_item(self, key: str, size, seed: int = 0, name: str = "", color=None):
+    def for_item(self, key: str, size, seed: int = 0, name: str = "", color=None, material: str = ""):
         """
         (pick, size) of the model a library item takes, None when the packs have none that fits. size is the
         item's size as resolved (a size word scales it): an animal takes its real length and the model's own
         proportions, a model in metres (cars, buildings, the glTF nature) keeps its real size and must be alike the
         item's, the others are fitted into the item's box. color: the colour asked for (items with a recolour).
+        material: a material asked for, that the model's name or tags must say (assets.MATERIAL_TAGS).
         """
         want = WANTS.get(key)
         if want is None or key not in ITEMS:
@@ -172,7 +176,7 @@ class Shelf:
                 break
         factor = max(size) / max(item.size)
         scored = []
-        for model_id, model in self._candidates(names, want.avoid):
+        for model_id, model in self._candidates(names, want.avoid, material):
             extent = self._extent(model_id, model)
             if extent is not None and model.get("pack") in FACING_MINUS_Y:
                 extent = (extent[1], extent[0], extent[2])
@@ -198,13 +202,14 @@ class Shelf:
             extra[want.recolour] = [round(float(c), 4) for c in color]
         return self._pick(model_id, model, extra), tuple(round(v, 4) for v in real)
 
-    def named(self, name: str, seed: int = 0):
-        """(pick, real size) for a name the library does not know: a model in metres whose name holds its words."""
+    def named(self, name: str, seed: int = 0, material: str = ""):
+        """(pick, real size) for a name the library does not know: a model in metres whose name holds its words
+        (and whose name or tags say the material asked, if one is)."""
         text = normalise(name)
         phrases = [english for english, pattern in EXTRA_WORDS.items()
                    if re.search(rf"(?<![a-z0-9])(?:{pattern})(?![a-z0-9])", text)] or [text]
         for phrase in phrases:
-            found = [(model_id, model) for model_id, model in self._candidates((phrase,), SEASONS)
+            found = [(model_id, model) for model_id, model in self._candidates((phrase,), SEASONS, material)
                      if model.get("pack") in METRIC and self._extent(model_id, model)]
             if found:
                 model_id, model = found[seed % len(found)]

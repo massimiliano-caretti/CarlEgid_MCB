@@ -166,7 +166,7 @@ SIZE_WORDS: dict[str, float] = {
 
 STOP_WORDS = frozenset("""
 the a an of with some one two three il lo la i gli le un uno una di del della dello dei degli delle con qualche
-le la les un une des du de avec el los las unos unas con der die das ein eine einen mit
+le la les un une des du de avec en el los las unos unas con der die das ein eine einen mit aus
 """.split())
 
 # Where one thing is relative to another, as a request says it (completion.py reads the request with them). Italian

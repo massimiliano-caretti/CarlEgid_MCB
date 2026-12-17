@@ -14,7 +14,8 @@ returns None and the scene is made exactly as without assets. The Quaternius pac
 buildings) have their own index and lookup in assets_quaternius.py.
 
     index = load_index(assets_dir)            cached by the file's mtime; None when absent
-    index.model(terms, seed) -> Pick          an object model matching one of the English terms
+    index.model(terms, seed) -> Pick          an object model matching one of the English terms (and the shape and
+                                              the material asked: SHAPE_TAGS, MATERIAL_TAGS)
     index.hdri(light, setting, seed) -> Pick  a sky / lighting environment for the light and the setting
     index.texture(surface, seed) -> Pick      a PBR texture set for a surface (floor, wall, table top, road...)
 """
@@ -55,6 +56,28 @@ SURFACE_TAGS = {
 # a shape a name asks for (library.shape_of) -> the words an asset's name or tags must hold for it
 SHAPE_TAGS = {"round": frozenset({"round", "circle", "circular"}), "square": frozenset({"square"}),
               "long": frozenset({"long", "rectangular"}), "oval": frozenset({"oval"})}
+# a material asked for (library.MATERIALS) -> the words an asset's name or tags must hold for it: a "round wooden
+# table" is never the marble coffee table, a "metal chair" never a wooden one
+MATERIAL_TAGS = {
+    "wood": frozenset({"wood", "wooden", "oak", "walnut", "pine", "timber", "plywood", "bamboo", "teak", "mahogany"}),
+    "stone": frozenset({"stone", "marble", "granite", "rock", "concrete", "slate"}),
+    "metal": frozenset({"metal", "metallic", "steel", "iron", "chrome", "aluminium", "aluminum", "brass", "copper"}),
+    "glass": frozenset({"glass"}), "plastic": frozenset({"plastic"}), "rubber": frozenset({"rubber"}),
+    "fabric": frozenset({"fabric", "cloth", "leather", "velvet", "upholstered", "textile"}),
+    "ceramic": frozenset({"ceramic", "porcelain", "terracotta", "clay"}), "paper": frozenset({"paper", "cardboard"}),
+}
+
+
+def material_fit(material: str, words: set[str]) -> int:
+    """How well an asset's words suit a material asked: -1 never (it does not say it), 1 it says it among others
+    (a marble top on metal legs), 2 it says only that one; 0 when no material is asked (or one with no words)."""
+    wanted = MATERIAL_TAGS.get(material)
+    if not material or not wanted:
+        return 0
+    if not wanted & words:
+        return -1
+    others = set().union(*(tags for name, tags in MATERIAL_TAGS.items() if name != material))
+    return 1 if (others - wanted) & words else 2
 
 
 @dataclass(frozen=True)
@@ -128,11 +151,13 @@ class Index:
         best = [(asset_id, asset) for score, asset_id, asset in scored if score == top]
         return best[seed % len(best)]
 
-    def model(self, terms, seed: int = 0, named_only: bool = False, near=None, shape: str = "") -> Pick | None:
+    def model(self, terms, seed: int = 0, named_only: bool = False, near=None, shape: str = "",
+              material: str = "") -> Pick | None:
         """
         A model whose name or tags hold every word of one term (a name match beats a tag match). named_only: the
         name must hold it. near: a real size (x, y, z m) the model must be alike (_alike). shape: a shape the name
-        or tags must say (SHAPE_TAGS: a round table is never a rectangular one).
+        or tags must say (SHAPE_TAGS: a round table is never a rectangular one). material: a material asked for
+        that the name or tags must say (MATERIAL_TAGS), the model made of it alone first.
         """
         scored = []
         wanted = SHAPE_TAGS.get(shape, frozenset())
@@ -141,6 +166,9 @@ class Index:
             if not isinstance(gltf, str) or not gltf:
                 continue
             if wanted and not wanted & (named | tagged):
+                continue
+            made_of = material_fit(material, named | tagged)
+            if made_of < 0:
                 continue
             dims = [float(v) for v in asset.get("dimensions_m") or () if isinstance(v, (int, float))]
             if near and len(dims) == 3 and not _alike(dims, near):
@@ -156,7 +184,7 @@ class Index:
                 elif not named_only and words <= (named | tagged):
                     score = max(score, base)
             if score:
-                scored.append((score, asset_id, asset))
+                scored.append((score + 3 * made_of, asset_id, asset))
         chosen = self._choose(scored, seed)
         if chosen is None:
             return None

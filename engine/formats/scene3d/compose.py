@@ -28,7 +28,7 @@ from engine.formats.scene3d.layout import Entry, Layout, Placed, Stage, place, s
 from engine.formats.scene3d.library import (FILL, ITEMS, STRAIGHT_OF, Resolved, canonical, family, item_color, match_item,
                                             normalise, resolve)
 from engine.formats.scene3d.motions import ROAMING, motion_for, travels
-from engine.formats.scene3d.spec import MAX_OBJECTS, OUTDOOR, SceneObject, SceneSpec
+from engine.formats.scene3d.spec import MAX_OBJECTS, OUTDOOR, SETTING_WORDS, SceneObject, SceneSpec
 from engine.formats.scene3d.tidy import tidy
 from engine.formats.scene3d.validator import InvalidScene, frame_violation, subject_box, validate
 
@@ -63,6 +63,12 @@ def _entry_of(name: str, resolved: list[Resolved], spec_objects, me: int) -> int
         if index != me and key and family(found.key) == family(key):
             return index
     return None
+
+
+def _the_setting(name: str, kind: str) -> bool:
+    """Whether an `of` names the setting itself ("in the room" in a room): no relation, and nothing to note."""
+    text = "_".join(w for w in normalise(name).split() if w not in ("the", "a", "il", "la", "lo", "l"))
+    return SETTING_WORDS.get(text, text) == kind
 
 
 def _swims(obj: SceneObject, key: str) -> bool:
@@ -145,8 +151,10 @@ def _asset_for(index: Index | None, found: Resolved, name: str, seed: int,
     """
     (asset for the plan or None, the size to use, a note): an installed model stands in for the builder. A library
     item takes only a model named like it (a cup is never a tea set tagged "cup") and of a size close to its own; a
-    name the library does not know takes the best name or tag match. The procedural builder stays where the person
-    asked for a colour or a material (the model has its own; a Quaternius car's paint or fish takes it), and where
+    name the library does not know takes the best name or tag match. A material asked for must be in the model's
+    name or tags (a "round wooden table" is never the marble coffee table: assets.MATERIAL_TAGS), else the builder
+    draws it of that material. The procedural builder stays where the person asked for a colour or a material other
+    than the item's own (the model has its own; a Quaternius car's paint or fish takes a colour), and where
     the layout needs its exact surfaces (holds: the relations other objects have with it): a seat's top, a
     container's inside, the room under a table. Poly Haven first, then the Quaternius packs (the only ones with
     animals: animated, they swim, walk and run).
@@ -154,10 +162,11 @@ def _asset_for(index: Index | None, found: Resolved, name: str, seed: int,
     if index is None and shelf is None:
         return None, found.size, ""
     item = ITEMS[found.key]
+    made_of = found.material if found.material_asked else ""     # a model must be of the material asked
     if found.key == "primitive":
-        pick = index.model([normalise(name)], seed) if index is not None else None
+        pick = index.model([normalise(name)], seed, material=made_of) if index is not None else None
         if pick is None and shelf is not None:
-            got = shelf.named(name, seed)
+            got = shelf.named(name, seed, made_of)
             if got is not None:
                 return got[0].as_plan(), got[1], f"{name}: Quaternius model {got[0].id} (CC0)"
         if pick is None:
@@ -172,7 +181,7 @@ def _asset_for(index: Index | None, found: Resolved, name: str, seed: int,
     # a round table is never a rectangular model: the shape asked (or the item's own) must be in its name or tags
     shape = found.shape or ("round" if found.key in STRAIGHT_OF else "")
     if index is not None and item.asset_ok and item.terms and not recoloured:
-        pick = index.model(list(item.terms), seed, named_only=True, near=item.size, shape=shape)
+        pick = index.model(list(item.terms), seed, named_only=True, near=item.size, shape=shape, material=made_of)
         if pick is not None:
             size = found.size
             if pick.dims and all(v > 0 for v in pick.dims):
@@ -185,7 +194,7 @@ def _asset_for(index: Index | None, found: Resolved, name: str, seed: int,
     takes = asked and bool(getattr(WANTS.get(found.key), "recolour", ""))
     if asked and not takes:
         return None, found.size, ""
-    got = shelf.for_item(found.key, found.size, seed, name, found.color if takes else None)
+    got = shelf.for_item(found.key, found.size, seed, name, found.color if takes else None, made_of)
     if got is None:
         return None, found.size, ""
     return got[0].as_plan(), got[1], ""
@@ -255,7 +264,7 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "") -> tupl
     entries = []
     for number, (obj, found) in enumerate(zip(spec.objects, resolved)):
         target = _entry_of(obj.of, resolved, spec.objects, number)
-        if obj.of and target is None:
+        if obj.of and target is None and not _the_setting(obj.of, kind):
             notes.append(f"{obj.name}: {obj.of!r} is not in the scene, placed freely")
         entries.append(Entry(index=number, key=found.key, size=found.size, count=obj.count,
                              where=obj.where if (target is not None or obj.where == "scattered") else "",
