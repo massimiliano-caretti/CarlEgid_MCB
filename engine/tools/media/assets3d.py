@@ -23,6 +23,7 @@ import uuid
 from pathlib import Path
 
 from engine.core.i18n import msg
+from engine.core.service_views import SettingsView, ToolCatalogue
 from engine.tools.framework.base import ERROR_INVALID_INPUT, PermissionPlan, Tool, ToolContext, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
 
@@ -34,10 +35,15 @@ NO_TOKEN = ("Not downloaded: a Sketchfab download needs the owner's own Sketchfa
             "{path} (readable only by them). Nothing was downloaded; a CC0 candidate from Poly Haven needs no token.")
 
 
+def _app_settings(context: ToolContext):
+    services: SettingsView = context.services
+    return services.settings
+
+
 def _settings(context: ToolContext):
     from engine.core.settings import Assets3DSettings
 
-    return getattr(context.services.settings, "assets3d", None) or Assets3DSettings()
+    return getattr(_app_settings(context), "assets3d", None) or Assets3DSettings()
 
 
 def _size(size) -> str:
@@ -164,7 +170,7 @@ class FetchAssetTool(Tool):
         if item is None:
             return ToolResult.failure("unknown or old candidate id: run find_3d_asset first and use one of its ids.",
                                       ERROR_INVALID_INPUT)
-        folder = library_dir(context.services.settings)
+        folder = library_dir(_app_settings(context))
         asset_id = _library_id(item)
         library = load_library(folder)
         if library is not None and asset_id in library.assets and _present(folder, library.assets[asset_id]):
@@ -287,11 +293,11 @@ def _move(incoming: Path, final: Path, kept: dict) -> dict[str, str]:
 def _token(context: ToolContext) -> tuple[str, str]:
     from engine.integrations.channels.base import SecretStore
 
-    store = SecretStore(Path(context.services.settings.paths.data_dir) / "secrets", TOKEN_FILE, TOKEN_ENV)
+    store = SecretStore(Path(_app_settings(context).paths.data_dir) / "secrets", TOKEN_FILE, TOKEN_ENV)
     return store.token(), str(store.path)
 
 
-def register_asset_tools(services) -> bool:
+def register_asset_tools(services: ToolCatalogue) -> bool:
     """find_3d_asset and fetch_3d_asset into the registry while scene3d and assets3d are on (once)."""
     settings = getattr(services, "settings", None)
     if not getattr(getattr(settings, "scene3d", None), "enabled", False):

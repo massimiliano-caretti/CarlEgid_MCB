@@ -24,7 +24,7 @@ imports.
 | maintenance | 0 | 48 | core 65, storage 17, llm 16, coding 6, domains 6, app 5, memory 4, formats 3, sandbox 3, security 3, tools 3, api 2, integrations 2, agents 1, assistant 1, knowledge 1 | 5 |
 | memory | 0 | 81 | core 77, llm 31, storage 16, agents 10, coding 6, assistant 5, security 4, tools 2, integrations 1 | 10 |
 | security | 0 | 76 | core 78, tools 10, storage 8, sandbox 7, coding 6, integrations 4, agents 3, domains 2, maintenance 2, assistant 1, memory 1 | 13 |
-| tools | 0 | 272 | core 359, formats 264, coding 193, assistant 74, integrations 61, security 61, agents 45, sandbox 37, storage 35, domains 19, knowledge 12, llm 12, memory 11 | 12 |
+| tools | 0 | 272 | core 360, formats 264, coding 193, assistant 74, integrations 61, security 61, agents 45, sandbox 37, storage 35, domains 19, knowledge 12, llm 12, memory 11 | 12 |
 | llm | 1 | 186 | core 115 | 12 |
 | sandbox | 1 | 63 | core 24, security 2 ↑, storage 2 | 12 |
 | storage | 2 | 50 | core 38 | 14 |
@@ -355,7 +355,7 @@ imports.
 | formats | formats 83, core 40, coding 11, security 8, storage 3 |
 | framework | core 7, storage 4, coding 2, security 2, llm 1 |
 | git | integrations 20, core 15, sandbox 4, coding 3, security 2 |
-| media | formats 145, core 85, assistant 21, storage 15, coding 14, integrations 10, sandbox 6, security 6, llm 5, agents 3, domains 2, knowledge 2 |
+| media | formats 145, core 86, assistant 21, storage 15, coding 14, integrations 10, sandbox 6, security 6, llm 5, agents 3, domains 2, knowledge 2 |
 | orchestration | agents 25, core 17, coding 5, domains 5, integrations 3, security 2, memory 1, sandbox 1, storage 1 |
 | personal | core 26, memory 10, agents 8, assistant 6, knowledge 6, security 3, coding 2 |
 | web | core 35, integrations 24, domains 7, security 7, llm 5, storage 4, agents 2, sandbox 1 |

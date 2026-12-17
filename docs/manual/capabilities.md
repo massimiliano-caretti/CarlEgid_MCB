@@ -453,7 +453,7 @@ Read this paragraph aloud.            Transcribe meeting.m4a with timestamps.
 | `generate_image`, `edit_image`, `upscale_image` | text to image, guided or area edits, 4x upscaling | ComfyUI (default Z-Image Turbo; Real-ESRGAN) |
 | `generate_video`, `extend_video`, `add_audio_to_video` | text / image to video | ComfyUI (default Wan 2.2 TI2V 5B) |
 | `create_3d_scene` | a 3D video of a beach (sea, sky, clouds, gulls, synthetic people, one camera shot) from a short spec; off by default (`scene3d.enabled`, see [SCENE3D.md](../SCENE3D.md)) | Blender (EEVEE on the GPU, Cycles on the CPU) |
-| `find_3d_asset`, `fetch_3d_asset` | a better model, HDRI or texture for a 3D scene from public catalogues (Poly Haven, ambientCG; Sketchfab with your token), offered by CarlEgid when a scene came out stylized; the download only after your OK, CC BY credited in the video (`assets3d`, see [SCENE3D.md](../SCENE3D.md#assets-from-the-web)) | Poly Haven / ambientCG / Sketchfab APIs |
+| `find_3d_asset`, `fetch_3d_asset` | another model, HDRI or texture for a 3D scene from public catalogues (Poly Haven, ambientCG; Sketchfab with your token), offered by CarlEgid when a scene came out stylized; the download only after your OK, CC BY credited in the video (`assets3d`, see [SCENE3D.md](../SCENE3D.md#assets-from-the-web)) | Poly Haven / ambientCG / Sketchfab APIs |
 | `generate_music` | music with or without lyrics | ComfyUI (ACE-Step) |
 | `text_to_audio`, `transcribe_audio` | speech synthesis, speech to text | Piper / Kokoro; `faster-whisper` (optional: Parakeet) |
 | `separate_audio` | a song split into vocals + instrumental, or vocals / drums / bass / other (weights' licence unclear: personal use) | audio-separator (BS-RoFormer, htdemucs) |
