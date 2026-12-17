@@ -3,7 +3,7 @@ Which renderer draws a 3D scene (pure Python, deterministic): EEVEE on the GPU f
 where light must really pass through things (glass, water: refraction, the fish seen through the bowl, caustics) or
 where the person asked for high quality; Cycles on the CPU where no GPU can be used. A preview stays on EEVEE.
 
-    transmissive(steps) -> bool                     an object of glass or water, or a container holding water
+    transmissive(steps) -> bool                     glass or water: an object, a container holding water, a lake
     choose(steps, quality, wanted="auto", gpu=True) -> Choice(engine, device, reason)
     min_free_mb(choice) -> int                      the free GPU memory a GPU render needs before it starts
 
@@ -32,8 +32,12 @@ class Choice:
 
 
 def transmissive(steps: list[dict]) -> bool:
-    """Whether the scene's objects hold glass or water (a fishbowl's wall, its water, a glass vase)."""
+    """Whether the scene's objects hold glass or water (a fishbowl's wall, its water, a glass vase), or its landscape
+    a lake or a river."""
     for step in steps:
+        params = step.get("params") or {}
+        if step.get("kit") == "landscape" and (params.get("pools") or params.get("streams")):
+            return True
         if step.get("kit") != "objects":
             continue
         for obj in (step.get("params") or {}).get("objects") or []:

@@ -43,6 +43,8 @@ HDRI_TAGS = {
 SETTING_TAGS = {"meadow": ("nature", "field", "outdoor", "rural"), "road": ("road", "rural", "field", "outdoor"),
                 "street": ("urban", "city", "street"), "beach": ("sea", "beach", "coast"), "studio": ("studio",),
                 "room": ("indoor",)}
+# landscapes build their own ground and mountains: a sky with nothing on the horizon (required when one suits the light)
+SETTING_NEEDS = {kind: "pure skies" for kind in ("forest", "lake", "mountains", "hills", "river")}
 # surface -> texture tags (one must match), best first
 SURFACE_TAGS = {
     "floor_wood": ("wood floor", "floor wood", "planks", "parquet", "wood"),
@@ -205,7 +207,9 @@ class Index:
             if light not in ("night", "lamp") and "night" in words:
                 continue                                    # a night sky never stands in for a day light
             score = 100 - 10 * min(hits) + sum(5 for tag in suits if _words(tag) <= words)
-            scored.append((score, asset_id, asset))
+            scored.append((score, asset_id, asset, words))
+        need = _words(SETTING_NEEDS.get(setting, ""))
+        scored = [s[:3] for s in scored if need and need <= s[3]] or [s[:3] for s in scored]
         chosen = self._choose(scored, seed)
         return None if chosen is None else Pick(chosen[0], "hdri", {"hdr": chosen[1]["files"]["hdr"]})
 

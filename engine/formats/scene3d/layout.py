@@ -43,6 +43,8 @@ class Stage:
     lanes: tuple[float, ...] = ()                               # y of the lanes vehicles drive on (towards +X)
     outdoor: bool = True
     view: int = 1                                               # the camera looks towards +Y (1) or -Y (-1)
+    # a landscape's water (landscape.Land: wet(x, y), wet_box(box)): nothing stands on a lake or a river
+    wet: object = field(default=None, compare=False, repr=False)
 
     def as_plan(self) -> dict:
         data = {"kind": self.kind, "area": list(self.area), "outdoor": self.outdoor, "ground": self.ground}
@@ -158,6 +160,8 @@ class _Resolver:
     # ---- checks
     def free(self, box: Box, ignore: set[str] = frozenset()) -> bool:
         stage = self.stage
+        if stage.wet is not None and abs(box[2]) < 0.05 and stage.wet.wet_box(box, 0.3):
+            return False                                          # on the ground, never on the water
         if stage.walls and not stage.outdoor and stage.kind == "room":
             walls = stage.walls
             if not inside_rect(box, (walls[0] + 0.01, walls[1] + 0.01, walls[2] - 0.01, walls[3] - 0.01)):
@@ -479,8 +483,9 @@ def _default(resolver: _Resolver, entry: Entry, number: int, size, swims: bool) 
             spot = (min(x1, max(x0, first[0] + rng.uniform(-reach, reach))),
                     min(y1, max(y0, first[1] + rng.uniform(-reach, reach))),
                     min(z1 - size[2], max(z0, first[2] + rng.uniform(-reach, reach) * 0.5)))
-        else:
-            spot = (rng.uniform(max(x0, -2.5), min(x1, 2.5)), rng.uniform(max(y0, 0.0), min(y1, 3.0)),
+        else:                                       # the water nearest the middle of the view (a lake beyond)
+            cx, cy = min(x1, max(x0, 0.0)), min(y1, max(y0, 1.5))
+            spot = (rng.uniform(max(x0, cx - 2.5), min(x1, cx + 2.5)), rng.uniform(max(y0, cy - 1.5), min(y1, cy + 1.5)),
                     rng.uniform(z0 + 0.3, max(z0 + 0.3, min(z1, z0 + 2.2) - size[2])))
         resolver.add(entry, number, spot, size)
         return

@@ -24,6 +24,11 @@ The invariants, all read from the capabilities table (capabilities.py), never fr
     contained    what is `in` a container stays inside it on every frame
     apart        nothing passes through another thing (pairs that rest on, under or inside one another excepted)
     overlap      two still things never share space (the later one is left out)
+    dry          what lives on the ground never stands or goes on a landscape's water (a lake, a river) on any frame
+                 (stage.wet, landscape.Land); swimmers are in_water, boats on its surface
+
+A sequence (motion kind "sequence", sequence.py: "runs, stops, grazes") is a path like a walk's: every act must be
+one the thing can do (its travels by the capabilities table, its still acts graze / drink / look likewise).
 """
 
 from __future__ import annotations
@@ -38,7 +43,7 @@ from engine.formats.scene3d.layout_geometry import box_of, overlaps, spiral
 
 TOLERANCE = 0.01                    # metres
 LEAVES_SUPPORT = ("swim", "fly", "bob", "fall", "drift")
-PATHS = ("walk", "run", "drive", "ride", "path")
+PATHS = ("walk", "run", "drive", "ride", "path", "sequence")
 REGIONS = ("swim", "fly")
 IN_PLACE = ("", "idle", "rotate", "sway")           # motions that keep a thing where it stands
 
@@ -187,8 +192,10 @@ def _object(p: Placed, stage: Stage, layout: Layout, motions: dict, caps: dict, 
     out: list[Violation] = []
     cap, motion = caps[p.id], motions.get(p.id)
     kind = motion["kind"] if motion else ""
-    if kind and kind != "idle" and not cap.can(kind):
-        return [Violation(p.id, "capable", f"{p.key}: cannot {kind}")]
+    acts = [a["action"] for a in motion.get("acts") or ()] if kind == "sequence" else [kind]
+    unable = next((act for act in acts if act and act not in ("idle", "stop") and not cap.can(act)), None)
+    if unable:
+        return [Violation(p.id, "capable", f"{p.key}: cannot {unable}")]
     span = centres(p, motion)
     half = (p.size[0] / 2, p.size[1] / 2, p.size[2] / 2)
     body = (span[0] - half[0], span[1] - half[1], span[2] - half[2],
@@ -210,6 +217,11 @@ def _object(p: Placed, stage: Stage, layout: Layout, motions: dict, caps: dict, 
             out.append(Violation(p.id, "grounded", f"{p.key}: not resting on its support"))
         elif kind and not _within(span, rect):
             out.append(Violation(p.id, "on_support", f"{p.key}: its {kind} would leave what it stands on"))
+    if stage.wet is not None and cap.lives == "ground" and p.relation != "in" and kind not in LEAVES_SUPPORT:
+        reach = max(p.size[0], p.size[1]) / 2
+        spots = _points(motion, p) if kind in PATHS + ("orbit",) else [(span[0], span[1], 0.0), (span[3], span[4], 0.0)]
+        if any(stage.wet.wet(x, y, reach) for x, y, _z in spots):
+            out.append(Violation(p.id, "dry", f"{p.key}: would stand on the water"))
     if kind in PATHS + ("orbit",):
         reach = (max(p.size[0], p.size[1]),) * 2 + (p.size[2],)     # it turns along its way: any heading
         boxes = [box_of((x, y, z - half[2]), reach) for x, y, z in _points(motion, p)]
@@ -266,7 +278,14 @@ def _other_ways(p: Placed, motion: dict):
 def _repair(v: Violation, stage: Stage, layout: Layout, motions: dict, caps: dict) -> str:
     p = layout.by_id(v.id)
     motion = motions.get(v.id)
-    if motion and v.rule in ("apart", "on_support") and motion.get("path"):
+    if v.rule == "dry" and not motion and stage.wet is not None:     # put down on the nearest dry ground
+        index = layout.placed.index(p)
+        reach = max(p.size[0], p.size[1]) / 2 + 0.3
+        for x, y in spiral(p.location[0], p.location[1], max(0.5, reach), rings=40):
+            if not stage.wet.wet(x, y, reach):
+                layout.placed[index] = dataclasses.replace(p, location=(round(x, 4), round(y, 4), p.location[2]))
+                return f"{p.key}: moved off the water"
+    if motion and v.rule in ("apart", "on_support", "dry") and motion.get("path"):
         roaming = {q.id for q in layout.placed if (motions.get(q.id) or {}).get("kind") in REGIONS}
         for other in _other_ways(p, motion):
             motions[v.id] = other
@@ -329,7 +348,7 @@ def validate(stage: Stage, layout: Layout, motions: dict, caps: dict) -> list[st
 def subject_box(hero: Placed, motion: dict | None, follow: bool) -> list[float]:
     """
     What of the camera's subject its frame must hold: its body on every frame, or where it starts when the camera
-    follows it or it roams the open sea or sky (the shot keeps a view its size, compose._roam_box).
+    follows it or it roams the open sea or sky (the shot keeps a view its size, compose_shot._roam_box).
     """
     span = centres(hero, motion)
     if follow or (motion and motion.get("kind") in REGIONS and hero.relation != "in"):

@@ -23,7 +23,7 @@ import random
 
 from engine.formats.scene3d.layout import Layout, Placed, Stage, forward_deg, inner_region, top_region
 
-TRAVEL = ("walk", "run", "drive", "ride", "path", "drift")
+TRAVEL = ("walk", "run", "drive", "ride", "path", "drift", "sequence")   # sequence: compose_landscape.py
 ROAMING = ("swim", "fly")
 RUN_FACTOR = 2.6
 

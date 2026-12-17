@@ -8,6 +8,8 @@ downloads: scripts/install/fetch_3d_assets.py installs the packs and writes <ass
     shelf.for_item(key, size, seed, name) -> (Pick, size) | None   the model a library item may take, its real size
     shelf.named(name, seed) -> (Pick, size) | None     a name the library does not know (barn, windmill, silo...)
     clip_for(asset, motion, size) -> dict | None       the clip an animated model plays, how fast, from where
+    matched_speed(asset, action, size, speed) -> m/s  a travel's speed at a pace its clip plays (the feet keep step)
+    acts_for(asset, motion, size) -> dict | None       a sequence's clips, act by act, and its poses (grazing)
 
 A pick's files are relative to the quaternius folder. Its plan form adds "turn_deg" (the yaw that makes the model face
 the item's forward: the animals and cars are modelled facing -Y, the composer's animals and vehicles go along +X),
@@ -263,6 +265,57 @@ def clip_for(asset: dict, motion: dict | None, size) -> dict | None:
     if "idle" in clips:
         return {"name": clips["idle"], "hz": 0.0, "phase": phase}
     return None
+
+
+CLIP_OF_ACTION = {"run": ("run", "walk", "walkslow"), "walk": ("walk", "walkslow"), "swim": ("swim",),
+                  "fly": ("fly",)}
+POSES = ("graze", "drink")                  # still acts with the head down (blender_side asset_models.pose)
+
+
+def matched_speed(asset: dict | None, action: str, size, speed: float) -> float:
+    """
+    The speed of a travel act at which its clip plays at a pace it can (RATE) with the legs in step (STRIDE): the
+    asked speed when the clip can keep up, else the nearest speed it can. No clip: the asked speed.
+    """
+    clips = {str(name).split("|")[-1].lower() for name in (asset or {}).get("clips") or ()}
+    length = max(1e-3, float(size[0]))
+    for clip in CLIP_OF_ACTION.get(action, ()):
+        if clip in clips:
+            low, high = RATE[clip]
+            hz = min(high, max(low, speed / (STRIDE[clip] * length)))
+            return round(hz * STRIDE[clip] * length, 4)
+    return round(speed, 4)
+
+
+def acts_for(asset: dict, motion: dict | None, size) -> dict | None:
+    """
+    The clips of a sequence (motion kind "sequence", sequence.py): one per act, at the rate its speed asks (a travel)
+    or the idle clip at its own pace (a still act), each from t0 to t1 seconds; grazing and drinking add a pose (the
+    head down to the ground over the idle). None when the model has no clips.
+    """
+    clips = {str(name).split("|")[-1].lower(): str(name) for name in asset.get("clips") or ()}
+    if not clips or not motion or motion.get("kind") != "sequence":
+        return None
+    length = max(1e-3, float(size[0]))
+    phase = round((float(motion.get("phase", 0.0)) / (2 * math.pi)) % 1.0, 4)
+    acts, poses = [], []
+    for act in motion.get("acts") or []:
+        action, speed = act["action"], float(act.get("speed") or 0.0)
+        clip = next((c for c in CLIP_OF_ACTION.get(action, ()) if c in clips), "") if speed > 0 else ""
+        if clip:
+            hz = round(speed / (STRIDE[clip] * length), 4)
+            made = {"name": clips[clip], "hz": hz, "t0": act["t0"], "t1": act["t1"], "stride": STRIDE[clip]}
+        elif "idle" in clips:
+            made = {"name": clips["idle"], "hz": 0.0, "t0": act["t0"], "t1": act["t1"]}
+        else:
+            made = None
+        if made and acts and (acts[-1]["name"], acts[-1]["hz"]) == (made["name"], made["hz"]):
+            acts[-1]["t1"] = made["t1"]                     # the same clip at the same pace goes on
+        elif made:
+            acts.append(made)
+        if action in POSES:
+            poses.append({"pose": action, "t0": act["t0"], "t1": act["t1"]})
+    return {"acts": acts, "poses": poses, "blend": float(motion.get("blend", 0.6)), "phase": phase}
 
 
 def load_shelf(assets_dir: str | os.PathLike | None) -> Shelf | None:
