@@ -8,10 +8,11 @@ from engine.tools.framework.registry import default_tools
 
 def setting_tools() -> list[Tool]:
     """Tools registered only while their setting is on that carry a schema-token baseline of their own (the owner's
-    OK): measured and linted like the registry's (mod_create: interface.mods, RG-9)."""
+    OK): measured and linted like the registry's (mod_create: interface.mods, RG-9; create_3d_scene: scene3d)."""
+    from engine.tools.media.scene3d import Create3DSceneTool
     from engine.tools.personal.mod_create import ModCreateTool
 
-    return [ModCreateTool()]
+    return [ModCreateTool(), Create3DSceneTool()]
 
 
 def registered_tools() -> list[Tool]:

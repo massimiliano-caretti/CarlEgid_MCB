@@ -106,6 +106,9 @@ class ChatRunner(TurnStreamingMixin, TurnPreparationMixin, TurnContextMixin, Tur
         register_investigation_tool(services)            # only with agent.investigation on
         from engine.tools.personal.mod_create import register_mod_tool
         register_mod_tool(services)                      # only with interface.mods on (RG-9)
+        if getattr(getattr(services.settings, "scene3d", None), "enabled", False) is True:   # off: not even imported
+            from engine.tools.media.scene3d import register_scene3d_tool
+            register_scene3d_tool(services)              # create_3d_scene (docs/SCENE3D.md)
         if getattr(getattr(services.settings, "llm_wiki", None), "enabled", False) is True:   # off: not even imported
             from engine.assistant.llm_wiki.register import register_llm_wiki_tools
             register_llm_wiki_tools(services)            # the LLM Wiki's four tools (LW1)

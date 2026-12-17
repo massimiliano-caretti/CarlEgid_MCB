@@ -1,0 +1,266 @@
+"""
+create_3d_scene: a 3D video rendered by Blender from a short spec (docs/SCENE3D.md). The model never writes Blender
+code: it fills a few fields (place, sea, sky, people, gulls, shot, length); engine/formats/scene3d turns them into a
+plan of tested kits that Blender runs in the task sandbox (network off), on the GPU (EEVEE) held through the GPU
+coordinator with the language models' VRAM freed first (generation.exclusive_gpu, as for ComfyUI), or on the CPU
+(Cycles) when the GPU cannot be used. The frames become an MP4 with a poster, marked as AI-generated.
+
+Refused before anything runs: a turn about news or real events (a made-up video of a real event is a fake,
+generation.made_up_event); a request for real or named people (people are synthetic, MakeHuman); a length over
+scene3d.max_seconds. Off by default (scene3d.enabled): with it off the tool is not registered, so no prompt changes.
+It is offered only by keyword (tool_selector OPTIONAL_KEYWORD_TOOLS: 3D scene / animation / video, Blender render),
+never as a semantic extra, and through `carlegid mcp-serve` only when integrations.mcp_serve.allow_modifying names it.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from pathlib import Path
+
+from engine.core.i18n import msg
+from engine.tools.framework.base import ERROR_INVALID_INPUT, Tool, ToolContext, ToolResult
+from engine.tools.framework.definition import ToolAnnotations
+from engine.tools.media.scene3d_schemas import DESCRIPTION, INPUT_SCHEMA, OUTPUT_SCHEMA, to_spec
+
+TOOL_NAME = "create_3d_scene"
+# Asking for a real or named person's likeness, in the interface languages (the people are always synthetic)
+LIKENESS = re.compile(
+    r"\bsosia\b|somigli|assomigli|identic[oaie] a\b|\bcome (?:il |la |lo )?(?:vero|vera)\b|persone? reali?\b|famos[oi]\b|"
+    r"celebrit|\bvip\b|look(?:s|ing)? like\b|lookalike|resembl|real (?:person|people)|famous\b|"
+    r"ressembl|sosie|célèbre|parecid|se parece|famos[oa]s?\b|doppelg[äa]nger|ähnlich wie|berühmt|похож|знаменит")
+REAL_PEOPLE = ("Not rendered: the people in a 3D scene are synthetic (MakeHuman), never a real or named person or "
+               "anyone's likeness. Offer the same scene with anonymous runners, walkers or cyclists.")
+NO_FAKE_VIDEO = ("Not rendered: this request is about news or real events, and a made-up video of a real event is a "
+                 "fake. Do not make one and do not say a video was made.")
+# Measured peak of a 1280x720 EEVEE job (Blender 5.3, RTX 3070 Laptop): about 1.2 GB; with 0.9 GB free the ground and
+# the sea came out black after the first frame (docs/SCENE3D.md)
+EEVEE_MIN_FREE_MB = 1400
+INSTALL = "install Blender (blender.org, version 4.2 or later) and set model3d.blender if it is not on the PATH"
+
+
+def scene3d_settings(context: ToolContext):
+    from engine.core.settings import Scene3DSettings
+
+    return getattr(context.services.settings, "scene3d", None) or Scene3DSettings()
+
+
+def _status_line(event: dict, began: float) -> str | None:
+    """The chat's status for one Blender event (None: nothing to show)."""
+    kind = event.get("event")
+    if kind == "start":
+        return msg("Building the 3D scene: {kits}", kits=", ".join(event.get("kits") or []))
+    if kind == "built":
+        return msg("3D scene ready, rendering the frames on {engine}", engine=str(event.get("engine") or "Blender"))
+    if kind == "frame":
+        done, total = int(event.get("done") or 0), max(1, int(event.get("of") or 1))
+        elapsed = time.monotonic() - began
+        left = int(elapsed / max(1, done) * (total - done)) if done else 0
+        return msg("Rendering the 3D video: frame {done} of {total} ({percent}%, about {left} s left)",
+                   done=done, total=total, percent=done * 100 // total, left=left)
+    return None
+
+
+def _cpu_sized(spec, notes: list[str]):
+    """
+    The spec at the preview size for Cycles on the CPU when the GPU could not be used (measured: 3 s a frame at
+    960x540, 41 s at 1280x720 with the old settings; 8 s of video is 192 frames). scene3d.render = cycles keeps the size.
+    """
+    import dataclasses
+
+    if spec.resolution == "preview":
+        return spec
+    notes.append("on the CPU the video is made at 960x540 to keep the wait reasonable (about 3 s a frame)")
+    return dataclasses.replace(spec, resolution="preview")
+
+
+async def _short_of_vram() -> str:
+    """Why EEVEE should not start ("" when it may): too little GPU memory free once the language models are out."""
+    from engine.llm.residency.gpu_memory import query_gpu_memory
+
+    memory = await query_gpu_memory()
+    if memory.available and memory.free_mb < EEVEE_MIN_FREE_MB:
+        return (f"only {int(memory.free_mb)} MiB of GPU memory free after freeing the language models (EEVEE needs "
+                f"about {EEVEE_MIN_FREE_MB} MiB, else it renders black frames)")
+    return ""
+
+
+class Create3DSceneTool(Tool):
+    name = TOOL_NAME
+    title = "Create a 3D video scene"
+    group = "media"
+    keyword_only = True
+    description = DESCRIPTION
+    input_schema = INPUT_SCHEMA
+    output_schema = OUTPUT_SCHEMA
+    annotations = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False,
+                                  open_world_hint=False)
+
+    def permission_summary(self, arguments: dict) -> str:
+        people = sum(int(g.get("count") or 0) for g in arguments.get("people") or [] if isinstance(g, dict))
+        return msg("Render a 3D video with Blender (long operation, uses the GPU): {seconds} s, {people} people, "
+                   "{gulls} gulls", seconds=arguments.get("seconds") or 8, people=people,
+                   gulls=arguments.get("gulls") or 0)
+
+    async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
+        from engine.formats.mesh3d.programs import find_blender
+        from engine.formats.scene3d import plan as plans
+        from engine.formats.scene3d.spec import SpecError, parse_spec
+        from engine.tools.media.generation import made_up_event
+        from engine.tools.media.photo_style import request_of
+
+        settings = scene3d_settings(context)
+        if not settings.enabled:
+            return ToolResult.failure("3D scenes are off (scene3d.enabled in the settings): nothing was rendered.")
+        if made_up_event(context):
+            return ToolResult.failure(NO_FAKE_VIDEO)
+        try:
+            spec, notes = parse_spec(to_spec(arguments), float(settings.max_seconds), str(settings.default_quality))
+        except SpecError as error:
+            return ToolResult.failure(f"Not rendered: {error}.", ERROR_INVALID_INPUT)
+        if spec.actors.groups and LIKENESS.search(request_of(context).lower()):
+            return ToolResult.failure(REAL_PEOPLE)
+        blender = find_blender(getattr(getattr(context.services.settings, "model3d", None), "blender", "") or "")
+        if not blender:
+            return ToolResult.failure(f"Not rendered: Blender is not installed on this computer ({INSTALL}).")
+        engine, engine_note = self._engine(settings)
+        notes += [engine_note] if engine_note else []
+        if engine_note:
+            spec = _cpu_sized(spec, notes)
+        plan, plan_notes = plans.build_plan(spec, engine=engine, device="GPU" if engine == "eevee" else "CPU",
+                                            threads=int(settings.threads), assets_dir=str(settings.assets_dir or ""),
+                                            kits=plans.available_kits())
+        missing = [n for n in plan_notes if n.startswith("not installed")]
+        run, job_dir, plan = await self._render(context, settings, blender, plan)
+        retry = run.gpu_memory or not run.first("frame")        # EEVEE could not start, or ran out of GPU memory
+        if not run.ok and engine == "eevee" and settings.render == "auto" and retry:
+            notes.append(f"EEVEE failed ({run.error[:160]}): rendered with Cycles on the CPU")
+            spec = _cpu_sized(spec, notes)
+            plan, _ = plans.build_plan(spec, engine="cycles", device="CPU", threads=int(settings.threads),
+                                       assets_dir=str(settings.assets_dir or ""), kits=plans.available_kits())
+            run, job_dir, plan = await self._render(context, settings, blender, plan)
+        if not run.ok:
+            return ToolResult.failure(f"3D video NOT rendered: {run.error}. No video was saved; tell the person the "
+                                      "render did not finish and offer to try again (a shorter or preview video is "
+                                      "faster).")
+        return await self._deliver(context, settings, spec, plan, run, job_dir, notes, missing)
+
+    @staticmethod
+    def _engine(settings) -> tuple[str, str]:
+        from engine.formats.scene3d.runner import gpu_usable
+
+        wanted = str(settings.render or "auto").lower()
+        if wanted == "cycles":
+            return "cycles", ""
+        if gpu_usable():
+            return "eevee", ""
+        return "cycles", "no GPU device here: rendered with Cycles on the CPU (slower)"
+
+    @staticmethod
+    async def _render(context: ToolContext, settings, blender: str, plan: dict):
+        import asyncio
+
+        from engine.formats.scene3d import plan as plans
+        from engine.formats.scene3d.render import tidy_frames
+        from engine.formats.scene3d.runner import BlenderRun, run_blender
+        from engine.tools.media.generation import exclusive_gpu
+
+        job_dir = context.workspace / "scene3d" / plan["hash"]
+        job_dir.mkdir(parents=True, exist_ok=True)
+        await asyncio.to_thread(tidy_frames, job_dir / "frames")          # a stopped job resumes from whole frames
+        plan_path = job_dir / "plan.json"
+        plan_path.write_text(plans.dumps(plan), encoding="utf-8")
+        statuses: asyncio.Queue = asyncio.Queue()
+        began, last = time.monotonic(), [0.0]
+
+        def on_event(event: dict) -> None:
+            line = _status_line(event, began)
+            now = time.monotonic()
+            if line and (event.get("event") != "frame" or now - last[0] > 2.0 or event.get("done") == event.get("of")):
+                last[0] = now
+                statuses.put_nowait(line)
+
+        async def relay() -> None:
+            while True:
+                await context.status(await statuses.get())
+
+        gpu = plan["render"]["engine"] == "eevee"
+        cache = Path(getattr(context.services.settings.paths, "data_dir", context.workspace)) / "scene3d_cache"
+        relaying = asyncio.create_task(relay())
+        try:
+            if gpu:
+                async with exclusive_gpu(context, free_llm=True):
+                    short = await _short_of_vram()
+                    if short:
+                        refused = [{"event": "error", "kind": "gpu_memory", "message": short}]
+                        return BlenderRun(1, refused), job_dir, plan
+                    run = await run_blender(context, blender, plan_path, job_dir, timeout_s=float(settings.timeout_s),
+                                            gpu=True, cache_dir=cache, assets_dir=str(settings.assets_dir or ""),
+                                            on_event=on_event)
+            else:
+                run = await run_blender(context, blender, plan_path, job_dir, timeout_s=float(settings.timeout_s),
+                                        gpu=False, cache_dir=cache, assets_dir=str(settings.assets_dir or ""),
+                                        on_event=on_event)
+        finally:
+            relaying.cancel()
+        last_line = None
+        while not statuses.empty():
+            last_line = statuses.get_nowait()
+        if last_line:
+            await context.status(last_line)                 # the newest line not shown yet ("frame 192 of 192")
+        return run, job_dir, plan
+
+    @staticmethod
+    async def _deliver(context: ToolContext, settings, spec, plan: dict, run, job_dir: Path, notes: list[str],
+                       missing: list[str]) -> ToolResult:
+        from engine.formats.scene3d.render import deliver
+        from engine.security.guards.user_files import free_stem
+        from engine.tools.media.model3d import viewer_card, with_viewer
+
+        await context.status(msg("Encoding the 3D video"))
+        outputs = context.workspace / "outputs"
+        outputs.mkdir(parents=True, exist_ok=True)
+        stem = free_stem(outputs, f"scene3d_{spec.environment.kind}_{spec.camera.shot}",
+                         [".mp4", "_poster.png", ".glb", ".blend"])
+        done = await deliver(context, job_dir, plan, stem, keep_frames=bool(settings.keep_frames))
+        if done.error or done.video is None:
+            return ToolResult.failure(f"3D video NOT made: {done.error}. The frames are in {job_dir / 'frames'}.")
+        frames = run.frame_seconds()
+        built = run.first("built")
+        width, height = plan["resolution"]
+        timings = {"build_s": float(built.get("seconds") or 0.0), "render_s": round(sum(frames), 2),
+                   "per_frame_s": round(sum(frames) / len(frames), 3) if frames else 0.0,
+                   "encode_s": done.encode_s, "total_s": round(run.seconds + done.encode_s, 2)}
+        people = ", ".join(f"{g.count} {g.kind}s ({g.pace})" for g in spec.actors.groups) or "no people"
+        env = spec.environment
+        lines = [f"3D video rendered ({spec.seconds:g} s, {spec.frames} frames at {spec.fps} fps, {width}x{height}, "
+                 f"{built.get('engine') or plan['render']['engine']} on the {built.get('device') or ''}): {done.video}",
+                 f"Scene: {env.kind}, waves {env.sea.waves:g}, {env.sky.time_of_day}, clouds {env.sky.clouds:g}; "
+                 f"{people}; {spec.birds.count} gulls; {spec.camera.shot} shot.",
+                 f"Timings: build {timings['build_s']:g} s, render {timings['render_s']:g} s "
+                 f"({timings['per_frame_s']:g} s a frame), encode {timings['encode_s']:g} s."]
+        if done.poster:
+            lines.append(f"Poster: {done.poster}")
+        lines += [f"Note: {note}" for note in notes]
+        if spec.actors.groups and not missing:
+            lines.append("The people are synthetic (MakeHuman), not anyone real: never present them as a real person.")
+        lines.append("The video carries the AI-generated mark in its metadata.")
+        structured = {"files": [str(f) for f in done.files], "video": str(done.video), "seconds": spec.seconds,
+                      "frames": spec.frames, "fps": spec.fps, "resolution": f"{width}x{height}",
+                      "engine": str(built.get("engine") or plan["render"]["engine"]),
+                      "device": str(built.get("device") or ""), "timings": timings, "notes": notes}
+        result = ToolResult("\n".join(lines), files=list(done.files), structured=structured)
+        if missing:
+            result = result.partial({"kits": f"{missing[0]}; the video was made without them"})
+        card = viewer_card(context, [done.glb], "3D scene", done.poster) if done.glb else None
+        return with_viewer(result, card, getattr(context.services.settings, "model3d", None))
+
+
+def register_scene3d_tool(services) -> bool:
+    """Adds create_3d_scene to the registry when scene3d.enabled is on (once). True when registered."""
+    settings = getattr(getattr(services, "settings", None), "scene3d", None)
+    if not getattr(settings, "enabled", False):
+        return False
+    if services.tools.get(TOOL_NAME) is None:
+        services.tools.register(Create3DSceneTool())
+    return True
