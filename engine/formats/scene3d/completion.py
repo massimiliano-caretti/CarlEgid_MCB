@@ -30,13 +30,12 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 
-from engine.formats.scene3d.library import ITEMS, _compiled, canonical, family, match_item, normalise
+from engine.formats.scene3d.library import ITEMS, ROUND_OF, _compiled, canonical, family, match_item, normalise
 from engine.formats.scene3d.library_words import (COLOR_WORDS, MATERIAL_WORDS, RELATION_PHRASES, ROUND_WORDS,
                                                   SIZE_WORDS, STOP_WORDS, WITH_WORDS)
 from engine.formats.scene3d.spec import MAX_INSTANCES, MAX_OBJECTS, SceneObject, SceneSpec
 
 MAX_GAP = 7                     # words between two things for a relation between them
-ROUND_OF = {"aquarium": "fishbowl", "table": "table_round"}
 # small words that may stand between a relation word and its thing ("auf einem Tisch", "sobre la mesa")
 FILLER = STOP_WORDS | frozenset("""
 an this that my his her its their your our these those einem einer eines dem den des am im zum zur ins au aux l

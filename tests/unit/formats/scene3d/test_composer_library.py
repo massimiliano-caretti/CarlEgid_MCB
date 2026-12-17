@@ -2,7 +2,9 @@
 The 3D scene composer's object library, without Blender (engine/formats/scene3d/library.py, library_words.py and the
 pure builders under blender_side/kits/lib_*.py):
   - free names in Italian and English (and a few more languages) find their item, with the colour, material and size
-    words of the name; an unknown name becomes a simple shape with a note, never a failure;
+    words of the name; an unknown name becomes a simple shape with a note, never a failure; what a name asks and the
+    library cannot make is noted, never dropped in silence: a detail ("con due code") is named, and a part's colour
+    or material ("pinne blu", "blue fins", "gambe di metallo") leaves the whole object as it is, with a note;
   - every library item has a procedural builder and every builder an item; each builds a valid mesh of exactly the
     item's size, the same for the same seed, all of them in well under a second;
   - the installed CC0 assets (Poly Haven index) are read when present and change nothing when absent.
@@ -51,6 +53,52 @@ def test_an_unknown_name_is_a_simple_shape_with_a_note():
     assert found.key == "primitive" and found.color == color_rgb("green")
     assert found.notes == ("'zorblax' is not in the object library: drawn as a simple shape",)
     assert resolve("tavolo", material="unobtainium").notes[0].startswith("material 'unobtainium' not known")
+
+
+@pytest.mark.parametrize("name, key, note", [
+    ("pesce rosso con due code", "goldfish", "not made: 'con due code' (the library's goldfish is drawn in its usual "
+                                             "form)"),
+    ("cat with three tails", "cat", "not made: 'with three tails' (the library's cat is drawn in its usual form)"),
+    ("tavolo con un cassetto", "table", "not made: 'con un cassetto' (the library's table is drawn in its usual "
+                                        "form)"),
+    ("pesce rosso nell'acquario", "goldfish", "not made: 'nell acquario' (the library's goldfish is drawn in its "
+                                              "usual form)"),
+])
+def test_a_detail_the_library_cannot_make_is_named(name, key, note):
+    found = resolve(name)
+    assert found.key == key and found.notes == (note,)
+    assert found.color == resolve(key).color
+
+
+@pytest.mark.parametrize("name, key, part, whole", [
+    ("pesce rosso con le pinne blu", "goldfish", "pinne blu", None),
+    ("a goldfish with blue fins", "goldfish", "blue fins", None),
+    ("gatto con la coda bianca", "cat", "coda bianca", None),
+    ("un pesce blu con pinne rosse", "fish", "pinne rosse", "blue"),
+    ("poisson rouge aux nageoires bleues", "goldfish", "nageoires bleues", None),
+    ("pez con aletas azules", "fish", "aletas azules", None),
+    ("Katze mit weissem Schwanz", "cat", "weissem schwanz", None),
+    ("casa di pietra con il tetto rosso", "house", "tetto rosso", None),
+    ("pesce rosso con le pinne di colore blu", "goldfish", "pinne di colore blu", None),
+])
+def test_a_parts_colour_never_recolours_the_whole(name, key, part, whole):
+    found = resolve(name)
+    assert found.key == key
+    assert found.notes == (f"part colours are not supported yet: {part!r}",)
+    if whole is None:
+        assert found.color == resolve(key).color and not found.color_asked
+    else:
+        assert found.color == color_rgb(whole) and found.color_asked
+
+
+def test_a_parts_material_never_changes_the_whole_and_plain_names_say_nothing():
+    legs = resolve("tavolo con gambe di metallo")
+    assert legs.material == "wood" and legs.notes == ("part materials are not supported yet: 'gambe di metallo'",)
+    for name in ("pesce rosso", "acquario sferico", "acquario a forma sferica", "tavolo rotondo", "small round table",
+                 "cubo di legno", "lampada da terra", "pesci gialli", "divano blu", "wooden table", "glass vase",
+                 "goldfish swimming", "un bel gatto", "pesce di colore rosso", "mesa circular", "round table"):
+        assert resolve(name).notes == (), name
+    assert resolve("glass vase").key == "vase" and resolve("acquario a forma sferica").key == "fishbowl"
 
 
 def test_every_item_has_a_builder_and_every_builder_an_item():

@@ -21,8 +21,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from functools import lru_cache
 
-from engine.formats.scene3d.library_words import (COLOR_WORDS, ITEM_WORDS, MATERIAL_WORDS, SIZE_WORDS,
-                                                  STOP_WORDS)
+from engine.formats.scene3d.library_words import (BINDERS, COLOR_WORDS, ITEM_WORDS, MATERIAL_WORDS, NEUTRAL_WORDS,
+                                                  PART_WORDS, ROUND_WORDS, SIZE_WORDS, STOP_WORDS)
 
 MATERIALS = ("glass", "water", "wood", "metal", "plastic", "fabric", "ceramic", "stone", "emissive", "rubber",
              "paper", "fur", "scales", "paint", "wax", "leaf", "bark", "sand", "grass", "plaster", "skin")
@@ -233,11 +233,14 @@ def _strip_stop_words(text: str) -> str:
 def match_item(name: str) -> tuple[str, str]:
     """(key, matched words) of the longest item phrase in the name; ("", "") when none matches."""
     text = _strip_stop_words(normalise(name))
-    best = ("", "", 0, 0)                                             # key, words, length, -position
+    best = ("", "", 0, 0, 0)                                          # key, words, a noun, length, -position
+    materials = _compiled()[3]
     for key, pattern in _compiled()[0]:
         for found in pattern.finditer(text):
             words = found.group(0)
-            rank = (len(words), -found.start())
+            # "glass vase": glass says what the vase is made of, the thing is the vase
+            noun = 0 if any(p.fullmatch(words) for _n, p in materials) else 1
+            rank = (noun, len(words), -found.start())
             if rank > best[2:]:
                 best = (key, words, *rank)
     return best[0], best[1]
@@ -277,20 +280,94 @@ def material_of(text: str) -> str:
     return ""
 
 
+# a round or spherical aquarium is the fishbowl, a round table the round one
+ROUND_OF = {"aquarium": "fishbowl", "table": "table_round"}
+
+
+@lru_cache(maxsize=1)
+def _detail_patterns():
+    def whole(words: str) -> re.Pattern:
+        return re.compile(rf"(?:{words})")
+
+    return {"color": whole("|".join(w for w, _rgb in COLOR_WORDS.values())),
+            "material": whole("|".join(MATERIAL_WORDS.values())), "size": whole("|".join(SIZE_WORDS)),
+            "part": whole(PART_WORDS), "neutral": whole(NEUTRAL_WORDS), "round": whole(ROUND_WORDS)}
+
+
+def _kind(word: str, item_words: set[str]) -> str:
+    if word in item_words:
+        return "item"
+    found = _detail_patterns()
+    for kind in ("part", "color", "material", "size"):
+        if found[kind].fullmatch(word):
+            return kind
+    if word in STOP_WORDS or found["neutral"].fullmatch(word) or \
+            found["round"].fullmatch(word):
+        return "neutral"
+    return "other"
+
+
+def details(name: str, matched: str, key: str) -> tuple[str, list[str]]:
+    """
+    The words of a name that ask for the WHOLE object's colour, material and size (what resolve may use), and the
+    notes of what the name asks that the library does not make: a colour or material of a part ("pinne blu", "blue
+    fins": the whole is never recoloured for it) and any other detail ("con due code"). Never silent.
+    """
+    words = normalise(name).split()
+    kinds = [_kind(word, set(matched.split())) for word in words]
+    notes: list[str] = []
+    for at, kind in enumerate(kinds):
+        if kind not in ("color", "material"):
+            continue
+        part = None
+        for step in (-1, 1):                    # "pinne blu", "le pinne blu", "gambe di metallo", "blue fins"
+            j = at + step
+            while 0 <= j < len(words) and words[j] in BINDERS:
+                j += step
+            if 0 <= j < len(words) and kinds[j] == "part":
+                part = j
+                break
+        if part is not None:
+            lo, hi = min(at, part), max(at, part)
+            noun = "colours" if kind == "color" else "materials"
+            notes.append(f"part {noun} are not supported yet: {' '.join(words[lo:hi + 1])!r}")
+            kinds[lo:hi + 1] = ["done"] * (hi + 1 - lo)
+    if key != "primitive":
+        runs: list[list[int]] = []
+        for at, kind in enumerate(kinds):
+            if kind in ("other", "part"):
+                if runs and all(kinds[k] in ("neutral", "other", "part") for k in range(runs[-1][-1] + 1, at)):
+                    runs[-1].append(at)
+                else:
+                    runs.append([at])
+        for run in runs:
+            start = run[0]
+            while start > 0 and kinds[start - 1] == "neutral":
+                start -= 1
+            phrase = " ".join(words[start:run[-1] + 1])
+            notes.append(f"not made: {phrase!r} (the library's {canonical(key)} is drawn in its usual form)")
+    whole = " ".join(w for w, kind in zip(words, kinds) if kind in ("color", "material", "size"))
+    return whole, notes
+
+
 def resolve(name: str, color: str = "", material: str = "", size: float = 0.0) -> Resolved:
     """
     The item a free name means, with its size (the largest dimension set to `size` when given, else the real-world
     size times a size word), colour (given, else a colour word in the name, else the item's) and material. An unknown
-    name becomes a "primitive" (a rounded block) and says so in the notes; nothing here fails.
+    name becomes a "primitive" (a rounded block) and says so in the notes; nothing here fails. What the name asks
+    and the library cannot make is noted, never dropped in silence (details): a part's colour ("pinne blu") leaves
+    the whole in its own colour; any other detail ("con due code") is named.
     """
     notes: list[str] = []
     key, matched = match_item(name)
     if not key:
         key = "primitive"
         notes.append(f"{name!r} is not in the object library: drawn as a simple shape")
+    if key in ROUND_OF and any(_detail_patterns()["round"].fullmatch(w) for w in normalise(name).split()):
+        key = ROUND_OF[key]                     # "acquario a forma sferica", "mesa circular"
     item = ITEMS[key]
-    stripped = _strip_stop_words(normalise(name))
-    rest = stripped.replace(matched, " ", 1) if matched else stripped
+    rest, unmade = details(name, matched, key)  # the whole object's words; what a part asks, what is not made
+    notes += unmade
     rgb = color_rgb(color) if color else None
     if color and rgb is None:
         notes.append(f"colour {color!r} not known: {item.color} used")

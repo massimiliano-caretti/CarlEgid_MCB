@@ -10,6 +10,8 @@ expressions with word boundaries added by the resolver.
     STOP_WORDS    articles and prepositions dropped before matching
     RELATION_PHRASES  relation -> regex of the words that say it in a request ("dentro", "sull", "next to")
     WITH_WORDS, ROUND_WORDS   "con", "with"...; "sferico", "round"... (the request completion, completion.py)
+    PART_WORDS    the parts of a thing ("pinne", "tail", "roof"): a colour or material next to one is that part's
+    BINDERS, NEUTRAL_WORDS   between a part and its colour ("le", "di"); words that ask for nothing ("con", "a forma")
 """
 
 from __future__ import annotations
@@ -188,3 +190,34 @@ WITH_WORDS = r"with|con|avec|mit|containing|contenente|che contiene|qui contient
 # a round or spherical aquarium is the fishbowl; a round table is the round one
 ROUND_WORDS = (r"round|spherical|sphere|circular|sferic\w*|sfera|tond\w*|rotond\w*|circolar\w*|rond\w*|"
                r"spherique\w*|circulaire\w*|redond\w*|esferic\w*|circular\w*|rund\w*|kugel\w*")
+
+# Parts of a thing: "pinne blu", "blue fins", "coda bianca" colour a part, never the whole (library.resolve notes
+# that part colours are not made yet); a part named alone ("con due code") is a detail the library does not make.
+PART_WORDS = (
+    r"fins?|tails?|wings?|legs?|paws?|feet|foot|heads?|eyes?|ears?|nose|beak|mane|horns?|spots?|stripes?|scales|"
+    r"belly|back|roof|door|doors|windows?|wheels?|handles?|lid|shade|leaves|leaf|petals?|trunk|branch(?:es)?|"
+    r"seat|cushions?|frame|top|base|stem|"
+    r"pinn[ae]|cod[ae]|ali|ala|zamp[ae]|gamb[ae]|piedi|piede|test[ae]|occhi|occhio|orecchi[ae]?|naso|becco|"
+    r"criniera|corn[ao]|macchi[ae]|macchioline|strisce|righe|squame|pancia|schiena|tett[oi]|port[ae]|finestr[ae]|"
+    r"ruot[ae]|manic[oi]|coperchio|paralume|fogli[ae]|petal[oi]|tronc[oi]|ram[oi]|sedile|cuscin[oi]|cornice|"
+    r"stelo|"
+    r"nageoires?|queues?|ailes?|pattes?|tetes?|yeux|oeil|oreilles?|bec|criniere|cornes?|taches?|rayures?|toits?|"
+    r"portes?|fenetres?|roues?|feuilles?|petales?|"
+    r"aletas?|colas?|alas|patas|cabezas?|ojos?|orejas?|pico|crin|cuernos?|manchas?|rayas?|techos?|puertas?|"
+    r"ventanas?|ruedas?|hojas?|petalos?|"
+    r"flossen?|schwanz\w*|flugel|beine?|pfoten?|kopfe?|augen?|ohren?|schnabel|mahne|horner|flecken|streifen|"
+    r"dach|dacher|turen?|fenster|rader|rad|blatter|bluten\w*")
+# the only words that may stand between a part and its colour or material ("le pinne blu", "gambe di metallo")
+BINDERS = frozenset("""the il lo la i gli le l les los las el der die das den dem di del della of de du en in aus
+colore color colour couleur farbe""".split())
+# words of an object's name that ask for nothing the library could miss: connectors, a few verbs of being and
+# moving (the motion field says how it moves), shape fillers, the commonest "nice" adjectives
+NEUTRAL_WORDS = (
+    r"con|with|avec|mit|and|e|ed|et|y|und|or|o|ou|oder|che|that|which|who|qui|que|der|die|das|"
+    r"in|a|al|alla|alle|ai|agli|au|aux|zu|zum|zur|da|dal|per|for|pour|para|fur|is|are|sta|stanno|est|esta|ist|"
+    r"[a-z]|"
+    r"forma|shape|shaped|form|like|come|tipo|style|stile|colore|colou?r|couleur|farbe|"
+    r"swimming|swims?|nuota|nuotano|nuotare|flying|flies|vola|volano|walking|walks|cammina|camminano|running|runs|"
+    r"corre|corrono|nage|nagent|nada|nadan|schwimmt|schwimmen|"
+    r"beautiful|nice|cute|pretty|bello|bella|bel|belle|belli|carin[oaie]|grazios[oaie]|joli\w*|bonit[oa]s?|"
+    r"schon\w*|realistic\w*|realistic[oaie]|3d")

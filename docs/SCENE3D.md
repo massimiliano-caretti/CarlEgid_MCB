@@ -89,8 +89,14 @@ What the tool refuses before anything runs:
 Numbers are clamped, and each clamp is listed in the result's notes: waves and clouds 0-1, 1-30 people per group,
 at most 4 groups, gulls 0-40, fps 24 / 25 / 30, 1-24 of one object, 80 objects in a scene.
 
-Never refused, always noted: an object name the library does not know is drawn as a simple shape of its colour; a
-relation that cannot hold (in a thing with no inside, under a thing with no room under it) falls back to on or next
+Never refused, always noted: what an object's name asks and the library cannot make is never dropped in silence
+(`library.details`). A detail is named ("not made: 'con due code' (the library's goldfish is drawn in its usual
+form)"). A colour or material tied to a part ("pinne blu", "blue fins", "coda bianca", "gambe di metallo") leaves
+the whole object in its own colour and material, with "part colours are not supported yet: 'pinne blu'". The part
+words (`library_words.PART_WORDS`) are in the five languages, and so are the words that ask for nothing
+(`NEUTRAL_WORDS`: "con", "a forma", "che nuota"...). "glass vase" is a vase made of glass, and "acquario a forma
+sferica" or "mesa circular" is the round one. An object name the library does not know is drawn as a simple shape of
+its colour; a relation that cannot hold (in a thing with no inside, under a thing with no room under it) falls back to on or next
 to; a swimmer with no water goes into the bowl or tank of the scene, and when the scene has none a fishbowl is added
 (an aquarium for a fish too big for it), where the swimmer was put, else on a table of the scene, else on a small
 round table added in a room or a studio, else on the ground; MakeHuman people and gulls asked as objects go to
