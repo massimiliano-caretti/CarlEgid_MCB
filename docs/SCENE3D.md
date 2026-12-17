@@ -19,8 +19,10 @@ chat request --keyword gate--> create_3d_scene(flat arguments)
    -> spec.py      parse_spec: strict choices, clamped numbers (noted), length limit, synthetic people only
    -> plan.py      build_plan: kits + params, frames, render settings, seed, plan hash
                    (a scene with objects or another setting: compose.py, the general composer, below)
-   -> render_budget.py   the plan fitted to the time the call has (fewer samples, smaller, EEVEE, shorter)
+   -> render_budget.py   the plan fitted to the time the call has (fewer samples, smaller, EEVEE, twos, shorter)
    -> runner.py    Blender in the task sandbox, SCENE3D progress lines -> chat status
+   -> pacing.py    the first frames a probe: their measured pace chooses the plan; a slower pace later makes the
+                   remaining frames cheaper (control.json, read by Blender between chunks)
                    (EEVEE, or Cycles for glass and water, on the GPU held through the GPU coordinator, language
                    models unloaded first; engine_choice.py)
    -> render.py    frames -> MP4 (H.264, yuv420p, +faststart) + poster, AI-generated mark, outputs/ folder
@@ -30,7 +32,8 @@ chat request --keyword gate--> create_3d_scene(flat arguments)
 |---|---|---|
 | tool, schema, refusals | `engine/tools/media/scene3d.py`, `scene3d_schemas.py` | engine |
 | spec, plan, renderer choice, time budget, runner, delivery | `engine/formats/scene3d/{spec,plan,engine_choice,render_budget,runner,render}.py` | engine (lazy imports) |
-| the call's clock, the pace watch, the measured speed | `engine/tools/media/scene3d_budget.py` | engine |
+| the call's clock, the measured speed per kind of scene | `engine/tools/media/scene3d_budget.py` | engine |
+| the probe and the watch (engine side; Blender side: chunks, the plan read back) | `engine/formats/scene3d/pacing.py`, `blender_side/pacing.py` | engine / Blender |
 | general composer: library, names, spec tidy, request completion, layout, room dressing, motions, capabilities, validator, installed assets | `engine/formats/scene3d/{compose,library,library_words,nameless,tidy,completion,layout,dressing,motions,capabilities,validator,assets,assets_quaternius}.py` | engine |
 | composer kits and their pure maths | `blender_side/kits/{setting,lighting,objects,shot,materials,room_decor}.py`, `{meshes,lib_*,compose_motion,shot_math,framing,asset_models}.py` (fish: `lib_fish.py`, leaves and weed: `lib_leaves.py`) | Blender (the pure modules are also tested without it) |
 | entry point, kit contract, shared node helpers | `engine/formats/scene3d/blender_side/{main,kit_api,nodes}.py` | Blender |
@@ -894,25 +897,64 @@ and was killed at 600 s: the person got nothing after ten minutes. Now (`render_
    clear failure or a video, never at the ceiling.
 2. **The estimate before Blender starts.** Build (8 s, 21 s with MakeHuman people) + first frame (EEVEE 15 s of
    shaders, Cycles GPU 3 s) + frames x seconds a frame + encoding. Seconds a frame at 1280x720 = fixed + per sample x
-   samples, scaled by the pixels: EEVEE 0.2 + 0.0175 x samples (0.48 s at 16), Cycles on the GPU 0.2 + 0.09 x samples
-   (1.64 s at 16, 5.96 at 64), Cycles on the CPU 0.3 + 0.66 x samples (3.3 times for glass and water); quality high
-   x1.2 (Cycles) or x1.5 (EEVEE). The live high render: the model 16.1 s a frame, measured 16 s (12.7 s on a free GPU).
-   Frames already on disk (a resumed job) are not counted again. It must fit with 15 % to spare.
-3. **Degrading, each step with a note, in this order:** fewer samples (halved, never below 16; 12 for Cycles on the
-   CPU), a lower resolution (1920x1080 -> 1280x720 -> 960x540, never below), EEVEE instead of Cycles on the GPU (at
-   the best size EEVEE affords), fewer seconds (the last resort, at least 2 s). When even 2 s do not fit, nothing
-   starts and the answer says so at once.
-4. **The pace watch.** Every frame's real time goes to `render_budget.too_slow`: from the fourth frame on (the first,
-   with its shaders, left out; the median of the last five, so one slow frame never stops it) a render whose frames
-   left will not finish in the time left is stopped at once (`runner.run_command` `pace_check`, the process group
-   ended as on a Stop, `{"event": "error", "kind": "too_slow"}`). Cycles on the GPU then gives way to EEVEE, EEVEE to
-   a smaller or shorter EEVEE, each fitted again to the time left from the scene as asked; Cycles on the CPU is
-   never a fallback for time.
-5. **Out of time anyway** (a timeout or a stop with no faster way left): the frames rendered, a second or more, are
-   delivered as a shorter video with a note ("the video is its first 1.25 s of 4"); under a second, a clear failure.
-6. **The machine's speed.** After each render the measured seconds a frame (the median after the first) over the
-   model's give a factor per engine and device, half old and half new, between 0.5 and 4, kept in
-   `<data_dir>/scene3d_speed.json`; the next estimate uses it. A run short of GPU memory is not counted.
+   samples, times the pixels rendered: EEVEE 0.2 + 0.0175 x samples (0.48 s at 16), Cycles on the GPU 0.2 + 0.09 x
+   samples (1.64 s at 16, 5.96 at 64), Cycles on the CPU 0.3 + 0.66 x samples (3.3 times for glass and water);
+   quality high x1.2 (Cycles) or x1.5 (EEVEE). The live high render: the model 16.1 s a frame, measured 16 s (12.7 s
+   on a free GPU). Frames already on disk (a resumed job) are not counted again. It must fit with 15 % to spare. The
+   model is scaled by the speed learned for **this kind of scene** (6. below): a forest with a lake and mountains is
+   not a room.
+3. **The ladder** (`render_budget.ladder`), tried in this order, each step keeping the previous ones, each with a
+   note: fewer samples (halved, never below the preview's: EEVEE 8, Cycles GPU 12, Cycles CPU 8); a smaller render
+   scaled up to the asked size on encode (75 %, 50 %, never under 640 pixels wide: the video's own size never
+   changes); the faster denoiser (Cycles); EEVEE instead of Cycles on the GPU (from its best, then the same steps);
+   last, **on twos**: every second frame rendered and shown twice, so the video keeps the length asked. Fewer
+   seconds only when even the cheapest does not fit (the last resort, at least 2 s, said so). When even 2 s do not
+   fit, nothing starts and the answer says so at once.
+4. **Measure, then commit: the probe** (`pacing.py`). The estimate is a guess, the first frames are a measurement.
+   Blender builds the scene, renders the first 3 frames at the planned settings (frames of the video, not thrown
+   away), prints `probe` and waits for the plan (`control.json` in the job folder, at most 5 s). `pacing.after_probe`
+   prices the whole ladder from the best the call may have (the asked samples and size, on the plan's engine) as the
+   measured seconds a frame times the cost model's ratio, and picks the first setup that fits the time left with
+   15 % to spare: the asked one when it fits (better than a pessimistic estimate allowed), else the next cheaper.
+   Blender applies it in the same process (no rebuild: samples, render scale, denoiser, and EEVEE instead of Cycles,
+   `look.pace`); a smaller render or another engine renders the 3 probe frames again, so no picture differs from the
+   next; fewer samples keep them. Only when even the cheapest setup cannot finish does the run stop: the tool then
+   makes the whole video shorter, fitted to the speed just measured, with a note ("the video is shorter to finish in
+   the time one call has: 20 s -> 4.5 s").
+5. **The watch while rendering.** Blender renders in chunks of about 8 s (one animation render each: measured
+   0.01-0.02 s between two chunks) and reads a newer plan between two. Every frame's time goes to the pacer: when the
+   frames left at the pace of the last five (under the plan in force) would not finish, `pacing.while_rendering`
+   makes the rest cheaper in the order that changes the look least: samples, the denoiser, a smaller render scaled
+   up on encode, on twos. Never another engine and never a redo: the frames made are kept. It never stops a render
+   for time: if even the cheapest cannot finish, the frames made by the time limit become a shorter video (7.).
+   Before encoding, the frames left out on twos are the previous frame (`render.fill_gaps`, a hard link) and every
+   frame is scaled to the plan's size (Lanczos).
+   **The scene's own cost.** The model scales a frame with its pixels and samples, but a landscape also costs a
+   fixed time a frame that neither removes (the horse's forest, lake and mountains with EEVEE on a free GPU: 1.84 s a
+   frame at 960x540, 1.83 s at 640x360). The pacer measures it from two plans of one engine (pace = fixed + k x
+   model) and `pacing.predict` keeps it, so the ladder then goes to twos at the larger size instead of a smaller
+   picture that saves nothing; it is learned per kind of scene (`fixed` in the speed file) for the next probe, and
+   for an engine switch it is the floor of that engine's predicted pace.
+6. **The machine's speed, per kind of scene.** After each render the measured seconds a frame over the model's
+   (`Pacer.factors`, per engine and device: a run may switch engine after its probe) are folded in, half old and
+   half new, between 0.25 and 16, per engine and device and per kind of scene, engine, device and quality (`kind`:
+   the setting, its landscape features, people: `forest+lake+mountains|eevee/GPU|standard`), in
+   `<data_dir>/scene3d_speed.json` (version 2: `factors`, `kinds`, `fixed`; version 1 read only `factors`, which
+   stays). The next estimate takes
+   the kind's factor, else the engine's; within one call the speed just measured wins. A run short of GPU memory is
+   not counted.
+7. **Out of time anyway** (a timeout, or a stop after the probe with no faster way left): the frames rendered, a
+   second or more, are delivered as a shorter video with a note ("the video is its first 1.25 s of 4"); under a
+   second, a clear failure. Cycles on the CPU is never a fallback for time.
+8. **The answer says how it was paced**, one line: `Pacing: probe 6.24 s a frame (EEVEE 1280x720 16 samples); plan
+   EEVEE 640x360 8 samples scaled up to 1280x720, on twos; made cheaper 1 time while rendering.` (also `pacing` in
+   the structured result).
+
+Live 2026-12-17, the owner's horse request on a loaded machine (qwen3.5:4b, forest to a lake among mountains, 20 s):
+four calls were stopped after their first frames ("rendering at 6.4 s a frame (estimated 0.5 s) ... No video was
+saved") because the only levers after an early stop were a rebuild with EEVEE or a shorter video, fitted with a
+learned factor capped at 4. Now the probe measures the 6.4 s, keeps the 20 s and renders 640x360 on twos scaled up to
+1280x720 (`test_the_live_horse_on_a_loaded_machine_keeps_its_20_seconds`).
 
 Measured with the real tool path (Blender 5.3.1, RTX 3070 Laptop, free GPU, 2026-12-17):
 
