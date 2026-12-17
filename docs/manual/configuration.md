@@ -277,7 +277,9 @@ proof on, a request from this computer is the owner only when it also proves it 
   desktop icon, `python -m engine.launch open`) asks the engine for a one-time code (valid 60 seconds, usable once)
   and opens the interface with it in the part of the address after `#`, which is never sent to a server. The page
   removes it from the address bar and the history at once and trades it for a local session, kept in the browser like
-  an account's session and valid 30 days. Opening CarlEgid with the launcher again gives a fresh one.
+  an account's session and valid 30 days. Opening CarlEgid with the launcher again gives a fresh one. The VS Code
+  extension does the same whenever it opens a page of the interface in the browser (a chat, the agents board, a "/"
+  dialog): it asks for a code with the key and opens `#local_code=<code>&next=<page>`, and the page shows that place.
 - **Without the proof** a request from this computer is treated exactly like one from the local network: it needs an
   account, and only an administrator account has the owner's powers. The sign-in dialog then says how to open
   CarlEgid with its launcher. The public addresses (health, version, the sign-in itself) stay public.

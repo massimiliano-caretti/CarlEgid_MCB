@@ -104,7 +104,9 @@ test("/context renders the parts; the browser dialogs open the web interface on 
     const { ChatCommands, contextMarkdown } = require("../src/chat_commands");
     const data = { available: true, model: "qwen", num_ctx: 1000, total: 600, free: 400,
       parts: [{ id: "system", tokens: 300 }, { id: "tools", tokens: 200 }, { id: "conversation", tokens: 100 }] };
-    const app = fakeApp({ "GET /api/conversations/c1/context": data });
+    // app.openInterface (src/app.js): the one way to the browser (with the local sign-in code when asked: open_interface.test.js)
+    const app = fakeApp({ "GET /api/conversations/c1/context": data },
+      { openInterface: async (route) => fake.vscode.env.openExternal(fake.vscode.Uri.parse(`http://127.0.0.1:8781/#${route}`)) });
     const commands = new ChatCommands(app, { post() {} });
     await commands.run("context");
     assert.match(documents[0].content, /\| System prompt \| 300 \| 30% \|/);

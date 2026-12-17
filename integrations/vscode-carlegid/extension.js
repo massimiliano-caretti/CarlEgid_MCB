@@ -157,7 +157,7 @@ function activate(context) {
     }),
     vscode.commands.registerCommand("carlegid.openInBrowser", () => {
       const id = app.conversationId;
-      vscode.env.openExternal(vscode.Uri.parse(app.interfaceUrl(id ? `/#/c/${id}` : "")));
+      return app.openInterface(id ? `/c/${id}` : "");
     }),
     vscode.commands.registerCommand("carlegid.openCompanion", () => openCompanion(app, { asks: companionAsks })),
     vscode.commands.registerCommand("carlegid.verifyWorkspace", () =>

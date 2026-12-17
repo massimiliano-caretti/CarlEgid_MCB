@@ -647,7 +647,7 @@ ${scripts}
       case "remoteControl": return this.remoteControl(message);
       case "remoteControlSetup":
         // The setup (BotFather token, pairing code) lives in the interface (opened in the browser, as the other dialogs)
-        return vscode.env.openExternal(vscode.Uri.parse(this.app.interfaceUrl("/#/command/remote")));
+        return this.app.openInterface("/command/remote");
       case "command":
         // Only the extension's own commands the webview offers (never an arbitrary id); companion: his face clicked
         if (Object.hasOwn(OWN_COMMANDS, message.name)) return vscode.commands.executeCommand(OWN_COMMANDS[message.name]);

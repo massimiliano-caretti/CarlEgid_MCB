@@ -149,7 +149,7 @@ class ChatLinks {
       return chat.chat.id;
     }
     if (choice.action === "browser") {
-      return vscode.env.openExternal(vscode.Uri.parse(this.app.interfaceUrl(`/#/c/${chat.chat.id}`)));
+      return this.app.openInterface(`/c/${chat.chat.id}`);
     }
     const text = await vscode.window.showInputBox({ prompt: t("Message for “{name}”", { name: chat.label }) });
     if (!text || !text.trim()) return undefined;

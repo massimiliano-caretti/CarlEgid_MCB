@@ -110,7 +110,7 @@ async function handleProjectMessage(app, state, message) {
       return "undo";
     }
     case "board":
-      await vscode.env.openExternal(vscode.Uri.parse(app.interfaceUrl("/#/board")));
+      await app.openInterface("/board");
       return "board";
     case "refresh":
       return "refresh";

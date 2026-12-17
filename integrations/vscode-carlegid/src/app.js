@@ -21,7 +21,7 @@ const vscode = require("vscode");
 const { EngineClient } = require("../lib/engine_client");
 const { EngineLocator } = require("../lib/engine_detect");
 const { createLocalFetch, isLoopback } = require("../lib/local_fetch");
-const { LocalKey, keyFile } = require("../lib/local_proof");
+const { LocalKey, keyFile, interfaceAddress } = require("../lib/local_proof");
 const { Session } = require("../lib/session");
 const version = require("../lib/version");
 const { translator, chosenLanguage } = require("../lib/l10n");
@@ -473,6 +473,19 @@ class CarlEgidApp {
 
   interfaceUrl(path = "") {
     return `${this.locator.interfaceBase()}${path}`;
+  }
+
+  /**
+   * Opens the web interface in the browser at `route` (a hash route: "/c/<id>", "/board", "/command/<name>"; "" =
+   * home). Every "open in the browser" of the extension goes through here: with server.local_owner_proof on, the
+   * browser of this computer gets a one-time code (lib/local_proof.js interfaceAddress), so it is the owner without an
+   * account; otherwise (or on any failure) the plain address, as before.
+   */
+  async openInterface(route = "") {
+    await this.locator.detect().catch(() => {});
+    const url = await interfaceAddress({ interfaceBase: this.locator.interfaceBase(), engineBase: this.locator.engineBase(),
+      route, key: () => this.localKey.current(), isLoopback, fetchImpl: (...args) => this.client.fetchImpl(...args) });
+    return vscode.env.openExternal(vscode.Uri.parse(url));
   }
 
   // ------------------------------------------------------------------ sign-in

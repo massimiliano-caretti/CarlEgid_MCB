@@ -7,6 +7,8 @@
  * it. Where the file is: CARLEGID_LOCAL_KEY_FILE, else the file named by the engine that installed the extension
  * (lib/engine_ports.json "local_key_file"), else the data folder of the engine folder the extension runs from. The
  * file is read again only when it changes (one stat per request): a new key needs no reload of the window.
+ * A browser cannot read the key: interfaceAddress() asks the engine for a one-time code (POST /api/auth/local/code,
+ * as the launchers do) and opens the interface at #local_code=<code>&next=<route> (interface/js/api/local_session.js).
  *
  * Pure Node module: no VS Code dependency (tested with `node --test`).
  */
@@ -59,4 +61,41 @@ class LocalKey {
   }
 }
 
-module.exports = { HEADER, LocalKey, keyFile };
+const CODE_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
+const ROUTE_PATTERN = /^\/[A-Za-z0-9\/_.-]{0,256}$/;     // the interface's rule (local_session.js safeRoute)
+const CODE_TIMEOUT_MS = 3000;
+
+/**
+ * The address that opens the interface at `route` (a hash route: "/c/<id>", "/board", "" = home). When the engine is
+ * on the loopback and the key is readable, with a one-time code so that this computer's browser is the owner
+ * (server.local_owner_proof); the plain address when the engine does not ask for the proof ({required: false}), when
+ * there is no key, the engine is another host, or anything fails. Never throws.
+ * @param {{ interfaceBase: string, engineBase: string, route?: string, key: () => string|null,
+ *           isLoopback: (url: string) => boolean, fetchImpl: Function, timeoutMs?: number }} options
+ * @returns {Promise<string>}
+ */
+async function interfaceAddress({ interfaceBase, engineBase, route = "", key, isLoopback, fetchImpl, timeoutMs = CODE_TIMEOUT_MS }) {
+  const base = String(interfaceBase || "");                 // as app.interfaceUrl: the plain address unchanged
+  const plain = route ? `${base}/#${route}` : base;
+  if (route && (!ROUTE_PATTERN.test(route) || route.includes("//"))) return plain;   // never a route the page refuses
+  let secret = null;
+  try {
+    secret = isLoopback(engineBase) ? key() : null;
+  } catch (_) { /* unreadable: the plain address */ }
+  if (!secret) return plain;
+  try {
+    const response = await fetchImpl(`${String(engineBase).replace(/\/+$/, "")}/api/auth/local/code`, {
+      method: "POST", headers: { "Content-Type": "application/json", [HEADER]: secret }, body: "{}",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response || !response.ok) return plain;
+    const answer = await response.json();
+    const code = answer && answer.required !== false && typeof answer.code === "string" ? answer.code : "";
+    if (!CODE_PATTERN.test(code)) return plain;
+    return `${base}/#local_code=${code}${route ? `&next=${route}` : ""}`;
+  } catch (_) {
+    return plain;
+  }
+}
+
+module.exports = { HEADER, LocalKey, keyFile, interfaceAddress };

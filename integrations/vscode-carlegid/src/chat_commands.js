@@ -283,13 +283,12 @@ class ChatCommands {
 
   /** The web agents board (#/board): the live sessions and the projects of several agents (PC-7.1). */
   openBoard() {
-    return vscode.env.openExternal(vscode.Uri.parse(this.app.interfaceUrl("/#/board")));
+    return this.app.openInterface("/board");
   }
 
   openInBrowser(name) {
     const id = this.app.conversationId;
-    const url = this.app.interfaceUrl(id ? `/#/c/${id}/command/${name}` : `/#/command/${name}`);
-    return vscode.env.openExternal(vscode.Uri.parse(url));
+    return this.app.openInterface(id ? `/c/${id}/command/${name}` : `/command/${name}`);
   }
 
   async showDocument(content, language = "markdown") {
