@@ -96,7 +96,8 @@ form)"). A colour or material tied to a part ("pinne blu", "blue fins", "coda bi
 the whole object in its own colour and material, with "part colours are not supported yet: 'pinne blu'". The part
 words (`library_words.PART_WORDS`) are in the five languages, and so are the words that ask for nothing
 (`NEUTRAL_WORDS`: "con", "a forma", "che nuota"...). "glass vase" is a vase made of glass, and "acquario a forma
-sferica" or "mesa circular" is the round one. An object name the library does not know is drawn as a simple shape of
+sferica" or "mesa circular" is the round one. The item's own names ask nothing, repeated, reordered or translated in
+brackets ("fish red goldfish (pesce rosso)": the goldfish, red, no note). An object name the library does not know is drawn as a simple shape of
 its colour; a relation that cannot hold (in a thing with no inside, under a thing with no room under it) falls back to on or next
 to; a swimmer with no water goes into the bowl or tank of the scene, and when the scene has none a fishbowl is added
 (an aquarium for a fish too big for it), where the swimmer was put, else on a table of the scene, else on a small
@@ -118,8 +119,11 @@ not in the prompt:
   word nearest a thing, followed only by articles and adjectives, links it to the thing named before it ("dentro un",
   "sull", "next to the", "auf einem"). "con sopra" / "with" turn it round, and "con" / "with" alone means in or on.
   A thing the spec has no item of its kind for is added once (the goldfish stands for a fish, an aquarium for the
-  round bowl, a table for the round table), and the relation fills only an empty `where`: the model's own choices
-  stay. A relation the sizes cannot hold is dropped. Never added: people, the gulls and other kit items, the sky,
+  round bowl, a table for the round table). A relation the request states fills an object that has none, or one
+  that cannot hold (`completion.holds`: a `where` with no `of`, an `of` naming nothing in the scene, `in` or `on`
+  something smaller, `in` what has neither an inside nor a top); a sound relation of the model stays, and one that
+  would close a loop (the dog by the cat by the dog) is never made. Chains work: "un pesce dentro un acquario su un
+  tavolo" puts the fish in the bowl and the bowl on the table. A relation the sizes cannot hold is dropped. Never added: people, the gulls and other kit items, the sky,
   space things outside space, buildings indoors. A colour word that is also a thing ("rosa", "orange") stays a colour,
   and two things side by side ("pesce palla") are one thing of unknown kind, so neither is used. The result says
   "added from your request: fishbowl, table" and "placed as your request says: ...".
@@ -139,7 +143,10 @@ small rectangular bench. Each fix is a general rule, never a case of that senten
   languages, `library_words.HOLDS_WORDS`, `INSIDE_WORDS`) is split: X is the container, Y its own object `in` X (`on`
   a support), "one", "two", "due" its count; a Y the scene already has is put in X instead. An `of` naming a thing
   the scene lacks adds it once ("round table"), and a shape in an `of` reaches the thing it names. `in` a support that
-  is no container (a table, a shelf) is `on` it; `above` for a thing that cannot fly is `on`. A motion a thing cannot
+  is no container (a table, a shelf) is `on` it; `above` for a thing that cannot fly is `on`. Containment written
+  backwards (a container `around` a thing that fits in it, or `in` a thing that holds nothing: qwen3.5:4b's "spherical
+  aquarium" `around` the goldfish, on a path) is the thing `in` the container, which takes the place the thing had
+  (the fish on the table: the bowl on the table). A motion a thing cannot
   do goes to what it holds if that can do it (the bowl cannot swim: its goldfish does), else it is dropped with a
   note.
 - **Capabilities** (`capabilities.py`): one data table, a class for every library item (and for the Poly Haven
@@ -154,12 +161,16 @@ small rectangular bench. Each fix is a general rule, never a case of that senten
   what moves on a top stays on it and, indoors, in the room; a swimmer moves only inside water (its container's, or
   the sea), a flier between the floor and the ceiling; contents stay inside their container; nothing passes through
   another thing (a walker's path sampled every third of its size), no two still things share space. A break is
-  repaired: the object put down on its support, the motion dropped, a walk moved to a smaller loop round a free spot
+  repaired (what stands in a container on a chair shares the chair's box, back included: resting is followed down
+  the whole chain): the object put down on its support, the motion dropped, a walk moved to a smaller loop round a free spot
   or a line moved aside, else the object is left out; each repair is noted. A scene still broken after the repairs
   is refused (`InvalidScene`), never rendered. The camera's subject must be inside its frame (grown to it if not).
   Tests check the same invariants frame by frame with the Blender side's own motion maths: every non-flying item
-  with every motion, in a room and on a table, and 2500 seeded random specs with nonsense combinations and compound
-  names (`tests/unit/formats/scene3d/test_scene3d_invariants.py`).
+  with every motion, in a room and on a table, 2500 seeded random specs with nonsense combinations, compound names,
+  containment written backwards and names repeated or translated in brackets, and 400 request sentences in Italian
+  and English stating "A in B on C" while the spec leaves the three unrelated, half related or backwards: the
+  request's relations are applied, no invariant breaks and no name is noted as not made
+  (`tests/unit/formats/scene3d/test_scene3d_invariants.py`).
 - **Water in a name** is made, never noted: "with water", "pieno d'acqua", "rempli d'eau" on a bowl or tank is what
   it is; a vase, glass, jar or bowl asked with water, or holding a swimmer, is filled (`library.FILL`).
 - **Shapes** (`library.shape_of`, `SHAPES`): a square table has equal sides, a long one is half as long again, an oval
