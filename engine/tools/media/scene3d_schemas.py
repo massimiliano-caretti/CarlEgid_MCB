@@ -20,23 +20,23 @@ DESCRIPTION = (
 INPUT_SCHEMA = {
     "type": "object",
     "properties": {
-        "seconds": {"type": "number", "default": 8},
-        "setting": {"type": "string", "enum": list(SETTINGS)},
-        "light": {"type": "string", "enum": list(LIGHTS)},
-        "objects": {"type": "array", "items": {"type": "object", "properties": {
+        "seconds": {"type": "number", "default": 8, "description": "Video length"},
+        "setting": {"type": "string", "enum": list(SETTINGS), "description": "Place"},
+        "light": {"type": "string", "enum": list(LIGHTS), "description": "Lighting"},
+        "objects": {"type": "array", "description": "Things in the scene", "items": {"type": "object", "properties": {
             "what": {"type": "string", "description": "Name, e.g. goldfish, round table"},
-            "count": {"type": "integer"},
-            "where": {"type": "string", "enum": list(RELATIONS)},
+            "count": {"type": "integer", "description": "How many"},
+            "where": {"type": "string", "enum": list(RELATIONS), "description": "Relation to of"},
             "of": {"type": "string", "description": "The other object's name"},
-            "motion": {"type": "string", "enum": list(MOTIONS)}}}},
+            "motion": {"type": "string", "enum": list(MOTIONS), "description": "Movement"}}}},
         "people": {"type": "array", "description": "Synthetic people", "items": {
             "type": "object", "properties": {
-                "kind": {"type": "string", "enum": list(ACTOR_KINDS)},
-                "count": {"type": "integer"}}}},
-        "shot": {"type": "string", "enum": list(SHOTS)},
-        "move": {"type": "string", "enum": list(MOVES)},
+                "kind": {"type": "string", "enum": list(ACTOR_KINDS), "description": "Activity"},
+                "count": {"type": "integer", "description": "1-30"}}}},
+        "shot": {"type": "string", "enum": list(SHOTS), "description": "Camera"},
+        "move": {"type": "string", "enum": list(MOVES), "description": "Camera motion"},
         "waves": {"type": "number", "description": "Sea 0-1"},
-        "quality": {"type": "string", "enum": list(QUALITIES)},
+        "quality": {"type": "string", "enum": list(QUALITIES), "description": "preview fastest, high slowest"},
     },
 }
 
