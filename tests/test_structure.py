@@ -53,7 +53,8 @@ ROOT_FILES = {".gitignore", ".importlinter", "pytest.ini", "ruff.toml", "README.
               # the legal notices, where GitHub shows them (owner, 2026-12-10)
               "DISCLAIMER.md", "ACCEPTABLE_USE.md", "SECURITY.md"}
 SCRIPT_KINDS = {"bench", "eval", "evolve", "release", "install", "launch", "training", "i18n", "dev", "ci",
-                "trials"}                                   # the owner's trials runner (2026-12-10)
+                "trials",                                   # the owner's trials runner (2026-12-10)
+                "assets"}                                   # pinned CC0 3D asset packs for the 3D scenes (2026-12-17)
 # The scripts that sat loose under scripts/ (and in scripts/windows, scripts/macos) before the layout move (I215)
 MOVED_SCRIPTS = (
     "agent_eval_metrics.py", "bench_external.py", "bench_gate.py", "bench_hygiene.py", "bench_identity.py",

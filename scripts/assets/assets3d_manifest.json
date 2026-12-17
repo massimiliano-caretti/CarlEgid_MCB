@@ -1,0 +1,29 @@
+{
+ "note": "Pinned 3D asset packs that scripts/assets/fetch_3d_assets.py may download (CC0 only, owner's OK 2026-12-17). A pack is installed only when the archive's SHA-256 and every extracted file's SHA-256 match these pins.",
+ "packs": {
+  "quaternius_ual1": {
+   "title": "Universal Animation Library (Standard) by Quaternius",
+   "page": "https://quaternius.com/packs/universalanimationlibrary.html",
+   "store": "https://quaternius.itch.io/universal-animation-library",
+   "upload_id": 17958403,
+   "upload_name": "Universal Animation Library[Standard].zip",
+   "licence": "CC0 1.0 Universal (public domain dedication)",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "licence_evidence": "quaternius.com page: 'License: CC0'; itch.io page: 'Asset license: Creative Commons Zero v1.0 Universal'; License.txt in the archive: 'CC0 1.0 Universal (CC0 1.0) Public Domain Dedication'",
+   "sha256": "cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724",
+   "size": 15904933,
+   "target": "quaternius/universal_animation_library",
+   "files": {
+    "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb": {
+     "to": "Unreal-Godot/UAL1_Standard.glb", "size": 7618436,
+     "sha256": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997"},
+    "Universal Animation Library[Standard]/License.txt": {
+     "to": "License.txt", "size": 332,
+     "sha256": "6d01f55c6e4c49a2c9963e147e561945ae2c83958c8ca667d90a6bffdbfac061"},
+    "Universal Animation Library[Standard]/README.txt": {
+     "to": "README.txt", "size": 702,
+     "sha256": "ccd02718886b5a57f10f0a8911a38cfe10c36880e1d6dfa3445923fba32d2a72"}
+   }
+  }
+ }
+}
