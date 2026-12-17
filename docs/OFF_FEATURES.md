@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**255 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 115 opt-in by design, 35 waiting for its A/B, 14 waiting for its GPU run, 25 waiting for its live check.
+**257 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 7 off by the owner's decision, 117 opt-in by design, 35 waiting for its A/B, 14 waiting for its GPU run, 25 waiting for its live check.
 
 ## server
 
@@ -278,6 +278,13 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `model3d.open_viewer` | `false` | true = a new 3D model opens at once in the 3D viewer on the right (else: the card's "Open in 3D viewer") | opt-in by design | live check: trial cpu-opt-in-checks (scripts/trials/trial_opt_in_checks.py) |  |
+
+## scene3d
+
+| Setting | Default | What it does | Status | Evidence / item | On when |
+|---|---|---|---|---|---|
+| `scene3d.enabled` | `false` | true = the create_3d_scene tool exists (a 3D video of a beach, sea, sky, gulls... rendered with Blender on the GPU); false = not even registered | opt-in by design | tests/unit/formats/scene3d and tests/unit/tools/media/test_scene3d_tool.py (fake Blender); tests/integration/test_scene3d_blender.py renders 3 tiny frames on the CPU when Blender is installed |  |
+| `scene3d.keep_frames` | `false` | true = keep the rendered PNG frames beside the MP4 (else removed once the video is made) | opt-in by design | tests/unit/formats/scene3d/test_scene3d_render.py |  |
 
 ## safety
 

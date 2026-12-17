@@ -82,6 +82,7 @@ from engine.core.settings.formats import (
     MedImagingSettings,
     MidiSettings,
     Model3DSettings,
+    Scene3DSettings,
     MusicFilesSettings,
     NotationSettings,
     PhotoSettings,

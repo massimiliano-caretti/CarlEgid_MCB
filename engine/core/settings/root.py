@@ -50,6 +50,7 @@ from engine.core.settings.formats import (
     MedImagingSettings,
     MidiSettings,
     Model3DSettings,
+    Scene3DSettings,
     MusicFilesSettings,
     NotationSettings,
     PhotoSettings,
@@ -451,6 +452,7 @@ class Settings:
     browser_agent: BrowserAgentSettings = field(default_factory=BrowserAgentSettings)
     location: LocationSettings = field(default_factory=LocationSettings)
     model3d: Model3DSettings = field(default_factory=Model3DSettings)
+    scene3d: Scene3DSettings = field(default_factory=Scene3DSettings)
     midi: MidiSettings = field(default_factory=MidiSettings)
     fritzing: FritzingSettings = field(default_factory=FritzingSettings)
     safety: SafetySettings = field(default_factory=SafetySettings)

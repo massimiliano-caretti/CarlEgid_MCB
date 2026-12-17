@@ -1604,6 +1604,7 @@ agent:
     create_document: auto
     create_spreadsheet: auto
     create_3d_model: auto               # 3D models (STL, 3MF, OBJ, GLB, Blender script) in the chat's outputs folder
+    create_3d_scene: ask                # scene3d: a 3D video rendered by Blender (minutes of GPU, the chat models leave VRAM)
     create_midi: auto                   # MIDI files (+ piano-roll PNG, WAV rendering) in the chat's outputs folder
     edit_fritzing: auto                 # Fritzing sketches: an edited COPY in the chat's outputs folder (original untouched)
     create_fritzing: auto               # new Fritzing sketches in the chat's outputs folder
@@ -1960,6 +1961,16 @@ model3d:                               # 3D files: create_3d_model, inspect_file
   slicer_timeout_s: 300
   describe_attachments: true           # an uploaded 3D file gets a one-line description (format, size, parts, watertight)
   open_viewer: false                   # true = a new 3D model opens at once in the 3D viewer on the right (else: the card's "Open in 3D viewer")
+
+scene3d:                               # 3D scenes and videos rendered by Blender from a short spec: create_3d_scene (engine/formats/scene3d, docs/SCENE3D.md)
+  enabled: false                       # true = the create_3d_scene tool exists (a 3D video of a beach, sea, sky, gulls... rendered with Blender on the GPU); false = not even registered
+  max_seconds: 60                      # longest video one call may render (longer requests are refused with this limit)
+  default_quality: standard            # preview (960x540, fastest) | standard (1280x720) | high (1920x1080, slowest)
+  render: auto                         # auto = EEVEE on the GPU (Cycles on the CPU, slower, when the GPU cannot be used) | eevee | cycles
+  assets_dir: ~/.local/share/carlegid/assets3d   # read-only folder of 3D assets the kits may use (animations, models); never downloaded by CarlEgid
+  timeout_s: 1800                      # longest Blender run (build + render) of one video
+  threads: 0                           # CPU threads of a Cycles render (0 = all)
+  keep_frames: false                   # true = keep the rendered PNG frames beside the MP4 (else removed once the video is made)
 
 midi:                                  # MIDI files: create_midi, inspect_file / summarize_document on .mid/.midi/.kar (engine/formats/midi)
   soundfont: ""                        # path of a .sf2/.sf3 SoundFont ("" = looked for in /usr/share/sounds/sf2, /usr/share/soundfonts, ~/.local/share/soundfonts, <carlegid_tools env>/share/soundfonts)

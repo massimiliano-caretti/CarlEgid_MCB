@@ -28,6 +28,23 @@ class Model3DSettings:
 
 
 @dataclass
+class Scene3DSettings:
+    """
+    3D scenes and videos rendered by Blender from a short spec (engine/formats/scene3d, the create_3d_scene tool,
+    docs/SCENE3D.md). Off by default: with enabled false the tool is not even registered. Blender is the one of
+    model3d.blender (never installed by CarlEgid).
+    """
+    enabled: bool = False                    # the create_3d_scene tool (3D animations rendered with Blender, GPU)
+    max_seconds: float = 60                  # longest video one call may render
+    default_quality: str = "standard"        # preview (960x540) | standard (1280x720) | high (1920x1080)
+    render: str = "auto"                     # auto (EEVEE on the GPU, Cycles on the CPU when the GPU is not usable) | eevee | cycles
+    assets_dir: str = "~/.local/share/carlegid/assets3d"   # read-only assets the kits may use (animations, models)
+    timeout_s: float = 1800                  # longest Blender run (build + render) of one video
+    threads: int = 0                         # CPU threads of a Cycles render (0 = all)
+    keep_frames: bool = False                # keep the rendered PNG frames after the MP4 is made (resume / editing)
+
+
+@dataclass
 class MidiSettings:
     """
     MIDI files (engine/formats/midi, the create_midi tool, inspect_file / summarize_document on .mid / .midi / .kar, the
