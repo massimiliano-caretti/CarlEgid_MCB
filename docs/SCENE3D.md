@@ -965,6 +965,8 @@ Measured with the real tool path (Blender 5.3.1, RTX 3070 Laptop, free GPU, 2026
 |---|---|---|
 | the live qwen spec (fish only, quality high not asked) | standard quality, Cycles on the GPU 16 samples, 1280x720, 8 s: about 6 min estimated, fits in 570 s | 1.71-1.74 s a frame after a 4.2 s first frame |
 | the same, "in alta qualità" | high kept; 64 -> 16 samples, 1920x1080 -> 1280x720 | 1.76-1.78 s a frame |
+| the live horse (forest, lake, mountains, 20 s, standard), free GPU, no speed learned, 570 s | estimate: build 28 s, Cycles GPU 12 samples 960x540; probe 0.88 s a frame keeps it; once cheaper while rendering (50 %, fast denoiser: 0.74 s, most of it the scene's own 0.58 s) | build 25.6 s, 480 frames, 20 s video in 421 s; 0.05 s from the probe to the plan read back; build 27.6 s and the fixed cost learned for the kind |
+| the same with 16 CPU-burning processes on 20 threads | probe 6.1 s a frame on Cycles GPU -> EEVEE 8 samples 640x360 (probe frames made again), then on twos | build 25 s, EEVEE 4.4 s then 2.2 s a frame (the CPU, not the GPU, was the limit); out of time at 554 s with the frames made: the tool delivers them as a shorter video with its note |
 | the same at 1920x1080 and 64 samples forced to start, 150 s for the call | stopped after 4 frames (12.7 s a frame, 20 frames left would need 254 s, 69 s left) | EEVEE fitted to the 88 s left: 960x540, 16 samples, 5.4 s; 0.36 s a frame after a 14 s first frame; a video within 80 s |
 
 ## Running Blender
