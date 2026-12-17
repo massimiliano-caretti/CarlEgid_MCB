@@ -13,6 +13,10 @@ The plan:
 
 STEPS maps an environment kind to its kits: a new environment adds its spec class (spec.ENVIRONMENTS), its kits and
 one entry here. Actors, birds, camera and look are shared by every environment.
+
+A composed scene (a composer setting, or any object: spec.composed) takes its environment, objects and camera steps
+from engine/formats/scene3d/compose.py; the beach asked as before keeps exactly its old plan (and plan hash).
+plan["summary"] says what the composer made (setting, light, objects, assets); it is not part of the hash.
 """
 
 from __future__ import annotations
@@ -75,7 +79,14 @@ def build_plan(spec: SceneSpec, engine: str = "eevee", device: str = "GPU", thre
                kits: set[str] | None = None) -> tuple[dict, list[str]]:
     """The plan of a spec and the notes of what could not be included (a kit that is not installed)."""
     notes: list[str] = []
-    steps = list(STEPS[spec.environment.kind](spec))
+    summary: dict = {}
+    if spec.composed:
+        from engine.formats.scene3d.compose import compose_steps
+
+        steps, more, summary = compose_steps(spec, assets_dir)
+        notes += more
+    else:
+        steps = list(STEPS[spec.environment.kind](spec))
     speed = subject_speed(spec)
     direction = spec.actors.direction
     if spec.actors.groups:
@@ -84,10 +95,20 @@ def build_plan(spec: SceneSpec, engine: str = "eevee", device: str = "GPU", thre
     if spec.birds.count:
         steps.append({"kit": "gulls", "params": {"count": spec.birds.count, "speed_mps": round(max(speed, 5.0), 3),
                                                  "direction": direction}})
-    follow = spec.camera.follow if spec.actors.groups else "none"
-    steps.append({"kit": "camera", "params": {"shot": spec.camera.shot, "follow": follow, "direction": direction,
-                                              "speed_mps": speed}})
-    steps.append({"kit": "look", "params": {}})
+    shot = next((step for step in steps if step["kit"] == "shot"), None)
+    if shot is None:
+        follow = spec.camera.follow if spec.actors.groups else "none"
+        steps.append({"kit": "camera", "params": {"shot": spec.camera.shot, "follow": follow,
+                                                  "direction": direction, "speed_mps": speed}})
+    else:                                                  # the composer's camera goes after the actors and the gulls
+        steps.remove(shot)
+        shot["params"]["actors"] = bool(spec.actors.groups)
+        steps.append(shot)
+    look: dict = {}
+    if any(o.get("material") in ("glass", "water") or o.get("water") for step in steps if step["kit"] == "objects"
+           for o in step["params"]["objects"]):
+        look["transmission"] = True                       # light through glass and water: more bounces in Cycles
+    steps.append({"kit": "look", "params": look})
     if kits is not None:
         missing = [step["kit"] for step in steps if step["kit"] not in kits]
         if missing:
@@ -103,6 +124,8 @@ def build_plan(spec: SceneSpec, engine: str = "eevee", device: str = "GPU", thre
         "outputs": {"glb": spec.outputs.glb, "blend": spec.outputs.blend, "poster": spec.outputs.poster},
         "extensions": [],
     }
+    if summary:
+        plan["summary"] = summary
     plan["hash"] = plan_hash(plan)
     return plan, notes
 

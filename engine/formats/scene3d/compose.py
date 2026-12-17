@@ -1,0 +1,362 @@
+"""
+The general scene composer, engine side: a spec with a setting, a light, objects and a camera move becomes the plan's
+steps (engine/formats/scene3d/plan.py calls compose_steps). Pure Python and deterministic for a seed.
+
+    names -> library.resolve (multilingual, never fails) -> installed asset or procedural builder (assets.py)
+          -> layout.place (relations, no floating, no intersections) -> motions.motion_for (parameters)
+          -> steps: setting | beach+ocean+sky, sky (outdoors, the view out of a window), lighting, objects,
+                    actors, gulls, shot (the composer's camera) or camera (no objects), look
+
+The plan keeps room for a later step that lets the model add its own Blender code, checked on a preview: an object
+may carry {"source": "snippet", "snippet": id} and the plan a "snippets" table; the objects kit refuses them today
+(a primitive stands in, with a note), so the contract is fixed before the feature exists.
+"""
+
+from __future__ import annotations
+
+import math
+
+from engine.formats.scene3d.assets import Index, load_index
+from engine.formats.scene3d.layout import Entry, Layout, Placed, Stage, place, stage_for
+from engine.formats.scene3d.library import ITEMS, Resolved, item_color, match_item, normalise, resolve
+from engine.formats.scene3d.motions import ROAMING, motion_for, travels
+from engine.formats.scene3d.spec import OUTDOOR, SceneSpec
+
+# a light -> the time of day of the sky seen through a window (rooms) or overhead
+WINDOW_TIME = {"window": "afternoon", "lamp": "night", "studio": "afternoon"}
+# the sun's azimuth through a room's left window (from -X, a little from the back)
+ROOM_SUN_AZIMUTH = 300.0
+FLOOR_GROUPS = ("furniture", "vehicle", "building", "plant", "nature", "thing", "person", "container", "animal")
+
+
+def _entry_of(name: str, resolved: list[Resolved], spec_objects, me: int) -> int | None:
+    """The entry an `of` name points at: the same written name, else the same library item, else a word in common."""
+    if not name:
+        return None
+    text = normalise(name)
+    for index, obj in enumerate(spec_objects):
+        if index != me and normalise(obj.name) == text:
+            return index
+    key, _ = match_item(name)
+    for index, found in enumerate(resolved):
+        if index != me and key and found.key == key:
+            return index
+    words = set(text.split())
+    for index, obj in enumerate(spec_objects):
+        if index != me and words & set(normalise(obj.name).split()):
+            return index
+    return None
+
+
+def _asset_for(index: Index | None, found: Resolved, name: str, seed: int,
+               holds: frozenset = frozenset()) -> tuple[dict | None, tuple, str]:
+    """
+    (asset for the plan or None, the size to use, a note): an installed model stands in for the builder. A library
+    item takes only a model named like it (a cup is never a tea set tagged "cup") and of a size close to its own; a
+    name the library does not know takes the best name or tag match. The procedural builder stays where the person
+    asked for a colour or a material (the model has its own), and where the layout
+    needs its exact surfaces (holds: the relations other objects have with it): a seat's top, a container's inside,
+    the room under a table.
+    """
+    if index is None:
+        return None, found.size, ""
+    item = ITEMS[found.key]
+    if found.key == "primitive":
+        pick = index.model([normalise(name)], seed)
+    elif item.asset_ok and item.terms:
+        if found.color != item_color(found.key) or found.material != item.material:
+            return None, found.size, ""     # a colour or material was asked for: the builder draws it so
+        if "in" in holds or "under" in holds or ("on" in holds and item.top < 0.95) or item.inner:
+            return None, found.size, ""
+        pick = index.model(list(item.terms), seed, named_only=True, near=item.size)
+    else:
+        return None, found.size, ""
+    if pick is None:
+        return None, found.size, ""
+    size = found.size
+    if pick.dims and all(v > 0 for v in pick.dims):
+        scale = 1.0 if found.key == "primitive" else max(found.size) / max(item.size)
+        size = tuple(round(v * scale, 4) for v in pick.dims)
+    note = f"{name}: Poly Haven model {pick.id} (CC0)" if found.key == "primitive" else ""
+    return pick.as_plan(), size, note
+
+
+def _stage(spec: SceneSpec, resolved: list[Resolved], counts: list[int]) -> Stage:
+    footprint = sum(found.size[0] * found.size[1] * count for found, count in zip(resolved, counts)
+                    if ITEMS[found.key].group in FLOOR_GROUPS and not ITEMS[found.key].hang)
+    return stage_for(spec.environment.kind, footprint)
+
+
+def _substitute(found: Resolved, kind: str) -> tuple[Resolved, str]:
+    """A kit item (gulls, MakeHuman people) where its kit cannot draw it: a small bird, a faceless mannequin."""
+    item = ITEMS[found.key]
+    if not item.kit:
+        return found, ""
+    other = "bird" if item.kit == "gulls" else "mannequin"
+    swapped = resolve(other, material=found.material)
+    note = f"{found.key} in a {kind} drawn as a {other}"
+    return Resolved(other, swapped.size, found.color if found.key != "gull" else swapped.color,
+                    swapped.material, found.matched, found.notes), note
+
+
+def _said(obj, found: Resolved, entry: Entry, asset: dict | None) -> str:
+    """One object of the summary: "1 goldfish (swim) in the fishbowl", "1 'zorblax' (a simple shape)"."""
+    name = found.key.replace("_", " ")
+    if found.key == "primitive":
+        name = f"{obj.name!r} (" + (f"Poly Haven {asset['id']}" if asset else "a simple shape") + ")"
+    text = f"{obj.count} {name}"
+    if obj.motion != "none":
+        text += f" ({obj.motion})"
+    if entry.where and entry.of is not None:
+        text += f" {entry.where.replace('_', ' ')} the {obj.of}"
+    elif entry.where == "scattered":
+        text += " scattered"
+    return text
+
+
+def compose_steps(spec: SceneSpec, assets_dir: str = "") -> tuple[list[dict], list[str], dict]:
+    """
+    The environment, object and camera steps of a composed scene, the notes, and a summary (setting, light, objects,
+    hero) for the tool's answer. Actors, gulls and look are added by plan.build_plan as for the beach.
+    """
+    notes: list[str] = []
+    env = spec.environment
+    kind = env.kind
+    index = load_index(assets_dir)
+    resolved: list[Resolved] = []
+    assets: list[dict | None] = []
+    for number, obj in enumerate(spec.objects):
+        found = resolve(obj.name, obj.color, obj.material, obj.size)
+        found, swapped = _substitute(found, kind)
+        holds = frozenset(other.where for other in spec.objects if other.of and other is not obj
+                          and match_item(other.of)[0] == found.key)
+        asset, size, note = _asset_for(index, found, obj.name, spec.seed + number, holds)
+        said = [n for n in found.notes if not (asset and "not in the object library" in n)]
+        notes += said + ([swapped] if swapped else []) + ([note] if note else [])
+        if size != found.size:
+            found = Resolved(found.key, size, found.color, found.material, found.matched, found.notes)
+        resolved.append(found)
+        assets.append(asset)
+    entries = []
+    for number, (obj, found) in enumerate(zip(spec.objects, resolved)):
+        target = _entry_of(obj.of, resolved, spec.objects, number)
+        if obj.of and target is None:
+            notes.append(f"{obj.name}: {obj.of!r} is not in the scene, placed freely")
+        entries.append(Entry(index=number, key=found.key, size=found.size, count=obj.count,
+                             where=obj.where if (target is not None or obj.where == "scattered") else "",
+                             of=target, motion=obj.motion))
+    stage = _stage(spec, resolved, [obj.count for obj in spec.objects])
+    layout = place(stage, entries, spec.seed)
+    notes += layout.notes
+    motions = {p.id: motion_for(p, spec.objects[p.entry].motion, stage, layout, spec.seconds, spec.seed)
+               for p in layout.placed}
+    instances = [_instance(p, resolved[p.entry], assets[p.entry], motions[p.id]) for p in layout.placed]
+    textures = _textures(index, kind, resolved, spec.seed)
+    hdri = _hdri(index, spec, kind)
+    lamps = sum(1 for item in instances if item.get("light"))
+    steps = _environment_steps(spec, stage, textures, hdri, lamps)
+    if instances:
+        steps.append({"kit": "objects", "params": {
+            "stage": stage.as_plan(), "objects": instances, "seconds": spec.seconds,
+            "textures": {k: v for k, v in textures.items() if k in ("wood", "stone", "fabric")},
+            "snippets": {}}})
+    hero = _hero(spec, layout, motions)
+    summary = {"setting": kind, "light": env.light or "", "objects": [
+        _said(obj, found, entry, asset) for obj, found, entry, asset in zip(spec.objects, resolved, entries, assets)],
+        "hero": hero.id if hero else "",
+        "assets": sorted({a["id"] for a in assets if a} | {t["id"] for t in textures.values()}
+                         | ({hdri["id"]} if hdri else set()))}
+    if instances or kind not in OUTDOOR:
+        steps.append({"kit": "shot", "params": _shot(spec, stage, layout, hero, motions)})
+    return steps, notes, summary
+
+
+def _instance(p: Placed, found: Resolved, asset: dict | None, motion: dict | None) -> dict:
+    item = p.item
+    data = {"id": p.id, "key": p.key, "size": list(p.size), "location": list(p.location), "yaw": p.yaw,
+            "color": [round(c, 4) for c in found.color], "material": found.material, "relation": p.relation,
+            "support": p.support, "snap": p.snap, "forward_deg": p.forward_deg,
+            "source": "asset" if asset else "procedural"}
+    if asset:
+        data["asset"] = asset
+    if item.inner:
+        from engine.formats.scene3d.layout import inner_region
+
+        data["inner"] = inner_region(p)
+    if item.water:
+        data["water"] = item.water
+    if item.light:
+        data["light"] = round(item.light * (p.size[2] / item.size[2]) ** 2, 3)
+    if motion:
+        data["motion"] = motion
+    return data
+
+
+def _textures(index: Index | None, kind: str, resolved: list[Resolved], seed: int) -> dict:
+    if index is None:
+        return {}
+    surfaces = {"room": ("floor_wood", "wall"), "road": ("road",), "street": ("road", "pavement", "brick"),
+                "studio": (), "meadow": (), "beach": (), "space": (), "underwater": ()}.get(kind, ())
+    wanted = list(surfaces) + sorted({found.material for found in resolved
+                                       if found.material in ("wood", "stone", "fabric", "metal")})
+    out = {}
+    for surface in wanted:
+        pick = index.texture(surface, seed)
+        if pick is not None:
+            out[surface] = pick.as_plan()
+    return out
+
+
+def _hdri(index: Index | None, spec: SceneSpec, kind: str) -> dict | None:
+    if index is None or kind in ("beach", "space", "underwater"):
+        return None
+    light, setting = spec.environment.light, kind
+    if kind == "room":          # the world is the view out of the windows: the sky of the hour, never an interior
+        time_of_day = spec.environment.sky.time_of_day
+        light = {"lamp": "night"}.get(light) or {"morning": "morning", "sunset": "sunset", "night": "night"}.get(
+            time_of_day, "sun")
+        setting = "meadow"
+    pick = index.hdri(light, setting, spec.seed)
+    return pick.as_plan() if pick else None
+
+
+def _environment_steps(spec: SceneSpec, stage: Stage, textures: dict, hdri: dict | None,
+                       lamps: int = 0) -> list[dict]:
+    env = spec.environment
+    kind = env.kind
+    if kind == "beach":
+        from engine.formats.scene3d.plan import STEPS
+
+        return list(STEPS["beach"](spec))
+    sky = env.sky
+    steps = [{"kit": "setting", "params": {
+        "kind": kind, "stage": stage.as_plan(), "light": env.light, "time_of_day": sky.time_of_day,
+        "textures": {k: v for k, v in textures.items() if k in ("floor_wood", "wall", "road", "pavement", "brick")},
+        **({"windows": _windows(stage)} if kind == "room" else {})}}]
+    if kind in OUTDOOR or kind == "room":
+        params = {"time_of_day": sky.time_of_day, "clouds": sky.clouds, "sun": sky.sun}
+        if kind == "room":
+            params.update(azimuth_deg=ROOM_SUN_AZIMUTH, interior=True)
+        if hdri:
+            params["hdri"] = hdri
+        steps.append({"kit": "sky", "params": params})
+    if kind not in OUTDOOR or env.light in ("night",):
+        steps.append({"kit": "lighting", "params": {"kind": kind, "light": env.light, "stage": stage.as_plan(),
+                                                    "time_of_day": sky.time_of_day, "lamps": lamps,
+                                                    **({"windows": _windows(stage)} if kind == "room" else {}),
+                                                    **({"hdri": hdri} if hdri and kind == "studio" else {})}})
+    return steps
+
+
+def _windows(stage: Stage) -> list[dict]:
+    """A room's windows: a big one on the left wall (the light), a smaller one on the back wall (the view)."""
+    x0, y0, x1, y1 = stage.walls
+    return [{"wall": "left", "centre": [x0, round((y0 + y1) / 2 + 0.25 * (y1 - y0) / 2, 3), 1.55],
+             "size": [1.4, 1.35]},
+            {"wall": "back", "centre": [round(x0 + 0.22 * (x1 - x0), 3), y1, 1.6], "size": [1.0, 1.2]}]
+
+
+def _hero(spec: SceneSpec, layout: Layout, motions: dict) -> Placed | None:
+    """The object the camera is about: the first one that moves somewhere, else the first that moves, else first."""
+    firsts = [layout.of_entry(i)[0] for i in range(len(spec.objects)) if layout.of_entry(i)]
+    for test in (lambda p: travels(motions[p.id]),
+                 lambda p: motions[p.id] and motions[p.id]["kind"] in ROAMING + ("orbit", "fall"),
+                 lambda p: p.item.group == "animal",
+                 lambda p: p.item.group not in ("building", "sky", "plant")):
+        found = next((p for p in firsts if test(p)), None)
+        if found is not None:
+            return found
+    return firsts[0] if firsts else None
+
+
+def _union(boxes) -> list[float]:
+    boxes = list(boxes)
+    return [min(b[0] for b in boxes), min(b[1] for b in boxes), min(b[2] for b in boxes),
+            max(b[3] for b in boxes), max(b[4] for b in boxes), max(b[5] for b in boxes)]
+
+
+def _frame_box(hero: Placed, layout: Layout, join: bool = True) -> list[float]:
+    """
+    What a shot of the hero keeps in view. A small thing in a container: the container and a slab of the top it
+    stands on (the goldfish's bowl and the table round it). A thing resting on something of comparable size (a cat on
+    a sofa): all of it. Then what is placed relative to anything in view (the lamp by the sofa, the cup on the box
+    next to the ball) and the free-standing objects of the scene join, while the view stays at most three times its
+    first size (not when the camera follows the hero: it frames the hero alone); scattered things, the sky and the
+    hero's own supports stay out.
+    """
+    boxes = [hero.box]
+    inside = set()
+    holder = layout.by_id(hero.support) if hero.support else None
+    chain = set()
+    if holder is not None and hero.relation == "in":
+        boxes = [holder.box]
+        inside.add(holder.id)
+        chain.add(holder.id)
+        holder = layout.by_id(holder.support) if holder.support else None
+        slab = 0.15
+    else:
+        slab = 0.5 if holder is not None and _largest(hero.box) >= 0.25 * _largest(holder.box) else 0.15
+    if holder is not None:
+        chain.add(holder.id)
+        x0, y0, z0, x1, y1, z1 = holder.box
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        if slab >= 0.5:
+            boxes.append(holder.box)
+            inside.add(holder.id)
+        else:
+            boxes.append((cx - (x1 - x0) * slab, cy - (y1 - y0) * slab, z1 - 0.02, cx + (x1 - x0) * slab,
+                          cy + (y1 - y0) * slab, z1))
+    same = [p for p in layout.of_entry(hero.entry)] if hero.relation != "in" else [hero]
+    boxes += [p.box for p in same]
+    inside |= {p.id for p in same}
+    frame = _union(boxes)
+    limit = max(3.0 * _largest(frame), _largest(frame) + 1.2)
+    for _ in range(3 if join else 0):
+        grew = False
+        for other in layout.placed:
+            if other.id in inside or other.id in chain or other.relation == "scattered" or \
+                    other.item.group in ("sky", "building"):
+                continue
+            related = other.ref in inside or other.support in inside or other.relation == ""
+            if not related or (other.relation == "" and other.support in chain):
+                continue
+            grown = _union([frame, other.box])
+            if _largest(grown) <= limit:
+                frame, grew = grown, True
+                inside.add(other.id)
+        if not grew:
+            break
+    return [round(v, 4) for v in frame]
+
+
+def _largest(box) -> float:
+    return max(box[3] - box[0], box[4] - box[1], box[5] - box[2])
+
+
+def _shot(spec: SceneSpec, stage: Stage, layout: Layout, hero: Placed | None, motions: dict) -> dict:
+    shot, move = spec.camera.shot, spec.camera.move
+    follow = bool(hero is not None and travels(motions.get(hero.id)))
+    if move == "auto":
+        move = "orbit" if shot == "orbit" else ("follow" if follow else "push_in")
+    scene_boxes = [p.box for p in layout.placed if p.item.group not in ("sky",)
+                   and not (p.item.group == "building" and stage.outdoor)]
+    if not scene_boxes:
+        x0, y0, x1, y1 = stage.area
+        scene_boxes = [(x0, y0, 0.0, x1, y1, 1.5)]
+    frame = _frame_box(hero, layout, join=not follow) if hero is not None else _union(scene_boxes)
+    if shot in ("wide", "aerial") and scene_boxes:
+        frame = [round(v, 4) for v in _union(scene_boxes + [tuple(frame)])]
+    params = {"shot": shot, "move": move, "subject": hero.id if (hero is not None and follow) else "",
+              "frame": frame, "outdoor": stage.outdoor, "kind": stage.kind,
+              "speed_mps": round(float((motions.get(hero.id) or {}).get("speed", 0.0)) if hero else 0.0, 3)}
+    if stage.view != 1:
+        params["view"] = stage.view
+    if stage.walls and stage.kind == "room":
+        params["walls"] = list(stage.walls)
+        params["ceiling"] = stage.ceiling
+    size = max(frame[3] - frame[0], frame[4] - frame[1], frame[5] - frame[2])
+    params["size_m"] = round(max(0.05, size), 4)
+    params["lens_mm"] = 50.0 if size < 0.6 else (40.0 if size < 4 else 32.0)
+    if math.isnan(params["size_m"]):
+        params["size_m"] = 1.0
+    return params
