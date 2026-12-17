@@ -23,6 +23,7 @@ overlaps the phase partition: it is the share of it spent on work that was throw
 
 from __future__ import annotations
 
+from collections import deque
 from typing import Any, Iterable
 
 CATEGORIES = ("waiting_loading", "permission", "prefill", "generation", "tools_search", "tests_review", "compaction",
@@ -35,6 +36,8 @@ PHASE_CATEGORIES = {
 TOOL_PREFIX = "tool:"
 TEST_TOOLS = frozenset({"run_tests", "try_candidates", "mutation_test", "check_app"})
 MAX_SELECTIONS = 8             # selector decisions kept per turn
+MAX_SEGMENTS = 256             # the newest closed phase segments kept, to place a wait reported when it ended
+WAITING_PHASE = "loading_model"   # where a model wait reported afterwards is moved (moved_to_waiting)
 VALID_FLAGS = ("eligible", "valid", "admissible")
 INVALID_REASONS = ("ineligible_reason", "rejected_reason", "invalid_reason")
 
@@ -49,11 +52,12 @@ def category_of(phase: str) -> str:
 class PhaseLedger:
     """Seconds per raw activity phase of one turn, plus its selector decisions and failed-attempt time."""
 
-    __slots__ = ("_seconds", "_phase", "_since", "failed_attempts_s", "selections")
+    __slots__ = ("_seconds", "_phase", "_since", "_segments", "failed_attempts_s", "selections")
 
     def __init__(self, phase: str, now: float):
         self._seconds: dict[str, float] = {}
         self._phase, self._since = phase, now
+        self._segments: deque[tuple[float, float, str]] = deque(maxlen=MAX_SEGMENTS)   # (start, end, phase)
         self.failed_attempts_s = 0.0
         self.selections: list[dict] = []
 
@@ -61,8 +65,28 @@ class PhaseLedger:
         """The turn entered `phase` at `now` (returns `now`: the hot path keeps one clock read)."""
         seconds = self._seconds
         seconds[self._phase] = seconds.get(self._phase, 0.0) + (now - self._since)
+        self._segments.append((self._since, now, self._phase))
         self._phase, self._since = phase, now
         return now
+
+    def moved_to_waiting(self, start: float, end: float) -> float:
+        """
+        The turn waited for its model from `start` to `end`, told only afterwards (a llama-server started inside a
+        model call while the phase said "reading_prompt", Ollama's load_duration: engine/llm/residency/model_waits.py):
+        that time moves from the phases it was counted in to WAITING_PHASE. A part already in a waiting or a
+        permission phase stays where it is; the total of the turn never changes. Returns the seconds moved.
+        """
+        moved = 0.0
+        seconds = self._seconds
+        for low, high, phase in (*self._segments, (self._since, max(self._since, end), self._phase)):
+            overlap = min(high, end) - max(low, start)
+            if overlap <= 0 or category_of(phase) in ("waiting_loading", "permission"):
+                continue
+            seconds[phase] = seconds.get(phase, 0.0) - overlap
+            moved += overlap
+        if moved:
+            seconds[WAITING_PHASE] = seconds.get(WAITING_PHASE, 0.0) + moved
+        return moved
 
     def raw(self, now: float) -> dict[str, float]:
         """Seconds per raw phase, the running one counted up to `now`."""

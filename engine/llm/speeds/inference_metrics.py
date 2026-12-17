@@ -33,6 +33,8 @@ from bisect import bisect_left
 from collections import deque
 from typing import Any, Callable
 
+from engine.llm.residency import model_waits
+
 # vLLM's buckets (vllm/v1/metrics/loggers.py), seconds: dashboards written for vLLM read these unchanged
 TTFT_BUCKETS = (0.001, 0.005, 0.01, 0.02, 0.04, 0.06, 0.08, 0.1, 0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0, 20.0,
                 40.0, 80.0, 160.0, 640.0, 2560.0)
@@ -158,7 +160,20 @@ class Call:
             return None
         self.ended = True
         self._store.running.pop(self.id, None)
+        self._note_engine_load()
         return self._store.add(self._record(engine, outcome, error), self)
+
+    def _note_engine_load(self) -> None:
+        """Ollama's own load of the model for this call (load_duration): the turn's wait for it (model_waits.py),
+        placed where it happened, after the GPU wait at the call's start. A load a backend reported already
+        (loaded(): a llama-server it started) is not counted twice."""
+        if self.load_s is not None or not self.final:
+            return
+        load = _ms(self.final.get("load_duration"))
+        if load is None or load / 1000 < LOAD_S:
+            return
+        loaded_at = self.begun + (self.queue_s or 0.0) + load / 1000
+        model_waits.note(load / 1000, ago=self._store.clock() - loaded_at)
 
     # ---------------------------------------------------------------- the record
     def _record(self, engine: str, outcome: str, error: str) -> dict[str, Any]:
@@ -456,6 +471,7 @@ def note_wait(seconds: float) -> None:
     call = CURRENT.get()
     if call is not None:
         call.waited(seconds)
+    model_waits.note(seconds)                         # not the turn's work: its time budget leaves it out
 
 
 def note_load(seconds: float) -> None:
@@ -463,6 +479,7 @@ def note_load(seconds: float) -> None:
     call = CURRENT.get()
     if call is not None:
         call.loaded(seconds)
+    model_waits.note(seconds)
 
 
 __all__ = ["CURRENT", "Call", "HISTOGRAMS", "Histogram", "ITL_BUCKETS", "InferenceMetrics", "REQUEST_BUCKETS",

@@ -153,6 +153,7 @@ def detached(context: Any, run_id: str, refused: list[str]) -> Any:
     if turn is not None:
         state = copy.copy(turn)                  # same request, brief and run-id counter
         state.started, state.must_answer, state.chat_turn, state.recorder = time.monotonic(), False, False, None
+        state.model_waits = None
         state.outcomes, state._runs, state._waiting = [], OrderedDict(), {}
         own.delegation = state
     own.step_gate = lambda model_name: wait_for_model(context.services, model_name)
@@ -212,7 +213,10 @@ class BackgroundAgents:
         async def run() -> int:
             from engine.agents.runs import agent_runs
 
+            from engine.llm.residency import model_waits
+
             agent_runs.install_background(context.conversation_id, context.user_id)   # outlives the turn: map only
+            model_waits.install(None)            # no turn budget here: its waits are not the chat turn's
             async with self.slots():             # queued beyond agent.background_agents_max
                 waited = await wait_for_model(self._services, context.model_name, run_id)
                 logger.info("Background run %s starts on %s after %.0f s of wait (second Ollama slot: %s)", run_id,

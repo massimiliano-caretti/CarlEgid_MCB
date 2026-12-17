@@ -202,6 +202,12 @@ class ActivityTracker:
         if self.phase == replaced:
             self.set_phase(*previous)
 
+    def model_waited(self, start: float, end: float) -> None:
+        """The turn waited for its model from `start` to `end` (told afterwards, engine/llm/residency/model_waits.py):
+        the ledger counts it as loading, not as the phase it showed."""
+        if not self.closed:
+            self.call_safely(self.ledger.moved_to_waiting, start, end)
+
     # ------------------------------------------------------------------ model steps
 
     def step_start(self, model: str, num_ctx: int | None, prompt_tokens: int, main: bool,

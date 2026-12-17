@@ -74,6 +74,7 @@ class DelegationTurn:
     # A chat turn (engine/agents/loop/chat_budget.py): set by the chat runner, never for a coding or plan turn
     chat_turn: bool = False
     started: float = field(default_factory=time.monotonic)
+    model_waits: Any = None                                     # its waits for a model to load (llm/residency/model_waits.py)
     must_answer: bool = False                                   # a delegation was refused: the main run closes
     search_state: Any = None                                    # search_guard.SearchState shared with the sub-agents
     _runs: "OrderedDict[str, KeptRun]" = field(default_factory=OrderedDict)

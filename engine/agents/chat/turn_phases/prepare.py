@@ -34,11 +34,12 @@ from engine.agents.custom import turn as custom_turn
 from engine.agents.custom.definition import SOURCE_ROLE
 from engine.agents.runs.turn_journal import turn_options
 from engine.agents.delegation import unattended
-from engine.agents.runs import task_store as runs
+from engine.agents.runs import activity, task_store as runs
 from engine.agents.delegation import turn as delegation_state
 from engine.agents.strategy import turn_classification as turn_classes
 from engine.core import stream_events, temporary_scope
 from engine.core.perf import PHASES
+from engine.llm.residency import model_waits
 from engine.core.i18n import msg
 from engine.security.permissions import request_rules
 from engine.tools.framework.base import ToolContext
@@ -233,6 +234,12 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
     turn.delegation_turn = delegation_state.from_chat(services, conversation_id, turn.user_text,
                                                       language=turn.tool_context.language, effort=request.effort,
                                                       recorder=turn.recorder)
+    # From here the turn's clock runs (chat_budget.py): its waits for a model to load or start, and for the GPU, are
+    # not its work. The meter is this task's, so the delegated runs it starts share it (engine/llm/residency/model_waits.py)
+    tracker = activity.current()
+    turn.delegation_turn.model_waits = model_waits.ModelWaits(
+        on_wait=tracker.model_waited if tracker is not None else None)
+    model_waits.install(turn.delegation_turn.model_waits)
     turn.tool_context.delegation = turn.delegation_turn
     # Coding verification level of this turn: project override > user's choice > settings (review/levels.py)
     turn.tool_context.verification_level = runner._verification_level(request, turn.conversation)

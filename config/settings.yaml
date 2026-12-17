@@ -1080,7 +1080,8 @@ agent:
                                        # a near-identical one comes from the turn's cache, the next ones are refused.
                                        # 0 = off
   chat_turn_seconds: 300               # a chat turn, delegated work included: past this the turn answers with what it has
-                                       # (never a coding turn, nor deep / heavy effort). 0 = off
+                                       # (never a coding turn, nor deep / heavy effort). 0 = off. Waiting for a model
+                                       # to load or start, or for the GPU, is not counted (llm/residency/model_waits.py)
   wrap_up_note_budgeted: true          # a turn with a time budget from its caller (benchmark, automation) gets the
                                        # wrap-up notes even with wrap_up_note off: one at 20% of the time left, one at
                                        # the last 3 steps. Turns without such a budget are unchanged

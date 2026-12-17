@@ -11,6 +11,10 @@ for a coding or plan turn), so a long coding task, and a coder started from a ch
   repeat   a delegation that came back incomplete or not accepted is refused when asked again of the same agent
            (delegation/helpers.py repeat_refusal), and the main run then closes the same way
   retry    the automatic retry of a run of a chat turn fits in what is left of the run's own budget (retry_steps)
+
+Not the turn's work, so not on its clock: the user's time on a permission dialog (paused), and the time the turn waited
+for a model to load or start, or for the GPU (live 2026-12-17: a cold llama-server took 85 s inside the first call and
+the turn closed after 2 of 15 steps): the turn's ModelWaits (engine/llm/residency/model_waits.py, waited()).
 """
 
 from __future__ import annotations
@@ -24,9 +28,14 @@ from engine.core.i18n import mark
 LONG_EFFORTS = ("deep", "heavy")
 
 
+def _delegation(loop: Any) -> Any:
+    """The DelegationTurn of the run, a chat turn or not (None without one)."""
+    return getattr(getattr(loop, "_ctx", None), "delegation", None)
+
+
 def turn_of(loop: Any) -> Any:
     """The DelegationTurn of a chat turn this run belongs to, as main run or delegated (None = not one)."""
-    turn = getattr(getattr(loop, "_ctx", None), "delegation", None)
+    turn = _delegation(loop)
     return turn if getattr(turn, "chat_turn", False) is True else None
 
 
@@ -52,9 +61,23 @@ def _turn_seconds(loop: Any, turn: Any) -> float:
     return float(seconds)
 
 
+def model_waited(turn: Any) -> float:
+    """Seconds the turn waited for a model to load or start, or for the GPU (0.0 without its meter)."""
+    waits = getattr(turn, "model_waits", None)
+    try:
+        return max(0.0, float(waits.waited())) if waits is not None else 0.0
+    except (AttributeError, TypeError, ValueError):
+        return 0.0
+
+
+def _elapsed(turn: Any) -> float:
+    """The turn's own time so far: its model waits left out."""
+    return time.monotonic() - turn.started - model_waited(turn)
+
+
 def _time_over(loop: Any, turn: Any) -> bool:
     seconds = _turn_seconds(loop, turn)
-    return bool(seconds) and time.monotonic() - turn.started >= seconds
+    return bool(seconds) and _elapsed(turn) >= seconds
 
 
 def time_left(loop: Any) -> tuple[float, float] | None:
@@ -63,7 +86,7 @@ def time_left(loop: Any) -> tuple[float, float] | None:
     if turn is None or getattr(getattr(loop, "_config", None), "coding", True):
         return None
     seconds = _turn_seconds(loop, turn)
-    return (max(0.0, seconds - (time.monotonic() - turn.started)), seconds) if seconds else None
+    return (max(0.0, seconds - _elapsed(turn)), seconds) if seconds else None
 
 
 def paused(loop: Any, seconds: float) -> None:
@@ -80,7 +103,7 @@ def paused(loop: Any, seconds: float) -> None:
 def must_close(loop: Any) -> bool:
     """The run stops here and closes without tools (asked at the step boundaries)."""
     deadline = getattr(loop, "attempt_deadline", None)       # best_of_n_budget split: attempt 1's time share
-    if isinstance(deadline, float) and time.monotonic() >= deadline:
+    if isinstance(deadline, float) and time.monotonic() - model_waited(_delegation(loop)) >= deadline:
         loop._trace.event("attempt_time_over", "time share of the turn's best-of-N attempt over", problem=False)
         loop._closed_by_attempt_time = True
         return True
@@ -103,7 +126,9 @@ def stop_text(loop: Any) -> str:
     if getattr(loop, "_closed_by_attempt_time", False) is True:
         return f"stopped by the time share of its best-of-N attempt after {getattr(loop, 'steps', 0)} of {steps} steps"
     if getattr(loop, "_closed_by_time", False) is True:
-        return f"stopped by the time budget of the chat turn after {getattr(loop, 'steps', 0)} of {steps} steps"
+        waited = model_waited(turn_of(loop))
+        left_out = f" ({waited:.0f} s of waiting for the model not counted)" if waited >= 1 else ""
+        return f"stopped by the time budget of the chat turn after {getattr(loop, 'steps', 0)} of {steps} steps{left_out}"
     return f"stopped at the limit of {steps} steps"
 
 
@@ -187,6 +212,5 @@ def retry_steps(loop: Any) -> int | None:
     return 0 if _time_over(loop, turn) else max(0, int(loop._config.max_steps) - int(loop.steps))
 
 
-__all__ = ["chat_run", "closing_notice", "incomplete", "must_close", "paused", "ready_part", "retry_steps", "stop_text",
-           "time_left",
-           "turn_of"]
+__all__ = ["chat_run", "closing_notice", "incomplete", "model_waited", "must_close", "paused", "ready_part",
+           "retry_steps", "stop_text", "time_left", "turn_of"]
