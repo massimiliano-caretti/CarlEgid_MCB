@@ -4,7 +4,8 @@ Shot: the composer's camera (a composed scene with objects; the beach without ob
 It frames params["frame"] (what the layout says must be seen: the goldfish's bowl and the table top under it, a car,
 the whole scene for a wide shot) with shot_math.plan_shot, follows params["subject"] (an object that travels) from the
 objects kit's tracks, or the actors' focus when people are the subject, stays inside a room's walls and above the
-ground outdoors, and sets the depth of field on what it looks at.
+ground outdoors, and sets the depth of field on what it looks at (framing.py: how close, a slow orbit, the subject
+kept in frame on every frame, the aperture).
 
 params: {"shot", "move", "subject": id | "", "frame": [x0, y0, z0, x1, y1, z1], "outdoor", "kind", "walls",
          "ceiling", "lens_mm", "size_m", "speed_mps", "actors": bool, "view": 1 | -1}
@@ -22,6 +23,7 @@ def build(ctx, params: dict) -> dict:
 
     from .. import nodes
     from .camera import Ground, _look_rotation, _subject_from_object
+    from .framing import SHARP, aperture
     from .shot_math import blockers, plan_shot
 
     frames = list(range(ctx.frame_start, ctx.frame_end + 1))
@@ -55,7 +57,8 @@ def build(ctx, params: dict) -> dict:
                      mid[1] + width / 2, mid[2] + width / 2]
     cams, looks, lens = plan_shot(frame_box, len(frames), shot, move, float(params.get("lens_mm") or 40.0),
                                   subject=subject, walls=params.get("walls"), ceiling=float(params.get("ceiling") or 0),
-                                  floor=floor, view=int(params.get("view") or 1))
+                                  floor=floor, view=int(params.get("view") or 1), seconds=len(frames) / ctx.fps,
+                                  focus=params.get("focus") if subject is None else None)
     hidden = _hide_blockers(ctx, cams, looks, frame_box, following, blockers)
     data = bpy.data.cameras.new("Camera")
     data.lens = lens
@@ -81,15 +84,26 @@ def build(ctx, params: dict) -> dict:
         nodes.animate(target, "location", axis, frames, [p[axis] for p in looks], interpolation="LINEAR")
     for axis in range(4):
         nodes.animate(camera, "rotation_quaternion", axis, frames, [q[axis] for q in quats], interpolation="LINEAR")
-    size = float(params.get("size_m") or 1.0)
-    data.dof.use_dof = ctx.quality != "preview" and shot not in ("wide", "aerial")
+    # depth of field on every shot but the preview: focused on what is framed, its middle half fully sharp and the
+    # rest falling off gently, so the subject reads sharp and the room or the land behind it goes soft
+    # (framing.aperture, framing.SHARP)
+    sharp = params.get("focus") if subject is None and params.get("focus") else frame_box
+    depth = max(sharp[3] - sharp[0], sharp[4] - sharp[1])
+    data.dof.use_dof = ctx.quality != "preview"
     if data.dof.use_dof:
         data.dof.focus_object = target
-        data.dof.aperture_fstop = 8.0 if size < 0.8 else 4.0
+        data.dof.aperture_fstop = aperture(near_mid(cams, looks), SHARP * depth, lens)
+        data.dof.aperture_blades = 7
     ctx.progress(f"shot: {shot}, {move}, {lens:.0f} mm, subject {following or 'the frame'}"
                  + (f", {len(hidden)} in the way hidden" if hidden else ""))
     return {"objects": [camera.name, target.name], "shot": shot, "move": move, "lens_mm": lens,
             "subject": following or "frame", "hidden": hidden}
+
+
+def near_mid(cams, looks) -> float:
+    """The camera's distance to what it looks at, in the middle of the shot."""
+    i = len(cams) // 2
+    return sum((a - b) ** 2 for a, b in zip(cams[i], looks[i])) ** 0.5
 
 
 def _hide_blockers(ctx, cams, looks, frame_box, following, blockers) -> list[str]:

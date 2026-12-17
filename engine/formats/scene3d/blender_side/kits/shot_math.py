@@ -7,7 +7,8 @@ for any size of subject, from a goldfish bowl to a car on a road.
 
 The frame box (x0, y0, z0, x1, y1, z1) is what must stay in view; its bounding sphere and the lens give the distance.
 `view` -1 puts the camera on the +Y side looking towards -Y (the beach: inland, facing the sea). Shots set the angle (tracking: a little above and to the side; wide: higher and further; low: from below; aerial: from
-high up; orbit: going round). Moves: static, push_in (a slow dolly in), orbit (a 100 degree arc), pan (the camera
+high up; orbit: going round). How close: framing.FILL (the framed box's share of the picture), checked on every
+frame (framing.keep_in_frame). Moves: static, push_in (a slow dolly in), orbit (a slow arc, framing.orbit_span), pan (the camera
 turns across the scene), follow (beside a moving subject, keeping pace). In a room the camera stays inside the walls
 and under the ceiling; when that brings it closer, the lens widens so the subject still fits.
 """
@@ -15,6 +16,8 @@ and under the ceiling; when that brings it closer, the lens widens so the subjec
 from __future__ import annotations
 
 import math
+
+from . import framing
 
 SENSOR = 36.0
 ASPECT = 16 / 9
@@ -83,25 +86,35 @@ def _heading(subject: list, i: int) -> tuple:
 
 
 def plan_shot(frame_box, frames: int, shot: str = "tracking", move: str = "push_in", lens_mm: float = 40.0,
-              subject: list | None = None, walls=None, ceiling: float = 0.0, floor=None, view: int = 1):
+              subject: list | None = None, walls=None, ceiling: float = 0.0, floor=None, view: int = 1,
+              seconds: float = 0.0, focus=None):
     azimuth, elevation, margin = SHOTS.get(shot, SHOTS["tracking"])
     if view < 0:                                          # the camera on the +Y side, looking towards -Y
         azimuth += 180.0
-    centre, radius = sphere_of(frame_box)
     lens = float(lens_mm)
-    distance = fit_distance(frame_box, elevation, lens, margin)
-    cams, looks = [], []
     follow = move == "follow" and subject and len(subject) == frames
+    if focus and not follow:                              # a small subject: the camera comes close on it
+        frame_box = list(focus)
+        fill = framing.SUBJECT_FILL.get(shot, 0.7)
+    else:
+        fill = framing.FILL.get(shot, 0.78)
+    centre, radius = sphere_of(frame_box)
+    if follow:
+        distance = fit_distance(frame_box, elevation, lens, margin)
+    else:                                                 # the framed box fills its share of the picture (framing)
+        distance = framing.fit_distance(frame_box, _offset(azimuth, elevation, 1.0), lens, fill)
+    arc = framing.orbit_span(seconds or frames / 24.0)
+    cams, looks = [], []
     if follow:
         subject = smooth(subject, 10)
     for i in range(frames):
         t = i / max(1, frames - 1)
         az, d = azimuth, distance
         target = centre
-        if move == "push_in":
-            d = distance * (1.22 - 0.3 * _ease(t))
-        elif move == "orbit":
-            az = azimuth - 50.0 + 100.0 * _ease(t)
+        if move == "push_in":                             # a slow dolly in, from a little wider to a little closer
+            d = distance * (1.12 - 0.2 * _ease(t))
+        elif move == "orbit":                             # a slow arc about the subject (framing.orbit_span)
+            az = azimuth - arc / 2 + arc * _ease(t)
         elif move == "pan":
             span = radius * 0.6
             target = (centre[0] - span + 2 * span * _ease(t), centre[1], centre[2])
@@ -121,6 +134,9 @@ def plan_shot(frame_box, frames: int, shot: str = "tracking", move: str = "push_
         cams.append(cam)
         looks.append(target)
     cams = smooth(cams, 4)
+    if not follow:                                        # the framed box stays whole on every frame
+        cams = framing.keep_in_frame(cams, looks, lens, frame_box)
+    framed = list(cams)
     if walls:
         x0, y0, x1, y1 = walls
         top = (ceiling or 1e9) - 0.12
@@ -134,6 +150,8 @@ def plan_shot(frame_box, frames: int, shot: str = "tracking", move: str = "push_
     # the lens widens when walls (or the floor) brought the camera closer than the framing wanted
     nearest = min(math.dist(c, l) for c, l in zip(cams, looks))
     wanted = min(distance * (0.92 if move == "push_in" else 1.0), distance)
+    if not follow:
+        wanted = min(math.dist(c, l) for c, l in zip(framed, looks))
     if nearest < wanted * 0.98:
         needed = 2 * math.atan(math.tan(fov_v(lens) / 2) * wanted / max(1e-6, nearest))
         lens = max(12.0, lens_for_fov_v(min(math.radians(150), needed)))

@@ -525,6 +525,16 @@ def _largest(box) -> float:
     return max(box[3] - box[0], box[4] - box[1], box[5] - box[2])
 
 
+def _focus_box(hero: Placed, layout: Layout, motions: dict) -> list[float] | None:
+    """What a small hero's shot is about: the container it is in (the goldfish's bowl), or the hero itself when it
+    stays where it is; None for a small thing that roams the room."""
+    holder = layout.by_id(hero.support) if hero.support else None
+    if hero.relation == "in" and holder is not None:
+        return [round(v, 4) for v in holder.box]
+    motion = motions.get(hero.id) or {}
+    return None if motion.get("kind") in ROAMING else [round(v, 4) for v in hero.box]
+
+
 def _shot(spec: SceneSpec, stage: Stage, layout: Layout, hero: Placed | None, motions: dict) -> dict:
     shot, move = spec.camera.shot, spec.camera.move
     follow = bool(hero is not None and travels(motions.get(hero.id)))
@@ -560,6 +570,9 @@ def _shot(spec: SceneSpec, stage: Stage, layout: Layout, hero: Placed | None, mo
     params["size_m"] = round(max(0.05, size), 4)
     small = hero is not None and max(hero.size) < SMALL_HERO
     params["lens_mm"] = 50.0 if size < 0.6 or small else (40.0 if size < 4 else 32.0)
+    focus = _focus_box(hero, layout, motions) if small and not follow else None
+    if focus:                       # the director's framing: the camera comes close on it (blender_side framing.py)
+        params["focus"] = focus
     if math.isnan(params["size_m"]):
         params["size_m"] = 1.0
     return params
