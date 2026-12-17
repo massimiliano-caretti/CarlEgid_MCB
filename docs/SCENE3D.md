@@ -1,8 +1,9 @@
 # 3D scenes: `create_3d_scene`
 
 You ask in the chat for something like "fammi un video 3D di maratoneti e ciclisti che corrono sulla spiaggia, mare
-mosso, sole, nuvole e qualche gabbiano". CarlEgid replies with an MP4 that Blender rendered, plus a poster frame, and
-optionally a GLB you can open in the 3D viewer.
+mosso, sole, nuvole e qualche gabbiano", or "un'animazione 3D di un pesce rosso dentro un acquario sferico su un tavolo
+in una sala". CarlEgid replies with an MP4 that Blender rendered, plus a poster frame, and optionally a GLB you can
+open in the 3D viewer.
 
 The language model never writes Blender code. Open 7-9B models fail most free-form Blender tasks; models that only
 pick and tune pre-built pieces do well. So the model fills a small, validated spec. The engine turns the spec into a
@@ -17,6 +18,7 @@ changes.
 chat request --keyword gate--> create_3d_scene(flat arguments)
    -> spec.py      parse_spec: strict choices, clamped numbers (noted), length limit, synthetic people only
    -> plan.py      build_plan: kits + params, frames, render settings, seed, plan hash
+                   (a scene with objects or another setting: compose.py, the general composer, below)
    -> runner.py    Blender in the task sandbox, SCENE3D progress lines -> chat status
                    (EEVEE on the GPU held through the GPU coordinator, language models unloaded first)
    -> render.py    frames -> MP4 (H.264, yuv420p, +faststart) + poster, AI-generated mark, outputs/ folder
@@ -26,6 +28,8 @@ chat request --keyword gate--> create_3d_scene(flat arguments)
 |---|---|---|
 | tool, schema, refusals | `engine/tools/media/scene3d.py`, `scene3d_schemas.py` | engine |
 | spec, plan, runner, delivery | `engine/formats/scene3d/{spec,plan,runner,render}.py` | engine (lazy imports) |
+| general composer: library, names, layout, motions, installed assets | `engine/formats/scene3d/{compose,library,library_words,layout,motions,assets}.py` | engine |
+| composer kits and their pure maths | `blender_side/kits/{setting,lighting,objects,shot,materials}.py`, `{meshes,lib_*,compose_motion,shot_math}.py` | Blender (the pure modules are also tested without it) |
 | entry point, kit contract, shared node helpers | `engine/formats/scene3d/blender_side/{main,kit_api,nodes}.py` | Blender |
 | kits | `engine/formats/scene3d/blender_side/kits/*.py` | Blender |
 | keyword gate | `engine/agents/tool_choice/tool_selector/scene3d_words.py` | engine |
@@ -33,18 +37,39 @@ chat request --keyword gate--> create_3d_scene(flat arguments)
 ## Calling it
 
 The input is deliberately flat. A 9B model fills flat fields well, and every schema token goes out with every
-request that offers the tool. The measured schema is 405 tokens (`tests/support/schema_tokens_baseline.json`).
+request that offers the tool. The measured schema is 519 tokens with the general composer (it was 405 for the beach
+alone; the new size waits for the owner's OK in `tests/support/schema_tokens_baseline.json`).
 
 ```json
-{"seconds": 8, "waves": 0.8, "time_of_day": "noon", "clouds": 0.5,
- "people": [{"kind": "runner", "count": 12, "pace": "race"}, {"kind": "cyclist", "count": 4}],
- "gulls": 8, "shot": "tracking", "quality": "standard", "glb": false}
+{"seconds": 6, "setting": "room", "light": "window", "move": "push_in",
+ "objects": [{"what": "pesce rosso", "where": "in", "of": "acquario sferico", "motion": "swim"},
+             {"what": "acquario sferico", "where": "on", "of": "tavolo rotondo"},
+             {"what": "tavolo rotondo"}]}
 ```
+
+```json
+{"seconds": 8, "waves": 0.8, "light": "sun",
+ "people": [{"kind": "runner", "count": 12}, {"kind": "cyclist", "count": 4}],
+ "objects": [{"what": "gabbiani", "count": 8}], "shot": "tracking", "quality": "standard"}
+```
+
+| Field | Values |
+|---|---|
+| `setting` | beach, meadow, road, street, room, studio, space, underwater |
+| `light` | sun, morning, sunset, overcast, night, window, lamp, studio |
+| `objects[]` | `what` (a plain name in any language, with its colour, material and size words: "piccolo vaso di vetro rosso"), `count`, `where` (on, in, under, next_to, in_front_of, behind, around, above, scattered), `of` (the other object's name), `motion` (none, swim, fly, walk, run, drive, ride, orbit, path, rotate, bob, sway, fall, drift) |
+| `people[]` | `kind` runner / walker / cyclist, `count` (synthetic MakeHuman people, beach and outdoor settings) |
+| `shot`, `move` | wide / tracking / low / orbit / aerial; auto / static / push_in / orbit / follow / pan |
+| `waves`, `quality`, `seconds` | sea 0-1 (beach); preview / standard / high; length |
+
+The older flat fields (`time_of_day`, `clouds`, `gulls`, `pace`, `glb`, `place`...) are still accepted, and so are
+Italian words for the choices ("soggiorno", "tramonto", "dentro", "nuota"...).
 
 Every field is optional:
 
 - **Defaults:** 8 s at 24 fps, standard quality (1280x720), an afternoon beach with sea 0.4 and clouds 0.3, a
-  tracking shot, no people, no gulls.
+  tracking shot, no people, no gulls, no objects. A beach without objects is made exactly as before the composer
+  (the same plan, byte for byte).
 - **Nested form:** the full nested spec (`environment.sea.waves`, `actors.groups`, `camera.shot`...) is also
   accepted. `to_spec` places the flat fields onto it.
 - **Results:** files (MP4, poster, optional GLB / .blend), seconds, frames, fps, resolution, engine, device, timings
@@ -58,10 +83,17 @@ What the tool refuses before anything runs:
 | a turn about news or real events | a made-up video of a real event is a fake (`generation.made_up_event`, as for `generate_video`) |
 | real or named people, likenesses | the people are synthetic (MakeHuman). Identity keys (`name`, `celebrity`, `face`...) are refused anywhere in the spec, and likeness words in the request are refused when people are asked for |
 | more than `scene3d.max_seconds` (60) | refused with the limit, never clamped |
-| an unknown choice (shot, kind, time of day...) | the message lists the valid choices |
+| an unknown choice (shot, setting, light, relation, motion...) | the message lists the valid choices |
+| an object without a name, more than 12 object entries | the message says what to change |
 
 Numbers are clamped, and each clamp is listed in the result's notes: waves and clouds 0-1, 1-30 people per group,
-at most 4 groups, gulls 0-40, fps 24 / 25 / 30.
+at most 4 groups, gulls 0-40, fps 24 / 25 / 30, 1-24 of one object, 80 objects in a scene.
+
+Never refused, always noted: an object name the library does not know is drawn as a simple shape of its colour; a
+relation that cannot hold (in a thing with no inside, under a thing with no room under it) falls back to on or next
+to; a swimmer with no water goes into the bowl or tank of the scene; MakeHuman people and gulls asked as objects go to
+their kits outdoors, and indoors become faceless mannequins and small birds. Human figures among the objects are
+faceless mannequins, and the likeness check covers them as it covers the people.
 
 ## Where it is offered
 
@@ -73,6 +105,93 @@ at most 4 groups, gulls 0-40, fps 24 / 25 / 30.
   tool. The arguments are checked strictly, the output is structured, and the annotations are readOnly false,
   destructive false, idempotent false, openWorld false.
 - **Permission policy:** `ask` (minutes of GPU, and the chat models leave VRAM).
+
+## The general composer
+
+A scene with objects, or any setting but the bare beach, goes through `compose.compose_steps`:
+
+```text
+spec.objects --library.resolve--> item, size, colour, material (+ an installed asset when one matches)
+   -> layout.place     the stage of the setting, every instance placed from bounding boxes and relations
+   -> motions.motion_for   a region, path, orbit or swing for each instance, kept where it must stay
+   -> steps            setting, sky, lighting, objects, shot (+ actors, gulls, look as for the beach)
+```
+
+**Settings** (`layout.stage_for` and the `setting` kit). Beach: the beach, ocean and sky kits, with the camera inland
+facing the sea as the beach's own camera does. Meadow: rolling grass, far trees and hills. Road: a country road with
+lane marks, trees and fields. Street: a road with pavements, a row of buildings beyond it and street lights (lit at
+night). Room: floor, walls with windows (the light comes in through them), ceiling, skirting and a lawn outside; it
+grows with the furniture asked for, from 5 x 4.2 m up to 12 x 9 m. Studio: a seamless cyclorama with three-point
+light. Space: stars, a nebula and a star light. Underwater: a sandy sea floor with moving caustics, the surface seen
+from below, rocks, blue haze.
+
+**Relations** (`layout.py`). Everything is placed from bounding boxes; nothing floats and nothing intersects:
+
+| Relation | Where |
+|---|---|
+| (none) | on the floor or the ground in free room (a spiral search from the stage's centre), against a wall for wall things (sofa, shelf, painting...), flying things in the air, vehicles on the road's lanes, floating things on the water |
+| `on` | resting on the other's top surface (a seat's front part for sofas and chairs), never off its edge |
+| `in` | inside the container's inner volume (sphere, box or cylinder) and under its water line; a moving thing stays inside on every frame |
+| `under` | under a table or a bed when there is room, else next to it |
+| `next_to`, `in_front_of`, `behind` | touching nothing, on the side asked first, then the others |
+| `around`, `above` | in a ring round it; over it |
+| `scattered` | spread over the other's top, or over the wide land around outdoors, without overlapping |
+
+**Motions** (`motions.py`, keyed in Blender by `compose_motion.py`): swim and fly wander smoothly inside their region
+(a bowl's water, the sea, the air of a room), heading where they go and banking; walk, run and path follow a loop on
+their support or indoors, a line or a curve outdoors; drive and ride cross on the lanes; orbit circles the other
+object; rotate, bob, sway, fall (with bounces) and drift stay in place. Animals swim, flap, walk or wag their parts
+in step with their speed (fish tails, bird wings, legs with a stride), candles flicker, wheels spin, clock hands turn.
+
+**Lighting** (`lighting` and `sky` kits): sun, morning, sunset, overcast and night outdoors (a starry night sky);
+window light by the time of day in a room, a warm lamp-lit room at night (every lamp object carries its bulb's light
+and a glowing shade), a three-point studio, the star light of space, the sun from above under water.
+
+**Camera** (`shot` kit, `shot_math.py`). It frames what the scene is about: the hero (the thing that travels, else
+the one that moves, else the first animal), its container and a slab of the top under it (the goldfish's bowl and
+the table round it), a support of comparable size (the sofa under the cat), and what stands next to or on any of
+them, within three times the first view. A travelling hero is followed (the camera keeps pace beside it); otherwise
+the move is a slow push in, an orbit, a pan or static. In a room the camera stays inside the walls and under the
+ceiling and widens its lens when it must come closer; outdoors it stays above the ground; still objects standing
+between the camera and the subject leave the render. Depth of field focuses on the subject.
+
+**Object library** (`library.py`, builders in `blender_side/kits/lib_*.py`, 82 items with real-world sizes, no
+downloads). Names in Italian, English, French, Spanish and German (`library_words.py`):
+
+| Group | Items |
+|---|---|
+| containers | fishbowl (round bowl with water, gravel and swaying weed), aquarium, vase, glass, jar, bowl |
+| things | bottle, cup, plate, candle, fence, street light, balloon, ball, box, book, apple, fruit, sphere, cylinder, cone, pyramid, torus, simple shape |
+| furniture | round table, table, chair, armchair, sofa, bed, shelf with books, cabinet, rug, floor lamp, table lamp, TV, piano, painting, clock, bench |
+| animals | goldfish, fish, shark, dolphin, turtle, bird, duck, butterfly, cat, dog, horse, cow, sheep, rabbit (gulls: the gulls kit) |
+| people | faceless mannequin (runners, walkers, cyclists: the actors kit) |
+| plants and nature | tree, pine, palm, bush, plant, flower, grass, mushroom, rock, cloud |
+| buildings and vehicles | house, tower, car, truck, bus, bicycle, boat, plane, hot-air balloon, rocket |
+| space | planet, moon, star |
+
+**Materials** (`materials.py`, shared node helpers in `nodes.py`): glass and water with real transmission in EEVEE
+(ray-traced refraction, slab and sphere thickness) and Cycles (more transmission bounces when a scene holds them),
+wood, metal, plastic, fabric (lamp shades glow), ceramic, stone (pebbles, bands, craters), sand, grass, leaf, bark,
+plaster, paint, wax, rubber, paper, fur, skin, scales, emissive, cloud, window, facade.
+
+**Installed CC0 assets** (`assets.py`). Nothing is downloaded by CarlEgid. When the owner's installer has put Poly
+Haven under `scene3d.assets_dir` (`<assets_dir>/polyhaven/index.json`, by `scripts/install/fetch_polyhaven.py`), the
+composer uses it:
+
+- **Models.** A library item takes a model *named* like it (a cup is never a tea set tagged "cup") whose height and
+  ground sides are 0.4-2 times its own; it keeps the model's real size. The builder stays when a colour or a material
+  was asked for, and where the layout needs exact surfaces (a sofa a cat sits on, a bowl with water, a table something
+  stands under). A name the library does not know takes the best name or tag match before falling back to a simple
+  shape. The glTF is imported once per scene and copied for every instance.
+- **HDRIs** for the sky and the light, by tags (a night sky never stands in for the day); in a room the view out of
+  the windows (the sky of the hour, never an interior).
+- **PBR textures** (box-projected) for floors, walls, roads, pavements and wooden, stone or fabric objects. Without the index every lookup returns nothing and the scene is made exactly as without assets.
+The sandbox reads the folder read-only. Other CC0 packs (Kenney, Quaternius) plug in the same way: one index, one
+lookup in `assets.Index`.
+
+**Custom Blender code, later.** The objects step carries `"snippets": {}`, the place where a sandboxed custom snippet
+per object or per scene will go (the model writes Blender code for something the library lacks, checks a preview
+image and fixes it). It is not enabled: an object marked as a snippet is drawn as a simple shape with a note.
 
 ## The kits
 
@@ -92,6 +211,10 @@ A kit is one module in `blender_side/kits/` with `KIT`, `ORDER` and `build(ctx, 
 | `actors` | 40 | runners, walkers and cyclists (MakeHuman MPFB bodies, CC0 motion, a procedural road bike) along the `track` | its own design document: [SCENE3D_ACTORS.md](SCENE3D_ACTORS.md); returns a `focus` Empty and the group's `bounds`; a plan without it (not installed) leaves the people out with a PARTIAL note |
 | `gulls` | 50 | a procedural low-poly gull (lathe body, two-part wings), a seeded flock gliding and flapping over the sea | 2.6-3.4 Hz flaps in bursts, banking, shared meshes |
 | `camera` | 70 | shots wide / tracking / low / orbit / aerial | follows the actors' focus Empty, else the `track` or `shoreline` path; distances scale with the group's own size (the actors' bounds minus the distance the group travels); zero-phase smoothing; a BVH clearance over sand and sea; depth of field from standard up |
+| `setting` | 10 | the composer's places: meadow, road, street, room, studio, space, underwater | room walls with window holes, procedural floors and walls (or Poly Haven textures); registers `track` outdoors |
+| `lighting` | 17 | the composer's lights: windows, bounce, lamps at night, studio three-point, space, underwater | sets the exposure the look kit uses |
+| `objects` | 35 | every object of the plan: procedural parts or an installed glTF, materials, bulb lights, motions, part animations | shared meshes per (item, size, colour, material); returns the tracks and boxes for the shot |
+| `shot` | 70 | the composer's camera (the beach without objects keeps `camera`) | frames, follows, stays in the room, hides still objects in the way |
 | `look` | 85 | engine settings by quality | EEVEE: TAA samples 8 / 16 / 32, screen-space ray tracing, fast GI from standard, motion blur from standard. Cycles: 8 / 12 / 32 samples with OpenImageDenoise. Both: AgX Medium High Contrast, exposure by time of day, a bloom in the compositor |
 
 All the kits share one aerial-perspective shader group, "Scene3D Haze" in `nodes.py`. Distant sand and sea fade into
@@ -115,13 +238,17 @@ contract:
 3. Test it with a tiny real render. Copy `tests/integration/test_scene3d_blender.py`: 160x90, 3 frames, Cycles on
    the CPU.
 
-### Adding an environment (park, city street, studio)
+### Adding a setting or an object
 
-1. Register a spec class in `spec.ENVIRONMENTS`.
-2. Add its kits.
-3. Add one `plan.STEPS` entry.
-
-Nothing else changes. `tests/unit/formats/scene3d/test_scene3d_spec_plan.py` shows a "studio" added this way.
+- **A setting:** add it to `spec.SETTINGS` (and `OUTDOOR` when it is outside), its stage to `layout.stage_for`, and
+  its builder to the `setting` kit (and its light to `lighting` when it is not outdoors). An environment with its own
+  kits only can still register a spec class in `spec.ENVIRONMENTS` with a `plan.STEPS` entry, as the beach does
+  (`tests/unit/formats/scene3d/test_scene3d_spec_plan.py` shows a "studio" added this way).
+- **An object:** add its item to `library.ITEMS` (size in metres, group, material, colour, and `top`, `inner`,
+  `water`, `light`, `speed` when it has them), its words to `library_words.ITEM_WORDS`, and a builder to one of the
+  `lib_*.py` files: `build(size, color, material, rng, inner=None, water=0.0) -> [Part]`, origin at the bottom centre,
+  facing -Y (things, furniture, people) or going along +X (animals, vehicles). `lib_registry.normalise` makes the
+  parts exactly the item's size. `tests/unit/formats/scene3d/test_composer_library.py` checks every builder.
 
 ## The Poly Haven library (CC0)
 
@@ -256,6 +383,19 @@ model, so `unload_all` would not free it. EEVEE therefore had about 0.9-1.6 GB.
 | full beach with 6 runners, 3 cyclists, 2 walkers, 8 gulls: build | 12.6 s (actors 12.4 s: MakeHuman bodies), everything else 0.2 s |
 | the same, EEVEE 640x360 preview, 24 frames, 1.1 GB VRAM free | 0.39 s a frame after a 8.9 s first frame; peak VRAM +1.1 GB, Blender RSS 2.0 GB; no black frame |
 | the same, Cycles CPU 480x270 preview, 48 frames | 1.5 s a frame |
+
+**The general composer** (same machine, GPU free, 2026-12-17):
+
+| What | Measured |
+|---|---|
+| composing the plan (spec to steps, engine side) | 2-18 ms (5-19 ms with the Poly Haven index of 2401 assets; reading the index 21 ms, once) |
+| importing Poly Haven models in Blender | 0.3 s for chairs, a table and a plant; 4 s for a photoscanned tree |
+| building the whole object library (82 items, pure Python) | about 0.05 s |
+| scene build in Blender, composed scenes (setting + objects + shot + look) | 0.10-0.37 s (objects 0.006-0.07 s, setting up to 0.07 s) |
+| goldfish in a bowl, EEVEE 640x360, 32 samples | 0.6-1.5 s a frame after a 2-9 s first frame |
+| goldfish in a bowl, Cycles CPU 480x270, 16 samples | about 5 s a frame (glass and water: more bounces) |
+| other settings, EEVEE 640x360, 32 samples | 0.3-0.8 s a frame |
+| nine composed scenes at 160x90, Cycles CPU, in the sandbox (integration test) | about 70 s in all, with the two beach tests |
 
 **The 8-second target.** An 8 s 1280x720 standard shot is 192 frames. At 1.15 s a frame, plus about 10 s for the
 first frame, it takes about 3 min 50 s of rendering. That misses the goal of "well under 3 minutes".
