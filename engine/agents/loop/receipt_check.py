@@ -26,7 +26,6 @@ import re
 import time
 from typing import Any
 
-from engine.tools.framework import receipt_probes
 from engine.tools.framework.base import ERROR_EXECUTION, ToolResult
 from engine.tools.framework.receipts import FAIL, FILE_WRITTEN, UNKNOWN, file_receipts
 
@@ -91,6 +90,7 @@ async def after_call(loop: Any, call: dict, result: ToolResult) -> None:
     if not receipts:
         return
     started = time.perf_counter()
+    from engine.tools.framework import receipt_probes  # loaded at the first receipt, not at start-up
     outcomes = await receipt_probes.verify(receipts, loop._ctx)
     failed = [outcome for outcome in outcomes if outcome.status == FAIL]
     unknown = [outcome for outcome in outcomes if outcome.status == UNKNOWN]
