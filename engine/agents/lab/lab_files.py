@@ -8,6 +8,9 @@ The evaluation lab's files of one user (LAB-1), plain JSON beside SG-4's replay 
   <data_dir>/lab/<user>/idle.jsonl           one line per unattended idle run (what ran, how it ended)
   <data_dir>/lab/<user>/dismissed.json       the replays whose "pin it" offer the user dismissed
   <data_dir>/lab/<user>/cases/<id>.json      the user's own scripted cases (beside the repository's eval/lab/cases)
+  <data_dir>/lab/<user>/repo_understanding/<project>.json   the verified fixes of one project and what the
+                                             localization learns from them (LAB-4,
+                                             engine/coding/analysis/localization/fix_records.py)
 
 <user> is the account id ("guest" without an account), as in data/replay/. A line that cannot be read is skipped.
 """

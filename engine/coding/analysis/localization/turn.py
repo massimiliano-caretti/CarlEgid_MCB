@@ -146,7 +146,12 @@ async def prepare_turn(loop, request_text: str, *, model_picks: bool | None = No
         if (picks and loop._config.model.has_tools and pre_step_budget.allows_model(loop, "localization picks")
                 and side_steps.should_run(loop, side_steps.LOCALIZATION)):
             ask = loop._early_query
-        result = await localize(Path(context.project_root), request_text, ask=ask,
+        learned = None
+        if getattr(getattr(services.settings, "lab", None), "learned_localization", False) is True:
+            from engine.coding.analysis.localization import learned as learned_ranking   # LAB-4: the project's own fixes
+            learned = await asyncio.to_thread(learned_ranking.for_turn, services, getattr(context, "user_id", None),
+                                              Path(context.project_root))
+        result = await localize(Path(context.project_root), request_text, ask=ask, learned=learned,
                                 context_texts=[*(extra_texts or []), *_recent_texts(loop)],
                                 archive_texts=await _archive_texts(loop, request_text),
                                 max_s=pre_step_budget.limited(

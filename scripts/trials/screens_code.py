@@ -60,6 +60,10 @@ SCREENS: tuple[Screen, ...] = (
 )
 
 NOT_TRIALLED: tuple[NotTrialled, ...] = (
+    NotTrialled("lab.learned_localization", "elsewhere", "LAB-4's ranking learned from the user's own verified fixes "
+                "of a project: a fresh copy has no fixes, so a screen would compare two identical rankings; judged per "
+                "project on its held-out fixes (learned.measure) and by the lab's A/B (TODO EV-AB: LAB-1 ab.py on the "
+                "owner's pinned live cases), its checks tests/unit/coding/analysis/test_learned_localization.py"),
     NotTrialled("lab.strategy_selector", "elsewhere", "LAB-2's measured choice of the coding strategy (route, harness, "
                 "best-of-N / tree search, the extra-agent gate) is judged by the lab's A/B (TODO EV-AB: LAB-1 ab.py on the "
                 "unseen set, no case worse, verified solutions per hour); a screen cannot measure a choice that needs "

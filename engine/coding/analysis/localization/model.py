@@ -25,6 +25,7 @@ REGISTRY_ATTRIBUTE = "_localizations"
 # chat reads it back, so a bound in chats keeps a long-running engine from growing with every chat ever coded in
 MAX_REMEMBERED_CHATS = 64
 MAX_FILES = 8                       # candidate files kept
+POOL_FILES = 30                     # LAB-4: candidates whose signals are kept for the fix records
 SKELETON_FILES = 4                  # files whose skeleton is shown to the model
 SKELETON_FILE_CHARS = 1400          # skeleton of one file at most
 SKELETON_TOTAL_CHARS = 4200         # all skeletons together at most
@@ -111,6 +112,12 @@ class Localization:
     spectrum: Any = None                                        # SpectrumResult (engine/coding/analysis/spectrum.py) or None
     elapsed_s: float = 0.0
     card_id: str = field(default_factory=lambda: f"localization-{new_id()}")
+    # LAB-4 (engine/coding/analysis/localization/learned.py): the ranked candidates beyond the shown ones, each one's
+    # score per signal kind and the factor of a file the request protects. Recorded with a verified fix, never shown,
+    # left out of note(), card() and to_dict()
+    pool: list[FileCandidate] = field(default_factory=list, repr=False, compare=False)
+    signals: dict[str, dict[str, float]] = field(default_factory=dict, repr=False, compare=False)
+    factors: dict[str, float] = field(default_factory=dict, repr=False, compare=False)
 
     @property
     def empty(self) -> bool:

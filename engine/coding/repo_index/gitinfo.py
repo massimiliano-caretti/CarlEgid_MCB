@@ -29,13 +29,13 @@ class GitFacts:
     last_change: dict[str, float] = field(default_factory=dict)     # path -> unix time of the last commit
 
 
-def _git(root: Path, *args: str) -> str | None:
+def _git(root: Path, *args: str, timeout: float = GIT_TIMEOUT_S) -> str | None:
     from engine.sandbox.git_safety import git_argv   # the repository's own config never runs programs (gpg.program...)
 
     try:
         completed = subprocess.run(git_argv(root, "-c", "core.quotepath=off", *args, cwd_option=False), cwd=root,
                                    capture_output=True,
-                                   timeout=GIT_TIMEOUT_S,
+                                   timeout=timeout,
                                    env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"})
     except (OSError, subprocess.SubprocessError):
         return None

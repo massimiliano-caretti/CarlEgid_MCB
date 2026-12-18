@@ -164,8 +164,11 @@ class PostTurnMixin:
             counted = await harness_choice.record_turn(self._services, recorder, loop, status, self.task_store)
             # seconds per phase, accepted or not, and the strategies the turn ran with (the strategy selector's input,
             # engine/agents/strategy/selector/): the JSON write off the event loop
-            await asyncio.to_thread(solution_cost.record_turn, self._services, recorder, loop, status,
-                                    (counted or {}).get("machine") or "")
+            entry = await asyncio.to_thread(solution_cost.record_turn, self._services, recorder, loop, status,
+                                            (counted or {}).get("machine") or "")
+            if (entry or {}).get("outcome") == solution_cost.ACCEPTED:     # LAB-4: what the verified fix really changed
+                from engine.coding.analysis.localization import fix_records
+                await asyncio.to_thread(fix_records.record_turn, self._services, request.user_id, loop, entry, recorder)
         except Exception as exc:
             logger.debug("Turn outcome not recorded: %s", exc)
 

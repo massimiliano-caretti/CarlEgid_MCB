@@ -246,6 +246,53 @@ more decision.
 - On: the plan takes one thread hop to read the entries and the lab's files. The lab's files are read at most once a
   minute.
 
+## Repository understanding from your own fixes (LAB-4)
+
+`lab.learned_localization: false`. The code is in `engine/coding/analysis/localization/fix_records.py` and
+`learned.py`. Every verified fix of a coding turn teaches CarlEgid where things really are in that project.
+
+**Recorded always, also with the switch off.** At the end of a coding turn whose entry in `data/solution_costs.json` is
+`accepted` (a change whose last test run passed: verified by code), one record is added to
+`<data>/lab/<user>/repo_understanding/<project>.json`:
+
+| Part | What |
+|---|---|
+| `files` | the existing non-test code files the fix changed (paths relative to the project root), each with the symbols its changed lines fall in (the innermost function, method or class, from the turn's restore point; `symbols_known: false` without it). A file the turn created is left out: no ranking can find it |
+| `ranking` | the files the localization showed, its pool of candidates with each one's score per signal kind (`s`: frame, path_mention, definition, callee, index_caller, spectrum...) and the factor of a file the request protects (`f`), the symbols it picked |
+| `links` | constraints and decisions linked to those files and symbols: a file the request says not to change, the turn's root-cause / abandoned / plan lines that name a file or symbol of the fix, the failing tests the fix made pass |
+| `set` | `development` or `unseen` (EV-9's sets): one fix in four, by a hash of the project and the run, is held out and never used to learn |
+
+A record stops counting for good when its ledger entry is amended (regenerated, undone) or reopened (EV-7); an unknown
+outcome after delivery changes nothing, a thumbs up never makes a fix verified. A temporary chat's turn records nothing.
+The newest 300 fixes per project are kept.
+
+**Per user and per project.** The folder is the user's (`guest` without an account); the project is a hash of the
+repository's first commit (the same project after its folder is renamed, on any branch), else of its resolved folder.
+Nothing is ever read across users.
+
+**Refreshed by revision and working-tree hash.** The paths of the records are valid for the commit and the working-tree
+hash (git status with each changed file's size and time) of their last refresh. When either differs, git's rename
+detection from that commit to the working tree (plus a moved file git was not told about: same content) maps every
+path of every record; a file missing on this branch stays (`present: false`) and is found again on the branch that has
+it; each symbol's presence and line are read again.
+
+**Measured: recall@k on the held-out fixes.** `python scripts/eval/repo_understanding.py [--user ID] [--json]` (read
+only) prints per project the share of a fix's files that the ranking put in its first 1, 3 and 5, averaged over the
+held-out fixes, with n (none: unknown, never zero): `shown` (what the turn showed), `baseline` (today's weights on the
+recorded signals), `learned` (the weights fitted on the development fixes only, plus how many earlier development fixes
+changed each file); and the symbols picked against the symbols changed.
+
+**The switch (OFF).** On, a coding turn's localization scores its candidates again with the project's learned weights
+(a deterministic coordinate search over 0, 0.5, 1, 2 per signal kind, kept only when the development fixes rank
+better) and history, only files it already found. Only when the project's own held-out fixes say so: at least 5
+development and 3 held-out verified fixes, the learned ranking no worse at any k and better at one; otherwise, and always
+off, the ranking is byte-identical to before. The A/B: `scripts/eval/lab_ab.py --switch lab.learned_localization`;
+both arms read a copy of the user's records (their own turns write to the copy).
+
+**Cost.** Off: each ranking also keeps its per-signal scores (no measurable time: 2.5-2.7 ms per ranking either way).
+At the end of an accepted coding turn, off the event loop: about 50 ms on this repository (7,900 Python files: git
+status, two diffs, the symbols of the changed files). On: about 50 ms more before the localization.
+
 ## In the interface
 
 The **Model Arena** page has an **Evaluation lab** section (`interface/js/components/model_arena_lab.js`, owner only),
@@ -280,3 +327,4 @@ Lines, is included in backups, and every object has `"format": 1`.
 | `idle.jsonl` | `{night, started_at, step, outcome: done \| stopped_chat \| stopped_pause \| stopped_budget, seconds, exit_code}` |
 | `dismissed.json` | the dismissed offers |
 | `cases/` | your own scripted cases |
+| `repo_understanding/<project>.json` | LAB-4: the verified fixes of one project, its refresh state and the cached measurement (`{format, project, state, records, fitted}`) |

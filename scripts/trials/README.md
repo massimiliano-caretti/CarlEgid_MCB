@@ -105,7 +105,7 @@ CPU lane beside it (47 min expected, in a window of about 91 min); then the "if 
 | 16 | chat screens | 23 | `trial_screens.py --group chat` (7 staging copies) | 54 |
 | 17 | media screens | 10 | `trial_screens.py --group media` (the camera route kept) | 12 |
 | 18 | training switches | 13 | `trial_training_switches.py`: packing, GRPO rollout (after the CPU lane) | 2 |
-| 19 | coding screens | 23 | `trial_screens.py --group code` (micro suite, 150 s a task) | 42 |
+| 19 | coding screens | 23 | `trial_screens.py --group code` (micro suite, 150 s a task) | 44 |
 | 20 | PC-8 C proof, live | 15 | `trial_proof_live.py` (its own copy with the PC-8 C switches) | 1 |
 | 21 | PC-1.3 OpenHands | 36 | `trial_openhands.py --plan ca0-trials4`: ca0-1h's 4 tasks at 240 s | - |
 | 22 | image / video LoRA (agent A) | 15 | `trial_media_lora.py` (quiet: last of the lane, the CPU lane over) | 2 |
@@ -152,7 +152,7 @@ of about 44,000 tokens; the trigger is the engine's own context decision (`yarn`
 
 ## The switches: screens and verdicts
 
-Every switch of the GPU lane (151, `eval/trials/coverage_gpu.yaml`) has one trial that writes its verdict, one line in
+Every switch of the GPU lane (152, `eval/trials/coverage_gpu.yaml`) has one trial that writes its verdict, one line in
 `data/trials/<date>/switch_verdicts.jsonl`: `{"switch", "trial", "verdict", "reason", "evidence", "value"}`, verdict
 `adopt`, `keep_off` or `not_measured` (agent A's trials write theirs in `<trial>/switch_verdicts.jsonl`; the summary
 reads both). At the end `scripts/trials/adopt.py <folder>` (agent A's; a dry run unless the owner adds `--apply`)

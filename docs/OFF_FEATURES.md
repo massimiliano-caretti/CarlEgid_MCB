@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**274 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 9 off by the owner's decision, 119 opt-in by design, 39 waiting for its A/B, 22 waiting for its GPU run, 26 waiting for its live check.
+**275 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 9 off by the owner's decision, 119 opt-in by design, 40 waiting for its A/B, 22 waiting for its GPU run, 26 waiting for its live check.
 
 ## server
 
@@ -311,6 +311,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 |---|---|---|---|---|---|
 | `lab.idle_runs` | `false` | true = the conquered cases run unattended while the computer is idle (scripts/eval/lab_idle.py); OFF until the owner confirms it | off by the owner's decision | TODO_LIST.md LAB-1 (the conquered cases run unattended while the computer is idle: built behind this switch, OFF until the owner confirms it, as every GPU or long run needs his word) | the owner confirms the idle runs |
 | `lab.strategy_selector` | `false` | LAB-2: coding turns pick route / harness auto / best-of-N / tree search / delegation / arena / plan first or direct (LAB-2b) from the verified solutions per hour measured per model x task kind x machine (engine/agents/strategy/selector/, docs/LAB.md); OFF until measured | waiting for its A/B | tests/unit/agents/strategy/selector/ (decisions, exploration, the lab gate's bar, the gate of the extra agents, a coding turn through the real ChatRunner) | scripts/eval/lab_ab.py --switch lab.strategy_selector keeps it (no case worse on any quality dimension) AND live coding turns with it on show no fewer verified solutions per hour than with it off on the same model, machine and task set |
+| `lab.learned_localization` | `false` | LAB-4: a coding turn's localization ranks its candidates with the weights learned from this user's verified fixes of the project (and how often each file was the right one), only when the project's held-out fixes rank better; fixes recorded and measured anyway. OFF until its A/B (engine/coding/analysis/localization/learned.py, docs/LAB.md) | waiting for its A/B | tests/unit/coding/analysis/test_learned_localization.py (records only for verified fixes, git mv / branch / local edits, recall@k with n on the held-out set, user and project isolation, off byte-identical, a coding turn through the real ChatRunner) | the project's held-out fixes show the learned ranking no worse at any k and better at one (learned.measure, enforced per project) AND scripts/eval/lab_ab.py --switch lab.learned_localization keeps it on the owner's pinned live cases (no case worse, verified solutions per hour not lower) |
 
 ## safety
 

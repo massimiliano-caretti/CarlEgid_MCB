@@ -78,7 +78,8 @@ STORES: tuple[Store, ...] = (
     Store("replay", INCLUDE, "Redo and compare (SG-4): each user's pinned cases, suite results and recent replay "
           "records (the personal regression suite keeps working after a restore)"),
     Store("lab", INCLUDE, "The evaluation lab (LAB-1): each user's release-gate reports, A/B verdicts and their "
-          "pre-registrations (EV-9), idle-run log, dismissed offers and own scripted cases (the metric's history keeps "
+          "pre-registrations (EV-9), idle-run log, dismissed offers, own scripted cases and the verified fixes of "
+          "each project (LAB-4, repo_understanding/: what the localization learns from) (the metric's history keeps "
           "working after a restore)"),
     Store("rule_hooks.json", INCLUDE, "the learned rules the user made automatic checks (SG-5), each tied to its memory"),
     Store("mcp_web.json", INCLUDE, "MCP-W switched on or off by the owner"),

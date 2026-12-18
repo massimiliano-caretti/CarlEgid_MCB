@@ -12,6 +12,7 @@ from engine.coding.analysis.localization.model import (
     FileCandidate,
     Localization,
     MAX_FILES,
+    POOL_FILES,
     SCAN_MAX_BYTES,
     SCAN_MAX_FILES,
     SCAN_MAX_S,
@@ -185,18 +186,21 @@ def rank_files(root: Path, request: str, facts: ProjectFacts, context_texts: lis
     result = Localization(request=request[:2000])
     candidates: dict[str, FileCandidate] = {}
     tests: dict[str, float] = {}
+    signals: dict[str, dict[str, float]] = {}           # LAB-4: each file's score per signal (recorded, never shown)
     by_name = _by_name(facts.files)
 
     def candidate(path: str) -> FileCandidate:
         return candidates.setdefault(path, FileCandidate(path))
 
-    def add(path: str, score: float, reason: str, line: int = 0) -> None:
+    def add(path: str, score: float, reason: str, line: int = 0, kind: str = "other") -> None:
         if not path:
             return
         if is_test_path(path):
             tests[path] = tests.get(path, 0.0) + score
             return
         candidate(path).add(score, reason, line)
+        bucket = signals.setdefault(path, {})
+        bucket[kind] = bucket.get(kind, 0.0) + score
 
     # Stack traces: the request first, then the recent messages / tool outputs, then the session archive
     frame_functions: list[tuple[str, str, float]] = []
@@ -212,7 +216,7 @@ def rank_files(root: Path, request: str, facts: ProjectFacts, context_texts: lis
                 result.frames.append(frame)
                 decay = 1.0 / (1.0 + 0.6 * frame.rank)
                 where = f"line {frame.line}" + (f" in {frame.function}" if frame.function else "")
-                add(frame.path, W_FRAME * decay * factor, f"stack frame ({where})", frame.line)
+                add(frame.path, W_FRAME * decay * factor, f"stack frame ({where})", frame.line, "frame")
                 if frame.function:
                     frame_functions.append((frame.path, frame.function, decay * factor))
         if found:
@@ -231,7 +235,7 @@ def rank_files(root: Path, request: str, facts: ProjectFacts, context_texts: lis
             tests.setdefault(symbol.path, 10.0)
             for callee in facts.callees(symbol)[:12]:
                 for target in facts.define(callee)[:3]:
-                    add(target.path, W_FAILING_TEST_TARGET, f"called by the failing test {name}")
+                    add(target.path, W_FAILING_TEST_TARGET, f"called by the failing test {name}", kind="failing_test")
         if "tests" not in result.sources:
             result.sources.append("tests")
     # Files and symbols named in the request
@@ -240,20 +244,20 @@ def rank_files(root: Path, request: str, facts: ProjectFacts, context_texts: lis
         path = map_to_repo(raw, root, facts.files, by_name)
         if path:
             named_files.append(path)
-            add(path, W_PATH_MENTION, "named in the request")
+            add(path, W_PATH_MENTION, "named in the request", kind="path_mention")
     named_symbols = mentioned_symbols(request)
     mentioned = bool(named_files or named_symbols)    # before the frame functions join the seeds
     for path, weight, folder in _folder_files(request, facts):
-        add(path, weight, f"in {folder}/, named in the request")
+        add(path, weight, f"in {folder}/, named in the request", kind="folder")
         mentioned = True
     for path, weight, name in _constant_readers(root, facts, request):
-        add(path, weight, f"reads {name}, named in the request")
+        add(path, weight, f"reads {name}, named in the request", kind="reader")
     for path, weight, words in _path_words(request, facts):
-        add(path, weight, f"its name: {words}")
+        add(path, weight, f"its name: {words}", kind="path_words")
         mentioned = True
     if facts.index is None:
         for symbol, weight in _word_definitions(request, facts, named_symbols):
-            add(symbol.path, weight, f"defines {symbol.name} (a word of the request)")
+            add(symbol.path, weight, f"defines {symbol.name} (a word of the request)", kind="word")
             mentioned = True
     for path, function, factor in frame_functions:
         if function not in named_symbols and not function.startswith("<") and function not in ("main", "main.main"):
@@ -265,7 +269,7 @@ def rank_files(root: Path, request: str, facts: ProjectFacts, context_texts: lis
             continue                                   # unknown or too common a name
         for symbol in definitions:
             weight = W_DEFINITION / max(1, len(definitions)) ** 0.5
-            add(symbol.path, weight, f"defines {symbol.name}")
+            add(symbol.path, weight, f"defines {symbol.name}", kind="definition")
             seeds.append(symbol)
     if mentioned:
         result.sources.append("mentions")
@@ -278,10 +282,10 @@ def rank_files(root: Path, request: str, facts: ProjectFacts, context_texts: lis
             for target in definitions:
                 if (target.path, target.name) == (seed.path, seed.name):
                     continue
-                add(target.path, W_CALLEE / len(definitions), f"{target.name} is called by {seed.name}")
+                add(target.path, W_CALLEE / len(definitions), f"{target.name} is called by {seed.name}", kind="callee")
         if facts.index is None:
             for path, caller in facts.callers_of(seed.name)[:8]:
-                add(path, W_CALLER, f"{caller or '<module>'} calls {seed.name}")
+                add(path, W_CALLER, f"{caller or '<module>'} calls {seed.name}", kind="caller")
     # Repository index: callers, imports, tests and co-change around the seeds (RepoGraph-style k-hop context)
     if facts.index is not None:
         try:
@@ -299,7 +303,8 @@ def rank_files(root: Path, request: str, facts: ProjectFacts, context_texts: lis
                           "callee": f"{item.name} is called by a named symbol", "cochange": item.detail,
                           "imported": "imported by a named file", "importer": "imports a named file",
                           "definition": f"defines {item.name}" if item.name else "named in the request"}.get(item.kind, item.kind)
-                add(item.path, min(item.score, 12.0) * weight * 0.5, reason)
+                add(item.path, min(item.score, 12.0) * weight * 0.5, reason,
+                    kind=f"index_{item.kind}" if item.kind in INDEX_KIND_WEIGHTS else "index_other")
             result.sources.append("index")
         except Exception as exc:
             logger.debug("Index retrieval for localization failed: %s", exc)
@@ -309,8 +314,11 @@ def rank_files(root: Path, request: str, facts: ProjectFacts, context_texts: lis
         if path in candidates:
             candidates[path].score *= PROTECTED_FACTOR
             candidates[path].reasons.insert(0, PROTECTED_REASON)
+            result.factors[path] = PROTECTED_FACTOR
     ranked = sorted(candidates.values(), key=lambda c: (-c.score, c.path))
     result.files = [c for c in ranked if c.score > 0][:MAX_FILES]
+    result.pool = [c for c in ranked if c.score > 0][:POOL_FILES]
+    result.signals = {c.path: signals.get(c.path, {}) for c in result.pool}
     result.tests = [path for path, _ in sorted(tests.items(), key=lambda item: (-item[1], item[0]))][:6]
     return result
 

@@ -29,3 +29,8 @@ class LabSettings:
     # strategy_explore_share: the share of eligible coding turns (never one the user marked important) that try the
     # less measured arm of one strategy; clamped to 0..0.2
     strategy_explore_share: float = 0.05
+    # learned_localization (LAB-4, engine/coding/analysis/localization/learned.py): a coding turn's localization ranks
+    # its candidates with the weights learned from this user's verified fixes of the same project, plus how often each
+    # file was the right one, only when the project's own held-out fixes rank better with them. OFF by default: it
+    # changes what the model sees; off, the ranking is exactly as before (the fixes are recorded and measured either way)
+    learned_localization: bool = False

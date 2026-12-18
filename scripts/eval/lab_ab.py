@@ -57,9 +57,23 @@ def _arm(args) -> int:
     planned = {c["id"] for c in (LabFiles(args.data_dir, args.user).read_plan(args.plan) or {}).get("cases") or []}
     cases = [c for c in _cases(args.cases, Path(args.data_dir), args.user) if c["id"] in planned]
     with isolated_engine(offline=not args.live, overrides={args.switch: value}) as services:
+        _copy_fix_records(Path(args.data_dir), Path(services.settings.paths.data_dir), args.user)
         results = asyncio.run(ab.run_arm(services, ChatRunner(services), cases, seed=args.seed))
     print(json.dumps(results, ensure_ascii=False, default=str))
     return 0
+
+
+def _copy_fix_records(source: Path, target: Path, user: str | None) -> None:
+    """LAB-4: both arms read a copy of the user's verified fixes of each project (lab.learned_localization learns from
+    them); the arms' own turns write to the copy, removed with the isolated engine, never to the user's files."""
+    import shutil
+
+    from engine.agents.lab.lab_files import LabFiles
+    from engine.coding.analysis.localization.fix_records import FOLDER
+
+    folder = LabFiles(source, user).folder / FOLDER
+    if folder.is_dir():
+        shutil.copytree(folder, LabFiles(target, user).folder / FOLDER, dirs_exist_ok=True)
 
 
 def _run_arm(args, value: str, plan_id: str) -> dict:

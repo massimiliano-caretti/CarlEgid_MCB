@@ -27,7 +27,7 @@ from engine.coding.analysis.localization.frames import is_test_path
 from engine.coding.analysis.localization.ranking import W_SPECTRUM, _file_reason, project_facts, rank_files
 from engine.coding.analysis.localization.skeleton import skeletons
 from engine.core.service_views import SettingsView
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from engine.coding.analysis.localization.model import Ask, Frame, SpectrumRunner, SymbolInfo
@@ -188,11 +188,14 @@ async def _ask_bounded(ask: Ask, request: str, tokens: int, deadline: float) -> 
 
 async def localize(root: Path, request: str, *, ask: Ask | None = None, context_texts: list[str] | None = None,
                    archive_texts: list[str] | None = None, max_s: float = 45.0, facts: ProjectFacts | None = None,
-                   index_wait_s: float = 1.0, spectrum_runner: SpectrumRunner | None = None) -> Localization:
+                   index_wait_s: float = 1.0, spectrum_runner: SpectrumRunner | None = None,
+                   learned: Any = None) -> Localization:
     """
     The three steps (files -> symbols -> lines). Deterministic parts first (in a worker thread); the model steps only
     with `ask` and while the time budget lasts. spectrum_runner: the SBFL signal when failing tests are known (its own
-    time budget; the model steps keep theirs). Never raises: an empty Localization means "nothing found".
+    time budget; the model steps keep theirs). learned: the project's learned weights (LAB-4, lab.learned_localization;
+    engine/coding/analysis/localization/learned.py), None = the ranking as always. Never raises: an empty Localization
+    means "nothing found".
     """
     started = time.monotonic()
     deadline = started + max(1.0, float(max_s or 45.0))
@@ -215,6 +218,8 @@ async def localize(root: Path, request: str, *, ask: Ask | None = None, context_
         except Exception as exc:
             logger.warning("Spectrum-based localization failed: %s", exc)
         deadline += time.monotonic() - spectrum_started      # the model steps keep their own budget
+    if learned is not None:
+        learned.apply(result)
     if not result.files:
         result.elapsed_s = time.monotonic() - started
         return result
@@ -281,6 +286,8 @@ def merge_spectrum(result: Localization, spectrum) -> None:
         item = best.get(path)
         where = f"line {item.line}" + (f" in {item.name}" if item and item.name else "") if item else "its lines"
         candidate = candidates.setdefault(path, FileCandidate(path))
+        bucket = result.signals.setdefault(path, {})             # LAB-4: recorded with a verified fix, never shown
+        bucket["spectrum"] = bucket.get("spectrum", 0.0) + W_SPECTRUM * score
         candidate.add(W_SPECTRUM * score, f"run by the failing tests, not by the passing ones (Ochiai {score:.2f}, {where})",
                       item.line if item else 0)
     result.files = sorted((c for c in candidates.values() if c.score > 0), key=lambda c: (-c.score, c.path))[:MAX_FILES]
