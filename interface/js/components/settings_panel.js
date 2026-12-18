@@ -37,8 +37,7 @@ import { openPackageCatalog, renderPackageReview } from "./package_catalog.js";
 export const MCP_OAUTH_PENDING = "carlegid.mcpOAuthPending";
 
 // Audit outcomes: the engine writes "ok" / "error" / "denied"; rows read from older databases may still carry the legacy values
-const LEGACY_OUTCOMES = { eseguito: "ok", errore: "error", negato: "denied" };
-const OUTCOME_LABELS = { ok: mark("ok"), error: mark("error"), denied: mark("denied") };
+const LEGACY_OUTCOMES = { eseguito: "ok", errore: "error", negato: "denied" }, OUTCOME_LABELS = { ok: mark("ok"), error: mark("error"), denied: mark("denied") };
 
 const mountLater = (body, tag, load, render) => { const place = body.appendChild(el(tag)); load().then((m) => render(m, place)).catch(() => place.remove()); };   // a section loaded when Settings opens, in its place
 export class SettingsPanel {
