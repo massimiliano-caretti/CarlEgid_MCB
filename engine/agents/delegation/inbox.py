@@ -33,7 +33,10 @@ import threading
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from typing import Any, Iterator
+from typing import TYPE_CHECKING, Any, Iterator
+
+if TYPE_CHECKING:
+    from engine.core.service_views import Scheduling
 
 QUEUED, WAITING, FINISHED, UNKNOWN, REFUSED, RUNNING = "queued", "waiting", "finished", "unknown", "refused", "running"
 SOURCE_USER, SOURCE_MAIN, SOURCE_RULE = "user", "main", "rule"
@@ -243,7 +246,7 @@ def refusal(run: LiveRun, user_id: str | None, owner: bool, restricted: bool) ->
 
 
 def post(conversation_id: str, run_id: str, text: str, *, source: str = SOURCE_USER, user_id: str | None = None,
-         owner: bool = True, restricted: bool = False, channel: str = "", services: Any = None) -> Posted:
+         owner: bool = True, restricted: bool = False, channel: str = "", services: Scheduling | None = None) -> Posted:
     """
     Queues a message for the run's next step. owner / user_id / restricted: who sends it (the default: an engine
     caller that already checked, e.g. the agents map's route). services: to tell a finished run from an unknown one.
@@ -302,7 +305,7 @@ def forward_rule(conversation_id: str, user_id: str | None, rule: str) -> int:
 # A run that is not at work
 # --------------------------------------------------------------------------- #
 
-def state_of(services: Any, conversation_id: str, run_id: str) -> tuple[str, str]:
+def state_of(services: Scheduling | None, conversation_id: str, run_id: str) -> tuple[str, str]:
     """(RUNNING | WAITING | FINISHED | UNKNOWN, agent) of a run of the chat."""
     run_id = str(run_id or "").strip()
     run = find(conversation_id, run_id)
@@ -332,7 +335,7 @@ def state_of(services: Any, conversation_id: str, run_id: str) -> tuple[str, str
     return UNKNOWN, ""
 
 
-def _record(services: Any, conversation_id: str, run_id: str) -> Any:
+def _record(services: Scheduling, conversation_id: str, run_id: str) -> Any:
     from engine.agents.delegation import run_records
     try:
         return run_records.load(services, conversation_id, run_id)
@@ -340,14 +343,14 @@ def _record(services: Any, conversation_id: str, run_id: str) -> Any:
         return None
 
 
-def resumable(services: Any, conversation_id: str, run_id: str) -> bool:
+def resumable(services: Scheduling | None, conversation_id: str, run_id: str) -> bool:
     """The existing follow-up can continue it (agent.delegation_resume and its record on disk)."""
     from engine.agents.delegation.options import resume_enabled
     settings = getattr(services, "settings", None)
     return settings is not None and resume_enabled(settings) and _record(services, conversation_id, run_id) is not None
 
 
-def chat_text(services: Any, conversation_id: str, run_id: str, agent: str, state: str, text: str) -> str:
+def chat_text(services: Scheduling | None, conversation_id: str, run_id: str, agent: str, state: str, text: str) -> str:
     """The message as the chat's next message, for a run that no longer works: the answer to its question (WAITING),
     the existing follow-up (FINISHED and resumable), or the message with what it is about."""
     if state == WAITING:
