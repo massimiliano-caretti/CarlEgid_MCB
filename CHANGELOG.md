@@ -7,6 +7,20 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0746 - 2026-12-18
+
+- New: ask CarlEgid "why did it come out wrong?" (in nine languages) and it reads the record of that turn instead of
+  guessing: what you asked, what each tool was told and answered, the files made with their real length, the work
+  files (such as the plan of a 3D scene), the log lines and the checks that ran. It names the first point where things
+  went off, with the evidence, proposes a general fix and says so when the evidence is not enough. It only reads, only
+  your own chats, and it is offered only for such a question: other chats are unchanged.
+- New, switched off: a measured choice of the coding strategy (lab.strategy_selector). Every coding turn now records
+  which strategies it ran with and on which machine; with the switch on, CarlEgid picks the way of working (how deep,
+  full or lean, best of several attempts, extra agents) that gave more verified solutions per hour on this model and
+  machine, and keeps today's behaviour until there is enough data. A turn where you chose the effort or the strategy
+  yourself is never changed. It stays off until a comparison shows it helps.
+- Action: none.
+
 ## G:001.0745 - 2026-12-18
 
 - Every memory now says where it came from: written by you, saved by CarlEgid, read in a document, imported, or
