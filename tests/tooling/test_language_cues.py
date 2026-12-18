@@ -149,7 +149,10 @@ SENTENCES = {
 ALLOWED = {("pl", "nie"): "de nie (never): a negation there too", ("hu", "nem"): "pt nem (nor): a negation there too",
            ("cs", "ti"): "it ti after a feeling word (felice ti sia utile): the same courtesy idiom"}
 # Not cue lists read as a union: the register's common words (each language's own), the Italian gender pairs
-NOT_UNION = ("the|and|is|you|what|", "stanco>stanca|")
+# Lists never matched alone: SG-10's prepositions and joiners only match right before an audience word or a platform
+# name (engine/agents/intent/written_for/detect.py), so a bare "do" / "la" / "a" cannot fire on another language
+NOT_UNION = ("the|and|is|you|what|", "stanco>stanca|", "for|to|at|addressed to|aimed at|meant for|intended for|during",
+             "of|from", "on|in|for|via")
 
 
 def test_each_new_language_is_told_from_its_typical_sentences():

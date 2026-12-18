@@ -108,8 +108,9 @@ async def run_gate(access: Access = Depends(get_access), services: SettingsView 
     command = [sys.executable, str(GATE_SCRIPT), "--json", "--save", "--data-dir", str(services.settings.paths.data_dir)]
     command += ["--user", access.user_id] if access.user_id else []
     try:
-        process = await asyncio.create_subprocess_exec(*command, cwd=str(PROJECT_ROOT), stdout=asyncio.subprocess.PIPE,
-                                                       stderr=asyncio.subprocess.PIPE)
+        from engine.core.platform import spawn            # the child spawned off the event loop (PERF1)
+        process = await spawn.start(*command, cwd=str(PROJECT_ROOT), stdout=asyncio.subprocess.PIPE,
+                                    stderr=asyncio.subprocess.PIPE)
         try:
             out, err = await asyncio.wait_for(process.communicate(), timeout=GATE_TIMEOUT_S)
         except asyncio.TimeoutError:

@@ -134,7 +134,8 @@ async def _checks(loop, context, root: Path, texts, max_s: float, status, runner
     from engine.coding.python_pack.project import project_python
 
     session = getattr(loop, "verification", None)
-    settings_python = str(getattr(context.services.settings.agent, "python_executable", "") or "python3")
+    agent_settings = getattr(getattr(getattr(context, "services", None), "settings", None), "agent", None)
+    settings_python = str(getattr(agent_settings, "python_executable", "") or "python3")
     python = project_python(root, getattr(session, "python", "") or settings_python)
     if runner is None:
         from engine.coding.verification.intent_checks import sandbox_runner

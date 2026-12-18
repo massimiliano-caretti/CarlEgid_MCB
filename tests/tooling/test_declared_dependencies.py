@@ -47,6 +47,8 @@ OTHER_ENVIRONMENTS = {
 # dependency of a domain agent (those are declared there: engine/domains/framework/spec.Dependency, the doctor lists
 # them). name -> why it is optional. Only shrinks.
 OPTIONAL = {
+    "carlegid_probe_inputs": "LAB-3's property probe: the sibling module copied beside probe_script.py into the sandbox "
+                             "scratch folder; inside the engine the package copy is imported (try / except ImportError)",
     "bpy": "Blender's own module: the 3D scene kits (formats/scene3d/blender_side) run inside Blender and import it "
            "inside their functions",
     "mathutils": "Blender's maths module, the same as bpy",
