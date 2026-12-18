@@ -101,6 +101,7 @@ interface.notebook_kernel: screens-chat
 interface.share_target: screens-chat
 knowledge.granite_docling: screens-media
 knowledge.grounding_regenerate: screens-chat
+lab.strategy_selector: screens-code
 legaldocs.describe_attachments: screens-media
 llamacpp.kv_unified: screens-engine
 llamacpp.mlock: screens-engine
