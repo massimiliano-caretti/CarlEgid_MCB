@@ -110,12 +110,14 @@ VIEWER_PREFERENCE = (".glb", ".stl", ".obj", ".3mf", ".ply", ".off", ".gltf", ".
 
 
 def viewer_card(context: ToolContext, files: list[Path], title: str, preview: Path | None = None,
-                origin: str = "generated") -> dict | None:
+                origin: str = "generated", route: str = "") -> dict | None:
     """
     The chat card with "Open in 3D viewer" (interface/js/components/model3d_viewer.js): the best mesh file among
     `files`, registered in the chat now so the card can name it by id (the loop's own registration of the same path in
     the same chat returns the same row). The PNG preview stays the inline image; the card also names it as the
     fallback of a browser without WebGL. Nothing of the card reaches the model (cards are chat attachments only).
+    route: how a generated mesh was made (library | code | photo, engine/formats/mesh3d/route_notice.py): the card and
+    the viewer show its notice (OBJ-5); "" for a file the user gave.
     """
     from engine.core.ids import new_id
 
@@ -126,7 +128,7 @@ def viewer_card(context: ToolContext, files: list[Path], title: str, preview: Pa
         return None
     info = store.register(context.conversation_id, ranked[0], origin=origin)
     card = {"id": new_id(), "kind": "model3d", "name": title, "file_id": info["id"], "file_name": info["name"],
-            "format": ranked[0].suffix.lower().lstrip(".")}
+            "format": ranked[0].suffix.lower().lstrip("."), **({"route": route} if route else {})}
     if preview is not None and preview.is_file():
         card["preview_id"] = store.register(context.conversation_id, preview, origin="generated")["id"]
     return card
@@ -228,10 +230,12 @@ class Create3DModelTool(Tool):
         lines += [n for n in notes if n]
         lines.append("Note for the user: the model is built from simple primitives (boxes, spheres, cylinders...), "
                      "not sculpted; refine it in Blender if needed.")
+        from engine.formats.mesh3d.route_notice import notice
         from engine.storage import ai_mark
+        lines.append(notice("library"))                  # OBJ-5: the route named, never a measurement
         # the preview PNG and the GLB carry the "AI-generated" mark; the mesh is built from primitives, not invented
         await ai_mark.mark_for(context, files, route="library")
-        card = viewer_card(context, files, scene.name, preview)
+        card = viewer_card(context, files, scene.name, preview, route="library")
         return with_viewer(ToolResult("\n".join(lines), files=files), card, settings)
 
     @staticmethod

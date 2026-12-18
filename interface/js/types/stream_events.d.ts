@@ -79,6 +79,7 @@ export type PermissionRequestEvent = {
   guardian?: Record<string, any>;
   elicitation?: Record<string, any>;
   destructive?: Record<string, any>;
+  once_only?: boolean;
 };
 
 /** the permission request has been decided */

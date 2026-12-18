@@ -503,6 +503,9 @@ class Create3DSceneTool(Tool):
         found, extra, enable = scene3d_assets.report(context, plan, credits, card_s)   # credits, gaps to offer
         lines += found
         lines.append(ORIGIN)
+        from engine.formats.mesh3d.route_notice import notice
+        route = str(plan.get("route") or "library")              # code: an object built from the model's code
+        lines.append(notice(route))                              # OBJ-5: the route named, never a measurement
         structured = {"files": [str(f) for f in done.files], "video": str(done.video), "seconds": spec.seconds,
                       "frames": spec.frames, "fps": spec.fps, "resolution": f"{width}x{height}",
                       "engine": str(built.get("engine") or plan["render"]["engine"]),
@@ -518,7 +521,7 @@ class Create3DSceneTool(Tool):
             result = result.partial({"kits": f"{missing[0]}; the video was made without them"})
         elif built.get("missing"):
             result = result.partial({"assets": f"{len(built['missing'])} not loaded in Blender, stand-ins used"})
-        card = viewer_card(context, [done.glb], "3D scene", done.poster) if done.glb else None
+        card = viewer_card(context, [done.glb], "3D scene", done.poster, route=route) if done.glb else None
         return with_viewer(result, card, getattr(app_settings(context), "model3d", None))
 
 

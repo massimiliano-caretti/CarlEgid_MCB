@@ -35,7 +35,7 @@ import { renderVerificationCard } from "./verification_card.js";
 import { renderIntentCard } from "./intent_card.js";
 import { renderExpertCard, showCloudBadge } from "./expert_card.js";
 import { renderDeliveryReport } from "./run_view.js";
-import { isMeshFileName, model3dPreview } from "./model3d_viewer.js";
+import { isMeshFileName, model3dPreview, routeNotice } from "./model3d_viewer.js";
 import { citationMap, markUnsupported, renderEvidenceCard } from "./evidence_card.js";
 import { ActivityLine, thoughtSummary, turnFooter } from "./activity_line.js";
 import { CodeRender, OPEN_DIFF_ROWS, diffStatElement, fillToolOutput, renderCodeView, summaryDecoration } from "./code_view.js";
@@ -210,7 +210,7 @@ export function renderAttachment(file, client, onImageClick, onOpenPreview, onCh
     const preview = file.kind === "preview" ? file : model3dPreview(file);
     return el("button.attachment-file.preview-chip.model3d-chip", { onclick: () => onOpenPreview && onOpenPreview(preview), title: t("Open in 3D viewer") }, [
       el("span.file-icon", { text: "3D" }),
-      el("span.file-meta", {}, [el("strong", { text: file.name || file.title }), el("small", { text: t("Open in 3D viewer") })]),
+      el("span.file-meta", {}, [el("strong", { text: file.name || file.title }), el("small", { text: t("Open in 3D viewer") }), routeNotice(file)]),
     ]);
   }
   if (file.kind === "preview") {

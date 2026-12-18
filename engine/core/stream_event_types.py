@@ -104,6 +104,9 @@ class PermissionRequestEvent(TypedDict):
     # deleting or overwriting the owner's files (permission_manager.confirm_destructive): the preview of what would
     # be lost; only an explicit "confirm_destructive" answer counts, never a script's (carlegid_sdk/permissions.py)
     destructive: NotRequired[dict]
+    # this request only, nothing remembered: no "always allow" offered (the likeness guard of a photograph turned into
+    # 3D, engine/security/guards/likeness_guard.py)
+    once_only: NotRequired[bool]
 
 
 class PermissionResolvedEvent(TypedDict):

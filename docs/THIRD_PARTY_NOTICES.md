@@ -181,6 +181,7 @@ Model Hub with a confirmation per file, ComfyUI), and by doing so accepts that m
 | htdemucs (Demucs v4, `955717e8-8726e21a.th`) | audio separation into 4 stems | **unclear**: the code is MIT, but the weights were trained with MUSDB18, which its maintainer describes as research-only data (the 6-stem model is likely CC BY-NC) |
 | BS-RoFormer vocals (UVR checkpoint `model_bs_roformer_ep_317_sdr_12.9755`) | vocals / instrumental separation | **unclear**: no license is published for the checkpoint |
 | U²-Net (rembg), RapidOCR models | background removal, OCR | Apache-2.0 |
+| YuNet face detector (OpenCV Zoo, `face_detection_yunet_2023mar.onnx`) | the likeness guard's face check before a photograph becomes a 3D model ([3D objects](manual/3d-objects.md)); read from the models folder, never downloaded | MIT |
 
 Attribution required by CC-BY-4.0: "Parakeet-TDT-0.6B-v3 by NVIDIA, licensed under CC BY 4.0
 (https://creativecommons.org/licenses/by/4.0/)". CarlEgid does not ship or change the weights; it reads the user's

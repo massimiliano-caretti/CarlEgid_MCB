@@ -21,7 +21,9 @@ file that is not a glTF or whose `asset` is missing: a mark is never written by 
 
 A mesh built by a procedural builder and a mesh reconstructed from a photograph are both generated, so both are
 marked; what tells them apart is `extras["carlegid:route"]`, which the caller passes (library | code | photo). Only
-"photo" invents geometry the request never described, and the user is told so where it is used.
+"photo" invents geometry the request never described, and the user is told so where it is used
+(engine/formats/mesh3d/route_notice.py). The one writer of "photo" is engine/tools/media/photo3d.py, behind the
+likeness guard (engine/security/guards/likeness_guard.py, OBJ-4); there a failed mark fails the whole result.
 """
 
 from __future__ import annotations

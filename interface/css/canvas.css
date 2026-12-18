@@ -152,6 +152,10 @@ a.canvas-action { color: var(--text); text-decoration: none; }
 .model3d-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border-soft); }
 .model3d-toolbar .canvas-action.active, .model3d-toolbar .canvas-action[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .model3d-status { font-size: 12px; }
+/* How a generated mesh was made (OBJ-5): on the card and above the viewer; the photo route stands out */
+.model3d-route { display: block; font-size: 12px; line-height: 1.35; color: var(--text-muted); }
+.model3d-viewer > .model3d-route { padding: 6px 12px; border-bottom: 1px solid var(--border-soft); }
+.model3d-route-photo { color: var(--warning); font-weight: 600; }
 .model3d-stage { position: relative; flex: 1; min-height: 240px; }
 .model3d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
 .model3d-canvas:active { cursor: grabbing; }

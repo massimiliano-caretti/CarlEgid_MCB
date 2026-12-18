@@ -630,7 +630,9 @@ together at most 40 % of the time the call has), the engine:
 The scene then places the object at its own size, and the answer says "built by Blender code the model wrote
 (generated geometry, not a library model ...)", with the fixes made and whether its preview was checked. When all
 attempts fail, a simple placeholder shape stands in and the answer says so, with the reason. A scene with such an
-object carries the route `code` in its AI mark (GLB and .blend).
+object carries the route `code` in its AI mark (GLB and .blend). The tool result and the 3D card name the route and
+carry its notice (generated code: the model's guess, not a measurement); the three routes, kept apart, are explained
+in the manual: [3D objects](manual/3d-objects.md).
 
 Measured 2026-12-18 (qwen3.5:4b, CPU Blender): one attempt 8-13 s (the model's answer most of it, the Blender run
 about 1.2 s with its preview). With the vision check (qwen3.5:4b or qwen3.5:9b looking at the preview) none of a

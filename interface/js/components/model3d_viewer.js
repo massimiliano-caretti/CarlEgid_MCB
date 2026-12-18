@@ -17,7 +17,7 @@
  *  - no WebGL: the PNG preview of the model when there is one, otherwise a message; dispose() frees the GL context
  */
 
-import { t } from "../i18n/index.js";
+import { mark, t } from "../i18n/index.js";
 import { el } from "../utils/dom.js";
 import {
   fitCamera, formatSize, gridLines, orbit, pan, parseOBJ, parserFor, prepareScene, viewProjection, wireLines, zoom,
@@ -51,10 +51,27 @@ void main() {
   gl_FragColor = vec4(u_color.rgb * mix(1.0, light, u_lit), u_color.a);
 }`;
 
+/**
+ * How a generated mesh was made (OBJ-5; engine/formats/mesh3d/route_notice.py, the same three routes named apart):
+ * shown on the 3D card and above the viewer. None of them is a measurement; every file carries the AI-generated mark.
+ */
+const ROUTE_NOTICES = {
+  library: mark("Procedural builder: generated from named parts and sizes, not a measurement of a real object. AI-generated."),
+  code: mark("Generated code: shapes written as code by the AI model, a guess, not a measurement of a real object. AI-generated."),
+  photo: mark("Photographic reconstruction: invented geometry, not a measurement; the unseen sides are guesses. AI-generated."),
+};
+
+/** The notice of a card or preview with a route (library | code | photo), null without one (a file the user gave). */
+export function routeNotice(file) {
+  const text = ROUTE_NOTICES[file?.route];
+  return text ? el(`small.model3d-route.model3d-route-${file.route}`, { text: t(text), role: "note" }) : null;
+}
+
 /** The preview that opens a chat file in the viewer (used by the attachment button and the cards). */
 export function model3dPreview(file) {
   return { id: `model3d-${file.file_id}`, kind: "preview", preview_kind: "model3d", title: file.name || file.file_name,
-    file_id: file.file_id, file_name: file.file_name || file.name, preview_id: file.preview_id || null };
+    file_id: file.file_id, file_name: file.file_name || file.name, preview_id: file.preview_id || null,
+    ...(ROUTE_NOTICES[file.route] ? { route: file.route } : {}) };
 }
 
 /** File names the viewer opens (by extension). */
@@ -74,7 +91,7 @@ export class Model3DViewer {
     this.status = el("span.model3d-status.muted", { text: t("Loading the 3D model...") });
     this.stage = el("div.model3d-stage");
     this.partList = el("div.model3d-parts");
-    this.root = el("div.model3d-viewer", {}, [this.renderToolbar(), this.stage, this.partList]);
+    this.root = el("div.model3d-viewer", {}, [this.renderToolbar(), routeNotice(preview), this.stage, this.partList]);
     this.load();
   }
 

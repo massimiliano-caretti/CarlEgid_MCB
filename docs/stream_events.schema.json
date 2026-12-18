@@ -295,6 +295,9 @@
     },
     "destructive": {
      "type": "object"
+    },
+    "once_only": {
+     "type": "boolean"
     }
    },
    "required": [

@@ -99,7 +99,7 @@ export class PermissionDialog {
   }
 
   /** Shows the request; summary and warning arrive already translated from the controller. */
-  show({ request_id: requestId, tool, summary, warning, folder, destructive, impact, scope, online, guardian, elicitation }) {
+  show({ request_id: requestId, tool, summary, warning, folder, destructive, impact, scope, online, guardian, elicitation, once_only: onceOnly }) {
     // The same request again (a replayed stream after reattaching): one dialog only, or the first could never be closed
     if (this.open.has(requestId)) return;
     if (destructive) return this.showDestructive({ requestId, tool, summary, warning, destructive });
@@ -117,7 +117,9 @@ export class PermissionDialog {
       grants.length ? el("p.permission-hint", {
         text: t("The time-limited permissions cover only what is listed above; active ones can be revoked in Settings > Folder permissions."),
       }) : null,
-      el("p.permission-hint", { text: t("\"Always allow\" applies to this tool until the end of this chat.") }),
+      // once_only (the likeness guard, OBJ-4): this request only, nothing remembered, no "always allow" offered
+      onceOnly ? el("p.permission-hint", { text: t("This confirmation covers this request only: nothing is remembered.") })
+        : el("p.permission-hint", { text: t("\"Always allow\" applies to this tool until the end of this chat.") }),
       // Path rule offered by the engine: saved in Settings > Folder permissions, where it can be removed
       folder ? el("p.permission-hint", {
         text: t("\"Always allow in this folder\" saves a permanent rule for {folder} (you can remove it in Settings).", { folder }),
@@ -141,13 +143,13 @@ export class PermissionDialog {
     };
     appendChildren(footer, [
       el("button.button.danger", { text: t("Deny"), onclick: () => decide("deny") }),
-      el("button.button", { text: t("Always allow in this chat"), onclick: () => decide("allow_always") }),
-      folder ? el("button.button", { text: t("Always allow in this folder"), title: folder, onclick: () => decide("allow_folder") }) : null,
-      scope?.label ? el("button.button", {
+      onceOnly ? null : el("button.button", { text: t("Always allow in this chat"), onclick: () => decide("allow_always") }),
+      folder && !onceOnly ? el("button.button", { text: t("Always allow in this folder"), title: folder, onclick: () => decide("allow_folder") }) : null,
+      scope?.label && !onceOnly ? el("button.button", {
         text: scope.kind === "chat" ? t("Always allow for {chat}", { chat: scope.label }) : t("Always allow on {site}", { site: scope.label }),
         onclick: () => decide("allow_scope"),
       }) : null,
-      ...grants.filter((grant) => GRANT_LABELS[grant]).map((grant) => el("button.button", { text: t(GRANT_LABELS[grant]), onclick: () => decide(grant) })),
+      ...grants.filter((grant) => GRANT_LABELS[grant] && !onceOnly).map((grant) => el("button.button", { text: t(GRANT_LABELS[grant]), onclick: () => decide(grant) })),
       grants.includes("allow_command")
         ? el("button.button.accent", { text: t("Allow this command"), onclick: () => decide("allow_command") })
         : el("button.button.accent", { text: t("Allow once"), onclick: () => decide("allow_once") }),

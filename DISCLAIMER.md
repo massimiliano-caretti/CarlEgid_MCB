@@ -169,7 +169,8 @@ handwriting, faces or behaviour give probabilistic indications, not findings of 
 judge, classify, profile or make decisions about individuals.
 
 6.4. **AI-generated content.** By default CarlEgid writes a machine-readable "AI-generated" mark into the images,
-video, music and speech it generates, including the pictures and videos exported from AppliCE. Do not remove, alter or hide that mark, or the marks put in by models, to
+video, music, speech and 3D models it generates, including the pictures and videos exported from AppliCE (a 3D
+model reconstructed from a photograph is always marked). Do not remove, alter or hide that mark, or the marks put in by models, to
 deceive anyone. If you turn the mark off for personal use, and then publish or share the content, you are
 responsible for disclosing that it is AI-generated wherever the law or the context requires it. That includes
 deep fakes under the EU Artificial Intelligence Act. Spreading AI-generated or altered content that causes unjust
@@ -183,14 +184,22 @@ it remains your responsibility.
 
 6.5. **Real people.** Do not clone a voice, enrol a voiceprint, edit or animate a photo, or generate content that
 depicts or imitates a real person without that person's explicit consent. Biometric data, such as voiceprints and
-facial data, are special categories of personal data under the GDPR.
+facial data, are special categories of personal data under the GDPR. CarlEgid refuses by default to turn a
+photograph showing a face into a 3D model, and goes on only when you confirm that one request; its face check can
+miss a face, so the responsibility for what you ask stays yours.
 
-6.6. **Recording and transcribing people.** Record, transcribe, diarize or analyse a conversation, call or meeting
+6.6. **3D models are not measurements.** A 3D model CarlEgid makes, by its procedural builder, by code an AI
+model wrote, or reconstructed from a photograph, is a generated approximation, not a measurement, a scan or evidence
+of what a real object or person looks like. A model reconstructed from a photograph is invented geometry: the sides
+the photo does not show and the real size are guesses. Check every size before you make, print or use anything from
+it ([3D objects](docs/manual/3d-objects.md)).
+
+6.7. **Recording and transcribing people.** Record, transcribe, diarize or analyse a conversation, call or meeting
 only with the knowledge or consent that the law requires of the people in it. Secretly recording or intercepting
 communications you are not part of is a crime in many countries, Italy included (articles 615-bis and 617 of the
 Criminal Code). Transcripts and recordings of identifiable people are personal data under the GDPR.
 
-6.7. **Rights in the output.** Generated code, text, images, music and voices can resemble or reproduce existing
+6.8. **Rights in the output.** Generated code, text, images, music and voices can resemble or reproduce existing
 works, including code under copyleft licenses, and protected styles, trademarks or voices. Check licenses and rights
 before you publish, distribute or sell output. Output produced without a sufficient human creative contribution may
 not be protected by copyright (in Italy, article 1 of the Copyright Law as amended by law 132/2025). The author makes

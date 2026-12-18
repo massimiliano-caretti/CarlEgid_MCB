@@ -226,6 +226,7 @@ def test_a_good_call_delivers_the_video_with_its_structured_result(services, on)
     assert Path(data["video"]).name == "scene3d_beach_wide.mp4" and Path(data["video"]).is_file()
     assert [Path(f).name for f in data["files"]] == ["scene3d_beach_wide.mp4", "scene3d_beach_wide_poster.png"]
     assert "AI-generated mark" in result.output and "synthetic (MakeHuman)" in result.output
+    assert "(route: procedural builder)" in result.output and "not a measurement" in result.output     # OBJ-5
     assert on.calls == [{"engine": "cycles", "gpu": False, "frames": 24}]
     texts = " | ".join(str(status) for status in statuses)
     assert "Building the 3D scene" in texts and "frame 24 of 24" in texts and "Encoding the 3D video" in texts

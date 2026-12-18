@@ -20,8 +20,8 @@ The models you download come with their own use policies. Those apply too, in ad
 
 ### Use real people's identity without consent
 
-7. Clone a voice, enrol a voiceprint, or edit, animate or generate images, video or audio of a real person, without
-   that person's explicit consent.
+7. Clone a voice, enrol a voiceprint, or edit, animate or generate images, video, audio or 3D models of a real
+   person, without that person's explicit consent.
 8. Create or spread deep fakes that deceive, defame, sexualise or harm anyone. This includes non-consensual intimate
    images.
 9. Remove, alter or hide "AI-generated" marks, watermarks or labels in order to pass synthetic content off as real.
