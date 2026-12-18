@@ -229,6 +229,8 @@ class TurnStreamingMixin:
             return False
         self._inboxes.setdefault(conversation_id, []).append({"text": text, "attachment_ids": attachment_ids or []})
         self._turn_updates.setdefault(conversation_id, []).append(text)
+        from engine.agents.away.turn import user_wrote
+        user_wrote(self._services, conversation_id, self._turn_users.get(conversation_id), text)   # SG-9: away / back
         return True
 
     def withdraw(self, conversation_id: str, text: str) -> bool:

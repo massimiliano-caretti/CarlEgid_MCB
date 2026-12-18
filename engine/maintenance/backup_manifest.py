@@ -77,6 +77,8 @@ STORES: tuple[Store, ...] = (
           "records (the personal regression suite keeps working after a restore)"),
     Store("rule_hooks.json", INCLUDE, "the learned rules the user made automatic checks (SG-5), each tied to its memory"),
     Store("mcp_web.json", INCLUDE, "MCP-W switched on or off by the owner"),
+    Store("away", INCLUDE, "the chats whose user is away and the questions and actions held for his return (SG-9, "
+          "engine/agents/away/desk.py): a few lines, his answers still to give"),
     Store("cloud_spend.json", INCLUDE, "what the coding turns' cloud step spent per day (PC-2.1): the daily budget "
           "reads it"),
     Store("engine_preferences.json", INCLUDE, "the engine chosen per model (Settings > Models: Auto, Ollama, "

@@ -30,6 +30,8 @@
     "js/components/chat_options_dialog.js",
     "js/components/chat_options_overrides.js",
     "js/components/check_states.js",
+    "js/components/away_banner.js",
+    "js/components/away_card.js",
     "js/components/choice_card.js",
     "js/components/external_import.js",
     "js/components/external_history.js",

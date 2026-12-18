@@ -57,6 +57,7 @@ class TurnState:
     agent_def: Any = None                              # custom agent of the turn (None = none)
     invocation: Any = None                             # /skill or file command of the turn (slash_invocation.py)
     hook_notes: list = field(default_factory=list)     # additionalContext of the chat_start / prompt_submit hooks
+    away: bool = False                                 # SG-9: the user is away (engine/agents/away/turn.py)
     user_edits: Any = None                             # agent.learn_from_user_edits: what the user did to CarlEgid's lines
     effort_decision: Any = None
     fast: bool = False

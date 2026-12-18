@@ -26,6 +26,7 @@ import { el } from "../utils/dom.js";
 import { displayTitle } from "./sidebar.js";
 import { startFullscreenButton } from "./fullscreen_button.js";
 import { startPhoneHandoff } from "./phone_handoff.js";
+import { startAwayBanner } from "./away_banner.js";
 
 const PHONE = "(max-width: 860px)";
 const KEYS = { rail: "carlegid.sidebarRail", projects: "carlegid.sidebarProjects", more: "carlegid.sidebarMore",
@@ -483,4 +484,5 @@ export function startAppShell(sidebar) {
   startCacheCleanupEntry(sidebar);
   startLiveChecksEntry(sidebar);
   startAdminEntry(sidebar);
+  startAwayBanner(sidebar);
 }

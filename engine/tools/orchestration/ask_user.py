@@ -4,7 +4,8 @@ ask_user: the model asks the user one question, or a few related ones, and the t
 Each question has 2-5 options. An option can carry a one-line description (its meaning or trade-off) and, with
 agent.ask_user_previews on, a short preview. The model can mark the option it RECOMMENDS: that option is moved to the
 front and the interfaces badge it. multi_select lets the user pick several options. Up to MAX_MORE_QUESTIONS more
-questions are answered together in one form. Every card also offers a free-text "Other" answer.
+questions are answered together in one form. Every card also offers a free-text "Other" answer. While the user is
+away (SG-9, engine/agents/away/) the questions are held for his return and the turn goes on (no card, no end).
 
 The chat card is the "choices" attachment: `options` (the first question's labels, which older clients read) plus
 `questions`, one entry per question ({question, header, options: [{label, description, preview}], recommended, multi}).
@@ -87,6 +88,9 @@ class AskUserTool(Tool):
         extra = [q for q in (clean_question(item, previews_on) for item in (more if isinstance(more, list) else [])
                              if isinstance(item, dict)) if q is not None][:MAX_MORE_QUESTIONS]
         questions = [first, *extra]
+        from engine.agents.away.turn import hold_question
+        if (held := hold_question(context, arguments, questions)) is not None:
+            return held                          # SG-9: the user is away, the questions wait for his return
         labels = [option["label"] for option in first["options"]]
         previews = [option["preview"] for option in first["options"]]
         text = first["question"] if not extra else "\n".join(f"{n}. {q['question']}" for n, q in enumerate(questions, 1))

@@ -4668,6 +4668,114 @@
     "title": "AvatarSent",
     "type": "object"
    },
+   "AwayAnswered": {
+    "additionalProperties": true,
+    "properties": {
+     "approved": {
+      "title": "Approved",
+      "type": "integer"
+     },
+     "cleared": {
+      "title": "Cleared",
+      "type": "integer"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     }
+    },
+    "required": [
+     "message",
+     "approved",
+     "cleared"
+    ],
+    "title": "AwayAnswered",
+    "type": "object"
+   },
+   "AwayAnswers": {
+    "properties": {
+     "answers": {
+      "additionalProperties": true,
+      "title": "Answers",
+      "type": "object"
+     },
+     "decisions": {
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "title": "Decisions",
+      "type": "object"
+     },
+     "discard": {
+      "default": false,
+      "title": "Discard",
+      "type": "boolean"
+     }
+    },
+    "title": "AwayAnswers",
+    "type": "object"
+   },
+   "AwayState": {
+    "additionalProperties": true,
+    "description": "SG-9: the chat's away mode and what waits for the user's return (engine/agents/away/desk.py).",
+    "properties": {
+     "away": {
+      "title": "Away",
+      "type": "boolean"
+     },
+     "items": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "since": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Since"
+     },
+     "via": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Via"
+     }
+    },
+    "required": [
+     "away",
+     "since",
+     "via",
+     "items"
+    ],
+    "title": "AwayState",
+    "type": "object"
+   },
+   "AwaySwitch": {
+    "properties": {
+     "away": {
+      "title": "Away",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "away"
+    ],
+    "title": "AwaySwitch",
+    "type": "object"
+   },
    "BackgroundTaskInfo": {
     "additionalProperties": true,
     "description": "One background task of a chat (engine/agents/runs/background_registry.py BackgroundTask.public).",
@@ -48888,6 +48996,156 @@
      "agents map"
     ]
    }
+  },
+  "/api/chat/{conversation_id}/away": {
+   "get": {
+    "operationId": "away_state_api_chat__conversation_id__away_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "conversation_id",
+      "required": true,
+      "schema": {
+       "title": "Conversation Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AwayState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Away State",
+    "tags": [
+     "chat"
+    ]
+   },
+   "put": {
+    "operationId": "switch_away_api_chat__conversation_id__away_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "conversation_id",
+      "required": true,
+      "schema": {
+       "title": "Conversation Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AwaySwitch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AwayState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Switch Away",
+    "tags": [
+     "chat"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/chat/{conversation_id}/away/answers": {
+   "post": {
+    "operationId": "answer_away_api_chat__conversation_id__away_answers_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "conversation_id",
+      "required": true,
+      "schema": {
+       "title": "Conversation Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AwayAnswers"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AwayAnswered"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Answer Away",
+    "tags": [
+     "chat"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
   },
   "/api/chat/{conversation_id}/background-tasks": {
    "get": {

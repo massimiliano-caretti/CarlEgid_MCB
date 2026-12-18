@@ -41,6 +41,8 @@ export class ChatController {
     // RG-10: a turn started on the phone in the chat on screen (phone_handoff.js) is followed as after a reload
     globalThis.window?.addEventListener?.("carlegid:turn-elsewhere",
       (event) => this.reattachIfBusy(event.detail?.conversationId, this.openSeq, true));
+    // SG-9: the answers of the away return card (away_banner.js) go as the chat's next message
+    globalThis.window?.addEventListener?.("carlegid:send", (event) => event.detail?.text && this.send({ text: event.detail.text }));
     this.pendingInterjections = [];
     this.abortController = null;
     this.voiceMode = false;

@@ -50,6 +50,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("coding", "engine.api.routes.chat.arena:router"), ("memory", "engine.api.routes.knowledge.proposals:router"),
     ("memory", "engine.api.routes.knowledge.rule_hooks:router"),
     ("core", "engine.api.routes.chat.resume:router"), ("core", "engine.api.routes.chat.traces:router"),
+    ("core", "engine.api.routes.chat.away:router"),                  # away mode and its return card (SG-9)
     ("core", "engine.api.routes.chat.runs:router"), ("backends", "engine.api.routes.system.llamacpp:router"),
     ("backends", "engine.api.routes.system.model_folders:router"),     # Hugging Face / MLX folders (UNS-27)
     ("core", "engine.api.routes.system.model_providers:router"),       # Anthropic / OpenRouter (UNS-27)

@@ -33,6 +33,7 @@ from engine.coding.turn import program_task
 from engine.agents.custom import turn as custom_turn
 from engine.agents.custom.definition import SOURCE_ROLE
 from engine.agents.runs.turn_journal import turn_options
+from engine.agents.away import turn as away_turn
 from engine.agents.delegation import unattended
 from engine.agents.runs import activity, task_store as runs
 from engine.agents.delegation import turn as delegation_state
@@ -220,6 +221,9 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
                                          or request.fixed_tools is not None)
     # Nobody at all can answer (benchmark, automation, API "autonomous"): sub-agents never ask (delegation/unattended.py)
     unattended.mark(turn.tool_context, bool(request.autonomous))
+    # SG-9: "I'm away, go on" (engine/agents/away/): questions and dialogs wait for the user's return; his next message
+    # brings him back. One set lookup and the phrase check when nobody is away
+    turn.away = away_turn.begin(services, request, conversation_id, turn.user_text)
     turn.tool_context.media_state = normalize_state(request.media_state)   # player panel of the interface
     turn.tool_context.client = request.client or ""
     # Frozen memory: no learned material used in this turn; temporary chats, frozen turns and callbacks learn nothing

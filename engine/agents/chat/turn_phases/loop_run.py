@@ -24,6 +24,7 @@ from engine.agents.custom import turn as custom_turn
 from engine.agents.strategy import pre_step_budget
 from engine.agents.strategy.strategy_overrides import agent_of
 from engine.agents.runs import task_store as runs
+from engine.agents.away import turn as away_turn
 from engine.agents.delegation import waiting as waiting_delegation
 from engine.coding.turn import work_question
 from engine.core import stream_events, telemetry
@@ -183,6 +184,8 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
         turn.loop.add_note(ultra_note)
     for line in turn.hook_notes:                         # additionalContext of the chat_start / prompt_submit hooks
         turn.loop.add_note(f"Context from a project hook: {line}")
+    for note in away_turn.loop_notes(services, conversation_id, turn.away):   # SG-9: the user away / back from away
+        turn.loop.add_note(note)
     if turn.user_edits is not None:                      # agent.learn_from_user_edits: the user rewrote / undid lines
         turn.loop.add_note(turn.user_edits.note())
     if turn.tool_context.media_state:

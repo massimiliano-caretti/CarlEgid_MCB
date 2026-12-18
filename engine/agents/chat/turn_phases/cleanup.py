@@ -14,6 +14,7 @@ import logging
 import time
 from typing import TYPE_CHECKING
 
+from engine.agents.away import turn as away_turn
 from engine.agents.runs import task_store as runs, turn_cost
 from engine.agents.chat import failure_note
 from engine.agents.strategy import strategy_overrides
@@ -98,4 +99,5 @@ async def cleanup(runner: "ChatRunner", turn: TurnState) -> None:
     if request.mcp_servers:                               # a script's request servers leave the bridge (mcp_chat.py)
         from engine.integrations.mcp_chat import release as release_chat_servers
         await release_chat_servers(services, conversation_id)
+    away_turn.notify(services, request, conversation_id)  # SG-9: new things wait for the return (bell, push; else nothing)
     await turn.emit(stream_events.done())

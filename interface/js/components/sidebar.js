@@ -215,6 +215,7 @@ export class Sidebar {
       this.handlers.onImportTaskState && appState.get("config")?.access?.owner !== false
         ? action(t("Import a task state..."), "tool", () => this.handlers.onImportTaskState()) : null,
       phoneMenuAction(this.client, conversation, action),      // RG-10: the same chat on the phone (switch on only)
+      this.handlers.awayAction ? this.handlers.awayAction(conversation, action) : null,   // SG-9 (away_banner.js)
       action(t("Delete"), "trash", () => this.remove(conversation), true),
     ]);
     const rect = anchor.getBoundingClientRect();

@@ -1,9 +1,8 @@
 """
 Management of the permissions for the agent's actions on the computer.
 
-Every tool has a policy ("auto" or "ask") defined in settings.yaml.
-For "ask" tools the engine sends a request to the interface and
-waits for the user's decision:
+Every tool has a policy ("auto" or "ask") defined in settings.yaml. For "ask" tools the engine sends a request to
+the interface and waits for the user's decision:
 
     allow_once    allows only this execution
     allow_always  allows this tool for the whole current chat
@@ -12,12 +11,14 @@ waits for the user's decision:
                   (offered by Tool.permission_plan, e.g. the browser agent's "always allow on this site")
     deny          refuses (the agent is informed and can propose alternatives)
 
-The chat can also be put in "full access" mode from the interface,
-in which case every request is approved automatically, except the EXTERNAL_TOOLS (actions outside this
-computer or that cannot be taken back: sending an email, pushing, a pull request, a remote calendar write,
-a scheduled task) while agent.confirm_external_actions is on: full access never approves them. Their own
-"auto" policy in settings.yaml and an "always allow" given in the chat keep working as before; automations
-are not affected (they never run with full access: their dialogs are answered by the task's allowed tools).
+The chat can also be put in "full access" mode from the interface, in which case every request is approved
+automatically, except the EXTERNAL_TOOLS (actions outside this computer or that cannot be taken back: sending an
+email, pushing, a pull request, a remote calendar write, a scheduled task) while agent.confirm_external_actions is on:
+full access never approves them. Their own "auto" policy in settings.yaml and an "always allow" given in the chat keep
+working as before; automations are not affected (they never run with full access: their dialogs are answered by the
+task's allowed tools).
+
+A chat whose user is away (SG-9, away_hold.py) shows no dialog: the call is held for his return and does not run.
 
 Package installs (agent.confirm_installs, on by default) are never approved silently: a call of run_shell,
 shell_session or run_python whose impact installs packages (impact.py: apt, dnf, pacman, brew, snap, flatpak, pip,
@@ -27,13 +28,13 @@ the answer is remembered. The request carries a "package_install" field: the una
 automations, remote channels, the compatible API) deny it, even when the task granted the tool. There is no exception
 for installs inside a sandbox or a venv: an install changes what runs on this computer and downloads code.
 
-Destructive actions (security/destructive_guard.py) are the exception: confirm_destructive() always
-shows a dialog with a preview, whatever the mode, grants or rules, and only the explicit decision
-confirm_destructive counts (an automatic "allow_once" of an automation is a refusal).
+Destructive actions (security/destructive_guard.py) are the exception: confirm_destructive() always shows a dialog
+with a preview, whatever the mode, grants or rules, and only the explicit decision confirm_destructive counts (an
+automatic "allow_once" of an automation is a refusal).
 
-Path rules (path_rules.py) refine this per folder: "allow" skips the dialog (never for
-sensitive files or after suspicious external content), "ask" always shows it unless the
-user already allowed the tool for the chat; "deny" is handled before asking.
+Path rules (path_rules.py) refine this per folder: "allow" skips the dialog (never for sensitive files or after
+suspicious external content), "ask" always shows it unless the user already allowed the tool for the chat; "deny" is
+handled before asking.
 
 Impact-based authorization (impact.py, grants.py): for run_shell, shell_session and run_python the path
 rules step computes what the call ACTUALLY touches and leaves it here with note_impact(). Then:
@@ -60,6 +61,8 @@ from typing import Any, Awaitable, Callable
 from engine.core import stream_events
 from engine.core.i18n import msg
 from engine.core.ids import new_id
+from engine.security.permissions.away_hold import BATCH, AwayHold, held_item
+from engine.security.permissions.installs import install_details, install_warning
 from engine.security.permissions.grants import KIND_COMMAND, KIND_HOUR, KIND_PROJECT, KIND_TURN, GrantStore
 
 logger = logging.getLogger(__name__)
@@ -101,27 +104,6 @@ EventEmitter = Callable[[stream_events.StreamEvent], Awaitable[None]]
 INSTALL_TOOL = "install_package"
 # Field of a permission request that installs packages: the unattended resolvers refuse it (scheduler, channels)
 INSTALL_FIELD = "package_install"
-
-
-def install_details(installs: list[str]) -> dict[str, list[str]]:
-    """{"managers": [...], "packages": [...]} of "manager:name" items (the dialog's "package_install" field)."""
-    managers: list[str] = []
-    packages: list[str] = []
-    for item in installs:
-        manager, _, name = item.partition(":")
-        if manager and manager not in managers:
-            managers.append(manager)
-        if name and name not in packages:
-            packages.append(name)
-    return {"managers": managers, "packages": packages[:20]}
-
-
-def install_warning(installs: list[str]) -> str:
-    """The caution of the dialog: what would be installed and with which manager."""
-    details = install_details(installs)
-    return msg("Package install: {packages} (with {managers}). Installing programs or libraries always needs your "
-               "explicit OK.", packages=", ".join(details["packages"]) or "?",
-               managers=", ".join(details["managers"]) or "?")
 
 
 @dataclass
@@ -168,6 +150,7 @@ class PermissionManager:
         self.grants = GrantStore()                         # narrow impact grants (the database is attached by the services)
         self._impact_notes: dict[tuple[str, str, str], ImpactNote] = {}
         self._approvals: dict[tuple[str, str, str], ImpactNote] = {}
+        self.away = AwayHold()                             # SG-9: chats whose user is away, the return card's approvals
 
     # ------------------------------------------------------------------ #
     # Policies
@@ -367,6 +350,12 @@ class PermissionManager:
                 await emit(stream_events.status(msg("The permission guardian approved {tool}: {summary}",
                                                     tool=tool_name, summary=summary)))
                 return self._approve(key, note, settled, "guardian")
+        if self.away.busy:                             # SG-9 (away_hold.py): approved on the return card, or held
+            if self.away.take_approval(key):
+                return self._approve(key, note, settled, BATCH)
+            if self.away.hold(key, held_item(tool_name, arguments if shown_arguments is None else shown_arguments,
+                                             summary, warning, extra), settled):
+                return False                           # nobody can answer: queued for his return, never decided
         request_id = new_id()
         future: asyncio.Future = asyncio.get_running_loop().create_future()
         self._pending[request_id] = PendingRequest(request_id, conversation_id, tool_name, future)
@@ -534,6 +523,9 @@ class PermissionManager:
         Returns CONFIRMED only for the explicit CONFIRM_DESTRUCTIVE decision; DENIED for a refusal (or no answer);
         NOT_CONFIRMABLE when something answered automatically (automations, bridges, old clients).
         """
+        if self.away.busy and self.away.hold(self._deferral_key(conversation_id, tool_name, arguments), held_item(
+                tool_name, arguments, summary, preview.get("warning", ""), destructive=True)):
+            return DENIED                              # SG-9: held for the user's return (asked again then)
         request_id = new_id()
         future: asyncio.Future = asyncio.get_running_loop().create_future()
         self._pending[request_id] = PendingRequest(request_id, conversation_id, tool_name, future)

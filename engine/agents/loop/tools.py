@@ -11,6 +11,7 @@ import time
 
 from engine.agents.loop import (call_ceiling, chat_budget, mode_check, online_use, parallel_calls, receipt_check,
                                  result_checks, rule_check, search_guard, term_spelling)
+from engine.agents.away import turn as away_turn
 from engine.agents.modes.edits import is_file_change
 from engine.agents.loop.common import PARALLEL_EXCLUDED_TOOLS
 from engine.agents.modes.plan_mode import PLAN_MODE_REFUSAL
@@ -22,6 +23,7 @@ from engine.core.platform.processes import ProcessScope
 from engine.core.ids import new_id
 from engine.security.privacy.sensitive import tool_gate
 from engine.security.permissions import denial_memory
+from engine.security.permissions.away_hold import HELD
 from engine.security.permissions.permission_manager import RULE_ALLOW
 from engine.security.permissions.permission_rules import ASK, DENY
 from engine.tools.framework.access_guard import check_restricted_call
@@ -515,6 +517,8 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
         if not allowed and settled.get("by") == "action_risk":   # refused by the action-risk check, no dialog
             from engine.agents.loop import risk_check
             return risk_check.refusal(self, call), True
+        if not allowed and settled.get("by") == HELD:    # SG-9: the user is away, the call waits for his return
+            return ToolResult.failure(away_turn.HELD_ACTION), True
         if not allowed and settled.get("by") != "stopped":   # denied or unanswered: remembered for the rest of the turn
             await denial_memory.remember(tool, call["arguments"], self._ctx, paths and paths.impact, target_scope, expired)
         if not allowed and installs:
@@ -537,6 +541,9 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
             with self._long_outputs(tool.name), ProcessScope(), net_activity.tool_use(tool, online), \
                     net_block.acting_unless_marked(getattr(self._ctx, "user_id", None)):
                 result = checked_result(self, tool, call, await call_ceiling.bounded(self, tool, call))   # L6.1b
+            if not result.ok and (held := away_turn.held_action(self._services, self._ctx.conversation_id, tool.name,
+                                                                call["arguments"])):
+                result = ToolResult.failure(held)      # SG-9: the tool's own dialog was held for the user's return
             self._mark_external_content(tool, call["arguments"], result, guard)
             note = getattr(self, "_commands_snapshot_note", "")
             if note:                                    # no undo for this turn's commands (project beyond the caps)

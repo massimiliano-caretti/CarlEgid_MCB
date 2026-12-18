@@ -31,6 +31,20 @@ class Dismissed(Contract):
     dismissed: bool
 
 
+class AwayState(Contract):
+    """SG-9: the chat's away mode and what waits for the user's return (engine/agents/away/desk.py)."""
+    away: bool
+    since: str | None
+    via: str | None                      # phrase | toggle
+    items: list[dict[str, Any]]          # held questions and actions, oldest first
+
+
+class AwayAnswered(Contract):
+    message: str                         # the chat's next message ("" = nothing to send)
+    approved: int                        # held actions approved once
+    cleared: int
+
+
 class OpenChat(Contract):
     id: str
     title: str

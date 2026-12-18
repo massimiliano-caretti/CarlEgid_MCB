@@ -96,6 +96,8 @@ class ChatRunner(TurnStreamingMixin, TurnPreparationMixin, TurnContextMixin, Tur
         from engine.agents.chat.background_wake import BackgroundWake
         services.background_wake = self.background_wake = BackgroundWake(services, self)
         services.attention = self.attention = AttentionNotifier(services)
+        from engine.agents.away.desk import restore as restore_away
+        restore_away(services)                           # SG-9: chats left away before a restart (no file: nothing read)
         from engine.agents.delegation.background import BackgroundAgents
         services.background_agents = self.background_agents = BackgroundAgents(services)   # T21
         from engine.tools.personal.chats import register_chat_tools

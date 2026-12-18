@@ -4,6 +4,8 @@ A chat that needs the person tells them outside the page (like Claude Code's not
   permission        the turn asks a permission (a permission_request event of the turn)
   question          the turn asks the person a question (an ask_user result: the turn waits for the answer)
   background_done   a turn woken by a finished background task ended (engine/agents/chat/background_wake.py)
+  away_held         a turn held questions or actions for the user's return (SG-9, engine/agents/away/turn.py): one
+                    notice for them all at the end of the turn (a held question is no "question" moment)
 
 Two channels:
   - the bell and the push notifications (scheduler.tasks.notify: every notification also goes to the subscribed
@@ -34,7 +36,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-PERMISSION, QUESTION, BACKGROUND_DONE = "permission", "question", "background_done"
+PERMISSION, QUESTION, BACKGROUND_DONE, AWAY_HELD = "permission", "question", "background_done", "away_held"
 NOTIFY_TIMEOUT_S = 15
 BODY_CHARS = 300
 TITLE_CHARS = 200
@@ -92,6 +94,9 @@ class AttentionNotifier:
         if event.type == "permission_request":
             moment, body = PERMISSION, str(data.get("summary") or data.get("tool") or "")
         elif data.get("name") == "ask_user" and data.get("ok", True):
+            from engine.agents.away.turn import is_away
+            if is_away(self._services, conversation_id):     # held for the return: told once, at the turn's end
+                return
             moment, body = QUESTION, str(data.get("output") or "")
         else:
             return
@@ -134,7 +139,8 @@ class AttentionNotifier:
         if unattended and scheduler is not None:
             heading = {PERMISSION: msg("🔐 Permission needed: {title}", title=title),
                        QUESTION: msg("❓ A question for you: {title}", title=title),
-                       BACKGROUND_DONE: msg("⚙️ Background work done: {title}", title=title)}[moment]
+                       BACKGROUND_DONE: msg("⚙️ Background work done: {title}", title=title),
+                       AWAY_HELD: msg("⏸️ Waiting for your return: {title}", title=title)}[moment]
             try:
                 scheduler.tasks.notify(user_id, heading, body[:BODY_CHARS], conversation_id)
             except Exception as exc:

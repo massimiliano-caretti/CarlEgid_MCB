@@ -15,6 +15,10 @@ NETWORK_REACHABLE = {
     "routes.system.version": {"GET /api/version"},
     # Redo and compare (SG-4): a user replays and pins only turns of HIS OWN chats (owned_conversation, find_turn by
     # user) and reads only his own records (data/replay/<user>/, ids validated, user_id checked on read)
+    # SG-9: the user's OWN chats (owned_conversation, 404 otherwise); the return card approves once exactly the calls
+    # held in that chat, as POST /api/permissions/{request_id} (per-user, ownership-checked too) would have
+    "routes.chat.away": {"GET /api/chat/{conversation_id}/away", "PUT /api/chat/{conversation_id}/away",
+                         "POST /api/chat/{conversation_id}/away/answers"},
     "routes.chat.replay": {"POST /api/chat/{conversation_id}/turns/{message_id}/replay",
                            "GET /api/replay/runs/{replay_id}",
                            "POST /api/chat/{conversation_id}/turns/{message_id}/pin",

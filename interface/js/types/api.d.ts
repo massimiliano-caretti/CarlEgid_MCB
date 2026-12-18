@@ -1118,6 +1118,34 @@ export type AvatarSent = {
   [key: string]: any;
 };
 
+export type AwayAnswered = {
+  approved: number;
+  cleared: number;
+  message: string;
+  [key: string]: any;
+};
+
+export type AwayAnswers = {
+  answers?: Record<string, any>;
+  decisions?: Record<string, any>;
+  discard?: boolean;
+  [key: string]: any;
+};
+
+/** SG-9: the chat's away mode and what waits for the user's return (engine/agents/away/desk.py). */
+export type AwayState = {
+  away: boolean;
+  items: Array<Record<string, any>>;
+  since: string | null;
+  via: string | null;
+  [key: string]: any;
+};
+
+export type AwaySwitch = {
+  away: boolean;
+  [key: string]: any;
+};
+
 /** One background task of a chat (engine/agents/runs/background_registry.py BackgroundTask.public). */
 export type BackgroundTaskInfo = {
   exit_code: number | null;
