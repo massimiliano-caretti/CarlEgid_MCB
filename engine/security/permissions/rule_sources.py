@@ -11,6 +11,8 @@ Where the permission rules of a chat come from (the rule model is permission_rul
                         a malformed file is ignored with a warning
   this request          the rules the chat's current request carried (carlegid --allowed-tools / --disallowed-tools:
                         request_rules.py), kept until the chat's next turn
+  learned rule "..."    the deny / ask rules of the turn's user's learned rules installed as guards with his OK
+                        (engine/memory/rule_hooks, SG-5; never an allow), in rules_for only (they need the turn's user)
 
 The two files of the folder are written by whoever wrote the project: their deny and ask rules always apply, their
 allow rules only in the user's own project (engine/coding/workspace/project_trust.py local_tools_allowed: not cloned
@@ -181,7 +183,13 @@ def rules_for(services: ConversationStorage, context: "ToolContext") -> RuleSet:
             conversation = conversations.get_conversation(context.conversation_id)
         except Exception as exc:
             logger.debug("Conversation not read for the permission rules: %s", exc)
-    return rules_for_conversation(services, conversation, context.project_root, bool(context.restricted))
+    found = rules_for_conversation(services, conversation, context.project_root, bool(context.restricted))
+    try:
+        from engine.memory.rule_hooks.enforce import permission_rules
+        found.rules += permission_rules(services, context)
+    except Exception as exc:                          # a help: the chat's own rules still judge the call
+        logger.warning("Learned rules not read for the permission rules: %s", exc)
+    return found
 
 
 def denied_tool_names(services: ConversationStorage, context: "ToolContext", names) -> set[str]:

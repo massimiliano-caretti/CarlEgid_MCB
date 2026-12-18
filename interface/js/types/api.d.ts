@@ -4842,6 +4842,11 @@ export type OAuthTokenBody = {
   [key: string]: any;
 };
 
+export type OfferBody = {
+  memory_id: string;
+  [key: string]: any;
+};
+
 /** FEAT-20: where the browser signs in at the identity provider, and the address it comes back to. */
 export type OidcStart = {
   authorization_url: string;
@@ -6112,6 +6117,25 @@ export type RuleBody = {
   [key: string]: any;
 };
 
+/** An installed hook of a rule (engine/memory/rule_hooks/offers.py public_hook). */
+export type RuleHook = {
+  enabled: boolean;
+  fired: number;
+  id: string;
+  last_fired_at: number | null;
+  memory_id: string;
+  rule: string;
+  spec: Record<string, any>;
+  [key: string]: any;
+};
+
+/** The memory panel's view: the user's hooks and, for every rule, its hook, what it would enforce or why not. */
+export type RuleHookStates = {
+  hooks: Array<RuleHook>;
+  rules: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
 export type RunInfo = {
   id: string;
   source: string;
@@ -7286,6 +7310,11 @@ export type SweepRequest = {
   prompts: Array<string>;
   scales?: Array<number> | string;
   tokens?: number;
+  [key: string]: any;
+};
+
+export type SwitchBody = {
+  enabled: boolean;
   [key: string]: any;
 };
 

@@ -20861,6 +20861,19 @@
     "title": "OAuthTokenBody",
     "type": "object"
    },
+   "OfferBody": {
+    "properties": {
+     "memory_id": {
+      "title": "Memory Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "memory_id"
+    ],
+    "title": "OfferBody",
+    "type": "object"
+   },
    "OidcStart": {
     "additionalProperties": true,
     "description": "FEAT-20: where the browser signs in at the identity provider, and the address it comes back to.",
@@ -26224,6 +26237,86 @@
     "title": "RuleBody",
     "type": "object"
    },
+   "RuleHook": {
+    "additionalProperties": true,
+    "description": "An installed hook of a rule (engine/memory/rule_hooks/offers.py public_hook).",
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "fired": {
+      "title": "Fired",
+      "type": "integer"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "last_fired_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Fired At"
+     },
+     "memory_id": {
+      "title": "Memory Id",
+      "type": "string"
+     },
+     "rule": {
+      "title": "Rule",
+      "type": "string"
+     },
+     "spec": {
+      "additionalProperties": true,
+      "title": "Spec",
+      "type": "object"
+     }
+    },
+    "required": [
+     "id",
+     "memory_id",
+     "rule",
+     "spec",
+     "enabled",
+     "fired",
+     "last_fired_at"
+    ],
+    "title": "RuleHook",
+    "type": "object"
+   },
+   "RuleHookStates": {
+    "additionalProperties": true,
+    "description": "The memory panel's view: the user's hooks and, for every rule, its hook, what it would enforce or why not.",
+    "properties": {
+     "hooks": {
+      "items": {
+       "$ref": "#/components/schemas/RuleHook"
+      },
+      "title": "Hooks",
+      "type": "array"
+     },
+     "rules": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Rules",
+      "type": "array"
+     }
+    },
+    "required": [
+     "hooks",
+     "rules"
+    ],
+    "title": "RuleHookStates",
+    "type": "object"
+   },
    "RunInfo": {
     "additionalProperties": true,
     "properties": {
@@ -31443,6 +31536,19 @@
      "prompts"
     ],
     "title": "SweepRequest",
+    "type": "object"
+   },
+   "SwitchBody": {
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "SwitchBody",
     "type": "object"
    },
    "SwitchesBody": {
@@ -71300,6 +71406,179 @@
     "summary": "Save Sites",
     "tags": [
      "research"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/rule-hooks": {
+   "get": {
+    "operationId": "rule_hook_states_api_rule_hooks_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RuleHookStates"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Rule Hook States",
+    "tags": [
+     "rule-hooks"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/rule-hooks/offer": {
+   "post": {
+    "operationId": "offer_rule_hook_api_rule_hooks_offer_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OfferBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/engine__api__contracts__records__Proposal"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Offer Rule Hook",
+    "tags": [
+     "rule-hooks"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/rule-hooks/{hook_id}": {
+   "delete": {
+    "operationId": "remove_rule_hook_api_rule_hooks__hook_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "hook_id",
+      "required": true,
+      "schema": {
+       "title": "Hook Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Deleted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Remove Rule Hook",
+    "tags": [
+     "rule-hooks"
+    ]
+   },
+   "patch": {
+    "operationId": "switch_rule_hook_api_rule_hooks__hook_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "hook_id",
+      "required": true,
+      "schema": {
+       "title": "Hook Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SwitchBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RuleHook"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Switch Rule Hook",
+    "tags": [
+     "rule-hooks"
     ]
    },
    "x-clients": [

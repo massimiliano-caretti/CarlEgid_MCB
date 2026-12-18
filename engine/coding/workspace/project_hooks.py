@@ -63,6 +63,8 @@ Where they are defined (both sources are merged):
   5. the hooks of the enabled plugins whose hooks the owner approved for their exact files (claude_hooks.plugin_hooks,
      engine/storage/plugins/), for every chat of the owner like the global ones; they read their folder in
      CLAUDE_PLUGIN_ROOT and the sandbox lets them read it.
+  6. the user's learned rules installed as "run" hooks (engine/memory/rule_hooks: a command the user typed or
+     confirmed verbatim, after_edit or before_finish), for every chat of that user like the global ones.
 
 Security: a hook is a shell command, so it goes through the same permission system as run_shell
 (the first use asks, showing the exact commands; "always" can be granted for the project and is
@@ -136,6 +138,7 @@ class Hook:
     plugin_root: str = ""                 # a plugin's hook: its folder (CLAUDE_PLUGIN_ROOT, readable in the sandbox)
     mcp_tool: str = ""                    # an MCP handler: the tool it calls (hook_mcp.py; "" = a shell command)
     mcp_arguments: str = ""               # its arguments (JSON text)
+    rule_id: str = ""                     # a learned rule's hook (engine/memory/rule_hooks): its id, to record it ran
 
     def matches(self, relative_path: str) -> bool:
         if not self.pattern:
@@ -336,6 +339,11 @@ def load_hooks(services: ConversationStorage, context: "ToolContext") -> HookSet
         common += plugin_hooks(services)
     except Exception as exc:                          # the hooks are a help: never break the turn
         logger.warning("Plugin hooks not read: %s", exc)
+    try:
+        from engine.memory.rule_hooks.enforce import shell_hooks
+        common += shell_hooks(services, context)
+    except Exception as exc:                          # the hooks are a help: never break the turn
+        logger.warning("Learned rule hooks not read: %s", exc)
     if not hooks_allowed(context):
         common = switched_on(services, common)
         return HookSet(Path(context.workspace), common, project=False) if common else None
@@ -478,6 +486,9 @@ async def run_hook(services: SettingsView, context: "ToolContext", hook: Hook, r
     if getattr(hook, "mcp_tool", ""):                  # an MCP handler: a tool call, not a process
         code, report, decision = await run_mcp_hook(services, context, hook)
         return HookOutcome(hook, hook.command, code, report, decision)
+    if getattr(hook, "rule_id", ""):                   # a learned rule's command: it fired
+        from engine.memory.rule_hooks.enforce import run_fired
+        run_fired(services, hook.rule_id)
     command = substitute_file(hook.command, file) if file is not None else hook.command
     plugin_root = getattr(hook, "plugin_root", "")
     plugin = {"CLAUDE_PLUGIN_ROOT": plugin_root} if plugin_root else {}

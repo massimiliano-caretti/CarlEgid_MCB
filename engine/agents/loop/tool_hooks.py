@@ -8,6 +8,8 @@ engine/coding/workspace/hook_events.py):
   after_tool    (PostToolUse) after the call: its report and feedback follow the result the model reads
   turn_stop / subagent_stop   (Stop / SubagentStop) when the agent is about to give its final answer: a "block"
                 makes it go on with the reason as a note, at most agent.stop_hook_continuations times per run
+  (learned)     after a call that wrote files, the user's learned rules installed as checks (engine/memory/rule_hooks,
+                SG-5): in process, no shell; their report follows the result like an after_tool hook's
   notification  when a call's permission dialog or an ask_user question waits for the user (approved hooks only,
                 never awaited)
   post_compact / subagent_start / model_request   only with agent.hook_extra_events (off: not even the hook set is
@@ -145,9 +147,19 @@ class ToolHooksMixin:
             except Exception as exc:
                 logger.warning("after_tool hooks failed: %s", exc)
                 report = f"[project hooks not run: {type(exc).__name__}: {exc}]"
-        extra = "\n".join(part for part in (note, report) if part)
+        checked = self._learned_checks(call, result) if result.ok else ""
+        extra = "\n".join(part for part in (note, report, checked) if part)
         if extra:
             result.output = f"{result.output}\n\n{extra}" if result.output else extra
+
+    def _learned_checks(self, call: dict, result: ToolResult) -> str:
+        """The user's learned rules installed as checks, on the files this call wrote (engine/memory/rule_hooks)."""
+        try:
+            from engine.memory.rule_hooks.enforce import check_written
+            return check_written(self._services, self._ctx, call["name"], call["arguments"], result)
+        except Exception as exc:                          # a help: never breaks the call
+            logger.warning("Learned rule checks failed: %s", exc)
+            return ""
 
     def _invocation_refusal(self, name: str) -> str:
         """

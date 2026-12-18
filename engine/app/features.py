@@ -48,6 +48,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("core", "engine.api.routes.integrations.output_styles:router"),
     ("automations", "engine.api.routes.integrations.automations:router"),
     ("coding", "engine.api.routes.chat.arena:router"), ("memory", "engine.api.routes.knowledge.proposals:router"),
+    ("memory", "engine.api.routes.knowledge.rule_hooks:router"),
     ("core", "engine.api.routes.chat.resume:router"), ("core", "engine.api.routes.chat.traces:router"),
     ("core", "engine.api.routes.chat.runs:router"), ("backends", "engine.api.routes.system.llamacpp:router"),
     ("backends", "engine.api.routes.system.model_folders:router"),     # Hugging Face / MLX folders (UNS-27)

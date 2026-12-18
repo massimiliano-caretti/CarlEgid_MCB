@@ -374,6 +374,11 @@ export class EngineClient {
     return this.request(`/api/proposals/${encodeURIComponent(id)}/confirm`, { method: "POST", body: { text } });
   }
   dismissProposal(id) { return this.request(`/api/proposals/${encodeURIComponent(id)}/dismiss`, { method: "POST" }); }
+  // Rules made automatic checks (SG-5, engine/api/routes/knowledge/rule_hooks.py): the memory panel's rows
+  ruleHooks() { return this.request("/api/rule-hooks"); }
+  offerRuleHook(memoryId) { return this.request("/api/rule-hooks/offer", { method: "POST", body: { memory_id: memoryId } }); }
+  switchRuleHook(id, enabled) { return this.request(`/api/rule-hooks/${encodeURIComponent(id)}`, { method: "PATCH", body: { enabled } }); }
+  removeRuleHook(id) { return this.request(`/api/rule-hooks/${encodeURIComponent(id)}`, { method: "DELETE" }); }
   /** The first line of the owner's status line script for a chat: {configured, text, error, interval_s}. */
   statusLine(body) { return this.request("/api/status-line", { method: "POST", body }); }
   /** "Record a workflow into a skill" (owner): state, start, stop (the stop proposes the SKILL.md). */

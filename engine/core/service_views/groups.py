@@ -87,6 +87,7 @@ if TYPE_CHECKING:
     from engine.memory.long_term_memory import LongTermMemory
     from engine.memory.memory_extractor import MemoryExtractor
     from engine.memory.proposals import ProposalStore
+    from engine.memory.rule_hooks.store import RuleHookStore
     from engine.memory.short_term_memory import ShortTermMemory
     from engine.memory.skill_library import SkillLibrary
     from engine.memory.user_actions.store import UserActionStore
@@ -163,6 +164,7 @@ class MemoryKnowledge(SettingsView, Protocol):
     lessons: LessonStore | None
     chat_topics: ChatTopics | None
     proposals: ProposalStore | None
+    rule_hooks: RuleHookStore | None
     user_actions: UserActionStore | None
     agent_skill_library: AgentSkillLibrary | None
     workflow_recorder: WorkflowRecorder | None

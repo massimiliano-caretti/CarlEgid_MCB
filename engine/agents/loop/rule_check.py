@@ -24,7 +24,7 @@ from typing import Any
 
 from engine.core.i18n import msg
 from engine.security.permissions.permission_manager import RULE_ALLOW
-from engine.security.permissions.permission_rules import ALLOW, ASK, DENY, RuleDecision, decide
+from engine.security.permissions.permission_rules import ALLOW, ASK, DENY, LEARNED_SOURCE, RuleDecision, decide
 from engine.tools.framework.base import ToolResult
 
 logger = logging.getLogger(__name__)
@@ -47,7 +47,11 @@ def decision_for(loop: Any, tool: Any, arguments: dict) -> RuleDecision | None:
     if not ruleset:
         return None
     try:
-        return decide(ruleset, tool, arguments, loop._ctx)
+        decision = decide(ruleset, tool, arguments, loop._ctx)
+        if decision is not None and decision.rule.source.startswith(LEARNED_SOURCE):
+            from engine.memory.rule_hooks.enforce import note_fired
+            note_fired(loop, decision.rule, arguments)    # a learned rule's guard fired (SG-5)
+        return decision
     except Exception as exc:
         logger.warning("Permission rules not evaluated for %s: %s", tool.name, exc)
         denial = next((rule for rule in ruleset.of(DENY) if rule.reaches(tool.name)), None)

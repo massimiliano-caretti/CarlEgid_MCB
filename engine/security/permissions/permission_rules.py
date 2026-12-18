@@ -45,6 +45,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 ALLOW, ASK, DENY = "allow", "ask", "deny"
+LEARNED_SOURCE = "learned rule"                    # the source of a learned rule's guard (engine/memory/rule_hooks)
 EFFECTS = (DENY, ASK, ALLOW)                       # in order of precedence
 
 # Claude Code's tool names -> CarlEgid's tools

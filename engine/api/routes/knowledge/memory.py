@@ -150,6 +150,8 @@ async def delete_memory(memory_id: str, user_id: str | None = Depends(current_us
     deleted = services.long_term_memory.delete(memory_id, user_id, actor=ACTOR_USER)
     if deleted:
         photo_store(services).remove(memory_id, user_id)          # its photo goes with it (CarlEgid's own copy)
+        from engine.memory.rule_hooks.store import rule_hook_store
+        rule_hook_store(services).remove_for_memory(memory_id)    # and the automatic check of a rule (SG-5)
     return {"deleted": deleted}
 
 

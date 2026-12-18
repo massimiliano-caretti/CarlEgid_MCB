@@ -1,9 +1,8 @@
 """
 Container of the engine services (composition root).
 
-Creates every component only once and wires them together. The tools,
-the agents and the APIs receive this object instead of creating their own
-dependencies: so every module stays independent and easy to test.
+Creates every component only once and wires them together. The tools, the agents and the APIs receive this object
+instead of creating their own dependencies: so every module stays independent and easy to test.
 """
 
 from __future__ import annotations
@@ -116,6 +115,7 @@ if TYPE_CHECKING:                 # the components created after the container (
     from engine.memory.agent_skills import AgentSkillLibrary
     from engine.memory.chat_topics import ChatTopics
     from engine.memory.proposals import ProposalStore
+    from engine.memory.rule_hooks.store import RuleHookStore
     from engine.memory.user_actions.store import UserActionStore
     from engine.memory.workflow_recording import WorkflowRecorder
 
@@ -281,12 +281,12 @@ class EngineServices:
     agent_library: AgentLibrary | None = None            # custom agents (files + assistants)
     saved_prompts: SavedPromptStore | None = None        # personal prompts with {{variables}}
     online_consents: OnlineConsentStore | None = None    # the user's OK to online services
-    # created on first use by their module's accessor (proposal_store, user_action_store, agent_skills.library_of,
-    # recorder_of, project_assistant._store, turn_kind_votes.store_for, gate_learning.store_for, diary_store,
-    # presence_state, garmin live.manager_of, recording_service, pick_up_store,
-    # the Ollama power switch; batch_jobs, the channels and the Telegram bridge at start-up or by their routes),
-    # declared so that a narrow view can name them
+    # created on first use by their accessor (proposal_store, rule_hook_store, user_action_store, recorder_of,
+    # agent_skills.library_of, project_assistant._store, turn_kind_votes.store_for, gate_learning.store_for,
+    # diary_store, presence_state, garmin live.manager_of, recording_service, pick_up_store, the Ollama power switch;
+    # batch_jobs, the channels and the Telegram bridge at start-up or by their routes), declared so a view can name them
     proposals: ProposalStore | None = None               # pending proposal cards (rules, skills, workflows, labels)
+    rule_hooks: RuleHookStore | None = None              # learned rules installed as automatic checks (SG-5)
     user_actions: UserActionStore | None = None          # what the user said they would do
     agent_skill_library: AgentSkillLibrary | None = None  # the agent skills (SKILL.md folders)
     workflow_recorder: WorkflowRecorder | None = None    # the chats recording a workflow

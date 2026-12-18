@@ -188,6 +188,9 @@ class CorrectionLearner:
                 await emit(with_count(learned.notice(conversation_id), count))    # and to the agents at work
             except Exception as exc:
                 logger.warning("Provisional rule not saved: %s", exc)
+        if job.provisional_id is not None:                      # a rule code can check: offered as a hook (SG-5)
+            from engine.memory.rule_hooks.offers import offer_after_rule
+            await offer_after_rule(self.services, job.provisional_id, user_id, conversation_id, job.own, emit)
         spawn(self.refine(job))
         return True
 
@@ -382,6 +385,8 @@ class CorrectionLearner:
                                                actor="correction", action="reverted")
         else:
             long_term.delete(provisional["id"], job.user_id, actor="correction", action="reverted")
+            from engine.memory.rule_hooks.store import rule_hook_store
+            rule_hook_store(self.services).remove_for_memory(provisional["id"])    # its hook goes with it
 
 
 async def _similar_rules_text(long_term, job: _Job) -> str:

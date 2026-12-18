@@ -12,7 +12,10 @@ Proposal routes (curated learning): the "Make this a rule?" and project-knowledg
                                               whose file was deleted by hand is deleted too (RG-5); a general rule
                                               already saved (rule_memory_id) keeps the wording chosen (Keep general /
                                               Keep my words / Edit); "forwarded": how many sub-agents of the chat at
-                                              work got a new rule (engine/agents/delegation/inbox.py)
+                                              work got a new rule (engine/agents/delegation/inbox.py); "hook_offer":
+                                              the card offering a rule code can check as an automatic check, and a
+                                              "rule_hook" card confirmed installs it ({"text": the command of a run
+                                              hook, typed by the user}; engine/memory/rule_hooks, SG-5)
   POST /api/proposals/{id}/dismiss            Dismiss
   GET  /api/projects/knowledge                knowledge base of the chat's open project (?conversation_id=)
   POST /api/projects/knowledge/propose        generate / refresh it: a proposal with the diff, written only on confirm
@@ -105,8 +108,13 @@ async def confirm_proposal(proposal_id: str, body: ConfirmBody, user_id: str | N
     from engine.memory.shared_labels import SharedLabelError, confirm, is_shared_label
     from engine.memory.workflow_recording import WorkflowRecordingError, confirm_recorded_skill, is_recorded_skill
 
+    from engine.memory.rule_hooks.offers import RuleHookError, install, is_rule_hook, offer
+
     proposal = _owned(services, proposal_id, user_id)
     try:
+        if is_rule_hook(proposal):                             # a rule made an automatic check (SG-5): its hook
+            updated, hook = install(services, proposal_id, user_id, body.text, access.restricted)
+            return {**public(updated), "hook": hook}
         if is_file_deletion(proposal):                         # a memory file deleted by hand: the memory goes too
             return public(confirm_file_deletion(services, proposal_id, user_id))
         if is_recorded_skill(proposal):                        # a recorded workflow: its SKILL.md folder is written
@@ -125,13 +133,16 @@ async def confirm_proposal(proposal_id: str, body: ConfirmBody, user_id: str | N
             return public(await confirm_learning_proposal(services, proposal_id, user_id, body.text))
         learned = await confirm_rule_proposal(services, proposal_id, user_id, body.text)
     except (ProposalError, KnowledgeError, LearningProposalError, SharedLabelError, WorkflowRecordingError,
-            FileDeletionError) as exc:
+            FileDeletionError, RuleHookError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     forwarded = 0
     if not proposal.get("rule_memory_id"):                    # a new rule: the chat's agents at work get it too
         from engine.memory.correction_learner.forward import forward
         forwarded = forward(proposal.get("conversation_id"), user_id, learned.memory.get("description") or "")
-    return {**public(_store(services).get(proposal_id) or proposal), "memory": learned.memory, "forwarded": forwarded}
+    hook_offer = None if proposal.get("rule_memory_id") else offer(      # a new rule code can check: its card (SG-5)
+        services, learned.memory, user_id, proposal.get("conversation_id"), str(proposal.get("own_words") or ""))
+    return {**public(_store(services).get(proposal_id) or proposal), "memory": learned.memory, "forwarded": forwarded,
+            "hook_offer": public(hook_offer) if hook_offer else None}
 
 
 @router.post("/proposals/{proposal_id}/dismiss", **typed(Proposal))

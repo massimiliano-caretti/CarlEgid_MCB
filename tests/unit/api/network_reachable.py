@@ -517,6 +517,9 @@ NETWORK_REACHABLE = {
         "POST /api/projects/{project_id}/members",
         "DELETE /api/projects/{project_id}/members/{member_id}",
     },
+    # a user's own learned rules made automatic checks (SG-5): per-user store, a command hook only for the owner
+    "routes.knowledge.rule_hooks": {"GET /api/rule-hooks", "POST /api/rule-hooks/offer",
+                                    "PATCH /api/rule-hooks/{hook_id}", "DELETE /api/rule-hooks/{hook_id}"},
     "routes.knowledge.proposals": {
         "GET /api/proposals",
         "GET /api/proposals/{proposal_id}",

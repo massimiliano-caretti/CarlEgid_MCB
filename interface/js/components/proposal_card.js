@@ -17,6 +17,9 @@
  *              joke, a moment, something it already knows of them; engine/memory/shared_labels.py): Keep, Edit, Dismiss
  *   memory_file_deleted  a memory file deleted by hand (memory.memory_files, engine/memory/long_term_memory/files.py):
  *              asked once, Delete the memory or Dismiss (the memory stays and its file is written again)
+ *   rule_hook  a saved rule code can check, offered as an automatic check (SG-5, rule_hooks.js): what it will do,
+ *              the command field of a "run" hook (typed or confirmed by the user as it is), Make it a check / Keep it
+ *              as a sentence; a rule confirmed here shows the next card when the engine offers one (hook_offer)
  *   promise_check  a part of a plan together that ended (PI22b; no longer proposed: CarlEgid has no persons):
  *              Kept, Not kept, Dismiss; only this answer counts for trust (PD26), a dismissed card counts nothing
  *
@@ -31,6 +34,7 @@ import { mark, t } from "../i18n/index.js";
 import { el } from "../utils/dom.js";
 import { renderDiff } from "./arena_card.js";
 import { showToast } from "./toast.js";
+import { ruleHookBody } from "./rule_hooks.js";
 
 const STATUS_TEXT = {
   confirmed: mark("Saved"), dismissed: mark("Dismissed"), expired: mark("Expired: not confirmed in time"),
@@ -44,6 +48,7 @@ const KINDS = {
   recorded_skill: { title: mark("Save this recorded workflow as a skill?"), confirm: mark("Save the skill"), done: mark("Skill saved"), edit: mark("Edit the name of the skill") },
   shared_label: { title: mark("Keep this as something you two share?"), confirm: mark("Keep it as shared"), done: mark("Kept as something you share"), edit: mark("Edit the label") },
   memory_file_deleted: { title: mark("Its file was deleted: delete this memory too?"), confirm: mark("Delete the memory"), done: mark("Memory deleted"), edit: "" },
+  rule_hook: { title: mark("Make this rule an automatic check?"), confirm: mark("Make it a check"), done: mark("Automatic check installed"), edit: "", dismiss: mark("Keep it as a sentence") },
   promise_check: { title: mark("Was this promise kept?"), confirm: mark("Kept"), broken: mark("Not kept"), done: mark("Thank you: noted"), edit: mark("Edit") },
 };
 
@@ -87,6 +92,7 @@ export function renderProposalCard(attachment, client, onChange) {
   const kind = KINDS[attachment.proposal_kind] ? attachment.proposal_kind : "rule";
   const texts = KINDS[kind];
   const knowledge = kind === "knowledge";
+  let hookCommand = () => null;                                  // the command field of a "run" hook (rule_hooks.js)
 
   const render = (proposal) => {
     const text = proposal?.text ?? attachment.text ?? "";
@@ -98,6 +104,11 @@ export function renderProposalCard(attachment, client, onChange) {
       el("p.proposal-words", { text: t("Your words: {words}", { words }) }));
     else if (!knowledge || proposal?.section !== "all") body.push(el("p.proposal-text", { text }));
     if (kind === "rule" && proposal?.why) body.push(el("p.muted", { text: t("Why: {why}", { why: proposal.why }) }));
+    if (kind === "rule_hook" && proposal) {
+      const hook = ruleHookBody(proposal);
+      hookCommand = hook.command;
+      body.push(...hook.body);
+    }
     if (kind === "promise_check" && proposal?.plan) {
       body.push(el("p.muted", { text: proposal.by === "self" ? t("CarlEgid's part of the plan: {plan}", { plan: proposal.plan })
         : t("Your part of the plan: {plan}", { plan: proposal.plan }) }));
@@ -115,7 +126,7 @@ export function renderProposalCard(attachment, client, onChange) {
       body.push(el("p.muted", { text: t("This proposal is no longer available.") }));
     } else if (proposal.status !== "pending") {
       const done = proposal.status === "confirmed" && knowledge ? t("Written to {file}", { file: proposal.target_label || "" })
-        : proposal.status === "confirmed" && kind === "memory_file_deleted" ? t(texts.done)
+        : proposal.status === "confirmed" && (kind === "memory_file_deleted" || kind === "rule_hook") ? t(texts.done)
           : t(STATUS_TEXT[proposal.status] || proposal.status);
       body.push(el("p.proposal-status", { text: done }));
     } else {
@@ -128,6 +139,10 @@ export function renderProposalCard(attachment, client, onChange) {
     try {
       const updated = await action();
       render(updated);
+      if (updated?.hook_offer) {                                 // the rule can be checked by code: the next card
+        card.append(renderProposalCard({ proposal_id: updated.hook_offer.id, proposal_kind: "rule_hook",
+          text: updated.hook_offer.text }, client, onChange));
+      }
       onChange?.();
     } catch (error) {
       showToast(error.message, { error: true });
@@ -147,6 +162,17 @@ export function renderProposalCard(attachment, client, onChange) {
         el("button.choice-chip", { text: t(texts.confirm), onclick: () => confirm(proposal, "kept") }),
         el("button.choice-chip", { text: t(texts.broken), onclick: () => confirm(proposal, "broken") }),
         el("button.choice-chip", { text: t("Dismiss"), onclick: () => run(() => client.dismissProposal(proposal.id)) }),
+      ]);
+    }
+    if (kind === "rule_hook") {
+      const install = () => {
+        const command = hookCommand();
+        if (command === "") return showToast(t("Type the command to run"), { error: true });
+        return confirm(proposal, command);
+      };
+      return el("div.choice-chips", {}, [
+        el("button.choice-chip", { text: t(texts.confirm), onclick: install }),
+        el("button.choice-chip", { text: t(texts.dismiss), onclick: () => run(() => client.dismissProposal(proposal.id)) }),
       ]);
     }
     const editable = (!knowledge || proposal.entry) && kind !== "memory_file_deleted";

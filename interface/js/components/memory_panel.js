@@ -1,6 +1,8 @@
 /**
  * Memory panel: long-term memories (types user/feedback/project/reference),
  * permanent instructions (like CLAUDE.md) and working memory of the current chat.
+ * Every rule (feedback) shows its automatic check (SG-5, rule_hooks.js): what it enforces, when it fired, on / off,
+ * remove; or what it could enforce and "Make it a check"; or why it stays a sentence.
  */
 
 import { mark, t } from "../i18n/index.js";
@@ -12,6 +14,7 @@ import { openDialog } from "./dialog.js";
 import { showToast, toastLayer } from "./toast.js";
 import { forwardedText, renderProposalCard } from "./proposal_card.js";
 import { openDeletedMemories, openMemoryHistory } from "./memory_history.js";
+import { renderRuleHookRow } from "./rule_hooks.js";
 
 const MEMORY_TYPES = ["user", "feedback", "project", "reference"];
 const TYPE_LABELS = { user: mark("User"), feedback: mark("Feedback"), project: mark("Project"), reference: mark("Reference") };
@@ -94,7 +97,8 @@ export class MemoryPanel {
     const list = el("div");
     body.append(proposals, list);
     const refresh = async () => {
-      const [memories, pending] = await Promise.all([this.client.memories(), this.client.proposals().catch(() => [])]);
+      const [memories, pending, hooks] = await Promise.all([this.client.memories(), this.client.proposals().catch(() => []),
+        this.client.ruleHooks().catch(() => null)]);
       if (!this.stillOn(tab)) return;
       this.renderProposals(proposals, pending, refresh);
       clear(list);
@@ -109,7 +113,7 @@ export class MemoryPanel {
         }
         // Unconfirmed and overdue memories first: they wait for a decision
         const ordered = [...ofType.filter(needsAttention), ...ofType.filter((memory) => !needsAttention(memory))];
-        for (const memory of ordered) list.append(this.memoryItem(memory, refresh));
+        for (const memory of ordered) list.append(this.memoryItem(memory, refresh, hooks));
       }
       for (const memory of memories.filter((item) => !MEMORY_TYPES.includes(item.type))) list.append(this.memoryItem(memory, refresh));
     };
@@ -173,7 +177,18 @@ export class MemoryPanel {
     return null;
   }
 
-  memoryItem(memory, refresh) {
+  /** A rule's automatic check (rule_hooks.js); "Make it a check" puts its card in the same place. */
+  ruleHookSlot(memory, hooks, refresh) {
+    if (memory.type !== "feedback" || !hooks) return null;
+    const slot = el("div.rule-hook-slot");
+    const row = renderRuleHookRow(this.client, memory, hooks, refresh, (proposal) => slot.replaceChildren(renderProposalCard(
+      { proposal_id: proposal.id, proposal_kind: proposal.kind, text: proposal.text }, this.client, refresh)));
+    if (!row) return null;
+    slot.append(row);
+    return slot;
+  }
+
+  memoryItem(memory, refresh, hooks = null) {
     const meta = [t("Updated {when} · used {count} times", { when: formatTime(memory.updated_at), count: memory.use_count })];
     if (memory.review_at && !memory.review_overdue) meta.push(t("review on {date}", { date: memory.review_at }));
     return el(`div.memory-item${needsAttention(memory) ? ".needs-decision" : ""}`, {}, [
@@ -205,6 +220,7 @@ export class MemoryPanel {
       }) : null,
       memory.why ? el("div.memory-item-why", { text: t("Why: {why}", { why: memory.why }) }) : null,
       el("div.memory-item-meta", { text: meta.join(" · ") }),
+      this.ruleHookSlot(memory, hooks, refresh),
       this.memoryDecision(memory, refresh),
     ]);
   }
