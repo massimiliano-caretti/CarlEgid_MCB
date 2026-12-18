@@ -22,6 +22,10 @@ carries "twin" (file, quantisation, draft, text only) for the page to say so. A 
 (another quantisation) carries "pack" (file, note): the page says that its answers differ, so the owner never takes a
 change of quality for a change of speed. AutoTable uses an engine only when its
 measure is of the name accepted and of the name this turn would be served as (a twin added or taken away since).
+
+With engines.total_time_selector on (RT-6) the rule above no longer decides: AutoTable.measures() hands today's and the
+accepted engines' measures to total_time_select.py, which compares the turn's total time on each (total_time.py). The
+owner's acceptance still decides which engines "auto" may use at all.
 """
 
 from __future__ import annotations
@@ -136,6 +140,7 @@ class AutoTable:
                 self._accepted.setdefault(str(proposal.get("group")), {})[str(proposal.get("engine"))] = \
                     str(proposal.get("target") or "")
         self._results = {key: results.get(key) or {} for key in self._accepted}
+        self._groups = {key: groups.get(key) or {} for key in self._accepted}
         self._by_model: dict[str, list[str]] = {}               # a model may have a group with a twin and one without
         for key in self._accepted:
             group = groups.get(key) or {}
@@ -167,6 +172,31 @@ class AutoTable:
                 if best is None or turn_gain > best[0]:
                     best = (turn_gain, engine)
         return best[1] if best else None
+
+    def measures(self, context: Any) -> dict[str, Result]:
+        """RT-6 (total_time_select.py): today's engine and every ACCEPTED engine of context.options with a valid
+        measure of the name this turn would be served as, by the same method as today's ({} = nothing to compare)."""
+        found: dict[str, Result] = {}
+        for key in self._by_model.get(context.model) or []:
+            results = self._results[key]
+            today = results.get(context.today)
+            if today is None or not today.ok:
+                continue
+            found.setdefault(context.today, today)
+            for engine in context.options:
+                other = results.get(engine)
+                if engine == context.today or engine not in self._accepted[key] or other is None or not other.ok \
+                        or other.method != today.method or not _serves(context, engine, other,
+                                                                       self._accepted[key][engine]):
+                    continue
+                found.setdefault(engine, other)
+        return found if len(found) > 1 else {}
+
+    def other_file(self, model: str, engine: str) -> bool:
+        """`engine` serves `model` with another file of it (a twin, a Strata pack: another quality)."""
+        return any(str((group.get(name) or {}).get("engine") or "") == engine
+                   for group in (self._groups.get(key) or {} for key in self._by_model.get(model) or [])
+                   for name in ("twin", "pack"))
 
 
 def _serves(context: Any, engine: str, measured: Result | None, accepted: str) -> bool:

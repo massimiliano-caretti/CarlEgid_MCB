@@ -17,12 +17,18 @@ when the engine could not serve it). Every model request of the turn reads it wh
 meter, engine/llm/backends/call_metering.py, looks this module up in sys.modules, so nothing is imported for it) and
 its live-metrics record says engine requested, engine used, real model, fallback and reason; a request served by
 another engine than the one requested is a fallback, with the reason the route or the llama.cpp backend gave.
+
+With engines.total_time_selector on (RT-6) the turn also notes its kind of task and a turn number (note_workload:
+each record then carries "task_kind" and "turn", from which turn_workload.py learns how much a turn of each kind
+writes), and the total-time decision with its numbers (note_selection: the "engine" decision's "selection" in the
+turn's trace). With it off neither is set and the attribution is exactly RT-3's.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextvars
+import itertools
 import logging
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
@@ -54,21 +60,37 @@ class Attribution:
     target: str = ""                                     # the runtime id that engine serves these weights as
     weights: str = ""                                    # the identity of the file it reads ("" = not known)
     reason: str = ""                                     # why the requested engine does not serve the turn
+    task: str = ""                                       # RT-6: the turn's kind of task ("" = not noted)
+    turn: int = 0                                        # RT-6: the turn's number (its records are grouped by it)
+    selection: dict[str, Any] | None = None              # RT-6: the total-time decision and its numbers
 
     def to_dict(self) -> dict[str, Any]:
-        return {"requested_model": self.model, "requested_engine": self.engine, "target": self.target or self.model,
-                "weights": self.weights, "fallback": bool(self.reason), "fallback_reason": self.reason}
+        found = {"requested_model": self.model, "requested_engine": self.engine, "target": self.target or self.model,
+                 "weights": self.weights, "fallback": bool(self.reason), "fallback_reason": self.reason}
+        if self.task:
+            found["task_kind"] = self.task
+        if self.selection is not None:
+            found["selection"] = self.selection
+        return found
 
     def text(self) -> str:
         """One line for the turn's trace."""
         asked = f"{self.model}: {self.engine} requested"
         if self.reason:
-            return f"{asked}, not used ({self.reason})"
-        return asked if self.engine == AUTO else f"{asked}, served as {self.target or self.model}"
+            asked = f"{asked}, not used ({self.reason})"
+        elif self.engine != AUTO:
+            asked = f"{asked}, served as {self.target or self.model}"
+        chosen = self.selection or {}
+        if chosen.get("chosen"):
+            asked = f"{asked}; total time: {chosen['chosen']} ({chosen.get('reason', '')})"
+        return asked
 
 
 _ATTRIBUTION: contextvars.ContextVar[dict[str, Attribution] | None] = contextvars.ContextVar(
     "carlegid_engine_attribution", default=None)
+_WORKLOAD: contextvars.ContextVar[tuple[str, int, dict | None] | None] = contextvars.ContextVar(
+    "carlegid_engine_workload", default=None)            # RT-6: (task, turn, selection) of this turn
+_TURNS = itertools.count(1)
 
 
 def bind(binding: Binding) -> None:
@@ -81,10 +103,28 @@ def bind(binding: Binding) -> None:
 def clear() -> None:
     _ROUTES.set(None)
     _ATTRIBUTION.set(None)
+    _WORKLOAD.set(None)
+
+
+def note_workload(task: str) -> int:
+    """RT-6: this turn's kind of task; its number is returned (each of its records carries both)."""
+    number = next(_TURNS)
+    _WORKLOAD.set((task, number, None))
+    return number
+
+
+def note_selection(selection: dict[str, Any]) -> None:
+    """RT-6: the total-time decision of this turn, for its trace (the next attribute() carries it)."""
+    task, number, _ = _WORKLOAD.get() or ("", 0, None)
+    _WORKLOAD.set((task, number, selection))
 
 
 def attribute(found: Attribution) -> None:
     """The turn's attribution of `found.model`, under its logical name and its runtime id (a request names either)."""
+    noted = _WORKLOAD.get()
+    if noted is not None and not found.task:
+        found.task, found.turn = noted[0], noted[1]
+        found.selection = found.selection if found.selection is not None else noted[2]
     known = dict(_ATTRIBUTION.get() or {})
     for name in {found.model, found.target or found.model}:
         known[name] = found
@@ -109,6 +149,8 @@ def attribution(model: str, used: str) -> dict[str, Any] | None:
     reason = found.reason or told or (f"{found.engine} requested, {engine} answered" if other else "")
     row = {"requested_model": found.model, "requested_engine": found.engine, "fallback": bool(reason) or other,
            "fallback_reason": reason or None, "weights": None}
+    if found.task:                                       # RT-6: the record's turn and kind (turn_workload.output)
+        row.update(task_kind=found.task, turn=found.turn)
     if not row["fallback"] and model == (found.target or found.model):
         row["weights"] = found.weights or None          # the file of the engine that answered, as mapped
     return row
@@ -141,4 +183,4 @@ def snapshot() -> dict[str, Any]:
 
 
 __all__ = ["Attribution", "Binding", "attribute", "attributed", "attribution", "bind", "clear", "current",
-           "fell_back", "snapshot"]
+           "fell_back", "note_selection", "note_workload", "snapshot"]

@@ -534,6 +534,19 @@ engine that served the model last. Before a start, the port must not be taken by
 server really is (after any wrapper's exec) is recorded once it answers and checked before any signal. Off, everything
 works as described above.
 
+With `engines.total_time_selector: true` (off by default, RT-6) "Auto" no longer asks only which engine decodes
+faster: among today's engine and the engines you accepted, it picks the one that finishes THIS turn first, counting the
+wait for running requests, giving the GPU back, the cold load (the calibration's median), the first token, reading the
+prompt (only the new part on the engine that holds the chat's prompt cache), writing the answer and the likely
+restarts of an engine that failed recently (a penalty that fades). The prompt is estimated from the chat's last
+request plus the new message; the answer's length from the last turns of the same kind (chat, coding, reasoning,
+documents, tools, agents) in the live metrics, 400 tokens until there are three. An engine that lacks what the turn
+needs (tools, pictures, thinking, a large enough context) is never compared. It does not jump back and forth: the
+engine holding the model is left only for at least 10% and 0.5 s less per turn, is kept at least 120 s once switched
+to, and an agent's turn keeps to it more firmly (25%) when it reads the same weights. Each decision is in the turn's
+"engine" decision with its numbers (`selection`), and each request record of `GET /api/system/metrics-live` then
+carries its `task_kind` and `turn`. A manual engine is always used as chosen.
+
 ```yaml
 engines:
   selector: true

@@ -148,9 +148,20 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
                                            model=requested)))
         turn.run_status, turn.run_detail = runs.ERROR, f"model not available: {requested}"
         return False
-    if getattr(getattr(services.settings, "engines", None), "selector", False):   # off: nothing imported or read
+    engines = getattr(services.settings, "engines", None)
+    if getattr(engines, "selector", False):                       # off: nothing imported or read
         from engine.llm.engines import routing as engine_routing    # the user's engine for this model (Auto = today)
-        turn.model = await _timed(turn, "engine", engine_routing.apply(services, turn.model, request, emit))
+        workload = None
+        if getattr(engines, "total_time_selector", False):        # RT-6: "auto" on the turn's total time
+            from engine.agents.chat.context_usage import latest
+            from engine.llm.engines.turn_workload import of_turn
+            try:
+                workload = of_turn(turn, request, list(chat_messages(services, conversation_id)),
+                                   coding=is_coding_request(turn.user_text), last_request=latest(conversation_id))
+            except Exception as exc:                              # never a broken turn: the old rule decides
+                logger.warning("Turn workload not estimated: %s", exc, exc_info=True)
+        turn.model = await _timed(turn, "engine", engine_routing.apply(services, turn.model, request, emit,
+                                                                       workload=workload))
         asked = engine_routing.turn_route.attributed(turn.model.name)     # RT-3: what the turn asked, in its trace
         if asked is not None and turn.recorder is not None:
             turn.recorder.decision("engine", asked.text(), **asked.to_dict())

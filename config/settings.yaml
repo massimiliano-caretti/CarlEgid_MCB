@@ -303,6 +303,11 @@ engines:                               # OPTIONAL: the engine selector (docs/CLI
                                        # running answer or a running turn, a release counts only once the runtime and
                                        # the free VRAM confirm it, a start that fails goes back to the previous engine.
                                        # false = as before
+  total_time_selector: false          # with the selector on: "auto" picks the engine of least total time for the
+                                       # turn (queue, release, load, prompt, generation, likely restarts), from the
+                                       # turn's prompt and the answer length its kind of task usually has, with
+                                       # hysteresis and a minimum residency; each decision in the turn's trace.
+                                       # false = the old rule (decode 15% faster, 400 tokens assumed)
 
 model_folders:                         # Hugging Face (safetensors) and MLX model folders in paths.models_dir (UNS-27)
   scan: false                          # list the convertible folders in the model menu (Settings > Models lists them

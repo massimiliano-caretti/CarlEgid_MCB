@@ -32,6 +32,12 @@ With engines.runtime_coordinator on (RT-2) the turn's engine is reserved for the
 over through the coordinator instead (handover.py: drained, never cut, confirmed, a busy server re-plans the turn; a
 server that fails before serving gives the turn back to the engine that served the model last).
 
+With engines.total_time_selector on (RT-6) the chat turn hands apply() its workload (turn_workload.py: the kind of
+task, the prompt's and the answer's tokens, the capabilities it needs) and "auto" decides on the turn's total time on
+each engine the owner accepted (total_time_select.py: queue, release, load, prompt, generation, likely restarts;
+hysteresis and a minimum residency), every decision with its numbers in the turn's trace. Off: no workload, the rule
+above exactly as before. A manual choice is honoured either way.
+
 llama.cpp's name of an Ollama model is its twin when the owner declared one (registry.twin: another file of the same
 model with a speculative draft, e.g. its MTP head): a manual or accepted llama.cpp turn answers with the twin, and a
 message with attachments stays on the default path when the twin reads no pictures and the model does.
@@ -63,6 +69,7 @@ class ChoiceContext:
     switch_cost_s: dict[str, float] = field(default_factory=dict)   # engine -> seconds to switch to it (E2)
     targets: dict[str, str] = field(default_factory=dict)  # engine -> the name it would serve the turn as ({} = not
                                                            # known): a twin's measure is used only for the twin
+    workload: Any = None                         # RT-6: total_time.Workload (None = the rule of E2 decides)
 
 
 @dataclass
@@ -153,7 +160,7 @@ async def _loaded_engine(selector: EngineSelector, model: str = "") -> str:
 
 
 async def resolve(selector: EngineSelector, model: str, *, user_id: str | None, restricted: bool,
-                  prompt_tokens: int = 0) -> Route | None:
+                  prompt_tokens: int = 0, workload: Any = None) -> Route | None:
     """The turn's route for `model`; None = today's path, untouched."""
     choice = selector.preferences.get(user_id, model)
     if choice not in ENGINES and choice != AUTO:
@@ -167,11 +174,11 @@ async def resolve(selector: EngineSelector, model: str, *, user_id: str | None, 
     if choice == AUTO:
         options = [option for option in await selector.options(model, restricted=restricted, probe=False)
                    if option.available]
-        context = ChoiceContext(model=model, kind=kind, today=today, prompt_tokens=prompt_tokens,
-                                options=tuple(option.engine for option in options),
+        context = ChoiceContext(model=model, kind=kind, today=today, options=tuple(o.engine for o in options),
+                                prompt_tokens=getattr(workload, "prompt_tokens", 0) or prompt_tokens,
                                 targets={option.engine: option.target for option in options},
-                                loaded_engine=await _loaded_engine(selector, model))
-        decided = choose_engine(model, context)
+                                loaded_engine=await _loaded_engine(selector, model), workload=workload)
+        decided = choose_engine(model, context) if workload is None else await _on_total_time(selector, context)
         if not decided.calibrated:
             return None
         engine, manual = decided.engine, False
@@ -183,23 +190,41 @@ async def resolve(selector: EngineSelector, model: str, *, user_id: str | None, 
     return Route(model=model, engine=engine, target=option.target, manual=manual, weights=option.weights)
 
 
+async def _on_total_time(selector: EngineSelector, context: ChoiceContext) -> EngineChoice:
+    """RT-6: the engine of least total time (total_time_select.py); a failure is today's choice."""
+    from engine.llm.engines import total_time_select
+
+    try:
+        engine, calibrated, reason = await total_time_select.choose(selector, _calibration, context)
+    except Exception as exc:                     # never a broken turn: today's choice
+        logger.warning("Total-time engine choice failed for %s: %s", context.model, exc, exc_info=True)
+        return EngineChoice(context.today, False, "today's choice")
+    if calibrated and engine in context.options:
+        return EngineChoice(engine, True, reason)
+    return EngineChoice(context.today, False, reason)
+
+
 def _status(text: str):
     from engine.core import stream_events
 
     return stream_events.status(text)
 
 
-async def apply(services: ModelAccess, info: Any, request: Any, emit: Callable[[Any], Awaitable[None]]) -> Any:
+async def apply(services: ModelAccess, info: Any, request: Any, emit: Callable[[Any], Awaitable[None]],
+                workload: Any = None) -> Any:
     """
     The turn's model after its engine is chosen (the ModelInfo to use: `info` itself on today's path). With the
-    selector off nothing happens. Never raises: any failure is the default path with a status event.
+    selector off nothing happens. Never raises: any failure is the default path with a status event. `workload`
+    (RT-6, engines.total_time_selector on): what the turn asks of an engine, "auto" then decides on total time.
     """
     selector = selector_of(services)
     if not selector.on:
         return info
     turn_route.clear()                           # this turn's routes only
+    if workload is not None:
+        turn_route.note_workload(workload.task)  # its records carry the turn and its kind (turn_workload.output)
     try:
-        chosen = await _routed(services, selector, info, request, emit)
+        chosen = await _routed(services, selector, info, request, emit, workload)
     except Exception as exc:                     # never a broken turn: today's path
         logger.warning("Engine selector failed for %s: %s", info.name, exc, exc_info=True)
         chosen = info
@@ -226,10 +251,11 @@ def _coordinator(selector: EngineSelector) -> Any:
     return coordinator_of(selector)
 
 
-async def _routed(services: ModelAccess, selector: EngineSelector, info: Any, request: Any, emit) -> Any:
+async def _routed(services: ModelAccess, selector: EngineSelector, info: Any, request: Any, emit,
+                  workload: Any = None) -> Any:
     model = info.name
     route = await resolve(selector, model, user_id=getattr(request, "user_id", None),
-                          restricted=bool(getattr(request, "restricted", False)))
+                          restricted=bool(getattr(request, "restricted", False)), workload=workload)
     route = route or _own_server(selector, info)
     if route is None:
         turn_route.attribute(turn_route.Attribution(model, turn_route.AUTO))

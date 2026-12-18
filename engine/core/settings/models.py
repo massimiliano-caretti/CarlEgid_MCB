@@ -181,6 +181,11 @@ class EnginesSettings:
     # and turns counted per runtime, drained before a release, releases confirmed by the runtime and the free VRAM,
     # "not released" re-plans, rollback, process identity). False = the lifecycle and routing exactly as before
     runtime_coordinator: bool = False
+    # RT-6 (engine/llm/engines/total_time.py, total_time_select.py, turn_workload.py): "auto" decides on the turn's
+    # total time on each engine the owner accepted (queue, release, load, prompt, generation, likely restarts; the
+    # prompt and answer sizes of the turn, hysteresis and a minimum residency), every decision in the turn's trace.
+    # False = the rule of block E2 exactly as before (decode 15% faster, 400 tokens assumed)
+    total_time_selector: bool = False
 
 
 @dataclass

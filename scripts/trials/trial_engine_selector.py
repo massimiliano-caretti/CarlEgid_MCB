@@ -39,6 +39,9 @@ import verdicts as vd  # noqa: E402
 
 TRIAL = "engine-selector"
 SWITCH = "engines.selector"
+TOTAL_TIME = "engines.total_time_selector"     # RT-6: listed under this trial, judged by RT-10's GPU campaign
+TOTAL_TIME_WHY = ("RT-6's total-time selector is judged by RT-10's GPU campaign (the study's crossover measured on the "
+                  "real engines), not by this trial")
 HOME = Path.home()
 COLI = HOME / "colibri" / "c" / "coli"
 COLIBRI_IMPORT = HOME / "colibri-models" / "Inkling-2-Mini-UD-IQ2_XXS.colibri"
@@ -309,6 +312,7 @@ def main(argv: list[str] | None = None) -> int:
         for copy in copies:
             copy.stop()
         rows = vd.complete(TRIAL, (SWITCH,), rows, f"the trial gave no verdict: {text}")
+        rows.append(vd.row(TOTAL_TIME, TRIAL, "not_measured", TOTAL_TIME_WHY))
         vd.write_trial(out, TRIAL, rows)
         common.write_facts(args.facts, status, numbers, text)
     print(text, flush=True)

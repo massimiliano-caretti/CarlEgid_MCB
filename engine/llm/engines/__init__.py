@@ -47,6 +47,10 @@ config of it are one model when their files match; vLLM reads other files and is
                    failed attempt never replaces the last valid measure); a clearly
                    faster engine becomes a proposal the owner accepts or dismisses (proposals.py), and only an
                    accepted one is used by "auto" (engines.calibration, the system job "Engine calibration")
+  total_time.py    RT-6 (engines.total_time_selector, off by default): "auto" on the turn's total time per engine
+                   (queue, release, load, prompt, generation, likely restarts) with hysteresis and a minimum
+                   residency; total_time_select.py gathers its inputs (capabilities, the GPU's holder, health),
+                   turn_workload.py the turn's size and kind, engine_health.py the recent failures (decaying)
 
 This package imports nothing heavy: the llama.cpp backend reads turn_route only once a route was bound.
 """

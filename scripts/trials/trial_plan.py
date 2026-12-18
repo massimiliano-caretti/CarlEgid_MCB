@@ -365,7 +365,8 @@ IF_TIME: tuple[Trial, ...] = (
           lambda c: _wrapper("trial_engine_selector.py", c, "engine-selector", "--chat-model", c.editor_model,
                              "--base-model", c.base_model, "--date", c.date),
           reduced="one turn per part; colibrì on Inkling-2-Mini UD-IQ2_XXS, vLLM on Qwen3-1.7B (the engines here)",
-          pause="self", quiet=True, own_staging=True, needs=("editor_model",), switches=("engines.selector",),
+          pause="self", quiet=True, own_staging=True, needs=("editor_model",),
+          switches=("engines.selector", "engines.total_time_selector"),     # the second: not_measured until RT-10
           if_time=True, cannot_show="the calibration's proposals (it waits for 600 s of free GPU); Strata"),
     Trial("lean-mode", "G2.1", "the lean coding mode's arm on the OpenHands comparison's 4 tasks", GPU, 20, 14,
           "paired task by task with the full arm of pc8-openhands (same tasks, model and 240 s): keep_off on a false "

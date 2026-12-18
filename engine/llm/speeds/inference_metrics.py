@@ -60,6 +60,8 @@ PIECES_KEPT = 20_000            # timestamps of the last streamed pieces (the li
 NS = 1_000_000                  # nanoseconds per millisecond
 NO_ROUTE = {"requested_model": None, "requested_engine": None, "fallback": False, "fallback_reason": None,
             "weights": None}    # a record's attribution when no turn route covers its model
+ROUTE_EXTRAS = ("task_kind", "turn")   # RT-6 (engines.total_time_selector): only in the records of a turn that noted
+                                       # them (engine/llm/engines/turn_workload.py reads them)
 
 CURRENT: contextvars.ContextVar["Call | None"] = contextvars.ContextVar("carlegid_inference_call", default=None)
 
@@ -173,6 +175,7 @@ class Call:
         record = self._record(engine, outcome, error)
         if route:
             record.update({key: route.get(key, value) for key, value in NO_ROUTE.items()})
+            record.update({key: route[key] for key in ROUTE_EXTRAS if key in route})
         self._note_model_time(record)
         return self._store.add(record, self)
 

@@ -161,7 +161,7 @@ def test_the_colibri_part_is_attributed_through_the_stable_mapping_not_an_exact_
 def test_the_if_time_trials_name_their_switches_and_wrappers():
     later = {t.id: t for t in plan.PLAN if t.if_time}
     assert later["llamacpp-calibration"].switches == (cal.SWITCH,) and "yarn_gguf" in later["llamacpp-calibration"].needs
-    assert later["agent-reliability"].switches == (rel.SWITCH,) and later["engine-selector"].switches == (sel.SWITCH,)
+    assert later["agent-reliability"].switches == (rel.SWITCH,) and later["engine-selector"].switches == (sel.SWITCH, sel.TOTAL_TIME)
     assert all(t.quiet and t.own_staging for t in later.values() if t.switches)
     assert later["lean-mode"].switches == (lean.SWITCH,) and lean.TRIAL in later
     assert plan.IF_TIME.index(later["lean-mode"]) < plan.IF_TIME.index(later["pc8-review-seeded"])
