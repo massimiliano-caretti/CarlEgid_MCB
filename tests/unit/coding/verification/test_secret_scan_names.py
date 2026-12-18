@@ -9,6 +9,7 @@ import pytest
 from engine.coding.verification.security.secret_scan import mask_secrets, scan_secrets
 
 NOT_SECRETS = [
+    'password = "secret1234-test-passphrase"',                         # the test suite's passwords (SR26-02 suffix)
     'const TOKEN_KEY = "carlegid.sessionToken";',                     # a storage key name, dotted camelCase
     'session_token = "carlegid.session-token.v"',
     '{"name": "CARLEGID_CONNECTOR_S3_AWS", "token_var": "CARLEGID_CONNECTOR_S3_MINIO"}',

@@ -72,7 +72,8 @@ GENERIC_ASSIGNMENT = re.compile(
     r"(?i)(?<![\w.])[\"']?(" + SECRET_NAME + r")[\"']?\s*(?::=|=>|[:=])\s*[rbuf]?([\"'`])([^\"'`\s]{10,256})\2")
 PLACEHOLDER_WORDS = ("example", "dummy", "sample", "placeholder", "changeme", "change_me", "change-me", "your_", "your-",
                      "yourkey", "fake", "redacted", "xxxx", "****", "....", "<", ">", "${", "{{", "%(", "$(", "todo",
-                     "replace", "insert", "not-a-real", "notreal", "mock", "foobar", "lorem", "1234567890", "abcdef123")
+                     "replace", "insert", "not-a-real", "notreal", "mock", "foobar", "lorem", "1234567890", "abcdef123",
+                     "-test-passphrase")    # the suffix of the test suite's passwords (SR26-02: 15+ characters)
 TRIVIAL_VALUES = {"password", "postgres", "root", "admin", "secret", "changeme", "test", "testing", "guest", "example",
                   "dev", "local", "none", "null", "true", "false", "default", "user", "username", "mysql", "redis"}
 ALLOW_MARKERS = ("gitleaks:allow", "pragma: allowlist secret", "carlegid: allow-secret", "nosec")
