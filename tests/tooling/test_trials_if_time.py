@@ -136,6 +136,28 @@ def test_the_served_engines_come_from_the_live_metrics():
     assert sel.rss_mb(None) is None and not sel.alive(None)
 
 
+def test_the_colibri_part_is_attributed_through_the_stable_mapping_not_an_exact_name():
+    """The 2026-12-12 trial: colibrì answered as its import's full name and the exact-name check found nothing."""
+    full = "Inkling-2-Mini-UD-IQ2_XXS@colibri"
+    record = {"engine": "colibri", "model": full, "requested_model": "inkling-iq2", "requested_engine": "colibri",
+              "fallback": False, "weights": "gguf:0123456789abcdef"}
+    snapshot = {"inference": {"records": [record]}}
+    assert sel.served(snapshot, "inkling-iq2") == ["colibri"]                         # by the requested model
+    assert sel.served({"inference": {"records": [{**record, "requested_model": None}]}}, "inkling-iq2", (full,)) == \
+        ["colibri"]                                                                  # by the mapped runtime id
+    assert sel.attributed(snapshot, "inkling-iq2", "colibri", full, "gguf:0123456789abcdef")
+    assert not sel.attributed(snapshot, "inkling-iq2", "colibri", full, "gguf:ffffffffffffffff")   # other weights
+    fell = {"inference": {"records": [{**record, "engine": "ollama", "fallback": True, "model": "inkling-iq2"}]}}
+    assert not sel.attributed(fell, "inkling-iq2", "colibri", full, "")
+
+    class Client:
+        def get(self, path):
+            assert path == "/api/models/inkling-iq2/engine"
+            return {"options": [{"engine": "colibri", "available": True, "target": full, "weights": "gguf:01"},
+                                {"engine": "vllm", "available": False, "target": "", "weights": ""}]}
+    assert sel.mapping(Client(), "inkling-iq2") == {"colibri": (full, "gguf:01")}
+
+
 def test_the_if_time_trials_name_their_switches_and_wrappers():
     later = {t.id: t for t in plan.PLAN if t.if_time}
     assert later["llamacpp-calibration"].switches == (cal.SWITCH,) and "yarn_gguf" in later["llamacpp-calibration"].needs

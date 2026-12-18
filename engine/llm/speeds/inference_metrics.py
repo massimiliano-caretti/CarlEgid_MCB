@@ -20,6 +20,12 @@ OpenAI-compatible server's cached_tokens, Ollama's inferred by engine/llm/reside
 tokens really read. The prompt-reading speed is fresh / prompt time, only when fresh > 0: a call that read no new
 token has no prompt speed. A value an engine does not report stays None ("unknown" on the page), never a guess.
 
+Attribution (RT-3): every record also says what was asked for, from the turn's engine route (engine/llm/engines/
+turn_route.py, the selector on): the logical model, the engine requested, whether the request fell back to another
+engine and why, and the weights identity of the stable mapping when it was served as requested. "model" and "engine"
+are the real model called and the engine that answered. Without a route (the selector off, a background call on
+another model) the four are None / False.
+
 Everything runs on the event loop (the calls, the probe, the readers): no lock. Per (engine, model) a Series keeps
 the totals and the histograms (vLLM's buckets); at most MAX_SERIES of them (then "other").
 """
@@ -52,6 +58,8 @@ LIVE_WINDOW_S = 3.0             # the live speed: pieces streamed over the last 
 LOAD_S = 0.25                   # a load shorter than this was a model already loaded (prefill_cache.LOAD_S)
 PIECES_KEPT = 20_000            # timestamps of the last streamed pieces (the live speed's window)
 NS = 1_000_000                  # nanoseconds per millisecond
+NO_ROUTE = {"requested_model": None, "requested_engine": None, "fallback": False, "fallback_reason": None,
+            "weights": None}    # a record's attribution when no turn route covers its model
 
 CURRENT: contextvars.ContextVar["Call | None"] = contextvars.ContextVar("carlegid_inference_call", default=None)
 
@@ -154,14 +162,17 @@ class Call:
         self.pieces += 1
         self._store.pieces.append(now)
 
-    def end(self, engine: str, outcome: str = "ok", error: str = "") -> dict | None:
-        """The call ended ("ok", "error", "stopped"): its record joins the store (once)."""
+    def end(self, engine: str, outcome: str = "ok", error: str = "", route: dict | None = None) -> dict | None:
+        """The call ended ("ok", "error", "stopped"): its record joins the store (once). route: its attribution
+        (turn_route.attribution; None = none)."""
         if self.ended:
             return None
         self.ended = True
         self._store.running.pop(self.id, None)
         self._note_engine_load()
         record = self._record(engine, outcome, error)
+        if route:
+            record.update({key: route.get(key, value) for key, value in NO_ROUTE.items()})
         self._note_model_time(record)
         return self._store.add(record, self)
 
@@ -232,7 +243,7 @@ class Call:
                 "context_fill": _round(used / self.context if self.context and used else None, 4),
                 # left this computer (a remote endpoint); the coding turn's cloud step adds its cost (PC-2.1)
                 "remote": bool(final.get("remote")), "cost": final.get("cloud_cost"),
-                "currency": str(final.get("cloud_currency") or "") or None}
+                "currency": str(final.get("cloud_currency") or "") or None, **NO_ROUTE}
 
 
 def _count(value: Any, zero: bool = False) -> int | None:
@@ -346,7 +357,7 @@ class InferenceMetrics:
                   "prompt_tokens_per_s": _round(fresh / (prompt_ms / 1000) if fresh and prompt_ms else None),
                   "draft_tokens": drafted, "accepted_tokens": accepted,
                   "acceptance": _round(accepted / drafted if drafted and accepted is not None else None, 4),
-                  "drafter": None, "context": None, "context_fill": None}
+                  "drafter": None, "context": None, "context_fill": None, **NO_ROUTE}
         return self.add(record)
 
     def _drafter(self, record: dict) -> None:

@@ -17,6 +17,11 @@ selector on) and kept on the services: nothing is probed or imported at the engi
                        a Strata pack in another quantisation): that model's Strata engine, said so in plain words
   today(model)         the engine today's code uses for it (llama.cpp when its backend handles the model)
 
+The stable mapping (RT-3): a model's name (the logical one the user picks) <-> each engine's runtime id ("target",
+e.g. "Inkling-2-Mini-UD-IQ2_XXS@colibri" for the local GGUF "inkling-iq2") <-> the identity of the weights that engine
+reads ("weights": the same token for the same bytes, another one for a twin or a pack). A turn's route carries it
+(routing.Route) and every request records it (turn_route.attribution, the live metrics' records).
+
 With integrations.openai_api.prompt_cache_retention on, each row of engines() also lists the prompt-cache retentions
 that engine can honor as configured (cache_retention.supported, A63-08).
 """
@@ -53,6 +58,8 @@ class EngineOption:
     startable: bool = False              # colibrì / vLLM / Strata: CarlEgid can start it with these weights
     other_file: str = ""                 # it reads another file of the model (a twin, a Strata pack): what differs,
                                          # in plain words ("" = the same weights)
+    weights: str = ""                    # the identity of the file it reads (identity.token / folder_token; "" = not
+                                         # read: an Ollama model on Ollama in a turn, where nothing decides on it)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -189,6 +196,27 @@ class EngineSelector:
 
     async def _engine_option(self, engine: str, model: str, kind: str, weights: identity.Weights | None,
                              restricted: bool, probe: bool) -> EngineOption:
+        option = await self._bare_option(engine, model, kind, weights, restricted, probe)
+        if option.available:
+            option.weights = self._weights_token(option, kind, weights)
+        return option
+
+    def _weights_token(self, option: EngineOption, kind: str, weights: identity.Weights | None) -> str:
+        """The identity of the file `option`'s engine reads: these weights, or the twin's / the pack's own file."""
+        if option.engine == VLLM:
+            config = self.lifecycle.config(VLLM)
+            return identity.folder_token(config.model_path) if kind == VLLM else ""
+        if option.other_file and option.engine == LLAMACPP:
+            return identity.token(identity.weights_of_file(getattr(self._llamacpp.local_model(option.target), "gguf",
+                                                                   None)))
+        if option.other_file and option.engine == STRATA:
+            wanted = option.target.rpartition("@")[0]
+            return identity.token(next((item.weights for item in self.strata_configs() if item.model_id == wanted),
+                                       None))
+        return identity.token(weights)
+
+    async def _bare_option(self, engine: str, model: str, kind: str, weights: identity.Weights | None,
+                           restricted: bool, probe: bool) -> EngineOption:
         if not kind:
             return _option(engine, reason="not a model of Ollama, llama.cpp, colibrì, vLLM or Strata")
         if engine == OLLAMA:

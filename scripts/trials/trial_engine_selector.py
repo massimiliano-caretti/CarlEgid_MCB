@@ -10,7 +10,10 @@ carlegid_vllm environment on the Qwen3-1.7B folder; llama-server: the llama.cpp 
   fallback  a manual colibrì choice while another program holds colibrì's port with another model: the turn goes
             on the default path with a status that says why (the turn is stopped once it is said)
   colibri   the manual colibrì choice for the local GGUF of the same file: the selector starts colibrì (after
-            Ollama and llama-server left the GPU) and it answers
+            Ollama and llama-server left the GPU) and it answers. Attributed through the stable mapping (RT-3), never
+            an exact name: colibrì serves the import as its full name (Inkling-2-Mini-UD-IQ2_XXS@colibri), so the
+            records looked for are those whose requested model is the local name, or whose model is the runtime id
+            GET /api/models/{model}/engine maps it to, answered by colibrì with the weights identity mapped
   vllm      a manual vLLM choice for the vLLM model: the selector starts vLLM (colibrì, which it started, stopped
             first: one GPU engine at a time) and it answers
   shutdown  the engine's shutdown stops every server it started (their processes are gone)
@@ -71,10 +74,31 @@ def on_settings(gguf: str, base_model: str) -> list[str]:
             f"remote_models.vllm.model_path={base_model}", f"remote_models.vllm.model_id={VLLM_ID}"]
 
 
-def served(snapshot: dict | None, model: str) -> list[str]:
-    """The engines that answered `model` (GET /api/system/metrics-live: the inference records)."""
+def served(snapshot: dict | None, model: str, targets: tuple[str, ...] = ()) -> list[str]:
+    """The engines that answered `model` (GET /api/system/metrics-live: the inference records): a record of that
+    model, of a runtime id it maps to (`targets`), or one whose requested model it is (RT-3's attribution)."""
     records = ((snapshot or {}).get("inference") or {}).get("records") or []
-    return sorted({str(row.get("engine")) for row in records if str(row.get("model") or "") == model})
+    names = {model, *targets}
+    return sorted({str(row.get("engine")) for row in records
+                   if str(row.get("model") or "") in names or str(row.get("requested_model") or "") == model})
+
+
+def mapping(client, model: str) -> dict[str, tuple[str, str]]:
+    """The stable mapping of `model` (RT-3): {engine: (runtime id, weights identity)} of its available options."""
+    try:
+        rows = (client.get(f"/api/models/{model}/engine") or {}).get("options") or []
+    except Exception:                                       # noqa: BLE001 - nothing known then
+        return {}
+    return {str(row.get("engine")): (str(row.get("target") or ""), str(row.get("weights") or "")) for row in rows
+            if row.get("available")}
+
+
+def attributed(snapshot: dict | None, model: str, engine: str, target: str, weights: str) -> bool:
+    """A record of `engine` answering `model` as requested: its runtime id, and the weights it maps to (when known)."""
+    records = ((snapshot or {}).get("inference") or {}).get("records") or []
+    return any(str(row.get("engine")) == engine and not row.get("fallback")
+               and (str(row.get("requested_model") or "") == model or str(row.get("model") or "") == target)
+               and (not weights or not row.get("weights") or row.get("weights") == weights) for row in records)
 
 
 def rss_mb(pid: int | None) -> float | None:
@@ -238,13 +262,16 @@ def main(argv: list[str] | None = None) -> int:
                 seen["fallback"] = turn(client, LOCAL, stop_on="colibr")
             parts["fallback"] = (bool(seen["fallback"]["statuses"]) and not seen["fallback"]["error"],
                                  f"choice {choice}, statuses {seen['fallback']['statuses'][:2]}")
+            target, weights = mapping(client, LOCAL).get("colibri", ("", ""))
             seen["colibri"] = turn(client, LOCAL)
-            engines = served(client.get("/api/system/metrics-live?requests=50"), f"{LOCAL}@colibri") or \
-                served(client.get("/api/system/metrics-live?requests=50"), LOCAL)
-            seen["colibri"]["owned"] = owned_pids(client).get("colibri")
+            snapshot = client.get("/api/system/metrics-live?requests=50")
+            engines = served(snapshot, LOCAL, (target,) if target else ())
+            proven = attributed(snapshot, LOCAL, "colibri", target, weights)
+            seen["colibri"].update(owned=owned_pids(client).get("colibri"), target=target, weights=weights)
             parts["colibri"] = (bool(seen["colibri"]["text"].strip()) and not seen["colibri"]["error"]
-                                and "colibri" in engines and bool(seen["colibri"]["owned"]),
-                                f"answer {seen['colibri']['text'][:60]!r}, served by {engines}, "
+                                and "colibri" in engines and proven and bool(seen["colibri"]["owned"]),
+                                f"answer {seen['colibri']['text'][:60]!r}, served by {engines} as {target or '?'} "
+                                f"(weights {weights or 'not known'}, attributed: {proven}), "
                                 f"{seen['colibri']['seconds']} s, error {seen['colibri']['error'] or 'none'}")
         if absent["vllm"]:
             parts["vllm"] = (None, absent["vllm"])

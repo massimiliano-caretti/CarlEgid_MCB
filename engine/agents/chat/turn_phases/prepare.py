@@ -138,6 +138,9 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
     if routing_note:
         await emit(stream_events.status(routing_note))
     turn.model = await _timed(turn, "model_info", services.models.get(model_name))
+    if turn.model is None:          # RT-3: a server model only its stopped server would list, started by the selector
+        from engine.llm.engines.model_states import stand_in
+        turn.model = stand_in(services, model_name)
     # steered: engine/llm/activation_steering; remote: the user's OpenAI-compatible endpoint (both opt-in)
     if not turn.model or turn.model.source not in ("ollama", "steered", "remote", "llamacpp"):   # llamacpp: local GGUF
         requested = request.model or services.settings.ollama.default_model
@@ -148,6 +151,9 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
     if getattr(getattr(services.settings, "engines", None), "selector", False):   # off: nothing imported or read
         from engine.llm.engines import routing as engine_routing    # the user's engine for this model (Auto = today)
         turn.model = await _timed(turn, "engine", engine_routing.apply(services, turn.model, request, emit))
+        asked = engine_routing.turn_route.attributed(turn.model.name)     # RT-3: what the turn asked, in its trace
+        if asked is not None and turn.recorder is not None:
+            turn.recorder.decision("engine", asked.text(), **asked.to_dict())
     from engine.llm.residency.chat_priority import make_room, yield_background
     from engine.llm.residency import beside_lane, cpu_lane   # 3a: a light turn not queued behind another model
     beside = on_cpu = False

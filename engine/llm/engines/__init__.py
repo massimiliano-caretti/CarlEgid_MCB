@@ -36,7 +36,11 @@ config of it are one model when their files match; vLLM reads other files and is
   routing.py       a chat turn's engine: a manual choice is honoured (the engine started when needed, else the turn
                    goes on the default path with a status event); "auto" asks choose_engine, which is today's choice
                    unless the calibration covers the model
-  turn_route.py    the turn's choice as a context variable, read by the llama.cpp backend (no import at start-up)
+  turn_route.py    the turn's choice as a context variable, read by the llama.cpp backend (no import at start-up),
+                   and the turn's attribution every request records (RT-3: engine requested and used, fallback)
+  model_states.py  configured / startable / loaded / ready (RT-3): a server model its stopped server alone would list
+                   is started for the turn, never refused
+  readiness.py     a server CarlEgid started is ready only once it proves it: its weights, tool calls, one real answer
   calibration.py   block E2: while the GPU is free, a short benchmark of each engine of the same weights
                    (calibration_driver.py: repeated, cold apart from warm, medians and p95, each answer's outcome
                    told by calibration_probe.py), stored in data/engine_calibration.json (calibration_store.py: a

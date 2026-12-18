@@ -2779,6 +2779,7 @@ export type EngineOptionRow = {
   running: boolean | null;
   startable: boolean;
   target: string;
+  weights?: string;
   [key: string]: any;
 };
 
@@ -4716,6 +4717,8 @@ export type ModelEngine = {
   options: Array<EngineOptionRow>;
   preference: string;
   selector: boolean;
+  state?: string;
+  state_reason?: string;
   today: string;
   [key: string]: any;
 };

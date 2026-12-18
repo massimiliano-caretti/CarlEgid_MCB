@@ -500,8 +500,18 @@ unload must be confirmed: Ollama's own list shows nothing left on the GPU and, w
 grown by what those models held, within 20 s; otherwise nothing starts and the turn goes on with Ollama, the reason in
 its status line. Then it runs the start command on the loopback address and the port of the server's `url`, and waits
 until `GET /health` answers AND the server lists the model it was started for (`engines.start_timeout_s`, 600 s; a
-server listing another model is stopped and reported). A Strata server it unloaded is used again without a start: the
-GPU is freed the same way first, and its next answer loads the model. A start that exits or does not answer in time is
+server listing another model is stopped and reported). Then it proves the server can serve a turn: the file its
+model list names for the model (vLLM's `root`) must be the one it was started with, and one real request in the turn's
+own format (one tool, thinking off, 16 tokens) must generate; a server that refuses tool calls (vLLM without
+`--enable-auto-tool-choice`), errs or answers nothing is stopped and the turn goes on with the reason. The outcome is
+in `GET /api/engines` (`owned.ready`). A model of colibrì, vLLM or Strata whose server is stopped is not refused by
+the chat: CarlEgid starts its server for it (with "Auto" too); `GET /api/models/{model}/engine` says where a model
+stands (`state`: configured, startable, loaded, ready) and, for each engine, the name it serves the weights as
+(`target`) and their identity (`weights`: the same token for the same bytes). Every request record of
+`GET /api/system/metrics-live` says the engine requested, the engine that answered, the real model, a fallback and
+its reason (`requested_model`, `requested_engine`, `fallback`, `fallback_reason`, `weights`), and the turn's trace
+has an "engine" decision. A Strata server it unloaded is used again without a start: the GPU is freed the same way
+first, and its next answer loads the model. A start that exits or does not answer in time is
 stopped and the turn goes on with Ollama. A server it started that is still running but no longer answers (for
 `engines.stop_timeout_s`) is stopped before a new start, so two servers never hold the GPU. A turn answered by Ollama
 or llama.cpp gives back the GPU of the server CarlEgid started (Strata unloads, colibrì and vLLM stop; a busy Strata

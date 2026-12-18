@@ -87,6 +87,7 @@ def test_off_by_default_reads_but_never_changes(client):
     assert not options["vllm"]["available"] and "Hugging Face" in options["vllm"]["reason"]
     assert not options["strata"]["available"] and options["strata"]["reason"]
     assert all(row["other_file"] == "" for row in engine["options"])
+    assert engine["state"] == "ready" and engine["state_reason"] == ""                 # RT-3: listed by Ollama
     assert test_client.put("/api/models/qwen3.5:9b/engine", json={"engine": "ollama"}).status_code == 409
     assert test_client.post("/api/engines/colibri/start").status_code == 409 and calls == []
     from engine.llm.engines.preferences import FILE_NAME
@@ -109,6 +110,29 @@ def test_a_choice_is_stored_per_user_and_checked(client):
     back = test_client.put("/api/models/qwen3.5:9b/engine", json={"engine": "auto"}).json()
     assert back["preference"] == "auto"
     assert test_client.get("/api/models/no-such-model/engine").status_code == 404
+
+
+def test_a_stopped_vllm_model_is_startable_with_its_mapping(client, tmp_path):
+    """RT-3: the model its stopped server alone would list is "startable", with its runtime id and weights identity."""
+    from engine.core.settings.models import VllmSettings
+
+    test_client, services = client
+    services.settings.engines.selector = True
+    folder = tmp_path / "Qwen3-1.7B"
+    folder.mkdir()
+    services.settings.remote_models.vllm = VllmSettings(
+        enabled=True, model_path=str(folder), model_id="qwen3-1.7b",
+        start_command="/usr/bin/env vllm serve {model_path} --port {port} --served-model-name {model_id}")
+    fake_servers(services)
+    answer = test_client.get("/api/models/qwen3-1.7b@vllm/engine")
+    assert answer.status_code == 200, answer.text
+    body = answer.json()
+    assert body["state"] == "startable" and "not running" in body["state_reason"] and body["today"] == "vllm"
+    vllm = {row["engine"]: row for row in body["options"]}["vllm"]
+    assert vllm["available"] and vllm["startable"] and vllm["running"] is False
+    assert vllm["target"] == "qwen3-1.7b@vllm" and vllm["weights"] == "hf:Qwen3-1.7B"
+    unknown = test_client.get("/api/models/nobody@vllm/engine").json()
+    assert unknown["state"] == "" and "does not serve nobody" in unknown["state_reason"]
 
 
 def test_a_model_name_with_slashes(client):

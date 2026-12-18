@@ -12141,6 +12141,11 @@
      "target": {
       "title": "Target",
       "type": "string"
+     },
+     "weights": {
+      "default": "",
+      "title": "Weights",
+      "type": "string"
      }
     },
     "required": [
@@ -20389,6 +20394,16 @@
      "selector": {
       "title": "Selector",
       "type": "boolean"
+     },
+     "state": {
+      "default": "",
+      "title": "State",
+      "type": "string"
+     },
+     "state_reason": {
+      "default": "",
+      "title": "State Reason",
+      "type": "string"
      },
      "today": {
       "title": "Today",

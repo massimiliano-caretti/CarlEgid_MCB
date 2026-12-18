@@ -17,7 +17,8 @@ unloaded: then nothing starts, ollama_owners.py) and their unload is confirmed b
 measured VRAM (gpu_release.py: still held after the wait, nothing starts); then the command runs, without a shell, in
 a new process group, on the loopback address and the port of remote_models.<engine>.url, and GET /health is polled
 until engines.start_timeout_s: ready once it answers AND lists the model it was started for (another model listed:
-stopped, reported). A process that exits, or does not answer in time, is stopped and the reason returned: the caller
+stopped, reported) AND readiness.py proves it (the weights it reports, tool calls, one real answer; else stopped,
+reported). A process that exits, or does not answer in time, is stopped and the reason returned: the caller
 falls back to Ollama (routing.py). A server that runs ANOTHER model and was not started by CarlEgid is left alone (the
 reason says so). A server CarlEgid started that is alive but no longer answers (for engines.stop_timeout_s) is stopped
 before a new start, never left running unrecorded beside it; one that will not stop blocks the start.
@@ -472,6 +473,12 @@ class EngineLifecycle:
                     return Outcome(False, engine, f"{LABELS[engine]} answers at {owned.url} but serves "
                                                   f"{', '.join(served)}, not {owned.model_id} (stopped)")
                 logger.info("%s answers at %s (pid %s)", LABELS[engine], owned.url, pid)
+                from engine.llm.engines import readiness     # RT-3: its weights, tools and one real answer
+
+                problem = await readiness.after_start(self, owned, deadline - self._clock())
+                if problem:
+                    await self._stop(owned)
+                    return Outcome(False, engine, f"{problem} (stopped)")
                 self.released.discard(engine)
                 return Outcome(True, engine, started=True, model_id=owned.model_id, cold=True)
             await self._sleep(POLL_S)
@@ -578,7 +585,8 @@ class EngineLifecycle:
         if owned is None:
             return None
         return {"pid": owned.pid, "model_id": owned.model_id, "model_path": owned.model_path, "url": owned.url,
-                "started_at": owned.started_at, "log": owned.log, "released": engine in self.released}
+                "started_at": owned.started_at, "log": owned.log, "released": engine in self.released,
+                "ready": self._load().get(engine, {}).get("ready")}       # readiness.py after its start
 
 
 __all__ = ["EngineLifecycle", "HttpProbe", "Outcome", "Owned", "ProcessHost", "command_line"]

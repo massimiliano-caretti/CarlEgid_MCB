@@ -25,7 +25,7 @@ RECORD_KEYS = {"id", "started", "client", "model", "engine", "stream", "status",
                "cached_tokens", "fresh_tokens", "generated_tokens", "queue_ms", "load_ms", "ttft_ms", "prompt_ms",
                "decode_ms", "decode_measured", "e2e_ms", "itl_ms", "tokens_per_s", "prompt_tokens_per_s",
                "draft_tokens", "accepted_tokens", "acceptance", "drafter", "context", "context_fill", "remote", "cost",
-               "currency"}
+               "currency", "requested_model", "requested_engine", "fallback", "fallback_reason", "weights"}   # RT-3
 
 
 class Clock:

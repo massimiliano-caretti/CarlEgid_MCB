@@ -57,8 +57,13 @@ class FakeHost(ProcessHost):
 
 
 class FakeProbe:
+    """/health, /v1/models and one chat request of the fake servers (RT-3: `answer` is what a real request gets)."""
+
     def __init__(self, host: FakeHost):
         self.host, self.up_after_start, self.external = host, True, None    # external: (url, [ids]) not CarlEgid's
+        self.answer = (200, {"choices": [{"message": {"content": "ready"}}], "usage": {"completion_tokens": 2}})
+        self.rows: dict[str, dict] = {}                 # model id -> extra fields of its /v1/models row (root ...)
+        self.inferred: list[tuple[str, dict]] = []
 
     async def healthy(self, url):
         if self.external and self.external[0] == url:
@@ -74,6 +79,13 @@ class FakeProbe:
         if self.external and self.external[0] == url:
             return list(self.external[1])
         return [p["model"] for p in self._on(url) if p.get("model")] or ["Inkling-Q4"]   # its --model-id
+
+    async def models(self, url, key=""):
+        return [{"id": name, "object": "model", **self.rows.get(name, {})} for name in await self.served(url, key)]
+
+    async def infer(self, url, key, payload, timeout_s):
+        self.inferred.append((url, payload))
+        return self.answer
 
 
 class FakeOllama(LoadedModels):

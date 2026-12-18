@@ -12,7 +12,9 @@ colibri, vLLM, an endpoint) is measured the same way, and nothing else changes f
                      its client; a request no call measured was forwarded as it is, and the probe records it itself
 
 Who served a call: "<model>@<engine>" names its endpoint (colibri, vllm, an endpoint), else OllamaClient.served_by
-("llamacpp" = CarlEgid's llama-server, "" = Ollama). The cost per call is a few microseconds, per piece well under one.
+("llamacpp" = CarlEgid's llama-server, "" = Ollama). What the turn asked for (the engine requested, a fallback and
+why, RT-3) comes from the turn's engine route when the selector's turn_route module is loaded (sys.modules: nothing
+is imported for it). The cost per call is a few microseconds, per piece well under one.
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import functools
+import sys
 from typing import Any, AsyncIterator, Callable
 
 from engine.llm.residency import warm_state
@@ -59,6 +62,12 @@ def engine_label(client: Any, model: str) -> str:
     if served is None:
         return "unknown"
     return ENGINE_NAMES.get(served, served)
+
+
+def route_of(model: str, engine: str) -> dict | None:
+    """The turn's attribution of a call of `model` answered by `engine` (None: no route, the selector never ran)."""
+    routes = sys.modules.get("engine.llm.engines.turn_route")
+    return routes.attribution(model, engine) if routes is not None else None
 
 
 def _options(args: tuple, kwargs: dict) -> dict:
@@ -107,7 +116,8 @@ async def _metered(client: Any, model: str, options: dict, stream: AsyncIterator
         raise
     finally:
         _forget(token)
-        call.end(engine_label(client, model), *_outcome(failure))
+        engine = engine_label(client, model)
+        call.end(engine, *_outcome(failure), route=route_of(model, engine))
         closer = getattr(stream, "aclose", None)
         if failure is not None and closer is not None:
             await closer()                            # the inner stream ends now, not at a later collection
@@ -134,7 +144,8 @@ def metered_call(method: Callable) -> Callable:
             raise
         finally:
             _forget(token)
-            call.end(engine_label(self, model), *_outcome(failure))
+            engine = engine_label(self, model)
+            call.end(engine, *_outcome(failure), route=route_of(model, engine))
     return wrapper
 
 

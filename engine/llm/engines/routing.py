@@ -23,6 +23,11 @@ the GPU of the servers CarlEgid started, through the same lifecycle (a Strata un
 Strata is left as it is, never signalled): two runtimes never hold the card for one turn. A remote model moves nothing;
 with no server of CarlEgid's running this reads owned.json and nothing else.
 
+A colibrì / vLLM / Strata model its stopped server alone would list (model_states.py: startable, not loaded) reaches
+the selector as a stand-in: whatever the choice, its own server is started for it, as a manual choice would be.
+Every turn records its attribution (turn_route.attribute, RT-3): the logical model, the engine requested, the runtime
+id and the weights identity of the stable mapping, and the reason when the turn falls back.
+
 llama.cpp's name of an Ollama model is its twin when the owner declared one (registry.twin: another file of the same
 model with a speculative draft, e.g. its MTP head): a manual or accepted llama.cpp turn answers with the twin, and a
 message with attachments stays on the default path when the twin reads no pictures and the model does.
@@ -111,6 +116,7 @@ class Route:
     target: str                                  # the name of these weights on that engine
     manual: bool                                 # the user's choice (False = auto)
     fallback: str = ""                           # why the choice is not honoured ("" = honoured)
+    weights: str = ""                            # the identity of the file that engine reads (registry.py)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -170,7 +176,7 @@ async def resolve(selector: EngineSelector, model: str, *, user_id: str | None, 
     option = await selector.option(model, engine, restricted=restricted, probe=engine in SERVERS)
     if not option.available:
         return Route(model=model, engine=today, target=model, manual=manual, fallback=option.reason)
-    return Route(model=model, engine=engine, target=option.target, manual=manual)
+    return Route(model=model, engine=engine, target=option.target, manual=manual, weights=option.weights)
 
 
 def _status(text: str):
@@ -204,16 +210,32 @@ async def _routed(services: ModelAccess, selector: EngineSelector, info: Any, re
     model = info.name
     route = await resolve(selector, model, user_id=getattr(request, "user_id", None),
                           restricted=bool(getattr(request, "restricted", False)))
+    route = route or _own_server(selector, info)
     if route is None:
+        turn_route.attribute(turn_route.Attribution(model, turn_route.AUTO))
         return info
+    turn_route.attribute(turn_route.Attribution(model, route.engine if not route.fallback else _requested(
+        selector, request, model), route.target, route.weights, route.fallback))
+    attachments = bool(getattr(request, "attachment_ids", None))
     if route.fallback:
         if route.manual:
             await emit(_status(f"{LABELS.get(route.engine, route.engine)} is used for {model}: the chosen engine "
                                f"cannot serve it ({route.fallback})."))
-        return info
+        own = _own_server(selector, info)           # a stand-in has no other path than its own server
+        return info if own is None else await _on_server(services, selector, info, own, emit, attachments)
     if route.engine in SERVERS:
-        return await _on_server(services, selector, info, route, emit)
-    return await _on_local(services, info, route, emit, bool(getattr(request, "attachment_ids", None)))
+        return await _on_server(services, selector, info, route, emit, attachments)
+    return await _on_local(services, info, route, emit, attachments)
+
+
+def _own_server(selector: EngineSelector, info: Any) -> Route | None:
+    """A stand-in for a model its stopped server would list (model_states.py): served by its own server."""
+    engine = selector.server_of(info.name) if getattr(info, "startable_only", False) else ""
+    return Route(model=info.name, engine=engine, target=info.name, manual=False) if engine else None
+
+
+def _requested(selector: EngineSelector, request: Any, model: str) -> str:
+    return str(selector.preferences.get(getattr(request, "user_id", None), model))
 
 
 async def _give_back(selector: EngineSelector, model: Any) -> None:
@@ -228,14 +250,17 @@ async def _give_back(selector: EngineSelector, model: Any) -> None:
 
 
 async def _fall_back(emit, info: Any, engine: str, reason: str) -> Any:
+    turn_route.attribute(turn_route.Attribution(info.name, engine, reason=reason))     # the turn's own name answers
     await emit(_status(f"{LABELS.get(engine, engine)} not used for {info.name} ({reason}): answering on the default "
                        f"path."))
     return info
 
 
-async def _on_server(services: ModelAccess, selector: EngineSelector, info: Any, route: Route, emit) -> Any:
+async def _on_server(services: ModelAccess, selector: EngineSelector, info: Any, route: Route, emit,
+                     attachments: bool = False) -> Any:
     """colibrì / vLLM / Strata: running (started when needed; a Strata CarlEgid released: the GPU made free for its
-    model first), then the turn's model is the server's name of these weights."""
+    model first), then the turn's model is the server's name of these weights, when it has what the turn needs
+    (model_states.missing: tools, pictures for a message with attachments)."""
     label, model_id = LABELS[route.engine], route.target.rpartition("@")[0]
     if not await selector.lifecycle.probe.healthy(selector.lifecycle.url(route.engine)):
         await emit(_status(f"Starting {label} for {info.name} (CarlEgid's other models leave the GPU first)..."))
@@ -249,6 +274,11 @@ async def _on_server(services: ModelAccess, selector: EngineSelector, info: Any,
     found = await services.models.get(route.target)
     if found is None:
         return await _fall_back(emit, info, route.engine, f"{label} does not list {model_id}")
+    from engine.llm.engines.model_states import missing
+
+    lacking = missing(info, found, attachments)
+    if lacking:
+        return await _fall_back(emit, info, route.engine, f"{found.name} {lacking}")
     if found.name != info.name:
         await emit(_status(f"Answering with {label} ({found.name})."))
     return found

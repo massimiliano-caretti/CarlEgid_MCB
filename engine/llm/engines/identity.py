@@ -137,6 +137,20 @@ def same_weights(first: Weights | None, second: Weights | None) -> bool:
     return bool(one) and one == other
 
 
+def token(weights: Weights | None) -> str:
+    """The weights' identity in the stable mapping (logical name <-> runtime id <-> weights, RT-3): "gguf:" and the
+    first 16 hex digits of the quick fingerprint, the same for two copies of one file whatever their names or
+    folders (an Ollama blob and the GGUF a colibrì import was made from); "" = not known."""
+    found = fingerprint(weights) if weights is not None else ""
+    return f"gguf:{found[:16]}" if found else ""
+
+
+def folder_token(path: str | os.PathLike | None) -> str:
+    """A Hugging Face folder's identity (vLLM): "hf:" and its real path's name ("" = no folder)."""
+    real = os.path.realpath(os.path.expanduser(str(path))) if path else ""
+    return f"hf:{os.path.basename(real)}" if real and os.path.isdir(real) else ""
+
+
 TWIN_SIZE_TOLERANCE = 0.15               # a twin's GGUF within this share of the model's size (an MTP head: one block)
 TWIN_CAPABILITIES = ("tools", "thinking")   # what a twin must keep (vision: the turn stays on today's engine)
 
@@ -306,5 +320,5 @@ async def ollama_weights(ollama: Any, model: str, shown: dict | None = None) -> 
 
 __all__ = ["COLIBRI_FORMAT", "ColibriImport", "EDGE_BYTES", "StrataConfig", "TWIN_CAPABILITIES", "TWIN_SIZE_TOLERANCE",
            "Weights", "colibri_import", "colibri_imports", "fingerprint", "hf_folder", "ollama_weights", "pack_note",
-           "same_weights", "served_id", "strata_config", "strata_configs", "strata_engine_versions", "twin_problem",
-           "weights_of_file"]
+           "folder_token", "same_weights", "served_id", "strata_config", "strata_configs", "strata_engine_versions",
+           "token", "twin_problem", "weights_of_file"]

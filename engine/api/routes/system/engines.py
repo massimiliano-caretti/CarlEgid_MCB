@@ -12,7 +12,9 @@ route is called; with the selector off the routes read (the engines, a model's o
   GET  /api/models/{model}/engine    the signed-in user's (or the local owner's) own choice for the model, today's
   PUT  /api/models/{model}/engine    engine and every engine's option with the reason when it cannot serve these
                                      weights ("other_file": what differs when the engine reads another file of the
-                                     model, a twin or a Strata pack); PUT {engine: auto | ollama | llamacpp | colibri |
+                                     model, a twin or a Strata pack; "target" and "weights": the stable mapping of
+                                     RT-3, the runtime id and the identity of the file each engine reads), and where
+                                     the model stands ("state": configured / startable / loaded / ready); PUT {engine: auto | ollama | llamacpp | colibri |
                                      vllm | strata}, refused (409) when the selector is off or that engine cannot serve
                                      the model. A user connected from the network gets colibrì, vLLM and Strata as
                                      unavailable (never theirs)
@@ -67,6 +69,7 @@ class EngineOptionRow(Contract):
     running: bool | None
     startable: bool
     other_file: str = ""            # it reads another file of the model (a twin, a Strata pack): what differs
+    weights: str = ""               # the identity of the file it reads (gguf:<fingerprint> | hf:<folder>; "" = not read)
 
 
 class ModelEngine(Contract):
@@ -75,6 +78,8 @@ class ModelEngine(Contract):
     preference: str                 # auto | ollama | llamacpp | colibri | vllm | strata
     today: str                      # the engine today's code uses for it ("" = not one of the selector's)
     options: list[EngineOptionRow]
+    state: str = ""                 # configured | startable | loaded | ready ("" = none of them; model_states.py)
+    state_reason: str = ""          # why it is not further along ("" = ready)
 
 
 class EngineChange(BaseModel):
@@ -169,8 +174,12 @@ async def _model_engine(services: ModelAccess, access: Any, model: str) -> dict:
     if not kind and await services.models.get(model) is None:
         raise HTTPException(status_code=404, detail=f"Model not available: {model}")
     options = await selector.options(model, restricted=access.restricted)
+    from engine.llm.engines.model_states import state
+
+    where = await state(selector, model, kind)
     return {"model": model, "selector": selector.on, "preference": selector.preferences.get(access.user_id, model),
-            "today": selector.today(model, kind) if kind else "", "options": [option.to_dict() for option in options]}
+            "today": selector.today(model, kind) if kind else "", "options": [option.to_dict() for option in options],
+            "state": where.state, "state_reason": where.reason}
 
 
 @router.get("/api/models/{model:path}/engine", **typed(ModelEngine))
