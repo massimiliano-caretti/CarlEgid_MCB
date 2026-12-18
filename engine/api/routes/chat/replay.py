@@ -7,7 +7,7 @@ Redo the same request and compare (SG-4), and the personal regression suite buil
                                                    the record as it starts (the page opens the new chat and follows the
                                                    turn); wait=true: the finished record (scripts)
   GET    /api/replay/runs/{replay}                 a replay's record: running, or done with its comparison
-  POST   /api/chat/{chat}/turns/{message}/pin      the turn pinned as a conquered case; body {expect, note}
+  POST   /api/chat/{chat}/turns/{message}/pin      the turn pinned as a conquered case; body {expect, note, set}
   GET    /api/replay/cases                         the user's cases and the latest result of each
   DELETE /api/replay/cases/{case}                  a case unpinned
   POST   /api/replay/suite                         every case replayed and compared with its baseline; body {policy
@@ -51,6 +51,7 @@ class SuiteBody(ReplayBody):
 class PinBody(BaseModel):
     expect: Literal["not_worse", "same", "better"] = "not_worse"
     note: str = Field(default="", max_length=500)
+    set: Literal["development", "regression", "unseen"] = "regression"    # the lab's sets (EV-9, case_sets.py)
 
 
 def _options(body: ReplayBody):
@@ -118,7 +119,7 @@ async def pin_turn(conversation_id: str, message_id: str, body: PinBody, access:
                    services: ToolJobs = Depends(get_services)):
     from engine.agents.replay import suite
     owned_conversation(services, conversation_id, access.user_id)
-    if suite.pin(services, conversation_id, message_id, access.user_id, body.expect, body.note) is None:
+    if suite.pin(services, conversation_id, message_id, access.user_id, body.expect, body.note, body.set) is None:
         raise HTTPException(status_code=404, detail=msg("Run not found"))
     return _cases(services, access)
 

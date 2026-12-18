@@ -8,9 +8,14 @@ each case are compared with SG-4's compare and the verdict is written to <data>/
     python scripts/eval/lab_ab.py --switch agent.x --off 2 --on 3 --cases all --live   + the pinned SG-4 cases on
                                                                                    their model (GPU; the owner's go)
 
-Decision: reject (a case worse on any quality dimension), inconclusive (a case did not run on one arm), keep (none
-worse, one better), no_gain (all the same). Cost apart. Exit 0 keep, 1 reject / no_gain / inconclusive, 2 error.
-Tooling only: nothing is changed by itself.
+Before the first arm, the run is pre-registered (EV-9, engine/agents/lab/preregistration.py): the cases (ids, sets,
+hashes), the metric, the stop rule and the criteria in <data>/lab/<user>/ab/plans/<id>.json; each arm runs exactly
+the planned cases; after the run the plan and the cases are checked again.
+
+Decision: reject (a case worse on any quality dimension, or an unseen case lost), inconclusive (a case did not run on
+one arm, an arm failed, or the plan or the cases changed), keep (none worse, one better), no_gain (all the same). Cost
+apart. Exit 0 keep, 1 reject / no_gain / inconclusive, 2 an arm could not run (its verdict is written, inconclusive).
+Tooling only: nothing is changed by itself; an unseen case's content is never printed.
 """
 
 from __future__ import annotations
@@ -43,21 +48,23 @@ def _cases(kind: str, data_dir: Path, user: str | None) -> list[dict]:
 
 
 def _arm(args) -> int:
-    """One arm in this process: the cases on an isolated engine with the switch set; the results as JSON."""
+    """One arm in this process: the planned cases on an isolated engine with the switch set; the results as JSON."""
     from engine.agents.chat.runner import ChatRunner
     from engine.agents.lab import ab
+    from engine.agents.lab.lab_files import LabFiles
 
     value = ab.parse_value(args.value)
-    cases = _cases(args.cases, Path(args.data_dir), args.user)
+    planned = {c["id"] for c in (LabFiles(args.data_dir, args.user).read_plan(args.plan) or {}).get("cases") or []}
+    cases = [c for c in _cases(args.cases, Path(args.data_dir), args.user) if c["id"] in planned]
     with isolated_engine(offline=not args.live, overrides={args.switch: value}) as services:
         results = asyncio.run(ab.run_arm(services, ChatRunner(services), cases, seed=args.seed))
     print(json.dumps(results, ensure_ascii=False, default=str))
     return 0
 
 
-def _run_arm(args, value: str) -> dict:
+def _run_arm(args, value: str, plan_id: str) -> dict:
     command = [sys.executable, str(Path(__file__).resolve()), "--arm", "--switch", args.switch, "--value", value,
-               "--cases", args.cases, "--data-dir", str(args.data_dir), "--seed", str(args.seed)]
+               "--cases", args.cases, "--data-dir", str(args.data_dir), "--seed", str(args.seed), "--plan", plan_id]
     command += ["--live"] if args.live else []
     command += ["--user", args.user] if args.user else []
     done = subprocess.run(command, capture_output=True, text=True, timeout=ARM_TIMEOUT_S, cwd=ROOT)
@@ -79,6 +86,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--arm", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--value", default="", help=argparse.SUPPRESS)
+    parser.add_argument("--plan", default="", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.data_dir is None:
         from engine.core.settings import get_settings
@@ -89,30 +97,46 @@ def main(argv: list[str] | None = None) -> int:
     if args.cases != "scripted" and not args.live:
         parser.error("the pinned cases depend on the model: add --live (it uses the GPU)")
     from engine.agents.lab import ab
+    from engine.agents.lab import preregistration as prereg
     from engine.agents.lab.lab_files import LabFiles
-    from engine.core.ids import utc_now_iso
+    from engine.core.ids import new_id, utc_now_iso
 
-    started = utc_now_iso()
+    files, started = LabFiles(args.data_dir, args.user), utc_now_iso()
+    off_value, on_value = ab.parse_value(args.off), ab.parse_value(args.on)
+    plan = prereg.plan(new_id(), args.switch, off_value, on_value, _cases(args.cases, Path(args.data_dir), args.user),
+                       seed=args.seed, live=args.live, case_kind=args.cases)
+    files.write_plan(plan)                            # written down before the first arm starts
+    off, on, failed = {}, {}, ""
     try:
-        off, on = _run_arm(args, args.off), _run_arm(args, args.on)
-        if args.live:
+        off = _run_arm(args, args.off, plan["id"])
+        on = _run_arm(args, args.on, plan["id"])
+    except Exception as exc:                          # an arm that could not run: the run is incomplete
+        failed = str(exc)
+        print(f"A/B incomplete: {failed}", file=sys.stderr)
+    problems = prereg.check(plan, files.read_plan(plan["id"]), off, on, incomplete=bool(failed))
+    try:
+        planned = prereg.planned_sets(plan)
+        if args.live and off and on:
             from engine.api.replay_judge import make_judge
 
             with isolated_engine(offline=False) as services:
-                rows = asyncio.run(ab.compare_arms(off, on, make_judge(services)))
+                rows = asyncio.run(ab.compare_arms(off, on, make_judge(services), planned))
         else:
-            rows = asyncio.run(ab.compare_arms(off, on))
+            rows = asyncio.run(ab.compare_arms(off, on, None, planned))
     except Exception as exc:
-        print(f"A/B could not run: {exc}", file=sys.stderr)
+        print(f"A/B could not be compared: {exc}", file=sys.stderr)
         return 2
-    verdict = ab.verdict_record(args.switch, ab.parse_value(args.off), ab.parse_value(args.on), rows,
-                                started_at=started, seed=args.seed, live=args.live)
-    path = LabFiles(args.data_dir, args.user).write_verdict(verdict)
+    verdict = ab.verdict_record(args.switch, off_value, on_value, rows, started_at=started, seed=args.seed,
+                                live=args.live, verdict_id=plan["id"], plan=plan, problems=problems)
+    path = files.write_verdict(verdict)
     if args.json:
         print(json.dumps(verdict, ensure_ascii=False))
     else:
         print(f"A/B {args.switch}: {verdict['decision'].upper()} ({len(rows)} cases; worse {verdict['worse_cases']}, "
-              f"better {verdict['better_cases']}, not run {verdict['not_run']}; cost {verdict['cost']})\n{path}")
+              f"better {verdict['better_cases']}, not run {verdict['not_run']}, unseen lost {verdict['unseen_lost']}; "
+              f"problems {verdict['problems']}; cost {verdict['cost']})\n{path}")
+    if failed:
+        return 2
     return 0 if verdict["decision"] == ab.KEEP else 1
 
 

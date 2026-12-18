@@ -12,6 +12,9 @@ again together, with the headline metric "verified correct solutions per hour" (
              REGRESSION: the case passed at its previous run and does not pass now
   metric     verified_per_hour = verified cases / (the cases' wall seconds / 3600); null before any second is run
 
+Sets (EV-9, engine/agents/lab/case_sets.py): a case pinned "unseen" is a held-out case of the lab: its content is
+left out of the case lists and the suite run skips it (only the lab's gate and A/B run it).
+
 The files (records.py; formats in docs/REPLAY.md): cases.jsonl (one case per line), results.jsonl (one line per case
 run, appended), suite/<run id>.json (a run's progress and report). One suite run at a time per user.
 """
@@ -22,6 +25,7 @@ import logging
 import time
 from typing import Any
 
+from engine.agents.lab import case_sets
 from engine.agents.replay import permission_policy
 from engine.agents.replay.compare import BETTER, NOT_COMPARABLE, SAME, WORSE
 from engine.agents.replay.records import ReplayFiles, append_line, read_lines, rewrite_lines, user_key
@@ -46,17 +50,20 @@ _running: set[str] = set()            # the users with a suite run in progress i
 # --------------------------------------------------------------------------- #
 
 def pin(services: ToolJobs, conversation_id: str, message_id: str, user_id: str | None, expect: str = NOT_WORSE,
-        note: str = "") -> dict[str, Any] | None:
-    """The turn holding this message, pinned as a case (a case of the same turn is replaced); None: no such turn."""
+        note: str = "", case_set: str = case_sets.DEFAULT) -> dict[str, Any] | None:
+    """The turn holding this message, pinned as a case of a set (a case of the same turn is replaced); None: no such
+    turn."""
     if expect not in EXPECTATIONS:
         raise ValueError(f"expect: one of {', '.join(EXPECTATIONS)}")
+    if case_set not in case_sets.SETS:
+        raise ValueError(f"set: one of {', '.join(case_sets.SETS)}")
     turn = find_turn(services, conversation_id, message_id, user_id, turn_store(services))
     if turn is None:
         return None
     source = source_of(turn)
     case = {"format": CASE_FORMAT, "id": new_id(), "user_id": user_id, "created_at": utc_now_iso(),
             "title": (source.request.strip().splitlines() or [""])[0][:120], "expect": expect,
-            "note": str(note or "")[:500], "source": source.to_dict(), "baseline": snapshot(turn)}
+            "note": str(note or "")[:500], "set": case_set, "source": source.to_dict(), "baseline": snapshot(turn)}
     files = ReplayFiles(services.settings.paths.data_dir, user_id)
     rewrite_lines(files.cases_file, lambda item: (item.get("source") or {}).get("message_id") != source.message_id)
     append_line(files.cases_file, case)
@@ -71,12 +78,19 @@ def unpin(files: ReplayFiles, case_id: str) -> bool:
     return rewrite_lines(files.cases_file, lambda item: item.get("id") != case_id) > 0
 
 
+def suite_cases(files: ReplayFiles) -> list[dict[str, Any]]:
+    """The cases a suite run replays: every case but the unseen ones (only the lab's gate and A/B run those)."""
+    return [case for case in cases(files) if not case_sets.is_unseen(case)]
+
+
 def case_view(case: dict[str, Any]) -> dict[str, Any]:
-    """A case as the lists show it (the baseline's answer and the source's history left out)."""
+    """A case as the lists show it (the baseline's answer and the source's history left out; an unseen case's
+    content too)."""
     source = case.get("source") or {}
-    return {"id": case["id"], "title": case.get("title") or "", "expect": case.get("expect") or NOT_WORSE,
-            "note": case.get("note") or "", "created_at": case.get("created_at"), "model": source.get("model"),
-            "conversation_id": source.get("conversation_id"), "message_id": source.get("message_id")}
+    return case_sets.redacted({
+        "id": case["id"], "title": case.get("title") or "", "expect": case.get("expect") or NOT_WORSE,
+        "note": case.get("note") or "", "created_at": case.get("created_at"), "model": source.get("model"),
+        "conversation_id": source.get("conversation_id"), "message_id": source.get("message_id")}, case_sets.set_of(case))
 
 
 # --------------------------------------------------------------------------- #
@@ -139,7 +153,7 @@ def begin(services: ToolJobs, user_id: str | None, options: ReplayOptions) -> di
     state = {"format": SUITE_FORMAT, "id": new_id(), "user_id": user_id, "status": RUNNING,
              "started_at": utc_now_iso(), "finished_at": None, "options": {"policy": options.policy,
              "allow_irreversible": options.allow_irreversible, "judge": options.judge},
-             "total": len(cases(files)), "done": 0, "current": None, "report": None}
+             "total": len(suite_cases(files)), "done": 0, "current": None, "report": None}
     files.write_suite(state)
     _running.add(key)
     return state
@@ -153,7 +167,7 @@ async def run(services: ToolJobs, runner: Any, state: dict[str, Any], options: R
     files = ReplayFiles(services.settings.paths.data_dir, user_id)
     previous, results, titles = last_results(files), [], {}
     try:
-        for case in cases(files):
+        for case in suite_cases(files):
             titles[case["id"]] = case.get("title") or ""
             state["current"] = case["id"]
             files.write_suite(state)

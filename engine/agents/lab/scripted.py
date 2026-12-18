@@ -7,6 +7,7 @@ the same result on every version. One JSON file per case (docs/LAB.md):
   {"format": 1, "id": "lab-write-and-read", "kind": "scripted", "title": "...", "expect": "not_worse", "note": "",
    "source": {"request": "...", "options": {"effort": "fast", "language": "en"}, "chat": {}},
    "script": [{"content": "", "tool_calls": [{"name": "write_file", "arguments": {...}}]}, {"content": "Done."}],
+   "set": "regression",         development | regression (the default) | unseen (EV-9, case_sets.py)
    "deny": [],                  tool names whose dialogs are refused (every other scripted call is allowed once)
    "baseline": {snapshot} | null}   recorded by `scripts/ci/check_lab_gate.py --record` (a case without one is
                                     reported "no baseline" and never blocks)
@@ -148,6 +149,8 @@ def problems(case: Any) -> list[str]:
                 found.append(f"script[{index}] has a call without a name")
     if case.get("expect", "not_worse") not in ("not_worse", "same", "better"):
         found.append("expect: not_worse | same | better")
+    if case.get("set", "regression") not in ("development", "regression", "unseen"):     # case_sets.SETS
+        found.append("set: development | regression | unseen")
     return found
 
 

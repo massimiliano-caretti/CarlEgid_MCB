@@ -66,7 +66,7 @@ def test_model_dependent_cases_are_listed_not_blocking_and_missing_tools_skip(se
                                                                       "unrecorded": gate.SKIP_BASELINE}
     assert report["needs_live_run"] == [{"case_id": "live1", "kind": sc.KIND_REPLAY, "title": "Draw a goldfish",
                                          "model": "qwen3.5:9b", "last_passed": True, "last_verified": False,
-                                         "last_at": "yesterday"}]
+                                         "last_at": "yesterday", "set": "regression"}]
 
 
 def test_previous_results_are_the_latest_run_of_each_case():

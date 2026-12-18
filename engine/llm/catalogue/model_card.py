@@ -9,8 +9,10 @@ Measured model card: what CarlEgid has MEASURED about a model on THIS machine, i
                (engine/llm/residency/memory_planner/)
   benchmarks   the latest coding benchmark run naming it (data/bench/results.jsonl: resolved_model when the run
                used "auto") and the latest capability eval (data/eval/eval_*.json)
-  tasks        success rate per kind of task (coding, documents, research, tools, chat) from the turns run here
-               (engine/llm/catalogue/model_tasks.py); "not enough data" until model_tasks.MIN_SAMPLES turns of that kind
+  tasks        the measured capability matrix (engine/llm/catalogue/model_tasks.py, EV-8): one row per weights digest,
+               runtime and context bucket, never summed; per kind of task (coding, documents, research, tools, chat)
+               its state (untested / unsupported / verified / failed / unverified), sample size and last update; a
+               rate only from model_tasks.MIN_SAMPLES turns of that kind
   tool_reliability  of the last steps that offered tools, the share that called one (engine/llm/catalogue/tool_reliability.py);
                None below agent.tool_reliability_min_calls steps
 

@@ -35,8 +35,22 @@ Stored counts: {"ok", "failed"} per kind (version 1 files), plus "unverified" an
 absent). Counts of a version 1 file include the unverified turns among the successes (the old rule): they are kept
 as they are, not migrated.
 
-The counts live in data/model_tasks.json keyed "model|machine" (machine = GPU memory class, as the other measured
-stores: engine/llm/speeds/). The model card shows a rate per kind only from MIN_SAMPLES counted turns;
+The counts live in data/model_tasks.json (machine = GPU memory class, as the other measured stores: engine/llm/speeds/).
+
+MEASURED CAPABILITY MATRIX (EV-8, EV26-19; store version 3): one ROW per model identity on a machine, never mixed:
+  digest     the first 12 characters of the weights' digest (engine/llm/speeds/identity.py parts, the speed identity's)
+  runtime    the engine that served the model ("ollama", "llamacpp", ...: the speed identity's backend)
+  context    the turn's context window as a bucket (context_bucket: "8k" = 4097..8192 tokens, ...)
+each "unknown" when it could not be told. Rows are keyed "model|machine|digest|runtime|context"; the row whose three
+parts are all unknown keeps the old key "model|machine": the rows of versions 1 and 2 become it unchanged (an automatic,
+idempotent migration: their identity fields are added "unknown" at load), so a previous version still reads and
+updates them. Each cell (row x kind) carries its sample size n and its last update, and one state kept apart:
+  untested     no turn counted                         unsupported  none counted and the model declared no tool calls
+  verified     at least one success                    failed       outcomes counted, no success
+  unverified   only unverified turns
+A count the row never recorded (unverified / rejected of a version 1 or 2 row, a cell's update time) is null, never
+zero. The model card shows the rows (card_section); the router's cost check (route_cost.py) still reads table(), the
+sum of a model's rows on a machine, as before EV-8. The card shows a rate per kind only from MIN_SAMPLES counted turns;
 before that it says "not enough data". Nothing here changes a prompt or a decision: it is measurement only.
 """
 
@@ -68,7 +82,25 @@ CODE_TOOLS = frozenset({"edit_file", "multi_edit", "write_file", "replace_symbol
                         "run_tests", "search_code", "code_navigation", "git_diff", "git_status", "git_log"})
 FAILED_STATUSES = ("stuck", "step_limit", "strategy_stop")
 SUCCESS, FAILURE, UNVERIFIED = "success", "failure", "unverified"
-STORE_VERSION = 2
+STORE_VERSION = 3
+UNKNOWN = "unknown"
+IDENTITY = ("digest", "runtime", "context")
+TOOL_KINDS = (CODING, RESEARCH, TOOLS)                # kinds a model without tool calls cannot do
+UNTESTED, UNSUPPORTED, VERIFIED, FAILED, NOT_VERIFIED = "untested", "unsupported", "verified", "failed", "unverified"
+COUNTS = ("ok", "failed", "unverified", "rejected")
+CONTEXT_BUCKETS = (4096, 8192, 16384, 32768, 65536, 131072)
+
+
+def context_bucket(num_ctx: Any) -> str:
+    """The context window as a bucket: the smallest of CONTEXT_BUCKETS that holds it ("8k"), "256k+" past them,
+    UNKNOWN without a number."""
+    try:
+        tokens = int(num_ctx or 0)
+    except (TypeError, ValueError):
+        return UNKNOWN
+    if tokens <= 0:
+        return UNKNOWN
+    return next((f"{size // 1024}k" for size in CONTEXT_BUCKETS if tokens <= size), "256k+")
 
 
 def task_kind(coding: bool, tool_names: list[str] | tuple[str, ...], documents: bool = False) -> str:
@@ -122,7 +154,8 @@ def turn_success(status: str, loop: Any) -> bool | None:
 # --------------------------------------------------------------------------- #
 
 class TaskStatsStore:
-    """Success / failure counts per "model|machine" and kind of task, in a small JSON file (thread-safe)."""
+    """Success / failure counts per row (model, machine, digest, runtime, context) and kind of task, in a small JSON
+    file (thread-safe; module docstring)."""
 
     def __init__(self, path: Path | None):
         self.path = Path(path) if path else None
@@ -130,8 +163,11 @@ class TaskStatsStore:
         self._data: dict[str, dict] | None = None
 
     @staticmethod
-    def key(model: str, machine: str) -> str:
-        return f"{model}|{machine}"
+    def key(model: str, machine: str, digest: str = UNKNOWN, runtime: str = UNKNOWN, context: str = UNKNOWN) -> str:
+        """The row's key: "model|machine" for an unknown identity (the rows of versions 1 and 2), else the five parts."""
+        if digest == runtime == context == UNKNOWN:
+            return f"{model}|{machine}"
+        return f"{model}|{machine}|{digest}|{runtime}|{context}"
 
     def _load(self) -> dict[str, dict]:
         if self._data is None:
@@ -144,6 +180,12 @@ class TaskStatsStore:
                     self._data = {key: entry for key, entry in (entries or {}).items()
                                   if isinstance(entry, dict) and isinstance(entry.get("kinds"), dict)} \
                         if isinstance(entries, dict) else {}
+                    for key, entry in self._data.items():   # versions 1 and 2: the identity unknown (idempotent)
+                        model, _, machine = key.partition("|")
+                        entry.setdefault("model", model)
+                        entry.setdefault("machine", machine.split("|", 1)[0])
+                        for field in IDENTITY:
+                            entry.setdefault(field, UNKNOWN)
                 except (OSError, ValueError) as exc:
                     logger.warning("Model task statistics not read (%s): starting again", exc)
         return self._data
@@ -160,52 +202,99 @@ class TaskStatsStore:
             logger.warning("Model task statistics not saved: %s", exc)
 
     def _change(self, model: str, machine: str, kind: str, ok: int, failed: int, unverified: int = 0,
-                rejected: int = 0) -> None:
+                rejected: int = 0, identity: dict[str, str] | None = None, tool_calls: bool | None = None) -> None:
         if not model or kind not in KINDS:
             return
+        parts = {field: str((identity or {}).get(field) or UNKNOWN) for field in IDENTITY}
+        legacy = all(value == UNKNOWN for value in parts.values())
         with self._lock:
             data = self._load()
-            entry = data.setdefault(self.key(model, machine), {"model": model, "machine": machine, "kinds": {}})
-            counts = entry["kinds"].setdefault(kind, {"ok": 0, "failed": 0})
+            entry = data.setdefault(self.key(model, machine, **parts),
+                                    {"model": model, "machine": machine, **parts, "kinds": {}})
+            # a new row counts all four from its first turn; a version 1 / 2 row keeps "absent = never recorded"
+            counts = entry["kinds"].setdefault(kind, {"ok": 0, "failed": 0} if legacy else dict.fromkeys(COUNTS, 0))
             counts["ok"] = max(0, int(counts.get("ok") or 0) + ok)
             counts["failed"] = max(0, int(counts.get("failed") or 0) + failed)
             for key, step in (("unverified", unverified), ("rejected", rejected)):
                 if step or key in counts:                # absent in older files and in kinds that never had one
                     counts[key] = max(0, int(counts.get(key) or 0) + step)
-            entry["updated_at"] = time.time()
+            counts["updated_at"] = entry["updated_at"] = time.time()
+            if tool_calls is not None:
+                entry["tool_calls"] = bool(tool_calls)
             if len(data) > MAX_ENTRIES:
                 for name in sorted(data, key=lambda k: data[k].get("updated_at", 0))[:len(data) - MAX_ENTRIES]:
                     data.pop(name, None)
             self._save()
 
-    def record(self, model: str, machine: str, kind: str, success: bool | None) -> None:
-        """success: True / False, None = unverified (counted apart, outside the rate)."""
+    def record(self, model: str, machine: str, kind: str, success: bool | None, *,
+               identity: dict[str, str] | None = None, tool_calls: bool | None = None) -> None:
+        """success: True / False, None = unverified (counted apart, outside the rate). identity: {digest, runtime,
+        context} of the row (missing = unknown); tool_calls: whether the model declares tool calls (None = not known)."""
         if success is None:
-            self._change(model, machine, kind, 0, 0, unverified=1)
+            self._change(model, machine, kind, 0, 0, unverified=1, identity=identity, tool_calls=tool_calls)
         else:
-            self._change(model, machine, kind, 1 if success else 0, 0 if success else 1)
+            self._change(model, machine, kind, 1 if success else 0, 0 if success else 1, identity=identity,
+                         tool_calls=tool_calls)
 
-    def amend(self, model: str, machine: str, kind: str, unverified: bool = False) -> None:
-        """A turn counted as a success turned out to be a failure (regenerated, reverted); an unverified one: rejected."""
+    def amend(self, model: str, machine: str, kind: str, unverified: bool = False,
+              identity: dict[str, str] | None = None) -> None:
+        """A turn counted as a success turned out to be a failure (regenerated, reverted); an unverified one: rejected.
+        identity: the row the turn was counted in."""
         if unverified:
-            self._change(model, machine, kind, 0, 0, unverified=-1, rejected=1)
+            self._change(model, machine, kind, 0, 0, unverified=-1, rejected=1, identity=identity)
         else:
-            self._change(model, machine, kind, -1, 1)
+            self._change(model, machine, kind, -1, 1, identity=identity)
+
+    def _rows(self, model: str, machine: str) -> list[dict]:
+        with self._lock:
+            return [json.loads(json.dumps(entry)) for entry in self._load().values()
+                    if entry.get("model") == model and entry.get("machine") == machine]
 
     def table(self, model: str, machine: str, min_samples: int = MIN_SAMPLES) -> dict:
-        with self._lock:
-            entry = dict(self._load().get(self.key(model, machine)) or {})
+        """Every row of the model on the machine summed per kind: the router's cost check's view (route_cost.py), the
+        same numbers as before EV-8. The card never shows this sum (matrix)."""
         kinds = {}
+        rows = self._rows(model, machine)
         for kind in KINDS:
-            counts = (entry.get("kinds") or {}).get(kind) or {}
-            ok, failed = int(counts.get("ok") or 0), int(counts.get("failed") or 0)
+            cells = [(row.get("kinds") or {}).get(kind) or {} for row in rows]
+            ok, failed = (sum(int(c.get(key) or 0) for c in cells) for key in ("ok", "failed"))
             turns = ok + failed                          # the rate's denominator: turns with a known outcome
             kinds[kind] = {"turns": turns, "ok": ok, "failed": failed, "measured": turns >= min_samples,
                            "success_rate": round(ok / turns, 3) if turns >= min_samples else None}
             for key in ("unverified", "rejected"):
-                if counts.get(key):
-                    kinds[kind][key] = int(counts[key])
+                total = sum(int(c.get(key) or 0) for c in cells)
+                if total:
+                    kinds[kind][key] = total
         return {"min_samples": min_samples, "kinds": kinds}
+
+    def matrix(self, model: str, machine: str, min_samples: int = MIN_SAMPLES) -> list[dict]:
+        """The model's rows on the machine, newest first, each kept apart (module docstring): {digest, runtime,
+        context, tool_calls, updated_at, cells {kind: {state, n, turns, ok, failed, unverified, rejected, measured,
+        success_rate, updated_at}}}."""
+        rows = sorted(self._rows(model, machine), key=lambda row: row.get("updated_at") or 0, reverse=True)
+        return [{**{field: row.get(field) or UNKNOWN for field in IDENTITY}, "tool_calls": row.get("tool_calls"),
+                 "updated_at": row.get("updated_at"),
+                 "cells": {kind: cell((row.get("kinds") or {}).get(kind) or {}, kind, row.get("tool_calls"), min_samples)
+                           for kind in KINDS}}
+                for row in rows]
+
+
+def cell(counts: dict, kind: str, tool_calls: bool | None, min_samples: int = MIN_SAMPLES) -> dict:
+    """One cell of the matrix: its state, sample size and rate; a count never recorded stays null (module docstring)."""
+    known = {key: (int(counts[key]) if counts.get(key) is not None else None) for key in COUNTS}
+    n = sum(value or 0 for value in known.values())
+    turns = (known["ok"] or 0) + (known["failed"] or 0)
+    if n == 0:
+        state = UNSUPPORTED if tool_calls is False and kind in TOOL_KINDS else UNTESTED
+    elif known["ok"]:
+        state = VERIFIED
+    elif known["failed"] or known["rejected"]:
+        state = FAILED
+    else:
+        state = NOT_VERIFIED
+    return {"state": state, "n": n, "turns": turns, **known, "measured": turns >= min_samples,
+            "success_rate": round((known["ok"] or 0) / turns, 3) if turns >= min_samples else None,
+            "updated_at": counts.get("updated_at")}
 
 
 _stores: dict[str, TaskStatsStore] = {}
@@ -251,9 +340,12 @@ async def record_turn(services: ModelAccess, task_store: Any, run_id: str | None
         names = [name for name, _ in loop.tool_log]
         coding = bool(loop._config.coding and (getattr(loop, "modified_files", None) or CODE_TOOLS.intersection(names)))
         kind = task_kind(coding, names, documents or bool(getattr(loop, "documents_in_context", False)))
-        store_for(services).record(model, machine, kind, None if result == UNVERIFIED else success)
+        identity = await turn_identity(services, loop)
+        capabilities = getattr(loop._config.model, "capabilities", None)
+        store_for(services).record(model, machine, kind, None if result == UNVERIFIED else success, identity=identity,
+                                   tool_calls=None if capabilities is None else "tools" in capabilities)
         counted = {"model": model, "machine": machine, "kind": kind, "success": success, "outcome": result,
-                   "amended": ""}
+                   "amended": "", **identity}
         if task_store is not None and run_id:
             task_store.write(run_id, parts={PART: counted})
         return counted
@@ -272,7 +364,8 @@ def amend_run(services: SettingsView, task_store: Any, run_id: str, reason: str)
         unverified = counted.get("outcome") == UNVERIFIED
         if not (counted.get("success") or unverified) or counted.get("amended"):
             return False
-        store_for(services).amend(counted["model"], counted["machine"], counted["kind"], unverified=unverified)
+        store_for(services).amend(counted["model"], counted["machine"], counted["kind"], unverified=unverified,
+                                  identity={field: counted.get(field) or UNKNOWN for field in IDENTITY})
         task_store.write(run_id, parts={PART: {**counted, "amended": reason}})
         return True
     except Exception as exc:
@@ -280,6 +373,21 @@ def amend_run(services: SettingsView, task_store: Any, run_id: str, reason: str)
         return False
 
 
+async def turn_identity(services: ModelAccess, loop: Any) -> dict[str, str]:
+    """{digest, runtime, context} of the turn's row: the speed identity's digest and backend (cached; no model call)
+    and the context window of the turn's last model call (else of its options). UNKNOWN where not known."""
+    from engine.llm.speeds.identity import parts
+
+    found = await parts(services, loop._config.model.name)
+    last = getattr(loop, "_last_request", None)
+    options = (last[1] if isinstance(last, tuple) and len(last) == 2 and isinstance(last[1], dict) else None) \
+        or getattr(loop._config, "options", None) or {}
+    return {"digest": (found[0] if found else "") or UNKNOWN,
+            "runtime": UNKNOWN if found is None else found[1] or "ollama",
+            "context": context_bucket(options.get("num_ctx"))}
+
+
 def card_section(services: SettingsView, model: str, machine: str) -> dict:
-    """The "tasks" section of the measured model card (engine/llm/catalogue/model_card.py)."""
-    return store_for(services).table(model, machine, MIN_SAMPLES)
+    """The "tasks" section of the measured model card (engine/llm/catalogue/model_card.py): the matrix's rows of the
+    model on this machine, each configuration apart (never their sum)."""
+    return {"min_samples": MIN_SAMPLES, "rows": store_for(services).matrix(model, machine, MIN_SAMPLES)}

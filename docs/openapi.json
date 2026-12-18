@@ -17148,11 +17148,19 @@
       },
       "title": "Problems",
       "type": "array"
+     },
+     "sets": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Sets",
+      "type": "object"
      }
     },
     "required": [
      "metric",
      "ledger",
+     "sets",
      "offers",
      "gate",
      "gate_running",
@@ -22946,6 +22954,16 @@
       "maxLength": 500,
       "title": "Note",
       "type": "string"
+     },
+     "set": {
+      "default": "regression",
+      "enum": [
+       "development",
+       "regression",
+       "unseen"
+      ],
+      "title": "Set",
+      "type": "string"
      }
     },
     "title": "PinBody",
@@ -22961,6 +22979,16 @@
        "better"
       ],
       "title": "Expect",
+      "type": "string"
+     },
+     "set": {
+      "default": "regression",
+      "enum": [
+       "development",
+       "regression",
+       "unseen"
+      ],
+      "title": "Set",
       "type": "string"
      }
     },

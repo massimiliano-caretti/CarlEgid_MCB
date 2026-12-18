@@ -129,7 +129,7 @@ def test_only_turns_that_worked_on_code_count_as_coding(tmp_path):
             return "m"
         from unittest import mock
         with mock.patch("engine.agents.strategy.strategy_budget.current_machine", machine), \
-                mock.patch.object(mt, "store_for", lambda _: SimpleNamespace(record=lambda *a: counted.update(k=a[2]))):
+                mock.patch.object(mt, "store_for", lambda _: SimpleNamespace(record=lambda *a, **_: counted.update(k=a[2]))):
             asyncio.run(mt.record_turn(None, None, None, loop(**fields), "finished"))
         return counted["k"]
     assert kind() == mt.CHAT                                                    # "ciao"

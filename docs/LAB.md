@@ -42,11 +42,24 @@ refused, as in every replay. Paths under the isolated engine's data folder are w
 also fails when the engine asks the model more or fewer times than when its baseline was recorded
 (`script_overrun`). New baselines: `python scripts/ci/check_lab_gate.py --record [ID ...]`.
 
+**Sets (EV-9).** Every case belongs to one set, its `"set"` field (in a scripted case's file, in a pinned case's line):
+
+| Set | Meaning |
+|---|---|
+| `development` | a case the developer works on and looks at freely |
+| `regression` | a case that must keep passing; the default of a case without a set (every case written before EV-9) |
+| `unseen` | a held-out case: its content never reaches the development tooling |
+
+An unseen case runs in the gate (a lost one blocks) and in the A/B, and nowhere else: SG-4's suite run skips it. Its
+title, request, note, errors and chat are left out of `GET /api/lab`, `GET /api/replay/cases`, the gate's report (its
+file, the page, the script's printout) and the A/B verdict: they keep its id, set and outcome. The code is
+`engine/agents/lab/case_sets.py`.
+
 **Offers.** A replay whose quality verdict is *better* is offered as a new case. This covers a fixed failure, where the
 original did not finish or had more problems, as well as a plain improvement. You see the offer on the replay's card
 (**Better than the original: keep it as a conquered case?**) and in the lab section. It becomes a case **only when you
-click**. The replay's own turn is pinned with SG-4's pin, so the improved result becomes the baseline. A dismissed
-offer is not shown again.
+click**: **Keep as a conquered case** (a regression case) or **Keep as an unseen case**. The replay's own turn is
+pinned with SG-4's pin, so the improved result becomes the baseline. A dismissed offer is not shown again.
 
 ## The release gate
 
@@ -76,17 +89,26 @@ with the switch set before the engine is built. Both arms use the same cases, th
 case's two results are compared with SG-4's compare (OFF is the "before" side). The Arena judge decides the answers
 only with `--live`, and only where code cannot decide.
 
+**Pre-registration (EV-9).** Before the first arm starts, the script writes down what the run measures, when it
+stops and how it decides: `<data>/lab/<user>/ab/plans/<id>.json` (the verdict's id) holds `{format, id, written_at,
+switch, off, on, live, seed, case_kind, cases [{id, set, fingerprint}], metric, stop_rule, criteria, criteria_version,
+fingerprint}`. The cases are named by id, set and a hash only (an unseen case stays unseen). Each arm runs exactly the
+planned cases. After the run the plan file and the cases are checked again (`engine/agents/lab/preregistration.py`).
+
 | Decision | When |
 |---|---|
-| reject | some case is worse on **any** quality dimension |
-| inconclusive | nothing is worse, but a case did not run on one arm |
-| keep | nothing is worse and at least one case is better |
+| inconclusive | the plan is missing or changed during the run, or a planned case was edited (a new baseline is a new criterion): always, whatever the cases say |
+| reject | some case is worse on **any** quality dimension, or an **unseen** case ran OFF and has no result ON |
+| inconclusive | nothing is worse, but a case did not run on one arm, or an arm failed (the run is incomplete) |
+| keep | nothing is worse, no unseen case is lost, and at least one case is better |
 | no_gain | every case is the same |
 
 Cost (first token, total time, tokens) is reported apart and never changes the decision. The verdict is written to
-`<data>/lab/<user>/ab/<id>.json` as `{format, id, switch, off, on, live, model, seed, started_at, finished_at,
-decision, worse_cases, better_cases, not_run, cost {verdict, seconds_off, seconds_on}, cases [...]}`. The script is
-tooling only: it never changes code or settings.
+`<data>/lab/<user>/ab/<id>.json` as `{format, id, switch, off, on, live, model, seed, started_at, finished_at, plan {id,
+fingerprint}, decision, worse_cases, better_cases, not_run, unseen_lost, problems [plan_missing | plan_changed |
+cases_changed | incomplete], sets {<set>: {cases, worse, better, not_run}}, cost {verdict, seconds_off, seconds_on},
+cases [...]}`; an arm that fails still writes an inconclusive verdict (exit 2). The script is tooling only: it never
+changes code or settings.
 
 ## Unattended idle runs (OFF)
 
@@ -180,17 +202,17 @@ which shows:
 - the headline number, with its change and the runs as bars;
 - the last gate, with **Run the gate now**;
 - the offers;
-- the conquered cases (deterministic, or needing a live run);
-- the A/B verdicts;
+- the conquered cases (deterministic, or needing a live run) with their set (an unseen case by its id only);
+- the A/B verdicts, with why a run was not decided;
 - the idle runs' switch, read only and off.
 
 ## Routes (owner only)
 
 | Method | Path | Answer |
 |---|---|---|
-| GET | `/api/lab` | `{metric {headline, series}, ledger, offers, gate, gate_running, ab, idle, problems}` |
+| GET | `/api/lab` | `{metric {headline, series}, ledger, sets, offers, gate, gate_running, ab, idle, problems}` |
 | POST | `/api/lab/gate` | the gate's report (the gate runs check_lab_gate.py in a child process, one at a time per user) |
-| POST | `/api/lab/offers/{replay}/pin` | `{expect}` returns the cases, as `GET /api/replay/cases` does |
+| POST | `/api/lab/offers/{replay}/pin` | `{expect, set}` returns the cases, as `GET /api/replay/cases` does |
 | DELETE | `/api/lab/offers/{replay}` | `{dismissed}` |
 
 ## Files
@@ -202,6 +224,7 @@ Lines, is included in backups, and every object has `"format": 1`.
 |---|---|
 | `gates.jsonl` | the gate reports |
 | `ab/<id>.json` | the A/B verdicts (the newest 100 are kept) |
+| `ab/plans/<id>.json` | their pre-registrations (the newest 100 are kept; a folder of its own, so a previous version never lists them as verdicts) |
 | `idle.jsonl` | `{night, started_at, step, outcome: done \| stopped_chat \| stopped_pause \| stopped_budget, seconds, exit_code}` |
 | `dismissed.json` | the dismissed offers |
 | `cases/` | your own scripted cases |

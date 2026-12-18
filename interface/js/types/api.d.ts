@@ -3986,6 +3986,7 @@ export type LabView = {
   metric: Record<string, any>;
   offers: Array<Record<string, any>>;
   problems: Array<Record<string, any>>;
+  sets: Record<string, any>;
   [key: string]: any;
 };
 
@@ -5362,11 +5363,13 @@ export type PickUpVote = {
 export type PinBody = {
   expect?: "not_worse" | "same" | "better";
   note?: string;
+  set?: "development" | "regression" | "unseen";
   [key: string]: any;
 };
 
 export type PinOfferBody = {
   expect?: "not_worse" | "same" | "better";
+  set?: "development" | "regression" | "unseen";
   [key: string]: any;
 };
 

@@ -3,6 +3,8 @@ The evaluation lab's files of one user (LAB-1), plain JSON beside SG-4's replay 
 
   <data_dir>/lab/<user>/gates.jsonl          one line per release-gate run (its report), appended
   <data_dir>/lab/<user>/ab/<id>.json         one A/B verdict (the newest MAX_VERDICTS kept)
+  <data_dir>/lab/<user>/ab/plans/<id>.json   its pre-registration, written before the run (EV-9, preregistration.py;
+                                             a folder of its own: a previous version's verdict list never reads it)
   <data_dir>/lab/<user>/idle.jsonl           one line per unattended idle run (what ran, how it ended)
   <data_dir>/lab/<user>/dismissed.json       the replays whose "pin it" offer the user dismissed
   <data_dir>/lab/<user>/cases/<id>.json      the user's own scripted cases (beside the repository's eval/lab/cases)
@@ -33,6 +35,7 @@ class LabFiles:
         self.idle_file = self.folder / "idle.jsonl"
         self.dismissed_file = self.folder / "dismissed.json"
         self.ab_dir = self.folder / "ab"
+        self.plans_dir = self.ab_dir / "plans"
         self.cases_dir = self.folder / "cases"
 
     # ------------------------------------------------------------------ gate runs
@@ -63,6 +66,20 @@ class LabFiles:
         except OSError:
             return []
         return [v for v in (read_json(p) for p in paths) if v]
+
+    # ------------------------------------------------------------------ A/B pre-registrations
+    def write_plan(self, plan: dict[str, Any]) -> Path:
+        if not is_valid_id(plan.get("id", "")):
+            raise ValueError(f"invalid plan id {plan.get('id')!r}")
+        path = self.plans_dir / f"{plan['id']}.json"
+        write_json(path, plan)
+        olds = sorted(self.plans_dir.glob("*.json"), key=lambda p: p.stat().st_mtime)
+        for old in olds[:-MAX_VERDICTS]:
+            old.unlink(missing_ok=True)
+        return path
+
+    def read_plan(self, plan_id: str) -> dict[str, Any] | None:
+        return read_json(self.plans_dir / f"{plan_id}.json") if is_valid_id(plan_id) else None
 
     # ------------------------------------------------------------------ idle runs
     def idle_runs(self) -> list[dict[str, Any]]:

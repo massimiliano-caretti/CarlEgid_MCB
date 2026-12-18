@@ -13,7 +13,9 @@ class LabView(Contract):
     idle runs' switch."""
 
     metric: dict[str, Any]                 # {headline: latest point + delta | null, series: [points]}
-    ledger: list[dict[str, Any]]           # {id, kind: scripted | replay, deterministic, title, model, last...}
+    ledger: list[dict[str, Any]]           # {id, kind: scripted | replay, deterministic, title, model, last, set,
+                                           #  hidden (an unseen case: no title)}
+    sets: dict[str, int]                   # cases per set: development, regression, unseen (EV-9)
     offers: list[dict[str, Any]]           # better replays offered as new cases {replay_id, title, fixed_failure...}
     gate: Any                              # the last gate report, or null
     gate_running: bool

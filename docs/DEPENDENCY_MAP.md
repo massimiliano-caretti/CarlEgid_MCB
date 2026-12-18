@@ -12,8 +12,8 @@ imports.
 |---|---|---|---|---|
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
-| agents | 0 | 448 | core 395, coding 221, llm 126, tools 122, assistant 61, security 61, memory 44, storage 43, domains 28, integrations 12, sandbox 11, knowledge 8, formats 5, maintenance 3 | 11 |
-| api | 0 | 287 | core 401, security 133, assistant 113, agents 104, integrations 90, llm 74, formats 51, memory 51, tools 40, domains 39, coding 33, storage 31, app 19, maintenance 19, sandbox 14, knowledge 8 | 3 |
+| agents | 0 | 450 | core 396, coding 221, llm 126, tools 122, assistant 61, security 61, memory 44, storage 43, domains 28, integrations 12, sandbox 11, knowledge 8, formats 5, maintenance 3 | 11 |
+| api | 0 | 287 | core 401, security 133, assistant 113, agents 105, integrations 90, llm 74, formats 51, memory 51, tools 40, domains 39, coding 33, storage 31, app 19, maintenance 19, sandbox 14, knowledge 8 | 3 |
 | app | 0 | 19 | core 47, integrations 31, llm 22, agents 21, assistant 20, storage 14, memory 13, security 11, domains 10, api 8, coding 8, sandbox 6, maintenance 5, formats 3, tools 3, knowledge 2 | 5 |
 | assistant | 0 | 322 | core 226, tools 43, agents 25, storage 25, memory 21, formats 17, llm 14, domains 13, security 13, integrations 8, coding 7, sandbox 5, api 1, knowledge 1 | 11 |
 | coding | 0 | 373 | core 166, agents 60, sandbox 41, tools 32, llm 19, domains 14, security 8, integrations 6, storage 5, memory 4, formats 3, assistant 1, maintenance 1 | 12 |
@@ -51,7 +51,7 @@ imports.
 | custom | core 9, coding 3, domains 3, memory 3, storage 2, integrations 1, llm 1, sandbox 1, tools 1 |
 | delegation | core 22, coding 7, tools 6, domains 5, llm 5, sandbox 5, storage 2, integrations 1 |
 | intent | core 7, storage 4, memory 3, coding 2, llm 2 |
-| lab | core 9, llm 1 |
+| lab | core 10, llm 1 |
 | loop | core 96, tools 64, coding 53, security 36, assistant 29, llm 29, domains 10, memory 10, storage 10, formats 3, maintenance 2, knowledge 1, sandbox 1 |
 | modes | coding 17, core 11, tools 2, memory 1, storage 1 |
 | projects | coding 10, core 6, integrations 1, sandbox 1, security 1, tools 1 |
@@ -83,7 +83,7 @@ imports.
 | network_gate | security 1 |
 | network_limits | core 1, security 1 |
 | replay_judge | core 1, domains 1 |
-| routes | core 321, security 123, assistant 106, agents 91, integrations 80, memory 51, formats 50, llm 49, coding 31, domains 27, tools 24, maintenance 19, app 18, storage 17, sandbox 12, knowledge 7 |
+| routes | core 321, security 123, assistant 106, agents 92, integrations 80, memory 51, formats 50, llm 49, coding 31, domains 27, tools 24, maintenance 19, app 18, storage 17, sandbox 12, knowledge 7 |
 
 ## app
 

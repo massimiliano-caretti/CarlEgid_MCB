@@ -8,10 +8,11 @@ The evaluation lab (LAB-1, engine/agents/lab/, docs/LAB.md), owner only: the lab
                                            (an isolated engine with the scripted model: the live engine's memory,
                                            models and data are untouched), its report saved and returned
   POST   /api/lab/offers/{replay}/pin      the offered replay's turn pinned as a conquered case (the user's click);
-                                           body {expect}; answers the cases as GET /api/replay/cases does
+                                           body {expect, set}; answers the cases as GET /api/replay/cases does
   DELETE /api/lab/offers/{replay}          the offer dismissed (not offered again)
 
-Nothing here runs by itself: an ordinary turn never imports the lab.
+Nothing here runs by itself: an ordinary turn never imports the lab. An unseen case (EV-9, case_sets.py) is listed by
+its id, set and results only: its content never reaches these answers.
 """
 
 from __future__ import annotations
@@ -44,12 +45,13 @@ router = APIRouter(prefix="/api/lab", tags=["evaluation lab"], dependencies=[Dep
 GATE_SCRIPT = PROJECT_ROOT / "scripts" / "ci" / "check_lab_gate.py"
 GATE_TIMEOUT_S = 900
 AB_FIELDS = ("id", "switch", "off", "on", "live", "decision", "worse_cases", "better_cases", "not_run", "cost",
-             "finished_at")
+             "finished_at", "unseen_lost", "problems", "sets")
 _gate_running: set[str] = set()          # the users whose gate runs now
 
 
 class PinOfferBody(BaseModel):
     expect: Literal["not_worse", "same", "better"] = "not_worse"
+    set: Literal["development", "regression", "unseen"] = "regression"    # case_sets.SETS (EV-9)
 
 
 def _files(services: SettingsView, access: Access) -> tuple[ReplayFiles, LabFiles]:
@@ -64,7 +66,7 @@ def _files(services: SettingsView, access: Access) -> tuple[ReplayFiles, LabFile
 # --------------------------------------------------------------------------- #
 
 def overview(services: SettingsView, access: Access) -> dict:
-    from engine.agents.lab import ledger, metric
+    from engine.agents.lab import case_sets, ledger, metric
     from engine.agents.lab import scripted as sc
     from engine.agents.replay import suite
     from engine.agents.replay.records import read_lines
@@ -77,7 +79,7 @@ def overview(services: SettingsView, access: Access) -> dict:
     lab = services.settings.lab
     idle_runs = lab_files.idle_runs()
     return {"metric": {"headline": metric.headline(points), "series": points},
-            "ledger": ledger.entries(cases, replay_files, last_gate),
+            "ledger": ledger.entries(cases, replay_files, last_gate), "sets": case_sets.counts([*cases, *pinned]),
             "offers": ledger.offers(replay_files, lab_files),
             "gate": last_gate, "gate_running": _key(access) in _gate_running,
             "ab": [{k: v.get(k) for k in AB_FIELDS} for v in lab_files.verdicts()],
@@ -137,7 +139,7 @@ async def pin_offer(replay_id: str, body: PinOfferBody, access: Access = Depends
     from engine.agents.lab import ledger
     from engine.agents.replay import suite
     replay_files, _ = _files(services, access)
-    if ledger.pin_offer(services, replay_files, replay_id, body.expect) is None:
+    if ledger.pin_offer(services, replay_files, replay_id, body.expect, body.set) is None:
         raise HTTPException(status_code=404, detail=msg("Run not found"))
     latest = suite.last_results(replay_files)
     return {"cases": [suite.case_view(c) for c in suite.cases(replay_files)],

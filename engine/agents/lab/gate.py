@@ -12,6 +12,9 @@ version and compared with their baselines BY CODE (SG-4's compare, no model judg
   needs_live_run  the pinned SG-4 cases: their result depends on the model; listed with their last suite result,
                   never blocking
 
+Sets (EV-9, case_sets.py): the unseen cases run like the others and a lost one blocks, but the report (and so its
+file, the lab's page and the script's printout) keeps only their id, set and outcome, never their title or errors.
+
 The report ("format": 1, docs/LAB.md) is one line of <data_dir>/lab/<user>/gates.jsonl when saved. Exit codes of the
 script (scripts/ci/check_lab_gate.py): 0 ok, 1 a lost case, 2 the gate could not run.
 """
@@ -23,6 +26,7 @@ import re
 import time
 from typing import Any
 
+from engine.agents.lab import case_sets
 from engine.agents.lab import scripted as sc
 from engine.agents.replay import suite
 from engine.agents.replay.compare import compare
@@ -86,7 +90,8 @@ async def record_baseline(services: ToolJobs, runner: Any, case: dict, user_id: 
 async def run_case(services: ToolJobs, runner: Any, case: dict, run_id: str, previous: dict | None,
                    user_id: str | None = None) -> dict[str, Any]:
     """The case's result line (suite.judged_result's fields, with kind, title and skipped)."""
-    head = {"kind": sc.KIND_SCRIPTED, "title": case.get("title") or case["id"], "origin": case.get("origin", "")}
+    head = {"kind": sc.KIND_SCRIPTED, "title": case.get("title") or case["id"], "origin": case.get("origin", ""),
+            "set": case_sets.set_of(case)}
     missing = missing_tools(services, case)
     if missing or not case.get("baseline"):
         return {**head, "case_id": case["id"], "suite_run": run_id, "passed": False, "verified": False,
@@ -138,9 +143,10 @@ def live_cases(replay_files: ReplayFiles) -> list[dict[str, Any]]:
     rows = []
     for case in suite.cases(replay_files):
         last = latest.get(case["id"]) or {}
-        rows.append({"case_id": case["id"], "kind": sc.KIND_REPLAY, "title": case.get("title") or "",
-                     "model": (case.get("source") or {}).get("model"), "last_passed": last.get("passed"),
-                     "last_verified": last.get("verified"), "last_at": last.get("started_at")})
+        rows.append(case_sets.redacted({
+            "case_id": case["id"], "kind": sc.KIND_REPLAY, "title": case.get("title") or "",
+            "model": (case.get("source") or {}).get("model"), "last_passed": last.get("passed"),
+            "last_verified": last.get("verified"), "last_at": last.get("started_at")}, case_sets.set_of(case)))
     return rows
 
 
@@ -163,9 +169,11 @@ async def run(services: ToolJobs, runner: Any, cases: list[dict], previous: dict
 
 def report(results: list[dict], live: list[dict], broken: list[dict], *, run_id: str, started_at: str,
            seconds: float, version: str = "") -> dict[str, Any]:
-    """The gate's report: ok only when no deterministic case is lost (module docstring)."""
+    """The gate's report: ok only when no deterministic case is lost (module docstring); an unseen case's content
+    left out."""
+    results = [case_sets.redacted(r) for r in results]
     ran = [r for r in results if not r.get("skipped")]
-    lost = [{"case_id": r["case_id"], "title": r.get("title"), "verdict": r.get("verdict"),
+    lost = [{"case_id": r["case_id"], "title": r.get("title"), "set": r["set"], "verdict": r.get("verdict"),
              "worse": r.get("worse_dimensions") or [], "regression": bool(r.get("regression")),
              "error": r.get("error") or ""} for r in ran if not r.get("passed")]
     summary = suite.report(ran, {r["case_id"]: r.get("title") or "" for r in ran})
@@ -173,9 +181,9 @@ def report(results: list[dict], live: list[dict], broken: list[dict], *, run_id:
             "seconds": round(seconds, 2), "version": version, "ok": not lost, "lost": lost,
             "deterministic": {k: summary[k] for k in ("cases", "passed", "verified", "failed", "errors", "hours",
                                                        "verified_per_hour")},
-            "skipped": [{"case_id": r["case_id"], "title": r.get("title"), "reason": r["skipped"],
+            "skipped": [{"case_id": r["case_id"], "title": r.get("title"), "set": r["set"], "reason": r["skipped"],
                          "detail": r.get("error") or ""} for r in results if r.get("skipped")],
-            "needs_live_run": live, "broken_files": broken,
-            "per_case": [{k: r.get(k) for k in ("case_id", "title", "origin", "passed", "verified", "regression",
+            "needs_live_run": live, "broken_files": broken, "sets": case_sets.counts(results),
+            "per_case": [{k: r.get(k) for k in ("case_id", "title", "origin", "set", "passed", "verified", "regression",
                                                 "verdict", "seconds", "skipped", "error", "worse_dimensions")}
                          for r in results]}

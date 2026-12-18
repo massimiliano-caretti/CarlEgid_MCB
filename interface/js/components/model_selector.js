@@ -6,10 +6,11 @@
  * decides the context once per load, so a change reloads the model at the next message.
  */
 
-import { getAssistantName, mark, t, tEngine } from "../i18n/index.js";
+import { currentLocale, getAssistantName, mark, t, tEngine } from "../i18n/index.js";
 import { appState } from "../state/app_state.js";
 import { clear, el, formatBytes, icon } from "../utils/dom.js";
 import { ICONS } from "../utils/icons.js";
+import { relativeTime } from "./artifacts_api.js";
 import { openDialog } from "./dialog.js";
 import { showToast } from "./toast.js";
 
@@ -33,6 +34,30 @@ const TASK_KIND_LABELS = {
 };
 
 const percent = (value) => (value === null || value === undefined ? "-" : `${Math.round(value * 100)}%`);
+const whenText = (seconds) => (seconds ? relativeTime(new Date(seconds * 1000).toISOString(), currentLocale()) : t("last update unknown"));
+const part = (value) => (!value || value === "unknown" ? t("unknown") : value);
+
+/** One cell of the measured capability matrix (engine/llm/catalogue/model_tasks.py cell): its state kept apart, its
+ * sample size and its freshness; an empty cell reads "untested", a missing count is never shown as zero. */
+export function taskCellText(cell, minSamples) {
+  if (!cell || cell.state === "untested") return t("untested");
+  if (cell.state === "unsupported") return t("unsupported (the model declares no tool calls)");
+  const head = cell.state === "verified"
+    ? (cell.measured ? t("verified: {rate} success", { rate: percent(cell.success_rate) })
+      : t("verified: not enough data for a rate ({n} of {min})", { n: cell.turns, min: minSamples }))
+    : cell.state === "failed" ? t("failed") : t("unverified only");
+  return `${head} · ${t("n = {n}", { n: cell.n })} · ${whenText(cell.updated_at)}`;
+}
+
+/** The matrix's rows (one per weights digest, runtime and context window, never summed) as label / value lines. */
+export function taskMatrixRows(tasks) {
+  return (tasks?.rows || []).flatMap((row) => [
+    [t("Weights {digest}, {runtime}, context {context}", { digest: part(row.digest), runtime: part(row.runtime), context: part(row.context) }),
+      whenText(row.updated_at)],
+    ...Object.entries(row.cells || {}).map(([kind, cell]) => [`  ${TASK_KIND_LABELS[kind] ? t(TASK_KIND_LABELS[kind]) : kind}`,
+      taskCellText(cell, tasks.min_samples)]),
+  ]);
+}
 
 /** The sections of a measured card (engine/llm/catalogue/model_card.py build_card): a section without data says so. */
 export function modelCardSections(card) {
@@ -81,13 +106,8 @@ export function modelCardSections(card) {
     ...Object.entries(card.coding_bench.by_category || {}).map(([category, rate]) => [`  ${category}`, percent(rate)])] : []),
     ...(card.eval ? [[t("Capability eval {file}", { file: card.eval.file }), `${card.eval.passed}/${card.eval.total} (${percent(card.eval.pass_rate)})`]] : []),
   ];
-  // Model x task table (engine/llm/catalogue/model_tasks.py): success per kind of task, "not enough data" below the threshold
-  const tasks = card.tasks || {};
-  const taskRows = Object.entries(tasks.kinds || {}).filter(([, row]) => row.turns > 0).map(([kind, row]) => [
-    TASK_KIND_LABELS[kind] ? t(TASK_KIND_LABELS[kind]) : kind,
-    row.measured ? `${percent(row.success_rate)} (${row.turns})`
-      : t("not enough data ({n} of {min})", { n: row.turns, min: tasks.min_samples }),
-  ]);
+  // Measured capability matrix (engine/llm/catalogue/model_tasks.py, EV-8): one block per weights / runtime / context
+  const taskRows = taskMatrixRows(card.tasks);
   return [
     el("p.muted", { text: t("Measured on this computer ({machine}). These numbers are only used to adapt CarlEgid to the model.", { machine: card.machine }) }),
     section(t("Success per kind of task"), taskRows),

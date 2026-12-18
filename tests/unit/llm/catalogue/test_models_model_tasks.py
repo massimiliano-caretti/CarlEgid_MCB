@@ -99,8 +99,12 @@ def test_card_section_and_route(isolated_settings, monkeypatch):
         card = api.get("/api/models/card", params={"name": "m-tasks"}).json()
     tasks = card["tasks"]
     assert tasks["min_samples"] == 2
-    assert tasks["kinds"]["coding"]["success_rate"] == 0.5 and tasks["kinds"]["coding"]["measured"] is True
-    assert tasks["kinds"]["chat"]["success_rate"] is None and tasks["kinds"]["chat"]["turns"] == 1
+    (row,) = tasks["rows"]                                   # recorded without an identity: the unknown row (EV-8)
+    assert (row["digest"], row["runtime"], row["context"]) == (mt.UNKNOWN,) * 3
+    cells = row["cells"]
+    assert cells["coding"]["success_rate"] == 0.5 and cells["coding"]["measured"] is True
+    assert cells["chat"]["success_rate"] is None and cells["chat"]["turns"] == 1 and cells["chat"]["n"] == 1
+    assert cells["research"]["state"] == mt.UNTESTED
 
 
 # --------------------------------------------------------------------------- #

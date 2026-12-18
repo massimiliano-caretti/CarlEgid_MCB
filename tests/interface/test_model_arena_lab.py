@@ -68,11 +68,30 @@ const lab = labBox(client);
 await lab.refresh();
 await buttonsNamed(lab.element, "Run the gate now")[0].click(); await tick(); await tick();
 await buttonsNamed(lab.element, "Keep as a conquered case")[0].click(); await tick(); await tick();
+await buttonsNamed(lab.element, "Keep as an unseen case")[0].click(); await tick(); await tick();
 await buttonsNamed(lab.element, "Dismiss")[0].click(); await tick(); await tick();
 console.log(JSON.stringify({{ calls: client.calls.filter((c) => c.path !== "/api/lab").map((c) => [c.method, c.path, c.body]) }}));
 """)
-    assert out["calls"] == [["POST", "/api/lab/gate", {}], ["POST", "/api/lab/offers/rp1/pin", {"expect": "not_worse"}],
+    assert out["calls"] == [["POST", "/api/lab/gate", {}],
+                            ["POST", "/api/lab/offers/rp1/pin", {"expect": "not_worse", "set": "regression"}],
+                            ["POST", "/api/lab/offers/rp1/pin", {"expect": "not_worse", "set": "unseen"}],
                             ["DELETE", "/api/lab/offers/rp1", None]]
+
+
+@needs_node
+def test_cases_show_their_set_an_unseen_one_by_its_id_and_a_verdict_says_why_it_was_not_decided():
+    out = run_page("""
+const { casesView, abView, gateView } = await import("__JS__/components/model_arena_lab.js");
+const cases = casesView([{ id: "text-answer", deterministic: true, title: "A plain answer", set: "development", last: null },
+  { id: "u7", deterministic: true, title: "", set: "unseen", hidden: true, last: { passed: false } }]);
+const verdicts = abView([{ id: "v1", switch: "agent.x", off: false, on: true, decision: "inconclusive", problems: ["plan_changed"] },
+  { id: "v2", switch: "agent.y", off: false, on: true, decision: "reject", unseen_lost: ["u7"], problems: [] }]);
+const gate = gateView({ ok: false, deterministic: {}, lost: [{ case_id: "u7", title: "", set: "unseen" }] }, false, () => {});
+console.log(JSON.stringify({ cases: cases.textContent, verdicts: verdicts.textContent, gate: gate.textContent }));
+""")
+    assert "Development" in out["cases"] and "Unseen case u7" in out["cases"] and "Unseen" in out["cases"]
+    assert "its pre-registration changed during the run" in out["verdicts"] and "1 unseen cases lost" in out["verdicts"]
+    assert "Lost: Unseen case u7" in out["gate"]
 
 
 @needs_node

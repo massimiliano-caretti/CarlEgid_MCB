@@ -24,7 +24,7 @@ Nothing runs unless you ask for it. An ordinary turn costs nothing: the replay c
 |---|---|---|
 | POST | `/api/chat/{chat}/turns/{message}/replay` | `{policy, allow_irreversible, judge, wait}`. With `wait` false, the record as it starts; with `wait` true, the finished record |
 | GET | `/api/replay/runs/{replay}` | a replay record (below) |
-| POST | `/api/chat/{chat}/turns/{message}/pin` | `{expect, note}` returns the cases |
+| POST | `/api/chat/{chat}/turns/{message}/pin` | `{expect, note, set}` returns the cases |
 | GET | `/api/replay/cases` | `{cases: [...], last: {case id: latest result}}` |
 | DELETE | `/api/replay/cases/{case}` | `{removed}` |
 | POST | `/api/replay/suite` | `{policy (default same_as_original), allow_irreversible, judge, wait}` returns the suite run |
@@ -106,7 +106,7 @@ fields.
 
 ```json
 {"format": 1, "id": "…", "user_id": null, "created_at": "2026-12-18T10:00:00+00:00",
- "title": "first line of the request", "expect": "not_worse", "note": "",
+ "title": "first line of the request", "expect": "not_worse", "note": "", "set": "regression",
  "source": {"format": 1, "request": "…", "model": "qwen3.5:9b", "options": {"effort": "deep"}, "chat": {"code_folder": "…"},
             "project_id": null, "title": "…", "attachments": [{"name": "a.png", "path": "/…/a.png", "kind": "image"}],
             "cards": [], "allowed": ["<sha256 of tool+arguments>"], "denied": [], "conversation_id": "…",
@@ -117,6 +117,10 @@ fields.
 `expect` takes one of three values. `not_worse` passes when the quality verdict is same or better, `same` passes only
 when it is same, and `better` only when it is better. Pinning the same turn again replaces its case. A case keeps its
 source and baseline, so it still runs after its chat is deleted.
+
+`set` is the lab's set of the case (EV-9, docs/LAB.md): `development`, `regression` (the default, also of a line
+without the field) or `unseen`. An unseen case is listed without its title, note and chat, and the suite run skips it:
+only the lab's gate and A/B run it.
 
 ### `results.jsonl` (one line per case per suite run, appended)
 

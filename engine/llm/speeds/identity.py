@@ -55,17 +55,34 @@ async def _digest(ollama: Any, model: str) -> str:
     return found[:12]
 
 
+async def _parts(ollama: Any, model: str) -> tuple[str, str]:
+    digest = await _digest(ollama, model)
+    served = getattr(ollama, "served_by", {}) or {}
+    backend = served[model] if model in served else next(
+        (type(b).__module__.rsplit(".", 2)[-2] for b in (*getattr(ollama, "backends", ()),
+         getattr(ollama, "dispatch", None)) if b is not None and b.handles(model, [])), "")
+    return digest, backend
+
+
+async def parts(services: "ModelAccess", model: str) -> tuple[str, str] | None:
+    """(digest, backend) of the model on this engine, "" where not known ("" backend = Ollama); None when nothing
+    can be asked (no model client, or it failed). Never raises; the model x task table keys its rows by them."""
+    ollama = getattr(services, "ollama", None)
+    if not model or ollama is None:
+        return None
+    try:
+        return await _parts(ollama, model)
+    except Exception:
+        return None
+
+
 async def identity(services: "ModelAccess", model: str) -> str:
     """The speed identity of the model on this engine (never raises; the plain name when nothing is known)."""
     ollama = getattr(services, "ollama", None)
     if not model or ollama is None:
         return model
     try:
-        digest = await _digest(ollama, model)
-        served = getattr(ollama, "served_by", {}) or {}
-        backend = served[model] if model in served else next(
-            (type(b).__module__.rsplit(".", 2)[-2] for b in (*getattr(ollama, "backends", ()),
-             getattr(ollama, "dispatch", None)) if b is not None and b.handles(model, [])), "")
+        digest, backend = await _parts(ollama, model)
         split = await _split(ollama, model) if not backend else False
     except Exception:
         return model
@@ -87,4 +104,4 @@ def forget() -> None:
     _digests.clear()
 
 
-__all__ = ["DIGEST_CACHE_S", "SPLIT_SHARE", "forget", "identity", "plain", "unplaced"]
+__all__ = ["DIGEST_CACHE_S", "SPLIT_SHARE", "forget", "identity", "parts", "plain", "unplaced"]

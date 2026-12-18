@@ -15,7 +15,8 @@ live run", never blocking.
                                                             <data>/replay/<user>/results.jsonl (the metric's points)
 
 --user ID picks whose cases and files (default: the guest folder), --data-dir the data folder (default: the one of the
-settings). Not wired into .githooks/pre-push: the owner decides.
+settings). Not wired into .githooks/pre-push: the owner decides. An unseen case (EV-9, engine/agents/lab/case_sets.py)
+runs like the others, but only its id, set and outcome are printed or saved.
 """
 
 from __future__ import annotations
@@ -105,7 +106,7 @@ def _print(report: dict) -> None:
           f"({numbers['verified']} verified) in {report['seconds']} s")
     for lost in report["lost"]:
         why = lost["error"] or ", ".join(lost["worse"]) or lost["verdict"]
-        print(f"  LOST {lost['case_id']}: {lost['title']} ({why})")
+        print(f"  LOST {lost['case_id']}: {lost['title'] or '(' + lost.get('set', '') + ')'} ({why})")
     for skipped in report["skipped"]:
         print(f"  skipped {skipped['case_id']}: {skipped['reason']} {skipped['detail']}".rstrip())
     for broken in report["broken_files"]:
