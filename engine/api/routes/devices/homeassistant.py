@@ -83,7 +83,7 @@ async def test_connection(services: SettingsView = Depends(get_services)):
         raise HTTPException(status_code=409, detail=msg("Set the Home Assistant address and token first"))
     try:
         async with HAClient(connection.url, token, connection.verify_tls, connection.timeout_s,
-                            connection.local) as client:
+                            connection.local, ca_bundle=connection.ca_bundle) as client:
             await client.status()
             info = await client.config()
     except HAError as exc:

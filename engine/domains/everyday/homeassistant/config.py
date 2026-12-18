@@ -54,6 +54,7 @@ class Connection:
     verify_tls: bool = True
     timeout_s: float = 15.0
     network_users: dict[str, UserAccess] = field(default_factory=dict)
+    ca_bundle: str = ""                       # homeassistant.ca_bundle: the authority checked (with verify_tls)
 
     @property
     def configured(self) -> bool:
@@ -144,7 +145,8 @@ def load(settings: Any) -> Connection:
     # the list saved from Settings replaces the one of settings.yaml (an emptied list stays empty)
     users = _users(stored["network_users"] if "network_users" in stored else defaults.network_users)
     return Connection(url, bool(stored.get("verify_tls", defaults.verify_tls)),
-                      float(defaults.timeout_s or 15.0), users)
+                      float(defaults.timeout_s or 15.0), users,
+                      str(getattr(defaults, "ca_bundle", "") or "").strip())
 
 
 def save(settings: Any, url: str | None = None, verify_tls: bool | None = None,

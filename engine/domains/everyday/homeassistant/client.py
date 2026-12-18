@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import ssl
 from contextlib import asynccontextmanager
 from typing import Any
@@ -39,17 +40,20 @@ class HAError(RuntimeError):
 
 
 class HAClient:
-    def __init__(self, url: str, token: str, verify_tls: bool = True, timeout: float = 15.0, local: bool = True):
+    def __init__(self, url: str, token: str, verify_tls: bool = True, timeout: float = 15.0, local: bool = True,
+                 ca_bundle: str = ""):
         self.url = url.rstrip("/")
         self._token = token
         self._verify = verify_tls
+        self._ca_bundle = str(ca_bundle or "").strip()
         self._timeout = float(timeout or 15.0)
         self._local = local
         self._http: httpx.AsyncClient | None = None
 
     async def __aenter__(self) -> "HAClient":
+        verify = self.tls_context() if self._verify and self._ca_bundle else self._verify
         self._http = make_client("local" if self._local else "online", base_url=self.url, timeout=self._timeout,
-                                 verify=self._verify, trust_env=not self._local, follow_redirects=False,
+                                 verify=verify, trust_env=not self._local, follow_redirects=False,
                                  headers={"Authorization": f"Bearer {self._token}",
                                                 "Content-Type": "application/json"})
         return self
@@ -170,6 +174,18 @@ class HAClient:
             return "wss://" + self.url[len("https://"):] + "/api/websocket"
         return "ws://" + self.url[len("http://"):] + "/api/websocket"
 
+    def tls_context(self) -> ssl.SSLContext:
+        """The certificate check: the system's authorities, or only the one of homeassistant.ca_bundle (a
+        self-signed or private-CA Home Assistant checked, instead of verify_tls off). HAError when the file is not a
+        readable PEM certificate."""
+        if not self._ca_bundle:
+            return ssl.create_default_context()
+        path = os.path.expanduser(self._ca_bundle)
+        try:
+            return ssl.create_default_context(cafile=path)
+        except (OSError, ssl.SSLError) as exc:
+            raise HAError(f"homeassistant.ca_bundle {path} is not a readable PEM certificate: {exc}") from exc
+
     @asynccontextmanager
     async def ws(self):
         from websockets.asyncio.client import connect
@@ -177,7 +193,7 @@ class HAClient:
 
         context = None
         if self.url.startswith("https://"):
-            context = ssl.create_default_context()
+            context = self.tls_context() if self._verify else ssl.create_default_context()
             if not self._verify:
                 context.check_hostname = False
                 context.verify_mode = ssl.CERT_NONE

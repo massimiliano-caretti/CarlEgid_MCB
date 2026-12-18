@@ -139,7 +139,10 @@ class HomeAssistantSettings:
     the values below are only the defaults). The token is never written here.
     """
     url: str = ""                            # http://homeassistant.local:8123 (Settings wins); "" = not configured
-    verify_tls: bool = True                  # check the https certificate (a self-signed one needs false)
+    verify_tls: bool = True                  # check the https certificate (a self-signed one: ca_bundle, or false)
+    # PEM file of the certificate authority that signed Home Assistant's certificate (a self-signed or private-CA
+    # https): checked against it, instead of turning verify_tls off; "" = the system's authorities
+    ca_bundle: str = ""
     timeout_s: float = 15.0                  # one request / WebSocket command
     mass_change_threshold: int = 3           # a call acting on more entities shows the list and asks first
     critical_entities: list[str] = field(default_factory=list)   # more entities that ALWAYS ask (besides locks, alarms...)

@@ -68,7 +68,8 @@ async def open_session(context: Any, purpose: str) -> tuple[Session | None, str]
     refusal = await ensure_online(context, LOCAL_SERVICE if connection.local else REMOTE_SERVICE, purpose)
     if refusal:
         return None, refusal
-    client = HAClient(connection.url, token, connection.verify_tls, connection.timeout_s, connection.local)
+    client = HAClient(connection.url, token, connection.verify_tls, connection.timeout_s, connection.local,
+                      ca_bundle=connection.ca_bundle)
     return Session(client, connection, access), ""
 
 
