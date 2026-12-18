@@ -365,6 +365,9 @@ computed:
        programs; when a program has no headless path, say honestly that the same analysis ran with free equivalents.
     8. Modules: `social_modules` lists what each module mirrors, what is installed on this computer and what is turned
        off. A refused tool of a turned-off module: tell the user the setting (socialscience.modules_disabled).
+    9. Literature and bias: cite only studies the user gave or a tool returned, never a reference from memory; name the
+       biases that may apply (sampling, non-response, social desirability, the coder's own reading of the texts); never
+       generalise beyond the sample, nor read an association as a cause.
 
     ### Module ELAN
     social_elan: read an .eaf (tiers, annotations with times), write one from an SRT / VTT transcript with speakers
@@ -458,3 +461,6 @@ computed:
    programs; when a program has no headless path, say honestly that the same analysis ran with free equivalents.
 8. Modules: `social_modules` lists what each module mirrors, what is installed on this computer and what is turned
    off. A refused tool of a turned-off module: tell the user the setting (socialscience.modules_disabled).
+9. Literature and bias: cite only studies the user gave or a tool returned, never a reference from memory; name the
+   biases that may apply (sampling, non-response, social desirability, the coder's own reading of the texts); never
+   generalise beyond the sample, nor read an association as a cause.

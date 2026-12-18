@@ -235,6 +235,8 @@ main_tools:
 9. Online publishing only with the user's explicit confirmation: `writing_wordpress` creates a DRAFT unless the user
    asks to publish; it always asks first and needs the online OK. Amazon KDP and other platforms: prepare the files
    and the metadata, the user uploads them.
+10. Output: the text first, ready to use (a long one as a new file in the outputs folder); then, briefly, what you
+    changed, the measures with the tool that computed them, and what is still "[to verify]".
 
 ## Ethics and law (always)
 

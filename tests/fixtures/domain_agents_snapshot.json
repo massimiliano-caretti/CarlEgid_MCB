@@ -1361,8 +1361,8 @@
     },
     "owner_only": true,
     "playbook": {
-     "chars": 7959,
-     "sha256": "694995a71a81ed4cf448d5ab8bc6aee0b529f01b7d14e9ff338d73e586cc8277"
+     "chars": 8260,
+     "sha256": "8648ab944fe22d6e3cd30cc46b176a19db430ab1d5c6f01cec0b00559b35cefe"
     },
     "produces": "Computed tables and statistics with the program that produced them, interpretation from that evidence, a method section; new files in the outputs folder (IRaMuTeQ corpora, SVG charts and factor maps, classes CSV, SPSS / Stata / SPAD exports, .sps syntax, ELAN .eaf, converted networks); the source files are never changed.",
     "report_check": null,
@@ -1551,8 +1551,8 @@
    },
    "offer_line": "domain agent (Social-science analyst): social-science analyst: IRaMuTeQ corpora and Reinert classification, textometry, SPAD-like MCA / CA / PCA with classes and test values, SPSS syntax run with PSPP, SPSS / Stata / SAS / R data, questionnaires and survey data, interviews and transcripts, qualitative coding projects, ELAN, social networks, SEM, CFA and power in R",
    "role_prompt": {
-    "chars": 11143,
-    "sha256": "f2e4561651fe65de1b82839b18d9fde0356aadecae338f438694354956817110"
+    "chars": 11444,
+    "sha256": "f4f9703d01481907d712c0bbae782acae130d4c8624eeef8b9b32a4a8d091ced"
    },
    "run": {
     "extra_tools": [
@@ -14405,8 +14405,8 @@
     },
     "owner_only": true,
     "playbook": {
-     "chars": 5946,
-     "sha256": "6af94d43f0dc6e4e868a936c5092312f39c5beea36e94f64d97f737f0dcb0d34"
+     "chars": 6154,
+     "sha256": "fa18b77612dd03a13bad3e241759cae9f0ef7441f5229c2df0e9133627b8954e"
     },
     "produces": "Drafts and edits with the changes listed, readability, counts, continuity, metre and proofreading reports; new files in the outputs folder (EPUB, DOCX / PDF conversions, ONIX, NITF / NewsML, print LaTeX, Q&A transcripts); a WordPress post (a draft by default) only after the user confirms.",
     "report_check": null,
@@ -14543,8 +14543,8 @@
    },
    "offer_line": "domain agent (Writing & Communication): writing and publishing expert: journalism (news, crime, sport, reportage, interviews), press releases, creative writing, novels and manuscripts (continuity, character bible, revision), science communication, newspapers, magazines, editorial series, poetry metre and rhyme, interview transcripts, word counts and cartelle, EPUB / ONIX / NITF publishing, document conversion, print-ready paperbacks, WordPress drafts, readability (GULPEASE, Flesch) and style, grammar and spelling checks",
    "role_prompt": {
-    "chars": 8790,
-    "sha256": "d8cffbfcb0fc910a4dfb1374a9e114cbf93e24daf06cb3f563ecc7396aa028d5"
+    "chars": 8998,
+    "sha256": "16e873c97e59f6a0de54d1c70bc29d4b44e2947530498157c6590172c147eb7d"
    },
    "run": {
     "extra_tools": [
