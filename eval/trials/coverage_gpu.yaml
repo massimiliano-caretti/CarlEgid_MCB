@@ -110,6 +110,7 @@ interface.share_target: screens-chat
 knowledge.granite_docling: screens-media
 knowledge.grounding_regenerate: screens-chat
 lab.learned_localization: screens-code
+knowledge.value_conflicts: screens-chat
 lab.strategy_selector: screens-code
 legaldocs.describe_attachments: screens-media
 llamacpp.kv_unified: screens-engine
@@ -117,6 +118,7 @@ llamacpp.mlock: screens-engine
 llamacpp.self_calibration: llamacpp-calibration
 llamacpp.speculation_per_turn: gpu-benches
 memory.label_meanings: screens-chat
+memory.dated_memory: screens-chat
 memory.labelled_types: screens-chat
 memory.names_rule: screens-chat
 memory.persons_rule: screens-chat

@@ -4512,11 +4512,13 @@ export type MemberBody = {
 
 /** A long-term memory (engine/memory/long_term_memory; the VS Code "Learned" notice restores one on Undo). */
 export type Memory = {
+  as_of?: string | null;
   content: string;
   description: string;
   id: string;
   origin?: string;
   type: string;
+  valid_until?: string | null;
   [key: string]: any;
 };
 
@@ -4527,6 +4529,7 @@ export type MemoryBody = {
   review_at?: string | null;
   scope?: string | null;
   type?: string | null;
+  valid_until?: string | null;
   why?: string | null;
   [key: string]: any;
 };

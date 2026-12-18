@@ -117,6 +117,11 @@ class MemorySettings:
     # is checked before the memory reaches the model; a stale one is marked "[stale: ...]" where it is written (the
     # owner's turns only) and offered in the memory panel (Update / Delete / Ignore). false = the memories as before
     reference_checks: bool = True
+    # EV-4 (engine/memory/memory_dating.py): a memory past the day the user said it holds until is left out of the
+    # turn's memories and of the index (the panel keeps it), a fact stated more than 90 days ago is labelled "as of
+    # <day>", and a request naming a past period ("in May") also gets what a recalled memory said then. The dates are
+    # recorded anyway. A prompt change: false = the memories as before
+    dated_memory: bool = False
 
 
 @dataclass
@@ -159,6 +164,10 @@ class KnowledgeSettings:
     whole_small_document_chars: int = 6000   # FEAT-6: a collection's "whole small documents": a document up to this long goes
     whole_documents_total_chars: int = 24000  # whole into the automatic document context, all of them together at most this
     grounding_regenerate: bool = False       # unsupported sentences found: one more call rewrites the answer (delivered after it)
+    # EV-5 (engine/knowledge/value_conflicts.py): two retrieved excerpts giving different values for the same subject are
+    # named together, with their sources, after the excerpts (units converted, periods and document dates checked, no
+    # model; unresolved stays unresolved). A prompt change: false = the excerpts as before
+    value_conflicts: bool = False
     # Document connectors synced into the index (PC-4.5, engine/knowledge/connector_source.py): a remote file larger
     # than this is not copied (the indexer's own limit is 15 MB); one sync downloads at most this much (the rest at
     # the next one); at most this many items of one source are mirrored

@@ -19452,6 +19452,17 @@
     "additionalProperties": true,
     "description": "A long-term memory (engine/memory/long_term_memory; the VS Code \"Learned\" notice restores one on Undo).",
     "properties": {
+     "as_of": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of"
+     },
      "content": {
       "title": "Content",
       "type": "string"
@@ -19472,6 +19483,17 @@
      "type": {
       "title": "Type",
       "type": "string"
+     },
+     "valid_until": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid Until"
      }
     },
     "required": [
@@ -19550,6 +19572,17 @@
        }
       ],
       "title": "Type"
+     },
+     "valid_until": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid Until"
      },
      "why": {
       "anyOf": [

@@ -258,6 +258,14 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
                 "(TODO EV-AB: LAB-1 ab.py on the unseen set, no case worse, false completions counted); the checks "
                 "themselves are tests/unit/agents/review/test_deliverable_check.py (the demonstration of the proposals' "
                 "section 4), not a gain a chat screen can measure"),
+    NotTrialled("memory.dated_memory", "elsewhere", "EV-4's dated memory (an expired fact left out, \"as of\" for an "
+                "old one, what a memory said in a past period) is judged by the lab's A/B (TODO EV-AB: LAB-1 ab.py on the "
+                "unseen set, no case worse); its turns are tests/unit/memory/test_memory_dating_turn.py, and a screen's "
+                "fresh memories have no past to date"),
+    NotTrialled("knowledge.value_conflicts", "elsewhere", "EV-5's conflicting values among the excerpts are judged by "
+                "the lab's A/B (TODO EV-AB) on document questions; the outcomes and the false conflicts are measured on "
+                "eval/value_conflicts/cases.jsonl by tests/unit/knowledge/test_value_conflicts.py, and a chat screen has "
+                "no documents indexed"),
     NotTrialled("memory.label_meanings", "deployer", "a deployer's choice: a card proposes the meaning of a word of "
                 "yours and saves it only when you confirm; whether to be offered such cards is a preference"),
     NotTrialled("integrations.telegram.continue_on_phone", "elsewhere", "the owner's live phone check (RG-10): a "

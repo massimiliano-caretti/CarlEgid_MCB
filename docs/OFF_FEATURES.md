@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**275 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 9 off by the owner's decision, 119 opt-in by design, 40 waiting for its A/B, 22 waiting for its GPU run, 26 waiting for its live check.
+**277 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 9 off by the owner's decision, 119 opt-in by design, 42 waiting for its A/B, 22 waiting for its GPU run, 26 waiting for its live check.
 
 ## server
 
@@ -156,6 +156,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | `memory.labelled_types` | `false` | the memories in the prompt say "[about the user]" instead of "[user]" (which reads as "said by the user"); false = the labels as before | not evaluated yet |  |  |
 | `memory.names_rule` | `false` | the memory index and the memories in the prompt say that their names and [labels] are internal, never written in an answer (false = the prompt as before) | not evaluated yet |  |  |
 | `memory.strip_names` | `false` | the final answer of a personal chat loses the exact memory names and [labels] its prompt carried ("[user-interest-...]"); never other brackets such as [1] | not evaluated yet |  |  |
+| `memory.dated_memory` | `false` | EV-4: a fact past the day it holds until is left out of the turn and the index (kept in the panel), one stated long ago says "as of <day>", and a question about a past period ("in May") also gets what the memory said then; the dates are recorded anyway (false = the memories as before) | waiting for its A/B | tests/unit/memory/test_memory_dating_turn.py (real ChatRunner turns: a current question gets the new fact, "in May" the old one too, an expired fact out of the context and kept in the panel, a normal turn +0 tokens), tests/unit/memory/test_memory_dating.py, tests/unit/storage/test_memory_dates_migration.py | the lab's A/B (TODO EV-AB: LAB-1 ab.py on the unseen set) keeps it: no case worse, dated questions answered with the fact of that time, and plain chat unchanged (no model call, no context added) |
 
 ## speech
 
@@ -263,6 +264,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 |---|---|---|---|---|---|
 | `knowledge.granite_docling` | `false` | Granite-Docling v2 500M for hard documents (tables kept as tables, formulas, scans, layout): auto reads the poor and scanned pages with it, the usual path when it cannot run; needs the carlegid_media environment (docs/INSTALL.md) and the model folder; slow on the CPU (minutes per page; a GPU with 3 GB free is used when there is one) | waiting for its A/B | Granite-Docling v2 500M for hard documents (engine/knowledge/granite_docling.py, helper in the carlegid_media environment: docs/INSTALL.md; measured 2026-12-08 on a busy CPU only) | a page-level A/B on real hard PDFs and scans (tables, formulas, two columns): its Markdown beats pypdf / pdftotext / Tesseract on the text and keeps the tables, at an indexing time per page the owner accepts (GPU when free) |
 | `knowledge.grounding_regenerate` | `false` | document check finds unsupported sentences: one more call rewrites the answer (shown after it) | not evaluated yet |  |  |
+| `knowledge.value_conflicts` | `false` | EV-5: two excerpts giving different values for the same subject are named together with their sources after the excerpts (units converted, periods and dates checked, no model; unresolved stays unresolved). false = the excerpts as before | waiting for its A/B | tests/unit/knowledge/test_value_conflicts.py on eval/value_conflicts/cases.jsonl (28 labelled cases: 8 conflicts, 7 unit-equivalent, 4 different periods, 2 different dates, 1 unclear period, 6 traps): 28 right, 0 false conflicts, 0 missed | the lab's A/B (TODO EV-AB) keeps it on document questions: no case worse, conflicting sources named instead of one picked, false conflicts measured on real documents stay rare |
 
 ## storage
 

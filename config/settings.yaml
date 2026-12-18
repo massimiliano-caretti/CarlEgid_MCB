@@ -1985,6 +1985,10 @@ memory:
                                        # checked first: a stale one is marked "[stale: ...]" for the model (your turns
                                        # only) and offered in the memory panel (Update / Delete / Ignore); public
                                        # addresses are never fetched (false = the memories as before)
+  dated_memory: false                  # EV-4: a fact past the day it holds until is left out of the turn and the index
+                                       # (kept in the panel), one stated long ago says "as of <day>", and a question
+                                       # about a past period ("in May") also gets what the memory said then; the dates
+                                       # are recorded anyway (false = the memories as before)
 
 knowledge:                             # private-document search (Documents panel, search_documents)
   contextual_headers: true             # title, section path and date prepended to each chunk before embedding
@@ -2022,6 +2026,9 @@ knowledge:                             # private-document search (Documents pane
   whole_small_document_chars: 6000     # a collection's "whole small documents" switch: a document up to this long (or the collection's own limit) goes whole into the automatic document context
   whole_documents_total_chars: 24000   # ...all of them together at most this much (~6k tokens), then the turn's context budget decides
   grounding_regenerate: false          # document check finds unsupported sentences: one more call rewrites the answer (shown after it)
+  value_conflicts: false               # EV-5: two excerpts giving different values for the same subject are named together
+                                       # with their sources after the excerpts (units converted, periods and dates
+                                       # checked, no model; unresolved stays unresolved). false = the excerpts as before
   connector_max_file_mb: 15            # document connectors synced into the index (Documents > Add cloud documents:
                                        # OneDrive, SharePoint, Google Drive, Confluence): a larger file is not copied
   connector_max_sync_mb: 500           # one sync downloads at most this much; the rest at the next update
