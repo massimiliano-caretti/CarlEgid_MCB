@@ -37,6 +37,8 @@ chat request --keyword gate--> create_3d_scene(flat arguments)
 | general composer: library, names, spec tidy, request completion, layout, room dressing, motions, capabilities, validator, installed assets | `engine/formats/scene3d/{compose,library,library_words,nameless,tidy,completion,layout,dressing,motions,capabilities,validator,assets,assets_quaternius}.py` | engine |
 | composer kits and their pure maths | `blender_side/kits/{setting,lighting,objects,shot,materials,room_decor}.py`, `{meshes,lib_*,compose_motion,shot_math,framing,asset_models}.py` (fish: `lib_fish.py`, leaves and weed: `lib_leaves.py`) | Blender (the pure modules are also tested without it) |
 | entry point, kit contract, shared node helpers | `engine/formats/scene3d/blender_side/{main,kit_api,nodes}.py` | Blender |
+| the subject guard: its rules per shot and setting (engine), the camera and exposure check (Blender), its pure maths, the files that could not be loaded | `engine/formats/scene3d/subject_guard.py`, `blender_side/{guard,missing}.py`, `blender_side/kits/visibility.py` | engine / Blender |
+| the answer's facts: what Blender built and measured, sources and licences, the quality really rendered | `engine/tools/media/scene3d_facts.py` | engine |
 | kits | `engine/formats/scene3d/blender_side/kits/*.py` | Blender |
 | keyword gate | `engine/agents/tool_choice/tool_selector/scene3d_words.py` | engine |
 | assets from the web: gaps, your 3D library, credits | `engine/formats/scene3d/{fidelity,assets_user,asset_pick,credits}.py`, `engine/tools/media/scene3d_assets.py` | engine |
@@ -494,6 +496,67 @@ a flat meadow with five trees and a horse running in place. Now:
   32 degrees, the fish in view on every frame (Cycles and EEVEE). In EEVEE an opaque vessel's water surface is a
   clear sheet that reflects at grazing angles (`materials._surface_sheet`), no longer a second refracting layer,
   which hid everything below it as a grey disc; a glass vessel keeps its refracting disc.
+
+### The subject is seen (the guard)
+
+Live 2026-12-17 (qwen3.5:4b, "a 3D video of a horse running through a forest to a beautiful lake among the
+mountains, where it stops to graze"), every frame missed the horse and the tool still said it worked. Three causes,
+each fixed with a general rule:
+
+1. **A wide or aerial shot of a moving hero got no follow plan.** `compose_shot` gave the hero's follow plan only to
+   tracking and low shots; a wide shot fell back to a static box over the whole 28 m path, seen from 88 m: the horse
+   was 3.5 % of the frame's height (25 pixels at 1280x720), the horizon above the frame. Now every shot follows a
+   moving hero (`FOLLOW_SHOTS`: a wide shot keeps it at about a quarter of the frame, an aerial one a fifth), and an
+   open landscape keeps a low elevation (`LANDSCAPE_ELEVATIONS`) so the sky and the skyline stay in view.
+2. **The assets folder reached Blender as `~/...`.** Most kits joined it without expanding the `~`, so the sky photo,
+   the ground, bark and material textures were silently dropped in every live run (the tests passed absolute paths).
+   `plan.absolute` expands both folders when the plan is built, and Blender's side expands again.
+3. **Nothing checked the picture.** Now a guard does, in Blender, after the build and before any frame is rendered.
+
+**What can no longer be silent** (`blender_side/missing.py`). Every file a kit cannot load (a model of any pack or
+of your 3D library, a sky photo, a ground, bark or material texture, the motion library) is recorded with its path,
+the reason and what stood in for it, and the `built` event carries the list. The answer names each one.
+
+**The guard** (`subject_guard.guard_for` sets the rules in the plan; `blender_side/guard.py` applies them; the maths
+is pure and tested without Blender in `kits/visibility.py`). It watches the hero (or the container it is in, or the
+people), whatever it is: an animal, a person, a vehicle, an object, a shoal.
+
+- **In the frame and large enough.** The hero's evaluated bounding box (armature poses included) is projected into
+  the camera on every frame. Its share of the frame's height must reach the shot's `MIN_SHARE` (tracking and low
+  0.2, orbit 0.18, wide 0.14, aerial 0.1) and the box must stay inside a safe margin. A frame that fails is fixed in
+  order: aim at it, zoom (14-135 mm), move closer (never under the ground), or wider and further when it is cut. The
+  corrected path is smoothed and checked again, then re-keyed on the camera.
+- **The sky and the horizon outdoors.** In an outdoor setting (not under water) the horizon stays under
+  `HORIZON` (0.78 of the frame's height, 0.88 aerial) and, measured with ray casts at the skyline, at least `SKY`
+  of the frame is sky (0.15 for wide and low shots, 0.06 aerial, 0.1 otherwise): the camera tilts, then lowers,
+  then widens. The subject always wins over the sky.
+- **Not hidden.** Rays through the projected box find what is in front of it; glass and water (a fishbowl, the sea)
+  do not count as hiding.
+- **Lit enough.** Three small check renders measure the subject's own pixels: under 0.16 of display brightness the
+  exposure rises (at most 3 stops), above 0.9 it falls. A sunset or a night scene stays readable, never a black
+  shape.
+- **Or no video.** Out of the frame on more than 10 % of the frames, too small on more than 10 %, hidden on more than
+  25 % of the checked frames, or still under 0.07 brightness after the corrections: the job fails (`error` event,
+  kind `not_seen`) and the tool says why. A video whose subject is not seen is never delivered as a success.
+
+The guard costs 6-10 s on a 480-frame landscape (most of it the three check renders). The `seen` event carries what
+it measured, per object too.
+
+Tests: `tests/unit/formats/scene3d/test_scene3d_subject_guard.py` (the maths, the rules per setting, and a seeded
+sweep of settings x lights x shots x moves with one hero of every capability class, planned and corrected without
+Blender: the subject in frame, large enough and under the horizon rule on every frame) and
+`tests/integration/test_scene3d_guard_blender.py` (a landscape, a fish in a bowl, a street at night, a studio, all
+planned with a `~` assets folder in the sandbox; a subject not built fails; an empty assets folder reports every
+model and sky it lost).
+
+**The answer states the facts** (`engine/tools/media/scene3d_facts.py`). The tool's text is built from the `built`
+and `seen` events, not from the plan: which objects are in the frame and how large, each one's source and licence
+(a Quaternius or Poly Haven model is CC0, a code-built shape is CarlEgid's own), what the camera and the exposure
+guard changed, every file that could not be loaded, the size really rendered ("rendered at 640x360 and scaled up to
+1280x720"), and a quality line: "Quality: as asked (...)" or "Quality LOWERED to finish within the time one call has:
+asked ..., rendered ... Why: the first frames took 1.9 s each, the machine's load was 7.5 on 20 CPU threads". It
+also says how the pictures were made: Blender rendered them; no image or video AI model drew any of it (the file
+still carries the AI-generated mark). Live the model had said "generated by AI" and invented a resolution.
 
 ### Rooms dressed
 
@@ -999,8 +1062,8 @@ It runs in the task sandbox (`engine.sandbox.core.plan_for` / `run_sandboxed`, t
 **The GPU.** Blender 5.3 renders EEVEE through **Vulkan** and Cycles through **OptiX** on the NVIDIA card. The
 sandbox's `gpu` option binds `/dev`, and that is enough: measured inside bubblewrap, both render on the GPU.
 
-**Progress.** `main.py` prints one `SCENE3D {json}` line per event: start, note, step, built, frame, export, done,
-error. `runner.ProgressReader` parses the lines as they arrive. The tool turns them into chat statuses, for example
+**Progress.** `main.py` prints one `SCENE3D {json}` line per event: start, note, step, built (with `missing`),
+seen (the guard's measures), frame, export, done, error. `runner.ProgressReader` parses the lines as they arrive. The tool turns them into chat statuses, for example
 "Rendering the 3D video: frame 96 of 192 (50%, about 70 s left)", limited to one every 2 s.
 
 **Stop and failures:**
