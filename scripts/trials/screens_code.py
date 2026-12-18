@@ -84,6 +84,9 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("agent.delivery_tour", "elsewhere", "a view of the delivery report (GRK-02 tour of a change): it changes "
                 "no turn the coding bench grades, so its checks are tests/unit/agents/review/test_delivery_tour.py and "
                 "the interface tests, its cost the start-up and turn-end measurement (scripts/dev/profile_budget.py)"),
+    NotTrialled("agent.impact_preview", "elsewhere", "EV-6, the impact list before the first edit: judged with the "
+                "other EV switches by EV-AB (LAB-1 ab.py on the unseen set, no case worse); its fixture checks are "
+                "tests/unit/coding/verification/test_impact_preview.py"),
     NotTrialled("agent.code_mode_programs", "elsewhere", "a refinement of agent.code_mode (A63-09: declared tools, "
                 "parallel calls, a wall clock) that changes nothing while code mode is off: judged after code mode's "
                 "own A/B (L3), with code mode on in both arms"),

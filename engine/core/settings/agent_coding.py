@@ -375,6 +375,11 @@ class CodingReviewSettings:
     # and recovery; refactor: preserved behaviour), given back to the agent once, then shown in the proof; with it the
     # agent is asked once why it edited existing tests when it did not say. False = not run
     targeted_checks: bool = False
+    # EV-6 (EV26-11): before a coding turn's first edit, the impact list of the files about to change from the import
+    # graphs, the repository index, settings keys and generated-file headers, each link observed or inferred, unknowns
+    # said; its tests join the turn's runs and the model gets one note (engine/coding/verification/impact_preview.py).
+    # False = nothing computed
+    impact_preview: bool = False
     # PC-8.7: the delivery lists the existing tests the agent edited, with the reason in its own words (tests_edited.py;
     # it only reports). False = not listed
     tests_edited_notice: bool = True

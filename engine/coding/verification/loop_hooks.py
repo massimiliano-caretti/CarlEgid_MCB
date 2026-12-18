@@ -2,7 +2,8 @@
 Glue between the agent loop and the verification session (kept here so agent_loop.py has one-line hooks).
 
   create_session(loop)            at the start of a main coding turn on an open project (None otherwise)
-  before_tool_calls(loop, calls)  baseline before the first edit; debounced impact run when the model
+  before_tool_calls(loop, calls)  baseline before the first edit (with agent.impact_preview, the impact list of the
+                                  files about to change first: impact_preview.py); debounced impact run when the model
                                   stopped editing (and is not running the tests itself); static checks of the
                                   files of the edit batch (new problems only, static_checks.py)
   observe(loop, call, result)     edits, run_tests results and test/build/lint shell commands -> evidence
@@ -383,7 +384,14 @@ async def before_tool_calls(loop, calls: list[dict]) -> None:
         await settle(session, calls)                              # the baseline started at step 1 ends first
         edits = [call for call in calls if may_change_files(call["name"])]
         if edits:
-            await session.before_edit([p for p in (_call_path(loop, call) for call in edits) if p is not None])
+            paths = [p for p in (_call_path(loop, call) for call in edits) if p is not None]
+            agent = getattr(getattr(getattr(loop, "_services", None), "settings", None), "agent", None)
+            if not session.changed and getattr(agent, "impact_preview", False) is True:
+                from engine.coding.verification.impact_preview import before_first_edit   # EV-6: impact before the edit
+                await session.framework()                         # detected once, before both read it
+                await asyncio.gather(before_first_edit(loop, session, edits, paths), session.before_edit(paths))
+            else:
+                await session.before_edit(paths)
             from engine.coding.analysis.failing_test_reproduced import from_baseline
             from_baseline(loop, session)                          # the named failing test red in the baseline
             return

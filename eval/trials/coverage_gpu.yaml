@@ -48,6 +48,7 @@ agent.gender_agreement_fix: screens-chat
 agent.helper_tools: screens-code
 agent.hook_extra_events: screens-code
 agent.hook_mcp_handler: screens-code
+agent.impact_preview: screens-code
 agent.impasse_rule: screens-code
 agent.localization_refactor: screens-code
 agent.one_plan_per_turn: screens-code

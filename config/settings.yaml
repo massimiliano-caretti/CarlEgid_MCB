@@ -669,6 +669,11 @@ agent:
                                        # compatibility and permission checks, a migration's way back and old data, a
                                        # refactor's behaviour on the old and new code; problems go back to the agent
                                        # once, and it is asked once why it edited existing tests if it did not say
+  impact_preview: false                # EV-6: before a coding turn's first edit, a cheap list of what may depend on
+                                       # the files about to change (importers, callers of the symbols the edit
+                                       # touches, readers of its settings keys, files generated from it), each link
+                                       # observed or inferred, unknowns said; their tests join the turn's runs, and
+                                       # the model gets one short note when the list is not empty. No model call
   tests_edited_notice: true            # the delivery lists the existing tests the agent edited and why, in its own
                                        # words ("no reason given" otherwise); it only reports
   frontend_qa: false                   # a visual / frontend change: one user path (CarlEgid.md verification.app.qa_path,

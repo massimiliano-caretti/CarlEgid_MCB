@@ -254,6 +254,10 @@ class RunsMixin:
                                       {k: v for k, v in selection.reasons.items() if k not in deferred})
                 if selection.empty:
                     selection.reasons["*"] = "only integration / e2e tests are related (they run at thorough)"
+        if self.preview_tests and framework.name in ("pytest", "unittest", "node", "jest", "vitest"):
+            # EV-6: the tests of the consumers listed before the first edit (impact_preview.py)
+            kept = {t: why for t, why in self.preview_tests.items() if (self.root / t).is_file()}
+            selection = selection.merge(Selection(files=sorted(kept), reasons=kept))
         # tests that failed earlier in the turn are run again: their fix must be seen too
         previously_failing = {self._item_of(i) for i in self._turn_failures if not i.startswith("[")}
         if framework.name in ("pytest", "unittest", "node", "jest", "vitest"):

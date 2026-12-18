@@ -68,6 +68,10 @@ class VerificationSession(RunsMixin, FinalMixin, ChecksMixin):
         self.changed: list[str] = []                  # relative paths changed in the turn, in order
         self._snapshots: dict[Path, str | None] = {}  # originals read before the first edit of each file
         self._changed_since_impact: set[str] = set()
+        # EV-6 (agent.impact_preview): the impact list made before the first edit and the tests of its consumers,
+        # merged into every impact / final selection (impact_preview.py, session_runs._selection_for)
+        self.impact_preview = None
+        self.preview_tests: dict[str, str] = {}
         self._impact_generation = 0
         self.final_generation = -1
         self.fix_rounds = 0
