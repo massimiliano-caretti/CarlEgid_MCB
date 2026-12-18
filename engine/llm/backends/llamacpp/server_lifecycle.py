@@ -285,12 +285,15 @@ class ServerLifecycleMixin:
         server.kv_pool = pool                                # read by the light lane's admission (parallel_slot.py)
         server.calibration = choice
         server.free_before_mb = gpu.free_mb
+        await self._watch_load(server, gpu)
         server.start()
         try:
             await server.wait_ready(float(getattr(self._settings, "startup_timeout_s", 300) or 300))
+            await self._load_measured(server, True)
             # inside the cleanup: a Stop during the nvidia-smi probe left a ready server nobody owned (its VRAM, its port)
             server.vram_mb = await self._measured_vram_mb(gpu.free_mb)
         except BaseException as exc:
+            self._load_failed(server, exc)                   # no await: the stop below always runs
             # Never left running unowned (it holds VRAM): failed, timed out, or the request was cancelled (Stop)
             # while the server was starting. stop() sends SIGTERM before its first await, so even a second
             # cancellation leaves no orphan server.
@@ -305,6 +308,51 @@ class ServerLifecycleMixin:
                 exc.server = server                          # its output tells the retry what --fit had chosen
             raise
         return server
+
+    async def _watch_load(self, server, gpu) -> None:
+        """RT-5 (engines.load_profile, on): the start measured from the page cache to its first request (load_profile.py;
+        the backend's load_profile_on is set by attach_llamacpp_backend, None = off). Never fails the start."""
+        on = getattr(self, "load_profile_on", None)
+        if on is None or not on():
+            return
+        try:
+            from engine.llm.engines.load_profile import LoadWatch
+            from engine.llm.speeds.store import machine_key
+
+            watch = LoadWatch("llamacpp", server.model, server.weights, log=str(server._log_file),
+                              data_dir=self._data_dir, machine=machine_key(int(getattr(gpu, "total_mb", 0) or 0)))
+            await asyncio.to_thread(watch.before)
+            server.load_watch = watch
+        except Exception as exc:
+            logger.warning("Load of %s not measured: %s", server.model, exc)
+
+    async def _load_measured(self, server, ok: bool) -> None:
+        """Ready: the load's profile (off the event loop) into the live metrics and the speeds store."""
+        watch = getattr(server, "load_watch", None)     # a fake server of the tests may have none
+        if watch is None:
+            return
+        try:
+            await asyncio.to_thread(watch.finish, ok)
+            from engine.llm.engines.load_profile import publish
+
+            await publish(watch)
+        except Exception as exc:
+            logger.warning("Load of %s not measured: %s", server.model, exc)
+
+    @staticmethod
+    def _load_failed(server, exc: BaseException) -> None:
+        """A start that failed (or was cancelled) before or after ready: its profile, published in the background."""
+        watch = getattr(server, "load_watch", None)     # a fake server of the tests may have none
+        if watch is None or watch.finished:
+            return
+        try:
+            watch.finish(False, f"{type(exc).__name__}: {exc}")
+            from engine.core.background_tasks import background
+            from engine.llm.engines.load_profile import publish
+
+            background.spawn(publish(watch), name="load-profile")
+        except Exception as error:
+            logger.warning("Load of %s not measured: %s", server.model, error)
 
     def kv_pool(self, features) -> KvPool:
         """The KV layout of the next start (kv_pool.py): unified only with llamacpp.kv_unified, >= 2 slots and the flag."""

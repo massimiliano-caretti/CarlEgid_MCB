@@ -371,4 +371,6 @@ def attach_llamacpp_backend(services: ModelAccess) -> LlamaCppBackend:
         backend.learned_growth = getattr(planner, "typical_growth", None)   # the turn's expected growth (pin)
     from engine.llm.residency.parallel_slot import pool_reserve
     backend.light_reserve = lambda: pool_reserve(settings)  # the light slot's share of a unified KV pool
+    # RT-5 engines.load_profile (on): each start measured (engine/llm/engines/load_profile.py, imported at a start)
+    backend.load_profile_on = lambda: bool(getattr(getattr(services.settings, "engines", None), "load_profile", True))
     return backend

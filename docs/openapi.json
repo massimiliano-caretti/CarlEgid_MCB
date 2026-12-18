@@ -12331,6 +12331,18 @@
       "title": "Engines",
       "type": "array"
      },
+     "loads": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Loads"
+     },
      "runtime": {
       "anyOf": [
        {

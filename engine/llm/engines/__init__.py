@@ -51,6 +51,9 @@ config of it are one model when their files match; vLLM reads other files and is
                    (queue, release, load, prompt, generation, likely restarts) with hysteresis and a minimum
                    residency; total_time_select.py gathers its inputs (capabilities, the GPU's holder, health),
                    turn_workload.py the turn's size and kind, engine_health.py the recent failures (decaying)
+  load_profile.py  RT-5: every start of a server CarlEgid runs measured from the page cache to its first request
+                   (load_probe.py reads the OS, load_causes.py names the causes, load_watching.py for lifecycle.py);
+                   page_cache_warm.py keeps the cold-loaded GGUFs in the page cache while idle (off by default)
 
 This package imports nothing heavy: the llama.cpp backend reads turn_route only once a route was bound.
 """

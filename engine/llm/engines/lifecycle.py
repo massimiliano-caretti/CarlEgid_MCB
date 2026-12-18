@@ -56,7 +56,8 @@ from urllib.parse import urlsplit
 from engine.core.atomic_write import atomic_write
 from engine.llm.engines import COLIBRI, LABELS, SERVERS, STRATA, UNLOADABLE
 from engine.llm.engines.http_probe import HttpProbe              # GET /health, /v1/models, Strata's /unload (re-exported)
-from engine.llm.engines.start_command import command_line      # the start command (re-exported: registry, tests)
+from engine.llm.engines.start_command import command_line, log_tail   # the start command (re-exported: registry,
+                                                                        # tests) and its log's last line
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +65,6 @@ logger = logging.getLogger(__name__)
 FOLDER, STATE_FILE = "engines", "owned.json"
 POLL_S = 1.0
 BUSY = "busy"                          # Strata's POST /unload while a request runs
-LOG_TAIL = 4000
 
 
 @dataclass
@@ -415,6 +415,15 @@ class EngineLifecycle:
     async def _start(self, engine: str, argv: list[str], cwd: str | None, values: dict[str, Any]) -> Outcome:
         log = self.folder / f"{engine}.log"
         offset = log.stat().st_size if log.exists() else 0
+        from engine.llm.engines import load_watching    # RT-5: the load measured (engines.load_profile; off: NULL)
+
+        watch = await load_watching.begin(self, engine, values, log, offset)
+        outcome = await self._spawned(engine, argv, cwd, values, log, offset, watch)
+        await load_watching.end(self, watch, outcome)
+        return outcome
+
+    async def _spawned(self, engine: str, argv: list[str], cwd: str | None, values: dict[str, Any], log: Path,
+                       offset: int, watch: Any) -> Outcome:
         running = self.owned(engine)
         if running is not None:                        # never a second server beside an unrecorded first one
             return Outcome(False, engine, f"{LABELS[engine]} (pid {running.pid}) still runs: not started again")
@@ -425,6 +434,7 @@ class EngineLifecycle:
             self.coordinator.states.observe(engine, "starting", "started by CarlEgid", model=str(values["model_id"]))
         logger.info("Starting %s: %s", LABELS[engine], " ".join(shlex.quote(part) for part in argv))
         pid = self.host.spawn(argv, cwd, log)
+        watch.started(pid)
         owned = Owned(engine=engine, pid=pid, pgid=pid, create_time=self.host.create_time(pid) or 0.0,
                       url=self.url(engine), port=int(values["port"]), model_path=str(values["model_path"]),
                       model_id=str(values["model_id"]), argv=argv, cwd=cwd or "", started_at=time.time(),
@@ -435,10 +445,12 @@ class EngineLifecycle:
         timeout = float(getattr(self._engines_settings(), "start_timeout_s", 600) or 600)
         deadline = self._clock() + timeout
         while self._clock() < deadline:
+            watch.sample()
             if not self.host.alive(pid):
                 self._forget(engine)
                 return self._failed(engine, f"{LABELS[engine]} exited at start: {self._tail(log, offset)}")
             if await self.probe.healthy(owned.url):
+                watch.healthy()
                 served = await self.probe.served(owned.url, self._key(engine))   # [] = unreadable: trusted
                 if owned.model_id and served and owned.model_id not in served:
                     await self._stop(owned)
@@ -482,15 +494,7 @@ class EngineLifecycle:
             self._save(entries)
         self.coordinator.states.observe(owned.engine, "ready", "ready (readiness.py)", model=owned.model_id)
 
-    @staticmethod
-    def _tail(log: Path, offset: int) -> str:
-        try:
-            with log.open("rb") as handle:
-                handle.seek(max(offset, log.stat().st_size - LOG_TAIL))
-                text = handle.read().decode(errors="replace").strip()
-        except OSError:
-            return "no output"
-        return text.splitlines()[-1][:300] if text else "no output"
+    _tail = staticmethod(log_tail)
 
     async def _ready(self, engine: str, url: str, model_id: str) -> Outcome:
         """A server that answers and serves the model: as it is, unless it is a Strata whose model is unloaded

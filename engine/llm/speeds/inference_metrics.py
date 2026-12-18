@@ -26,6 +26,11 @@ engine and why, and the weights identity of the stable mapping when it was serve
 are the real model called and the engine that answered. Without a route (the selector off, a background call on
 another model) the four are None / False.
 
+Model loads (RT-5, engine/llm/engines/load_profile.py): a server CarlEgid starts adds its load profile (add_load: the
+newest LOADS kept) and, once ready, waits for its first request (expect_first): the first answered record of that
+engine hands its prompt numbers to the load (the record gains "load_profile": the load's id). One dict lookup per call
+while nothing waits.
+
 Everything runs on the event loop (the calls, the probe, the readers): no lock. Per (engine, model) a Series keeps
 the totals and the histograms (vLLM's buckets); at most MAX_SERIES of them (then "other").
 """
@@ -34,6 +39,7 @@ from __future__ import annotations
 
 import contextvars
 import itertools
+import logging
 import time
 from bisect import bisect_left
 from collections import deque
@@ -57,12 +63,14 @@ MAX_SERIES = 64                 # distinct (engine, model) pairs; more land in (
 LIVE_WINDOW_S = 3.0             # the live speed: pieces streamed over the last seconds
 LOAD_S = 0.25                   # a load shorter than this was a model already loaded (prefill_cache.LOAD_S)
 PIECES_KEPT = 20_000            # timestamps of the last streamed pieces (the live speed's window)
+LOADS = 50                      # the newest model loads measured (load_profile.py)
 NS = 1_000_000                  # nanoseconds per millisecond
 NO_ROUTE = {"requested_model": None, "requested_engine": None, "fallback": False, "fallback_reason": None,
             "weights": None}    # a record's attribution when no turn route covers its model
 ROUTE_EXTRAS = ("task_kind", "turn")   # RT-6 (engines.total_time_selector): only in the records of a turn that noted
                                        # them (engine/llm/engines/turn_workload.py reads them)
 
+logger = logging.getLogger(__name__)
 CURRENT: contextvars.ContextVar["Call | None"] = contextvars.ContextVar("carlegid_inference_call", default=None)
 
 
@@ -276,6 +284,8 @@ class InferenceMetrics:
         self.series: dict[tuple[str, str], Series] = {}
         self.drafters: dict[tuple[str, str, str], dict[str, float]] = {}
         self.pieces: deque[float] = deque(maxlen=PIECES_KEPT)
+        self.loads: deque[dict] = deque(maxlen=LOADS)
+        self.first_pending: dict[str, Any] = {}   # engine -> the LoadWatch of its last load, until its first request
         self._numbers = itertools.count(1)
 
     # ---------------------------------------------------------------- writing
@@ -331,8 +341,26 @@ class InferenceMetrics:
         elif record["itl_ms"] is not None and record["generated_tokens"] and record["generated_tokens"] > 1:
             histograms["itl"].observe(record["itl_ms"] / 1000, record["generated_tokens"] - 1)
         self._drafter(record)
+        if self.first_pending and record["status"] == "ok" and record["engine"] in self.first_pending:
+            self._first_after_load(record)
         self.records.append(record)
         return record
+
+    def add_load(self, profile: dict[str, Any]) -> None:
+        """A model load measured (load_profile.py); the same dict is completed by its first request."""
+        self.loads.append(profile)
+
+    def expect_first(self, engine: str, watch: Any) -> None:
+        """The next answered request of `engine` is the first after the load `watch` measured."""
+        self.first_pending[engine] = watch
+
+    def _first_after_load(self, record: dict[str, Any]) -> None:
+        watch = self.first_pending.pop(record["engine"])
+        try:
+            if watch.awaiting_first(record["model"]):
+                record["load_profile"] = watch.first_request(record).get("id")
+        except Exception:                             # a measure never breaks the call's record
+            logger.warning("First request after a load not measured", exc_info=True)
 
     def add_forwarded(self, *, started: float, client: str, model: str, engine: str, stream: bool, status: str,
                       error: str, ttft_ms: float | None, total_ms: float, prompt: int | None, completion: int | None,
@@ -457,7 +485,8 @@ class InferenceMetrics:
         newest = list(itertools.islice(reversed(self.records), max(0, int(limit))))
         return {"since": round(self.since, 3), "live_tokens_per_s": self.live_rate(), "running": self.running_view(),
                 "totals": self.totals(), "engines": {name: self.totals(name) for name in engines},
-                "histograms": self.histograms(), "drafters": self.drafter_rows(), "records": newest}
+                "histograms": self.histograms(), "drafters": self.drafter_rows(), "records": newest,
+                "loads": list(reversed(self.loads))}
 
 
 def derived(totals: dict[str, Any]) -> dict[str, Any]:

@@ -2817,6 +2817,7 @@ export type EngineSpeed = {
 export type Engines = {
   calibrated: boolean;
   engines: Array<EngineRow>;
+  loads?: Record<string, any> | null;
   runtime?: Record<string, any> | null;
   selector: boolean;
   [key: string]: any;

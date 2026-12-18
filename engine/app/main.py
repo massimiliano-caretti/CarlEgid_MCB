@@ -287,6 +287,9 @@ def register_system_jobs(services: EngineServices) -> None:
 
     if engine_calibration_on():                        # off (the default): no job, nothing imported (as Garmin's)
         services.scheduler.add_system_job(mark("Engine calibration"), ENGINE_CALIBRATION_TICK_S, calibrate_engines)
+    if getattr(getattr(services.settings, "engines", None), "page_cache_warm", False):   # RT-5, off: nothing imported
+        from engine.llm.engines.page_cache_warm import start
+        start(services)                                # the idle loop keeping the cold-loaded GGUFs in the page cache
 
     from engine.maintenance.embedding_migration import migrate_embeddings_if_needed
     services.scheduler.start_background_job(

@@ -6,7 +6,9 @@ route is called; with the selector off the routes read (the engines, a model's o
 
   GET  /api/engines                  owner: each engine (installed, switched on, running, VRAM, the process CarlEgid
                                      owns) and whether "auto" is calibrated on this machine; with
-                                     engines.runtime_coordinator on, "runtime": every runtime's state (RT-2)
+                                     engines.runtime_coordinator on, "runtime": every runtime's state (RT-2);
+                                     "loads" (RT-5): per model, the starts measured (load seconds, the causes the
+                                     measures show, the advice, the newest profile) and the page-cache warmer's state
   POST /api/engines/{name}/start     owner: colibrì / vLLM / Strata started with remote_models.<name>.start_command
   POST /api/engines/{name}/stop      (CarlEgid's other GPU models leave first; another program's model on Ollama: not
                                      started); stopped only when CarlEgid started it
@@ -61,6 +63,8 @@ class Engines(Contract):
     engines: list[EngineRow]
     runtime: dict[str, Any] | None = None   # engines.runtime_coordinator on: each runtime's state, capabilities,
                                             # requests, the turns' reservations, the last release (None = off)
+    loads: dict[str, Any] | None = None     # RT-5: {"enabled", "models": per model load_s / causes / advice / last,
+                                            # "page_cache_warm": the warmer's state} (engine/llm/engines/load_causes.py)
 
 
 class EngineOptionRow(Contract):
@@ -125,11 +129,31 @@ def _selector(services: ModelAccess):
 @router.get("/api/engines", dependencies=[Depends(require_owner)], **typed(Engines))
 async def engines(services: ModelAccess = Depends(get_services)):
     from engine.llm.engines.routing import calibrated
+    from engine.llm.speeds import inference_metrics
 
     selector = _selector(services)
     coordinator = getattr(selector, "_coordinator", None)            # RT-2 (None: off, nothing imported)
     return {"selector": selector.on, "calibrated": calibrated(), "engines": await selector.engines(),
-            "runtime": coordinator.snapshot() if coordinator is not None else None}
+            "runtime": coordinator.snapshot() if coordinator is not None else None,
+            "loads": await asyncio.to_thread(_loads, services, list(inference_metrics.metrics().loads))}
+
+
+def _loads(services: ModelAccess, live: list[dict]) -> dict[str, Any]:
+    """RT-5: the measured starts per model (this machine's when its key is known) and the page-cache warmer."""
+    import sys
+
+    from engine.llm.engines import load_causes, load_profile
+    from engine.llm.speeds import machine
+
+    engines = getattr(services.settings, "engines", None)
+    profiles = load_profile.recent(services.settings.paths.data_dir, machine._MACHINE[0] if machine._MACHINE else "",
+                                   live)
+    warm = sys.modules.get("engine.llm.engines.page_cache_warm")
+    warmer = warm.warmer() if warm is not None else None
+    return {"enabled": load_profile.enabled(engines),
+            "models": load_causes.summary(profiles, getattr(engines, "page_cache_budget_mb", None)),
+            "page_cache_warm": warmer.state() if warmer is not None else
+            {"enabled": bool(getattr(engines, "page_cache_warm", False)), "running": False, "last": None}}
 
 
 async def _server_action(services: ModelAccess, name: str, start: bool) -> dict:

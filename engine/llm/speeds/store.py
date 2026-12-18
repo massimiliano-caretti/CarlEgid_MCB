@@ -200,6 +200,26 @@ class SpeedStore:
             self._dirty = True
         self.save()
 
+    def record_load(self, model: str, machine: str, profile: dict, keep: int = 20) -> None:
+        """A model load measured (RT-5, engine/llm/engines/load_profile.py) under "loads": the last `keep`, one per
+        load id (its first request completes the same id later). The entry's speeds and dates are left as they are
+        (an older CarlEgid ignores the key)."""
+        if not model or not machine or not profile.get("id"):
+            return
+        with self._lock:
+            entry = self._entry(model, machine)
+            rows = [row for row in entry.get("loads") or [] if isinstance(row, dict) and row.get("id") != profile["id"]]
+            entry["loads"] = (rows + [dict(profile)])[-max(1, keep):]
+            self._dirty = True
+        self.save()
+
+    def loads(self, machine: str = "") -> list[dict]:
+        """Every load profile kept (this machine's only when given), oldest first."""
+        with self._lock:
+            rows = [dict(row) for key, entry in self._entries.items() if not machine or key.endswith(f"|{machine}")
+                    for row in entry.get("loads") or [] if isinstance(row, dict)]
+        return sorted(rows, key=lambda row: float(row.get("at") or 0.0))
+
     def record_strategy(self, model: str, machine: str, name: str, seconds: float) -> None:
         """Measured cost of a strategy that ran (e.g. the safe mode per sample)."""
         if not model or seconds <= 0:
@@ -225,6 +245,13 @@ def store_for(services: "SettingsView") -> SpeedStore:
         if store is None:
             store = _STORES[name] = SpeedStore(file)
         return store
+
+
+def store_in(data_dir: Path | str) -> SpeedStore:
+    """The store of a data folder (the same one store_for gives for it)."""
+    from types import SimpleNamespace
+
+    return store_for(SimpleNamespace(settings=SimpleNamespace(paths=SimpleNamespace(data_dir=data_dir))))
 
 
 def forget_stores() -> None:

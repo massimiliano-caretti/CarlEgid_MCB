@@ -8,11 +8,13 @@ from __future__ import annotations
 import os
 import re
 import shlex
+from pathlib import Path
 from typing import Any
 
 PLACEHOLDERS = ("model_path", "model_id", "host", "port")
 SHELL_SYNTAX = re.compile(r"[;|&<>`]|\$\(")       # pipes, lists, redirections, substitutions
 LEADING_CD = re.compile(r"^\s*cd\s+(\S+)\s*&&\s*(.+)$", re.S)
+LOG_TAIL = 4000
 
 
 def command_line(template: str, values: dict[str, Any]) -> tuple[list[str], str | None]:
@@ -33,4 +35,15 @@ def command_line(template: str, values: dict[str, Any]) -> tuple[list[str], str 
     return argv, cwd
 
 
-__all__ = ["PLACEHOLDERS", "command_line"]
+def log_tail(log: Path, offset: int) -> str:
+    """The last line a start wrote to its log after `offset` (300 characters at most; "no output")."""
+    try:
+        with log.open("rb") as handle:
+            handle.seek(max(offset, log.stat().st_size - LOG_TAIL))
+            text = handle.read().decode(errors="replace").strip()
+    except OSError:
+        return "no output"
+    return text.splitlines()[-1][:300] if text else "no output"
+
+
+__all__ = ["LOG_TAIL", "PLACEHOLDERS", "command_line", "log_tail"]

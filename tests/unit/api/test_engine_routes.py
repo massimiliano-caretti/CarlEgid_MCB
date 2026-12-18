@@ -220,3 +220,24 @@ def test_the_interface_config_says_whether_the_model_menu_offers_the_engine(clie
     assert test_client.get("/api/config").json()["engine_selector"] is False
     services.settings.engines.selector = True
     assert test_client.get("/api/config").json()["engine_selector"] is True
+
+
+def test_the_measured_loads_per_model_with_their_causes_and_advice(client):
+    """RT-5: GET /api/engines "loads" (selector off too): per model the starts measured (load_s median / p95, the
+    causes the measures show, the advice for an existing switch) and the page-cache warmer's state (off)."""
+    test_client, services = client
+    fake_servers(services)
+    from engine.llm.engines import load_causes
+    from engine.llm.speeds import inference_metrics
+
+    slow = {"id": "llamacpp-1", "at": 10.0, "engine": "llamacpp", "model": "big", "ok": True, "load_s": 187.0,
+            "weights_mb": 17000.0, "cached_before": 0.0, "read_mb": 16900.0, "read_mb_s": 90.0,
+            "first": {"prompt_ms": 259000.0, "prompt_tokens": 12421, "read_mb": 4000.0}}
+    slow["causes"] = load_causes.causes(slow)
+    inference_metrics.metrics().add_load(slow)
+    loads = test_client.get("/api/engines").json()["loads"]
+    assert loads["enabled"] is True and loads["page_cache_warm"]["enabled"] is False
+    row = next(row for row in loads["models"] if row["model"] == "big")
+    assert row["loads"] == 1 and row["load_s"]["median"] == 187.0
+    assert set(row["causes"]) == {"cold_cache", "slow_disk", "lazy_weight_reads", "long_first_prompt"}
+    assert [advice["setting"] for advice in row["advice"]] == ["engines.page_cache_warm", "llamacpp.mmap"]

@@ -221,7 +221,7 @@ def test_the_snapshot_keeps_numbers_only_and_the_newest_records_first(store, clo
     assert set(view["engines"]) == {"ollama", "llama-server"} and view["totals"]["requests"] == RECORDS + 5
     assert view["running"][0]["client"] == "API vscode" and view["running"][0]["phase"] == "writing"
     assert set(view) == {"since", "live_tokens_per_s", "running", "totals", "engines", "histograms", "drafters",
-                         "records"}
+                         "records", "loads"}                     # RT-5: the newest model loads
     assert running.end("ollama") is not None and running.end("ollama") is None       # recorded once
     assert inference_metrics.reset() is inference_metrics.metrics()
 

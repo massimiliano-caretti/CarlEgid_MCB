@@ -28,6 +28,7 @@ MAX_LOG_TAIL = 1 << 20                            # bytes of a start-up's own lo
 REQUEST_LOG_TAIL = 256 << 10                      # bytes of a running server's log read after a failed request
 MAX_CRASHES = 3
 HEALTH_POLL_S = 1.0
+WEIGHT_FLAGS = ("-m", "--model", "--model-draft", "-md", "--mmproj")   # the files a start reads (RT-5 load profile)
 
 
 # ---------------------------------------------------------------------------
@@ -57,6 +58,13 @@ class LlamaServerProcess:
         self.speed_machine = ""                       # the machine key its speeds are recorded under
         self.env: dict[str, str] | None = None        # the child's environment (None = the engine's; the reranker
                                                       # server hides the GPUs: engine/knowledge/reranker_server.py)
+        self.load_watch = None                        # its load measured (engine/llm/engines/load_profile.py; None:
+                                                      # engines.load_profile off, or a server the backend did not plan)
+
+    @property
+    def weights(self) -> list[str]:
+        """The weights files of this start: the model, its draft, its projector."""
+        return [self.args[i + 1] for i, part in enumerate(self.args[:-1]) if part in WEIGHT_FLAGS]
 
     @property
     def pid(self) -> int | None:
@@ -75,6 +83,9 @@ class LlamaServerProcess:
                                                  stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                                  start_new_session=True, env=self.env)
         self.started_at = time.time()
+        if self.load_watch is not None:
+            self.load_watch.log_offset = self._log_offset
+            self.load_watch.started(self._process.pid)
 
     @property
     def alive(self) -> bool:
@@ -99,6 +110,8 @@ class LlamaServerProcess:
                 if load_error:
                     raise ModelIncompatible(f"this llama-server cannot read the model ({load_error})")
                 raise BackendUnavailable(f"llama-server exited at startup: see {self._log_file}")
+            if self.load_watch is not None:
+                self.load_watch.sample()
             if await self.healthy():
                 return
             await asyncio.sleep(HEALTH_POLL_S)

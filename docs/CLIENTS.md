@@ -546,6 +546,16 @@ engine holding the model is left only for at least 10% and 0.5 s less per turn, 
 to, and an agent's turn keeps to it more firmly (25%) when it reads the same weights. Each decision is in the turn's
 "engine" decision with its numbers (`selection`), and each request record of `GET /api/system/metrics-live` then
 carries its `task_kind` and `turn`. A manual engine is always used as chosen.
+Every start of a server CarlEgid runs itself (its llama-server, colibrì, vLLM, Strata) is measured from its parts
+(`engines.load_profile`, on: it only reads, RT-5): how much of the weights was already in the page cache (sampled, and
+how much of it was evicted), what the load read from the disk and how fast, its major page faults, the free memory and
+the memory stalls during it, the phases its own log prints (llama-server's timestamped lines, vLLM's "Loading weights
+took"), and its first request (prompt tokens and time, and the disk reads during it). `GET /api/engines` "loads" gives
+per model the load seconds (median, p95), the causes the numbers show (`cold_cache`, `slow_disk`, `memory_pressure`,
+`gpu_transfer_or_init`, `lazy_weight_reads`, `long_first_prompt`) and the switch they point to, never changed by
+itself. With `engines.page_cache_warm: true` (off by default) the GGUFs whose loads were cold are read back into the
+page cache while CarlEgid is idle, within `engines.page_cache_budget_mb`, stopped at once by a chat or a request and
+never under memory pressure.
 
 ```yaml
 engines:

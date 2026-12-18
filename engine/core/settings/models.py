@@ -186,6 +186,16 @@ class EnginesSettings:
     # prompt and answer sizes of the turn, hysteresis and a minimum residency), every decision in the turn's trace.
     # False = the rule of block E2 exactly as before (decode 15% faster, 400 tokens assumed)
     total_time_selector: bool = False
+    # RT-5 (engine/llm/engines/load_profile.py): every start of a server CarlEgid runs (llama-server, colibrì, vLLM,
+    # Strata) measured from the page cache to its first request (it only reads). False = not measured
+    load_profile: bool = True
+    # RT-5 (engine/llm/engines/page_cache_warm.py): while CarlEgid is idle, the GGUFs whose loads read them from the
+    # disk kept in the page cache, the most loaded first, within page_cache_budget_mb, stopped at once by a chat or a
+    # request, never under page_cache_reserve_mb of free memory or under memory pressure. False = never read
+    page_cache_warm: bool = False
+    page_cache_budget_mb: int = 24576         # the page cache the warmed files may take (whole files)
+    page_cache_reserve_mb: int = 8192         # the free memory (MemAvailable) warming always leaves
+    page_cache_idle_s: float = 300            # CarlEgid idle this long before a warming pass
 
 
 @dataclass
