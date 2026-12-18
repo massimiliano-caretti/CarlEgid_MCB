@@ -101,9 +101,14 @@ OPINION_TITLE = re.compile(r"^\s*(l['’]editoriale|editoriale|il commento|comme
                            r"la lettera|lettera|il punto|la rubrica|op-ed|opinion|comment)\b\s*[:|—-]?", re.IGNORECASE)
 
 
+# Typographic apostrophes, read as the straight one: dropped by the ASCII fold, "l’economia" became "leconomia"
+APOSTROPHES = str.maketrans({"\u2019": "'", "\u2018": "'", "\u02bc": "'"})
+
+
 def fold(text: str) -> str:
-    """Lower case without accents (whole-word matching across "sanità" / "sanita")."""
-    plain = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode()
+    """Lower case without accents (whole-word matching across "sanità" / "sanita"); a curly apostrophe is a straight
+    one, so "dell’economia" keeps "economia" as a word."""
+    plain = unicodedata.normalize("NFKD", (text or "").translate(APOSTROPHES)).encode("ascii", "ignore").decode()
     return plain.lower()
 
 

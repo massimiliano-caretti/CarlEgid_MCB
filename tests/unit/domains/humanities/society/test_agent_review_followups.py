@@ -1,7 +1,9 @@
 """
 Agent review I181 (society, medium and low findings): an undeclared HTML entity (&nbsp;) no longer makes a whole feed
 unreadable; an item whose date cannot be read never enters a time window; "Partita IVA" is economy, not sport; the
-comparison does not reuse a digest that read a shorter window than asked; strike dates in more formats.
+comparison does not reuse a digest that read a shorter window than asked; strike dates in more formats; a curly
+apostrophe no longer glues the article to the next word ("l’inflazione" is economy); one article reached with tracking
+parameters is one item of the digest.
 """
 
 from __future__ import annotations
@@ -72,3 +74,35 @@ def test_strike_dates_in_several_formats(text, expected):
     from engine.domains.humanities.society.strikes import _date
 
     assert _date(text) == expected
+
+
+@pytest.mark.parametrize("title, topic", [("Sale l’inflazione a ottobre", "economy"),
+                                          ("L’ospedale chiude il reparto", "health"),
+                                          ("Sale l'inflazione a ottobre", "economy")])
+def test_a_curly_apostrophe_keeps_the_next_word(title, topic):
+    from engine.domains.humanities.society.stories import words
+    from engine.domains.humanities.society.topics import classify, fold, mentions
+
+    assert classify(title) == topic
+    assert fold("dell’Italia") == "dell'italia"
+    assert words("Dell’Italia e l’Europa") == ["dell", "italia", "e", "l", "europa"]
+    assert mentions("Arriva l’ondata di caldo", ["ondata"]) == ["ondata"]
+
+
+def test_one_article_with_tracking_parameters_is_one_item():
+    from engine.domains.humanities.society.digest import build_items
+    from engine.domains.humanities.society.sources import Source
+    from engine.tools.web.rss import parse_feed
+
+    when = "Sat, 10 Oct 2026 12:00:00 +0000"
+    links = ["https://news.example.org/a", "https://www.news.example.org/a/?utm_source=rss&amp;utm_medium=feed",
+             "https://news.example.org/a#comments", "https://news.example.org/a?id=2"]
+    body = "".join(f"<item><title>T{n}</title><link>{link}</link><pubDate>{when}</pubDate></item>"
+                   for n, link in enumerate(links))
+    feed = parse_feed(f'<?xml version="1.0"?><rss version="2.0"><channel><title>T</title>{body}</channel></rss>')
+    other = parse_feed(f'<?xml version="1.0"?><rss version="2.0"><channel><title>U</title><item><title>Again</title>'
+                       f'<link>http://news.example.org/a?fbclid=x1</link><pubDate>{when}</pubDate></item>'
+                       f'</channel></rss>')
+    items = build_items([(Source("s", "S", "S", "https://news.example.org/feed"), feed),
+                         (Source("u", "U", "U", "https://other.example.org/feed"), other)], hours=24, now=NOW)
+    assert [(item.title, item.link) for item in items] == [("T0", links[0]), ("T3", links[3])]

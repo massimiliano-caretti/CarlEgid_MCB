@@ -74,7 +74,7 @@ class NewsItem:
 
 
 def words(text: str) -> list[str]:
-    return re.findall(r"[a-z0-9]+", fold(text).replace("'", " ").replace("’", " "))
+    return re.findall(r"[a-z0-9]+", fold(text).replace("'", " "))       # fold makes a curly apostrophe straight
 
 
 def stems(text: str) -> dict[str, str]:

@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 from engine.domains.humanities.society.sources import Source
 from engine.domains.humanities.society.stories import NewsItem, group_stories, story_label
 from engine.domains.humanities.society.topics import TOPICS, classify, is_opinion, mentions, topic_id
+from engine.tools.web.extended_search import canonical
 from engine.tools.web.rss import Feed
 
 MAX_PER_TOPIC = 12
@@ -98,9 +99,12 @@ def build_items(pairs: list[tuple[Source, Feed]], hours: float = 24, per_source:
                 continue
             if since and when is None and entry.date.strip():
                 continue                  # an unreadable date: its age is unknown, never inside a time window
-            if not entry.title.strip() or (entry.link and entry.link in seen_links):
+            # one article, one item: the same link with tracking parameters (utm_*, fbclid...), "www." or a fragment
+            # is the same page (extended_search.canonical)
+            key = canonical(entry.link) if entry.link else ""
+            if not entry.title.strip() or (key and key in seen_links):
                 continue
-            seen_links.add(entry.link)
+            seen_links.add(key)
             summary = TRAILER.sub(" […]", entry.summary).strip()
             topic = classify(entry.title, summary, entry.link, entry.categories, source.topics)
             item = NewsItem(source.name, source.outlet, " ".join(entry.title.split()), entry.link, entry.date,
