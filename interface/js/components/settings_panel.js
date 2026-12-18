@@ -70,6 +70,7 @@ export class SettingsPanel {
     if (on("api")) renderApiKeysSettings(body, this.client);   // the user's own /v1 keys (scope, expiry, revoke)
     if (owner) renderIntegrationSections(body, this.client, on);   // webhooks ... nightly batch (settings_integrations.js)
     if (owner) this.renderBackups(body);
+    if (owner) mountLater(body, "div.security-settings", () => import("./security_status.js"), (m, place) => m.renderSecurityStatus(place, this.client));   // SR26-38: one Security status
     if (owner) renderPermissionRules(body, this.client);   // allow / ask / deny per folder
     if (owner && on("coding")) renderSandboxNetworkSettings(body, this.client);   // limited network of the sandbox (allowed hosts)
     if (owner && on("backends")) renderLlamaCppSettings(body, this.client);  // optional llama.cpp backend for big MoE models

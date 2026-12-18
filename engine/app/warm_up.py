@@ -8,6 +8,7 @@ At start-up, in the background:
   - the location is looked up;
   - what the first chat turn would load on the event loop (its modules, the interface catalogs, the agent
     manifests) is loaded in a thread (engine/app/turn_warm_up.py, performance.warm_turn_path);
+  - the sandbox's effective self-test and the audit chain's checkpoint (SR26-22 / SR26-37, security_checks);
   - optionally (residency.warm_up_default_model) the default model is loaded with the
     context the first turn will need, so the first answer does not wait for the load.
 
@@ -238,7 +239,8 @@ async def background_startup(services: EngineStartup, app=None) -> None:
         _guarded("model list", read_models(), readiness),
         _guarded("tool embeddings", tool_embeddings(), readiness),
         one_after_another(("API routes", lambda: _routes(app)), ("turn path", turn_path),
-                          ("agent triggers", agent_triggers), ("Italian dictionary", italian_words)),
+                          ("agent triggers", agent_triggers), ("Italian dictionary", italian_words),
+                          ("security self-checks", security_checks(services))),     # SR26-22 / 37, after the rest
         _guarded("fine-tuning runs", resumable_runs(services)),     # interrupted runs offered once, never restarted
         _guarded("Avatar instance", avatar_instance()),
         _guarded("aligned Piper voices", aligned_voices()),
@@ -247,6 +249,17 @@ async def background_startup(services: EngineStartup, app=None) -> None:
     if getattr(getattr(services.settings, "performance", None), "gc_freeze", True):
         from engine.core.perf import freeze_heap
         await asyncio.to_thread(freeze_heap)
+
+
+def security_checks(services: SettingsView) -> Callable[[], Awaitable]:
+    """The sandbox's effective self-test and the audit chain's checkpoint (engine/maintenance/security_status.py
+    background_checks), in a thread: once at start after the warm-ups, then the daily "Security checks" job."""
+    async def run() -> str:
+        def work() -> str:
+            from engine.maintenance.security_status import background_checks
+            return str(background_checks(services.settings, getattr(services, "database", None)))
+        return await asyncio.to_thread(work)
+    return run
 
 
 async def resumable_runs(services: Scheduling) -> str:

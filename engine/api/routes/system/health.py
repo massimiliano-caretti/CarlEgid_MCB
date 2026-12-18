@@ -8,6 +8,14 @@ Every route is OWNER-ONLY: they describe this computer (hardware, folders, users
                                              Starting programs is never a GET: a cross-site GET (an <img> on another
                                              page) carries no Origin to refuse, a POST does (engine/security/auth/access_policy.py)
     GET  /api/system/doctor/bundle           support bundle (checks + operations + settings), secrets redacted, as a download
+    GET  /api/system/security                SR26-38, the Security status (engine/maintenance/security_status.py): the
+                                             sandbox's effective self-test, local proof, sealed credentials, backup and
+                                             disk encryption, private files, release signature, WEB button, network
+                                             trap, audit chain; off / unavailable / unknown / failed apart, no secret
+    POST /api/system/security/sandbox-test   the sandbox self-test now (bounded, in a thread): its line
+    POST /api/system/security/private-files  {token}: the previewed fix of the status' private_files line (data/ 0700,
+                                             settings.local.yaml and the database files 0600; never recursive)
+    POST /api/system/security/audit-checkpoint {accept: true}: the audit chain as it is now becomes its checkpoint
     GET  /api/system/operations              models loaded, GPU, users, turns, jobs, automations, MCP, backups, errors
     GET  /api/system/monitor?requests=N      `carlegid monitor`: one cheap snapshot of now (GPU and who holds it,
                                              CPU / RAM, the running turns with their live speeds, the last turns,
@@ -38,14 +46,16 @@ Every route is OWNER-ONLY: they describe this computer (hardware, folders, users
 
 from __future__ import annotations
 
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from engine.api.contracts.owner_tools import (ClientConfigCheck, ClientConfigProbe, ClientConfigs, LiveMetrics,
-                                              LiveMonitor, ModelCatalogue, OperationsView, Released,
-                                              TokenSpeed)
-from engine.api.dependencies import get_services, require_owner
+from engine.api.contracts.owner_tools import (AuditCheckpointAccepted, ClientConfigCheck, ClientConfigProbe,
+                                              ClientConfigs, LiveMetrics, LiveMonitor, ModelCatalogue, OperationsView,
+                                              PrivateFilesFixed, Released, SecurityLine, SecurityStatus, TokenSpeed)
+from engine.api.dependencies import current_user_id, get_services, require_owner
 from engine.core.i18n import msg
 from engine.api.contracts.system import DoctorReport
 from engine.api.contracts import typed
@@ -90,6 +100,56 @@ async def doctor_bundle(request: Request, project: str | None = None, services: 
     data = await support_bundle(services, _runner(request), project=project)
     stamp = str(data.get("generated_at", ""))[:19].replace(":", "").replace("-", "")
     return JSONResponse(data, headers={"Content-Disposition": f'attachment; filename="carlegid-support-{stamp}.json"'})
+
+
+class SecurityFixBody(BaseModel):
+    token: str
+
+
+class AcceptBody(BaseModel):
+    accept: bool = False
+
+
+@router.get("/security", **typed(SecurityStatus))
+async def security_status(request: Request, user_id: str | None = Depends(current_user_id),
+                          services: EngineHealth = Depends(get_services)):
+    from engine.maintenance.security_status import status
+
+    proof = getattr(request.app.state, "local_proof", None)
+    return await asyncio.to_thread(status, services.settings, getattr(services, "database", None), proof, user_id)
+
+
+@router.post("/security/sandbox-test", **typed(SecurityLine))
+async def security_sandbox_test(services: SettingsView = Depends(get_services)):
+    from engine.maintenance.security_status import sandbox_line
+    from engine.sandbox.core import self_test
+
+    def run() -> dict:
+        self_test.run(services.settings.agent)
+        return sandbox_line(services.settings)
+
+    return await asyncio.to_thread(run)
+
+
+@router.post("/security/private-files", **typed(PrivateFilesFixed))
+async def security_private_files(body: SecurityFixBody, services: SettingsView = Depends(get_services)):
+    from engine.maintenance import private_files
+    from engine.maintenance.security_status import private_paths
+
+    try:
+        return await asyncio.to_thread(lambda: private_files.fix(**private_paths(services.settings), token=body.token))
+    except private_files.PreviewChanged as exc:
+        raise HTTPException(status_code=409, detail=exc.args[0]) from None
+
+
+@router.post("/security/audit-checkpoint", **typed(AuditCheckpointAccepted))
+async def security_audit_checkpoint(body: AcceptBody, services: EngineHealth = Depends(get_services)):
+    from engine.maintenance import audit_checkpoint
+
+    if not body.accept or getattr(services, "database", None) is None:
+        raise HTTPException(status_code=400, detail=audit_checkpoint.not_confirmed())
+    saved = await asyncio.to_thread(audit_checkpoint.accept, services.database)
+    return {"lines": saved["lines"], "written_at": saved["written_at"]}
 
 
 @router.get("/operations", **typed(OperationsView))
@@ -137,8 +197,6 @@ async def token_speed():
 
 @router.get("/agent-capabilities")
 async def agent_capabilities(agent: str = "", cached_only: bool = False, services: SettingsView = Depends(get_services)):
-    import asyncio
-
     from engine.domains.framework.capability_map import capability_report
     from engine.domains.framework.registry import get
 

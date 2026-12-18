@@ -1,54 +1,6 @@
 {
  "components": {
   "schemas": {
-   "AcceptBody": {
-    "properties": {
-     "checkpoint": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Checkpoint"
-     },
-     "hunk_ids": {
-      "anyOf": [
-       {
-        "items": {
-         "type": "string"
-        },
-        "type": "array"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Hunk Ids"
-     },
-     "note": {
-      "default": "",
-      "maxLength": 4000,
-      "title": "Note",
-      "type": "string"
-     },
-     "path": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Path"
-     }
-    },
-    "title": "AcceptBody",
-    "type": "object"
-   },
    "Accepted": {
     "additionalProperties": true,
     "properties": {
@@ -4023,6 +3975,33 @@
      "audio"
     ],
     "title": "AudioRequest",
+    "type": "object"
+   },
+   "AuditCheckpointAccepted": {
+    "additionalProperties": true,
+    "description": "POST /api/system/security/audit-checkpoint: the chain as it is now kept as its checkpoint (SR26-37).",
+    "properties": {
+     "lines": {
+      "title": "Lines",
+      "type": "integer"
+     },
+     "written_at": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Written At"
+     }
+    },
+    "required": [
+     "lines",
+     "written_at"
+    ],
+    "title": "AuditCheckpointAccepted",
     "type": "object"
    },
    "AuditChoices": {
@@ -23597,6 +23576,34 @@
     "title": "PrewarmBody",
     "type": "object"
    },
+   "PrivateFilesFixed": {
+    "additionalProperties": true,
+    "description": "POST /api/system/security/private-files: the previewed changes applied, and those that could not be.",
+    "properties": {
+     "changed": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Changed",
+      "type": "array"
+     },
+     "failed": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Failed",
+      "type": "array"
+     }
+    },
+    "required": [
+     "changed",
+     "failed"
+    ],
+    "title": "PrivateFilesFixed",
+    "type": "object"
+   },
    "ProbeBody": {
     "properties": {
      "model": {
@@ -28459,6 +28466,88 @@
      "sessions"
     ],
     "title": "SecurityCameras",
+    "type": "object"
+   },
+   "SecurityFixBody": {
+    "properties": {
+     "token": {
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token"
+    ],
+    "title": "SecurityFixBody",
+    "type": "object"
+   },
+   "SecurityLine": {
+    "additionalProperties": true,
+    "description": "One line of the Security status (engine/maintenance/security_status.py, SR26-38): never a secret value.",
+    "properties": {
+     "data": {
+      "additionalProperties": true,
+      "title": "Data",
+      "type": "object"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "state",
+     "reason",
+     "data"
+    ],
+    "title": "SecurityLine",
+    "type": "object"
+   },
+   "SecurityStatus": {
+    "additionalProperties": true,
+    "description": "GET /api/system/security: every line, how many per state, when it was read.",
+    "properties": {
+     "checked_at": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Checked At"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Counts",
+      "type": "object"
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/SecurityLine"
+      },
+      "title": "Lines",
+      "type": "array"
+     }
+    },
+    "required": [
+     "lines",
+     "counts",
+     "checked_at"
+    ],
+    "title": "SecurityStatus",
     "type": "object"
    },
    "SendBody": {
@@ -36510,6 +36599,54 @@
     "title": "RenderBody",
     "type": "object"
    },
+   "engine__api__routes__files__editor__AcceptBody": {
+    "properties": {
+     "checkpoint": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Checkpoint"
+     },
+     "hunk_ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hunk Ids"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Note",
+      "type": "string"
+     },
+     "path": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Path"
+     }
+    },
+    "title": "AcceptBody",
+    "type": "object"
+   },
    "engine__api__routes__files__editor__CompleteBody": {
     "properties": {
      "language": {
@@ -37506,6 +37643,17 @@
      "measured"
     ],
     "title": "Proposal",
+    "type": "object"
+   },
+   "engine__api__routes__system__health__AcceptBody": {
+    "properties": {
+     "accept": {
+      "default": false,
+      "title": "Accept",
+      "type": "boolean"
+     }
+    },
+    "title": "AcceptBody",
     "type": "object"
    },
    "engine__api__routes__system__invites__ModeBody": {
@@ -55743,7 +55891,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/AcceptBody"
+        "$ref": "#/components/schemas/engine__api__routes__files__editor__AcceptBody"
        }
       }
      },
@@ -78289,6 +78437,153 @@
    "x-clients": [
     "web"
    ]
+  },
+  "/api/system/security": {
+   "get": {
+    "operationId": "security_status_api_system_security_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SecurityStatus"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Security Status",
+    "tags": [
+     "health"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/system/security/audit-checkpoint": {
+   "post": {
+    "operationId": "security_audit_checkpoint_api_system_security_audit_checkpoint_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/engine__api__routes__system__health__AcceptBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuditCheckpointAccepted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Security Audit Checkpoint",
+    "tags": [
+     "health"
+    ]
+   }
+  },
+  "/api/system/security/private-files": {
+   "post": {
+    "operationId": "security_private_files_api_system_security_private_files_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SecurityFixBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PrivateFilesFixed"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Security Private Files",
+    "tags": [
+     "health"
+    ]
+   }
+  },
+  "/api/system/security/sandbox-test": {
+   "post": {
+    "operationId": "security_sandbox_test_api_system_security_sandbox_test_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SecurityLine"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Security Sandbox Test",
+    "tags": [
+     "health"
+    ]
+   }
   },
   "/api/system/session-container": {
    "get": {

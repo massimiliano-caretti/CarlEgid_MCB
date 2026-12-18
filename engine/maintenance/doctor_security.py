@@ -8,7 +8,8 @@ what on this computer is reachable or readable in a way the owner may not know.
   open_sign_up      LAN access on with remote sign-up and no invite code: anyone on the network can make an account
   secret_files      a file of <data>/secrets readable by other users of the computer (not 0600 / owner-only)
   backup_encryption the daily backups not encrypted: a copy of the chats and settings in clear (INFO)
-  audit_chain       SEC-2: the audit log checked against its keyed chain (a row changed or deleted later: WARN)
+  audit_chain       SEC-2: the audit log checked against its keyed chain (a row changed or deleted later: WARN) and its
+                    checkpoint outside data/ (SR26-37: an older copy of the store or a cut tail: WARN)
 
 Read-only, quick (no network): a check that cannot read (no psutil, another platform) says so as INFO.
 """
@@ -88,17 +89,22 @@ def backup_encryption(services: SettingsView) -> dict | None:
 
 
 def audit_chain_check(services: SettingsView) -> dict | None:
-    """SEC-2: the audit log verified against its keyed chain (changed, deleted or forged rows, removed lines)."""
+    """SEC-2: the audit log verified against its keyed chain (changed, deleted or forged rows, removed lines) and,
+    SR26-37, against its checkpoint outside data/ (an older copy of the store, a cut tail), which then moves forward."""
     database = getattr(services, "database", None)
     if database is None:
         return None
-    from engine.maintenance import audit_chain
+    from engine.maintenance import audit_checkpoint
 
-    try:
-        report = audit_chain.verify(database)
-    except (OSError, RuntimeError, ValueError) as exc:
-        return check("audit_chain", "security", WARN, msg("Audit log"), msg("Not verified: {error}", error=str(exc)))
-    if report["ok"]:
+    report = audit_checkpoint.check(database)
+    if report["state"] == audit_checkpoint.UNKNOWN:
+        return check("audit_chain", "security", WARN, msg("Audit log"),
+                     msg("Not verified: {error}", error=report.get("error", "")))
+    if report["finding"]:
+        return check("audit_chain", "security", WARN, msg("Audit log"),
+                     msg("Not continuous with its checkpoint kept outside the data folder ({finding}): see Settings > "
+                         "Security", finding=report["finding"]))
+    if not report["problems"]:
         return check("audit_chain", "security", OK, msg("Audit log"),
                      msg("{count} actions verified, none changed or deleted", count=report["lines"]))
     return check("audit_chain", "security", WARN, msg("Audit log"),

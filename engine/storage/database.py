@@ -17,6 +17,7 @@ AR-16); a schema change is a new step there, never an edit of SCHEMA alone.
 
 from __future__ import annotations
 
+import os
 import sqlite3
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -34,6 +35,15 @@ from engine.storage.schema import (  # noqa: F401 - re-exported: the names stay 
 )
 
 
+def _create_private(path: Path) -> None:
+    """A new database file made empty and 0600 before SQLite opens it (SR26-10: SQLite gives its -wal, -shm and
+    -journal files the database's mode); an existing file keeps its mode."""
+    try:
+        os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+    except OSError:                                        # it exists (or cannot be made here: SQLite says why)
+        pass
+
+
 class Database:
     """Thread-safe wrapper of a SQLite connection."""
 
@@ -41,6 +51,7 @@ class Database:
         """`person_file`: the person's own conversations file, attached (person_split.py); None or the same file = one
         file, as before."""
         db_file.parent.mkdir(parents=True, exist_ok=True)
+        _create_private(db_file)
         self._file = db_file
         self.person_file = Path(person_file) if person_file and Path(person_file) != Path(db_file) else None
         if self.person_file is not None:
@@ -52,6 +63,7 @@ class Database:
         self._connection.row_factory = sqlite3.Row
         if self.person_file is not None:
             self.person_file.parent.mkdir(parents=True, exist_ok=True)
+            _create_private(self.person_file)
             person_split.attach(self._connection, self.person_file)
         self._connection.execute("PRAGMA foreign_keys = ON")
         # its row read at once: an unread writing statement stays "in progress" while its cursor lives (a frame kept

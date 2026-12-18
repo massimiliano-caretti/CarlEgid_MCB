@@ -287,6 +287,8 @@ def register_system_jobs(services: EngineServices) -> None:
 
     if engine_calibration_on():                        # off (the default): no job, nothing imported (as Garmin's)
         services.scheduler.add_system_job(mark("Engine calibration"), ENGINE_CALIBRATION_TICK_S, calibrate_engines)
+    from engine.app.warm_up import idle_only, security_checks          # SR26-22 / 37: daily, off the event loop
+    services.scheduler.add_system_job(mark("Security checks"), 24 * 3600, security_checks(services))
     if getattr(getattr(services.settings, "engines", None), "page_cache_warm", False):   # RT-5, off: nothing imported
         from engine.llm.engines.page_cache_warm import start
         start(services)                                # the idle loop keeping the cold-loaded GGUFs in the page cache
@@ -302,7 +304,6 @@ def register_system_jobs(services: EngineServices) -> None:
             await services.knowledge.index_source(source["id"])
 
     # Jobs that use a model run only when idle and without evicting the loaded model (engine/llm/residency/residency.py)
-    from engine.app.warm_up import idle_only
     embedding_model = services.settings.memory.embedding_model
     if services.knowledge is not None:                 # a profile without documents: no index to keep fresh
         services.scheduler.add_system_job(mark("Document index refresh"), 3600,

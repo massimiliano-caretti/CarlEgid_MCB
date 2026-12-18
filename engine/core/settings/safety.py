@@ -42,6 +42,10 @@ class SafetySettings:
     # The credentials of data/secrets sealed at rest (AES-256-GCM, the key outside data/: engine/core/platform/
     # secret_seal.py); off = written in clear as before (owner 2026-11-28: a switch, off by default)
     seal_secrets: bool = False
+    # SR26-22 / SR26-37 (engine/maintenance/security_status.py): the sandbox's effective self-test and the audit
+    # chain's checkpoint outside data/, once at start in the background, then daily; off = only on the owner's click
+    # in Settings > Security
+    security_self_checks: bool = True
     # A forked chat gets its own copies of the attachments it carries over (engine/storage/fork_files.py), so deleting
     # the source chat never breaks the fork; off = the fork points at the source chat's files as before
     fork_copies_attachments: bool = True

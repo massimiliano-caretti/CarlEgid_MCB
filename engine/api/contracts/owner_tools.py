@@ -360,3 +360,34 @@ class DesktopCaptureState(Contract):
     image: DesktopCapturePart
     text: DesktopCapturePart
     background_input: DesktopCapturePart
+
+
+class SecurityLine(Contract):
+    """One line of the Security status (engine/maintenance/security_status.py, SR26-38): never a secret value."""
+
+    id: str                                  # sandbox | local_proof | seal | backups | disk | private_files | ...
+    state: str                               # ok | off | unavailable | unknown | failed
+    reason: str                              # a code the interface explains ("" = nothing to add)
+    data: dict[str, Any]                     # the line's evidence (paths, modes, counts, check verdicts)
+
+
+class SecurityStatus(Contract):
+    """GET /api/system/security: every line, how many per state, when it was read."""
+
+    lines: list[SecurityLine]
+    counts: dict[str, int]
+    checked_at: Number
+
+
+class PrivateFilesFixed(Contract):
+    """POST /api/system/security/private-files: the previewed changes applied, and those that could not be."""
+
+    changed: list[dict[str, Any]]            # path, mode (before), target, rollback
+    failed: list[dict[str, Any]]
+
+
+class AuditCheckpointAccepted(Contract):
+    """POST /api/system/security/audit-checkpoint: the chain as it is now kept as its checkpoint (SR26-37)."""
+
+    lines: int
+    written_at: Number

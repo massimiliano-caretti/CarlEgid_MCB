@@ -2939,6 +2939,9 @@ safety:                                # CarlEgid never deletes a user file or f
   seal_secrets: false                  # true = the credentials of data/secrets encrypted at rest (AES-256-GCM), the key
                                        # in ~/.config/carlegid/secrets.key (outside data/: keep a copy of it); Settings >
                                        # Backups switches it and converts the files at once
+  security_self_checks: true           # the sandbox's effective self-test (no network, resolver sockets and HOME hidden,
+                                       # seccomp loaded) and the audit chain's checkpoint outside data/, once at start in
+                                       # the background and daily; false = only from Settings > Security
   fork_copies_attachments: true        # a forked chat gets its own copies of the attachments it carries over, so
                                        # deleting the source chat never breaks the fork (false = shared as before)
   unsandboxed_programs_ask: true       # GMAT, slicers, ASTAP, RIFE where no sandbox can isolate them (Windows, macOS):

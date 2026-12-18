@@ -106,7 +106,10 @@ PAGE_CATALOGS = {"training": ("interface/js/components/training_",),
                  "models_engines": ("interface/js/components/models_engines_", "engine/api/models_engines.py",
                                     "engine/api/routes/system/models_engines.py"),   # Settings > Models and engines (E3a)
                  "live_checks": ("interface/js/components/live_checks_", "engine/maintenance/live_checks",
-                                 "engine/api/routes/system/live_checks.py")}       # the Live checks page
+                                 "engine/api/routes/system/live_checks.py"),       # the Live checks page
+                 "security": ("interface/js/components/security_status", "engine/maintenance/security_status",
+                              "engine/maintenance/private_files", "engine/maintenance/audit_checkpoint",
+                              "engine/maintenance/disk_encryption", "engine/sandbox/core/self_test")}   # SR26-38
 
 JS_CALL = re.compile(r"""(?<![\w$.])(?:t|mark)\(\s*("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\$]|\\.)*`)""")
 PLACEHOLDER = re.compile(r"\{(\w+)\}")

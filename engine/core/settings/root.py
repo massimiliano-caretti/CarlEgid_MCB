@@ -541,5 +541,11 @@ class Settings:
     def ensure_directories(self) -> None:
         """Creates the data folder. The chats' files and working folders are made on demand in the media folder of
         their person or of CarlEgid (engine/storage/media_home.py): data/files and data/workspace, the places of
-        before, are no longer made (each caller creates the folder it writes into)."""
-        self.paths.data_dir.mkdir(parents=True, exist_ok=True)
+        before, are no longer made (each caller creates the folder it writes into). A new data folder is made 0700,
+        the owner's only (SR26-10); an existing one keeps its mode (Settings > Security offers the fix)."""
+        if not self.paths.data_dir.exists():
+            self.paths.data_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                self.paths.data_dir.chmod(0o700)
+            except OSError:                                # a file system without POSIX modes: as it is
+                pass

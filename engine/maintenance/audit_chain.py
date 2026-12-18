@@ -9,6 +9,7 @@ secret_seal.py: ~/.config/carlegid/secrets.key, mode 600): rewriting a row AND i
 The audit log is never pruned (an account's deletion keeps it), so every gap is a finding.
 
     link(database, row)       appends the row's line (the last hash kept in memory: one short write per tool call)
+    head(database)            (n, h, row id) of the last line (SR26-37's checkpoint: audit_checkpoint.py)
     verify(database)          every chained row read back and checked: rows changed, rows deleted, chain lines
                               removed or reordered, rows written into the database without going through the log
                               (after the chain began); {"ok", "lines", "since", "problems"}
@@ -83,6 +84,29 @@ def link(database: Any, row: dict[str, Any]) -> None:
         _last[str(path)] = (number + 1, digest)
 
 
+def _complete_lines(text: str) -> list[str]:
+    """The lines of a chain text without a last line still being appended (link() writes a line and its newline at
+    once: a text not ending with a newline was read in the middle of that write)."""
+    lines = text.split("\n")
+    return lines[:-1]
+
+
+def head(database: Any) -> tuple[int, str, str]:
+    """(n, h, row id) of the chain's last line now ((0, GENESIS, "") for an empty or missing chain): SR26-37's
+    checkpoint (engine/maintenance/audit_checkpoint.py)."""
+    try:
+        with open(chain_path(database), "rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            handle.seek(max(0, handle.tell() - 4096))
+            lines = [line for line in _complete_lines(handle.read().decode("utf-8", "replace")) if line.strip()]
+    except FileNotFoundError:
+        return 0, GENESIS, ""
+    if not lines:
+        return 0, GENESIS, ""
+    last = json.loads(lines[-1])
+    return int(last["n"]), str(last["h"]), str(last["id"])
+
+
 def forget(database: Any) -> None:
     """The chain re-read from its file at the next link (a restored backup, a test's fresh database)."""
     with _lock:
@@ -93,7 +117,7 @@ def verify(database: Any) -> dict[str, Any]:
     path = chain_path(database)
     problems: list[str] = []
     try:
-        raw = path.read_text(encoding="utf-8").splitlines()
+        raw = _complete_lines(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {"ok": True, "lines": 0, "since": None, "problems": []}
     key = _key()
@@ -135,4 +159,4 @@ def verify(database: Any) -> dict[str, Any]:
     return {"ok": not problems, "lines": len(entries), "since": since, "problems": problems[:MAX_PROBLEMS]}
 
 
-__all__ = ["chain_path", "forget", "link", "verify"]
+__all__ = ["chain_path", "forget", "head", "link", "verify"]

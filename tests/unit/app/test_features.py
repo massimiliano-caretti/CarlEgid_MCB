@@ -186,7 +186,7 @@ def test_a_minimal_engine_builds_only_core_tools_and_chats(tmp_path):
     assert result["absent_but_loaded"] == []        # the packages a minimal engine no longer loads (I217 M3)
 
 
-FULL_JOBS = ["Daily backup", "Database checkpoint", "Update check", "Document index refresh",
+FULL_JOBS = ["Daily backup", "Database checkpoint", "Update check", "Security checks", "Document index refresh",
              "Document index upgrade", "Close idle Python sessions", "Close idle Julia sessions", "Close idle terminals",
              "Close idle browser sessions", "Arena worktree cleanup", "Conversation indexing",
              "Chat topics for the archive", "Temporary chat cleanup", "Trash retention", "Learning from feedback",
@@ -195,7 +195,8 @@ FULL_JOBS = ["Daily backup", "Database checkpoint", "Update check", "Document in
 
 
 def test_system_jobs_follow_the_profile(isolated_settings):
-    """Full: the 21 jobs, in order; minimal: only the core's (backup, checkpoint, update check, chats, trash, to-dos)."""
+    """Full: the 22 jobs, in order; minimal: only the core's (backup, checkpoint, update and security checks, chats,
+    trash, to-dos)."""
     from engine.main import create_app
 
     def jobs(profile: str) -> list[str]:
@@ -207,7 +208,7 @@ def test_system_jobs_follow_the_profile(isolated_settings):
             isolated_settings.features.profile = "full"
 
     assert jobs("full") == FULL_JOBS
-    assert jobs("minimal") == ["Daily backup", "Database checkpoint", "Update check",
+    assert jobs("minimal") == ["Daily backup", "Database checkpoint", "Update check", "Security checks",
                                "Chat topics for the archive", "Temporary chat cleanup", "Trash retention",
                                "To-do reminders"]
 
