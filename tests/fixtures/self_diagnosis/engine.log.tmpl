@@ -1,0 +1,12 @@
+{+0} | INFO    | engine.agents.chat.streaming | [t=a1b2c3d4 c={chat8}] Turn started (model qwen3.5:9b)
+{+1} | INFO    | engine.agents.strategy.turn_classification | [t=a1b2c3d4 c={chat8}] Turn kind: media
+{+2} | WARNING | engine.formats.scene3d.assets | [t=a1b2c3d4 c={chat8}] Not loaded in Blender: horse (no model of it in the library)
+{+3} | INFO    | engine.formats.scene3d.pacing | [t=a1b2c3d4 c={chat8}] Quality LOWERED to finish within the time one call has: 64 -> 16 samples
+{+3} | INFO    | engine.formats.scene3d.render | [t=a1b2c3d4 c={chat8}] Frame 12 of 240 rendered
+{+4} | WARNING | engine.tools.media.scene3d | [t=ffff0000 c={other8}] Not loaded in Blender: dragon (another chat's line)
+{+5} | ERROR   | engine.agents.loop.visual_look | [t=a1b2c3d4 c={chat8}] Vision look failed
+Traceback (most recent call last):
+  File "visual_look.py", line 190, in look
+TimeoutError: the vision model gave no verdict in 60 s
+{+6} | INFO    | engine.agents.chat.streaming | [t=a1b2c3d4 c={chat8}] Turn trace a1b2 written
+{+900} | WARNING | engine.tools.media.generation | [t=b2c3d4e5 c={chat8}] Not loaded: the line of a later turn

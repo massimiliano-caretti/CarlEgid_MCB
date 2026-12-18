@@ -1,0 +1,16 @@
+{
+  "hash": "ab12cd34",
+  "seconds": 10,
+  "fps": 24,
+  "frames": 240,
+  "resolution": [1280, 720],
+  "engine": "eevee",
+  "steps": [
+    {"kit": "sky", "params": {"hdri": "~/assets3d/sky_1k.hdr", "strength": 1.0}},
+    {"kit": "ground", "params": {"kind": "meadow", "size": 400}},
+    {"kit": "actor", "params": {"name": "horse", "asset": null, "placeholder": true, "location": [0, 0, 0], "motion": "run"}},
+    {"kit": "camera", "params": {"shot": "wide", "follow": "horse", "distance": 88.0, "height": 6.0, "lens": 35}},
+    {"kit": "light", "params": {"sun": 3.5, "angle": 40}}
+  ],
+  "pace": {"samples": 16, "denoiser": "fast", "on_twos": false}
+}

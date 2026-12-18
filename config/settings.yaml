@@ -1721,6 +1721,7 @@ agent:
     artifact_list: auto
     chart_check: auto                   # RG-1: a chart's colours checked (contrast, colour-blind vision); read-only
     inspect_binary: auto                # RG-12: a program or app examined read-only, offline, in the sandbox; never executed
+    diagnose_turn: auto                 # SG-3: the record of a past turn of the user's own chats, read-only
     artifact_data: auto                 # an artifact's own database (owner, 2026-11-15: automatic; changes stay in its versions)
     artifact_comments: auto             # read / answer an artifact's comments (owner, 2026-11-15: automatic)
     compile_latex: auto

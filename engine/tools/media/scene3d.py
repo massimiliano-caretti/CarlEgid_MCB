@@ -149,6 +149,7 @@ class Create3DSceneTool(Tool):
     visual_repair = True
     # its files checked: not empty, the format their name says, a sound / video longer than 0 s (SG-2)
     file_receipts = MEDIA
+    diagnostic_files = ("scene3d/*/plan.json", "scene3d/*/control.json")   # what Blender was told (diagnose_turn)
     title = "Create a 3D video scene"
     group = "media"
     keyword_only = True

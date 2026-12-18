@@ -36,7 +36,6 @@ from engine.tools.framework.definition import (EMPTY_INPUT_SCHEMA, ToolAnnotatio
 if TYPE_CHECKING:
     from engine.core.service_views import TurnServices
 
-
 # ToolResult.error_kind of a failed call, the three kinds an MCP client tells apart. Protocol: the call itself is wrong
 # (unknown tool, arguments not a JSON object); invalid input: arguments not readable; execution: anything else
 ERROR_PROTOCOL = "protocol"
@@ -256,6 +255,7 @@ class Tool(ABC):
     # document, any (by extension: a script), "" nothing; visual_repair: a low score asks the one repair round
     visual_output: str = ""
     visual_repair: bool = False
+    diagnostic_files: tuple[str, ...] = ()   # work files a call leaves, globs in the chat's folder (SG-3 diagnose_turn)
 
     def unavailable(self) -> str | None:
         """Why the tool cannot run now whatever the turn (an MCP server whose circuit is open); None = it can."""

@@ -5,11 +5,10 @@ from __future__ import annotations
 import re
 from collections import OrderedDict
 
-
 from engine.agents.intent.detectors import LINK_OBJECT, VERIFY_DEMAND
-
 from engine.agents.tool_choice.tool_selector.artifact_words import (  # noqa: F401 - re-exported
     ARTIFACT_INTENT, ARTIFACT_RIVALS, ARTIFACT_WORDS, SHOWCASE_WORDS)
+from engine.agents.tool_choice.tool_selector.diagnosis_words import KEYWORD_TOOLS as DIAGNOSIS_TOOLS
 from engine.agents.tool_choice.tool_selector.mod_words import MOD_REQUEST
 from engine.agents.tool_choice.tool_selector.scene3d_words import KEYWORD_TOOLS as SCENE3D_TOOLS
 
@@ -552,7 +551,7 @@ KEYWORD_ONLY_TOOLS = frozenset({
     "remember_where", "recall_where", "list_agents", "check_links", "send_to_phone", "find_mcp_servers", "add_mcp_server",
     "mcp_resources", "investigation", "run_workflow", "edit_document", "artifact_publish", "artifact_read",
     "artifact_list", "sh3d_edit", "separate_audio", "chart_check", "pdf_ops", "pdf_info", "resize_video",
-    "inspect_binary", "mod_create", "create_3d_scene", "find_3d_asset", "fetch_3d_asset"})
+    "inspect_binary", "mod_create", "create_3d_scene", "find_3d_asset", "fetch_3d_asset", "diagnose_turn"})
 # Keyword tools registered only when their setting is on (engine/tools/personal/photo_memory.py): a name is added only
 # while the registry has it, so with the setting off the selection (and the sticky list of the chat) is unchanged
 OPTIONAL_KEYWORD_TOOLS = [
@@ -564,6 +563,7 @@ OPTIONAL_KEYWORD_TOOLS = [
     (r"(^|\s)/investigate\b", ("investigation",)),       # the owner's command (engine/agents/modes/investigation_turn.py)
     (MOD_REQUEST, ("mod_create",)),                      # RG-9 an interface mod (mod_words.py; interface.mods)
     *SCENE3D_TOOLS,                       # a 3D video (scene3d), 3D assets from the web (assets3d): scene3d_words.py
+    *DIAGNOSIS_TOOLS,                     # SG-3 why a past turn came out wrong (diagnose_turn): diagnosis_words.py
 ]
 
 # The keyword patterns compiled ONCE: re.search(pattern, ...) looks every pattern up in the re module's cache, which

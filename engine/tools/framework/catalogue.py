@@ -223,6 +223,7 @@ TOOLS: tuple[tuple[str, str], ...] = (
     ("documents", "engine.tools.formats.pdf_ops:PdfOpsTool"),          # RG-2 the PDF toolkit (a new file beside it)
     ("documents", "engine.tools.formats.pdf_ops:PdfInfoTool"),         # RG-2 a PDF's structure (read-only)
     ("coding", "engine.tools.code.inspect_binary:InspectBinaryTool"),   # RG-12 read-only binary / app inspection
+    ("core", "engine.tools.personal.diagnose:DiagnoseTurnTool"),       # SG-3 why a past turn came out wrong (read-only)
 )
 
 
