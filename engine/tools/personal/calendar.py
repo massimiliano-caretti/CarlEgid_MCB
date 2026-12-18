@@ -19,6 +19,7 @@ from engine.core.awareness.time_awareness import compact_timestamp
 from engine.assistant.personal.calendar_store import CalendarError
 from engine.assistant.scheduler.schedule_rules import ScheduleError, parse_local_datetime
 from engine.tools.framework.base import Tool, ToolContext, ToolResult, delivery_stem
+from engine.tools.framework.receipts import calendar_event, scheduled_task
 from engine.tools.framework.definition import ToolAnnotations
 from engine.core.service_views import Scheduling
 
@@ -81,18 +82,19 @@ class CalendarAddEventTool(Tool):
                 str(arguments.get("location") or ""), str(arguments.get("notes") or ""), sync_external=not context.restricted)
         except (CalendarError, ScheduleError, KeyError) as exc:
             return ToolResult.failure(str(exc))
-        note = ""
+        note, receipts = "", [calendar_event(event["id"])]        # both read back from their stores (SG-2)
         if minutes:
             remind_at = parse_local_datetime(event["start_at"]) - timedelta(minutes=minutes)
             if remind_at > datetime.now().astimezone():
-                services.scheduler.tasks.create(
+                task = services.scheduler.tasks.create(
                     context.user_id, f"{event['title']} in {minutes} minutes", "reminder",
                     f"{event['title']} at {parse_local_datetime(event['start_at']):%H:%M}"
                     + (f" ({event['location']})" if event["location"] else ""),
                     "once", {"at": remind_at.strftime("%Y-%m-%dT%H:%M")},
                 )
                 note = f" Reminder {minutes} minutes before."
-        return ToolResult(f"Appointment added:\n{_format_event(event)}{note}")
+                receipts.append(scheduled_task(task["id"]))
+        return ToolResult(f"Appointment added:\n{_format_event(event)}{note}", receipts=receipts)
 
 
 class CalendarListEventsTool(Tool):
@@ -146,8 +148,10 @@ class CalendarDeleteEventTool(Tool):
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         services: Scheduling = context.services
-        deleted = services.calendar.delete_event(str(arguments.get("event_id", "")), context.user_id)
-        return ToolResult("Appointment deleted." if deleted else "Appointment not found.", ok=deleted)
+        event_id = str(arguments.get("event_id", ""))
+        deleted = services.calendar.delete_event(event_id, context.user_id)
+        return ToolResult("Appointment deleted." if deleted else "Appointment not found.", ok=deleted,
+                          receipts=[calendar_event(event_id, present=False)])
 
 
 class CalendarExportTool(Tool):

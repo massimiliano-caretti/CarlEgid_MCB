@@ -7,6 +7,7 @@ from pathlib import Path
 
 from engine.core.i18n import msg
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
+from engine.tools.framework.receipts import git_pushed
 from engine.tools.git import git_schemas as schemas
 from engine.sandbox.git_safety import git_argv_async
 
@@ -156,5 +157,7 @@ class GitPushTool(Tool):
             return as_result(code, output, context)
         count = ahead.strip() if ahead.strip().isdigit() else "?"
         card = git_card("push", repo, branch=branch, remote=remote, commits_pushed=count)
+        code, sha = await git(repo, "rev-parse", f"refs/heads/{branch}")    # the remote must point at it (SG-2)
         return ToolResult(f"Pushed {branch} to {remote} ({count} new commit(s)).\n{output.strip()[-600:]}\n"
-                          "Next: forge_pr action=create (draft) if there is no PR yet, or forge_ci action=wait.", cards=[card])
+                          "Next: forge_pr action=create (draft) if there is no PR yet, or forge_ci action=wait.", cards=[card],
+                          receipts=[git_pushed(repo, remote, branch, sha.strip())] if code == 0 and sha.strip() else None)

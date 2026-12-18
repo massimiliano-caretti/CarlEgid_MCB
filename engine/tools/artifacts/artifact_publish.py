@@ -15,6 +15,7 @@ from engine.assistant.artifacts.edits import Problem, ops_from, wanted
 from engine.tools.artifacts.publish_args import apply_edits, files_of, kind_of, sorted_changes, with_entry
 from engine.tools.artifacts.publish_ops import before_texts, changes_note, ops_files, slide_edits
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
+from engine.tools.framework.receipts import artifact_published
 
 
 def folder(arguments: dict) -> str | None:
@@ -125,4 +126,5 @@ class ArtifactPublishTool(Tool):
             return ToolResult.failure(str(error.message))
         text = (f"{verb} the artifact {summary(record)}\nThe user opens it in {SHOWCASE}; the page is "
                 f"private unless the user shares it. {reply_wording(record)}{changed}{kept_to_sources}")
-        return ToolResult(text, cards=[card(record)])
+        return ToolResult(text, cards=[card(record)],         # the store holds that version (SG-2)
+                          receipts=[artifact_published(record["id"], int(record.get("current_version") or 0))])

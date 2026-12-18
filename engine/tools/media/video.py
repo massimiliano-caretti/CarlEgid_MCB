@@ -23,6 +23,7 @@ from engine.coding.workspace.paths import resolve_code_path
 from engine.integrations.comfyui.workflows import build_music_workflow, build_video_workflow
 from engine.core.i18n import msg
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
+from engine.tools.framework.receipts import MEDIA
 from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.media import video_plan
 from engine.tools.media.generation import MAX_MUSIC_SECONDS, run_comfy_workflow, video_length_cap
@@ -310,6 +311,8 @@ class ExtendVideoTool(Tool):
     name = "extend_video"
     visual_output = "video"                     # looked at before it is told (loop/visual_check.py)
     visual_repair = True
+    # its files checked: not empty, the format their name says, a sound / video longer than 0 s (SG-2)
+    file_receipts = MEDIA
     group = "media"
     description = (
         "EXTENDS a video (generated or the user's): its last frame is animated with a new English prompt "
@@ -377,6 +380,7 @@ class AddAudioToVideoTool(Tool):
     path_scope = "file_read"
     name = "add_audio_to_video"
     visual_output = "video"                     # looked at before it is told; no repair: an edit of a given file
+    file_receipts = MEDIA
     group = "media"
     description = (
         "Adds a SOUNDTRACK to an existing video, fitted to its length: audio=music (instrumental, ComfyUI "

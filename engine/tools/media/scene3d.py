@@ -38,6 +38,7 @@ from pathlib import Path
 from engine.core.i18n import msg
 from engine.core.service_views import SettingsView, ToolCatalogue
 from engine.tools.framework.base import ERROR_INVALID_INPUT, Tool, ToolContext, ToolResult
+from engine.tools.framework.receipts import MEDIA
 from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.media.scene3d_schemas import DESCRIPTION, INPUT_SCHEMA, OUTPUT_SCHEMA, choice_words, to_spec
 
@@ -146,6 +147,8 @@ class Create3DSceneTool(Tool):
     name = TOOL_NAME
     visual_output = "video"                     # looked at before it is told (loop/visual_check.py)
     visual_repair = True
+    # its files checked: not empty, the format their name says, a sound / video longer than 0 s (SG-2)
+    file_receipts = MEDIA
     title = "Create a 3D video scene"
     group = "media"
     keyword_only = True

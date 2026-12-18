@@ -17,6 +17,7 @@ import asyncio
 import os
 import re
 import shlex
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -27,7 +28,7 @@ from engine.storage.output_names import free_file
 from engine.core.platform.processes import terminate_process_group  # noqa: F401  (re-exported: the old import path)
 from engine.security.guards.deletion_runtime import net_guard, open_net, settle_into
 from engine.security.guards.destructive_guard import guard_tool_call
-from engine.tools.code import shell_outcome
+from engine.tools.code import shell_outcome, shell_receipts
 from engine.tools.framework.path_repair import repair_chat_ids_in_text
 from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.framework.base import ERROR_EXECUTION, PROJECT_FILES, Tool, ToolContext, ToolResult, changed_files, snapshot_files, space_path_hint
@@ -239,7 +240,8 @@ class RunPythonTool(Tool):
                                       extra_env={"PYTHONPATH": _python_path(context.code_root, arguments),
                                                  "CARLEGID_SCRATCH": str(scratch_dir(context))},
                                       label=script.name)
-        produced = changed_files(before, snapshot_files(workspace), root=workspace)
+        after = snapshot_files(workspace)
+        produced = changed_files(before, after, root=workspace)
         result = format_process_result(run.code, run.output, settings.max_tool_output_chars, produced,
                                        output_log_path(context, script.stem))
         compact = run.code == 0 and getattr(settings, "coding_compact_results", False)   # the path matters on a failure
@@ -255,7 +257,10 @@ class RunPythonTool(Tool):
             result.output += f"\n{completed}"
         if self.repair_edits:
             result.output = _repair_notes(result, script, code, repaired_from, previous, arguments)
-        return await settle_into(net, result)
+        result = await settle_into(net, result)
+        if result.ok:                                   # the files it deleted stay deleted (SG-2)
+            result.receipts = shell_receipts.deleted(before, after, workspace)
+        return result
 
 
 def _python_path(code_root: Path, arguments: dict) -> str:
@@ -414,6 +419,7 @@ class RunShellTool(Tool):
         # `python` / `pip` of the line run the chat's one interpreter (python_shims.py: the tests' one, not the PATH's)
         from engine.tools.code.python_shims import shell_env
         shims = shell_env(context, plan) if getattr(settings, "one_python", True) else {}
+        started = time.monotonic()                      # a service restarted by the line: after this (receipts)
         async with net_guard(net):                      # settled also when the run fails or is stopped
             run = await run_sandboxed(plan, line, cwd, call_timeout(arguments, settings.command_timeout_s),
                                       workspace=workspace, dependency_root=context.project_root, label=command,
@@ -421,7 +427,8 @@ class RunShellTool(Tool):
         code = shell_outcome.settled(line, run.code)
         if code != run.code:
             run.code, run.exit_reason = code, ""        # SIGPIPE of a producer told to stop: not a kill
-        produced = changed_files(before, snapshot_files(workspace), root=workspace)
+        after = snapshot_files(workspace)
+        produced = changed_files(before, after, root=workspace)
         result = format_process_result(run.code, run.output, settings.max_tool_output_chars, produced,
                                        output_log_path(context, "shell"))
         misplaced = misplaced_project_files(produced, workspace, context)
@@ -457,7 +464,10 @@ class RunShellTool(Tool):
         if run.code != 0:
             # The usual cause on computers with spaces in a folder name: an unquoted path split in two
             result.output += space_path_hint(command, run.output, [workspace, context.project_root, cwd, data_dir])
-        return await settle_into(net, result)
+        result = await settle_into(net, result)
+        if result.ok:                                   # what the run recorded, checked by the loop (SG-2)
+            result.receipts = [*shell_receipts.deleted(before, after, workspace), *shell_receipts.services(command, started)]
+        return result
 
 
 class InstallPackageTool(Tool):

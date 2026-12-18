@@ -26,6 +26,7 @@ from engine.core.i18n import msg
 from engine.core.ids import utc_now_iso
 from engine.llm.residency.memory_planner import query_gpu_memory
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
+from engine.tools.framework.receipts import MEDIA
 from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.code.execution import run_process
 from engine.core.service_views import MediaBackends, SettingsView
@@ -150,6 +151,8 @@ class ListVoicesTool(Tool):
 
 class SpeakWithVoiceTool(Tool):
     name = "speak_with_voice"
+    # its files checked: not empty, the format their name says, a sound / video longer than 0 s (SG-2)
+    file_receipts = MEDIA
     group = "media"
     description = (
         "Creates a spoken audio file with a saved CUSTOM VOICE (save_voice), very natural. Slower than "

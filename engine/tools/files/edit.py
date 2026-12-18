@@ -44,6 +44,7 @@ from engine.coding.workspace.edit_guard import guard_async
 from engine.coding.workspace.paths import display_path, is_freely_writable, resolve_code_path
 from engine.core.i18n import msg
 from engine.tools.framework.base import PROJECT_EDITS, Tool, ToolContext, ToolResult, compact_results
+from engine.tools.framework.receipts import edit_landed
 from engine.tools.files import edit_match, near_match, rejected_edit
 from engine.tools.files.edit_match import (  # noqa: F401  (re-exported: near_match, patch, tests)
     _find_tolerant, _reindent, best_match_block, closest_lines)
@@ -335,6 +336,7 @@ async def write_and_report(path: Path, before: str, after: str, context: ToolCon
     compact = excerpt and compact_results(context)       # the excerpt replaces 635 of 1,708 chars; the chat keeps them
     result = ToolResult(head + ("" if compact else diff) + tail, ok=True, display_output=head + diff + tail)
     result.edit_texts = (path, before, after)            # read by the model-gap assists (engine/coding/assist)
+    result.receipts = [edit_landed(path, before, after)]  # the new text checked on disk (SG-2, framework/receipts.py)
     return result
 
 

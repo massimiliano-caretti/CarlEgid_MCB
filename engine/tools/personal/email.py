@@ -27,6 +27,7 @@ from engine.core.settings import EmailSettings
 from engine.security.auth import mail_tls
 from engine.security.auth.mail_oauth import MailLogin
 from engine.tools.framework.base import Tool, ToolContext, ToolResult, resolve_target, truncate
+from engine.tools.framework.receipts import message_sent
 from engine.tools.framework.definition import ToolAnnotations
 from engine.core.service_views import SettingsView
 
@@ -104,8 +105,11 @@ def one_line(value: str) -> str:
 
 def send_email_sync(settings: EmailSettings, to: list[str], subject: str, body: str, attachments: list[Path],
                     headers: dict[str, str] | None = None, attachment_names: dict[Path, str] | None = None,
-                    secrets_dir: Path | None = None) -> None:
-    """headers: extra headers (In-Reply-To / References of the email channel); attachment_names: display names."""
+                    secrets_dir: Path | None = None) -> dict:
+    """
+    headers: extra headers (In-Reply-To / References of the email channel); attachment_names: display names.
+    Returns the recipients the server refused ({address: (code, reason)}; {} = all accepted).
+    """
     message = EmailMessage()
     message["From"] = settings.address or settings.username
     message["To"] = ", ".join(one_line(address) for address in to)
@@ -121,7 +125,8 @@ def send_email_sync(settings: EmailSettings, to: list[str], subject: str, body: 
     login = mail_login(settings, secrets_dir)    # not configured: refused before any contact with the mail server
     with smtp_connection(settings, login) as smtp:
         login.smtp(smtp)
-        smtp.send_message(message)
+        refused = smtp.send_message(message)
+    return refused if isinstance(refused, dict) else {}
 
 
 def mail_login(settings: EmailSettings, secrets_dir: Path | None = None) -> MailLogin:
@@ -231,14 +236,15 @@ class SendEmailTool(Tool):
             return ToolResult.failure("attachments not found: " + ", ".join(missing))
         try:
             services: SettingsView = context.services
-            await asyncio.to_thread(
+            refused = await asyncio.to_thread(
                 send_email_sync, services.settings.email, recipients,
                 str(arguments.get("subject", "")), str(arguments.get("body", "")), attachments,
                 **_oauth_folder(context),
             )
         except (smtplib.SMTPException, OSError, RuntimeError, ValueError) as exc:
             return ToolResult.failure(f"email NOT sent: {type(exc).__name__}: {exc}")
-        return ToolResult(f"Email sent to {', '.join(recipients)}")
+        return ToolResult(f"Email sent to {', '.join(recipients)}",     # the server's own answer kept (SG-2)
+                          receipts=[message_sent("email", recipients, refused=refused if isinstance(refused, dict) else None)])
 
 
 class ReadEmailTool(Tool):

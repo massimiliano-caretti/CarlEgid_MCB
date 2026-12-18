@@ -28,6 +28,7 @@ from engine.assistant.factual_requests import NO_FAKE_PICTURE, about_news
 from engine.core.i18n import msg
 from engine.assistant.speech.transcription_quality import QUALITY_PARAMETER, decide_async, status_text, transcribe_kwargs
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
+from engine.tools.framework.receipts import MEDIA
 from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.media import photo_style
 from engine.tools.media.video_editing import AUDIO_PARAMETERS, VideoEditingError, ensure_mp4, probe_media
@@ -132,6 +133,8 @@ class GenerateImageTool(Tool):
     name = "generate_image"
     visual_output = "image"                     # looked at before it is told (loop/visual_check.py)
     visual_repair = True
+    # its files checked: not empty, the format their name says, a sound / video longer than 0 s (SG-2)
+    file_receipts = MEDIA
     group = "media"
     description = (
         "Generates a NEW image from a text description (ComfyUI, comfyui.image_model). Write the prompt in ENGLISH, "
@@ -224,6 +227,7 @@ class GenerateVideoTool(Tool):
     name = "generate_video"
     visual_output = "video"                     # looked at before it is told (loop/visual_check.py)
     visual_repair = True
+    file_receipts = MEDIA
     path_scope = "file_read"
     path_arguments = ("start_image_path",)
     paths_from_process_cwd = True
@@ -358,6 +362,7 @@ AUDIO_FORMATS = ("mp3", "wav", "ogg")
 
 class TextToAudioTool(Tool):
     name = "text_to_audio"
+    file_receipts = MEDIA
     group = "media"
     description = ("Converts a text into a spoken audio FILE (Piper voice). To answer the user aloud in the chat use "
                    "speak_replies instead.")
@@ -486,6 +491,7 @@ def lyrics_language(lyrics: str) -> str | None:
 
 class GenerateMusicTool(Tool):
     name = "generate_music"
+    file_receipts = MEDIA
     group = "media"
     description = (
         "Text-to-music: a new piece (MP3) from a style text (ACE-Step model, ComfyUI); slow. Uses NO data: "

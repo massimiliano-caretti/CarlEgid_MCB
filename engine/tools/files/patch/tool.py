@@ -12,6 +12,7 @@ from engine.coding.workspace.edit_guard import guard_async
 from engine.coding.workspace.paths import display_path, is_freely_writable, resolve_code_path
 from engine.core.i18n import msg
 from engine.tools.framework.base import PATH_SCOPE_WRITE, PROJECT_EDITS, Tool, ToolContext, ToolResult, resolve_target
+from engine.tools.framework.receipts import edit_landed
 from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.files import edit_match
 from engine.tools.files.edit import edit_excerpt, unified_diff
@@ -258,6 +259,7 @@ class ApplyPatchTool(Tool):
         header = f"Patch applied: {len(planned)} file{'s' if len(planned) != 1 else ''} (+{added} -{removed} lines)"
         result = ToolResult(header + "\n\n" + "\n\n".join(sections), ok=True)
         result.changed_files = [str(item.path) for item in planned]
+        result.receipts = [edit_landed(item.path, item.before or "", item.after) for item in planned]   # SG-2
         if len(planned) == 1:
             result.edit_texts = (planned[0].path, planned[0].before, planned[0].after)   # model-gap assists
         return result

@@ -12,6 +12,7 @@ from engine.assistant.scheduler import callbacks
 from engine.assistant.scheduler.event_triggers import MIN_CHECK_MINUTES, MODEL_EVENT_KINDS, OWNER_ONLY_EVENTS
 from engine.assistant.scheduler.schedule_rules import MIN_INTERVAL_MINUTES, SCHEDULE_TYPES, ScheduleError
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
+from engine.tools.framework.receipts import scheduled_task
 from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.framework.operations import OperationSpec
 from engine.core.service_views import Scheduling
@@ -119,7 +120,7 @@ class ScheduleTaskTool(Tool):
         except (ScheduleError, ValueError, KeyError) as exc:
             return ToolResult.failure(str(exc))
         return ToolResult(f"Scheduled '{task['title']}' ({task['kind']}): {task['description']}. "
-                          f"Next run: {task['next_run_at']} (UTC). Id: {task['id']}")
+                          f"Next run: {task['next_run_at']} (UTC). Id: {task['id']}", receipts=[scheduled_task(task["id"])])
 
 
 class ListScheduledTasksTool(Tool):
@@ -151,5 +152,7 @@ class CancelScheduledTaskTool(Tool):
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         services: Scheduling = context.services
-        deleted = services.scheduler.tasks.delete(str(arguments.get("task_id", "")), context.user_id)
-        return ToolResult("Task deleted." if deleted else "Task not found.", ok=deleted)
+        task_id = str(arguments.get("task_id", ""))
+        deleted = services.scheduler.tasks.delete(task_id, context.user_id)
+        return ToolResult("Task deleted." if deleted else "Task not found.", ok=deleted,
+                          receipts=[scheduled_task(task_id, present=False)])

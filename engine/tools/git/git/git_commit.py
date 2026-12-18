@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import re
 
 from engine.core.i18n import msg
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
+from engine.tools.framework.receipts import git_committed
 from engine.tools.git import git_schemas as schemas
 
 from engine.tools.git.git.common import as_result, forge_config, git, repository, staged_secret_refusal
+
+COMMITTED = re.compile(r"^\[[^\]\n]*?\s([0-9a-f]{7,40})\]", re.MULTILINE)     # "[main 1a2b3c4] message"
 
 
 class GitCommitTool(Tool):
@@ -51,4 +55,7 @@ class GitCommitTool(Tool):
             return ToolResult.failure(refusal)
         code, output = await git(repo, "commit", "-m", message)
         extra = ([note] if note else []) + ([f"Left out (stray files): {', '.join(left_out[:10])}"] if left_out else [])
-        return as_result(code, "\n".join([output.strip(), *extra]) if code == 0 else output, context)
+        result = as_result(code, "\n".join([output.strip(), *extra]) if code == 0 else output, context)
+        if code == 0 and (made := COMMITTED.search(output)):
+            result.receipts = [git_committed(repo, made.group(1))]     # HEAD is the commit it names (SG-2)
+        return result

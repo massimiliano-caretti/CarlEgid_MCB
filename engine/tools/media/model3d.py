@@ -28,6 +28,7 @@ from pathlib import Path
 
 from engine.core.i18n import msg
 from engine.tools.framework.base import Tool, ToolContext, ToolResult, truncate
+from engine.tools.framework.receipts import MEDIA
 from engine.tools.framework.definition import ToolAnnotations
 from engine.tools.media.model3d_schemas import DEFAULT_FORMATS, DESCRIPTION, FORMAT_ALIASES, FORMATS, INPUT_SCHEMA
 from engine.core.service_views import SettingsView
@@ -154,6 +155,8 @@ def _stem(text: str) -> str:
 
 class Create3DModelTool(Tool):
     name = "create_3d_model"
+    # its files checked: not empty, the format their name says, a sound / video longer than 0 s (SG-2)
+    file_receipts = MEDIA
     group = "documents"
     description = DESCRIPTION
     input_schema = INPUT_SCHEMA

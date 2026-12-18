@@ -236,8 +236,10 @@ class ShellSessionTool(Tool):
             except ValueError as exc:
                 return ToolResult.failure(str(exc))
             register_background(registry, manager, process, context)
+            from engine.tools.framework.receipts import process_running    # still alive a moment later (SG-2)
             return ToolResult(f"Started in the background: '{name}' (PID {process.process.pid}). Output in {process.log_path}: "
-                              "read it with action='logs'.")
+                              "read it with action='logs'.",
+                              receipts=[process_running(process.process.pid, log=process.log_path)])
         timeout = min(max(int(arguments.get("timeout") or DEFAULT_TIMEOUT_S), 5), MAX_TIMEOUT_S)
         limit = services.settings.agent.max_tool_output_chars
         log_path = context.workspace / "logs" / f"{datetime.now():%Y%m%d_%H%M%S_%f}_session.log"
