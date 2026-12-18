@@ -7,6 +7,25 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0744 - 2026-12-18
+
+- A local MCP connector you add by hand now starts in CarlEgid's sandbox when this computer supports it: it sees only
+  the folders chosen for it (the files or databases you gave it, written; the program's own folder, read). Connectors
+  you already have are not changed; Settings > Connectors shows for each one whether it runs in the sandbox, with its
+  own switch, and its own folder is included in backups. A connector that fails inside the sandbox says so and how
+  to run it outside. Browser connectors (Playwright, Chrome DevTools) stay outside because they open a window.
+- CarlEgid now remembers the fingerprint (SHA-256) of each local connector's program, as it already did for its
+  tools. If the program changes without you changing the connector, its tools ask once before running, with the old
+  and new fingerprint; your OK covers the other connectors using the same program. A program first seen by a new
+  connector never counts as approved for the others. A remote connector says it cannot be verified. Connecting is as
+  fast as before.
+- New "Stop everything of mine" button at the top of the Activity panel: one click and a short confirmation stop your
+  background and scheduled agent runs (also "Reproduce run"), close the programs they started, end the "this command"
+  and "this turn" permissions, and hold your automatic runs until you press Resume. The chat you have open goes on and
+  other users are not touched. At Resume, tasks that fell due during the hold move to their next normal time instead
+  of all starting at once.
+- Action: none.
+
 ## G:001.0743 - 2026-12-18
 
 - One rule for every new password (sign-up, your own change, an administrator's reset): at least 15 characters, or 8
