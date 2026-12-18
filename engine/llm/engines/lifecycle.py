@@ -56,8 +56,7 @@ from urllib.parse import urlsplit
 from engine.core.atomic_write import atomic_write
 from engine.llm.engines import COLIBRI, LABELS, SERVERS, STRATA, UNLOADABLE
 from engine.llm.engines.http_probe import HttpProbe              # GET /health, /v1/models, Strata's /unload (re-exported)
-from engine.llm.engines.start_command import command_line, log_tail   # the start command (re-exported: registry,
-                                                                        # tests) and its log's last line
+from engine.llm.engines.start_command import command_line, log_tail   # start command, log's last line (re-exported)
 
 logger = logging.getLogger(__name__)
 
@@ -166,7 +165,6 @@ class EngineLifecycle:
         """process_identity's reader (made at its first use with the coordinator on; None = decides nothing)."""
         if self._identity is None and self._os_reader:
             from engine.llm.engines.process_identity import IdentityReader
-
             self._identity = IdentityReader()
         return self._identity
 
