@@ -418,7 +418,7 @@ def _start_run(services: ChatAgenda, task: dict, title: str, on_done) -> str:
         finally:
             scheduler.running.pop(running.id, None)
 
-    scheduler._spawn(job())                       # tracked by the scheduler: cancelled when the engine stops
+    scheduler._spawn(job(), job_id=running.id)    # tracked by the scheduler: cancelled when the engine stops
     return conversation_id
 
 

@@ -61,6 +61,11 @@ def is_running(project_id: str) -> bool:
     return coordinator_of(project_id) is not None or checking(project_id)
 
 
+def running_ids() -> list[str]:
+    """The projects whose coordinator or checks run now ("Stop everything of mine")."""
+    return [project_id for project_id in {*_RUNNING, *_CHECKING} if is_running(project_id)]
+
+
 def reconcile(store: ProjectStore, project: Project) -> Project:
     from engine.agents.projects import checks
 

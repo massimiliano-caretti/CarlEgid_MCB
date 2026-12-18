@@ -15,6 +15,8 @@ run_in_background), one registry for the whole engine, its entries grouped by ch
       finish(task, code)  the task ended by itself (the watcher calls it; a kind without a process calls it itself)
       stop(cid, id)       stops a running task through its own `stop` (shell: ShellSessionManager.stop_background)
       tasks(cid) / get(cid, id) / unnoticed(cid) / take_unnoticed(cid) / output_tail(task)
+      running()           every chat's running tasks ("Stop everything of mine", engine/agents/runs/stop_everything.py);
+                          a task's `watcher` is the asyncio task awaiting its end (None without an event loop)
       subscribe(callback) called with every task that ENDED BY ITSELF (never a stopped one): the wake of the idle
                           chat (engine/agents/chat/background_wake.py) listens here
       events: a task may carry `events` (an OutputWatch: has_events / note / take_note / stop): its matched lines
@@ -72,6 +74,7 @@ class BackgroundTask:
     on_noticed: Callable[[], None] | None = field(default=None, repr=False)   # the kind's own "seen" flag
     stop_with: Callable[[], Awaitable[bool]] | None = field(default=None, repr=False)
     events: Any = field(default=None, repr=False)        # its events not told yet (an OutputWatch), None for most kinds
+    watcher: Any = field(default=None, repr=False)       # the asyncio task awaiting its end (registry._watch)
 
     @property
     def running(self) -> bool:
@@ -139,6 +142,7 @@ class BackgroundTaskRegistry:
             self.finish(task, code)
 
         watching = loop.create_task(watcher(), name=f"background-task-{task.id}")
+        task.watcher = watching
         self._watchers.add(watching)
         watching.add_done_callback(self._watchers.discard)
 
@@ -168,6 +172,10 @@ class BackgroundTaskRegistry:
 
     def get(self, conversation_id: str, task_id: str) -> BackgroundTask | None:
         return self._tasks.get(conversation_id, {}).get(task_id)
+
+    def running(self) -> list[BackgroundTask]:
+        """The running tasks of every chat (start order within a chat)."""
+        return [task for tasks in list(self._tasks.values()) for task in list(tasks.values()) if task.running]
 
     def unnoticed(self, conversation_id: str) -> list[BackgroundTask]:
         """Tasks that ended by themselves, ask to be told and the model does not know about yet (start order)."""

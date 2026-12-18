@@ -12,7 +12,8 @@ after it (a newer message is answered by its own turn) and not busy now.
 HOW: DELAY_S after the start (the models warm up first), as the [Continue] button does: a resume turn with the
 interrupted turn's own options (TurnJournal.prepare_resume). Nobody is watching it, so a permission it asks is
 denied (the scheduler's rule for unattended turns); the answer lands in the chat, the interface shows it on its next
-look (a live page reattaches to a running turn). Off with ENABLED = False.
+look (a live page reattaches to a running turn). Never for a user whose runs are held ("Stop everything of mine",
+engine/core/platform/agents_block.py held_for): his [Continue] card waits for him. Off with ENABLED = False.
 """
 
 from __future__ import annotations
@@ -74,9 +75,13 @@ async def _answer(services: ToolTurn, runner: Any, row: dict) -> None:
     from engine.agents.chat.request import ChatTurnRequest
     from engine.core import stream_events
 
+    from engine.core.platform import agents_block
+
     conversation_id = row["conversation_id"]
     if runner.is_busy(conversation_id) or runner.journal._turn_row(conversation_id) is None:
         return                                         # the person pressed Continue meanwhile
+    if agents_block.held_for(row["user_id"]):
+        return                                         # his runs are held: the [Continue] card waits for him
     options = json.loads(row["options"] or "{}")
     user = services.users.get(row["user_id"]) if row["user_id"] else None
     request = ChatTurnRequest(conversation_id=conversation_id, message="", resume=True, user_id=row["user_id"],

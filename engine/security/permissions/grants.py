@@ -188,6 +188,16 @@ class GrantStore:
                     del self._memory[grant_id]
             return self._turns[conversation_id]
 
+    def end_turn_grants(self, conversation_id: str) -> int:
+        """The chat's "this command" / "this turn" grants end now, its turn going on ("Stop everything of mine" on a
+        run of the chat); how many ended. The hour and project grants stay (Settings lists them, with Revoke)."""
+        with self._lock:
+            ended = [grant_id for grant_id, grant in self._memory.items() if grant.conversation_id == conversation_id
+                     and grant.kind in (KIND_COMMAND, KIND_TURN)]
+            for grant_id in ended:
+                del self._memory[grant_id]
+        return len(ended)
+
     def current_turn(self, conversation_id: str) -> int:
         return self._turns.get(conversation_id, 0)
 

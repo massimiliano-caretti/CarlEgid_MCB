@@ -18,7 +18,8 @@ the page: engine/agents/chat/attention.py), and its end is a notice too.
   - caps: at most agent.background_wake_per_hour wakes per chat in an hour and MAX_HOPS wakes in a chain (a woken turn
     that starts a task whose end wakes it again, ...); beyond, the tasks stay unnoticed and the next turn's step note
     tells them. Never a deleted or temporary chat, never a stopped task, never the chats of users connected from the
-    network unless agent.background_wake_network_users;
+    network unless agent.background_wake_network_users, never a user whose runs are held ("Stop everything of mine",
+    engine/core/platform/agents_block.py held_for: the tasks stay unnoticed, the next turn's step note tells them);
   - a watch (shell_session action='watch', engine/agents/runs/output_watch.py) whose output matched while the chat
     is idle wakes it the same way (same debounce and caps), its note line the watch's own "[Watch] ..." note; during a
     turn the step note tells it (engine/agents/loop/turn_notices.py), what is left when the turn ends wakes the chat;
@@ -34,6 +35,7 @@ from collections import deque
 from typing import Any
 
 from engine.agents.runs.background_registry import KIND_AGENT, KIND_SHELL, BackgroundTask
+from engine.core.platform import agents_block
 from engine.core.service_views import ChatWake
 
 logger = logging.getLogger(__name__)
@@ -177,6 +179,9 @@ class BackgroundWake:
         tails = [registry.output_tail(task, TAIL_LINES * 4) for task in finished]
         note = wake_note(finished, tails, [task.events.note() for task in watches])
         user_id = tasks[0].user_id if tasks[0].user_id is not None else conversation.get("user_id")
+        if agents_block.held_for(user_id):
+            logger.info("Background wake skipped: the user's runs are held (Stop everything of mine)")
+            return
         card = wake_card(tasks)
         results = [dict(result) for task in finished for result in task.cards]   # shown on the woken message
         registry.set_turn_hops(conversation_id, hops)

@@ -5,6 +5,7 @@
  *    new notifications also appear as a toast and as a system notification
  *  - panel with these tabs:
  *      Running                jobs in progress (answers, indexing, scheduled tasks, maintenance)
+ *    Running and Scheduled open with "Stop everything of mine" or, after it, the hold and Resume (runs_hold.js)
  *      Scheduled              reminders and recurring tasks: creation, activation, deletion
  *      Calendar and contacts  appointments of the next days and address book
  *      Notifications          history of the notifications (click = opens the linked chat)
@@ -18,6 +19,7 @@ import { FRAMEWORK_AVATAR, ICONS } from "../utils/icons.js";
 import { deleteAutomationDialog, openAutomationEditor } from "./automation_dialog.js";
 import { openDialog } from "./dialog.js";
 import { ResultsInbox } from "./results_inbox.js";
+import { renderRunsHold } from "./runs_hold.js";
 import { showToast } from "./toast.js";
 import { TokenSpeed } from "./token_speed.js";
 
@@ -210,7 +212,8 @@ export class ActivityPanel {
 
   renderJobs(body) {
     const list = el("div");
-    body.append(el("p.muted", { text: t("Jobs running right now (the list refreshes by itself).") }), list);
+    const hold = el("div.runs-hold");
+    body.append(hold, el("p.muted", { text: t("Jobs running right now (the list refreshes by itself).") }), list);
     const refresh = async () => {
       let jobs = [];
       try { jobs = await this.client.jobs(); } catch (_) { return; }
@@ -235,12 +238,14 @@ export class ActivityPanel {
       }
     };
     refresh();
+    renderRunsHold(hold, this.client, { onChange: refresh });
     this.refreshTimer = setInterval(refresh, JOBS_REFRESH_MS);
   }
 
   async renderTasks(body, footer) {
     const list = el("div");
-    body.append(el("p.muted", { text: t("Reminders and tasks that CarlEgid carries out by itself. You can also create them just by asking: \"remind me tomorrow at 9 to...\", \"every Monday summarise my emails\".") }), list);
+    const hold = el("div.runs-hold");
+    body.append(hold, el("p.muted", { text: t("Reminders and tasks that CarlEgid carries out by itself. You can also create them just by asking: \"remind me tomorrow at 9 to...\", \"every Monday summarise my emails\".") }), list);
     const refresh = async () => {
       const tasks = await this.client.tasks();
       // Automations ("turn into automation") are linked to a skill: its name is shown with the task
@@ -280,6 +285,7 @@ export class ActivityPanel {
       el("button.button", { onclick: () => this.briefingDialog(refresh) }, [t("Morning briefing")]),
       el("button.button.primary", { onclick: () => this.createTaskDialog(refresh) }, [icon(ICONS.plus), t("New activity")]),
     );
+    renderRunsHold(hold, this.client, { onChange: () => refresh().catch(() => {}) });
     try { await refresh(); } catch (error) { showToast(error.message, { error: true }); }
   }
 

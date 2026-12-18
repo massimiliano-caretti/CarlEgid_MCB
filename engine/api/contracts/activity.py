@@ -16,6 +16,41 @@ class RunningJobEntry(Contract):
     elapsed_s: int | None        # null for a chat
 
 
+class RunsHold(Contract):
+    """The signed-in user's runs hold ("Stop everything of mine", engine/agents/runs/stop_everything.py state)."""
+
+    held: bool
+    since: str | None            # ISO time of the stop; null when not held
+
+
+class StoppedRuns(Contract):
+    """What "Stop everything of mine" stopped, by kind."""
+
+    scheduled: int               # scheduler jobs running agent turns (automations, recipes, loops, callbacks)
+    background: int              # background tasks of his chats (sub-agents, workflows, terminal commands, watches)
+    woken: int                   # turns a background wake started in his chats, ended like the chat's Stop
+    projects: int                # project runs paused (a long run) or stopped
+
+
+class LeftJob(Contract):
+    """A job of his that goes on (document indexing, a recording's notes, the nightly batch)."""
+
+    title: str
+    kind: str
+
+
+class StopEverything(Contract):
+    """The outcome of POST /api/runs/stop-everything (engine/agents/runs/stop_everything.py)."""
+
+    held: bool
+    since: str | None
+    already_held: bool           # pressed before (and not resumed): the hold keeps its first time
+    stopped: StoppedRuns
+    revoked_grants: int          # "this command" / "this turn" grants ended in the chats of what stopped
+    still_stopping: int          # cancelled, not ended within the wait (they end at their next safe point)
+    left: list[LeftJob]
+
+
 class Notification(Contract):
     """A notification (engine/assistant/scheduler/task_store.py _notification)."""
 

@@ -12,7 +12,9 @@ Scheduling service: runs at the right time
     learning from feedback...) registered with `add_system_job` (one per name: registering a name again
     updates that job, TM6).
 
-It also keeps track of the running jobs, shown in the Activity panel.
+It also keeps track of the running jobs, shown in the Activity panel. The user tasks of a user whose runs are held
+("Stop everything of mine", engine/core/platform/agents_block.py held_for) stay due without firing until he resumes;
+cancel_job() is how that action ends a running job (engine/agents/runs/stop_everything.py).
 
 A system job is SINGLE-FLIGHT (R11.3): one run at a time; a tick that falls due while the job still runs is skipped
 and counted (late ticks coalesce into the next run, they never queue). Per job the metrics of system_jobs(): last
@@ -31,6 +33,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Awaitable, Callable
 
 from engine.core import log_context, stream_events
+from engine.core.platform import agents_block
 from engine.core.i18n import msg
 from engine.core.ids import new_id
 from engine.llm.residency import quiet
@@ -100,6 +103,7 @@ class SchedulerService:
         self._system_jobs: list[SystemJob] = []
         self._loop_task: asyncio.Task | None = None
         self._job_tasks: set[asyncio.Task] = set()
+        self._by_job: dict[str, asyncio.Task] = {}      # job id -> its task (the jobs spawned with an id: cancel_job)
         self.running: dict[str, RunningJob] = {}
 
     # ------------------------------------------------------------------ #
@@ -163,6 +167,8 @@ class SchedulerService:
         for task in self.tasks.due(datetime.now().astimezone()):
             if any(job.id == task["id"] for job in self.running.values()):
                 continue           # already running (e.g. a long task with a short interval)
+            if agents_block.held_for(task["user_id"]):
+                continue           # his runs are held (Stop everything of mine): due again at the next tick
             self._spawn(self._run_user_task(task), job_id=task["id"])
         now, delay_s = time.time(), 0.0
         for job in self._system_jobs:
@@ -188,6 +194,19 @@ class SchedulerService:
         task = asyncio.create_task(log_context.bound(coroutine, job_id=job_id or log_context.new_turn_id()))
         self._job_tasks.add(task)
         task.add_done_callback(self._job_tasks.discard)
+        by_job = getattr(self, "_by_job", None)          # None: a stand-in scheduler (tests)
+        if job_id and by_job is not None:
+            by_job[job_id] = task
+            task.add_done_callback(lambda done: by_job.pop(job_id, None) if by_job.get(job_id) is done else None)
+        return task
+
+    def cancel_job(self, job_id: str) -> asyncio.Task | None:
+        """Cancels the running job spawned with this id (its turns are stopped by the caller first); its task, to
+        await, or None when no such job runs."""
+        task = self._by_job.get(job_id)
+        if task is None or task.done():
+            return None
+        task.cancel()
         return task
 
     # ------------------------------------------------------------------ #

@@ -13,6 +13,16 @@ also after a restart; never another user's turns.
             and the persons' own lives are not sub-agents of the user's request and keep running.
   stored    <data_dir>/agents_block.json {"users": [...]} (0600, written atomically), read again when its modification
             time changes (one stat at most every RECHECK_S seconds, so CarlEgid's other processes follow a press).
+
+The runs HOLD of "Stop everything of mine" (SR26-19, engine/agents/runs/stop_everything.py), kept the same way:
+
+  what      while a user is held nothing of HIS starts by itself: his scheduled tasks (reminders, automations,
+            recipes, loops, callbacks, event triggers) stay due without firing, a finished background task does not
+            wake his idle chat, a message a restart cut is not answered unasked, a long project run is not resumed.
+            What he starts himself (a message, Run now) works as usual. Until he presses Resume, also after a restart.
+  stored    <data_dir>/runs_hold.json {"held": {"<user>": "<since, ISO>"}} (0600, written atomically), followed by
+            every process like the Agents button (one stat at most every RECHECK_S seconds, read by the scheduler's
+            tick and the automatic starters only: never on a turn's path).
 Nothing of the engine is imported here (engine.core stays at the bottom).
 """
 
@@ -25,6 +35,7 @@ import time
 from pathlib import Path
 
 FILE_NAME = "agents_block.json"
+HOLD_FILE_NAME = "runs_hold.json"
 RECHECK_S = 1.0
 OWNER = "\x00owner"                     # a turn without a user is the framework owner's
 
@@ -45,6 +56,7 @@ TURN_NOTE = (
 
 _lock = threading.Lock()
 _state = {"path": None, "users": frozenset(), "mtime": None, "checked": 0.0, "owner": ""}
+_hold: dict = {"held": {}, "mtime": None, "checked": 0.0}       # the runs hold (runs_hold.json): user -> since
 
 
 def configure(data_dir: str | os.PathLike | None, owner_id: str = "") -> None:
@@ -52,10 +64,16 @@ def configure(data_dir: str | os.PathLike | None, owner_id: str = "") -> None:
     with _lock:
         _state.update(path=Path(data_dir) / FILE_NAME if data_dir else None, mtime=None, checked=0.0,
                       users=frozenset(), owner=str(owner_id or ""))
+        _hold.update(held={}, mtime=None, checked=0.0)
 
 
 def _who(user_id: str | None) -> str:
     return str(user_id) if user_id else (_state["owner"] or OWNER)
+
+
+def user_key(user_id: str | None) -> str:
+    """Who a user is for these buttons: a turn, a task or a request without a user is the framework owner's."""
+    return _who(user_id)
 
 
 def _load(path: Path) -> frozenset[str]:
@@ -125,5 +143,76 @@ def turn_note(user_id: str | None) -> str:
     return TURN_NOTE if blocked_for(user_id) else ""
 
 
-__all__ = ["FILE_NAME", "REFUSAL", "SPAWN_TOOLS", "TURN_NOTE", "blocked_for", "configure", "refusal", "set_blocked",
-           "turn_note", "without_spawn_tools"]
+# --------------------------------------------------------------------------- #
+# The runs hold of "Stop everything of mine" (see the module docstring)
+# --------------------------------------------------------------------------- #
+
+def _hold_path() -> Path | None:
+    path = _state["path"]
+    return path.with_name(HOLD_FILE_NAME) if path is not None else None
+
+
+def _load_hold(path: Path) -> dict[str, str]:
+    try:
+        held = json.loads(path.read_text(encoding="utf-8")).get("held") or {}
+    except (OSError, ValueError, AttributeError):
+        return {}                                        # unreadable: nothing held, as before the action existed
+    return {str(who): str(since or "") for who, since in held.items() if who} if isinstance(held, dict) else {}
+
+
+def _held() -> dict[str, str]:
+    now = time.monotonic()
+    with _lock:
+        path = _hold_path()
+        if path is None or now - _hold["checked"] < RECHECK_S:
+            return _hold["held"]
+        _hold["checked"] = now
+        try:
+            mtime = path.stat().st_mtime_ns
+        except OSError:
+            _hold.update(held={}, mtime=None)
+            return _hold["held"]
+        if mtime != _hold["mtime"]:
+            _hold.update(held=_load_hold(path), mtime=mtime)
+        return _hold["held"]
+
+
+def held_for(user_id: str | None) -> bool:
+    """Are this user's automatic runs held (Stop everything of mine pressed, Resume not yet)?"""
+    held = _held()
+    return bool(held) and _who(user_id) in held
+
+
+def held_since(user_id: str | None) -> str | None:
+    """When this user's runs were held (ISO time), None when they are not."""
+    return _held().get(_who(user_id))
+
+
+def set_held(user_id: str | None, on: bool) -> bool:
+    """Holds (or resumes) the user's automatic runs: saved at once (atomic, 0600), followed by every CarlEgid process.
+    Holding an already held user keeps its first time. Returns the new state."""
+    from datetime import datetime, timezone
+
+    who = _who(user_id)
+    with _lock:
+        path = _hold_path()
+    if path is None:
+        raise RuntimeError("agents block not configured")
+    held = _load_hold(path)
+    if on:
+        held.setdefault(who, datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    else:
+        held.pop(who, None)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    temporary.write_text(json.dumps({"held": dict(sorted(held.items()))}), encoding="utf-8")
+    os.chmod(temporary, 0o600)
+    os.replace(temporary, path)
+    with _lock:
+        _hold.update(held=held, mtime=path.stat().st_mtime_ns, checked=time.monotonic())
+    return who in held
+
+
+__all__ = ["FILE_NAME", "HOLD_FILE_NAME", "REFUSAL", "SPAWN_TOOLS", "TURN_NOTE", "blocked_for", "configure",
+           "held_for", "held_since", "refusal", "set_blocked", "set_held", "turn_note", "user_key",
+           "without_spawn_tools"]

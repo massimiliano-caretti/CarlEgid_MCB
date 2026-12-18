@@ -198,6 +198,11 @@ class TurnStreamingMixin:
         broadcast = self._broadcasts.get(conversation_id)
         return broadcast if broadcast is not None and self.is_busy(conversation_id) else None
 
+    def running_turns(self) -> list[tuple[str, str | None, asyncio.Task]]:
+        """(chat, its turn's user, the turn's task) of every turn running now ("Stop everything of mine",
+        engine/agents/runs/stop_everything.py: it stops the turns of the user's scheduled jobs and background wakes)."""
+        return [(cid, self._turn_users.get(cid), task) for cid, task in list(self._active.items()) if not task.done()]
+
     def active_conversations(self, user_id: str | None = None, all_users: bool = True) -> list[str]:
         """Chats with a turn in progress (of everybody, or only of the given user)."""
         return [cid for cid, task in self._active.items()

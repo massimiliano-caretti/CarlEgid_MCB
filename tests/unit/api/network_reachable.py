@@ -655,6 +655,11 @@ NETWORK_REACHABLE = {
         "GET /api/notifications",
         "POST /api/notifications/read",
         "GET /api/audit",
+        # "Stop everything of mine" (SR26-19): per user, keyed by his id (agents_block.user_key); only HIS runs stop
+        # and only HIS automatic runs are held (engine/agents/runs/stop_everything.py)
+        "GET /api/runs/hold",
+        "POST /api/runs/stop-everything",
+        "POST /api/runs/resume",
     },
     "routes.integrations.triggers": {
         "POST /v1/triggers/{task_id}",

@@ -3,7 +3,8 @@ A long run cut by an engine restart resumes by itself (A63-01): the scheduler's 
 (engine/app/main.py, registered only with agent.project_long_runs on) calls resume_interrupted every minute.
 
 WHICH RUNS: a long run still "active" (long_run.py) whose project no coordinator of this engine runs: the engine
-stopped under it (a crash, a restart). A paused, cancelled, waiting or finished run is never touched.
+stopped under it (a crash, a restart). A paused, cancelled, waiting or finished run is never touched, nor the run of
+a user whose runs are held ("Stop everything of mine", engine/core/platform/agents_block.py held_for).
 
 BEFORE IT RESUMES, in order (the first that fails leaves the run "waiting" for the user, with the reasons logged):
   deadline     past its deadline: the run ends "deadline" (a Run by the user opens a new window)
@@ -26,6 +27,7 @@ from typing import TYPE_CHECKING, Any, Callable
 from engine.agents.projects import base, long_run, runtime
 from engine.agents.projects.model import BLOCKED, DEADLINE_NOTE, P_STOPPED, RECONCILE_NOTE, Project
 from engine.agents.projects.store import ProjectStore
+from engine.core.platform import agents_block
 
 if TYPE_CHECKING:
     from engine.core.service_views import ScheduledWork
@@ -77,8 +79,8 @@ async def resume_interrupted(services: "ScheduledWork", runner: Any, clock: Call
         if runtime.is_running(state.project_id):
             continue
         project = projects.load(state.project_id)
-        if project is None:
-            continue
+        if project is None or agents_block.held_for(project.user_id):
+            continue                                # gone, or its user's runs are held (Stop everything of mine)
         try:
             if await _resume_one(services, runner, rows, projects, runtime.reconcile(projects, project),
                                  long_run.LongRun(rows, state, clock)):

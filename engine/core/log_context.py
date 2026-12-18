@@ -56,6 +56,13 @@ async def bound(awaitable, **fields: str | None):
         return await awaitable
 
 
+def field_of(task, name: str) -> str:
+    """A field as set in another task's context ("" when unset or not readable: Task.get_context is Python 3.12+).
+    A task created inside a job carries the job's id (the turns of a scheduled job: Stop everything of mine)."""
+    get_context = getattr(task, "get_context", None)
+    return str(get_context().get(_VARS[name], "")) if get_context is not None else ""
+
+
 def current() -> dict[str, str]:
     """The fields set now (only the non-empty ones)."""
     return {name: value for name in _VARS if (value := _VARS[name].get())}

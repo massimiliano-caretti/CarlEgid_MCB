@@ -1,5 +1,12 @@
 """
 Routes of scheduled tasks, notifications, running jobs, backups and action log.
+
+"Stop everything of mine" (SR26-19, engine/agents/runs/stop_everything.py), for the signed-in user's own runs only:
+
+  GET  /api/runs/hold               {held, since}: are his automatic runs held
+  POST /api/runs/stop-everything    {confirm: true}: his background and scheduled runs stop, their programs end, their
+                                    turn grants end, and his automatic runs are held until he resumes (idempotent)
+  POST /api/runs/resume             his automatic runs start by themselves again
 """
 
 import asyncio
@@ -9,8 +16,8 @@ from pydantic import BaseModel, Field
 
 from engine.api.contracts import typed
 from engine.api.contracts.activity import (
-    AuditEntry, BackupCreated, BackupEncryption, BackupEntry, BackupRestored, Notification, RunningJobEntry,
-    SecretSealing,
+    AuditEntry, BackupCreated, BackupEncryption, BackupEntry, BackupRestored, Notification, RunningJobEntry, RunsHold,
+    SecretSealing, StopEverything,
 )
 from engine.api.contracts.chat import Ok
 from engine.api.contracts.records import Deleted, Task
@@ -19,10 +26,11 @@ from engine.api.dependencies import (
 )
 from engine.security.auth.access_policy import Access
 from engine.core.i18n import msg
+from engine.core.platform import agents_block
 from engine.assistant.scheduler.event_triggers import OWNER_ONLY_EVENTS
 from engine.agents.chat.runner import ChatRunner
 from engine.assistant.scheduler.schedule_rules import ScheduleError
-from engine.core.service_views import BackupAccess, ChatAgenda, PermissionsSandbox, Scheduling
+from engine.core.service_views import BackupAccess, ChatAgenda, ChatProcesses, PermissionsSandbox, Scheduling
 
 router = APIRouter(prefix="/api", tags=["tasks"])
 
@@ -161,6 +169,33 @@ async def running_jobs(user_id: str | None = Depends(current_user_id), services:
             jobs.append({"id": conversation_id, "title": conversation["title"], "kind": "chat", "detail": "answer in progress",
                          "elapsed_s": None, "conversation_id": conversation_id})
     return jobs
+
+
+class StopEverythingBody(BaseModel):
+    confirm: bool = False                 # the interface asked and the person confirmed: nothing is stopped without it
+
+
+@router.get("/runs/hold", **typed(RunsHold))
+async def runs_hold(user_id: str | None = Depends(current_user_id)):
+    return {"held": agents_block.held_for(user_id), "since": agents_block.held_since(user_id)}
+
+
+@router.post("/runs/stop-everything", **typed(StopEverything))
+async def stop_everything(body: StopEverythingBody, user_id: str | None = Depends(current_user_id),
+                          services: ChatProcesses = Depends(get_services),
+                          runner: ChatRunner = Depends(get_chat_runner)):
+    if not body.confirm:
+        raise HTTPException(status_code=400, detail=msg("Confirm to stop everything: nothing was stopped"))
+    from engine.agents.runs.stop_everything import stop_everything as stop_all
+
+    return await stop_all(services, runner, user_id)
+
+
+@router.post("/runs/resume", **typed(RunsHold))
+async def resume_runs(user_id: str | None = Depends(current_user_id)):
+    from engine.agents.runs.stop_everything import resume
+
+    return resume(user_id)
 
 
 @router.get("/jobs/system", dependencies=[Depends(require_owner)])

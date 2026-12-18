@@ -17334,6 +17334,26 @@
     "title": "LearnedSkill",
     "type": "object"
    },
+   "LeftJob": {
+    "additionalProperties": true,
+    "description": "A job of his that goes on (document indexing, a recording's notes, the nightly batch).",
+    "properties": {
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "kind"
+    ],
+    "title": "LeftJob",
+    "type": "object"
+   },
    "LiveCheckAnswer": {
     "additionalProperties": true,
     "description": "One answer as stored: state works | fails | skip (\"\" = cleared), the note, when and on which version.",
@@ -27171,6 +27191,33 @@
     "title": "RunsBody",
     "type": "object"
    },
+   "RunsHold": {
+    "additionalProperties": true,
+    "description": "The signed-in user's runs hold (\"Stop everything of mine\", engine/agents/runs/stop_everything.py state).",
+    "properties": {
+     "held": {
+      "title": "Held",
+      "type": "boolean"
+     },
+     "since": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Since"
+     }
+    },
+    "required": [
+     "held",
+     "since"
+    ],
+    "title": "RunsHold",
+    "type": "object"
+   },
    "RuntimeAskBody": {
     "properties": {
      "question": {
@@ -31810,6 +31857,71 @@
     "title": "StepUpVerified",
     "type": "object"
    },
+   "StopEverything": {
+    "additionalProperties": true,
+    "description": "The outcome of POST /api/runs/stop-everything (engine/agents/runs/stop_everything.py).",
+    "properties": {
+     "already_held": {
+      "title": "Already Held",
+      "type": "boolean"
+     },
+     "held": {
+      "title": "Held",
+      "type": "boolean"
+     },
+     "left": {
+      "items": {
+       "$ref": "#/components/schemas/LeftJob"
+      },
+      "title": "Left",
+      "type": "array"
+     },
+     "revoked_grants": {
+      "title": "Revoked Grants",
+      "type": "integer"
+     },
+     "since": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Since"
+     },
+     "still_stopping": {
+      "title": "Still Stopping",
+      "type": "integer"
+     },
+     "stopped": {
+      "$ref": "#/components/schemas/StoppedRuns"
+     }
+    },
+    "required": [
+     "held",
+     "since",
+     "already_held",
+     "stopped",
+     "revoked_grants",
+     "still_stopping",
+     "left"
+    ],
+    "title": "StopEverything",
+    "type": "object"
+   },
+   "StopEverythingBody": {
+    "properties": {
+     "confirm": {
+      "default": false,
+      "title": "Confirm",
+      "type": "boolean"
+     }
+    },
+    "title": "StopEverythingBody",
+    "type": "object"
+   },
    "Stopped": {
     "additionalProperties": true,
     "properties": {
@@ -31864,6 +31976,36 @@
      "conversation_ids"
     ],
     "title": "StoppedChats",
+    "type": "object"
+   },
+   "StoppedRuns": {
+    "additionalProperties": true,
+    "description": "What \"Stop everything of mine\" stopped, by kind.",
+    "properties": {
+     "background": {
+      "title": "Background",
+      "type": "integer"
+     },
+     "projects": {
+      "title": "Projects",
+      "type": "integer"
+     },
+     "scheduled": {
+      "title": "Scheduled",
+      "type": "integer"
+     },
+     "woken": {
+      "title": "Woken",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "scheduled",
+     "background",
+     "woken",
+     "projects"
+    ],
+    "title": "StoppedRuns",
     "type": "object"
    },
    "StorageDeleted": {
@@ -72766,6 +72908,40 @@
     "web"
    ]
   },
+  "/api/runs/hold": {
+   "get": {
+    "operationId": "runs_hold_api_runs_hold_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunsHold"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Runs Hold",
+    "tags": [
+     "tasks"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
   "/api/runs/import": {
    "post": {
     "operationId": "import_route_api_runs_import_post",
@@ -72804,6 +72980,84 @@
     "summary": "Import Route",
     "tags": [
      "runs"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/runs/resume": {
+   "post": {
+    "operationId": "resume_runs_api_runs_resume_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunsHold"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Resume Runs",
+    "tags": [
+     "tasks"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/runs/stop-everything": {
+   "post": {
+    "operationId": "stop_everything_api_runs_stop_everything_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StopEverythingBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StopEverything"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Stop Everything",
+    "tags": [
+     "tasks"
     ]
    },
    "x-clients": [

@@ -150,6 +150,8 @@ STORES: tuple[Store, ...] = (
           "artifacts/todo_page.py), so a refresh updates it instead of making another"),
     Store("agents_block.json", INCLUDE, "the accounts that blocked sub-agents with the red Agents button "
           "(engine/core/platform/agents_block.py)"),
+    Store("runs_hold.json", INCLUDE, "the accounts whose automatic runs are held by \"Stop everything of mine\" "
+          "until they resume (engine/core/platform/agents_block.py): a restore never restarts them"),
     Store("mcp_pins.json", INCLUDE, "the fingerprints of the MCP tools the owner approved (engine/integrations/"
           "mcp_pinning.py): without them every tool would count as new again"),
     Store("llamacpp_calibration.json", EXCLUDE, "the measured llama-server -t / -tb / -ub per machine and model "

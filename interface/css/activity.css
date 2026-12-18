@@ -198,3 +198,16 @@
   .token-speed, .token-speed-dot { transition: none; }
   .token-speed.writing .token-speed-dot, .token-speed.reading .token-speed-read { animation: none; }
 }
+
+/* "Stop everything of mine" at the top of the Activity panel's Running and Scheduled tabs
+   (interface/js/components/runs_hold.js): a quiet line until pressed, then the hold as a warning banner with Resume */
+.runs-hold { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 10px; }
+.runs-hold:empty { display: none; }
+.runs-hold > .muted { font-size: 12px; }
+.runs-hold.held {
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--warning) 55%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+}
+.runs-hold-text { flex: 1 1 260px; color: var(--text); }
