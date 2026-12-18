@@ -1,8 +1,9 @@
 """
-`carlegid delivery`: what a coding turn delivered, from the engine's one delivery state (PC-8.13: the "delivery" of
-the Run view, engine/coding/verification/delivery_state.py), the same state and lines as the web interface and VS
-Code (interface/js/utils/delivery_lines.js: delivery_lines below says the same, word for word), so a session resumed
-here shows what the other clients show.
+`carlegid delivery`: what a turn delivered (a coding turn's files and checks; EV-1: the requested properties of a
+document, table, AppliCE, sound, video, 3D model or picture with their statuses), from the engine's one delivery
+state (PC-8.13: the "delivery" of the Run view, engine/coding/verification/delivery_state.py), the same state and
+lines as the web interface and VS Code (interface/js/utils/delivery_lines.js: delivery_lines below says the same, word
+for word), so a session resumed here shows what the other clients show.
 
     carlegid delivery [show] [--chat ID] [--run ID] [--json]   the files, whether the checks still hold for the
                                                                files as they are now, the checks to run again, the
@@ -35,11 +36,38 @@ EXIT_OK, EXIT_ERROR = 0, 1
 YES = ("y", "yes", "s", "si", "sì")
 
 
+STATUS_TEXT = {"passed": "passed", "failed": "failed", "inapplicable": "inapplicable"}
+
+
+def property_line(delivery: dict) -> dict[str, Any] | None:
+    """EV-1: the outcome of the requested properties of a deliverable, each property an item (utils/delivery_lines.js
+    propertyLine); a failed one makes the result partial, never complete."""
+    rows = [row for row in delivery.get("properties") or [] if isinstance(row, dict)]
+    if not rows:
+        return None
+    count = len(rows)
+    failed = sum(1 for row in rows if row.get("status") == "failed")
+    unverified = sum(1 for row in rows if row.get("status") not in ("passed", "failed", "inapplicable"))
+    items = [f"{row.get('id')} {STATUS_TEXT.get(str(row.get('status')), 'unverified')}: {row.get('text') or ''}"
+             + (f" — {row['reason']}" if row.get("reason") else "") for row in rows]
+    if failed or delivery.get("outcome") == "partial":
+        return {"tone": "bad", "text": f"Partial result: {failed} of {count} requested properties failed", "items": items}
+    if unverified or delivery.get("outcome") != "complete":
+        return {"tone": "warn", "text": f"Not fully verified: {unverified} of {count} requested properties could not "
+                                        "be checked", "items": items}
+    passed = sum(1 for row in rows if row.get("status") == "passed")
+    return {"tone": "ok", "text": f"Every requested property passed ({passed})", "items": items}
+
+
 def delivery_lines(delivery: dict | None, state: bool = True) -> list[dict[str, Any]]:
     """[{tone, text, items?}]: the lines of utils/delivery_lines.js (deliveryLines with t = identity)."""
     if not isinstance(delivery, dict) or not delivery:
         return []
     lines: list[dict[str, Any]] = []
+    properties = property_line(delivery)
+    if properties:
+        lines.append(properties)
+    state = state and (not properties or bool(delivery.get("files")))   # a deliverable that changed no file
     now = str(delivery.get("state") or "unknown")
     if state:
         if now == "current":
@@ -176,4 +204,4 @@ def cmd_delivery(client: EngineClient, args: argparse.Namespace, out: TextIO, er
         return EXIT_ERROR
 
 
-__all__ = ["COMMAND", "add_parser", "cmd_delivery", "delivery_lines", "lines_text", "render"]
+__all__ = ["COMMAND", "add_parser", "cmd_delivery", "delivery_lines", "lines_text", "property_line", "render"]

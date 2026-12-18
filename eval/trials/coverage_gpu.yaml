@@ -27,6 +27,7 @@ agent.delegation_rewrite_retry: screens-code
 agent.delegation_step_thinking: screens-code
 agent.delegation_wrap_up_note: screens-code
 agent.deliver_announced: screens-chat
+agent.deliverable_checks: screens-chat
 agent.delivery_tour: screens-code
 agent.domain_checks: screens-chat
 agent.edit_keep_rejected: screens-code

@@ -8,7 +8,9 @@
  *   deliveryLines(delivery, t, { state })   [{tone: "ok" | "warn" | "bad" | "muted", text, items?}]: whether the
  *                                           checks still hold (state: false leaves this line to the caller), why,
  *                                           the files changed since, the checks to run again, a part applied, the
- *                                           restore point that undoes the delivery
+ *                                           restore point that undoes the delivery; EV-1: the requested
+ *                                           properties of a deliverable, one line for the outcome (a failed one
+ *                                           makes it "partial", never complete) with every property as an item
  *
  * Pure module (no DOM). The file is a UMD script: an ES module import (web interface) or a <script> / require()
  * (VS Code) sets globalThis.CarlEgidDeliveryLines. The copies (interface/js/utils/delivery_lines.js, the canonical
@@ -27,13 +29,48 @@
 
   const list = (value) => (Array.isArray(value) ? value.map(String).filter(Boolean) : []);
 
+  /** A property's status, translated (literal keys for the catalogs). */
+  function statusText(status, t) {
+    if (status === "passed") return t("passed");
+    if (status === "failed") return t("failed");
+    if (status === "inapplicable") return t("inapplicable");
+    return t("unverified");
+  }
+
+  /** EV-1: the outcome line of the requested properties, each property an item ("P1 failed: words — evidence"). */
+  function propertyLine(delivery, t) {
+    const rows = Array.isArray(delivery.properties) ? delivery.properties.filter((row) => row && typeof row === "object") : [];
+    if (!rows.length) return null;
+    const count = rows.length;
+    const failed = rows.filter((row) => row.status === "failed").length;
+    const unverified = rows.filter((row) => row.status !== "passed" && row.status !== "failed"
+      && row.status !== "inapplicable").length;
+    const items = rows.map((row) => {
+      const reason = row.reason_key ? t(row.reason_key, row.reason_params || {}) : String(row.reason || "");
+      return `${row.id} ${statusText(row.status, t)}: ${row.text || ""}${reason ? ` — ${reason}` : ""}`;
+    });
+    if (failed || delivery.outcome === "partial") {
+      return { tone: "bad", text: t("Partial result: {failed} of {count} requested properties failed", { failed, count }), items };
+    }
+    if (unverified || delivery.outcome !== "complete") {
+      return { tone: "warn", text: t("Not fully verified: {unverified} of {count} requested properties could not be checked",
+        { unverified, count }), items };
+    }
+    return { tone: "ok", text: t("Every requested property passed ({count})",
+      { count: rows.filter((row) => row.status === "passed").length }), items };
+  }
+
   /** The lines of a delivery ([] without one). */
   function deliveryLines(delivery, translate, options) {
     const t = typeof translate === "function" ? translate : fill;
-    const withState = !options || options.state !== false;
     if (!delivery || typeof delivery !== "object") return [];
     const lines = [];
     const add = (tone, text, items) => lines.push(items ? { tone, text, items } : { tone, text });
+    const properties = propertyLine(delivery, t);
+    if (properties) lines.push(properties);
+    // a deliverable that changed no file (a document, a sound...): no tests whose state to tell
+    const changedFiles = Array.isArray(delivery.files) && delivery.files.length > 0;
+    const withState = (!options || options.state !== false) && (!properties || changedFiles);
     const state = String(delivery.state || "unknown");
     if (withState && state === "current") add("ok", t("The checks hold for the files as they are now"));
     else if (withState && state === "stale") {

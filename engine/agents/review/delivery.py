@@ -3,7 +3,9 @@ Engineer-style delivery report: a collapsible card under the final answer of a t
 
 It complements the model's short prose summary (it never replaces it) with the facts, all taken from what the
 turn recorded, never from what the model says:
-  goal       the request and its requirements checklist (engine/agents/modes/requirements.py) with statuses
+  goal       the request and its requirements checklist (engine/agents/modes/requirements.py) with statuses; with
+             agent.deliverable_checks the requested properties of a deliverable and the outcome (EV-1: a turn that
+             made a document, a table, an AppliCE, a sound, a video, a 3D model or a picture gets the card for them)
   files      changed files with +/- line counts (restore point originals vs the files now), first changed line
              and a snippet (clickable: opens the code in the canvas)
   decisions  plan / todo list of the turn and the decisions recorded by the run (strategy resets, debugging
@@ -26,7 +28,9 @@ turn recorded, never from what the model says:
 
 Attachment shape (kind "delivery_report"):
 { "id", "kind": "delivery_report", "name": "delivery_report", "run_id",
-  "goal": {"request", "requirements": [{"id", "text", "status"}]},
+  "goal": {"request", "requirements": [{"id", "text", "status"}],
+           "properties": [{"id", "kind", "text", "status", "reason", "reason_key", "reason_params", "file"}],
+           "outcome": "complete|partial|unverified"},    # properties / outcome: EV-1 only
   "files": [{"path", "added", "removed", "new", "deleted", "line", "snippet", "language"}],
   "decisions": [{"type", "text"}],
   "tests": {"status": "passed|failed|not_run|stale", "scope": "full|targeted|", "empty_runs": n,
@@ -337,6 +341,14 @@ def try_commands(root: Path | None, files: list[dict]) -> list[dict]:
     return unique[:6]
 
 
+def property_section(loop) -> dict:
+    """EV-1 (agent.deliverable_checks): the requested properties of a deliverable with their statuses (passed / failed
+    / unverified / inapplicable, engine/agents/review/deliverable_check.py) and the outcome (complete / partial /
+    unverified); {} when the turn checked none."""
+    found = getattr(loop, "deliverable_properties", None)
+    return {"properties": found.rows(), "outcome": found.outcome()} if found else {}
+
+
 def assumption_rows(loop) -> list[dict]:
     """Assumptions the agent declared instead of asking (Intent Contract, engine/agents/intent); [] without any."""
     intent = getattr(loop, "intent", None)
@@ -381,6 +393,7 @@ def build_report(services: TurnReview, loop, context, user_text: str, recorder=N
     requirements_set = getattr(loop, "requirements", None)
     requirements = [{"id": r.id, "text": r.text, "status": r.status} for r in requirements_set.items] \
         if requirements_set else []
+    goal = {"request": _text(user_text)[:400], "requirements": requirements, **property_section(loop)}
     tests = test_section(evidence)
     try:
         from engine.agents.review.todos import TODO_STORE
@@ -394,13 +407,15 @@ def build_report(services: TurnReview, loop, context, user_text: str, recorder=N
     return {
         "id": f"delivery-{new_id()}", "kind": "delivery_report", "name": "delivery_report",
         "run_id": getattr(recorder, "run_id", None),
-        "goal": {"request": _text(user_text)[:400], "requirements": requirements},
+        "goal": goal,
         "files": files,
         "decisions": decision_rows(services, conversation_id, recorder),
         "tests": tests,
         "checks": check_rows(evidence, list(getattr(review, "findings", None) or [])),
-        "limits": limit_rows(evidence, tests, review, [{"text": r["text"], "status": r["status"]} for r in requirements],
-                             todos) + assumption_rows(loop),
+        "limits": [row for row in limit_rows(evidence, tests, review, [{"text": r["text"], "status": r["status"]}
+                                                                       for r in requirements], todos)
+                   if files or not goal.get("properties") or not row["kind"].startswith("tests_")]
+        + assumption_rows(loop),                  # a document's report: no "tests not run" line
         "repos": repos,
         "undo": undo_section(services, conversation_id, root, files, checkpoint, repos),
         "try": try_commands(root, files),
@@ -417,7 +432,7 @@ async def attach_delivery_report(services: TurnReview, loop, context, user_text:
     try:
         repos = await asyncio.to_thread(turn_repos, services, context)      # git status / branch: off the loop
         report = build_report(services, loop, context, user_text, recorder, repos=repos)
-        if not report["files"] and not report.get("resume"):
+        if not report["files"] and not report.get("resume") and not report["goal"].get("properties"):
             return None
         proof = (getattr(getattr(loop, "turn_review", None), "card", None) or {}).get("proof")
         if proof:                                  # CA-3: still the tree the checks ran on? (best-of-N, expert...)

@@ -20,10 +20,12 @@
 (function (root, factory) {
   const node = typeof module === "object" && module.exports;
   const api = node ? factory(require("./markdown_lite.js"), require("./question_cards.js"), require("./agent_lists.js"),
-    require("./tour_view.js")) : factory(root.CarlEgidMarkdown, root.CarlEgidQuestionCards, root.CarlEgidAgentLists, root.CarlEgidTourView);
+    require("./tour_view.js"), require("./delivery_lines.js"))
+    : factory(root.CarlEgidMarkdown, root.CarlEgidQuestionCards, root.CarlEgidAgentLists, root.CarlEgidTourView,
+      root.CarlEgidDeliveryLines);
   if (node) module.exports = api;
   else root.CarlEgidRender = api;
-}(typeof self !== "undefined" ? self : this, (Markdown, Cards, AgentLists, Tour) => {
+}(typeof self !== "undefined" ? self : this, (Markdown, Cards, AgentLists, Tour, Lines) => {
   "use strict";
 
   const CONTEXT_WARNING = 0.8;
@@ -319,12 +321,19 @@
     const tests = report.tests || {};
     const limits = (report.limits || []).slice(0, 8).map((item) => `<li>${escapeHtml(item.text || item.kind || "")}</li>`).join("");
     const tries = (report.try || []).map((item) => `<li><code>${escapeHtml(item.command)}</code></li>`).join("");
+    // EV-1: the requested properties of a deliverable, the lines of lib/delivery_lines.js (web, terminal alike)
+    const goal = report.goal || {};
+    const propertyLines = Lines && (goal.properties || []).length
+      ? Lines.deliveryLines({ properties: goal.properties, outcome: goal.outcome, files: report.files || [] }, t, { state: false }) : [];
+    const properties = propertyLines.map((line) => `<p class="delivery-line ${attr(line.tone)}">${escapeHtml(line.text)}</p>`
+      + (line.items ? `<ul class="delivery-rerun">${line.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : "")).join("");
     const checkpoint = report.undo && report.undo.checkpoint;
     const actions = button("open-review", t("Review the changes"), {}, "primary")
       + (checkpoint ? button("undo-turn", t("Undo this turn"), { checkpoint }, "danger") : "");
     return `<div class="card delivery-card">`
       + `<div class="card-header"><strong>${escapeHtml(t("Delivery report"))}</strong>`
-      + `<span class="badge status-${attr(tests.status || "not_run")}">${escapeHtml(t(TEST_STATUS[tests.status] || TEST_STATUS.not_run))}</span></div>`
+      + (files || !properties ? `<span class="badge status-${attr(tests.status || "not_run")}">${escapeHtml(t(TEST_STATUS[tests.status] || TEST_STATUS.not_run))}</span>` : "")
+      + "</div>" + properties
       + (files ? `<ul class="files">${files}</ul>` : "")
       + (limits ? `<details><summary>${escapeHtml(t("Known limits"))}</summary><ul>${limits}</ul></details>` : "")
       + (tries ? `<details><summary>${escapeHtml(t("Try it"))}</summary><ul>${tries}</ul></details>` : "")

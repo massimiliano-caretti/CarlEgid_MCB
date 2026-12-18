@@ -38,6 +38,9 @@
 .verification-status.status-issues { color: var(--warning); border-color: var(--warning); }
 .verification-status.status-unverified { color: var(--text-muted); }
 .verification-summary { font-size: 12px; }
+.verification-summary.ok { color: var(--accent); }
+.verification-summary.bad { color: var(--danger); font-weight: 600; }
+.verification-summary.warn { color: var(--warning); }
 .verification-body { padding: 0 12px 10px; display: flex; flex-direction: column; gap: 8px; }
 .verification-section-title { font-weight: 600; color: var(--text-soft); margin-bottom: 2px; }
 .verification-group { display: flex; flex-direction: column; gap: 8px; padding-left: 8px; border-left: 2px solid var(--border); }

@@ -117,7 +117,13 @@ async def finalize(runner: "ChatRunner", turn: TurnState) -> None:
         from engine.agents.loop.task_ledger_hooks import persist as persist_ledger
         persist_ledger(services, conversation_id, loop)
     await investigation_turn.after_turn(services, turn)   # the report at its end or at a wall; the suggestion, once
-    if not turn.plan_turn and (loop.modified_files
+    if not turn.plan_turn and not turn.coding_task and getattr(services.settings.agent, "deliverable_checks", False) \
+            and (loop.produced_files or any(name == "artifact_publish" and ok for name, ok in loop.tool_log)):
+        # EV-1 agent.deliverable_checks (off: nothing imported): the requested properties of the turn's results
+        # (a total, the parts, a length, a size, a format) checked against what the results hold, no model call
+        from engine.agents.review import deliverable_check
+        turn.final_text = await deliverable_check.after_turn(services, turn)
+    if not turn.plan_turn and (loop.modified_files or getattr(loop, "deliverable_properties", None)
                                or (turn.coding_task and resume_report.for_turn(loop, turn.recorder))):
         # Engineer-style delivery report card (goal, files, decisions, tests, undo, how to try it); a coding turn that
         # changed nothing gets it only when it did not finish (what is missing and how to resume)

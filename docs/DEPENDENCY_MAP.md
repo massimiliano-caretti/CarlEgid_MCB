@@ -12,7 +12,7 @@ imports.
 |---|---|---|---|---|
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
-| agents | 0 | 450 | core 396, coding 221, llm 126, tools 122, assistant 61, security 61, memory 44, storage 43, domains 28, integrations 12, sandbox 11, knowledge 8, formats 5, maintenance 3 | 11 |
+| agents | 0 | 453 | core 401, coding 221, llm 126, tools 123, assistant 61, security 61, memory 44, storage 44, domains 28, integrations 12, sandbox 11, knowledge 10, formats 8, maintenance 3 | 11 |
 | api | 0 | 287 | core 401, security 133, assistant 113, agents 105, integrations 90, llm 74, formats 51, memory 51, tools 40, domains 39, coding 33, storage 31, app 19, maintenance 19, sandbox 14, knowledge 8 | 3 |
 | app | 0 | 19 | core 47, integrations 31, llm 22, agents 21, assistant 20, storage 14, memory 13, security 11, domains 10, api 8, coding 8, sandbox 6, maintenance 5, formats 3, tools 3, knowledge 2 | 5 |
 | assistant | 0 | 322 | core 226, tools 43, agents 25, storage 25, memory 21, formats 17, llm 14, domains 13, security 13, integrations 8, coding 7, sandbox 5, api 1, knowledge 1 | 11 |
@@ -50,7 +50,7 @@ imports.
 | chat | core 74, coding 44, llm 36, assistant 28, memory 19, tools 19, storage 16, security 9, integrations 6, knowledge 6, domains 4, sandbox 1 |
 | custom | core 9, coding 3, domains 3, memory 3, storage 2, integrations 1, llm 1, sandbox 1, tools 1 |
 | delegation | core 22, coding 7, tools 6, domains 5, llm 5, sandbox 5, storage 2, integrations 1 |
-| intent | core 7, storage 4, memory 3, coding 2, llm 2 |
+| intent | core 8, storage 4, memory 3, coding 2, llm 2 |
 | lab | core 10, llm 1 |
 | loop | core 96, tools 64, coding 53, security 36, assistant 29, llm 29, domains 10, memory 10, storage 10, formats 3, maintenance 2, knowledge 1, sandbox 1 |
 | modes | coding 17, core 11, tools 2, memory 1, storage 1 |
@@ -58,7 +58,7 @@ imports.
 | prompts | core 7, memory 3, llm 2, coding 1, storage 1 |
 | recipes | core 4, coding 1, llm 1, tools 1 |
 | replay | core 8, security 1 |
-| review | coding 22, core 17, assistant 1, integrations 1, llm 1, memory 1, tools 1 |
+| review | coding 22, core 21, formats 3, knowledge 2, tools 2, assistant 1, integrations 1, llm 1, memory 1, storage 1 |
 | roles | coding 5, domains 1, tools 1 |
 | runs | core 35, llm 9, coding 8, storage 5, tools 2, assistant 1, security 1 |
 | specialists | core 28, coding 23, tools 15, llm 6, domains 4, security 3, assistant 1, integrations 1, knowledge 1, sandbox 1, storage 1 |

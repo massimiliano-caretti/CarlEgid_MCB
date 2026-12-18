@@ -10,7 +10,8 @@
  *       Above the timeline, where the turn's time went (turn_phases_bar.js): waiting, prefill, decode, tools, overhead.
  *       A turn that did not finish: what is missing and how to resume (resume_section.js), Continue in the same chat.
  *       Its Proof section adds the delivery state (delivery_rows.js, PC-8.13): the checks to run again, the undo.
- *   renderDeliveryReport(card, context)   collapsible "Delivery report" under the final answer; its repositories
+ *   renderDeliveryReport(card, context)   collapsible "Delivery report" under the final answer (EV-1: with the
+ *       requested properties of a deliverable and their statuses, open when the result is partial); its repositories
  *       (renderRepositories, also the review dialog) each with branch, status and a diff one can comment line by line;
  *       with agent.delivery_tour the tour of the change (delivery_tour.js)
  *   openTraceDialog(client, conversation) per-chat trace mode (chat menu): default / off / errors / always
@@ -285,11 +286,16 @@ export function renderDeliveryReport(card, context = {}) {
   const removed = files.reduce((sum, file) => sum + (file.removed || 0), 0);
   const tests = card.tests || {};
   const [tone, testLabel] = TEST_STATUS[tests.status === "passed" && tests.scope === "targeted" ? "targeted" : tests.status] || TEST_STATUS.not_run;
-  const details = el("details.verification-card.delivery-report", { open: Boolean(card.resume) && !files.length });
+  // EV-1: the requested properties of a deliverable, the same lines as the Run view, VS Code and the terminal
+  const properties = card.goal?.properties?.length
+    ? deliveryRows({ properties: card.goal.properties, outcome: card.goal.outcome, files }, { state: false }) : [];
+  const outcome = properties[0];
+  const details = el("details.verification-card.delivery-report", { open: (Boolean(card.resume) && !files.length) || card.goal?.outcome === "partial" });
   details.append(el("summary", {}, [
     icon(ICONS.file), el("strong", { text: t("Delivery report") }),
     card.resume ? el("span.run-badge.warn", { text: t("not finished") }) : null,
-    el("span.verification-summary.muted", { text: `${t("{count} files", { count: files.length })} · +${added} −${removed} · ${t(testLabel)}` }),
+    outcome && !files.length ? el(`span.verification-summary${card.goal.outcome === "complete" ? ".ok" : card.goal.outcome === "partial" ? ".bad" : ".warn"}`, { text: outcome.textContent || "" })
+      : el("span.verification-summary.muted", { text: `${t("{count} files", { count: files.length })} · +${added} −${removed} · ${t(testLabel)}` }),
   ]));
   const fileRow = (file) => {
     const label = `${file.path}${file.line ? `:${file.line}` : ""}`;
@@ -306,7 +312,8 @@ export function renderDeliveryReport(card, context = {}) {
     renderResumeSection(card.resume, { send: context.onChoice || null,
       download: taskStateDownload(context.client, appState.get("currentConversationId"), card.run_id) }),
     cardSection(t("Goal"), [card.goal?.request ? el("div.verification-row", { text: card.goal.request }) : null,
-      ...(card.goal?.requirements || []).map((item) => el(`div.verification-row${item.status === "met" ? ".ok" : item.status === "unmet" ? ".bad" : ".muted"}`, { text: `${item.id}. ${item.text}` }))]),
+      ...(card.goal?.requirements || []).map((item) => el(`div.verification-row${item.status === "met" ? ".ok" : item.status === "unmet" ? ".bad" : ".muted"}`, { text: `${item.id}. ${item.text}` })),
+      ...properties]),
     cardSection(t("Files changed"), files.map(fileRow)),
     cardSection(t("Repositories"), renderRepositories(card.repos)),
     renderTour(card.tour),                     // GRK-02: the diff by dependency / kind, each step its hunks and tests

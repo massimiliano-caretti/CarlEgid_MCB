@@ -219,3 +219,9 @@ class ConversationContinuitySettings:
     # whose same call failed may run ONE identical re-run before the refusal: a flaky test may pass the second time
     # (Q9). Read-only tools keep the refusal. false = as before (off until real chats show the false refusals)
     verified_results_retry_exec: bool = False
+    # deliverable_checks (EV-1, engine/agents/review/deliverable_check.py): a turn that is not coding and made a result
+    # (document, table, AppliCE, sound, video, 3D model, picture) has the properties its request asked (a total
+    # recomputed from the input table, the parts, a length, a size, a format) checked with the installed readers, no
+    # model call: passed / failed / unverified / inapplicable in the delivery report, a partial result never shown
+    # complete. Off until the lab's A/B (TODO EV-AB)
+    deliverable_checks: bool = False

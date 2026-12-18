@@ -109,3 +109,28 @@ def test_the_same_delivery_json_reaches_the_web_vscode_and_the_terminal(services
     cli_board = cli_project.render(project)
     assert all(entry in cli_board for entry in project["delivery"]["rerun"])
     assert "applied in part: 1 of 2 hunks (unverified)" in cli_board and "carlegid project undo" in cli_board
+
+
+@needs_node
+def test_the_requested_properties_of_a_partial_result_read_alike_in_the_three_clients():
+    """EV-1: a report whose total is wrong (P1 failed) is "partial" in the web, VS Code and the terminal alike."""
+    from engine.coding.verification import delivery_state
+
+    goal = {"outcome": "partial", "properties": [
+        {"id": "P1", "kind": "total", "text": "total", "status": "failed",
+         "reason": "report.md: found 30, expected 35 (2 x 10 + 3 x 5, orders.csv)"},
+        {"id": "P2", "kind": "section", "text": "note", "status": "passed", "reason": "report.md: found Note"}]}
+    served = json.loads(json.dumps(delivery_state.of_turn({"run": {"id": "run-ev1"}, "report": {"goal": goal}})))
+    assert served["outcome"] == "partial" and [row["status"] for row in served["properties"]] == ["failed", "passed"]
+    (shared,) = _node_lines([served])
+    assert shared == cli_delivery.delivery_lines(served), "the terminal says something else"
+    first = shared[0]
+    assert first["text"] == "Partial result: 1 of 2 requested properties failed" and first["tone"] == "bad"
+    assert first["items"][0] == "P1 failed: total — report.md: found 30, expected 35 (2 x 10 + 3 x 5, orders.csv)"
+    texts = [line["text"] for line in shared]
+    html = _vscode_html(served)
+    for text in texts + first["items"]:
+        assert text.replace(">", "&gt;") in html, f"VS Code does not show {text!r}"
+    web = _web_texts(served)
+    assert [text for text in web if text in texts] == texts and first["items"][0] in "".join(web)
+    assert "complete" not in " ".join(texts + web).lower().replace("not complete", "")

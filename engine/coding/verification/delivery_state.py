@@ -24,6 +24,10 @@ The shape ("delivery" in both JSONs):
                    record of the turn's green, environment_rerun.py; the integration checks of a project's patch
                    still to apply: an applied one is checked again only after its undo)
   undo             {checkpoint}: the restore point that undoes the whole delivery (None: nothing to undo)
+  outcome          EV-1 (a turn's requested properties, agent.deliverable_checks): complete | partial | unverified,
+                   "" when none was checked; a partial result is never shown complete
+  properties       [{id, kind, text, status, reason, reason_key, reason_params, file}]: each requested property with
+                   passed / failed / unverified / inapplicable and its evidence (the delivery report's goal)
 """
 
 from __future__ import annotations
@@ -33,6 +37,7 @@ from typing import Any
 from engine.coding.verification.proof import STALE, UNKNOWN
 
 MAX_FILES = 80
+MAX_PROPERTIES = 12
 
 
 def _file_status(row: dict) -> str:
@@ -42,7 +47,18 @@ def _file_status(row: dict) -> str:
 def _base(kind: str, ident: Any, conversation_id: Any) -> dict[str, Any]:
     return {"kind": kind, "id": str(ident or ""), "conversation_id": str(conversation_id or ""), "status": "",
             "state": UNKNOWN, "delivered_state": "", "why": "", "changed": [], "rerun": [], "files": [],
-            "hunks": False, "partial": {}, "recheck": {"kind": "", "id": ""}, "undo": {"checkpoint": None}}
+            "hunks": False, "partial": {}, "recheck": {"kind": "", "id": ""}, "undo": {"checkpoint": None},
+            "outcome": "", "properties": []}
+
+
+def _properties(report: dict) -> tuple[str, list[dict]]:
+    """The requested properties of the report's goal (EV-1) and the outcome; a failed one always makes it partial."""
+    goal = report.get("goal") if isinstance(report.get("goal"), dict) else {}
+    rows = [dict(row) for row in goal.get("properties") or [] if isinstance(row, dict)][:MAX_PROPERTIES]
+    outcome = str(goal.get("outcome") or "")
+    if any(row.get("status") == "failed" for row in rows):
+        outcome = "partial"
+    return (outcome if rows else ""), rows
 
 
 def of_turn(view: dict) -> dict[str, Any]:
@@ -54,7 +70,9 @@ def of_turn(view: dict) -> dict[str, Any]:
     state = str(proof.get("state") or UNKNOWN)
     environment = proof.get("environment") if isinstance(proof.get("environment"), dict) else {}
     checkpoint = (report.get("undo") or {}).get("checkpoint") if report.get("files") else None   # files changed
+    outcome, properties = _properties(report)
     found.update({
+        "outcome": outcome, "properties": properties,
         "status": "applied", "state": state, "delivered_state": str(proof.get("delivered_state") or ""),
         "why": "the files changed after the checks ran" if state == STALE else "",
         "rerun": list(proof.get("rerun") or []) if state == STALE else [],

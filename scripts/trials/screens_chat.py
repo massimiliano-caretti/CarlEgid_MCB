@@ -250,6 +250,11 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("integrations.browser_extension.annotations", "elsewhere", "an opt-in of the browser extension "
                 "(A63-18): a picked element and the user's comment; checked by tests/unit/integrations/"
                 "test_browser_annotation.py and the extension's node tests, not a measurable gain of a chat turn"),
+    NotTrialled("agent.deliverable_checks", "elsewhere", "EV-1's requested properties of a deliverable (a total "
+                "recomputed from the input table, the parts, a length, a size, a format) are judged by the lab's A/B "
+                "(TODO EV-AB: LAB-1 ab.py on the unseen set, no case worse, false completions counted); the checks "
+                "themselves are tests/unit/agents/review/test_deliverable_check.py (the demonstration of the proposals' "
+                "section 4), not a gain a chat screen can measure"),
     NotTrialled("memory.label_meanings", "deployer", "a deployer's choice: a card proposes the meaning of a word of "
                 "yours and saves it only when you confirm; whether to be offered such cards is a preference"),
     NotTrialled("integrations.telegram.continue_on_phone", "elsewhere", "the owner's live phone check (RG-10): a "
