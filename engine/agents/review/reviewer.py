@@ -520,6 +520,8 @@ class AgentReviewSession:
             plan_mode=context.plan_mode,
         )
         sub_context.effort = getattr(context, "effort", "normal")
+        from engine.agents.delegation.authority import inherit
+        inherit(context, sub_context)                      # never broader than the turn it reviews
 
         async def build_prompt():
             return PromptParts(role, specialist_dynamic_note(""))

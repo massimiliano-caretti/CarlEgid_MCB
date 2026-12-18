@@ -68,3 +68,13 @@ STARTUP_PATH = re.compile(
     r"|(?:^|/)\.ssh/|(?:^|/)\.local/share/applications/|(?:^|/)\.git/hooks/|(?:^|/)Library/LaunchAgents/"
     r"|(?:^|/)(?:cron\.d|crontabs?|anacrontab)(?:/|$)|^/etc/|^/usr/|^/var/spool/cron/"
     r"|/Start Menu/Programs/Startup/", re.IGNORECASE)
+# Files that grant permissions, add hooks or MCP servers, run commands or instruct the assistant (SR26-15): a write to
+# one always needs the user's word, also inside the project. A project's CarlEgid.md only when its rules change
+# (the agent side compares its permissions / hooks), so ordinary note edits ask nothing.
+SELF_CONFIG_PATH = re.compile(
+    r"(?:^|/)\.claude/(?:settings(?:\.local)?\.json$|hooks(?:/|$))|(?:^|/)\.?mcp\.json$|(?:^|/)\.vscode/tasks\.json$"
+    r"|(?:^|/)\.envrc$|(?:^|/)\.carlegid/CarlEgid\.md$|(?:^|/)memories/INSTRUCTIONS\.md$"
+    r"|(?:^|/)config/settings\.local\.ya?ml$", re.IGNORECASE)
+SELF_CONFIG_NAME = re.compile(r"(?:^|[/\\\s'\"])(?:\.claude[/\\]|\.?mcp\.json|\.vscode[/\\]tasks\.json|\.envrc|carlegid\.md"
+                              r"|instructions\.md|settings\.local\.ya?ml)", re.IGNORECASE)
+RULES_FILE = re.compile(r"(?:^|/)CarlEgid\.md$", re.IGNORECASE)

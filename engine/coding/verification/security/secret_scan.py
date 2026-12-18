@@ -80,6 +80,10 @@ FIXTURE_DIRS = {"fixtures", "fixture", "testdata", "test-data", "examples", "exa
 EXAMPLE_SUFFIXES = (".example", ".sample", ".template", ".dist", ".tmpl")
 ENV_ASSIGNMENT_SUFFIXES = {".sh", ".bash", ".zsh", ".env", ".ini", ".cfg", ".conf", ".properties", ".yml", ".yaml",
                            ".toml", ".txt", ""}
+# names, not values: "carlegid.sessionToken", "CARLEGID_CONNECTOR_S3_AWS", f"{self.auth}/token"
+IDENTIFIER = re.compile(r"[a-z]{2,}(?:[A-Z][a-z]{2,})*(?:[._\-][a-z]{2,}(?:[A-Z][a-z]{2,})*)+")
+ENV_NAME = re.compile(r"[A-Z][A-Z0-9]*(?:_[A-Z][A-Z0-9]*|_[0-9]+)+")
+TEMPLATE_FIELD = re.compile(r"\{[A-Za-z_][\w.]*(?:\[[^\]]{1,40}\])?(?:![rsa])?(?::[^{}]{0,20})?\}")
 CODE_REFERENCE = re.compile(r"(os\.environ|getenv|process\.env|env\(|settings\.|config\.|\$\{|\$[A-Z_]|vault|secrets\.)",
                             re.IGNORECASE)
 
@@ -146,6 +150,14 @@ def _jwt_example(token: str) -> bool:
     return any(word in decoded for word in ("john doe", "example", "test", "dummy"))
 
 
+def _env_name(value: str) -> bool:
+    """An upper-case variable name (CARLEGID_CONNECTOR_S3_AWS): most of its parts are words, not random runs."""
+    if not ENV_NAME.fullmatch(value):
+        return False
+    parts = value.split("_")
+    return sum(len(part) >= 3 and part.isalpha() for part in parts) * 2 > len(parts)
+
+
 def _random_looking(value: str, name: str) -> bool:
     """Entropy check of a value assigned to a secret-looking name."""
     if CODE_REFERENCE.search(value) or value.startswith(("http://", "https://", "/", "./")) and "@" not in value:
@@ -153,6 +165,8 @@ def _random_looking(value: str, name: str) -> bool:
     classes = sum(bool(re.search(pattern, value)) for pattern in (r"[a-z]", r"[A-Z]", r"\d", r"[^A-Za-z0-9]"))
     if re.fullmatch(r"[a-z_\-.]+", value) or re.fullmatch(r"[A-Z_\-.]+", value):
         return False                                       # an identifier / a word, not random
+    if IDENTIFIER.fullmatch(value) or _env_name(value) or TEMPLATE_FIELD.search(value):
+        return False                                       # a dotted key name, an env-variable name, an f-string
     entropy = shannon_entropy(value)
     if re.fullmatch(r"[0-9a-fA-F]+", value):
         return len(value) >= 32 and entropy >= 3.0          # hex keys

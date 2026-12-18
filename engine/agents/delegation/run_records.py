@@ -234,8 +234,8 @@ async def restore(record: RunRecord, context: Any) -> KeptRun | None:
         sub_context.delegation_helpers = domain.helpers
     sub_context.delegation = getattr(context, "delegation", None)
     sub_context.delegation_depth = int(getattr(context, "delegation_depth", 0) or 0) + 1
-    from engine.agents.delegation import unattended
-    unattended.carry(context, sub_context)               # a run continued unattended asks nobody
+    from engine.agents.delegation.authority import inherit
+    inherit(context, sub_context)                        # never broader than its parent; unattended asks nobody
     window = services.context_builder.context_window(model)
     if record.prefix:                                     # a fork: its parent's request stays its prefix
         from engine.agents.delegation.fork import ForkTranscript

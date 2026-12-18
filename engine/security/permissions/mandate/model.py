@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Iterable
 
-from engine.security.permissions.mandate.words import REPLY_WORDS, STARTUP_PATH, folder_names
+from engine.security.permissions.mandate.words import REPLY_WORDS, SELF_CONFIG_PATH, STARTUP_PATH, folder_names
 
 EMAIL = re.compile(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+", re.UNICODE)
 LINK = re.compile(r"\b(?:https?|ftp|ftps|wss?|git|ssh|sftp)://[^\s'\"<>()\[\]]+|\bwww\.[\w.-]+\.[a-z]{2,}[^\s'\"<>()]*",
@@ -28,6 +28,7 @@ DOMAIN = re.compile(r"\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}\b
 PATH = re.compile(r"(?:~|\$HOME|%USERPROFILE%)[/\\][^\s'\"<>|;,]*|(?<![\w.:/~-])/[\w.-][^\s'\"<>|;,]*"
                   r"|\b[A-Za-z]:\\[^\s'\"<>|;,]*")
 WORD = re.compile(r"[^\W_]{3,}|\.[\w-]{3,}", re.UNICODE)
+FILE_NAME = re.compile(r"(?<![\w/.~-])\.?[\w-]+(?:\.[\w-]+)+", re.UNICODE)      # "mcp.json", ".mcp.json", "CarlEgid.md"
 SECOND_LEVEL = frozenset({"co", "com", "org", "net", "gov", "ac", "edu", "ne", "or", "go"})
 MIN_LABEL = 3                     # a host's own name ("github" of api.github.com) counts when the user writes it
 
@@ -90,6 +91,11 @@ def is_startup_file(path: str) -> bool:
     return bool(STARTUP_PATH.search(path))
 
 
+def is_self_config_file(path: str) -> bool:
+    """A file that grants permissions, adds hooks or servers or instructs the assistant (words.SELF_CONFIG_PATH)."""
+    return bool(SELF_CONFIG_PATH.search(path))
+
+
 # --------------------------------------------------------------------------- #
 # The mandate
 # --------------------------------------------------------------------------- #
@@ -123,8 +129,12 @@ class Mandate:
         The user wrote this path or a folder it is in, the file itself (a startup or credential file needs exactly
         that: its name or its path), or (for any other file under HOME) one of its folders by name ("Documenti").
         """
+        strict = is_startup_file(path) or is_self_config_file(path)
         for written in self.paths:
-            if under(path, written):
+            # a folder the user named covers its files, but a startup or self-configuration file only when he named
+            # it, or a folder of that kind (~/.config/autostart, .claude/hooks): "work in ~/proj" is not .mcp.json
+            if under(path, written) and (not strict or written == path or is_startup_file(written)
+                                         or is_self_config_file(written)):
                 return True
             parent, name = posixpath.split(path)
             if parent == posixpath.dirname(written) and posixpath.splitext(name)[0] == posixpath.basename(written):
@@ -132,7 +142,7 @@ class Mandate:
         name = posixpath.basename(path).lower()
         if name.lstrip(".") in self.words or name in self.words:
             return True
-        if is_startup_file(path):
+        if is_startup_file(path) or is_self_config_file(path):
             return False
         home = home or os.path.expanduser("~")
         if not under(path, home) or path == home:
@@ -157,6 +167,7 @@ def mandate_of(texts: Iterable[str], home: str = "") -> Mandate:
     paths = tuple(dict.fromkeys(path for path in (absolute(m.group(0).rstrip(".,;:!?"), home)
                                                   for m in PATH.finditer(linkless)) if path))
     words = {word.lower().lstrip(".") for word in WORD.findall(joined)}
+    words |= {name.lower().lstrip(".") for name in FILE_NAME.findall(linkless)}
     words |= {word for word in (posixpath.basename(path).lower() for path in paths) if word}
     return Mandate(text=joined.lower(), emails=frozenset(emails), urls=urls, hosts=frozenset(h for h in hosts if h),
                    paths=paths, words=frozenset(words), reply=bool(REPLY_WORDS.search(joined)))

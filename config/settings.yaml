@@ -1472,6 +1472,8 @@ agent:
   sandbox_container_gpu: false         # GPU devices in the container (needs the NVIDIA container toolkit)
   sandbox_container: auto              # bubblewrap backend: a container ONLY when bubblewrap is missing or unusable and
                                        # the image is already on the computer (auto | off)
+  sandbox_required: false              # true: agent code that cannot be isolated here (no bubblewrap, no container) is
+                                       # refused with the reason instead of running with resource limits only
   sandbox_container_image: docker.io/library/python:3.12-slim   # ~43 MB compressed; downloaded only when the user asks
                                        # (Settings > Permissions "Download the sandbox image", or `podman pull <image>`)
   sandbox_network_limited: "off"       # "limited" network (allowlist, GET/HEAD only, through CarlEgid's filtering proxy):

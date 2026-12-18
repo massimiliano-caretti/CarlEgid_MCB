@@ -32,6 +32,7 @@ logger = logging.getLogger(__name__)
 SHELL, FETCH, OUTWARD, WRITE, READ = "shell", "fetch", "outward", "write", "read"
 TRUSTED_SOURCES = frozenset({"contacts_find"})   # the user's own address book is not content written by others
 STORED_MESSAGES = 200                     # the chat's latest stored messages searched for earlier tool results
+RULES_MENTION = re.compile(r"(?:^|[\s'\"])(?:permissions|hooks)\s*:|#{1,6}\s*hooks\b", re.IGNORECASE)
 OUTSIDE_LOOKING = re.compile(r"^\s*['\"]?(?:~|\$HOME|%USERPROFILE%|/|[A-Za-z]:[\\/])|\.\.[\\/]")
 
 # User-facing warnings of the permission dialog (msg templates; mark() lets the catalog extractor collect them)
@@ -172,25 +173,72 @@ def _short_strings(arguments: Any) -> list[str]:
 
 
 def _file_targets(loop: Any, tool: Any, arguments: dict, kinds: frozenset[str], home: str) -> list[Any]:
-    """Writes outside the zone, and credential files read outside it (resolved only when an argument looks so)."""
+    """Writes outside the zone, self-configuration files written anywhere (SR26-15), and credential files read outside
+    the zone (resolved only when an argument looks so)."""
     from engine.security.action_risk.signals import CREDENTIAL_PATH
     from engine.security.permissions.impact.model import zone_for
     from engine.security.permissions.mandate.model import absolute
     from engine.security.permissions.mandate.targets import read_targets, write_targets
+    from engine.security.permissions.mandate.words import SELF_CONFIG_NAME
     from engine.tools.framework.call_paths import call_target_paths, call_write_targets
 
     raw = _short_strings(arguments)
-    writes = WRITE in kinds and any(OUTSIDE_LOOKING.search(text) for text in raw)
+    writes = WRITE in kinds and any(OUTSIDE_LOOKING.search(text) or SELF_CONFIG_NAME.search(text) for text in raw)
     reads = READ in kinds and any(CREDENTIAL_PATH.search(text) for text in raw)
     if not (writes or reads):
         return []
     ctx = loop._ctx
     zone = zone_for(ctx)
     shown = {os.path.realpath(path): path for path in (absolute(text, home) for text in raw) if path}
-    outside = [str(p) for p in dict.fromkeys([*call_target_paths(tool, arguments, ctx),
-                                              *call_write_targets(tool, arguments, ctx)]) if not zone.writable(p)]
-    outside = [shown.get(path, path) for path in outside]
-    return write_targets(outside, home) if WRITE in kinds else read_targets(outside, home)
+    paths = list(dict.fromkeys([*call_target_paths(tool, arguments, ctx), *call_write_targets(tool, arguments, ctx)]))
+    if WRITE not in kinds:
+        return read_targets([shown.get(str(p), str(p)) for p in paths if not zone.writable(p)], home)
+    chosen = [str(p) for p in paths if not zone.writable(p) or self_configuring(str(p), arguments)]
+    return write_targets([shown.get(path, path) for path in chosen], home)
+
+
+def self_configuring(path: str, arguments: Any = None) -> bool:
+    """
+    A write that changes how CarlEgid or another assistant behaves (SR26-15): a self-configuration file
+    (mandate/words.SELF_CONFIG_PATH), or a project's CarlEgid.md whose rules change: its permissions or hooks in the
+    front matter, or its "## Hooks" section. Ordinary note edits of CarlEgid.md ask nothing.
+    """
+    from engine.security.permissions.mandate.model import is_self_config_file
+    from engine.security.permissions.mandate.words import RULES_FILE
+
+    if is_self_config_file(path):
+        return True
+    return bool(RULES_FILE.search(path)) and _rules_change(path, arguments if isinstance(arguments, dict) else {})
+
+
+def _rules(text: str) -> tuple:
+    from engine.coding.workspace.project_hooks import _front_matter, _hooks_section
+
+    front = _front_matter(text)
+    return (repr(front.get("permissions")), repr(front.get("hooks")), repr(_hooks_section(text)))
+
+
+def _rules_change(path: str, arguments: dict) -> bool:
+    """The rules of CarlEgid.md after this write differ from those on disk (an unknown edit shape that mentions
+    rules counts as a change)."""
+    try:
+        before = open(path, encoding="utf-8", errors="replace").read()
+    except OSError:
+        before = ""
+    content, old, new = arguments.get("content"), arguments.get("old_text"), arguments.get("new_text")
+    if old is None:
+        old, new = arguments.get("old_string"), arguments.get("new_string")
+    if isinstance(content, str):
+        after = content
+    elif isinstance(old, str) and isinstance(new, str):
+        after = before.replace(old, new, 1) if old else before + new
+    else:
+        from engine.security.action_risk.signals import CONTENT_KEYS
+        from engine.security.permissions.mandate.targets import _strings
+
+        texts = [text for key, value in arguments.items() if key in CONTENT_KEYS for text in _strings(value)]
+        return any(RULES_MENTION.search(text) for text in texts)
+    return _rules(before) != _rules(after)
 
 
 def _command_targets(loop: Any, tool: Any, arguments: dict, impact: Any, home: str) -> list[Any]:
@@ -204,7 +252,8 @@ def _command_targets(loop: Any, tool: Any, arguments: dict, impact: Any, home: s
         return []
     zone = zone_for(loop._ctx)
     command = str(arguments.get("command") or arguments.get("code") or "")
-    return command_targets(command, [str(p) for p in impact.writes if not zone.writable(p)],
+    written = [str(p) for p in impact.writes if not zone.writable(p) or self_configuring(str(p), {"code": command})]
+    return command_targets(command, written,
                            [str(p) for p in impact.reads if not zone.writable(p)], list(impact.hosts), home)
 
 

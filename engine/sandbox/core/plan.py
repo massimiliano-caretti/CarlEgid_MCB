@@ -290,6 +290,11 @@ def _refused_offline(chosen: str, purpose: str, limits: Any, context: "ToolConte
                        net_cwd=cwd or context.code_root)
 
 
+REQUIRED_REFUSAL = ("[sandbox refused: isolation is required (agent.sandbox_required) and this computer cannot isolate "
+                    "the code: no working bubblewrap or container engine. Nothing ran. Install bubblewrap, or turn "
+                    "the requirement off in the settings")
+
+
 def plan_for(context: "ToolContext", *, purpose: str, writable: list[Path] | None = None, readable: list[Path] | None = None,
              cwd: Path | None = None, network: bool | None = None, gpu: bool | None = None, timeout_s: float | None = None,
              profile: str | None = None, network_reason: str = "", isolate: bool = True,
@@ -355,6 +360,14 @@ def plan_for(context: "ToolContext", *, purpose: str, writable: list[Path] | Non
     prefix = _mounts_module.sandbox_prefix(chosen, context.workspace, extra_writable=write, cwd=cwd or context.code_root, network=network,
                             readable=readable, gpu=bool(gpu), agent=agent, scratch=scratch, limits=limits,
                             limited=endpoint.folder if endpoint else None, project=context.project_root)
+    if not prefix and chosen != PROFILE_OFF and getattr(agent, "sandbox_required", False) is True:
+        # SR26-21: isolation is required and this computer cannot give it: refused, never run with limits only
+        from engine.sandbox.core.container import refusal_prefix
+
+        text = (REQUIRED_REFUSAL + " (" + purpose + ")]") if purpose else REQUIRED_REFUSAL + "]"
+        return SandboxPlan(chosen, purpose, False, False, False, limits, ["refused"], refusal_prefix(text), None,
+                           [str(p) for p in write], [], network_reason, refusal=text,
+                           net_context=context, net_cwd=cwd or context.code_root)
     if blocked and not prefix:                          # sandbox off or no isolation here: a namespace without network
         prefix = offline_prefix()
         if prefix is None:

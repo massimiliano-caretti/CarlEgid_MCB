@@ -80,9 +80,9 @@ class AgentSettings(CodingReviewSettings, ConversationContinuitySettings, Permis
     sandbox_backend: str = "bubblewrap"
     sandbox_container_engine: str = "auto"      # auto (podman, then docker) | podman | docker
     sandbox_container_gpu: bool = False         # GPU devices in the container (needs the NVIDIA container toolkit)
-    # The bubblewrap backend's fallback where bubblewrap cannot isolate (macOS, Windows, restricted kernels): a
-    # container when its image is ALREADY on the computer: auto | off.
+    # Fallback where bubblewrap cannot isolate (macOS, Windows, restricted kernels): a container whose image is here
     sandbox_container: str = "auto"
+    sandbox_required: bool = False              # SR26-21: nothing isolates here -> refused, not run with limits only
     sandbox_container_image: str = "docker.io/library/python:3.12-slim"
     # "Limited" network of the task sandbox (engine/sandbox/network/proxy.py): off (default: network off / on as before) |
     # offline (runs that would be offline get GET/HEAD to the allowlist through CarlEgid's filtering proxy) | all (also

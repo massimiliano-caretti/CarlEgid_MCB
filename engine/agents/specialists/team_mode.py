@@ -197,9 +197,8 @@ def _isolated_context(context: ToolContext, worktree: Worktree) -> ToolContext:
                       emit=context.emit, computer_access=context.computer_access, agent_label=context.agent_label,
                       user_id=context.user_id, restricted=context.restricted, project_root=worktree.path)
     sub.effort = getattr(context, "effort", "normal")
-    from engine.agents.delegation import unattended
-    unattended.carry(context, sub)
-    return sub
+    from engine.agents.delegation.authority import inherit
+    return inherit(context, sub)                         # plan mode, allowed-tools, perimeter, unattended
 
 
 class TeamRoles:

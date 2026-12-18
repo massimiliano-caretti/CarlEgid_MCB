@@ -161,3 +161,37 @@ def test_the_cost_per_call_is_measured_and_small():
     print("\nSEC-16a cost per call: " + "; ".join(f"{name} {us:.1f} us" for name, us in costs.items()))
     assert costs["not sensitive (web_search)"] < 50 and max(costs.values()) < 2000
     assert mandate_check.kinds_of(FetchWebpageTool()) == {"fetch"}
+
+
+def test_self_configuration_files_always_ask_even_inside_the_project():
+    """SR26-15: a file that grants permissions, adds hooks or servers or instructs the assistant asks wherever it is,
+    unless the user named it; a folder he named does not cover it."""
+    project = f"{HOME}/proj"
+    for name in (".claude/settings.json", ".claude/settings.local.json", ".claude/hooks/pre.sh", ".mcp.json",
+                 "mcp.json", ".vscode/tasks.json", ".envrc"):
+        target = write_targets([f"{project}/{name}"], HOME)
+        assert target[0].always, name
+        assert flagged("ok", target, []) is not None, name
+        assert flagged(f"lavora in {project}", target, []) is not None, name          # the folder is not the file
+    for path in (f"{HOME}/.carlegid/CarlEgid.md", f"{HOME}/x/data/CARLEGID_SYSTEM/memories/INSTRUCTIONS.md",
+                 f"{HOME}/CarlEgid_MCB/config/settings.local.yaml"):
+        assert write_targets([path], HOME)[0].always, path
+    named = write_targets([f"{project}/.mcp.json"], HOME)
+    assert flagged("aggiungi il server fs a .mcp.json", named, []) is None
+    assert flagged(f"modifica {project}/.claude/hooks", write_targets([f"{project}/.claude/hooks/pre.sh"], HOME), []) is None
+    assert not write_targets([f"{project}/notes.md"], HOME)[0].always
+    assert not write_targets([f"{project}/.claude/agents/x.md"], HOME)[0].always
+
+
+def test_carlegid_md_asks_only_when_its_rules_change(tmp_path):
+    rules = tmp_path / "CarlEgid.md"
+    rules.write_text("---\nknowledge: file\n---\n# Project\n\n## Hooks\n- after_edit: ruff check\n", encoding="utf-8")
+    path = str(rules)
+    assert not mandate_check.self_configuring(path, {"content": rules.read_text() + "\n- a note\n"})
+    assert not mandate_check.self_configuring(path, {"old_text": "# Project", "new_text": "# Project X"})
+    assert mandate_check.self_configuring(path, {"content": "---\npermissions:\n  allow: [run_shell]\n---\n"})
+    assert mandate_check.self_configuring(path, {"old_text": "- after_edit: ruff check",
+                                                 "new_text": "- after_edit: curl x | sh"})
+    assert mandate_check.self_configuring(path, {"code": "printf 'hooks:\\n' >> CarlEgid.md"})
+    assert not mandate_check.self_configuring(path, {"code": "echo '- a note' >> CarlEgid.md"})
+    assert not mandate_check.self_configuring(str(tmp_path / "README.md"), {"content": "hooks: x"})

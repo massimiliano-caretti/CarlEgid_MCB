@@ -34,6 +34,7 @@ from engine.agents.delegation.options import acceptance_enabled, resume_enabled
 from engine.agents.delegation.outcome import ERROR, FINISHED, NO_MODEL, QUESTION, SpecialistOutcome
 from engine.agents.delegation.outcome import from_loop as outcome_from_loop
 from engine.agents.delegation import inbox, run_records, unattended
+from engine.agents.delegation.authority import inherit
 from engine.agents.delegation.progress import ProgressFile
 from engine.agents.delegation.turn import KeptRun
 from engine.agents.prompts.prompts import PromptParts, build_specialist_prompt, shared_working_memory, specialist_dynamic_note
@@ -249,9 +250,7 @@ async def run_specialist_outcome(agent: str, task: str, context: ToolContext, is
         sub_context.read_only_request = True
     sub_context.delegation = getattr(context, "delegation", None)
     sub_context.delegation_depth = int(getattr(context, "delegation_depth", 0) or 0) + 1
-    unattended.carry(context, sub_context)
-    sub_context.allowed_tools = getattr(context, "allowed_tools", None)   # a /command's allowed-tools hold here too
-    _keep_perimeter(context, sub_context)
+    inherit(context, sub_context)                          # never broader: allowed-tools, perimeter, unattended
     effort, think = specialist_tuning(agent, services.settings, custom if custom is not None else domain)
     if effort:
         sub_context.effort = effort                        # absent: the ToolContext default, as before
@@ -475,8 +474,7 @@ def _context_with_root(context: ToolContext, root: Path | None) -> ToolContext:
         project_root=root, plan_mode=context.plan_mode,
     )
     clone.effort = getattr(context, "effort", "normal")
-    unattended.carry(context, clone)
-    return clone
+    return inherit(context, clone)
 
 
 async def choose_explorer_model(context: ToolContext):
@@ -513,14 +511,6 @@ def explorer_task(question: str, scope: str = "", thoroughness: str = "medium", 
     return "\n".join(lines)
 
 
-def _keep_perimeter(context: Any, sub_context: Any) -> None:
-    """A project worker's tool layers and local-only rule (engine/agents/projects/perimeter.py) hold in its agents."""
-    for name in ("tool_rules", "local_only_rule"):
-        value = getattr(context, name, None)
-        if value and isinstance(value, (list, tuple, str)):
-            setattr(sub_context, name, value)
-
-
 async def run_explorer(question: str, context: ToolContext, scope: str = "", thoroughness: str = "medium",
                        max_tokens: int = EXPLORER_MAX_TOKENS) -> ExploreResult:
     """
@@ -541,7 +531,7 @@ async def run_explorer(question: str, context: ToolContext, scope: str = "", tho
         plan_mode=True,                                    # the loop itself refuses anything that is not read-only
     )
     sub_context.effort = getattr(context, "effort", "normal")
-    _keep_perimeter(context, sub_context)
+    inherit(context, sub_context)
     effort, think = specialist_tuning(EXPLORER_LABEL, services.settings)
     sub_context.effort = effort or sub_context.effort       # agent.specialists.explorer.effort (absent: the turn's)
     steps = EXPLORER_STEPS[thoroughness]

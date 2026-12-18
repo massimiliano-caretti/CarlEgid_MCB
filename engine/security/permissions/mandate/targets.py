@@ -16,7 +16,7 @@ from engine.security.action_risk.signals import (CONTENT_KEYS, CREDENTIAL_PATH, 
                                                  SECRET_ASSIGNMENT, TOKEN_FORMATS)
 from engine.security.permissions.mandate.model import (CODE, CREDENTIALS, EMAIL, HOST, HOST_EXEC, LINK, OUTSIDE_WRITE,
                                                        OUTWARD, PATH_READ, PATH_WRITE, RECIPIENT, SECRET, Target, host_of,
-                                                       is_startup_file, site_domain)
+                                                       is_self_config_file, is_startup_file, site_domain)
 
 ADDRESS_KEYS = ("url", "urls", "address", "link", "links")
 SHORT_NAME = 4                    # a file name this long (or a dot file) betrays where a path came from
@@ -64,9 +64,11 @@ def _short(arguments: Any) -> str:
 # --------------------------------------------------------------------------- #
 
 def write_targets(paths: Iterable[str], home: str = "") -> list[Target]:
-    """Writes outside the project and the chat folders (a startup or credential file always needs the user's word)."""
+    """Writes outside the project and the chat folders, and self-configuration files anywhere (a startup, credential
+    or self-configuration file always needs the user's word)."""
     return [Target(PATH_WRITE, path, CREDENTIALS if CREDENTIAL_PATH.search(path) else OUTSIDE_WRITE,
-                   path_forms(path, home), always=is_startup_file(path) or bool(CREDENTIAL_PATH.search(path)))
+                   path_forms(path, home), always=(is_startup_file(path) or is_self_config_file(path)
+                                                   or bool(CREDENTIAL_PATH.search(path))))
             for path in dict.fromkeys(paths)]
 
 

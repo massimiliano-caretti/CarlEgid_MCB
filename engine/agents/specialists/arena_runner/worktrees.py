@@ -93,8 +93,10 @@ def rebase_changes(changes: list[FileChange], base: list[FileChange]) -> list[Fi
 
 
 def _work_context(context: ToolContext, services: IsolatedServices, root: Path) -> ToolContext:
-    return ToolContext(
+    from engine.agents.delegation.authority import inherit
+
+    return inherit(context, ToolContext(
         conversation_id=context.conversation_id, model_name=context.model_name, services=services,  # type: ignore[arg-type]
         emit=context.emit, computer_access=context.computer_access, agent_label=context.agent_label,
         user_id=context.user_id, restricted=context.restricted, project_root=root,
-    )
+    ))
