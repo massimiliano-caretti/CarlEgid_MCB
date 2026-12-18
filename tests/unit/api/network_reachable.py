@@ -55,6 +55,7 @@ NETWORK_REACHABLE = {
         "GET /api/arena/{arena_id}",
         "POST /api/arena/{arena_id}/discard",
         "POST /api/arena/{arena_id}/apply",
+        "POST /api/arena/{arena_id}/merge",               # SG-7: owned chat, 403 without computer access
     },
     "routes.chat.team_channels": {
         "GET /api/team-channels",                         # FEAT-18: the channels this account is a member of

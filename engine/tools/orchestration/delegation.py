@@ -9,6 +9,7 @@ the orchestrator gets the final report back.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import sys
 
@@ -105,8 +106,11 @@ async def run_isolated_specialist(agent: str, task: str, context: ToolContext) -
             f"{attempt.report or attempt.error or '(no report)'}\n\n{describe_attempt(attempt, limit // 2)}")
     if record.status != STATUS_READY:
         return text + "\n\nNo file was changed.", None
+    from engine.agents.delegation.run_merge import merge_hint
+
+    hint = await asyncio.to_thread(merge_hint, context.services, context.conversation_id, context.project_root)
     return (text + f"\n\nThe user can apply or discard these changes from the card in the chat; if the user asks, "
-            f"arena(action='apply', arena_id='{record.id}', attempt=1) applies them."), arena_card(record)
+            f"arena(action='apply', arena_id='{record.id}', attempt=1) applies them.{hint}"), arena_card(record)
 
 
 # The `agent` argument: ONE fixed schema for every turn of every chat (prompt cache: the tool definitions sit at the

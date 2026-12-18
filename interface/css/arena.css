@@ -38,6 +38,12 @@
 .arena-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
 .arena-footer { display: flex; justify-content: flex-end; gap: 8px; }
 .arena-footer:empty { display: none; }
+.arena-merge-status { margin: 0; font-size: 13px; }
+.arena-merge-report { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border); padding-top: 8px; }
+.arena-merge-report > .muted { margin: 0; }
+.arena-merge-run.merged_resolved { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.arena-merge-run.left { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+.arena-badge.left { background: color-mix(in srgb, var(--danger) 70%, transparent); }
 .arena-diff {
   margin: 6px 0 0; max-height: 420px; overflow: auto; padding: 8px 10px;
   background: var(--bg-code); border-radius: var(--radius-sm);

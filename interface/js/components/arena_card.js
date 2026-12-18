@@ -9,11 +9,14 @@
  * Best-of-N cards (kind "best_of_n") and tree-search cards (kind "tree_search", nodes of the search): attempt 1 is
  * the turn itself, one attempt is always applied and the automatic pick is marked; "Apply this attempt" switches the
  * project to another attempt.
+ * A ready isolated run whose chat holds other ready runs for the same project also offers "Merge with the other ready
+ * runs" (arena_merge.js): one at a time, conflicts resolved keeping both changes, the report shown in the card.
  */
 
 import { mark, t, tEngine } from "../i18n/index.js";
 import { el, icon } from "../utils/dom.js";
 import { ICONS } from "../utils/icons.js";
+import { renderMergeReport } from "./arena_merge.js";
 import { PermissionDialog } from "./permission_dialog.js";
 import { commentableLine, diffLineReader } from "./review_comments.js";
 import { showToast } from "./toast.js";
@@ -60,6 +63,8 @@ export class ArenaCard {
     this.permissions = new PermissionDialog(client);
     this.openDiffs = new Set();
     this.busy = false;
+    this.mergeStatus = "";
+    this.mergeReport = null;
     this.title = el("strong", {
       text: this.kind === "team" ? t("Team task: changes")
         : this.kind === "delegate" ? t("Isolated work: changes to review")
@@ -106,12 +111,20 @@ export class ArenaCard {
     if (arena.status === "applied" && SWITCHABLE_KINDS.includes(arena.kind)) {
       notes.push(t("Attempt {number} is applied to the project; you can apply another attempt instead.",
         { number: arena.applied_attempt }));
+    } else if (arena.status === "applied" && arena.message === "merged") {
+      notes.push(t("Merged with the other runs (restore point {checkpoint}): \"Undo changes\" reverts the whole merge.",
+        { checkpoint: arena.checkpoint_id ?? "-" }));
     } else if (arena.status === "applied") {
       notes.push(t("Attempt {number} was applied (restore point {checkpoint}): \"Undo changes\" reverts it.",
         { number: arena.applied_attempt, checkpoint: arena.checkpoint_id ?? "-" }));
     }
     if (arena.status === "discarded") notes.push(t("All the attempts were discarded: the project is unchanged."));
+    const others = arena.merge_with?.length || 0;
     const footer = el("div.arena-footer", {}, [
+      actionable && arena.status === "ready" && others
+        ? el("button.button.small.accent", { text: t("Merge with the other ready runs ({count})", { count: others }),
+          title: t("One at a time: conflicts resolved keeping both changes, the tests after each run"),
+          onclick: () => this.merge() }) : null,
       actionable && arena.status === "ready"
         ? el("button.button.small.danger", { text: t("Discard all"), onclick: () => this.discard() }) : null,
     ]);
@@ -120,6 +133,8 @@ export class ArenaCard {
       ...notes.map((text) => el("p.muted", { text })),
       el("div.arena-attempts", {}, rows),
       footer,
+      ...(this.mergeStatus ? [el("p.muted.arena-merge-status", { text: this.mergeStatus })] : []),
+      ...(this.mergeReport ? [renderMergeReport(this.mergeReport)] : []),
     );
     clearTimeout(this.pollTimer);
     if (arena.status === "running") this.pollTimer = setTimeout(() => this.root.isConnected && this.load(), POLL_INTERVAL_MS);
@@ -231,6 +246,50 @@ export class ArenaCard {
       showToast(t("Attempt not applied: {error}", { error: error.message }), { error: true });
     } finally {
       requestIds.forEach((id) => this.permissions.dismiss(id));
+      this.busy = false;
+      await this.load();
+    }
+  }
+
+  /** Merges this run with the chat's other ready runs (the permission dialog first), then shows the report. */
+  async merge() {
+    this.mergeStatus = t("Merging the runs...");
+    this.mergeReport = null;
+    this.setBusy(true);
+    const requestIds = new Set();
+    try {
+      await this.client.mergeArena(this.arenaId, [], (event) => {
+        switch (event.type) {
+          case "permission_request":
+            event.summary = tEngine(event.summary, event.summary_key, event.summary_params);
+            event.warning = event.warning ? tEngine(event.warning, event.warning_key, event.warning_params) : "";
+            requestIds.add(event.request_id);
+            this.permissions.show(event);
+            break;
+          case "permission_resolved":
+            requestIds.delete(event.request_id);
+            this.permissions.dismiss(event.request_id);
+            break;
+          case "status":
+            this.mergeStatus = tEngine(event.text, event.key, event.params);
+            this.render(this.arena);
+            break;
+          case "arena_update":
+            if (event.denied) showToast(t("Permission denied: nothing was applied"));
+            if (event.merge) this.mergeReport = event.merge;
+            break;
+          case "error":
+            showToast(tEngine(event.text, event.key, event.params), { error: true });
+            break;
+          default:
+            break;
+        }
+      });
+    } catch (error) {
+      showToast(t("Runs not merged: {error}", { error: error.message }), { error: true });
+    } finally {
+      requestIds.forEach((id) => this.permissions.dismiss(id));
+      this.mergeStatus = "";
       this.busy = false;
       await this.load();
     }

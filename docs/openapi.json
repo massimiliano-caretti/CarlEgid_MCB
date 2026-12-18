@@ -2479,6 +2479,14 @@
       "title": "Kind",
       "type": "string"
      },
+     "merge_with": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Merge With",
+      "type": "array"
+     },
      "project_root": {
       "title": "Project Root",
       "type": "string"
@@ -19626,6 +19634,20 @@
      }
     },
     "title": "MentionsBody",
+    "type": "object"
+   },
+   "MergeBody": {
+    "properties": {
+     "order": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Order",
+      "type": "array"
+     }
+    },
+    "title": "MergeBody",
     "type": "object"
    },
    "Message": {
@@ -38422,6 +38444,60 @@
      }
     },
     "summary": "Discard Arena",
+    "tags": [
+     "arena"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/arena/{arena_id}/merge": {
+   "post": {
+    "description": "Merges this run and the chat's other ready runs into the project (an event stream, like apply).",
+    "operationId": "merge_arena_api_arena__arena_id__merge_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "arena_id",
+      "required": true,
+      "schema": {
+       "title": "Arena Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MergeBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Merge Arena",
     "tags": [
      "arena"
     ]

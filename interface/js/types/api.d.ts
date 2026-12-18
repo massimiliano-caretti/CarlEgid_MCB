@@ -575,6 +575,7 @@ export type ArenaState = {
   conversation_id: string;
   id: string;
   kind: string;
+  merge_with?: Array<string>;
   project_root: string;
   status: string;
   switchable: boolean;
@@ -4534,6 +4535,11 @@ export type MentionSuggestions = {
 
 export type MentionsBody = {
   text?: string;
+  [key: string]: any;
+};
+
+export type MergeBody = {
+  order?: Array<string>;
   [key: string]: any;
 };
 

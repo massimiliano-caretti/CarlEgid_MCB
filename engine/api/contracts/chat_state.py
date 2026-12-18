@@ -63,6 +63,7 @@ class ArenaState(Contract):
     best_attempt: int | None
     validated: bool | None
     switchable: bool
+    merge_with: list[str] = []             # the chat's other runs ready to merge with it (GET only)
 
 
 class ProjectEnvironments(Contract):

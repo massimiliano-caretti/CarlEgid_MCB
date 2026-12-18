@@ -369,7 +369,13 @@ class ArenaStore:
 
     def for_conversation(self, conversation_id: str) -> list[ArenaRecord]:
         records = []
+        needle = json.dumps(conversation_id)               # other chats' records are skipped before parsing
         for path in sorted(self._root.glob("*.json")) if self._root.is_dir() else []:
+            try:
+                if needle not in path.read_text(encoding="utf-8"):
+                    continue
+            except OSError:
+                continue
             record = self.get(path.stem)
             if record and record.conversation_id == conversation_id:
                 records.append(record)

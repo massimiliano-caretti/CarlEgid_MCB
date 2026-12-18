@@ -270,6 +270,7 @@ class ArenaUpdateEvent(TypedDict):
     arena: dict
     denied: NotRequired[bool]
     applied: NotRequired[Any]
+    merge: NotRequired[dict]          # the report of a merge of isolated runs (engine/coding/run_merge/report.py)
 
 
 class LabStartEvent(TypedDict):
@@ -393,7 +394,7 @@ EVENTS: dict[str, EventSpec] = {
     "recipe_result": EventSpec(RecipeResultEvent, ("recipe",), NONE, "outcome of a recipe run and its checks",
                                {"title": "Fix", "conversation_id": "c1", "attempts": 1, "outcome": "passed",
                                 "checks": []}),
-    "arena_update": EventSpec(ArenaUpdateEvent, ("arena",), NONE, "an Arena attempt applied or refused",
+    "arena_update": EventSpec(ArenaUpdateEvent, ("arena",), NONE, "an Arena attempt applied or refused, or runs merged",
                               {"arena": {"id": "a1"}, "applied": ["a.py"]}),
     "start": EventSpec(LabStartEvent, ("lab",), NONE, "a steering lab generation starts",
                        {"prompt_tokens": 12, "in_think": False, "steered": True}),

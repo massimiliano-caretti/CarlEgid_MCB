@@ -214,7 +214,8 @@ def _outcome(agent: str, spec: Any, setup: Any, records: list, subtasks: list[st
                            for index, record in enumerate(records, 1))
         line = (f"{len(ready)} of {len(records)} sub-tasks ready (arena ids "
                 f"{', '.join(record.id for record in records)}); each applies on its own with arena(action='apply', "
-                "arena_id=..., attempt=1)")
+                "arena_id=..., attempt=1)" + ("; arena(action='merge') merges them all one at a time, conflicts "
+                                              "resolved keeping both" if len(ready) > 1 else ""))
     text = f"Container task ({_label(spec, setup)}): {line}.\n\n{body}"
     return ContainerOutcome(agent, line, text, status="finished" if ready else "error",
                             cards=[arena_card(record) for record in ready])

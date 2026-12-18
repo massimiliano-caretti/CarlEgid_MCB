@@ -13,6 +13,9 @@ arena tool: several complete attempts at a coding task, each in an isolated copy
            workers' patches of the user's ```patches``` block combined in the open project by code (ownership, git
            apply in order, the checks, everything rolled back on a conflict or a failing check), with a restore
            point; always asks for permission, like any edit
+  merge    the chat's isolated runs ready for its project merged into it one at a time (engine/agents/delegation/
+           run_merge.py, SG-7): conflicts resolved keeping both intents, the touched files' tests after each run, a
+           run that breaks them rolled back; one restore point; always asks for permission
 
 See agents/arena_runner.py and coding/arena.py.
 """
@@ -35,6 +38,9 @@ _TEST_TARGET = {"type": "string", "description": "run, only without test_command
                                                  "'tests/test_api.py'"}
 _ARENA_ID = {"type": "string", "description": "apply/discard/status: the arena id from the run's result (same chat)"}
 _ATTEMPT = {"type": "integer", "description": "apply: the attempt's number as the result shows it ('Attempt 2')"}
+_MERGE_IDS = {"type": "string", "description": "merge: the ids of the isolated runs to merge, comma-separated, in "
+                                               "that order (empty: every ready run of this chat, those sharing no "
+                                               "file first)"}
 
 
 class ArenaTool(Tool):
@@ -42,10 +48,10 @@ class ArenaTool(Tool):
     project_writes = PROJECT_EDITS        # apply: writes an attempt's diff into the project (delegation/writers.py)
     group = "code"
     description = (
-        "Tries one coding task 2-4 times, each by a coder agent in an ISOLATED copy of the project with a different "
-        "approach, then ranks the attempts (tests, lint, diff size, judgement) with their diffs. Nothing is applied: "
-        "the user picks one, or action='apply' writes it (asks; undoable). When the user asks for several attempts, "
-        "or for a hard task; large multi-file work: team_task. Slow: minutes per attempt."
+        "Tries one coding task 2-4 times, each by a coder in an ISOLATED project copy with its own approach, then "
+        "ranks the attempts (tests, lint, diff size, judgement) with their diffs. Nothing is applied: the user picks "
+        "one, or action='apply' writes it (asks; undoable). When asked for several attempts, or for a hard task; "
+        "large multi-file work: team_task. Slow: minutes per attempt."
     )
     operation_key = "action"
     operations = {
@@ -66,6 +72,10 @@ class ArenaTool(Tool):
                 "type": "object", "properties": {"test_command": {
                     "type": "string", "description": "integrate: the check to run on the combined tree (empty: the "
                                                      "project's tests)"}}}),
+        "merge": OperationSpec(
+            "Merge the chat's isolated runs into the project one at a time: conflicts resolved keeping both intents, "
+            "the touched files' tests after each, a run that breaks them undone; asks first", {
+                "type": "object", "properties": {"arena_id": _MERGE_IDS}}),
     }
     input_schema = {
         "type": "object",
@@ -81,7 +91,7 @@ class ArenaTool(Tool):
     annotations = ToolAnnotations(destructive_hint=False, idempotent_hint=False, open_world_hint=True)
 
     def requires_confirmation(self, arguments: dict, context: ToolContext) -> bool:
-        return str(arguments.get("action") or "run") in ("apply", "integrate")     # writes into the real project
+        return str(arguments.get("action") or "run") in ("apply", "integrate", "merge")   # writes into the project
 
     def permission_summary(self, arguments: dict) -> str:
         action = str(arguments.get("action") or "run")
@@ -93,6 +103,9 @@ class ArenaTool(Tool):
                        task=str(arguments.get("task", ""))[:1500])
         if action == "integrate":
             return msg("Combine the workers' patches in the project (restore point first, all undone if a check fails)")
+        if action == "merge":
+            return msg("Merge the isolated runs of this chat into the project one at a time (a restore point first; a "
+                       "run whose merge breaks the tests is undone)")
         return msg("Arena: {action}", action=action)
 
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
@@ -103,6 +116,8 @@ class ArenaTool(Tool):
             return await self._run(arguments, context)
         if action == "integrate":
             return await self._integrate(arguments, context)
+        if action == "merge":
+            return await self._merge(arguments, context)
         if action not in self.operations:                # never a silent status for a mistyped action
             return ToolResult.failure(f"unknown action {action!r}: one of {', '.join(self.operations)}")
         store = arena_store(context.services)
@@ -130,6 +145,16 @@ class ArenaTool(Tool):
         except (TypeError, ValueError) as exc:
             return ToolResult.failure(f"invalid arguments: {exc}")
         return ToolResult(f"Status: {record.status}\n" + arena_summary(record, limit), cards=[arena_card(record)])
+
+    async def _merge(self, arguments: dict, context: ToolContext) -> ToolResult:
+        from engine.agents.delegation.run_merge import NothingToMerge, merge_in_chat
+
+        chosen = [part.strip() for part in str(arguments.get("arena_id") or "").split(",") if part.strip()]
+        try:
+            report = await merge_in_chat(context, chosen or None)
+        except NothingToMerge as exc:
+            return ToolResult.failure(str(exc))
+        return ToolResult(report.text(), ok=bool(report.merged))
 
     async def _integrate(self, arguments: dict, context: ToolContext) -> ToolResult:
         from engine.agents.roles.integrate_turn import IntegrationRefused, integrate_in_turn, report_text

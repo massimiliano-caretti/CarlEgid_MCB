@@ -24,6 +24,7 @@
     "js/state/keybindings.js",
     "js/state/features.js",
     "js/utils/code_refs.js",
+    "js/components/arena_merge.js",
     "js/components/artifact_card.js",
     "js/components/artifacts_api.js",
     "js/components/chat_options_dialog.js",

@@ -1013,7 +1013,7 @@
   },
   "arena_update": {
    "type": "object",
-   "description": "an Arena attempt applied or refused",
+   "description": "an Arena attempt applied or refused, or runs merged",
    "x-streams": [
     "arena"
    ],
@@ -1028,7 +1028,10 @@
     "denied": {
      "type": "boolean"
     },
-    "applied": {}
+    "applied": {},
+    "merge": {
+     "type": "object"
+    }
    },
    "required": [
     "type",

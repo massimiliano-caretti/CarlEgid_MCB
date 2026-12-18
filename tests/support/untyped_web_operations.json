@@ -25,6 +25,7 @@
   "GET /api/skill-evals/package": "a file (the .skill archive of a skill folder, a zip download)",
   "GET /api/skills/{skill_id}/export": "a file (the skill folder as a ZIP download)",
   "POST /api/arena/{arena_id}/apply": "Server-Sent Events (the permission dialog, then arena_update and done)",
+  "POST /api/arena/{arena_id}/merge": "Server-Sent Events (the permission dialog, the status lines, then arena_update with the merge report and done)",
   "POST /api/chat/{conversation_id}/terminal/run": "Server-Sent Events (the permission dialog, then terminal_result and done)",
   "POST /api/model-arena/run": "Server-Sent Events (the two models' answers as they stream)",
   "POST /api/packages/export": "a file (the package ZIP)",

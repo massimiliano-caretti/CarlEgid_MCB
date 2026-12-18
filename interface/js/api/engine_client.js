@@ -269,11 +269,13 @@ export class EngineClient {
   arena(id) { return this.request(`/api/arena/${encodeURIComponent(id)}`); }
   discardArena(id) { return this.request(`/api/arena/${encodeURIComponent(id)}/discard`, { method: "POST" }); }
   /** Applies an attempt: the answer is an event stream with the usual permission request (see routes_arena.py). */
-  async applyArena(id, attempt, onEvent) {
-    const response = await fetch(this.url(`/api/arena/${encodeURIComponent(id)}/apply`), {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...this.authHeaders() },
-      body: JSON.stringify({ attempt }),
+  applyArena(id, attempt, onEvent) { return this.postEvents(`/api/arena/${encodeURIComponent(id)}/apply`, { attempt }, onEvent); }
+  /** Merges the run with the chat's other ready runs (order [] = the engine's): permission, status lines, report. */
+  mergeArena(id, order, onEvent) { return this.postEvents(`/api/arena/${encodeURIComponent(id)}/merge`, { order }, onEvent); }
+  /** POSTs a JSON body and reads the Server-Sent Events answer. */
+  async postEvents(path, body, onEvent) {
+    const response = await fetch(this.url(path), {
+      method: "POST", headers: { "Content-Type": "application/json", ...this.authHeaders() }, body: JSON.stringify(body),
     });
     await this.readEventStream(response, onEvent);
   }

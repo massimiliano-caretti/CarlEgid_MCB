@@ -266,12 +266,13 @@ export type RecipeResultEvent = {
   failed_step?: string;
 };
 
-/** an Arena attempt applied or refused */
+/** an Arena attempt applied or refused, or runs merged */
 export type ArenaUpdateEvent = {
   type: "arena_update";
   arena: Record<string, any>;
   denied?: boolean;
   applied?: any;
+  merge?: Record<string, any>;
 };
 
 /** a steering lab generation starts */
