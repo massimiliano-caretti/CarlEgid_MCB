@@ -7,6 +7,16 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0737 - 2026-12-18
+
+The trials can be paused at any moment, for as long as you want, without losing a result.
+
+- `scripts/trials/pause.py pause` holds the trials (the one running waits, no new one starts); `pause --free-gpu` stops the running one at once and frees the graphics card (its models unloaded), keeping every finished result; `resume` goes on from there, with no relaunch; `status` says where the run is. Paused time never counts in the 5 hours.
+- After a restart, `run_all.py ... --resume` keeps the finished trials and reruns only the interrupted one; the longest trials go on from their last saved step.
+- Three desktop launchers (pause and free the GPU, resume, status) are in `scripts/trials/desktop/`; the README says how to install them.
+- The trials plan was checked against the current version: nothing stale; two counts in the README corrected.
+- Action: none. Nothing in `requirements/` changed. The trials still start only when you launch them.
+
 ## G:001.0736 - 2026-12-18
 
 3D videos show what was asked, and CarlEgid checks its own videos, pages and documents before describing them.
