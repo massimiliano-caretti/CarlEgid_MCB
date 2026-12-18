@@ -19,16 +19,11 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from engine.agents.lab import ledger, metric
-from engine.agents.lab import scripted as sc
-from engine.agents.lab.lab_files import LabFiles
-from engine.agents.replay import suite
-from engine.agents.replay.records import ReplayFiles, read_lines
 from engine.api.contracts import typed
 from engine.api.contracts.lab import LabGateRun, LabOfferDismissed, LabView
 from engine.api.contracts.replay import ReplayCases
@@ -37,6 +32,12 @@ from engine.core.i18n import msg
 from engine.core.service_views import SettingsView, ToolJobs
 from engine.core.settings.config_files import PROJECT_ROOT
 from engine.security.auth.access_policy import Access
+
+if TYPE_CHECKING:
+    from engine.agents.lab.lab_files import LabFiles
+    from engine.agents.replay.records import ReplayFiles
+
+# The lab and replay packages load at the first lab request, not at start-up (tests/tooling/test_profile_budget.py).
 
 router = APIRouter(prefix="/api/lab", tags=["evaluation lab"], dependencies=[Depends(require_owner)])
 
@@ -52,6 +53,8 @@ class PinOfferBody(BaseModel):
 
 
 def _files(services: SettingsView, access: Access) -> tuple[ReplayFiles, LabFiles]:
+    from engine.agents.lab.lab_files import LabFiles
+    from engine.agents.replay.records import ReplayFiles
     data_dir = services.settings.paths.data_dir
     return ReplayFiles(data_dir, access.user_id), LabFiles(data_dir, access.user_id)
 
@@ -61,6 +64,10 @@ def _files(services: SettingsView, access: Access) -> tuple[ReplayFiles, LabFile
 # --------------------------------------------------------------------------- #
 
 def overview(services: SettingsView, access: Access) -> dict:
+    from engine.agents.lab import ledger, metric
+    from engine.agents.lab import scripted as sc
+    from engine.agents.replay import suite
+    from engine.agents.replay.records import read_lines
     replay_files, lab_files = _files(services, access)
     cases, broken = sc.load([(sc.REPOSITORY_CASES, "repository"), (lab_files.cases_dir, "yours")])
     pinned = suite.cases(replay_files)
@@ -126,6 +133,8 @@ async def run_gate(access: Access = Depends(get_access), services: SettingsView 
 @router.post("/offers/{replay_id}/pin", **typed(ReplayCases))
 async def pin_offer(replay_id: str, body: PinOfferBody, access: Access = Depends(get_access),
                     services: ToolJobs = Depends(get_services)):
+    from engine.agents.lab import ledger
+    from engine.agents.replay import suite
     replay_files, _ = _files(services, access)
     if ledger.pin_offer(services, replay_files, replay_id, body.expect) is None:
         raise HTTPException(status_code=404, detail=msg("Run not found"))
