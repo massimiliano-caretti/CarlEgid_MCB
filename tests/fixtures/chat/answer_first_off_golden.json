@@ -54,9 +54,25 @@
     "I made it."
    ],
    [
+    "message_withdrawn"
+   ],
+   [
     "message_end",
     "assistant",
-    "I made it."
+    ""
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "Scritto per: una classe di quinta.\n\nI made it."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "Scritto per: una classe di quinta.\n\nI made it."
    ],
    [
     "title",
@@ -67,8 +83,8 @@
    ]
   ],
   "sent": [
-   "297e3cdbb2c87615",
-   "5eb756d93517e931"
+   "b3299612e856c2ee",
+   "cd68383664bd79da"
   ],
   "tools": [
    [
@@ -642,9 +658,25 @@
     "I made it."
    ],
    [
+    "message_withdrawn"
+   ],
+   [
     "message_end",
     "assistant",
-    "I made it."
+    ""
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "Scritto per: una classe di terza.\n\nI made it."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "Scritto per: una classe di terza.\n\nI made it."
    ],
    [
     "title",
@@ -655,8 +687,8 @@
    ]
   ],
   "sent": [
-   "9de682b5a0cd17d0",
-   "1d2c2c333ae33784"
+   "f5ccf63ce6e5a2ea",
+   "79d47612f77c5452"
   ],
   "tools": [
    [
@@ -726,9 +758,25 @@
     "I made it."
    ],
    [
+    "message_withdrawn"
+   ],
+   [
     "message_end",
     "assistant",
-    "I made it."
+    ""
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "Written for: the people who will read it.\n\nI made it."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "Written for: the people who will read it.\n\nI made it."
    ],
    [
     "title",
@@ -739,8 +787,8 @@
    ]
   ],
   "sent": [
-   "8c7a19bac96b71ea",
-   "4384dd6f842e9ac8"
+   "6a2b429871a5f7d7",
+   "c47e1210c370272f"
   ],
   "tools": [
    [
@@ -810,9 +858,25 @@
     "I made it."
    ],
    [
+    "message_withdrawn"
+   ],
+   [
     "message_end",
     "assistant",
-    "I made it."
+    ""
+   ],
+   [
+    "message_start",
+    "m-golden"
+   ],
+   [
+    "token",
+    "Written for: a logistics company.\n\nI made it."
+   ],
+   [
+    "message_end",
+    "assistant",
+    "Written for: a logistics company.\n\nI made it."
    ],
    [
     "title",
@@ -823,8 +887,8 @@
    ]
   ],
   "sent": [
-   "1a6de122bcf97c33",
-   "a8b18d4aab9df52a"
+   "d1fe8d2444e204bc",
+   "b47df3f075573f6b"
   ],
   "tools": [
    [
