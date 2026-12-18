@@ -6,10 +6,8 @@ import re
 from collections import OrderedDict
 
 from engine.agents.intent.detectors import LINK_OBJECT, VERIFY_DEMAND
-from engine.agents.tool_choice.tool_selector.artifact_words import (  # noqa: F401 - re-exported
-    ARTIFACT_INTENT, ARTIFACT_RIVALS, ARTIFACT_WORDS, SHOWCASE_WORDS)
-from engine.agents.tool_choice.tool_selector.diagnosis_words import KEYWORD_TOOLS as DIAGNOSIS_TOOLS
-from engine.agents.tool_choice.tool_selector.mod_words import MOD_REQUEST
+from engine.agents.tool_choice.tool_selector.request_words import (  # noqa: F401 - re-exported
+    ARTIFACT_INTENT, ARTIFACT_RIVALS, ARTIFACT_WORDS, DIAGNOSIS_TOOLS, MOD_REQUEST, SHOWCASE_WORDS)
 from engine.agents.tool_choice.tool_selector.scene3d_words import KEYWORD_TOOLS as SCENE3D_TOOLS
 
 
@@ -561,9 +559,9 @@ OPTIONAL_KEYWORD_TOOLS = [
      r"where (did|had) (i|we) (put|leave|place|store|hide)|where i (put|left)",
      ("remember_where", "recall_where")),
     (r"(^|\s)/investigate\b", ("investigation",)),       # the owner's command (engine/agents/modes/investigation_turn.py)
-    (MOD_REQUEST, ("mod_create",)),                      # RG-9 an interface mod (mod_words.py; interface.mods)
+    (MOD_REQUEST, ("mod_create",)),                      # RG-9 an interface mod (request_words.py; interface.mods)
     *SCENE3D_TOOLS,                       # a 3D video (scene3d), 3D assets from the web (assets3d): scene3d_words.py
-    *DIAGNOSIS_TOOLS,                     # SG-3 why a past turn came out wrong (diagnose_turn): diagnosis_words.py
+    *DIAGNOSIS_TOOLS,                     # SG-3 why a past turn came out wrong (diagnose_turn): request_words.py
 ]
 
 # The keyword patterns compiled ONCE: re.search(pattern, ...) looks every pattern up in the re module's cache, which

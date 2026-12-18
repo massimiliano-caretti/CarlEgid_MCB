@@ -1,7 +1,7 @@
 """A tool that takes a job displaces the tools that would do the same job another way (a small local model given
 both often picks the wrong one: 2026-12-17, a "video 3d renderizzato" went to generate_video and ran out of GPU memory
 while create_3d_scene, Blender, was offered too). The rule is general; its entries are data in the words modules
-(artifact_words.DISPLACES, scene3d_words.DISPLACES), each a dict of:
+(request_words.DISPLACES, scene3d_words.DISPLACES), each a dict of:
 
   intent   the request's words for the job (a pattern, matched on the lower-cased request)
   rivals   {tool: the words that keep it}: the tools that step aside, each kept when the request asks for its own way
@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from typing import Iterable, NamedTuple
 
-from engine.agents.tool_choice.tool_selector import artifact_words, scene3d_words
+from engine.agents.tool_choice.tool_selector import request_words, scene3d_words
 from engine.agents.tool_choice.tool_selector.keywords import compiled
 
 
@@ -30,7 +30,7 @@ class Displacement(NamedTuple):
     note: str = ""
 
 
-DISPLACEMENTS: list[Displacement] = [Displacement(**artifact_words.DISPLACES), Displacement(**scene3d_words.DISPLACES)]
+DISPLACEMENTS: list[Displacement] = [Displacement(**request_words.DISPLACES), Displacement(**scene3d_words.DISPLACES)]
 
 
 def _applies(rule: Displacement, lowered: str, offered: set[str], coding: bool) -> bool:

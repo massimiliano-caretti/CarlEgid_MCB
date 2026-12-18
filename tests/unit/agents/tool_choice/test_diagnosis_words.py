@@ -1,5 +1,5 @@
 """
-diagnose_turn is offered by the request's words (tool_selector/diagnosis_words.py) in the 9 languages, only while it
+diagnose_turn is offered by the request's words (tool_selector/request_words.py) in the 9 languages, only while it
 is registered, and never for an ordinary request: a seeded sample of ordinary prompts (plain "why" questions
 included) leaves the tool list as it was.
 """

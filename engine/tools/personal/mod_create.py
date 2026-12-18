@@ -10,7 +10,7 @@ command names the chat bar is refused with that reason (the interface pins the b
 interface_mods_theme.js).
 
 Registered only with interface.mods on (register_mod_tool, when the chat runner starts) and offered only through
-the keywords of a mod request (engine/agents/tool_choice/tool_selector/mod_words.py): off, the registry, the tool
+the keywords of a mod request (engine/agents/tool_choice/tool_selector/request_words.py): off, the registry, the tool
 selection and the prompts stay exactly as before. Owner only, like the mods' routes.
 """
 

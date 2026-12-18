@@ -1,10 +1,65 @@
-"""The words of a request about something that went wrong in a past turn ("perché è venuto male?", "why did the video
+"""
+The words of requests that offer one keyword-only tool or make a turn an AppliCE turn (split from keywords.py, which
+re-exports them; one module, not three, so the start-up stays within its module budget). Multilingual user-input
+data, matched on the lower-cased request.
+
+AppliCE   The words that name an AppliCE (artifact) or the Showcase in every language, and the tools that step aside for
+an AppliCE asked for by name (split from keywords.py, which re-exports them).
+
+Mod       The words of a request for an interface mod (RG-9, mod_create; split from keywords.py, which uses MOD_REQUEST in
+OPTIONAL_KEYWORD_TOOLS): a theme with a colour or contrast word, a panel beside the chat or with the to-dos, a status
+line, a slash command, a mod named as such. Multilingual user-input data (Italian and English), matched on the
+lower-cased request; the tool is offered only while interface.mods registered it.
+
+Diagnosis The words of a request about something that went wrong in a past turn ("perché è venuto male?", "why did the video
 fail?", "cosa è andato storto"): diagnose_turn (SG-3; keywords.py puts DIAGNOSIS_REQUEST in OPTIONAL_KEYWORD_TOOLS).
 Multilingual user-input data (it, en, fr, es, pt, de, ru, zh, ja), matched on the lower-cased request. A plain "why"
 question ("perché il cielo è blu?", "why do startups fail?") is not one: the phrase needs a failure said of a result,
-of a pronoun or of an output word (video, image, script, page...), so an ordinary turn's tools stay as they were."""
+of a pronoun or of an output word (video, image, script, page...), so an ordinary turn's tools stay as they were.
+"""
 
 from __future__ import annotations
+
+import re
+
+# ---- AppliCE (artifact) words and the Showcase -------------------------------------------------------------------
+
+# The word "artifact" in the 8 languages (docs/ARTIFACTS.md), the name the user sees since 2026-12-14 ("AppliCE", the
+# same in the singular, the plural and every language; matched on the lower-cased request, also before a Korean
+# particle, AppliCE를, or a Hungarian hyphenated ending, AppliCE-t), the forms people may still type from its first
+# week (applici, applices, the Czech applicí, the Hungarian applicét / applicék...; never "applica" or "application")
+# and the artifact tools named in a request the interface writes ("Customize")
+ARTIFACT_WORDS = (r"artefatt|\bartifacts?\b|\bartefacts?\b|\bartefactos?\b|\bartefatos?\b|\bartefakte?\b|артефакт|"
+                  r"工件|アーティファクト|\bapplic(?:e|es|i|í|é\w*)(?![a-zà-ÿ])|\bartifact_(?:read|publish|list)\b")
+# The place that lists them ("Vetrina", the Showcase): offers the artifact tools, never makes a turn an artifact turn
+# (a shop window is a "vetrina" too)
+SHOWCASE_WORDS = (r"\bvetrin[ae]\b|\bshowcase\b|\bvitrine\b|\bschaufenster\b|\bescaparate\b|\betalage\b|"
+                  r"\bskyltfönst\w*|\bgablot\w*|\bvýloh\w*|\bvitrin[aeă]\b|\bkirakat\w*|витрин|вітрин|βιτρίν|"
+                  r"橱窗|ショーケース|쇼케이스")
+# An artifact asked for by name (the owner, 2026-11-15: work in artifacts as in the big chat assistants): the tools
+# that would make a FILE instead step aside for that turn, so a small local model publishes the artifact
+ARTIFACT_INTENT = re.compile(ARTIFACT_WORDS)
+ARTIFACT_RIVALS = frozenset({"create_spreadsheet", "create_document", "create_svg", "create_diagram",
+                             "compile_latex", "write_file", "text_to_audio", "speak_with_voice"})   # voice: the studio
+# The same rule in the displacement table (displacement.py): always, in a non-coding turn, nothing keeps a rival
+DISPLACES = {"intent": ARTIFACT_WORDS, "rivals": dict.fromkeys(sorted(ARTIFACT_RIVALS), "")}
+
+# ---- An interface mod (RG-9, mod_create) -------------------------------------------------------------------------
+
+_THEME = r"(?:themes?|tem[ai])"
+_LOOK = (r"(?:high[- ]contrast|alto contrasto|contrast\w*|colou?r\w*|color[ei]|palette|dark|light|scur[oa]|chiar[oa]|"
+         r"green|verde|blue|blu|red|ross[oa]|purple|viola|orange|arancion\w|pink|rosa|yellow|giall[oa]|black|ner[oa]|"
+         r"white|bianc[oa]|gr[ae]y|grigi[oa]|neon|pastel\w*)")
+_PANEL = r"(?:panels?|pannell[oi])"
+_MAKE = r"(?:make|create|build|add|draft|design|give me|crea|fammi|fai|aggiungi|prepara|disegna|metti)"
+MOD_REQUEST = (rf"\b{_THEME}\b.{{0,40}}\b{_LOOK}\b|\b{_LOOK}\b.{{0,30}}\b{_THEME}\b|"
+               rf"\b{_PANEL}\b.{{0,50}}\b(?:to-?dos?|cose da fare|attivit\w+|beside|next to|accanto|side|lato|chat)\b|"
+               rf"\b{_MAKE}\w*\b.{{0,30}}\b{_PANEL}\b(?! data)|"
+               r"\bstatus[ -]?(?:line|bar|segment)s?\b|\b(?:barra|riga|linea|segmento) di stato\b|"
+               r"\bslash[ -]?commands?\b|\bcomand\w* (?:slash|/)|\bcomando personalizzat\w*|"
+               r"\binterface mods?\b|\bmods? (?:(?:of|for) (?:the |my )?|dell'|per l')interfac\w*|\bmod_create\b")
+
+# ---- Why a past turn came out wrong (SG-3, diagnose_turn) --------------------------------------------------------
 
 _A = r"['’]"
 _OUT_IT = (r"(?:video|filmat\w*|immagin\w*|foto\w*|scena|render\w*|animazion\w*|clip|file|pagin\w*|script|codice|"
@@ -69,5 +124,5 @@ _OTHERS = (
     r"(?:なぜ|どうして|何で).{0,20}(?:失敗|うまくいかな|おかしい|間違|動かな|表示されな|見えな|真っ黒)|"
     r"何が(?:悪かった|いけなかった|問題だった|おかしかった)")
 DIAGNOSIS_REQUEST = rf"{_ITALIAN}|{_ENGLISH}|{_OTHERS}|\bdiagnose_turn\b"
-# keywords.OPTIONAL_KEYWORD_TOOLS entry: offered only while registered (the catalogue's "core" feature)
-KEYWORD_TOOLS = [(DIAGNOSIS_REQUEST, ("diagnose_turn",))]
+# keywords.KEYWORD_TOOLS entry: offered only while registered (the catalogue's "core" feature)
+DIAGNOSIS_TOOLS = [(DIAGNOSIS_REQUEST, ("diagnose_turn",))]

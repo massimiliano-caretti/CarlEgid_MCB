@@ -8,7 +8,7 @@ diagnostic (Tool.diagnostic_files), with the findings code can check by itself f
 follows (it is in the result, so it costs nothing on any other turn). Another user's chat is never read: by name or
 id it is "not found", like the chat history (a network user sees only their own).
 
-Offered only when the request is about something that went wrong (keyword-only: tool_selector/diagnosis_words.py),
+Offered only when the request is about something that went wrong (keyword-only: tool_selector/request_words.py),
 never as a semantic extra, so an ordinary turn's prompt is unchanged. The digest is bounded (about 1800 tokens, at
 most MAX_CONTEXT_SHARE of the model's context, never under 400) and masked (secrets).
 """
@@ -19,6 +19,7 @@ import asyncio
 import logging
 
 from engine.core.i18n import msg
+from engine.core.service_views import ToolTurn
 from engine.tools.framework.base import ERROR_INVALID_INPUT, PermissionPlan, Tool, ToolContext, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
 
@@ -52,7 +53,7 @@ class DiagnoseTurnTool(Tool):
         from engine.agents.runs.diagnosis import DEFAULT_MAX_TOKENS, diagnose
         from engine.agents.runs.diagnosis.digest import Sources
 
-        services = context.services
+        services: ToolTurn = context.services            # the chat, the toolbox (task_store read when present)
         conversations = getattr(services, "conversations", None)
         if conversations is None:
             return ToolResult.failure("the chat history is not available")

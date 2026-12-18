@@ -21,7 +21,7 @@ model, the engine log lines of that chat in that turn's time, and the work files
 
 Read-only: nothing is written. The tool (engine/tools/personal/diagnose.py) reads only the user's own chats (the
 permission rule of the chat history: another user's chat is "not found") and is offered only when the request is
-about a past failure (tool_selector/diagnosis_words.py): an ordinary turn costs nothing.
+about a past failure (tool_selector/request_words.py): an ordinary turn costs nothing.
 """
 
 from engine.agents.runs.diagnosis.digest import DEFAULT_MAX_TOKENS, HARD_MAX_TOKENS, Diagnosis, diagnose  # noqa: F401

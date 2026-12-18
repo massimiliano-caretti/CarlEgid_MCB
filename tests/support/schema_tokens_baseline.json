@@ -229,7 +229,10 @@
   "deep_research": 172,
   "delegate_parallel": 272,
   "delegate_task": 231,
-  "diagnose_turn": 156,
+  "diagnose_turn": {
+   "tokens": 156,
+   "owner_ok": "2026-12-18 owner: diagnose_turn approved explicitly (\"Sì, approvo\"); SG-3 read-only self-diagnosis of a past turn, offered only for a question about a failure"
+  },
   "digital_signature": 357,
   "download_file": 116,
   "edit_document": {
