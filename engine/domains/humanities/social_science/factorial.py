@@ -29,6 +29,7 @@ from engine.domains.humanities.social_science.stats import chi2_table, vtest
 
 MISSING = "NA"
 MAX_INDIVIDUALS_WARD = 5000          # Ward on more individuals needs the R path (HCPC pre-clusters with k-means)
+WARD_BLOCK_ROWS = 256                # rows of the distance matrix computed together (memory: one n x n matrix)
 DIGITS = 4
 
 
@@ -262,8 +263,13 @@ def ward(coords: np.ndarray, weights: np.ndarray | None = None) -> list[tuple[in
     if n > MAX_INDIVIDUALS_WARD:
         raise ValueError(f"more than {MAX_INDIVIDUALS_WARD} individuals: use engine='r' (FactoMineR HCPC)")
     w = np.ones(n) / n if weights is None else np.asarray(weights, dtype=float)
-    sq = ((X[:, None, :] - X[None, :, :]) ** 2).sum(axis=2)
-    D = (w[:, None] * w[None, :] / (w[:, None] + w[None, :])) * sq
+    D = np.empty((n, n))
+    for start in range(0, n, WARD_BLOCK_ROWS):
+        # one block of rows at a time: the n x n x d differences of all pairs at once took ~1 GB at n = 5000
+        stop = min(n, start + WARD_BLOCK_ROWS)
+        sq = ((X[start:stop, None, :] - X[None, :, :]) ** 2).sum(axis=2)
+        wb = w[start:stop, None]
+        D[start:stop] = (wb * w[None, :] / (wb + w[None, :])) * sq
     np.fill_diagonal(D, np.inf)
     active = np.ones(n, dtype=bool)
     size = w.copy()

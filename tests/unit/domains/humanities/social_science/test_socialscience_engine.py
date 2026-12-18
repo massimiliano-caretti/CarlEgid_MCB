@@ -252,6 +252,18 @@ def test_ward_known_merges_and_cut():
     assert factorial.suggested_k(merges, 2, 4) in (2, 3, 4)
 
 
+def test_ward_distances_by_blocks_give_the_same_tree(monkeypatch):
+    """Agent review I181: the distances are computed a block of rows at a time (one n x n matrix in memory instead of
+    n x n x d: ~1.2 GB -> ~0.27 GB at n = 5000, 5 axes); the tree is the same, uneven last block included."""
+    from engine.domains.humanities.social_science import factorial
+
+    rng = np.random.default_rng(3)
+    points, weights = rng.normal(size=(23, 4)), rng.uniform(0.5, 2.0, size=23)
+    whole, unweighted = factorial.ward(points, weights), factorial.ward(points)
+    monkeypatch.setattr(factorial, "WARD_BLOCK_ROWS", 5)
+    assert factorial.ward(points, weights) == whole and factorial.ward(points) == unweighted
+
+
 def test_classify_and_describe_classes():
     from engine.domains.humanities.social_science import factorial
 
