@@ -8,8 +8,10 @@ process group, started through the engine's own helpers):
     chats, records the stopped automation run and holds his automatic runs; his interactive turn (and the grant of
     the chat it works in) and another user's runs and programs survive;
   - pressed twice: nothing more happens, the hold keeps its first time;
-  - held scheduling does not fire until Resume, then it does; the background wake and the unasked answer of a cut
-    message wait as well; the hold is per user, kept after a restart, 0600;
+  - held scheduling does not fire; Resume fires no burst: a task that fell due while held moves on to its next time
+    ("skipped while held") and runs then, a loop goes on from its place; the background wake and the unasked answer
+    of a cut message wait as well; the hold is per user, kept after a restart, 0600;
+  - a detached turn he started (a Reproduce run: its task carries log_context.DETACHED_JOB) is stopped too;
   - through the real ChatRunner and SchedulerService: a scheduled agent task's real turn is stopped, its schedule
     moves on, and the owner's own chat turn goes on.
 """
@@ -124,32 +126,39 @@ class FakeRunner:
         return False
 
 
+def iso(delta: timedelta) -> str:
+    return (datetime.now(timezone.utc) + delta).isoformat(timespec="seconds")
+
+
 class FakeTasks:
-    """The scheduler's task store: the scheduled tasks by id, and what the action recorded."""
+    """The scheduler's task store: the scheduled tasks by id, what is due, and what the action recorded (a run moves a
+    task on by a day, as a daily schedule would)."""
 
     def __init__(self, *tasks: dict):
         self.rows = {task["id"]: task for task in tasks}
         self.marked: list[tuple[str, str]] = []
         self.recorded: list[tuple[str, str]] = []
-        self.due_now: list[dict] = []
 
     def get(self, task_id):
         return self.rows.get(task_id)
 
+    def list(self, user_id):
+        return [task for task in self.rows.values() if task["user_id"] == user_id]
+
     def mark_run(self, task, status, conversation_id=None):
         self.marked.append((task["id"], status))
+        self.rows[task["id"]]["next_run_at"] = iso(timedelta(days=1))
 
     def record_run(self, task_id, status, conversation_id=None):
         self.recorded.append((task_id, status))
 
     def due(self, now):
-        return list(self.due_now)
+        return [task for task in self.rows.values() if task["enabled"] and task["next_run_at"] <= iso(timedelta())]
 
 
 def scheduled_task(user_id: str | None, kind: str = "agent_task") -> dict:
-    past = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat(timespec="seconds")
-    return {"id": new_id(), "user_id": user_id, "title": f"task of {user_id}", "kind": kind, "next_run_at": past,
-            "schedule_type": "daily", "schedule": {"time": "07:00"}}
+    return {"id": new_id(), "user_id": user_id, "title": f"task of {user_id}", "kind": kind, "enabled": True,
+            "next_run_at": iso(-timedelta(minutes=1)), "schedule_type": "daily", "schedule": {"time": "07:00"}}
 
 
 def scheduler_for(tasks: FakeTasks):
@@ -218,7 +227,7 @@ def test_the_hold_is_per_user_kept_after_a_restart_and_private(hold):
     agents_block.configure(hold, owner_id="owner-1")                           # a restart
     assert agents_block.held_for("u1") and agents_block.set_held("u1", True) and agents_block.held_since("u1") == since
     assert agents_block.set_held(None, True) and agents_block.held_for("owner-1")   # no user: the owner
-    assert stop_all.resume("u1") == {"held": False, "since": None}
+    assert stop_all.resume(None, "u1") == {"held": False, "since": None, "skipped": 0}
     assert agents_block.held_for(None) and not agents_block.blocked_for("u1")      # the Agents button is separate
     (hold / agents_block.HOLD_FILE_NAME).write_text("{broken")
     agents_block.configure(hold, owner_id="owner-1")
@@ -277,7 +286,7 @@ def test_one_press_ends_my_runs_and_their_programs_and_spares_the_rest(hold, tmp
             result = await stop_all.stop_everything(services, runner, "u1")
 
             assert result["held"] is True and result["already_held"] is False and result["since"]
-            assert result["stopped"] == {"scheduled": 1, "background": 2, "woken": 0, "projects": 0}
+            assert result["stopped"] == {"scheduled": 1, "background": 2, "woken": 0, "detached": 0, "projects": 0}
             assert result["still_stopping"] == 0 and result["left"] == []
             for name in ("agent", "shell", "job"):                      # the whole process group of each run
                 assert await gone(*pids[name]), name
@@ -295,7 +304,7 @@ def test_one_press_ends_my_runs_and_their_programs_and_spares_the_rest(hold, tmp
 
             again = await stop_all.stop_everything(services, runner, "u1")      # idempotent
             assert again["already_held"] is True and again["since"] == result["since"]
-            assert again["stopped"] == {"scheduled": 0, "background": 0, "woken": 0, "projects": 0}
+            assert again["stopped"] == {"scheduled": 0, "background": 0, "woken": 0, "detached": 0, "projects": 0}
             assert again["revoked_grants"] == 0 and runner.stops == [chat_job]
             assert all(alive(pid) for name in ("live", "other_shell", "other_job") for pid in pids[name])
         finally:
@@ -310,8 +319,9 @@ def test_one_press_ends_my_runs_and_their_programs_and_spares_the_rest(hold, tmp
 
 
 @linux_only
-def test_a_woken_turn_is_stopped_and_other_jobs_are_reported(hold, tmp_path):
+def test_woken_and_detached_turns_are_stopped_and_other_jobs_are_reported(hold, tmp_path):
     from engine.assistant.scheduler.scheduler_service import RunningJob
+    from engine.core import log_context
     from engine.sandbox.core.process import run_process
     from engine.security.permissions.permission_manager import PermissionManager
 
@@ -325,14 +335,25 @@ def test_a_woken_turn_is_stopped_and_other_jobs_are_reported(hold, tmp_path):
         command, base = sleeper(tmp_path, "woken")
         runner.woken.add(chat)
         runner.start_turn(chat, None, run_process(command, tmp_path, 600, shell=True))
+        reproduced, other = new_id(), new_id()             # a Reproduce run of his, and one of another user
+        command, detached_base = sleeper(tmp_path, "detached")
+        with log_context.scope(job_id=log_context.DETACHED_JOB + reproduced):     # as engine/api/routes/chat/runs.py
+            runner.start_turn(reproduced, None, run_process(command, tmp_path, 600, shell=True))
+        command, other_base = sleeper(tmp_path, "other-detached")
+        with log_context.scope(job_id=log_context.DETACHED_JOB + other):
+            runner.start_turn(other, "u2", run_process(command, tmp_path, 600, shell=True))
         leader, child = await pids_of(base)
+        detached, others = await pids_of(detached_base), await pids_of(other_base)
         try:
             result = await stop_all.stop_everything(services, runner, None)        # the owner, from this computer
             assert result["stopped"]["woken"] == 1 and await gone(leader, child)
+            assert result["stopped"]["detached"] == 1 and await gone(*detached)
+            assert all(alive(pid) for pid in others) and not runner.turns[other].done()
             assert result["left"] == [{"title": "Indexing my notes", "kind": "documents"}]   # never a system job
             assert agents_block.held_for("owner-1")
         finally:
-            kill_own(leader)
+            runner.turns[other].cancel()
+            kill_own(leader, detached[0], others[0])
 
     asyncio.run(scenario())
 
@@ -341,28 +362,36 @@ def test_a_woken_turn_is_stopped_and_other_jobs_are_reported(hold, tmp_path):
 # Held: nothing of his starts by itself until Resume
 # --------------------------------------------------------------------------- #
 
-def test_held_scheduling_does_not_fire_until_resumed(hold):
-    mine, theirs = scheduled_task("u1"), scheduled_task("u2")
-    tasks = FakeTasks(mine, theirs)
-    tasks.due_now = [mine, theirs]
+def test_held_scheduling_does_not_fire_and_resume_fires_no_burst(hold):
+    mine, loop, theirs = scheduled_task("u1"), scheduled_task("u1", kind="loop"), scheduled_task("u2")
+    tasks = FakeTasks(mine, loop, theirs)
     scheduler = scheduler_for(tasks)
     fired = []
 
     async def run_user_task(task):
-        fired.append(task["user_id"])
+        fired.append(task["kind"] if task["user_id"] == "u1" else task["user_id"])
+        tasks.mark_run(task, "completed")                         # a run moves its task on (a loop: by itself)
     scheduler._run_user_task = run_user_task
 
-    async def tick():
-        await scheduler._tick()
-        await asyncio.gather(*list(scheduler._job_tasks))
+    def tick():
+        async def once():
+            await scheduler._tick()
+            await asyncio.gather(*list(scheduler._job_tasks))
+        fired.clear()
+        asyncio.run(once())
+        return sorted(fired)
 
     agents_block.set_held("u1", True)
-    asyncio.run(tick())
-    asyncio.run(tick())
-    assert fired == ["u2", "u2"]                                 # u1's task stays due, u2's runs
-    stop_all.resume("u1")
-    asyncio.run(tick())
-    assert sorted(fired[2:]) == ["u1", "u2"]
+    assert tick() == ["u2"]                                       # u1's task and loop stay due, u2's runs
+    tasks.rows[theirs["id"]]["next_run_at"] = iso(-timedelta(minutes=1))
+    assert tick() == ["u2"]
+    resumed = stop_all.resume(SimpleNamespace(scheduler=scheduler), "u1")
+    assert resumed == {"held": False, "since": None, "skipped": 1}
+    assert (mine["id"], stop_all.SKIPPED_STATUS) in tasks.marked and mine["next_run_at"] > iso(timedelta())
+    assert tick() == ["loop"]                                     # no burst: the loop goes on, the task does not run
+    assert tick() == []
+    mine["next_run_at"] = iso(-timedelta(seconds=1))              # its next normal time comes
+    assert tick() == ["agent_task"]
 
 
 def test_a_held_user_is_not_woken_nor_answered_unasked(hold):
@@ -383,7 +412,7 @@ def test_a_held_user_is_not_woken_nor_answered_unasked(hold):
     agents_block.set_held("u1", True)
     wake._wake(chat)
     assert woken == [] and not task.noticed                      # the next turn's step note still tells it
-    stop_all.resume("u1")
+    stop_all.resume(None, "u1")
     wake._wake(chat)
     assert woken == [("u1", chat)] and task.noticed
 
@@ -399,7 +428,7 @@ def test_a_held_user_is_not_woken_nor_answered_unasked(hold):
     agents_block.set_held(None, True)
     asyncio.run(auto_resume._answer(SimpleNamespace(users=None), runner, row))
     assert streamed == []                                         # the [Continue] card waits for him
-    stop_all.resume(None)
+    stop_all.resume(None, None)
     asyncio.run(auto_resume._answer(SimpleNamespace(users=None), runner, row))
     assert streamed == [chat]
 

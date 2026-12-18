@@ -17,12 +17,12 @@ def test_confirm_stop_twice_and_resume(isolated_settings):
             assert refused.status_code == 400 and not agents_block.held_for(None)
             first = _ok(client.post("/api/runs/stop-everything", json={"confirm": True}))
             assert first["held"] is True and first["already_held"] is False and first["since"]
-            assert set(first["stopped"]) == {"scheduled", "background", "woken", "projects"}
+            assert set(first["stopped"]) == {"scheduled", "background", "woken", "detached", "projects"}
             assert first["still_stopping"] == 0 and isinstance(first["left"], list)
             second = _ok(client.post("/api/runs/stop-everything", json={"confirm": True}))
             assert second["already_held"] is True and second["since"] == first["since"]
             assert sum(second["stopped"].values()) == 0
             assert _ok(client.get("/api/runs/hold")) == {"held": True, "since": first["since"]}
-            assert _ok(client.post("/api/runs/resume")) == {"held": False, "since": None}
+            assert _ok(client.post("/api/runs/resume")) == {"held": False, "since": None, "skipped": 0}
         finally:
             agents_block.set_held(None, False)

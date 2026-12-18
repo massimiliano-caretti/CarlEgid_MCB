@@ -43,6 +43,7 @@ from engine.coding.verification import proof as proof_block
 from engine.agents.runs.turn_trace import normalize_mode, read_records, trace_file, traces_in_window, traces_root
 from engine.api.dependencies import get_access, get_chat_runner, get_services, owned_conversation, require_owner
 from engine.security.auth.access_policy import Access
+from engine.core import log_context
 from engine.core.i18n import msg
 from engine.core.ids import utc_now_iso
 from engine.api.contracts.chat import RunList, RunView, TurnPhases
@@ -363,7 +364,8 @@ async def start_reproduction(services: UnattendedRun, runner: ChatRunner, conver
         computer_access=bool(options.get("computer_access", True)) and not restricted,
         user_id=user_id, user_display_name=display_name, restricted=restricted)
     runner.validate(request)
-    task = runner._spawn_background(_drain(runner.stream_turn(request)))
+    job = log_context.DETACHED_JOB + created["id"]       # its turn inherits it: "Stop everything of mine" reaches it
+    task = runner._spawn_background(log_context.bound(_drain(runner.stream_turn(request)), job_id=job))
     return ({"conversation_id": created["id"], "warnings": warnings, "checkpoint": checkpoint,
              "options": {key: getattr(request, key) for key in ("model", "effort", "think", "persona", "plan_mode",
                                                                  "verification", "language")}}, task)

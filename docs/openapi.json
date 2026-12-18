@@ -27218,6 +27218,38 @@
     "title": "RunsHold",
     "type": "object"
    },
+   "RunsResumed": {
+    "additionalProperties": true,
+    "description": "POST /api/runs/resume: the hold lifted, and the scheduled tasks due while held moved on to their next time.",
+    "properties": {
+     "held": {
+      "title": "Held",
+      "type": "boolean"
+     },
+     "since": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Since"
+     },
+     "skipped": {
+      "title": "Skipped",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "held",
+     "since",
+     "skipped"
+    ],
+    "title": "RunsResumed",
+    "type": "object"
+   },
    "RuntimeAskBody": {
     "properties": {
      "question": {
@@ -31986,6 +32018,10 @@
       "title": "Background",
       "type": "integer"
      },
+     "detached": {
+      "title": "Detached",
+      "type": "integer"
+     },
      "projects": {
       "title": "Projects",
       "type": "integer"
@@ -32003,6 +32039,7 @@
      "scheduled",
      "background",
      "woken",
+     "detached",
      "projects"
     ],
     "title": "StoppedRuns",
@@ -72994,7 +73031,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/RunsHold"
+         "$ref": "#/components/schemas/RunsResumed"
         }
        }
       },

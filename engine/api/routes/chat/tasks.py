@@ -6,7 +6,8 @@ Routes of scheduled tasks, notifications, running jobs, backups and action log.
   GET  /api/runs/hold               {held, since}: are his automatic runs held
   POST /api/runs/stop-everything    {confirm: true}: his background and scheduled runs stop, their programs end, their
                                     turn grants end, and his automatic runs are held until he resumes (idempotent)
-  POST /api/runs/resume             his automatic runs start by themselves again
+  POST /api/runs/resume             his automatic runs start by themselves again; what fell due while held moves on
+                                    to its next time (never a burst)
 """
 
 import asyncio
@@ -17,7 +18,7 @@ from pydantic import BaseModel, Field
 from engine.api.contracts import typed
 from engine.api.contracts.activity import (
     AuditEntry, BackupCreated, BackupEncryption, BackupEntry, BackupRestored, Notification, RunningJobEntry, RunsHold,
-    SecretSealing, StopEverything,
+    RunsResumed, SecretSealing, StopEverything,
 )
 from engine.api.contracts.chat import Ok
 from engine.api.contracts.records import Deleted, Task
@@ -191,11 +192,11 @@ async def stop_everything(body: StopEverythingBody, user_id: str | None = Depend
     return await stop_all(services, runner, user_id)
 
 
-@router.post("/runs/resume", **typed(RunsHold))
-async def resume_runs(user_id: str | None = Depends(current_user_id)):
+@router.post("/runs/resume", **typed(RunsResumed))
+async def resume_runs(user_id: str | None = Depends(current_user_id), services: Scheduling = Depends(get_services)):
     from engine.agents.runs.stop_everything import resume
 
-    return resume(user_id)
+    return resume(services, user_id)
 
 
 @router.get("/jobs/system", dependencies=[Depends(require_owner)])

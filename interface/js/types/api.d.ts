@@ -4022,6 +4022,13 @@ export type LearnedSkill = {
   [key: string]: any;
 };
 
+/** A job of his that goes on (document indexing, a recording's notes, the nightly batch). */
+export type LeftJob = {
+  kind: string;
+  title: string;
+  [key: string]: any;
+};
+
 /** One answer as stored: state works | fails | skip ("" = cleared), the note, when and on which version. */
 export type LiveCheckAnswer = {
   at?: string | null;
@@ -6333,6 +6340,21 @@ export type RunsBody = {
   [key: string]: any;
 };
 
+/** The signed-in user's runs hold ("Stop everything of mine", engine/agents/runs/stop_everything.py state). */
+export type RunsHold = {
+  held: boolean;
+  since: string | null;
+  [key: string]: any;
+};
+
+/** POST /api/runs/resume: the hold lifted, and the scheduled tasks due while held moved on to their next time. */
+export type RunsResumed = {
+  held: boolean;
+  since: string | null;
+  skipped: number;
+  [key: string]: any;
+};
+
 export type RuntimeAskBody = {
   question: string;
   [key: string]: any;
@@ -7382,6 +7404,23 @@ export type StepUpVerified = {
   [key: string]: any;
 };
 
+/** The outcome of POST /api/runs/stop-everything (engine/agents/runs/stop_everything.py). */
+export type StopEverything = {
+  already_held: boolean;
+  held: boolean;
+  left: Array<LeftJob>;
+  revoked_grants: number;
+  since: string | null;
+  still_stopping: number;
+  stopped: StoppedRuns;
+  [key: string]: any;
+};
+
+export type StopEverythingBody = {
+  confirm?: boolean;
+  [key: string]: any;
+};
+
 export type Stopped = {
   stopped: boolean;
   [key: string]: any;
@@ -7395,6 +7434,16 @@ export type StoppedBackgroundTask = {
 
 export type StoppedChats = {
   conversation_ids: Array<string>;
+  [key: string]: any;
+};
+
+/** What "Stop everything of mine" stopped, by kind. */
+export type StoppedRuns = {
+  background: number;
+  detached: number;
+  projects: number;
+  scheduled: number;
+  woken: number;
   [key: string]: any;
 };
 

@@ -18,7 +18,7 @@ import { showToast } from "./toast.js";
 /** The toast after a stop: how many runs ended, what is still ending or left running, and the hold. */
 export function stoppedText(result) {
   const stopped = result.stopped || {};
-  const count = (stopped.scheduled || 0) + (stopped.background || 0) + (stopped.woken || 0) + (stopped.projects || 0);
+  const count = ["scheduled", "background", "woken", "detached", "projects"].reduce((sum, kind) => sum + (stopped[kind] || 0), 0);
   const parts = [count === 0 ? t("Nothing of yours was running. Your automatic runs are on hold until you press Resume.")
     : count === 1 ? t("Stopped 1 run. Your automatic runs are on hold until you press Resume.")
       : t("Stopped {count} runs. Your automatic runs are on hold until you press Resume.", { count })];

@@ -23,12 +23,19 @@ class RunsHold(Contract):
     since: str | None            # ISO time of the stop; null when not held
 
 
+class RunsResumed(RunsHold):
+    """POST /api/runs/resume: the hold lifted, and the scheduled tasks due while held moved on to their next time."""
+
+    skipped: int
+
+
 class StoppedRuns(Contract):
     """What "Stop everything of mine" stopped, by kind."""
 
     scheduled: int               # scheduler jobs running agent turns (automations, recipes, loops, callbacks)
     background: int              # background tasks of his chats (sub-agents, workflows, terminal commands, watches)
     woken: int                   # turns a background wake started in his chats, ended like the chat's Stop
+    detached: int                # turns he started to run on their own (a Reproduce run), ended like the chat's Stop
     projects: int                # project runs paused (a long run) or stopped
 
 

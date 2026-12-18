@@ -21,6 +21,8 @@ chat's Stop ended the current turn: background runs, scheduled runs and their pr
                           its next safe point), terminal commands started in the background (their process group is
                           killed, ShellSessionManager.stop_background) and watches.
         woken turns       a turn a background wake started in one of his chats (BackgroundWake.woken_turn): the Stop.
+        detached turns    a turn he started to run on its own (a Reproduce run, engine/api/routes/chat/runs.py): its
+                          task carries the job id log_context.DETACHED_JOB + chat; the Stop.
         project runs      his projects' coordinators (engine/agents/projects/runtime.py, only when that module was
                           ever loaded): a long run is paused (never resumed by itself), another one stops.
 
@@ -34,8 +36,10 @@ chat's Stop ended the current turn: background runs, scheduled runs and their pr
       Idempotent: a second press finds nothing of his running and keeps the first hold time. Two presses together
       run one after the other. What the runs already did (files written, messages sent) is not undone: the interface
       says so before and after.
-  state(user_id) / resume(user_id)   the hold as the interface shows it; Resume lifts it (the due tasks fire at the
-      scheduler's next tick, as after a pause of the engine).
+  state(user_id) / resume(services, user_id)   the hold as the interface shows it; Resume lifts it. No burst: first
+      (still held) every scheduled task of his that fell due while held moves on to its next normal time, recorded
+      SKIPPED_STATUS (a 'once' one, or a callback, is switched off: the user stopped it for a reason); a loop or a
+      goal keeps its place and goes on from there. Then the hold is lifted.
 
 Loaded only by the action's route (engine/api/routes/chat/tasks.py): nothing here is on a turn's path.
 """
@@ -53,7 +57,7 @@ from engine.core import log_context
 from engine.core.platform import agents_block
 
 if TYPE_CHECKING:
-    from engine.core.service_views import ChatProcesses
+    from engine.core.service_views import ChatProcesses, Scheduling
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +66,7 @@ SYSTEM_KIND = "system"
 LOOP_KIND = "loop"
 SETTLE_S = 10.0
 STOPPED_STATUS = "stopped by the user (Stop everything)"
+SKIPPED_STATUS = "skipped while held (Stop everything)"
 
 _serial: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]" = weakref.WeakKeyDictionary()
 
@@ -71,11 +76,34 @@ def state(user_id: str | None) -> dict[str, Any]:
     return {"held": agents_block.held_for(user_id), "since": agents_block.held_since(user_id)}
 
 
-def resume(user_id: str | None) -> dict[str, Any]:
-    """Resume: his runs start by themselves again (the hold is lifted; nothing stopped is started again)."""
+def resume(services: "Scheduling | None", user_id: str | None) -> dict[str, Any]:
+    """Resume: what fell due while held moves on to its next time (never a burst), then the hold is lifted; nothing
+    stopped is started again. Returns the state and how many scheduled tasks were skipped."""
+    skipped = _skip_due(getattr(getattr(services, "scheduler", None), "tasks", None), user_id) \
+        if agents_block.held_for(user_id) else 0
     agents_block.set_held(user_id, False)
-    logger.info("Runs resumed (Stop everything of mine lifted)")
-    return state(user_id)
+    logger.info("Runs resumed (Stop everything of mine lifted), %d scheduled task(s) skipped", skipped)
+    return {**state(user_id), "skipped": skipped}
+
+
+def _skip_due(tasks: Any, user_id: str | None) -> int:
+    """His enabled scheduled tasks due now (they fell due while held): on to their next time (loops keep their place)."""
+    if tasks is None:
+        return 0
+    owner = agents_block.user_key(None)
+    ids = {user_id}
+    if agents_block.user_key(user_id) == owner:          # the owner: also the tasks saved without a user, and his id
+        ids |= {None} | ({owner} if owner != agents_block.OWNER else set())
+    skipped = 0
+    for task in [task for owner_id in ids for task in tasks.list(owner_id)]:
+        if not task.get("enabled") or task.get("kind") == LOOP_KIND or not _due(task):
+            continue
+        try:
+            tasks.mark_run(task, SKIPPED_STATUS)
+            skipped += 1
+        except Exception as exc:                          # that one fires at the next tick, as before
+            logger.warning("A scheduled task due while held was not moved on: %s", exc)
+    return skipped
 
 
 async def stop_everything(services: "ChatProcesses", runner: Any, user_id: str | None) -> dict[str, Any]:
@@ -95,7 +123,7 @@ class _StopAll:
         self.pending: list[asyncio.Future] = []      # what was cancelled, awaited at most SETTLE_S
         self.stopped_turns: set[asyncio.Task] = set()
         self.chats: set[str] = set()                  # the chats of what stopped: their dialogs and turn grants
-        self.counts = {"scheduled": 0, "background": 0, "woken": 0, "projects": 0}
+        self.counts = {"scheduled": 0, "background": 0, "woken": 0, "detached": 0, "projects": 0}
         self.left: list[dict[str, str]] = []
         self.turns = runner.running_turns() if runner is not None and hasattr(runner, "running_turns") else []
 
@@ -169,12 +197,16 @@ class _StopAll:
                 logger.warning("A background task did not stop cleanly: %s", outcome)
 
     def _woken_turns(self) -> None:
+        """The turns a background wake started, and those he started to run on their own (a Reproduce run)."""
         wake = getattr(self.runner, "background_wake", None)
-        if wake is None:
-            return
         for conversation_id, owner, task in self.turns:
-            if self.mine(owner) and wake.woken_turn(conversation_id) and self._stop_turn(conversation_id, task):
+            if not self.mine(owner):
+                continue
+            if wake is not None and wake.woken_turn(conversation_id) and self._stop_turn(conversation_id, task):
                 self.counts["woken"] += 1
+            elif log_context.field_of(task, "job_id").startswith(log_context.DETACHED_JOB) \
+                    and self._stop_turn(conversation_id, task):
+                self.counts["detached"] += 1
 
     def _project_runs(self) -> None:
         runtime = sys.modules.get("engine.agents.projects.runtime")       # never loaded: no project ever ran
@@ -247,4 +279,4 @@ def _due(task: dict) -> bool:
     return moment <= datetime.now(timezone.utc)
 
 
-__all__ = ["AGENT_JOB_KINDS", "SETTLE_S", "STOPPED_STATUS", "resume", "state", "stop_everything"]
+__all__ = ["AGENT_JOB_KINDS", "SETTLE_S", "SKIPPED_STATUS", "STOPPED_STATUS", "resume", "state", "stop_everything"]

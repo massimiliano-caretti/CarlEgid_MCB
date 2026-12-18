@@ -24,6 +24,9 @@ FIELDS = (("turn_id", "t"), ("conversation_id", "c"), ("job_id", "j"), ("agent",
 _VARS: dict[str, contextvars.ContextVar] = {name: contextvars.ContextVar(f"log_{name}", default="")
                                              for name, _ in FIELDS}
 SHORT_ID = 8                          # characters of a turn id / chat id shown in a line
+# The job id of a detached turn a person started to run on its own (a Reproduce run): "detached:<chat id>". Its turn
+# task carries it, so "Stop everything of mine" finds it (engine/agents/runs/stop_everything.py)
+DETACHED_JOB = "detached:"
 
 
 def new_turn_id() -> str:
