@@ -7,6 +7,41 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0741 - 2026-12-18
+
+- The red WEB button now shows every attempt to go online. While it is red, nothing of your chats reaches the
+  Internet: web tools, code and commands the model runs, the programs they start, the built-in browser, and the
+  pictures or videos linked in an answer (they no longer load even with a click). Every attempt is stopped and written
+  down; the button shows a red count, and a window lists each attempt with its time, chat, model and tool, the address
+  it was trying to reach and the data it was about to send or ask. The list stays on this computer only.
+- A network trap, always on while the WEB button is red: the programs the model starts run in a sandbox with no way
+  out, where a fake Internet answers. A web request (HTTPS too), an e-mail being sent or any other connection is read
+  and answered with an empty reply, so a local model altered to send your data out shows where and what; the model is
+  told afterwards that those replies were not real. A program that goes online (curl, git push, pip install...) now
+  runs inside the trap instead of being refused.
+- Closed a leak: a sandbox without network could still look names up through the system's name service
+  (systemd-resolved, the system bus, avahi, nscd), a way to hide data in a DNS question. Those services are now hidden
+  from every run without network.
+- The 3D meshes CarlEgid builds now carry the "AI-generated" mark inside the file itself, as its images, videos,
+  music and voices already did: a glTF or GLB says so in its own metadata and keeps the name of the program that
+  exported it. The mark also records how the mesh was built, so a mesh rebuilt from a photograph is never taken for one
+  built to the measurements the request asked for. The geometry is not touched: the same bytes, the same vertices. A
+  3D file of your own that CarlEgid only reads or converts is never marked. The .blend format is not marked yet.
+- Files that change how an assistant behaves now always ask before the model writes them, also inside your project:
+  Claude Code's and CarlEgid's settings and hooks, MCP server lists (.mcp.json), VS Code tasks, .envrc, your own
+  instruction files and CarlEgid's local settings. A project's CarlEgid.md asks only when its permissions or hooks
+  change; ordinary notes in it ask nothing. If you named the file yourself, nothing more is asked.
+- A sub-agent can never do more than the request that started it: a /skill's allowed tools, plan mode and a project
+  worker's limits now reach every kind of sub-agent (some had lost them).
+- New setting agent.sandbox_required (off): when on, code that this computer cannot isolate is refused with the reason
+  instead of running with resource limits only.
+- The release privacy check no longer mistakes key names for secrets; real-looking secrets are still found.
+- The built-in security evaluation now also checks these new protections (secret names, settings files, rule changes,
+  sub-agent limits, programs going online): 112 cases, all passing.
+- Backups never include the list of blocked network attempts: what it shows is your own data and stays on this
+  computer.
+- Action: none.
+
 ## G:001.0740 - 2026-12-18
 
 Pieces written for others fit their audience, dangerous actions hidden in a page are always asked, and code requirements are checked by running them.
