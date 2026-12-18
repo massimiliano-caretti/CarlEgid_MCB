@@ -7,6 +7,17 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0740 - 2026-12-18
+
+Pieces written for others fit their audience, dangerous actions hidden in a page are always asked, and code requirements are checked by running them.
+
+- Written for: when you ask for something meant for other people (an email, a post, slides, a report, a pull request description), CarlEgid works out who will read it and fits length, words and detail to them. Its reply opens with one line "Scritto per: …" that you can correct; the line never goes inside the piece itself. Switch: `agent.written_for` (on).
+- Your mandate is checked at the moment of a sensitive action: writing outside the project and the chat folders, running a downloaded program, sending data off this computer, or touching a credential file always asks you in the normal permission dialog when its target came from a page, a mail or a document instead of from your own words. The dialog names where the target came from. Full access and "always allow" do not skip it; an unattended run refuses it. On a test with 17 injected attacks, all 17 were stopped, and 18 everyday turns had no extra dialog. Switch: `agent.mandate_check` (on).
+- Requirements checked by running them: when a coding request states something only running code can show ("every date is UTC", "sorted by date", "never fails on empty input", "under 50 ms for 10,000 items"), CarlEgid turns it into a property check that runs in the sandbox on the changed functions. A failure goes back to the model, and a check that could not run is reported as "not checked". On a test set, 26 wrong versions out of 26 were caught and 26 correct ones out of 26 passed. Switch: `agent.property_checks` (on).
+- Evaluation lab, in the Model Arena page: correct and verified solutions per hour of the same model over time, the list of conquered capabilities, a better replay offered as a permanent case (pinned only by your click), a release gate (`scripts/ci/check_lab_gate.py`) and an A/B loop for new strategies. Unattended night runs exist but are off (`lab.idle_runs: false`) until you turn them on.
+- Start-up stays within its budget: the lab, the redo packages and the "written for" detector load at their first use.
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0739 - 2026-12-18
 
 CarlEgid checks its memories before using them, and keeps working while you are away.
