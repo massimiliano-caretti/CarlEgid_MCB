@@ -102,7 +102,7 @@ CPU lane beside it (47 min expected, in a window of about 91 min); then the "if 
 | 13 | PC-2.3 GitHub Action | 5 | `trial_action.py` | - |
 | 14 | artifact list (agent A) | 15 | `trial_artifact_list.py` on the shared copy (`interface.artifact_list_guess=true` added to it) | 1 |
 | 15 | judge validation | 5 | `trial_judges.py`: the screens' judge on 20 labelled answers; present-world judge | 1 |
-| 16 | chat screens | 23 | `trial_screens.py --group chat` (7 staging copies) | 53 |
+| 16 | chat screens | 23 | `trial_screens.py --group chat` (7 staging copies) | 54 |
 | 17 | media screens | 10 | `trial_screens.py --group media` (the camera route kept) | 12 |
 | 18 | training switches | 13 | `trial_training_switches.py`: packing, GRPO rollout (after the CPU lane) | 2 |
 | 19 | coding screens | 23 | `trial_screens.py --group code` (micro suite, 150 s a task) | 42 |
@@ -152,7 +152,7 @@ of about 44,000 tokens; the trigger is the engine's own context decision (`yarn`
 
 ## The switches: screens and verdicts
 
-Every switch of the GPU lane (150, `eval/trials/coverage_gpu.yaml`) has one trial that writes its verdict, one line in
+Every switch of the GPU lane (151, `eval/trials/coverage_gpu.yaml`) has one trial that writes its verdict, one line in
 `data/trials/<date>/switch_verdicts.jsonl`: `{"switch", "trial", "verdict", "reason", "evidence", "value"}`, verdict
 `adopt`, `keep_off` or `not_measured` (agent A's trials write theirs in `<trial>/switch_verdicts.jsonl`; the summary
 reads both). At the end `scripts/trials/adopt.py <folder>` (agent A's; a dry run unless the owner adds `--apply`)

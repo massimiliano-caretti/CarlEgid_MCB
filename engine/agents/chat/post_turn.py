@@ -196,23 +196,26 @@ class PostTurnMixin:
         self._services.conversations.append_attachment(last_assistant["id"], sources)
         await emit(stream_events.attachment(sources))
 
-    async def _attach_evidence(self, conversation_id: str, grounding_report, documents_only: bool, emit) -> None:
-        """Document evidence of the turn (searches, excerpts with ranks, citations, document check): a card on the answer."""
+    async def _attach_evidence(self, conversation_id: str, grounding_report, documents_only: bool, emit) -> list:
+        """Document evidence of the turn (searches, excerpts with ranks, citations, document check): a card on the answer.
+        Returns the searches it took (EV-3's evidence label reads them)."""
         from engine.knowledge.evidence import evidence_card, grounding_summary
 
         registry = getattr(self._services.knowledge, "evidence", None)
         if registry is None:
-            return
-        card = evidence_card(registry.take(conversation_id), grounding_summary(grounding_report, documents_only), documents_only)
+            return []
+        records = registry.take(conversation_id)
+        card = evidence_card(records, grounding_summary(grounding_report, documents_only), documents_only)
         if card is None:
-            return
+            return records
         messages = chat_messages(self._services, conversation_id)
         answer = next((m for m in reversed(messages) if m["role"] == "assistant" and not str(m.get("content") or "").startswith("> **")),
                       None)
         if not answer:
-            return
+            return records
         self._services.conversations.append_attachment(answer["id"], card)
         await emit(stream_events.attachment(card))
+        return records
 
     async def _attach_plan(self, conversation_id: str, final_text: str, emit) -> None:
         """Plan mode: the final answer becomes a plan card (approve / edit / discard) attached to it."""

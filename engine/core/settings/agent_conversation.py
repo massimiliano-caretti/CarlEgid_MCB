@@ -225,3 +225,8 @@ class ConversationContinuitySettings:
     # model call: passed / failed / unverified / inapplicable in the delivery report, a partial result never shown
     # complete. Off until the lab's A/B (TODO EV-AB)
     deliverable_checks: bool = False
+    # EV-3 (EV26-03): one evidence label per answer in its footer, from the checks that already ran in the turn (document
+    # check, verification card, receipts): verified by a check / supported by sources / partly supported / not checked /
+    # not answerable from the sources; no model call, no probability; a turn with no check gets none
+    # (engine/agents/review/evidence_label.py). False = no label
+    evidence_labels: bool = False

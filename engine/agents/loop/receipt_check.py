@@ -8,6 +8,7 @@ their probes: engine/tools/framework/receipts.py, receipt_probes.py).
                                    evidence ("found Y (claimed: X)"), its files that failed and its success cards go,
                                    and the failure is kept for the final answer. Not verified in time: one line says
                                    so under the output (honest, neither a pass nor a failure).
+  counts(loop)                     the receipts probed in the turn: passed / failed / unknown (EV-3's label)
   failed_tools(loop)               the tools of this turn whose receipt failed (failure_report: an open failure even
                                    when other calls ran after it)
   told(loop, text, failed)         every failure is a failed receipt the answer speaks of with a negation
@@ -94,6 +95,10 @@ async def after_call(loop: Any, call: dict, result: ToolResult) -> None:
     outcomes = await receipt_probes.verify(receipts, loop._ctx)
     failed = [outcome for outcome in outcomes if outcome.status == FAIL]
     unknown = [outcome for outcome in outcomes if outcome.status == UNKNOWN]
+    tally = loop.__dict__.setdefault("_receipt_counts", {"passed": 0, "failed": 0, "unknown": 0})
+    tally["passed"] += len(outcomes) - len(failed) - len(unknown)
+    tally["failed"] += len(failed)
+    tally["unknown"] += len(unknown)
     loop._trace.event("receipt", f"{call['name']}: {len(outcomes)} checked in "
                       f"{receipt_probes.elapsed_ms(started)} ms, {len(failed)} failed, {len(unknown)} not verified",
                       problem=bool(failed))
@@ -109,6 +114,11 @@ async def after_call(loop: Any, call: dict, result: ToolResult) -> None:
     elif unknown:
         items = "; ".join(f"{item.receipt.said()} ({item.found})" for item in unknown)
         result.output = f"{result.output}\n{NOT_VERIFIED.format(items=items)}"
+
+
+def counts(loop: Any) -> dict[str, int]:
+    """The receipts probed in this turn: passed / failed / unknown (EV-3's evidence label reads them)."""
+    return dict(getattr(loop, "__dict__", {}).get("_receipt_counts") or {})
 
 
 def failed_tools(loop: Any) -> set[str]:
@@ -150,4 +160,4 @@ def claimed(loop: Any, text: str, failed: list[tuple[str, str]]) -> list[tuple[s
     return [(name, error) for name, error in failed if name in told]
 
 
-__all__ = ["EVIDENCE", "NOT_VERIFIED", "after_call", "claimed", "failed_tools", "told"]
+__all__ = ["EVIDENCE", "NOT_VERIFIED", "after_call", "claimed", "counts", "failed_tools", "told"]

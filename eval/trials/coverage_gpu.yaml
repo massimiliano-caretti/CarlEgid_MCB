@@ -33,6 +33,7 @@ agent.domain_checks: screens-chat
 agent.edit_keep_rejected: screens-code
 agent.edit_line_ranges: screens-code
 agent.enable_named_tools: screens-chat
+agent.evidence_labels: screens-chat
 agent.evidence_ledger: screens-code
 agent.family_sampling: screens-code
 agent.family_sampling_chat: screens-chat

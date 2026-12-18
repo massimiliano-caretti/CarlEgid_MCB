@@ -236,6 +236,9 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("agent.ask_user_previews", "deployer", "a deployer's choice: a code or layout preview under each "
                 "option of a question, paid in schema tokens on every turn; whether the richer card is worth it is a "
                 "preference, not a measurable gain"),
+    NotTrialled("agent.evidence_labels", "elsewhere", "EV-3, a label under each checked answer from the checks that "
+                "ran: judged with the other EV switches by EV-AB (LAB-1 ab.py on the unseen set, no case worse); its "
+                "fixture checks are tests/unit/agents/review/test_evidence_label.py"),
     NotTrialled("interface.share_target", "elsewhere", "the owner's live check on the phone (RG-11: a link, a photo "
                 "and a PDF shared from other apps land in the card, nothing sent until Send); a chat screen has no "
                 "phone share sheet"),

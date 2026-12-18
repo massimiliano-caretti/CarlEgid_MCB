@@ -119,8 +119,15 @@ export function thoughtSummary(stats, translate = (text, params) => fill(text, p
   return stats.tokens ? `${base} · ${translate(mark("{count} tokens"), { count: formatTokens(stats.tokens) })}` : base;
 }
 
-/** "34 s · 2.1k tokens · 12 t/s". */
+/** "34 s · 2.1k tokens · 12 t/s" (· the evidence label when a check ran). */
 const AUTO_EFFORT_LABELS = { fast: mark("Low"), normal: mark("Medium"), deep: mark("High"), heavy: mark("Max") };   // Claude's names
+
+// EV-3: the answer's evidence label, from the checks that ran in its turn (engine/agents/review/evidence_label.py)
+const EVIDENCE_LABELS = {
+  verified: mark("Verified by a check"), supported: mark("Supported by sources"),
+  partly_supported: mark("Partly supported"), not_checked: mark("Not checked"),
+  not_answerable: mark("Not answerable from the sources"),
+};
 
 export function turnFooter(stats, translate = (text, params) => fill(text, params)) {
   if (!stats) return "";
@@ -132,6 +139,8 @@ export function turnFooter(stats, translate = (text, params) => fill(text, param
   if (stats.effort?.requested === "auto" && AUTO_EFFORT_LABELS[stats.effort.effort]) {
     parts.push(translate(mark("Auto: {effort}"), { effort: translate(AUTO_EFFORT_LABELS[stats.effort.effort]) }));
   }
+  const evidence = EVIDENCE_LABELS[stats.evidence?.label];
+  if (evidence) parts.push(translate(evidence));                // no label when no check ran (a plain chat)
   return parts.join(" · ");
 }
 

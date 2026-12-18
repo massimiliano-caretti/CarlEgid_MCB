@@ -3,9 +3,9 @@ Phase 5 of a chat turn: finalize and save (engine/agents/chat/turn_phases/).
 
 Unfinished todos, the final verification (code or answer), the expert review, the turn's measured profile and tool
 telemetry, tree search / best-of-N, the heavy final answer, skills and lessons learned, the working memory's code
-state, the delivery report, knowledge proposals, the notebook, previews, sources, grounding and evidence, probe files,
-the plan card, the chat prefix for side calls, the after-turn work (title, memory, presence diary, user actions), the
-short-term summary and the turn_stop hooks.
+state, the delivery report, knowledge proposals, the notebook, previews, sources, grounding and evidence (with its
+label, EV-3), probe files, the plan card, the chat prefix for side calls, the after-turn work (title, memory, presence
+diary, user actions), the short-term summary and the turn_stop hooks.
 """
 
 from __future__ import annotations
@@ -158,7 +158,11 @@ async def finalize(runner: "ChatRunner", turn: TurnState) -> None:
         grounding_report = await check_document_answer(services, loop, turn.documents, turn.final_text, model.name,
                                                        emit, transcript, documents_only=request.documents_only)
     if not turn.plan_turn:
-        await runner._attach_evidence(conversation_id, grounding_report, request.documents_only, emit)
+        records = await runner._attach_evidence(conversation_id, grounding_report, request.documents_only, emit)
+        if getattr(services.settings.agent, "evidence_labels", False) is True:
+            # EV-3: one label from the checks that ran (document check, verification card, receipts), in the footer
+            from engine.agents.review.evidence_label import label_turn
+            label_turn(loop, grounding_report, records, request.documents_only)
     if not turn.plan_turn:
         await scratch.flag_probe_files(services, tool_context, emit)   # "move or delete?" card, non-blocking
     if turn.plan_turn:

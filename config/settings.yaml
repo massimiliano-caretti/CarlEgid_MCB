@@ -883,8 +883,7 @@ agent:
                                        # is refused. tolerant = as before: line-edge spaces and patch fuzz tolerated,
                                        # edit_near_match and the apply model place a miss or a sketch, an exact unique
                                        # old_text needs no prior read
-  text_edit_blocks: auto               # edits written as text blocks (```edit path, <<<<<<< SEARCH / ======= / >>>>>>> REPLACE)
-                                       # become edit_file / multi_edit calls (same permissions and guards): off | auto (size
+  text_edit_blocks: auto               # edits written as text blocks (```edit path,                                        # become edit_file / multi_edit calls (same permissions and guards): off | auto (size
                                        # class small, or measured edit_file failures >= 50%) | on; the sticky edit note of
                                        # such a model shows the form
   think_tool: auto                     # think(thought) scratchpad tool in coding turns (changes nothing, answers "Noted."):
@@ -1138,6 +1137,10 @@ agent:
                                        # picture) checked against the properties the request asked (a total
                                        # recomputed from the input table, parts, length, size, format) with installed
                                        # readers, no model call; off until the lab's A/B
+  evidence_labels: false               # EV-3: one discreet label under each checked answer, from the checks that ran
+                                       # in the turn (document check, verification card, receipts): verified by a
+                                       # check, supported by sources, partly supported, not checked, not answerable
+                                       # from the sources; no model call, no probability; no check = no label
   chat_search_limit: 3                 # web searches of a chat turn: a query missing a place of the route is corrected,
                                        # a near-identical one comes from the turn's cache, the next ones are refused.
                                        # 0 = off
