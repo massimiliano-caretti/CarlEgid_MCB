@@ -15,14 +15,15 @@ NOT_SECRETS = [
     'api_token = "CARLEGID_WAVE2_API_TOKEN"',                          # an env-variable name
     'data = {"token_endpoint": f"{self.auth}/token"}',                # an f-string template
     'secret_path = "{base_dir}/{user[name]}/secret.json"',
+    'token = f"{time.time_ns()}-{os.getpid()}"',
 ]
 STILL_SECRETS = [
-    ('api_key = "Xk9vQ2mL7pR4tW8zB3nH"', "generic_secret"),
-    ('auth_token = "a8F3kQ9zL2mP7xR4vN6b"', "generic_secret"),
-    ('client_secret = "q8.Lx3Zp.Wm7Rt2Kd9Fv"', "generic_secret"),     # dots, but random segments
-    ('password = "Tr0ub4dor&3xK"', "generic_secret"),
-    ('SECRET_TOKEN = "QWERTY_A9_ZX81_KLM7"', "generic_secret"),          # upper-case, but in a value
-    ('github = "ghp_9fK2mQ7xL4pR8tW3zB6nH1vC5yJ0dS2aE7gU"', "github_token"),
+    ('api_key = "Xk9vQ2mL7pR4tW8zB3nH"', "generic_secret"),  # carlegid: allow-secret
+    ('auth_token = "a8F3kQ9zL2mP7xR4vN6b"', "generic_secret"),  # carlegid: allow-secret
+    ('client_secret = "q8.Lx3Zp.Wm7Rt2Kd9Fv"', "generic_secret"),     # dots, but random segments  # carlegid: allow-secret
+    ('password = "Tr0ub4dor&3xK"', "generic_secret"),  # carlegid: allow-secret
+    ('SECRET_TOKEN = "QWERTY_A9_ZX81_KLM7"', "generic_secret"),          # upper-case, but in a value  # carlegid: allow-secret
+    ('github = "ghp_9fK2mQ7xL4pR8tW3zB6nH1vC5yJ0dS2aE7gU"', "github_token"),  # carlegid: allow-secret
 ]
 
 

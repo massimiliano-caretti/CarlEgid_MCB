@@ -83,7 +83,7 @@ ENV_ASSIGNMENT_SUFFIXES = {".sh", ".bash", ".zsh", ".env", ".ini", ".cfg", ".con
 # names, not values: "carlegid.sessionToken", "CARLEGID_CONNECTOR_S3_AWS", f"{self.auth}/token"
 IDENTIFIER = re.compile(r"[a-z]{2,}(?:[A-Z][a-z]{2,})*(?:[._\-][a-z]{2,}(?:[A-Z][a-z]{2,})*)+")
 ENV_NAME = re.compile(r"[A-Z][A-Z0-9]*(?:_[A-Z][A-Z0-9]*|_[0-9]+)+")
-TEMPLATE_FIELD = re.compile(r"\{[A-Za-z_][\w.]*(?:\[[^\]]{1,40}\])?(?:![rsa])?(?::[^{}]{0,20})?\}")
+TEMPLATE_FIELD = re.compile(r"\{[A-Za-z_][^{}\s]{0,60}\}")                 # {name}, {self.x}, {time.time_ns()}
 CODE_REFERENCE = re.compile(r"(os\.environ|getenv|process\.env|env\(|settings\.|config\.|\$\{|\$[A-Z_]|vault|secrets\.)",
                             re.IGNORECASE)
 
