@@ -97,7 +97,7 @@ def test_an_ordinary_run_leaves_nothing_in_comfyui_either(data, comfy, tmp_path)
     token = sent["10"]["inputs"]["filename_prefix"].split("/")[0]
     assert manifest.TREE_NAME.match(token) and sent["11"]["inputs"]["image"] == f"{token}/start.png"
     assert comfy.uploads == [{"overwrite": "true", "subfolder": token}]
-    assert files[0].read_bytes() == b"fake png" and notes == []              # nothing to tell the person
+    assert files[0].read_bytes().startswith(b"\x89PNG\r\n\x1a\n") and notes == []    # nothing to tell the person
     assert comfy.files() == before and comfy.history == {} and len(comfy.deleted) == 1
     assert leftovers.entries(data) == []                                     # written down up front, crossed out
 

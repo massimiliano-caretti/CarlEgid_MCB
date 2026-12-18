@@ -30,6 +30,7 @@ import pytest
 from engine.tools.framework.base import Tool, ToolResult
 from tests.integration.temporary_chat import snapshot
 from tests.unit.agents.chat.test_turn_characterisation import MODEL, drain, offline, request, text, tool_call
+from tests.support.samples.media_bytes import media_bytes
 
 SCRIPT = ("import tempfile\nwith tempfile.NamedTemporaryFile('w', delete=False, suffix='.txt') as handle:\n"
           "    handle.write('scratch')\nprint('done')\n")
@@ -57,7 +58,7 @@ def fake_comfy(services) -> None:
 
     async def download(ref, target_dir):
         with tempfile.NamedTemporaryFile("wb", delete=False, suffix=".part") as part:
-            part.write(b"\x89PNG fake")
+            part.write(media_bytes(Path(ref["filename"]).suffix))
         target = Path(target_dir) / ref["filename"]
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(Path(part.name).read_bytes())

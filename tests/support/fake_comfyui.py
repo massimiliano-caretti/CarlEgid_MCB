@@ -21,6 +21,8 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 
+from tests.support.samples.media_bytes import media_bytes
+
 EXTENSIONS = {"SaveImage": "png", "SaveAudioMP3": "mp3", "SaveAnimatedWEBP": "webp", "SaveWEBM": "webm"}
 
 
@@ -67,7 +69,7 @@ class FakeComfyUI:
         folder.mkdir(parents=True, exist_ok=True)
         counter = 1 + len(list(folder.glob(f"{name}_*_.{extension}")))
         filename = f"{name}_{counter:05d}_.{extension}"
-        (folder / filename).write_bytes(b"fake " + extension.encode())
+        (folder / filename).write_bytes(media_bytes(extension))
         return {"filename": filename, "subfolder": subfolder, "type": "output"}
 
     def _run(self, workflow: dict) -> dict:
@@ -82,7 +84,7 @@ class FakeComfyUI:
                 key = "audio" if node["class_type"] == "SaveAudioMP3" else "images"
                 outputs[node_id] = {key: [self._save(prefix, EXTENSIONS.get(node["class_type"], "png"))]}
         preview = f"ComfyUI_temp_{uuid.uuid4().hex[:5]}_00001_.png"            # a PreviewImage of the run
-        (self.base / "temp" / preview).write_bytes(b"preview")
+        (self.base / "temp" / preview).write_bytes(media_bytes("png"))
         outputs["preview"] = {"images": [{"filename": preview, "subfolder": "", "type": "temp"}]}
         return outputs
 

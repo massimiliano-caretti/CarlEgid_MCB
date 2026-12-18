@@ -315,9 +315,10 @@ def setting_saved(receipt: Receipt, context: Any) -> Verdict:
 # --------------------------------------------------------------------------- #
 
 async def _git(repo: str, *args: str) -> tuple[int, str]:
+    from engine.core.platform import spawn
     from engine.sandbox.git_safety import git_argv_async
 
-    process = await asyncio.create_subprocess_exec(
+    process = await spawn.start(                         # spawned off the event loop (PERF1)
         *await git_argv_async(repo, *args), stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
         stdin=asyncio.subprocess.DEVNULL, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
     try:

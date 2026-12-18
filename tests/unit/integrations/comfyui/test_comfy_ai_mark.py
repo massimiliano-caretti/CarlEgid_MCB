@@ -1,7 +1,7 @@
 """
 LC-1: every ComfyUI output (the save nodes' files: images, edits, upscales, WEBP videos, MP3 music) gets the
 machine-readable "AI-generated" mark where it lands, in run_comfy_workflow, in an ordinary and in a temporary chat; a
-file the mark cannot be written into (here the fake server's placeholder bytes) is delivered as it is.
+file the mark cannot be written into (here placeholder bytes) is delivered as it is.
 """
 
 from __future__ import annotations
@@ -36,6 +36,18 @@ def real_png(monkeypatch):
     monkeypatch.setattr(FakeComfyUI, "_save", save)
 
 
+@pytest.fixture()
+def placeholder_bytes(monkeypatch):
+    """Bytes no format reader accepts (the fake server writes valid files otherwise)."""
+    real = FakeComfyUI._save
+
+    def save(self, prefix, extension):
+        found = real(self, prefix, extension)
+        (self._inside("output", found["subfolder"]) / found["filename"]).write_bytes(b"fake png")
+        return found
+    monkeypatch.setattr(FakeComfyUI, "_save", save)
+
+
 @pytest.mark.parametrize("temporary", [False, True])
 def test_comfyui_outputs_are_marked_where_they_land(data, comfy, real_png, temporary):
     from engine.storage import temporary_chat
@@ -52,7 +64,7 @@ def test_comfyui_outputs_are_marked_where_they_land(data, comfy, real_png, tempo
     assert not [path for path in files[0].parent.iterdir() if path.name.endswith(".mark")]
 
 
-def test_a_file_that_cannot_be_marked_is_still_delivered(data, comfy, caplog):
+def test_a_file_that_cannot_be_marked_is_still_delivered(data, comfy, placeholder_bytes, caplog):
     files, _notes = _run(_context(data, comfy, new_id()), _workflow())
-    assert files and files[0].read_bytes() == b"fake png"           # the fake's placeholder: not a PNG
+    assert files and files[0].read_bytes() == b"fake png"           # placeholder bytes: not a PNG
     assert "AI-generated mark not written" in caplog.text
