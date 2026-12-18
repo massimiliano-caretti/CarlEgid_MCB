@@ -529,6 +529,9 @@ def _textured(tree, surface, texture: dict, root: str, shade: dict):
     files = texture.get("files") or {}
     paths = {k: os.path.join(root, v) for k, v in files.items() if isinstance(v, str)}
     if "diffuse" not in paths or not os.path.isfile(paths["diffuse"]):
+        from ..missing import record
+
+        record("texture", texture.get("id", ""), paths.get("diffuse", root), "the procedural material")
         return None
     vector = _object_coords(tree, float(shade.get("tile", 1.0)))
     bsdf = nodes.add(tree, "ShaderNodeBsdfPrincipled")

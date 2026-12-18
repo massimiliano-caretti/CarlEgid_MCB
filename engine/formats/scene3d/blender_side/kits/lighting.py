@@ -140,6 +140,11 @@ def _studio(ctx, params, collection):
         path = os.path.join(ctx.assets_dir, hdri.get("pack", "polyhaven"), (hdri.get("files") or {}).get("hdr", ""))
         if os.path.isfile(path):
             _hdri_world(path, 0.6)
+        else:
+            from ..missing import record
+
+            record("sky", hdri.get("id", ""), path, "the studio's plain backdrop light")
+            _gradient_world("Studio", (0.05, 0.05, 0.055), (0.18, 0.18, 0.19), 0.6)
     else:
         _gradient_world("Studio", (0.05, 0.05, 0.055), (0.18, 0.18, 0.19), 0.6)
     target = (0.0, 0.5, 0.6)

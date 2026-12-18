@@ -29,7 +29,7 @@ def build(ctx, params: dict) -> dict:
     from .. import nodes
     from .camera import Ground, _look_rotation, _subject_from_object
     from .framing import SHARP, aperture
-    from .shot_math import blockers, plan_shot
+    from .shot_math import blockers
 
     frames = list(range(ctx.frame_start, ctx.frame_end + 1))
     shot = str(params.get("shot") or "tracking")
@@ -49,33 +49,12 @@ def build(ctx, params: dict) -> dict:
             width = max(3.0, min(12.0, abs(bounds[4] - bounds[1]) + 2.0))
             p = subject[len(subject) // 2]
             frame_box = [p[0] - width / 2, p[1] - width / 2, 0.0, p[0] + width / 2, p[1] + width / 2, 2.0]
-    if subject is not None and move not in ("follow", "static"):
-        move = "follow"
     floor = None
     if params.get("outdoor"):
         ground = Ground(extra_margin=0.0)
         floor = ground.height if ground.trees else None
-    if subject is not None:
-        width = max(frame_box[3] - frame_box[0], frame_box[4] - frame_box[1], frame_box[5] - frame_box[2])
-        mid = subject[len(subject) // 2]
-        frame_box = [mid[0] - width / 2, mid[1] - width / 2, mid[2] - width / 2, mid[0] + width / 2,
-                     mid[1] + width / 2, mid[2] + width / 2]
-    lenses = focus = None
-    if subject is not None and params.get("hero") and len(subject) == len(frames):     # a landscape's follow shot
-        from .shot_follow import plan_follow
-
-        cams, looks, lenses, focus = plan_follow(subject, params["hero"], ctx.fps, int(params.get("view") or 1))
-        if floor is not None:
-            cams = [(x, y, max(z, floor(x, y) + 0.4)) for x, y, z in cams]
-        lens = min(lenses)
-    else:
-        cams, looks, lens = plan_shot(frame_box, len(frames), shot, move, float(params.get("lens_mm") or 40.0),
-                                      subject=subject, walls=params.get("walls"),
-                                      ceiling=float(params.get("ceiling") or 0), floor=floor,
-                                      view=int(params.get("view") or 1), seconds=len(frames) / ctx.fps,
-                                      focus=params.get("focus") if subject is None else None,
-                                      rim=params.get("over_rim") if subject is None else None,
-                                      elevation_deg=params.get("elevation_deg"))
+    cams, looks, lens, lenses, focus, frame_box, move = plan_camera(params, len(frames), ctx.fps, subject,
+                                                                    frame_box, floor)
     hidden = _hide_blockers(ctx, cams, looks, frame_box, following, blockers)
     data = bpy.data.cameras.new("Camera")
     data.lens = lens
@@ -124,6 +103,40 @@ def build(ctx, params: dict) -> dict:
                  + (f", {len(hidden)} in the way hidden" if hidden else ""))
     return {"objects": [camera.name, target.name], "shot": shot, "move": move, "lens_mm": lens,
             "subject": following or "frame", "hidden": hidden}
+
+
+def plan_camera(params: dict, frames: int, fps: float, subject: list | None, frame_box: list, floor=None):
+    """
+    The shot's camera on every frame, pure (no bpy; the engine's tests run it on planned scenes): (cams, looks, lens,
+    lenses or None, focus distances or None, the box framed, the move). subject: the followed thing's centre on every
+    frame (None: the frame box); floor(x, y): the ground's height (None: no ground).
+    """
+    from .shot_math import plan_shot
+
+    shot = str(params.get("shot") or "tracking")
+    move = str(params.get("move") or "push_in")
+    if subject is not None and move not in ("follow", "static"):
+        move = "follow"
+    if subject is not None:
+        width = max(frame_box[3] - frame_box[0], frame_box[4] - frame_box[1], frame_box[5] - frame_box[2])
+        mid = subject[len(subject) // 2]
+        frame_box = [mid[0] - width / 2, mid[1] - width / 2, mid[2] - width / 2, mid[0] + width / 2,
+                     mid[1] + width / 2, mid[2] + width / 2]
+    if subject is not None and params.get("hero") and len(subject) == frames:     # a landscape's follow shot
+        from .shot_follow import plan_follow
+
+        cams, looks, lenses, focus = plan_follow(subject, params["hero"], fps, int(params.get("view") or 1))
+        if floor is not None:
+            cams = [(x, y, max(z, floor(x, y) + 0.4)) for x, y, z in cams]
+        return cams, looks, min(lenses), lenses, focus, frame_box, move
+    cams, looks, lens = plan_shot(frame_box, frames, shot, move, float(params.get("lens_mm") or 40.0),
+                                  subject=subject, walls=params.get("walls"),
+                                  ceiling=float(params.get("ceiling") or 0), floor=floor,
+                                  view=int(params.get("view") or 1), seconds=frames / fps,
+                                  focus=params.get("focus") if subject is None else None,
+                                  rim=params.get("over_rim") if subject is None else None,
+                                  elevation_deg=params.get("elevation_deg"))
+    return cams, looks, lens, None, None, frame_box, move
 
 
 def near_mid(cams, looks) -> float:

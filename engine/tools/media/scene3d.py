@@ -135,7 +135,7 @@ def scene_line(spec, plan: dict) -> str:
         light = summary.get("light") or env.sky.time_of_day
         things = "; ".join(summary.get("objects") or []) or "no objects"
         assets = summary.get("assets") or []
-        return (f"Scene: {summary.get('setting') or env.kind}, {light} light; {things}; {people}; "
+        return (f"Scene (as planned): {summary.get('setting') or env.kind}, {light} light; {things}; {people}; "
                 f"{spec.camera.shot} shot, camera {spec.camera.move}"
                 + (f"; CC0 assets: {', '.join(assets)}" if assets else "") + ".")
     return (f"Scene: {env.kind}, waves {env.sea.waves:g}, {env.sky.time_of_day}, clouds {env.sky.clouds:g}; "
@@ -294,14 +294,14 @@ class Create3DSceneTool(Tool):
                 if short is not None:
                     spec, plan = short
                     return await self._deliver(context, settings, spec, plan, run, job_dir, said, missing,
-                                               pacer.line() if pacer else "")
+                                               pacer.line() if pacer else "", pacer)
         notes = notes + fit_notes
         if not run.ok:
             return ToolResult.failure(f"3D video NOT rendered: {run.error}. No video was saved; tell the person the "
                                       "render did not finish and offer to try again (a shorter or preview video is "
                                       "faster).")
         return await self._deliver(context, settings, spec, plan, run, job_dir, notes, missing,
-                                   pacer.line() if pacer else "")
+                                   pacer.line() if pacer else "", pacer)
 
     @staticmethod
     def _top(setup, samples: int, same_engine: bool):
@@ -441,11 +441,12 @@ class Create3DSceneTool(Tool):
 
     @staticmethod
     async def _deliver(context: ToolContext, settings, spec, plan: dict, run, job_dir: Path, notes: list[str],
-                       missing: list[str], paced: str = "") -> ToolResult:
+                       missing: list[str], paced: str = "", pacer=None) -> ToolResult:
         from engine.formats.scene3d.render import deliver
         from engine.security.guards.user_files import free_stem
         from engine.tools.media import scene3d_assets
         from engine.tools.media.model3d import viewer_card, with_viewer
+        from engine.tools.media.scene3d_facts import ORIGIN, facts, quality
 
         await context.status(msg("Encoding the 3D video"))
         outputs = context.workspace / "outputs"
@@ -461,17 +462,22 @@ class Create3DSceneTool(Tool):
         frames = run.frame_seconds()
         built = run.first("built")
         width, height = plan["resolution"]
+        final = (pacer.chosen or pacer.setup) if pacer is not None else None
+        rendered = final.rendered if final is not None and final.scale < 100 else None
         timings = {"build_s": float(built.get("seconds") or 0.0), "render_s": round(sum(frames), 2),
                    "per_frame_s": round(sum(frames) / len(frames), 3) if frames else 0.0,
                    "encode_s": done.encode_s, "total_s": round(run.seconds + done.encode_s, 2)}
-        lines = [f"3D video rendered ({spec.seconds:g} s, {spec.frames} frames at {spec.fps} fps, {width}x{height}, "
+        size = f"{width}x{height}" + (f", rendered at {rendered[0]}x{rendered[1]} and scaled up" if rendered else "")
+        lines = [f"3D video rendered ({spec.seconds:g} s, {spec.frames} frames at {spec.fps} fps, {size}, "
                  f"{built.get('engine') or plan['render']['engine']} on the {built.get('device') or ''}): {done.video}",
-                 scene_line(spec, plan),
+                 scene_line(spec, plan), *facts(plan, run, credits),
                  f"Timings: build {timings['build_s']:g} s, render {timings['render_s']:g} s "
                  f"({timings['per_frame_s']:g} s a frame), encode {timings['encode_s']:g} s."]
         if done.poster:
             lines.append(f"Poster: {done.poster}")
         lines += [paced] if paced else []                   # how the render was paced: probe, plan, changes
+        said = quality(pacer, notes)
+        lines += [said] if said else []                     # the quality really rendered, lowered or not, and why
         lines += [f"Note: {note}" for note in notes]
         if spec.actors.groups and not missing:
             lines.append("The people are synthetic (MakeHuman), not anyone real: never present them as a real person.")
@@ -479,17 +485,22 @@ class Create3DSceneTool(Tool):
             lines.append("The figures are faceless mannequins, not anyone real: never present them as a real person.")
         found, extra, enable = scene3d_assets.report(context, plan, credits, card_s)   # credits, gaps to offer
         lines += found
-        lines.append("The video carries the AI-generated mark in its metadata.")
+        lines.append(ORIGIN)
         structured = {"files": [str(f) for f in done.files], "video": str(done.video), "seconds": spec.seconds,
                       "frames": spec.frames, "fps": spec.fps, "resolution": f"{width}x{height}",
                       "engine": str(built.get("engine") or plan["render"]["engine"]),
                       "device": str(built.get("device") or ""), "timings": timings, "notes": notes,
+                      **({"rendered_at": f"{rendered[0]}x{rendered[1]}"} if rendered else {}),
+                      **({"seen": run.first("seen")} if run.first("seen") else {}),
+                      **({"not_loaded": built["missing"]} if built.get("missing") else {}),
                       **({"pacing": paced} if paced else {}),
                       **{key: value for key, value in extra.items() if value}}
         result = ToolResult("\n".join(lines), files=list(done.files), structured=structured,
                             enable_tools=enable or None)
         if missing:
             result = result.partial({"kits": f"{missing[0]}; the video was made without them"})
+        elif built.get("missing"):
+            result = result.partial({"assets": f"{len(built['missing'])} not loaded in Blender, stand-ins used"})
         card = viewer_card(context, [done.glb], "3D scene", done.poster) if done.glb else None
         return with_viewer(result, card, getattr(app_settings(context), "model3d", None))
 

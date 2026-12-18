@@ -281,7 +281,22 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "",
     if instances or kind not in OUTDOOR:
         shot = {**shot_of(spec, stage, layout, hero, motions), **rim_view(instances, hero.id if hero else "")}
         steps.append({"kit": "shot", "params": framed(shot, hero, motions)})
+    summary["guard"] = _guard(spec, kind, layout, hero)
     return steps, notes, summary
+
+
+def _guard(spec: SceneSpec, kind: str, layout, hero) -> dict:
+    """What Blender's guard keeps seen: the hero (its container when it is inside one, the hero then seen through
+    it), else the people, else nothing but the horizon and the light (subject_guard.py)."""
+    from engine.formats.scene3d.subject_guard import guard_for
+
+    if hero is None:
+        return guard_for(spec.camera.shot, kind, ["actors"] if spec.actors.groups else [], "the people")
+    label = spec.objects[hero.entry].name if hero.entry < len(spec.objects) else hero.key
+    holder = layout.by_id(hero.support) if hero.support else None
+    if hero.relation == "in" and holder is not None:
+        return guard_for(spec.camera.shot, kind, [holder.id], label, inside=hero.id)
+    return guard_for(spec.camera.shot, kind, [hero.id], label, lives=capability(hero.key).lives)
 
 
 def _asset_info(index: Index | None, asset: dict | None) -> dict | None:

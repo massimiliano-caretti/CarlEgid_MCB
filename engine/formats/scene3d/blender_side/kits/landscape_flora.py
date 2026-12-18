@@ -261,12 +261,18 @@ def _imported(ctx, pick: dict, cache: dict, seen: set, notes: list) -> list:
         return cache[path]
     cache[path] = []
     if not relative or not os.path.isfile(path):
+        from ..missing import record
+
+        record("model", pick.get("id", ""), path, "the other installed plants, or code-built ones")
         return []
     before = set(bpy.data.objects)
     try:
         bpy.ops.import_scene.gltf(filepath=path)
     except RuntimeError as error:
         notes.append(f"{pick.get('id')}: could not be imported ({str(error)[:60]})")
+        from ..missing import record
+
+        record("model", pick.get("id", ""), path, "the other installed plants, or code-built ones", str(error))
         return []
     new = [o for o in bpy.data.objects if o not in before]
     bpy.context.view_layer.update()
@@ -314,6 +320,9 @@ def bark_material(ctx, texture: dict | None):
     root = os.path.join(ctx.assets_dir, texture.get("pack", "polyhaven"))
     files = {k: os.path.join(root, v) for k, v in (texture.get("files") or {}).items() if isinstance(v, str)}
     if not os.path.isfile(files.get("diffuse", "")):
+        from ..missing import record
+
+        record("texture", texture.get("id", ""), files.get("diffuse", root), "the tree model's own bark")
         return None
     bpy = _bpy()
     mat, tree = nodes.material("Trunk bark")

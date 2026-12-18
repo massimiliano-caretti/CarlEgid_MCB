@@ -170,6 +170,10 @@ def _populate(ctx, spec, bodies, people, tracks, collection, result) -> None:
     _path, library_note = find_library(ctx.assets_dir)
     if any(g["kind"] != "cyclist" for g in spec["groups"]):
         notes.append(library_note)
+        if _path is None:
+            from ..missing import record
+
+            record("motion", "quaternius_ual1", ctx.assets_dir, "a procedural gait", library_note)
     for group, templates, members in zip(spec["groups"], bodies, people):
         t0 = time.perf_counter()
         ctx.progress(f"actors: {len(templates)} bodies for {group['count']} {group['kind']}s")

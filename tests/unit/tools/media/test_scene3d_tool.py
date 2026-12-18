@@ -241,7 +241,7 @@ def test_the_owners_goldfish_scene_is_composed_and_said(services, on, monkeypatc
         {"what": "zorblax"}]},
         "un'animazione 3D di un pesce rosso dentro un acquario sferico su un tavolo in una sala")
     assert result.ok, result.output
-    assert "Scene: room, window light; 1 goldfish (swim) in the acquario sferico; 1 fishbowl on the tavolo rotondo"\
+    assert "Scene (as planned): room, window light; 1 goldfish (swim) in the acquario sferico; 1 fishbowl on the tavolo rotondo"\
         in result.output
     assert "'zorblax' is not in the object library: drawn as a simple shape" in result.output
     assert Path(result.structured["video"]).name == "scene3d_room_tracking.mp4"
@@ -441,5 +441,5 @@ def test_the_owners_horse_by_the_lake_is_twenty_seconds_of_landscape(services, o
     assert "length as your request says: 20 s (not 8)" in result.output
     assert "landscape as your request says: forest with lake, mountains" in result.output
     assert "run to the forest, then run to the lake, then graze" in result.output
-    assert "Scene: forest with lake, mountains, sunset light; 1 horse (run, then graze)" in result.output
+    assert "Scene (as planned): forest with lake, mountains, sunset light; 1 horse (run, then graze)" in result.output
     assert "shorter" not in result.output

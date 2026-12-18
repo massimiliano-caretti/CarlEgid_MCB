@@ -158,8 +158,11 @@ def _hdri_world(ctx, hdri: dict) -> bool:
 
     from .. import nodes
 
+    from ..missing import record
+
     path = os.path.join(ctx.assets_dir or "", hdri.get("pack", "polyhaven"), (hdri.get("files") or {}).get("hdr", ""))
     if not ctx.assets_dir or not os.path.isfile(path):
+        record("sky", hdri.get("id", ""), path, "Blender's physical sky of the time of day")
         return False
     world = bpy.data.worlds.new("HDRI sky")
     bpy.context.scene.world = world

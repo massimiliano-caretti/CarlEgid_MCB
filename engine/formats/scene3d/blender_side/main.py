@@ -90,11 +90,12 @@ def build(plan: dict, kit_api) -> tuple[object, dict]:
     """Every kit of the plan, in order, with one SceneContext; returns (ctx, timings)."""
     registry = kit_api.discover()
     steps = kit_api.run_order(list(plan["steps"]), registry)
+    _package("missing").reset()
     job_dir = os.path.dirname(os.path.abspath(plan["_path"]))
     ctx = kit_api.SceneContext(
         seed=int(plan["seed"]), fps=int(plan["fps"]), frame_start=int(plan["frame_start"]),
         frame_end=int(plan["frame_end"]), resolution=tuple(int(v) for v in plan["resolution"]),
-        quality=str(plan["quality"]), job_dir=job_dir, assets_dir=str(plan.get("assets_dir") or ""),
+        quality=str(plan["quality"]), job_dir=job_dir, assets_dir=os.path.expanduser(str(plan.get("assets_dir") or "")),
         progress=lambda text: emit("note", text=str(text)[:300]))
     ctx.results["_render"] = dict(plan.get("render") or {})          # the look kit reads the engine choice
     emit("start", blender=_blender_version(), kits=[step["kit"] for step in steps])
@@ -110,6 +111,13 @@ def build(plan: dict, kit_api) -> tuple[object, dict]:
         emit("step", kit=step["kit"], index=index, of=len(steps), seconds=seconds,
              objects=len(result.get("objects") or []))
     return ctx, timings
+
+
+def _package(name: str):
+    """A module of this package (blender_side.<name>), imported by its folder's name."""
+    import importlib
+
+    return importlib.import_module(f"{os.path.basename(os.path.dirname(os.path.abspath(__file__)))}.{name}")
 
 
 def _blender_version() -> str:
@@ -256,7 +264,15 @@ def main(argv: list[str]) -> int:
         ctx, timings = build(plan, kit_api)
         look = ctx.results.get("look") or {}
         emit("built", seconds=round(time.perf_counter() - began, 3), kits=timings,
-             engine=look.get("engine", ""), device=look.get("device", ""))
+             engine=look.get("engine", ""), device=look.get("device", ""), missing=_package("missing").taken())
+        guard = _package("guard")
+        try:                                          # the subject seen, large and lit enough, or no video
+            seen = guard.check(plan, ctx, emit)
+        except guard.NotSeen as exc:
+            emit("error", kind="not_seen", message=f"the camera could not keep the subject in view: {exc}"[:600])
+            return 2
+        if seen:
+            emit("seen", **seen)
         if plan.get("build_only"):
             export(plan, ctx)
             emit("done", seconds=round(time.perf_counter() - began, 3), rendered=0, skipped=0)

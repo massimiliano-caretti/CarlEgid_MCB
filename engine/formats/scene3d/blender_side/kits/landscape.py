@@ -73,6 +73,9 @@ def _layer(ctx, tree, texture: dict | None, tile: float, coords):
     root = os.path.join(ctx.assets_dir, texture.get("pack", "polyhaven"))
     paths = {k: os.path.join(root, v) for k, v in files.items() if isinstance(v, str)}
     if not os.path.isfile(paths.get("diffuse", "")):
+        from ..missing import record
+
+        record("texture", texture.get("id", ""), paths.get("diffuse", root), "a plain procedural colour")
         return None
     vector = nodes.add(tree, "ShaderNodeMapping")
     vector.inputs["Scale"].default_value = (1.0 / tile, 1.0 / tile, 1.0 / tile)

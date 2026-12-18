@@ -37,6 +37,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import math
+import os
 import statistics
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -158,6 +159,14 @@ def describe(setup: Setup) -> str:
     return text
 
 
+def _load() -> tuple:
+    """(the one-minute load average, the CPU threads): how busy the machine was when the probe was priced."""
+    try:
+        return round(os.getloadavg()[0], 1), os.cpu_count() or 1
+    except (OSError, AttributeError):
+        return ()
+
+
 @dataclass
 class Pacer:
     """
@@ -183,6 +192,7 @@ class Pacer:
     notes: list = field(default_factory=list)
     done: int = 0
     late: str = ""                                          # why the rest could not fit (said with a shorter video)
+    load: tuple = ()                                        # (load average, CPU threads) when the probe was priced
 
     def __post_init__(self) -> None:
         self.settings[0] = self.setup
@@ -227,6 +237,7 @@ class Pacer:
         if pace is None:                                     # only the first frame: its time (shaders and all)
             pace = float(event.get("first_s") or 0.0) or frame_seconds(self.setup)
         self.probe_s = pace
+        self.load = _load()
         self.done = int(event.get("done") or self.done)
         top = self.top if self.top.engine == self.setup.engine else eevee_of(self.top)
         decision = after_probe(top, self.setup, pace, self.done, self.left(), self.can_eevee,

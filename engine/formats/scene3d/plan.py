@@ -39,7 +39,8 @@ KITS_DIR = Path(__file__).resolve().parent / "blender_side" / "kits"
 SPEEDS = {("runner", "easy"): 3.2, ("runner", "race"): 5.5, ("walker", "easy"): 1.3, ("walker", "race"): 1.9,
           ("cyclist", "easy"): 6.5, ("cyclist", "race"): 10.0}
 DOLLY_SPEED = 2.5            # the camera's own slow move along the beach when nobody is there
-FRAME_KEYS = ("version", "seed", "fps", "frame_start", "frame_end", "resolution", "quality", "steps", "extensions")
+FRAME_KEYS = ("version", "seed", "fps", "frame_start", "frame_end", "resolution", "quality", "steps", "extensions",
+              "guard")
 
 
 def _beach(spec: SceneSpec) -> list[dict]:
@@ -84,6 +85,7 @@ def build_plan(spec: SceneSpec, engine: str = "eevee", device: str = "GPU", thre
     the person's downloaded assets (assets_user.py), read-only for Blender too when a scene uses one."""
     notes: list[str] = []
     summary: dict = {}
+    assets_dir, library_dir = absolute(assets_dir), absolute(library_dir)
     if spec.composed:
         from engine.formats.scene3d.compose import compose_steps
 
@@ -133,12 +135,30 @@ def build_plan(spec: SceneSpec, engine: str = "eevee", device: str = "GPU", thre
         "outputs": {"glb": spec.outputs.glb, "blend": spec.outputs.blend, "poster": spec.outputs.poster},
         "extensions": [],
     }
+    guard = summary.pop("guard", None) if summary else None
+    if guard is None:                                     # the beach's own camera: the people, else the horizon
+        from engine.formats.scene3d.subject_guard import guard_for
+
+        guard = guard_for(spec.camera.shot, spec.environment.kind, ["actors"] if spec.actors.groups else [],
+                          "the people")
+    plan["guard"] = guard                                 # Blender keeps the subject seen (blender_side/guard.py)
     if summary:
         plan["summary"] = summary
     if library_dir and any((source.get("asset") or {}).get("pack") == "user" for source in summary.get("sources") or ()):
         plan["library_dir"] = library_dir                 # runner.run_blender lets Blender read it
     plan["hash"] = plan_hash(plan)
     return plan, notes
+
+
+def absolute(folder: str) -> str:
+    """The folder as Blender must read it: "~" and relative parts resolved on the engine's side. Blender joins file
+    names to it with os.path.join, which never expands "~": live 2026-12-17 the setting's "~/.local/share/..." reached
+    the plan as it was, and every sky, ground and material texture was silently left out of the render."""
+    if not folder:
+        return ""
+    import os
+
+    return os.path.abspath(os.path.expanduser(str(folder)))
 
 
 def plan_hash(plan: dict) -> str:

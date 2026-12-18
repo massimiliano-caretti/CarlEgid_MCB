@@ -24,6 +24,13 @@ LANDSCAPE_VIEW = 2.2                         # a landscape's shot holds this man
 # hero's middle sits in the frame and the room ahead of it
 LANDSCAPE = {"open": 0.12, "follow": 0.3, "rest": 0.24, "open_s": 3.0, "ease_s": 2.5, "lens_mm": 55.0,
              "frame_y": -0.22, "rest_frame_y": -0.34, "lead": 0.1}
+# the follow shot's shares by the shot asked (a wide or aerial follow shows more of the place, never a speck: live
+# 2026-12-17 a "wide" follow of a horse in a forest went to the general framing of a 28 m box, the camera 88 m away
+# and 33 m up, the horse 3.5 % of the frame's height for 20 s); aerial: the camera higher (eye_x times the eye)
+FOLLOW_SHOTS = {"wide": {"follow": 0.25, "rest": 0.22}, "aerial": {"open": 0.1, "follow": 0.2, "rest": 0.18,
+                                                                  "eye_x": 2.5}}
+# a landscape's shots that do not follow: the camera's angle above the subject (the horizon and the mountains seen)
+LANDSCAPE_ELEVATIONS = {"wide": 8.0, "aerial": 14.0}
 REST_RISE = (2.6, 4.5)                       # once the hero has stopped the camera rises this many times, at most (m)
 OPENING_SHARE = 0.16                         # of the clip at most: the wide opening
 EYE = (0.35, 0.85, 1.6)                      # the camera's height: at least, of the hero's height, at most (metres)
@@ -204,10 +211,10 @@ def shot(spec: SceneSpec, stage: Stage, layout: Layout, hero: Placed | None, mot
     params = {"shot": shot, "move": move, "subject": hero.id if (hero is not None and follow) else "",
               "frame": frame, "outdoor": stage.outdoor, "kind": stage.kind,
               "speed_mps": round(float((motions.get(hero.id) or {}).get("speed", 0.0)) if hero else 0.0, 3)}
-    if stage.wet is not None and shot in ("tracking", "orbit"):
-        params["elevation_deg"] = LANDSCAPE_ELEVATION    # near eye level: the horizon and the mountains in view
-    if stage.wet is not None and follow and shot in ("tracking", "low"):
-        params["hero"] = follow_plan(hero, spec.seconds)
+    if stage.wet is not None and shot != "low":         # near eye level: the horizon and the mountains in view
+        params["elevation_deg"] = LANDSCAPE_ELEVATIONS.get(shot, LANDSCAPE_ELEVATION)
+    if stage.wet is not None and follow:                # every shot of a travelling hero in a landscape follows it
+        params["hero"] = follow_plan(hero, spec.seconds, shot)
     if stage.view != 1:
         params["view"] = stage.view
     if stage.walls and stage.kind == "room":
@@ -228,15 +235,17 @@ def shot(spec: SceneSpec, stage: Stage, layout: Layout, hero: Placed | None, mot
     return params
 
 
-def follow_plan(hero: Placed, seconds: float) -> dict:
-    """A landscape's follow shot for this hero (LANDSCAPE): its size, the camera's eye height (about its own, so a
-    rabbit is seen at a rabbit's height), how far the camera may stand (the side the land keeps open)."""
+def follow_plan(hero: Placed, seconds: float, shot: str = "tracking") -> dict:
+    """A landscape's follow shot for this hero (LANDSCAPE, with the shot's own shares: FOLLOW_SHOTS): its size, the
+    camera's eye height (about its own, so a rabbit is seen at a rabbit's height), how far the camera may stand (the
+    side the land keeps open)."""
     from engine.formats.scene3d.landscape import CAMERA_BAND, CAMERA_ROOM
 
     w, d, h = hero.size
     low, share, high = EYE
-    eye = min(high, max(low, share * h))
-    return {**LANDSCAPE, "height": round(h, 4), "length": round(max(w, d), 4),
+    own = dict(FOLLOW_SHOTS.get(shot) or {})
+    eye = min(high, max(low, share * h)) * float(own.pop("eye_x", 1.0))
+    return {**LANDSCAPE, **own, "height": round(h, 4), "length": round(max(w, d), 4),
             "open_s": round(min(LANDSCAPE["open_s"], OPENING_SHARE * seconds), 3),
             "eye_m": round(eye, 3), "rest_eye_m": round(min(REST_RISE[1], REST_RISE[0] * eye), 3),
             "max_m": CAMERA_BAND - CAMERA_ROOM}

@@ -170,6 +170,8 @@ def _coat(tree, node) -> None:
 
 def template(ctx, asset: dict, templates: dict, notes: list):
     """The imported model (hidden), its meshes, armatures, rest bounds and clips; None when it cannot be read."""
+    from ..missing import record
+
     bpy = _bpy()
     ident = asset.get("id", "")
     if ident in templates:
@@ -182,6 +184,7 @@ def template(ctx, asset: dict, templates: dict, notes: list):
     path = os.path.join(base, relative) if base else ""
     if not base or not relative or not os.path.isfile(path):
         notes.append(f"asset {ident} is not installed here: built procedurally")
+        record("model", ident, path, "the library's own procedural model")
         templates[ident] = None
         return None
     before_objects, before_actions = set(bpy.data.objects), set(bpy.data.actions)
@@ -189,6 +192,7 @@ def template(ctx, asset: dict, templates: dict, notes: list):
         clip_fps = _import(path)
     except RuntimeError as error:
         notes.append(f"asset {ident} could not be imported ({str(error)[:80]}): built procedurally")
+        record("model", ident, path, "the library's own procedural model", str(error))
         templates[ident] = None
         return None
     new = [o for o in bpy.data.objects if o not in before_objects]
@@ -196,6 +200,7 @@ def template(ctx, asset: dict, templates: dict, notes: list):
     meshes = [o for o in new if o.type == "MESH"]
     bounds = _rest_bounds(meshes)
     if not meshes or bounds is None:
+        record("model", ident, path, "the library's own procedural model", "the file holds no mesh")
         templates[ident] = None
         return None
     armatures = [o for o in new if o.type == "ARMATURE"]
