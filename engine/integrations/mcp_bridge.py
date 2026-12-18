@@ -73,7 +73,8 @@ RECONNECT_STABLE_S = 60.0           # a session that lasted this long resets the
 DEFAULT_OPTIONS = {"reconnect": True, "reconnect_attempts": 6, "reconnect_max_s": 60.0, "follow_list_changed": True,
                    "description_chars": 600, "destructive_hint_confirms": False, "discover_probe": True,
                    "http_check_s": 30, "timeout_s": 300, "parallel_reads": True, "sampling": "ask", "elicitation": "ask",
-                   "pin_tools": True, "builtin_duplicates": "both", "duplicate_ranking": "latency"}
+                   "pin_tools": True, "pin_programs": True, "builtin_duplicates": "both",
+                   "duplicate_ranking": "latency", "sandbox_new_connectors": True}
 # State of a connection, shown in the interface (constant labels: translated there)
 STATUS_STARTING = mark("starting")                # also while a stopped server waits to be started again
 STATUS_CONNECTED = mark("connected")
@@ -261,8 +262,10 @@ class McpServerConnection:
     async def _serve(self) -> bool:
         """One session with the server, until stop() or until the server goes away. True when it connected."""
         from mcp import ClientSession
+        from engine.integrations.mcp_provenance import verify
         connected = False
         try:
+            await verify(self)                    # its program pinned like its tools (SR26-29; stat-cached, no rehash)
             async with self._transport() as (read_stream, write_stream):
                 closed = asyncio.Event()
                 async with ClientSession(WatchedStream(read_stream, closed), write_stream,

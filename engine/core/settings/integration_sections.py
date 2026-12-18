@@ -309,6 +309,8 @@ class McpBridgeSection:
     sampling: str = "ask"           # ask | auto | off (engine/integrations/mcp_client_features.py)
     elicitation: str = "ask"        # ask | off
     pin_tools: bool = True          # a tool whose definition changed since its approval asks again (mcp_pinning.py)
+    pin_programs: bool = True       # a local connector's changed program asks again (mcp_provenance.py)
+    sandbox_new_connectors: bool = True   # a local connector added by hand starts sandboxed (mcp_isolation.py)
     builtin_duplicates: str = "both"    # both | builtin | mcp (engine/integrations/mcp_duplicates.py)
     duplicate_ranking: str = "latency"  # latency | off
 

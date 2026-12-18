@@ -109,6 +109,8 @@ def connection_class():
         # -- the bridge's start: from the remembered list, or once to read it ---------------------------------
 
         async def start(self) -> None:
+            from engine.integrations.mcp_provenance import verify
+            await verify(self)                              # a changed program asks before the first call too
             remembered = self.cache.get(self.name, self.config)
             if remembered is None:
                 await self._run()                           # the first time: read the list, then idle-stop

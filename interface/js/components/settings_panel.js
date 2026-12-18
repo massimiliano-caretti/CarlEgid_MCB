@@ -28,6 +28,7 @@ import { renderSteeringSettings } from "./steering_settings.js";
 import { renderProgrammingSections as ownerSections, verificationLevelField } from "./verification_card.js";
 import { renderClientConfigs } from "./client_configs_settings.js";
 import { openMcpWeb } from "./mcp_web_dialog.js";
+import { connectorTrust } from "./connector_trust.js";
 import { renderHealthSettings } from "./health_settings.js";
 import { renderInterfaceSettings, renderOutputStyleSettings, settingsFilterBox } from "./interface_settings.js";
 import { openPackageCatalog, renderPackageReview } from "./package_catalog.js";
@@ -261,7 +262,7 @@ export class SettingsPanel {
             try { refresh(await this.client.removeMcpServer(server.name)); } catch (error) { showToast(error.message, { error: true }); }
           } }, [icon(ICONS.trash)])]) : null,
         ]),
-        el("div.memory-item-description", { text: ((server.error && t(server.error)) || server.tools.map((tool) => tool.name).join(", ") || t("no tools")) + (server.stats ? ` · ${t("{calls} calls, {failures}% failed, median {median} ms, p95 {p95} ms", { calls: server.stats.calls, failures: Math.round(100 * server.stats.failure_rate), median: server.stats.median_ms, p95: server.stats.p95_ms })}` : "") }),
+        el("div.memory-item-description", { text: ((server.error && t(server.error)) || server.tools.map((tool) => tool.name).join(", ") || t("no tools")) + (server.stats ? ` · ${t("{calls} calls, {failures}% failed, median {median} ms, p95 {p95} ms", { calls: server.stats.calls, failures: Math.round(100 * server.stats.failure_rate), median: server.stats.median_ms, p95: server.stats.p95_ms })}` : "") }), connectorTrust(server, this.client, refresh),
       ])));
       section.append(el("button.button", { style: "margin-top:8px", onclick: () => this.addConnector(refresh) }, [icon(ICONS.plus), t("Add a connector")]), el("button.button", { style: "margin:8px 0 0 8px", onclick: () => openMcpWeb(this.client, refresh) }, [icon(ICONS.plus), t("From the Internet (Agents-W)")]));
     };
@@ -318,7 +319,7 @@ export class SettingsPanel {
       el("div.memory-item-meta", { text: `${t("What it can do")}: ${entry.permissions.map((item) => t(item)).join("; ")}` }),
       el("div.memory-item-meta", { text: `${t("Network")}: ${levels[entry.network] || entry.network} · ${t("Files")}: ${levels[entry.files] || entry.files} · ${t("Risk")}: ${levels[entry.risk] || entry.risk}` }),
       el(entry.risk === "high" ? "p.error-box" : "p.muted", { text: t(entry.risk_note) }),
-      el("p.muted", { text: `${t("Source")}: ${t(entry.source)}${entry.version ? `, ${t("version {version}", { version: entry.version })}` : ""}${entry.command ?` · ${t("It runs as a program of your account, outside CarlEgid's sandbox; the first start downloads it.")}` : ""}` }),
+      el("p.muted", { text: `${t("Source")}: ${t(entry.source)}${entry.version ? `, ${t("version {version}", { version: entry.version })}` : ""}${entry.command ? ` · ${entry.sandbox ? t("It runs in CarlEgid's sandbox: it sees only its own folder and the paths you give it; the first start downloads it.") : t("It runs as a program of your account, outside CarlEgid's sandbox; the first start downloads it.")}` : ""}` }),
     ]);
   }
 

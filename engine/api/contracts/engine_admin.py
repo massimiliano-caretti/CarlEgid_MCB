@@ -104,6 +104,7 @@ class McpCatalogEntry(Contract):
     replaced_by: str
     command: str
     available: bool              # the program that starts it is installed
+    sandbox: bool = False        # a new connector of this entry starts in the sandbox here (SR26-28)
 
 
 class McpDiagnosis(Contract):

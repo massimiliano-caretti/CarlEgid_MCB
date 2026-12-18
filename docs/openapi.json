@@ -18743,6 +18743,11 @@
      "replaced_by": {
       "title": "Replaced By",
       "type": "string"
+     },
+     "sandbox": {
+      "default": false,
+      "title": "Sandbox",
+      "type": "boolean"
      }
     },
     "required": [
@@ -19130,8 +19135,24 @@
      "error": {
       "title": "Error"
      },
+     "isolation": {
+      "default": "",
+      "title": "Isolation",
+      "type": "string"
+     },
      "name": {
       "title": "Name",
+      "type": "string"
+     },
+     "provenance": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Provenance",
+      "type": "object"
+     },
+     "sandbox_note": {
+      "default": "",
+      "title": "Sandbox Note",
       "type": "string"
      },
      "status": {
@@ -27743,6 +27764,19 @@
      "max_hosts"
     ],
     "title": "SandboxNetwork",
+    "type": "object"
+   },
+   "SandboxSwitchBody": {
+    "properties": {
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "on"
+    ],
+    "title": "SandboxSwitchBody",
     "type": "object"
    },
    "SavedPrompt": {
@@ -62183,6 +62217,7 @@
   },
   "/api/mcp/catalog": {
    "get": {
+    "description": "The catalog; sandbox = a new connector of that entry starts in the sandbox here (mcp_isolation.py).",
     "operationId": "mcp_catalog_api_mcp_catalog_get",
     "responses": {
      "200": {
@@ -62777,6 +62812,66 @@
      }
     },
     "summary": "Enable Mcp Server",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/mcp/servers/{name}/sandbox": {
+   "post": {
+    "description": "A connector's own sandbox switch (SR26-28): off = it runs outside, as before (the rollback); on = enrolled now.",
+    "operationId": "switch_mcp_sandbox_api_mcp_servers__name__sandbox_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SandboxSwitchBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/McpServerEntry"
+         },
+         "title": "Response Switch Mcp Sandbox Api Mcp Servers  Name  Sandbox Post",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Switch Mcp Sandbox",
     "tags": [
      "system"
     ]

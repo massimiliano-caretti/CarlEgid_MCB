@@ -107,7 +107,8 @@ class PinStore:
     def forget(self, server: str) -> None:
         with _LOCK:
             pins = self.load()
-            if pins.pop(server, None) is not None:
+            programs = pins.get("@executables") if isinstance(pins.get("@executables"), dict) else {}
+            if (pins.pop(server, None) is not None) | (programs.pop(server, None) is not None):   # mcp_provenance.py
                 self._save(pins)
 
 
@@ -126,24 +127,33 @@ def mark(server: str, tools: list) -> None:
     except OSError as exc:                          # the pins cannot be read or written: every tool asks
         logger.warning("MCP pins of %s not available: %s", server, exc)
         states = {name: CHANGED for name in values}
+    from engine.integrations.mcp_provenance import caution
+    program = caution(tools[0]._connection) if tools else ""     # the connector's program changed (SR26-29)
     for tool in tools:
         name = tool._remote_name
         tool.pin_state, tool.pin_value = states.get(name, NEW), values[name]
-        cautions = []
+        tool.definition_state, tool.program_caution, tool.pin_cautions = tool.pin_state, program, {}
         if tool.pin_state == CHANGED:
-            cautions.append(msg("The MCP server {server} changed the definition of {tool} since you approved it: check "
-                                "what it does now before you allow it.", server=server, tool=name))
+            tool.pin_cautions["definition"] = msg(
+                "The MCP server {server} changed the definition of {tool} since you approved it: check what it does "
+                "now before you allow it.", server=server, tool=name)
         phrases = poisoned(tool.remote.description)
         if phrases:
-            cautions.append(msg("The description of {tool} (MCP server {server}) holds instructions aimed at the model: "
-                                "{phrases}", tool=name, server=server, phrases="; ".join(phrases[:3])))
-        tool.pin_warning = "\n\n".join(cautions)
+            tool.pin_cautions["poisoned"] = msg(
+                "The description of {tool} (MCP server {server}) holds instructions aimed at the model: {phrases}",
+                tool=name, server=server, phrases="; ".join(phrases[:3]))
+        if program:
+            tool.pin_state = CHANGED                  # the same dialog as a changed definition, once per connector
+        tool.pin_warning = "\n\n".join([*tool.pin_cautions.values(), *([program] if program else [])])
 
 
 def approve(tool) -> None:
-    """The owner allowed a call of a changed tool: its definition becomes the pinned one."""
+    """The owner allowed a call of a changed tool (or program): its definition and program become the pinned ones."""
+    from engine.integrations import mcp_provenance
     store().pin(tool._connection.name, tool._remote_name, tool.pin_value)
-    tool.pin_state = PINNED
+    tool.pin_state, tool.definition_state = PINNED, PINNED
+    getattr(tool, "pin_cautions", {}).pop("definition", None)
+    mcp_provenance.approve(tool._connection)      # every tool of the connector stops asking for the program
     phrases = poisoned(tool.remote.description)
     if not phrases:
         tool.pin_warning = ""

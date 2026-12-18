@@ -347,3 +347,6 @@ class McpServerEntry(Contract):
     status: str                  # the bridge's connection status (disabled: added from the interface, not started)
     error: Any = None            # why it is not connected (None = no error)
     tools: list[dict[str, Any]]  # name, title, description of each tool
+    isolation: str = ""          # sandboxed | not_sandboxed | remote (engine/integrations/mcp_isolation.py, SR26-28)
+    sandbox_note: str = ""       # a sandboxed connector that fails: it runs in the sandbox, how to switch it off
+    provenance: dict[str, Any] = {}   # its program pinned: state verified | new | changed | not_verifiable | unknown

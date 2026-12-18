@@ -4321,6 +4321,7 @@ export type McpCatalogEntry = {
   name: string;
   oauth: boolean;
   replaced_by: string;
+  sandbox?: boolean;
   [key: string]: any;
 };
 
@@ -4421,7 +4422,10 @@ export type McpResources = {
 /** GET / POST /api/mcp/servers (owner only): one connector, running or added disabled; config masked, no secret. */
 export type McpServerEntry = {
   error?: any;
+  isolation?: string;
   name: string;
+  provenance?: Record<string, any>;
+  sandbox_note?: string;
   status: string;
   tools: Array<Record<string, any>>;
   [key: string]: any;
@@ -6468,6 +6472,11 @@ export type SandboxNetwork = {
   mode: string;
   modes: Array<string>;
   presets: Array<string>;
+  [key: string]: any;
+};
+
+export type SandboxSwitchBody = {
+  on: boolean;
   [key: string]: any;
 };
 

@@ -331,20 +331,33 @@ async def mcp_servers(services: McpAccess = Depends(get_services)):
                 for name, config in from_interface.items()
                 if name not in names and isinstance(config, dict) and not config.get("enabled", True)]
     every = services.mcp_config.merged_with(services.settings.mcp_servers)
+    from engine.integrations.mcp_isolation import entry_fields
     from engine.integrations.mcp_stats import summary
+    connections = {c.name: c for c in (getattr(services.mcp, "connections", None) or [])}
     for server in running:
         server["removable"] = server["name"] in from_interface
         server["stats"] = summary(server["name"])          # calls, failure rate, median / p95 (mcp_stats.py)
         server["config"] = masked(from_interface[server["name"]]) if server["name"] in from_interface else None
         config = every.get(server["name"])
+        connection = connections.get(server["name"])
+        # isolation (SR26-28: "not_sandboxed" for the ones added before), why a sandboxed one may fail, its program's pin
+        server.update(entry_fields(server, config or getattr(connection, "config", None), connection))
         if uses_oauth(config) and services.mcp_oauth is not None:
             server["oauth"] = services.mcp_oauth.status(oauth_account(config), server["name"], str(config.get("url") or ""))
     return running
 
 
 @router.get("/mcp/catalog", dependencies=[Depends(require_owner)], **typed(list[McpCatalogEntry]))
-async def mcp_catalog():
-    return catalog()
+async def mcp_catalog(services: SettingsView = Depends(get_services)):
+    """The catalog; sandbox = a new connector of that entry starts in the sandbox here (mcp_isolation.py)."""
+    import asyncio
+
+    from engine.core.settings.loading import integration_options
+    from engine.integrations.mcp_isolation import isolation_works
+    entries = catalog()
+    on = bool(integration_options(services.settings, "mcp_bridge").get("sandbox_new_connectors", True)) \
+        and any(entry["sandbox"] for entry in entries) and await asyncio.to_thread(isolation_works)
+    return [{**entry, "sandbox": entry["sandbox"] and on} for entry in entries]
 
 
 async def _reload_connectors(services: McpTools) -> list[dict]:
@@ -365,7 +378,9 @@ async def add_mcp_server(body: ConnectorBody, services: McpTools = Depends(get_s
             except CredentialsFileError as exc:
                 raise ValueError(msg("Credentials file not readable: {path}", path=body.env_file.strip())) from exc
             config["env_file"] = body.env_file.strip()
-        services.mcp_config.add(body.name.strip().lower(), config)
+        from engine.integrations.mcp_isolation import enroll_new
+        name = body.name.strip().lower()
+        services.mcp_config.add(name, await enroll_new(name, config, services.settings))   # SR26-28: sandboxed
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=exc.args[0]) from exc
     return await _reload_connectors(services)
@@ -388,8 +403,10 @@ class CustomConnectorBody(BaseModel):
 async def add_custom_mcp_server(body: CustomConnectorBody, services: McpTools = Depends(get_services)):
     """Adds the owner's own connector (custom_config checks it) and starts it, like a catalog one."""
     from engine.integrations.mcp_catalog import custom_config
+    from engine.integrations.mcp_isolation import enroll_new
     try:
-        services.mcp_config.add(body.name.strip().lower(), custom_config(body.model_dump()))
+        name = body.name.strip().lower()
+        services.mcp_config.add(name, await enroll_new(name, custom_config(body.model_dump()), services.settings))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=exc.args[0]) from exc
     return await _reload_connectors(services)
@@ -418,6 +435,24 @@ async def diagnose_mcp_server(name: str, services: McpAccess = Depends(get_servi
                                  options=integration_options(services.settings, "mcp_bridge"))
 
 
+class SandboxSwitchBody(BaseModel):
+    on: bool
+
+
+@router.post("/mcp/servers/{name}/sandbox", dependencies=[Depends(require_owner)], **typed(list[McpServerEntry]))
+async def switch_mcp_sandbox(name: str, body: SandboxSwitchBody, services: McpTools = Depends(get_services)):
+    """A connector's own sandbox switch (SR26-28): off = it runs outside, as before (the rollback); on = enrolled now."""
+    from engine.integrations.mcp_isolation import switch_checked
+    config = services.mcp_config.load().get(name)
+    if not isinstance(config, dict):
+        raise HTTPException(status_code=404, detail=msg("Connector not found"))
+    try:
+        services.mcp_config.add(name, await switch_checked(name, config, body.on, services.settings.paths.data_dir))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=exc.args[0]) from exc
+    return await _reload_connectors(services)
+
+
 class EnableConnectorBody(BaseModel):
     values: dict[str, str] = Field(default_factory=dict)    # the secret fields left empty by the package
     permission: str = "ask"
@@ -443,7 +478,8 @@ async def enable_mcp_server(name: str, body: EnableConnectorBody, services: McpT
             except CredentialsFileError as exc:
                 raise ValueError(msg("Credentials file not readable: {path}", path=body.env_file.strip())) from exc
             built["env_file"] = body.env_file.strip()
-        services.mcp_config.add(name, built)
+        from engine.integrations.mcp_isolation import enroll_new
+        services.mcp_config.add(name, await enroll_new(name, built, services.settings))     # its first start: SR26-28
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=exc.args[0]) from exc
     return await _reload_connectors(services)

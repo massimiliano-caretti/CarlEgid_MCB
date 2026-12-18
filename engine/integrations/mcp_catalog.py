@@ -73,7 +73,7 @@ CATALOG: list[dict[str, Any]] = [
      "permissions": [mark("Read history, branches and diffs"), mark("Stage, commit, reset and check out branches in the repository")],
      "network": "none", "files": "read-write", "risk": "medium",
      "risk_note": mark("Reset and checkout can discard uncommitted work in that repository: keep 'Ask before every use'."),
-     "source": "PyPI mcp-server-git"},
+     "source": "PyPI mcp-server-git", "sandbox_read": ["~/.gitconfig", "~/.config/git"]},   # who commits (mcp_isolation)
     {"id": "sqlite", "name": mark("SQLite database"), "description": mark("Query and explore a SQLite database file."),
      "command": "uvx", "args": ["mcp-server-sqlite@2025.4.25", "--db-path", "{file}"],
      "fields": [{"key": "file", "label": mark("Database file"), "kind": "path", "placeholder": "/home/user/data.sqlite3"}],
@@ -149,7 +149,7 @@ CATALOG: list[dict[str, Any]] = [
                                    mark("Save screenshots and files in its output folder")],
      "network": "internet", "files": "read-write", "risk": "high",
      "risk_note": mark("CarlEgid's browser safety checks (sensitive pages, purchases, the network gate) do not apply to it. Keep 'Ask before every use'."),
-     "source": "npm @playwright/mcp"},
+     "source": "npm @playwright/mcp", "sandbox": False},   # a headed browser: the display and the profile (mcp_isolation)
     {"id": "chrome-devtools", "name": mark("Chrome DevTools"),
      "description": mark("Controls Chrome through DevTools: pages, console, network requests, performance traces."),
      # owner, 2026-11-28: no usage statistics to Google, no field data (CrUX) looked up for the traced pages
@@ -157,7 +157,7 @@ CATALOG: list[dict[str, Any]] = [
      "fields": [], "permissions": [mark("Open and act on pages in Chrome"), mark("Read the console, network requests and page contents")],
      "network": "internet", "files": "read-write", "risk": "high",
      "risk_note": mark("Everything the browser shows, including signed-in pages, becomes readable by the model; CarlEgid's browser safety checks do not apply."),
-     "source": "npm chrome-devtools-mcp"},
+     "source": "npm chrome-devtools-mcp", "sandbox": False},   # a headed browser: the display and the profile (mcp_isolation)
     {"id": "context7", "name": mark("Context7 library docs"),
      "description": mark("Up-to-date documentation and code examples of programming libraries."),
      "command": "npx", "args": ["-y", "@upstash/context7-mcp@4.4.2"],
@@ -347,6 +347,7 @@ def catalog() -> list[dict[str, Any]]:
     return [{**{k: entry[k] for k in ("id", "name", "description", "fields", *DISCLOSURE_KEYS)},
              "oauth": bool(entry.get("oauth")), "version": package_spec(entry)[1],
              "replaced_by": entry.get("replaced_by", ""),        # an archived entry: the successor to choose instead
+             "sandbox": bool(entry.get("command")) and entry.get("sandbox", True) is not False,   # SR26-28 (route: and bwrap)
              "command": entry.get("command", ""), "available": not entry.get("command") or bool(shutil.which(entry["command"]))}
             for entry in CATALOG]
 
