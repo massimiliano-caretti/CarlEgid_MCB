@@ -36,6 +36,13 @@ NETWORK_REACHABLE = {
                                     "GET /api/system/agents-block", "PUT /api/system/agents-block"},
     # CarlEgid's version: names the software, nothing of anyone (every client compares it with its own)
     "routes.system.version": {"GET /api/version"},
+    # Redo and compare (SG-4): a user replays and pins only turns of HIS OWN chats (owned_conversation, find_turn by
+    # user) and reads only his own records (data/replay/<user>/, ids validated, user_id checked on read)
+    "routes.chat.replay": {"POST /api/chat/{conversation_id}/turns/{message_id}/replay",
+                           "GET /api/replay/runs/{replay_id}",
+                           "POST /api/chat/{conversation_id}/turns/{message_id}/pin",
+                           "GET /api/replay/cases", "DELETE /api/replay/cases/{case_id}",
+                           "POST /api/replay/suite", "GET /api/replay/suite/{run_id}"},
     # the engine selector: each user reads and sets HIS OWN engine per model (engine_preferences.json keyed by his
     # id); a network user gets colibrì / vLLM as unavailable and can never choose them (routes/system/engines.py)
     "routes.system.engines": {"GET /api/models/{model:path}/engine", "PUT /api/models/{model:path}/engine"},
