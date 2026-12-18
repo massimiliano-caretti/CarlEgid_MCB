@@ -1321,6 +1321,8 @@ agent:
   answer_deflection_check: true        # a direct question asked back instead of answered: one rewrite
   answer_stale_topic_check: true       # an answer to the message before, not to this one: one rewrite
   one_turn_format_note: false          # a fixed reply asked earlier ("reply only with OK") is said to be expired in the next turns
+  written_for: true                    # SG-10: a piece for others (email, post, slides, report, PR description) fitted to
+                                       # its audience, one correctable line "Written for: ..." outside it (false = as before)
   answer_errand_check: true            # retired, read by nothing (its check went with the person features)
   answer_friend_talk_check: true       # retired, read by nothing (its check went with the person features)
   answer_art_kind_check: true          # a picture of CarlEgid told as its drawing (its gallery has none): one rewrite

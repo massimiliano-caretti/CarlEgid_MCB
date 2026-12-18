@@ -365,6 +365,9 @@ class PostTurnMixin:
         if (not turn.learn or request.autonomous or not turn.conversation
                 or not getattr(services.settings.memory, "learn_corrections", True)):
             return ""
+        if getattr(turn.written_for, "mode", "") == "correction":    # SG-10: an audience corrected, never a rule
+            self.__dict__.setdefault("_audience_corrections", {})[turn.conversation_id] = turn.written_for
+            return ""                                    # handled after the turn (written_for/standing.py)
         try:
             if getattr(self, "_corrections", None) is None:
                 from engine.memory.correction_learner import CorrectionLearner
@@ -407,6 +410,10 @@ class PostTurnMixin:
             project_root = self._code_folder(conversation)
             project = services.projects.get(conversation["project_id"]) if conversation.get("project_id") else None
             label = (project or {}).get("name") or (project_root.name if project_root else "")
+            from engine.agents.intent.written_for import standing
+            corrected = self.__dict__.get("_audience_corrections", {}).pop(conversation["id"], None)
+            if await standing.propose(self._corrections, conversation["id"], user_text, corrected, emit, user_id):
+                return True                              # SG-10: for that piece only, or proposed when standing
             from engine.memory import label_meanings
             if await label_meanings.propose(self._corrections, conversation["id"], user_text, emit, user_id,
                                             project_root, label):       # R25.7 (memory.label_meanings; off: False)

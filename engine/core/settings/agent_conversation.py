@@ -138,6 +138,10 @@ class ConversationContinuitySettings:
     # one_turn_format_note (launch report point 4, T54 S1): a fixed reply asked in an earlier message ("reply only with
     # OK") is said to have expired in the turn note (engine/agents/intent/one_turn_format.py). False = as before
     one_turn_format_note: bool = False
+    # written_for (SG-10, 2026-12-18): a piece for other people (an email, a post, slides, a report, a PR description)
+    # is fitted to its audience and the answer opens with one correctable line outside it, "Scritto per: ..."
+    # (engine/agents/intent/written_for/, engine/agents/loop/written_for_line.py). False = as before
+    written_for: bool = True
     # answer_errand_check: retired, read by nothing (its check went with the person features); kept so older
     # settings files still load
     answer_errand_check: bool = True

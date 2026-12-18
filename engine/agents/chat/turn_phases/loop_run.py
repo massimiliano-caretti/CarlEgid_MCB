@@ -255,6 +255,7 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
         turn.loop.intent_autonomous = bool(getattr(request, "autonomous", False))   # automation / benchmark
         turn.loop.clarify_spent = turn.stray_asked     # the stray-message question is the task's one question
     turn.loop.echo_request = turn.user_text                    # the echo guard: "ripeti" asks for a repetition
+    turn.loop.written_for = turn.written_for                   # SG-10: the line at the top, never inside the piece
     turn.loop.program_origin = turn.program_origin             # the program task's request (visual check, run push)
     if turn.lean:                                         # the lean mode: nothing before step 1 (lean_mode.py)
         if not quick and not turn.plan_turn and not request.resume_state and not turn.lean_mode:

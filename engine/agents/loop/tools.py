@@ -105,6 +105,9 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
         history keeps the model's own: prompt cache); in strict mode the violations refuse the call when it runs.
         """
         prepare_arguments(self, calls)
+        if getattr(self, "written_for", None) is not None:   # SG-10: the "Written for" line never inside a piece
+            from engine.agents.loop.written_for_line import strip_calls
+            strip_calls(self, calls)
 
     def _answer_interrupted(self, calls: list[dict]) -> None:
         """Every saved tool call must have its result: the calls without one are closed as interrupted."""

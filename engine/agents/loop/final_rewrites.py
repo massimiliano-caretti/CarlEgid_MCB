@@ -45,6 +45,8 @@ The checks are the loop's existing one-per-turn reminders, in their order:
                the code (failure_report.py; the check that also speaks to an empty answer)
   correction   an earlier answer of the chat that a result of the turn contradicts, noted when the result came and
                still not corrected: one line added by the code, quoting both (self_correction.py, SG-6)
+  written for  a piece for other people: the "Written for" line first, set by the code when the answer lacks it or
+               has it lower (written_for_line.py; no rewrite asked)
 
 A hit withdraws the streamed answer (never saved, like the echo guard) and adds the note: the next answer REPLACES it,
 unless it is a fragment of it (fragment(): the withdrawn answer is kept and the check's own fix applies).
@@ -411,6 +413,14 @@ async def review(loop: Any, turn: Any, message_id: str) -> tuple[bool, str]:
         loop._trace.event("final_rewrite", "the earlier claim corrected by the code", problem=True)
         message_id = await replace_streamed(loop, turn, message_id, text) if loop._config.stream_to_user else message_id
         turn.content = text
+    if getattr(loop, "written_for", None) is not None:  # a piece for others: its line first (written_for_line.py)
+        from engine.agents.loop.written_for_line import fixed as written_for_fixed
+        text = written_for_fixed(loop, turn.content or "")
+        if text != (turn.content or ""):
+            loop._trace.event("final_rewrite", "the written-for line set by the code", problem=False)
+            message_id = await replace_streamed(loop, turn, message_id, text) if loop._config.stream_to_user \
+                else message_id
+            turn.content = text
     from engine.agents.loop import help_line
     if help_line.missing(loop, turn.content or ""):      # a betting answer keeps its help line (help_line.py)
         text = help_line.with_line(loop, turn.content or "")

@@ -59,6 +59,7 @@ from engine.assistant.style import assistant_identity, plain_talk, program_conte
 from engine.coding.turn import program_task
 from engine.agents.prompts import program_steering
 from engine.agents.intent import one_turn_format, readings_note
+from engine.agents.intent.written_for import turn as written_for
 from engine.agents.chat.turn_phases.state import TurnState
 from engine.agents.chat.request import frozen_index
 from engine.core.service_views import ConversationStorage, MemoryKnowledge, Presence, SettingsView
@@ -235,6 +236,8 @@ async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
     situation_note = await _timed(turn, "situation", asyncio.to_thread(
         situation.for_turn, services, request, conversation_id, turn.coding_task, turn.plan_turn)) \
         if turn.transcript.pin_situation else ""                       # PERF1: 70-650 ms
+    # A piece for other people (SG-10): its audience fitted, one correctable line outside it (agent.written_for)
+    turn.written_for = written_for.for_turn(services.settings, request, turn, services.conversations, conversation_id)
     # A rule in the user's message: saved before the answer, which confirms it (correction_learner/early.py)
     rule_note = await _timed(turn, "rule_note", runner._rule_note_before_answer(turn))
     # A message that may be a mistake ("CARLEGID_CODING" mid-task): one question, or its answer (intent/stray_turn.py)
@@ -276,7 +279,8 @@ async def gather_context(runner: "ChatRunner", turn: TurnState) -> None:
                                                     if getattr(turn.transcript, "compact_history", None) else "",
                                                     one_turn_format.note(   # launch report 4 (off: "")
                                                         services.settings, request, turn.user_text,
-                                                        services.conversations, conversation_id))
+                                                        services.conversations, conversation_id),
+                                                    written_for.note(turn.written_for))   # SG-10 (none: "")
                                if note)
     # Coding on a project: installed versions / package managers, in the turn note once per chat (prefix stable)
     turn.environment_note = await _timed(turn, "environment", runner._environment_note(

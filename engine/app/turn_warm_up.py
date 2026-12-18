@@ -27,7 +27,7 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-# 140 modules: a light chat turn
+# 142 modules: a light chat turn
 CHAT_TURN_MODULES: tuple[str, ...] = (
     "engine.agents.strategy.effort_names", "engine.llm.residency.chat_priority", "engine.llm.residency.cpu_lane",
     "engine.llm.residency.beside_lane", "engine.llm.catalogue.model_queue", "engine.agents.delegation.run_records",
@@ -83,7 +83,9 @@ CHAT_TURN_MODULES: tuple[str, ...] = (
     "engine.assistant.style.speech_slips", "engine.agents.loop.failure_report", "engine.agents.loop.claim_words",
     "engine.agents.loop.past_claims", "engine.agents.loop.claim_evidence", "engine.agents.loop.self_correction",
     "engine.agents.loop.help_line",
-    "engine.agents.loop.finish_notes", "engine.memory.label_meanings", "engine.domains.everyday.presence.proactive",
+    "engine.agents.loop.finish_notes", "engine.memory.label_meanings",
+    "engine.agents.intent.written_for.standing", "engine.agents.loop.written_for_line",
+    "engine.domains.everyday.presence.proactive",
     "engine.domains.everyday.presence.reflection", "engine.domains.everyday.presence.diary",
     "engine.agents.delegation.offers", "engine.llm.catalogue.model_tasks", "engine.agents.runs.solution_cost",
 )
@@ -182,6 +184,10 @@ def warm(settings: Any) -> str:
     started = time.perf_counter()
     modules = import_all(modules_for(settings))
     catalogs = i18n.load_catalogs()
+    if "engine.agents.loop.written_for_line" in modules_for(settings):
+        from engine.agents.intent.written_for import cues, line
+        cues.warm()                                  # SG-10's cue lists and its line's pattern, made once
+        line.pattern()
     agents = 0
     if "agents" in features.active(settings):
         try:

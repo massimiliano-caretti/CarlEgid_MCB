@@ -104,6 +104,7 @@ class TurnState:
     artifact_context: Any = None                       # the user's artifact open beside the chat (artifacts/chat_turn.py)
     artifact_intent: Any = None                        # an artifact asked for by name (artifacts/turn_intent.py)
     answer_first: Any = None                           # the short answer given before the build (artifacts/answer_first.py)
+    written_for: Any = None                            # a piece for others and its audience (intent/written_for/)
 
     # context: notes, packs and the budgeted dynamic sections
     available_models: list = field(default_factory=list)
