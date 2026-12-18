@@ -32,7 +32,7 @@ from engine.tools.framework.tool_variants import sync_tool_variants
 from engine.agents.delegation import options as delegation_options
 from engine.memory import agent_skills, state_memories, turn_recall
 from engine.assistant.style import behavior_profiles
-from engine.tools.orchestration.delegation import with_resume
+from engine.tools.orchestration.delegation import LIVE_RUN_PROPERTY, runs_at_work, with_resume
 from engine.tools.orchestration.ask_user import with_previews as ask_user_previews
 from engine.tools.code.worktree import with_exit_tool
 from engine.agents.chat.turn_phases.state import TurnState
@@ -287,6 +287,9 @@ async def select_tools(runner: "ChatRunner", turn: TurnState) -> None:
     if delegation_options.resume_enabled(services.settings):
         # delegate_task(continue=<run>) (agent.delegation_resume)
         turn.tools = [with_resume(tool) for tool in turn.tools]
+    elif runs_at_work(conversation_id):
+        # a run of this chat at work: continue=<run> sends it a message (delegation/inbox.py); no run, no parameter
+        turn.tools = [with_resume(tool, LIVE_RUN_PROPERTY) for tool in turn.tools]
     # A script's request servers (mcp_chat.py): another chat's never; this chat's added unless the turn is read-only
     # (plan mode, a read-only request or project), has fixed tools or a model without tools
     turn.tools = chat_mcp.with_chat_tools(services, turn.tools, conversation_id, add=bool(

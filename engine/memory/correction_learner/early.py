@@ -9,6 +9,7 @@ the user saw a toast but never heard it from the assistant. Now, at the start of
          the model it IS saved, with its wording: the model confirms it in one short line and applies it from this
          answer on. After the turn the learner rewrites it in the background as before (rule + Why + How to apply);
          a rule the model already confirmed to the user is reworded, never silently dropped (Undo stays the user's).
+         The chat's sub-agents at work get it in their inbox (forward.py).
   "remember that..." (needs judgement)
       -> the note asks the model to decide: a lasting rule or fact is saved with `remember` and confirmed in one line;
          a request about this task only is not saved.
@@ -20,6 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from engine.memory.correction_learner.common import DURABLE_WEAK_MARKERS, logger
+from engine.memory.correction_learner.forward import forward, with_count
 from engine.memory.correction_learner.rules import feedback_content, save_feedback
 from engine.memory.correction_learner.signals import detect_correction, heuristic_rule
 
@@ -74,7 +76,8 @@ async def before_answer(learner, conversation_id: str, user_text: str, emit, use
         logger.warning("Rule not saved before the answer: %s", exc)
         return ""
     learner.early[conversation_id] = EarlyRule(signal.sentence, learned.memory["id"], learned.previous)
-    await emit(learned.notice(conversation_id))
+    count = forward(conversation_id, user_id, learned.memory.get("description") or rule)   # the agents at work too
+    await emit(with_count(learned.notice(conversation_id), count))
     return SAVED_NOTE.format(rule=learned.memory.get("description") or rule)
 
 

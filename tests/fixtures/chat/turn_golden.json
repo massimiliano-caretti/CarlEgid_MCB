@@ -139,6 +139,10 @@
     "Agent researcher at work with m-golden"
    ],
    [
+    "attachment",
+    "agent_run"
+   ],
+   [
     "tool_result",
     "delegate_task",
     true

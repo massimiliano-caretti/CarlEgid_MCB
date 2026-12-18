@@ -112,3 +112,39 @@ def test_a_chat_without_agents_creates_nothing(clients):
     assert local.get(f"{base}/a1").status_code == 404 and local.post(f"{base}/a1/stop").status_code == 404
     assert local.post(f"{base}/stop").json() == {"stopped": []} and local.delete(base).json() == {"dismissed": 0}
     assert agent_board.existing(chat["id"]) is None                       # only the stream creates a chat's map
+
+
+def test_a_run_by_its_run_id_takes_a_message_from_its_own_chat_only(clients):
+    """POST /api/chat/{id}/runs/{run}/message (engine/agents/delegation/inbox.py): queued for a run at work, the chat
+    text for a finished one, 404 for another person's chat or an unknown run, 403 for another user's run."""
+    from types import SimpleNamespace
+
+    from engine.agents.delegation import inbox
+
+    local, network, mario, mario_id, services = clients
+    inbox.clear()
+    owners = services.conversations.create_conversation(title="Owner's")
+    his = services.conversations.create_conversation(title="Mario's", user_id=mario_id)
+    run = lambda chat, user, restricted: SimpleNamespace(conversation_id=chat["id"], user_id=user,  # noqa: E731
+                                                         restricted=restricted)
+    base, his_base = f"/api/chat/{owners['id']}/runs", f"/api/chat/{his['id']}/runs"
+    with inbox.opened(run(owners, None, False), "coder-1", "coder"), \
+            inbox.opened(run(his, mario_id, True), "researcher-1", "researcher"), \
+            inbox.opened(run(his, None, False), "coder-2", "coder"):
+        assert local.get(f"{base}/coder-1").json() == {"run": "coder-1", "state": "running", "agent": "coder",
+                                                       "queued": 0, "delivered": 0}
+        sent = local.post(f"{base}/coder-1/message", json={"text": "keep it short"}).json()
+        assert sent == {"status": "queued", "run": "coder-1", "agent": "coder"}
+        assert local.get(f"{base}/coder-1").json()["queued"] == 1
+        assert network.post(f"{base}/coder-1/message", json={"text": "hi"}, headers=mario).status_code == 404
+        assert network.get(f"{base}/coder-1", headers=mario).status_code == 404
+        assert network.post(f"{his_base}/researcher-1/message", json={"text": "also 2024"},
+                            headers=mario).json()["status"] == "queued"
+        refused = network.post(f"{his_base}/coder-2/message", json={"text": "rm"}, headers=mario)   # not his run
+        assert refused.status_code == 403
+        assert local.post(f"{base}/coder-1/message", json={"text": "  "}).status_code == 409
+    assert local.post(f"{base}/nobody-1/message", json={"text": "hi"}).status_code == 404
+    ended = local.post(f"{base}/coder-1/message", json={"text": "one more"}).json()
+    assert ended["status"] == "finished" and ended["text"].startswith("one more\n\n(About the agent run coder-1")
+    assert local.get(f"{base}/coder-1").json()["state"] == "finished"
+    inbox.clear()

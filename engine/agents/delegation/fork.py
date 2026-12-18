@@ -115,13 +115,15 @@ def fork_loop(state: ForkState, task: str, context: Any, max_steps: int = FORK_S
     gate = getattr(context, "step_gate", None)         # a background fork: the chat's turn first (one GPU)
 
     async def gated() -> bool:
-        await gate(state.model.name)
-        return False
+        if gate is not None:
+            await gate(state.model.name)
+        from engine.agents.delegation.inbox import deliver
+        return deliver(loop, transcript)                # a message from the main conversation, at its next step
 
     loop = AgentLoop(services, AgentConfig(model=state.model, tools=state.tools, think=state.think, max_steps=max_steps,
                                            options=dict(state.options), stream_to_user=False, agent_label=FORK_LABEL,
                                            coding=state.coding, initial_analysis=False, fixed_tools=True),
-                     transcript, sub_context, build_prompt, on_safe_point=gated if gate is not None else None)
+                     transcript, sub_context, build_prompt, on_safe_point=gated)
     loop._stable_prompt, loop._turn_note = state.system, state.turn_note
     loop._recall_tool_decided = True                   # the parent's tool list as it is: nothing offered on top
     loop._schema_cache = state.schema_cache            # the very definitions the parent sent
@@ -143,8 +145,12 @@ async def run_fork(state: ForkState, task: str, context: Any):
     run_id = getattr(context, "run_id_hint", "") or (turn.new_run_id(FORK_LABEL) if turn is not None else "")
     loop = fork_loop(state, task, context)
     await context.status(msg("Agent {agent} at work with {model}", agent=FORK_LABEL, model=state.model.name))
-    with agent_runs.run(FORK_LABEL, FORK_KIND, task, loop=loop) as listed:
+    from engine.agents.delegation import inbox
+    with agent_runs.run(FORK_LABEL, FORK_KIND, task, loop=loop, inbox=True) as listed, \
+            inbox.opened(context, run_id, FORK_LABEL, loop, board_id=listed) as mailbox:
+        await inbox.show_card(context, mailbox)
         report = await loop.run()
+        report += mailbox.leftover_note()
     agent_runs.settle(listed, report, run=run_id)
     outcome = from_loop(FORK_LABEL, loop, report, [Path(f["path"]) for f in loop.produced_files],
                         seconds=time.monotonic() - started, run_id=run_id, kind=FORK_KIND, model=state.model.name)

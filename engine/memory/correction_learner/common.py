@@ -165,8 +165,12 @@ Open project: {project}
 Similar rules already saved:
 {existing}
 
+The rule must hold for every case of the same kind, not only this one (e.g. "in any 3D scene, ..." rather than "the
+horse ..."): keep the user's own words and intent, name nothing that belongs only to this exchange, and never add a
+duty the user did not state.
+
 Answer ONLY with JSON:
-{{"durable": true, "rule": "the rule as one imperative sentence", "why": "the reason, from the context",
+{{"durable": true, "rule": "the general rule as one imperative sentence", "why": "the reason, from the context",
 "how_to_apply": "when and how to apply it", "scope": "user"}}
 scope = "project" only when the rule concerns this specific project or codebase, otherwise "user".
 If it is not a durable rule: {{"durable": false}}

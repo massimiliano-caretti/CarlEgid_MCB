@@ -319,7 +319,9 @@ class AgentBoard:
             raise MessageRefused(msg("Nothing to send"))
         how, reason = self.messaging(entry, services)
         if how == "inbox":
-            entry["inbox"].append(text)
+            from engine.agents.delegation import inbox
+            if inbox.post(self.conversation_id, run_id, text).status != inbox.QUEUED:    # no run inbox: the map's own
+                entry["inbox"].append(text)
             return {"via": "inbox"}
         if how == "answer":
             return {"via": "chat", "text": text}

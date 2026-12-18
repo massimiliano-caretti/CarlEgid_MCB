@@ -107,6 +107,21 @@
 .memory-proposals:empty { display: none; }
 .knowledge-preview { max-height: 260px; overflow: auto; font-size: 12px; white-space: pre-wrap; }
 .memory-type.learned.confirmed { color: var(--accent-strong); }
+.proposal-words { margin: 0; font-size: 13px; color: var(--text-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A sub-agent run in the chat (agent_run_card.js): its state and, while it works, a field to write to it */
+.agent-run-card {
+  flex: 1 1 100%; width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--bg-elevated); padding: 8px 12px; display: flex; flex-direction: column; gap: 6px;
+}
+.agent-run-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.agent-run-state { margin-left: auto; font-size: 12px; padding: 1px 9px; border-radius: 999px;
+  border: 1px solid var(--border); color: var(--text-soft); }
+.agent-run-state.running { color: var(--text); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.agent-run-field { display: flex; gap: 6px; align-items: center; }
+.agent-run-input { flex: 1 1 auto; min-width: 0; box-sizing: border-box; font: inherit; font-size: 13px;
+  padding: 5px 9px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-input); color: var(--text); }
+.agent-run-input:focus { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 1px; }
+.agent-run-note { margin: 0; font-size: 12px; }
 /* Environments and background tasks of the Code project dialog (environments_section.js, background_tasks_section.js) */
 .environment-editor { font-family: var(--font-mono, monospace); font-size: 12px; width: 100%; }
 .environment-item { margin: 8px 0; padding: 8px; border: 1px solid var(--border, #ccc); border-radius: 6px; }

@@ -9,7 +9,10 @@ Proposal routes (curated learning): the "Make this a rule?" and project-knowledg
                                               a recorded workflow writes its SKILL.md (owner only,
                                               engine/memory/workflow_recording.py); a promise check
                                               is answered ({"text": "kept" | "broken"}: PI22b, PD26); a memory
-                                              whose file was deleted by hand is deleted too (RG-5)
+                                              whose file was deleted by hand is deleted too (RG-5); a general rule
+                                              already saved (rule_memory_id) keeps the wording chosen (Keep general /
+                                              Keep my words / Edit); "forwarded": how many sub-agents of the chat at
+                                              work got a new rule (engine/agents/delegation/inbox.py)
   POST /api/proposals/{id}/dismiss            Dismiss
   GET  /api/projects/knowledge                knowledge base of the chat's open project (?conversation_id=)
   POST /api/projects/knowledge/propose        generate / refresh it: a proposal with the diff, written only on confirm
@@ -124,7 +127,11 @@ async def confirm_proposal(proposal_id: str, body: ConfirmBody, user_id: str | N
     except (ProposalError, KnowledgeError, LearningProposalError, SharedLabelError, WorkflowRecordingError,
             FileDeletionError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    return {**public(_store(services).get(proposal_id) or proposal), "memory": learned.memory}
+    forwarded = 0
+    if not proposal.get("rule_memory_id"):                    # a new rule: the chat's agents at work get it too
+        from engine.memory.correction_learner.forward import forward
+        forwarded = forward(proposal.get("conversation_id"), user_id, learned.memory.get("description") or "")
+    return {**public(_store(services).get(proposal_id) or proposal), "memory": learned.memory, "forwarded": forwarded}
 
 
 @router.post("/proposals/{proposal_id}/dismiss", **typed(Proposal))

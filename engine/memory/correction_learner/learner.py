@@ -28,6 +28,7 @@ from engine.memory.correction_learner.rules import (
     parse_rule,
     save_feedback,
 )
+from engine.memory.correction_learner.generalise import differs
 from engine.memory.correction_learner.signals import (
     CorrectionSignal,
     clean_user_text,
@@ -53,6 +54,7 @@ class _Job:
     propose: bool = False                 # implicit correction: the result is a proposal, never a saved rule
     proposal_id: str | None = None        # proposal already shown with the user's words (the model rewords it)
     acknowledged: bool = False            # saved before the answer, which confirmed it to the user (early.py)
+    own: str = ""                         # the user's own words of the rule (generalise.py checks the rewrite on them)
 
 
 PROPOSAL_NOTICE = "rule_proposal"         # queued notice: a proposal written in the background, shown next turn
@@ -153,6 +155,9 @@ class CorrectionLearner:
         job = _Job(conversation_id, user_id, signal, clean_user_text(user_text), final_text,
                    (_previous_assistant(messages) or {}).get("content") or "", project_root, project_label,
                    main_model=main_model)
+        from engine.memory.correction_learner.generalise import own_words
+        if said:                                                # the user's words of the rule (generalise.py)
+            job.own = own_words(signal.sentence, user_text) if signal.kind == "explicit" else ""
         if signal.kind == "implicit":
             # Curated learning: an implicit correction is only PROPOSED as a rule (saved when the user confirms it)
             if implicit_mode(self.services) == "off":
@@ -160,6 +165,7 @@ class CorrectionLearner:
             job.propose = True
             stated = STATED_RULE in signal.reason             # the rule's own sentence, not the whole message
             wording = heuristic_rule(signal.sentence) if stated else proposal_text(user_text) if said else ""
+            job.own = wording
             if wording:
                 proposal = self._create_proposal(job, wording, "", "", "")
                 job.proposal_id = proposal["id"]
@@ -177,14 +183,16 @@ class CorrectionLearner:
                                               feedback_content(heuristic_rule(signal.sentence)), user_id, conversation_id)
                 job.provisional_id = learned.memory["id"]
                 job.provisional_previous = learned.previous
-                await emit(learned.notice(conversation_id))
+                from engine.memory.correction_learner.forward import forward, with_count
+                count = forward(conversation_id, user_id, learned.memory.get("description") or "")
+                await emit(with_count(learned.notice(conversation_id), count))    # and to the agents at work
             except Exception as exc:
                 logger.warning("Provisional rule not saved: %s", exc)
         spawn(self.refine(job))
         return True
 
     # ---------------------------------------------------------------- proposals
-    def _create_proposal(self, job: _Job, rule: str, why: str, how: str, scope: str) -> dict:
+    def _create_proposal(self, job: _Job, rule: str, why: str, how: str, scope: str, **extra: Any) -> dict:
         from engine.memory.proposals import KIND_RULE, proposal_store
 
         store = proposal_store(self.services)
@@ -193,7 +201,7 @@ class CorrectionLearner:
             return existing
         return store.create(KIND_RULE, job.user_id, job.conversation_id, rule[:MAX_RULE_CHARS], why=why, how=how,
                             scope=scope, project_root=str(job.project) if job.project else "",
-                            project_label=job.project_label, reason=job.signal.reason)
+                            project_label=job.project_label, reason=job.signal.reason, **extra)
 
     async def _show_proposal(self, conversation_id: str, proposal: dict, emit) -> None:
         from engine.memory.proposals import attach_to_last_answer, proposal_card
@@ -255,7 +263,26 @@ class CorrectionLearner:
         rule = parse_rule((reply or {}).get("content") or "")
         if rule is None and choice is not None and getattr(choice, "prefix", None) is not None:
             raise PrefixNotUsable("no rule in the answer")
-        return rule
+        return await self._general(job, rule, choice or AuxChoice(model, dict(options or {}), "standalone"))
+
+    async def _general(self, job: _Job, data: dict | None, choice: Any) -> dict | None:
+        """The rule as the general principle, checked against the user's words (generalise.py): one retry with the
+        same model, then the user's own words."""
+        from engine.llm.residency.residency import AuxChoice, PrefixNotUsable, side_chat
+        from engine.memory.correction_learner.generalise import settle
+
+        async def ask(prompt: str) -> str:
+            try:
+                reply = await side_chat(self.services.ollama, choice, prompt, {"temperature": 0.1})
+            except PrefixNotUsable:                             # the chat's prefix did not take it: standalone
+                reply = await side_chat(self.services.ollama, AuxChoice(choice.model, dict(choice.options or {}),
+                                                                        "standalone"), prompt, {"temperature": 0.1})
+            return (reply or {}).get("content") or ""
+
+        settled = await settle(data, job.own, [job.previous[:1200], job.reply[:1200], job.user_text[:2000]], ask)
+        if settled is not None and settled.get("problems"):
+            logger.info("Rewritten rule not kept (%s): the user's words instead", "; ".join(settled["problems"]))
+        return settled
 
     def _apply_proposal(self, job: _Job, data: dict | None) -> dict | None:
         """Implicit correction: the model's wording updates (or creates) the proposal; nothing is saved as a rule."""
@@ -275,6 +302,9 @@ class CorrectionLearner:
         scope = "project" if str(data.get("scope") or "").lower() == "project" and job.project is not None else ""
         fields = {"why": str(data.get("why") or "")[:400], "how": str(data.get("how_to_apply") or "")[:400],
                   "scope": scope}
+        own = str(data.get("own_words") or "")
+        if data.get("generalised") and differs(rule, own):        # the card shows both: general rule, his words
+            fields["own_words"] = own
         if shown is not None:
             return store.update(shown["id"], text=rule, **fields)
         proposal = self._create_proposal(job, rule, fields["why"], fields["how"], scope)
@@ -300,7 +330,9 @@ class CorrectionLearner:
         project_scope = str(data.get("scope") or "").lower() == "project" and job.project is not None
         scope = f"project {job.project_label} ({job.project})" if project_scope else ""
         description = f"[project {job.project_label}] {rule}" if project_scope else rule
-        content = feedback_content(rule, str(data.get("why") or ""), str(data.get("how_to_apply") or ""), scope)
+        own = str(data.get("own_words") or "")
+        content = feedback_content(rule, str(data.get("why") or ""), str(data.get("how_to_apply") or ""), scope,
+                                   words=own)
         try:
             if provisional is not None:
                 other = await find_similar_feedback(long_term, f"{description}. {content}", job.user_id,
@@ -309,7 +341,10 @@ class CorrectionLearner:
                     updated = await long_term.update_and_reembed(provisional["id"], content=content,
                                                                  description=description[:MAX_RULE_CHARS],
                                                                  actor="correction")
-                    return LearnedRule(updated or provisional, job.provisional_previous is None, job.provisional_previous)
+                    learned = LearnedRule(updated or provisional, job.provisional_previous is None,
+                                          job.provisional_previous)
+                    self._offer_general(job, data, learned, rule, project_scope)
+                    return learned
                 await self._drop_provisional(job, provisional)
             learned = await save_feedback(long_term, rule, content, job.user_id, job.conversation_id, description)
         except Exception as exc:
@@ -317,8 +352,23 @@ class CorrectionLearner:
             return None
         if job.provisional_id is None:
             self.queue_notice(job.user_id, learned.notice(job.conversation_id))
+        self._offer_general(job, data, learned, rule, project_scope)
         logger.info("Rule learned from a correction (%s): %s", job.user_id or "guest", rule)
         return learned
+
+    def _offer_general(self, job: _Job, data: dict, learned: LearnedRule, rule: str, project_scope: bool) -> None:
+        """A general rule that says more than the user's words: kept, and the user chooses (card at the end of the
+        next turn and in the memory panel: Keep general / Keep my words / Edit; proposals.py rule_memory_id)."""
+        own = str(data.get("own_words") or "")
+        if not data.get("generalised") or not differs(rule, own):
+            return
+        try:
+            proposal = self._create_proposal(
+                job, rule, str(data.get("why") or "")[:400], str(data.get("how_to_apply") or "")[:400],
+                "project" if project_scope else "", own_words=own, rule_memory_id=learned.memory["id"])
+            self.queue_notice(job.user_id, stream_events.StreamEvent(PROPOSAL_NOTICE, {"proposal_id": proposal["id"]}))
+        except Exception as exc:                                 # a help: the rule is saved in any case
+            logger.warning("General rule not offered: %s", exc)
 
     async def _drop_provisional(self, job: _Job, provisional: dict) -> None:
         """The provisional rule was not a lasting one (or is merged elsewhere): back to how things were."""

@@ -10,6 +10,7 @@ the orchestrator gets the final report back.
 from __future__ import annotations
 
 import logging
+import sys
 
 from engine.core.i18n import msg
 from engine.tools.framework.base import Tool, ToolContext, ToolResult, truncate
@@ -131,6 +132,9 @@ CONTINUE_PROPERTY = {
     "type": "string",
     "description": "Run id of an earlier run of this chat (from its outcome header) to continue, the task as follow-up",
 }
+# agent.delegation_resume off: `continue` is offered only while a run of the chat works (delegation/inbox.py), and
+# reaches only such a run. Short on purpose: it is in every turn of a chat with a run at work
+LIVE_RUN_PROPERTY = {"type": "string", "description": "Id of a run still working: the task is sent to it"}
 
 
 def render_outcome(outcome, context: ToolContext) -> str:
@@ -189,15 +193,16 @@ async def answer_waiting_run(run, answer: str, context: ToolContext, question: s
     return outcome_result(outcome, context)
 
 
-def with_resume(tool: Tool) -> Tool:
-    """A copy of delegate_task with the `continue` parameter (agent.delegation_resume); other tools unchanged."""
+def with_resume(tool: Tool, prop: dict | None = None) -> Tool:
+    """A copy of delegate_task with the `continue` parameter (agent.delegation_resume; prop: LIVE_RUN_PROPERTY for a
+    chat with a run at work and resume off); other tools unchanged."""
     import copy
 
     if tool.name != "delegate_task":
         return tool
     clone = copy.copy(tool)
     schema = copy.deepcopy(tool.input_schema)
-    schema.setdefault("properties", {})["continue"] = CONTINUE_PROPERTY
+    schema.setdefault("properties", {})["continue"] = prop or CONTINUE_PROPERTY
     clone.input_schema = schema
     return clone
 
@@ -254,6 +259,41 @@ async def resumable_run(run_id: str, agent: str, context: ToolContext):
             "continue, or delegate without continue for a new run")
 
 
+async def message_live_run(run_id: str, text: str, context: ToolContext) -> ToolResult | None:
+    """delegate_task(continue=<run>) on a run that still works: the task goes to its inbox, read at its next step
+    (delegation/inbox.py). None: no run of the chat works under that id (the follow-up path decides)."""
+    if not runs_at_work(context.conversation_id):
+        return None
+    from engine.agents.delegation import inbox
+
+    if inbox.find(context.conversation_id, run_id) is None:
+        return None
+    if getattr(context, "delegation_depth", 0):
+        return ToolResult.failure("only the main agent can write to a run at work")
+    sent = inbox.post(context.conversation_id, run_id, text, source=inbox.SOURCE_MAIN, user_id=context.user_id,
+                      owner=False, restricted=bool(context.restricted))
+    if sent.status == inbox.REFUSED:
+        return ToolResult.failure(f"not sent to {run_id}: {sent.reason}")
+    if sent.status != inbox.QUEUED:
+        return None
+    return ToolResult(f"Sent to {sent.run_id} ({sent.agent}), still at work: it reads it at its next step. Its "
+                      "report reaches you when it finishes: do not wait for it.")
+
+
+def runs_at_work(conversation_id: str) -> bool:
+    """A sub-agent run of this chat is at work (delegation/inbox.py; never imported before the first one: False)."""
+    inbox = sys.modules.get("engine.agents.delegation.inbox")
+    return bool(inbox is not None and inbox.live_runs(conversation_id))
+
+
+def ended_run(run_id: str, context: ToolContext) -> bool:
+    """A run of this chat that ended (any other id with resume off is ignored, as before: a new run starts)."""
+    if "engine.agents.delegation.inbox" not in sys.modules:
+        return False
+    from engine.agents.delegation import inbox
+    return inbox.state_of(context.services, context.conversation_id, run_id)[0] in (inbox.FINISHED, inbox.WAITING)
+
+
 async def start_background(agent: str, task: str, context: ToolContext, work=None, label: str = "") -> ToolResult:
     """delegate_task(background=true): the run starts as a background task of the chat; the turn goes on."""
     from engine.agents.delegation.background import STARTED, controller
@@ -268,7 +308,10 @@ async def start_background(agent: str, task: str, context: ToolContext, work=Non
         if not near_agent(agent, context):           # told now, not in the report much later
             return ToolResult.failure(f"Unknown agent: {agent}. Available: {available_agents(context)}")
     run_id, _ = await agents.start(agent, task, context, work, label=label)
-    return ToolResult(STARTED.format(run=run_id, agent=agent))
+    from engine.agents.delegation import inbox
+    live = inbox.find(context.conversation_id, run_id)
+    return ToolResult(STARTED.format(run=run_id, agent=agent),          # its card: write to it from the chat
+                      cards=[inbox.card(context.conversation_id, live, label or agent)] if live is not None else None)
 
 
 def _parallel_text(outcome, context: ToolContext) -> str:
@@ -330,6 +373,13 @@ class DelegateTaskTool(Tool):
         settings = services.settings
         limit = settings.agent.max_tool_output_chars
         resume_id = str(arguments.get("continue") or "").strip()
+        if resume_id and context.delegation is not None:
+            sent = await message_live_run(resume_id, task, context)      # a run still at work: its inbox
+            if sent is not None:
+                return sent
+            if not resume_enabled(settings) and ended_run(resume_id, context):
+                return ToolResult.failure(f"run {resume_id} is not working any more (its report reaches you as a "
+                                          "note): delegate without continue for a new run")
         if resume_id and context.delegation is not None and resume_enabled(settings):
             kept = await resumable_run(resume_id, agent, context)
             if isinstance(kept, str):

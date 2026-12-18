@@ -6,7 +6,9 @@ in a later turn (agent.delegation_resume; within the turn the live run is used, 
                                                   note, its first message (the brief), its messages, its tool names
                                                   and the definitions it sent, think / coding / options, step
                                                   budget, when it was saved; a fork (fork.py) also its parent's
-                                                  request, the prefix of every request it makes
+                                                  request, the prefix of every request it makes; inbox: the
+                                                  messages sent to it while it worked, with sent_at / delivered_at
+                                                  (delegation/inbox.py; an older reader ignores the field)
   save(services, chat, run)    after every run and every continuation (the live loop's state; atomic replace); a
                                record over agent.delegation_resume_max_kb is not kept, a chat keeps the newest
                                agent.delegation_resume_max_runs, a record older than
@@ -63,6 +65,7 @@ class RunRecord:
     saved: float = 0.0
     schemas: list[dict] = field(default_factory=list)   # the tool definitions as the run sent them
     prefix: list[dict] = field(default_factory=list)    # a fork: its parent's request (fork.py ForkTranscript)
+    inbox: list[dict] = field(default_factory=list)     # messages sent to it while it worked (delegation/inbox.py)
 
     def age_hours(self) -> float:
         return max(0.0, time.time() - self.saved) / 3600
@@ -101,7 +104,8 @@ def record_of(run: KeptRun) -> RunRecord | None:
                      task=transcript._task, messages=list(transcript._messages), tools=list(loop._tools),
                      think=bool(config.think), coding=bool(config.coding), options=dict(config.options or {}),
                      max_steps=int(run.max_steps or config.max_steps or 0), saved=time.time(), schemas=schemas,
-                     prefix=list(getattr(transcript, "_prefix", None) or []))
+                     prefix=list(getattr(transcript, "_prefix", None) or []),
+                     inbox=[dict(item) for item in getattr(loop, "inbox_log", None) or []])
 
 
 def save(services: SettingsView, conversation_id: str, run: KeptRun) -> Path | None:
@@ -243,13 +247,18 @@ async def restore(record: RunRecord, context: Any) -> KeptRun | None:
     async def build_prompt() -> PromptParts:
         return PromptParts(record.system, record.turn_note)
 
+    async def safe_point() -> bool:                        # a message sent while it works (delegation/inbox.py)
+        from engine.agents.delegation.inbox import deliver
+        return deliver(loop, transcript)
+
     loop = AgentLoop(services, AgentConfig(model=model, tools=[tool for tool in tools if tool is not None],
                                            think=record.think, max_steps=record.max_steps or 1,
                                            options=dict(record.options), stream_to_user=False,
                                            agent_label=record.label or record.agent, coding=record.coding,
                                            initial_analysis=False),
-                     transcript, sub_context, build_prompt)
+                     transcript, sub_context, build_prompt, on_safe_point=safe_point)
     loop._stable_prompt, loop._turn_note = record.system, record.turn_note    # fixed as in the run's first request
+    loop.inbox_log = [dict(item) for item in record.inbox]
     loop._recall_tool_decided = True                     # its tool list is the saved one: nothing offered on top
     if record.schemas and list(loop._tools) == record.tools:     # the very definitions it sent (a per-turn variant
         loop._schema_cache = (tuple(record.tools), record.schemas,     # of a tool included)

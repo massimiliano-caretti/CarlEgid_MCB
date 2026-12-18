@@ -42,12 +42,15 @@ async def confirm_rule_proposal(services: MemoryKnowledge, proposal_id: str, use
     label = proposal.get("project_label") or Path(str(proposal.get("project_root") or "")).name
     scope = f"project {label} ({proposal['project_root']})" if project_scope else ""
     description = f"[project {label}] {rule}" if project_scope else rule
+    words = str(proposal.get("own_words") or "")
+    if proposal.get("rule_memory_id"):                         # a rule already saved: the wording the user keeps
+        return await _keep_wording(services, store, proposal, rule, description, scope, words)
     if store.resolve(proposal_id, CONFIRMED) is None:          # double click / another tab: only one save
         raise ProposalError(msg("This proposal is no longer pending ({status})", status="confirmed"))
     try:
         learned = await save_feedback(services.long_term_memory, rule,
                                       feedback_content(rule, str(proposal.get("why") or ""), str(proposal.get("how") or ""),
-                                                       scope, origin=ORIGIN_CONFIRMED),
+                                                       scope, origin=ORIGIN_CONFIRMED, words=words),
                                       user_id, proposal.get("conversation_id"), description,
                                       actor="proposal")              # history.ACTOR_PROPOSAL (P32)
     except Exception:
@@ -55,6 +58,34 @@ async def confirm_rule_proposal(services: MemoryKnowledge, proposal_id: str, use
         raise
     store.update(proposal_id, memory_id=learned.memory["id"], text=rule)
     return learned
+
+
+async def _keep_wording(services: MemoryKnowledge, store, proposal: dict, rule: str, description: str, scope: str,
+                        words: str) -> LearnedRule:
+    """A general rule already saved from the user's words (learner.py _offer_general): Keep general, Keep my words
+    or an edited wording rewrites that memory; the user's words stay in it."""
+    from engine.core.i18n import msg
+    from engine.memory.correction_learner.rules import LearnedRule
+    from engine.memory.proposals import CONFIRMED, PENDING, WITHDRAWN
+
+    long_term = services.long_term_memory
+    memory = long_term.get(str(proposal["rule_memory_id"]))
+    if memory is None:                                         # Undo, or deleted from the memory panel
+        store.resolve(proposal["id"], WITHDRAWN)
+        raise ProposalError(msg("This rule was removed meanwhile: nothing to keep"))
+    if store.resolve(proposal["id"], CONFIRMED) is None:
+        raise ProposalError(msg("This proposal is no longer pending ({status})", status="confirmed"))
+    content = feedback_content(rule, str(proposal.get("why") or ""), str(proposal.get("how") or ""), scope,
+                               words=words)
+    try:
+        updated = await long_term.update_and_reembed(memory["id"], content=content, description=description,
+                                                     actor="proposal")
+    except Exception:
+        store.update(proposal["id"], status=PENDING, resolved_at=None)
+        raise
+    store.update(proposal["id"], memory_id=memory["id"], text=rule)
+    return LearnedRule(updated or memory, False, {"description": memory["description"], "content": memory["content"],
+                                                  "type": memory.get("type") or "feedback"})
 
 
 def dismiss_proposal(services: MemoryKnowledge, proposal_id: str, user_id: str | None) -> dict:

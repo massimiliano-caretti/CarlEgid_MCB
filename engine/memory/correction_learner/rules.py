@@ -48,8 +48,12 @@ def rule_origin(content: str) -> str:
     return match.group(1) if match else ORIGIN_EXPLICIT
 
 
-def feedback_content(rule: str, why: str = "", how: str = "", scope: str = "", origin: str = ORIGIN_EXPLICIT) -> str:
+def feedback_content(rule: str, why: str = "", how: str = "", scope: str = "", origin: str = ORIGIN_EXPLICIT,
+                     words: str = "") -> str:
+    """The memory's text; words: the user's own wording when the rule is a more general one (never lost)."""
     lines = [rule.strip()]
+    if words.strip() and " ".join(words.split()).lower() != " ".join(rule.split()).lower():
+        lines.append(f'User\'s words: "{" ".join(words.split())}"')
     if why.strip():
         lines.append(f"Why: {why.strip()}")
     if how.strip():

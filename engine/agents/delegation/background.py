@@ -44,7 +44,8 @@ SUMMARY_CHARS = 240
 RUNS_FOLDER = "runs"                  # <workspace>/<chat>/.subagents/runs: reports (and resumable runs, run_records.py)
 EXPLORER = "explorer"
 STARTED = ("Started {run} ({agent}) in the background. You will be told when it finishes: continue with other work, "
-           "do not wait for it or check on it.")
+           "do not wait for it or check on it. To add to its task while it works: delegate_task with "
+           "continue=\"{run}\".")
 
 
 # --------------------------------------------------------------------------- #
@@ -209,6 +210,8 @@ class BackgroundAgents:
             async def work(run_context):
                 return await run_specialist_outcome(agent, task, run_context, accept=True)
         holder: dict[str, BackgroundTask] = {}
+        from engine.agents.delegation import inbox
+        mailbox = inbox.register(context, run_id, agent)     # it takes messages from now, queued or at work
 
         async def run() -> int:
             from engine.agents.runs import agent_runs
@@ -229,7 +232,7 @@ class BackgroundAgents:
                     logger.warning("Background run %s failed: %s", run_id, exc)
                     holder["task"].summary = f"error {type(exc).__name__}: {exc}"[:SUMMARY_CHARS]
                     return 1
-            return self._finished(holder["task"], outcome, report, refused)
+            return self._finished(holder["task"], outcome, report, refused, inbox.release(mailbox))
 
         job = asyncio.get_running_loop().create_task(run(), name=f"background-agent-{run_id}")
 
@@ -249,12 +252,14 @@ class BackgroundAgents:
         holder["task"] = entry
         self._runs[entry.id] = job
         job.add_done_callback(lambda _: self._runs.pop(entry.id, None))
+        job.add_done_callback(lambda _: inbox.release(mailbox))   # stopped or failed too: it takes no more messages
         recorder = getattr(turn, "recorder", None)
         if recorder is not None:                 # the run page of the turn that started it
             recorder.decision("background_agent", f"{run_id} started in the background", agent=agent, run=run_id)
         return run_id, entry
 
-    def _finished(self, entry: BackgroundTask, outcome: Any, report: Path | None, refused: list[str]) -> int:
+    def _finished(self, entry: BackgroundTask, outcome: Any, report: Path | None, refused: list[str],
+                  leftover: str = "") -> int:
         from engine.agents.delegation.options import resume_enabled
         from engine.agents.delegation.outcome import ERROR, NO_MODEL
 
@@ -262,6 +267,7 @@ class BackgroundAgents:
         text = outcome.text_for_model(resumable) if hasattr(outcome, "text_for_model") else str(outcome)
         if refused:
             text += "\n\nPermissions refused (nobody could answer them in the background): " + ", ".join(refused)
+        text += leftover                         # a message that came after its last step (delegation/inbox.py)
         write_report(report, text)
         entry.cards = [dict(card) for card in getattr(outcome, "cards", None) or []]   # a container task's comparison
         entry.summary = summary_of(outcome) + (f" (permissions refused: {', '.join(refused)})" if refused else "")

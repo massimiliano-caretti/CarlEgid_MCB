@@ -346,6 +346,24 @@ export type AgentResultBody = {
   [key: string]: any;
 };
 
+export type AgentRunMessageSent = {
+  agent?: string;
+  run: string;
+  status: string;
+  text?: string | null;
+  [key: string]: any;
+};
+
+/** A sub-agent run of the chat by its run id (engine/agents/delegation/inbox.py). */
+export type AgentRunState = {
+  agent?: string;
+  delivered?: number;
+  queued?: number;
+  run: string;
+  state: string;
+  [key: string]: any;
+};
+
 /** One running session of the agents board (engine/agents/chat/agent_sessions.py). */
 export type AgentSession = {
   activity: Record<string, any>;

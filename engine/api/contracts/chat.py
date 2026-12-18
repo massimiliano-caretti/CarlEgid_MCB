@@ -239,6 +239,23 @@ class AgentMessageSent(Contract):
     text: str | None = None
 
 
+class AgentRunState(Contract):
+    """A sub-agent run of the chat by its run id (engine/agents/delegation/inbox.py)."""
+
+    run: str
+    state: str                           # running | waiting (its question waits for the chat) | finished | unknown
+    agent: str = ""
+    queued: int = 0                      # messages waiting for its next step
+    delivered: int = 0                   # messages it read
+
+
+class AgentRunMessageSent(Contract):
+    status: str                          # queued: read at its next step; waiting / finished: send `text` in the chat
+    run: str
+    agent: str = ""
+    text: str | None = None
+
+
 class AgentsStopped(Contract):
     stopped: list[str]                   # the agents asked to stop (they end at their next safe point)
 

@@ -20,6 +20,10 @@
  *   promise_check  a part of a plan together that ended (PI22b; no longer proposed: CarlEgid has no persons):
  *              Kept, Not kept, Dismiss; only this answer counts for trust (PD26), a dismissed card counts nothing
  *
+ * A rule whose general version differs from the user's own sentence (engine/memory/correction_learner/generalise.py)
+ * shows both, "General rule: ... / Your words: ...", with Keep general / Keep my words / Edit; when the rule is already
+ * saved (rule_memory_id: a "from now on..." the user said) the choice rewrites it and there is nothing to dismiss.
+ *
  * The state is read from the engine, so a card of an old chat shows what happened to the proposal.
  */
 
@@ -73,6 +77,11 @@ function preview(kind, proposal, attachment) {
   return null;
 }
 
+/** "Rule forwarded to N working agents" (a rule saved while sub-agents of the chat work, engine/agents/delegation/inbox.py). */
+export function forwardedText(count) {
+  return count === 1 ? t("Rule forwarded to 1 working agent") : t("Rule forwarded to {count} working agents", { count });
+}
+
 export function renderProposalCard(attachment, client, onChange) {
   const card = el("div.proposal-card", {}, [el("p.muted", { text: t("Loading...") })]);
   const kind = KINDS[attachment.proposal_kind] ? attachment.proposal_kind : "rule";
@@ -81,9 +90,13 @@ export function renderProposalCard(attachment, client, onChange) {
 
   const render = (proposal) => {
     const text = proposal?.text ?? attachment.text ?? "";
-    const title = knowledge ? knowledgeTitle(proposal, attachment) : t(texts.title);
+    const words = kind === "rule" && proposal?.status === "pending" ? String(proposal.own_words || "") : "";
+    const title = words && proposal.rule_memory_id ? t("Saved as a general rule: which wording do you keep?")
+      : knowledge ? knowledgeTitle(proposal, attachment) : t(texts.title);
     const body = [el("div.proposal-header", {}, [el("strong", { text: title })])];
-    if (!knowledge || proposal?.section !== "all") body.push(el("p.proposal-text", { text }));
+    if (words) body.push(el("p.proposal-text", { text: t("General rule: {rule}", { rule: text }) }),
+      el("p.proposal-words", { text: t("Your words: {words}", { words }) }));
+    else if (!knowledge || proposal?.section !== "all") body.push(el("p.proposal-text", { text }));
     if (kind === "rule" && proposal?.why) body.push(el("p.muted", { text: t("Why: {why}", { why: proposal.why }) }));
     if (kind === "promise_check" && proposal?.plan) {
       body.push(el("p.muted", { text: proposal.by === "self" ? t("CarlEgid's part of the plan: {plan}", { plan: proposal.plan })
@@ -124,6 +137,7 @@ export function renderProposalCard(attachment, client, onChange) {
   const confirm = (proposal, value = null) => run(async () => {
     const result = await client.confirmProposal(proposal.id, value);
     showToast(t(texts.done));
+    if (result?.forwarded) showToast(forwardedText(result.forwarded));    // the chat's agents at work got it too
     return result;
   });
 
@@ -136,6 +150,15 @@ export function renderProposalCard(attachment, client, onChange) {
       ]);
     }
     const editable = (!knowledge || proposal.entry) && kind !== "memory_file_deleted";
+    if (kind === "rule" && proposal.own_words) {                 // the general rule or the user's own words
+      return el("div.choice-chips", {}, [
+        el("button.choice-chip", { text: t("Keep general"), onclick: () => confirm(proposal) }),
+        el("button.choice-chip", { text: t("Keep my words"), onclick: () => confirm(proposal, proposal.own_words) }),
+        el("button.choice-chip", { text: t("Edit"), onclick: () => edit(proposal) }),
+        proposal.rule_memory_id ? null
+          : el("button.choice-chip", { text: t("Dismiss"), onclick: () => run(() => client.dismissProposal(proposal.id)) }),
+      ]);
+    }
     return el("div.choice-chips", {}, [
       el("button.choice-chip", { text: t(texts.confirm), onclick: () => confirm(proposal) }),
       editable ? el("button.choice-chip", { text: t("Edit"), onclick: () => edit(proposal) }) : null,

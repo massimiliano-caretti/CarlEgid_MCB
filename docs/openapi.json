@@ -1496,6 +1496,76 @@
     "title": "AgentResultBody",
     "type": "object"
    },
+   "AgentRunMessageSent": {
+    "additionalProperties": true,
+    "properties": {
+     "agent": {
+      "default": "",
+      "title": "Agent",
+      "type": "string"
+     },
+     "run": {
+      "title": "Run",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Text"
+     }
+    },
+    "required": [
+     "status",
+     "run"
+    ],
+    "title": "AgentRunMessageSent",
+    "type": "object"
+   },
+   "AgentRunState": {
+    "additionalProperties": true,
+    "description": "A sub-agent run of the chat by its run id (engine/agents/delegation/inbox.py).",
+    "properties": {
+     "agent": {
+      "default": "",
+      "title": "Agent",
+      "type": "string"
+     },
+     "delivered": {
+      "default": 0,
+      "title": "Delivered",
+      "type": "integer"
+     },
+     "queued": {
+      "default": 0,
+      "title": "Queued",
+      "type": "integer"
+     },
+     "run": {
+      "title": "Run",
+      "type": "string"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "run",
+     "state"
+    ],
+    "title": "AgentRunState",
+    "type": "object"
+   },
    "AgentSession": {
     "additionalProperties": true,
     "description": "One running session of the agents board (engine/agents/chat/agent_sessions.py).",
@@ -49089,6 +49159,121 @@
     "cli",
     "web"
    ]
+  },
+  "/api/chat/{conversation_id}/runs/{run_id}": {
+   "get": {
+    "operationId": "agent_run_state_api_chat__conversation_id__runs__run_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "conversation_id",
+      "required": true,
+      "schema": {
+       "title": "Conversation Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "title": "Run Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentRunState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Agent Run State",
+    "tags": [
+     "agents map"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/chat/{conversation_id}/runs/{run_id}/message": {
+   "post": {
+    "operationId": "message_agent_run_api_chat__conversation_id__runs__run_id__message_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "conversation_id",
+      "required": true,
+      "schema": {
+       "title": "Conversation Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "title": "Run Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgentMessageBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentRunMessageSent"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Message Agent Run",
+    "tags": [
+     "agents map"
+    ]
+   }
   },
   "/api/chat/{conversation_id}/send-to-chat": {
    "post": {

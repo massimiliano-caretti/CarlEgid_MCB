@@ -411,6 +411,10 @@ class EphemeralTranscript(Transcript):
         """User message that arrived while the specialist was working."""
         self._messages.append({"role": "user", "content": f"[The user has just written, take it into account] {text}"})
 
+    def add_inbox_note(self, note: str) -> None:
+        """A message from the main conversation, already marked (engine/agents/delegation/inbox.py)."""
+        self._messages.append({"role": "user", "content": note})
+
 
 # --------------------------------------------------------------------------- #
 # Turn notes saved with their user message

@@ -329,6 +329,9 @@ NETWORK_REACHABLE = {
         "POST /api/chat/{conversation_id}/agents/stop",
         "DELETE /api/chat/{conversation_id}/agents/{agent_id}",
         "DELETE /api/chat/{conversation_id}/agents",
+        # a run by its run id: the run's own chat only, and inside it only the poster's own runs (delegation/inbox.py)
+        "GET /api/chat/{conversation_id}/runs/{run_id}",
+        "POST /api/chat/{conversation_id}/runs/{run_id}/message",
     },
     # the agents board (PC-3.5): the caller's OWN running chats only, like /api/chat-active; the `carlegid batch`
     # counts only for the owner (tests/unit/api/routes/chat/test_agent_sessions_routes.py)

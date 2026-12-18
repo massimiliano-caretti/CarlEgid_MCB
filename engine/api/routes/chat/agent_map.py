@@ -17,6 +17,15 @@ for the chat itself). Nothing of the map module is loaded before the first of th
   POST   /api/chat/{id}/agents/stop                 stops every running agent of the chat
   DELETE /api/chat/{id}/agents/{agent}              dismisses a finished agent (409 while it runs)
   DELETE /api/chat/{id}/agents                      dismisses every finished agent
+
+A run by its delegation run id (the run's card in the chat, engine/agents/delegation/inbox.py):
+
+  GET    /api/chat/{id}/runs/{run}                  its state: running, waiting (its question), finished, unknown
+  POST   /api/chat/{id}/runs/{run}/message          {text}: "queued" (read at its next step), or "waiting" /
+                                                    "finished" with the text to send as the chat's next message (the
+                                                    answer to its question, the follow-up); 403 when this person
+                                                    cannot reach the run (another user's, a restricted message to a
+                                                    run with full access), 404 when the chat has no such run
 """
 
 from __future__ import annotations
@@ -29,7 +38,8 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from engine.api.contracts import typed
-from engine.api.contracts.chat import AgentDetail, AgentMap, AgentMessageSent, AgentsDismissed, AgentsStopped
+from engine.api.contracts.chat import (AgentDetail, AgentMap, AgentMessageSent, AgentRunMessageSent, AgentRunState,
+                                       AgentsDismissed, AgentsStopped)
 from engine.api.dependencies import get_access, get_services, owned_conversation
 from engine.core.i18n import msg
 from engine.core.service_views import ConversationStorage
@@ -38,6 +48,7 @@ from engine.security.auth.access_policy import Access
 router = APIRouter(prefix="/api/chat", tags=["agents map"])
 SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
 MESSAGE_CHARS = 8000
+RUN_CHARS = 80
 
 
 class AgentMessageBody(BaseModel):
@@ -157,3 +168,37 @@ async def dismiss_agent(conversation_id: str, agent_id: str, access: Access = De
     if dismissed is None:
         raise HTTPException(status_code=409, detail=msg("The agent is still working: stop it first"))
     return {"dismissed": dismissed}
+
+
+@router.get("/{conversation_id}/runs/{run_id}", **typed(AgentRunState))
+async def agent_run_state(conversation_id: str, run_id: str, access: Access = Depends(get_access),
+                          services: ConversationStorage = Depends(get_services)):
+    from engine.agents.delegation import inbox
+
+    conversation = _chat(services, conversation_id, access)
+    state, agent = inbox.state_of(services, conversation["id"], run_id[:RUN_CHARS])
+    live = inbox.find(conversation["id"], run_id[:RUN_CHARS])
+    return {"run": run_id[:RUN_CHARS], "state": state, "agent": agent, "queued": len(live.queue) if live else 0,
+            "delivered": sum(1 for item in live.log if item.get("delivered_at")) if live else 0}
+
+
+@router.post("/{conversation_id}/runs/{run_id}/message", **typed(AgentRunMessageSent))
+async def message_agent_run(conversation_id: str, run_id: str, body: AgentMessageBody,
+                            access: Access = Depends(get_access), services: ConversationStorage = Depends(get_services)):
+    from engine.agents.delegation import inbox
+
+    conversation = _chat(services, conversation_id, access)
+    text = body.text[:MESSAGE_CHARS].strip()
+    if not text:
+        raise HTTPException(status_code=409, detail=msg("Nothing to send"))
+    run_id = run_id[:RUN_CHARS]
+    sent = inbox.post(conversation["id"], run_id, text, user_id=access.user_id, owner=access.owner,
+                      restricted=access.restricted, services=services)
+    if sent.status == inbox.REFUSED:
+        raise HTTPException(status_code=403, detail=msg("You cannot write to this agent"))
+    if sent.status == inbox.UNKNOWN:
+        raise HTTPException(status_code=404, detail=msg("Agent not found"))
+    answer = {"status": sent.status, "run": sent.run_id, "agent": sent.agent}
+    if sent.status != inbox.QUEUED:                       # it no longer works: the chat's next message carries it
+        answer["text"] = inbox.chat_text(services, conversation["id"], run_id, sent.agent, sent.status, text)
+    return answer

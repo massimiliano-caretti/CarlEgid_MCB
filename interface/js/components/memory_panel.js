@@ -10,7 +10,7 @@ import { formatTime } from "../utils/dates.js";
 import { ICONS } from "../utils/icons.js";
 import { openDialog } from "./dialog.js";
 import { showToast, toastLayer } from "./toast.js";
-import { renderProposalCard } from "./proposal_card.js";
+import { forwardedText, renderProposalCard } from "./proposal_card.js";
 import { openDeletedMemories, openMemoryHistory } from "./memory_history.js";
 
 const MEMORY_TYPES = ["user", "feedback", "project", "reference"];
@@ -52,7 +52,8 @@ export function showLearnedToast(client, event, onChange) {
       }
     },
   });
-  const toast = el("div.toast.learned-toast", {}, [el("span", { text: t("Learned: {rule}", { rule: event.rule }) }), undo]);
+  const forwarded = event.forwarded ? ` · ${forwardedText(event.forwarded)}` : "";   // the chat's agents at work got it
+  const toast = el("div.toast.learned-toast", {}, [el("span", { text: t("Learned: {rule}", { rule: event.rule }) + forwarded }), undo]);
   layer.append(toast);
   setTimeout(() => toast.remove(), LEARNED_TOAST_MS);
 }

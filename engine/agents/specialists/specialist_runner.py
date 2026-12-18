@@ -33,7 +33,7 @@ from engine.agents.delegation.packs import with_packs
 from engine.agents.delegation.options import acceptance_enabled, resume_enabled
 from engine.agents.delegation.outcome import ERROR, FINISHED, NO_MODEL, QUESTION, SpecialistOutcome
 from engine.agents.delegation.outcome import from_loop as outcome_from_loop
-from engine.agents.delegation import run_records, unattended
+from engine.agents.delegation import inbox, run_records, unattended
 from engine.agents.delegation.progress import ProgressFile
 from engine.agents.delegation.turn import KeptRun
 from engine.agents.prompts.prompts import PromptParts, build_specialist_prompt, shared_working_memory, specialist_dynamic_note
@@ -300,7 +300,7 @@ async def run_specialist_outcome(agent: str, task: str, context: ToolContext, is
             seen_updates = len(updates)
         for text in fresh:
             transcript.add_user_note(text)
-        return bool(fresh)
+        return inbox.deliver(loop, transcript) or bool(fresh)    # from the chat, the main agent, a rule just set
 
     # The code specialist works with the method of the coding mode (analysis, progress check)
     coding = agent == "coder"
@@ -330,7 +330,9 @@ async def run_specialist_outcome(agent: str, task: str, context: ToolContext, is
     if domain is not None:
         computing = computing_tools({tool.name for tool in domain.extra_tools}, set(spec.tool_names))
     try:
-        with agent_runs.run(label, isolation.kind if isolation else kind, task, loop=loop, inbox=True) as listed:
+        with agent_runs.run(label, isolation.kind if isolation else kind, task, loop=loop, inbox=True) as listed, \
+                inbox.opened(context, run_id, agent, loop, board_id=listed) as mailbox:   # messages while it works
+            await inbox.show_card(context, mailbox)
             report = await loop.run()
             outcome = _outcome(agent, loop, report, started, run_id, kind, computing, model.name)
             if accept and acceptance_enabled(services.settings):
@@ -338,6 +340,7 @@ async def run_specialist_outcome(agent: str, task: str, context: ToolContext, is
                 outcome = await accept_run.accept(outcome, loop, task, context, started, computing, model.name,
                                                   domain is not None, check)
             outcome.last_call = chat_budget.turn_of(loop) is not None and not getattr(context, "delegation_depth", 0)
+            outcome.report += mailbox.leftover_note()      # a message that came after its last step is not lost
     except Exception:
         progress.finish()                                  # a failed run is not an interrupted one (a cancel/stop keeps it)
         raise
@@ -400,8 +403,10 @@ async def continue_specialist(run: KeptRun, follow_up: str, context: ToolContext
     if steps is None:
         steps = max(RETRY_MIN_STEPS, step_budget(_turn_effort(context)) // 2)
     await context.status(msg("Agent {agent} continues its work", agent=run.agent))
-    with agent_runs.run(run.agent, run.kind, follow_up, loop=loop, inbox=True) as listed:
+    with agent_runs.run(run.agent, run.kind, follow_up, loop=loop, inbox=True) as listed, \
+            inbox.opened(context, run.run_id, run.agent, loop, board_id=listed) as mailbox:
         report = await loop.continue_with(note or f"[Follow-up from the main agent] {follow_up}", steps)
+        report += mailbox.leftover_note()
     files = [Path(f["path"]) for f in loop.produced_files[run.produced:]]
     run.produced = len(loop.produced_files)
     outcome = outcome_from_loop(run.agent, loop, report, files, seconds=time.monotonic() - started, run_id=run.run_id,
@@ -557,17 +562,20 @@ async def run_explorer(question: str, context: ToolContext, scope: str = "", tho
     gate = getattr(context, "step_gate", None)             # a background run: the chat's turn first (one GPU)
 
     async def gated() -> bool:
-        await gate(model.name)
-        return False
+        if gate is not None:
+            await gate(model.name)
+        return inbox.deliver(loop, transcript)            # a message from the main conversation, at its next step
 
     loop = AgentLoop(services, AgentConfig(model=model, tools=tools, think=bool(think), max_steps=steps, options=options,
                                            stream_to_user=False, agent_label=EXPLORER_LABEL),
-                     transcript, sub_context, build_prompt, on_safe_point=gated if gate is not None else None)
-    with agent_runs.run(EXPLORER_LABEL, EXPLORER_LABEL, question, loop=loop):
+                     transcript, sub_context, build_prompt, on_safe_point=gated)
+    with agent_runs.run(EXPLORER_LABEL, EXPLORER_LABEL, question, loop=loop, inbox=True) as listed, \
+            inbox.opened(context, getattr(context, "run_id_hint", ""), EXPLORER_LABEL, loop, board_id=listed) as box:
         report = await loop.run()
         if loop.closed_by_system:                       # budget over: one last call writes the conclusion
             try:
                 report = await loop.side_query(EXPLORER_FINAL_REQUEST, max_answer_tokens=max_tokens) or report
             except Exception as exc:                    # the partial notice is still better than nothing
                 report = f"{report}\n(conclusion not written: {type(exc).__name__})"
+        report += box.leftover_note()
     return ExploreResult(compact_conclusion(report, max_tokens), steps=loop.steps, model=model.name)
