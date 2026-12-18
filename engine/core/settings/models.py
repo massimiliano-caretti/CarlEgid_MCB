@@ -210,12 +210,17 @@ class EnginesSettings:
     # RT-7 (engine/llm/residency/coexistence.py): the embedding model and the reranker on the GPU beside the
     # llama-server when their measured size + cache + its reserve fit the free VRAM. False = on the CPU beside it
     small_model_coexistence: bool = False
+    # RT-8 (engine/llm/engines/native_suspend.py; with runtime_coordinator on): the GPU given back by the cheapest native
+    # action of each engine by measured costs (llama-server's sleep, vLLM's sleep / wake_up, Strata's unload, or the
+    # stop), the wake timed. False = llama-server's command line, the releases and the stops exactly as before
+    native_suspend: bool = False
 
     @property
     def memory_reuse(self) -> bool:
-        """Any of RT-7's engine switches on (engine/llm/engines/memory_reuse.py is imported only then)."""
+        """Any of RT-7's engine switches on, or RT-8's with the coordinator (engine/llm/engines/memory_reuse.py is
+        imported only then)."""
         return bool(self.adaptive_keep_alive or self.predict_context_growth or self.slot_across_swaps
-                    or self.small_model_coexistence)
+                    or self.small_model_coexistence or (self.native_suspend and self.runtime_coordinator))
 
 
 @dataclass

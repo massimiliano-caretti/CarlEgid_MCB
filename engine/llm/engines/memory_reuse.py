@@ -6,6 +6,9 @@ RT-7's switches wired at the engine's start (engine/app/container.py; imported o
   engines.slot_across_swaps        llamacpp/slot_keep.py: a model's slot kept across a swap or an idle stop
   engines.small_model_coexistence  residency/coexistence.py: the embedding model (here) and the reranker (its own
                                    config, reranker_server.llama_config) beside CarlEgid's llama-server
+  engines.native_suspend           native_suspend.py (RT-8, with engines.runtime_coordinator): llama-server sleeps by
+                                   itself at its idle limit and is left asleep when that is measured cheaper; the
+                                   servers' side is attached with the coordinator (coordinator.attach)
 agent.stable_agent_prefix (an agent's prompt across its runs) is read by the specialist runner itself.
 """
 
@@ -41,3 +44,7 @@ def attach(services: ModelAccess) -> None:
 
         services.ollama.small_model_beside = partial(coexistence.embedding_beside, backend, services.ollama)
         backend.small_models_give_way = partial(coexistence.give_way, backend)
+    if engines.native_suspend and engines.runtime_coordinator:
+        from engine.llm.engines.native_suspend import attach_backend
+
+        attach_backend(backend, services.settings.paths.data_dir)

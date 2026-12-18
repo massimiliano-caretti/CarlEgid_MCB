@@ -52,7 +52,7 @@ class VramYieldMixin:
     def gpu_holder(self) -> tuple[str, int] | None:
         """(model, MB of VRAM) of the running server, None when no server holds the GPU."""
         server = self._server
-        if server is None or not getattr(server, "vram_mb", 0):
+        if server is None or not getattr(server, "vram_mb", 0) or getattr(server, "asleep", False):   # RT-8
             return None
         return server.model, int(server.vram_mb)
 
@@ -64,7 +64,7 @@ class VramYieldMixin:
         server = self._server
         if server is None or not getattr(server, "alive", True):
             return None
-        held = int(getattr(server, "vram_mb", 0) or 0) * MB
+        held = 0 if getattr(server, "asleep", False) else int(getattr(server, "vram_mb", 0) or 0) * MB   # RT-8
         return {"name": server.model, "model": server.model, "size": held, "size_vram": held,
                 "context_length": int(getattr(server, "context", 0) or 0) or None, "expires_at": ""}
 
@@ -77,7 +77,8 @@ class VramYieldMixin:
         settings = getattr(self, "_settings", None)
         server = self._server
         if not bool(getattr(settings, "yield_to_ollama", True)) or server is None or server.model == model \
-                or self._active or self._lock.locked() or self.held or self.handles(model):
+                or self._active or self._lock.locked() or self.held or self.handles(model) \
+                or getattr(server, "asleep", False):     # RT-8: asleep, it holds no VRAM
             return 0                                  # (a model it serves itself restarts it anyway)
         return int(getattr(server, "vram_mb", 0) or 0)
 

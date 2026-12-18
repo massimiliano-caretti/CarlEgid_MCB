@@ -534,6 +534,19 @@ engine that served the model last. Before a start, the port must not be taken by
 server really is (after any wrapper's exec) is recorded once it answers and checked before any signal. Off, everything
 works as described above.
 
+With `engines.native_suspend: true` as well (off by default, RT-8) the coordinator gives the GPU back by the cheapest
+action each engine has natively, chosen on what was measured on this machine: llama-server is started with
+`--sleep-idle-seconds` at its idle limit (when the build lists it, b13043 does) and may then stay asleep instead of being
+stopped; vLLM is started with `--enable-sleep-mode` (and `VLLM_SERVER_DEV_MODE=1`, its development API, called only at
+its loopback address) and may sleep (`POST /sleep?level=1&mode=wait`: its weights to RAM) and wake (`POST /wake_up`)
+instead of being stopped and started again; Strata's `POST /unload` is weighed against a stop the same way. For each
+engine and model it compares the action now plus its way back (the wake, the reload, or the measured cold start of
+RT-5) and picks another action than before only when all its numbers were measured and it is clearly cheaper (10% and
+0.5 s); never while a request runs; a suspend counts only once the process's own GPU memory is measured down (else it
+is stopped), and one that leaves too little for the next model is stopped after all and remembered. Every action and
+every wake is timed into `data/engines/native_suspend.json`; `GET /api/engines` shows the table, the costs and the last
+decisions under `runtime.native_suspend`. With no measures yet everything happens as before.
+
 With `engines.total_time_selector: true` (off by default, RT-6) "Auto" no longer asks only which engine decodes
 faster: among today's engine and the engines you accepted, it picks the one that finishes THIS turn first, counting the
 wait for running requests, giving the GPU back, the cold load (the calibration's median), the first token, reading the

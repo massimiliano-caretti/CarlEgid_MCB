@@ -228,7 +228,8 @@ class SlotKeeper:
             return False
 
     async def _keep(self, server: Any) -> bool:
-        if server is None or not server.alive or getattr(server, "slot_private", False):
+        if server is None or not server.alive or getattr(server, "slot_private", False) \
+                or getattr(server, "asleep", False):     # RT-8: asleep, its KV is already gone
             return False
         if not await self._backend._slots_supported():
             return False

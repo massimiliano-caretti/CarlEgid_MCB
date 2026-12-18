@@ -334,6 +334,11 @@ engines:                               # OPTIONAL: the engine selector (docs/CLI
   small_model_coexistence: false       # the embedding model (and the reranker) on the GPU beside CarlEgid's llama-server
                                        # when its measured size + cache + the server's reserve fit the free VRAM; they
                                        # give way when a chat model loads (RT-7). false = on the CPU beside it
+  native_suspend: false                # with runtime_coordinator on: the GPU given back by each engine's cheapest native
+                                       # action by measured costs (llama-server sleeps at its idle limit, vLLM sleeps and
+                                       # wakes, Strata unloads, or a stop), never with a request running, the freed
+                                       # VRAM confirmed and each wake timed; unknown costs = as before (RT-8). false =
+                                       # the command lines, releases and stops as before
 
 model_folders:                         # Hugging Face (safetensors) and MLX model folders in paths.models_dir (UNS-27)
   scan: false                          # list the convertible folders in the model menu (Settings > Models lists them

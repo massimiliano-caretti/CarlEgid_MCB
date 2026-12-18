@@ -34,7 +34,9 @@ running) is asked again until engines.stop_timeout_s and then reported, never a 
 colibrì and vLLM cannot unload, they are stopped. A released Strata is a cold engine: when a turn or a
 measure wants it again, the GPU is made free first as for a start (the other engine CarlEgid started released, its
 idle llama-server stopped, its own Ollama models unloaded), then its next request loads the model. A Strata that
-reports its model unloaded (GET /health "loaded": false) is cold in the same way, whoever unloaded it.
+reports its model unloaded (GET /health "loaded": false) is cold in the same way, whoever unloaded it. With
+engines.native_suspend (RT-8, `suspender`): every release is the cheapest native action by measured costs and a vLLM
+asleep is woken (native_suspend.py); off, everything above as it is.
 """
 
 from __future__ import annotations
@@ -44,9 +46,7 @@ import json
 import logging
 import os
 import shlex
-import shutil
 import signal
-import subprocess
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -56,6 +56,7 @@ from urllib.parse import urlsplit
 from engine.core.atomic_write import atomic_write
 from engine.llm.engines import COLIBRI, LABELS, SERVERS, STRATA, UNLOADABLE
 from engine.llm.engines.http_probe import HttpProbe              # GET /health, /v1/models, Strata's /unload (re-exported)
+from engine.llm.engines.process_host import ProcessHost          # spawn, alive, signal (re-exported)
 from engine.llm.engines.start_command import command_line, log_tail   # start command, log's last line (re-exported)
 
 logger = logging.getLogger(__name__)
@@ -95,53 +96,6 @@ class Outcome:
         return asdict(self)
 
 
-class ProcessHost:
-    """The operating system side (tests replace it): spawn, start time, alive, signal a process group."""
-
-    def __init__(self):
-        self._children: dict[int, subprocess.Popen] = {}
-
-    def spawn(self, argv: list[str], cwd: str | None, log: Path) -> int:
-        log.parent.mkdir(parents=True, exist_ok=True)
-        with log.open("ab") as handle:
-            process = subprocess.Popen(argv, cwd=cwd or None, stdout=handle, stderr=subprocess.STDOUT,
-                                       stdin=subprocess.DEVNULL, start_new_session=True)
-        self._children[process.pid] = process
-        return process.pid
-
-    def create_time(self, pid: int) -> float | None:
-        import psutil
-
-        try:
-            return float(psutil.Process(pid).create_time())
-        except (psutil.Error, OSError):
-            return None
-
-    def alive(self, pid: int) -> bool:
-        child = self._children.get(pid)
-        if child is not None and child.poll() is not None:     # reaped: never a zombie counted as running
-            self._children.pop(pid, None)
-            return False
-        import psutil
-
-        try:
-            return psutil.Process(pid).status() != psutil.STATUS_ZOMBIE
-        except (psutil.Error, OSError):
-            return False
-
-    def signal_group(self, pgid: int, number: int) -> None:
-        try:
-            os.killpg(pgid, number)
-        except ProcessLookupError:
-            pass
-
-    def program_found(self, program: str, cwd: str | None) -> bool:
-        if os.sep in program:
-            path = Path(cwd or ".") / program if not os.path.isabs(program) else Path(program)
-            return path.is_file() and os.access(path, os.X_OK)
-        return shutil.which(program) is not None
-
-
 class EngineLifecycle:
     def __init__(self, data_dir: Path | str, settings: Callable[[], Any], *, ollama: Any = None,
                  llamacpp: Callable[[], Any] | None = None, host: ProcessHost | None = None,
@@ -159,6 +113,7 @@ class EngineLifecycle:
         self._lock = asyncio.Lock()
         self._state, self._read = str(self.folder / STATE_FILE), (None, {})    # owned.json and its last reading
         self.released: set[str] = set()        # the Strata servers of CarlEgid's own that gave their VRAM back
+        self.suspender: Any = None             # RT-8 (engines.native_suspend): native_suspend.NativeSuspend (None = off)
 
     @property
     def identity(self) -> Any:
@@ -293,6 +248,8 @@ class EngineLifecycle:
             argv, cwd = command_line(str(config.start_command), values)
         except ValueError as exc:
             return f"remote_models.{engine}.start_command: {exc}"
+        if self.suspender is not None:                     # RT-8: vLLM with its sleep mode
+            argv = self.suspender.start_args(engine, argv)
         if cwd is not None and not os.path.isdir(cwd):
             return f"{LABELS[engine]}: the folder {cwd} of the start command does not exist"
         missing = self.missing_program(argv, cwd)
@@ -431,7 +388,7 @@ class EngineLifecycle:
                 return self._failed(engine, f"{problem}: {LABELS[engine]} not started")
             self.coordinator.states.observe(engine, "starting", "started by CarlEgid", model=str(values["model_id"]))
         logger.info("Starting %s: %s", LABELS[engine], " ".join(shlex.quote(part) for part in argv))
-        pid = self.host.spawn(argv, cwd, log)
+        pid = self.host.spawn(argv, cwd, log, **(self.suspender.spawn_env(engine) if self.suspender else {}))
         watch.started(pid)
         owned = Owned(engine=engine, pid=pid, pgid=pid, create_time=self.host.create_time(pid) or 0.0,
                       url=self.url(engine), port=int(values["port"]), model_path=str(values["model_path"]),
@@ -498,6 +455,8 @@ class EngineLifecycle:
         """A server that answers and serves the model: as it is, unless it is a Strata whose model is unloaded
         (released by CarlEgid, or "loaded": false): then the GPU is made free first, as for a start, and its next
         request loads the model (cold)."""
+        if self.suspender is not None:                 # RT-8: a vLLM asleep is woken, a reload timed (native_suspend.py)
+            return await self.suspender.ready(self, engine, url, model_id)
         if engine not in UNLOADABLE:
             return Outcome(True, engine, model_id=model_id)
         cold = engine in self.released or await self.probe.loaded(url, self._key(engine)) is False
@@ -524,6 +483,11 @@ class EngineLifecycle:
             return await self._release(owned, drain)
 
     async def _release(self, owned: Owned, drain: bool = True) -> Outcome:
+        if self.suspender is not None:                 # RT-8: the cheapest native action, measured (native_suspend.py)
+            return await self.suspender.release(self, owned, drain)
+        return await self._release_today(owned, drain)
+
+    async def _release_today(self, owned: Owned, drain: bool = True) -> Outcome:
         if owned.engine in UNLOADABLE:
             from engine.llm.backends.openai_compatible.strata import UNLOADED
 

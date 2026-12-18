@@ -82,6 +82,9 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
         # engines.small_model_coexistence (engine/llm/residency/coexistence.py, memory_reuse.attach): before a start the
         # small models placed beside the server leave the GPU. None = nothing (as before)
         self.small_models_give_way = None
+        # engines.native_suspend (engine/llm/engines/native_suspend.py, memory_reuse.attach): llama-server sleeps by
+        # itself at its idle limit and is left asleep when that is measured cheaper than a stop. None = as before
+        self.native_sleep = None
 
     # ------------------------------------------------------------------ #
     # Opt-in per model
@@ -350,6 +353,8 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
             raise self._fallback(model, f"{type(exc).__name__}: {exc}") from exc
         if getattr(self._server, "started_at", 0) >= wall:    # this call started the server: its load time
             note_load(time.perf_counter() - began)
+        if getattr(self, "native_sleep", None) is not None:   # RT-8: a sleeping server's wake timed
+            self.native_sleep.note_request(self, self._server)
         self._active += 1
         self._last_used = time.time()
         self._turn_request(served)                     # inside a turn: the server is held and its context pinned

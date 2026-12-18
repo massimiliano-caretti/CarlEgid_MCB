@@ -23,7 +23,10 @@ OFF_AT_START = ("engine.assistant.speech.parakeet_worker", "engine.knowledge.rer
                 # small_model_coexistence, agent.stable_agent_prefix): off, none of their modules is imported
                 "engine.llm.engines.memory_reuse", "engine.llm.engines.keep_alive", "engine.llm.engines.chat_growth",
                 "engine.llm.backends.llamacpp.slot_keep", "engine.llm.residency.coexistence",
-                "engine.agents.specialists.agent_prefix")
+                "engine.agents.specialists.agent_prefix",
+                # RT-8's engines.native_suspend: off, its modules are never imported
+                "engine.llm.engines.native_suspend", "engine.llm.engines.suspend_adapters",
+                "engine.llm.engines.suspend_costs")
 
 CHILD = """
 import json, os, sys

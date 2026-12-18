@@ -201,8 +201,12 @@ class ServerLifecycleMixin:
                                         model, gpu.total_mb) if profile.is_moe else []
         # STR-2: several NVIDIA cards share the layers by their free VRAM (gpu_split.py); [] with one card
         split, split_env = await self._split(features, bool(fit_run and fit_run.plan.fit))
+        hand = list(getattr(self._settings, "extra_args", None) or [])
+        # RT-8 (engines.native_suspend): --sleep-idle-seconds at its idle limit, when the build lists it ([] = off)
+        sleeper = getattr(self, "native_sleep", None)
+        sleep = sleeper.start_args(self, features, model, hand) if sleeper is not None else []
         extra = ((local_args(local, features, self._chat_template_file(model, local)) if local else []) + switches
-                 + offload + split + list(getattr(self._settings, "extra_args", None) or []))   # hand-written last
+                 + offload + split + sleep + hand)   # hand-written last
         # P3-17: -t / -tb / -ub of this start (the user's llamacpp.threads when the calibration is off)
         choice = await self._calibration_choice(model, features, binary, cpu_layers, gpu.total_mb)
 
@@ -224,6 +228,8 @@ class ServerLifecycleMixin:
             process.projector = "--mmproj" in switches          # images reach this server (openai_bridge.py)
             if split_env:                                          # the cards in nvidia-smi's order (gpu_split.py)
                 process.env = {**os.environ, **split_env}
+            if sleep:                                              # RT-8: it sleeps by itself after this long
+                process.sleep_s = int(sleep[1])
             return process
 
         try:
@@ -385,7 +391,10 @@ class ServerLifecycleMixin:
         if server:
             if keep and getattr(self, "slot_keeper", None) is not None:
                 await self.slot_keeper.keep(server)
+            began = time.monotonic()
             await server.stop()
+            if getattr(self, "native_sleep", None) is not None:   # RT-8: a stop's cost, against a sleep's
+                self.native_sleep.stopped(server.model, time.monotonic() - began)
             logger.info("llama-server for %s stopped", server.model)
 
     def _not_applicable(self, model: str) -> None:
@@ -428,6 +437,8 @@ class ServerLifecycleMixin:
                         self._record_crash(server.model)
                         await self._stop_server()
             elif self.idle_expired(idle_limit):        # never while a turn holds it (turn_context.py)
+                if getattr(self, "native_sleep", None) is not None and await self.native_sleep.at_idle(self, server):
+                    continue                           # RT-8: left asleep, no VRAM held (native_suspend.py)
                 async with self._lock:
                     if self._server is server and not self._active:
                         await self._stop_server(keep=True)

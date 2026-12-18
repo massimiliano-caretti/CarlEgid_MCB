@@ -57,12 +57,13 @@ def local_entry(tmp_path) -> dict:
             "draft": {"type": "draft-mtp", "path": str(tmp_path / "mtp.gguf")}, "n_gpu_layers": "auto"}
 
 
-def started_args(tmp_path, binary, log, **settings) -> list[str]:
+def started_args(tmp_path, binary, log, sleeper=None, **settings) -> list[str]:
     async def probe():
         return GpuMemory(8192, 1192, 7000, True)
     config = replace(LlamaCppSettings(), binary=str(binary), local_models={"m:27b": local_entry(tmp_path)}, **settings)
     backend = lb.LlamaCppBackend(config, StubOllama(), tmp_path / "data", default_context=4096, gpu_probe=probe,
                                  which=lambda name: None)
+    backend.native_sleep = sleeper                     # RT-8 (engines.native_suspend): None = off
 
     async def scenario():
         await backend.chat("m:27b", [{"role": "user", "content": "hi"}])
@@ -91,3 +92,23 @@ def test_hand_written_extra_args_stay_last_and_honoured(tmp_path, server):
     binary, log = server
     extra = ["--cache-ram", "2048", "--mlock"]
     assert started_args(tmp_path, binary, log, extra_args=extra) == GOLDEN + extra
+
+
+def test_rt8_off_the_line_is_the_same_on_a_build_that_can_sleep_and_on_it_sleeps_at_the_idle_limit(tmp_path, server,
+                                                                                                    monkeypatch):
+    from engine.llm.engines.native_suspend import LlamaSleep
+    from engine.llm.engines.suspend_costs import Costs
+
+    binary, log = server
+    sleeping = tmp_path / "b13043-like.txt"           # the recorded build's help plus b13043's option
+    sleeping.write_text((HELP_DIR / "b12359.txt").read_text() + "--sleep-idle-seconds SECONDS            number of "
+                        "seconds of idleness after which the server will sleep\n", encoding="utf-8")
+    monkeypatch.setenv("FAKE_LLAMA_HELP", str(sleeping))
+    assert started_args(tmp_path, binary, log) == GOLDEN
+    (log.parent / "requests.jsonl.args").unlink()
+    sleeper = LlamaSleep(Costs(tmp_path / "data" / "engines", cold=lambda engine, model: None))
+    assert started_args(tmp_path, binary, log, sleeper) == GOLDEN + ["--sleep-idle-seconds", "600"]
+    (log.parent / "requests.jsonl.args").unlink()
+    extra = ["--mlock"]
+    assert started_args(tmp_path, binary, log, sleeper, extra_args=extra, idle_timeout_s=90) == \
+        GOLDEN + ["--sleep-idle-seconds", "90"] + extra

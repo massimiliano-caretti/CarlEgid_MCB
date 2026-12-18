@@ -22,6 +22,9 @@ the reranker, the Docling / Parakeet helpers, background jobs), each with a stat
                 Not released: which runtime held what and why; the caller re-plans, never starts or loads anyway
   rollback      the engine each model was last served by is kept (note_served): a new engine that fails before
                 serving gives the turn back to it (handover.rollback)
+  native        RT-8 (engines.native_suspend, `suspend`): each release is the cheapest native action by measured costs
+                (native_suspend.py: a vLLM sleeps, a llama-server asleep stays so, a Strata unloads, or a stop), and a
+                suspend that leaves too little for the next model is stopped after all (escalate)
 
 Only memory is read on the turn's common path; Ollama's report and nvidia-smi only when something must be released.
 """
@@ -29,14 +32,14 @@ Only memory is read on the turn's common path; Ollama's report and nvidia-smi on
 from __future__ import annotations
 
 import logging
-import os
 import sys
 import time
 from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from engine.llm.engines import LABELS, LLAMACPP, OLLAMA, SERVERS, VLLM
+from engine.llm.engines import LABELS, LLAMACPP, OLLAMA, SERVERS
 from engine.llm.engines import runtime_states as rs
+from engine.llm.engines.need import Need, need_of, path_mb   # noqa: F401  (re-exported)
 if TYPE_CHECKING:
     from engine.core.service_views import ModelAccess
 
@@ -53,16 +56,6 @@ LOCAL = (OLLAMA, LLAMACPP)
 ORDER = ("llamacpp", "helpers", "server", "hook", "lease", "ollama")
 HOOKS = (("reranker_server", rs.RERANK), ("activation_steering", "steering"))   # release hooks the coordinator calls
 SELECTOR_MARK = "\x00engine-selector"  # yield_to_chat's model: an idle llama-server of any model stops
-
-
-@dataclass
-class Need:
-    """What the next model needs free on the GPU: its weights (MB), or a share of the card (vLLM)."""
-    weights_mb: int = 0
-    card_share: float = 0.0
-
-    def mb(self, total_mb: int) -> int:
-        return max(int(self.weights_mb), int(self.card_share * total_mb) if total_mb else 0)
 
 
 @dataclass
@@ -120,6 +113,7 @@ class RuntimeCoordinator:
         self._served: dict[str, tuple[str, str]] = {}         # model -> (engine, target) it was last served by
         self.last: Release | None = None
         self._errors: list[str] = []                         # the Ollama unloads that raised in this make_room
+        self.suspend: Any = None                             # RT-8 (engines.native_suspend): native_suspend.py
 
     # ------------------------------------------------------------------ attach
     @property
@@ -146,6 +140,9 @@ class RuntimeCoordinator:
                 planner.runtime_turns = self
             except AttributeError:                      # a read-only stand-in: no turn reservations
                 pass
+        if getattr(self.lifecycle._engines_settings(), "native_suspend", False):   # RT-8: the cheapest native action
+            from engine.llm.engines.native_suspend import attach as native_suspend
+            native_suspend(self)
         return self
 
     def detach(self) -> None:
@@ -158,6 +155,9 @@ class RuntimeCoordinator:
         planner = getattr(self._services, "memory_planner", None)
         if getattr(planner, "runtime_turns", None) is self:
             planner.runtime_turns = None
+        if self.suspend is not None:
+            from engine.llm.engines.native_suspend import detach
+            detach(self)
 
     def _stop_timeout(self) -> float:
         return float(getattr(self.lifecycle._engines_settings(), "stop_timeout_s", 20) or 20)
@@ -330,12 +330,17 @@ class RuntimeCoordinator:
         free0 = await self._measure()
         released, own_ollama = [], []
         holders.sort(key=lambda holder: ORDER.index(holder.kind))   # the ones that may refuse first, Ollama last
+        if self.suspend is not None:                 # RT-8: a suspend that cannot free the need is not chosen
+            self.suspend.need_mb = need.mb(int(getattr(free0, "total_mb", 0) or 0))
         for holder in holders:
             problem = await self._release(holder, own_ollama)
             if problem:                              # one refused: nothing more is moved for nothing
                 return self._done(Release(False, target, released, [holder.runtime], problem))
             released.append(holder.runtime)
-        return self._done(await self._confirm(target, need, holders, own_ollama, free0, released))
+        outcome = await self._confirm(target, need, holders, own_ollama, free0, released)
+        if self.suspend is not None:                 # RT-8: a suspended engine short of the need is stopped
+            outcome = await self.suspend.escalate(self, target, need, holders, own_ollama, free0, released, outcome)
+        return self._done(outcome)
 
     async def _release(self, holder: _Holder, own_ollama: list[str]) -> str:
         """One holder gives the GPU back by its capability: "" or why not."""
@@ -349,6 +354,9 @@ class RuntimeCoordinator:
             states.observe(runtime, rs.SUSPENDED if runtime in self.lifecycle.released else rs.STOPPED, "GPU given back")
             return ""
         if holder.kind == "llamacpp":
+            if self.suspend is not None and await self.suspend.left_asleep(holder.handle):    # RT-8: asleep
+                states.observe(LLAMACPP, rs.SUSPENDED, "asleep: its model is off the GPU")
+                return ""
             await holder.handle.yield_to_chat(SELECTOR_MARK, 0.0)
             if getattr(holder.handle, "_server", None) is not None:
                 return "CarlEgid's llama-server is answering a request"
@@ -440,7 +448,8 @@ class RuntimeCoordinator:
             if holder.kind == "server" and holder.runtime not in self.lifecycle.released and \
                     self.lifecycle.owned(holder.runtime) is not None:
                 return f"{self._label(holder.runtime)} still runs"
-            if holder.kind == "llamacpp" and getattr(holder.handle, "_server", None) is not None:
+            if holder.kind == "llamacpp" and getattr(holder.handle, "_server", None) is not None and \
+                    not getattr(holder.handle._server, "asleep", False):         # RT-8: asleep, its VRAM measured
                 return "CarlEgid's llama-server still runs"
         if ollama_names:
             reader = getattr(self.lifecycle._ollama, "loaded_models", None)
@@ -515,65 +524,8 @@ class RuntimeCoordinator:
         return {"runtimes": self.states.snapshot(), "requests": {key: value for key, value in self.requests.items()
                                                                 if value},
                 "turns": [{"engine": engine, "model": model} for engine, model, _ in self._turns.values()],
-                "last_release": self.last.to_dict() if self.last is not None else None}
-
-
-# --------------------------------------------------------------------------- #
-# The next model's need
-# --------------------------------------------------------------------------- #
-
-_SIZES: dict[tuple[str, int], int] = {}
-WEIGHT_FILES_MAX = 5000
-
-
-def path_mb(path: str) -> int:
-    """MB of the weights at `path`: a file, a folder's files, or the model file a Strata run config names (0 =
-    unknown). Cached by path and modification time."""
-    path = os.path.expanduser(str(path or ""))
-    try:
-        stamp = os.stat(path)
-    except OSError:
-        return 0
-    key = (path, stamp.st_mtime_ns)
-    if key in _SIZES:
-        return _SIZES[key]
-    if os.path.isdir(path):
-        total, seen = 0, 0
-        for folder, _, files in os.walk(path):
-            for name in files:
-                seen += 1
-                if seen > WEIGHT_FILES_MAX:
-                    break
-                try:
-                    total += os.path.getsize(os.path.join(folder, name))
-                except OSError:
-                    pass
-        size = total
-    elif path.endswith(".json"):
-        from engine.llm.engines.identity import strata_config
-
-        found = strata_config(path)
-        file = os.path.expanduser(found.model_file) if found is not None and found.model_file else ""
-        size = os.path.getsize(file) if file and os.path.isfile(file) else 0
-    else:
-        size = stamp.st_size
-    _SIZES[key] = size // MB
-    return size // MB
-
-
-def need_of(engine: str, argv: list[str] | None, values: dict[str, Any] | None) -> Need:
-    """What `engine` started with this command needs free (Need)."""
-    if engine == VLLM:
-        share = 0.9                                   # vLLM's default gpu_memory_utilization
-        for index, part in enumerate(argv or []):
-            text = part.split("=", 1)[1] if part.startswith("--gpu-memory-utilization=") else \
-                (argv[index + 1] if part == "--gpu-memory-utilization" and index + 1 < len(argv) else "")
-            try:
-                share = float(text) if text else share
-            except ValueError:
-                pass
-        return Need(card_share=share)
-    return Need(weights_mb=path_mb(str((values or {}).get("model_path") or "")))
+                "last_release": self.last.to_dict() if self.last is not None else None,
+                **({"native_suspend": self.suspend.snapshot()} if self.suspend is not None else {})}
 
 
 def attached(services: ModelAccess) -> RuntimeCoordinator | None:
