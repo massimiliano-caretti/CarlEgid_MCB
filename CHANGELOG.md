@@ -7,6 +7,18 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0738 - 2026-12-18
+
+CarlEgid now checks its own work after it acts, corrects itself, and can redo a past request to compare.
+
+- Effect receipts: after an action reports success, a quick check confirms the effect is really there before the model sees the result. A made file must exist and have the right format; a sound or video must last more than 0 seconds. The check also confirms that an edit holds the new line, that a calendar event or scheduled task is in its store, that the mail server accepted the recipients, and that a commit or push landed. It confirms that a restarted service is active again, that a started process is still alive, and that an AppliCE version was published. If the effect is missing, the result becomes an error with the evidence, and an answer that still says "done" is corrected. A check costs well under a millisecond.
+- Correct itself: when a later result contradicts something the assistant said earlier in the chat (restarted, created, sent, pushed, a number of lines), the next answer opens with "Ti devo una correzione: …", quoting the earlier sentence and the evidence. If the model does not say it, a closing line does.
+- Redo and compare: a new icon under an answer runs the same request again in a new chat, with the same model and files. It then shows "Before and after": one verdict per dimension (answer, tools, files, visual check, time, tokens), quality and cost judged separately, both answers side by side and the video frames. A good result can be pinned as a "conquered case"; the suite of pinned cases measures verified solutions per hour and flags any regression. Outward and irreversible actions are refused during a replay unless you allow them for that replay. It is also available from the command line: `carlegid replay`.
+- Rules that become automatic checks: after you confirm a lasting rule such as "never git push without asking me" or "always add type hints and a docstring", CarlEgid offers to make it a real check, and nothing is installed without your click. A check can block or ask before an action, check the Python files a call wrote, or run a command you typed yourself. The memory panel shows what each check enforces, how often it fired, an on/off switch and remove.
+- Merge the work of several agents: the work of isolated runs is brought in one run at a time. Conflicts are resolved keeping both changes, never by taking one side; the tests of the touched files run after each merge, and a run that breaks them is undone and left for you, with the reason. One undo takes the whole merge back. It is available from the work card's button or by asking in the chat.
+- The test fakes of ComfyUI now write real small PNG, MP3 and WEBP files, so the receipts check real formats in the tests too.
+- Action: none. Nothing in `requirements/` changed. The new checks are on by default and add no cost to an ordinary chat turn; the receipts follow the existing `agent.verified_results` switch.
+
 ## G:001.0737 - 2026-12-18
 
 The trials can be paused at any moment, for as long as you want, without losing a result.
