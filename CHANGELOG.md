@@ -7,6 +7,24 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0748 - 2026-12-19
+
+- CarlEgid now notes what happened to each coding change after it was delivered: accepted (thumbs up, or "accept
+  everything" in the editor review), reopened (asked again, or the same failure came back in the same file within three
+  days) or unknown. Unknown is never counted as a success. Only one-way fingerprints of files and failures are kept, and
+  temporary chats are not recorded.
+- "Why did it come out wrong?" now also names the kind of cause (a capability missing, stale context, a tool that
+  failed, a wrong answer, or unknown) and says when the evidence is not enough to be sure. A button can keep that turn
+  as a regression case for the lab; nothing is kept without your click.
+- New, switched off: before a coding change, CarlEgid lists who uses the changed file (importers, callers, readers of
+  its settings, generated files) and which tests to run again, each marked as observed or only inferred, and says so
+  when it cannot know (agent.impact_preview).
+- New, switched off: a short label under each checked answer (verified, supported by the sources, partly supported,
+  not checked, not answerable from the sources), taken only from the checks that ran in that turn. Plain chat gets no
+  label (agent.evidence_labels).
+- The cache cleanup page now offers the folders of the 3D objects built from code (they are built again when needed).
+- Action: none.
+
 ## G:001.0747 - 2026-12-18
 
 - New, switched off: CarlEgid checks that a made result has what you asked for (agent.deliverable_checks). When a
