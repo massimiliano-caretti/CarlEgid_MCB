@@ -259,10 +259,13 @@ async def catalogue_report(services: ModelAccess) -> dict[str, Any]:
     vram_reserve = policy.vram_reserve_mb or (FIT_MARGIN_MB + gpu.total_mb * AUTO_VRAM_RESERVE_RATIO)
     ram_reserve = max(RAM_RESERVE_MB, machine.ram_total_mb * RAM_RESERVE_RATIO)
     try:
-        installed = {str(m.get("name") or m.get("model")) for m in await services.ollama.list_models()}
+        listed = await services.ollama.list_models()
+        installed = {str(m.get("name") or m.get("model")) for m in listed}
+        sizes = {str(m.get("name") or m.get("model")): int(m["size"] / MB) for m in listed
+                 if isinstance(m.get("size"), (int, float))}
         ollama_ok = True
     except Exception:                                    # noqa: BLE001 - Ollama not running: the guide still works
-        installed, ollama_ok = set(), False
+        installed, sizes, ollama_ok = set(), {}, False
     cache_type = ollama_kv_cache_type()
     entries = []
     for model in CATALOGUE:
@@ -273,6 +276,7 @@ async def catalogue_report(services: ModelAccess) -> dict[str, Any]:
     chat_models = [name for name in installed if "embed" not in name and name.split(":")[0] not in ("bge-m3",)]
     return {"machine": machine.to_dict(), "kv_cache": cache_type, "ollama": ollama_ok,
             "installed": sorted(installed), "has_chat_model": bool(chat_models),
+            "installed_sizes_mb": sizes, "reserves_mb": {"vram": int(vram_reserve), "ram": int(ram_reserve)},
             "uses": {use: dict(spec) for use, spec in USES.items()}, "context_step": CONTEXT_STEP,
             "models": entries, "proposals": propose(entries),
             "source": "ollama.com library listings and model cards (sizes rounded, approximate)"}

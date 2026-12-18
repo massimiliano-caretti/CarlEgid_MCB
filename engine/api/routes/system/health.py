@@ -16,6 +16,15 @@ Every route is OWNER-ONLY: they describe this computer (hardware, folders, users
     POST /api/system/security/private-files  {token}: the previewed fix of the status' private_files line (data/ 0700,
                                              settings.local.yaml and the database files 0600; never recursive)
     POST /api/system/security/audit-checkpoint {accept: true}: the audit chain as it is now becomes its checkpoint
+    GET  /api/system/setup-check             EV-10, the Setup check (engine/maintenance/setup_check.py): the facts
+                                             already measured (hardware, Ollama and its models, the model guide's
+                                             fit, Ollama tuning, disk, llama.cpp, calibration, WEB button) and the
+                                             explained recommendations; ?refresh=true reads the facts again. No
+                                             download, no GPU job, no model call
+    POST /api/system/setup-check/apply       {id}: the row's value written (an explicit click; never over a value
+                                             set by hand); 409 when the card no longer proposes it
+    POST /api/system/setup-check/reset       the values the card wrote taken back, the card shown again
+    POST /api/system/setup-check/skip        {skip}: the card folded into one line (false: shown again)
     GET  /api/system/operations              models loaded, GPU, users, turns, jobs, automations, MCP, backups, errors
     GET  /api/system/monitor?requests=N      `carlegid monitor`: one cheap snapshot of now (GPU and who holds it,
                                              CPU / RAM, the running turns with their live speeds, the last turns,
@@ -50,11 +59,12 @@ import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from engine.api.contracts.owner_tools import (AuditCheckpointAccepted, ClientConfigCheck, ClientConfigProbe,
                                               ClientConfigs, LiveMetrics, LiveMonitor, ModelCatalogue, OperationsView,
-                                              PrivateFilesFixed, Released, SecurityLine, SecurityStatus, TokenSpeed)
+                                              PrivateFilesFixed, Released, SecurityLine, SecurityStatus, SetupCheck,
+                                              SetupCheckChanged, TokenSpeed)
 from engine.api.dependencies import current_user_id, get_services, require_owner
 from engine.core.i18n import msg
 from engine.api.contracts.system import DoctorReport
@@ -150,6 +160,51 @@ async def security_audit_checkpoint(body: AcceptBody, services: EngineHealth = D
         raise HTTPException(status_code=400, detail=audit_checkpoint.not_confirmed())
     saved = await asyncio.to_thread(audit_checkpoint.accept, services.database)
     return {"lines": saved["lines"], "written_at": saved["written_at"]}
+
+
+class SetupApplyBody(BaseModel):
+    id: str = Field(max_length=40)
+
+
+class SetupSkipBody(BaseModel):
+    skip: bool = True
+
+
+@router.get("/setup-check", **typed(SetupCheck))
+async def setup_check(refresh: bool = False, user_id: str | None = Depends(current_user_id),
+                      services: ModelAccess = Depends(get_services)):
+    from engine.maintenance import setup_check as setup
+
+    return await setup.card(services, user_id, refresh=refresh)
+
+
+@router.post("/setup-check/apply", **typed(SetupCheckChanged))
+async def setup_check_apply(body: SetupApplyBody, user_id: str | None = Depends(current_user_id),
+                            services: ModelAccess = Depends(get_services)):
+    from engine.maintenance import setup_check as setup
+
+    try:
+        return await setup.apply(services, user_id, body.id)
+    except ValueError as exc:      # no longer proposed (NotApplicable), or the local settings file not safely editable
+        raise HTTPException(status_code=409, detail=exc.args[0] if exc.args else str(exc)) from None
+
+
+@router.post("/setup-check/reset", **typed(SetupCheckChanged))
+async def setup_check_reset(user_id: str | None = Depends(current_user_id), services: ModelAccess = Depends(get_services)):
+    from engine.maintenance import setup_check as setup
+
+    try:
+        return await setup.reset(services, user_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=exc.args[0] if exc.args else str(exc)) from None
+
+
+@router.post("/setup-check/skip", **typed(SetupCheckChanged))
+async def setup_check_skip(body: SetupSkipBody, user_id: str | None = Depends(current_user_id),
+                           services: ModelAccess = Depends(get_services)):
+    from engine.maintenance import setup_check as setup
+
+    return await setup.skip(services, user_id, body.skip)
 
 
 @router.get("/operations", **typed(OperationsView))

@@ -10,6 +10,7 @@
  * checked), with the legend of the levels present: the report's `level` and `evidence_levels`
  * (engine/maintenance/doctor_evidence.py).
  * No model is used by any of it. Data: /api/system/doctor, /api/system/doctor/bundle, /api/system/operations.
+ * Settings mounts the Setup check above it (setupCheck: true, components/setup_check.js, EV-10), loaded lazily.
  */
 
 import { mark, t, tEngine } from "../i18n/index.js";
@@ -176,7 +177,11 @@ async function previewBundle(client, path) {
 }
 
 /** The Health section; runNow: the checks start at once ("/doctor"), otherwise only on request. */
-export function renderHealthSettings(body, client, { runNow = false } = {}) {
+export function renderHealthSettings(body, client, { runNow = false, setupCheck = false } = {}) {
+  if (setupCheck) {                                // EV-10: the Setup check card, loaded when Settings opens
+    const place = body.appendChild(el("div.setup-check-settings"));
+    import("./setup_check.js").then((m) => m.renderSetupCheck(place, client)).catch(() => place.remove());
+  }
   const checks = el("div");
   const operations = el("div");
   const project = el("input", { type: "text", placeholder: t("Project folder (optional: default the most recent one)"), style: "width:100%" });

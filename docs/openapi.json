@@ -28773,6 +28773,152 @@
     "title": "SessionsRevoked",
     "type": "object"
    },
+   "SetupApplyBody": {
+    "properties": {
+     "id": {
+      "maxLength": 40,
+      "title": "Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "SetupApplyBody",
+    "type": "object"
+   },
+   "SetupCheck": {
+    "additionalProperties": true,
+    "description": "GET /api/system/setup-check: the facts read (None = unknown) and the rows; a skipped card has none.",
+    "properties": {
+     "applied": {
+      "title": "Applied",
+      "type": "integer"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Counts",
+      "type": "object"
+     },
+     "facts": {
+      "additionalProperties": true,
+      "title": "Facts",
+      "type": "object"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/SetupRow"
+      },
+      "title": "Rows",
+      "type": "array"
+     },
+     "skipped": {
+      "title": "Skipped",
+      "type": "boolean"
+     },
+     "skipped_at": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Skipped At"
+     }
+    },
+    "required": [
+     "skipped",
+     "skipped_at",
+     "applied",
+     "facts",
+     "rows",
+     "counts"
+    ],
+    "title": "SetupCheck",
+    "type": "object"
+   },
+   "SetupCheckChanged": {
+    "additionalProperties": true,
+    "description": "POST /api/system/setup-check/apply | reset | skip: the card again, with what the action changed.",
+    "properties": {
+     "applied": {
+      "title": "Applied",
+      "type": "integer"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Counts",
+      "type": "object"
+     },
+     "facts": {
+      "additionalProperties": true,
+      "title": "Facts",
+      "type": "object"
+     },
+     "removed": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Removed",
+      "type": "array"
+     },
+     "restart": {
+      "default": false,
+      "title": "Restart",
+      "type": "boolean"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/SetupRow"
+      },
+      "title": "Rows",
+      "type": "array"
+     },
+     "skipped": {
+      "title": "Skipped",
+      "type": "boolean"
+     },
+     "skipped_at": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Skipped At"
+     },
+     "written": {
+      "default": "",
+      "title": "Written",
+      "type": "string"
+     }
+    },
+    "required": [
+     "skipped",
+     "skipped_at",
+     "applied",
+     "facts",
+     "rows",
+     "counts"
+    ],
+    "title": "SetupCheckChanged",
+    "type": "object"
+   },
    "SetupRequest": {
     "properties": {
      "force": {
@@ -28787,6 +28933,81 @@
      }
     },
     "title": "SetupRequest",
+    "type": "object"
+   },
+   "SetupRow": {
+    "additionalProperties": true,
+    "description": "One row of the Setup check (engine/maintenance/setup_advice.py, EV-10): a subject, its state and why.",
+    "properties": {
+     "command": {
+      "title": "Command",
+      "type": "string"
+     },
+     "current": {
+      "title": "Current"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "internet": {
+      "title": "Internet",
+      "type": "boolean"
+     },
+     "origin": {
+      "title": "Origin",
+      "type": "string"
+     },
+     "params": {
+      "additionalProperties": true,
+      "title": "Params",
+      "type": "object"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "restart": {
+      "title": "Restart",
+      "type": "boolean"
+     },
+     "setting": {
+      "title": "Setting",
+      "type": "string"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value"
+     }
+    },
+    "required": [
+     "id",
+     "state",
+     "reason",
+     "params",
+     "setting",
+     "current",
+     "value",
+     "command",
+     "restart",
+     "internet",
+     "origin"
+    ],
+    "title": "SetupRow",
+    "type": "object"
+   },
+   "SetupSkipBody": {
+    "properties": {
+     "skip": {
+      "default": true,
+      "title": "Skip",
+      "type": "boolean"
+     }
+    },
+    "title": "SetupSkipBody",
     "type": "object"
    },
    "ShareBody": {
@@ -78646,6 +78867,165 @@
    "x-clients": [
     "web"
    ]
+  },
+  "/api/system/setup-check": {
+   "get": {
+    "operationId": "setup_check_api_system_setup_check_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "refresh",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Refresh",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SetupCheck"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Setup Check",
+    "tags": [
+     "health"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/system/setup-check/apply": {
+   "post": {
+    "operationId": "setup_check_apply_api_system_setup_check_apply_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetupApplyBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SetupCheckChanged"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Setup Check Apply",
+    "tags": [
+     "health"
+    ]
+   }
+  },
+  "/api/system/setup-check/reset": {
+   "post": {
+    "operationId": "setup_check_reset_api_system_setup_check_reset_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SetupCheckChanged"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Setup Check Reset",
+    "tags": [
+     "health"
+    ]
+   }
+  },
+  "/api/system/setup-check/skip": {
+   "post": {
+    "operationId": "setup_check_skip_api_system_setup_check_skip_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetupSkipBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SetupCheckChanged"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Setup Check Skip",
+    "tags": [
+     "health"
+    ]
+   }
   },
   "/api/system/token-speed": {
    "get": {

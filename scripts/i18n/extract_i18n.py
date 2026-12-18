@@ -109,7 +109,9 @@ PAGE_CATALOGS = {"training": ("interface/js/components/training_",),
                                  "engine/api/routes/system/live_checks.py"),       # the Live checks page
                  "security": ("interface/js/components/security_status", "engine/maintenance/security_status",
                               "engine/maintenance/private_files", "engine/maintenance/audit_checkpoint",
-                              "engine/maintenance/disk_encryption", "engine/sandbox/core/self_test")}   # SR26-38
+                              "engine/maintenance/disk_encryption", "engine/sandbox/core/self_test"),   # SR26-38
+                 "setup_check": ("interface/js/components/setup_check", "engine/maintenance/setup_check",
+                                 "engine/maintenance/setup_advice")}                # the Setup check (EV-10)
 
 JS_CALL = re.compile(r"""(?<![\w$.])(?:t|mark)\(\s*("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\$]|\\.)*`)""")
 PLACEHOLDER = re.compile(r"\{(\w+)\}")

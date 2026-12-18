@@ -77,7 +77,7 @@ export class SettingsPanel {
       (m, place) => m.renderMediaSettings(place, this.client, on));   // the AI-generated mark (LC-1), the song generator
     if (owner) renderOllamaTuningSettings(body, this.client);   // recommended Ollama settings (scripts/install/ollama_tuning.sh)
     if (owner && on("backends")) renderSteeringSettings(body, this.client);  // optional directional steering of Hugging Face models
-    if (owner) renderHealthSettings(body, this.client);    // checks (carlegid doctor), support bundle, model guide, operations
+    if (owner) renderHealthSettings(body, this.client, { setupCheck: true });   // Setup check (EV-10), carlegid doctor, bundle, model guide, operations
     this.renderAudit(body);
     this.renderTools(body);
   }

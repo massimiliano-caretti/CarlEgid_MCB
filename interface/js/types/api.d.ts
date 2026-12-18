@@ -6719,9 +6719,60 @@ export type SessionsRevoked = {
   [key: string]: any;
 };
 
+export type SetupApplyBody = {
+  id: string;
+  [key: string]: any;
+};
+
+/** GET /api/system/setup-check: the facts read (None = unknown) and the rows; a skipped card has none. */
+export type SetupCheck = {
+  applied: number;
+  counts: Record<string, any>;
+  facts: Record<string, any>;
+  rows: Array<SetupRow>;
+  skipped: boolean;
+  skipped_at: number | null;
+  [key: string]: any;
+};
+
+/** POST /api/system/setup-check/apply | reset | skip: the card again, with what the action changed. */
+export type SetupCheckChanged = {
+  applied: number;
+  counts: Record<string, any>;
+  facts: Record<string, any>;
+  removed?: Array<string>;
+  restart?: boolean;
+  rows: Array<SetupRow>;
+  skipped: boolean;
+  skipped_at: number | null;
+  written?: string;
+  [key: string]: any;
+};
+
 export type SetupRequest = {
   force?: boolean;
   pull?: boolean;
+  [key: string]: any;
+};
+
+/** One row of the Setup check (engine/maintenance/setup_advice.py, EV-10): a subject, its state and why. */
+export type SetupRow = {
+  command: string;
+  current: any;
+  id: string;
+  internet: boolean;
+  origin: string;
+  params: Record<string, any>;
+  reason: string;
+  restart: boolean;
+  setting: string;
+  state: string;
+  value: any;
+  [key: string]: any;
+};
+
+export type SetupSkipBody = {
+  skip?: boolean;
   [key: string]: any;
 };
 

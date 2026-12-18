@@ -205,6 +205,7 @@
     "js/components/remote_isolation_settings.js",
     "js/components/sandbox_badge.js",
     "js/components/security_status.js",
+    "js/components/setup_check.js",
     "js/components/session_container_settings.js",
     "js/components/metrics_containers.js",
     "js/components/token_speed.js",

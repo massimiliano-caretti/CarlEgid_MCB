@@ -11,7 +11,7 @@ import os
 import pytest
 import yaml
 
-from engine.core.settings.local_edit import edited_text, write_local_values
+from engine.core.settings.local_edit import edited_text, remove_local_values, removed_text, write_local_values
 
 LOCAL = """# the owner's machine
 server:
@@ -98,3 +98,21 @@ def test_the_write_keeps_a_backup_with_the_file_permissions_first(tmp_path):
     with pytest.raises(ValueError):
         write_local_values([(("llamacpp", "mlock"), True)], broken, backups, "x")
     assert broken.read_text(encoding="utf-8") == "- a\n" and len(list(backups.iterdir())) == 1
+
+
+def test_a_key_is_removed_with_the_mapping_it_leaves_empty_and_nothing_else(tmp_path):
+    """EV-10: the Setup check's reset takes its values out, so settings.yaml's defaults apply again."""
+    text = LOCAL + "router:\n  fast_model: gemma3:12b   # mine\n  agent_model: qwen2.5-coder:7b\nollama:\n  keep_alive: 5m\n"
+    without = removed_text(text, ["router", "agent_model"])
+    assert yaml.safe_load(without)["router"] == {"fast_model": "gemma3:12b"} and "# mine" in without
+    emptied = removed_text(without, ["ollama", "keep_alive"])
+    assert "ollama" not in yaml.safe_load(emptied) and emptied.startswith(LOCAL)
+    assert removed_text(text, ["router", "missing"]) == text
+    with pytest.raises(ValueError):
+        removed_text("router: {fast_model: a, agent_model: b}\n", ["router", "agent_model"])
+    path = tmp_path / "settings.local.yaml"
+    path.write_text(text, encoding="utf-8")
+    backup = remove_local_values([["router", "agent_model"], ["ollama", "keep_alive"]], path, tmp_path / "b", "test")
+    assert backup is not None and backup.read_text(encoding="utf-8") == text
+    assert yaml.safe_load(path.read_text(encoding="utf-8"))["router"] == {"fast_model": "gemma3:12b"}
+    assert remove_local_values([["router", "agent_model"]], path, tmp_path / "b", "test") is None

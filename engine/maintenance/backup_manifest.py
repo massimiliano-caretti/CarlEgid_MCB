@@ -97,6 +97,8 @@ STORES: tuple[Store, ...] = (
           "engine_preferences.json"),
     Store("drafter_gain.json", EXCLUDE, "the drafter rule's measures per model and kind of request, with and without "
           "the drafter (engine/llm/speeds/drafter_gain.py): re-measured by the calibration on this machine"),
+    Store("setup_check.json", INCLUDE, "the Setup check's own state (EV-10, engine/maintenance/setup_check.py): skipped "
+          "or not, and the settings it wrote that its reset takes back; a few lines"),
     Store("coding_model_proposal.json", INCLUDE, "the owner's answers to the coding model proposals of Settings > "
           "Models and engines (accepted / dismissed, engine/api/coding_model_proposal.py): a few lines"),
     Store("corrections", INCLUDE, "the registry of the persons' corrected errors (counts kept for ever, the last lines "

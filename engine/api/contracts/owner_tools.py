@@ -379,6 +379,41 @@ class SecurityStatus(Contract):
     checked_at: Number
 
 
+class SetupRow(Contract):
+    """One row of the Setup check (engine/maintenance/setup_advice.py, EV-10): a subject, its state and why."""
+
+    id: str                                  # ollama | chat_model | coding_model | embedding_model | ollama_tuning | ...
+    state: str                               # ok | suggest | yours | applied | unknown | info
+    reason: str                              # a code the interface explains in words
+    params: dict[str, Any]                   # the measured figures the reason cites
+    setting: str                             # the setting it is about ("" = none)
+    current: Any                             # its value in force
+    value: Any                               # the value an explicit click writes (None = nothing to apply)
+    command: str                             # a command to copy and run yourself ("" = none); never run by CarlEgid
+    restart: bool                            # the value applies at the next start
+    internet: bool                           # the command needs the Internet
+    origin: str                              # default | card | yours ("" = no setting)
+
+
+class SetupCheck(Contract):
+    """GET /api/system/setup-check: the facts read (None = unknown) and the rows; a skipped card has none."""
+
+    skipped: bool
+    skipped_at: Number | None
+    applied: int                             # values the card wrote that the reset would take back
+    facts: dict[str, Any]
+    rows: list[SetupRow]
+    counts: dict[str, int]
+
+
+class SetupCheckChanged(SetupCheck):
+    """POST /api/system/setup-check/apply | reset | skip: the card again, with what the action changed."""
+
+    written: str = ""                        # apply: the setting written
+    restart: bool = False                    # apply: it takes effect at the next start
+    removed: list[str] = []                  # reset: the settings taken back (settings.yaml's default again)
+
+
 class PrivateFilesFixed(Contract):
     """POST /api/system/security/private-files: the previewed changes applied, and those that could not be."""
 
