@@ -1,0 +1,59 @@
+{
+ "format": 1,
+ "id": "python-sum",
+ "kind": "scripted",
+ "title": "A short Python computation runs and its result is used",
+ "expect": "not_worse",
+ "note": "run_python in the chat's folder: the result comes back and the turn finishes",
+ "source": {
+  "request": "Compute the sum of the numbers from 1 to 100 with Python",
+  "options": {
+   "effort": "fast",
+   "language": "en"
+  }
+ },
+ "script": [
+  {
+   "tool_calls": [
+    {
+     "name": "run_python",
+     "arguments": {
+      "code": "print(sum(range(1, 101)))"
+     }
+    }
+   ]
+  },
+  {
+   "content": "The sum of the numbers from 1 to 100 is 5050."
+  }
+ ],
+ "baseline": {
+  "model": "lab-scripted",
+  "status": "finished",
+  "answer": "The sum of the numbers from 1 to 100 is 5050.",
+  "tools": [
+   {
+    "name": "run_python",
+    "signature": "run_python:b0eaf69ceacfae57886b",
+    "arguments": "{\"code\": \"print(sum(range(1, 101)))\"}",
+    "ok": true,
+    "denied": false
+   }
+  ],
+  "files": [],
+  "problems": {
+   "denied": 0,
+   "tool_errors": 0,
+   "errors": 0,
+   "problem_decisions": 0,
+   "repairs": 0
+  },
+  "visual": [],
+  "checks": [],
+  "receipts": {
+   "ok": 0,
+   "failed": 0
+  },
+  "script_overrun": 0
+ }
+}

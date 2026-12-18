@@ -86,6 +86,7 @@ from engine.core.settings.sandbox_section import SandboxSettings
 from engine.core.settings.agent_bridge import AgentBridgeSettings
 from engine.core.settings.safety import SafetySettings, ToolsSettings
 from engine.core.settings.assets3d import Assets3DSettings
+from engine.core.settings.lab import LabSettings
 from engine.core.settings.llm_wiki import LlmWikiSettings
 from engine.core.settings.science_engineering import (
     AeronauticsSettings,
@@ -460,6 +461,7 @@ class Settings:
     model3d: Model3DSettings = field(default_factory=Model3DSettings)
     scene3d: Scene3DSettings = field(default_factory=Scene3DSettings)
     assets3d: Assets3DSettings = field(default_factory=Assets3DSettings)
+    lab: LabSettings = field(default_factory=LabSettings)
     midi: MidiSettings = field(default_factory=MidiSettings)
     fritzing: FritzingSettings = field(default_factory=FritzingSettings)
     safety: SafetySettings = field(default_factory=SafetySettings)

@@ -10,7 +10,8 @@
  *   compare    the quality and cost verdicts, one row per dimension (before, after, verdict; "judged by the model"
  *              where a model decided), the two answers side by side, the files (pictures, a video's contact sheet),
  *              the permission decisions and the notes; "Pin as a conquered case" adds the replay's turn to the
- *              personal regression suite (engine/agents/replay/suite.py)
+ *              personal regression suite (engine/agents/replay/suite.py); when the replay did better, the card offers
+ *              it (LAB-1: a better replay becomes a permanent case only by this click, never silently)
  */
 
 import { t } from "../i18n/index.js";
@@ -176,10 +177,12 @@ export function renderComparison(client, record) {
   if (permissions.length) root.append(el("h4", { text: t("Permissions") }), el("ul.replay-notes", {}, permissions));
   const notes = (record.notes || []).map((code) => el("li", { text: (NOTES[code] || (() => code))() }));
   if (notes.length) root.append(el("ul.replay-notes", {}, notes));
+  const better = comparison.verdict === "better" && record.after?.message_id;
+  if (better) root.append(el("p.replay-offer", { text: t("Better than the original: keep it as a conquered case?") }));
   root.append(el("div.choice-chips", {}, [
     record.source?.conversation_id ? el("button.choice-chip", { text: t("Open the original chat"), onclick: () => openChat(record.source.conversation_id) }) : null,
     el("button.choice-chip", { text: t("Open the new chat"), onclick: () => openChat(record.conversation_id) }),
-    record.after?.message_id ? el("button.choice-chip", { text: t("Pin as a conquered case"), onclick: async () => {
+    record.after?.message_id ? el(better ? "button.choice-chip.primary" : "button.choice-chip", { text: t("Pin as a conquered case"), onclick: async () => {
       try {
         await client.request(`/api/chat/${encodeURIComponent(record.conversation_id)}/turns/${encodeURIComponent(record.after.message_id)}/pin`, { method: "POST", body: {} });
         showToast(t("Pinned to your regression suite"));

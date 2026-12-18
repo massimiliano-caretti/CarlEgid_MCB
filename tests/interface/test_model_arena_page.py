@@ -53,7 +53,8 @@ console.log(JSON.stringify({ before, afterImport, styles: head.children.map((n) 
   same: again === page, open, closed: !document.body.classList.contains("model-arena-page-open") }));
 """)
     assert out["before"] == 0 and out["afterImport"] == 0 and out["styles"] == ["css/model_arena_page.css"]
-    assert out["calls"] == ["/api/model-arena/catalog", "/api/model-arena/ratings"]       # the leaderboard, once drawn
+    # the leaderboard and the evaluation lab (LAB-1), once drawn
+    assert out["calls"] == ["/api/model-arena/catalog", "/api/model-arena/ratings", "/api/lab"]
     assert out["same"] and out["open"] and out["closed"]
 
 

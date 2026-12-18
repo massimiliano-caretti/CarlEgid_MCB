@@ -35,3 +35,4 @@
 .replay-notes { margin: 0; padding-left: 20px; font-size: 13px; color: var(--text-soft); }
 
 @media (max-width: 720px) { .replay-sides { grid-template-columns: 1fr; } }
+.replay-offer { margin: 8px 0 0; padding: 6px 10px; border-left: 3px solid var(--success); font-size: 13px; font-weight: 600; }

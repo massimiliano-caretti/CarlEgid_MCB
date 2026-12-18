@@ -164,6 +164,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("core", "engine.api.routes.system.desktop_capture:router"),       # the desktop app capture here (A63-17)
     ("api", "engine.api.compat.batches:router"),                       # /v1/batches, opt-in (A63-07)
     ("core", "engine.api.routes.chat.replay:router"),                  # redo a request and compare (SG-4)
+    ("core", "engine.api.routes.system.eval_lab:router"),              # the evaluation lab (LAB-1), owner only
 )
 
 

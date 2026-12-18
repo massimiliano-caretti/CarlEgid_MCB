@@ -117,6 +117,7 @@
     "js/components/model_arena_api.js",
     "js/components/model_arena_view.js",
     "js/components/model_arena_ratings.js",
+    "js/components/model_arena_lab.js",
     "js/components/model_arena_page.js",
     "js/components/training_export.js",
     "js/components/training_gate.js",

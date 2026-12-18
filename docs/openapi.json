@@ -17030,6 +17030,131 @@
     "title": "KnowledgeSourceRow",
     "type": "object"
    },
+   "LabGateRun": {
+    "additionalProperties": true,
+    "description": "POST /api/lab/gate: the gate's report (docs/LAB.md).",
+    "properties": {
+     "deterministic": {
+      "additionalProperties": true,
+      "title": "Deterministic",
+      "type": "object"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "lost": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Lost",
+      "type": "array"
+     },
+     "needs_live_run": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Needs Live Run",
+      "type": "array"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "ok",
+     "lost",
+     "needs_live_run",
+     "deterministic"
+    ],
+    "title": "LabGateRun",
+    "type": "object"
+   },
+   "LabOfferDismissed": {
+    "additionalProperties": true,
+    "properties": {
+     "dismissed": {
+      "title": "Dismissed",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "dismissed"
+    ],
+    "title": "LabOfferDismissed",
+    "type": "object"
+   },
+   "LabView": {
+    "additionalProperties": true,
+    "description": "GET /api/lab: the metric over time, the conquered cases, the offers, the last gate, the A/B verdicts and the\nidle runs' switch.",
+    "properties": {
+     "ab": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Ab",
+      "type": "array"
+     },
+     "gate": {
+      "title": "Gate"
+     },
+     "gate_running": {
+      "title": "Gate Running",
+      "type": "boolean"
+     },
+     "idle": {
+      "additionalProperties": true,
+      "title": "Idle",
+      "type": "object"
+     },
+     "ledger": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Ledger",
+      "type": "array"
+     },
+     "metric": {
+      "additionalProperties": true,
+      "title": "Metric",
+      "type": "object"
+     },
+     "offers": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Offers",
+      "type": "array"
+     },
+     "problems": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Problems",
+      "type": "array"
+     }
+    },
+    "required": [
+     "metric",
+     "ledger",
+     "offers",
+     "gate",
+     "gate_running",
+     "ab",
+     "idle",
+     "problems"
+    ],
+    "title": "LabView",
+    "type": "object"
+   },
    "LanSetup": {
     "additionalProperties": true,
     "properties": {
@@ -22624,6 +22749,22 @@
      }
     },
     "title": "PinBody",
+    "type": "object"
+   },
+   "PinOfferBody": {
+    "properties": {
+     "expect": {
+      "default": "not_worse",
+      "enum": [
+       "not_worse",
+       "same",
+       "better"
+      ],
+      "title": "Expect",
+      "type": "string"
+     }
+    },
+    "title": "PinOfferBody",
     "type": "object"
    },
    "PinnedOrder": {
@@ -60122,6 +60263,174 @@
     "summary": "Capabilities",
     "tags": [
      "documents"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/lab": {
+   "get": {
+    "operationId": "view_api_lab_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LabView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "View",
+    "tags": [
+     "evaluation lab"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/lab/gate": {
+   "post": {
+    "operationId": "run_gate_api_lab_gate_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LabGateRun"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Run Gate",
+    "tags": [
+     "evaluation lab"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/lab/offers/{replay_id}": {
+   "delete": {
+    "operationId": "dismiss_offer_api_lab_offers__replay_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "replay_id",
+      "required": true,
+      "schema": {
+       "title": "Replay Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LabOfferDismissed"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Dismiss Offer",
+    "tags": [
+     "evaluation lab"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/lab/offers/{replay_id}/pin": {
+   "post": {
+    "operationId": "pin_offer_api_lab_offers__replay_id__pin_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "replay_id",
+      "required": true,
+      "schema": {
+       "title": "Replay Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PinOfferBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReplayCases"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Pin Offer",
+    "tags": [
+     "evaluation lab"
     ]
    },
    "x-clients": [

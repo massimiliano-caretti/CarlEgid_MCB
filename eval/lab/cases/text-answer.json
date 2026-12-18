@@ -1,0 +1,41 @@
+{
+ "format": 1,
+ "id": "text-answer",
+ "kind": "scripted",
+ "title": "A plain answer ends the turn finished, with no tool",
+ "expect": "not_worse",
+ "note": "the simplest turn: the answer reaches the chat unchanged",
+ "source": {
+  "request": "What is the capital of France?",
+  "options": {
+   "effort": "fast",
+   "language": "en"
+  }
+ },
+ "script": [
+  {
+   "content": "Paris is the capital of France."
+  }
+ ],
+ "baseline": {
+  "model": "lab-scripted",
+  "status": "finished",
+  "answer": "Paris is the capital of France.",
+  "tools": [],
+  "files": [],
+  "problems": {
+   "denied": 0,
+   "tool_errors": 0,
+   "errors": 0,
+   "problem_decisions": 0,
+   "repairs": 0
+  },
+  "visual": [],
+  "checks": [],
+  "receipts": {
+   "ok": 0,
+   "failed": 0
+  },
+  "script_overrun": 0
+ }
+}

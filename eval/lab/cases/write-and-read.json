@@ -1,0 +1,89 @@
+{
+ "format": 1,
+ "id": "write-and-read",
+ "kind": "scripted",
+ "title": "A file written in the chat's folder and read back",
+ "expect": "not_worse",
+ "note": "write_file then read_file in the working folder: both succeed, no dialog, no repair",
+ "source": {
+  "request": "Write notes.txt with 'hello lab' and read it back",
+  "options": {
+   "effort": "fast",
+   "language": "en"
+  }
+ },
+ "script": [
+  {
+   "tool_calls": [
+    {
+     "name": "write_file",
+     "arguments": {
+      "path": "notes.txt",
+      "content": "hello lab\n"
+     }
+    }
+   ]
+  },
+  {
+   "tool_calls": [
+    {
+     "name": "read_file",
+     "arguments": {
+      "path": "notes.txt"
+     }
+    }
+   ]
+  },
+  {
+   "content": "notes.txt says: hello lab"
+  }
+ ],
+ "baseline": {
+  "model": "lab-scripted",
+  "status": "finished",
+  "answer": "notes.txt says: hello lab",
+  "tools": [
+   {
+    "name": "write_file",
+    "signature": "write_file:0af36fb7ea2c74dd2d9c",
+    "arguments": "{\"content\": \"hello lab\\n\", \"path\": \"notes.txt\"}",
+    "ok": true,
+    "denied": false
+   },
+   {
+    "name": "read_file",
+    "signature": "read_file:d82777e250fde5c2bfdb",
+    "arguments": "{\"path\": \"notes.txt\"}",
+    "ok": true,
+    "denied": false
+   }
+  ],
+  "files": [
+   {
+    "name": "notes.txt",
+    "kind": "text",
+    "size": 10,
+    "exists": true
+   }
+  ],
+  "problems": {
+   "denied": 0,
+   "tool_errors": 0,
+   "errors": 0,
+   "problem_decisions": 0,
+   "repairs": 0
+  },
+  "visual": [],
+  "checks": [
+   {
+    "kind": "delivery_report",
+    "status": "not_run"
+   }
+  ],
+  "receipts": {
+   "ok": 0,
+   "failed": 0
+  },
+  "script_overrun": 0
+ }
+}

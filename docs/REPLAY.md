@@ -4,7 +4,7 @@ A past request is typed again, for you: the same request runs in a NEW chat on t
 model, options and files, through the same chat path as a turn you type (`ChatRunner.stream_turn`). Then the two results
 are compared side by side, mostly by code. A set of such requests, pinned as "conquered cases", becomes a personal
 regression suite with one headline metric: **verified correct solutions per hour** (same model, no regressions). LAB-1
-(the evaluation lab) builds on the files described here.
+(the evaluation lab, docs/LAB.md) builds on the files described here.
 
 Nothing runs unless you ask for it. An ordinary turn costs nothing: the replay code is imported only by its own routes.
 

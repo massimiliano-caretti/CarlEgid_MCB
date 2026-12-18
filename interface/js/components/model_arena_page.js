@@ -13,6 +13,8 @@
  *   Ratings    the leaderboard (model_arena_ratings.js): Bradley-Terry ratings with their 95% interval, fetched
  *              once the page is drawn and after each vote; below the vote gate, the votes still needed
  *   Results    the wins per model pair and per model, from the engine's own small table
+ *   Lab        the evaluation lab (model_arena_lab.js, LAB-1): verified solutions per hour, the release gate, the
+ *              conquered cases, the offers, the A/B verdicts and the idle runs' switch
  *
  * No polling: one request per action, one stream per run.
  */
@@ -24,6 +26,7 @@ import { el } from "../utils/dom.js";
 import { arenaApi } from "./model_arena_api.js";
 import { answerColumn, winsView } from "./model_arena_view.js";
 import { ratingsBox } from "./model_arena_ratings.js";
+import { labBox } from "./model_arena_lab.js";
 import { showToast } from "./toast.js";
 import { fieldError } from "../utils/field_error.js";
 
@@ -115,6 +118,7 @@ export async function openModelArenaPage(client, { onClose } = {}) {
   const voteBar = el("div.arena-vote", { hidden: true });
   const winsBox = el("div.arena-wins-box", {}, [winsView(catalog.wins)]);
   const ratings = ratingsBox(client);
+  const lab = labBox(client);
   const compare = el("button.button.primary", { type: "button", text: t("Compare") });
   const stop = el("button.button", { type: "button", text: t("Stop"), hidden: true });
   let controller = null;
@@ -197,8 +201,10 @@ export async function openModelArenaPage(client, { onClose } = {}) {
     voteBar,
     section(t("Leaderboard"), ratings.element),
     section(t("Results"), winsBox),
+    section(t("Evaluation lab"), lab.element),
   ]));
   ratings.refresh();                                      // after the page is drawn: it never delays it
+  lab.refresh();
   const onClick = (event) => { if (event.target?.closest?.(LEAVING)) page.close(); };
   const onHash = () => { if (!PAGE_HASH.test(location.hash)) page.close(); };
   page.close = () => {

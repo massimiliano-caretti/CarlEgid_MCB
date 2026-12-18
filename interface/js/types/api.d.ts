@@ -3959,6 +3959,34 @@ export type KnowledgeSourceRow = {
   [key: string]: any;
 };
 
+/** POST /api/lab/gate: the gate's report (docs/LAB.md). */
+export type LabGateRun = {
+  deterministic: Record<string, any>;
+  id: string;
+  lost: Array<Record<string, any>>;
+  needs_live_run: Array<Record<string, any>>;
+  ok: boolean;
+  [key: string]: any;
+};
+
+export type LabOfferDismissed = {
+  dismissed: boolean;
+  [key: string]: any;
+};
+
+/** GET /api/lab: the metric over time, the conquered cases, the offers, the last gate, the A/B verdicts and the idle runs' switch. */
+export type LabView = {
+  ab: Array<Record<string, any>>;
+  gate: any;
+  gate_running: boolean;
+  idle: Record<string, any>;
+  ledger: Array<Record<string, any>>;
+  metric: Record<string, any>;
+  offers: Array<Record<string, any>>;
+  problems: Array<Record<string, any>>;
+  [key: string]: any;
+};
+
 export type LanSetup = {
   addresses: Array<string>;
   authority: boolean;
@@ -5284,6 +5312,11 @@ export type PickUpVote = {
 export type PinBody = {
   expect?: "not_worse" | "same" | "better";
   note?: string;
+  [key: string]: any;
+};
+
+export type PinOfferBody = {
+  expect?: "not_worse" | "same" | "better";
   [key: string]: any;
 };
 

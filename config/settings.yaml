@@ -2010,6 +2010,12 @@ assets3d:                              # 3D assets searched and downloaded onlin
   credits_seconds: 4                   # how long the credits card stays on screen
   cache_minutes: 30                    # search results kept this long
 
+lab:                                   # the evaluation lab (LAB-1, docs/LAB.md): conquered cases, release gate, A/B, verified solutions per hour
+  idle_runs: false                     # true = the conquered cases run unattended while the computer is idle (scripts/eval/lab_idle.py); OFF until the owner confirms it
+  idle_window: "01:00-06:00"           # the night window an idle run may start in (HH:MM-HH:MM, past midnight allowed)
+  idle_max_minutes: 60                 # most minutes of idle runs in one night (stopped at once past it, and at once when the chat is used)
+  idle_max_load_per_cpu: 0.5           # the computer counts as idle below this load average per CPU
+
 midi:                                  # MIDI files: create_midi, inspect_file / summarize_document on .mid/.midi/.kar (engine/formats/midi)
   soundfont: ""                        # path of a .sf2/.sf3 SoundFont ("" = looked for in /usr/share/sounds/sf2, /usr/share/soundfonts, ~/.local/share/soundfonts, <carlegid_tools env>/share/soundfonts)
   fluidsynth: ""                       # path of fluidsynth; "" = the `fluidsynth` command when installed (optional)

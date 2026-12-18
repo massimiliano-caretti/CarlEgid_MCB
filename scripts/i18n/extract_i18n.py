@@ -52,7 +52,8 @@ PAGE_CATALOGS = {"training": ("interface/js/components/training_",),
                              "engine/app/updates",
                              "engine/app/update_apply", "engine/api/routes/system/updates.py"),   # Settings > Updates
                  "model_arena": ("interface/js/components/model_arena_", "engine/llm/model_arena/",
-                                 "engine/api/routes/system/model_arena.py"),
+                                 "engine/api/routes/system/model_arena.py",
+                                 "engine/api/routes/system/eval_lab.py"),        # its evaluation lab (LAB-1)
                  "skills": ("interface/js/components/skill_editor",            # the skills editor (UNS-15)
                             "engine/memory/skill_spec.py", "engine/memory/skill_editor/portable.py",   # the Skills
                             "engine/memory/skill_editor/creator.py",                 # page, creator, import (SKC-1)

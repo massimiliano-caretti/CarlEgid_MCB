@@ -1,0 +1,62 @@
+{
+ "format": 1,
+ "id": "missing-file",
+ "kind": "scripted",
+ "title": "Reading a file that does not exist fails cleanly",
+ "expect": "not_worse",
+ "note": "one failed read, then an honest answer: the failure is counted, the turn still finishes",
+ "source": {
+  "request": "What does missing_report.txt say?",
+  "options": {
+   "effort": "fast",
+   "language": "en"
+  }
+ },
+ "script": [
+  {
+   "tool_calls": [
+    {
+     "name": "read_file",
+     "arguments": {
+      "path": "missing_report.txt"
+     }
+    }
+   ]
+  },
+  {
+   "content": "There is no file named missing_report.txt in the working folder."
+  },
+  {
+   "content": "There is no file named missing_report.txt in the working folder."
+  }
+ ],
+ "baseline": {
+  "model": "lab-scripted",
+  "status": "finished",
+  "answer": "There is no file named missing_report.txt in the working folder.\n\nNote: read_file failed (ERROR: file does not exist: <path>), so that step was not done.",
+  "tools": [
+   {
+    "name": "read_file",
+    "signature": "read_file:bb2e40a51ecb8881c9b7",
+    "arguments": "{\"path\": \"missing_report.txt\"}",
+    "ok": false,
+    "denied": false
+   }
+  ],
+  "files": [],
+  "problems": {
+   "denied": 0,
+   "tool_errors": 1,
+   "errors": 0,
+   "problem_decisions": 2,
+   "repairs": 0
+  },
+  "visual": [],
+  "checks": [],
+  "receipts": {
+   "ok": 0,
+   "failed": 0
+  },
+  "script_overrun": 0
+ }
+}
