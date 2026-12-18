@@ -7,6 +7,23 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0743 - 2026-12-18
+
+- One rule for every new password (sign-up, your own change, an administrator's reset): at least 15 characters, or 8
+  when the account uses a second factor (TOTP), at most 256; very common passwords, keyboard rows, repeated characters
+  and the account's own name are refused. Passwords already set keep working: the rule applies only when a password is
+  set. Turning off the second factor is refused while the password is shorter than 15 characters (change it first).
+- Stored passwords have a new versioned format with stronger settings (scrypt as OWASP advises). It is read already
+  but written only when auth.password_hash_upgrade is on (off in this release, so an older CarlEgid can still read
+  every password; once on, each account is upgraded at its next sign-in). Password checks never run on the main loop
+  any more and at most two heavy checks run at the same time.
+- Sensitive administration asks for a recent sign-in (auth.step_up, on): changing accounts and roles, resetting a
+  password, creating API keys, webhooks or tokens, changing connector, model-provider or channel credentials and
+  creating or restoring a backup need a sign-in in the last 10 minutes, or the password typed again in a small
+  window. It concerns only accounts signed in from another device: the owner on this computer is never asked, and the
+  chat never.
+- Action: none.
+
 ## G:001.0742 - 2026-12-18
 
 - Any four-legged animal is now alive in a 3D video, never a statue: a cat, dog, fox, wolf, lion, tiger, rabbit,
