@@ -7,6 +7,22 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0736 - 2026-12-18
+
+3D videos show what was asked, and CarlEgid checks its own videos, pages and documents before describing them.
+
+- 3D landscapes: a forest, a lake and mountains look real (mature trees, snow and rock by slope, water, haze), and a story in time works ("runs through the forest, reaches the lake, stops to graze"). The length said in the request wins.
+- The subject is always seen: before any frame is rendered the camera is checked and corrected so the subject is in view, large enough, not hidden and lit; if that is impossible the tool fails with a clear message instead of a video without its subject.
+- Nothing is lost silently: the sky photo and the textures now load in every scene (they were skipped inside CarlEgid), and any model, sky or texture that cannot load is named in the answer.
+- The 3D answer states what Blender really built: what is seen and how much, the sources and licences, the real render size, whether the quality was lowered and why, and that no image or video AI model drew it.
+- Time is shared fairly: the first frames are a probe, and when the machine is busy the quality is lowered (and said) instead of stopping; a slow model's extra time is no longer counted against the time one answer has (cap 20 minutes).
+- A 3D request goes to the 3D tool, not to the AI video generator, unless the words ask for an AI video.
+- Missing 3D models: CarlEgid says what it had to replace and can search Poly Haven, ambientCG and Sketchfab for a better one; it downloads only after your OK, showing licence and author, and credits CC BY authors in the video.
+- Look before describing, for videos, pages and documents too: a video is seen through frames chosen at its scene changes, an AppliCE through a screenshot, a PDF or document through its first pages; a claim the look did not see (for example "the horse runs" when it walks) is withdrawn.
+- Write to an agent while it works: a field on the agent's card in the chat (and the chat model) can add a message that the agent reads at its next step; a rule you teach while agents work is forwarded to them.
+- A correction becomes a general rule: CarlEgid rewrites it for every case of the same kind and shows it next to your own words (keep the general one, keep your words, or edit).
+- Action: none for most users. Optional: to search Sketchfab for 3D models, add your own Sketchfab token in Settings (off by default). For more 3D models and skies offline, `python scripts/install/fetch_polyhaven.py` and `python scripts/install/fetch_3d_assets.py` (large downloads, your choice). Nothing in `requirements/` changed.
+
 ## G:001.0735 - 2026-12-17
 
 3D scenes read the request better and show the subject clearly.
