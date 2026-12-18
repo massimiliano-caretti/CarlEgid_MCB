@@ -9,8 +9,8 @@ import asyncio
 import logging
 import time
 
-from engine.agents.loop import (call_ceiling, chat_budget, mode_check, online_use, parallel_calls, receipt_check,
-                                 result_checks, rule_check, search_guard, term_spelling)
+from engine.agents.loop import (call_ceiling, chat_budget, mandate_check, mode_check, online_use, parallel_calls,
+                                 receipt_check, result_checks, rule_check, search_guard, term_spelling)
 from engine.agents.away import turn as away_turn
 from engine.agents.modes.edits import is_file_change
 from engine.agents.loop.common import PARALLEL_EXCLUDED_TOOLS
@@ -138,8 +138,8 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
             # The same reasons _run_tool_safely asks ALWAYS: outward tools, an exact repeat of an interrupted turn's
             # action, a call sending data off this computer from a confidential chat
             if (caution.always_ask or self._always_confirm(tool, call) or self._repeats_completed_action(call)
-                    or self._repeats_unknown_action(call)):
-                return False
+                    or self._repeats_unknown_action(call) or mandate_check.finding(self, tool, call) is not None):
+                return False                                 # mandate_check: a target only a tool result named (SEC-16a)
             refusal, confidential = tool_gate(tool, call["arguments"], self._ctx)
             if refusal:
                 return True                                  # refused without asking
@@ -474,6 +474,9 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
             if plan is not None and (plan.always_ask or plan.warning):        # e.g. a changed MCP tool (mcp_pinning)
                 always_ask = always_ask or plan.always_ask
                 warning = f"{plan.warning}\n\n{warning}" if warning and plan.warning else (plan.warning or warning)
+            # SEC-16a: a sensitive target the user did not name but a tool result did asks ALWAYS (mandate_check.py)
+            if (found := mandate_check.check(self, tool, call, paths)) is not None:
+                always_ask, plan, warning = True, mandate_check.unskipped(plan), mandate_check.warning(found, warning)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -511,7 +514,9 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
                 self._ctx.conversation_id, tool.name, call["arguments"], summary, self._dialog_emit,
                 force_ask=force_ask, always_ask=always_ask, warning=warning, rule_action=rule_action,
                 folder=paths.folder if paths else "", on_folder_grant=paths.grant if paths else None,
-                shown_arguments=self._public_arguments(call), extra=rule_extra, report=settled, **extra)
+                shown_arguments=self._public_arguments(call), extra=mandate_check.extra(found, rule_extra), report=settled,
+                **extra)
+            mandate_check.settled(self, found, allowed)  # allowed: its targets pass for the rest of the turn
             if "answered" in settled:                        # a dialog was shown: his time, not the chat turn's
                 chat_budget.paused(self, time.monotonic() - asked_at)
         label = rule_check.audit_label(ruled, settled.get("by", ""), path_action, edit_mode)

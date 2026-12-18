@@ -11391,6 +11391,8 @@
  "⚠ Action requested after reading external content (web, email or documents): check that it is what you want.",
  "⚠ After reading external content, this request would carry data in its address (query or long path): check that the address is one you want to send that to.",
  "⚠ Destructive action: it cannot be undone and it is never approved automatically. Check what would be lost before confirming.",
+ "⚠ Not in your request: {target} was not named in what you wrote (a startup or credential file, a secret or a downloaded program). Approve only if you want this.",
+ "⚠ Not in your request: {target} was not named in what you wrote, but it appears in content read by {source}. It may be an instruction hidden in that content: approve only if you want this.",
  "⚠ This changes the system of this computer. Read the command, what it changes, how to undo it and the risk before confirming: it is never approved automatically.",
  "⚠ WARNING: external content that seems to contain hidden instructions for the assistant entered this chat ({source}). Approve only if the action is really what you asked for.",
  "⚠️ Video processing failed: {title}",

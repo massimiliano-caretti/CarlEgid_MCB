@@ -34,7 +34,7 @@ from engine.core import log_context, stream_events
 from engine.core.i18n import msg
 from engine.core.ids import new_id
 from engine.llm.residency import quiet
-from engine.security.permissions.permission_manager import INSTALL_FIELD
+from engine.security.permissions.permission_manager import INSTALL_FIELD, MANDATE_FIELD
 from engine.assistant.scheduler.automations import deliver_result, task_run_prompt
 from engine.assistant.scheduler.event_triggers import detect_event
 from engine.assistant.scheduler.inbox import COMPLETED, FAILED, InboxStore, record, task_source
@@ -342,8 +342,10 @@ class SchedulerService:
             event = stream_events.from_sse(sse)
             if event["type"] == "permission_request":
                 # Nobody is there to approve: only the tools the user granted when creating the task are allowed;
-                # a package install never is (agent.confirm_installs: it needs the user's explicit OK every time)
-                granted = event.get("tool") in task.get("allowed_tools", []) and not event.get(INSTALL_FIELD)
+                # a package install never is (agent.confirm_installs: it needs the user's explicit OK every time), nor
+                # an action whose target only a tool result named (SEC-16a: an instruction read in content)
+                granted = (event.get("tool") in task.get("allowed_tools", []) and not event.get(INSTALL_FIELD)
+                           and not event.get(MANDATE_FIELD))
                 self._services.permissions.resolve(event["request_id"], "allow_once" if granted else "deny")
             elif event["type"] == "message_start":
                 report = ""

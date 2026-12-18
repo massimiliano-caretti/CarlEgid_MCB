@@ -1067,6 +1067,9 @@ agent:
   action_risk_reviewer: ""             # a small LOCAL model that reviews the requests no rule decides (read-only, never
                                        # the acting model, never loaded over another); "" = none: they are asked
   denial_memory: true                  # a denial in a dialog holds for the rest of the turn, whatever tool retries it
+  mandate_check: true                  # a sensitive action (write outside the project, downloaded program run, data
+                                       # sent off this computer, credential file) whose target the user did not name but
+                                       # a tool result did (page, mail, document) always asks, naming the source (SEC-16a)
   wrap_up_note: false                  # near the end of a turn (last 3 steps of the limit, or the last 20% of the time
                                        # budget a caller gives) one step note: "wrap up: run the tests and report";
                                        # off until measured (coding bench)

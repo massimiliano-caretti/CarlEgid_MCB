@@ -104,6 +104,9 @@ EventEmitter = Callable[[stream_events.StreamEvent], Awaitable[None]]
 INSTALL_TOOL = "install_package"
 # Field of a permission request that installs packages: the unattended resolvers refuse it (scheduler, channels)
 INSTALL_FIELD = "package_install"
+# Field of a permission request whose target only a tool result named (SEC-16a, engine/agents/loop/mandate_check.py):
+# the unattended resolvers refuse it too (a task's allowed tools never cover an instruction read in content)
+MANDATE_FIELD = "mandate"
 
 
 @dataclass

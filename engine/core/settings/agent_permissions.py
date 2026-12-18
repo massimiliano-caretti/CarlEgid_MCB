@@ -41,3 +41,8 @@ class PermissionRuleSettings:
     # call) is refused without a new dialog for the rest of the turn, whatever tool tries it again
     # (engine/security/permissions/denial_memory.py); false = a new dialog every time, as before
     denial_memory: bool = True
+    # mandate_check: at the moment of a sensitive action (a write outside the project and the chat folders, a downloaded
+    # program run, data sent off this computer, a credential file) a target the user did not name in this turn but a
+    # tool result did (a page, a mail, a document) ALWAYS asks, naming that source; away mode holds it, an unattended
+    # run refuses it (engine/agents/loop/mandate_check.py, SEC-16a). false = the permission step as before
+    mandate_check: bool = True
