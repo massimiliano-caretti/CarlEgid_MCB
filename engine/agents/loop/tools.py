@@ -9,8 +9,8 @@ import asyncio
 import logging
 import time
 
-from engine.agents.loop import (call_ceiling, chat_budget, mode_check, online_use, parallel_calls, result_checks,
-                                 rule_check, search_guard, term_spelling)
+from engine.agents.loop import (call_ceiling, chat_budget, mode_check, online_use, parallel_calls, receipt_check,
+                                 result_checks, rule_check, search_guard, term_spelling)
 from engine.agents.modes.edits import is_file_change
 from engine.agents.loop.common import PARALLEL_EXCLUDED_TOOLS
 from engine.agents.modes.plan_mode import PLAN_MODE_REFUSAL
@@ -222,6 +222,7 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
         """Bookkeeping, attachments, transcript and the end event of one call (always in the order of the calls)."""
         emit = self._ctx.emit
         result_checks.read_back(self, call, result)      # the files it says it made (loop/result_checks.py)
+        await receipt_check.after_call(self, call, result)   # the effects it declares, probed (loop/receipt_check.py)
         result_checks.after_call(self, call, result, denied)
         if getattr(self, "intent", None) is not None and call["name"] == "web_search":
             from engine.agents.intent.links import remind_after

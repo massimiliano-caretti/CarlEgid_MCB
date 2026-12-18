@@ -208,8 +208,8 @@ class ConversationContinuitySettings:
     first_token_limit_s: float = 600    # no first token by this many seconds: the same, any placement (0 = off)
     model_failure_retry: bool = True    # one automatic retry of a chat turn's timed out / disconnected model call
     # verified_results: results read as a careful assistant does: the same failing call refused in a chat turn, the
-    # files a tool says it made read back, a failed tool named in the answer, the values of an answer that read the
-    # web found in what was read (loop/result_checks.py, failure_report.py, value_check.py). false = as before
+    # files a tool says it made read back, the effects it declares probed (receipts, SG-2: loop/receipt_check.py), a
+    # failed tool named in the answer, the web values found in what was read (result_checks, value_check.py)
     verified_results: bool = True
     # verified_results_retry_exec: with verified_results, an execution tool (run_shell, run_python, python_session)
     # whose same call failed may run ONE identical re-run before the refusal: a flaky test may pass the second time

@@ -92,6 +92,17 @@ def parse_mp4(handle, file_size: int) -> Mp4Info:
     return info
 
 
+def movie_seconds(handle, file_size: int) -> float | None:
+    """
+    The length of any MP4 / MOV (video too) from its movie header; None for a fragmented file, whose length is in its
+    fragments. AudioError when there is no moov box (a file cut while it was written does not play).
+    """
+    moov, brand = read_moov(handle, file_size)
+    info = Mp4Info("", 0, 0, None, brand=brand)
+    _walk(moov, 0, len(moov), info, in_audio=False)
+    return None if not info.duration_s and b"mvex" in moov else info.duration_s
+
+
 def _walk(data: bytes, start: int, end: int, info: Mp4Info, in_audio: bool) -> None:
     for kind, body, box_end in _boxes(data, start, end):
         if kind == b"mvhd" and info.duration_s is None and body + 4 <= box_end:

@@ -164,8 +164,8 @@ class TurnNoticesMixin:
         except Exception as exc:                      # the notice still closes the turn
             logger.warning("Closing answer at the step limit failed: %s", exc)
             return ""
-        if text and failed and not failure_report.named(text, failed):
-            text = failure_report.closing(self, text, failed)
+        if text and (untold := failure_report.untold(self, text, failed)):     # a failed receipt told as done too
+            text = failure_report.closing(self, text, untold)
         if text and (absent := claimed_files.missing(self, text)):    # live 2026-11-08: a PDF that never existed
             text = f"{text}\n\n{claimed_files.correction(self, absent)}"
         from engine.agents.loop.closing_promise import as_question   # 25 November: "correggo l'import e ricorro",

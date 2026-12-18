@@ -7,7 +7,8 @@ ended on a failed tool with no text at all.
 
   open failures   the last calls of the turn that failed, and a write-type tool (WRITE_TOOLS) whose last call failed
                   even if others ran after it; a permission the person denied or a Stop is no failure to report
-  named           the answer has a word of failure (TOLD) or the tool's name
+  named           the answer has a word of failure (TOLD) or the tool's name; a call whose receipt failed (SG-2,
+                  receipt_check.py) stays open like a write, and an answer that still tells it as done is not named
   once            not named: the answer is withdrawn and one note asks for it (final_rewrites.review)
   closing         still not named, or still empty: the code adds one line with the tool and its error (closing)
 """
@@ -51,7 +52,9 @@ def open_failures(loop: Any) -> list[tuple[str, str]]:
             break
         trailing += 1
     tail = {name for name, _ in log[len(log) - trailing:]}
-    wanted = tail | {name for name, ok in outcome.items() if not ok and name in WRITE_TOOLS}
+    from engine.agents.loop.receipt_check import failed_tools
+    lasting = WRITE_TOOLS | failed_tools(loop)                # a failed receipt (SG-2) stays open like a failed write
+    wanted = tail | {name for name, ok in outcome.items() if not ok and name in lasting}
     errors = {name: error for name, error in failures(loop)}                # the last error of each tool
     return [(name, errors[name]) for name in errors if name in wanted and not NOT_FAILURES.search(errors[name])]
 
@@ -60,9 +63,16 @@ def named(text: str, failed: list[tuple[str, str]]) -> bool:
     return bool(TOLD.search(text or "")) or any(name in (text or "") for name, _ in failed)
 
 
+def untold(loop: Any, text: str, failed: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Of `failed`, those the answer does not tell, or whose failed receipt it still tells as done (receipt_check)."""
+    from engine.agents.loop.receipt_check import claimed, told
+    if not failed or not (named(text, failed) or told(loop, text, failed)):
+        return failed
+    return claimed(loop, text, failed)
+
+
 def unreported(loop: Any, text: str) -> list[tuple[str, str]]:
-    failed = open_failures(loop)
-    return [] if not failed or named(text, failed) else failed
+    return untold(loop, text, open_failures(loop))
 
 
 def note_items(failed: list[tuple[str, str]]) -> str:
@@ -80,4 +90,4 @@ def closing(loop: Any, text: str, failed: list[tuple[str, str]]) -> str:
     return f"{text.rstrip()}\n\n{line}" if (text or "").strip() else str(line)
 
 
-__all__ = ["CLOSING", "WRITE_TOOLS", "closing", "named", "note", "note_items", "open_failures", "unreported"]
+__all__ = ["CLOSING", "WRITE_TOOLS", "closing", "named", "note", "note_items", "open_failures", "unreported", "untold"]

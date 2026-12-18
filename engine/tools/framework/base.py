@@ -61,8 +61,8 @@ class ToolResult:
     # Structured payload of the result (MCP structuredContent): a JSON object matching the tool's output_schema (or
     # its operation's), checked by validation.check_structured; None = text only. The text output stays as it is
     structured: dict | None = None
-    # What the chat shows instead of `output`, when it holds more than the model needs (the diff of an edit)
-    display_output: str | None = None
+    display_output: str | None = None    # what the chat shows instead of `output` (the diff of an edit)
+    receipts: list | None = None         # effects to verify after the call (engine/tools/framework/receipts.py)
     # Pictures the turn's model sees with this result ("model_image" attachments: read_file of an image / PDF pages,
     # engine/tools/files/visual_read.py); saved with the tool message, sent as its images by the context builder
     images: list[dict] | None = None
