@@ -104,6 +104,7 @@ def test_the_reranker_llama_server_release_keeps_a_server_in_use():
 
     server = RerankerServer.__new__(RerankerServer)
     server._process, server._active, server._lock, server._gpu = Process(), 1, asyncio.Lock(), None
+    server._cpu_config = None                                          # RT-7: not placed on the GPU
     assert asyncio.run(server.release()) == 0 and not stopped        # a search is using it
     server._active = 0
     assert asyncio.run(server.release()) == 1 and stopped and server._process is None

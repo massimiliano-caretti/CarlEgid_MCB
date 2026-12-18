@@ -88,6 +88,9 @@ STORES: tuple[Store, ...] = (
           "reads it"),
     Store("engine_preferences.json", INCLUDE, "the engine chosen per model (Settings > Models: Auto, Ollama, "
           "llama.cpp, colibrì, vLLM)"),
+    Store("scene3d_objects", EXCLUDE, "OBJ-1: the meshes built from Blender code the model wrote for objects the library "
+          "lacks, checked and cached; built again on the next request that needs them"),
+    Store("scene3d_cache", EXCLUDE, "OBJ-1: the work files of those object builds (code, previews); rebuilt on demand"),
     Store("engines", EXCLUDE, "the colibrì / vLLM processes CarlEgid started (pids of this run) and their logs"),
     Store("engine_calibration.json", EXCLUDE, "the engines measured on this machine and the proposals made from them "
           "(engine/llm/engines/calibration_store.py): re-measured by itself; an accepted choice is in "

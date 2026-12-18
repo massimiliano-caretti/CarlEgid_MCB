@@ -52,6 +52,7 @@ OPTIONAL = {
     "bpy": "Blender's own module: the 3D scene kits (formats/scene3d/blender_side) run inside Blender and import it "
            "inside their functions",
     "mathutils": "Blender's maths module, the same as bpy",
+    "bmesh": "Blender's mesh-editing module, the same as bpy (OBJ-1's object parts run inside Blender)",
     "FlagEmbedding": "reranker backend (knowledge/reranker.py), the fallback when sentence-transformers is missing",
     "sentence_transformers": "reranker backend (knowledge/reranker.py), off unless installed",
     "pygments": "code highlighting of the artifact kinds (assistant/artifacts/kinds/highlight.py), plain code without it",
