@@ -8,7 +8,8 @@ A run_python / python_session call of a main turn that is not coding succeeds an
     only that it was made;
   - sounds and videos: they cannot be heard or watched here, so say what they were made to be, never how they sound
     or look.
-A file is named once a turn; a call that makes only pictures, or none, adds nothing. Rules only.
+A file is named once a turn; a call that makes only pictures, or none, adds nothing; a file the visual check took (a
+video, a page, a document it looked at or said it could not look at) is left to it. Rules only.
 """
 
 from __future__ import annotations
@@ -36,8 +37,9 @@ def after_call(loop: Any, call: dict, result: Any) -> None:
             or getattr(config, "coding", False):
         return
     told = loop.__dict__.setdefault("_made_files_told", set())
+    looked = getattr(loop.__dict__.get("_visual_check"), "handled", ())    # the visual check took them (seen or not)
     fresh = [Path(path) for path in result.files
-             if Path(path).suffix.lower() not in PICTURES and Path(path).name not in told]
+             if Path(path).suffix.lower() not in PICTURES and Path(path).name not in told and Path(path).name not in looked]
     if not fresh:
         return
     told.update(path.name for path in fresh)

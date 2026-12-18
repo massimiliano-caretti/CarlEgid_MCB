@@ -22,7 +22,10 @@ from PIL import Image
 from engine.agents.chat.runner import ChatRunner, ChatTurnRequest
 from engine.agents.loop import visual_check as vc
 from engine.llm.catalogue.model_registry import ModelInfo
+from engine.tools.code.execution import RunPythonTool
+from engine.tools.code.python_session import PythonSessionTool
 from engine.tools.framework.base import Tool, ToolResult
+from engine.tools.media.generation import GenerateImageTool
 from tests.support.reliability_chat import MODEL, call_chunk, drain, final_chunk, offline
 
 LIVE = "voglio un immagine di una montagna innevata  costruiscila scrivendola in python"
@@ -69,7 +72,8 @@ def _loop(tmp_path, request=LIVE, vision=True, answers=None, setting=True, progr
                            _request_text="", _last_request=([{"role": "system", "content": "S"},
                                                              {"role": "user", "content": request}], {"num_ctx": 8192}),
                            _tool_schemas=lambda: [{"type": "function", "function": {"name": "run_python"}}],
-                           _think_mode=lambda: "adaptive", add_note=notes.append)
+                           _think_mode=lambda: "adaptive", add_note=notes.append,
+                           _tools={tool.name: tool for tool in (RunPythonTool, PythonSessionTool, GenerateImageTool)})
     return loop, sent, notes
 
 
@@ -167,7 +171,7 @@ def test_a_low_score_asks_one_repair_and_keeps_the_first_image(tmp_path):
 
 def test_the_better_image_is_presented(tmp_path):
     first = _png(tmp_path / "mountain.png")
-    loop, sent, notes = _loop(tmp_path, answers=[_verdict(2), _verdict(1)])
+    loop, sent, notes = _loop(tmp_path, answers=[_verdict(2), _verdict(1), _verdict(3)])
     asyncio.run(vc.after_call(loop, {"name": "run_python"}, ToolResult("ok", files=[first])))
     _png(first, (20, 60, 160))                                            # the repair overwrote the same name
     repaired = ToolResult("ok", files=[first])
@@ -183,7 +187,7 @@ def test_the_better_image_is_presented(tmp_path):
 
 
 def test_a_pass_tells_what_was_seen_and_a_slow_look_is_said(tmp_path):
-    loop, sent, notes = _loop(tmp_path, answers=[_verdict(5)])
+    loop, sent, notes = _loop(tmp_path, answers=[_verdict(5), _verdict(5)])
     asyncio.run(vc.after_call(loop, {"name": "run_python"}, ToolResult("ok", files=[_png(tmp_path / "a.png")])))
     asyncio.run(vc.after_call(loop, {"name": "run_python"}, ToolResult("ok", files=[_png(tmp_path / "b.png")])))
     assert len(sent) == 2 and len(notes) == 2 and notes[0].startswith("[Visual check] a.png, looked at: Una montagna")
@@ -202,6 +206,7 @@ def test_a_pass_tells_what_was_seen_and_a_slow_look_is_said(tmp_path):
 class PaintTool(Tool):
     """run_python as the check sees it: a script that paints a PNG (white first, then a scene)."""
     name = "run_python"
+    visual_output, visual_repair = "any", True
     description = "Runs a Python script"
     input_schema = {"type": "object", "properties": {"code": {"type": "string"}}, "required": []}
     read_only = True

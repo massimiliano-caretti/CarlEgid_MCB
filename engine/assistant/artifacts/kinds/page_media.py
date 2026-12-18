@@ -8,6 +8,7 @@ installed here; the browser pdf.py and slides_png.py use) through Playwright.
                                            needs no sideways scroll: a timeline's axis)
   page_png_framed(files, filename, w, h)   ExportResult: the whole page in a w x h PNG (a square or a story for
                                            social posts): scaled down with CSS zoom until it fits, centred
+  page_png_top(files, filename, w, max_h)  ExportResult: the top of the page, what a reader sees first (a look)
   page_mp4(files, filename, seconds, fps)  ExportResult: the page's animation as an H.264 MP4 (ffmpeg encodes it)
   with_audio(video, wav)                   (the MP4 with the WAV as its sound track, None) or (None, why not): ffmpeg
                                            copies the picture and encodes the sound as AAC (MP3 when AAC fails)
@@ -207,6 +208,17 @@ def page_png(files: dict[str, bytes], filename: str, width: int = WIDTH, widen: 
         return await page.screenshot(full_page=True, type="png")
 
     return _picture(files, filename, width, HEIGHT, whole)
+
+
+def page_png_top(files: dict[str, bytes], filename: str, width: int = WIDTH, max_height: int = 1600) -> ExportResult:
+    """The top of the page (at most `max_height` px of it) as one PNG: what a reader sees first (the visual check of
+    a page a turn made, engine/agents/loop/visual_sheet.py)."""
+    async def top(page) -> bytes:
+        height = min(max_height, int(await page.evaluate("document.documentElement.scrollHeight")))
+        await page.set_viewport_size({"width": width, "height": max(200, height)})
+        return await page.screenshot(type="png")
+
+    return _picture(files, filename, width, HEIGHT, top)
 
 
 # how far a box scrolls sideways (0 when it is not there); two frames, for a page that draws again when it widens

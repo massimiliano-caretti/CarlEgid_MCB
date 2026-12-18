@@ -138,6 +138,8 @@ DATA_PYLIB = Path(__file__).resolve().parents[2] / "sandbox" / "helpers" / "pyli
 
 class RunPythonTool(Tool):
     name = "run_python"
+    visual_output = "any"                     # looked at before it is told (loop/visual_check.py)
+    visual_repair = True
     path_scope = "shell"
     path_arguments = ()
     default_path = "."

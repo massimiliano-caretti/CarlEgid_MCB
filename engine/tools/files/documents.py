@@ -195,6 +195,8 @@ def requested_formats(value) -> list[str]:
 
 class CreateDocumentTool(Tool):
     name = "create_document"
+    visual_output = "document"                     # looked at before it is told (loop/visual_check.py)
+    visual_repair = True
     group = "documents"
     description = (
         "Creates documents (books, reports, articles, letters, slides) from Markdown with pandoc. Markdown: '# Chapter', "
@@ -365,6 +367,8 @@ class CreateSpreadsheetTool(Tool):
 
 class CompileLatexTool(Tool):
     name = "compile_latex"
+    visual_output = "document"                     # looked at before it is told (loop/visual_check.py)
+    visual_repair = True
     group = "documents"
     path_scope = "file_write"                      # the PDF and the auxiliary files are written next to the source
     description = (

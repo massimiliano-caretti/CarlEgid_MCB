@@ -93,6 +93,7 @@ class PictureTool(Tool):
 
     def __init__(self, name):
         self.name = name
+        self.visual_output, self.visual_repair = ("any" if name == "run_python" else "image"), True
 
     async def run(self, arguments, context):
         path = context.workspace / "outputs" / "montagna_innevata.png"

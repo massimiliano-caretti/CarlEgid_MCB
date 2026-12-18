@@ -33,6 +33,7 @@ RGBA_ERROR = "Exit code: 1\n--- output ---\nTypeError: ImageDraw.ellipse() got a
 class ScriptTool(Tool):
     """run_python as the live turn saw it: failures first (results[i] False), then the PNG in the chat's outputs/."""
     name = "run_python"
+    visual_output, visual_repair = "any", True        # as RunPythonTool declares (loop/visual_kinds.py)
     description = "Runs a Python script"
     input_schema = {"type": "object", "properties": {"code": {"type": "string"}}, "required": []}
     read_only = True

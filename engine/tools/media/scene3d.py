@@ -144,6 +144,8 @@ def scene_line(spec, plan: dict) -> str:
 
 class Create3DSceneTool(Tool):
     name = TOOL_NAME
+    visual_output = "video"                     # looked at before it is told (loop/visual_check.py)
+    visual_repair = True
     title = "Create a 3D video scene"
     group = "media"
     keyword_only = True

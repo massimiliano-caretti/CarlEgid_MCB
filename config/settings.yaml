@@ -1411,18 +1411,21 @@ agent:
                                        # and its account alone; ordinary replies unchanged (a repair: on)
   visual_check: true                   # owner 2026-11-25: on. Every picture a turn makes is looked at by a vision model
                                        # before it is described (score 1-5); below the minimum one repair round, the better
-                                       # one presented, nothing deleted; no vision room = said, never invented; false = no look
+                                       # one presented, nothing deleted; no vision room = said, never invented; false = no look.
+                                       # Videos and GIFs (a contact sheet of frames where the picture changes), pages and
+                                       # AppliCE (a screenshot), PDFs and slides (the first pages) too (owner 2026-12-18)
   visual_check_min_score: 4            # a score below this asks the one repair
   visual_check_timeout_s: 90           # each look: at most this long...
   visual_check_max_tokens: 260         # ...this many tokens of verdict (its description first)...
-  visual_check_image_side: 1024        # ...and the image at most this many pixels a side
-  visual_check_max_looks: 4            # looks a turn at most (scripts, generate_image, edit_image, create_diagram)
+  visual_check_image_side: 1024        # ...and the image (a video's contact sheet too) at most this many pixels a side
+  visual_check_max_looks: 4            # looks a turn at most (the tools that declare a visual_output: scripts, images,
+                                       # videos, 3D scenes, AppliCE, documents)
   visual_check_ground_truth: true      # what each look saw, or that it could not look, reaches the model as a step note:
                                        # the reply describes only that ("controlla sempre prima", a repair: on)
   visual_claims_check: true            # a final answer telling what no look saw (or a picture never seen) is withdrawn
                                        # once; a closing answer at the limit loses those sentences (a repair: on)
   made_files_note: true                # files a script made that are not pictures: told only once read; sounds and
-                                       # videos never described as heard (a repair: on)
+                                       # videos not looked at never described as heard or seen (a repair: on)
   analyze_image_scene_mode: true       # analyze_image on a picture made in the chat describes what is drawn and its
                                        # defects, never "no text, numbers or formulas" first (a repair: on)
   python_session_in_project: true      # python_session runs in the open project (current folder; its modules import

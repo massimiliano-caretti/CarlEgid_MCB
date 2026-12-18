@@ -308,6 +308,8 @@ def _seconds(value) -> float | None:
 class ExtendVideoTool(Tool):
     path_scope = "file_read"                       # source video (resolve_code_path: relative to the project)
     name = "extend_video"
+    visual_output = "video"                     # looked at before it is told (loop/visual_check.py)
+    visual_repair = True
     group = "media"
     description = (
         "EXTENDS a video (generated or the user's): its last frame is animated with a new English prompt "
@@ -374,6 +376,7 @@ class ExtendVideoTool(Tool):
 class AddAudioToVideoTool(Tool):
     path_scope = "file_read"
     name = "add_audio_to_video"
+    visual_output = "video"                     # looked at before it is told; no repair: an edit of a given file
     group = "media"
     description = (
         "Adds a SOUNDTRACK to an existing video, fitted to its length: audio=music (instrumental, ComfyUI "

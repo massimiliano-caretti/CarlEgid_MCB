@@ -87,6 +87,7 @@ async def resize(source: Path, resolution: str, fit: str = "keep") -> tuple[Path
 class ResizeVideoTool(Tool):
     path_scope = "file_read"
     name = "resize_video"
+    visual_output = "video"                     # looked at before it is told; no repair: an edit of a given file
     group = "media"
     description = (
         "Saves a COPY of a video at another resolution (a portrait video stays portrait). fit: keep (no bars), pad "

@@ -64,8 +64,9 @@ class ProgramRequestSettings:
     visual_check_timeout_s: float = 90.0
     visual_check_max_tokens: int = 260
     visual_check_image_side: int = 1024
-    # Look before describing (the owner 2026-11-25, "controlla sempre prima"; repairs, on): every picture a turn makes
-    # (scripts, generate_image, edit_image, create_diagram) is looked at, at most visual_check_max_looks a turn;
+    # Look before describing (the owner 2026-11-25, "controlla sempre prima"; repairs, on): every picture, video, page
+    # and document a turn makes (the tools' visual_output: loop/visual_kinds.py) is looked at, at most
+    # visual_check_max_looks a turn;
     # visual_check_ground_truth: what each look saw (or that it could not look) goes to the model as a step note;
     # visual_claims_check: a final answer telling what no look saw is withdrawn once (visual_claims.py);
     # made_files_note: files a script made that are not pictures are told only once read (made_files.py);

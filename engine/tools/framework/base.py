@@ -13,10 +13,8 @@ A tool declares:
   - plan_safe                        -> not read-only, but it enforces the plan mode itself (allowed there too)
   - path_scope / target_paths()      -> which paths the call acts on, and how (path permission rules)
 The operational declarations (group, read_only, path_scope, keyword_only, owner_only...) are CarlEgid's own metadata,
-read together through ops() (a ToolOps); they never enter the MCP descriptor.
-
-The ToolContext gives the tool everything it needs
-(engine services, working folder of the chat, event emission).
+read together through ops() (a ToolOps); they never enter the MCP descriptor. The ToolContext gives the tool everything it
+needs (engine services, working folder of the chat, event emission).
 """
 
 from __future__ import annotations
@@ -32,17 +30,15 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Awaitable, Callable, Iterator
 
 from engine.core import stream_events
-from engine.tools.framework.definition import (
-    EMPTY_INPUT_SCHEMA, ToolAnnotations, ToolDefinition, ToolOps, derived_annotations, function_tool,
-)
+from engine.tools.framework.definition import (EMPTY_INPUT_SCHEMA, ToolAnnotations, ToolDefinition, ToolOps,
+                                               derived_annotations, function_tool)
 
 if TYPE_CHECKING:
     from engine.core.service_views import TurnServices
 
 
-# ToolResult.error_kind of a failed call: the three kinds an MCP client tells apart. Protocol: the call itself is wrong
-# (unknown tool, arguments that are not a JSON object); invalid input: arguments the tool could not read; execution:
-# everything else (the tool failed, a refusal, a denied permission)
+# ToolResult.error_kind of a failed call, the three kinds an MCP client tells apart. Protocol: the call itself is wrong
+# (unknown tool, arguments not a JSON object); invalid input: arguments not readable; execution: anything else
 ERROR_PROTOCOL = "protocol"
 ERROR_INVALID_INPUT = "invalid_input"
 ERROR_EXECUTION = "execution"
@@ -256,6 +252,10 @@ class Tool(ABC):
     # The arguments CarlEgid calls the tool with by itself when an answer announced the step and never made it
     # (engine/agents/loop/harness_announced.py); None = never: only where no argument needs the model's choice
     harness_arguments: dict | None = None
+    # What a call makes for the eye, seen by vision before the answer tells it (loop/visual_kinds.py): image, video, page,
+    # document, any (by extension: a script), "" nothing; visual_repair: a low score asks the one repair round
+    visual_output: str = ""
+    visual_repair: bool = False
 
     def unavailable(self) -> str | None:
         """Why the tool cannot run now whatever the turn (an MCP server whose circuit is open); None = it can."""

@@ -190,6 +190,8 @@ class KernelManager:
 
 class PythonSessionTool(Tool):
     name = "python_session"
+    visual_output = "any"                     # looked at before it is told (loop/visual_check.py)
+    visual_repair = True
     group = "code"
     description = (
         "Runs Python code in the chat's PERSISTENT session (like a notebook): variables and imports stay for the next "

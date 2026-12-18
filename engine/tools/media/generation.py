@@ -130,6 +130,8 @@ def clamp_dimension(value) -> int | None:
 
 class GenerateImageTool(Tool):
     name = "generate_image"
+    visual_output = "image"                     # looked at before it is told (loop/visual_check.py)
+    visual_repair = True
     group = "media"
     description = (
         "Generates a NEW image from a text description (ComfyUI, comfyui.image_model). Write the prompt in ENGLISH, "
@@ -220,6 +222,8 @@ def reference_images(arguments: dict, context: ToolContext) -> list[Path] | str:
 
 class GenerateVideoTool(Tool):
     name = "generate_video"
+    visual_output = "video"                     # looked at before it is told (loop/visual_check.py)
+    visual_repair = True
     path_scope = "file_read"
     path_arguments = ("start_image_path",)
     paths_from_process_cwd = True

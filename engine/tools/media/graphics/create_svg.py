@@ -21,6 +21,8 @@ from engine.core.service_views import SettingsView
 
 class CreateSvgTool(Tool):
     name = "create_svg"
+    visual_output = "image"                     # looked at before it is told (loop/visual_check.py)
+    visual_repair = True
     group = "documents"
     path_scope = PATH_SCOPE_READ            # a source SVG is only read: the results go into the chat's outputs folder
     path_arguments = ("path",)

@@ -123,6 +123,8 @@ async def inspect_diagram(path: Path, context: ToolContext, preview: bool = True
 
 class CreateDiagramTool(Tool):
     name = "create_diagram"
+    visual_output = "image"                     # looked at before it is told (loop/visual_check.py)
+    visual_repair = True
     group = "documents"
     path_scope = PATH_SCOPE_READ            # a source file is only read: the results go into the chat's outputs folder
     path_arguments = ("path",)

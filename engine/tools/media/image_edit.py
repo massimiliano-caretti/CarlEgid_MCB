@@ -80,6 +80,8 @@ class EditImageTool(Tool):
     path_arguments = ("path", "mask_path")
     paths_from_process_cwd = True                  # resolve_image: os.path.expanduser + resolve
     name = "edit_image"
+    visual_output = "image"                     # looked at before it is told (loop/visual_check.py)
+    visual_repair = True
     group = "media"
     description = (
         "EDITS an existing image according to a description IN ENGLISH of the desired result (e.g. 'same photo, "

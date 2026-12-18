@@ -24,6 +24,8 @@ def folder(arguments: dict) -> str | None:
 
 class ArtifactPublishTool(Tool):
     name = "artifact_publish"
+    visual_output = "page"                     # looked at before it is told (loop/visual_check.py)
+    visual_repair = True
     group = GROUP
     keyword_only = True
     project_writes = ""
