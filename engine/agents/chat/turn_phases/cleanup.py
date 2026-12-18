@@ -96,6 +96,9 @@ async def cleanup(runner: "ChatRunner", turn: TurnState) -> None:
                                             turn.coding_task, getattr(turn.model, "name", ""), turn.user_text,
                                             emit=turn.emit)
     strategy_overrides.end_turn(turn.turn_strategies)
+    if turn.strategy_plan is not None:                            # LAB-2: the plan leaves the turn's scope
+        from engine.agents.strategy.selector import plan as selector_plan
+        selector_plan.end_turn(turn.strategy_plan)
     if request.mcp_servers:                               # a script's request servers leave the bridge (mcp_chat.py)
         from engine.integrations.mcp_chat import release as release_chat_servers
         await release_chat_servers(services, conversation_id)

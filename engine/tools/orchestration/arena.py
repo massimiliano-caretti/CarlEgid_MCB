@@ -175,6 +175,10 @@ class ArenaTool(Tool):
             return ToolResult.failure("no project open: open it with open_project first (the arena works on copies of it)")
         if context.agent_label:
             return ToolResult.failure("the arena can be started only by the main agent")
+        from engine.agents.strategy.selector.gate import extra_agent_refusal
+        refusal = extra_agent_refusal(context, "arena")       # LAB-2: measured not to pay its cost on this model
+        if refusal:
+            return ToolResult.failure(refusal)
         count = clamp_attempts(arguments.get("attempts"))
         budget = getattr(context, "strategy_budget", None)
         if budget is not None and hasattr(budget, "arena"):

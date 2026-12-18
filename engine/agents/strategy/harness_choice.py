@@ -374,7 +374,7 @@ async def record_turn(services: ModelAccess, recorder: Any, loop: Any, status: s
             task_store.write(run_id, parts={OUTCOME_PART: {"model": model, "machine": machine, "kind": kind,
                                                            "profile": profile, "success": success,
                                                            "outcome": result, "seconds": seconds, "amended": ""}})
-        return {**part, "success": success, "outcome": result, "seconds": seconds}
+        return {**part, "success": success, "outcome": result, "seconds": seconds, "machine": machine}
     except Exception as exc:
         logger.debug("Harness outcome not recorded: %s", exc)
         return None

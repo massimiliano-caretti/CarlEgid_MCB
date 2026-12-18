@@ -1,6 +1,7 @@
 """
 Settings of the evaluation lab (LAB-1, engine/agents/lab/, docs/LAB.md): the `lab:` section, the unattended idle
-runs. Nothing here reaches an ordinary turn.
+runs and the measured strategy selector (LAB-2, engine/agents/strategy/selector/). Nothing here reaches an ordinary
+turn.
 """
 
 from __future__ import annotations
@@ -19,3 +20,12 @@ class LabSettings:
     idle_max_minutes: float = 60
     # idle_max_load_per_cpu: the machine counts as idle below this load average per CPU
     idle_max_load_per_cpu: float = 0.5
+    # strategy_selector (LAB-2, engine/agents/strategy/selector/): coding turns pick their strategies (difficulty route,
+    # harness auto, best-of-N / tree search, delegation and arena calls) from the verified solutions per hour measured
+    # for the model, the kind of task and this machine, with a bounded exploration. OFF by default: turning it on
+    # changes behaviour and must be measured first; off, the turns run exactly as before (the outcomes are measured
+    # either way)
+    strategy_selector: bool = False
+    # strategy_explore_share: the share of eligible coding turns (never one the user marked important) that try the
+    # less measured arm of one strategy; clamped to 0..0.2
+    strategy_explore_share: float = 0.05

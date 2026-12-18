@@ -15,6 +15,9 @@ harness_choice.py), with the same success rule (engine/llm/catalogue/model_tasks
   failed_attempts_s  the seconds of the candidates the turn's selectors discarded (arena, best-of-N)
   selections  the selector decisions of the turn (candidates, valid, chosen valid)
   tokens      prompt + output tokens of the turn's model calls
+  kind, machine, arms  the kind of coding task (bug | change), the machine class and the strategies the turn ran
+              with (engine/agents/strategy/selector/arms.py): what the strategy selector (LAB-2) scores per model x
+              kind x machine
 A later regenerate or undo of the turn's changes (amend_run, the same signals as the harness outcome) turns an
 accepted entry into failed: its time becomes failed-attempt time.
 
@@ -42,7 +45,7 @@ from engine.core.service_views import SettingsView
 logger = logging.getLogger(__name__)
 
 STATS_FILE = "solution_costs.json"
-MAX_ENTRIES = 500
+MAX_ENTRIES = 1000                  # the strategy selector compares arms per model x kind x machine
 ACCEPTED, FAILED, NO_CHANGE, INTERRUPTED = "accepted", "failed", "no_change", "interrupted"
 COSTED = (ACCEPTED, FAILED)
 
@@ -120,6 +123,14 @@ class SolutionCostStore:
         with self._lock:
             return json.loads(json.dumps(self._load()))
 
+    def select(self, model: str, machine: str, kind: str) -> list[dict]:
+        """The costed entries of one model x machine x kind of coding task: {outcome, seconds, arms} (the strategy
+        selector's input; engine/agents/strategy/selector/)."""
+        with self._lock:
+            return [{"outcome": e.get("outcome"), "seconds": e.get("seconds"), "arms": dict(e.get("arms") or {})}
+                    for e in self._load() if e.get("model") == model and e.get("machine") == machine
+                    and e.get("kind") == kind and e.get("outcome") in COSTED]
+
 
 _stores: dict[str, SolutionCostStore] = {}
 _stores_lock = threading.Lock()
@@ -150,7 +161,7 @@ def forget_stores() -> None:
 # --------------------------------------------------------------------------- #
 
 def turn_entry(loop: Any, status: str, ledger_summary: dict | None, seconds: float, profile: str,
-               run_id: str | None) -> dict | None:
+               run_id: str | None, *, kind: str = "", machine: str = "", arms: dict | None = None) -> dict | None:
     """The entry of a finished coding turn (None for a turn that is not a coding turn)."""
     if loop is None or not getattr(getattr(loop, "_config", None), "coding", False):
         return None
@@ -170,22 +181,27 @@ def turn_entry(loop: Any, status: str, ledger_summary: dict | None, seconds: flo
             "status": status, "outcome": outcome, "seconds": round(max(0.0, float(seconds)), 1),
             "phases": dict(summary.get("seconds") or {}),
             "failed_attempts_s": float(summary.get("failed_attempts_s") or 0.0),
-            "selections": list(summary.get("selections") or []), "tokens": tokens, "amended": ""}
+            "selections": list(summary.get("selections") or []), "tokens": tokens, "amended": "",
+            "kind": kind, "machine": machine, "arms": dict(arms or {})}
 
 
-def record_turn(services: SettingsView, recorder: Any, loop: Any, status: str) -> dict | None:
-    """Adds the finished coding turn (its ledger read from the running activity tracker). Never raises."""
+def record_turn(services: SettingsView, recorder: Any, loop: Any, status: str, machine: str = "") -> dict | None:
+    """Adds the finished coding turn (its ledger read from the running activity tracker; machine: the harness
+    outcome's machine class). Never raises."""
     try:
         from engine.agents.runs import activity
         from engine.agents.strategy.harness_choice import PART
+        from engine.agents.strategy.selector.arms import turn_arms
 
         tracker = activity.current()
         ledger = getattr(tracker, "ledger", None)
         now = tracker._clock() if tracker is not None else time.monotonic()
         seconds = now - tracker.started if tracker is not None else 0.0
         part = recorder.part(PART) if recorder is not None and hasattr(recorder, "part") else None
-        entry = turn_entry(loop, status, ledger.summary(now) if ledger is not None else None, seconds,
-                           (part or {}).get("profile") or "full", getattr(recorder, "run_id", None))
+        profile = (part or {}).get("profile") or "full"
+        entry = turn_entry(loop, status, ledger.summary(now) if ledger is not None else None, seconds, profile,
+                           getattr(recorder, "run_id", None), kind=(part or {}).get("kind") or "", machine=machine,
+                           arms=turn_arms(recorder, loop, profile))
         if entry is not None:
             store_for(services).record(entry)
         return entry

@@ -373,6 +373,10 @@ class DelegateTaskTool(Tool):
         refusal = helper_refusal(context, agent) or repeat_refusal(context, agent)
         if refusal:
             return ToolResult.failure(refusal)
+        from engine.agents.strategy.selector.gate import extra_agent_refusal
+        refusal = extra_agent_refusal(context, "delegation")  # LAB-2: measured not to pay its cost on this model
+        if refusal and not str(arguments.get("continue") or "").strip():
+            return ToolResult.failure(refusal)
         services: SettingsView = context.services
         settings = services.settings
         limit = settings.agent.max_tool_output_chars
@@ -450,6 +454,10 @@ class DelegateParallelTool(Tool):
         tasks = [t for t in (arguments.get("tasks") or []) if isinstance(t, dict) and str(t.get("task", "")).strip()]
         if not tasks:
             return ToolResult.failure("no valid task")
+        from engine.agents.strategy.selector.gate import extra_agent_refusal
+        refusal = extra_agent_refusal(context, "delegation")  # LAB-2: measured not to pay its cost on this model
+        if refusal:
+            return ToolResult.failure(refusal)
         dropped = tasks[self.MAX_PARALLEL_TASKS:]
         tasks = tasks[: self.MAX_PARALLEL_TASKS]
         await context.status(msg("Launching {count} agents in parallel: {agents}", count=len(tasks),

@@ -48,6 +48,7 @@ class TurnState:
     slot_cap_token: Any = None                         # the cap set for this turn's task (parallel_slot.cap_turn)
     chat_model: str | None = None                      # model whose cache this chat holds (D86)
     turn_strategies: Any = None                        # strategy overrides + harness profile of the turn
+    strategy_plan: Any = None                          # LAB-2 strategy selector's plan (None = off / not a coding turn)
     delegation_turn: Any = None                        # what this turn's delegations know (agents/delegation)
 
     # prepare: the request, the model and the tool context

@@ -186,11 +186,12 @@ def describe(applied: dict[str, tuple[Any, str]]) -> str:
 # --------------------------------------------------------------------------- #
 
 async def begin_turn(services: ModelAccess, model: Any, coding: bool, text: str, requested_harness: str | None,
-                     recorder: Any = None) -> TurnStrategies:
+                     recorder: Any = None, harness: Any = None) -> TurnStrategies:
     """
     The strategies of the turn starting now: overrides of the model (coding turns), then the harness profile
-    (request > override > agent.harness, `auto` decided by engine/agents/strategy/harness_choice.py). Records the decisions
-    on the run; sets the turn's context only when an override applies. Never raises.
+    (request > override > agent.harness, `auto` decided by engine/agents/strategy/harness_choice.py, or by the strategy
+    selector's plan when it made one: `harness`, a harness_choice.Choice). Records the decisions on the run; sets the
+    turn's context only when an override applies. Never raises.
     """
     from engine.agents.strategy import harness_profile
 
@@ -207,7 +208,7 @@ async def begin_turn(services: ModelAccess, model: Any, coding: bool, text: str,
                     recorder.decision("strategy_overrides", f"strategy overrides for {getattr(model, 'name', '')}: "
                                       f"{describe(state.applied)}", task_kind=state.kind,
                                       switches={switch: value for switch, (value, _) in state.applied.items()})
-        await _choose_harness(services, model, coding, requested_harness, state, recorder)
+        await _choose_harness(services, model, coding, requested_harness, state, recorder, harness)
     except Exception as exc:
         logger.warning("Turn strategies not resolved (defaults kept): %s", exc)
         state.profile = harness_profile.resolve(settings, requested_harness, coding)
@@ -216,7 +217,7 @@ async def begin_turn(services: ModelAccess, model: Any, coding: bool, text: str,
 
 
 async def _choose_harness(services: ModelAccess, model: Any, coding: bool, requested: str | None, state: TurnStrategies,
-                          recorder: Any) -> None:
+                          recorder: Any, planned: Any = None) -> None:
     from engine.agents.strategy import harness_choice, harness_profile
 
     if not coding:
@@ -225,7 +226,7 @@ async def _choose_harness(services: ModelAccess, model: Any, coding: bool, reque
     configured = harness_profile.setting_of(state.agent)
     wanted = harness_profile.choice_of(requested) if requested else configured
     if wanted == harness_profile.AUTO:
-        choice = await harness_choice.choose(services, model, state.kind)
+        choice = planned or await harness_choice.choose(services, model, state.kind)
         state.profile, state.cap_verification = choice.profile, False      # tests and fix rounds never cut
         if recorder is not None:
             recorder.decision("harness", choice.text, harness=choice.profile, auto=True, task_kind=state.kind,

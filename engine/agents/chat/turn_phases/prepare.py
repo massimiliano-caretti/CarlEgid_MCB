@@ -298,8 +298,15 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
     # Strategy switches of the model (agent.strategy_overrides, engine/agents/strategy/strategy_overrides.py) and the
     # harness profile (engine/agents/strategy/harness_profile.py): lean = few model calls, short prompt, context by code;
     # auto = the profile measured better for this model (engine/agents/strategy/harness_choice.py)
+    # LAB-2 (lab.strategy_selector, off by default; engine/agents/strategy/selector/): the coding turn's strategies from
+    # the verified solutions per hour measured for the model, the kind of task and this machine; off = one attribute read
+    if turn.coding_task and getattr(getattr(services.settings, "lab", None), "strategy_selector", False):
+        from engine.agents.strategy.selector import plan as selector_plan
+        turn.strategy_plan = await _timed(turn, "selector", selector_plan.plan_turn(services, turn, request,
+                                                                                     routing_part))
     turn.turn_strategies = await _timed(turn, "strategies", strategy_overrides.begin_turn(
-        services, turn.model, turn.coding_task, turn.user_text, request.harness, turn.recorder))
+        services, turn.model, turn.coding_task, turn.user_text, request.harness, turn.recorder,
+        harness=getattr(turn.strategy_plan, "harness", None)))
     turn.lean = turn.turn_strategies.profile == harness_profile.LEAN
     # agent.coding_lean_mode (engine/agents/loop/lean_mode.py): the lean profile's turn with three tools and a short
     # prompt, the verification level kept (baseline and impact tests)

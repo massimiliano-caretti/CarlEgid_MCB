@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**264 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 9 off by the owner's decision, 119 opt-in by design, 35 waiting for its A/B, 17 waiting for its GPU run, 25 waiting for its live check.
+**265 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 9 off by the owner's decision, 119 opt-in by design, 36 waiting for its A/B, 17 waiting for its GPU run, 25 waiting for its live check.
 
 ## server
 
@@ -301,6 +301,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `lab.idle_runs` | `false` | true = the conquered cases run unattended while the computer is idle (scripts/eval/lab_idle.py); OFF until the owner confirms it | off by the owner's decision | TODO_LIST.md LAB-1 (the conquered cases run unattended while the computer is idle: built behind this switch, OFF until the owner confirms it, as every GPU or long run needs his word) | the owner confirms the idle runs |
+| `lab.strategy_selector` | `false` | LAB-2: coding turns pick route / harness auto / best-of-N / tree search / delegation / arena from the verified solutions per hour measured per model x task kind x machine (engine/agents/strategy/selector/, docs/LAB.md); OFF until measured | waiting for its A/B | tests/unit/agents/strategy/selector/ (decisions, exploration, the lab gate's bar, the gate of the extra agents, a coding turn through the real ChatRunner) | scripts/eval/lab_ab.py --switch lab.strategy_selector keeps it (no case worse on any quality dimension) AND live coding turns with it on show no fewer verified solutions per hour than with it off on the same model, machine and task set |
 
 ## safety
 

@@ -152,6 +152,16 @@ def planned_attempts(effort: str, difficulty_score: int | None, failed: bool = F
     return max(1, min(count, max_attempts))
 
 
+class ModeView:
+    """The agent settings with best_of_n replaced for one turn (the strategy selector's pick)."""
+
+    def __init__(self, base: Any, mode: str):
+        self._base, self.best_of_n = base, mode
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._base, name)
+
+
 @dataclass(frozen=True)
 class SplitPlan:
     """best_of_n_budget split: the N attempts of the turn share one attempt's steps and seconds."""
@@ -361,13 +371,14 @@ async def _announce(services: ConversationStorage, context: "ToolContext", trans
 
 async def maybe_best_of_n(services: ChatWorkspace, loop, context: "ToolContext", *, task: str, final_text: str, effort: str,
                           model_name: str, emit, transcript=None, difficulty_score: int | None = None,
-                          turn_seconds: float = 0.0, attempts: Any = None) -> ArenaRecord | None:
+                          turn_seconds: float = 0.0, attempts: Any = None, mode: str | None = None) -> ArenaRecord | None:
     """
     End of a coding turn: runs best-of-N when trigger() says so and N >= 2, then switches the project to the pick
     (with permission) and announces it. Never raises (a failure leaves the turn's changes as they are). attempts: the
-    request's best_of_n (exactly N); loop.best_of_n_plan: the split budget decided at the start of the turn.
+    request's best_of_n (exactly N); loop.best_of_n_plan: the split budget decided at the start of the turn; mode: the
+    strategy selector's pick for this turn in place of agent.best_of_n (None = the setting).
     """
-    settings = services.settings.agent
+    settings = services.settings.agent if mode is None else ModeView(services.settings.agent, mode)
     try:
         why = trigger(settings, loop, context, effort, attempts)
         if not why:

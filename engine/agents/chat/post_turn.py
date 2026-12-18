@@ -159,9 +159,11 @@ class PostTurnMixin:
                                           documents=bool(getattr(request, "documents_only", False)))
             trajectory_labels.record_label(self._services, self.task_store, recorder.run_id, status, loop)
             # coding turns: passed / failed and time per harness profile (engine/agents/strategy/harness_choice.py)
-            await harness_choice.record_turn(self._services, recorder, loop, status, self.task_store)
-            # seconds per phase, accepted or not: the JSON write (~4 ms at 500 entries) off the event loop
-            await asyncio.to_thread(solution_cost.record_turn, self._services, recorder, loop, status)
+            counted = await harness_choice.record_turn(self._services, recorder, loop, status, self.task_store)
+            # seconds per phase, accepted or not, and the strategies the turn ran with (the strategy selector's input,
+            # engine/agents/strategy/selector/): the JSON write off the event loop
+            await asyncio.to_thread(solution_cost.record_turn, self._services, recorder, loop, status,
+                                    (counted or {}).get("machine") or "")
         except Exception as exc:
             logger.debug("Turn outcome not recorded: %s", exc)
 

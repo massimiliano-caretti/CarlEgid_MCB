@@ -71,23 +71,36 @@ async def finalize(runner: "ChatRunner", turn: TurnState) -> None:
     strategy_budget.finish_turn(loop, turn.coding_task)         # the turn's measured profile (before the extras)
     await asyncio.to_thread(tool_telemetry.flush, services)  # the turn's tool-call counts reach the file (fsync: off
     #                                                          the loop, 10-13 ms measured 2026-10-28)
+    search, heavy = "none", False                          # what ran, for the strategy selector's measure (LAB-2)
     if turn.coding_task and not turn.plan_turn and not turn.fast and not turn.lean and loop.modified_files:
         # Tree search (engine/agents/strategy/tree_search.py, opt-in) or best-of-N (engine/agents/strategy/best_of_n.py):
         # deep/heavy effort or a failed verification -> more attempts in isolated copies, the hybrid verifier picks the
-        # winner (switching asks permission)
+        # winner (switching asks permission). The strategy selector's plan (lab.strategy_selector) may pick the arm
         from engine.agents.strategy.best_of_n import maybe_best_of_n
         from engine.agents.strategy.tree_search import maybe_tree_search
+        mode = turn.strategy_plan.search_mode() if turn.strategy_plan is not None else None
+        tree = request.tree_search if mode is None else mode == "tree_search"
         searched = await maybe_tree_search(services, loop, tool_context, task=user_text, final_text=turn.final_text,
                                            effort=request.effort, model_name=model.name, emit=emit,
                                            transcript=transcript, turn_seconds=time.monotonic() - turn.started_clock,
-                                           override=request.tree_search)
-        if searched is None:
-            await maybe_best_of_n(services, loop, tool_context, task=user_text, final_text=turn.final_text,
-                                  effort=request.effort, model_name=model.name, emit=emit, transcript=transcript,
-                                  difficulty_score=getattr(turn.effort_decision, "score", None),
-                                  turn_seconds=time.monotonic() - turn.started_clock, attempts=request.best_of_n)
+                                           override=tree)
+        if searched is not None:
+            search = "tree_search"
+        elif mode != "none":
+            picked = await maybe_best_of_n(services, loop, tool_context, task=user_text, final_text=turn.final_text,
+                                           effort=request.effort, model_name=model.name, emit=emit,
+                                           transcript=transcript,
+                                           difficulty_score=getattr(turn.effort_decision, "score", None),
+                                           turn_seconds=time.monotonic() - turn.started_clock,
+                                           attempts=request.best_of_n, mode="on" if mode == "best_of_n" else None)
+            search = "best_of_n" if picked is not None else search
     if request.effort == HEAVY_EFFORT and heavy_applies(loop, turn.final_text, turn.plan_turn, turn.coding_task):
         turn.final_text = await runner._heavy_final_answer(loop, transcript, model.name, turn.final_text, emit)
+        heavy = True
+    if turn.coding_task and turn.recorder is not None:
+        from engine.agents.strategy.selector import arms
+        arms.mark_turn(turn.recorder, route=arms.route_arm(turn.effort_decision, request.effort), search=search,
+                       heavy=heavy)
     if turn.complex_task and loop.tool_log and turn.learn:
         await runner._learn_skill(loop, user_text, request.user_id, conversation_id, emit)
     if loop.solved_errors and services.lessons and turn.learn:

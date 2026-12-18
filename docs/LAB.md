@@ -105,6 +105,73 @@ When the owner turns it on, a timer may call the script during the night. A run 
 The run executes the gate, then the live cases, as child processes. It checks every 2 s and stops the child **at once**
 when a chat starts, when the owner pauses, or when the budget ends.
 
+## The strategy selector (LAB-2, OFF)
+
+`lab.strategy_selector: false` and `lab.strategy_explore_share: 0.05`. The code is in `engine/agents/strategy/selector/`.
+It generalises harness auto (`engine/agents/strategy/harness_choice.py`) to every strategy of a coding turn. Each turn
+is scored on this lab's metric, verified solutions per hour, per **model x kind of coding task (bug | change) x
+machine**.
+
+**Measured always, also with the switch off.** Every coding turn's entry in `data/solution_costs.json`
+(`engine/agents/runs/solution_cost.py`) now also carries `kind`, `machine` and `arms`. The arms are the strategies
+the turn ran with:
+
+| Strategy | Arms compared | Decided by the selector |
+|---|---|---|
+| route | `normal`, `deep` (an automatic effort estimated normal) | yes: raised to deep before the turn's context |
+| harness | `full`, `lean` | only with `agent.harness: auto`; no decision = harness auto's own choice |
+| search | `none`, `best_of_n`, `tree_search` | yes, among the arms the settings allow (tree search only when `agent.tree_search` is on, at deep effort) |
+| delegation | `unused`, `used` | the gate of `delegate_task` / `delegate_parallel` |
+| arena | `unused`, `used` | the gate of `arena` (run) |
+| heavy | `off`, `on` | never: heavy mode runs only at an effort the user chose |
+| team | `unused`, `used` | never: `team_task` asks the user every time |
+
+A regenerated answer or undone changes amend the entry as before: an accepted turn becomes failed.
+
+**Score.** The score of an arm is its verified turns divided by the hours of all its counted turns. Accepted
+(a change whose last test run passed) counts as verified. Failed turns add their seconds to the hours. Turns that
+changed nothing, and interrupted turns, are left out.
+
+**Decision.** The old behaviour is the baseline arm. Another arm replaces it only when all of these hold:
+
+- both arms have 8 counted turns (the model card's threshold);
+- its rate per hour is higher by a one-sided exact test of two Poisson rates (p < 0.05);
+- the baseline's pass rate is not higher by harness auto's Fisher test, so quality is never traded for speed.
+
+An extra agent (delegation, arena) runs only when its marginal gain pays its cost. Once both arms are measured, the
+turns that used it must score at least as many verified solutions per hour as the turns without it. Otherwise the
+tool answers the model "not started: ... do the work yourself". Without that measurement, it runs as before.
+
+**Safe exploration.** On a share of the eligible turns, at most 0.2, the selector tries the less measured arm of
+**one** strategy. The roll is a hash of the run id, so the same turn always rolls the same. Exploration has these
+limits:
+
+- the arm must have fewer than 32 turns;
+- it goes only towards more work: route deep, best-of-N after a turn that would have none, or an extra agent let
+  through;
+- harness goes both ways, because an auto lean turn keeps its verification level;
+- tree search is never explored.
+
+**Never explored:**
+
+- a turn the user marked important: an effort he chose ("Think harder"), a harness, best-of-N, tree search or several
+  approaches asked by the request, a regenerated answer, a resumed turn, fast mode. Such a turn keeps every baseline
+  and every extra agent;
+- a replay or scripted run (SG-4, this lab's gate and A/B), a turn with a deadline (the coding bench) or an automated
+  turn. The measured choices still apply there, so the A/B of `lab.strategy_selector` measures them;
+- an arm whose A/B was rejected (`ab/*.json`, the newest verdict of `agent.best_of_n`, `agent.tree_search` or
+  `agent.harness`). Such an arm is never picked either. A rejected `lab.strategy_selector` turns the selector off;
+- anything while the last release gate (`gates.jsonl`) lost a conquered case. Measured choices still apply then.
+
+The plan is a `strategy_selector` decision of the run and its part, with the evidence. A refused extra agent is one
+more decision.
+
+**Cost.**
+
+- Off: a coding turn reads one setting and marks its arms (a dict in the run). No module is loaded at start-up.
+- On: the plan takes one thread hop to read the entries and the lab's files. The lab's files are read at most once a
+  minute.
+
 ## In the interface
 
 The **Model Arena** page has an **Evaluation lab** section (`interface/js/components/model_arena_lab.js`, owner only),
