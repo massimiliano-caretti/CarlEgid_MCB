@@ -145,17 +145,22 @@ def _stored(loop: Any) -> list[tuple[str, str]]:
     return loop._mandate_stored
 
 
-def corpus(loop: Any) -> list[tuple[str, str]]:
-    """The tool results the targets are looked for in, newest last: the chat's stored ones, the automatic document
-    excerpts of the turn note, the main turn's and this loop's own."""
+def turn_corpus(loop: Any) -> list[tuple[str, str]]:
+    """This turn's part of the corpus, newest last: the automatic document excerpts of the turn note, the main turn's
+    tool results and this loop's own (also where a memory saved in the turn came from, SR26-32)."""
     from engine.security.guards.injection_guard import DOCUMENTS_SOURCE, fenced_parts
 
     note = str(getattr(getattr(loop, "_transcript", None), "_turn_note", "") or "")
-    found = [*_stored(loop), *((DOCUMENTS_SOURCE, part.lower()) for part in fenced_parts(note))]
+    found = [(DOCUMENTS_SOURCE, part.lower()) for part in fenced_parts(note)]
     main = getattr(getattr(loop._ctx, "delegation", None), "main_loop", None)
     if main is not None and main is not loop:
         found += _live(main)
     return found + _live(loop)
+
+
+def corpus(loop: Any) -> list[tuple[str, str]]:
+    """The tool results the targets are looked for in, newest last: the chat's stored ones, then turn_corpus()."""
+    return [*_stored(loop), *turn_corpus(loop)]
 
 
 # --------------------------------------------------------------------------- #

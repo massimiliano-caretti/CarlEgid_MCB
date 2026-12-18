@@ -4515,6 +4515,7 @@ export type Memory = {
   content: string;
   description: string;
   id: string;
+  origin?: string;
   type: string;
   [key: string]: any;
 };

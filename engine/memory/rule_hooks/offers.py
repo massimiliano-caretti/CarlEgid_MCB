@@ -69,8 +69,10 @@ def offer(services: ChatMemory, memory: dict | None, user_id: str | None, conver
     """The pending "automatic check" card of a saved rule (None: it stays a sentence, or it is already enforced)."""
     from engine.memory.proposals import PENDING, proposal_store
 
-    if not memory or memory.get("type") not in (None, "feedback"):
-        return None
+    from engine.memory.long_term_memory.helpers import unverified_document
+
+    if not memory or memory.get("type") not in (None, "feedback") or unverified_document(memory):
+        return None                                  # SR26-32: a rule read in a document waits for the user's confirm
     names = tool_names(services)
     compiled = compile_rule(rule_text(memory), words, names) if words else compile_memory(memory, names)
     if compiled.spec is None or rule_hook_store(services).for_memory(user_id, memory["id"]) is not None:

@@ -22,12 +22,15 @@ from engine.memory.long_term_memory.history import ACTOR_ENGINE, ACTOR_USER, Mem
 from engine.memory.long_term_memory.helpers import (
     DEFAULT_REVIEW_DAYS_FACT,
     DEFAULT_REVIEW_DAYS_FEEDBACK,
+    DOCUMENT_TYPE,
     DUPLICATE_SIMILARITY,
     EMBEDDING_RETRY_S,
     FEEDBACK_INDEX_MAX,
     INDEX_MAX_ENTRIES,
     LEGACY_USERS_FOLDER,
     MIRROR_DEBOUNCE_S,
+    ORIGIN_DOCUMENT,
+    ORIGIN_UNKNOWN,
     RESERVED_MIRROR_FILES,
     USERS_FOLDER,
     _mirror_file_text,
@@ -40,10 +43,14 @@ from engine.memory.long_term_memory.helpers import (
     default_review_at,
     embedding_text,
     fts_query,
+    gated_change,
+    index_line,
     logger,
+    normalize_origin,
     normalize_scope,
     normalize_type,
     slugify,
+    unverified_document,
     why_from_content,
 )
 
@@ -126,6 +133,7 @@ class LongTermMemory:
         confirmed: bool = True,
         semantic_dedup: bool = True,
         actor: str = ACTOR_ENGINE,
+        origin: str | None = None,
     ) -> dict[str, Any]:
         """
         Saves a memory of the user. If the same fact already exists (same name or semantically
@@ -136,8 +144,14 @@ class LongTermMemory:
         semantic_dedup=False: only a memory with the same name is updated (photo memories: "where I put the keys" and
         "where I put the passport" read alike but are different facts).
         actor: who / what saved it, kept in the memory's history (history.ACTOR_*).
+        origin: where it came from (helpers.ORIGINS; None = the actor's). A "document" one (SR26-32) is saved unconfirmed
+        and never as a rule, and never changes a memory that is not itself an unverified document one.
         """
+        origin = normalize_origin(origin, actor)
+        document = origin == ORIGIN_DOCUMENT
+        confirmed = confirmed and not document
         memory_type = normalize_type(memory_type)
+        memory_type = DOCUMENT_TYPE if document and memory_type == "feedback" else memory_type
         name = slugify(name or description)
         content, description = content.strip(), description.strip()
         why = (" ".join(str(why).split())[:300] if why else None) or why_from_content(content)
@@ -145,6 +159,8 @@ class LongTermMemory:
 
         same_name = self.get_by_name(name, user_id)
         existing = same_name or (self._find_semantic_duplicate(embedding, user_id) if semantic_dedup else None)
+        if existing and document and not unverified_document(existing):
+            existing = None                              # a new memory beside it: the other one stays as it is
         if existing:
             # An inferred update keeps the reason already recorded; an explicit save replaces it and confirms
             replace_why = bool(why) and (confirmed or not existing.get("why"))
@@ -162,11 +178,11 @@ class LongTermMemory:
             rowid = conn.execute(
                 """INSERT INTO memories (id, name, type, description, content, embedding,
                                          source_conversation_id, user_id, created_at, updated_at,
-                                         why, scope, review_at, confirmed)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                         why, scope, review_at, confirmed, origin)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (memory_id, unique_name, memory_type, description, content,
                  json.dumps(embedding) if embedding else None, source_conversation_id, user_id, now, now,
-                 why, normalize_scope(scope), review_at or None, 1 if confirmed else 0),
+                 why, normalize_scope(scope), review_at or None, 1 if confirmed else 0, origin),
             ).lastrowid
             history.record(conn, memory_id, "created", actor, always=True)
         self._vectors.appended(user_id, memory_id, rowid, embedding or None)   # the matrix patched, not rebuilt
@@ -187,7 +203,9 @@ class LongTermMemory:
         actor: str = ACTOR_ENGINE,
         action: str = "edited",
     ) -> dict[str, Any] | None:
-        """Changes the given fields (None = as it is); a change of what the user sees is a version (history.py)."""
+        """Changes the given fields (None = as it is); a change of what the user sees is a version (history.py). The
+        origin is kept; an unverified document memory is confirmed or made a rule only by the user (gated_change)."""
+        confirmed, memory_type = gated_change(lambda: self.get(memory_id), actor, confirmed, memory_type)
         fields: dict[str, Any] = {}
         if why is not None:
             fields["why"] = " ".join(str(why).split())[:300] or None
@@ -287,21 +305,22 @@ class LongTermMemory:
             name = name if taken is None or taken["id"] == memory_id else (current or {}).get("name") or \
                 self._unique_name(name, user_id)
         embedding = await self._embed(embedding_text(name, old["description"], old["content"]))
+        origin = old.get("origin") or (current or {}).get("origin") or ORIGIN_UNKNOWN     # as it was then
         values = (name, old["type"], old["description"], old["content"], old["why"], old["scope"], old["review_at"],
-                  old["confirmed"], json.dumps(embedding) if embedding else None, utc_now_iso())
+                  old["confirmed"], origin, json.dumps(embedding) if embedding else None, utc_now_iso())
         created_at = self.history.first_at(memory_id) or values[-1] if current is None else None
         with self._db.transaction() as conn:
             if current is None:
                 rowid = conn.execute(
                     """INSERT INTO memories (id, name, type, description, content, why, scope, review_at, confirmed,
-                                             embedding, updated_at, created_at, source_conversation_id, user_id)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                             origin, embedding, updated_at, created_at, source_conversation_id, user_id)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (memory_id, *values, created_at,
                      old["source_conversation_id"], user_id)).lastrowid
             else:
                 conn.execute("""UPDATE memories SET name = ?, type = ?, description = ?, content = ?, why = ?,
-                                       scope = ?, review_at = ?, confirmed = ?, embedding = ?, updated_at = ?
-                                WHERE id = ?""", (*values, memory_id))
+                                       scope = ?, review_at = ?, confirmed = ?, origin = ?, embedding = ?,
+                                       updated_at = ? WHERE id = ?""", (*values, memory_id))
             history.record(conn, memory_id, "restored", actor, detail=f"from version {int(version)}", always=True)
         if current is None:
             self._vectors.appended(user_id, memory_id, rowid, embedding or None)
@@ -357,7 +376,7 @@ class LongTermMemory:
         """The project and user memories without their vectors: what dates and name corrections are read from."""
         rows = self._db.query(
             """SELECT id, name, type, description, content, created_at, updated_at, last_used_at, use_count, user_id,
-                      why, scope, review_at, confirmed, source_conversation_id
+                      why, scope, review_at, confirmed, source_conversation_id, origin
                FROM memories WHERE type IN ('project', 'user') AND user_id IS ?""", (user_id,))
         return [_row_to_dict(row) for row in rows]
 
@@ -374,7 +393,8 @@ class LongTermMemory:
         is left out.
         """
         rows = self._db.query(
-            """SELECT name, type, description, content, created_at FROM memories WHERE user_id IS ? AND rowid IN (
+            """SELECT name, type, description, content, created_at, origin, confirmed FROM memories
+               WHERE user_id IS ? AND rowid IN (
                    SELECT rowid FROM (SELECT rowid FROM memories WHERE user_id IS ?
                                       ORDER BY updated_at DESC, rowid DESC LIMIT ?)
                    UNION
@@ -384,13 +404,12 @@ class LongTermMemory:
             (user_id, user_id, INDEX_MAX_ENTRIES, user_id, FEEDBACK_INDEX_MAX),
         )
         if not self.plan_labels:
-            return "\n".join(f"- [{r['type']}] {r['name']} - {r['description']}" for r in rows)
+            return "\n".join(index_line(r) for r in rows)
         from engine.memory.plan_dates import plan_label, superseded
 
         today = date.today()
         lines = [(r, plan_label(dict(r), today)) for r in rows if not superseded(dict(r))]
-        return "\n".join(f"- [{r['type']}] {r['name']} - {r['description']}" + (f" [{label}]" if label else "")
-                          for r, label in lines)
+        return "\n".join(index_line(r, label) for r, label in lines)
 
     async def search(self, query: str, top_k: int = 6, min_similarity: float = 0.45, user_id: str | None = None,
                      mark_used: bool = True) -> list[dict[str, Any]]:

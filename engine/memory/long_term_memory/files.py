@@ -13,7 +13,8 @@ readable, editable face.
                       user just edited is never rewritten for a date); a memory deleted in the panel or by a tool ->
                       its file removed, only when the file is still as CarlEgid wrote it
     the user writes   a file edited by hand -> the memory takes its type, description and text and is embedded again
-                      (the history records "edited, by you"); a new .md file -> a new memory (name from the file);
+                      (the history records "edited, by you"; its origin kept); a new .md file -> a new memory (name
+                      from the file, origin "imported": SR26-31);
                       a file deleted by hand -> NOT a deletion: a "Delete this memory too?" card in the memory panel,
                       asked once (Delete = the memory goes, its history keeps it; Dismiss or expiry = the file comes
                       back); a file put back meanwhile withdraws the question; a file renamed by hand (its front matter
@@ -343,6 +344,7 @@ class MemoryFiles:
 
     # ------------------------------------------------------------------ the hand edits (embeddings: async)
     async def _apply(self, user_id: str | None, report: Report) -> None:
+        from engine.memory.long_term_memory.helpers import ORIGIN_IMPORTED
         from engine.memory.long_term_memory.history import ACTOR_USER
 
         recorded: dict[str, dict] = {}
@@ -361,7 +363,7 @@ class MemoryFiles:
                     name = self._memory._unique_name(name, user_id)
                 current = await self._memory.save(fields["content"], fields["description"], fields["type"],
                                                   name=name, user_id=user_id, semantic_dedup=False,
-                                                  actor=ACTOR_USER)
+                                                  actor=ACTOR_USER, origin=ORIGIN_IMPORTED)   # a file put there
                 report.created += 1
             recorded[item.filename] = {"id": current["id"], "mtime_ns": item.mtime_ns, "size": item.size,
                                        "sha": item.sha, "digest": _digest(current)}

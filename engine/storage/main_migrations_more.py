@@ -81,6 +81,16 @@ def session_verified_at(connection: sqlite3.Connection) -> None:
     add_columns(connection, {"sessions": [("verified_at", "TEXT")]})
 
 
+def memory_origin(connection: sqlite3.Connection) -> None:
+    """Version 40 (SR26-31): memories.origin, where a memory came from (user | model | document | imported | unknown;
+    engine/memory/long_term_memory/helpers.py ORIGINS), and the same column in memory_versions (NULL in the versions
+    of before). Person tables, touched by name (beside the memories). The memories of before are "unknown", never
+    guessed. A previous version reads the memories as before and ignores the column; the memories it writes are
+    "unknown"."""
+    add_columns(connection, {"memories": [("origin", "TEXT NOT NULL DEFAULT 'unknown'")],
+                             "memory_versions": [("origin", "TEXT")]})
+
+
 MORE_STEPS = (
     Step(35, "projects.never_leaves: the \"never leaves this computer\" switch (PC-2.1)", project_never_leaves),
     Step(36, "account_quotas: the administrator's daily limits of an account or a group (PC-4.4)", account_quotas),
@@ -90,7 +100,8 @@ MORE_STEPS = (
          artifact_bridges),
     Step(39, "sessions.verified_at: the last time the password was entered again in a session (SR26-06)",
          session_verified_at),
+    Step(40, "memories.origin + memory_versions.origin: where each memory came from (SR26-31)", memory_origin),
 )
 
-__all__ = ["MORE_STEPS", "account_quotas", "agent_projects", "artifact_bridges", "project_never_leaves",
+__all__ = ["MORE_STEPS", "account_quotas", "agent_projects", "artifact_bridges", "memory_origin", "project_never_leaves",
            "session_verified_at"]

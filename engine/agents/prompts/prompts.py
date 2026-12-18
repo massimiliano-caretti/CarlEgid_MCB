@@ -26,6 +26,7 @@ from engine.agents.modes.plan_mode import PLAN_MODE_PROMPT
 from engine.core.awareness.time_awareness import local_now, temporal_context
 from engine.core.i18n import LANGUAGE_NAMES
 from engine.memory import state_memories
+from engine.memory.long_term_memory.helpers import DOCUMENT_MARK, ORIGIN_DOCUMENT
 from engine.memory.plan_dates import INDEX_RULE, plan_label, superseded
 
 # the identity at use time (persons.name()); ASSISTANT_NAME, ORCHESTRATOR_IDENTITY, CODING_IDENTITY stay importable
@@ -343,7 +344,8 @@ def _flag(value) -> bool | None:
 
 
 def memory_label(memory: dict, today: date | None = None, plans: bool = False) -> str:
-    """[memory, saved <date>] plus "unconfirmed" (confirmed = 0) or "review overdue" (review_at in the past); with
+    """[memory, saved <date>] plus "unconfirmed" (confirmed = 0; "from a document, not verified" for a memory read in a
+    document) or "review overdue" (review_at in the past); with
     `plans` (memory.plan_dates) a plan's dates and state. `confirmed` / `review_at` may be missing (older rows)."""
     saved = str(memory.get("updated_at") or memory.get("created_at") or "")[:10]
     parts = ["memory"] + ([f"saved {saved}"] if saved else [])
@@ -351,8 +353,8 @@ def memory_label(memory: dict, today: date | None = None, plans: bool = False) -
         parts.append(plan)
     if state_memories.stale(memory, today or local_now().date()):
         parts.append("a state of that day, not of today")
-    if _flag(memory.get("confirmed")) is False:
-        parts.append("unconfirmed")
+    if _flag(memory.get("confirmed")) is False:     # read in a document (SR26-32): the mark says it instead
+        parts.append(DOCUMENT_MARK if memory.get("origin") == ORIGIN_DOCUMENT else "unconfirmed")
     else:
         review_at = str(memory.get("review_at") or "")[:10]
         try:

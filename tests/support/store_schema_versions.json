@@ -1,8 +1,8 @@
 {
  "note": "Schema of each store at its last numbered migration step (AR-16, engine/storage/migrations.py), as tests/unit/storage/test_store_migrations.py measures it on a fresh store. Re-record only together with a NEW step (--record).",
  "main": {
-  "version": 39,
-  "sha256": "f327a49ef248760c2c47c51aa47a2fa123b03ddb0fa437ec542a7f129da8640d",
+  "version": 40,
+  "sha256": "a056fc9fdb5db606c0090b7b5ad0157052216a83e8f69ac4371434f11c7c6e4f",
   "schema": [
    "index idx_agent_project_decisions: CREATE INDEX idx_agent_project_decisions ON agent_project_decisions (project_id, seq)",
    "index idx_agent_projects_user: CREATE INDEX idx_agent_projects_user ON agent_projects (user_id, updated_at)",
@@ -105,9 +105,9 @@
    "table knowledge_chunks_fts: CREATE VIRTUAL TABLE knowledge_chunks_fts USING fts5(text, content='knowledge_chunks', content_rowid='rowid')",
    "table knowledge_files: id:TEXT:0:None:1, indexed_at:TEXT:1:None:0, mtime:REAL:1:None:0, path:TEXT:1:None:0, size:INTEGER:1:None:0, source_id:TEXT:1:None:0 | pk:1:id",
    "table knowledge_sources: chunk_count:INTEGER:1:0:0, created_at:TEXT:1:None:0, file_count:INTEGER:1:0:0, id:TEXT:0:None:1, last_indexed_at:TEXT:0:None:0, path:TEXT:1:None:0, status:TEXT:1:None:0, user_id:TEXT:0:None:0 | pk:1:id",
-   "table memories: confirmed:INTEGER:1:1:0, content:TEXT:1:None:0, created_at:TEXT:1:None:0, description:TEXT:1:None:0, embedding:TEXT:0:None:0, id:TEXT:0:None:1, last_used_at:TEXT:0:None:0, name:TEXT:1:None:0, review_at:TEXT:0:None:0, scope:TEXT:1:'user':0, source_conversation_id:TEXT:0:None:0, type:TEXT:1:'user':0, updated_at:TEXT:1:None:0, use_count:INTEGER:1:0:0, user_id:TEXT:0:None:0, why:TEXT:0:None:0 | pk:1:id",
+   "table memories: confirmed:INTEGER:1:1:0, content:TEXT:1:None:0, created_at:TEXT:1:None:0, description:TEXT:1:None:0, embedding:TEXT:0:None:0, id:TEXT:0:None:1, last_used_at:TEXT:0:None:0, name:TEXT:1:None:0, origin:TEXT:1:'unknown':0, review_at:TEXT:0:None:0, scope:TEXT:1:'user':0, source_conversation_id:TEXT:0:None:0, type:TEXT:1:'user':0, updated_at:TEXT:1:None:0, use_count:INTEGER:1:0:0, user_id:TEXT:0:None:0, why:TEXT:0:None:0 | pk:1:id",
    "table memories_fts: CREATE VIRTUAL TABLE memories_fts USING fts5(name, description, content, content='memories', content_rowid='rowid')",
-   "table memory_versions: action:TEXT:1:None:0, actor:TEXT:1:None:0, confirmed:INTEGER:0:None:0, content:TEXT:1:None:0, created_at:TEXT:1:None:0, description:TEXT:1:None:0, detail:TEXT:0:None:0, memory_id:TEXT:1:None:1, name:TEXT:1:None:0, review_at:TEXT:0:None:0, scope:TEXT:0:None:0, source_conversation_id:TEXT:0:None:0, type:TEXT:1:None:0, user_id:TEXT:0:None:0, version:INTEGER:1:None:2, why:TEXT:0:None:0 | pk:1:memory_id+version",
+   "table memory_versions: action:TEXT:1:None:0, actor:TEXT:1:None:0, confirmed:INTEGER:0:None:0, content:TEXT:1:None:0, created_at:TEXT:1:None:0, description:TEXT:1:None:0, detail:TEXT:0:None:0, memory_id:TEXT:1:None:1, name:TEXT:1:None:0, origin:TEXT:0:None:0, review_at:TEXT:0:None:0, scope:TEXT:0:None:0, source_conversation_id:TEXT:0:None:0, type:TEXT:1:None:0, user_id:TEXT:0:None:0, version:INTEGER:1:None:2, why:TEXT:0:None:0 | pk:1:memory_id+version",
    "table messages: attachments:TEXT:0:None:0, content:TEXT:1:'':0, conversation_id:TEXT:1:None:0, created_at:TEXT:1:None:0, feedback:TEXT:0:None:0, feedback_comment:TEXT:0:None:0, hidden:INTEGER:1:0:0, id:TEXT:1:None:0, model:TEXT:0:None:0, role:TEXT:1:None:0, seq:INTEGER:0:None:1, stats:TEXT:0:None:0, thinking:TEXT:0:None:0, tool_call_id:TEXT:0:None:0, tool_calls:TEXT:0:None:0, tool_name:TEXT:0:None:0, tool_ok:INTEGER:0:None:0, variant_group:TEXT:0:None:0, variant_index:INTEGER:0:None:0 | u:1:id",
    "table messages_fts: CREATE VIRTUAL TABLE messages_fts USING fts5(content, tokenize='unicode61 remove_diacritics 2')",
    "table messages_fts_vocab: CREATE VIRTUAL TABLE messages_fts_vocab USING fts5vocab(messages_fts, 'row')",

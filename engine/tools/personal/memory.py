@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from engine.core.i18n import msg
 from engine.memory import reference_checks
+from engine.memory.long_term_memory.helpers import DOCUMENT_MARK, unverified_document
 from engine.memory.long_term_memory.history import ACTOR_REMEMBER_TOOL
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
@@ -94,16 +95,25 @@ class RememberTool(Tool):
         if not getattr(context, "learn", True):
             # Temporary chat or evaluation turn (benchmarks, smoke tests): nothing may become a memory of the real user
             return ToolResult(msg("Not saved: memory is off in this chat (temporary chat or test run)."))
+        from engine.memory.memory_origin import for_tool_call
+
         services: MemoryKnowledge = context.services
+        content, description = str(arguments.get("content", "")), str(arguments.get("description", ""))
+        # SR26-32: read in a tool result or a document of this turn -> "document": unconfirmed, never a rule
+        origin, source = for_tool_call(context, f"{description}\n{content}")
         memory = await services.long_term_memory.save(
-            content=str(arguments.get("content", "")),
-            description=str(arguments.get("description", "")),
+            content=content,
+            description=description,
             memory_type=arguments.get("type"),
             name=arguments.get("name"),
             source_conversation_id=context.conversation_id,
             user_id=context.user_id,
             actor=ACTOR_REMEMBER_TOOL,
+            origin=origin,
         )
+        if source:
+            return ToolResult(f"Memory saved: {memory['name']} [{memory['type']}], {DOCUMENT_MARK} (read in "
+                              f"{source}): the user confirms it in the memory panel.")
         return ToolResult(f"Memory saved: {memory['name']} [{memory['type']}]")
 
 
@@ -131,7 +141,8 @@ class RecallTool(Tool):
                                                   computer=context.computer_access, project_root=context.project_root,
                                                   remote=context.remote is not None)
         return ToolResult("\n\n".join(
-            f"[{m['type']}] {m['name']} (updated {m['updated_at'][:10]})\n{m['content']}" for m in results
+            f"[{m['type']}] {m['name']} (updated {m['updated_at'][:10]}"
+            f"{', ' + DOCUMENT_MARK if unverified_document(m) else ''})\n{m['content']}" for m in results
         ))
 
 

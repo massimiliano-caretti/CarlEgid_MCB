@@ -12,7 +12,7 @@ imports.
 |---|---|---|---|---|
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
-| agents | 0 | 437 | core 392, coding 220, llm 125, tools 122, security 61, assistant 60, memory 43, storage 42, domains 28, integrations 12, sandbox 11, knowledge 8, formats 5, maintenance 3 | 11 |
+| agents | 0 | 437 | core 392, coding 220, llm 125, tools 122, security 61, assistant 60, memory 44, storage 42, domains 28, integrations 12, sandbox 11, knowledge 8, formats 5, maintenance 3 | 11 |
 | api | 0 | 287 | core 401, security 133, assistant 113, agents 104, integrations 90, llm 74, formats 51, memory 51, tools 40, domains 39, coding 33, storage 31, app 19, maintenance 16, sandbox 13, knowledge 8 | 3 |
 | app | 0 | 19 | core 47, integrations 31, llm 22, agents 21, assistant 20, storage 14, memory 13, security 11, domains 10, api 8, coding 8, sandbox 6, maintenance 4, formats 3, tools 3, knowledge 2 | 5 |
 | assistant | 0 | 322 | core 226, tools 43, agents 25, storage 25, memory 21, formats 17, llm 14, domains 13, security 13, integrations 8, coding 7, sandbox 5, api 1, knowledge 1 | 11 |
@@ -22,9 +22,9 @@ imports.
 | integrations | 0 | 213 | core 223, security 44, assistant 26, coding 26, tools 26, agents 24, storage 21, domains 10, memory 8, formats 7, sandbox 7, knowledge 3, llm 2, app 1 | 11 |
 | knowledge | 0 | 42 | core 29, formats 28, llm 8, coding 6, agents 3, security 3, tools 3, sandbox 2, storage 2 | 9 |
 | maintenance | 0 | 48 | core 65, storage 17, llm 16, coding 6, domains 6, app 5, memory 4, formats 3, sandbox 3, security 3, tools 3, api 2, integrations 2, agents 1, assistant 1, knowledge 1 | 5 |
-| memory | 0 | 97 | core 89, llm 31, storage 16, agents 11, coding 8, security 7, assistant 5, tools 2, integrations 1 | 10 |
+| memory | 0 | 98 | core 89, llm 31, storage 16, agents 12, security 9, coding 8, assistant 5, tools 2, integrations 1 | 10 |
 | security | 0 | 84 | core 80, tools 10, storage 8, sandbox 7, coding 6, integrations 4, agents 3, domains 2, maintenance 2, memory 2, assistant 1 | 13 |
-| tools | 0 | 276 | core 362, formats 269, coding 193, assistant 75, security 62, integrations 61, agents 49, sandbox 38, storage 36, domains 19, knowledge 12, llm 12, memory 12 | 12 |
+| tools | 0 | 276 | core 362, formats 269, coding 193, assistant 75, security 62, integrations 61, agents 49, sandbox 38, storage 36, domains 19, memory 14, knowledge 12, llm 12 | 12 |
 | llm | 1 | 205 | core 119 | 12 |
 | sandbox | 1 | 65 | core 27, security 2 ↑, storage 2 | 12 |
 | storage | 2 | 51 | core 38 | 14 |
@@ -55,7 +55,7 @@ imports.
 | loop | core 96, tools 64, coding 53, security 36, assistant 29, llm 29, domains 10, memory 10, storage 10, formats 3, maintenance 2, knowledge 1, sandbox 1 |
 | modes | coding 17, core 11, tools 2, memory 1, storage 1 |
 | projects | coding 10, core 6, integrations 1, sandbox 1, security 1, tools 1 |
-| prompts | core 7, llm 2, memory 2, coding 1, storage 1 |
+| prompts | core 7, memory 3, llm 2, coding 1, storage 1 |
 | recipes | core 4, coding 1, llm 1, tools 1 |
 | replay | core 8, security 1 |
 | review | coding 22, core 17, assistant 1, integrations 1, llm 1, memory 1, tools 1 |
@@ -324,6 +324,7 @@ imports.
 | long_term_memory | core 4, llm 4, storage 3 |
 | memory_dates | core 1 |
 | memory_extractor | llm 2 |
+| memory_origin | security 2, agents 1 |
 | person_memories | core 1 |
 | photo_memories | core 2, storage 2 |
 | proposals | core 3 |
@@ -366,7 +367,7 @@ imports.
 | git | integrations 20, core 15, sandbox 4, coding 3, security 2 |
 | media | formats 147, core 86, assistant 21, storage 16, coding 14, integrations 10, sandbox 6, security 6, llm 5, agents 3, domains 2, knowledge 2 |
 | orchestration | agents 29, core 17, coding 5, domains 5, integrations 3, security 2, memory 1, sandbox 1, storage 1 |
-| personal | core 26, memory 11, agents 8, assistant 6, knowledge 6, security 3, coding 2 |
+| personal | core 26, memory 13, agents 8, assistant 6, knowledge 6, security 3, coding 2 |
 | web | core 35, integrations 24, domains 7, security 7, llm 5, storage 4, agents 2, sandbox 1 |
 
 ## llm

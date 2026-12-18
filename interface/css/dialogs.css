@@ -100,6 +100,9 @@
 .memory-item-header { flex-wrap: wrap; }
 .memory-item.needs-decision { border-left: 3px solid var(--warning); padding-left: 10px; }
 .memory-type.unconfirmed, .memory-type.overdue { color: var(--warning); text-transform: none; }
+/* Where a memory came from (SR26-31): a quiet label; read in a document and not confirmed: a warning */
+.memory-origin { font-size: 11px; padding: 1px 8px; border-radius: 10px; color: var(--text-muted); border: 1px solid var(--border); }
+.memory-origin.unverified { color: var(--warning); border-color: currentColor; }
 .memory-item-why { font-size: 12px; color: var(--text-muted); margin-top: 4px; font-style: italic; }
 .memory-decision { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
 .memory-decision span { flex: 1 1 200px; color: var(--text-soft); }

@@ -37,6 +37,7 @@ class Memory(Contract):
     type: str
     description: str
     content: str
+    origin: str = "unknown"             # user | model | document | imported | unknown (SR26-31, helpers.ORIGINS)
 
 
 class Task(Contract):

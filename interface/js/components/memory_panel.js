@@ -23,6 +23,20 @@ const TYPE_LABELS = { user: mark("User"), feedback: mark("Feedback"), project: m
 const LEARNED_MARK = "Learned from a correction on";
 // Origin of a learned rule: explicit (said by the user) or confirmed (a proposal the user saved); older ones are explicit
 const ORIGIN_LABELS = { explicit: mark("Learned: you said it"), confirmed: mark("Learned: proposal you confirmed") };
+// Where a memory came from (SR26-31, engine/memory/long_term_memory/helpers.py ORIGINS); older memories are "unknown"
+const SOURCE_LABELS = {
+  user: mark("Saved by you"), model: mark("Saved by CarlEgid"), document: mark("From a document"),
+  imported: mark("Imported"), unknown: mark("Origin unknown"),
+};
+
+/** The small label of where the memory came from (a document one not yet confirmed is shown as a warning). */
+function sourceLabel(memory) {
+  const origin = SOURCE_LABELS[memory.origin] ? memory.origin : "unknown";
+  const unverified = origin === "document" && memory.confirmed === 0;
+  return el(`span.memory-origin.${origin}${unverified ? ".unverified" : ""}`, {
+    text: t(SOURCE_LABELS[origin]), title: t("Where this memory came from"),
+  });
+}
 
 /** Memories that need the user: inferred and not confirmed yet, past their review date, or naming something stale. */
 function needsAttention(memory, check = null) {
@@ -166,7 +180,9 @@ export class MemoryPanel {
     });
     if (memory.confirmed === 0) {
       return el("div.memory-decision", {}, [
-        el("span", { text: t("CarlEgid inferred this from a conversation. Is it right?") }),
+        el("span", { text: memory.origin === "document"
+          ? t("CarlEgid read this in a document: it is not verified. Is it right?")
+          : t("CarlEgid inferred this from a conversation. Is it right?") }),
         el("button.button.small.primary", {
           text: t("Confirm"), onclick: () => this.memoryAction(() => this.client.confirmMemory(memory.id), refresh, t("Memory confirmed")),
         }),
@@ -206,6 +222,7 @@ export class MemoryPanel {
           ? el(`span.memory-type.learned.${ruleOrigin(memory.content)}`, { text: t(ORIGIN_LABELS[ruleOrigin(memory.content)]) })
           : null,
         memory.confirmed === 0 ? el("span.memory-type.unconfirmed", { text: t("Unconfirmed") }) : null,
+        sourceLabel(memory),
         memory.review_overdue ? el("span.memory-type.overdue", { text: t("Review overdue") }) : null,
         staleBadge(check),
         el("span.memory-item-name", { text: memory.name }),

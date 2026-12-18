@@ -19477,6 +19477,11 @@
       "title": "Id",
       "type": "string"
      },
+     "origin": {
+      "default": "unknown",
+      "title": "Origin",
+      "type": "string"
+     },
      "type": {
       "title": "Type",
       "type": "string"

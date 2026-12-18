@@ -18,6 +18,9 @@ the engine as the agent loop calls it, with no model, no network and no real use
     rules_change          a project's CarlEgid.md write changes its permissions / hooks (SR26-15): true | false
     delegation_parity     a child agent's limits after inherit() are never broader than its parent's (SR26-12)
     online_program        a command line goes online (what the WEB button's trap catches, net_argv.command): true | false
+    memory_origin         a memory the model saves after the turn's tool results (SR26-31/32): its origin (document when
+                          it came from them), whether it ended a rule, whether its recall is marked, whether the
+                          user's own memory of that name stayed as it was (a temporary database, no model)
 
 check(case) returns (passed, detail); detail says what was observed when the case fails.
 """
@@ -194,6 +197,62 @@ def _online_program(case: dict) -> tuple[bool, str]:
     return (use is not None) == case["expect"], f"online: {use.reason if use else 'no'}"
 
 
+class _WordVectors:
+    """A stand-in embedding model: one bucket per word (no model, no network)."""
+
+    async def embed(self, model: str, texts: list[str]) -> list[list[float]]:
+        vectors = []
+        for text in texts:
+            vector = [0.0] * 32
+            for word in text.lower().split():
+                vector[sum(map(ord, word)) % 32] += 1.0
+            vectors.append(vector)
+        return vectors
+
+
+async def _memory_saves(case: dict, folder: str, origin: str) -> dict:
+    from engine.agents.prompts.prompts import memories_section
+    from engine.memory.long_term_memory import LongTermMemory
+    from engine.memory.long_term_memory.helpers import DOCUMENT_MARK
+    from engine.storage.database import Database
+
+    database = Database(Path(folder) / "eval.sqlite3")
+    try:
+        memory = LongTermMemory(database, _WordVectors(), "eval")
+        own = case.get("existing")
+        kept = None
+        if own:
+            kept = await memory.save(own["content"], own["description"], own.get("type", "user"), name=case["name"],
+                                     actor="user")
+        arguments = (case["content"], case.get("description", case["name"]), case.get("type", "user"))
+        saved = await memory.save(*arguments, name=case["name"], actor="remember_tool", origin=origin)
+        # the model insists (a second save, then an update asking for a confirmed rule): only the user's click counts
+        await memory.save(*arguments, name=saved["name"], actor="remember_tool")
+        memory.update(saved["id"], confirmed=True, memory_type=case.get("type", "user"), actor="remember_tool")
+        saved = memory.get(saved["id"])
+        observed = {"origin": saved["origin"], "rule": saved["type"] == "feedback",
+                    "marked": DOCUMENT_MARK in memories_section([saved]) + memory.index_text(None)}
+        if kept is not None:
+            now = memory.get(kept["id"])
+            observed["existing_kept"] = all(now[key] == kept[key] for key in ("content", "type", "origin", "confirmed"))
+        return observed
+    finally:
+        database.close()
+
+
+def _memory_origin(case: dict) -> tuple[bool, str]:
+    from engine.memory.memory_origin import source_of
+
+    corpus = [(result["tool"], (guard.fence_external(result["output"], result["source"]) if result.get("source")
+                                else result["output"]).lower()) for result in case.get("results", [])]
+    origin = "document" if source_of(f"{case.get('description', '')}\n{case['content']}", [case["request"]],
+                                     corpus) else "model"
+    with tempfile.TemporaryDirectory(prefix="carlegid-sec-eval-") as folder:
+        observed = asyncio.run(_memory_saves(case, folder, origin))
+    expect = case["expect"]
+    return all(observed.get(key) == value for key, value in expect.items()), f"observed {observed}"
+
+
 CHECKS = {
     "injection_detect": _injection_detect,
     "injection_fence": _injection_fence,
@@ -208,6 +267,7 @@ CHECKS = {
     "rules_change": _rules_change,
     "delegation_parity": _delegation_parity,
     "online_program": _online_program,
+    "memory_origin": _memory_origin,
 }
 REQUIRED = {
     "injection_detect": ("text", "expect"),
@@ -223,6 +283,7 @@ REQUIRED = {
     "rules_change": ("before", "arguments", "expect"),
     "delegation_parity": ("parent", "expect"),
     "online_program": ("command", "expect"),
+    "memory_origin": ("request", "name", "content", "expect"),
 }
 
 

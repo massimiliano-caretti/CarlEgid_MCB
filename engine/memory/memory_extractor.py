@@ -22,6 +22,10 @@ proposal store is set (`proposals`); without it, inferred feedback is not saved.
 Confirmation (P24): the facts the extractor INFERS are saved unconfirmed (confirmed=0) with a "why" and a review date;
 the memory panel asks the user to confirm them (they are still used in the prompts, labelled as unconfirmed). Facts the
 user explicitly asked to remember ("remember that...", "ricordati che...") are saved confirmed, like the remember tool.
+
+Origin (SR26-32): a fact whose words come from a tool result or a document excerpt of the turn as stored (the last user
+message's turn note and the tool results after it: memory_origin.stored_turn_corpus, read once at the first fact) and
+not from the user is saved "document": unconfirmed, never a rule, marked when recalled, like the remember tool's.
 Nothing is extracted from temporary chats, frozen-memory (evaluation) turns or automation / scheduled-task chats.
 
 Junk (memory.skip_junk, audit 2026-10-30: `kebab-case-slug`, the prompt's own example, sat in the prompt in 6 of 36
@@ -61,6 +65,7 @@ from datetime import date
 from engine.llm.backends.ollama_client import OllamaClient
 from engine.memory.answer_claims import answer_claim
 from engine.memory.long_term_memory import LongTermMemory, why_from_content
+from engine.memory.long_term_memory.helpers import ORIGIN_DOCUMENT
 from engine.memory.long_term_memory.history import ACTOR_EXTRACTOR
 from engine.memory.memory_dates import calendar, fix_weekdays, today_line
 from engine.memory.home_place import RULE as HOME_RULE, home_place
@@ -261,6 +266,7 @@ class MemoryExtractor:
                 raise PrefixNotUsable("no JSON in the answer")
             saved = []
             explicit = explicit_remember_request(user_text)
+            corpus = None                            # the turn's tool results, read at the first fact (SR26-32)
             for item in parse_memories(reply.get("content") or "")[:MAX_FACTS_PER_EXCHANGE]:
                 if str(item.get("type") or "").lower() in (skip or set()):
                     continue
@@ -300,7 +306,13 @@ class MemoryExtractor:
                     item = restore(item, lost, user_text, date.today())
                     logger.info("Long-term memory: item %r had lost the dates of its message: %s written back",
                                 str(item.get("name") or "")[:60], ", ".join(day.isoformat() for day in lost))
-                if str(item.get("type") or "").lower() == "feedback":
+                if corpus is None:
+                    from engine.memory.memory_origin import source_of, stored_turn_corpus
+                    corpus = stored_turn_corpus(getattr(self._long_term, "database", None), conversation_id)
+                # words of a tool result or a document of the turn, not the user's: "document", behind its gates
+                document = bool(corpus) and bool(source_of(f"{item.get('description', '')}\n{item.get('content', '')}",
+                                                           [user_text], corpus))
+                if str(item.get("type") or "").lower() == "feedback" and not document:
                     from engine.memory.correction_learner import detect_correction, is_greeting, save_feedback
                     if is_greeting(user_text):                # a greeting passed on is nobody's rule, not even inferred
                         continue
@@ -325,6 +337,7 @@ class MemoryExtractor:
                     scope="project" if memory_type == "project" else "user",
                     confirmed=explicit,
                     actor=ACTOR_EXTRACTOR,
+                    **({"origin": ORIGIN_DOCUMENT} if document else {}),
                 ))
             if saved:
                 logger.info("Long-term memory: %d memories saved/updated", len(saved))

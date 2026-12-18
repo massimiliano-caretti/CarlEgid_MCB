@@ -8,7 +8,7 @@ import math
 import re
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from engine.memory.user_instructions import INSTRUCTIONS_FILE_NAME, LEGACY_INSTRUCTIONS_FILE_NAME
 
@@ -42,6 +42,18 @@ MIRROR_DEBOUNCE_S = 0.5
 # After a failed embedding call the text search is used for this long, then the embedding model is asked again
 # (Ollama still starting, the model being pulled, a restart: semantic search must not stay off until CarlEgid restarts)
 EMBEDDING_RETRY_S = 300.0
+
+# Where a memory came from (SR26-31, the `origin` column; rows of before stay "unknown": main migration step 40)
+ORIGIN_USER, ORIGIN_MODEL, ORIGIN_DOCUMENT = "user", "model", "document"
+ORIGIN_IMPORTED, ORIGIN_UNKNOWN = "imported", "unknown"
+ORIGINS = (ORIGIN_USER, ORIGIN_MODEL, ORIGIN_DOCUMENT, ORIGIN_IMPORTED, ORIGIN_UNKNOWN)
+# The origin of what a writer (history.ACTOR_*) saves when it names none: the user's own clicks and words are "user"
+ACTOR_ORIGINS = {"user": ORIGIN_USER, "proposal": ORIGIN_USER, "rating": ORIGIN_USER, "remember_tool": ORIGIN_MODEL,
+                 "photo_tool": ORIGIN_MODEL, "extractor": ORIGIN_MODEL, "correction": ORIGIN_MODEL}
+# SR26-32: a memory read in a tool result or a document, not yet confirmed by the user, is recalled with this mark and
+# is never a rule (feedback): it is kept as a reference until the user's click (confirm, or his edit of its type)
+DOCUMENT_MARK = "from a document, not verified"
+DOCUMENT_TYPE = "reference"
 
 
 # ---------------------------------------------------------------------------
@@ -100,6 +112,41 @@ def default_review_at(memory_type: str, description: str, content: str, fact_day
     if not days or days <= 0:
         return None
     return ((today or date.today()) + timedelta(days=float(days))).isoformat()
+
+
+def normalize_origin(origin: str | None, actor: str = "") -> str:
+    """A known origin as it is; otherwise the origin of the writer (ACTOR_ORIGINS), else "unknown"."""
+    origin = (origin or "").strip().lower()
+    return origin if origin in ORIGINS else ACTOR_ORIGINS.get(actor, ORIGIN_UNKNOWN)
+
+
+def unverified_document(memory: Any) -> bool:
+    """Read in a document and not confirmed by the user (SR26-32): marked when recalled, never promoted to a rule."""
+    keys = memory.keys() if hasattr(memory, "keys") else ()
+    confirmed = memory["confirmed"] if "confirmed" in keys else 1
+    return "origin" in keys and memory["origin"] == ORIGIN_DOCUMENT and confirmed in (0, False)
+
+
+def gated_change(current: Callable[[], dict[str, Any] | None], actor: str, confirmed: bool | None,
+                 memory_type: str | None) -> tuple[bool | None, str | None]:
+    """
+    (confirmed, type) of a change of the memory `current()` returns (SR26-32): an unverified document memory is
+    confirmed, or made a rule (feedback), only by the user (a writer of origin "user"); any other writer leaves it
+    unconfirmed and a reference. The memory is read only when the change would confirm it or make it a rule.
+    """
+    rule = memory_type is not None and normalize_type(memory_type) == "feedback"
+    if not (confirmed or rule) or ACTOR_ORIGINS.get(actor) == ORIGIN_USER:
+        return confirmed, memory_type
+    memory = current()
+    if memory is None or not unverified_document(memory):
+        return confirmed, memory_type
+    return (None if confirmed else confirmed), (DOCUMENT_TYPE if rule else memory_type)
+
+
+def index_line(row: Any, label: str = "") -> str:
+    """One line of the memory index; an unverified document memory carries DOCUMENT_MARK (SR26-32)."""
+    mark = f" ({DOCUMENT_MARK})" if unverified_document(row) else ""
+    return f"- [{row['type']}] {row['name']} - {row['description']}{mark}" + (f" [{label}]" if label else "")
 
 
 def review_overdue(memory: dict[str, Any], today: date | None = None) -> bool:
@@ -175,6 +222,7 @@ def _row_to_dict(row, score: float | None = None) -> dict[str, Any]:
     data["review_at"] = row["review_at"] if "review_at" in keys else None
     confirmed = row["confirmed"] if "confirmed" in keys else None
     data["confirmed"] = 1 if confirmed is None else int(confirmed)
+    data["origin"] = (row["origin"] if "origin" in keys else None) or ORIGIN_UNKNOWN
     if score is not None:
         data["score"] = round(score, 3)
     return data
