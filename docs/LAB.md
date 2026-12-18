@@ -61,6 +61,24 @@ original did not finish or had more problems, as well as a plain improvement. Yo
 click**: **Keep as a conquered case** (a regression case) or **Keep as an unseen case**. The replay's own turn is
 pinned with SG-4's pin, so the improved result becomes the baseline. A dismissed offer is not shown again.
 
+**From a diagnosis (EV-2).** When `diagnose_turn` (SG-3) diagnoses a past turn, its answer carries a **diagnosis**
+card (`engine/agents/runs/diagnosis/cause.py`, `interface/js/components/replay_card_diagnosis.js`). Code names the
+cause class from the findings the diagnosis already gathered, with no model call:
+
+| Class | Evidence |
+|---|---|
+| `capability_unavailable` | something needed was not there: "not installed", "not available", "not loaded", "no module named", a model not found |
+| `stale_context` | the prompt almost filled its window, a compaction failed, a file changed since it was read |
+| `tool_failure` | a tool call failed and was never fixed, an unrecovered call, an error line |
+| `wrong_answer` | everything ran but the result differs from the request: a length / resolution / frame rate told differently, quality lowered, cut short, a visual check with a problem, an unbacked claim, a failed receipt |
+| `unknown` | no finding points anywhere |
+
+Causation is `supported` when exactly one class has evidence and `uncertain` otherwise (several classes: the first in
+the order of the table is named and the others are listed; or none). The model's text and the tool's schema are
+unchanged. The card pins **only when you click** **Pin as a regression case** or **Pin as an unseen case**: SG-4's
+pin of the diagnosed turn, with `expect: better` (a replay passes once it does better than the failure), the note
+"Diagnosed: <class> (<causation>)" and the set. A temporary chat's turn is never offered.
+
 ## The release gate
 
 `python scripts/ci/check_lab_gate.py [--json] [--save] [--user ID] [--data-dir DIR]`. It is usable from scripts/ci in

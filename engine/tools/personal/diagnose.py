@@ -76,7 +76,15 @@ class DiagnoseTurnTool(Tool):
             return ToolResult.failure(f"the record could not be read ({type(exc).__name__})")
         logger.info("Diagnosis of turn %s: %d findings, %d tokens, %.0f ms", found.turn, len(found.findings),
                     found.tokens, found.elapsed_ms)
-        return ToolResult(found.text) if found.ok else ToolResult.failure(found.text)
+        if not found.ok:
+            return ToolResult.failure(found.text)
+        # EV-2: the cause class and the offer to pin the turn as a regression case, a card for the user only (the
+        # model's text is unchanged); nothing is pinned unless the user clicks, and a temporary chat is never offered
+        from engine.agents.runs.diagnosis.cause import offer_card
+        diagnosed = conversations.get_conversation(found.chat_id) if found.chat_id else None
+        card = offer_card(found.chat_id, found.message_id, found.turn, found.request, found.cause) \
+            if found.cause is not None and diagnosed and not diagnosed.get("temporary") else None
+        return ToolResult(found.text, cards=[card] if card else None)
 
 
 def _budget(context: ToolContext, default: int) -> int:

@@ -123,7 +123,7 @@ export function renderAttachment(file, client, onImageClick, onOpenPreview, onCh
   if (file.kind === "user_action") return renderUserActionCard(file, client);   // "Add to your to-do list?" / item added
   if (file.kind === "pick_up") return renderPickUpCard(file, client);   // briefing: "Picking up where you left off"
   if (file.kind === "git") return renderGitCard(file);               // branch / commits / push / PR / CI / review step
-  const lazyCards = { research_plan: ["div.research-plan-card", () => import("./research_plan_card.js")], interface_mod: ["div.mod-draft-card", () => import("./interface_mods_card.js")], agent_run: ["div.agent-run-card", () => import("./agent_run_card.js")], replay_comparison: ["div.replay-card", () => import("./replay_card.js")] };
+  const lazyCards = { research_plan: ["div.research-plan-card", () => import("./research_plan_card.js")], interface_mod: ["div.mod-draft-card", () => import("./interface_mods_card.js")], agent_run: ["div.agent-run-card", () => import("./agent_run_card.js")], replay_comparison: ["div.replay-card", () => import("./replay_card.js")], diagnosis: ["div.scratch-card.diagnosis-card", () => import("./replay_card_diagnosis.js")] };
   if (lazyCards[file.kind]) { const box = el(lazyCards[file.kind][0]); lazyCards[file.kind][1]().then((m) => m.fillCard(box, file, client, onChoice)); return box; }   // RG-9; agent_run: write to a sub-agent at work
   if (file.kind === "deletion_guard") {
     // Deletion guard (engine/security/guards/deletion_runtime.py): what a command deleted without consent was put back

@@ -18,10 +18,14 @@ model, the engine log lines of that chat in that turn's time, and the work files
   digest.py       the turn the user means (by their words, or n turns back), and the bounded, masked digest with the
                   short method the model follows (compare, find the first divergence, name it with its evidence,
                   propose a general fix, say when the evidence is not enough)
+  cause.py        the cause class named by code from the findings (EV-2: tool failure, stale context, capability
+                  unavailable, wrong answer, unknown; causation "uncertain" unless one class alone has evidence) and
+                  the card that offers to pin the turn as a regression case of the lab, on the user's click only
 
-Read-only: nothing is written. The tool (engine/tools/personal/diagnose.py) reads only the user's own chats (the
-permission rule of the chat history: another user's chat is "not found") and is offered only when the request is
-about a past failure (tool_selector/request_words.py): an ordinary turn costs nothing.
+Read-only: nothing is written (a pin is the user's own click on the card, through SG-4's pin route). The tool
+(engine/tools/personal/diagnose.py) reads only the user's own chats (the permission rule of the chat history: another
+user's chat is "not found") and is offered only when the request is about a past failure (tool_selector/
+request_words.py): an ordinary turn costs nothing.
 """
 
 from engine.agents.runs.diagnosis.digest import DEFAULT_MAX_TOKENS, HARD_MAX_TOKENS, Diagnosis, diagnose  # noqa: F401

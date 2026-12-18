@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from engine.agents.runs.diagnosis import evidence
+from engine.agents.runs.diagnosis.cause import CauseClass, classify
 from engine.agents.runs.diagnosis.divergence import MARKERS, Finding, findings, first_line
 from engine.agents.runs.diagnosis.turn_record import Call, Turn, chat_turns, turn_record
 
@@ -80,6 +81,9 @@ class Diagnosis:
     tokens: int = 0
     findings: list[Finding] = field(default_factory=list)
     elapsed_ms: float = 0.0
+    cause: CauseClass | None = None              # EV-2: the cause class named by code (cause.py)
+    message_id: str = ""                         # the diagnosed turn's request: what a pin names
+    request: str = ""
 
 
 # ---------------------------------------------------------------- which chat, which turn
@@ -353,4 +357,5 @@ def diagnose(sources: Sources, user_id: str | None, current_chat: str, *, about:
     text, tokens = render(turn, str(target.get("title") or "untitled"), where, found, facts, work, log, limit)
     masked, _ = mask_secrets(text)
     return Diagnosis(masked, chat_id=turn.chat_id, turn=turn.index, tokens=tokens, findings=found,
-                     elapsed_ms=round((time.perf_counter() - began) * 1000, 1))
+                     elapsed_ms=round((time.perf_counter() - began) * 1000, 1), cause=classify(found),
+                     message_id=turn.message_ids[0] if turn.message_ids else "", request=turn.request)
