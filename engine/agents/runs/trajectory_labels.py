@@ -11,6 +11,10 @@ next to its run (task_state part "trajectory_label", engine/agents/runs/task_sto
   reverted    the user undid the turn's file changes afterwards (restore point; set when it happens)
   unverified  finished without any test evidence (kept, but a critic should not learn from it)
 
+Quality after delivery (EV-7, engine/agents/runs/delivery_outcome.py) joins a label as `after_delivery`: "accepted"
+(the user's explicit approval) or "reopened" (the same problem came back within the window); the export writes
+"unknown" when neither came, never a success.
+
 Turns the user stopped, turns that asked a question and crashed turns get no label. Nothing is trained and nothing
 leaves the computer: export_labelled() writes one JSON object per line (format FORMAT, version VERSION; the route
 GET /api/runs/trajectories, owner only) with the turn's messages in the chat schema, a compact event timeline and the
@@ -143,6 +147,22 @@ def on_reverted(services: SettingsView, task_store: Any, conversation_id: str, u
     return changed
 
 
+def mark_after_delivery(task_store: Any, run_id: str, outcome: str | None, reason: str) -> bool:
+    """The run's label gets its outcome after delivery (None: removed). A run without a label is left alone."""
+    try:
+        label = task_store.state(run_id).get(PART)
+        if not label or label.get("after_delivery") == outcome:
+            return False
+        updated = {key: value for key, value in label.items() if key not in ("after_delivery", "after_reason")}
+        if outcome is not None:
+            updated.update(after_delivery=outcome, after_reason=reason)
+        task_store.write(run_id, parts={PART: updated})
+        return True
+    except Exception as exc:
+        logger.debug("Trajectory label not updated after delivery: %s", exc)
+        return False
+
+
 # --------------------------------------------------------------------------- #
 # Export
 # --------------------------------------------------------------------------- #
@@ -256,6 +276,7 @@ def export_labelled(services: ConversationStorage, task_store: Any, *, since: st
             "id": hashlib.sha256(run["id"].encode()).hexdigest()[:16],
             "conversation": hashlib.sha256(run["conversation_id"].encode()).hexdigest()[:12],
             "label": label.get("label"), "reason": label.get("reason", ""), "previous_label": label.get("previous", ""),
+            "after_delivery": label.get("after_delivery") or "unknown",
             "model": label.get("model") or run.get("model"), "status": run.get("status"),
             "started_at": run.get("started_at"), "ended_at": run.get("ended_at"), "steps": run.get("steps"),
             "verification": (state.get("verification") or {}).get("summary") or {},
@@ -265,5 +286,7 @@ def export_labelled(services: ConversationStorage, task_store: Any, *, since: st
     lines.sort(key=lambda line: str(line.get("started_at") or ""))
     summary = {"format": FORMAT, "version": VERSION, "lines": len(lines), "skipped": skipped,
                "secrets_masked": scrubber.hits,
-               "labels": {name: sum(1 for line in lines if line["label"] == name) for name in LABELS}}
+               "labels": {name: sum(1 for line in lines if line["label"] == name) for name in LABELS},
+               "after_delivery": {name: sum(1 for line in lines if line["after_delivery"] == name)
+                                  for name in ("accepted", "reopened", "unknown")}}
     return lines, summary

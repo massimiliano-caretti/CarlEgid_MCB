@@ -150,9 +150,24 @@ the turn ran with:
 
 A regenerated answer or undone changes amend the entry as before: an accepted turn becomes failed.
 
+**Quality after delivery (EV-7, measured always).** Each entry also records what happened after the turn
+(`engine/agents/runs/delivery_outcome.py`), at most one outcome, counted once:
+
+| Outcome | When |
+|---|---|
+| `accepted` | the user approved it explicitly: a thumbs up on the turn's answer, or "accept everything" of its restore point in the editor's review. Removing the thumbs up (or a thumbs down) withdraws it |
+| `reopened` | within 3 days the same problem came back: the request was regenerated, or a later coding turn changed at least one of the same files **and** met at least one of the same failing tests or error signatures. A later edit of the same files with no shared failure is not a reopening. Final once set |
+| unknown | no signal: never counted as a success |
+
+The files and failures a turn is matched on are kept as short one-way hashes (`delivered`), never as paths or text. A
+temporary chat's turn has no entry and its ratings change nothing. With `agent.trajectory_labels` on, the turn's label
+carries the same outcome and the export writes `after_delivery` (unknown when absent). `GET /api/system/performance`
+("solutions") reports the counts and the follow-up coverage (the share of delivered turns with a known outcome).
+
 **Score.** The score of an arm is its verified turns divided by the hours of all its counted turns. Accepted
-(a change whose last test run passed) counts as verified. Failed turns add their seconds to the hours. Turns that
-changed nothing, and interrupted turns, are left out.
+(a change whose last test run passed) counts as verified, unless its problem was reopened after delivery. Failed turns
+add their seconds to the hours. Turns that changed nothing, and interrupted turns, are left out. An explicit
+acceptance does not make an unverified turn verified: verification is by code.
 
 **Decision.** The old behaviour is the baseline arm. Another arm replaces it only when all of these hold:
 

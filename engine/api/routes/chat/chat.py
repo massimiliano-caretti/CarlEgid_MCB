@@ -308,6 +308,8 @@ async def message_feedback(message_id: str, body: FeedbackBody, user_id: str | N
     services.conversations.set_feedback(message_id, body.rating, body.comment)
     from engine.domains.framework.gate_moves import on_feedback
     on_feedback(services, user_id, message, body.rating)   # a thumbs-down on a turn CarlEgid delegated by itself
+    from engine.agents.runs.delivery_outcome import on_rating
+    on_rating(services, message, body.rating)                # EV-7: a thumbs up accepts the turn's delivered change
     from engine.memory.memory_extractor import learning_blocked
 
     # a temporary or automation chat learns nothing (as the extractor), and the comment is bounded

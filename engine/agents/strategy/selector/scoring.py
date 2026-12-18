@@ -4,7 +4,9 @@ The selector's score and its decisions (pure: entries in, decisions out).
 Score of an arm = VERIFIED SOLUTIONS PER HOUR, LAB-1's metric (engine/agents/lab/metric.py, engine/agents/replay/
 suite.py report): verified turns / (the seconds of every counted turn / 3600). A turn counts when it was a costed coding
 turn of data/solution_costs.json (accepted = a change whose last test run passed: verified by code; failed = anything
-else that tried, its seconds in the denominator); no-change and interrupted turns are outside.
+else that tried, its seconds in the denominator); no-change and interrupted turns are outside. A turn whose problem
+came back after delivery (EV-7: "reopened", engine/agents/runs/delivery_outcome.py) counts as not verified, its seconds
+still in the denominator; an explicit acceptance does not make an unverified turn verified (verification is by code).
 
 An arm replaces the old behaviour's arm (the baseline) only on evidence, as harness auto does
 (engine/agents/strategy/harness_choice.py):
@@ -31,6 +33,7 @@ from engine.agents.strategy.harness_choice import RATE_ALPHA, fisher_one_sided
 from engine.agents.strategy.selector.arms import COMPARED
 
 ACCEPTED, FAILED = "accepted", "failed"           # engine/agents/runs/solution_cost.py outcomes (costed)
+REOPENED = "reopened"                             # engine/agents/runs/delivery_outcome.py (after delivery)
 
 
 # --------------------------------------------------------------------------- #
@@ -78,7 +81,7 @@ def buckets(entries: Iterable[dict[str, Any]]) -> dict[str, dict[str, ArmScore]]
                 continue
             score = found[dimension].setdefault(arm, ArmScore(arm))
             score.turns += 1
-            score.verified += outcome == ACCEPTED
+            score.verified += outcome == ACCEPTED and entry.get("after_delivery") != REOPENED
             score.seconds += seconds
     return found
 

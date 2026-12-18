@@ -163,7 +163,8 @@ def test_solution_cost_entries_carry_the_arms_and_select_reads_one_key(tmp_path)
                       "arms": {A.HARNESS: "full"}})
     picked = C.SolutionCostStore(tmp_path / "solution_costs.json").select("m", "gpu8", "bug")
     assert [e["outcome"] for e in picked] == ["accepted", "failed"]
-    assert picked[0] == {"outcome": "accepted", "seconds": 60, "arms": {A.HARNESS: "full"}}
+    assert picked[0] == {"outcome": "accepted", "seconds": 60, "arms": {A.HARNESS: "full"},
+                         "after_delivery": "unknown"}                     # EV-7: no signal after delivery
     saved = json.loads((tmp_path / "solution_costs.json").read_text())["entries"]
     saved.append({"model": "m", "outcome": "accepted", "seconds": 60})     # an entry of an earlier version
     (tmp_path / "solution_costs.json").write_text(json.dumps({"version": 1, "entries": saved}))

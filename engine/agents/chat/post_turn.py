@@ -155,6 +155,8 @@ class PostTurnMixin:
                     model_tasks.amend_run(self._services, self.task_store, earlier[-1]["id"], "regenerated")
                     harness_choice.amend_run(self._services, self.task_store, earlier[-1]["id"], "regenerated")
                     solution_cost.amend_run(self._services, earlier[-1]["id"], "regenerated")
+                    from engine.agents.runs import delivery_outcome     # EV-7: the delivered change was reopened
+                    delivery_outcome.on_regenerated(self._services, self.task_store, earlier[-1]["id"])
             await model_tasks.record_turn(self._services, self.task_store, recorder.run_id, loop, status,
                                           documents=bool(getattr(request, "documents_only", False)))
             trajectory_labels.record_label(self._services, self.task_store, recorder.run_id, status, loop)

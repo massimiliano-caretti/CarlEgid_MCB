@@ -154,6 +154,9 @@ def accept(services: ChatWorkspace, conversation_id: str, path: str | None = Non
         if hunk_ids is not None and not found:
             raise ReviewError("The hunk is no longer in the file: refresh the review")
         _save(services, conversation_id, state)
+    if path is None and hunk_ids is None and found:          # EV-7: every change of the turn accepted by the user
+        from engine.agents.runs.delivery_outcome import on_accepted_point
+        on_accepted_point(services, conversation_id, point["id"])
     comment = " ".join((note or "").split())[:MAX_COMMENT_CHARS]
     if not comment:
         return {"accepted": count}                              # as before: nothing for the agent

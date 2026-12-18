@@ -20,6 +20,9 @@ harness_choice.py), with the same success rule (engine/llm/catalogue/model_tasks
               kind x machine
 A later regenerate or undo of the turn's changes (amend_run, the same signals as the harness outcome) turns an
 accepted entry into failed: its time becomes failed-attempt time.
+  after_delivery  quality after delivery (EV-7, engine/agents/runs/delivery_outcome.py): {outcome: accepted (the
+              user's explicit approval) | reopened (the same problem came back within the window), reason, at}; absent
+              = unknown, never a success. `delivered` {files, failures} (hashes) is what a later turn is matched on
 
 summary(): cost per accepted change = the seconds of the accepted AND failed turns / accepted changes (a profile that
 fails the hard tasks fast cannot look cheap: its failures are in the numerator); failed-attempt seconds = the failed
@@ -39,6 +42,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from engine.agents.runs import delivery_outcome
 from engine.agents.runs.phase_ledger import CATEGORIES
 from engine.core.service_views import SettingsView
 
@@ -100,12 +104,30 @@ class SolutionCostStore:
         except OSError as exc:
             logger.warning("Solution costs not saved: %s", exc)
 
-    def record(self, entry: dict) -> None:
+    def record(self, entry: dict, window_s: float = delivery_outcome.REOPEN_WINDOW_S) -> list[str]:
+        """Appends the entry; the earlier entries whose problem it reopens are marked (EV-7). Their run ids."""
         with self._lock:
             entries = self._load()
+            reopened = delivery_outcome.reopened_by(entries, entry, window_s)
+            for earlier in reopened:
+                delivery_outcome.set_outcome(earlier, delivery_outcome.REOPENED, delivery_outcome.SAME_FAILURE,
+                                             entry.get("at"))
             entries.append(dict(entry))
             del entries[:-MAX_ENTRIES]
             self._save()
+            return [str(earlier.get("run_id")) for earlier in reopened]
+
+    def after_delivery(self, run_id: str, outcome: str | None, reason: str) -> bool:
+        """The run's entry gets its outcome after delivery once (None: an acceptance withdrawn). True when changed."""
+        with self._lock:
+            for entry in reversed(self._load()):
+                if entry.get("run_id") == run_id:
+                    changed = (delivery_outcome.withdraw_acceptance(entry) if outcome is None
+                               else delivery_outcome.set_outcome(entry, outcome, reason))
+                    if changed:
+                        self._save()
+                    return changed
+        return False
 
     def amend(self, run_id: str, reason: str) -> bool:
         """The accepted entry of `run_id` becomes failed (once). True when changed."""
@@ -124,10 +146,11 @@ class SolutionCostStore:
             return json.loads(json.dumps(self._load()))
 
     def select(self, model: str, machine: str, kind: str) -> list[dict]:
-        """The costed entries of one model x machine x kind of coding task: {outcome, seconds, arms} (the strategy
-        selector's input; engine/agents/strategy/selector/)."""
+        """The costed entries of one model x machine x kind of coding task: {outcome, seconds, arms, after_delivery}
+        (the strategy selector's input; engine/agents/strategy/selector/)."""
         with self._lock:
-            return [{"outcome": e.get("outcome"), "seconds": e.get("seconds"), "arms": dict(e.get("arms") or {})}
+            return [{"outcome": e.get("outcome"), "seconds": e.get("seconds"), "arms": dict(e.get("arms") or {}),
+                     "after_delivery": delivery_outcome.outcome_of(e)}
                     for e in self._load() if e.get("model") == model and e.get("machine") == machine
                     and e.get("kind") == kind and e.get("outcome") in COSTED]
 
@@ -161,7 +184,8 @@ def forget_stores() -> None:
 # --------------------------------------------------------------------------- #
 
 def turn_entry(loop: Any, status: str, ledger_summary: dict | None, seconds: float, profile: str,
-               run_id: str | None, *, kind: str = "", machine: str = "", arms: dict | None = None) -> dict | None:
+               run_id: str | None, *, kind: str = "", machine: str = "", arms: dict | None = None,
+               events: list[dict] | None = None, request: str = "") -> dict | None:
     """The entry of a finished coding turn (None for a turn that is not a coding turn)."""
     if loop is None or not getattr(getattr(loop, "_config", None), "coding", False):
         return None
@@ -182,7 +206,8 @@ def turn_entry(loop: Any, status: str, ledger_summary: dict | None, seconds: flo
             "phases": dict(summary.get("seconds") or {}),
             "failed_attempts_s": float(summary.get("failed_attempts_s") or 0.0),
             "selections": list(summary.get("selections") or []), "tokens": tokens, "amended": "",
-            "kind": kind, "machine": machine, "arms": dict(arms or {})}
+            "kind": kind, "machine": machine, "arms": dict(arms or {}),
+            delivery_outcome.EVIDENCE: delivery_outcome.delivered(loop, events or [], request)}
 
 
 def record_turn(services: SettingsView, recorder: Any, loop: Any, status: str, machine: str = "") -> dict | None:
@@ -199,11 +224,16 @@ def record_turn(services: SettingsView, recorder: Any, loop: Any, status: str, m
         seconds = now - tracker.started if tracker is not None else 0.0
         part = recorder.part(PART) if recorder is not None and hasattr(recorder, "part") else None
         profile = (part or {}).get("profile") or "full"
+        run_id = getattr(recorder, "run_id", None)
+        task_store = getattr(recorder, "store", None)
+        stored = task_store is not None and bool(run_id) and hasattr(task_store, "events")
+        events = task_store.events(run_id) if stored else []
+        request = str((task_store.run(run_id) or {}).get("request_text") or "") if stored else ""
         entry = turn_entry(loop, status, ledger.summary(now) if ledger is not None else None, seconds, profile,
-                           getattr(recorder, "run_id", None), kind=(part or {}).get("kind") or "", machine=machine,
-                           arms=turn_arms(recorder, loop, profile))
+                           run_id, kind=(part or {}).get("kind") or "", machine=machine,
+                           arms=turn_arms(recorder, loop, profile), events=events, request=request)
         if entry is not None:
-            store_for(services).record(entry)
+            delivery_outcome.on_recorded(services, task_store, store_for(services).record(entry))
         return entry
     except Exception as exc:
         logger.debug("Solution cost not recorded: %s", exc)
@@ -268,7 +298,7 @@ def summary(entries: list[dict]) -> dict:
             "tokens_per_accepted": round(tokens / accepted) if accepted else None,
             "interrupted_seconds": round(sum(float(e.get("seconds") or 0.0) for e in entries
                                              if e.get("outcome") == INTERRUPTED), 1),
-            "selector": selector_accuracy(entries)}
+            "selector": selector_accuracy(entries), "after_delivery": delivery_outcome.counts(entries)}
 
 
 def report(services: SettingsView) -> dict:
