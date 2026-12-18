@@ -45,7 +45,7 @@ def uninstall(token: Any) -> None:
 
 def extra_agent_refusal(context: Any, dimension: str) -> str:
     """Why the extra agent `dimension` (delegation | arena) does not run in this turn ("" = it runs)."""
-    services: SettingsView = context.services
+    services: SettingsView | None = getattr(context, "services", None)   # a bare context (a test, a tool alone)
     if not enabled(getattr(services, "settings", None)) or getattr(context, "agent_label", None):
         return ""
     plan = _PLAN.get()
