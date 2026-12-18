@@ -7,6 +7,27 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0747 - 2026-12-18
+
+- New, switched off: CarlEgid checks that a made result has what you asked for (agent.deliverable_checks). When a
+  request names a total, a count, a section, a length, a size or a format, CarlEgid reads the file or AppliCE it made
+  and checks each one, recomputing totals from your data rather than trusting the result. Each check ends passed,
+  failed or "could not check" with the reason; one failed check marks the answer as partial, in the chat, the Run
+  view, VS Code and the terminal. Plain chat and questions do nothing more.
+- New, switched off: 3D scenes can contain objects the library does not have (scene3d.object_code). The local model
+  writes a short Blender build for each, which is checked before it runs, runs isolated, and whose shape is checked
+  and fitted after; if it still fails after three tries, an honest placeholder says why.
+- Every .blend file CarlEgid saves now carries the AI mark inside it, as the GLB files already did.
+- New, switched off until their GPU trials: five ways to reuse memory and context between turns (keep a model loaded
+  as long as your usage pattern suggests, start with the context the chat will need, keep the conversation cache
+  across a model swap only when it is provably identical, let small helper models share the GPU only when they fit,
+  and keep each agent's instructions identical across runs so the cache is reused).
+- The evaluation lab keeps development, regression and never-seen cases apart, and every A/B comparison writes its
+  plan before it starts and is judged against it.
+- The model card shows what each model was measured to do per runtime and context size, and tells "never measured"
+  apart from a measured zero. Older records are moved over automatically and stay readable by the previous version.
+- Action: none.
+
 ## G:001.0746 - 2026-12-18
 
 - New: ask CarlEgid "why did it come out wrong?" (in nine languages) and it reads the record of that turn instead of
