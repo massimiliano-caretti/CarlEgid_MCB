@@ -120,7 +120,7 @@ function requirementRow(item) {
   const [tone, symbol, label] = REQUIREMENT_ROWS[item.status] || REQUIREMENT_ROWS.unchecked;
   return el(`div.verification-row.verification-requirement${tone}`, { title: t(label) }, [
     el("span.todo-mark", { text: symbol }), " ",
-    el("span", { text: `${item.id}. ${item.text}` }),
+    el("span", { text: `${item.id}. ${engineText(item)}` }),   // a property check row is translated (LAB-3)
     item.evidence ? el("div.muted.verification-quote", {
       text: item.method === "model" ? t("Judged by the model: {reason}", { reason: engineText(item.evidence) }) : engineText(item.evidence),
     }) : null,

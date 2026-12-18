@@ -17,6 +17,9 @@ Executable success checks from the Intent Contract of a coding turn (engine/agen
                        measurement both before the first edit and after the last one (tests, benchmarks, timing,
                        probe_function).
 
+  run_all              the command checks and the request's property checks (LAB-3, properties/: "every returned date
+                       is UTC" run against the produced code) in one list of the same protocol, for the review layer.
+
 No model call here. Results are cached per state of the turn (edits and tool calls so far): the coordinator asks again
 after a fix round and the commands run again only when something happened in between.
 """
@@ -40,6 +43,8 @@ OUTPUT_TAIL_CHARS = 1500                 # output kept for the model and the evi
 FIX_OUTPUT_CHARS = 700                   # output tail shown to the model in the fix note
 PASSED, FAILED, NOT_RUN = "passed", "failed", "not_run"
 CATEGORY = "command_check"
+PROPERTY_CATEGORY = "property_check"     # properties/results.py: the request's property checks (LAB-3)
+CATEGORIES = (CATEGORY, PROPERTY_CATEGORY)
 STATE_ATTRIBUTE = "intent_checks"
 NO_CHECK_ACTIONS = {"explain", "research", "plan"}
 
@@ -307,6 +312,21 @@ async def _run_one(command: str, expected: str, context, root: Path, runner: Run
     return check
 
 
+async def run_all(loop, context, *, status=None) -> list:
+    """The turn's executable checks: the quoted commands (run_checks) and the request's property checks (LAB-3,
+    properties/run.py), in one list of the same protocol. Never raises: a crash of one leaves the other's results."""
+    checks: list = []
+    if getattr(loop, "intent", None) is not None:
+        try:
+            checks += await run_checks(loop, context, status=status)
+        except Exception as exc:
+            logger.warning("Command checks failed: %s", exc)
+            from engine.agents.review.evidence_port import record_check_crash
+            record_check_crash(loop, "command checks", exc)
+    from engine.coding.verification.properties.run import run_for_turn
+    return checks + await run_for_turn(loop, context, status=status)
+
+
 def _record(loop, checks: list[CommandCheck]) -> None:
     """The runs that happened go into the evidence log of the verification session (kind "command")."""
     session = getattr(loop, "verification", None)
@@ -337,9 +357,13 @@ def fix_lines(checks: list[CommandCheck]) -> list[str]:
 
 
 def annotate_evidence(evidence, checks: list[CommandCheck]) -> None:
-    """Checks not run -> "skipped" rows of the evidence (the card shows what was not verified)."""
+    """Checks not run -> "skipped" rows of the evidence (the card shows what was not verified); property checks also
+    set the evidence's property failures and red/green rows (properties/results.py)."""
     if evidence is None:
         return
+    if any(getattr(check, "category", CATEGORY) == PROPERTY_CATEGORY for check in checks):
+        from engine.coding.verification.properties.results import annotate_evidence as property_evidence
+        property_evidence(evidence, checks)
     skipped = getattr(evidence, "skipped", None)
     if skipped is None:
         return

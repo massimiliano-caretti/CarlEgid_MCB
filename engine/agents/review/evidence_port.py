@@ -93,6 +93,9 @@ class TurnEvidence:
     # A change asked and nothing changed (engine/coding/verification/no_change.py): a "done" claim is then contradicted
     change_requested: bool = False
     project_changed: bool | None = None                  # None = unknown (never contradicts anything)
+    # The request's property checks that failed after the last change (engine/coding/verification/properties/, LAB-3):
+    # a "fixed" / "verified" / "done" claim is then contradicted (claims.py)
+    property_failures: list[str] = field(default_factory=list)
 
     @property
     def last_run(self) -> TestRun | None:

@@ -15,8 +15,8 @@ decided by reading the project and the record of the turn is decided that way, n
   named_test   "tests/test_slug.py::test_accented_titles fails": that test passed in a run made after the last edit
                (the verification's evidence); not run since the last edit = not checked, and the gate asks to run it
 
-What only running the code can show ("every returned date is UTC") has no check here: the probes, the tests and the
-model judge decide it. A result is ok True / False only from something read or run now (its evidence says what was
+What only running the code can show ("every returned date is UTC") has no check here: the property checks run it
+(engine/coding/verification/properties/, LAB-3) and of_turn() adds their results, then the tests and the model judge. A result is ok True / False only from something read or run now (its evidence says what was
 read or run); ok None = could not be checked, and a requirement is never marked met on None
 (engine/agents/modes/requirements_check.py). The final gate (final_gate.py) sends the findings back to the model at
 most agent.coding_final_gate_rounds times and never reverts anything.
@@ -448,7 +448,8 @@ async def of_turn(loop: Any) -> list[CheckResult]:
         if getattr(getattr(loop, "_ctx", None), "project_root", None) is None:
             return []
         import asyncio
-        return await asyncio.to_thread(for_loop, loop)
+        from engine.coding.verification.properties.results import request_results   # LAB-3: what already ran
+        return await asyncio.to_thread(for_loop, loop) + request_results(loop)
     except Exception as exc:                                  # a help: the other checks and the judge go on
         logger.warning("Request checks failed: %s", exc)
         return []

@@ -199,6 +199,8 @@ def _no_tests_note() -> dict:
 
 # Claims that the request's change was made: contradicted when a change was asked and the project did not change
 NO_CHANGE_KINDS = {"fixed", "complete", "changed"}
+# Claims of a working result: contradicted by a property check that failed (engine/coding/verification/properties/)
+PROPERTY_CLAIMS = {"fixed", "verified", "complete"}
 
 
 def judge(claim: Claim, evidence: TurnEvidence) -> Claim:
@@ -210,6 +212,10 @@ def judge(claim: Claim, evidence: TurnEvidence) -> Claim:
         return claim
     if claim.kind == "changed":
         return claim                                 # a change was made (or it cannot be told): nothing more to judge
+    if claim.kind in PROPERTY_CLAIMS and getattr(evidence, "property_failures", None):
+        claim.status, claim.note = CONTRADICTED, _note(msg(      # a requirement run against the code failed (LAB-3)
+            "A requirement fails when the code runs: {items}", items="; ".join(evidence.property_failures[:3])))
+        return claim
     if claim.kind == "tests_ran":
         if not evidence.tests_run:
             claim.status, claim.note = UNSUPPORTED, (_no_tests_note() if evidence.empty_runs else _note(

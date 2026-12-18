@@ -708,6 +708,12 @@ agent:
                                        # delete done, protected paths untouched, the named failing test passing)
   requirements_met_needs_evidence: true  # the requirements judge's "met" stands only on something run or checked
                                        # after the last change (else unchecked); false = the judge's word as before
+  property_checks: true                # requirements only running code can show ("every returned date is UTC", "sorted
+                                       # by date", "never raises on empty input", "under 50 ms for 10,000 items") run as
+                                       # property checks in the sandbox on the changed Python functions; a failure goes
+                                       # back to the model, a check not run is "not checked" (LAB-3); a turn with none
+                                       # pays a substring scan of the request (microseconds)
+  property_checks_max_s: 30            # time box of one property-check run (seconds)
   coding_thinking_budget: auto         # a step whose thinking passes coding_thinking_budget_tokens is asked again with
   coding_thinking_budget_tokens: 800   # thinking off (bench v2/12: one 81 s step of 2,571 thinking tokens broke a function)
   coding_lean_mode: "off"              # lean coding mode (plan G2.1): three tools (terminal = the chat's persistent shell,

@@ -24,7 +24,8 @@ Order (engine/agents/chat/runner.py calls these after the agent loop ended):
 
 Commands quoted in the request (Intent Contract, engine/coding/verification/intent_checks.py): run in the sandbox at
 every check of step 2 (cached while nothing changed); a failed one is a blocking finding inside the same shared budget,
-each one is a requirement-like row of the card and a not-run one a "skipped" row (never "passed").
+each one is a requirement-like row of the card and a not-run one a "skipped" row (never "passed"). The request's
+property checks (LAB-3, engine/coding/verification/properties/: "every returned date is UTC" run) go the same way.
 
 Ripple checklist (engine/coding/analysis/ripple/): after the first check, the dependent artifacts that may need updating
 (tests, docs, i18n catalogs, sample config, changelog, stubs/schemas, dependency manifests) are given to the agent
@@ -138,11 +139,11 @@ def fix_note(problems: list[str], findings: list[Finding], round_number: int, ma
     ripple: RippleReport whose items are given to the agent with this note (engine/coding/analysis/ripple/).
     command_lines: failed command checks with their output (intent_checks.py); their findings are not repeated.
     """
-    from engine.coding.verification.intent_checks import CATEGORY as COMMAND_CHECK
+    from engine.coding.verification.intent_checks import CATEGORIES as COMMAND_CHECKS
 
     lines = [f"- {p}" for p in problems] + [f"- {f.as_line()}" for f in findings
                                             if not (verification_note and f.source == "verification")
-                                            and not (command_lines and f.category == COMMAND_CHECK)]
+                                            and not (command_lines and f.category in COMMAND_CHECKS)]
     lines += [f"- {line}" for line in requirement_lines or []]
     lines += [f"- {line}" for line in command_lines or []]
     if verification_note:
@@ -189,15 +190,14 @@ async def _finalize_session(session) -> str:
 
 
 async def _command_checks(loop, context, emit) -> list:
-    """Commands quoted in the request run as checks (intent_checks.py); [] without them. Never raises."""
-    if getattr(loop, "intent", None) is None:
-        return []
+    """Commands quoted in the request and the request's property checks (LAB-3) run as checks (intent_checks.run_all);
+    [] without them. Never raises."""
     from engine.coding.verification import intent_checks
 
     async def status(text) -> None:
         await emit(stream_events.status(text))
     try:
-        return await intent_checks.run_checks(loop, context, status=status)
+        return await intent_checks.run_all(loop, context, status=status)
     except Exception as exc:                                  # never breaks the turn, never a clean pass either
         logger.warning("Command checks failed: %s", exc)
         record_check_crash(loop, "command checks", exc)
@@ -507,8 +507,8 @@ async def finish_coding_turn(loop, context, *, transcript=None, user_text: str, 
         evidence = outcome.evidence or collect_evidence(loop, verification=_session_of(loop, options.get("verification")))
         outcome.evidence = evidence
         command_checks = []
-        if getattr(loop, "intent", None) is not None and not getattr(loop, "closed_by_system", False):
-            # Commands quoted in the request: the results of the review rounds, or a report-only run (no rounds)
+        if not getattr(loop, "closed_by_system", False):
+            # Quoted commands and property checks: the results of the review rounds, or a report-only run (no rounds)
             from engine.coding.verification import intent_checks
             command_checks = await _command_checks(loop, context, emit)
             intent_checks.annotate_evidence(evidence, command_checks)
@@ -529,13 +529,12 @@ async def finish_coding_turn(loop, context, *, transcript=None, user_text: str, 
         outcome.claims.extra += [item["text"] for item in evidence.check_crashes if item.get("text")]
         from engine.coding.verification.final_gate import report_lines as final_gate_lines
         outcome.claims.extra += final_gate_lines(loop)              # what the final gate still found (G1.5)
-        if getattr(loop, "intent", None) is not None:
-            from engine.coding.verification import intent_checks
-            if command_checks:
-                outcome.requirements = list(outcome.requirements) + intent_checks.card_rows(command_checks,
-                                                                                            outcome.requirements)
-                outcome.claims.extra += intent_checks.report_lines(command_checks)
-            outcome.claims.extra += intent_checks.measurement_lines(loop)     # P10: non-blocking report line
+        from engine.coding.verification import intent_checks
+        if command_checks:
+            outcome.requirements = list(outcome.requirements) + intent_checks.card_rows(command_checks,
+                                                                                        outcome.requirements)
+            outcome.claims.extra += intent_checks.report_lines(command_checks)
+        outcome.claims.extra += intent_checks.measurement_lines(loop)         # P10: non-blocking report line
         outcome.correction = outcome.claims.correction_block(getattr(context, "language", None))
         if outcome.correction:
             logger.info("Claim check: %d claims not supported by the evidence", len(outcome.claims.corrections))

@@ -13,7 +13,8 @@ tree, so a reader (the delivery report, the run API, the CLI, the SDK) can tell 
                          About 60 ms on a 8,000-file repository with git, against 0.8 s for the content walk.
   build(card, session, root)   the proof: tree, verified_at, status, commands (command, exit code, passed /
                          failed, after the last edit), red_green (proven / ineffective / unproven), regressions,
-                         pre_existing, unchecked (skipped steps, uncovered lines, unmet requirements)
+                         pre_existing, unchecked (skipped steps, uncovered lines, unmet requirements, property checks
+                         not run), properties (the request's property checks, LAB-3: held / failed / not checked)
   check(proof, root)     the proof with "state": current (the tree is the one proven), stale (it changed since),
                          unknown (no identity to compare)
   recheck(proof, root)   the same comparison when the proof is READ (the Run API, the IDE, the CLI, the SDK): the state
@@ -142,6 +143,8 @@ def build(card: dict, session: Any, root: Path | str | None) -> dict:
     unchecked += [f"lines no test ran: {span}" for span in (card.get("uncovered") or [])[:8]]
     unchecked += [f"requirement not met: {row.get('text', '')[:160]}" for row in card.get("requirements") or []
                   if row.get("status") == "unmet"]
+    unchecked += [f"not checked: {row.get('text', '')[:160]}" for row in card.get("requirements") or []
+                  if row.get("kind") == "property" and row.get("status") == "unchecked"]
     return {"tree": tree_id(root), "verified_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "status": card.get("status", ""), "level": card.get("level", ""),
             "tests": {"ran": bool(tests.get("ran")), "after_last_change": bool(tests.get("after_last_change")),
@@ -150,7 +153,16 @@ def build(card: dict, session: Any, root: Path | str | None) -> dict:
             "commands": _commands(session), "red_green": _red_green(card, session),
             "regressions": list(tests.get("regressions") or [])[:MAX_ITEMS],
             "pre_existing": list(tests.get("pre_existing") or [])[:MAX_ITEMS],
-            "unchecked": [text for text in unchecked if text][:MAX_ITEMS], "state": CURRENT}
+            "unchecked": [text for text in unchecked if text][:MAX_ITEMS], "properties": _properties(card),
+            "state": CURRENT}
+
+
+def _properties(card: dict) -> dict:
+    """The request's property checks of the card (kind "property" rows): what held, failed, was not checked."""
+    rows = [row for row in card.get("requirements") or [] if row.get("kind") == "property"]
+    named = {status: [f"{row.get('text', '')[:160]} ({row.get('function', '')})" for row in rows
+                      if row.get("status") == status][:MAX_ITEMS] for status in ("met", "unmet", "unchecked")}
+    return {"held": named["met"], "failed": named["unmet"], "not_checked": named["unchecked"]}
 
 
 def check(proof: dict, root: Path | str | None) -> dict:
@@ -205,6 +217,8 @@ def rerun_of(proof: dict | None) -> list[str]:
     found = [str(row.get("command") or "") for row in proof.get("commands") or []
              if str(row.get("kind") or "test") in RERUN_KINDS]
     found += [f"red -> green: {test}" for test in (proof.get("red_green") or {}).get("proven") or []]
+    properties = proof.get("properties") or {}
+    found += [f"property check: {text}" for text in (properties.get("held") or []) + (properties.get("failed") or [])]
     return list(dict.fromkeys(item for item in found if item))[:MAX_ITEMS]
 
 

@@ -426,6 +426,9 @@ def observe(loop, call: dict, result) -> None:
                 _secret_check(loop, session, path)
         elif name in EDITING_TOOLS:
             return                                        # failed edit or refactor preview: nothing changed
+        elif name in ("read_file", "forge_issue"):          # a spec / an issue the turn reads (LAB-3 requirements)
+            from engine.coding.verification.properties.sources import note_read
+            note_read(session, call, result)
         elif name == "run_tests":
             record = getattr(result, "test_record", None)
             if isinstance(record, RunRecord) and Path(getattr(result, "test_root", session.root)).resolve() == session.root:

@@ -254,6 +254,13 @@ class CodingReviewSettings:
     # requirement passed: engine/coding/verification/request_checks.py); otherwise the requirement stays unchecked
     # (bench 2026-12-12, task 10: "met" with invented evidence after a failing script). False = the judge's word as before
     requirements_met_needs_evidence: bool = True
+    # property_checks (LAB-3, engine/coding/verification/properties/): the requirements of a coding turn that only running
+    # code can show ("every returned date is UTC", "sorted by date", "never raises on empty input", "under 50 ms for
+    # 10,000 items") run as property checks in the sandbox against the changed Python functions at the end-of-turn
+    # check; a failure goes back to the model, a check not run is "not checked". A turn with no such requirement pays
+    # a substring scan of the request (microseconds). property_checks_max_s: the time box of one run
+    property_checks: bool = True
+    property_checks_max_s: float = 30.0
     # coding_thinking_budget: a step whose thinking passes coding_thinking_budget_tokens is stopped and asked again
     # with thinking off (bench v2/12: one 81 s step of 2,571 thinking tokens renamed a project function and broke it)
     coding_thinking_budget: str = "auto"
