@@ -218,6 +218,8 @@ STORES: tuple[Store, ...] = (
                                        "(engine/coding/harnesses/): rewritten at every run, no key kept in them"),
     *_stores(EXCLUDE, "caches and runtime state, rebuilt by themselves", "cache", "run", "mcp", "llamacpp_slots",
              "repo_index", "recipe_runs", "deletion_snapshots", "coding_evidence", "prompt_state"),
+    Store("network_attempts.jsonl", EXCLUDE, "the WEB button's record of blocked network attempts: their previews are "
+          "the user's own data and never leave this computer, not even in a backup (engine/core/platform/net_attempts.py)"),
     Store("location_last.json", EXCLUDE, "the last place found by the IP lookup, found again at the next start "
                                          "(a backup restored elsewhere would carry an old place)"),
     *_stores(EXCLUDE, "logs and traces", "logs", "traces", "comfyui.log", "llamacpp-server.log", "steering-worker.log",
