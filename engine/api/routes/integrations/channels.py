@@ -22,7 +22,9 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from engine.api.dependencies import get_access, get_chat_runner, get_services, owned_conversation, require_owner
+from engine.api.dependencies import (
+    get_access, get_chat_runner, get_services, owned_conversation, recent_sign_in, require_owner,
+)
 from engine.security.auth.access_policy import Access
 from engine.core.i18n import msg
 from engine.integrations.channels.base import ChannelAdapter
@@ -77,7 +79,7 @@ async def channels(_: Access = Depends(require_owner), manager: ChannelManager =
     return {"channels": manager.statuses()}
 
 
-@router.put("/{name}/config", **typed(Channel))
+@router.put("/{name}/config", dependencies=[Depends(recent_sign_in)], **typed(Channel))
 async def configure(name: str, body: ConfigBody, _: Access = Depends(require_owner), manager: ChannelManager = Depends(_manager)):
     adapter = _adapter(manager, name)
     try:
@@ -86,7 +88,7 @@ async def configure(name: str, body: ConfigBody, _: Access = Depends(require_own
         raise HTTPException(status_code=400, detail=exc.args[0]) from exc
 
 
-@router.delete("/{name}/config", **typed(Channel))
+@router.delete("/{name}/config", dependencies=[Depends(recent_sign_in)], **typed(Channel))
 async def forget(name: str, _: Access = Depends(require_owner), manager: ChannelManager = Depends(_manager)):
     adapter = _adapter(manager, name)
     await adapter.forget()

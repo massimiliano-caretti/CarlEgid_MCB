@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from engine.api.contracts import typed
 from engine.api.contracts.device_inputs import HomeAssistantConnection
-from engine.api.dependencies import get_services, require_owner
+from engine.api.dependencies import get_services, require_owner, recent_sign_in
 from engine.core.i18n import msg
 from engine.domains.everyday.homeassistant import config
 from engine.domains.everyday.homeassistant.client import HAClient, HAError
@@ -60,7 +60,7 @@ async def put_connection(body: ConnectionBody, services: SettingsView = Depends(
     return _state(services)
 
 
-@router.put("/token", **typed(HomeAssistantConnection))
+@router.put("/token", dependencies=[Depends(recent_sign_in)], **typed(HomeAssistantConnection))
 async def put_token(body: TokenBody, services: SettingsView = Depends(get_services)):
     try:
         config.token_store(services.settings).save(body.token)
@@ -69,7 +69,7 @@ async def put_token(body: TokenBody, services: SettingsView = Depends(get_servic
     return _state(services)
 
 
-@router.delete("/token", **typed(HomeAssistantConnection))
+@router.delete("/token", dependencies=[Depends(recent_sign_in)], **typed(HomeAssistantConnection))
 async def delete_token(services: SettingsView = Depends(get_services)):
     config.token_store(services.settings).delete()
     return _state(services)

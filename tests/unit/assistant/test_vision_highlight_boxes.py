@@ -126,7 +126,7 @@ def test_boxes_route_is_per_user_and_stores_nothing(client):
 
     services.vision.describe_bytes = describe_bytes
     headers = {"Authorization": "Bearer " + client.post("/api/auth/register", json={
-        "username": "anna", "password": "segreta123", "display_name": "Anna"}).json()["token"]}
+        "username": "anna", "password": "segreta123-test-passphrase", "display_name": "Anna"}).json()["token"]}
     chat = client.post("/api/conversations", json={}, headers=headers).json()
     assert ask_boxes(client, chat["id"]).status_code == 404                     # guest: not their chat
     assert ask_boxes(client, "../../etc", headers=headers).status_code == 404

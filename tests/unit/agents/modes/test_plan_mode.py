@@ -170,5 +170,5 @@ def test_plan_api_and_switch(client):
     assert client.patch(f"/api/plans/{message['id']}/missing", json={"status": "discarded"}).status_code == 404
 
     # Another user's chat: not found
-    token = client.post("/api/auth/register", json={"username": "altro", "password": "segreta123"}).json()["token"]
+    token = client.post("/api/auth/register", json={"username": "altro", "password": "segreta123-test-passphrase"}).json()["token"]
     assert client.patch(url, json={"status": "discarded"}, headers={"Authorization": f"Bearer {token}"}).status_code == 404

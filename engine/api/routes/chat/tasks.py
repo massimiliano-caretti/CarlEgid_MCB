@@ -14,7 +14,9 @@ from engine.api.contracts.activity import (
 )
 from engine.api.contracts.chat import Ok
 from engine.api.contracts.records import Deleted, Task
-from engine.api.dependencies import current_user_id, get_access, get_chat_runner, get_services, require_owner
+from engine.api.dependencies import (
+    current_user_id, get_access, get_chat_runner, get_services, recent_sign_in, require_owner,
+)
 from engine.security.auth.access_policy import Access
 from engine.core.i18n import msg
 from engine.assistant.scheduler.event_triggers import OWNER_ONLY_EVENTS
@@ -215,7 +217,7 @@ async def secret_sealing(services: BackupAccess = Depends(get_services)):
     return _seal_state(services)
 
 
-@router.put("/secrets/sealing", dependencies=[Depends(require_owner)], **typed(SecretSealing))
+@router.put("/secrets/sealing", dependencies=[Depends(require_owner), Depends(recent_sign_in)], **typed(SecretSealing))
 async def set_secret_sealing(body: SealBody, services: BackupAccess = Depends(get_services)):
     """The owner's switch: written into settings.local.yaml, applied at once, every file of data/secrets converted."""
     from engine.api.routes.system.invites import _settings_file
@@ -233,7 +235,7 @@ async def set_secret_sealing(body: SealBody, services: BackupAccess = Depends(ge
     return {**_seal_state(services), **counts}
 
 
-@router.post("/backups", dependencies=[Depends(require_owner)], **typed(BackupCreated))
+@router.post("/backups", dependencies=[Depends(require_owner), Depends(recent_sign_in)], **typed(BackupCreated))
 async def create_backup(services: BackupAccess = Depends(get_services)):
     from engine.maintenance.backup_crypto import BackupCryptoError
 
@@ -243,7 +245,8 @@ async def create_backup(services: BackupAccess = Depends(get_services)):
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-@router.post("/backups/{name}/restore", dependencies=[Depends(require_owner)], **typed(BackupRestored))
+@router.post("/backups/{name}/restore", dependencies=[Depends(require_owner), Depends(recent_sign_in)],
+             **typed(BackupRestored))
 async def restore_backup(name: str, services: BackupAccess = Depends(get_services)):
     from engine.maintenance.backup_crypto import BackupCryptoError
 

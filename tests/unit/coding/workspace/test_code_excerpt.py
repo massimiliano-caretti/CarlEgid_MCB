@@ -174,7 +174,7 @@ def test_http_round_trip_and_network_users_refused(isolated_settings, tmp_path):
         assert local.get(f"/api/conversations/{chat['id']}/code", params={"path": "../x.py"}).status_code == 403
         assert local.get(f"/api/conversations/{chat['id']}/code", params={"path": "a.py", "line": 0}).status_code == 422
         lan = TestClient(application, client=LAN)
-        token = lan.post("/api/auth/register", json={"username": "rete", "password": "segreta123"}).json()["token"]
+        token = lan.post("/api/auth/register", json={"username": "rete", "password": "segreta123-test-passphrase"}).json()["token"]
         refused = lan.get(f"/api/conversations/{chat['id']}/code", params={"path": "a.py"},
                           headers={"Authorization": f"Bearer {token}"})
         assert refused.status_code == 403

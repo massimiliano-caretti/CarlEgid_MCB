@@ -42,8 +42,8 @@ def _context(services, conversation_id, user_id):
 # ---------------------------------------------------------------------------
 
 def _two_users(services):
-    owner = services.users.register("owner1", "password123")
-    member = services.users.register("member1", "password123")
+    owner = services.users.register("owner1", "password123-test-passphrase")
+    member = services.users.register("member1", "password123-test-passphrase")
     return owner["id"], member["id"]
 
 
@@ -86,7 +86,7 @@ def test_remember_for_project_only_for_owner_and_editors(services):
     from engine.agents.specialists.project_assistant import RememberForProjectTool, project_memory_store, with_project_tools
 
     owner, member = _two_users(services)
-    outsider = services.users.register("outsider1", "password123")["id"]
+    outsider = services.users.register("outsider1", "password123-test-passphrase")["id"]
     store = project_memory_store(services)
     project = services.projects.create(owner, "Thesis")
     services.projects.add_member(project["id"], member)
@@ -122,7 +122,7 @@ def test_project_memory_routes(isolated_settings):
         lan = TestClient(app, client=LAN)
 
         def register(client, name):
-            body = client.post("/api/auth/register", json={"username": name, "password": "segreta123"}).json()
+            body = client.post("/api/auth/register", json={"username": name, "password": "segreta123-test-passphrase"}).json()
             return body["user"], {"Authorization": f"Bearer {body['token']}"}
 
         _, owner = register(local, "boss")
@@ -405,7 +405,7 @@ def test_telegram_routes_are_owner_only(isolated_settings):
     app = create_app()
     with TestClient(app, client=LOCAL) as local:
         lan = TestClient(app, client=LAN)
-        body = lan.post("/api/auth/register", json={"username": "netuser", "password": "segreta123"}).json()
+        body = lan.post("/api/auth/register", json={"username": "netuser", "password": "segreta123-test-passphrase"}).json()
         headers = {"Authorization": f"Bearer {body['token']}"}
         assert lan.get("/api/integrations/telegram", headers=headers).status_code == 403
         status = local.get("/api/integrations/telegram").json()
@@ -552,7 +552,7 @@ def test_batch_routes_are_owner_only(isolated_settings, tmp_path):
     app = create_app()
     with TestClient(app, client=LOCAL) as local:
         lan = TestClient(app, client=LAN)
-        body = lan.post("/api/auth/register", json={"username": "netuser", "password": "segreta123"}).json()
+        body = lan.post("/api/auth/register", json={"username": "netuser", "password": "segreta123-test-passphrase"}).json()
         headers = {"Authorization": f"Bearer {body['token']}"}
         assert lan.post("/api/batch-jobs", json={"folder": str(folder)}, headers=headers).status_code == 403
         assert local.post("/api/batch-jobs/preview", json={"folder": str(folder)}).json()["count"] == 2

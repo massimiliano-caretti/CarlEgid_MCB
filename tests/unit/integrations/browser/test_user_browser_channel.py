@@ -83,7 +83,7 @@ def test_network_users_and_the_internet_never_get_the_users_browser(app):
     guest = pair(local)
     assert TestClient(app, client=INTERNET).post("/api/browser/agent/poll", headers=guest,
                                                   json={"enabled": True, "wait": False}).status_code == 403
-    response = lan.post("/api/auth/register", json={"username": "luca", "password": "segreta123"})
+    response = lan.post("/api/auth/register", json={"username": "luca", "password": "segreta123-test-passphrase"})
     user_headers = pair(lan, {"Authorization": f"Bearer {response.json()['token']}"})
     poll = lan.post("/api/browser/agent/poll", headers=user_headers, json={"enabled": True, "wait": False})
     assert poll.status_code == 200 and poll.json() == {"commands": [], "available": False}

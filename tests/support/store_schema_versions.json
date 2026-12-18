@@ -1,8 +1,8 @@
 {
  "note": "Schema of each store at its last numbered migration step (AR-16, engine/storage/migrations.py), as tests/unit/storage/test_store_migrations.py measures it on a fresh store. Re-record only together with a NEW step (--record).",
  "main": {
-  "version": 38,
-  "sha256": "c41950d97170e47c107ada91eeab98dea1691a36538956f6b2be009d0c14d33e",
+  "version": 39,
+  "sha256": "f327a49ef248760c2c47c51aa47a2fa123b03ddb0fa437ec542a7f129da8640d",
   "schema": [
    "index idx_agent_project_decisions: CREATE INDEX idx_agent_project_decisions ON agent_project_decisions (project_id, seq)",
    "index idx_agent_projects_user: CREATE INDEX idx_agent_projects_user ON agent_projects (user_id, updated_at)",
@@ -124,7 +124,7 @@
    "table scheduled_tasks: automation:TEXT:0:None:0, conversation_id:TEXT:0:None:0, created_at:TEXT:1:None:0, enabled:INTEGER:1:1:0, id:TEXT:0:None:1, kind:TEXT:1:None:0, last_run_at:TEXT:0:None:0, last_status:TEXT:0:None:0, next_run_at:TEXT:0:None:0, prompt:TEXT:1:'':0, schedule:TEXT:1:None:0, schedule_type:TEXT:1:None:0, skill_id:TEXT:0:None:0, state:TEXT:0:None:0, title:TEXT:1:None:0, user_id:TEXT:0:None:0 | pk:1:id",
    "table scim_links: email:TEXT:0:None:0, external_id:TEXT:0:None:0, id:TEXT:1:None:2, kind:TEXT:1:None:1, updated_at:TEXT:1:None:0 | pk:1:kind+id",
    "table sensitive_chats: categories:TEXT:1:None:0, conversation_id:TEXT:0:None:1, sources:TEXT:1:'[]':0, updated_at:TEXT:1:None:0 | pk:1:conversation_id",
-   "table sessions: address:TEXT:0:None:0, created_at:TEXT:1:None:0, last_seen:TEXT:1:None:0, token_hash:TEXT:0:None:1, user_agent:TEXT:0:None:0, user_id:TEXT:1:None:0 | pk:1:token_hash",
+   "table sessions: address:TEXT:0:None:0, created_at:TEXT:1:None:0, last_seen:TEXT:1:None:0, token_hash:TEXT:0:None:1, user_agent:TEXT:0:None:0, user_id:TEXT:1:None:0, verified_at:TEXT:0:None:0 | pk:1:token_hash",
    "table shared_links: conversation_id:TEXT:1:None:0, created_at:TEXT:1:None:0, exclude_attachments:INTEGER:1:0:0, exclude_sources:INTEGER:1:0:0, expires_at:TEXT:0:None:0, last_viewed_at:TEXT:0:None:0, token:TEXT:0:None:1, user_id:TEXT:0:None:0, views:INTEGER:1:0:0 | pk:1:token, u:1:conversation_id",
    "table skill_versions: actor:TEXT:1:'':0, body:TEXT:1:None:0, description:TEXT:1:None:0, id:TEXT:0:None:1, kind:TEXT:1:None:0, language:TEXT:1:'':0, name:TEXT:1:None:0, path:TEXT:1:'':0, reason:TEXT:1:None:0, replaced_at:TEXT:1:None:0, skill_key:TEXT:1:None:0, text:TEXT:1:'':0, user_id:TEXT:0:None:0, when_to_use:TEXT:1:'':0 | pk:1:id",
    "table skills: code:TEXT:1:None:0, created_at:TEXT:1:None:0, description:TEXT:1:None:0, embedding:TEXT:0:None:0, file_path:TEXT:1:None:0, id:TEXT:0:None:1, language:TEXT:1:'python':0, name:TEXT:1:None:0, updated_at:TEXT:1:None:0, use_count:INTEGER:1:0:0, user_id:TEXT:0:None:0, when_to_use:TEXT:1:'':0 | pk:1:id, u:1:name",

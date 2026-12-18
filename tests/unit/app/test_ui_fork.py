@@ -74,9 +74,9 @@ def test_fork_access_and_busy_chat(isolated_settings, monkeypatch):
 
     app = create_app()
     with TestClient(app, client=("127.0.0.1", 50000)) as local:
-        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234"})
-        mario = local.post("/api/auth/register", json={"username": "mario", "password": "secret1234"}).json()
-        luigi = local.post("/api/auth/register", json={"username": "luigi", "password": "secret1234"}).json()["token"]
+        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234-test-passphrase"})
+        mario = local.post("/api/auth/register", json={"username": "mario", "password": "secret1234-test-passphrase"}).json()
+        luigi = local.post("/api/auth/register", json={"username": "luigi", "password": "secret1234-test-passphrase"}).json()["token"]
         network = TestClient(app, client=("192.168.1.50", 50000))
         services = app.state.services
         chat, first, _, _ = _chat_with_two_turns(services, user_id=mario["user"]["id"])

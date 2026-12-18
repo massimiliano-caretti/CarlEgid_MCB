@@ -28,7 +28,7 @@ def app(isolated_settings):
         services = client.app.state.services
         people = {}
         for name in ("boss", "anna", "luca"):                     # the first account is the administrator
-            answer = client.post("/api/auth/register", json={"username": name, "password": "password123"}).json()
+            answer = client.post("/api/auth/register", json={"username": name, "password": "password123-test-passphrase"}).json()
             people[name] = ({"Authorization": f"Bearer {answer['token']}"}, answer["user"]["id"])
         yield client, services, people
         services.settings.integrations.pop("quotas", None)

@@ -52,6 +52,13 @@ class SignedInDevice(Contract):
     current: bool
 
 
+class StepUpVerified(Contract):
+    """SR26-06: the password was entered again; sensitive administration is allowed until valid_until (ISO, UTC)."""
+
+    verified: bool
+    valid_until: str
+
+
 class SessionRevoked(Contract):
     revoked: bool
 

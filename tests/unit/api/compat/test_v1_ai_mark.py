@@ -28,7 +28,7 @@ def _lan_key(app) -> dict:
     from tests.unit.security.auth.test_keys_api_keys import bearer
 
     lan = TestClient(app, client=("192.168.1.50", 50001))
-    token = lan.post("/api/auth/register", json={"username": "lan_mark", "password": "segreta123"}).json()["token"]
+    token = lan.post("/api/auth/register", json={"username": "lan_mark", "password": "segreta123-test-passphrase"}).json()["token"]
     created = lan.post("/api/api-keys", json={"name": "k", "scope": "full"},
                        headers={"Authorization": f"Bearer {token}"})
     assert created.status_code == 200, created.text

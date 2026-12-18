@@ -200,7 +200,7 @@ def test_setting_values(services):
 def network_token(app) -> dict:
     """A user connected from the local network (signed in, not the owner)."""
     lan = TestClient(app, client=("192.168.1.50", 50001))
-    token = lan.post("/api/auth/register", json={"username": "netuser", "password": "segreta123"}).json()["token"]
+    token = lan.post("/api/auth/register", json={"username": "netuser", "password": "segreta123-test-passphrase"}).json()["token"]
     return lan, {"Authorization": f"Bearer {token}"}
 
 

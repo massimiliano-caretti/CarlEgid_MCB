@@ -129,7 +129,7 @@ def test_routes_are_owner_only(isolated_settings, offline):
     app = create_app()
     with TestClient(app, client=LOCAL):
         lan = TestClient(app, client=LAN)
-        token = lan.post("/api/auth/register", json={"username": "netuser", "password": "segreta123"}).json()["token"]
+        token = lan.post("/api/auth/register", json={"username": "netuser", "password": "segreta123-test-passphrase"}).json()["token"]
         headers = {"Authorization": f"Bearer {token}"}
         for method, path in (("get", "/api/system/doctor"), ("post", "/api/system/doctor"), ("get", "/api/system/doctor/bundle"),
                              ("get", "/api/system/operations"), ("get", "/api/system/model-catalogue"),
@@ -156,7 +156,7 @@ def test_operations_view_lists_users_turns_jobs_automations_and_errors(isolated_
         "10:00:02 | WARNING | carlegid.y | slow\n")
     with TestClient(create_app(), client=LOCAL) as local:
         services = local.app.state.services
-        services.users.register("alice", "password123")
+        services.users.register("alice", "password123-test-passphrase")
         services.scheduler.tasks.create(None, "Morning news", "agent_task", "Summarise the news", "daily", {"time": "08:00"})
         view = local.get("/api/system/operations").json()
     assert [u["username"] for u in view["users"]] == ["alice"] and "password_hash" not in json.dumps(view["users"])
@@ -173,7 +173,7 @@ def test_support_bundle_redacts_secrets(isolated_settings, offline):
     with TestClient(create_app(), client=LOCAL) as local:
         services = local.app.state.services
         services.settings.integrations.setdefault("openai_api", {})["api_key"] = "sk-verysecretkey-1234567890"
-        services.users.register("bob", "password123")
+        services.users.register("bob", "password123-test-passphrase")
         response = local.get("/api/system/doctor/bundle")
     assert response.status_code == 200
     assert response.headers["content-disposition"].startswith('attachment; filename="carlegid-support-')

@@ -343,7 +343,7 @@ def test_routes_lifecycle_and_isolation(isolated_settings):
     from engine.main import create_app
 
     with TestClient(create_app(), client=("127.0.0.1", 50000)) as client:
-        token = client.post("/api/auth/register", json={"username": "mario", "password": "segreta123"}).json()["token"]
+        token = client.post("/api/auth/register", json={"username": "mario", "password": "segreta123-test-passphrase"}).json()["token"]
         mario = {"Authorization": f"Bearer {token}"}
         created = client.post("/api/user-actions", json={"title": "Sign the form", "priority": "high"}, headers=mario)
         assert created.status_code == 200, created.text

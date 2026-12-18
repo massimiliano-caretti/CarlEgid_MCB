@@ -24,16 +24,16 @@ from typing import Any
 
 from engine.security.auth.access_policy import ROLE_ADMIN, ROLE_USER, ROLES
 from engine.security.auth import totp
-from engine.security.auth.password_hashing import hash_password, verify_password
+from engine.security.auth.password_hashing import hash_password, needs_upgrade, verify_password
 from engine.core.i18n import msg
 from engine.core.ids import new_id, utc_now_iso
 from engine.storage.database import Database
 
 USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9_.\-]{3,32}$")
-MIN_PASSWORD_LENGTH = 6
 SESSION_LIFETIME = timedelta(days=14)        # SEC-5: a session unused this long ends (was 60 days)
 SESSION_MAX_AGE = timedelta(days=30)         # SEC-5: and every session ends this long after its sign-in
 LAST_SEEN_UPDATE_INTERVAL = timedelta(minutes=10)
+STEP_UP_WINDOW = timedelta(minutes=10)       # SR26-06: how recent a sign-in (or a password again) sensitive admin needs
 SESSION_ID_CHARS = 16          # prefix of the token hash used as public session id
 
 
@@ -45,10 +45,20 @@ class TotpRequired(AuthError):
     """Password accepted, but the account has two-step sign-in: the authenticator code is needed."""
 
 
-@functools.lru_cache(maxsize=1)
-def _dummy_password_hash() -> str:
+@functools.lru_cache(maxsize=2)
+def _dummy_password_hash(upgrade: bool = False) -> str:
     """Verified when the user name does not exist (the same work as a real check); no password matches it."""
-    return hash_password(secrets.token_urlsafe(16))
+    return hash_password(secrets.token_urlsafe(16), upgrade)
+
+
+def _new_password(password: str | None, username: str = "", display_name: str = "",
+                  second_factor: bool = False) -> None:
+    """SR26-02: the one policy (password_policy.py), checked whenever a password is set, never at sign-in."""
+    from engine.security.auth.password_policy import problem
+
+    refused = problem(password, username=username, display_name=display_name or "", second_factor=second_factor)
+    if refused:
+        raise AuthError(refused)
 
 
 def _token_hash(token: str) -> str:
@@ -75,9 +85,13 @@ def _user_to_dict(row) -> dict[str, Any]:
 
 
 class UserStore:
-    def __init__(self, database: Database):
+    def __init__(self, database: Database, settings: Any = None):
         self._db = database
+        self._settings = settings                        # auth.password_hash_upgrade (SR26-03), read at each use
         self._last_totp_counter: dict[str, int] = {}     # user id -> time step of the last code used to sign in
+
+    def _upgrade(self) -> bool:
+        return bool(getattr(getattr(self._settings, "auth", None), "password_hash_upgrade", False))
 
     # ------------------------------------------------------------------ #
     # Account
@@ -89,17 +103,17 @@ class UserStore:
         gender = _gender(gender)
         if not USERNAME_PATTERN.match(username):
             raise AuthError(msg("Invalid user name: 3-32 characters among letters, digits, dot, hyphen and underscore"))
-        if len(password or "") < MIN_PASSWORD_LENGTH:
-            raise AuthError(msg("The password must have at least {count} characters", count=MIN_PASSWORD_LENGTH))
+        _new_password(password, username, display_name or "")
         if self._db.query("SELECT 1 FROM users WHERE username = ?", (username,)):
             raise AuthError(msg("User name already in use"))
         user_id = new_id()
+        stored = hash_password(password, self._upgrade())       # before the transaction: never under the lock
         try:
             with self._db.transaction() as conn:
                 conn.execute(
                     "INSERT INTO users (id, username, display_name, password_hash, role, created_at, gender) "
                     "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (user_id, username, (display_name or username).strip()[:60], hash_password(password),
+                    (user_id, username, (display_name or username).strip()[:60], stored,
                      role if role in ROLES else ROLE_USER, utc_now_iso(), gender),
                 )
         except sqlite3.IntegrityError as exc:      # the same name registered at the same moment (UNIQUE NOCASE)
@@ -110,13 +124,23 @@ class UserStore:
         rows = self._db.query("SELECT * FROM users WHERE username = ?", ((username or "").strip(),))
         # An unknown user name costs the same scrypt derivation as a known one: the answer time does not reveal
         # which accounts exist
-        stored = rows[0]["password_hash"] if rows else _dummy_password_hash()
+        stored = rows[0]["password_hash"] if rows else _dummy_password_hash(self._upgrade())
         if not verify_password(password or "", stored) or not rows:
             raise AuthError(msg("Wrong user name or password"))
         if "disabled" in rows[0].keys() and rows[0]["disabled"]:        # FEAT-20: deactivated by the provider
             raise AuthError(msg("This account is disabled: ask the owner"))
         self._check_code(rows[0], code)
+        if self._upgrade() and needs_upgrade(stored):
+            self._rehash(rows[0]["id"], password, stored)
         return _user_to_dict(rows[0])
+
+    def _rehash(self, user_id: str, password: str, stored: str) -> None:
+        """SR26-03, switch on: the password just proven is stored again with OWASP's parameters. Only if the hash is
+        still the one checked (a password changed meanwhile wins); a hash is never rewritten to a weaker one."""
+        upgraded = hash_password(password, upgrade=True)
+        with self._db.transaction() as conn:
+            conn.execute("UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?",
+                         (upgraded, user_id, stored))
 
     def _check_code(self, row, code: str | None) -> None:
         if row["totp_enabled"]:
@@ -165,6 +189,13 @@ class UserStore:
         with self._db.transaction() as conn:
             conn.execute("UPDATE users SET totp_secret = NULL, totp_enabled = 0 WHERE id = ?", (user_id,))
 
+    def check_new_password(self, user_id: str, password: str | None, display_name: str | None = None) -> None:
+        """The policy for this account: its names, and 8 characters instead of 15 when two-step sign-in is active."""
+        rows = self._db.query("SELECT username, display_name, totp_enabled FROM users WHERE id = ?", (user_id,))
+        row = rows[0] if rows else {"username": "", "display_name": "", "totp_enabled": 0}
+        _new_password(password, row["username"] or "", display_name or row["display_name"] or "",
+                      bool(row["totp_enabled"]))
+
     def find_by_username(self, username: str) -> dict[str, Any] | None:
         rows = self._db.query("SELECT * FROM users WHERE username = ?", ((username or "").strip().lstrip("@"),))
         return _user_to_dict(rows[0]) if rows else None
@@ -175,13 +206,14 @@ class UserStore:
 
     def update_profile(self, user_id: str, display_name: str | None = None, new_password: str | None = None,
                        gender: str | None = None) -> dict[str, Any]:
-        if new_password is not None and len(new_password) < MIN_PASSWORD_LENGTH:
-            raise AuthError(msg("The password must have at least {count} characters", count=MIN_PASSWORD_LENGTH))
+        if new_password is not None:
+            self.check_new_password(user_id, new_password, display_name)
+        stored = hash_password(new_password, self._upgrade()) if new_password else None
         with self._db.transaction() as conn:
             if display_name:
                 conn.execute("UPDATE users SET display_name = ? WHERE id = ?", (display_name.strip()[:60], user_id))
             if new_password:
-                conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(new_password), user_id))
+                conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (stored, user_id))
             if gender:
                 conn.execute("UPDATE users SET gender = ? WHERE id = ?", (_gender(gender), user_id))
         return self.get(user_id)
@@ -210,10 +242,10 @@ class UserStore:
 
     def reset_password(self, user_id: str, new_password: str) -> None:
         """New password set by the owner: the open sessions are closed."""
-        if len(new_password or "") < MIN_PASSWORD_LENGTH:
-            raise AuthError(msg("The password must have at least {count} characters", count=MIN_PASSWORD_LENGTH))
+        self.check_new_password(user_id, new_password)
+        stored = hash_password(new_password, self._upgrade())
         with self._db.transaction() as conn:
-            conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(new_password), user_id))
+            conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (stored, user_id))
             conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
 
     def delete(self, user_id: str) -> bool:
@@ -285,6 +317,30 @@ class UserStore:
             with self._db.transaction() as conn:
                 conn.execute("UPDATE sessions SET last_seen = ? WHERE token_hash = ?", (utc_now_iso(), _token_hash(token)))
         return _user_to_dict(rows[0])
+
+    def recently_verified(self, token: str | None, now: datetime | None = None) -> bool:
+        """SR26-06: the session exists and its sign-in, or its last password check (mark_verified), is within
+        STEP_UP_WINDOW. A session written by a release without verified_at counts from its sign-in."""
+        if not token:
+            return False
+        rows = self._db.query("SELECT COALESCE(verified_at, created_at) AS verified FROM sessions WHERE token_hash = ?",
+                              (_token_hash(token),))
+        if not rows or not rows[0]["verified"]:
+            return False
+        try:
+            age = (now or datetime.now(timezone.utc)) - datetime.fromisoformat(rows[0]["verified"])
+        except (TypeError, ValueError):                  # a damaged or naive time: not recent
+            return False
+        return timedelta(0) <= age <= STEP_UP_WINDOW
+
+    def mark_verified(self, token: str) -> str | None:
+        """The password was entered again in this session: sensitive administration is allowed for STEP_UP_WINDOW.
+        Returns the moment it stops (ISO), None when the session no longer exists."""
+        now = datetime.now(timezone.utc)
+        with self._db.transaction() as conn:
+            changed = conn.execute("UPDATE sessions SET verified_at = ? WHERE token_hash = ?",
+                                   (now.isoformat(), _token_hash(token))).rowcount
+        return (now + STEP_UP_WINDOW).isoformat() if changed else None
 
     def delete_session(self, token: str) -> None:
         with self._db.transaction() as conn:

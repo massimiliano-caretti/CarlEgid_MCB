@@ -31756,6 +31756,26 @@
     "title": "SteeringStatus",
     "type": "object"
    },
+   "StepUpVerified": {
+    "additionalProperties": true,
+    "description": "SR26-06: the password was entered again; sensitive administration is allowed until valid_until (ISO, UTC).",
+    "properties": {
+     "valid_until": {
+      "title": "Valid Until",
+      "type": "string"
+     },
+     "verified": {
+      "title": "Verified",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "verified",
+     "valid_until"
+    ],
+    "title": "StepUpVerified",
+    "type": "object"
+   },
    "Stopped": {
     "additionalProperties": true,
     "properties": {
@@ -45342,6 +45362,51 @@
      }
     },
     "summary": "Update User",
+    "tags": [
+     "accounts"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/auth/verify": {
+   "post": {
+    "description": "SR26-06: the password entered again in this session (rate limited as a sign-in): sensitive administration is\nallowed for the next 10 minutes. An account of the company directory (LDAP) is checked there.",
+    "operationId": "verify_again_api_auth_verify_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PasswordBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StepUpVerified"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Verify Again",
     "tags": [
      "accounts"
     ]

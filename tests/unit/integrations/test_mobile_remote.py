@@ -171,7 +171,7 @@ def test_vpn_steps_go_to_the_user_todo_list_and_routes_are_owner_only(isolated_s
     app = create_app()
     with TestClient(app, client=LOCAL) as local:
         lan = TestClient(app, client=("192.168.1.50", 50001))
-        token = lan.post("/api/auth/register", json={"username": "netuser", "password": "segreta123"}).json()["token"]
+        token = lan.post("/api/auth/register", json={"username": "netuser", "password": "segreta123-test-passphrase"}).json()["token"]
         assert lan.get("/api/remote", headers={"Authorization": f"Bearer {token}"}).status_code == 403
         detection = local.get("/api/remote").json()
         assert [s["key"] for s in detection["steps"]][:1] == ["install"] and detection["urls"] == []

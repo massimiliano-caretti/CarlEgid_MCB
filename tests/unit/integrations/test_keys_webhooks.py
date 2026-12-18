@@ -161,7 +161,7 @@ def test_lan_endpoint_needs_the_explicit_permission(services, fake_dns):
 def test_network_users_automations_never_send(services, fake_dns):
     enable(services)
     endpoint, _ = services.webhooks.create("n8n", "https://hooks.example.com/x")
-    user = services.users.register("net", "segreta123")
+    user = services.users.register("net", "segreta123-test-passphrase")
     client, seen = recording_client([200])
     task = owner_task(endpoint["id"], user_id=user["id"])
     assert run(notify_automation(services, task, "completed", None, client=client)) == [] and seen == []
@@ -193,7 +193,7 @@ def app(isolated_settings):
 
 
 def register(client, username):
-    body = client.post("/api/auth/register", json={"username": username, "password": "segreta123"}).json()
+    body = client.post("/api/auth/register", json={"username": username, "password": "segreta123-test-passphrase"}).json()
     return body["user"], {"Authorization": f"Bearer {body['token']}"}
 
 

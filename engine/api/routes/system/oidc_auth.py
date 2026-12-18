@@ -11,6 +11,8 @@ and the session token never travels in an address).
 
 from __future__ import annotations
 
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
@@ -63,7 +65,7 @@ async def oidc_complete(body: CompleteBody, request: Request, services: Conversa
         raise HTTPException(status_code=400, detail=f"the identity provider refused the sign-in: {body.error[:80]}")
     try:
         claims, link = await oidc.finish(services.settings, body.state, body.code)
-        user = oidc.account(services, services.settings, claims, link)
+        user = await asyncio.to_thread(oidc.account, services, services.settings, claims, link)   # may hash a password
     except oidc.OidcProblem as exc:
         _record_failed_login(failed, key)
         raise HTTPException(status_code=401, detail=str(exc)) from None

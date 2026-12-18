@@ -27,7 +27,7 @@ from fastapi.responses import JSONResponse, Response
 
 from engine.api.contracts import typed
 from engine.api.contracts.accounts import ScimState, ScimToken
-from engine.api.dependencies import get_services, require_owner
+from engine.api.dependencies import get_services, require_owner, recent_sign_in
 from engine.core.service_views import ConversationStorage, SettingsView
 from engine.security.auth import scim
 
@@ -196,7 +196,7 @@ async def scim_state(services: SettingsView = Depends(get_services)):
     return scim.state(services.settings)
 
 
-@owner_router.post("/token", **typed(ScimToken))
+@owner_router.post("/token", dependencies=[Depends(recent_sign_in)], **typed(ScimToken))
 async def scim_token(services: SettingsView = Depends(get_services)):
     value = await asyncio.to_thread(scim.make_token, services.settings)
     return {"token": value, "enabled": scim.state(services.settings)["enabled"]}

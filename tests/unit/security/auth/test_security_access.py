@@ -190,7 +190,7 @@ def test_webhook_connects_to_the_checked_address(services, fake_dns):
 # --------------------------------------------------------------------------- #
 
 def _register(client, username, **headers):
-    response = client.post("/api/auth/register", json={"username": username, "password": "segreta123"}, **headers)
+    response = client.post("/api/auth/register", json={"username": username, "password": "segreta123-test-passphrase"}, **headers)
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['token']}"}
 

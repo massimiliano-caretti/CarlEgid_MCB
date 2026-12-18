@@ -6,9 +6,9 @@
 
 import { currentLanguage, tEngine } from "../i18n/index.js";
 import { localProofHeaders, withLocalProof } from "./local_session.js";
+import { stepUpConfirmed } from "./step_up.js";
 import "../utils/sse_stream.js";
 export { claimLocalSession } from "./local_session.js";   // SEC-16b: the launcher's one-time code (main.js)
-
 const Sse = globalThis.CarlEgidSse;                // the shared Server-Sent Events parser (utils/sse_stream.js)
 
 const TOKEN_KEY = "carlegid.sessionToken";
@@ -72,13 +72,13 @@ export class EngineClient {
       options.body = JSON.stringify(body);
     }
     const response = await fetch(this.url(path), options);
+    if (!response.ok && await stepUpConfirmed(response, this)) return this.request(path, { method, body, headers });   // SR26-06
     if (!response.ok) {
       const error = /** @type {Error & {status?: number}} */ (new Error(await errorDetail(response)));
       error.status = response.status;                     // e.g. 409 from /api/speech/transcribe: model not on disk
       throw error;
     }
-    const type = response.headers.get("content-type") || "";
-    return type.includes("application/json") ? response.json() : response;
+    return (response.headers.get("content-type") || "").includes("application/json") ? response.json() : response;
   }
 
   // ---------------------------------------------------------------- account

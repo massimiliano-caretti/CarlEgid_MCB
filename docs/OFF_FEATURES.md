@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**263 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 8 off by the owner's decision, 119 opt-in by design, 35 waiting for its A/B, 17 waiting for its GPU run, 25 waiting for its live check.
+**264 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 9 off by the owner's decision, 119 opt-in by design, 35 waiting for its A/B, 17 waiting for its GPU run, 25 waiting for its live check.
 
 ## server
 
@@ -307,6 +307,12 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `safety.seal_secrets` | `false` | true = the credentials of data/secrets encrypted at rest (AES-256-GCM), the key in ~/.config/carlegid/secrets.key (outside data/: keep a copy of it); Settings > Backups switches it and converts the files at once | opt-in by design | owner, 2026-11-28: a switch, off by default (Settings > Backups; security review gap #8) | the owner switches it on; the key in ~/.config/carlegid/secrets.key must then be kept with the backups |
+
+## auth
+
+| Setting | Default | What it does | Status | Evidence / item | On when |
+|---|---|---|---|---|---|
+| `auth.password_hash_upgrade` | `false` | true = new passwords, and each password at its next successful sign-in, hashed with OWASP's scrypt (N=2^17, 128 MiB per sign-in, scrypt2$...). Off in this release so the previous release still reads every hash; false again = rollback | off by the owner's decision | tests/unit/security/auth/test_password_hashing.py (first / scrypt2 / broken formats, wrong password, concurrent sign-ins within the memory budget, the switch as rollback) | a later release, once every installed copy reads scrypt2 (this one does): then new passwords and each sign-in move to OWASP's N=2^17 |
 
 ## video
 

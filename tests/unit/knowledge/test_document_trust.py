@@ -304,7 +304,7 @@ def test_trust_api_routes(isolated_settings, tmp_path):
         assert edited["description"] == "Reading notes" and edited["model"] == "qwen3:8b" and edited["name"] == "Papers"
         assert client.patch(f"/api/knowledge/collections/{created['id']}", json={"name": "Research"}).json()["name"] == "Research"
         assert client.get(f"/api/knowledge/collections/{created['id']}/members").json() == []
-        services.users.register("marco", "password-123")
+        services.users.register("marco", "password-123-test-passphrase")
         assert client.post(f"/api/knowledge/collections/{created['id']}/members", json={"username": "marco"}).status_code == 200
         assert client.post(f"/api/knowledge/collections/{created['id']}/members", json={"username": "nobody"}).status_code == 404
         members = client.get(f"/api/knowledge/collections/{created['id']}/members").json()

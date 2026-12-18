@@ -139,7 +139,7 @@ def test_a_network_user_has_his_own_studio_and_the_network_limits(studio):
     owner_chat = _ok(client.get("/api/media-studio/catalog"))["chat"]["id"]
     lan = TestClient(client.app, client=LAN)
     lan.portal = client.portal                     # the engine's one event loop: the job outlives the request
-    token = lan.post("/api/auth/register", json={"username": "studio_user", "password": "segreta123"}).json()["token"]
+    token = lan.post("/api/auth/register", json={"username": "studio_user", "password": "segreta123-test-passphrase"}).json()["token"]
     headers = {"Authorization": f"Bearer {token}"}
     catalog = _ok(lan.get("/api/media-studio/catalog", headers=headers))
     assert catalog["owner"] is False and catalog["chat"]["id"] != owner_chat and catalog["limits"]["tts_max_chars"]

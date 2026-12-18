@@ -120,7 +120,7 @@ def test_the_active_route_is_owner_only(isolated_settings):
     app = create_app()
     with TestClient(app, client=LOCAL) as local:
         lan = TestClient(app, client=LAN)
-        body = lan.post("/api/auth/register", json={"username": "netuser", "password": "segreta123"}).json()
+        body = lan.post("/api/auth/register", json={"username": "netuser", "password": "segreta123-test-passphrase"}).json()
         headers = {"Authorization": f"Bearer {body['token']}"}
         assert lan.put("/api/channels/telegram/active", json={"on": False}, headers=headers).status_code == 403
         assert local.put("/api/channels/telegram/active", json={"on": False}).json()["enabled"] is False
@@ -295,7 +295,7 @@ def test_the_follow_route_is_owner_only(isolated_settings):
     app = create_app()
     with TestClient(app, client=LOCAL) as local:
         lan = TestClient(app, client=LAN)
-        body = lan.post("/api/auth/register", json={"username": "netuser2", "password": "segreta123"}).json()
+        body = lan.post("/api/auth/register", json={"username": "netuser2", "password": "segreta123-test-passphrase"}).json()
         headers = {"Authorization": f"Bearer {body['token']}"}
         assert lan.put("/api/channels/telegram/follow", json={"on": False}, headers=headers).status_code == 403
         assert local.put("/api/channels/telegram/follow", json={"on": False}).json()["follow_pc"] is False

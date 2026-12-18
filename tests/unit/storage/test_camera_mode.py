@@ -158,7 +158,7 @@ def test_frame_upload_becomes_an_image_attachment(client):
 
 def test_frame_upload_respects_chat_ownership(client):
     headers = {"Authorization": "Bearer " + client.post("/api/auth/register", json={
-        "username": "anna", "password": "segreta123", "display_name": "Anna"}).json()["token"]}
+        "username": "anna", "password": "segreta123-test-passphrase", "display_name": "Anna"}).json()["token"]}
     chat = client.post("/api/conversations", json={}, headers=headers).json()
     assert upload(client, chat["id"]).status_code == 404                     # guest: not their chat
     assert upload(client, chat["id"], headers=headers).status_code == 200

@@ -132,8 +132,8 @@ def test_route_is_owner_only_validates_and_persists(isolated_settings, tmp_path)
     isolated_settings.comfyui.music_model = copy.deepcopy(CONFIG)
     app = create_app()
     with TestClient(app, client=("127.0.0.1", 50000)) as local:
-        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234"})
-        token = local.post("/api/auth/register", json={"username": "mario", "password": "secret1234"}).json()["token"]
+        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234-test-passphrase"})
+        token = local.post("/api/auth/register", json={"username": "mario", "password": "secret1234-test-passphrase"}).json()["token"]
         network, mario = TestClient(app, client=("192.168.1.50", 50000)), {"Authorization": f"Bearer {token}"}
         comfy = app.state.services.settings.comfyui
         saved_file = music_choice.settings_file(app.state.services.settings.paths.data_dir)

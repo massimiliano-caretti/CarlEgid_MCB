@@ -34,7 +34,7 @@ def clients(isolated_settings, tmp_path, monkeypatch):
     (folder / "bad.yaml").write_text("steps: 3", encoding="utf-8")
     app = create_app()
     with TestClient(app, client=("127.0.0.1", 50000)) as local:
-        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234"})
+        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234-test-passphrase"})
         yield local, TestClient(app, client=("192.168.1.50", 50000)), app.state.services
 
 

@@ -86,7 +86,7 @@ def pair(client, headers=None):
 
 
 def register(client, username):
-    response = client.post("/api/auth/register", json={"username": username, "password": "segreta123"})
+    response = client.post("/api/auth/register", json={"username": username, "password": "segreta123-test-passphrase"})
     assert response.status_code == 200, response.text
     body = response.json()
     return body["user"], {"Authorization": f"Bearer {body['token']}"}

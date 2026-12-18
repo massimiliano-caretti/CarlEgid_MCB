@@ -23,7 +23,7 @@ def _age(services, token, **days):
 
 def test_sessions_end_when_unused_or_too_old(app):  # noqa: F811
     users = app.state.services.users
-    user = users.register("marta", "segreta123")
+    user = users.register("marta", "segreta123-test-passphrase")
     recent = users.create_session(user["id"])
     old = users.create_session(user["id"])
     assert users.user_for_token(recent) and users.user_for_token(old)
@@ -50,4 +50,4 @@ def test_the_limit_survives_a_restart(isolated_settings):
         assert saved.is_file() and oct(saved.stat().st_mode & 0o777) == "0o600"
     second = create_app()                                          # the engine restarted
     with TestClient(second, client=LAN) as lan:
-        assert lan.post("/api/auth/login", json={"username": "mario", "password": "segreta123"}).status_code == 429
+        assert lan.post("/api/auth/login", json={"username": "mario", "password": "segreta123-test-passphrase"}).status_code == 429

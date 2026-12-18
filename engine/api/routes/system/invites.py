@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict
 
 from engine.api.contracts import typed
 from engine.api.contracts.invites import InviteCreated, InviteLinks, InviteOf, InvitesPage
-from engine.api.dependencies import get_services, require_owner
+from engine.api.dependencies import get_services, require_owner, recent_sign_in
 from engine.core.i18n import msg
 from engine.core.ids import is_valid_id
 from engine.core.service_views import ConversationStorage
@@ -145,7 +145,7 @@ async def invites_page(_: Access = Depends(require_owner), services: Conversatio
             "limits": {"max_uses": MAX_USES, "max_hours": MAX_HOURS, "max_active": MAX_ACTIVE}}
 
 
-@router.post("", **typed(InviteCreated))
+@router.post("", dependencies=[Depends(recent_sign_in)], **typed(InviteCreated))
 async def create_invite(body: NewInviteBody, access: Access = Depends(require_owner),
                         services: ConversationStorage = Depends(get_services)):
     try:

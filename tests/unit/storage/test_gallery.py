@@ -31,7 +31,7 @@ def _file(services, chat_id, name, at, tmp_path):
 
 
 def _user(services, name):
-    return services.users.register(name, "segreta123")["id"]
+    return services.users.register(name, "segreta123-test-passphrase")["id"]
 
 
 def _artifact(services, title):

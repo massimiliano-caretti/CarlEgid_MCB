@@ -411,7 +411,7 @@ def test_real_heic_decoded_when_pillow_heif_is_installed(tmp_path, photo_config)
 
 
 def test_preview_route(client, tmp_path):
-    response = client.post("/api/auth/register", json={"username": "anna", "password": "segreta123", "display_name": "anna"})
+    response = client.post("/api/auth/register", json={"username": "anna", "password": "segreta123-test-passphrase", "display_name": "anna"})
     headers = {"Authorization": f"Bearer {response.json()['token']}"}
     chat = client.post("/api/conversations", json={}, headers=headers).json()
 

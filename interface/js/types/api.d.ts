@@ -7366,6 +7366,13 @@ export type SteeringStatus = {
   [key: string]: any;
 };
 
+/** SR26-06: the password was entered again; sensitive administration is allowed until valid_until (ISO, UTC). */
+export type StepUpVerified = {
+  valid_until: string;
+  verified: boolean;
+  [key: string]: any;
+};
+
 export type Stopped = {
   stopped: boolean;
   [key: string]: any;

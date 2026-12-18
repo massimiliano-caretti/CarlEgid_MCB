@@ -692,7 +692,7 @@ def test_slice_route_owner_only(isolated_settings, tmp_path):
     app = create_app()
     with TestClient(app, client=("127.0.0.1", 50000)) as client:
         def register(name):
-            token = client.post("/api/auth/register", json={"username": name, "password": "segreta123",
+            token = client.post("/api/auth/register", json={"username": name, "password": "segreta123-test-passphrase",
                                                             "display_name": name}).json()["token"]
             return {"Authorization": f"Bearer {token}"}
 

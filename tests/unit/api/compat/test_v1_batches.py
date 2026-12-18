@@ -107,7 +107,7 @@ def output(client, batch_id: str, headers=None) -> list[dict]:
 
 def bearer(client, name: str, scope: str = "full", target: str | None = None) -> dict:
     services = client.app_ref.state.services
-    user = services.users.find_by_username(name) or services.users.register(name, "segreta123")
+    user = services.users.find_by_username(name) or services.users.register(name, "segreta123-test-passphrase")
     return {"Authorization": f"Bearer {services.api_keys.create(user['id'], name, scope, target)[1]}"}
 
 

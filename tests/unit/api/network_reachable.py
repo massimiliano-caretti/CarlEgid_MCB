@@ -92,6 +92,7 @@ NETWORK_REACHABLE = {
         "POST /api/auth/totp/setup",
         "POST /api/auth/totp/enable",
         "POST /api/auth/totp/disable",
+        "POST /api/auth/verify",             # SR26-06: the password again in this session (rate limited)
         "GET /api/auth/sessions",
         "DELETE /api/auth/sessions/{session_id}",
         "POST /api/auth/sessions/revoke-others",

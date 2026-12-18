@@ -259,7 +259,7 @@ def test_routes_are_owner_only_and_posting_needs_confirm(api, tmp_path):
     assert api.get("/api/forge-bot").json()["repos"][0]["autopost"] is False
 
     lan = TestClient(api.app, client=LAN)
-    token = lan.post("/api/auth/register", json={"username": "rete", "password": "segreta123"}).json()["token"]
+    token = lan.post("/api/auth/register", json={"username": "rete", "password": "segreta123-test-passphrase"}).json()["token"]
     headers = {"Authorization": f"Bearer {token}"}
     assert lan.get("/api/forge-bot", headers=headers).status_code == 403
     assert lan.post("/api/forge-bot/check", headers=headers).status_code == 403

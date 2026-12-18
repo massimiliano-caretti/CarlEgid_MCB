@@ -48,7 +48,7 @@ def started(monkeypatch):
 
 
 def register(client, username):
-    body = client.post("/api/auth/register", json={"username": username, "password": "segreta123"}).json()
+    body = client.post("/api/auth/register", json={"username": username, "password": "segreta123-test-passphrase"}).json()
     return body["user"], {"Authorization": f"Bearer {body['token']}"}
 
 

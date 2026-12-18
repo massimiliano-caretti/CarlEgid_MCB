@@ -86,8 +86,8 @@ def test_routes_owner_only_and_own_chat(isolated_settings, project):
         assert rule.status_code == 200, rule.text
         denied = local.post(f"/api/conversations/{chat['id']}/mentions/resolve", json={"text": "@file:src/main.py"}).json()
         assert denied["cards"] == [] and denied["missing"] == ["@file:src/main.py"]
-        owner = local.post("/api/auth/register", json={"username": "owner", "password": "secret1234"})
-        user = local.post("/api/auth/register", json={"username": "mario", "password": "secret1234"}).json()["token"]
+        owner = local.post("/api/auth/register", json={"username": "owner", "password": "secret1234-test-passphrase"})
+        user = local.post("/api/auth/register", json={"username": "mario", "password": "secret1234-test-passphrase"}).json()["token"]
         network = TestClient(app, client=("192.168.1.50", 50000))
         headers = {"Authorization": f"Bearer {user}"}
         assert owner.status_code == 200

@@ -97,7 +97,7 @@ from engine.core.settings.remote_workspace import RemoteWorkspaceSettings
 from engine.core.settings.coding_harnesses import CodingHarnessesSettings
 from engine.core.settings.sandbox_section import SandboxSettings
 from engine.core.settings.agent_bridge import AgentBridgeSettings
-from engine.core.settings.safety import SafetySettings, ToolsSettings
+from engine.core.settings.safety import AuthSettings, SafetySettings, ToolsSettings
 from engine.core.settings.science_engineering import (
     AeronauticsSettings,
     AgricultureSettings,
@@ -327,6 +327,7 @@ def _construct_settings(raw: dict) -> Settings:
         midi=MidiSettings(**_section(raw, "midi")),
         fritzing=FritzingSettings(**_section(raw, "fritzing")),
         safety=SafetySettings(**_section(raw, "safety")),
+        auth=AuthSettings(**_section(raw, "auth")),
         geo=GeoSettings(**_section(raw, "geo")),
         notation=NotationSettings(**_section(raw, "notation")),
         musicfiles=MusicFilesSettings(**_section(raw, "musicfiles")),

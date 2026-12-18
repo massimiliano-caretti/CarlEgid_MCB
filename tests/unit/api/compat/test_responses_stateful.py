@@ -33,7 +33,7 @@ def bearer(key: str) -> dict:
 
 def user_key(client, name: str, scope: str = "full") -> str:
     services = client.app_ref.state.services
-    user = services.users.find_by_username(name) or services.users.register(name, "segreta123")
+    user = services.users.find_by_username(name) or services.users.register(name, "segreta123-test-passphrase")
     return services.api_keys.create(user["id"], name, scope)[1]
 
 

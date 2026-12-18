@@ -21,7 +21,7 @@ PAGE = {"title": "Demo", "kind": "page", "files": [{"path": "index.html", "conte
 
 
 def _register(client: TestClient, name: str) -> dict:
-    body = _ok(client.post("/api/auth/register", json={"username": name, "password": "segreta123"}))
+    body = _ok(client.post("/api/auth/register", json={"username": name, "password": "segreta123-test-passphrase"}))
     return {"Authorization": f"Bearer {body['token']}"}
 
 

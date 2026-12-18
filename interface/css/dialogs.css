@@ -420,3 +420,9 @@
 .mod-draft-command { display: grid; gap: 4px; }
 .mod-draft-hint { margin: 0; font-size: 12px; }
 .mod-draft-actions { display: flex; gap: 6px; }
+
+/* "Confirm it's you" (js/components/step_up_dialog.js, SR26-06): why the password is asked, then the one field */
+.step-up-dialog .step-up-lead { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 12px; line-height: 1.45; }
+.step-up-dialog .step-up-lead svg { flex: none; width: 22px; height: 22px; color: var(--accent); }
+.step-up-dialog input[type="password"] { width: 100%; box-sizing: border-box; }
+.step-up-dialog .step-up-note { margin: 10px 0 0; font-size: 13px; color: var(--text-muted); }

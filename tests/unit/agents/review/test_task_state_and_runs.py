@@ -415,7 +415,7 @@ def test_runs_api_shape_and_trace_setting(isolated_settings):
         assert api.put(f"/api/runs/{chat['id']}/trace", json={"mode": "default"}).json() == {"mode": None}
         assert api.post("/api/runs/import", json={"state": {"format": "x"}}).status_code == 400
         # Another user sees nothing
-        token = api.post("/api/auth/register", json={"username": "other", "password": "secret1234"}).json()["token"]
+        token = api.post("/api/auth/register", json={"username": "other", "password": "secret1234-test-passphrase"}).json()["token"]
         assert api.get(f"/api/runs/{chat['id']}", headers={"Authorization": f"Bearer {token}"}).status_code == 404
 
 

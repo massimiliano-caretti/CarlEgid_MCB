@@ -407,7 +407,7 @@ def test_api_interrupted_and_dismiss(isolated_settings):
         chats = api.get("/api/conversations").json()
         assert next(c for c in chats if c["id"] == chat["id"])["interrupted"] is True
         # Another user sees nothing and cannot dismiss it
-        token = api.post("/api/auth/register", json={"username": "other", "password": "secret1234"}).json()["token"]
+        token = api.post("/api/auth/register", json={"username": "other", "password": "secret1234-test-passphrase"}).json()["token"]
         headers = {"Authorization": f"Bearer {token}"}
         assert api.get("/api/chat-interrupted", headers=headers).json()["conversations"] == []
         assert api.post(f"/api/chat/{chat['id']}/interrupted/dismiss", headers=headers).status_code == 404

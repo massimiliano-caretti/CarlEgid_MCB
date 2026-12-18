@@ -84,7 +84,7 @@ from engine.core.settings.remote_workspace import RemoteWorkspaceSettings
 from engine.core.settings.coding_harnesses import CodingHarnessesSettings
 from engine.core.settings.sandbox_section import SandboxSettings
 from engine.core.settings.agent_bridge import AgentBridgeSettings
-from engine.core.settings.safety import SafetySettings, ToolsSettings
+from engine.core.settings.safety import AuthSettings, SafetySettings, ToolsSettings
 from engine.core.settings.assets3d import Assets3DSettings
 from engine.core.settings.lab import LabSettings
 from engine.core.settings.llm_wiki import LlmWikiSettings
@@ -465,6 +465,7 @@ class Settings:
     midi: MidiSettings = field(default_factory=MidiSettings)
     fritzing: FritzingSettings = field(default_factory=FritzingSettings)
     safety: SafetySettings = field(default_factory=SafetySettings)
+    auth: AuthSettings = field(default_factory=AuthSettings)
     geo: GeoSettings = field(default_factory=GeoSettings)
     notation: NotationSettings = field(default_factory=NotationSettings)
     musicfiles: MusicFilesSettings = field(default_factory=MusicFilesSettings)

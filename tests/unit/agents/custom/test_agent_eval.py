@@ -58,8 +58,8 @@ def test_the_routes_are_the_owners(isolated_settings):
     from engine.main import create_app
 
     with TestClient(create_app(), client=("127.0.0.1", 50000)) as client:
-        client.post("/api/auth/register", json={"username": "boss", "password": "password123"})
-        user = client.post("/api/auth/register", json={"username": "anna", "password": "password123"}).json()
+        client.post("/api/auth/register", json={"username": "boss", "password": "password123-test-passphrase"})
+        user = client.post("/api/auth/register", json={"username": "anna", "password": "password123-test-passphrase"}).json()
         headers = {"Authorization": f"Bearer {user['token']}"}
         assert client.post("/api/agents/arithmetic/eval", headers=headers).status_code == 403
         assert client.get("/api/agents/arithmetic/evals", headers=headers).status_code == 403

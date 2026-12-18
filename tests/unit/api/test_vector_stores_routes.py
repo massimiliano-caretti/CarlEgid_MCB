@@ -30,7 +30,7 @@ def app(isolated_settings):
         services.knowledge.options.reranker = "off"
         users = {}
         for name in ("admin", "anna", "sara", "marco"):
-            answer = client.post("/api/auth/register", json={"username": name, "password": "password123"}).json()
+            answer = client.post("/api/auth/register", json={"username": name, "password": "password123-test-passphrase"}).json()
             users[name] = (answer["user"]["id"], {"Authorization": f"Bearer {answer['token']}"})
         keys = {}
         for name in ("anna", "sara", "marco"):

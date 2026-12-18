@@ -82,7 +82,7 @@ def test_screen_commentary_is_rate_limited_on_its_own(client):
 
 def test_screen_upload_respects_chat_ownership(client):
     headers = {"Authorization": "Bearer " + client.post("/api/auth/register", json={
-        "username": "anna", "password": "segreta123", "display_name": "Anna"}).json()["token"]}
+        "username": "anna", "password": "segreta123-test-passphrase", "display_name": "Anna"}).json()["token"]}
     chat = client.post("/api/conversations", json={}, headers=headers).json()
     assert upload(client, chat["id"], source="screen").status_code == 404           # a network guest: not their chat
     assert upload(client, chat["id"], headers=headers, source="screen").status_code == 200

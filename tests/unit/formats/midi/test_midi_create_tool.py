@@ -264,7 +264,7 @@ def client(isolated_settings):
 
 
 def register(client, username):
-    response = client.post("/api/auth/register", json={"username": username, "password": "segreta123", "display_name": username})
+    response = client.post("/api/auth/register", json={"username": username, "password": "segreta123-test-passphrase", "display_name": username})
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['token']}"}
 

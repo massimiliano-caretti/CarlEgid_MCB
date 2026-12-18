@@ -33,7 +33,7 @@ from engine.api.contracts.admin import (
     AdminCollections, AdminOverview, AdminPeople, AdminPerson, AdminQuotas, AuditChoices, AuditPage, QuotaRemoved,
     QuotaRow, QuotaSettings,
 )
-from engine.api.dependencies import get_access, get_services, require_owner
+from engine.api.dependencies import get_access, get_services, require_owner, recent_sign_in
 from engine.core.i18n import msg
 from engine.core.service_views import ChatAgenda, ConversationStorage
 from engine.security.auth import admin_people, quotas
@@ -74,7 +74,7 @@ async def people(access: Access = Depends(get_access), services: ConversationSto
     return {"people": await asyncio.to_thread(admin_people.people, services), "you": access.user_id}
 
 
-@router.patch("/people/{user_id}", **typed(AdminPerson))
+@router.patch("/people/{user_id}", dependencies=[Depends(recent_sign_in)], **typed(AdminPerson))
 async def change_person(user_id: str, body: PersonChange, access: Access = Depends(get_access),
                         services: ConversationStorage = Depends(get_services)):
     try:

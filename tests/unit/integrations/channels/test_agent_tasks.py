@@ -134,7 +134,7 @@ async def _one_task(channel, text, sender="max"):
 
 def test_a_channel_paired_with_a_non_owner_account_refuses_tasks(services):
     runner = ScriptedRunner(services)
-    user = services.users.register("mario", "password123")
+    user = services.users.register("mario", "password123-test-passphrase")
     channel = TaskChannel(services, runner)
     pair(channel, user_id=user["id"])
     tasks_on(channel)

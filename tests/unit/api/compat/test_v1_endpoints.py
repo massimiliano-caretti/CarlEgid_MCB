@@ -429,7 +429,7 @@ def test_a_network_users_key_has_the_speech_limits(app_client, monkeypatch):
 
     monkeypatch.setattr(app_client.app_ref.state.services, "tts", FakeTts())
     lan = TestClient(app_client.app_ref, client=("192.168.1.50", 50001))
-    token = lan.post("/api/auth/register", json={"username": "lan_user", "password": "segreta123"}).json()["token"]
+    token = lan.post("/api/auth/register", json={"username": "lan_user", "password": "segreta123-test-passphrase"}).json()["token"]
     created = lan.post("/api/api-keys", json={"name": "k", "scope": "full"}, headers={"Authorization": f"Bearer {token}"})
     assert created.status_code == 200, created.text
     monkeypatch.setattr(app_client.app_ref.state.services.settings.server, "network_tts_max_chars", 3, raising=False)

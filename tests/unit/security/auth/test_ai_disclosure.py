@@ -66,10 +66,10 @@ def _channel_turn(services, owner_user_id):
 
 
 def test_a_channel_paired_with_a_network_account_discloses_and_the_owners_does_not(services):
-    member = services.users.register("mario", "password123")                   # role "user": a network user
+    member = services.users.register("mario", "password123-test-passphrase")                   # role "user": a network user
     assert _channel_turn(services, member["id"]) == f"{NOTICE}\n\nDone."
     assert _channel_turn(services, None) == "Done."                              # the owner (guest): unchanged
-    admin = services.users.register("boss", "password123", role="admin")
+    admin = services.users.register("boss", "password123-test-passphrase", role="admin")
     assert _channel_turn(services, admin["id"]) == "Done."
     services.settings.server.network_ai_disclosure = False
     assert _channel_turn(services, member["id"]) == "Done."
@@ -88,7 +88,7 @@ def test_the_interface_config_asks_for_the_notice_for_network_users_only(app):
     lan, local = TestClient(app, client=LAN), TestClient(app, client=LOCAL)
     assert lan.get("/api/config").json()["access"]["ai_disclosure"] is True
     assert local.get("/api/config").json()["access"]["ai_disclosure"] is False
-    owner = local.post("/api/auth/register", json={"username": "padrone", "password": "segreta123"}).json()
+    owner = local.post("/api/auth/register", json={"username": "padrone", "password": "segreta123-test-passphrase"}).json()
     headers = {"Authorization": f"Bearer {owner['token']}"}
     assert lan.get("/api/config", headers=headers).json()["access"]["ai_disclosure"] is False   # admin = owner
     app.state.services.settings.server.network_ai_disclosure = False

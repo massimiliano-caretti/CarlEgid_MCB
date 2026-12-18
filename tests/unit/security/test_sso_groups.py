@@ -46,7 +46,7 @@ def _names(services, user_id) -> set[str]:
 
 def test_the_mapped_groups_follow_the_claim_and_nothing_else_moves(provider):
     fake, client, services = provider
-    owner = client.post("/api/auth/register", json={"username": "boss", "password": "password123"}).json()["user"]
+    owner = client.post("/api/auth/register", json={"username": "boss", "password": "password123-test-passphrase"}).json()["user"]
     assert owner["role"] == "admin"
     own = client.post("/api/groups", json={"name": "Owners pick"}).json()
     developers = client.post("/api/groups", json={"name": "Developers"}).json()
@@ -85,7 +85,7 @@ def test_the_mapped_groups_follow_the_claim_and_nothing_else_moves(provider):
 
 def test_an_administrator_is_never_touched(provider):
     fake, client, services = provider
-    owner = client.post("/api/auth/register", json={"username": "boss", "password": "password123"}).json()
+    owner = client.post("/api/auth/register", json={"username": "boss", "password": "password123-test-passphrase"}).json()
     headers = {"Authorization": f"Bearer {owner['token']}"}
     fake.claims = {"sub": "u-owner", "email": "boss@acme.org", "groups": ["interns", "devs"]}
     done, _ = _sign_in(fake, client, headers=headers, link=True)
@@ -97,7 +97,7 @@ def test_a_nested_claim_and_group_map_all(provider):
     fake, client, services = provider
     settings = services.settings.integrations["oidc"]
     settings.update({"groups_claim": "realm_access.roles", "group_map_all": True})
-    client.post("/api/auth/register", json={"username": "boss", "password": "password123"})
+    client.post("/api/auth/register", json={"username": "boss", "password": "password123-test-passphrase"})
     hand = client.post("/api/groups", json={"name": "Ops"}).json()                  # the owner's, same name
     fake.claims = {"realm_access": {"roles": ["devs", "Research", "bad<name>"]}}
     user = _sign_in(fake, client)[0].json()["user"]
@@ -178,7 +178,7 @@ def test_the_directory_groups_follow_at_every_sign_in(isolated_settings, directo
     monkeypatch.setitem(STATE, "member_of", ["CN=Devs,ou=groups,dc=acme,dc=org"])
     monkeypatch.setitem(STATE, "searched", ["cn=interns,ou=groups,dc=acme,dc=org"])
     with TestClient(create_app(), client=("127.0.0.1", 50000)) as client:
-        client.post("/api/auth/register", json={"username": "boss", "password": "password123"})
+        client.post("/api/auth/register", json={"username": "boss", "password": "password123-test-passphrase"})
         services = client.app.state.services
         mine = client.post("/api/groups", json={"name": "Hand picked"}).json()
         services.settings.integrations["ldap"] = {

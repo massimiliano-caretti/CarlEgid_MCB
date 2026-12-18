@@ -2947,6 +2947,15 @@ safety:                                # CarlEgid never deletes a user file or f
   headless_browser_bwrap: true         # Chrome's own sandbox is turned off only inside bubblewrap (Linux); false =
                                        # Chrome keeps its own sandbox everywhere
 
+auth:                                  # accounts' sign-in (engine/security/auth/); the password policy has no switch
+  password_hash_upgrade: false         # true = new passwords, and each password at its next successful sign-in, hashed
+                                       # with OWASP's scrypt (N=2^17, 128 MiB per sign-in, scrypt2$...). Off in this
+                                       # release so the previous release still reads every hash; false again = rollback
+  step_up: true                        # administration of accounts and roles, API keys, connector and secret
+                                       # credentials and the full backup ask an account signed in from the network for
+                                       # a sign-in of the last 10 minutes or its password again (never in chat; never
+                                       # the owner at this computer)
+
 remote_workspace:                      # a chat bound to ssh://user@host/path works on that folder (engine/coding/remote)
   hosts: []                            # the allow-list: ~/.ssh/config aliases or [user@]host[:port]; empty = no host
   transport: auto                      # auto | system (the ssh client, one ControlMaster connection) | asyncssh

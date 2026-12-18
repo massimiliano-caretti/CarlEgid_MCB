@@ -33,7 +33,7 @@ from pydantic import BaseModel, Field
 
 from engine.api.contracts import Contract, typed
 from engine.api.contracts.chat import Ok
-from engine.api.dependencies import get_services, require_owner
+from engine.api.dependencies import get_services, require_owner, recent_sign_in
 from engine.core.i18n import msg
 from engine.core.service_views import ModelAccess
 
@@ -217,7 +217,7 @@ async def strata_switch(body: LocalServerChange, services: ModelAccess = Depends
     return await _local_switch(services, "strata", body.enabled)
 
 
-@router.put("/{name}", **typed(Provider))
+@router.put("/{name}", dependencies=[Depends(recent_sign_in)], **typed(Provider))
 async def change(name: str, body: ProviderChange, services: ModelAccess = Depends(get_services)):
     from engine.integrations.remote_model_secrets import save
 
@@ -245,7 +245,7 @@ async def test(name: str, services: ModelAccess = Depends(get_services)) -> Any:
     return {"ok": result["ok"], "models": result["models"], "ms": result["ms"], "error": str(result.get("error") or "")}
 
 
-@router.delete("/{name}/key", **typed(Ok))
+@router.delete("/{name}/key", dependencies=[Depends(recent_sign_in)], **typed(Ok))
 async def remove_key(name: str, services: ModelAccess = Depends(get_services)):
     from engine.integrations.remote_model_secrets import save
 

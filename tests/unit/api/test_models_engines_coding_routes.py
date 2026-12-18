@@ -154,7 +154,7 @@ def test_owner_only(client):
     test_client, services, _, _ = client
     measured(services)
     lan = TestClient(test_client.app, client=("192.168.1.50", 50001))
-    signed = lan.post("/api/auth/register", json={"username": "network_user", "password": "segreta123"})
+    signed = lan.post("/api/auth/register", json={"username": "network_user", "password": "segreta123-test-passphrase"})
     headers = {"Authorization": f"Bearer {signed.json()['token']}"}
     for action in ("accept", "dismiss"):
         assert lan.post(f"{BASE}/coding-proposal/0123/{action}", headers=headers).status_code == 403

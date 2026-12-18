@@ -35,8 +35,8 @@ def shared(services, tmp_path):
     knowledge._client = FakeClient()
     knowledge.options.reranker = "off"
     services.settings.knowledge.query_decomposition = "off"
-    anna = services.users.register("anna", "password123")
-    marco = services.users.register("marco", "password123")
+    anna = services.users.register("anna", "password123-test-passphrase")
+    marco = services.users.register("marco", "password123-test-passphrase")
     folder = tmp_path / "anna_docs"
     personal = write(folder, "personal.md", PERSONAL)
     write(folder, "clean.md", CLEAN)

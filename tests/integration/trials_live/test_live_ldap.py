@@ -18,7 +18,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-OWNER = {"username": "boss", "password": "password123"}
+OWNER = {"username": "boss", "password": "password123-test-passphrase"}
 
 
 def _options(standin: dict, **extra) -> dict:

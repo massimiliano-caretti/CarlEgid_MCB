@@ -45,7 +45,7 @@ def test_off_or_a_wrong_token_is_refused(isolated_settings, monkeypatch):
 def test_users_are_provisioned_disabled_and_never_deleted(isolated_settings, monkeypatch):
     client = _client(isolated_settings, monkeypatch)
     try:
-        owner = client.post("/api/auth/register", json={"username": "boss", "password": "password123"}).json()["user"]
+        owner = client.post("/api/auth/register", json={"username": "boss", "password": "password123-test-passphrase"}).json()["user"]
         body = {"schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"], "userName": "anna.bianchi@acme.org",
                 "externalId": "e-1", "name": {"givenName": "Anna", "familyName": "Bianchi"},
                 "emails": [{"value": "Anna.Bianchi@acme.org", "primary": True}], "active": True}
@@ -61,8 +61,8 @@ def test_users_are_provisioned_disabled_and_never_deleted(isolated_settings, mon
         assert owner["id"] not in [item["id"] for item in listed["Resources"]]                 # never the owner
         assert client.patch(f"/scim/v2/Users/{owner['id']}", json={"Operations": []}, headers=_auth()).status_code in (400, 403)
         services = client.app.state.services
-        services.users.update_profile(user["id"], new_password="password123")
-        signed = client.post("/api/auth/login", json={"username": "anna.bianchi", "password": "password123"})
+        services.users.update_profile(user["id"], new_password="password123-test-passphrase")
+        signed = client.post("/api/auth/login", json={"username": "anna.bianchi", "password": "password123-test-passphrase"})
         assert signed.status_code == 200
         session = {"Authorization": f"Bearer {signed.json()['token']}"}
         assert client.get("/api/auth/me", headers=session).json().get("user")
@@ -71,7 +71,7 @@ def test_users_are_provisioned_disabled_and_never_deleted(isolated_settings, mon
         changed = client.patch(f"/scim/v2/Users/{user['id']}", json=patch, headers=_auth()).json()
         assert changed["active"] is False and changed["displayName"] == "Anna B."
         assert not client.get("/api/auth/me", headers=session).json().get("user")              # its session ended
-        assert client.post("/api/auth/login", json={"username": "anna.bianchi", "password": "password123"}).status_code != 200
+        assert client.post("/api/auth/login", json={"username": "anna.bianchi", "password": "password123-test-passphrase"}).status_code != 200
         again = client.put(f"/scim/v2/Users/{user['id']}", json={**body, "active": True}, headers=_auth()).json()
         assert again["active"] is True
         assert client.delete(f"/scim/v2/Users/{user['id']}", headers=_auth()).status_code == 204
@@ -84,7 +84,7 @@ def test_users_are_provisioned_disabled_and_never_deleted(isolated_settings, mon
 def test_groups_follow_the_provider_and_keep_the_owners_admins(isolated_settings, monkeypatch):
     client = _client(isolated_settings, monkeypatch)
     try:
-        owner = client.post("/api/auth/register", json={"username": "boss", "password": "password123"}).json()["user"]
+        owner = client.post("/api/auth/register", json={"username": "boss", "password": "password123-test-passphrase"}).json()["user"]
         ids = [client.post("/scim/v2/Users", json={"userName": name}, headers=_auth()).json()["id"]
                for name in ("anna", "marco", "lucia")]
         group = client.post("/scim/v2/Groups", json={"displayName": "Students", "members": [{"value": ids[0]}]},

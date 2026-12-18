@@ -70,8 +70,8 @@ def clients(isolated_settings, monkeypatch, tmp_path):
     folder = tmp_path / "code"
     folder.mkdir()
     with TestClient(app, client=("127.0.0.1", 50000)) as local:
-        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234"})
-        guest = local.post("/api/auth/register", json={"username": "guest", "password": "secret1234"}).json()
+        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234-test-passphrase"})
+        guest = local.post("/api/auth/register", json={"username": "guest", "password": "secret1234-test-passphrase"}).json()
         yield local, TestClient(app, client=("192.168.1.50", 50000)), \
             {"Authorization": f"Bearer {guest['token']}"}, folder, fake
 
@@ -223,7 +223,7 @@ def test_deleting_an_account_removes_its_projects(clients):
     from engine.agents.projects.store import ProjectStore
 
     local, network, _, _, _ = clients
-    third = local.post("/api/auth/register", json={"username": "third", "password": "secret1234"}).json()
+    third = local.post("/api/auth/register", json={"username": "third", "password": "secret1234-test-passphrase"}).json()
     headers = {"Authorization": f"Bearer {third['token']}"}
     project = network.post("/api/projects/agents", headers=headers, json={"goal": "Theirs", "plan": PLAN}).json()
     mine = local.post("/api/projects/agents", json={"goal": "Mine", "plan": PLAN}).json()

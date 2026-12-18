@@ -24,7 +24,7 @@ from pydantic import BaseModel
 
 from engine.api.contracts import typed
 from engine.api.contracts.connectors import MailSignIn, MailSignInStatus
-from engine.api.dependencies import get_services, require_owner
+from engine.api.dependencies import get_services, require_owner, recent_sign_in
 from engine.core.i18n import msg
 from engine.security.auth.access_policy import Access
 from engine.core.service_views import McpAccess, SettingsView
@@ -66,7 +66,7 @@ async def sign_in_status(services: SettingsView = Depends(get_services)):
     return _status(services)
 
 
-@router.post("/start", **typed(MailSignIn))
+@router.post("/start", dependencies=[Depends(recent_sign_in)], **typed(MailSignIn))
 async def start_sign_in(body: MailSignInBody, request: Request, access: Access = Depends(require_owner),
                         services: McpAccess = Depends(get_services)):
     from engine.api.routes.system.system import _redirect_uri
@@ -126,7 +126,7 @@ async def complete_sign_in(body: MailCompleteBody, access: Access = Depends(requ
     return _status(services)
 
 
-@router.delete("", **typed(MailSignInStatus))
+@router.delete("", dependencies=[Depends(recent_sign_in)], **typed(MailSignInStatus))
 async def sign_out(services: SettingsView = Depends(get_services)):
     _keeper(services).delete()
     return _status(services)

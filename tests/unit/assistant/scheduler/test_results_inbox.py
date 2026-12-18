@@ -167,7 +167,7 @@ def test_the_route_lists_own_items_and_dismisses_only_drafts(api):
     assert api.post(f"/api/inbox/{draft['id']}/dismiss").json()["status"] == "dismissed"
 
     lan = TestClient(api.app, client=LAN)
-    token = lan.post("/api/auth/register", json={"username": "rete", "password": "segreta123"}).json()["token"]
+    token = lan.post("/api/auth/register", json={"username": "rete", "password": "segreta123-test-passphrase"}).json()["token"]
     headers = {"Authorization": f"Bearer {token}"}
     assert lan.get("/api/inbox", headers=headers).json() == {"items": [], "unread": 0}
     other = inbox.add(None, "Another draft", "forge_bot", DRAFT)

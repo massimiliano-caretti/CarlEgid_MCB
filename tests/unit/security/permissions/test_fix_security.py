@@ -42,7 +42,7 @@ def client_from(app, address=LOCAL):
     return TestClient(app, client=address)
 
 
-def register(client, username, password="segreta123"):
+def register(client, username, password="segreta123-test-passphrase"):
     response = client.post("/api/auth/register", json={"username": username, "password": password})
     assert response.status_code == 200, response.text
     body = response.json()
@@ -344,11 +344,11 @@ def test_injection_guard_fences_external_text_starting_with_error():
 def test_login_throttle_counts_per_user_and_is_not_reset_by_another_account(app):
     lan = client_from(app, LAN)
     register(client_from(app), "mario")
-    register(client_from(app), "attacker", "attacker123")
+    register(client_from(app), "attacker", "attacker123-test-passphrase")
     for _ in range(7):
         assert lan.post("/api/auth/login", json={"username": "mario", "password": "wrong"}).status_code == 401
     # Signing in to one's own account from the same address does not clear the attempts against mario
-    assert lan.post("/api/auth/login", json={"username": "attacker", "password": "attacker123"}).status_code == 200
+    assert lan.post("/api/auth/login", json={"username": "attacker", "password": "attacker123-test-passphrase"}).status_code == 200
     assert lan.post("/api/auth/login", json={"username": "mario", "password": "wrong"}).status_code == 401
     assert lan.post("/api/auth/login", json={"username": "mario", "password": "wrong"}).status_code == 429
     # Per user name too: another address cannot keep guessing mario's password
@@ -360,7 +360,7 @@ def test_totp_setup_cannot_disable_active_two_step_and_codes_work_once(app):
     from engine.security.auth import totp
 
     local = client_from(app)
-    _, headers = register(local, "giulia", "password1")
+    _, headers = register(local, "giulia", "password1-test-passphrase")
     secret = local.post("/api/auth/totp/setup", headers=headers).json()["secret"]
     counter = int(time.time() // 30)
     assert local.post("/api/auth/totp/enable", json={"code": totp.code_at(secret, counter)}, headers=headers).status_code == 200
@@ -369,7 +369,7 @@ def test_totp_setup_cannot_disable_active_two_step_and_codes_work_once(app):
     assert app.state.services.users.get(local.get("/api/auth/me", headers=headers).json()["user"]["id"])["totp_enabled"]
     # Replay: the same code signs in only once
     code = totp.code_at(secret, counter + 1)
-    login = {"username": "giulia", "password": "password1", "code": code}
+    login = {"username": "giulia", "password": "password1-test-passphrase", "code": code}
     first = local.post("/api/auth/login", json=login)
     assert first.status_code == 200
     assert local.post("/api/auth/login", json=login).status_code == 401
@@ -380,16 +380,16 @@ def test_password_change_with_two_step_and_other_sessions_revoked(app):
     from engine.security.auth import totp
 
     local = client_from(app)
-    _, headers = register(local, "piero", "password1")
+    _, headers = register(local, "piero", "password1-test-passphrase")
     secret = local.post("/api/auth/totp/setup", headers=headers).json()["secret"]
     counter = int(time.time() // 30)
     local.post("/api/auth/totp/enable", json={"code": totp.code_at(secret, counter)}, headers=headers)
-    login = local.post("/api/auth/login", json={"username": "piero", "password": "password1",
+    login = local.post("/api/auth/login", json={"username": "piero", "password": "password1-test-passphrase",
                                                 "code": totp.code_at(secret, counter + 1)}).json()
     other = {"Authorization": f"Bearer {login['token']}"}
-    wrong = local.patch("/api/auth/me", json={"current_password": "nope", "new_password": "password2"}, headers=headers)
+    wrong = local.patch("/api/auth/me", json={"current_password": "nope", "new_password": "password2-test-passphrase"}, headers=headers)
     assert wrong.status_code == 400
-    changed = local.patch("/api/auth/me", json={"current_password": "password1", "new_password": "password2"},
+    changed = local.patch("/api/auth/me", json={"current_password": "password1-test-passphrase", "new_password": "password2-test-passphrase"},
                           headers=headers)
     assert changed.status_code == 200, changed.text
     assert local.get("/api/auth/me", headers=other).json()["user"] is None        # the other device is signed out

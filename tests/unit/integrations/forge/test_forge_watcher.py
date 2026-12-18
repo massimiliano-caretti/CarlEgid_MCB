@@ -582,7 +582,7 @@ def test_routes_are_owner_only_and_posting_needs_confirm(api, tmp_path, monkeypa
     assert all(c[0] != "review" for c in client.calls)
 
     lan = TestClient(api.app, client=LAN)
-    token = lan.post("/api/auth/register", json={"username": "rete", "password": "segreta123"}).json()["token"]
+    token = lan.post("/api/auth/register", json={"username": "rete", "password": "segreta123-test-passphrase"}).json()["token"]
     headers = {"Authorization": f"Bearer {token}"}
     assert lan.get("/api/forge-watch", headers=headers).status_code == 403
     assert lan.post("/api/forge-watch/repos", json={"path": str(root)}, headers=headers).status_code == 403

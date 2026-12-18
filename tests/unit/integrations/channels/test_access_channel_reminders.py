@@ -32,7 +32,7 @@ def test_owner_channel_reminder_is_approved_without_asking(services):
     answer, decisions = _turn(services, [REMINDER], None)                     # paired by the guest (the owner)
     assert decisions == [("r1", "allow_once")]
     assert "approve" not in answer
-    admin = services.users.register("boss", "password123", role="admin")
+    admin = services.users.register("boss", "password123-test-passphrase", role="admin")
     _, decisions = _turn(services, [dict(REMINDER, request_id="r3")], admin["id"])
     assert decisions == [("r3", "allow_once")]
 
@@ -49,7 +49,7 @@ def test_reminder_with_a_warning_is_refused(services):
 
 
 def test_channel_paired_with_a_non_owner_account_refuses_the_reminder(services):
-    user = services.users.register("mario", "password123")                      # role "user", not admin
+    user = services.users.register("mario", "password123-test-passphrase")                      # role "user", not admin
     answer, decisions = _turn(services, [REMINDER], user["id"])
     assert decisions == [("r1", "deny")]
     assert "open CarlEgid to approve" in answer

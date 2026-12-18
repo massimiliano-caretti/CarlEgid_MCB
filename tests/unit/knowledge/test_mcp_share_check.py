@@ -92,7 +92,7 @@ def api(isolated_settings, tmp_path):
 
 def test_share_check_route_is_for_the_owner_of_the_collection(api, tmp_path):
     def register(name):
-        body = api.post("/api/auth/register", json={"username": name, "password": "secret1234"}).json()
+        body = api.post("/api/auth/register", json={"username": name, "password": "secret1234-test-passphrase"}).json()
         return body["user"], {"Authorization": f"Bearer {body['token']}"}
 
     anna, anna_headers = register("anna")

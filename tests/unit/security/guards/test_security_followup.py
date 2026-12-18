@@ -335,7 +335,7 @@ def test_deleting_an_account_revokes_its_online_consents(isolated_settings):
 
     application = create_app()
     with TestClient(application, client=("127.0.0.1", 50000)) as local:
-        created = local.post("/api/auth/users", json={"username": "anna", "password": "primapass"}).json()
+        created = local.post("/api/auth/users", json={"username": "anna", "password": "primapass-test-passphrase"}).json()
         store = store_of(application.state.services)
         store.grant(created["id"], "c1", _service(), SCOPE_ALWAYS)
         assert store.granted(created["id"], "c1", "blink") is not None

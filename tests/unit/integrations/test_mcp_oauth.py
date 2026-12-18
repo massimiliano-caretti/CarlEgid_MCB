@@ -433,7 +433,7 @@ def api(isolated_settings):
 
 
 def _register(api, username):
-    response = api.post("/api/auth/register", json={"username": username, "password": "secret1234"})
+    response = api.post("/api/auth/register", json={"username": username, "password": "secret1234-test-passphrase"})
     assert response.status_code == 200, response.text
     body = response.json()
     return body["user"], {"Authorization": f"Bearer {body['token']}"}

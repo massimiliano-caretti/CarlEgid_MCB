@@ -408,7 +408,7 @@ def test_video_api_jobs(client, tmp_path, monkeypatch):
     assert wait_for_job(client, job["id"])["state"] == "done" and calls["audio"] == ("narration", "Ciao", False)
 
     # Another user sees neither the video nor the job
-    other = client.post("/api/auth/register", json={"username": "luca", "password": "segreta123"}).json()["token"]
+    other = client.post("/api/auth/register", json={"username": "luca", "password": "segreta123-test-passphrase"}).json()["token"]
     headers = {"Authorization": f"Bearer {other}"}
     assert client.get(f"/api/videos/jobs/{job['id']}", headers=headers).status_code == 404
     assert client.post("/api/videos/extend", json={"file_id": upload["id"], "prompts": ["x"]}, headers=headers).status_code == 404

@@ -15,9 +15,9 @@ from engine.assistant import team_channels
 
 
 def _accounts(client):
-    owner = client.post("/api/auth/register", json={"username": "boss", "password": "password123"}).json()
-    member1 = client.post("/api/auth/register", json={"username": "member1", "password": "password123"}).json()
-    member2 = client.post("/api/auth/register", json={"username": "member2", "password": "password123"}).json()
+    owner = client.post("/api/auth/register", json={"username": "boss", "password": "password123-test-passphrase"}).json()
+    member1 = client.post("/api/auth/register", json={"username": "member1", "password": "password123-test-passphrase"}).json()
+    member2 = client.post("/api/auth/register", json={"username": "member2", "password": "password123-test-passphrase"}).json()
     return [{"Authorization": f"Bearer {account['token']}"} | {"id": account["user"]["id"]}
             for account in (owner, member1, member2)]
 

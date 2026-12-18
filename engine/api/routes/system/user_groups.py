@@ -21,7 +21,7 @@ from pydantic import BaseModel
 
 from engine.api.contracts import typed
 from engine.api.contracts.user_groups import UserGroup, UserGroupRemoved, UserGroups
-from engine.api.dependencies import get_access, get_services, require_owner
+from engine.api.dependencies import get_access, get_services, require_owner, recent_sign_in
 from engine.core.service_views import ConversationStorage, ToolTurn
 from engine.security.auth import user_groups
 from engine.security.auth.access_policy import Access
@@ -69,7 +69,7 @@ def _shared_collections(services: ConversationStorage, names: dict) -> list[dict
             for row in knowledge.shared_collections()]
 
 
-@router.post("", **typed(UserGroup))
+@router.post("", dependencies=[Depends(recent_sign_in)], **typed(UserGroup))
 async def create_group(body: GroupBody, access: Access = Depends(get_access),
                        services: ConversationStorage = Depends(get_services)):
     try:
@@ -80,7 +80,7 @@ async def create_group(body: GroupBody, access: Access = Depends(get_access),
     return group
 
 
-@router.put("/{group_id}", **typed(UserGroup))
+@router.put("/{group_id}", dependencies=[Depends(recent_sign_in)], **typed(UserGroup))
 async def change_group(group_id: str, body: GroupChange, access: Access = Depends(get_access),
                        services: ConversationStorage = Depends(get_services)):
     try:
@@ -96,7 +96,7 @@ async def change_group(group_id: str, body: GroupChange, access: Access = Depend
     return group
 
 
-@router.delete("/{group_id}", **typed(UserGroupRemoved))
+@router.delete("/{group_id}", dependencies=[Depends(recent_sign_in)], **typed(UserGroupRemoved))
 async def delete_group(group_id: str, access: Access = Depends(get_access),
                        services: ConversationStorage = Depends(get_services)):
     removed = await asyncio.to_thread(user_groups.delete, services, group_id)

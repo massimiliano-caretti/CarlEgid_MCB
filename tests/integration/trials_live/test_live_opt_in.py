@@ -60,7 +60,7 @@ def test_browser_extension_computer_access(app):
     app.state.chat_runner.stream_turn = fake_stream
     local, lan = TestClient(app, client=LOCAL), TestClient(app, client=LAN)
     owner = {"Authorization": f"Bearer {local.post('/api/integrations/browser-extension/token', json={}).json()['token']}"}
-    session = lan.post("/api/auth/register", json={"username": "trialuser", "password": "trial-pass-123"}).json()
+    session = lan.post("/api/auth/register", json={"username": "trialuser", "password": "trial-pass-123-test-passphrase"}).json()
     user_token = lan.post("/api/integrations/browser-extension/token", json={},
                           headers={"Authorization": f"Bearer {session['token']}"}).json()["token"]
     user = {"Authorization": f"Bearer {user_token}"}

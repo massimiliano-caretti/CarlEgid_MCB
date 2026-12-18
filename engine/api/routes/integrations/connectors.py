@@ -34,7 +34,7 @@ from pydantic import BaseModel
 from engine.api.contracts import typed
 from engine.api.contracts.connectors import (ConnectorRemoved, ConnectorRow, Connectors, ConnectorSignedIn,
                                              ConnectorSignIn, OpenApiPreview)
-from engine.api.dependencies import get_services, require_owner
+from engine.api.dependencies import get_services, require_owner, recent_sign_in
 from engine.core.i18n import msg
 from engine.security.auth.access_policy import Access
 from engine.core.service_views import McpAccess, McpTools, SettingsView, ToolCatalogue
@@ -136,7 +136,7 @@ async def preview_openapi(body: OpenApiSource):
     return {**parsed, "operations": [{key: op[key] for key in keys} for op in parsed["operations"]]}
 
 
-@router.post("/openapi", **typed(ConnectorRow))
+@router.post("/openapi", dependencies=[Depends(recent_sign_in)], **typed(ConnectorRow))
 async def import_openapi(body: OpenApiImport, services: McpTools = Depends(get_services)):
     from engine.integrations.connectors import openapi_import, saved
 
@@ -178,7 +178,7 @@ async def put_connector(name: str, body: ConnectorBody, services: McpTools = Dep
     return _applied(services, spec.name)
 
 
-@router.put("/{name}/secret", **typed(ConnectorRow))
+@router.put("/{name}/secret", dependencies=[Depends(recent_sign_in)], **typed(ConnectorRow))
 async def put_secret(name: str, body: SecretBody, services: McpTools = Depends(get_services)):
     spec = _spec(name)
     _, credential = _credential(services, spec.name)
@@ -192,7 +192,7 @@ async def put_secret(name: str, body: SecretBody, services: McpTools = Depends(g
     return _applied(services, spec.name)
 
 
-@router.delete("/{name}/secret", **typed(ConnectorRow))
+@router.delete("/{name}/secret", dependencies=[Depends(recent_sign_in)], **typed(ConnectorRow))
 async def delete_secret(name: str, services: McpTools = Depends(get_services)):
     spec = _spec(name)
     _, credential = _credential(services, spec.name)
@@ -200,7 +200,7 @@ async def delete_secret(name: str, services: McpTools = Depends(get_services)):
     return _applied(services, spec.name)
 
 
-@router.post("/{name}/oauth/start", **typed(ConnectorSignIn))
+@router.post("/{name}/oauth/start", dependencies=[Depends(recent_sign_in)], **typed(ConnectorSignIn))
 async def start_sign_in(name: str, body: SignInBody, request: Request, access: Access = Depends(require_owner),
                         services: McpAccess = Depends(get_services)):
     from engine.api.routes.system.system import _redirect_uri

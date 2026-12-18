@@ -16,8 +16,8 @@ def clients(isolated_settings):
 
     app = create_app()
     with TestClient(app, client=("127.0.0.1", 50000)) as local:
-        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234"})   # first account: admin
-        token = local.post("/api/auth/register", json={"username": "mario", "password": "secret1234"}).json()["token"]
+        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234-test-passphrase"})   # first account: admin
+        token = local.post("/api/auth/register", json={"username": "mario", "password": "secret1234-test-passphrase"}).json()["token"]
         yield local, TestClient(app, client=("192.168.1.50", 50000)), {"Authorization": f"Bearer {token}"}
 
 

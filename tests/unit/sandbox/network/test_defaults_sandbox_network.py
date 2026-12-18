@@ -138,8 +138,8 @@ def test_route_is_owner_only_and_persists(isolated_settings):
 
     app = create_app()
     with TestClient(app, client=("127.0.0.1", 50000)) as local:
-        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234"})
-        token = local.post("/api/auth/register", json={"username": "mario", "password": "secret1234"}).json()["token"]
+        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234-test-passphrase"})
+        token = local.post("/api/auth/register", json={"username": "mario", "password": "secret1234-test-passphrase"}).json()["token"]
         network, mario = TestClient(app, client=("192.168.1.50", 50000)), {"Authorization": f"Bearer {token}"}
         services = app.state.services
 

@@ -202,7 +202,7 @@ def test_off_by_default_and_the_routes_are_the_owner_s_only(isolated_settings):
         assert local.get(f"/api/channels/phone/{chat}").status_code == 404     # the switch off: nothing offered
         assert local.put(f"/api/channels/phone/{chat}").status_code == 404
         lan = TestClient(app, client=LAN)
-        body = lan.post("/api/auth/register", json={"username": "netphone", "password": "segreta123"}).json()
+        body = lan.post("/api/auth/register", json={"username": "netphone", "password": "segreta123-test-passphrase"}).json()
         headers = {"Authorization": f"Bearer {body['token']}"}
         assert lan.put(f"/api/channels/phone/{chat}", headers=headers).status_code == 403
         assert lan.get("/api/config", headers=headers).json()["continue_on_phone"] is False

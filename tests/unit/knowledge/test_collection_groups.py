@@ -31,7 +31,7 @@ def shared(services, tmp_path):
     services.settings.knowledge.query_decomposition = "off"
     if knowledge.collection_gate is None:                                  # wired by the engine's services
         knowledge.collection_gate = user_groups.collection_gate(services)
-    users = {name: services.users.register(name, "password123")["id"] for name in ("anna", "sara", "luca", "marco")}
+    users = {name: services.users.register(name, "password123-test-passphrase")["id"] for name in ("anna", "sara", "luca", "marco")}
     folder = tmp_path / "anna_docs"
     personal = write(folder, "personal.md", PERSONAL)
     clean = write(folder, "clean.md", CLEAN)

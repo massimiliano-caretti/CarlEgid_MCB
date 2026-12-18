@@ -18,7 +18,7 @@ def client(isolated_settings):
         yield test_client
 
 
-def register(client, username="mario", password="segreta123"):
+def register(client, username="mario", password="segreta123-test-passphrase"):
     response = client.post("/api/auth/register", json={"username": username, "password": password, "display_name": "Mario"})
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['token']}"}
@@ -33,7 +33,7 @@ def test_health_and_config(client):
 def test_accounts_and_isolation(client):
     headers = register(client)
     assert client.get("/api/auth/me", headers=headers).json()["user"]["username"] == "mario"
-    assert client.post("/api/auth/register", json={"username": "MARIO", "password": "altra1234"}).status_code == 400
+    assert client.post("/api/auth/register", json={"username": "MARIO", "password": "altra1234-test-passphrase"}).status_code == 400
     assert client.post("/api/auth/login", json={"username": "mario", "password": "sbagliata"}).status_code == 401
     assert client.post("/api/auth/register", json={"username": "x", "password": "123"}).status_code == 400
 
@@ -88,13 +88,13 @@ def test_projects_api(client):
 
 def test_a_user_chooses_his_gender_and_can_change_it(client):
     """The owner, 2026-11-06: masculine, feminine or neutral at sign-up, the colour of his circle."""
-    made = client.post("/api/auth/register", json={"username": "gino", "password": "segreta123", "gender": "masculine"})
+    made = client.post("/api/auth/register", json={"username": "gino", "password": "segreta123-test-passphrase", "gender": "masculine"})
     assert made.status_code == 200 and made.json()["user"]["gender"] == "masculine"
     headers = {"Authorization": f"Bearer {made.json()['token']}"}
     assert client.patch("/api/auth/me", headers=headers, json={"gender": "neutral"}).json()["user"]["gender"] == "neutral"
-    refused = client.post("/api/auth/register", json={"username": "lia", "password": "segreta123", "gender": "robot"})
+    refused = client.post("/api/auth/register", json={"username": "lia", "password": "segreta123-test-passphrase", "gender": "robot"})
     assert refused.status_code == 400
-    before = client.post("/api/auth/register", json={"username": "old", "password": "segreta123"})
+    before = client.post("/api/auth/register", json={"username": "old", "password": "segreta123-test-passphrase"})
     assert before.status_code == 200 and before.json()["user"]["gender"] == ""      # an account of before: none yet
 
 

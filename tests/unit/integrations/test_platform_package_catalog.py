@@ -150,7 +150,7 @@ def api(isolated_settings, monkeypatch, tmp_path):
 
 
 def _register(api, username):
-    body = api.post("/api/auth/register", json={"username": username, "password": "secret1234"}).json()
+    body = api.post("/api/auth/register", json={"username": username, "password": "secret1234-test-passphrase"}).json()
     return body["user"], {"Authorization": f"Bearer {body['token']}"}
 
 

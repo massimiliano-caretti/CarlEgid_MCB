@@ -430,7 +430,7 @@ def test_route_owner_only_own_chats_and_plain_route_unchanged(api, tmp_path):
                                                      "ref": "same"}).status_code == 404
 
     lan = TestClient(api.app, client=LAN)
-    token = lan.post("/api/auth/register", json={"username": "rete", "password": "segreta123"}).json()["token"]
+    token = lan.post("/api/auth/register", json={"username": "rete", "password": "segreta123-test-passphrase"}).json()["token"]
     response = lan.post("/api/editor/review-diff", json={"path": str(root), "target": "branch", "ref": "same"},
                         headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 403

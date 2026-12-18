@@ -26,7 +26,7 @@ def app(isolated_settings, tmp_path):
         services.knowledge.options.reranker = "off"
         heads = {}
         for name in ("admin", "anna", "sara", "luca", "marco"):          # the first account is the administrator
-            answer = client.post("/api/auth/register", json={"username": name, "password": "password123"}).json()
+            answer = client.post("/api/auth/register", json={"username": name, "password": "password123-test-passphrase"}).json()
             heads[name] = ({"Authorization": f"Bearer {answer['token']}"}, answer["user"]["id"])
         folder = tmp_path / "anna_docs"
         personal = write(folder, "personal.md", PERSONAL)

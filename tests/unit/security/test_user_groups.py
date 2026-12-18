@@ -27,8 +27,8 @@ def test_groups_limit_only_what_they_list(isolated_settings):
 
     with TestClient(create_app(), client=("127.0.0.1", 50000)) as client:
         services = client.app.state.services
-        owner = client.post("/api/auth/register", json={"username": "boss", "password": "password123"}).json()["user"]
-        member1 = client.post("/api/auth/register", json={"username": "member1", "password": "password123"}).json()["user"]
+        owner = client.post("/api/auth/register", json={"username": "boss", "password": "password123-test-passphrase"}).json()["user"]
+        member1 = client.post("/api/auth/register", json={"username": "member1", "password": "password123-test-passphrase"}).json()["user"]
         assert user_groups.allowed(services, member1["id"], "model") is None                  # no group: no limit
         group = client.post("/api/groups", json={"name": "Students"}).json()
         assert client.post("/api/groups", json={"name": "students"}).status_code == 400    # names are unique
@@ -66,7 +66,7 @@ def test_groups_limit_only_what_they_list(isolated_settings):
         assert [g["name"] for g in listing["groups"]] == ["Students"] and "web" in listing["tool_groups"]
         assert {u["id"]: u["owner"] for u in listing["users"]}[owner["id"]] is True
         network = TestClient(client.app, client=("192.168.1.60", 50000))
-        token = client.post("/api/auth/login", json={"username": "member1", "password": "password123"}).json().get("token")
+        token = client.post("/api/auth/login", json={"username": "member1", "password": "password123-test-passphrase"}).json().get("token")
         assert network.get("/api/groups", headers={"Authorization": f"Bearer {token}"}).status_code in (401, 403)
         user_groups.forget_user(services, member1["id"])
         assert member1["id"] not in client.get("/api/groups").json()["groups"][0]["members"]
@@ -84,9 +84,9 @@ def test_groups_limit_the_shared_collections_at_listing_and_at_search(isolated_s
         services = client.app.state.services
         knowledge = services.knowledge
         assert knowledge is not None and knowledge.collection_gate is not None              # wired by services
-        boss = client.post("/api/auth/register", json={"username": "boss", "password": "password123"}).json()["user"]
-        member1 = client.post("/api/auth/register", json={"username": "member1", "password": "password123"}).json()["user"]
-        member2 = client.post("/api/auth/register", json={"username": "member2", "password": "password123"}).json()["user"]
+        boss = client.post("/api/auth/register", json={"username": "boss", "password": "password123-test-passphrase"}).json()["user"]
+        member1 = client.post("/api/auth/register", json={"username": "member1", "password": "password123-test-passphrase"}).json()["user"]
+        member2 = client.post("/api/auth/register", json={"username": "member2", "password": "password123-test-passphrase"}).json()["user"]
         first = knowledge.create_collection("Handbook", boss["id"])
         second = knowledge.create_collection("Budget", boss["id"])
         private = knowledge.create_collection("Private", boss["id"])

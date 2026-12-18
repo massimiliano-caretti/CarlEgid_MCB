@@ -631,8 +631,8 @@ def test_calendar_route_gives_remote_events_only_to_the_owner(isolated_settings,
     app = create_app()
     with TestClient(app, client=("127.0.0.1", 50000)) as local:
         assert [e["id"] for e in local.get("/api/calendar/events").json()] == ["caldav:1"]
-        local.post("/api/auth/register", json={"username": "owner", "password": "segreta123"})
-        token = local.post("/api/auth/register", json={"username": "mario", "password": "segreta123"}).json()["token"]
+        local.post("/api/auth/register", json={"username": "owner", "password": "segreta123-test-passphrase"})
+        token = local.post("/api/auth/register", json={"username": "mario", "password": "segreta123-test-passphrase"}).json()["token"]
         network = TestClient(app, client=("192.168.1.50", 50000))           # same running app, from the network
         response = network.get("/api/calendar/events", headers={"Authorization": f"Bearer {token}"})
         assert response.status_code == 200, response.text

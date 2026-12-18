@@ -28,7 +28,7 @@ def client_from(app, address):
     return TestClient(app, client=address)
 
 
-def register(client, username, password="segreta123"):
+def register(client, username, password="segreta123-test-passphrase"):
     response = client.post("/api/auth/register", json={"username": username, "password": password})
     assert response.status_code == 200, response.text
     body = response.json()
@@ -67,12 +67,12 @@ def test_roles_and_owner_only_routes(app):
 
 def test_owner_manages_users(app):
     local, lan = client_from(app, LOCAL), client_from(app, LAN)
-    created = local.post("/api/auth/users", json={"username": "anna", "password": "primapass"}).json()
-    login = lan.post("/api/auth/login", json={"username": "anna", "password": "primapass"}).json()
+    created = local.post("/api/auth/users", json={"username": "anna", "password": "primapass-test-passphrase"}).json()
+    login = lan.post("/api/auth/login", json={"username": "anna", "password": "primapass-test-passphrase"}).json()
     headers = {"Authorization": f"Bearer {login['token']}"}
     chat = lan.post("/api/conversations", json={}, headers=headers).json()
 
-    assert local.patch(f"/api/auth/users/{created['id']}", json={"new_password": "secondapass"}).status_code == 200
+    assert local.patch(f"/api/auth/users/{created['id']}", json={"new_password": "secondapass-test-passphrase"}).status_code == 200
     assert lan.get("/api/conversations", headers=headers).status_code == 401        # session closed
     assert local.delete(f"/api/auth/users/{created['id']}").json()["deleted"] is True
     assert app.state.services.conversations.get_conversation(chat["id"]) is None
@@ -83,7 +83,7 @@ def test_remote_registration_can_be_disabled(app):
     app.state.services.settings.server.remote_registration = False
     try:
         lan = client_from(app, LAN)
-        assert lan.post("/api/auth/register", json={"username": "pippo", "password": "segreta123"}).status_code == 403
+        assert lan.post("/api/auth/register", json={"username": "pippo", "password": "segreta123-test-passphrase"}).status_code == 403
         assert lan.get("/api/config").json()["access"]["registration"] is False
     finally:
         app.state.services.settings.server.remote_registration = True
@@ -203,23 +203,23 @@ def test_two_step_sign_in_and_sessions(app):
     from engine.security.auth import totp
 
     local = client_from(app, LOCAL)
-    _, headers = register(local, "giulia", "password1")
+    _, headers = register(local, "giulia", "password1-test-passphrase")
     setup = local.post("/api/auth/totp/setup", headers=headers).json()
     assert setup["uri"].startswith("otpauth://totp/CarlEgid") and "<svg" in setup["qr_svg"]
     assert local.post("/api/auth/totp/enable", json={"code": "000000"}, headers=headers).status_code == 400
     code = totp.code_at(setup["secret"], int(time.time() // 30))
     assert local.post("/api/auth/totp/enable", json={"code": code}, headers=headers).json()["user"]["totp_enabled"] is True
 
-    assert local.post("/api/auth/login", json={"username": "giulia", "password": "password1"}).json() == {"totp_required": True}
-    assert local.post("/api/auth/login", json={"username": "giulia", "password": "password1", "code": "123456"}).status_code == 401
-    login = local.post("/api/auth/login", json={"username": "giulia", "password": "password1", "code": code}).json()
+    assert local.post("/api/auth/login", json={"username": "giulia", "password": "password1-test-passphrase"}).json() == {"totp_required": True}
+    assert local.post("/api/auth/login", json={"username": "giulia", "password": "password1-test-passphrase", "code": "123456"}).status_code == 401
+    login = local.post("/api/auth/login", json={"username": "giulia", "password": "password1-test-passphrase", "code": code}).json()
     second = {"Authorization": f"Bearer {login['token']}"}
 
     sessions = local.get("/api/auth/sessions", headers=second).json()
     assert len(sessions) == 2 and sum(s["current"] for s in sessions) == 1
     assert local.post("/api/auth/sessions/revoke-others", headers=second).json() == {"revoked": 1}
     assert local.get("/api/auth/me", headers=headers).json()["user"] is None            # the first device was signed out
-    assert local.post("/api/auth/totp/disable", json={"password": "password1"}, headers=second).json()["user"]["totp_enabled"] is False
+    assert local.post("/api/auth/totp/disable", json={"password": "password1-test-passphrase"}, headers=second).json()["user"]["totp_enabled"] is False
 
 
 def test_totp_codes_follow_the_rfc():

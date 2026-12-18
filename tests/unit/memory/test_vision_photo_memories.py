@@ -229,7 +229,7 @@ def client(isolated_settings):
 
 
 def register(client, name):
-    token = client.post("/api/auth/register", json={"username": name, "password": "segreta123",
+    token = client.post("/api/auth/register", json={"username": name, "password": "segreta123-test-passphrase",
                                                      "display_name": name.title()}).json()["token"]
     return token, client.app.state.services.users.user_for_token(token)["id"]
 

@@ -174,8 +174,8 @@ def test_network_users_cannot_see_or_change_connectors(isolated_settings):
     from engine.main import create_app
 
     with TestClient(create_app(), client=("127.0.0.1", 50000)) as local:
-        local.post("/api/auth/register", json={"username": "boss", "password": "secret1234"})
-        member = local.post("/api/auth/register", json={"username": "member", "password": "secret1234"}).json()
+        local.post("/api/auth/register", json={"username": "boss", "password": "secret1234-test-passphrase"})
+        member = local.post("/api/auth/register", json={"username": "member", "password": "secret1234-test-passphrase"}).json()
     headers = {"Authorization": f"Bearer {member['token']}"}
     with TestClient(create_app(), client=("192.168.1.50", 50000)) as lan:
         for method, path, body in (("get", "/api/connectors", None), ("put", "/api/connectors/todoist", {}),
@@ -242,7 +242,7 @@ def test_the_flow_is_bound_to_the_account_that_started_it(api, tmp_path):
     provider = fake_provider(api, tmp_path)
     tokens = []
     for name in ("alice", "bob"):
-        body = api.post("/api/auth/register", json={"username": name, "password": "secret1234"}).json()
+        body = api.post("/api/auth/register", json={"username": name, "password": "secret1234-test-passphrase"}).json()
         tokens.append({"Authorization": f"Bearer {body['token']}"})
     query, _ = _start(api, headers=tokens[0])
     provider.challenge = query["code_challenge"][0]

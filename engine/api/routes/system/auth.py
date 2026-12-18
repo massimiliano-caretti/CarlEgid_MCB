@@ -24,12 +24,14 @@ from pydantic import BaseModel
 from engine.agents.chat.runner import ChatRunner
 from engine.api.contracts import typed
 from engine.api.contracts.accounts import (
-    Account, AccountListItem, AccountOf, Registered, SessionRevoked, SessionsRevoked, SignedInDevice, TotpSetup,
+    Account, AccountListItem, AccountOf, Registered, SessionRevoked, SessionsRevoked, SignedInDevice, StepUpVerified,
+    TotpSetup,
 )
 from engine.api.contracts.records import Deleted
 from engine.api.contracts.system import Me, SignIn, SignedOut
 from engine.api.dependencies import (
-    get_access, get_chat_runner, get_current_user, get_services, require_owner, require_user, session_token,
+    get_access, get_chat_runner, get_current_user, get_services, recent_sign_in, require_owner, require_user,
+    session_token,
 )
 from engine.security.auth.access_policy import ROLE_ADMIN, ROLE_USER, Access, client_host
 from engine.security.auth.account_cleanup import delete_account_and_data
@@ -177,7 +179,8 @@ async def register(body: RegisterBody, request: Request, access: Access = Depend
     # The first account created at this computer becomes the owner (admin); an invited account never does
     role = ROLE_ADMIN if invite is None and access.local and services.users.admin_count() == 0 else ROLE_USER
     try:
-        user = services.users.register(body.username, body.password, body.display_name, role=role, gender=body.gender)
+        user = await asyncio.to_thread(services.users.register, body.username, body.password, body.display_name,
+                                       role=role, gender=body.gender)
     except AuthError as exc:
         if invite is not None:
             InviteStore(services.database).release(invite["id"])     # the use is given back: no account was made
@@ -226,7 +229,7 @@ async def login(body: LoginBody, request: Request, services: ConversationStorage
     address_key, user_key = _login_keys(client_host(request) or "?", body.username)
     _check_login_attempts(failed, address_key, user_key)
     try:
-        user = services.users.authenticate(body.username, body.password, body.code)
+        user = await asyncio.to_thread(services.users.authenticate, body.username, body.password, body.code)
     except TotpRequired:
         return {"totp_required": True}             # password accepted: the interface now asks for the code
     except AuthError as exc:
@@ -280,14 +283,15 @@ async def update_me(body: ProfileBody, request: Request, user: dict = Depends(re
         keys = _login_keys(client_host(request) or "?", user["username"])
         _check_login_attempts(failed, *keys)        # a stolen session must not be a way to guess the password
         try:
-            services.users.authenticate(user["username"], body.current_password or "")
+            await asyncio.to_thread(services.users.authenticate, user["username"], body.current_password or "")
         except TotpRequired:
             pass                                    # the password is right (the session already passed the second step)
         except AuthError as exc:
             _record_failed_login(failed, *keys)
             raise HTTPException(status_code=400, detail=msg("Wrong current password")) from exc
     try:
-        updated = services.users.update_profile(user["id"], body.display_name, body.new_password, body.gender)
+        updated = await asyncio.to_thread(services.users.update_profile, user["id"], body.display_name,
+                                          body.new_password, body.gender)
     except AuthError as exc:
         raise HTTPException(status_code=400, detail=exc.args[0]) from exc
     if body.new_password:                           # a new password signs out the other devices
@@ -326,14 +330,44 @@ async def totp_disable(body: PasswordBody, request: Request, user: dict = Depend
     keys = _login_keys(client_host(request) or "?", user["username"])
     _check_login_attempts(failed, *keys)
     try:
-        services.users.authenticate(user["username"], body.password, code=None)
+        await asyncio.to_thread(services.users.authenticate, user["username"], body.password, None)
     except TotpRequired:
         pass                                        # the password is right: that is all we ask to turn it off
     except AuthError as exc:
         _record_failed_login(failed, *keys)
         raise HTTPException(status_code=400, detail=msg("Wrong password")) from exc
+    from engine.security.auth.password_policy import single_factor_problem
+
+    # SR26-02: an account never ends up single-factor with a password shorter than the single-factor minimum
+    refused = single_factor_problem(body.password) if user.get("totp_enabled") else None
+    if refused:
+        raise HTTPException(status_code=409, detail=refused)
     services.users.disable_totp(user["id"])
     return {"user": services.users.get(user["id"])}
+
+
+@router.post("/verify", **typed(StepUpVerified))
+async def verify_again(body: PasswordBody, request: Request, user: dict = Depends(require_user),
+                       services: ConversationStorage = Depends(get_services)):
+    """SR26-06: the password entered again in this session (rate limited as a sign-in): sensitive administration is
+    allowed for the next 10 minutes. An account of the company directory (LDAP) is checked there."""
+    failed = _failed_logins(request)
+    keys = _login_keys(client_host(request) or "?", user["username"])
+    _check_login_attempts(failed, *keys)
+    try:
+        await asyncio.to_thread(services.users.authenticate, user["username"], body.password, None)
+    except TotpRequired:
+        pass                                        # the password is right: the session already passed the second step
+    except AuthError as exc:
+        vouched = await _directory_sign_in(services, LoginBody(username=user["username"], password=body.password))
+        if not isinstance(vouched, dict) or vouched.get("id") != user["id"]:
+            _record_failed_login(failed, *keys)
+            raise HTTPException(status_code=400, detail=msg("Wrong password")) from exc
+    until = services.users.mark_verified(session_token(request) or "")
+    if until is None:
+        raise HTTPException(status_code=401, detail=msg("Sign-in required"))
+    failed.pop(keys[1], None)
+    return {"verified": True, "valid_until": until}
 
 
 @router.get("/sessions", **typed(list[SignedInDevice]))
@@ -360,14 +394,15 @@ async def list_users(_: Access = Depends(require_owner), services: ConversationS
     return services.users.list_users()
 
 
-@router.post("/users", **typed(Account))
+@router.post("/users", dependencies=[Depends(recent_sign_in)], **typed(Account))
 async def create_user(body: NewUserBody, access: Access = Depends(require_owner),
                       services: ConversationStorage = Depends(get_services)):
     """The owner creates an account (useful when registration from the network is disabled)."""
     from engine.security.auth.admin_people import audit
 
     try:
-        user = services.users.register(body.username, body.password, body.display_name, role=body.role)
+        user = await asyncio.to_thread(services.users.register, body.username, body.password, body.display_name,
+                                       role=body.role)
     except AuthError as exc:
         raise HTTPException(status_code=400, detail=exc.args[0]) from exc
     audit(services, access.user_id, "account_create", {"user": user["id"], "role": user["role"]},
@@ -382,11 +417,13 @@ def _existing_user(services: ConversationStorage, user_id: str) -> dict:
     return user
 
 
-@router.patch("/users/{user_id}", **typed(Account))
+@router.patch("/users/{user_id}", dependencies=[Depends(recent_sign_in)], **typed(Account))
 async def update_user(user_id: str, body: UserUpdateBody, access: Access = Depends(require_owner),
                       services: ConversationStorage = Depends(get_services)):
     user = _existing_user(services, user_id)
     try:
+        if body.new_password:                       # SR26-02: a refused password changes nothing, the role neither
+            services.users.check_new_password(user_id, body.new_password)
         if body.role and body.role != user["role"]:
             if user["id"] == access.user_id and not access.local:
                 raise AuthError(msg("You cannot remove your own administrator role from the network"))
@@ -398,13 +435,13 @@ async def update_user(user_id: str, body: UserUpdateBody, access: Access = Depen
             audit(services, access.user_id, "role", {"user": user_id, "from": before, "to": body.role},
                   f"{user['username']}: {before} -> {body.role}")
         if body.new_password:
-            services.users.reset_password(user_id, body.new_password)
+            await asyncio.to_thread(services.users.reset_password, user_id, body.new_password)
     except AuthError as exc:
         raise HTTPException(status_code=400, detail=exc.args[0]) from exc
     return user
 
 
-@router.delete("/users/{user_id}", **typed(Deleted))
+@router.delete("/users/{user_id}", dependencies=[Depends(recent_sign_in)], **typed(Deleted))
 async def delete_user(user_id: str, access: Access = Depends(require_owner), services: AccountData = Depends(get_services),
                       runner: ChatRunner = Depends(get_chat_runner)):
     user = _existing_user(services, user_id)

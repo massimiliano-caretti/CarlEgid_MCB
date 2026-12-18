@@ -13,7 +13,7 @@ The bridge itself only makes outgoing calls to Telegram (engine/integrations/tel
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from engine.api.dependencies import get_chat_runner, get_services, require_owner
+from engine.api.dependencies import get_chat_runner, get_services, require_owner, recent_sign_in
 from engine.security.auth.access_policy import Access
 from engine.integrations.telegram_bridge import TelegramBridge
 from engine.core.service_views import ChannelBridges
@@ -42,7 +42,7 @@ async def telegram_status(_: Access = Depends(require_owner), bridge: TelegramBr
     return bridge.status()
 
 
-@router.put("/token")
+@router.put("/token", dependencies=[Depends(recent_sign_in)])
 async def set_token(body: TokenBody, _: Access = Depends(require_owner), bridge: TelegramBridge = Depends(_bridge)):
     try:
         return await bridge.set_token(body.token)
@@ -50,7 +50,7 @@ async def set_token(body: TokenBody, _: Access = Depends(require_owner), bridge:
         raise HTTPException(status_code=400, detail=exc.args[0]) from exc
 
 
-@router.delete("/token")
+@router.delete("/token", dependencies=[Depends(recent_sign_in)])
 async def delete_token(_: Access = Depends(require_owner), bridge: TelegramBridge = Depends(_bridge)):
     await bridge.forget_token()
     return bridge.status()

@@ -31,7 +31,7 @@ def test_trash_api_owner_only_round_trip(app, isolated_settings, tmp_path):
     listed = local.get("/api/trash").json()
     assert [e["original"] for e in listed["entries"]] == [str(kept)] and listed["days"] == 30
 
-    token = lan.post("/api/auth/register", json={"username": "rete", "password": "segreta123"}).json()["token"]
+    token = lan.post("/api/auth/register", json={"username": "rete", "password": "segreta123-test-passphrase"}).json()["token"]
     headers = {"Authorization": f"Bearer {token}"}
     assert lan.get("/api/trash", headers=headers).status_code == 403
     assert lan.post(f"/api/trash/{entry.id}/restore", headers=headers).status_code == 403

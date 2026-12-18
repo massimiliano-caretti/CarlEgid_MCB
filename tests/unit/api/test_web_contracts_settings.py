@@ -102,7 +102,7 @@ def test_mcp_catalog_connectors_and_tools_answer_unchanged(isolated_settings):
 
 def test_signed_in_devices_answer_unchanged(isolated_settings):
     with _client() as client:
-        token = _ok(client.post("/api/auth/register", json={"username": "owner", "password": "secret1234"}))["token"]
+        token = _ok(client.post("/api/auth/register", json={"username": "owner", "password": "secret1234-test-passphrase"}))["token"]
         headers = {"Authorization": f"Bearer {token}"}
         device = _ok(client.get("/api/auth/sessions", headers=headers))[0]
         assert device["current"] is True

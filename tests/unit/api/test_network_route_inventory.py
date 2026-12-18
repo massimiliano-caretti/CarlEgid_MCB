@@ -88,7 +88,7 @@ def app(isolated_settings):
 
 def test_every_owner_only_route_refuses_a_network_user(app):
     lan = TestClient(app, client=LAN)
-    response = lan.post("/api/auth/register", json={"username": "network_user", "password": "segreta123"})
+    response = lan.post("/api/auth/register", json={"username": "network_user", "password": "segreta123-test-passphrase"})
     assert response.status_code == 200, response.text
     assert response.json()["user"]["role"] == "user"
     headers = {"Authorization": f"Bearer {response.json()['token']}"}

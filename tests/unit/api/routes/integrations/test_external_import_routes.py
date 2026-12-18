@@ -51,8 +51,8 @@ def test_network_users_are_refused_everywhere(isolated_settings, tmp_path, monke
 
     monkeypatch.setenv("HOME", str(fake_home(tmp_path / "home")))
     with TestClient(create_app(), client=("127.0.0.1", 50000)) as local:
-        local.post("/api/auth/register", json={"username": "boss", "password": "secret1234"})
-        member = local.post("/api/auth/register", json={"username": "member", "password": "secret1234"}).json()
+        local.post("/api/auth/register", json={"username": "boss", "password": "secret1234-test-passphrase"})
+        member = local.post("/api/auth/register", json={"username": "member", "password": "secret1234-test-passphrase"}).json()
     headers = {"Authorization": f"Bearer {member['token']}"}
     with TestClient(create_app(), client=("192.168.1.50", 50000)) as lan:
         for method, path, body in (("get", "/api/import/external", None),

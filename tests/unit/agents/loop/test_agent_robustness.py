@@ -247,9 +247,9 @@ def test_trace_off_and_cleanup_and_owner_route(isolated_settings, tmp_path, monk
         assert local.get("/api/traces/chatX").json()[0]["name"] == "20990101-000000_cccccc.jsonl"
         assert local.get("/api/traces/chatX/latest").text == '{"type": "call"}\n'
         assert local.get("/api/traces/chatX/nothing.jsonl").status_code == 404
-        local.post("/api/auth/register", json={"username": "padrone", "password": "segreta123"})
+        local.post("/api/auth/register", json={"username": "padrone", "password": "segreta123-test-passphrase"})
         lan = TestClient(app, client=("192.168.1.50", 50001))
-        member = lan.post("/api/auth/register", json={"username": "ospite", "password": "segreta123"}).json()
+        member = lan.post("/api/auth/register", json={"username": "ospite", "password": "segreta123-test-passphrase"}).json()
         headers = {"Authorization": f"Bearer {member['token']}"}
         assert lan.get("/api/traces/chatX/latest", headers=headers).status_code == 403    # owner only
 

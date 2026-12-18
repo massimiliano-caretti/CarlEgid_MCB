@@ -167,7 +167,7 @@ def test_a_network_user_has_his_own_choice_and_never_a_server(client):
     services.settings.engines.selector = True
     fake_servers(services)
     lan = TestClient(test_client.app, client=("192.168.1.50", 50001))
-    signed = lan.post("/api/auth/register", json={"username": "network_user", "password": "segreta123"})
+    signed = lan.post("/api/auth/register", json={"username": "network_user", "password": "segreta123-test-passphrase"})
     assert signed.status_code == 200, signed.text
     headers = {"Authorization": f"Bearer {signed.json()['token']}"}
     mine = lan.put("/api/models/qwen3.5:9b/engine", json={"engine": "ollama"}, headers=headers)

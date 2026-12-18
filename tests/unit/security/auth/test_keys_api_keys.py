@@ -34,7 +34,7 @@ def lan(app):
     return TestClient(app, client=LAN)
 
 
-def register(client, username, password="segreta123"):
+def register(client, username, password="segreta123-test-passphrase"):
     response = client.post("/api/auth/register", json={"username": username, "password": password})
     assert response.status_code == 200, response.text
     body = response.json()
@@ -72,7 +72,7 @@ def test_store_keeps_only_hash_and_prefix_and_verifies(services):
 
 def test_store_expiry_targets_and_deleted_user(services):
     store = services.api_keys
-    user = services.users.register("alice", "segreta123")
+    user = services.users.register("alice", "segreta123-test-passphrase")
     _, key = store.create(user["id"], "", "full", expires_in_days=1)
     assert store.verify(key).user_id == user["id"]
     past = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat(timespec="seconds")
@@ -92,7 +92,7 @@ def test_store_expiry_targets_and_deleted_user(services):
 
 def test_store_without_users_never_accepts_a_user_key(services):
     store = ApiKeyStore(services.database)                          # no user store: user keys cannot be resolved
-    user = services.users.register("bob", "segreta123")
+    user = services.users.register("bob", "segreta123-test-passphrase")
     _, key = store.create(user["id"], "", "full")
     assert store.verify(key) is None
 

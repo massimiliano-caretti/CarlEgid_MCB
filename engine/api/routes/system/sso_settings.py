@@ -20,7 +20,7 @@ from pydantic import BaseModel
 
 from engine.api.contracts import typed
 from engine.api.contracts.sso import SsoCheck, SsoSaved, SsoSettings
-from engine.api.dependencies import get_services, require_owner
+from engine.api.dependencies import get_services, require_owner, recent_sign_in
 from engine.core.service_views import ConversationStorage
 from engine.security.auth import sso_settings
 
@@ -44,7 +44,7 @@ async def sso_view(services: ConversationStorage = Depends(get_services)):
     return await asyncio.to_thread(sso_settings.view, services.settings, services.database)
 
 
-@router.put("/{section}", **typed(SsoSaved))
+@router.put("/{section}", dependencies=[Depends(recent_sign_in)], **typed(SsoSaved))
 async def sso_save(section: str, body: SsoBody, services: ConversationStorage = Depends(get_services)):
     from engine.api.routes.system.invites import _settings_file
 

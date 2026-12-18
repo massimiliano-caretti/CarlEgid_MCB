@@ -67,16 +67,16 @@ def test_unknown_user_name_costs_the_same_password_check(monkeypatch, tmp_path):
     database = Database(tmp_path / "db.sqlite3")
     try:
         store = UserStore(database)
-        store.register("alice", "password-1")
+        store.register("alice", "password-1-test-passphrase")
         checked: list[str] = []
         real = user_store.verify_password
         monkeypatch.setattr(user_store, "verify_password", lambda p, s: checked.append(s) or real(p, s))
         with pytest.raises(AuthError):
-            store.authenticate("nobody", "password-1")
+            store.authenticate("nobody", "password-1-test-passphrase")
         with pytest.raises(AuthError):
             store.authenticate("alice", "wrong")
         assert len(checked) == 2 and checked[0].startswith("scrypt$")           # the scrypt work happened both times
-        assert store.authenticate("alice", "password-1")["username"] == "alice"
+        assert store.authenticate("alice", "password-1-test-passphrase")["username"] == "alice"
     finally:
         database.close()
 
@@ -89,11 +89,11 @@ def test_concurrent_registration_of_the_same_name_is_an_auth_error(tmp_path):
     database = Database(tmp_path / "db.sqlite3")
     try:
         store = UserStore(database)
-        store.register("alice", "password-1")
+        store.register("alice", "password-1-test-passphrase")
         real_query = database.query
         database.query = lambda sql, params=(): [] if sql.startswith("SELECT 1 FROM users") else real_query(sql, params)
         with pytest.raises(AuthError):
-            store.register("ALICE", "password-2")                            # the pre-check "missed" it
+            store.register("ALICE", "password-2-test-passphrase")                            # the pre-check "missed" it
     finally:
         database.close()
 
@@ -308,7 +308,7 @@ def test_deleting_an_account_removes_its_impact_grants(isolated_settings):
 
     application = create_app()
     with TestClient(application, client=("127.0.0.1", 50000)) as local:
-        created = local.post("/api/auth/users", json={"username": "anna", "password": "primapass"}).json()
+        created = local.post("/api/auth/users", json={"username": "anna", "password": "primapass-test-passphrase"}).json()
         grants = application.state.services.permissions.grants
         grants.add(KIND_HOUR, {"network": ["pypi.org"]}, user_id=created["id"], conversation_id="c1")
         assert grants.active(created["id"])

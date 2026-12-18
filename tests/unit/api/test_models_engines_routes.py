@@ -197,7 +197,7 @@ def test_reading_twice_is_cheap_and_uses_the_caches(client):
 def test_owner_only(client):
     test_client, _, _ = client
     lan = TestClient(test_client.app, client=("192.168.1.50", 50001))
-    signed = lan.post("/api/auth/register", json={"username": "network_user", "password": "segreta123"})
+    signed = lan.post("/api/auth/register", json={"username": "network_user", "password": "segreta123-test-passphrase"})
     headers = {"Authorization": f"Bearer {signed.json()['token']}"}
     assert lan.get("/api/models-and-engines", headers=headers).status_code == 403
     assert lan.put("/api/models-and-engines", json={"key": "knowledge.ocr", "value": "off"},

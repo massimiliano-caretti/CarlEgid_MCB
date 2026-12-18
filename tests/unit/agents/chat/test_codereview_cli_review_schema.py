@@ -100,7 +100,7 @@ def test_structured_output_route(api):
         api.runner.is_busy = original
     # another user (from the network) cannot read this chat's answer
     lan = TestClient(api.app, client=LAN)
-    token = lan.post("/api/auth/register", json={"username": "rete", "password": "segreta123"}).json()["token"]
+    token = lan.post("/api/auth/register", json={"username": "rete", "password": "segreta123-test-passphrase"}).json()["token"]
     other = lan.post(f"/api/chat/{chat['id']}/structured-output", json={"output_schema": SCHEMA},
                      headers={"Authorization": f"Bearer {token}"})
     assert other.status_code == 404 and len(fake.calls) == 1

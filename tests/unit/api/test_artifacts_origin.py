@@ -37,7 +37,7 @@ def test_only_pages_answer_on_the_artifacts_origin_and_no_credential_goes_throug
             assert _get(pages, path).status_code == 404, path
         assert pages.post(created["view_url"]).status_code == 404
         assert pages.put(created["view_url"]).status_code == 404
-        session = owner.post("/api/auth/register", json={"username": "ada", "password": "segreta123"}).json()["token"]
+        session = owner.post("/api/auth/register", json={"username": "ada", "password": "segreta123-test-passphrase"}).json()["token"]
         # a session never opens a page there: the bare address is 404 even for the owner, from this computer
         assert _get(pages, f"/a/{created['id']}/", headers={"Authorization": f"Bearer {session}"}).status_code == 404
         assert _get(pages, f"/a/{created['id']}/?token={session}").status_code == 404

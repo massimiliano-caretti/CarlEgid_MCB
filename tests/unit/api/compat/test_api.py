@@ -31,7 +31,7 @@ def _client(app, address):
     return TestClient(app, client=address)
 
 
-def _register(client, username, password="segreta123"):
+def _register(client, username, password="segreta123-test-passphrase"):
     response = client.post("/api/auth/register", json={"username": username, "password": password})
     assert response.status_code == 200, response.text
     body = response.json()
@@ -52,17 +52,17 @@ def test_network_user_cannot_subscribe_an_internal_push_endpoint(app):
 
 def test_profile_password_checks_are_rate_limited(app):
     lan = _client(app, LAN)
-    _, headers = _register(lan, "guessed", "password1")
-    codes = [lan.patch("/api/auth/me", json={"current_password": f"wrong{i}", "new_password": "newpassword1"},
+    _, headers = _register(lan, "guessed", "password1-test-passphrase")
+    codes = [lan.patch("/api/auth/me", json={"current_password": f"wrong{i}", "new_password": "newpassword1-test-passphrase"},
                        headers=headers).status_code for i in range(9)]
     assert codes[:8] == [400] * 8 and codes[8] == 429
     # The same counters protect turning off the two-step sign-in
-    assert lan.post("/api/auth/totp/disable", json={"password": "password1"}, headers=headers).status_code == 429
+    assert lan.post("/api/auth/totp/disable", json={"password": "password1-test-passphrase"}, headers=headers).status_code == 429
 
 
 def test_totp_disable_failures_are_counted(app):
     lan = _client(app, LAN)
-    _, headers = _register(lan, "other", "password1")
+    _, headers = _register(lan, "other", "password1-test-passphrase")
     codes = [lan.post("/api/auth/totp/disable", json={"password": f"bad{i}"}, headers=headers).status_code
              for i in range(9)]
     assert codes[:8] == [400] * 8 and codes[8] == 429

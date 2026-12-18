@@ -169,6 +169,11 @@ safety.seal_secrets:
   status: opt-in by design
   item: "owner, 2026-11-28: a switch, off by default (Settings > Backups; security review gap #8)"
   on_when: the owner switches it on; the key in ~/.config/carlegid/secrets.key must then be kept with the backups
+auth.password_hash_upgrade:
+  status: off by the owner's decision
+  item: "security review 2026-12-18 SR26-03 (accepted): this release reads scrypt2$N$r$p$salt$hash and keeps writing the first format, so the previous release still reads every stored hash"
+  result: "tests/unit/security/auth/test_password_hashing.py (first / scrypt2 / broken formats, wrong password, concurrent sign-ins within the memory budget, the switch as rollback)"
+  on_when: "a later release, once every installed copy reads scrypt2 (this one does): then new passwords and each sign-in move to OWASP's N=2^17"
 agent.localization_refactor:
   status: waiting for its A/B
   item: "TODO_LIST CA-10: refactor-only coding turns localized, deterministic only (no model question)"

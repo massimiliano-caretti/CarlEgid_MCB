@@ -42,8 +42,8 @@ def apps(isolated_settings, tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(home))
     app = create_app()
     with TestClient(app, client=("127.0.0.1", 50000)) as local:
-        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234"})
-        user = local.post("/api/auth/register", json={"username": "first", "password": "secret1234"}).json()["token"]
+        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234-test-passphrase"})
+        user = local.post("/api/auth/register", json={"username": "first", "password": "secret1234-test-passphrase"}).json()["token"]
         network = TestClient(app, client=("192.168.1.50", 50000))
         services = app.state.services
         chats = []

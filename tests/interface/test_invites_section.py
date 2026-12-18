@@ -114,8 +114,8 @@ const dialog = layer.lastElementChild;
 const field = byPlaceholder(dialog, "XXXX-XXXX-XXXX-XXXX");
 const form = { title: dialog.textContent.includes("Create an account"), value: field?.value, label: dialog.textContent.includes("Invite code from the owner") };
 byPlaceholder(dialog, "user name").value = "anna";
-byPlaceholder(dialog, "password").value = "segreta123";
-byPlaceholder(dialog, "the same password again").value = "segreta123";
+byPlaceholder(dialog, "password").value = "segreta123-test-passphrase";
+byPlaceholder(dialog, "the same password again").value = "segreta123-test-passphrase";
 byClass(dialog, "person-genders")[0].querySelector = () => ({ value: "neutral" });
 await buttonsNamed(dialog, "Create account")[0].click(); await tick();
 appState.set({ config: { access: { local: true, registration: true } } });
@@ -125,6 +125,6 @@ const local = byPlaceholder(layer.lastElementChild, "XXXX-XXXX-XXXX-XXXX") === u
 console.log(JSON.stringify({ form, sent, replaced, local }));
 """)
     assert out["form"] == {"title": True, "value": "ABCD-EFGH-JKMN-PQRS", "label": True}
-    assert out["sent"] == [["anna", "segreta123", None, "neutral", "ABCD-EFGH-JKMN-PQRS"]]
+    assert out["sent"] == [["anna", "segreta123-test-passphrase", None, "neutral", "ABCD-EFGH-JKMN-PQRS"]]
     assert out["replaced"] == ["/?x=1"]                                 # the code is taken out of the address
     assert out["local"] is True                                         # at this computer: no invite field

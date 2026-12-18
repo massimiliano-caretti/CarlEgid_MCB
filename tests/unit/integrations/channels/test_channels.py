@@ -653,7 +653,7 @@ def test_commands_switch_chats_and_mirror(services):
         await channel.process_update(_dm(OWNER_DC, "/new")["d"])
         assert channel.load_state().conversation_id is None
         # the PC binds another chat; a chat of somebody else is refused
-        other_user = services.users.register("someone", "password123")
+        other_user = services.users.register("someone", "password123-test-passphrase")
         foreign = services.conversations.create_conversation(title="Not yours", user_id=other_user["id"])
         with pytest.raises(ValueError):
             channel.bind_conversation(foreign["id"])
@@ -680,7 +680,7 @@ def test_channel_routes_are_owner_only_and_list_every_channel(isolated_settings)
     app = create_app()
     with TestClient(app, client=LOCAL) as local:
         lan = TestClient(app, client=LAN)
-        body = lan.post("/api/auth/register", json={"username": "netuser", "password": "segreta123"}).json()
+        body = lan.post("/api/auth/register", json={"username": "netuser", "password": "segreta123-test-passphrase"}).json()
         headers = {"Authorization": f"Bearer {body['token']}"}
         assert lan.get("/api/channels", headers=headers).status_code == 403
         assert lan.post("/api/channels/discord/pair", headers=headers).status_code == 403

@@ -74,6 +74,13 @@ def artifact_bridges(connection: sqlite3.Connection) -> None:
                        "(artifact_id, thread_id)")
 
 
+def session_verified_at(connection: sqlite3.Connection) -> None:
+    """Version 39 (SR26-06): sessions.verified_at, when the password was last entered again in the session (sensitive
+    administration needs a sign-in or a check of the last 10 minutes; NULL = counted from the sign-in, created_at). A
+    previous version ignores the column and writes its sessions without it."""
+    add_columns(connection, {"sessions": [("verified_at", "TEXT")]})
+
+
 MORE_STEPS = (
     Step(35, "projects.never_leaves: the \"never leaves this computer\" switch (PC-2.1)", project_never_leaves),
     Step(36, "account_quotas: the administrator's daily limits of an account or a group (PC-4.4)", account_quotas),
@@ -81,6 +88,9 @@ MORE_STEPS = (
          agent_projects),
     Step(38, "canvas_artifacts + artifact_comment_answers: canvas documents copied into artifacts, comment answers",
          artifact_bridges),
+    Step(39, "sessions.verified_at: the last time the password was entered again in a session (SR26-06)",
+         session_verified_at),
 )
 
-__all__ = ["MORE_STEPS", "account_quotas", "agent_projects", "artifact_bridges", "project_never_leaves"]
+__all__ = ["MORE_STEPS", "account_quotas", "agent_projects", "artifact_bridges", "project_never_leaves",
+           "session_verified_at"]

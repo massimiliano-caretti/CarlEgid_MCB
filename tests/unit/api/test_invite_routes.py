@@ -37,7 +37,7 @@ def server(app):
 
 
 def _sign_up(client, username, code=None, **extra):
-    body = {"username": username, "password": "segreta123", **extra}
+    body = {"username": username, "password": "segreta123-test-passphrase", **extra}
     if code is not None:
         body["invite_code"] = code
     return client.post("/api/auth/register", json=body)

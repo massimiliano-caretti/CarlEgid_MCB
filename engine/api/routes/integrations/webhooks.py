@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 from engine.api.contracts import typed
 from engine.api.contracts.integrations import WebhookCreated, Webhooks
-from engine.api.dependencies import get_services, require_owner
+from engine.api.dependencies import get_services, require_owner, recent_sign_in
 from engine.core.i18n import msg
 from engine.core.ids import new_id, utc_now_iso
 from engine.integrations.webhooks import EVENT_TEST, send_event, webhook_options
@@ -50,7 +50,7 @@ async def list_endpoints(services: Scheduling = Depends(get_services)):
     return {"enabled": bool(webhook_options(services.settings).get("enabled")), "endpoints": _store(services).list()}
 
 
-@router.post("", **typed(WebhookCreated))
+@router.post("", dependencies=[Depends(recent_sign_in)], **typed(WebhookCreated))
 async def create_endpoint(body: EndpointBody, services: Scheduling = Depends(get_services)):
     try:
         record, secret = _store(services).create(body.name, body.url, body.allow_lan, body.include_report)
@@ -59,7 +59,7 @@ async def create_endpoint(body: EndpointBody, services: Scheduling = Depends(get
     return {"endpoint": record, "secret": secret}
 
 
-@router.post("/{endpoint_id}/rotate")
+@router.post("/{endpoint_id}/rotate", dependencies=[Depends(recent_sign_in)])
 async def rotate_secret(endpoint_id: str, services: Scheduling = Depends(get_services)):
     _endpoint(services, endpoint_id)
     return {"secret": _store(services).rotate(endpoint_id)}

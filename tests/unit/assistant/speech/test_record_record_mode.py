@@ -242,8 +242,8 @@ def app_clients(isolated_settings):
 
     app = create_app()
     with TestClient(app, client=("127.0.0.1", 50000)) as local:
-        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234"})
-        registered = local.post("/api/auth/register", json={"username": "mario", "password": "secret1234"}).json()
+        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234-test-passphrase"})
+        registered = local.post("/api/auth/register", json={"username": "mario", "password": "secret1234-test-passphrase"}).json()
         services = app.state.services
         services.stt = FakeStt(accurate_on_disk=False)
         fake = FakeOllama()

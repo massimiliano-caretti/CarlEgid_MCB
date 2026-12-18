@@ -45,7 +45,7 @@ from engine.api.contracts import typed
 from engine.api.contracts.model_hub import (HubPublishJob, HubPublishPlan, HubApproval, HubApprovals, HubConsent, HubFinetuned, HubJob, HubJobs,
                                             HubLocal, HubOverview, HubRepo, HubScan, HubSearch, HubStopped, HubText,
                                             HubTokenState, HubTrashed, HubTrashPreview)
-from engine.api.dependencies import get_services, require_owner
+from engine.api.dependencies import get_services, require_owner, recent_sign_in
 from engine.core.service_views import ModelAccess, SettingsView, ToolTurn
 from engine.security.auth.access_policy import Access
 
@@ -458,7 +458,7 @@ async def token_state(services: SettingsView = Depends(get_services)):
     return hub_token.state(services.settings)
 
 
-@router.put("/token", **typed(HubTokenState))
+@router.put("/token", dependencies=[Depends(recent_sign_in)], **typed(HubTokenState))
 async def token_save(body: HubTokenBody, services: SettingsView = Depends(get_services)):
     try:
         hub_token.save(services.settings, body.token)
@@ -469,7 +469,7 @@ async def token_save(body: HubTokenBody, services: SettingsView = Depends(get_se
     return hub_token.state(services.settings)
 
 
-@router.delete("/token", **typed(HubTokenState))
+@router.delete("/token", dependencies=[Depends(recent_sign_in)], **typed(HubTokenState))
 async def token_delete(services: SettingsView = Depends(get_services)):
     hub_token.delete(services.settings)
     return hub_token.state(services.settings)

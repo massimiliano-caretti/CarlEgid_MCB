@@ -99,7 +99,7 @@ def network_key(app_client, name: str = "lan_video") -> tuple[TestClient, dict]:
 
     lan = TestClient(app_client.app_ref, client=LAN)
     lan.portal = app_client.portal                  # the engine's event loop: the background generations run there
-    token = lan.post("/api/auth/register", json={"username": name, "password": "segreta123"}).json()["token"]
+    token = lan.post("/api/auth/register", json={"username": name, "password": "segreta123-test-passphrase"}).json()["token"]
     created = lan.post("/api/api-keys", json={"name": "k", "scope": "full"}, headers={"Authorization": f"Bearer {token}"})
     assert created.status_code == 200, created.text
     return lan, bearer(created.json()["key"])

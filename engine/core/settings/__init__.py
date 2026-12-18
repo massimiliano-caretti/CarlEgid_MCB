@@ -121,6 +121,7 @@ from engine.core.settings.lab import LabSettings
 from engine.core.settings.llm_wiki import LlmWikiSettings
 from engine.core.settings.safety import (
     DEFAULT_DELETION_SNAPSHOT_SKIP,
+    AuthSettings,
     SafetySettings,
     ToolsSettings,
 )

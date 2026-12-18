@@ -88,8 +88,8 @@ def test_the_limit_and_the_total(home):
 
 def test_a_member_never_gets_a_file_the_collection_leaves_out(services, home):
     knowledge, collection, folder = home
-    owner = services.users.register("owner_user", "password123")
-    member = services.users.register("member_user", "password123")
+    owner = services.users.register("owner_user", "password123-test-passphrase")
+    member = services.users.register("member_user", "password123-test-passphrase")
     source = knowledge.add_source(str(folder), owner["id"])
     asyncio.run(knowledge.index_source(source["id"]))
     shared = knowledge.create_collection("Shared", owner["id"])
@@ -143,7 +143,7 @@ def test_the_collection_route_saves_the_switch_and_lists_it(isolated_settings):
     from engine.main import create_app
 
     with TestClient(create_app(), client=("127.0.0.1", 50000)) as api:
-        body = api.post("/api/auth/register", json={"username": "owner_user", "password": "secret1234"}).json()
+        body = api.post("/api/auth/register", json={"username": "owner_user", "password": "secret1234-test-passphrase"}).json()
         headers = {"Authorization": f"Bearer {body['token']}"}
         created = api.post("/api/knowledge/collections", json={"name": "Home"}, headers=headers).json()
         assert created["whole_small_documents"] == 0

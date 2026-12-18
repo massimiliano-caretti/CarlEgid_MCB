@@ -28,8 +28,8 @@ def two_users(services):
     offline_turns(services, [], tools=("write_file", "read_file"))
     memory = services.long_term_memory
     memory.search = type(memory).search.__get__(memory)          # the real search (its text fallback, no embeddings)
-    anna = services.users.register("anna", "password123")
-    marco = services.users.register("marco", "password123")
+    anna = services.users.register("anna", "password123-test-passphrase")
+    marco = services.users.register("marco", "password123-test-passphrase")
     asyncio.run(memory.save(ANNA_FACT, "favourite colour teal", user_id=anna["id"]))
     asyncio.run(memory.save(MARCO_FACT, "favourite colour crimson", user_id=marco["id"]))
     return anna, marco

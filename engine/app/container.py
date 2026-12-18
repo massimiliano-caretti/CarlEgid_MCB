@@ -524,7 +524,7 @@ def _build_core_services(settings: Settings) -> EngineServices:
                                review_days_feedback=settings.memory.review_days_feedback)
     long_term.plan_labels = bool(getattr(settings.memory, "plan_dates", False))   # plans dated in the memory index
     conversations = ConversationStore(database)
-    users = UserStore(database)
+    users = UserStore(database, settings)
     from engine.storage import media_accounts
     media_accounts.use_store(users)            # the accounts' folders: a user's own media (his voice, his watch)
     from engine.integrations.webhooks import WebhookStore

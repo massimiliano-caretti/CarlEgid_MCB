@@ -314,7 +314,7 @@ def client(isolated_settings):
 
 
 def test_route_converts_an_uploaded_home(client, home_file):
-    response = client.post("/api/auth/register", json={"username": "anna", "password": "segreta123",
+    response = client.post("/api/auth/register", json={"username": "anna", "password": "segreta123-test-passphrase",
                                                        "display_name": "anna"})
     owner = {"Authorization": f"Bearer {response.json()['token']}"}
     chat = client.post("/api/conversations", json={}, headers=owner).json()

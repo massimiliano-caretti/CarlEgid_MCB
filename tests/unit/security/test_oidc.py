@@ -123,8 +123,8 @@ def test_a_verified_identity_signs_in_and_every_forgery_is_refused(provider):
 
 def test_a_signed_in_account_links_its_identity(provider):
     fake, client = provider
-    client.post("/api/auth/register", json={"username": "boss", "password": "password123"})
-    mine = client.post("/api/auth/register", json={"username": "marco", "password": "password123"}).json()
+    client.post("/api/auth/register", json={"username": "boss", "password": "password123-test-passphrase"})
+    mine = client.post("/api/auth/register", json={"username": "marco", "password": "password123-test-passphrase"}).json()
     headers = {"Authorization": f"Bearer {mine['token']}"}
     fake.claims = {"sub": "u-777", "email": "marco@elsewhere.com"}           # not an allowed domain: linking is
     done, _ = _sign_in(fake, client, headers=headers, link=True)                # the account's own choice

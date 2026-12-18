@@ -275,8 +275,8 @@ def test_index_order_filters_and_date_from_query(offline):
 
 def test_isolation_and_shared_projects(offline):
     users, store, projects = offline.users, offline.conversations, offline.projects
-    anna = users.register("anna", "password123")["id"]
-    bruno = users.register("bruno", "password123")["id"]
+    anna = users.register("anna", "password123-test-passphrase")["id"]
+    bruno = users.register("bruno", "password123-test-passphrase")["id"]
     mine = store.create_conversation(title="Anna walrus", user_id=anna)["id"]
     store.add_message(mine, "user", "walrus facts")
     theirs = store.create_conversation(title="Bruno walrus", user_id=bruno)["id"]
@@ -410,7 +410,7 @@ def test_api_shapes_and_named_creation(client):
     start, end = match["highlights"][0]
     assert match["snippet"][start:end] == "cabinets"
     # another user does not see it
-    token = client.post("/api/auth/register", json={"username": "luca", "password": "segreta123"}).json()["token"]
+    token = client.post("/api/auth/register", json={"username": "luca", "password": "segreta123-test-passphrase"}).json()["token"]
     other = client.get("/api/conversations/archive", params={"q": "cabinets"}, headers={"Authorization": f"Bearer {token}"})
     assert other.status_code == 200 and other.json()["total"] == 0
     assert client.get("/api/conversations/archive", params={"limit": 10000}).json()["limit"] == 200

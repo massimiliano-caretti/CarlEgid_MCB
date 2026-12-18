@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from engine.agents.prompts.identity import FRAMEWORK_NAME
-from engine.api.dependencies import get_access, get_services, require_owner
+from engine.api.dependencies import get_access, get_services, require_owner, recent_sign_in
 from engine.security.auth import ai_disclosure
 from engine.security.auth.access_policy import Access, proof_missing
 from engine.core.features import active as _active_features
@@ -383,7 +383,8 @@ class CustomConnectorBody(BaseModel):
     roots: list[str] = Field(default_factory=list)           # folders it may work in (MCP roots)
 
 
-@router.post("/mcp/servers/custom", dependencies=[Depends(require_owner)], **typed(list[McpServerEntry]))
+@router.post("/mcp/servers/custom", dependencies=[Depends(require_owner), Depends(recent_sign_in)],
+             **typed(list[McpServerEntry]))
 async def add_custom_mcp_server(body: CustomConnectorBody, services: McpTools = Depends(get_services)):
     """Adds the owner's own connector (custom_config checks it) and starts it, like a catalog one."""
     from engine.integrations.mcp_catalog import custom_config
@@ -491,7 +492,7 @@ def _redirect_uri(origin: str, request: Request, services: SettingsView) -> str:
     return f"{parts.scheme}://{parts.netloc}/"
 
 
-@router.post("/mcp/oauth/{name}/start", **typed(OAuthStarted))
+@router.post("/mcp/oauth/{name}/start", dependencies=[Depends(recent_sign_in)], **typed(OAuthStarted))
 async def start_mcp_oauth(name: str, body: OAuthStartBody, request: Request, access: Access = Depends(require_owner),
                           services: McpAccess = Depends(get_services)):
     """Starts the sign-in of a connector: the authorization address the browser must open (bound to this account)."""
@@ -529,7 +530,7 @@ async def complete_mcp_oauth(body: OAuthCompleteBody, access: Access = Depends(r
     return {"server": name, "servers": await _reload_connectors(services)}
 
 
-@router.delete("/mcp/oauth/{name}", **typed(list[McpServerEntry]))
+@router.delete("/mcp/oauth/{name}", dependencies=[Depends(recent_sign_in)], **typed(list[McpServerEntry]))
 async def sign_out_mcp_oauth(name: str, access: Access = Depends(require_owner), services: McpTools = Depends(get_services)):
     """Forgets the stored tokens of a connector (of this account); the connector stays, waiting for a new sign-in."""
     from engine.integrations.mcp_bridge import oauth_account

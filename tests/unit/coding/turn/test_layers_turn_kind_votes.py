@@ -230,7 +230,7 @@ def test_redo_as_coding_regenerates_a_conversation_turn_as_coding(services, tmp_
 # Routes: per user
 # --------------------------------------------------------------------------- #
 
-def register(client, username, password="segreta123"):
+def register(client, username, password="segreta123-test-passphrase"):
     response = client.post("/api/auth/register", json={"username": username, "password": password})
     assert response.status_code == 200, response.text
     body = response.json()

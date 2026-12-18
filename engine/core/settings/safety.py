@@ -55,6 +55,22 @@ class SafetySettings:
 
 
 @dataclass
+class AuthSettings:
+    """
+    Accounts' sign-in (the `auth:` section; engine/security/auth/). The password policy itself has no switch
+    (password_policy.py: checked only when a password is set).
+    """
+    # SR26-03: new passwords and the re-hash after a successful sign-in use OWASP's scrypt (N=2^17, r=8, p=1, 128 MiB
+    # per derivation, format scrypt2$...). Off in this release so that the previous release still reads every stored
+    # hash; this release reads both formats either way. Off again = rollback (hashes already upgraded stay readable)
+    password_hash_upgrade: bool = False
+    # SR26-06: account and role administration, an administrator's password reset, API key creation, connector and
+    # secret credential changes and the full backup ask an account signed in from the network for a sign-in of the
+    # last 10 minutes, or its password again (POST /api/auth/verify). Never in chat; never the owner at this computer
+    step_up: bool = True
+
+
+@dataclass
 class ToolsSettings:
     """
     Where the optional programs are looked for (engine/core/platform/program_paths.py): the PATH first, then these folders,

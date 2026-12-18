@@ -214,7 +214,7 @@ def test_play_route_renders_an_uploaded_midi_with_fluidsynth(isolated_settings, 
 
     midi_bytes = smf.write_midi_bytes(sc.score_to_midi(sc.parse_score(SCORE)))
     with TestClient(create_app(), client=("127.0.0.1", 50000)) as client:
-        response = client.post("/api/auth/register", json={"username": "owner", "password": "segreta123",
+        response = client.post("/api/auth/register", json={"username": "owner", "password": "segreta123-test-passphrase",
                                                             "display_name": "owner"})
         assert response.status_code == 200, response.text
         headers = {"Authorization": f"Bearer {response.json()['token']}"}

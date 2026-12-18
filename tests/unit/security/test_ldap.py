@@ -99,7 +99,7 @@ def test_the_directory_password_signs_in(isolated_settings, directory, monkeypat
 
     monkeypatch.setenv("CARLEGID_LDAP_BIND_PASSWORD", SERVICE[1])
     with TestClient(create_app(), client=("127.0.0.1", 50000)) as client:
-        owner = client.post("/api/auth/register", json={"username": "boss", "password": "password123"}).json()
+        owner = client.post("/api/auth/register", json={"username": "boss", "password": "password123-test-passphrase"}).json()
         settings = client.app.state.services.settings
         login = lambda name, password: client.post("/api/auth/login", json={"username": name, "password": password})  # noqa: E731
         assert login("anna", PEOPLE["anna"][1]).status_code == 401                      # the directory is off
@@ -113,7 +113,7 @@ def test_the_directory_password_signs_in(isolated_settings, directory, monkeypat
         assert login("anna", PEOPLE["anna"][1]).json()["user"]["id"] == user["id"]       # the same account
         for name, password in (("anna", "wrong"), ("nobody", "x"), ("anna", ""), ("*", PEOPLE["anna"][1])):
             assert login(name, password).status_code == 401, (name, password)
-        assert login("boss", "password123").json()["user"]["id"] == owner["user"]["id"]  # local passwords still work
+        assert login("boss", "password123-test-passphrase").json()["user"]["id"] == owner["user"]["id"]  # local passwords still work
         assert login("boss", PEOPLE["anna"][1]).status_code == 401                        # never by name
 
 

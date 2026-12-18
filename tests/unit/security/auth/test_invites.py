@@ -88,7 +88,7 @@ def test_every_usable_code_is_compared_with_no_early_exit(store, monkeypatch):
 
 
 def test_who_joined_with_a_code(store, services):
-    user = services.users.register("joined_one", "segreta123")
+    user = services.users.register("joined_one", "segreta123-test-passphrase")
     invite, code = store.create("owner-id", max_uses=3)
     store.reserve(code)
     store.record_use(invite["id"], user["id"])

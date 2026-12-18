@@ -39,8 +39,8 @@ def clients(isolated_settings):
 
     app = create_app()
     with TestClient(app, client=("127.0.0.1", 50000)) as local:
-        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234"})
-        mario = local.post("/api/auth/register", json={"username": "mario", "password": "secret1234"}).json()
+        local.post("/api/auth/register", json={"username": "owner", "password": "secret1234-test-passphrase"})
+        mario = local.post("/api/auth/register", json={"username": "mario", "password": "secret1234-test-passphrase"}).json()
         yield app, local, TestClient(app, client=("192.168.1.50", 50000)), \
             {"Authorization": f"Bearer {mario['token']}"}, mario["user"]["id"]
     agent_runs.install(None)

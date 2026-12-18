@@ -18,7 +18,7 @@ from pydantic import BaseModel
 
 from engine.api.contracts import typed
 from engine.api.contracts.owner_tools import ApiKeyCreated, ApiKeyList
-from engine.api.dependencies import get_access, get_services
+from engine.api.dependencies import get_access, get_services, recent_sign_in
 from engine.security.auth.access_policy import Access
 from engine.security.auth.api_keys import (
     MAX_EXPIRY_DAYS,
@@ -83,7 +83,7 @@ async def key_targets(access: Access = Depends(get_access), services: ChatAgenda
     }
 
 
-@router.post("", **typed(ApiKeyCreated))
+@router.post("", dependencies=[Depends(recent_sign_in)], **typed(ApiKeyCreated))
 async def create_key(body: ApiKeyBody, access: Access = Depends(get_access), services: ChatAgenda = Depends(get_services)):
     store = _store(services)
     if body.scope not in SCOPES:

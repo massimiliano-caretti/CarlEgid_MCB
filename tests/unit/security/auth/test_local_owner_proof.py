@@ -65,8 +65,8 @@ def engine(tmp_path_factory):
             assert proof.required is False and not proof.has_key       # "off" in the tests' settings: no key read
             proof._use(local_proof.ensure_key(settings.paths.data_dir))   # the key the engine's start makes
             lan = TestClient(app, client=LAN, base_url=BASE)
-            admin = owner.post("/api/auth/register", json={"username": "padrona", "password": "segreta123"}).json()
-            user = lan.post("/api/auth/register", json={"username": "utente", "password": "segreta123"}).json()
+            admin = owner.post("/api/auth/register", json={"username": "padrona", "password": "segreta123-test-passphrase"}).json()
+            user = lan.post("/api/auth/register", json={"username": "utente", "password": "segreta123-test-passphrase"}).json()
             assert admin["user"]["role"] == "admin" and user["user"]["role"] == "user"
             artifact = owner.post("/api/artifacts", json=PAGE).json()          # the guest owner's
             yield SimpleNamespace(app=app, proof=proof, settings=settings, artifact=artifact,
@@ -160,7 +160,7 @@ def test_a_tunnel_that_adds_no_header_is_not_the_owner(engine):
             with tunnel.websocket_connect(WAKE) as socket:
                 socket.receive_json()
         assert refused.value.code == 4401
-        assert tunnel.post("/api/auth/register", json={"username": "intruso", "password": "segreta123"}).json()[
+        assert tunnel.post("/api/auth/register", json={"username": "intruso", "password": "segreta123-test-passphrase"}).json()[
             "user"]["role"] == "user"                       # never the first administrator from a tunnel
         # the same address with the key is the owner again (also in the API key slot of a program that has only that)
         assert tunnel.get("/api/auth/users", headers={HEADER: engine.key}).status_code == 200

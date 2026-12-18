@@ -79,6 +79,28 @@ def require_owner(access: Access = Depends(get_access)) -> Access:
     return access
 
 
+STEP_UP_HEADER = "X-CarlEgid-Step-Up"         # the interface asks for the password again and repeats the request
+
+
+def recent_sign_in(request: Request, access: Access = Depends(get_access)) -> None:
+    """
+    SR26-06, settings.auth.step_up: sensitive administration (accounts and roles, an administrator's password reset,
+    API keys, connector and secret credentials, the full backup) asks an account signed in from the network for a
+    sign-in, or its password again (POST /api/auth/verify), within the last 10 minutes. Refused BEFORE the change: a
+    stale session gets 403 with STEP_UP_HEADER, an ended or revoked one 401. The owner at this computer (local proof
+    where it is required) is never asked: he has no password to give, or could sign out and be the owner anyway.
+    Only routes of the settings use it, never the chat.
+    """
+    services = request.app.state.services
+    if access.local or not getattr(getattr(services.settings, "auth", None), "step_up", False):
+        return
+    if access.user is None:
+        raise HTTPException(status_code=401, detail=msg("Sign-in required"))
+    if not services.users.recently_verified(session_token(request)):
+        raise HTTPException(status_code=403, headers={STEP_UP_HEADER: "required"},
+                            detail=msg("This change needs a recent sign-in: enter your password again"))
+
+
 def readable_conversation(services: ConversationStorage, conversation_id: str, user_id: str | None) -> dict:
     """The conversation if the user may READ it: their own, or one of a project shared with them."""
     conversation = services.conversations.get_conversation(conversation_id) if is_valid_id(conversation_id) else None

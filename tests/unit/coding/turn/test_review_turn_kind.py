@@ -202,7 +202,7 @@ def test_chat_runner_thumbs_down_records_a_not_code_word(services, tmp_path):
     assert last_kind(runner, conversation["id"])[1:] == (CODING, cd.R_CODE)
 
 
-def register(client, username, password="segreta123"):
+def register(client, username, password="segreta123-test-passphrase"):
     response = client.post("/api/auth/register", json={"username": username, "password": password})
     assert response.status_code == 200, response.text
     body = response.json()

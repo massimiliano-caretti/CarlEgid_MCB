@@ -49,8 +49,8 @@ def app(isolated_settings, monkeypatch):
 def test_the_read_aloud_route_marks_the_wav(app):
     app, local = app
     settings = app.state.services.settings
-    local.post("/api/auth/register", json={"username": "owner", "password": "secret1234"})       # the first: admin
-    token = local.post("/api/auth/register", json={"username": "mario", "password": "secret1234"}).json()["token"]
+    local.post("/api/auth/register", json={"username": "owner", "password": "secret1234-test-passphrase"})       # the first: admin
+    token = local.post("/api/auth/register", json={"username": "mario", "password": "secret1234-test-passphrase"}).json()["token"]
     network = TestClient(app, client=("192.168.1.50", 50000))
     mario = {"Authorization": f"Bearer {token}"}
     signed_out = TestClient(app, client=("127.0.0.1", 50001))

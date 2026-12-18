@@ -342,7 +342,7 @@ def test_render_route_access(isolated_settings):
         assert body["svg"].startswith("<svg") and "flowchart" in body["summary"]
         assert local.post("/api/diagrams/render", json={"text": "not a diagram"}).status_code == 400
         assert local.post("/api/diagrams/render", json={"text": "x" * 300_000}).status_code == 413
-        token = local.post("/api/auth/register", json={"username": "anna", "password": "segreta123",
+        token = local.post("/api/auth/register", json={"username": "anna", "password": "segreta123-test-passphrase",
                                                        "display_name": "anna"}).json()["token"]
     with TestClient(app, client=("192.168.1.50", 50000)) as network:
         assert network.post("/api/diagrams/render", json={"text": "graph TD\n a --> b\n"}).status_code == 401

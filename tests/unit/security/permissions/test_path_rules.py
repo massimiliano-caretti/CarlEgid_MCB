@@ -143,8 +143,8 @@ def test_tools_declare_their_paths(services, tmp_path):
 
 def test_store_is_per_user_and_per_project(services, tmp_path):
     store = services.path_rules
-    owner = services.users.register("padrone", "segreta123")
-    other = services.users.register("altro", "segreta123")
+    owner = services.users.register("padrone", "segreta123-test-passphrase")
+    other = services.users.register("altro", "segreta123-test-passphrase")
     project = services.projects.create(owner["id"], "P")
     store.add(owner["id"], "allow", str(tmp_path), "file_write")
     store.add(owner["id"], "deny", "secrets", "all", project_id=project["id"])
@@ -342,7 +342,7 @@ def test_rules_api_owner_only(app, tmp_path):
     assert local.post("/api/permission-rules", json={"action": "allow", "path": "x", "project_id": "missing"}).status_code == 404
 
     # Network users: no access to the rules (they never get computer access)
-    response = lan.post("/api/auth/register", json={"username": "rete", "password": "segreta123"})
+    response = lan.post("/api/auth/register", json={"username": "rete", "password": "segreta123-test-passphrase"})
     headers = {"Authorization": f"Bearer {response.json()['token']}"}
     assert lan.get("/api/permission-rules", headers=headers).status_code == 403
     assert lan.post("/api/permission-rules", json={"action": "allow", "path": "/"}, headers=headers).status_code == 403
