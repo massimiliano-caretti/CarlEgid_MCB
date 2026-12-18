@@ -306,9 +306,10 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
             from engine.coding.assist.loop_hooks import after_tool as assist_after_tool
             await assist_after_tool(self, call, result, denied)
 
-        from engine.agents.loop import made_files, visual_check
+        from engine.agents.loop import made_files, self_correction, visual_check
         await visual_check.after_call(self, call, result)   # a picture the turn made, looked at (agent.visual_check)
         made_files.after_call(self, call, result)           # other files: told only once read (agent.made_files_note)
+        self_correction.after_call(self, call, result)      # an earlier answer this result contradicts (SG-6)
         attachments = []
         for path in result.files:
             if path.exists() and path.is_file():

@@ -3377,6 +3377,7 @@
  "I made the SVG image \"{title}\".",
  "I made the diagram \"{title}\".",
  "I made the document \"{title}\".",
+ "I owe you a correction: earlier I wrote \"{claim}\", but the result of {tool} shows: \"{evidence}\".",
  "I reached the limit of {steps} steps without completing the task.",
  "I sent it: refresh",
  "I stopped because I was repeating myself without getting anywhere.",

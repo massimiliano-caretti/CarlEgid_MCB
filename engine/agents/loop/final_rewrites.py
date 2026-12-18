@@ -43,6 +43,8 @@ The checks are the loop's existing one-per-turn reminders, in their order:
                from it (answer_fallback.reminder): one reminder with the call to make
   failure      a turn ending on a failed tool with an answer that does not say so: one rewrite, then one line added by
                the code (failure_report.py; the check that also speaks to an empty answer)
+  correction   an earlier answer of the chat that a result of the turn contradicts, noted when the result came and
+               still not corrected: one line added by the code, quoting both (self_correction.py, SG-6)
 
 A hit withdraws the streamed answer (never saved, like the echo guard) and adds the note: the next answer REPLACES it,
 unless it is a fragment of it (fragment(): the withdrawn answer is kept and the check's own fix applies).
@@ -400,6 +402,13 @@ async def review(loop: Any, turn: Any, message_id: str) -> tuple[bool, str]:
         text = failure_report.closing(loop, turn.content or "", failed)
         loop._trace.event("final_rewrite", "the failed tool named by the code", problem=True)
         turn_cost.fallback(loop, "failure")
+        message_id = await replace_streamed(loop, turn, message_id, text) if loop._config.stream_to_user else message_id
+        turn.content = text
+    from engine.agents.loop import self_correction
+    corrections = self_correction.owed(loop, turn.content or "")
+    if corrections:                                      # an earlier answer a result contradicts, not corrected
+        text = self_correction.closing(loop, turn.content or "", corrections)
+        loop._trace.event("final_rewrite", "the earlier claim corrected by the code", problem=True)
         message_id = await replace_streamed(loop, turn, message_id, text) if loop._config.stream_to_user else message_id
         turn.content = text
     from engine.agents.loop import help_line
