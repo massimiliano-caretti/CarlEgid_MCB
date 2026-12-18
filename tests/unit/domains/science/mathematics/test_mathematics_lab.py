@@ -247,3 +247,101 @@ def test_missing_library_is_reported_by_the_helper(tmp_path):
     answer = json.loads([x for x in run.stdout.splitlines() if x.startswith("CARLEGID_MATHLAB_RESULT ")][-1]
                         .split(" ", 1)[1])
     assert answer["ok"] is False and answer["missing"] in ("mpmath", "sympy")
+
+
+# Agent review I181 ("only 8 lab tests for ~100 operations"): the operations no other test called, each with a value
+# known from a textbook or computed by hand (continued fraction of 415/93, Wilson interval of 50/100, the half-power
+# gain of a Butterworth filter, the IRR of -100, 60, 60...)
+MORE_AREA_CALLS = [
+    ("gcd_lcm", {"a": 84, "b": 36}, lambda r: (r["result"]["gcd"], r["result"]["lcm"]) == (12, 252)),
+    ("continued_fraction", {"value": "415/93"}, lambda r: r["result"]["coefficients"] == [4, 2, 6, 7]),
+    ("modular", {"kind": "inverse", "a": 3, "m": 11}, lambda r: r["result"]["inverse"] == 4),
+    ("annuity", {"rate": 0.05, "n": 10, "payment": 100}, lambda r: abs(r["result"]["present_value"] - 772.17349) < 1e-4),
+    ("interest", {"principal": 1000, "rate": 0.05, "years": 10},
+     lambda r: abs(r["result"]["future_value"] - 1000 * 1.05 ** 10) < 1e-9),
+    ("npv_irr", {"cashflows": [-100, 60, 60], "rate": 0.1},
+     lambda r: abs(r["result"]["npv"] - (-100 + 60 / 1.1 + 60 / 1.21)) < 1e-9 and abs(r["result"]["irr"] - 0.130662) < 1e-6),
+    ("normal_form", {"formula": "(p | q) & (p | ~q)", "form": "simplest"}, lambda r: r["result"]["formula"] == "p"),
+    ("relation_properties", {"elements": [1, 2, 3], "pairs": [[1, 1], [2, 2], [3, 3], [1, 2], [2, 1]]},
+     lambda r: r["result"]["equivalence"] is True and r["result"]["equivalence_classes"] == [[1, 2], [3]]),
+    ("coloring", {"edges": [[1, 2], [2, 3], [3, 1]]}, lambda r: r["result"]["chromatic_number"] == 3),
+    ("spanning_tree", {"edges": [["a", "b", 1], ["b", "c", 2], ["a", "c", 3]]}, lambda r: r["result"]["total_weight"] == 3),
+    ("gram_schmidt", {"vectors": [[3, 1], [2, 2]], "normalize": False}, lambda r: r["result"][1] == ["-2/5", "6/5"]),
+    ("subspaces", {"matrix": [[1, 2], [2, 4]]}, lambda r: r["result"]["kernel_basis"] == [[-2, 1]]),
+    ("factorize", {"matrix": [[4, 2], [2, 3]], "kind": "cholesky"}, lambda r: r["result"]["L"] == [[2, 0], [1, "sqrt(2)"]]),
+    ("quadrature", {"expression": "x^2", "a": 0, "b": 1, "rule": "simpson", "n": 2},
+     lambda r: abs(r["result"]["value"] - 1 / 3) < 1e-15),
+    ("interpolation", {"x": [0, 1, 2], "y": [1, 3, 7], "kind": "polynomial", "at": 3},
+     lambda r: r["result"]["polynomial"] == "x**2 + x + 1" and r["result"]["value_at"] == 13),
+    ("ode_methods", {"expression": "y", "t0": 0, "y0": 1, "t1": 1, "steps": 1, "method": "euler"},
+     lambda r: r["result"]["euler"]["value"] == 2),
+    ("implicit_derivative", {"equation": "x^2 + y^2 = 25"}, lambda r: r["result"] == "-x/y"),
+    ("fourier_series", {"expression": "x", "variable": "x", "terms": 3},
+     lambda r: r["result"]["partial_sum"] == "2*sin(x) - sin(2*x) + 2*sin(3*x)/3"),
+    ("contour_integral", {"expression": "1/z", "variable": "z"}, lambda r: r["result"]["integral"] == "2*I*pi"),
+    ("multiple_integral", {"expression": "x*y", "limits": [["y", "0", "x"], ["x", "0", "1"]]},
+     lambda r: r["result"]["exact"] == "1/8"),
+    ("vector_calculus", {"kind": "div", "field": ["x", "y", "z"]}, lambda r: r["result"] == 3),
+    ("line_integral", {"field": ["-y", "x"], "path": ["cos(t)", "sin(t)"], "t0": 0, "t1": "2*pi"},
+     lambda r: r["result"]["value"] == "2*pi"),
+    ("confidence_interval", {"kind": "proportion", "successes": 50, "n": 100},
+     lambda r: [round(v, 4) for v in r["result"]["wilson"]] == [0.4038, 0.5962]),
+    ("regression", {"x": [1, 2, 3, 4], "y": [3, 5, 7, 9]},
+     lambda r: abs(r["result"]["coefficients"]["b1"] - 2) < 1e-12 and abs(r["result"]["coefficients"]["intercept"] - 1) < 1e-12),
+    ("permutation", {"permutation": "(0 1 2)", "power": 3}, lambda r: r["result"]["order"] == 3 and r["result"]["power"] == "()"),
+    ("polynomial", {"kind": "roots", "expression": "x^2 - 5*x + 6"}, lambda r: r["result"]["roots"] == {"2": 1, "3": 1}),
+    ("units", {"quantity": "3 kWh", "to": "MJ"}, lambda r: abs(r["result"]["value"] - 10.8) < 1e-9),
+    ("vibration", {"m": 1, "k": 4}, lambda r: r["result"]["natural_frequency_rad_s"] == 2),
+    ("convolution", {"a": [1, 2], "b": [1, 3]}, lambda r: r["result"] == [1, 5, 6]),
+    ("z_transform", {"expression": "1"}, lambda r: r["result"] == "z/(z - 1)"),
+    ("guess_sequence", {"terms": [1, 4, 9, 16, 25, 36]}, lambda r: r["result"]["next_terms"][0] == 49),
+    ("inclusion_exclusion", {"sizes": {"A": 10, "B": 8, "A&B": 3}}, lambda r: r["result"]["union_size"] == 15),
+    ("spherical_distance", {"p": [0, 0], "q": [0, 90]}, lambda r: r["result"]["central_angle_deg"] == 90),
+    ("quadric", {"equation": "x^2 + y^2 + z^2 = 1"}, lambda r: r["result"]["type"] == "ellipsoid"),
+    ("analytic", {"kind": "distance", "objects": [[0, 0, 0], [1, 2, 2]]}, lambda r: r["result"]["distance"] == 3),
+    ("computational", {"kind": "area", "points": [[0, 0], [4, 0], [4, 3], [0, 3]]},
+     lambda r: (r["result"]["area"], r["result"]["perimeter"]) == (12, 14)),
+    ("minimize", {"expression": "(x-1)^2 + (y+2)^2", "variables": ["x", "y"]},
+     lambda r: abs(r["result"]["x"]["x"] - 1) < 1e-6 and abs(r["result"]["x"]["y"] + 2) < 1e-6),
+    ("integer_program", {"c": [1, 1], "A_ub": [[-1, -1]], "b_ub": [-2.5], "bounds": [[0, 10], [0, 10]]},
+     lambda r: r["result"]["optimum"] == 3),
+    ("rewrite", {"expression": "sin(x)^2 + cos(x)^2", "how": "trigsimp"}, lambda r: r["result"] == 1),
+    ("fem_1d", {}, lambda r: r["result"]["exact_solution"] == "-x**2/2 + x/2" and r["result"]["max_error"] < 1e-9),
+    ("euler_lagrange", {"lagrangian": "yp^2"}, lambda r: r["result"]["extremals"] == ["C1 + C2*x"]),
+    ("curve", {"components": ["cos(t)", "sin(t)"], "at": 0}, lambda r: r["result"]["curvature"] == 1),
+    ("change_of_basis", {"basis": [[1, 1], [1, -1]], "vector": [2, 0]}, lambda r: r["result"]["coordinates"] == [1, 1]),
+    ("filter_design", {"kind": "butter", "order": 2, "cutoff": 10, "rate": 100},
+     lambda r: abs(r["result"]["gain_at_cutoff"] - 2 ** -0.5) < 1e-9 and r["result"]["stable"] is True),
+    ("control", {"numerator": "1", "denominator": "s + 1"}, lambda r: r["result"]["dc_gain"] == 1 and r["result"]["stable"]),
+    ("pde_solve", {"equation": "u_x + u_y = 0"}, lambda r: r["result"] == "F(x - y)"),
+    ("rounding", {"expression": "(1 - cos(x))/x^2", "values": {"x": "1e-8"}},
+     lambda r: r["result"]["fifty_digits"].startswith("0.49999999999999999") and r["result"]["digits_lost"] >= 15),
+]
+
+
+@needs_lab
+def test_more_operations_compute_known_values(tmp_path):
+    answers = run_many([[name, args] for name, args, _ in MORE_AREA_CALLS], tmp_path)
+    failures = [(name, answer.get("result", answer.get("error")), answer.get("checks"))
+                for (name, args, expected), answer in zip(MORE_AREA_CALLS, answers)
+                if not answer["ok"] or answer["status"] != "verified" or not expected(answer)]
+    assert failures == []
+
+
+@needs_lab
+def test_digits_can_be_asked_for_one_call():
+    exact = helper({"operation": "integral", "digits": 15,
+                    "args": {"expression": "exp(-x^2)", "variable": "x", "lower": "-oo", "upper": "oo", "digits": 30}})
+    assert exact["ok"] and exact["status"] == "verified"
+    assert exact["result"]["decimal"] == "1.77245385090551602729816748334"             # sqrt(pi) to 30 digits
+    default = helper({"operation": "integral", "digits": 15,
+                      "args": {"expression": "exp(-x^2)", "variable": "x", "lower": "-oo", "upper": "oo"}})
+    assert default["result"]["decimal"] == "1.77245385090552"
+    own = helper({"operation": "integer_relation", "args": {"values": ["atan(1)", "atan(1/5)", "atan(1/239)"],
+                                                            "digits": 40}})
+    assert own["ok"] and "40 digits" in own["method"]                         # an operation's own digits argument
+    for wrong in (60, "many"):
+        refused = helper({"operation": "integral", "args": {"expression": "x", "digits": wrong}})
+        assert not refused["ok"] and "digits must be" in refused["error"]
+    catalogue = helper({"operation": "catalogue", "args": {"area": "analysis"}})
+    assert any("args.digits" in note for note in catalogue["notes"])

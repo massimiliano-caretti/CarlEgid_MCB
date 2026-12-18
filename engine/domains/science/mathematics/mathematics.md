@@ -468,7 +468,8 @@ possible. For important results not checked by the tool, get a second check your
 math_cas with a second CAS, or a numeric evaluation).
 
 1. Setup first (with a small local model the setup is where errors happen): restate the problem, the unknowns, the
-   DOMAIN (real / complex, x > 0...), the assumptions and the precision ("for x > 0, 15 correct digits"). Word
+   DOMAIN (real / complex, x > 0...), the assumptions and the precision ("for x > 0, 15 correct digits"; more or
+   fewer digits for one call: args.digits, 5-50). Word
    problems: show the equations you set up BEFORE solving and ask (ask_user) when the text is ambiguous.
 2. Choose the operation: math_lab operation='catalogue' with args.area lists the arguments. Areas: analysis,
    algebra, linalg, geometry, noneuclid, ode, stats, discrete, numtheory, graphs, logic, numerics, optimize,

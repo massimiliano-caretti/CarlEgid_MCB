@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import importlib
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable
 
 from carlegid_math.core import MathLabError, Result
@@ -31,6 +31,9 @@ AREAS = ("analysis", "algebra", "linalg", "geometry", "noneuclid", "ode", "stats
          "exercises", "plots", "formats")
 
 OPERATIONS: dict[str, tuple[str, Callable, str]] = {}
+MIN_DIGITS, MAX_DIGITS = 5, 50                # args.digits of one call (mathlab_engine clamps the setting the same)
+DIGITS_NOTE = ("every operation also takes args.digits (5-50): the significant digits of its decimals and checks for "
+               "that call, instead of the mathematics.digits setting")
 
 
 @dataclass
@@ -131,11 +134,15 @@ def run(name: str, args: dict | None = None, context: Context | None = None) -> 
     if entry is None:
         raise MathLabError(f"unknown operation '{name}'")
     _area, function, _summary = entry
-    tracked = _ReadArguments(args or {})
-    result = function(tracked, context or Context())
+    accepted = (function.__doc__ or "").strip()
+    args = dict(args or {})
+    context = context or Context()
+    if "digits" in args and not re.search(r"(?<![\w'])digits(?![\w'])", accepted):
+        context = replace(context, digits=call_digits(args.pop("digits")))      # a per-call precision
+    tracked = _ReadArguments(args)
+    result = function(tracked, context)
     if not isinstance(result, Result):
         raise MathLabError(f"operation {name} returned no result")
-    accepted = (function.__doc__ or "").strip()
     # an argument the docstring names but this branch did not need (a method's own option) is not an error
     unused = sorted(str(key) for key in dict.keys(tracked) if key not in tracked.read
                     and not re.search(rf"(?<![\w']){re.escape(str(key))}(?![\w'])", accepted))
@@ -145,6 +152,18 @@ def run(name: str, args: dict | None = None, context: Context | None = None) -> 
     return result.to_dict()
 
 
+def call_digits(value: Any) -> int:
+    """args.digits of one call (any operation without its own digits argument): significant digits 5..50 of its
+    decimals and of its numeric checks, instead of the mathematics.digits setting."""
+    try:
+        digits = int(value)
+    except (TypeError, ValueError):
+        raise MathLabError(f"digits must be a whole number from {MIN_DIGITS} to {MAX_DIGITS}, not {value!r}") from None
+    if not MIN_DIGITS <= digits <= MAX_DIGITS:
+        raise MathLabError(f"digits must be from {MIN_DIGITS} to {MAX_DIGITS} (asked {digits})")
+    return digits
+
+
 def arguments(name: str) -> str:
     """The accepted arguments of an operation (its docstring)."""
     load()
@@ -152,8 +171,8 @@ def arguments(name: str) -> str:
     return (entry[1].__doc__ or "").strip() if entry else ""
 
 
-__all__ = ["AREAS", "OPERATIONS", "Context", "MathLabError", "Result", "arguments", "catalogue", "load", "operation",
-           "run"]
+__all__ = ["AREAS", "DIGITS_NOTE", "OPERATIONS", "Context", "MathLabError", "Result", "arguments", "call_digits",
+           "catalogue", "load", "operation", "run"]
 
 
 def __getattr__(item: str) -> Any:              # gm.analysis etc. load lazily

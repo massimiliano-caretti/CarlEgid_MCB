@@ -49,8 +49,8 @@ def main(raw: str) -> dict:
                 names = [line.split(":")[0] for line in areas[area]]
                 return {"ok": True, "result": {name: {"does": line.split(":", 1)[1].strip(),
                                                       "arguments": gm.arguments(name)}
-                                               for name, line in zip(names, areas[area])}}
-            return {"ok": True, "result": areas}
+                                               for name, line in zip(names, areas[area])}, "notes": [gm.DIGITS_NOTE]}
+            return {"ok": True, "result": areas, "notes": [gm.DIGITS_NOTE]}
         context = gm.Context(digits=max(5, min(int(request.get("digits") or 15), 50)),
                              outputs=str(request.get("outputs") or ""), seed=int(request.get("seed") or 0))
         answer = gm.run(operation, args, context)

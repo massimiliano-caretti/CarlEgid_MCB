@@ -9325,8 +9325,8 @@
     },
     "owner_only": true,
     "playbook": {
-     "chars": 4589,
-     "sha256": "dfac66e7b6fe7fe163c16de0b4ed93c0e0b56e2fc3dd8d41f0c93109546eff8d"
+     "chars": 4646,
+     "sha256": "6ed0b02eec5787c27bdd7b2a5ec904bfc064d09c644e285e5e139823af3f14a5"
     },
     "produces": "Results with the status of their independent checks (verified, disagreement or unverified), step-by-step solutions in LaTeX, and new figures (PNG / SVG / PDF, GIF) or files (LaTeX, Jupyter, GeoGebra, TikZ, MATLAB, LP / MPS, CAS sources) in the outputs folder.",
     "report_check": null,
@@ -9717,8 +9717,8 @@
    },
    "offer_line": "domain agent (Mathematics): mathematics laboratory: limits, derivatives, integrals, series, function study, equations and inequalities, matrices, eigenvalues, Euclidean and non-Euclidean (hyperbolic, spherical, Riemannian) geometry, differential equations, probability and statistics, combinatorics, number theory, graphs, logic, numerical analysis, optimisation, Fourier / Laplace transforms, financial mathematics, game theory; results computed by programs and cross-checked independently, step-by-step solutions and exercises, plots, LaTeX / Jupyter / GeoGebra / MATLAB files",
    "role_prompt": {
-    "chars": 7328,
-    "sha256": "c8030770e90de5b55d9f8a9d1f8576cd1c2a3ad6cfda68e75feb8ad2500baf44"
+    "chars": 7385,
+    "sha256": "ef43b7fa49457847ee5029fa4ff11fa96f5ec2d06d637c632e2f5f42d81da61b"
    },
    "run": {
     "extra_tools": [

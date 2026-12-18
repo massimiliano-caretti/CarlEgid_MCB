@@ -156,7 +156,8 @@ class MathLabTool(DomainTool):
             if not area:
                 return ToolResult("Areas: " + "; ".join(f"{a}: {', '.join(o)}" for a, o in COMPUTE_AREAS.items())
                                   + f"; plots / formats (math_figure): {', '.join(FIGURE_OPERATIONS)}; "
-                                  f"{READ_OPERATION} (math_read_file). Give args.area for the arguments.")
+                                  f"{READ_OPERATION} (math_read_file). Give args.area for the arguments. Every "
+                                  "operation also takes args.digits (5-50): the significant digits of that call.")
             from engine.domains.science.mathematics import MathematicsError, run_helper
 
             try:
@@ -165,7 +166,8 @@ class MathLabTool(DomainTool):
                 return ToolResult.failure(str(exc))
             if not answer.get("ok"):
                 return ToolResult.failure(str(answer.get("error") or "catalogue not available"))
-            return ToolResult(truncate(json.dumps(answer.get("result"), ensure_ascii=False, indent=1), 12_000))
+            notes = "".join(f"Note: {note}.\n" for note in answer.get("notes") or [])
+            return ToolResult(truncate(notes + json.dumps(answer.get("result"), ensure_ascii=False, indent=1), 12_000))
         if operation in FIGURE_OPERATIONS or operation == READ_OPERATION:
             other = "math_figure" if operation in FIGURE_OPERATIONS else "math_read_file"
             return ToolResult.failure(f"{operation} is done by {other}")
