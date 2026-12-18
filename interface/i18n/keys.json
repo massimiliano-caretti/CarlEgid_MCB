@@ -9658,6 +9658,7 @@
  "Writing speed",
  "Writing speed with this drafter divided by the same model's speed without one.",
  "Writing speed: tokens written per second of the engine's own writing time (prompt reading apart).",
+ "Writing the Blender code of {name}",
  "Writing the MIDI file {name}",
  "Writing the business plan tables",
  "Writing the chord sheet {name}",

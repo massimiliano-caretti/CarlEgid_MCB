@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**270 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 9 off by the owner's decision, 119 opt-in by design, 36 waiting for its A/B, 22 waiting for its GPU run, 25 waiting for its live check.
+**271 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 9 off by the owner's decision, 119 opt-in by design, 36 waiting for its A/B, 22 waiting for its GPU run, 26 waiting for its live check.
 
 ## server
 
@@ -294,6 +294,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 |---|---|---|---|---|---|
 | `scene3d.enabled` | `false` | true = the create_3d_scene tool exists (a 3D video of a beach, sea, sky, gulls... rendered with Blender on the GPU); false = not even registered | opt-in by design | tests/unit/formats/scene3d and tests/unit/tools/media/test_scene3d_tool.py (fake Blender); tests/integration/test_scene3d_blender.py renders 3 tiny frames on the CPU when Blender is installed |  |
 | `scene3d.keep_frames` | `false` | true = keep the rendered PNG frames beside the MP4 (else removed once the video is made) | opt-in by design | tests/unit/formats/scene3d/test_scene3d_render.py |  |
+| `scene3d.object_code` | `false` | true = an object the library does not know is built by Blender code the chat's model writes (checked: real size, origin, front +X, triangle budget; its preview read by the vision model); false = a simple shape stands in | waiting for its live check | tests/unit/formats/scene3d/test_object_code.py; tests/integration/test_scene3d_object_code.py (three objects absent from the library with the real Blender, a second run byte-identical); trial screens-media | the screen with qwen3.5:4b builds the object from code (its status line) with no control worse, and the owner judges the objects of the live check in CarlEgid's own chat recognisable at their real size |
 
 ## assets3d
 

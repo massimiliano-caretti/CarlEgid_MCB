@@ -64,6 +64,14 @@ SCREENS: tuple[Screen, ...] = (
            Probe("", Check("metric", "speakers"), upload="two_voices.wav", prime="record"), "v2",
            note="two synthetic voices in one WAV through /api/record (start, chunk, stop); without a diarization "
                 "backend (sherpa-onnx or pyannote, not installed by the trials) the run says so: not_measured"),
+    Screen("scene3d.object_code", "true",
+           Probe("Fammi un video 3D di 2 secondi, qualità preview, di un idrante rosso in uno studio.",
+                 Check("all", (Check("tool", "create_3d_scene"), Check("status", r"Blender code|codice Blender")))),
+           "v2", off_copy="m3d-off", requires=("scene3d.enabled=true",),
+           note="TODO_LIST OBJ-1: a thing the object library lacks (a fire hydrant) is built from Blender code the "
+                "model writes; both arms render a 2 s preview video (minutes of GPU), the on arm also writes and "
+                "checks the object's code (its status line); the object's size and look are read off the answer's "
+                "note by hand"),
 )
 
 NOT_TRIALLED: tuple[NotTrialled, ...] = (

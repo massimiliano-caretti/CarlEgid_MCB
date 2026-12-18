@@ -5,7 +5,8 @@ Nothing is searched or downloaded here, nor automatically anywhere: the model pr
 
 Fidelity is data, per source (SOURCES, and a "fidelity" field of an index entry wins over it):
     placeholder   a simple shape for a name the object library does not know
-    stylized      CarlEgid's procedural builders (made of simple shapes by code), the low-poly Quaternius packs
+    stylized      CarlEgid's procedural builders (made of simple shapes by code), the low-poly Quaternius packs,
+                  an object built by Blender code the model wrote (scene3d.object_code: the source's "code")
     realistic     Poly Haven's photoscanned models, a downloaded model marked realistic
 
     wants_realism(text) -> bool          a word for "realistic" in the five languages
@@ -27,7 +28,8 @@ LEVELS = ("placeholder", "stylized", "realistic")
 # source -> fidelity; a pack's own fidelity first ("quaternius_cars"), then the source's
 SOURCES = {"procedural": "stylized", "primitive": "placeholder", "polyhaven": "realistic", "quaternius": "stylized",
            "user": "unknown"}
-PACK_WORDS = {"procedural": "CarlEgid's procedural builder", "polyhaven": "Poly Haven model",
+PACK_WORDS = {"procedural": "CarlEgid's procedural builder", "code": "Blender code the model wrote",
+              "polyhaven": "Poly Haven model",
               "quaternius": "Quaternius low-poly model", "user": "your library's model"}
 # "realistic" in Italian, English, French, Spanish and German (normalised: lower case, no accents)
 REALISM = re.compile(
@@ -106,13 +108,14 @@ def gaps(summary: dict, request: str, fidelities: dict | None = None) -> list[di
     out, seen = [], set()
     for source, real in zip(sources, asked):
         key, asset = str(source.get("key") or ""), source.get("asset")
-        level = level_of(asset, key, (fidelities or {}).get((asset or {}).get("id", ""), ""))
+        level = "stylized" if source.get("code") else level_of(asset, key,
+                                                                (fidelities or {}).get((asset or {}).get("id", ""), ""))
         if level == "placeholder":
             reason, made = "missing", "a simple shape (the object library has no such thing)"
         elif real and level == "stylized":
             reason = "stylized"
             made = (f"{PACK_WORDS.get(asset.get('pack'), 'model')} {asset.get('id')}" if asset
-                    else PACK_WORDS["procedural"]) + f" ({level})"
+                    else PACK_WORDS["code" if source.get("code") else "procedural"]) + f" ({level})"
         else:
             continue
         query = _query(key, str(source.get("name") or ""))

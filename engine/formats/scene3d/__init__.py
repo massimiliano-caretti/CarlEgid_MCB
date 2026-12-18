@@ -1,8 +1,10 @@
 """
 3D scenes and videos made with Blender and MakeHuman (MPFB2) from a short description in a chat (create_3d_scene).
 
-The model never writes Blender code: it fills a small validated SPEC (what is in the scene, how long, which shot) and
-this package turns it into a PLAN of pre-built, tested KITS that run inside Blender. Research behind the choice:
+The model does not write the scene's Blender code: it fills a small validated SPEC (what is in the scene, how long,
+which shot) and this package turns it into a PLAN of pre-built, tested KITS that run inside Blender. The one
+exception, off by default (scene3d.object_code): an object the library does not know may be built by bpy code the
+model writes, checked and fitted in its own sandboxed run (object_code.py, object_build.py, blender_side/object_job.py). Research behind the choice:
 docs/documenti_di_piano/STUDIO_3D_ANIMAZIONE_GIOCHI.md (open 7-9B models fail most free-form Blender tasks; models
 that only choose and tune pre-built pieces do well).
 

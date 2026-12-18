@@ -44,6 +44,9 @@ class Scene3DSettings:
     timeout_s: float = 1800                  # longest Blender run (build + render) of one video
     threads: int = 0                         # CPU threads of a Cycles render (0 = all)
     keep_frames: bool = False                # keep the rendered PNG frames after the MP4 is made (resume / editing)
+    # an object the library does not know is built by Blender code the chat's model writes, checked (size, origin,
+    # front +X, budget, manifold) and fitted, its preview read by the vision model (TODO_LIST OBJ-1); off: a simple shape
+    object_code: bool = False
 
 
 @dataclass

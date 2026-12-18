@@ -1,6 +1,7 @@
 """
-create_3d_scene: a 3D video rendered by Blender from a short spec (docs/SCENE3D.md). The model never writes Blender
-code: it fills a few fields (setting, light, objects by plain name with where they stand and how they move, people,
+create_3d_scene: a 3D video rendered by Blender from a short spec (docs/SCENE3D.md). The model does not write the
+scene's Blender code (with scene3d.object_code on, only the code of an object the library does not know, built and
+checked apart: scene3d_objects.py): it fills a few fields (setting, light, objects by plain name with where they stand and how they move, people,
 shot and camera move, length); engine/formats/scene3d turns them into a plan of tested kits (the general composer:
 docs/SCENE3D.md) that Blender runs in the task sandbox (network off), on the GPU held through the GPU coordinator
 with the language models' VRAM freed first (generation.exclusive_gpu, as for ComfyUI): EEVEE, or Cycles for glass
@@ -226,13 +227,23 @@ class Create3DSceneTool(Tool):
 
         library = library_folder(context)                         # the person's downloaded assets, preferred
 
+        coded: dict = {}                                          # objects built by code the model wrote
+
         def planned(spec, engine: str, device: str):
             return plans.build_plan(spec, engine=engine, device=device, threads=int(settings.threads),
                                     assets_dir=str(settings.assets_dir or ""), kits=plans.available_kits(), room=room,
-                                    library_dir=library)
+                                    library_dir=library, snippets=coded)
 
         try:
             plan, plan_notes = planned(spec, engine, "CPU" if engine == "cycles" else "GPU")
+            if getattr(settings, "object_code", False):           # what the library lacks: the model's own code
+                from engine.tools.media.scene3d_objects import code_objects, merged
+
+                made, said, tried = await code_objects(context, blender, plan, budget, spec.seed)
+                coded.update(made)
+                plan, plan_notes = planned(spec, engine, "CPU" if engine == "cycles" else "GPU") if made else (
+                    plan, plan_notes)
+                plan_notes = merged(plan_notes, tried) + said
         except InvalidScene as error:                   # the validator could not make it physically sound
             return ToolResult.failure(f"Not rendered: {error}. Nothing was made; offer a simpler scene.",
                                       ERROR_INVALID_INPUT)

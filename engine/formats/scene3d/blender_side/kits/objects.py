@@ -12,13 +12,14 @@ what moves.
 
 params: {"stage": {...}, "objects": [{"id", "key", "size", "location", "yaw", "color", "material", "relation",
          "support", "snap", "forward_deg", "source": "procedural|asset|snippet", "asset": {...}, "inner": {...},
-         "water", "light", "motion": {...}, "variant": {...}, "rig": {...}}], "seconds", "textures": {kind: pick},
-         "snippets": {}}
+         "water", "light", "motion": {...}, "variant": {...}, "rig": {...}, "snippet": id, "color_asked",
+         "material_asked"}], "seconds", "textures": {kind: pick}, "snippets": {id: {"path", "sha256"}}}
 result: {"objects": [names], "tracks": {id: [centre per frame]}, "boxes": {id: [x0, y0, z0, x1, y1, z1]},
          "notes": [...], "lights": n, "parts": n, "models": n, "animated": n (playing a clip or stepping), "timings"}
 
-"snippet" objects (a later step: the model's own Blender code, checked on a preview) are not run today: a primitive
-stands in, with a note.
+A "snippet" object was built by Blender code the model wrote, in a job of its own (object_job.py: checked, fitted,
+its preview read): here only its checked mesh is loaded (snippet_parts.py), never the code; a file that is missing
+or not the one checked gets a simple shape, with a note.
 """
 
 from __future__ import annotations
@@ -151,6 +152,16 @@ def _procedural(ctx, item: dict, cache: dict, collection, root, base_offset: flo
     bpy = _bpy()
     engine = str((ctx.results.get("_render") or {}).get("engine", "eevee"))
     key = item["key"] if item.get("source") != "snippet" else "primitive"
+    coded = None
+    if item.get("source") == "snippet":
+        from .snippet_parts import load
+
+        coded = load((ctx.results.get("_snippets") or {}).get(str(item.get("snippet") or "")), item)
+        if coded is None:
+            notes.append(f"{item['id']}: the generated object's checked mesh could not be read: a simple shape "
+                         "stands in")
+        else:
+            key = f"snippet:{item['snippet']}"
     size = tuple(item["size"])
     inner = None
     if item.get("inner"):
@@ -165,8 +176,9 @@ def _procedural(ctx, item: dict, cache: dict, collection, root, base_offset: flo
     cache_key = (key, size, tuple(item["color"]), item.get("material"), variant, (own or {}).get("id", ""),
                  json.dumps(asked, sort_keys=True) if asked else "", tuple((inner or {}).get("back") or ()))
     if cache_key not in cache:
-        parts = build_parts(key, size, item["color"], item.get("material", ""), ctx.seed + variant, inner=inner,
-                            water=float(item.get("water") or 0.0), variant=asked)
+        parts = coded if coded is not None else build_parts(
+            key, size, item["color"], item.get("material", ""), ctx.seed + variant, inner=inner,
+            water=float(item.get("water") or 0.0), variant=asked)
         textures = ctx.results.get("_textures") or {}
         root_dir = ctx.results.get("_assets_root", "")
         made = []
@@ -227,6 +239,7 @@ def build(ctx, params: dict) -> dict:
     if ctx.assets_dir:
         ctx.results["_assets_root"] = os.path.join(ctx.assets_dir, "polyhaven")
     ctx.results["_textures"] = dict(params.get("textures") or {})
+    ctx.results["_snippets"] = dict(params.get("snippets") or {})
     collection = nodes.collection("Objects")
     frames = list(range(ctx.frame_start, ctx.frame_end + 1))
     fps = float(ctx.fps)
@@ -248,8 +261,6 @@ def build(ctx, params: dict) -> dict:
         root.location = (x, y, z + (h / 2 if centre_pivot else 0.0))
         root.rotation_mode = "XYZ"
         root.rotation_euler = (0.0, 0.0, math.radians(float(item.get("yaw") or 0.0)))
-        if item.get("source") == "snippet":
-            notes.append(f"{item['id']}: custom Blender code is not enabled yet: a simple shape stands in")
         children = None
         model = None
         if item.get("source") == "asset" and item.get("asset"):

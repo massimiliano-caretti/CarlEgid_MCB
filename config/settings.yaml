@@ -2055,6 +2055,7 @@ scene3d:                               # 3D scenes and videos rendered by Blende
   timeout_s: 1800                      # longest Blender run (build + render) of one video
   threads: 0                           # CPU threads of a Cycles render (0 = all)
   keep_frames: false                   # true = keep the rendered PNG frames beside the MP4 (else removed once the video is made)
+  object_code: false                   # true = an object the library does not know is built by Blender code the chat's model writes (checked: real size, origin, front +X, triangle budget; its preview read by the vision model); false = a simple shape stands in
 
 assets3d:                              # 3D assets searched and downloaded online for the 3D scenes: find_3d_asset / fetch_3d_asset (docs/SCENE3D.md "Assets from the web")
   enabled: true                        # with scene3d.enabled: the two tools exist; nothing is searched unless the person agrees, nothing downloaded without the permission dialog

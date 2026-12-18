@@ -11,9 +11,10 @@ steps (engine/formats/scene3d/plan.py calls compose_steps). Pure Python and dete
           -> steps: setting | beach+ocean+sky, sky (outdoors, the view out of a window), lighting, objects,
                     actors, gulls, shot (the composer's camera) or camera (no objects), look
 
-The plan keeps room for a later step that lets the model add its own Blender code, checked on a preview: an object
-may carry {"source": "snippet", "snippet": id} and the plan a "snippets" table; the objects kit refuses them today
-(a primitive stands in, with a note), so the contract is fixed before the feature exists.
+An object the library does not know and no installed asset stands in for may have been built by Blender code the
+model wrote (object_build.py, scene3d.object_code): `snippets` maps its normalised name to that object
+({"id", "size", "path", "sha256"}); it then keeps its own real size, carries {"source": "snippet", "snippet": id},
+and the objects step's "snippets" table tells the objects kit which checked mesh to load.
 """
 
 from __future__ import annotations
@@ -174,10 +175,12 @@ def _substitute(found: Resolved, kind: str) -> tuple[Resolved, str]:
                                variant=found.variant), note
 
 
-def _said(obj, found: Resolved, entry: Entry, asset: dict | None) -> str:
+def _said(obj, found: Resolved, entry: Entry, asset: dict | None, coded: dict | None = None) -> str:
     """One object of the summary: "1 goldfish (swim) in the fishbowl", "1 'zorblax' (a simple shape)"."""
     name = canonical(found.key)
-    if found.key == "primitive":
+    if coded:
+        name = f"{obj.name!r} (generated code)"
+    elif found.key == "primitive":
         source = {"quaternius": "Quaternius", "user": "your library"}.get((asset or {}).get("pack"), "Poly Haven")
         name = f"{obj.name!r} (" + (f"{source} {asset['id']}" if asset else "a simple shape") + ")"
     text = f"{obj.count} {name}"
@@ -193,13 +196,21 @@ def _said(obj, found: Resolved, entry: Entry, asset: dict | None) -> str:
     return text
 
 
-def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "",
-                  library_dir: str = "", engine: str = "cycles") -> tuple[list[dict], list[str], dict]:
+def _coded_size(coded: dict, asked: float) -> tuple[float, float, float]:
+    """A generated object's size: its own real size, or scaled so its largest side is the size asked."""
+    size = tuple(float(v) for v in coded["size"])
+    factor = float(asked) / max(size) if asked and asked > 0 else 1.0
+    return tuple(round(v * factor, 4) for v in size)
+
+
+def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "", library_dir: str = "",
+                  engine: str = "cycles", snippets: dict | None = None) -> tuple[list[dict], list[str], dict]:
     """
     The environment, object and camera steps of a composed scene, the notes, and a summary (setting, light, objects,
     hero, and each object's source for fidelity.gaps) for the tool's answer. Actors, gulls and look are added by
     plan.build_plan as for the beach. room: the kind of room the request names (dressing.room_kind), "" for a
     living room. library_dir: the person's own downloaded assets (assets_user.py), preferred for their items.
+    snippets: the objects built by code the model wrote, by normalised name (module docstring).
     """
     spec, notes = tidy(spec)
     features = features_of(spec)                         # an open landscape (compose_landscape.py), None otherwise
@@ -216,6 +227,7 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "",
     shelf, library = load_shelf(assets_dir), load_library(library_dir)
     resolved: list[Resolved] = []
     assets: list[dict | None] = []
+    codes: list[dict | None] = []
     for number, obj in enumerate(spec.objects):
         found = resolve(obj.name, obj.color, obj.material, obj.size)
         found, swapped = _substitute(found, kind)
@@ -223,8 +235,12 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "",
                           and match_item(other.of)[0] == found.key)
         asset, size, note = _asset_for(index, found, obj.name, spec.seed + number, holds, shelf, library,
                                        still=obj.motion == "none" and not obj.sequence)
-        said = [n for n in found.notes if not (asset and "not in the object library" in n)]
+        coded = (snippets or {}).get(normalise(obj.name)) if found.key == "primitive" and not asset else None
+        if coded:
+            size = _coded_size(coded, obj.size)
+        said = [n for n in found.notes if not ((asset or coded) and "not in the object library" in n)]
         notes += said + ([swapped] if swapped else []) + ([note] if note else [])
+        codes.append(coded)
         if size != found.size:
             found = dataclasses.replace(found, size=size)
         resolved.append(found)
@@ -249,8 +265,8 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "",
     motions = plan_motions(spec, stage, layout, lines, land, motion_for)
     caps = {p.id: capability(p.key, _asset_info(index, assets[p.entry])) for p in layout.placed}
     notes += validate(stage, layout, motions, caps)
-    instances = [_instance(p, resolved[p.entry], assets[p.entry], motions[p.id], spec.objects[p.entry].name)
-                 for p in layout.placed]
+    instances = [_instance(p, resolved[p.entry], assets[p.entry], motions[p.id], spec.objects[p.entry].name,
+                           codes[p.entry]) for p in layout.placed]
     face_camera(instances, toward_camera(spec.camera.shot, stage.view))     # the fish in front, the weed behind
     textures = _textures(index, kind, resolved, spec.seed)
     hdri = _hdri(index, spec, kind)
@@ -265,7 +281,7 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "",
         steps.append({"kit": "objects", "params": {
             "stage": stage.as_plan(), "objects": instances, "seconds": spec.seconds,
             "textures": {k: v for k, v in textures.items() if k in ("wood", "stone", "fabric")},
-            "snippets": {}}})
+            "snippets": {c["id"]: {"path": c["path"], "sha256": c["sha256"]} for c in codes if c}}})
     if kind == "room":                    # furniture and decor so the room reads as the room it is (dressing.py)
         from engine.formats.scene3d.dressing import apply as dress_room
 
@@ -273,11 +289,12 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "",
                             motions)
     hero = hero_of(spec, layout, motions)
     sources = [{"name": obj.name, "key": found.key, "motion": obj.motion,       # fidelity.gaps reads them
-                "asset": {"pack": a["pack"], "id": a["id"]} if a else None}
-               for obj, found, a in zip(spec.objects, resolved, assets)]
+                "asset": {"pack": a["pack"], "id": a["id"]} if a else None, **({"code": True} if c else {})}
+               for obj, found, a, c in zip(spec.objects, resolved, assets, codes)]
     shown = [f for f in features or () if f != kind]
     summary = {"setting": kind + (f" with {', '.join(shown)}" if shown else ""), "light": env.light or "", "objects": [
-        _said(obj, found, entry, asset) for obj, found, entry, asset in zip(spec.objects, resolved, entries, assets)],
+        _said(obj, found, entry, asset, coded)
+        for obj, found, entry, asset, coded in zip(spec.objects, resolved, entries, assets, codes)],
         "hero": hero.id if hero else "", "sources": sources,
         "assets": sorted({a["id"] for a in assets if a} | {t["id"] for t in textures.values()}
                          | ({hdri["id"]} if hdri else set()))}
@@ -311,12 +328,15 @@ def _asset_info(index: Index | None, asset: dict | None) -> dict | None:
     return asset
 
 
-def _instance(p: Placed, found: Resolved, asset: dict | None, motion: dict | None, name: str = "") -> dict:
+def _instance(p: Placed, found: Resolved, asset: dict | None, motion: dict | None, name: str = "",
+              coded: dict | None = None) -> dict:
     item = p.item
     data = {"id": p.id, "key": p.key, "size": list(p.size), "location": list(p.location), "yaw": p.yaw,
             "color": [round(c, 4) for c in found.color], "material": found.material, "relation": p.relation,
             "support": p.support, "snap": p.snap, "forward_deg": p.forward_deg,
-            "source": "asset" if asset else "procedural"}
+            "source": "asset" if asset else "snippet" if coded else "procedural"}
+    if coded:                                   # its own parts and colours; the colour asked goes on its main part
+        data.update(snippet=coded["id"], color_asked=found.color_asked, material_asked=found.material_asked)
     if asset:
         data["asset"] = asset
         clip = None

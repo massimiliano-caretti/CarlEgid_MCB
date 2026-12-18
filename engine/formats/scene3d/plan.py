@@ -19,6 +19,8 @@ one entry here. Actors, birds, camera and look are shared by every environment.
 A composed scene (a composer setting, or any object: spec.composed) takes its environment, objects and camera steps
 from engine/formats/scene3d/compose.py; the beach asked as before keeps exactly its old plan (and plan hash).
 plan["summary"] says what the composer made (setting, light, objects, assets); it is not part of the hash.
+snippets: objects built by code the model wrote (compose.py); when one is used, plan["route"] is "code" (the mark of
+the outputs says so, ai_mark_3d.ROUTES) and plan["snippets_dir"] the folder Blender reads them from (runner.py).
 """
 
 from __future__ import annotations
@@ -80,7 +82,8 @@ def available_kits(folder: Path = KITS_DIR) -> set[str]:
 
 
 def build_plan(spec: SceneSpec, engine: str = "eevee", device: str = "GPU", threads: int = 0, assets_dir: str = "",
-               kits: set[str] | None = None, room: str = "", library_dir: str = "") -> tuple[dict, list[str]]:
+               kits: set[str] | None = None, room: str = "", library_dir: str = "",
+               snippets: dict | None = None) -> tuple[dict, list[str]]:
     """The plan of a spec and the notes of what could not be included (a kit that is not installed). library_dir:
     the person's downloaded assets (assets_user.py), read-only for Blender too when a scene uses one."""
     notes: list[str] = []
@@ -89,7 +92,8 @@ def build_plan(spec: SceneSpec, engine: str = "eevee", device: str = "GPU", thre
     if spec.composed:
         from engine.formats.scene3d.compose import compose_steps
 
-        steps, more, summary = compose_steps(spec, assets_dir, room, library_dir=library_dir, engine=engine)
+        steps, more, summary = compose_steps(spec, assets_dir, room, library_dir=library_dir, engine=engine,
+                                             snippets=snippets)
         notes += more
     else:
         steps = list(STEPS[spec.environment.kind](spec))
@@ -146,6 +150,10 @@ def build_plan(spec: SceneSpec, engine: str = "eevee", device: str = "GPU", thre
         plan["summary"] = summary
     if library_dir and any((source.get("asset") or {}).get("pack") == "user" for source in summary.get("sources") or ()):
         plan["library_dir"] = library_dir                 # runner.run_blender lets Blender read it
+    used = [table for step in steps if step["kit"] == "objects" for table in step["params"]["snippets"].values()]
+    if used:                                              # how the geometry was made (the outputs' mark)
+        plan["route"] = "code"                            # (absent: "library", the plans of before unchanged)
+        plan["snippets_dir"] = str(Path(used[0]["path"]).parent.parent)    # read-only for Blender
     plan["hash"] = plan_hash(plan)
     return plan, notes
 

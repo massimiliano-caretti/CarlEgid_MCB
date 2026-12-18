@@ -5,9 +5,11 @@ mosso, sole, nuvole e qualche gabbiano", or "un'animazione 3D di un pesce rosso 
 in una sala". CarlEgid replies with an MP4 that Blender rendered, plus a poster frame, and optionally a GLB you can
 open in the 3D viewer.
 
-The language model never writes Blender code. Open 7-9B models fail most free-form Blender tasks; models that only
-pick and tune pre-built pieces do well. So the model fills a small, validated spec. The engine turns the spec into a
-plan of pre-built, tested **kits**, and Blender runs the kits.
+The language model does not write the scene's Blender code. Open 7-9B models fail most free-form Blender tasks;
+models that only pick and tune pre-built pieces do well. So the model fills a small, validated spec. The engine turns
+the spec into a plan of pre-built, tested **kits**, and Blender runs the kits. The one exception is off by default
+(`scene3d.object_code`): one object the library does not know may be built by Blender code the model writes, checked
+and fitted before the scene uses it ([Objects the library does not know](#objects-the-library-does-not-know)).
 
 The feature is off by default (`scene3d.enabled: false`). While it is off, the tool is not registered and no prompt
 changes.
@@ -598,6 +600,51 @@ are placed). A room setting is furnished so it reads as the room it is:
   faster: 1.29-1.30 s a frame instead of 1.40-1.41 (lamp-lit orbit, 1280x720, 16 samples, frames 101-111), 1.56
   instead of 1.64 for the second live spec.
 
+### Objects the library does not know
+
+With `scene3d.object_code: true`, an object the composer cannot match to the library (87 procedural objects) or to
+an asset is not left as a bare placeholder at once. For up to three such objects per call (each at most 180 s, and
+together at most 40 % of the time the call has), the engine:
+
+1. asks the model its real-world size (length along X, depth along Y, height, in metres), then for a short bpy
+   program that builds it from `part(shape, name, size, at=..., turn=..., material=..., color=...)` (box, cylinder,
+   cone, sphere, torus), with `SIZE` and `build(rng)` (engine/formats/scene3d/object_code.py);
+2. checks the code before anything runs it (blender_side/code_rules.py): only `bpy`, `bmesh`, `mathutils`, `math`,
+   `random` may be imported; no `open`, `exec`, `eval`, `getattr`, no `bpy.app`, `bpy.utils`, file paths, renders,
+   exports or imports of other files, no names starting with `_`;
+3. runs it in `blender --background --factory-startup --disable-autoexec`, in the same sandbox as the scene's own
+   runs (blender_side/object_job.py, CPU only, restricted builtins, a fixed seed for `random`, `mathutils.noise` and
+   `rng`);
+4. checks and fits what it made (blender_side/object_mesh.py), for any object: sound numbers, at most 40 000
+   triangles and 30 000 vertices, no overlapping or collapsed geometry; a part inside out is turned outwards; an
+   object built lying down (Y up), along Z, or facing -Y is turned back to Z up and front +X when its extents say so
+   clearly (only between axes asked at sizes at least 1.5 apart: closer than that the code's own front is kept);
+   built in centimetres is scaled; proportions far from the size asked keep their shape, scaled as a whole to fit
+   inside it; the origin goes to the bottom centre. Every fix is said;
+5. renders a 320 px preview and, when a vision model is set, asks it whether the preview shows the object; a NO, a
+   failed check or a code error goes back to the model with the reasons (at most three attempts);
+6. on success, keeps `code.py`, `object.json` (the checked mesh, in a canonical order: the same request gives the
+   same bytes) and `preview.png` under `data/scene3d_objects/<key>/` (key: the prompt version, the name and the
+   seed), reused by the next call without asking the model again.
+
+The scene then places the object at its own size, and the answer says "built by Blender code the model wrote
+(generated geometry, not a library model ...)", with the fixes made and whether its preview was checked. When all
+attempts fail, a simple placeholder shape stands in and the answer says so, with the reason. A scene with such an
+object carries the route `code` in its AI mark (GLB and .blend).
+
+Measured 2026-12-18 (qwen3.5:4b, CPU Blender): one attempt 8-13 s (the model's answer most of it, the Blender run
+about 1.2 s with its preview). With the vision check (qwen3.5:4b or qwen3.5:9b looking at the preview) none of a
+fire hydrant, a wheelbarrow and a teapot was accepted in three attempts: the shapes these models wrote were not
+recognisable, and the check said so; the objects became placeholders and the answer said why.
+
+### The AI mark inside a .blend
+
+Every .blend CarlEgid writes (create_3d_scene's `outputs.blend`, create_3d_model's scene file) is marked inside the
+Blender run that saves it: a scene custom property `carlegid_ai_mark` on every scene and a text datablock
+`CarlEgid AI mark` (kept with a fake user) carry the same fields as the GLB mark (engine/storage/ai_mark_3d.py):
+`generator`, IPTC `DigitalSourceType` (trainedAlgorithmicMedia), `route` (library, code or photo), creator and
+comment. Building again reuses the text block (no duplicate). The save refuses to run when the mark cannot be set.
+
 ## The kits
 
 A kit is one module in `blender_side/kits/` with `KIT`, `ORDER` and `build(ctx, params) -> dict`. The contract is in
@@ -1139,6 +1186,7 @@ size.
 | `timeout_s` | 1800 | longest Blender run (also capped by the time the call has left: [The time one call has](#the-time-one-call-has)) |
 | `threads` | 0 | Cycles CPU threads (0 = all) |
 | `keep_frames` | false | keep the PNG frames beside the MP4 |
+| `object_code` | false | an object the library does not know is built by Blender code the model writes ([Objects the library does not know](#objects-the-library-does-not-know)); off: a simple placeholder shape, said in the answer |
 
 The Blender program comes from `model3d.blender`, or the PATH when that is empty. The sandbox's memory limits are the
 task sandbox's own (agent settings).

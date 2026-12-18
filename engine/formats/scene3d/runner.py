@@ -6,7 +6,8 @@ when the render uses them (EEVEE through Vulkan needs /dev/nvidia* or /dev/dri, 
 Progress comes from Blender's own lines (`SCENE3D {json}`, blender_side/main.py) as they are printed; a Stop or a
 timeout ends the whole process group (run_process); a non-zero exit or an "error" line is a clear failure.
 
-    blender_command(blender, plan_path)          the argv
+    blender_command(blender, plan_path, script)  the argv (script: main.py, or object_job.py for an object built
+                                                 by code the model wrote)
     ProgressReader(on_event)                     bytes in, parsed events out (one call per SCENE3D line)
     run_blender(context, ...) -> BlenderRun      the sandboxed run
     gpu_usable()                                 a GPU device node exists (else: Cycles on the CPU, with a note)
@@ -22,13 +23,14 @@ from pathlib import Path
 from typing import Any, Callable
 
 MAIN = Path(__file__).resolve().parent / "blender_side" / "main.py"
+OBJECT_JOB = MAIN.parent / "object_job.py"
 PREFIX = "SCENE3D "
 OUTPUT_TAIL = 1500
 
 
-def blender_command(blender: str, plan_path: Path) -> list[str]:
+def blender_command(blender: str, plan_path: Path, script: Path = MAIN) -> list[str]:
     """The argv of one job: no user preferences, no scripts inside .blend files, the plan after "--"."""
-    return [blender, "--background", "--factory-startup", "--disable-autoexec", "--python", str(MAIN), "--",
+    return [blender, "--background", "--factory-startup", "--disable-autoexec", "--python", str(script), "--",
             str(plan_path)]
 
 
@@ -134,13 +136,17 @@ def readable_paths(blender: str, assets_dir: str = "") -> list[Path]:
 
 
 def user_library(plan_path: Path) -> list[Path]:
-    """The person's downloaded assets (the plan's library_dir, set when the scene uses one): read-only for Blender."""
+    """
+    The folders a plan names for Blender to read: the person's downloaded assets (library_dir, set when the scene
+    uses one) and the objects built by code the model wrote (snippets_dir, object_build.py's cache). Read-only.
+    """
     try:
-        folder = str(json.loads(Path(plan_path).read_text(encoding="utf-8")).get("library_dir") or "")
+        plan = json.loads(Path(plan_path).read_text(encoding="utf-8"))
+        folders = [str(plan.get(name) or "") for name in ("library_dir", "snippets_dir")]
     except (OSError, ValueError, AttributeError):
         return []
-    path = Path(os.path.expanduser(folder)) if folder else None
-    return [path] if path is not None and path.is_dir() else []
+    paths = [Path(os.path.expanduser(folder)) for folder in folders if folder]
+    return [path for path in paths if path.is_dir()]
 
 
 def job_environment(cache_dir: Path) -> dict[str, str]:
@@ -232,8 +238,8 @@ async def run_command(command: list[str], cwd: Path, timeout_s: float, env: dict
 async def run_blender(context: Any, blender: str, plan_path: Path, job_dir: Path, *, timeout_s: float, gpu: bool,
                       cache_dir: Path, assets_dir: str = "", on_event: Callable[[dict], None] | None = None,
                       pace_check: Callable[[list[float], int], str] | None = None,
-                      pacer: Callable[[dict], str] | None = None) -> BlenderRun:
-    """One job in the task sandbox (see the module docstring)."""
+                      pacer: Callable[[dict], str] | None = None, script: Path = MAIN) -> BlenderRun:
+    """One job in the task sandbox (see the module docstring); script: object_job.py for a generated object."""
     from engine.sandbox.core import PURPOSE_SCRIPT, plan_for, run_sandboxed
     from engine.sandbox.core.exits import EXIT_TIMEOUT
 
@@ -253,7 +259,7 @@ async def run_blender(context: Any, blender: str, plan_path: Path, job_dir: Path
     from engine.formats.scene3d.render import black_frame, drop_frames_from
 
     frames = job_dir / "frames"
-    run = await run_command(blender_command(blender, plan_path), job_dir, timeout_s, env, on_event, sandboxed,
+    run = await run_command(blender_command(blender, plan_path, script), job_dir, timeout_s, env, on_event, sandboxed,
                             frame_check=(lambda frame: black_frame(frames, frame)) if gpu else None,
                             pace_check=pace_check, pacer=pacer)
     if run.gpu_memory:
