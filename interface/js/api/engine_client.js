@@ -360,8 +360,7 @@ export class EngineClient {
   keepMemory(id) { return this.request(`/api/memory/${id}/review`, { method: "POST" }); }
   memoryChecks(fresh = false) { return this.request(`/api/memory/checks${fresh ? "?fresh=true" : ""}`); }   // SG-8
   ignoreMemoryCheck(id) { return this.request(`/api/memory/${id}/checks/ignore`, { method: "POST" }); }
-  // Proposals (curated learning): "Make this a rule?" and project-knowledge cards (routes_proposals.py)
-  proposals(status = "pending") { return this.request(`/api/proposals?status=${encodeURIComponent(status)}`); }
+  proposals(status = "pending") { return this.request(`/api/proposals?status=${encodeURIComponent(status)}`); }   // routes_proposals.py
   // Review of the files changed by a turn (engine/api/routes/files/editor.py; the same API as the IDE extensions)
   editorChanges(id, checkpoint = null) {
     return this.request(`/api/editor/changes/${id}${checkpoint ? `?checkpoint=${checkpoint}` : ""}`);
@@ -378,8 +377,7 @@ export class EngineClient {
     return this.request(`/api/proposals/${encodeURIComponent(id)}/confirm`, { method: "POST", body: { text } });
   }
   dismissProposal(id) { return this.request(`/api/proposals/${encodeURIComponent(id)}/dismiss`, { method: "POST" }); }
-  // Rules made automatic checks (SG-5, engine/api/routes/knowledge/rule_hooks.py): the memory panel's rows
-  ruleHooks() { return this.request("/api/rule-hooks"); }
+  ruleHooks() { return this.request("/api/rule-hooks"); }   // SG-5 rules made checks (routes/knowledge/rule_hooks.py)
   offerRuleHook(memoryId) { return this.request("/api/rule-hooks/offer", { method: "POST", body: { memory_id: memoryId } }); }
   switchRuleHook(id, enabled) { return this.request(`/api/rule-hooks/${encodeURIComponent(id)}`, { method: "PATCH", body: { enabled } }); }
   removeRuleHook(id) { return this.request(`/api/rule-hooks/${encodeURIComponent(id)}`, { method: "DELETE" }); }
