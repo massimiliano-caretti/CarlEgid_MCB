@@ -16,8 +16,9 @@ What is pinned, per connector: each component's absolute path (symbolic links re
   - the same identity later: nothing changes, nothing is asked;
   - another path or hash: the program CHANGED. Every tool of the connector asks once more, through the dialog of a
     changed tool definition (mcp_pinning.mark), with the old and new hash; the owner's OK pins the new identity for
-    the whole connector. A new identity the owner already approved for another connector (node updated once, used by
-    five connectors) is accepted without asking again.
+    the whole connector. A new identity the owner explicitly approved in that dialog for another connector (node
+    updated once, used by five connectors) is accepted without asking again; a first-use pin never counts as an
+    approval for any other connector (a program swapped, then a new connector added, still asks for the older ones).
   - a remote (url) connector: "not verifiable", never a false OK.
 
 Hashing never slows a reconnect: a file is hashed only when its (device, inode, size, mtime, ctime) changed since
@@ -178,9 +179,14 @@ def save(server: str, record: dict) -> None:
         store._save(pins)
 
 
+def _approved(record: Any) -> list[list[str]]:
+    """The [path, sha256] identities the owner explicitly allowed for a connector (never a first-use pin)."""
+    found = (record or {}).get("approved") if isinstance(record, dict) else None
+    return [list(item) for item in found or [] if isinstance(item, (list, tuple)) and len(item) == 2]
+
+
 def _approved_elsewhere(server: str, records: dict[str, dict]) -> set[tuple[str, str]]:
-    return {(item.get("path"), item.get("sha256")) for name, record in records.items() if name != server
-            for item in (record.get("components") or [])}
+    return {(path, sha) for name, record in records.items() if name != server for path, sha in _approved(record)}
 
 
 def compare(server: str, signature: str, current: list[dict], records: dict[str, dict]) -> tuple[str, list[dict], bool]:
@@ -224,7 +230,8 @@ async def verify(connection) -> None:
             connection.provenance = {"state": UNKNOWN, "components": [], "changed": []}
             return
         state, changed, store_now = compare(connection.name, config_signature(config), current, records)
-        record = {"config": config_signature(config), "components": current}
+        record = {"config": config_signature(config), "components": current,
+                  "approved": _approved(records.get(connection.name))}    # the owner's own OKs stay his
         if store_now:
             save(connection.name, record)
         if state == CHANGED:
@@ -254,7 +261,10 @@ def approve(connection) -> None:
     provenance = getattr(connection, "provenance", None) or {}
     if provenance.get("state") != CHANGED or not provenance.get("pending"):
         return
-    save(connection.name, provenance["pending"])
+    record = provenance["pending"]
+    identities = [[item["path"], item["sha256"]] for item in record.get("components") or []]
+    record["approved"] = [*[item for item in _approved(record) if item not in identities], *identities]
+    save(connection.name, record)                    # explicitly approved: also accepted for the other connectors
     provenance.update(state=VERIFIED, changed=[], pending=None)
     for tool in getattr(connection, "tools", None) or []:
         tool.program_caution = ""
