@@ -73,6 +73,8 @@ STORES: tuple[Store, ...] = (
     Store("assistant_identity.json", INCLUDE, "the assistant's gender chosen by the owner (Settings)"),
     Store("assets3d_library", INCLUDE, "3D models, skies and textures the user chose to download for the 3D scenes, with "
           "their index (licence, author, source page: the credits of CC BY assets need it)"),
+    Store("replay", INCLUDE, "Redo and compare (SG-4): each user's pinned cases, suite results and recent replay "
+          "records (the personal regression suite keeps working after a restore)"),
     Store("mcp_web.json", INCLUDE, "MCP-W switched on or off by the owner"),
     Store("cloud_spend.json", INCLUDE, "what the coding turns' cloud step spent per day (PC-2.1): the daily budget "
           "reads it"),
