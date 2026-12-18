@@ -8408,8 +8408,8 @@
     },
     "owner_only": true,
     "playbook": {
-     "chars": 3847,
-     "sha256": "b0371cf39fae9f08cf7673dedd5f4bf623052252e4b12a4a5b1ec87db6ec9f8b"
+     "chars": 3961,
+     "sha256": "296c28060c1d734318d2ed91f5af1ab0c9b8eb8b68d82b6857f39d94d89c1df0"
     },
     "produces": "An answer with numbered source citations; on request timelines (PNG, HTML, TimelineJS JSON, CSV), border map previews (PNG), family-tree charts (PNG) and new GEDCOM files, machine transcriptions in the chat's outputs folder.",
     "report_check": null,
@@ -8526,8 +8526,8 @@
    },
    "offer_line": "domain agent (History): historian: history of the Earth and of life, prehistory, antiquity, Middle Ages, early modern and contemporary history, local history, with cited sources (Wikipedia, Wikidata, Internet Archive, Europeana, offline Wikipedia), timelines, historical maps of borders and empires, calendar conversions (Julian, Gregorian, Hebrew, Islamic, French republican), past money values (lire, ISTAT revaluation), genealogy and family trees (GEDCOM, Gramps), transcription of old printed and handwritten documents",
    "role_prompt": {
-    "chars": 6659,
-    "sha256": "4a8bda7edd7904073272fb12f8d94a8021e3e298a4556d245eac12f6d3dbeca4"
+    "chars": 6773,
+    "sha256": "fe2ea81849a99772c7ed3b795229bf089847313509ebfdff0db4a634596ad722"
    },
    "run": {
     "extra_tools": [

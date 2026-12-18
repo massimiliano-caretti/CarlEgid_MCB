@@ -14,6 +14,14 @@ JDN - 0.5), which is what is passed to it.
 The Gregorian reform did not happen everywhere on the same day: REFORMS lists the switch of a few states (last
 Julian day, first Gregorian day) so a date can be told in the calendar that was in force there ("old style" /
 "new style"). Only well-documented switches are listed; any other state is reported as unknown (never guessed).
+A Gregorian date inside a listed state's gap (5-14 October 1582 in Italy: those days were never written there), or a
+date written in the calendar that was no longer / not yet in force there, gets a note.
+
+The Tuscan styles of the year (stile fiorentino / pisano, years counted from the Incarnation, 25 March) are
+"florentine" and "pisan": the day and month are those of the calendar in force in Italy (Julian until 4 October
+1582, Gregorian from 15 October 1582), only the year differs. A Florentine year starts on 25 March of the modern year
+of the same number (1 March 1500 fiorentino = 1 March 1501), a Pisan year on 25 March of the modern year before
+(1 May 1501 pisano = 1 May 1500). Florence and Pisa kept them until the 1749 decree (1 January from 1750).
 """
 
 from __future__ import annotations
@@ -24,7 +32,10 @@ import re
 from dataclasses import dataclass
 
 GREGORIAN, JULIAN, JDN = "gregorian", "julian", "jdn"
-BUILTIN = (GREGORIAN, JULIAN, JDN)
+FLORENTINE, PISAN = "florentine", "pisan"
+BUILTIN = (GREGORIAN, JULIAN, JDN, FLORENTINE, PISAN)
+STYLES = (FLORENTINE, PISAN)                          # the year from 25 March (ab Incarnatione)
+ITALIAN_SWITCH = ((1582, 10, 4), (1582, 10, 15))      # the calendar under the styles: last Julian, first Gregorian
 # Calendars read through convertdate (module name of the library for each)
 CONVERTDATE = {"hebrew": "hebrew", "islamic": "islamic", "french_republican": "french_republican",
                "persian": "persian", "coptic": "coptic", "mayan": "mayan", "indian_civil": "indian_civil",
@@ -33,7 +44,9 @@ ALIASES = {"gregoriano": GREGORIAN, "giuliano": JULIAN, "julian_day": JDN, "jd":
            "ebraico": "hebrew", "jewish": "hebrew", "islamico": "islamic", "hijri": "islamic", "egira": "islamic",
            "rivoluzionario": "french_republican", "republican": "french_republican", "french": "french_republican",
            "repubblicano": "french_republican", "persiano": "persian", "copto": "coptic", "maya": "mayan",
-           "mayan_long_count": "mayan"}
+           "mayan_long_count": "mayan", "stile fiorentino": FLORENTINE, "fiorentino": FLORENTINE,
+           "ab incarnatione": FLORENTINE, "florentine style": FLORENTINE, "stile pisano": PISAN, "pisano": PISAN,
+           "pisan style": PISAN}
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December")
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -212,6 +225,8 @@ def to_jdn(value, calendar: str) -> int:
         return gregorian_to_jdn(*parse_ymd(value))
     if calendar == JULIAN:
         return julian_to_jdn(*parse_ymd(value))
+    if calendar in STYLES:
+        return style_to_jdn(parse_ymd(value), calendar)
     module = convertdate_module(calendar)
     parts = value if isinstance(value, (list, tuple)) else [p for p in re.split(r"[\s/.,-]+", str(value)) if p]
     try:
@@ -238,6 +253,8 @@ def from_jdn(jdn: int, calendar: str):
         return jdn_to_gregorian(jdn)
     if calendar == JULIAN:
         return jdn_to_julian(jdn)
+    if calendar in STYLES:
+        return jdn_to_style(jdn, calendar)
     return tuple(convertdate_module(calendar).from_jd(jdn - 0.5))
 
 
@@ -246,7 +263,41 @@ def show(value, calendar: str) -> str:
         return str(value)
     if calendar in (GREGORIAN, JULIAN):
         return format_date(value)
+    if calendar in STYLES:
+        return f"{format_date(value)} ({'stile fiorentino' if calendar == FLORENTINE else 'stile pisano'})"
     return "-".join(str(part) for part in value)
+
+
+# --------------------------------------------------------------------------- #
+# The Tuscan styles of the year (from 25 March)
+# --------------------------------------------------------------------------- #
+
+def _modern_year(year: int, month: int, day: int, style: str) -> int:
+    before_lady_day = (month, day) < (3, 25)
+    if style == FLORENTINE:
+        return year + 1 if before_lady_day else year
+    return year if before_lady_day else year - 1
+
+
+def style_to_jdn(ymd: tuple[int, int, int], style: str) -> int:
+    """The JDN of a date written in the Florentine / Pisan style (the Italian calendar in force under it)."""
+    year, month, day = ymd
+    label = (_modern_year(year, month, day, style), month, day)
+    last_julian, first_gregorian = ITALIAN_SWITCH
+    if label <= last_julian:
+        return julian_to_jdn(*label)
+    if label >= first_gregorian:
+        return gregorian_to_jdn(*label)
+    raise CalendarError(f"{format_date(ymd)} did not exist in Italy: the day after 4 October 1582 (Julian) was "
+                        "15 October 1582 (Gregorian)")
+
+
+def jdn_to_style(jdn: int, style: str) -> tuple[int, int, int]:
+    """A day written in the Florentine / Pisan style."""
+    year, month, day = jdn_to_julian(jdn) if jdn < gregorian_to_jdn(*ITALIAN_SWITCH[1]) else jdn_to_gregorian(jdn)
+    if style == FLORENTINE:
+        return (year - 1 if (month, day) < (3, 25) else year), month, day
+    return (year if (month, day) < (3, 25) else year + 1), month, day
 
 
 # --------------------------------------------------------------------------- #
@@ -266,6 +317,33 @@ def calendar_in_force(jdn: int, state: str) -> str:
         return ""
     _, (_, first_gregorian) = found
     return GREGORIAN if jdn >= gregorian_to_jdn(*first_gregorian) else JULIAN
+
+
+def reform_notes(value, source: str, state: str = "") -> list[str]:
+    """
+    The Gregorian reform seen from a written date: a Gregorian day inside the gap of the state (with no state: of
+    the first states, 5-14 October 1582) never existed there; a Gregorian date before the state's switch is
+    proleptic there; a Julian date after it was no longer the calendar in force.
+    """
+    if source not in (GREGORIAN, JULIAN):
+        return []
+    found = reform_of(state) if state else ("the first states of the reform (Papal States, Italy, Spain, Portugal, "
+                                            "Poland)", REFORMS["italy"])
+    if found is None:
+        return []
+    where, (last_julian, first_gregorian) = found
+    where = where.replace("_", " ")
+    label = parse_ymd(value)
+    switch = f"the day after {format_date(last_julian)} (Julian) was {format_date(first_gregorian)} (Gregorian)"
+    if source == GREGORIAN and last_julian < label < first_gregorian:
+        return [f"this Gregorian date never existed in {where}: {switch}"]
+    if not state:
+        return []
+    if source == GREGORIAN and label < first_gregorian:
+        return [f"{where} still used the Julian calendar on that day (old style): {switch}"]
+    if source == JULIAN and label > last_julian:
+        return [f"{where} no longer used the Julian calendar on that day (new style): {switch}"]
+    return []
 
 
 def convert(value, source: str, targets: list[str] | None = None, state: str = "") -> dict:
@@ -288,6 +366,7 @@ def convert(value, source: str, targets: list[str] | None = None, state: str = "
     in_force = calendar_in_force(jdn, state) if state else ""
     if state and not in_force:
         notes.append(f"the calendar reform of {state!r} is not in CarlEgid's table: check a source")
+    notes += reform_notes(value, source, state)
     gregorian = jdn_to_gregorian(jdn)
     if gregorian < (1582, 10, 15) and GREGORIAN in results:
         notes.append("the Gregorian date before 15 October 1582 is PROLEPTIC (the calendar did not exist yet)")

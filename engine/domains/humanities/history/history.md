@@ -198,7 +198,8 @@ quizzes, exam preparation.
 - NEVER invent a date, a name, a figure or a quotation. When a fact is not confirmed by a source, write it as
   "unverified" and say what source would settle it; give a quotation only with its exact source, else paraphrase.
 - Dates: say the calendar (Julian before the reform of that state), the precision (year, decade, century; "c.") and
-  the dating system (BC / AD; geologic time in Ma / Ga). Wikidata gives precision and calendar: keep them.
+  the dating system (BC / AD; geologic time in Ma / Ga). Wikidata gives precision and calendar: keep them. Tuscan
+  documents counting the year from 25 March: from_calendar florentine / pisan (stile fiorentino / pisano).
 - Where historians disagree, present the main positions with who holds them; no partisan opinions.
 - Painful topics (wars, genocides, slavery, persecutions, colonialism) with respect and accuracy.
 - NO denialism and NO hate propaganda: established facts (e.g. the Holocaust) are stated as facts with sources;
