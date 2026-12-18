@@ -69,3 +69,32 @@ class UserActionSummary(Contract):
     active: int                  # open and not snoozed
     high: int
     proposed: int
+
+
+class MemoryReferenceFinding(Contract):
+    """A reference a memory names, checked (engine/memory/reference_checks/probes.py Finding.to_dict)."""
+
+    kind: str                    # file | symbol | setting | program | url
+    ref: str
+    status: str                  # stale | unchecked
+    code: str                    # why (the panel translates it): file_missing, setting_changed, public_url...
+    params: dict[str, str] = {}
+
+
+class MemoryReferenceCheck(Contract):
+    hash: str                    # of the memory's text: Ignore holds for this text only
+    ignored: bool
+    stale: list[MemoryReferenceFinding]
+    unchecked: list[MemoryReferenceFinding]
+
+
+class MemoryReferenceChecks(Contract):
+    """GET /api/memory/checks (SG-8): the memories with a stale or unchecked reference (checked: False = nothing
+    probed, a user without computer access)."""
+
+    checked: bool
+    memories: dict[str, MemoryReferenceCheck]
+
+
+class MemoryCheckIgnored(Contract):
+    hash: str

@@ -9,6 +9,8 @@ Network addresses: who is connecting and where the agent may go.
                            public sites, not the internal services (engine, Ollama, ComfyUI,
                            home router...). Protects against "SSRF" requests.
   resolve_public_url(url)  the same check, also returning the checked address, and
+  resolve_own_url(url, origins)  its other side: only this computer (or a private origin the owner configured), for
+                           the probes of the memories' local addresses (never a public one)
   pinned_request(url, ip)  the request rewritten to connect to that address (the name kept for Host and TLS), so a
                            name re-resolved between the check and the connection cannot reach a blocked address
   credential_url_problem(url)  "" when a credential (an API key, collector headers) may be sent to this address:
@@ -185,6 +187,44 @@ async def resolve_public_url(url: str) -> tuple[str | None, str | None]:
     if checked is None:
         return f"address not reachable: {parts.hostname}", None
     return None, checked
+
+
+def url_origin(url: str) -> str:
+    """"scheme://host:port" of an http(s) address (the default port written), "" for anything else."""
+    parts = urlsplit(url or "")
+    try:
+        port = parts.port or {"http": 80, "https": 443}.get(parts.scheme)
+    except ValueError:
+        return ""
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return ""
+    return f"{parts.scheme}://{parts.hostname.lower()}:{port}"
+
+
+async def resolve_own_url(url: str, allowed_origins: frozenset[str] = frozenset()) -> tuple[str | None, str | None]:
+    """
+    The other side of the SSRF guard, for probes of this computer's own services (engine/memory/reference_checks):
+    (reason for a refusal or None, the first checked address) when EVERY address of the name is this computer, or a
+    private address of an origin the owner configured (`allowed_origins`, as url_origin writes them). Never a public
+    address; a pinned client connects to the checked address.
+    """
+    origin = url_origin(url)
+    if not origin:
+        return "only http(s) web addresses are allowed", None
+    parts = urlsplit(url)
+    try:
+        infos = await asyncio.get_running_loop().getaddrinfo(parts.hostname, parts.port or 80, type=socket.SOCK_STREAM)
+    except OSError:
+        return f"address not reachable: {parts.hostname}", None
+    checked = None
+    for info in infos:
+        address = _parse(info[4][0])
+        own = address is not None and (address.is_loopback or str(address) in own_addresses())
+        configured = address is not None and origin in allowed_origins and not _is_public(address)
+        if not (own or configured):
+            return "not an address of this computer", None
+        checked = checked or str(address)
+    return (None, checked) if checked else (f"address not reachable: {parts.hostname}", None)
 
 
 def pinned_request(url: str, address: str) -> tuple[str, dict[str, str], dict[str, str]]:

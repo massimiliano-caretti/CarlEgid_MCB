@@ -10,15 +10,18 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from engine.api.dependencies import current_user_id, get_services, owned_conversation, require_owner
+from engine.api.dependencies import current_user_id, get_access, get_services, owned_conversation, require_owner
 from engine.core.i18n import msg
+from engine.memory import reference_checks
 from engine.memory.long_term_memory import review_overdue
 from engine.memory.long_term_memory.history import ACTOR_USER
 from engine.memory.photo_memories import photo_store, photo_url
 from engine.api.contracts import typed
-from engine.api.contracts.memory import BehaviourProfile, Instructions, LearnedSkill, WorkingMemoryText
+from engine.api.contracts.memory import (BehaviourProfile, Instructions, LearnedSkill, MemoryCheckIgnored,
+                                        MemoryReferenceChecks, WorkingMemoryText)
 from engine.api.contracts.records import Deleted, Memory
 from engine.core.service_views import AgentCatalogue, ChatMemory, MemoryKnowledge
+from engine.security.auth.access_policy import Access
 
 router = APIRouter(prefix="/api", tags=["memory"])
 
@@ -92,6 +95,23 @@ async def list_memories(user_id: str | None = Depends(current_user_id), services
         if memory["id"] in with_photo:
             memory["photo_url"] = photo_url(memory["id"])
     return memories
+
+
+@router.get("/memory/checks", **typed(MemoryReferenceChecks))
+async def memory_checks(fresh: bool = False, access: Access = Depends(get_access),
+                        services: MemoryKnowledge = Depends(get_services)):
+    """SG-8: the caller's OWN memories whose files, functions, settings, programs or local addresses are stale
+    (fresh=true checks them all again now). Probed only for the owner: a network user learns nothing of this computer."""
+    memories = services.long_term_memory.list_all(access.user_id)
+    return await reference_checks.report(services, memories, user_id=access.user_id, computer=access.owner,
+                                         fresh=fresh)
+
+
+@router.post("/memory/{memory_id}/checks/ignore", **typed(MemoryCheckIgnored))
+async def ignore_memory_check(memory_id: str, user_id: str | None = Depends(current_user_id),
+                              services: MemoryKnowledge = Depends(get_services)):
+    """The memory's stale references ignored while its text stays the same (the panel's Ignore; nothing deleted)."""
+    return {"hash": reference_checks.ignore(services, user_id, _owned_memory(services, memory_id, user_id))}
 
 
 @router.get("/memory/{memory_id}/photo")

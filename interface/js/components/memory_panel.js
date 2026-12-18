@@ -15,6 +15,7 @@ import { showToast, toastLayer } from "./toast.js";
 import { forwardedText, renderProposalCard } from "./proposal_card.js";
 import { openDeletedMemories, openMemoryHistory } from "./memory_history.js";
 import { renderRuleHookRow } from "./rule_hooks.js";
+import { isStale, staleBadge, staleDecision } from "./memory_checks.js";
 
 const MEMORY_TYPES = ["user", "feedback", "project", "reference"];
 const TYPE_LABELS = { user: mark("User"), feedback: mark("Feedback"), project: mark("Project"), reference: mark("Reference") };
@@ -23,9 +24,9 @@ const LEARNED_MARK = "Learned from a correction on";
 // Origin of a learned rule: explicit (said by the user) or confirmed (a proposal the user saved); older ones are explicit
 const ORIGIN_LABELS = { explicit: mark("Learned: you said it"), confirmed: mark("Learned: proposal you confirmed") };
 
-/** Memories that need the user: inferred and not confirmed yet, or past their review date. */
-function needsAttention(memory) {
-  return memory.confirmed === 0 || Boolean(memory.review_overdue);
+/** Memories that need the user: inferred and not confirmed yet, past their review date, or naming something stale. */
+function needsAttention(memory, check = null) {
+  return memory.confirmed === 0 || Boolean(memory.review_overdue) || isStale(check);
 }
 
 function ruleOrigin(content) {
@@ -96,10 +97,14 @@ export class MemoryPanel {
     const proposals = el("div.memory-proposals");
     const list = el("div");
     body.append(proposals, list);
+    let fresh = false;              // "Check again": every memory's references probed now (SG-8)
     const refresh = async () => {
-      const [memories, pending, hooks] = await Promise.all([this.client.memories(), this.client.proposals().catch(() => []),
-        this.client.ruleHooks().catch(() => null)]);
+      const [memories, pending, hooks, checks] = await Promise.all([this.client.memories(),
+        this.client.proposals().catch(() => []), this.client.ruleHooks().catch(() => null),
+        this.client.memoryChecks(fresh).catch(() => null)]);
+      fresh = false;
       if (!this.stillOn(tab)) return;
+      const checkOf = (memory) => checks?.memories?.[memory.id] || null;
       this.renderProposals(proposals, pending, refresh);
       clear(list);
       if (!memories.length) list.append(el("p.muted", { text: t("No memory saved.") }));
@@ -111,11 +116,12 @@ export class MemoryPanel {
         if (type === "feedback" && ofType.some((memory) => memory.content?.includes(LEARNED_MARK))) {
           list.append(el("p.muted", { text: t("Rules marked as learned come from your instructions or from proposals you confirmed: delete them to undo.") }));
         }
-        // Unconfirmed and overdue memories first: they wait for a decision
-        const ordered = [...ofType.filter(needsAttention), ...ofType.filter((memory) => !needsAttention(memory))];
-        for (const memory of ordered) list.append(this.memoryItem(memory, refresh, hooks));
+        // Unconfirmed, overdue and stale memories first: they wait for a decision
+        const waiting = (memory) => needsAttention(memory, checkOf(memory));
+        const ordered = [...ofType.filter(waiting), ...ofType.filter((memory) => !waiting(memory))];
+        for (const memory of ordered) list.append(this.memoryItem(memory, refresh, hooks, checkOf(memory)));
       }
-      for (const memory of memories.filter((item) => !MEMORY_TYPES.includes(item.type))) list.append(this.memoryItem(memory, refresh));
+      for (const memory of memories.filter((item) => !MEMORY_TYPES.includes(item.type))) list.append(this.memoryItem(memory, refresh, hooks, checkOf(memory)));
     };
     footer.append(
       // The map (P33) is loaded only when opened
@@ -123,6 +129,8 @@ export class MemoryPanel {
         .then(({ openMemoryMap }) => openMemoryMap(this.client, { closePanel: this.closePanel, onChange: refresh }))
         .catch((error) => showToast(error.message, { error: true })) }),
       el("button.button", { text: t("Deleted memories"), onclick: () => openDeletedMemories(this.client, refresh) }),
+      el("button.button", { text: t("Check again"), title: t("Check now the files, functions, settings, programs and local addresses the memories name"),
+        onclick: () => { fresh = true; refresh().catch((error) => showToast(error.message, { error: true })); } }),
       el("button.button.primary", { onclick: () => this.editMemory(null, refresh) }, [icon(ICONS.plus), t("New memory")]));
     await refresh();
   }
@@ -188,10 +196,10 @@ export class MemoryPanel {
     return slot;
   }
 
-  memoryItem(memory, refresh, hooks = null) {
+  memoryItem(memory, refresh, hooks = null, check = null) {
     const meta = [t("Updated {when} · used {count} times", { when: formatTime(memory.updated_at), count: memory.use_count })];
     if (memory.review_at && !memory.review_overdue) meta.push(t("review on {date}", { date: memory.review_at }));
-    return el(`div.memory-item${needsAttention(memory) ? ".needs-decision" : ""}`, {}, [
+    return el(`div.memory-item${needsAttention(memory, check) ? ".needs-decision" : ""}`, {}, [
       el("div.memory-item-header", {}, [
         el(`span.memory-type.${memory.type}`, { text: TYPE_LABELS[memory.type] ? t(TYPE_LABELS[memory.type]) : memory.type }),
         memory.content?.includes(LEARNED_MARK)
@@ -199,6 +207,7 @@ export class MemoryPanel {
           : null,
         memory.confirmed === 0 ? el("span.memory-type.unconfirmed", { text: t("Unconfirmed") }) : null,
         memory.review_overdue ? el("span.memory-type.overdue", { text: t("Review overdue") }) : null,
+        staleBadge(check),
         el("span.memory-item-name", { text: memory.name }),
         el("div.memory-item-actions", {}, [
           el("button.icon-button", { title: t("Edit"), onclick: () => this.editMemory(memory, refresh) }, [icon(ICONS.edit)]),
@@ -222,6 +231,11 @@ export class MemoryPanel {
       el("div.memory-item-meta", { text: meta.join(" · ") }),
       this.ruleHookSlot(memory, hooks, refresh),
       this.memoryDecision(memory, refresh),
+      staleDecision(check, {
+        onUpdate: () => this.editMemory(memory, refresh),
+        onDelete: () => this.memoryAction(() => this.client.deleteMemory(memory.id), refresh, t("Memory deleted")),
+        onIgnore: () => this.memoryAction(() => this.client.ignoreMemoryCheck(memory.id), refresh, t("Kept as it is")),
+      }),
     ]);
   }
 

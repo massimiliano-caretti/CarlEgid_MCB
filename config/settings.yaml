@@ -1912,6 +1912,10 @@ memory:
                                        # are internal, never written in an answer (false = the prompt as before)
   strip_names: false                   # the final answer of a personal chat loses the exact memory names and [labels]
                                        # its prompt carried ("[user-interest-...]"); never other brackets such as [1]
+  reference_checks: true               # a file, function, setting, program or local address a recalled memory names is
+                                       # checked first: a stale one is marked "[stale: ...]" for the model (your turns
+                                       # only) and offered in the memory panel (Update / Delete / Ignore); public
+                                       # addresses are never fetched (false = the memories as before)
 
 knowledge:                             # private-document search (Documents panel, search_documents)
   contextual_headers: true             # title, section path and date prepended to each chunk before embedding

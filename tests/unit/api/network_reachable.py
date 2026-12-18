@@ -444,6 +444,8 @@ NETWORK_REACHABLE = {
         "POST /api/memory/{memory_id}/confirm",
         "POST /api/memory/{memory_id}/review",
         "DELETE /api/memory/{memory_id}",
+        # SG-8: the caller's own memories; nothing of this computer probed for a network user (access.owner)
+        "GET /api/memory/checks", "POST /api/memory/{memory_id}/checks/ignore",
         "GET /api/instructions",
         "PUT /api/instructions",
         "PUT /api/conversations/{conversation_id}/working-memory",

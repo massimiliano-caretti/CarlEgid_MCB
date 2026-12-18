@@ -113,6 +113,10 @@ class MemorySettings:
     # gave it (engine/memory/answer_names.py: deterministic, never other bracketed text such as a web citation [1]).
     # false = the answers as before
     strip_names: bool = False
+    # SG-8 (engine/memory/reference_checks): a file, function, setting, program or local address a recalled memory names
+    # is checked before the memory reaches the model; a stale one is marked "[stale: ...]" where it is written (the
+    # owner's turns only) and offered in the memory panel (Update / Delete / Ignore). false = the memories as before
+    reference_checks: bool = True
 
 
 @dataclass

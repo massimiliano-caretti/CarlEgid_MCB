@@ -358,6 +358,8 @@ export class EngineClient {
   deleteMemory(id) { return this.request(`/api/memory/${id}`, { method: "DELETE" }); }
   confirmMemory(id) { return this.request(`/api/memory/${id}/confirm`, { method: "POST" }); }
   keepMemory(id) { return this.request(`/api/memory/${id}/review`, { method: "POST" }); }
+  memoryChecks(fresh = false) { return this.request(`/api/memory/checks${fresh ? "?fresh=true" : ""}`); }   // SG-8
+  ignoreMemoryCheck(id) { return this.request(`/api/memory/${id}/checks/ignore`, { method: "POST" }); }
   // Proposals (curated learning): "Make this a rule?" and project-knowledge cards (routes_proposals.py)
   proposals(status = "pending") { return this.request(`/api/proposals?status=${encodeURIComponent(status)}`); }
   // Review of the files changed by a turn (engine/api/routes/files/editor.py; the same API as the IDE extensions)

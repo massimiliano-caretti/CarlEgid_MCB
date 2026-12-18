@@ -19271,6 +19271,20 @@
     "title": "MemoryBody",
     "type": "object"
    },
+   "MemoryCheckIgnored": {
+    "additionalProperties": true,
+    "properties": {
+     "hash": {
+      "title": "Hash",
+      "type": "string"
+     }
+    },
+    "required": [
+     "hash"
+    ],
+    "title": "MemoryCheckIgnored",
+    "type": "object"
+   },
    "MemoryComparison": {
     "additionalProperties": true,
     "properties": {
@@ -19453,6 +19467,102 @@
      "nodes"
     ],
     "title": "MemoryRecords",
+    "type": "object"
+   },
+   "MemoryReferenceCheck": {
+    "additionalProperties": true,
+    "properties": {
+     "hash": {
+      "title": "Hash",
+      "type": "string"
+     },
+     "ignored": {
+      "title": "Ignored",
+      "type": "boolean"
+     },
+     "stale": {
+      "items": {
+       "$ref": "#/components/schemas/MemoryReferenceFinding"
+      },
+      "title": "Stale",
+      "type": "array"
+     },
+     "unchecked": {
+      "items": {
+       "$ref": "#/components/schemas/MemoryReferenceFinding"
+      },
+      "title": "Unchecked",
+      "type": "array"
+     }
+    },
+    "required": [
+     "hash",
+     "ignored",
+     "stale",
+     "unchecked"
+    ],
+    "title": "MemoryReferenceCheck",
+    "type": "object"
+   },
+   "MemoryReferenceChecks": {
+    "additionalProperties": true,
+    "description": "GET /api/memory/checks (SG-8): the memories with a stale or unchecked reference (checked: False = nothing\nprobed, a user without computer access).",
+    "properties": {
+     "checked": {
+      "title": "Checked",
+      "type": "boolean"
+     },
+     "memories": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/MemoryReferenceCheck"
+      },
+      "title": "Memories",
+      "type": "object"
+     }
+    },
+    "required": [
+     "checked",
+     "memories"
+    ],
+    "title": "MemoryReferenceChecks",
+    "type": "object"
+   },
+   "MemoryReferenceFinding": {
+    "additionalProperties": true,
+    "description": "A reference a memory names, checked (engine/memory/reference_checks/probes.py Finding.to_dict).",
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "params": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "default": {},
+      "title": "Params",
+      "type": "object"
+     },
+     "ref": {
+      "title": "Ref",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "ref",
+     "status",
+     "code"
+    ],
+    "title": "MemoryReferenceFinding",
     "type": "object"
    },
    "MemoryVersion": {
@@ -62464,6 +62574,53 @@
     "web"
    ]
   },
+  "/api/memory/checks": {
+   "get": {
+    "description": "SG-8: the caller's OWN memories whose files, functions, settings, programs or local addresses are stale\n(fresh=true checks them all again now). Probed only for the owner: a network user learns nothing of this computer.",
+    "operationId": "memory_checks_api_memory_checks_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "fresh",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Fresh",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MemoryReferenceChecks"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Memory Checks",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
   "/api/memory/deleted": {
    "get": {
     "operationId": "deleted_memories_api_memory_deleted_get",
@@ -62680,6 +62837,52 @@
    },
    "x-clients": [
     "vscode",
+    "web"
+   ]
+  },
+  "/api/memory/{memory_id}/checks/ignore": {
+   "post": {
+    "description": "The memory's stale references ignored while its text stays the same (the panel's Ignore; nothing deleted).",
+    "operationId": "ignore_memory_check_api_memory__memory_id__checks_ignore_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "memory_id",
+      "required": true,
+      "schema": {
+       "title": "Memory Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MemoryCheckIgnored"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Ignore Memory Check",
+    "tags": [
+     "memory"
+    ]
+   },
+   "x-clients": [
     "web"
    ]
   },

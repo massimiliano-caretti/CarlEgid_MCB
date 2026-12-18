@@ -4460,6 +4460,11 @@ export type MemoryBody = {
   [key: string]: any;
 };
 
+export type MemoryCheckIgnored = {
+  hash: string;
+  [key: string]: any;
+};
+
 export type MemoryComparison = {
   changed: Array<string>;
   content: Array<DiffRun>;
@@ -4492,6 +4497,31 @@ export type MemoryRecords = {
   nodes: Array<RecordNode>;
   same_conversation: Array<RecordMemory>;
   versions: Array<RecordVersion>;
+  [key: string]: any;
+};
+
+export type MemoryReferenceCheck = {
+  hash: string;
+  ignored: boolean;
+  stale: Array<MemoryReferenceFinding>;
+  unchecked: Array<MemoryReferenceFinding>;
+  [key: string]: any;
+};
+
+/** GET /api/memory/checks (SG-8): the memories with a stale or unchecked reference (checked: False = nothing probed, a user without computer access). */
+export type MemoryReferenceChecks = {
+  checked: boolean;
+  memories: Record<string, any>;
+  [key: string]: any;
+};
+
+/** A reference a memory names, checked (engine/memory/reference_checks/probes.py Finding.to_dict). */
+export type MemoryReferenceFinding = {
+  code: string;
+  kind: string;
+  params?: Record<string, any>;
+  ref: string;
+  status: string;
   [key: string]: any;
 };
 

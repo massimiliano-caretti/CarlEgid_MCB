@@ -3,13 +3,14 @@ Tools the agent uses to manage its own memories explicitly.
 
   - update_working_memory  rewrites the notepad of the current task (or one section of it)
   - remember               saves/updates a long-term memory
-  - recall                 searches the long-term memory
+  - recall                 searches the long-term memory (stale references marked, engine/memory/reference_checks)
   - forget                 deletes a wrong or outdated memory
 """
 
 from __future__ import annotations
 
 from engine.core.i18n import msg
+from engine.memory import reference_checks
 from engine.memory.long_term_memory.history import ACTOR_REMEMBER_TOOL
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
 from engine.tools.framework.definition import ToolAnnotations
@@ -125,6 +126,10 @@ class RecallTool(Tool):
         )
         if not results:
             return ToolResult("No relevant memories.")
+        # SG-8: the stale references marked here too, as in the turn's memories (engine/memory/reference_checks)
+        results = await reference_checks.for_turn(services, results, user_id=context.user_id,
+                                                  computer=context.computer_access, project_root=context.project_root,
+                                                  remote=context.remote is not None)
         return ToolResult("\n\n".join(
             f"[{m['type']}] {m['name']} (updated {m['updated_at'][:10]})\n{m['content']}" for m in results
         ))

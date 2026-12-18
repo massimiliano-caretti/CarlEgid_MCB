@@ -127,6 +127,10 @@
 .rule-hook-switch:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .rule-hook-summary { margin: 4px 0; font-weight: 500; }
 .rule-hook-command { font-family: var(--font-mono, monospace); }
+/* A memory naming something no longer true (SG-8, memory_checks.js): the reasons on their own row, then the buttons */
+.memory-type.stale { color: var(--danger, var(--warning)); text-transform: none; cursor: help; }
+.memory-stale-reasons { flex: 1 0 100%; margin: 0; padding-left: 18px; font-size: 12px; color: var(--text-muted);
+  font-family: var(--font-mono, monospace); overflow-wrap: anywhere; }
 
 .form-grid { display: grid; gap: 12px; }
 .form-field { display: grid; gap: 4px; font-size: 13px; color: var(--text-soft); }

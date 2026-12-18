@@ -30,7 +30,7 @@ from engine.coding.workspace.project import chat_notes_with_files, project_notes
 from engine.agents.custom import turn as custom_turn
 from engine.tools.framework.tool_variants import sync_tool_variants
 from engine.agents.delegation import options as delegation_options
-from engine.memory import agent_skills, state_memories, turn_recall
+from engine.memory import agent_skills, reference_checks, state_memories, turn_recall
 from engine.assistant.style import behavior_profiles
 from engine.tools.orchestration.delegation import LIVE_RUN_PROPERTY, runs_at_work, with_resume
 from engine.tools.orchestration.ask_user import with_previews as ask_user_previews
@@ -210,6 +210,10 @@ async def select_tools(runner: "ChatRunner", turn: TurnState) -> None:
     if request.freeze_memory:
         turn.relevant_memories = [m for m in turn.relevant_memories or [] if m.get("type") != "feedback"]
     turn.relevant_memories = state_memories.for_turn(turn.relevant_memories, turn.user_text)   # asked how SHE is
+    # SG-8: a file, function, setting, program or local address a memory names is checked; a stale one marked
+    turn.relevant_memories = await reference_checks.for_turn(
+        services, turn.relevant_memories, user_id=request.user_id, computer=turn.tool_context.computer_access,
+        project_root=turn.project_root, remote=turn.tool_context.remote is not None)
     if request.fixed_tools is not None:
         from engine.tools.framework.registry import COMPUTER_ACCESS_GROUPS
         turn.tools = [t for t in request.fixed_tools
