@@ -16,6 +16,12 @@ While the GPU is busy, a GPU trial is paused, in one of three ways (Trial.pause 
 In every mode the paused time is left out of the trial's cap and of the run's budget. A cap reached (or the run's
 budget spent) stops the child cleanly: SIGCONT, SIGTERM to its group, GRACE_S, then SIGKILL.
 
+The owner's manual pause (scripts/trials/pause.py, owner_pause.py; `control` reads its file at every poll):
+  pause     the same pause as a busy GPU, in the trial's own mode, but never limited by MAX_PAUSE_S (it may last days)
+  free_gpu  the trial is stopped at once as above, Outcome.stopped "owner": the runner records it "paused" and runs it
+            again after the resume
+A CPU trial never pauses (the runner holds the next one instead).
+
 Everything with a clock, a detector or a process is passed in: the tests use fakes (no GPU, no process, no waiting).
 """
 
@@ -37,9 +43,14 @@ SCRIPTS = HERE.parent
 POLL_S = 15.0
 GRACE_S = 30.0
 MAX_PAUSE_S = 3 * 3600.0          # one pause longer than this stops the trial (and the run): the GPU stays taken
+                                  # (a busy GPU only: the owner's manual pause has no limit)
+CONTROL_POLL_S = 1.0              # how often the owner's control file is looked at between two polls
+OWNER = -2.0                      # wait_free(): the owner paused the run meanwhile (the runner holds, then asks again)
+OWNER_REASON = "paused by the owner"
 OUT_OF_REACH_C = 10_000           # busy_reason's heat limit, never reached: heat is the benches' own business
 
 Detector = Callable[[], str]      # '' = the GPU is free, else why it is not
+Control = Callable[[], "dict | None"]   # None = no manual pause, else {"mode": "pause" | "free_gpu", "since", "id"}
 
 
 def gpu_busy_reason() -> str:
@@ -101,22 +112,47 @@ def free_ollama_gpu(log=print, call=_ollama) -> list[str]:
 # --------------------------------------------------------------------------- #
 
 class Budget:
-    """Trial time of the whole run: wall time since start minus the GPU lane's pauses, plus what a --resume found
-    already spent in the folder."""
+    """Trial time of the whole run: wall time since start minus the GPU lane's pauses (and the time of a trial the
+    owner's --free-gpu threw away), plus what a --resume found already spent in the folder."""
 
     def __init__(self, cap_s: float, clock: Callable[[], float] = time.monotonic, spent_s: float = 0.0):
         self.cap_s, self.clock, self.spent_before = cap_s, clock, spent_s
         self.started = clock()
         self.paused_s = 0.0
+        self.owner_paused_s = 0.0          # the part of paused_s the owner asked for (pause.py)
+        self.refunded_s = 0.0              # trial time of stopped-by-the-owner runs that are run again from the start
+        self.hold_since: float | None = None   # an open pause of the run between two trials (the runner's hold)
         self._lock = threading.Lock()
 
-    def add_pause(self, seconds: float) -> None:
+    def add_pause(self, seconds: float, owner: float = 0.0) -> None:
         with self._lock:
             self.paused_s += seconds
+            self.owner_paused_s += owner
+
+    def refund(self, seconds: float) -> None:
+        with self._lock:
+            self.refunded_s += max(0.0, seconds)
+
+    def hold(self) -> None:
+        """A pause of the whole run starts (between two trials): the budget stops until release()."""
+        with self._lock:
+            if self.hold_since is None:
+                self.hold_since = self.clock()
+
+    def release(self, owner: bool = True) -> float:
+        with self._lock:
+            if self.hold_since is None:
+                return 0.0
+            seconds, self.hold_since = self.clock() - self.hold_since, None
+            self.paused_s += seconds
+            self.owner_paused_s += seconds if owner else 0.0
+            return seconds
 
     def used(self, open_pause: float = 0.0) -> float:
         with self._lock:
-            return self.spent_before + self.clock() - self.started - self.paused_s - open_pause
+            held = self.clock() - self.hold_since if self.hold_since is not None else 0.0
+            return (self.spent_before + self.clock() - self.started - self.paused_s - self.refunded_s - held
+                    - open_pause)
 
     def left(self, open_pause: float = 0.0) -> float:
         return self.cap_s - self.used(open_pause)
@@ -165,12 +201,15 @@ class Outcome:
     active_s: float = 0.0
     paused_s: float = 0.0
     pauses: list[dict] = field(default_factory=list)
-    stopped: str = ""          # '' its end; "cap" its own cap; "budget" the run's 5 h; "pause" too long; "interrupted"
+    stopped: str = ""          # '' its end; "cap" its own cap; "budget" the run's 5 h; "pause" too long; "interrupted";
+                               # "owner" the owner's --free-gpu (the runner records it "paused" and runs it again)
     yielded: int = 0                    # staging turns stopped by a yield pause
+    owner_paused_s: float = 0.0         # the part of paused_s the owner asked for
 
     def as_dict(self) -> dict:
         return {"exit_code": self.exit_code, "active_s": round(self.active_s, 1), "paused_s": round(self.paused_s, 1),
-                "pauses": self.pauses, "stopped": self.stopped, "yielded": self.yielded}
+                "pauses": self.pauses, "stopped": self.stopped, "yielded": self.yielded,
+                "owner_paused_s": round(self.owner_paused_s, 1)}
 
 
 @dataclass
@@ -187,10 +226,34 @@ class Supervisor:
     log: Callable[[str], None] = lambda text: print(text, flush=True)
     abort: threading.Event = field(default_factory=threading.Event)     # set: the running child is stopped
     free: Callable[..., object] | None = None    # free_ollama_gpu in a real run: before each GPU trial
+    control: Control | None = None               # the owner's manual pause (the runner sets owner_pause.read_control)
+    control_poll_s: float = CONTROL_POLL_S
+    tick: Callable[[], None] | None = None       # at every poll: the runner refreshes its state file
+
+    def manual(self) -> dict | None:
+        if self.control is None:
+            return None
+        try:
+            return self.control()
+        except Exception:                                     # noqa: BLE001 - an unreadable control is no pause
+            return None
+
+    def _nap(self) -> None:
+        """poll_s seconds, cut short when the owner's control changes (a pause, a resume, --free-gpu)."""
+        before, slept = (self.manual() or {}).get("id"), 0.0
+        step = min(self.control_poll_s, self.poll_s) if self.control_poll_s > 0 else self.poll_s
+        while slept < self.poll_s - 1e-9:
+            self.sleep(min(step, self.poll_s - slept))
+            slept += step
+            if (self.manual() or {}).get("id") != before:
+                return
 
     def wait_free(self, counts_in_budget: bool = False) -> float:
         """Before a GPU trial: waits while the GPU is busy. The wait is a pause of the run (not trial time), unless
-        `counts_in_budget`. Returns the seconds waited (-1 when it gave up after max_pause_s)."""
+        `counts_in_budget`. Returns the seconds waited, -1 when it gave up after max_pause_s, OWNER when the owner
+        paused the run meanwhile (the wait so far is a pause; the runner holds, then asks again)."""
+        if self.manual():
+            return OWNER
         if self.free is not None:
             self.free(self.log)
         reason = self.detector()
@@ -202,7 +265,10 @@ class Supervisor:
             if self.clock() - started >= self.max_pause_s:
                 self._close_pause(started, counts_in_budget)
                 return -1.0
-            self.sleep(self.poll_s)
+            self._nap()
+            if self.manual():
+                self._close_pause(started, counts_in_budget)
+                return OWNER
             reason = self.detector()
         return self._close_pause(started, counts_in_budget)
 
@@ -226,50 +292,78 @@ class Supervisor:
 
     def _watch(self, child, out: Outcome, cap_s: float, pause: str, engine: str, gpu: bool) -> Outcome:
         started = self.clock()
-        paused_since: float | None = None
+        paused_since: float | None = None   # an open pause (a busy GPU or the owner's)
+        limit_since: float | None = None    # its busy-GPU stretch: MAX_PAUSE_S counts only this
+        owner_since: float | None = None    # its owner's stretch, and the owner's seconds already closed in it
+        owner_s = 0.0
         reason = ""
+
+        def close(now: float) -> None:
+            owner = owner_s + (now - owner_since if owner_since is not None else 0.0)
+            self._resume(child, pause, out, paused_since, now, reason, gpu, owner)
+
         while True:
             code = child.poll()
             now = self.clock()
             open_pause = now - paused_since if paused_since is not None else 0.0
             out.active_s = now - started - out.paused_s - open_pause
+            if self.tick is not None:
+                self.tick()
             if code is not None:
                 if paused_since is not None:
-                    self._resume(child, pause, out, paused_since, now, reason, gpu)
+                    close(now)
                 out.exit_code = code
                 return out
+            manual = self.manual() if gpu else None
             stop = ("interrupted" if self.abort.is_set() else
+                    "owner" if manual and manual.get("mode") == "free_gpu" else
                     "budget" if self.budget.left(open_pause if gpu else 0.0) <= 0 else
                     "cap" if out.active_s >= cap_s else
-                    "pause" if paused_since is not None and open_pause >= self.max_pause_s else "")
+                    "pause" if limit_since is not None and now - limit_since >= self.max_pause_s else "")
             if stop:
                 if paused_since is not None:
-                    self._resume(child, pause, out, paused_since, now, reason, gpu)
+                    close(now)
+                if stop == "owner":
+                    self.log("the owner asked to free the GPU: the trial is stopped now and runs again after the resume")
                 out.stopped = stop
                 out.exit_code = self._stop(child)
                 return out
             if gpu:
                 busy = self.detector()
-                if busy and paused_since is None:
-                    paused_since, reason = now, busy
-                    self.log(f"GPU busy ({busy}): the trial pauses ({pause})")
+                why = f"{OWNER_REASON} ({manual.get('mode')})" if manual else busy
+                if why and paused_since is None:
+                    paused_since, reason, owner_s = now, why, 0.0
+                    self.log(f"{'the owner paused the run' if manual else f'GPU busy ({busy})'}: the trial pauses "
+                             f"({pause})")
                     if pause == "yield":
                         out.yielded += self.yielder(engine)
                     if pause in ("freeze", "yield"):
                         child.signal(signal.SIGSTOP)
-                elif not busy and paused_since is not None:
-                    self._resume(child, pause, out, paused_since, now, reason, gpu)
-                    paused_since = None
-                    self.log("GPU free again: the trial goes on")
-            self.sleep(self.poll_s)
+                elif not why and paused_since is not None:
+                    close(now)
+                    paused_since = owner_since = limit_since = None
+                    self.log("the pause is over: the trial goes on")
+                elif why and manual and OWNER_REASON not in reason:
+                    reason = f"{reason}; then {why}"
+                if paused_since is not None:
+                    if manual:                          # the owner's stretch: no limit
+                        limit_since = None
+                        owner_since = now if owner_since is None else owner_since
+                    else:                               # a busy GPU's stretch: MAX_PAUSE_S from its start
+                        limit_since = now if limit_since is None else limit_since
+                        if owner_since is not None:
+                            owner_s, owner_since = owner_s + now - owner_since, None
+            self._nap()
 
-    def _resume(self, child, pause: str, out: Outcome, since: float, now: float, reason: str, gpu: bool) -> None:
+    def _resume(self, child, pause: str, out: Outcome, since: float, now: float, reason: str, gpu: bool,
+                owner: float = 0.0) -> None:
         if pause in ("freeze", "yield"):
             child.signal(signal.SIGCONT)
         out.paused_s += now - since
+        out.owner_paused_s += owner
         out.pauses.append({"after_s": round(out.active_s, 1), "seconds": round(now - since, 1), "reason": reason})
         if gpu:
-            self.budget.add_pause(now - since)
+            self.budget.add_pause(now - since, owner=owner)
 
     def _stop(self, child) -> int | None:
         child.signal(signal.SIGCONT)

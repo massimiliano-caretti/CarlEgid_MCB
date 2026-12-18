@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Prove CarlEgid: stato
+Comment=Where the CarlEgid trials are: running or paused, the trial in progress, done and left (scripts/trials/pause.py status)
+Exec="@PYTHON@" "@REPO@/scripts/trials/pause.py" status --notify
+Path=@REPO@
+Icon=dialog-information
+Terminal=false
+Categories=Development;

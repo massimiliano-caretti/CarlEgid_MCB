@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Prove CarlEgid: riprendi
+Comment=Resume the CarlEgid trials where they were paused (scripts/trials/pause.py resume)
+Exec="@PYTHON@" "@REPO@/scripts/trials/pause.py" resume --notify
+Path=@REPO@
+Icon=media-playback-start
+Terminal=false
+Categories=Development;

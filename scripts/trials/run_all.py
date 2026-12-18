@@ -21,6 +21,10 @@ How it runs:
   - the CPU trials beside the GPU lane, from PC-5.4 on, never beside a trial that measures times;
   - each trial has its own cap and is stopped cleanly when it is reached; the whole run stops at 5 hours of trial
     time, whatever happens (a --resume continues the same 5 hours);
+  - you can pause it at any moment, for as long as you want: `python scripts/trials/pause.py pause` (the trial in
+    progress pauses as for your chat), `pause --free-gpu` (it is stopped, recorded "paused" and the GPU freed: the
+    staging copies, the trials' processes, their models in Ollama), then `pause.py resume`; `pause.py status` says
+    where it is. The runner waits meanwhile; the paused time is not trial time (trial_runner.py, owner_pause.py);
   - every trial writes data/trials/<date>/<trial>.json and .txt as it ends (with "reduced" where it was shortened),
     its log beside them, and one verdict line per switch it judges in switch_verdicts.jsonl (adopt / keep_off /
     not_measured: a skipped or stopped trial's switches are not_measured with why); at the end SUMMARY.md with the
@@ -43,25 +47,24 @@ import signal
 import subprocess
 import sys
 import textwrap
-import threading
 import time
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import owner_pause as op  # noqa: E402
 import supervise  # noqa: E402
-import trial_collect as collect  # noqa: E402
 import trial_plan as plan  # noqa: E402
 import trial_summary as summary  # noqa: E402
 import verdicts as vd  # noqa: E402
+from trial_runner import NO_TIME, Runner  # noqa: E402,F401 - the run itself (and its names, kept here for callers)
 
 ROOT = plan.ROOT
 TOTAL_CAP_H = 5.0
 STAGING_TOOL = ROOT / "scripts" / "dev" / "staging.py"
 STAGING_ROOT = Path.home() / "CarlEgid_staging"           # staging.DEFAULT_ROOT: a folder with no hidden part
 ADOPT = HERE / "adopt.py"                                 # agent A's: switches on what the verdicts adopt
-NO_TIME = "no time left in the 5 h"                       # an "if time remains" trial the hard stop leaves out
 CPU_EXTRA = "plan_cpu_extra"                              # agent A's CPU trials and their prepare step
 # PC-2.4 live needs the pre-warm on; PC-8 A's scenario D a model name the engine calls remote and never calls: an
 # endpoint on a loopback port where nothing listens, the staging copy's only remote endpoint (no list is read)
@@ -252,7 +255,8 @@ def _failures(result) -> str:
 # The dry run
 # --------------------------------------------------------------------------- #
 
-def render_plan(trials: list, checks: dict, ctx: plan.Ctx, cap_h: float, extra_note: str = "") -> str:
+def render_plan(trials: list, checks: dict, ctx: plan.Ctx, cap_h: float, extra_note: str = "",
+                optional: tuple = ()) -> str:
     times = plan.estimate(tuple(trials))
     judged = {switch for trial in trials for switch in trial.switches}
     lines = [f"Trials: {len(trials)}, results in {ctx.out}", "", "GPU lane, one at a time, in this order:"]
@@ -285,7 +289,16 @@ def render_plan(trials: list, checks: dict, ctx: plan.Ctx, cap_h: float, extra_n
               f"Switches judged: {len(judged)} by {sum(1 for t in trials if t.switches)} trials, one verdict line "
               f"each in {vd.FILE}; at the end adopt.py (its default dry run) shows what would be switched on "
               f"({'present' if ADOPT.is_file() else 'not here yet: agent A writes it'}).",
-              "", "Skipped, and why:"]
+              "", "Pause at any time, as long as you want (the results are kept): `python scripts/trials/pause.py "
+              "pause` (the trial in progress waits), `pause --free-gpu` (it stops, the GPU is freed, it runs again "
+              "after the resume), `resume`, `status`."]
+    if optional:
+        lines += ["", "Optional, not in the 5 hours (they are full): each runs only when named, with --only TRIAL "
+                  "(on another --date, or after this run):"]
+        lines += [f"  - {t.id}: {t.item}, cap {t.cap_min:g} min, ~{t.estimate_min:g} min: {t.title}"
+                  + (f" (already {status})" if (status := switch_status(t.item)).startswith("measured") else "")
+                  for t in optional]
+    lines += ["", "Skipped, and why:"]
     lines += [f"  - {name}: {why}" for name, why in plan.SKIPPED_BY_OWNER]
     lines += [f"  - {trial.item} {trial.id}: {reason}" for trial in trials
               if (reason := plan.skip_reason(trial, checks, ctx))]
@@ -373,156 +386,6 @@ class Staging:
             self.started = False
 
 
-# --------------------------------------------------------------------------- #
-# The run
-# --------------------------------------------------------------------------- #
-
-class Runner:
-    def __init__(self, ctx: plan.Ctx, trials: list, checks: dict, budget: supervise.Budget,
-                 sup: supervise.Supervisor, staging=None, cpu_sup: supervise.Supervisor | None = None,
-                 results: dict | None = None, rerun: tuple = (), parallel: bool = True, log=print):
-        self.ctx, self.trials, self.checks, self.budget, self.sup = ctx, trials, checks, budget, sup
-        self.cpu_sup = cpu_sup or sup
-        self.staging, self.results, self.rerun = staging, dict(results or {}), set(rerun)
-        self.parallel, self.log = parallel, log
-        self.rows: dict[str, dict] = {}
-        self.cpu_thread: threading.Thread | None = None
-        self.budget_spent = False
-        self.interrupted = False
-
-    def _base(self, trial) -> dict:
-        return {"trial": trial.id, "item": trial.item, "title": trial.title, "lane": trial.lane,
-                "cap_min": trial.cap_min, "reduced": trial.reduced, "checks": trial.checks}
-
-    def _record(self, trial, **fields) -> dict:
-        row = {**self._base(trial), **fields, "ended": datetime.now().isoformat(timespec="seconds")}
-        summary.write_result(self.ctx.out, row)
-        self.rows[trial.id] = row
-        self._verdicts(trial, row)
-        self.log(summary.short_text(row))
-        return row
-
-    def _verdicts(self, trial, row: dict) -> None:
-        """One line per switch the trial judges (its own verdicts, else not_measured with why)."""
-        if not getattr(trial, "switches", ()):
-            return
-        try:
-            rows = collect.trial_verdicts(trial, self.ctx, row["status"], row.get("reason", ""))
-            vd.replace_trial(self.ctx.out, trial.id, rows)
-        except (OSError, ValueError, KeyError) as exc:
-            self.log(f"{trial.id}: its verdicts were not written ({exc})")
-
-    def _skip(self, trial, reason: str) -> dict:
-        return self._record(trial, status="skipped", reason=reason, active_s=0.0, paused_s=0.0, pauses=[])
-
-    def run_trial(self, trial, sup: supervise.Supervisor) -> dict:
-        if trial.id in self.results and summary.done(self.results, trial.id) and trial.id not in self.rerun:
-            self.rows[trial.id] = self.results[trial.id]
-            self.log(f"{trial.id}: already {self.results[trial.id]['status']} in this folder (--resume)")
-            return self.results[trial.id]
-        if self.interrupted:
-            return self._skip(trial, "the run was interrupted (Ctrl+C)")
-        if self.budget.left() <= 0:
-            self.budget_spent = True
-            return self._skip(trial, "the 5-hour cap of trial time was reached before it")
-        if trial.own_staging and self.staging is not None and self.staging.started:
-            self.staging.stop()                                   # it starts its own copy on the same ports
-            self.log(f"{trial.id}: the trials' staging engine stopped (the trial starts its own)")
-        if trial.staging and self.staging is not None and not self.staging.started and not self.ctx.staging_error:
-            self.ctx.staging_error = self.staging.start() or ""   # before the first trial that needs it
-        reason = plan.skip_reason(trial, self.checks, self.ctx)
-        if reason:
-            return self._skip(trial, reason)
-        gpu = trial.lane == plan.GPU
-        if gpu and sup.wait_free() < 0:
-            return self._record(trial, status="stopped", reason="the GPU stayed busy too long before it",
-                                active_s=0.0, paused_s=0.0, pauses=[])
-        started = datetime.now().isoformat(timespec="seconds")
-        cap_s = trial.cap_min * 60                         # the run's budget is checked beside it (supervise.py)
-        log_path = self.ctx.out / f"{trial.id}.log"
-        outcome = sup.run(trial.command(self.ctx), self.ctx.env(trial.staging), ROOT, log_path, cap_s,
-                          trial.pause, self.ctx.engine, gpu)
-        log_text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
-        found = collect.COLLECTORS[trial.collect](trial, self.ctx, outcome.exit_code, log_text)
-        status, reason = found["status"], ""
-        if outcome.stopped:
-            status = "stopped"
-            reason = {"cap": f"its cap of {trial.cap_min:g} min was reached",
-                      "budget": "the 5-hour cap of trial time was reached",
-                      "pause": "the GPU stayed busy too long",
-                      "interrupted": "the run was interrupted"}[outcome.stopped]
-            self.budget_spent = self.budget_spent or outcome.stopped == "budget"
-        contended = (f"{outcome.yielded} staging turn(s) were stopped for your chat: the work in flight counts as "
-                     f"contended; run it again with --resume --rerun {trial.id}") if outcome.yielded else ""
-        return self._record(trial, status=status, reason=reason, started=started, **outcome.as_dict(),
-                            numbers=found["numbers"], text=found["text"], contended=contended,
-                            log=log_path.name)
-
-    def _cpu_lane(self) -> None:
-        for trial in [trial for trial in self.trials if trial.lane == plan.CPU]:
-            self.run_trial(trial, self.cpu_sup)
-
-    def _open_cpu_lane(self) -> None:
-        if self.cpu_thread is not None:
-            return
-        if self.parallel:
-            self.cpu_thread = threading.Thread(target=self._cpu_lane, name="trials-cpu-lane", daemon=True)
-            self.cpu_thread.start()
-        else:
-            self.cpu_thread = threading.Thread()          # the tests: the CPU lane in place, before the next trial
-            self._cpu_lane()
-
-    def _join_cpu_lane(self) -> None:
-        if self.cpu_thread is not None and self.cpu_thread.is_alive():
-            self.log("waiting for the CPU lane to end before a trial that measures times")
-            self.cpu_thread.join()
-
-    def _if_time(self, trial) -> dict:
-        """A trial of the "if time remains" block: run only when the trial time left is at least its cap."""
-        left = self.budget.left()
-        done = trial.id in self.results and summary.done(self.results, trial.id) and trial.id not in self.rerun
-        if not done and left < trial.cap_min * 60:
-            return self._skip(trial, f"{NO_TIME} ({left / 60:.0f} min left, its cap is {trial.cap_min:g} min)")
-        return self.run_trial(trial, self.sup)
-
-    def run(self) -> list[dict]:
-        gpu = [trial for trial in self.trials if trial.lane == plan.GPU and not getattr(trial, "if_time", False)]
-        later = [trial for trial in self.trials if getattr(trial, "if_time", False)]
-        try:
-            for trial in gpu:
-                if trial.opens_cpu_lane:
-                    self._open_cpu_lane()
-                if trial.quiet:
-                    self._join_cpu_lane()
-                self.run_trial(trial, self.sup)
-            self._open_cpu_lane()
-            self._join_cpu_lane()
-            for trial in later:                            # after both lanes: the CPU is quiet, times hold
-                self._if_time(trial)
-        except KeyboardInterrupt:
-            self.interrupted = True
-            self.log("interrupted: the trials left are recorded as skipped")
-            for sup in (self.sup, self.cpu_sup):
-                sup.abort.set()
-            if self.cpu_thread is not None and self.cpu_thread.is_alive():
-                self.cpu_thread.join(timeout=supervise.GRACE_S * 3)
-            for trial in self.trials:
-                if trial.id not in self.rows:
-                    self._skip(trial, "the run was interrupted (Ctrl+C)")
-        finally:
-            if self.staging is not None:
-                self.staging.stop()
-        rows = [self.rows.get(trial.id) or self._skip(trial, "not reached") for trial in self.trials]
-        path = summary.write_summary(self.ctx.out, rows, plan.SKIPPED_BY_OWNER, plan.PENDING_LATER,
-                                     self.budget.used(), self.budget.paused_s, self.budget_spent)
-        words = vd.plain_words(vd.read_all(self.ctx.out))
-        with Path(path).open("a", encoding="utf-8") as handle:
-            handle.write("\n## Switches\n\n" + "\n".join(f"- {line}" for line in words) + "\n")
-        for line in words:
-            self.log(line)
-        return rows
-
-
 def adopt_dry_run(out: Path, python: str, run=subprocess.run, log=print) -> int | None:
     """The last step: adopt.py on the run folder, which is a dry run unless --apply is given (it has no --dry-run
     flag): what would be switched on. None when agent A's script is not here."""
@@ -532,6 +395,31 @@ def adopt_dry_run(out: Path, python: str, run=subprocess.run, log=print) -> int 
         return None
     log(f"\n$ adopt.py {out}   (a dry run: nothing is changed; the owner adds --apply)")
     return run([python, str(ADOPT), str(out)], cwd=str(ROOT)).returncode
+
+
+def switch_status(switch: str, path: Path = ROOT / "eval" / "off_status.yaml") -> str:
+    """The switch's status in eval/off_status.yaml ('' when it is not there): the dry run says which optional trial
+    was already measured."""
+    import yaml
+
+    try:
+        found = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get(switch) or {}
+    except (OSError, ValueError):
+        return ""
+    return str(found.get("status") or "") if isinstance(found, dict) else ""
+
+
+def run_models(ctx: plan.Ctx, settings: Path = ROOT / "config" / "settings.yaml") -> tuple[str, ...]:
+    """The models the trials load in Ollama: the ones pause.py --free-gpu unloads (other programs' are left). The
+    staging copies' embedding model (memory.embedding_model, the settings every copy starts from) too."""
+    import yaml
+
+    try:
+        embedding = str(((yaml.safe_load(settings.read_text(encoding="utf-8")) or {}).get("memory") or {})
+                        .get("embedding_model") or "")
+    except (OSError, ValueError, AttributeError):
+        embedding = ""
+    return tuple(sorted({ctx.model, ctx.editor_model, plan.VISION_MODEL, embedding} - {""}))
 
 
 def _interrupt(signum, frame):
@@ -555,9 +443,17 @@ def main(argv: list[str] | None = None) -> int:
     everything = with_extra(plan.PLAN, extra_cpu, extra_gpu) + plan.OPTIONAL
     trials = [trial for trial in everything                  # an optional trial: only by --only
               if trial.id in args.only or (not args.only and trial not in plan.OPTIONAL)]
+    state = None
     if not args.dry_run and not args.prepare:
         if out.exists() and not args.resume and summary.load_results(out):
             raise SystemExit(f"{out} already holds results: add --resume (or choose another --date)")
+        state = op.RunState(out, state="preparing", date=args.date, models=run_models(ctx),
+                            staging=f"trials-{args.date}", resumed=bool(args.resume))
+        state.update()                                     # pause.py finds this run from now on
+        pause = op.read_control(out)
+        if pause:
+            print(f"PAUSED by you since {pause['since']} ({pause['mode']}): the preparation runs, then the run waits "
+                  "for `python scripts/trials/pause.py resume`", flush=True)
     if not args.dry_run:
         print("Preparation (outside the 5 hours):", flush=True)
         prepare(ctx, extra)
@@ -567,7 +463,8 @@ def main(argv: list[str] | None = None) -> int:
         print("\nPreconditions (a missing model is never pulled: `ollama pull` needs the owner's OK):")
         print("\n".join(f"  [{'ok' if row['ok'] else 'MISSING'}] {row['detail']}" for row in checks.values()))
         return 0
-    print(render_plan(trials, checks, ctx, args.total_cap_h, extra_note), flush=True)
+    print(render_plan(trials, checks, ctx, args.total_cap_h, extra_note, () if args.only else plan.OPTIONAL),
+          flush=True)
     if args.dry_run:
         return 0
     results = summary.load_results(out) if args.resume else {}
@@ -578,7 +475,8 @@ def main(argv: list[str] | None = None) -> int:
     sup = supervise.Supervisor(budget, free=supervise.free_ollama_gpu)
     signal.signal(signal.SIGTERM, _interrupt)
     runner = Runner(ctx, trials, checks, budget, sup, results=results, rerun=tuple(args.rerun),
-                    staging=Staging(ctx, f"trials-{args.date}", out / "staging.log", sets=staging_sets(extra)))
+                    staging=Staging(ctx, f"trials-{args.date}", out / "staging.log", sets=staging_sets(extra)),
+                    models=run_models(ctx), state=state)
     started = time.monotonic()
     try:
         rows = runner.run()

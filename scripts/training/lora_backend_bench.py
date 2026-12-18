@@ -60,7 +60,16 @@ def _get(path: str, method: str = "GET", timeout: int = 20):
                 raise
 
 
+def owner_paused() -> bool:
+    """The trials runner's control file exists (CARLEGID_TRIALS_PAUSE_FILE, set for its GPU trials only): the owner
+    paused the trials with scripts/trials/pause.py, which every wait on a live chat honours."""
+    path = os.environ.get("CARLEGID_TRIALS_PAUSE_FILE", "")
+    return bool(path) and os.path.exists(path)
+
+
 def chats_active() -> list:
+    if owner_paused():
+        return ["paused-by-the-owner"]
     try:
         return list(_get("/api/chat-active/all").get("conversation_ids") or [])
     except Exception:
@@ -104,6 +113,8 @@ def gpu_state() -> dict:
 
 def busy_reason(limit_c: int, own: set[int] = frozenset(), cool_c: int = 0) -> str:
     """'' when the GPU may be used now, else why not (cool_c: every run starts from the same temperature)."""
+    if owner_paused():
+        return "paused by the owner (scripts/trials/pause.py)"
     chats = chats_active()
     if chats:
         return f"{len(chats)} chat(s) in progress"

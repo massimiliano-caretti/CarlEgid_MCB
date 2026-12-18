@@ -4,7 +4,10 @@ of one group (screens_<group>.py) on their own staging copies (one per distinct 
 each, started and stopped here: the runner's shared copy is stopped before, Trial.own_staging), then the judge's
 questions (if the trial judge-validation passed its calibration), then the pre-registered decision per switch
 (screens.py). Writes <trial>.verdicts.json (the runner moves it into switch_verdicts.jsonl), <trial>.runs.json (every
-run: the evidence) and the facts. While the GPU is busy (a chat on the live CarlEgid) it waits before the next run.
+run: the evidence) and the facts. While the GPU is busy (a chat on the live CarlEgid, or the owner's pause) it waits
+before the next run. With --checkpoint, the runs are saved after each staging copy and a copy whose runs are all saved
+is not started again: stopped by the owner's pause.py --free-gpu, the trial goes on from there (run_all.py keeps the
+file across the pause and a --resume, and removes it before a fresh run).
 """
 
 from __future__ import annotations
@@ -55,6 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--slot-min", type=float, default=0.0,
                         help="no copy or run starts after it (their screens: not_measured); the verdicts are still "
                              "written before the runner's cap")
+    parser.add_argument("--checkpoint", type=Path, default=None, help="the runs saved after each copy (resumable)")
     args = parser.parse_args(argv)
     common.finish_on_sigterm()
     module = importlib.import_module(f"screens_{args.group}")
@@ -85,8 +89,9 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         args.work.mkdir(parents=True, exist_ok=True)
+        save = (lambda runs: sr.save_checkpoint(args.checkpoint, runs)) if args.checkpoint else None
         result = sr.run_group(module, make_copy, make_runner, busy_wait, log=lambda line: print(line, flush=True),
-                              slot_s=args.slot_min * 60)
+                              slot_s=args.slot_min * 60, restored=sr.load_checkpoint(args.checkpoint), save=save)
         valid = judge_valid(args.judge_facts)
         sr.judge_runs(module, result, sr.OllamaJudge(args.judge_model), valid)
         evidence = f"{args.trial}.runs.json"
@@ -95,9 +100,10 @@ def main(argv: list[str] | None = None) -> int:
         rows = sr.decide_group(module, result, args.trial, valid, evidence)
         counted = vd.counts(rows)
         numbers = {"verdicts": counted, "copies": result.copies_started, "copies_failed": result.failed,
+                   "copies_from_checkpoint": result.copies_restored,
                    "runs": len(result.runs), "judge_valid": valid, "minutes": round(result.seconds / 60, 1),
                    "slot_over": result.late}
-        status = "passed" if result.copies_started and not result.failed else "failed"
+        status = "passed" if result.copies_started + result.copies_restored and not result.failed else "failed"
         text = (f"{len(module.SCREENS)} screens in {result.copies_started} copies, {len(result.runs)} runs: "
                 f"{counted['adopt']} adopt, {counted['keep_off']} keep off, {counted['not_measured']} not measured"
                 + (" (the slot ran out before some runs)" if result.late else ""))

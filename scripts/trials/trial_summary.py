@@ -2,8 +2,9 @@
 The trials' results (scripts/trials/run_all.py): one data/trials/<date>/<trial>.json plus a short <trial>.txt written
 as each trial ends, which trials --resume finds done, and SUMMARY.md at the end of a run.
 
-Status: passed | failed | skipped | stopped (its cap, the run's 5 hours, a pause too long, Ctrl+C). A shortened trial
-also carries "reduced" (how it was shortened): its numbers are indications, never full measurements.
+Status: passed | failed | skipped | stopped (its cap, the run's 5 hours, a pause too long, Ctrl+C) | paused (the
+owner's pause.py --free-gpu stopped it: it runs again after the resume, or with --resume; never a failure). A shortened
+trial also carries "reduced" (how it was shortened): its numbers are indications, never full measurements.
 """
 
 from __future__ import annotations
@@ -12,7 +13,9 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-DONE = ("passed", "failed")          # --resume skips these; skipped / stopped trials run again
+DONE = ("passed", "failed")          # --resume skips these; skipped / stopped / paused trials run again
+STATUSES = ("passed", "failed", "skipped", "stopped", "paused")
+NOT_RESULTS = (".facts.json", ".bench.json", ".checkpoint.json", ".verdicts.json")   # beside the results
 NOT_CLAIMS = "Reduced runs are indications, not claims for docs/CLAIMS.md."
 
 
@@ -45,7 +48,7 @@ def short_text(result: dict) -> str:
 def load_results(out: Path) -> dict[str, dict]:
     found = {}
     for path in sorted(out.glob("*.json")) if out.is_dir() else []:
-        if path.name.endswith((".facts.json", ".bench.json")):
+        if path.name.endswith(NOT_RESULTS) or path.name.startswith(("PAUSE", "RUN_STATE")):
             continue
         try:
             row = json.loads(path.read_text(encoding="utf-8"))
@@ -60,9 +63,16 @@ def done(results: dict[str, dict], trial: str) -> bool:
     return (results.get(trial) or {}).get("status") in DONE
 
 
+def counted_s(row: dict) -> float:
+    """The trial time a row counts in the 5 hours: its own (not when the owner's --free-gpu threw it away: counted
+    false) plus what its earlier paused attempts counted (spent_before_s)."""
+    own = float(row.get("active_s") or 0) if row.get("counted", True) else 0.0
+    return own + float(row.get("spent_before_s") or 0)
+
+
 def spent_s(results: dict[str, dict]) -> float:
     """Trial time already spent in this folder (a --resume continues the same 5 hours)."""
-    return sum(float(row.get("active_s") or 0) for row in results.values() if row.get("lane") == "gpu")
+    return sum(counted_s(row) for row in results.values() if row.get("lane") == "gpu")
 
 
 def _minutes(seconds) -> str:
@@ -81,11 +91,13 @@ def _numbers(row: dict) -> str:
 
 
 def plain_words(rows: list[dict], stopped_by_budget: bool) -> list[str]:
-    counts = {status: sum(1 for row in rows if row["status"] == status)
-              for status in ("passed", "failed", "skipped", "stopped")}
-    reduced = [row["item"] for row in rows if row.get("reduced") and row["status"] != "skipped"]
+    counts = {status: sum(1 for row in rows if row["status"] == status) for status in STATUSES}
+    reduced = [row["item"] for row in rows if row.get("reduced") and row["status"] not in ("skipped", "paused")]
     lines = [f"{counts['passed']} trial(s) passed, {counts['failed']} failed, {counts['skipped']} skipped and "
              f"{counts['stopped']} stopped before their end."]
+    if counts["paused"]:
+        lines.append(f"{counts['paused']} trial(s) paused by you and not run again yet: the same command with "
+                     "--resume runs them (a trial with a checkpoint goes on from it).")
     if reduced:
         lines.append(f"Shortened on purpose: {', '.join(reduced)}. Their numbers show a direction only.")
     for row in rows:
@@ -103,11 +115,16 @@ def plain_words(rows: list[dict], stopped_by_budget: bool) -> list[str]:
 
 
 def write_summary(out: Path, rows: list[dict], skipped_by_plan, pending_later, total_s: float, paused_s: float,
-                  stopped_by_budget: bool, now: datetime | None = None) -> Path:
+                  stopped_by_budget: bool, now: datetime | None = None, owner_paused_s: float = 0.0,
+                  given_back_s: float = 0.0) -> Path:
     now = now or datetime.now()
+    paused = (f"the time paused for your chats and by you, {_minutes(paused_s)} ({_minutes(owner_paused_s)} by you)"
+              if owner_paused_s else f"the time the GPU was busy with your chats, {_minutes(paused_s)}")
+    back = (f" The trial time of runs your --free-gpu stopped and that ran again from their start, "
+            f"{_minutes(given_back_s)}, is not counted either." if given_back_s else "")
     lines = [f"# Trials of {out.name}", "",
              f"Written {now.isoformat(timespec='minutes')}. Trial time {_minutes(total_s)} of the 5-hour budget "
-             f"(the time the GPU was busy with your chats, {_minutes(paused_s)}, is not counted).", "",
+             f"({paused}, is not counted).{back}", "",
              "| # | Item | Trial | Status | Reduced | Trial time | Key numbers |", "|---|---|---|---|---|---|---|"]
     for number, row in enumerate(rows, 1):
         status = row["status"] + (", reduced" if row.get("reduced") and row["status"] != "skipped" else "")

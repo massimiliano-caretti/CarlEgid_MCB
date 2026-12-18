@@ -274,6 +274,7 @@ class GroupRun:
     seconds: float = 0.0
     late: bool = False                          # the slot ran out: some runs were not started
     waited_s: float = 0.0                       # waits while the GPU was busy (not counted in the slot)
+    copies_restored: int = 0                    # copies whose runs came whole from the checkpoint (not started again)
 
 
 def _arm_fields(screen: sc.Screen, arm: str) -> dict:
@@ -290,21 +291,43 @@ def _key(copy: str, arm: str, probe: sc.Probe, fields: dict) -> tuple:
     return copy, arm, probe.key, json.dumps(fields, sort_keys=True, default=str)
 
 
+def _planned_keys(members: list, shared: tuple) -> set[tuple]:
+    """Every run key the copies sharing one staging instance make (the order of run_group)."""
+    keys = set()
+    for plan in members:
+        keys |= {_key(plan.name, "base", probe, {}) for probe in shared}
+        for screen, arm in plan.runs:
+            fields = _arm_fields(screen, arm)
+            keys |= {_key(plan.name, arm, probe, fields) for probe in (*screen.controls, screen.probe)}
+    return keys
+
+
 def run_group(module: Any, make_copy: Callable[[str, list[str]], Any], make_runner: Callable[[Any], Callable],
               busy_wait: Callable[[], float] = lambda: 0.0, log: Callable[[str], None] = print,
-              clock: Callable[[], float] = time.monotonic, slot_s: float = 0.0) -> GroupRun:
+              clock: Callable[[], float] = time.monotonic, slot_s: float = 0.0, restored: dict | None = None,
+              save: Callable[[dict], None] | None = None) -> GroupRun:
     """Every copy of the group's plan, in order: started once per distinct settings, its runs, stopped. With a slot
     (seconds), no run and no copy starts after it: their screens are then not_measured (a run is missing), and the
-    trial still writes its verdicts before the runner's cap."""
+    trial still writes its verdicts before the runner's cap.
+    The checkpoint (the owner's pause, trial_runner.py): `restored` holds the runs of an earlier attempt; an instance
+    whose every run is there is not started again (an instance done in part runs again whole, on a fresh copy);
+    `save(runs)` is called after each instance."""
     plans = sc.plan_copies(module.SCREENS, module.BASE, module.JOINT)
     shared = getattr(module, "CONTROLS", ())
     result = GroupRun()
+    restored = dict(restored or {})
     started = clock()
     instances: dict[tuple, list] = {}
     for plan in plans:
         instances.setdefault(tuple(plan.settings), []).append(plan)
     late = (lambda: clock() - started - result.waited_s > slot_s) if slot_s > 0 else (lambda: False)
     for settings, members in instances.items():
+        planned = _planned_keys(members, shared)
+        if planned and planned <= set(restored):
+            result.runs.update({key: restored[key] for key in planned})
+            result.copies_restored += 1
+            log(f"copy {members[0].name}: its {len(planned)} runs come from the checkpoint")
+            continue
         if late():
             result.late = True
             log(f"the slot of {slot_s / 60:.0f} min is over: copy {members[0].name} and the rest not started")
@@ -329,8 +352,30 @@ def run_group(module: Any, make_copy: Callable[[str, list[str]], Any], make_runn
                     _run_once(result, plan.name, arm, screen.probe, fields, runner, busy_wait, late)
         finally:
             copy.stop()
+        if save is not None:
+            save(result.runs)
     result.seconds = round(clock() - started, 1)
     return result
+
+
+def save_checkpoint(path: Path, runs: dict) -> None:
+    """The runs so far, atomically (a stop between two copies never leaves half a file)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".part")
+    temporary.write_text(json.dumps({"runs": [[list(key), run] for key, run in runs.items()]}, ensure_ascii=False,
+                                    default=str), encoding="utf-8")
+    temporary.replace(path)
+
+
+def load_checkpoint(path: Path | None) -> dict:
+    """{run key: run} of an earlier attempt ({} when there is none or it cannot be read: everything runs)."""
+    if path is None or not path.is_file():
+        return {}
+    try:
+        found = json.loads(path.read_text(encoding="utf-8")).get("runs") or []
+        return {tuple(key): run for key, run in found if isinstance(run, dict)}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
 
 
 class _DryCopy:

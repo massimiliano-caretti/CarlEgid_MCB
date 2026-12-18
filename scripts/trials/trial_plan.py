@@ -121,6 +121,8 @@ class Trial:
     cannot_show: str = ""                       # what the reduced run cannot show
     if_time: bool = False                       # the "if time remains" block: after the GPU lane and the CPU lane,
                                                 # only when the trial time left is at least its cap
+    resumable: bool = False                     # keeps a checkpoint (<trial>.checkpoint.json): stopped by the owner's
+                                                # --free-gpu, it goes on from it (trial_runner.py)
 
 
 def _script(*parts: str) -> str:
@@ -146,6 +148,7 @@ def _screens(group: str, model: Callable[[Ctx], str]) -> Callable[[Ctx], list[st
                               str(c.work / trial), "--samples", str(c.sample_dir()), "--judge-facts",
                               str(c.facts("judge-validation")), "--model", model(c), "--judge-model", c.model,
                               "--date", c.date, "--slot-min", str(SCREEN_SLOT_MIN[group]),
+                              "--checkpoint", str(c.out / f"{trial}.checkpoint.json"),
                               *(["--yarn-gguf", str(c.yarn_gguf())] if group == "engine" else []))
 
 
@@ -170,7 +173,7 @@ PLAN: tuple[Trial, ...] = (
           GPU, 14, 13, SCREEN_RULE + "; the measure: prompt tokens, recall of an earlier fact as control",
           _screens("engine", lambda c: c.editor_model),
           reduced="one probe and one control per switch, one repetition", pause="self", quiet=True,
-          own_staging=True, needs=("editor_model",), switches=group_switches("engine"),
+          own_staging=True, needs=("editor_model",), switches=group_switches("engine"), resumable=True,
           cannot_show="effects beyond the probed turn; a gain smaller than the 10 % margin"),
     Trial("pc51-techniques", "PC-5.1", "own training techniques on Qwen3-1.7B QLoRA", GPU, 11, 10,
           "each technique alone against its baseline: median step time, peak VRAM, loss within 0.02; keep / drop",
@@ -272,14 +275,14 @@ PLAN: tuple[Trial, ...] = (
           SCREEN_RULE + "; checks: words, language, a tool used or not, the judge's yes/no (if valid)",
           _screens("chat", lambda c: c.editor_model),
           reduced="one probe and the shared controls per switch, one repetition, the smallest local model",
-          pause="self", own_staging=True, needs=("editor_model",), switches=group_switches("chat"),
+          pause="self", own_staging=True, needs=("editor_model",), switches=group_switches("chat"), resumable=True,
           cannot_show="effects on other models or messages; a switch whose gain is rarer than its one probe"),
     Trial("screens-media", "B-GPU", "media description screens (files of known content)", GPU, 10, 9,
           SCREEN_RULE + "; the file decides the answer (a short red shot, speech after silence, a tracked change, a "
           "table in a scan)",
           _screens("media", lambda c: c.editor_model),
           reduced="one sample per switch, one repetition", pause="self", own_staging=True, needs=("editor_model",),
-          switches=group_switches("media"),
+          switches=group_switches("media"), resumable=True,
           cannot_show="real recordings and documents (synthetic samples only)"),
     # ---- after the CPU lane: times again -----------------------------------------------------------------------
     Trial("training-switches", "B-GPU", "packing and the llama-server GRPO rollout, one short run per arm", GPU, 13,
@@ -296,6 +299,7 @@ PLAN: tuple[Trial, ...] = (
           _screens("code", lambda c: c.model),
           reduced="a micro task as probe and one as control per group, 150 s a task, one repetition",
           pause="self", quiet=True, own_staging=True, needs=("model",), switches=group_switches("code"),
+          resumable=True,
           cannot_show="which switch of a jointly screened group gives the gain; tasks longer than 150 s"),
     Trial("pc8-proof-live", "PC-8 C", "PC-8 part C live: a bug fix and a visual change delivered with their proof",
           GPU, 15, 12, "the bug's reproduction red before (190) and green after (verdict fixed, never fixed without "

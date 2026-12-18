@@ -16,6 +16,10 @@ within about POLL_S seconds: that run is "yielded" and the bench discards or rer
 A run with no staging turn to stop (the minimal loop or --raw talk to Ollama directly) cannot give the GPU back
 before its current call ends: it is "contended", and it too is discarded or rerun, never counted.
 
+The owner's pause of the trials (scripts/trials/pause.py) counts as a live chat: the trials runner names its control
+file in CARLEGID_TRIALS_PAUSE_FILE for its GPU trials, and while that file exists live_chats() reports OWNER_PAUSE, so
+a bench waits and yields exactly as for the owner's chat (unset, as everywhere else, nothing changes).
+
 The live engine (CARLEGID_LIVE_ENGINE, default https://127.0.0.1:8780, then plain http) is only READ: GET
 /api/chat-active/all. Not answering = not running = nobody chats there; CARLEGID_LIVE_ENGINE=off = no live app (the
 tests). A bench pointed at the live engine itself
@@ -40,6 +44,14 @@ POLL_S = 10.0
 LIVE_PORTS = (8780, 8781)                 # the live engine and its interface (CLAUDE.md); staging is 8783-8785
 ACTIVE = "/api/chat-active/all"
 STOP = "/api/chat-active/all/stop"
+PAUSE_ENV = "CARLEGID_TRIALS_PAUSE_FILE"  # scripts/trials/owner_pause.py: set by the trials runner only
+OWNER_PAUSE = "paused-by-the-owner"
+
+
+def owner_paused() -> bool:
+    """The trials runner's control file exists: the owner paused the trials (pause.py)."""
+    path = os.environ.get(PAUSE_ENV, "")
+    return bool(path) and os.path.exists(path)
 
 
 def live_bases() -> list[str]:
@@ -62,7 +74,10 @@ def _request(url: str, method: str = "GET", timeout: float = 5.0) -> dict:
 
 
 def live_chats(bases: list[str] | None = None, get: Callable[[str], dict] = _request) -> list[str]:
-    """The live engine's chats with a turn running ([] when it does not answer: nobody chats there)."""
+    """The live engine's chats with a turn running ([] when it does not answer: nobody chats there); the owner's
+    pause of the trials counts as one."""
+    if owner_paused():
+        return [OWNER_PAUSE]
     for base in live_bases() if bases is None else bases:
         try:
             return [str(item) for item in get(base + ACTIVE).get("conversation_ids") or []]

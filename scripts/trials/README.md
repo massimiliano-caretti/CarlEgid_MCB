@@ -12,7 +12,7 @@ fixed order, within a hard 5 hours of trial time. You launch it; nothing starts 
 # before its 5 hours start.
 ~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --prepare --base-model <Qwen3-1.7B folder>
 
-# the run (from the main checkout, when you do not need the GPU for a while)
+# the run (from the main checkout, when you do not need the GPU for a while; pause it at any time: below)
 ~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --base-model <Qwen3-1.7B folder>
 
 # after a stop: the same command with --resume skips the trials already passed or failed
@@ -22,7 +22,61 @@ fixed order, within a hard 5 hours of trial time. You launch it; nothing starts 
 Other options: `--training-python` (default `~/miniforge3/bin/python`), `--model` (default `qwen3.5:9b`, the coding
 trials and the judge), `--editor-model` (default `qwen3.5:4b`: PC-2.4 live and the chat, media and engine screens),
 `--samples` (the screens' sample folder), `--gpu-lock` / `--staging-lock` (or `CARLEGID_GPU_LOCK` /
-`CARLEGID_STAGING_LOCK`: taken GPU first), `--rerun TRIAL` with `--resume`, `--only TRIAL`, `--date`.
+`CARLEGID_STAGING_LOCK`: taken GPU first), `--rerun TRIAL` with `--resume`, `--only TRIAL`, `--date`. The three
+optional trials (`gpu-artifact-proactive`, already measured and adopted; `gpu-artifact-proactive-more`;
+`gpu-artifact-answer-first`) are outside the 5 hours: each runs only with `--only`, and the dry run lists them.
+
+## Pause and resume, whenever you want
+
+The run can be paused at any moment, for as long as you want (hours or days: no limit), without losing a result.
+The runner keeps waiting meanwhile: nothing to launch again.
+
+```bash
+~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/pause.py pause              # hold: the GPU trial waits
+~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/pause.py pause --free-gpu   # stop it and free the card
+~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/pause.py resume             # go on
+~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/pause.py status             # where the run is
+```
+
+- **`pause`**: the GPU trial in progress pauses exactly as for your chat, in its own way (`freeze`, `yield` or
+  `self`, below), but with no time limit (the 3-hour limit of a busy GPU does not apply); its memory stays on the
+  card. No new trial starts. A CPU trial in progress ends normally (it does not use the GPU); the next one waits.
+- **`pause --free-gpu`**: the GPU trial in progress is stopped at once (SIGCONT, SIGTERM, 30 s, SIGKILL, as at a cap)
+  and recorded `paused` (never failed, never not_measured: it writes no verdict); every trial already finished stays
+  as it is. Then the GPU is freed: the shared staging copy, every process the GPU trials started (their own staging
+  copies, llama-server: each carries `CARLEGID_TRIAL_RUN` / `CARLEGID_TRIAL_LANE=gpu` in its environment) and the
+  run's models in Ollama (`qwen3.5:9b`, `qwen3.5:4b`, `qwen3-vl:8b`, `bge-m3`; other models are left alone) are
+  stopped or unloaded. The command waits for the runner's answer (up to 3 minutes) and prints the GPU memory in use.
+  `pause` then `pause --free-gpu` upgrades the pause; `--free-gpu` then `pause` keeps the GPU free.
+- **`resume`**: the run goes on within a second. A trial stopped by `--free-gpu` runs again: from its start (its
+  thrown-away time is given back to the 5 hours), or, for the four screens trials, from their checkpoint
+  (`<trial>.checkpoint.json`: the runs of every staging copy already finished are kept, the copy in progress runs
+  again whole; that time stays counted).
+- **`status`**: running or paused (since when, which mode, whether the GPU was freed), the trials in progress, done
+  and left, the trial time used of the 5 hours and the paused time.
+- Paused time counts neither in a trial's cap nor in the 5 hours (the summary shows how much was yours).
+- Safe at any moment: between two trials, during the preparation (the run then waits before its first trial), while
+  a trial waits for a busy GPU or pauses itself for your chat, twice in a row, and with no runner alive (`pause
+  --free-gpu` then frees what is left itself).
+- The trials that pause themselves (`self`) see your pause as one of your chats: the runner names its control file in
+  `CARLEGID_TRIALS_PAUSE_FILE` for its GPU trials, and `scripts/bench/live_chat_guard.py` and
+  `scripts/training/lora_backend_bench.py` report it as a live chat (unset everywhere else: nothing changes there).
+- **After a kill or a restart**: the same `run_all.py ... --resume` command keeps every finished trial, runs the
+  paused or interrupted one again (its checkpoint kept) and continues the same 5 hours. A pause still in place holds
+  it until `resume`.
+- Files, in the run folder: `PAUSE.json` (present = paused), `RUN_STATE.json` (the runner's state, read by `status`).
+  `pause.py` acts on the latest run of `data/trials/` (the one whose runner is alive), or on `--out DIR`.
+
+Desktop launchers (templates, `scripts/trials/desktop/`): "Prove CarlEgid: pausa (libera la GPU)" (`pause
+--free-gpu`), "Prove CarlEgid: riprendi" (`resume`) and "Prove CarlEgid: stato" (`status`), each answering with a
+desktop notification (`--notify`, notify-send). To install them, fill in the checkout and the Python:
+
+```bash
+for f in scripts/trials/desktop/*.desktop; do
+  sed -e "s|@REPO@|$PWD|g" -e "s|@PYTHON@|$HOME/miniforge3/envs/chatbot_llm/bin/python|g" "$f" \
+    > "$(xdg-user-dir DESKTOP)/$(basename "$f")"   # or ~/.local/share/applications/ (then allow launching)
+done
+```
 
 ## The plan
 
@@ -144,7 +198,8 @@ file and has no LoRA recipe for the distilled checkpoint).
 
 - **Your chat first.** While you chat on CarlEgid (or ComfyUI works on the card), the GPU trial in progress pauses
   and goes on when the GPU is free (`supervise.py`). Paused time is not trial time, neither for a trial's cap nor for
-  the 5 hours; the screens wait before each run and their slot does not count the wait.
+  the 5 hours; the screens wait before each run and their slot does not count the wait. Your own pause
+  (`pause.py`, above) works the same way, with no time limit.
 - **Caps.** Each trial is stopped cleanly at its cap (a screen trial stops starting runs at its slot, a minute or more
   before, so its verdicts are written); the run stops at 5 hours of trial time, whatever happens (a `--resume`
   continues the same 5 hours). A trial skipped or stopped leaves not_measured lines for its switches.
@@ -158,7 +213,8 @@ file and has no LoRA recipe for the distilled checkpoint).
 
 Tests (fakes only): `python -m pytest tests/tooling/test_trials_runner.py tests/tooling/test_trials_screens.py
 tests/tooling/test_trials_triggers.py tests/tooling/test_trials_project.py tests/tooling/test_trials_proof_live.py
-tests/tooling/test_team_vs_single.py`.
+tests/tooling/test_team_vs_single.py tests/tooling/test_trials_pause.py` (the pause: every moment a pause or a
+resume can arrive).
 
 ## The CPU lane's extra trials, and what happens after the run
 
