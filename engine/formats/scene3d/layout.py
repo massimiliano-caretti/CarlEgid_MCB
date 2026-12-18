@@ -281,11 +281,6 @@ class _Resolver:
     def inside(self, entry: Entry, number: int, ref: Placed, size, moving: bool):
         region = inner_region(ref)
         hx, hy, hz = region_half_extent(region)
-        scale = self.fit_scale(size, 2 * hx, 2 * hy, 2 * hz if hz > 0 else None)
-        note = ""
-        if scale < 1.0:
-            size = tuple(v * scale for v in size)
-            note = f"{entry.key} made {scale:.2f}x smaller to fit in the {ref.key}"
         if region["shape"] == "box":
             cx = (region["min"][0] + region["max"][0]) / 2
             cy = (region["min"][1] + region["max"][1]) / 2
@@ -293,6 +288,14 @@ class _Resolver:
         else:
             cx, cy = region["centre"][0], region["centre"][1]
             bottom = region["zmin"] if region["shape"] != "sphere" else region["zmin"] + 0.02 * ref.size[2]
+        room_h = 2 * hz if hz > 0 else None
+        if moving and region.get("water") is not None:               # a swimmer fits under the water's surface
+            room_h = min(room_h or 1e9, max(1e-3, region["water"] - bottom))
+        scale = self.fit_scale(size, 2 * hx, 2 * hy, room_h)
+        note = ""
+        if scale < 1.0:
+            size = tuple(v * scale for v in size)
+            note = f"{entry.key} made {scale:.2f}x smaller to fit in the {ref.key}"
         z = bottom
         if moving:                                                   # swimmers start mid-water
             top = min(region.get("water", 1e9), region["zmax"] if "zmax" in region else region["max"][2])

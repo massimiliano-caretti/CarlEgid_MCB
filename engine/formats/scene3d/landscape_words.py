@@ -55,6 +55,11 @@ ACTION_WORDS = {
               r"boit|boivent|boire|buvant|s abreuve\w*|"
               r"beb(?:e|en|er|iendo)|abrev\w*|"
               r"trinkt|trinken|sauft|saufen"),
+    "sit": (r"sits?(?: down)?|sitting(?: down)?|sat down|"
+            r"si sied\w*|sedut[oaie]|seder\w*|sedersi|accucciat\w*|si accucci\w*|"
+            r"s assied\w*|s asseoir|assis(?:e|es)?|"
+            r"se sienta\w*|sentad[oa]s?|sentarse|"
+            r"sitzt|sitzen|setzt sich|setzen sich|hinsetz\w*"),
     "look": (r"looks? around|looking around|gazes?|"
              r"si guard\w* (?:intorno|attorno|in giro)|guard\w* (?:intorno|attorno)|"
              r"regarde\w* autour|observe\w*|"

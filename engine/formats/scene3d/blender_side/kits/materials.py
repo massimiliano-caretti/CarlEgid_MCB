@@ -6,11 +6,12 @@ cached, so twenty goldfish share one material.
 
 Kinds: glass (a real transmissive wall: Cycles refracts it, EEVEE ray-traces the refraction), glass_dark (car and
 house windows), water, fin (a fish's thin membrane: translucent, its rays and pale edge from the mesh's fin_u / fin_v
-attributes), wood, metal, plastic, fabric, ceramic, stone, emissive, rubber, paper, fur, skin, scales,
-paint, wax, leaf, bark, sand, grass, plaster, cloud, window, facade. `shade` adds a finish a builder asked for
-(pebbles, pattern, spots, wool, bands, craters, stripes, tiles, glossy, strength, thin, glow, screen, painting...).
-`texture` is an installed PBR set ({"files": {"diffuse", "normal", "rough"}}) laid on with box projection, so no UVs.
-Every material goes through the shared haze (nodes.hazed), as the beach's do.
+attributes), coat (a procedural animal's fur: materials_coat.py), wood, metal, plastic, fabric, ceramic, stone,
+emissive, rubber, paper, fur, skin, scales, paint, wax, leaf, bark, sand, grass, plaster, cloud, window, facade.
+`shade` adds a finish a builder asked for (pebbles, pattern, spots, wool, bands, craters, stripes, tiles, glossy,
+strength, thin, glow, screen, painting...). `texture` is an installed PBR set ({"files": {"diffuse", "normal",
+"rough"}}) laid on with box projection, so no UVs. Every material goes through the shared haze (nodes.hazed), as
+the beach's do.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ _CACHE: dict = {}
 WATER_TINT = (0.76, 0.92, 0.88)     # what the water does to the light through a glass that holds it (EEVEE)
 KINDS = ("glass", "glass_dark", "water", "wood", "metal", "plastic", "fabric", "ceramic", "stone", "emissive",
          "rubber", "paper", "fur", "skin", "scales", "paint", "wax", "leaf", "bark", "sand", "grass", "plaster",
-         "cloud", "window", "facade", "fin")
+         "cloud", "window", "facade", "fin", "coat")
 
 
 def reset() -> None:
@@ -427,6 +428,12 @@ def _fin(mat, tree, rgba, shade, engine):
     from .materials_fish import fin
 
     return fin(mat, tree, rgba, shade, engine)
+
+
+def _coat(mat, tree, rgba, shade, engine):
+    from .materials_coat import coat                   # a procedural animal's fur (materials_coat.py)
+
+    return coat(mat, tree, rgba, shade, engine)
 
 
 def _paint(mat, tree, rgba, shade, engine):

@@ -9,8 +9,8 @@ capable, swimmers inside water, fliers in the air, containers still, contents in
     can_do(key, motion, asset=None) -> bool
 
 A Capability:
-    motions     the motions (spec.MOTIONS) it can do, and the still acts of a sequence (graze, drink, look: an
-                animal's head down to the grass or the water, a look round); "none" and "stop" always
+    motions     the motions (spec.MOTIONS) it can do, and the still acts of a sequence (graze, drink, look, sit: an
+                animal's head down to the grass or the water, a look round, sitting); "none" and "stop" always
     lives       "ground" (rests on the floor, the ground or the top of what it stands on), "water" (a swimmer: only
                 inside water), "air" (flies or floats: birds, planes, clouds, planets), "wall" (hangs on a wall),
                 "surface" (floats on water when there is some, else stands on the ground: boats)
@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from engine.formats.scene3d.blender_side.kits.quadruped_species import SPECIES_KEYS
 from engine.formats.scene3d.library import ITEMS
 
 
@@ -55,7 +56,7 @@ CLASSES: dict[str, Capability] = {
     "toy": _c("rotate path orbit bob fall sway", support=True),
     "fish": _c("swim rotate orbit drift bob", lives="water"),
     "amphibian": _c("swim walk run path orbit rotate sway fall bob drift graze drink look"),
-    "land_animal": _c("swim walk run path orbit rotate sway fall graze drink look"),
+    "land_animal": _c("swim walk run path orbit rotate sway fall graze drink look sit"),
     "flier": _c("fly walk path orbit drift bob fall sway rotate look", lives="air"),
     "person": _c("walk run drive ride path orbit rotate sway drink look"),
     "plant": _c("sway rotate"),
@@ -96,6 +97,8 @@ ITEM_CLASS: dict[str, str] = {
     "ball": "toy", "box": "toy", "book": "toy", "apple": "toy", "fruit": "toy", "sphere": "toy", "cylinder": "toy",
     "cone": "toy", "pyramid": "toy", "torus": "toy",
     "primitive": "unknown",
+    # every four-legged animal of the procedural rig (library._rig_items: lions, foxes, deer, mice...)
+    **{key: "land_animal" for key in SPECIES_KEYS},
 }
 
 # an installed model standing in for a name the library does not know: its Poly Haven category or Quaternius pack

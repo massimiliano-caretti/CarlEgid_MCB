@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import dataclasses
 
+from engine.formats.scene3d.animals import fur_colour, rig_entry, rigged, wants_statue
 from engine.formats.scene3d.assets import Index, load_index
 from engine.formats.scene3d.capabilities import capability
 from engine.formats.scene3d.asset_pick import asset_for as _asset_for
@@ -247,7 +248,8 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "",
     motions = plan_motions(spec, stage, layout, lines, land, motion_for)
     caps = {p.id: capability(p.key, _asset_info(index, assets[p.entry])) for p in layout.placed}
     notes += validate(stage, layout, motions, caps)
-    instances = [_instance(p, resolved[p.entry], assets[p.entry], motions[p.id]) for p in layout.placed]
+    instances = [_instance(p, resolved[p.entry], assets[p.entry], motions[p.id], spec.objects[p.entry].name)
+                 for p in layout.placed]
     face_camera(instances, toward_camera(spec.camera.shot, stage.view))     # the fish in front, the weed behind
     textures = _textures(index, kind, resolved, spec.seed)
     hdri = _hdri(index, spec, kind)
@@ -308,7 +310,7 @@ def _asset_info(index: Index | None, asset: dict | None) -> dict | None:
     return asset
 
 
-def _instance(p: Placed, found: Resolved, asset: dict | None, motion: dict | None) -> dict:
+def _instance(p: Placed, found: Resolved, asset: dict | None, motion: dict | None, name: str = "") -> dict:
     item = p.item
     data = {"id": p.id, "key": p.key, "size": list(p.size), "location": list(p.location), "yaw": p.yaw,
             "color": [round(c, 4) for c in found.color], "material": found.material, "relation": p.relation,
@@ -325,6 +327,10 @@ def _instance(p: Placed, found: Resolved, asset: dict | None, motion: dict | Non
             data["asset"] = {**asset, "clip": clip}
     if found.variant and not asset:
         data["variant"] = found.variant         # a double tail, blue fins, spots (variants.py, lib_variants.py)
+    if not asset and rigged(p.key) and not wants_statue(name):
+        data["rig"] = rig_entry(found)          # alive on its armature: gait, eyes, jaw, ears, tail (animals.py)
+        if found.color_asked:
+            data["color"] = [round(c, 4) for c in fur_colour(found.color)]
     if item.inner:
         from engine.formats.scene3d.layout import inner_region
 

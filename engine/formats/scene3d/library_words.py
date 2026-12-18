@@ -15,6 +15,8 @@ expressions with word boundaries added by the resolver.
     HOLDS_WORDS, INSIDE_WORDS   "X containing Y", "X con dentro Y"; "X with Y inside": a compound name split (tidy.py)
     PART_WORDS    the parts of a thing ("pinne", "tail", "roof"): a colour or material next to one is that part's
     BINDERS, NEUTRAL_WORDS   between a part and its colour ("le", "di"); words that ask for nothing ("con", "a forma")
+    PROCEDURAL_WORDS, STATUE_WORDS   "procedurale", "rigged"; "statua", "figurine", "toy": the procedural animal
+                  asked by name, or a still likeness of an animal (animals.py)
 """
 
 from __future__ import annotations
@@ -64,8 +66,11 @@ ITEM_WORDS: dict[str, str] = {
     "bird": r"birds?|uccell[oi]|uccellin[oi]|passer[oi]|oiseaux?|pajar[oi]s?|aves?|vogel|vogeln?|sparrows?|robins?",
     "duck": r"ducks?|anatr[ae]|papere?|canards?|patos?|enten?",
     "butterfly": r"butterfl(?:y|ies)|farfall[ae]|papillons?|mariposas?|schmetterling\w*",
-    "cat": r"cats?|kittens?|gatt[oi]|gattin[oi]|micio|chats?|gatos?|katzen?|katze",
-    "dog": r"dogs?|pupp(?:y|ies)|pugs?|can[ei]|cagnolin[oi]|cucciol[oi]|carlin[oi]|chiens?|perros?|hunde?|mops",
+    "cat": r"cats?|kittens?|gatt[oi]|gattin[oi]|micio|chats? tigres?|chats?|gatos?|katzen?|katze",
+    "dog": (r"dogs?|pupp(?:y|ies)|pugs?|can[ei]|cagnolin[oi]|cucciol[oi]|carlin[oi]|chiens?|perros?|hunde?|mops|"
+            # an animal on four legs and nothing more said: the procedural rig's default body (a dog's)
+            r"quadrupeds?|quadruped[ei]|quadrupedes?|cuadrupedos?|four[- ]legged(?: animals?| creatures?)?|"
+            r"(?:animal[ei]? )?(?:a )?quattro zampe|vierbeiner\w*"),
     "horse": r"horses?|cavall[oi]|chevaux|cheval|caballos?|pferde?",
     "cow": r"cows?|mucc[ah]e?|vacch[ae]|vaches?|vacas?|kuhe?",
     "sheep": r"sheep|pecor[ae]|moutons?|ovejas?|schafe?",
@@ -73,6 +78,56 @@ ITEM_WORDS: dict[str, str] = {
     "llama": r"llamas?|lama|lamas|alpacas?",
     "zebra": r"zebr[ae]s?|zebre|cebras?",
     "rabbit": r"rabbits?|bunn(?:y|ies)|conigli\w*|lapins?|conejos?|hasen?|kaninchen",
+    # ---- four-legged animals of the procedural rig (blender_side/kits/quadruped_species.py): alive, they walk
+    "lion": r"lions?|lionesse?s?|leon[ei]|leonessa|leonesse|lionnes?|leon(?:es)?|leona|lowen?|lowin",
+    "tiger": r"tigers?|tigress\w*|tigr[ei]|tigresse|tigres|tigerin",
+    "leopard": r"leopards?|leopard[oi]|leopardes?|leopardos?|leoparden?",
+    "cheetah": r"cheetahs?|ghepard[oi]|guepards?|guepardos?|geparde?n?",
+    "puma": r"pumas?|cougars?|mountain lions?|coguar[oi]|couguars?",
+    "panther": r"(?:black )?panthers?|panter[ae]|pantere|pantera nera|pantheres?|panteras?|panthern?",
+    "jaguar": r"jaguars?|giaguar[oi]|jaguares",
+    "lynx": r"lynx(?:es)?|lince|linci|linces|luchse?",
+    "wolf": r"wol(?:f|ves)|lup[oia]|lupi|lupe|louve?s?|loups|lobos?|lobas?|wolfe?",
+    "fox": r"fox(?:es)?|volp[ei]|renards?|zorr[oa]s?|fuchs|fuchse|fuchsin",
+    "coyote": r"coyotes?",
+    "jackal": r"jackals?|sciacall[oi]|chacals?|chacales|schakale?",
+    "hyena": r"hyenas?|ien[ae]|hyenes?|hienas?|hyanen?",
+    "bear": r"bears?|ors[oa]|orsi|orse|orsett[oi]|ours|ourses?|oursons?|osos?|osas?|baren|barin",
+    "polar_bear": (r"polar bears?|ors[oi] (?:polar[ei]|bianc[oh]i?)|ours (?:polaires?|blancs?)|osos? polar(?:es)?|"
+                   r"eisbar\w*"),
+    "panda": r"(?:giant )?pandas?",
+    "deer": r"deers?|stags?|fawns?|cerv[oi]|cerbiatt[oi]|dain[oi]|cerfs?|biches?|faons?|ciervos?|venados?|hirsche?|"
+            r"rehe?|rehkitz",
+    "reindeer": r"reindeers?|caribous?|renn[ae]|rennes|renos?|rentier\w*",
+    "moose": r"moose|elks?|alc[ei]|elans?|alces|elche?",
+    "antelope": r"antelopes?|antilop[ei]|antilopes?|antilopen?|gazell[ae]s?|gazelle|gacelas?|impalas?",
+    "goat": r"goats?|capr[ae]|caprett[oi]|chevres?|chevreaux?|cabras?|ziegen?|ibex(?:es)?|stambecc[oi]|chamois|"
+            r"camosci?o?|steinbock\w*|gamsen?",
+    "donkey": r"donkeys?|mules?|asin[oi]|asinell[oi]|mul[oi]|anes?|anesse|burros?|asnos?|mulas?|esel\w*|maultier\w*",
+    "bison": r"bisons?|buffal(?:o|oes)|bufal[oi]|bisonte|bisonti|buffles?|bisontes|bufalos?|wisente?|buffel\w*|"
+             r"yaks?|ox|oxen|bu[eo]i|bue",
+    "boar": r"(?:wild )?boars?|cinghial[ei]|sangliers?|jabal[ie]e?s?|wildschwein\w*",
+    "camel": r"camels?|dromedar(?:y|ies)|cammell[oi]|dromedari[oi]?|chameaux?|chameau|dromadaires?|camell[oa]s?|"
+             r"dromedarios?|kamele?|dromedare?",
+    "giraffe": r"giraff[ea]s?|giraffe|giraffen|jirafas?|girafes?",
+    "hare": r"hares?|lepr[ei]|lievres?|liebres?|feldhasen?",
+    "mouse": r"mouse|mice|top[oi]|topolin[oi]|souris|raton(?:es)?|mause?|maus",
+    "rat": r"rats?|ratt[oi]|ratas?|ratten?|ratte",
+    "hamster": r"hamsters?|cricet[oi]",
+    "squirrel": r"squirrels?|scoiattol[oi]|ecureuils?|ardillas?|eichhornchen|eichhorn\w*",
+    "hedgehog": r"hedgehogs?|porcospin[oi]|herissons?|erizos?|igel",
+    "raccoon": r"rac+oons?|procion[ei]|ratons? laveurs?|mapaches?|waschbaren?",
+    "badger": r"badgers?|tass[oi]|blaireaux?|blaireau|tejon(?:es)?|dachse?",
+    "otter": r"otters?|lontr[ae]|loutres?|nutrias?|otter[n]?",
+    "ferret": r"ferrets?|weasels?|minks?|stoats?|furett[oi]|donnol[ae]|ermellin[oi]|vison[ei]|furets?|belettes?|"
+              r"hurones?|comadrejas?|frettchen|wiesel\w*|nerze?",
+    "beaver": r"beavers?|castor[oi]|castors?|castores|biber\w*",
+    "guinea_pig": r"guinea pigs?|cavi[ae]|porcellin[oi] d india|cochons? d inde|cobayas?|cobay[oe]s?|meerschweinchen",
+    "capybara": r"capybaras?|capibar[ae]|cabiais|carpinchos?|wasserschwein\w*",
+    "elephant": r"elephants?|elefant[ei]|elefantes?|elefanten?",
+    "rhino": r"rhino(?:s|ceros(?:es)?)?|rinoceront[ei]|rhinoceros|nashorn\w*",
+    "hippo": r"hippo(?:s|potamus(?:es)?)?|ippopotam[oi]|hippopotames?|hipopotamos?|nilpferde?|flusspferde?",
+    "pony": r"pon(?:y|ies)|poneys?|ponis?|ponys?",
     # ---- people (faceless mannequins; anonymous runners and cyclists are the actors kit's)
     "runner": r"runners?|joggers?|marathoner\w*|maratonet\w*|corridor[ei]|podist\w*|coureurs?|corredor(?:es)?|laufer",
     "cyclist": r"cyclists?|bikers?|ciclist\w*|cyclistes?|ciclistas?|radfahrer\w*",
@@ -213,6 +268,14 @@ PART_WORDS = (
 # the only words that may stand between a part and its colour or material ("le pinne blu", "gambe di metallo")
 BINDERS = frozenset("""the il lo la i gli le l les los las el der die das den dem di del della of de du en in aus
 colore color colour couleur farbe""".split())
+# the name asks for the procedural animal (five languages), even where an installed model exists
+PROCEDURAL_WORDS = (r"procedural\w*|procedurale|procedurali|proceduraux|procedimental\w*|prozedural\w*|"
+                    r"rigged|riggat[oaie]|con rig|with (?:a )?rig")
+# the name asks for a still likeness, not a living animal
+STATUE_WORDS = (r"statues?|statuett\w*|statu[ae]|statuin[ae]|sculptures?|sculpted|scultur\w*|scolpit\w*|"
+                r"estatuas?|esculturas?|skulptur\w*|figurines?|figurin[ae]|figuras?|figur(?:en)?|"
+                r"toys?|giocattol\w*|jouets?|juguetes?|spielzeug\w*|peluche|plush\w*|stofftier\w*|"
+                r"ornaments?|soprammobil\w*|bibelots?|monuments?|monumento")
 # words of an object's name that ask for nothing the library could miss: connectors, a few verbs of being and
 # moving (the motion field says how it moves), shape fillers, the commonest "nice" adjectives
 NEUTRAL_WORDS = (
@@ -225,7 +288,9 @@ NEUTRAL_WORDS = (
     r"beautiful|nice|cute|pretty|bello|bella|bel|belle|belli|carin[oaie]|grazios[oaie]|joli\w*|bonit[oa]s?|"
     r"schon\w*|realistic\w*|realistic[oaie]|3d|"
     # realism (five languages): never a missing detail, fidelity.py reports it as a gap the model may offer to fill
-    r"realist\w*|photoreal\w*|fotoreal\w*|fotorrealist\w*|hyperreal\w*|iperrealist\w*|lifelike|lebensecht\w*")
+    r"realist\w*|photoreal\w*|fotoreal\w*|fotorrealist\w*|hyperreal\w*|iperrealist\w*|lifelike|lebensecht\w*|"
+    # the procedural (rigged) animal or a still likeness of it: animals.py reads them, the builder makes them
+    + PROCEDURAL_WORDS + "|" + STATUE_WORDS)
 
 # shape adjectives other than round (ROUND_WORDS): a square, long or oval table, rug or box is made in that shape,
 # and an installed model stands in only if its name or tags say the same shape (assets.SHAPE_TAGS)

@@ -25,10 +25,11 @@ from __future__ import annotations
 import math
 
 from .lib_parts import Part, parts_bounds, tint
+from .quadruped_species import SPECIES_KEYS
 from .meshes import box, cylinder, lathe, merge, turned_x, turned_z
 
 FISH = ("goldfish", "fish", "shark", "dolphin", "whale")
-ANIMALS = ("cat", "dog", "horse", "cow", "sheep", "pig", "llama", "zebra", "rabbit")
+ANIMALS = SPECIES_KEYS          # every four-legged animal (quadruped_species.py): the cat, the dog... the lion
 BIRDS = ("bird", "duck", "butterfly", "gull")
 VEHICLES = ("car", "truck", "bus", "boat", "bicycle", "plane", "rocket")
 VESSELS = ("vase", "bowl", "cup", "plate", "jar", "bottle")

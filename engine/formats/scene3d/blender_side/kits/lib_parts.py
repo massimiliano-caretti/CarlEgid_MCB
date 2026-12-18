@@ -40,6 +40,7 @@ class Part:
     shade: dict = field(default_factory=dict)            # extra material settings (emission strength, roughness)
     keys: dict = field(default_factory=dict)             # shape keys: name -> moved vertices (anim kind "wave")
     attrs: dict = field(default_factory=dict)            # per-vertex float attributes the material reads (fin_u)
+    weights: dict = field(default_factory=dict)          # skin weights {bone: [weight per vertex]} (rigged animals)
 
 
 def tint(color, factor: float) -> tuple:

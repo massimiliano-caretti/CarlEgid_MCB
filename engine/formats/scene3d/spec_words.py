@@ -65,7 +65,8 @@ ACTION_WORDS = {"walking": "walk", "running": "run", "gallop": "run", "galloping
                 "grazing": "graze", "graze_grass": "graze", "drinking": "drink", "look_around": "look",
                 "looking": "look", "corre": "run", "galoppa": "run", "cammina": "walk", "si_ferma": "stop",
                 "fermo": "stop", "pascola": "graze", "bruca": "graze", "mangia": "graze", "beve": "drink",
-                "guarda": "look"}
+                "guarda": "look", "sitting": "sit", "sit_down": "sit", "seduto": "sit", "si_siede": "sit",
+                "siede": "sit"}
 MOVE_WORDS = {"push": "push_in", "push-in": "push_in", "dolly_in": "push_in", "zoom_in": "push_in",
               "zoom": "push_in", "circle": "orbit", "around": "orbit", "track": "follow", "tracking": "follow",
               "fixed": "static", "still": "static", "pan_left": "pan", "pan_right": "pan", "orbita": "orbit",

@@ -4,13 +4,16 @@ Objects: every object of a composed scene, where the layout put it, moving as it
 Each object is a root Empty (its place, its turn, its motion) with its parts as children: the procedural builder's
 parts (lib_registry.build_parts, exact size, shared meshes between identical objects) or an installed CC0 model
 (asset_models.py: a glTF or FBX imported once, fitted to the size the layout placed; an animated one plays its clip
-in step with its speed). Parts that move (tails, fins, wings, legs, wheels) are keyed from compose_motion.part_angles;
-a "bulb" part gets a point light of the object's watts; a candle flickers.
-On uneven ground (the beach) heights come from ray casts onto the tagged ground, every frame for what moves.
+in step with its speed) or, for an item with a "rig", a procedural four-legged animal on an armature
+(quadruped_rig.py: planted feet, gait by speed, blinking, jaw, ears and tail). Parts that move (tails, fins, wings,
+legs, wheels) are keyed from compose_motion.part_angles; a "bulb" part gets a point light of the object's watts; a
+candle flickers. On uneven ground (the beach) heights come from ray casts onto the tagged ground, every frame for
+what moves.
 
 params: {"stage": {...}, "objects": [{"id", "key", "size", "location", "yaw", "color", "material", "relation",
          "support", "snap", "forward_deg", "source": "procedural|asset|snippet", "asset": {...}, "inner": {...},
-         "water", "light", "motion": {...}, "variant": {...}}], "seconds", "textures": {kind: pick}, "snippets": {}}
+         "water", "light", "motion": {...}, "variant": {...}, "rig": {...}}], "seconds", "textures": {kind: pick},
+         "snippets": {}}
 result: {"objects": [names], "tracks": {id: [centre per frame]}, "boxes": {id: [x0, y0, z0, x1, y1, z1]},
          "notes": [...], "lights": n, "parts": n, "models": n, "animated": n (playing a clip or stepping), "timings"}
 
@@ -50,10 +53,20 @@ def _mesh_data(name: str, part):
             mesh.set_sharp_from_angle(angle=math.radians(50.0))
     else:
         mesh.shade_flat()
-    for attr_name, values in (part.attrs or {}).items():        # fin_u / fin_v: the fin material's coordinates
-        attribute = mesh.attributes.new(attr_name, "FLOAT", "POINT")
-        attribute.data.foreach_set("value", [float(v) for v in values])
+    write_attributes(mesh, part.attrs)
     return mesh
+
+
+def write_attributes(mesh, attrs: dict | None) -> None:
+    """Per-vertex attributes a material reads: numbers (a fish's fin_u / fin_v, an animal's coat masks) or points (an
+    animal's rest coordinates, coat_co)."""
+    for attr_name, values in (attrs or {}).items():
+        if values and isinstance(values[0], (tuple, list)):
+            attribute = mesh.attributes.new(attr_name, "FLOAT_VECTOR", "POINT")
+            attribute.data.foreach_set("vector", [float(c) for v in values for c in v])
+        else:
+            attribute = mesh.attributes.new(attr_name, "FLOAT", "POINT")
+            attribute.data.foreach_set("value", [float(v) for v in values])
 
 
 def _shape_keys(obj, part) -> None:
@@ -243,6 +256,13 @@ def build(ctx, params: dict) -> dict:
             model = asset_models.template(ctx, item["asset"], templates, notes)
             if model is not None:
                 children = asset_models.place(item, model, collection, root, base_offset)
+        rigged = None
+        if children is None and item.get("rig") and not centre_pivot:     # a procedural animal on its legs
+            from . import quadruped_rig
+
+            engine = str((ctx.results.get("_render") or {}).get("engine", "eevee"))
+            rigged = quadruped_rig.place(ctx, item, cache, collection, root, engine)
+            children = rigged.children
         if children is None:
             children = _procedural(ctx, item, cache, collection, root, base_offset, notes)
         made.append(root.name)
@@ -266,6 +286,10 @@ def build(ctx, params: dict) -> dict:
             if all(hh > -1e8 for hh in heights):
                 snap = [hh + (h / 2 if centre_pivot else 0.0) for hh in heights]
                 moved.positions = [(p[0], p[1], hh + h / 2) for p, hh in zip(moved.positions, heights)]
+        if rigged is not None:
+            from .quadruped_rig import no_bank
+
+            no_bank(moved)
         if motion:
             _key_root(root, moved, frames, 0.0 if centre_pivot else -h / 2,
                       math.radians(float(item.get("yaw") or 0.0)), snap)
@@ -274,6 +298,11 @@ def build(ctx, params: dict) -> dict:
         if model is not None:
             models += 1
             animated += asset_models.animate(ctx, item, model, children, moved, frames, fps)
+        if rigged is not None:
+            from .quadruped_rig import animate as animate_rig
+
+            animated += animate_rig(rigged, item, moved, frames, fps, math.radians(float(item.get("yaw") or 0.0)),
+                                    ctx.seed)
         for part, obj in children:
             if part is None or not part.anim:
                 continue

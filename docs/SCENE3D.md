@@ -344,7 +344,7 @@ downloads). Names in Italian, English, French, Spanish and German (`library_word
 | containers | fishbowl (round bowl with water, gravel and swaying weed), aquarium, vase, glass, jar, bowl |
 | things | bottle, cup, plate, candle, fence, street light, balloon, ball, box, book, apple, fruit, sphere, cylinder, cone, pyramid, torus, simple shape |
 | furniture | round table, table, chair, armchair, sofa, bed, shelf with books, cabinet, rug, floor lamp, table lamp, TV, piano, painting, clock, bench |
-| animals | goldfish, fish, shark, dolphin, whale, manta ray, turtle, bird, duck, butterfly, cat, dog, horse, cow, sheep, pig, llama, zebra, rabbit (gulls: the gulls kit) |
+| animals | goldfish, fish, shark, dolphin, whale, manta ray, turtle, bird, duck, butterfly, the 52 four-legged species of [The procedural four-legged animals](#the-procedural-four-legged-animals) (cat, dog, fox, wolf, lion, tiger, leopard, bear, deer, horse, cow, sheep, pig, llama, zebra, rabbit, mouse, elephant...) (gulls: the gulls kit) |
 | people | faceless mannequin (runners, walkers, cyclists: the actors kit) |
 | plants and nature | tree, pine, palm, bush, plant, flower, grass, mushroom, rock, cloud |
 | buildings and vehicles | house, tower, car, truck, bus, bicycle, boat, plane, hot-air balloon, rocket |
@@ -803,6 +803,30 @@ body (`FISH_STYLES`), at the proportions of each library item so fitting it to t
 The fishbowl's weed (`lib_leaves.py`) is a tuft of thin, curved ribbon leaves folded along the midrib, rooted on the
 gravel on the far side of the bowl from the camera and arching away from it, swaying in a slow travelling wave (the
 same two shape keys).
+
+### The procedural four-legged animals
+
+Any four-legged animal is drawn alive, never as a statue (ANIM-1, 2026-12-18: a cat asked "alive, walking, eyes
+and mouth that move" came back as Poly Haven's concrete cat statue, the only cat model). The rig is pure Python on the
+Blender side, tested without Blender:
+
+| Module | What it holds |
+|---|---|
+| `quadruped_species.py` | the data: 11 body plans (feline, canine, ursine, cervid, equine, bovine, ovine, suine, camelid, lagomorph, rodent) and 52 species over them (cat, dog, fox, wolf, lion, tiger, leopard, cheetah, bear, deer, rabbit, mouse, ...; raccoon, otter, capybara, elephant, rhino... on their nearest plan), each with its size, legs, head, ears, tail, gaits, coat and voice |
+| `quadruped_body.py` | the body from a species: skeleton (spine, neck, head, jaw, eyelids, ears, a 6-bone tail, four-bone legs with a scapula), a smooth skinned mesh with normalised weights, eyeballs with an iris, a pupil (a slit, round or bar pupil by species), a glint and lids, a mouth with tongue and teeth, whiskers; per-vertex coat masks |
+| `quadruped_motion.py` | the planned motion, frame by frame: the gait by the Froude number (walk, trot, pace, gallop, bound) matched to the travel speed with the stride capped by the leg's reach, feet planted while in stance (two-bone IK and a pendulum third bone), the body's bob and pitch, a breathing idle, sitting, blinking, the jaw (meow, roar, pant, chew, nibble), ears and tail as secondary motion |
+| `quadruped_rig.py` | Blender: the armature, the skinned mesh, the keyed actions |
+| `materials_coat.py` | the `coat` material: solid, tabby, stripes, spots, rosettes, patches, two-tone (pale underside, dark points), on the mesh's rest coordinates so the pattern moves with the skin |
+
+The engine side is `animals.py`: every species is a library item (`library._rig_items`), and an object of a species
+with no installed model of its own gets `"rig"` in the plan. An animated model (the Quaternius horse, dog, cow...)
+stays preferred; a model that cannot move (a statue, a figurine, a toy, any model with no animation) never stands in
+for a living animal; "statua di gatto" keeps the statue; "procedurale" / "procedural" skips any model. A colour asked
+is a natural coat ("gatto rosso" is ginger). A four-legged name the library does not know ("animale a quattro zampe")
+walks as the default dog. Measured: a species' body is built in 10-19 ms and its 96-frame motion planned in 20-50 ms;
+a 3-second walk at 480x270 renders in 14-22 s in EEVEE. Feet stay planted (no slide, within 1 % of the height) at
+the species' walk and run speeds; a rabbit or a mouse running faster than 24 frames a second can show touches the
+ground for less than a frame (the planner counts those frames in `reach_misses`).
 
 ## Assets from the web
 

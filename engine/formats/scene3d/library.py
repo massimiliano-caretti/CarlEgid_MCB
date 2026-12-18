@@ -169,6 +169,28 @@ ITEMS: dict[str, Item] = {item.key: item for item in (
     _i("primitive", (0.5, 0.5, 0.5), "thing", "plastic", "white", asset_ok=False),
 )}
 
+COAT_COLOURS = ("brown", "grey", "white", "black", "beige", "orange", "gold", "pink")
+
+
+def _rig_items() -> dict[str, Item]:
+    """The four-legged animals of the procedural rig (blender_side/kits/quadruped_species.py, plain data) that have
+    no item above: their real size and walking speed, the colour word nearest their coat. They walk on an armature
+    (quadruped_rig.py) like the cat and the rabbit."""
+    from engine.formats.scene3d.blender_side.kits.quadruped_species import SPECIES_KEYS, species
+
+    out = {}
+    for key in SPECIES_KEYS:
+        if key in ITEMS:
+            continue
+        sp = species(key)
+        base = sp["coat"]["base"]
+        colour = min(COAT_COLOURS, key=lambda name: sum((a - b) ** 2 for a, b in zip(COLOR_WORDS[name][1], base)))
+        out[key] = _i(key, sp["size"], "animal", "fur", colour, speed=float(sp["speed"]), asset_ok=False)
+    return out
+
+
+ITEMS.update(_rig_items())
+
 for _key in ITEM_WORDS:
     assert _key in ITEMS, f"library_words names {_key!r}, which is not an item"
 

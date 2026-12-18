@@ -303,12 +303,53 @@ def _repair(v: Violation, stage: Stage, layout: Layout, motions: dict, caps: dic
                 layout.placed[index] = dataclasses.replace(p, location=location, relation="on", support=p.ref)
             else:
                 layout.placed[index] = dataclasses.replace(p, location=location)
+            _carry(p.id, location[2] - p.location[2], layout, motions)
             return f"{p.key}: it cannot float, put down on its support"
     if v.rule == "grounded" and motion:
         motions[v.id] = None
         return f"{v.text}: kept still"
     _drop(p, layout, motions, caps)
     return f"{v.text}: left out"
+
+
+def _shifted(motion: dict, dz: float) -> dict:
+    """A motion moved up or down by dz: its start, its path, its roaming region."""
+    out = dict(motion)
+    if out.get("start"):
+        out["start"] = [*out["start"][:2], round(out["start"][2] + dz, 4)]
+    if out.get("path"):
+        out["path"] = [[*point[:2], round(point[2] + dz, 4)] for point in out["path"]]
+    region = out.get("region")
+    if isinstance(region, dict):
+        region = dict(region)
+        for key in ("min", "max", "centre"):
+            if key in region:
+                region[key] = [*region[key][:2], region[key][2] + dz]
+        for key in ("zmin", "zmax", "water"):
+            if key in region:
+                region[key] = region[key] + dz
+        out["region"] = region
+    return out
+
+
+def _carry(moved: str, dz: float, layout: Layout, motions: dict) -> None:
+    """What rests on or swims in a thing that was moved up or down goes with it (a goldfish with its bowl)."""
+    if abs(dz) < 1e-9:
+        return
+    carried = {moved}
+    for _round in range(len(layout.placed)):
+        more = False
+        for index, q in enumerate(layout.placed):
+            if q.id in carried or q.support not in carried:
+                continue
+            carried.add(q.id)
+            more = True
+            layout.placed[index] = dataclasses.replace(q, location=(q.location[0], q.location[1],
+                                                                     round(q.location[2] + dz, 4)))
+            if motions.get(q.id):
+                motions[q.id] = _shifted(motions[q.id], dz)
+        if not more:
+            return
 
 
 def _drop(p: Placed, layout: Layout, motions: dict, caps: dict) -> None:

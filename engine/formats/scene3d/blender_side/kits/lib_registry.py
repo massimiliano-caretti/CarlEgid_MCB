@@ -13,11 +13,11 @@ from __future__ import annotations
 
 import random
 
-from . import lib_animals, lib_furniture, lib_glass, lib_nature, lib_things, lib_variants, lib_vehicles
+from . import lib_animals, lib_furniture, lib_glass, lib_nature, lib_quadrupeds, lib_things, lib_variants, lib_vehicles
 from .lib_parts import Part, parts_bounds
 
 BUILDERS = {**lib_glass.BUILDERS, **lib_furniture.BUILDERS, **lib_animals.BUILDERS, **lib_nature.BUILDERS,
-            **lib_vehicles.BUILDERS, **lib_things.BUILDERS}
+            **lib_vehicles.BUILDERS, **lib_things.BUILDERS, **lib_quadrupeds.BUILDERS}
 
 
 def normalise(parts: list[Part], size) -> list[Part]:

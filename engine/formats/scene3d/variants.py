@@ -11,7 +11,7 @@ builder's defaults stay today's look:
     {"tail": "double" | "veil" | "fan" | "single",       fish: a fantail's twin tails, a long flowing veil
      "eyes": "bulging",                                  fish and animals: big eyes standing out
      "crest": true,                                      birds: a crest of feathers on the head
-     "two_tone": true,                                   vehicles: the roof (or the upper body) in a second colour
+     "two_tone": true,                                   vehicles: the roof in a second colour; animals: the belly
      "legs": 1..8,                                       tables: one stem, three, four, six legs
      "pattern": "spots" | "stripes", "pattern_color": [r, g, b],     any family: marks of the material
      "colors": {part: [r, g, b]}}                        a part's own colour: "pinne blu", "blue fins"
@@ -27,12 +27,13 @@ import re
 from dataclasses import dataclass, field
 from functools import lru_cache
 
+from engine.formats.scene3d.blender_side.kits.quadruped_species import SPECIES_KEYS
 from engine.formats.scene3d.counts import number_at
 from engine.formats.scene3d.library_words import BINDERS, COLOR_WORDS
 
 FISH = ("goldfish", "fish", "shark", "dolphin", "whale")
 BIRDS = ("bird", "duck", "gull", "butterfly")
-ANIMALS = ("cat", "dog", "horse", "cow", "sheep", "pig", "llama", "zebra", "rabbit")
+ANIMALS = SPECIES_KEYS          # every four-legged animal (quadruped_species.py): the cat, the dog... the lion
 VEHICLES = ("car", "truck", "bus", "boat", "bicycle", "plane", "rocket")
 FURNITURE = ("table", "table_round", "chair", "bench", "cabinet", "shelf", "sofa", "armchair", "bed")
 VESSELS = ("vase", "bowl", "cup", "plate", "jar", "bottle")
@@ -97,7 +98,7 @@ FEATURES: tuple[tuple[str, frozenset, str, object], ...] = (
      frozenset({"fish", "animal", "bird"}), "eyes", "bulging"),
     (r"crested|crestat[oaie]|ciuffat[oaie]|huppe\w*|copetud[oa]s?", frozenset({"bird"}), "crest", True),
     (r"two-?tone|two tone|two colou?red|bicolou?re?|bicolor\w*|a due colori|bicolore\w*|deux tons|de dos colores|"
-     r"zweifarbig\w*|zweiton\w*", frozenset({"vehicle"}), "two_tone", True),
+     r"zweifarbig\w*|zweiton\w*", frozenset({"vehicle", "animal"}), "two_tone", True),
     (r"spotted|spotty|dotted|polka-?dots?|with polka dots|maculat[oaie]|pezzat[oaie]|a pois|a puntini|a macchie|"
      r"chiazzat[oaie]|macchiettat[oaie]|tachete\w*|mouchete\w*|a pois|a points|moteado\w*|manchad[oa]s?|"
      r"a lunares|de lunares|gefleckt\w*|gepunktet\w*|getupft\w*", ALL, "pattern", "spots"),

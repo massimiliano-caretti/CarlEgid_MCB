@@ -23,10 +23,10 @@ from engine.formats.scene3d.spec import (ACTOR_KINDS, LIGHT_WORDS, LIGHTS, MOTIO
 SHOWN_SETTINGS = tuple(kind for kind in SETTINGS if kind not in ("hills", "river"))
 
 DESCRIPTION = (
-    "A NEW 3D video (MP4 + poster) rendered by Blender; takes minutes of GPU. Any scene: a setting, objects by "
-    "plain name with their colour or material (\"red glass vase\") placed on, in or next to others, motions, light, "
-    "synthetic people, one camera shot. Set only what was asked; never real or named people. Over the length limit "
-    "nothing is made: you get the limit."
+    "A NEW 3D video (MP4 + poster) rendered by Blender; minutes of GPU. Any scene: a setting, objects by "
+    "plain name with their colour or material (\"red glass vase\") on, in or next to others, live animals, "
+    "motions, light, synthetic people, one camera shot. Set only what was asked; never real or named people. Over the "
+    "length limit nothing is made: you get the limit."
 )
 
 INPUT_SCHEMA = {
@@ -36,7 +36,7 @@ INPUT_SCHEMA = {
         "setting": {"type": "string", "enum": list(SHOWN_SETTINGS), "description": "Place"},
         "light": {"type": "string", "enum": list(LIGHTS), "description": "Lighting"},
         "objects": {"type": "array", "description": "Things in the scene", "items": {"type": "object", "properties": {
-            "what": {"type": "string", "description": "Name, e.g. goldfish, round table"},
+            "what": {"type": "string", "description": "Name, e.g. cat, round table"},
             "count": {"type": "integer", "description": "How many"},
             "where": {"type": "string", "enum": list(RELATIONS), "description": "Relation to of"},
             "of": {"type": "string", "description": "The other object's name"},

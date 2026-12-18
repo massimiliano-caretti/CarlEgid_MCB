@@ -38,6 +38,9 @@ INDEX = "index.json"
 DEFAULT_FOLDER = "assets3d_library"
 MODEL_FILES = ("glb", "gltf")                # the only model formats the library keeps (no FBX, no .blend)
 RANK = {"realistic": 2, "unknown": 1, "stylized": 0}
+# a model of a likeness, not of a living thing: never stands in for an animal that should move
+STILL_TAGS = frozenset({"statue", "statues", "sculpture", "sculptures", "figurine", "figurines", "toy", "toys",
+                        "plush", "ornament", "bust", "carving", "monument", "decoration", "decor"})
 # a clip's role by the words of its name (in the five languages' usual English names of rigs)
 ROLES = (("swim", r"swim"), ("run", r"run|gallop|canter|sprint"), ("walk", r"walk|trot|stroll"),
          ("idle", r"idle|stand|breath|rest"))
@@ -117,11 +120,13 @@ class Library:
         best = [(asset_id, entry) for asset_id, entry in found if RANK.get(str(entry.get("fidelity")), 1) == top]
         return best[seed % len(best)]
 
-    def for_item(self, key: str, size, seed: int = 0, name: str = "", material: str = "", shape: str = ""):
+    def for_item(self, key: str, size, seed: int = 0, name: str = "", material: str = "", shape: str = "",
+                 alive: bool = False):
         """(pick, size) of the downloaded model for a library item (its `item`, or its words holding the item's
         English terms), the realistic ones first; None when the library has none. An animal keeps its item's real
         length (scaled as the name asks) and the model's proportions; anything else its real size when it is alike
-        the item's, else the item's box. shape: a shape its name or tags must say (a round table)."""
+        the item's, else the item's box. shape: a shape its name or tags must say (a round table). alive: a living
+        animal, which only a model that moves stands in for (animations, and no statue, figurine or toy tag)."""
         item = ITEMS.get(key)
         if item is None or key == "primitive":
             return None
@@ -129,7 +134,8 @@ class Library:
         shaped = SHAPE_TAGS.get(shape, frozenset())
         found = [(asset_id, entry) for asset_id, entry, words in self._models()
                  if (entry.get("item") == key or (not entry.get("item") and any(t and t <= words for t in terms)))
-                 and material_fit(material, words) >= 0 and (not shaped or shaped & words)]
+                 and material_fit(material, words) >= 0 and (not shaped or shaped & words)
+                 and (not alive or (entry.get("animations") and not STILL_TAGS & words))]
         chosen = self._best(found, seed)
         if chosen is None:
             return None

@@ -8,6 +8,7 @@ it): the person's own library first (assets_user.py: what fetch_3d_asset downloa
 
 from __future__ import annotations
 
+from engine.formats.scene3d.animals import rigged, wants_procedural, wants_statue
 from engine.formats.scene3d.assets import Index
 from engine.formats.scene3d.assets_quaternius import WANTS, Shelf
 from engine.formats.scene3d.assets_user import Library
@@ -32,7 +33,9 @@ def asset_for(index: Index | None, found: Resolved, name: str, seed: int, holds:
     draws it of that material. The procedural builder stays where the person asked for a colour or a material other
     than the item's own (the model has its own; a Quaternius car's paint or fish takes a colour), and where
     the layout needs its exact surfaces. The person's library first (a model they chose for the item), then Poly
-    Haven, then the Quaternius packs (the only ones with animals: animated, they swim, walk and run).
+    Haven, then the Quaternius packs (the only ones with animals: animated, they swim, walk and run). A living
+    four-legged animal takes only a model that moves (never a statue, a toy or a model with no animation: the
+    procedural rig draws it alive, animals.py), and none at all when the name asks for the procedural one.
     """
     if index is None and shelf is None and library is None:
         return None, found.size, ""
@@ -53,11 +56,14 @@ def asset_for(index: Index | None, found: Resolved, name: str, seed: int, holds:
         return pick.as_plan(), size, f"{name}: Poly Haven model {pick.id} (CC0)"
     if _builder_only(found, holds) or found.material != item.material:
         return None, found.size, ""             # (a material asked for: the builder draws it so)
+    alive = rigged(found.key) and not wants_statue(name)      # a living animal: never a statue (animals.py)
+    if alive and wants_procedural(name):
+        return None, found.size, ""             # the procedural animal on its rig, asked by name
     recoloured = found.color != item_color(found.key)
     # a round table is never a rectangular model: the shape asked (or the item's own) must be in its name or tags
     shape = found.shape or ("round" if found.key in STRAIGHT_OF else "")
     if library is not None and not recoloured:
-        got = library.for_item(found.key, found.size, seed, name, made_of, shape)
+        got = library.for_item(found.key, found.size, seed, name, made_of, shape, alive=alive)
         if got is not None:
             return got[0].as_plan(), got[1], ""
     if index is not None and item.asset_ok and item.terms and not recoloured:

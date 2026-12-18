@@ -54,7 +54,7 @@ LANDSCAPES = ("meadow",) + FEATURES
 OUTDOOR = ("beach", "meadow", "road", "street") + FEATURES
 # what an object can do over time (SceneObject.sequence): its motions that go somewhere, and the actions in place
 TRAVEL_ACTIONS = ("walk", "run", "swim", "fly")
-STILL_ACTIONS = ("stop", "graze", "drink", "look")
+STILL_ACTIONS = ("stop", "graze", "drink", "look", "sit")
 ACTIONS = TRAVEL_ACTIONS + STILL_ACTIONS
 MAX_ACTS = 6
 LIGHTS = ("sun", "morning", "sunset", "overcast", "night", "window", "lamp", "studio")
