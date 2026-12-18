@@ -182,9 +182,9 @@ def no_bank(track):
 
 def frame_check(rigged: Rigged) -> float:
     """The largest angle (degrees) between a bone's rest frame in Blender and the one the motion computed with
-    (quadruped_motion.Rig): 0 when the armature was built as planned (a test reads it)."""
+    (quadruped_pose.Rig): 0 when the armature was built as planned (a test reads it)."""
     from .motion_math import q_from_matrix
-    from .quadruped_motion import Rig
+    from .quadruped_pose import Rig
 
     rig = Rig(rigged.body)
     worst = 0.0
