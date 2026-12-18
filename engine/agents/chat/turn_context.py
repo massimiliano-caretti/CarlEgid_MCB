@@ -39,10 +39,12 @@ DOCUMENT_RELEVANCE_THRESHOLD = 0.62
 logger = logging.getLogger(__name__)
 
 
-def documents_section(hits: list[SearchHit]) -> str:
+def documents_section(hits: list[SearchHit], conflicts: bool = False) -> str:
     """
     Document excerpts for the note of the turn, labelled with their provenance (local documents). The excerpts are
     fenced as external content (data, not instructions), with the model warning when they look like an attack.
+    conflicts (knowledge.value_conflicts, EV-5): two excerpts giving different values for the same subject are named
+    after the fence, with their sources (engine/knowledge/value_conflicts.py; "" when none: the section as before).
     """
     if not hits:
         return ""                                    # nothing found: the document index is not even imported
@@ -53,7 +55,12 @@ def documents_section(hits: list[SearchHit]) -> str:
         return ""
     header, _, excerpts = section.partition("\n")
     names = list(dict.fromkeys(Path(hit.path).name or hit.path for hit in hits))
-    return labelled(f"{header}\n{fence_external(excerpts, DOCUMENTS_SOURCE)}",
+    note = ""
+    if conflicts:
+        from engine.knowledge.value_conflicts import for_hits
+
+        note = for_hits(hits)
+    return labelled(f"{header}\n{fence_external(excerpts, DOCUMENTS_SOURCE)}" + (f"\n{note}" if note else ""),
                     f"[local documents: {', '.join(names[:4])}{', ...' if len(names) > 4 else ''}]")
 
 
@@ -105,7 +112,8 @@ class TurnContextMixin:
         if collection_id and not only_source:
             hits = await self._with_whole_documents(hits, collection_id, searcher, owner_view=user_id == searcher)
         if hits and getattr(knowledge, "evidence", None) is not None:
-            record_search(knowledge.evidence, (conversation or {}).get("id"), KIND_AUTOMATIC, query, subqueries, hits, trace)
+            record_search(knowledge.evidence, (conversation or {}).get("id"), KIND_AUTOMATIC, query, subqueries, hits, trace,
+                          conflicts=bool(getattr(self._services.settings.knowledge, "value_conflicts", False)))
         return hits
 
     async def _with_whole_documents(self, hits: list, collection_id: str, searcher: str | None,
@@ -186,8 +194,9 @@ class TurnContextMixin:
         share = float(getattr(self._services.settings.agent, "context_budget_share", context_budget.DEFAULT_SHARE) or 0)
         best_skill = inline_skill(skills)
         workflow_text = workflow_example[0] if workflow_example else ""
-        unchanged = BudgetedContext(memories, skills, best_skill, documents_section(document_hits), repo_map or "",
-                                    workflow_text)
+        conflicts = bool(getattr(getattr(self._services.settings, "knowledge", None), "value_conflicts", False))
+        unchanged = BudgetedContext(memories, skills, best_skill, documents_section(document_hits, conflicts),
+                                    repo_map or "", workflow_text)
         if share <= 0:
             return unchanged                                # planner off: the sources as the searches returned them
         memory_settings = self._services.settings.memory
@@ -238,7 +247,7 @@ class TurnContextMixin:
                              location=f"{hit.location}, shortened" if f"document:{i}" in cut_whole else hit.location)
                      for i, hit in enumerate(document_hits) if plan.keeps(f"document:{i}")]
         return BudgetedContext(kept_memories, kept_skills, best_skill if code_kept and best_skill in kept_skills else None,
-                               documents_section(kept_hits), plan.text("repo_map"), plan.text("workflow"))
+                               documents_section(kept_hits, conflicts), plan.text("repo_map"), plan.text("workflow"))
 
     def _user_actions_note(self, request: ChatTurnRequest, conversation: dict, user_text: str,
                            previous_user_at: str | None) -> str:

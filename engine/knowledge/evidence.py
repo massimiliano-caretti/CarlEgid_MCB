@@ -8,7 +8,9 @@ chat; at the end of the turn the record becomes an "evidence" card attached to t
     fills them in a trace dict), its score, document date and author;
   - the reranker that reordered the candidates ("" = none), the grounding result (sentences checked / unsupported);
   - the citations the [n] numbers of the answer point to (file, position, page), so the interface links them;
-  - the documents that look like versions of the same one (same title, different dates): the newest is named.
+  - the documents that look like versions of the same one (same title, different dates): the newest is named;
+  - knowledge.value_conflicts (EV-5): the excerpts giving different values for the same subject, both with their
+    sources, unresolved (engine/knowledge/value_conflicts.py; recorded by the search, none when the switch is off).
 Nothing here calls a model: it is bookkeeping of what the retrieval did.
 """
 
@@ -36,6 +38,7 @@ class SearchRecord:
     reranker: str = ""                          # backend:model that reordered the candidates ("" = none)
     filters: dict = field(default_factory=dict)
     seconds: float = 0.0
+    conflicts: list[dict] = field(default_factory=list)  # value_conflicts.entries() of its excerpts (EV-5; [] = off)
 
 
 def page_of(location: str) -> int | None:
@@ -109,6 +112,7 @@ def evidence_card(records: list[SearchRecord], grounding: dict | None = None, do
         "searches": [asdict(record) for record in records[:MAX_RECORDS]],
         "excerpts": len(entries), "documents": len(documents),
         "citations": citations(records), "versions": versions(entries),
+        "conflicts": [conflict for record in records for conflict in record.conflicts][:MAX_RECORDS],
         "grounding": grounding, "documents_only": bool(documents_only),
     }
 
@@ -132,11 +136,19 @@ class EvidenceRegistry:
 
 
 def record_search(registry: EvidenceRegistry, conversation_id: str | None, kind: str, query: str, subqueries: list[str],
-                  hits: list, trace: dict | None, filters: dict | None = None, seconds: float = 0.0) -> SearchRecord:
-    """Records one search (hits numbered from 1, as the model sees them) and returns the record."""
+                  hits: list, trace: dict | None, filters: dict | None = None, seconds: float = 0.0,
+                  conflicts: bool = False) -> SearchRecord:
+    """Records one search (hits numbered from 1, as the model sees them) and returns the record. conflicts:
+    knowledge.value_conflicts on, the conflicting values of its excerpts are recorded with it (EV-5)."""
+    found: list[dict] = []
+    if conflicts and len(hits) >= 2:
+        from engine.knowledge import value_conflicts
+
+        found = value_conflicts.entries(value_conflicts.conflicts(hits))
     record = SearchRecord(kind, query, list(subqueries or []),
                           [hit_entry(number, hit, trace) for number, hit in enumerate(hits, 1)],
-                          str((trace or {}).get("reranker") or ""), dict(filters or {}), round(float(seconds), 3))
+                          str((trace or {}).get("reranker") or ""), dict(filters or {}), round(float(seconds), 3),
+                          found)
     registry.record(conversation_id, record)
     return record
 

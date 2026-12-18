@@ -212,7 +212,7 @@ class SearchDocumentsTool(Tool):
                                       owner_view=owner == context.user_id)   # exclusions hide files from members only
         # Evidence of the answer (card at the end of the turn): queries, excerpts with their ranks, reranker
         record_search(knowledge.evidence, context.conversation_id, KIND_TOOL, query, subqueries, hits, trace, filters,
-                      time.monotonic() - started)
+                      time.monotonic() - started, conflicts=bool(getattr(options, "value_conflicts", False)))
         try:
             await propose_reranker(services, owner, context.conversation_id)
         except Exception as exc:                        # a help, never a failure of the search
@@ -223,6 +223,10 @@ class SearchDocumentsTool(Tool):
         output = format_hits(hits, services.settings.agent.max_tool_output_chars, subqueries)
         # Dated versions of the same document among the excerpts: say which is the newest
         note = version_note(versions([hit_entry(number, hit) for number, hit in enumerate(hits, 1)]))
+        if getattr(options, "value_conflicts", False):     # EV-5: different values for one subject, both named
+            from engine.knowledge.value_conflicts import for_hits
+
+            note = "\n".join(part for part in (note, for_hits(hits)) if part)
         return ToolResult(f"{output}\n\n{note}" if note else output)
 
 

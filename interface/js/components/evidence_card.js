@@ -1,6 +1,7 @@
 /**
  * Evidence card of a document answer (engine/knowledge/evidence.py): what was searched, every excerpt with its
- * ranks, the reranker, the document check, the versions of the same document, the citations.
+ * ranks, the reranker, the document check, the versions of the same document, the conflicting values (EV-5), the
+ * citations.
  *
  * The [n] numbers of the answer become links that open the document at its page (the engine serves the file of
  * an indexed folder to its owner: /api/knowledge/open); the excerpt is the tooltip. The sentences the document
@@ -55,13 +56,22 @@ function searchBlock(search, client) {
 export function renderEvidenceCard(file, client) {
   const summary = t("Evidence: {excerpts} excerpts from {documents} documents", { excerpts: file.excerpts || 0, documents: file.documents || 0 });
   const details = el("details.evidence-card", {}, [
-    el("summary", { text: summary + (file.documents_only ? ` · ${t("documents only")}` : "") }),
+    el("summary", { text: summary + (file.documents_only ? ` · ${t("documents only")}` : "")
+      + ((file.conflicts || []).length ? ` · ${t("{count} conflicting values", { count: file.conflicts.length })}` : "") }),
     ...(file.searches || []).map((search) => searchBlock(search, client)),
   ]);
   if ((file.versions || []).length) {
     details.append(el("div.evidence-versions", {}, file.versions.map((group) => el("div.muted", {
       text: t("Versions of the same document: {list}; the newest is [{newest}]", {
         list: group.items.map((item) => `[${item.n}] ${item.name} (${item.date})`).join(", "), newest: group.newest }),
+    }))));
+  }
+  // EV-5: two excerpts giving different values for the same subject, both with their sources, left unresolved
+  if ((file.conflicts || []).length) {
+    details.append(el("div.evidence-conflicts", {}, file.conflicts.map((item) => el("div.unsupported-claim", {
+      text: t("Different values for {subject}: [{a}] {first} says {firstValue}; [{b}] {second} says {secondValue} (not resolved)", {
+        subject: item.period ? `${item.subject} (${item.period})` : item.subject, a: item.first.n, first: item.first.name,
+        firstValue: item.first.value, b: item.second.n, second: item.second.name, secondValue: item.second.value }),
     }))));
   }
   const grounding = file.grounding;
