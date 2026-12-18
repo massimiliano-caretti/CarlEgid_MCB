@@ -122,10 +122,16 @@ async def _free_embedding_vram(services: ModelAccess, model: str) -> None:
         return
     from engine.llm.residency.residency import EMBEDDING_HINTS
     ollama = services.ollama
-    for entry in await ollama.loaded_models(max_age=0):
+    runtime = getattr(getattr(ollama, "gpu", None), "__dict__", {}).get("runtime")   # RT-2 coordinator (None: off)
+    entries = await ollama.loaded_models(max_age=0)
+    for entry in entries:
         name = str(entry.get("name") or entry.get("model") or "")
         if name and name != model and (entry.get("size_vram") or 0) > 0 \
                 and any(hint in name.lower() for hint in EMBEDDING_HINTS):
+            problem = runtime.movable(name, entries) if runtime is not None else ""
+            if problem:                              # another program's, or in use now: left where it is
+                logger.info("Slow mode of %s: embedding model %s left on the GPU (%s)", model, name, problem)
+                continue
             logger.info("Slow mode of %s: embedding model %s unloaded from the GPU", model, name)
             await ollama.unload_model(name)
 

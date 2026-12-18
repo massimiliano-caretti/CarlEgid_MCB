@@ -298,6 +298,11 @@ engines:                               # OPTIONAL: the engine selector (docs/CLI
                                        # slow answer moves only the p95 (1..10; more = steadier, a longer measure)
   calibration_cold_runs: 2             # loads from cold per engine: the switch's cost as a median (1..5; each one
                                        # loads the model again)
+  runtime_coordinator: false          # with the selector on: one coordinator for every engine (Ollama, llama.cpp,
+                                       # colibrì, vLLM, Strata and the GPU helpers): nothing is unloaded under a
+                                       # running answer or a running turn, a release counts only once the runtime and
+                                       # the free VRAM confirm it, a start that fails goes back to the previous engine.
+                                       # false = as before
 
 model_folders:                         # Hugging Face (safetensors) and MLX model folders in paths.models_dir (UNS-27)
   scan: false                          # list the convertible folders in the model menu (Settings > Models lists them

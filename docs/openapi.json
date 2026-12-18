@@ -12331,6 +12331,18 @@
       "title": "Engines",
       "type": "array"
      },
+     "runtime": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Runtime"
+     },
      "selector": {
       "title": "Selector",
       "type": "boolean"

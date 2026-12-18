@@ -55,9 +55,11 @@ from urllib.parse import urlsplit
 
 from engine.core.atomic_write import atomic_write
 from engine.llm.engines import COLIBRI, LABELS, SERVERS, STRATA, UNLOADABLE
+from engine.llm.engines.http_probe import HttpProbe              # GET /health, /v1/models, Strata's /unload (re-exported)
 from engine.llm.engines.start_command import command_line      # the start command (re-exported: registry, tests)
 
 logger = logging.getLogger(__name__)
+
 
 FOLDER, STATE_FILE = "engines", "owned.json"
 POLL_S = 1.0
@@ -141,83 +143,36 @@ class ProcessHost:
         return shutil.which(program) is not None
 
 
-class HttpProbe:
-    """GET /health and GET /v1/models of a local server (tests replace it)."""
-
-    async def healthy(self, url: str) -> bool:
-        from engine.core.platform.http_client import make_client
-        from engine.llm.backends.openai_compatible.local_server import HEALTH_TIMEOUT_S, healthy
-
-        async with make_client("local", timeout=HEALTH_TIMEOUT_S) as client:
-            return await healthy(client, url)
-
-    async def served(self, url: str, key: str = "") -> list[str]:
-        """The model ids the server lists ([] when its list cannot be read)."""
-        import httpx
-
-        from engine.core.platform.http_client import make_client
-
-        try:
-            async with make_client("local", timeout=5, headers={"Authorization": f"Bearer {key}"} if key else {}) \
-                    as client:
-                body = (await client.get(f"{url.rstrip('/')}/models")).json()
-        except (httpx.HTTPError, ValueError, OSError):
-            return []
-        rows = body.get("data") if isinstance(body, dict) else None
-        return [str(row.get("id")) for row in rows or [] if isinstance(row, dict) and row.get("id")]
-
-    async def loaded(self, url: str, key: str = "") -> bool | None:
-        """Strata: its model is on the GPU now (GET /health "loaded"); None = not known."""
-        import httpx
-
-        from engine.core.platform.http_client import make_client
-        from engine.llm.backends.openai_compatible.local_server import HEALTH_TIMEOUT_S, health_url
-
-        try:
-            async with make_client("local", timeout=HEALTH_TIMEOUT_S,
-                                   headers={"Authorization": f"Bearer {key}"} if key else {}) as client:
-                body = (await client.get(health_url(url))).json()
-        except (httpx.HTTPError, ValueError, OSError):
-            return None
-        found = body.get("loaded") if isinstance(body, dict) else None
-        return found if isinstance(found, bool) else None
-
-    async def unload(self, url: str, key: str = "", wait_s: float = 0.0) -> str:
-        """Strata: POST /unload?wait=<wait_s> (its model leaves the GPU, the server keeps running). Its answer
-        ("unloaded", "not loaded", "busy", "unsupported") or what went wrong."""
-        import httpx
-
-        from engine.core.platform.http_client import make_client
-        from engine.llm.backends.openai_compatible.local_server import health_url
-
-        address = health_url(url).removesuffix("/health") + "/unload"
-        headers = {"Content-Type": "application/json", **({"Authorization": f"Bearer {key}"} if key else {})}
-        try:
-            async with make_client("local", timeout=wait_s + 30, headers=headers) as client:
-                response = await client.post(address, params={"wait": f"{wait_s:g}"} if wait_s > 0 else None,
-                                             json={})
-        except (httpx.HTTPError, OSError) as exc:
-            return f"{type(exc).__name__}: {exc}"
-        try:
-            body = response.json()
-        except ValueError:
-            body = None
-        status = body.get("status") if isinstance(body, dict) else None
-        return str(status) if status else f"HTTP {response.status_code}"
-
-
 class EngineLifecycle:
     def __init__(self, data_dir: Path | str, settings: Callable[[], Any], *, ollama: Any = None,
                  llamacpp: Callable[[], Any] | None = None, host: ProcessHost | None = None,
                  probe: HttpProbe | None = None, sleep: Callable = asyncio.sleep, clock: Callable = time.monotonic,
-                 gpu: Callable | None = None):
+                 gpu: Callable | None = None, identity: Any = None):
         self.folder = Path(data_dir) / FOLDER
         self._settings, self._ollama, self._llamacpp = settings, ollama, llamacpp or (lambda: None)
         self.host, self.probe = host or ProcessHost(), probe or HttpProbe()
+        # RT-2 (engines.runtime_coordinator): the coordinator, attached by coordinator.py (None = everything as before),
+        # and what reads a process's program and the port listeners (process_identity.py: the OS's for the real host;
+        # a host given without one, the tests' fakes, decides nothing)
+        self.coordinator: Any = None
+        self._identity, self._os_reader = identity, identity is None and host is None
         self._sleep, self._clock, self._gpu = sleep, clock, gpu         # gpu: the free VRAM (None = nvidia-smi)
         self._lock = asyncio.Lock()
         self._state, self._read = str(self.folder / STATE_FILE), (None, {})    # owned.json and its last reading
         self.released: set[str] = set()        # the Strata servers of CarlEgid's own that gave their VRAM back
+
+    @property
+    def identity(self) -> Any:
+        """process_identity's reader (made at its first use with the coordinator on; None = decides nothing)."""
+        if self._identity is None and self._os_reader:
+            from engine.llm.engines.process_identity import IdentityReader
+
+            self._identity = IdentityReader()
+        return self._identity
+
+    @identity.setter
+    def identity(self, reader: Any) -> None:
+        self._identity, self._os_reader = reader, False
 
     # ------------------------------------------------------------------ the owned processes
     def _load(self) -> dict[str, dict]:
@@ -389,13 +344,18 @@ class EngineLifecycle:
             if owned is None:
                 return Outcome(False, engine, f"{LABELS[engine]} at {url} serves {', '.join(served) or 'another model'}"
                                               f", not {model_id}, and was not started by CarlEgid: left alone")
-            stopped = await self._stop(owned)
-            if not stopped.ok:
-                return stopped
+            if self.coordinator is not None:           # drained and unloaded first, never cut (coordinator.retire)
+                problem = await self.coordinator.retire(owned)
+                if problem:
+                    return Outcome(False, engine, problem)
+            else:
+                stopped = await self._stop(owned)
+                if not stopped.ok:
+                    return stopped
         plan = self.plan(engine, model_id)
         if isinstance(plan, str):
             return Outcome(False, engine, plan)
-        problem = await self._free_gpu(engine)
+        problem = await self._free_gpu(engine, plan)
         if problem:
             return Outcome(False, engine, problem)
         return await self._start(engine, *plan)
@@ -409,10 +369,17 @@ class EngineLifecycle:
                 return True
         return False
 
-    async def _free_gpu(self, engine: str) -> str:
+    async def _free_gpu(self, engine: str, plan: Any = None) -> str:
         """One GPU engine at a time: the other server CarlEgid started (released: a Strata unloads, the others stop),
         its idle llama-server, CarlEgid's own models of Ollama (their unload confirmed: gpu_release.py). Another
-        program's model on the GPU: nothing is stopped, nothing starts (the reason says why)."""
+        program's model on the GPU: nothing is stopped, nothing starts (the reason says why). With the runtime
+        coordinator: its make_room (drained first, confirmed against the next model's need: coordinator.py)."""
+        if self.coordinator is not None:
+            from engine.llm.engines.coordinator import Need, need_of
+
+            need = need_of(engine, plan[0], plan[2]) if isinstance(plan, tuple) else Need()
+            outcome = await self.coordinator.make_room(engine, need)
+            return "" if outcome.ok else f"{outcome.reason}: {LABELS[engine]} not started"
         from engine.llm.engines.ollama_owners import Held, classify
 
         found, entries = Held(), None
@@ -451,6 +418,11 @@ class EngineLifecycle:
         running = self.owned(engine)
         if running is not None:                        # never a second server beside an unrecorded first one
             return Outcome(False, engine, f"{LABELS[engine]} (pid {running.pid}) still runs: not started again")
+        if self.coordinator is not None:               # the port is free of any other program (process_identity.py)
+            problem = self._port_problem(int(values["port"]))
+            if problem:
+                return self._failed(engine, f"{problem}: {LABELS[engine]} not started")
+            self.coordinator.states.observe(engine, "starting", "started by CarlEgid", model=str(values["model_id"]))
         logger.info("Starting %s: %s", LABELS[engine], " ".join(shlex.quote(part) for part in argv))
         pid = self.host.spawn(argv, cwd, log)
         owned = Owned(engine=engine, pid=pid, pgid=pid, create_time=self.host.create_time(pid) or 0.0,
@@ -465,26 +437,50 @@ class EngineLifecycle:
         while self._clock() < deadline:
             if not self.host.alive(pid):
                 self._forget(engine)
-                return Outcome(False, engine, f"{LABELS[engine]} exited at start: {self._tail(log, offset)}")
+                return self._failed(engine, f"{LABELS[engine]} exited at start: {self._tail(log, offset)}")
             if await self.probe.healthy(owned.url):
                 served = await self.probe.served(owned.url, self._key(engine))   # [] = unreadable: trusted
                 if owned.model_id and served and owned.model_id not in served:
                     await self._stop(owned)
-                    return Outcome(False, engine, f"{LABELS[engine]} answers at {owned.url} but serves "
-                                                  f"{', '.join(served)}, not {owned.model_id} (stopped)")
+                    return self._failed(engine, f"{LABELS[engine]} answers at {owned.url} but serves "
+                                                f"{', '.join(served)}, not {owned.model_id} (stopped)")
                 logger.info("%s answers at %s (pid %s)", LABELS[engine], owned.url, pid)
                 from engine.llm.engines import readiness     # RT-3: its weights, tools and one real answer
 
                 problem = await readiness.after_start(self, owned, deadline - self._clock())
                 if problem:
                     await self._stop(owned)
-                    return Outcome(False, engine, f"{problem} (stopped)")
+                    return self._failed(engine, f"{problem} (stopped)")
+                if self.coordinator is not None:
+                    self._identified(owned)
                 self.released.discard(engine)
                 return Outcome(True, engine, started=True, model_id=owned.model_id, cold=True)
             await self._sleep(POLL_S)
         await self._stop(owned)
-        return Outcome(False, engine, f"{LABELS[engine]} did not answer GET /health within {timeout:.0f} s "
-                                      f"(stopped): {self._tail(log, offset)}")
+        return self._failed(engine, f"{LABELS[engine]} did not answer GET /health within {timeout:.0f} s "
+                                    f"(stopped): {self._tail(log, offset)}")
+
+    # ------------------------------------------------------------------ RT-2: identity, states
+    def _failed(self, engine: str, reason: str) -> Outcome:
+        if self.coordinator is not None:
+            self.coordinator.states.observe(engine, "failed", reason)
+        return Outcome(False, engine, reason)
+
+    def _port_problem(self, port: int) -> str:
+        from engine.llm.engines.process_identity import port_problem
+
+        ours = {int(entry.get("pid") or 0) for name, entry in self._load().items() if self.owned(name) is not None}
+        return port_problem(self.identity, port, ours)
+
+    def _identified(self, owned: Owned) -> None:
+        """Ready (readiness.py passed): what the process really is, recorded beside its port (process_identity.py)."""
+        from engine.llm.engines.process_identity import record
+
+        entries, found = self._load(), record(self.identity, owned.pid)
+        if found and owned.engine in entries:
+            entries[owned.engine].update(found)
+            self._save(entries)
+        self.coordinator.states.observe(owned.engine, "ready", "ready (readiness.py)", model=owned.model_id)
 
     @staticmethod
     def _tail(log: Path, offset: int) -> str:
@@ -504,7 +500,7 @@ class EngineLifecycle:
             return Outcome(True, engine, model_id=model_id)
         cold = engine in self.released or await self.probe.loaded(url, self._key(engine)) is False
         if cold:
-            problem = await self._free_gpu(engine)
+            problem = await self._free_gpu(engine, self.plan(engine, model_id) if self.coordinator else None)
             if problem:
                 return Outcome(False, engine, problem)
             self.released.discard(engine)
@@ -557,6 +553,14 @@ class EngineLifecycle:
 
     async def _stop(self, owned: Owned) -> Outcome:
         wait = float(getattr(self._engines_settings(), "stop_timeout_s", 20) or 20)
+        if self.coordinator is not None:               # never a signal to a process that is no longer what started
+            from engine.llm.engines.process_identity import verify
+
+            problem = verify(self.identity, self._load().get(owned.engine) or {})
+            if problem:
+                logger.warning("%s: %s: forgotten, never signalled", LABELS[owned.engine], problem)
+                self._forget(owned.engine)
+                return self._failed(owned.engine, f"{LABELS[owned.engine]}: {problem}: left alone")
         for number in (signal.SIGINT, signal.SIGTERM):
             started = self.host.create_time(owned.pid)
             if started is None or abs(started - float(owned.create_time)) > 0.05 or not self.host.alive(owned.pid):
@@ -571,6 +575,8 @@ class EngineLifecycle:
                                                 f"and SIGTERM")
         self._forget(owned.engine)
         self.released.discard(owned.engine)
+        if self.coordinator is not None:
+            self.coordinator.states.observe(owned.engine, "stopped", "stopped by CarlEgid")
         return Outcome(True, owned.engine)
 
     async def shutdown(self) -> None:

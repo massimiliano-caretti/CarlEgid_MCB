@@ -20,6 +20,10 @@ later. While a lease is held, background_holders is not empty: other background 
 A lease names the GPUs its job uses (BackgroundLease.devices, nvidia-smi's indices; None = unknown, every GPU): a chat
 turn whose model can load whole on a GPU no lease uses lets the job run on (FEAT-17, chat_priority.yield_background).
 
+With engines.runtime_coordinator on (engine/llm/engines/coordinator.py) every model request taken through shared_use
+is also counted per runtime (ollama, colibri, vllm, strata, rerank, helpers) and per model, so a runtime is never
+unloaded or stopped under a running answer; off (runtime None) shared_use is shared() exactly.
+
 The engine binds its coordinator to its event loop at the start (bind, engine/app/main.py): the helper workers driven
 from threads (Granite-Docling, Parakeet: engine/llm/residency/helper_gpu.py) reach it through engine_coordinator().
 """
@@ -110,6 +114,7 @@ class GpuCoordinator:
         # Other LLM servers holding VRAM (e.g. the optional llama.cpp backend) free it before a generation
         self._release_hooks: list = []
         self._leases: dict[str, BackgroundLease] = {}      # preemptible background jobs by holder
+        self.runtime = None               # the runtime coordinator (engines.runtime_coordinator): shared_use counts
 
     def bind(self, loop: asyncio.AbstractEventLoop) -> None:
         """This is the engine's coordinator, on that event loop (engine_coordinator())."""
@@ -146,6 +151,10 @@ class GpuCoordinator:
                 "generations_waiting": self._exclusive_waiting,
                 "background": [{"holder": lease.holder, "holding": lease.holds_vram, "asked_to_pause": lease.requested,
                                 "reason": lease.reason} for lease in self._leases.values()]}
+
+    def leases(self) -> list[BackgroundLease]:
+        """The background leases now (the runtime coordinator pauses those holding VRAM before an engine starts)."""
+        return list(self._leases.values())
 
     def leased_devices(self) -> frozenset[int] | None:
         """The GPUs the background jobs use; None when one of them does not say (then it may use every GPU)."""
@@ -232,3 +241,13 @@ class GpuCoordinator:
             async with self._condition:
                 self._exclusive_active = False
                 self._condition.notify_all()
+
+
+def shared_use(gpu, runtime: str, model: str = ""):
+    """gpu.shared(), counted for `runtime` and `model` when the runtime coordinator is attached (module docstring).
+    A stand-in GPU of the tests (no runtime attribute of its own) is gpu.shared() as before."""
+    found = getattr(gpu, "__dict__", None)
+    coordinator = found.get("runtime") if found else None
+    if coordinator is None:
+        return gpu.shared()
+    return coordinator.request(runtime, model, gpu.shared())

@@ -521,6 +521,19 @@ ONLY the processes it started itself (their pid and start time are in `data/engi
 started by hand is used when it serves the wanted model and is never unloaded or stopped. The engine's shutdown stops
 the servers it started.
 
+With `engines.runtime_coordinator: true` (off by default, RT-2) one coordinator handles every runtime: Ollama,
+llama.cpp, colibrì, vLLM, Strata and the GPU helpers (embedding, reranker, Docling / Parakeet, background jobs). Each
+has a state (stopped, starting, loading, ready, busy, draining, suspended, unloading, failed, recovering, unknown) and
+declared capabilities (suspend, resume, unload, stop). Every model request is counted per runtime while it streams,
+and a turn's engine is reserved until the turn ends, tools included: a runtime answering a request is waited for
+(`engines.stop_timeout_s`) and never cut, one another turn uses is not moved at all. A release counts only once the
+runtime confirms it and the free VRAM is steady and enough for the next model (vLLM: its `--gpu-memory-utilization`
+share of the card); otherwise nothing starts and the turn re-plans: the busy server that serves the same weights
+answers it, or it goes on with a status saying why. A server that fails before serving gives the turn back to the
+engine that served the model last. Before a start, the port must not be taken by another program; the program a
+server really is (after any wrapper's exec) is recorded once it answers and checked before any signal. Off, everything
+works as described above.
+
 ```yaml
 engines:
   selector: true

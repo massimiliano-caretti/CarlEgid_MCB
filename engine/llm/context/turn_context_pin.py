@@ -30,6 +30,7 @@ TurnPinMixin is part of MemoryPlanner (engine/llm/residency/memory_planner/) and
 
 from __future__ import annotations
 
+import contextvars
 import json
 import logging
 import math
@@ -38,6 +39,15 @@ import threading
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
+
+# The running turn of this task (set by turn_opened in the turn's own task, inherited by its child tasks): the runtime
+# coordinator (engines.runtime_coordinator, engine/llm/engines/coordinator.py) reserves the turn's engine under it
+_TURN: contextvars.ContextVar[object | None] = contextvars.ContextVar("carlegid_running_turn", default=None)
+
+
+def current_turn() -> object | None:
+    """The identity of the turn this task runs for (None outside a turn)."""
+    return _TURN.get()
 
 NEEDS_FILE = "context_needs.json"
 GROWTH_FILE = "context_growth.json"
@@ -135,12 +145,17 @@ class TurnPinMixin:
         """A turn starts (ChatRunner): from now on a model's context only keeps or grows until the turns end. turn_id:
         the turn's identity, forwarded to the backend (it counts its hold per turn) (review 2026-10-29)."""
         self._turns_active += 1
+        if turn_id is not None:
+            _TURN.set(turn_id)
         self._backend_turn("turn_opened", turn_id)
 
     def turn_closed(self, turn_id: object | None = None) -> None:
         """A turn ended: when no other turn runs, the pins are dropped and the turn's needs and growth are recorded."""
         self._turns_active = max(0, self._turns_active - 1)
         self._backend_turn("turn_closed", turn_id)
+        runtime = getattr(self, "runtime_turns", None)          # the runtime coordinator: the turn's reservation ends
+        if runtime is not None:
+            runtime.turn_closed(turn_id)
         if self._turns_active:
             return
         needs, self._turn_needs = self._turn_needs, {}

@@ -108,8 +108,8 @@ async def make_room(services: ModelAccess, model_name: str, gpu_probe=None) -> l
         ollama = getattr(services, "ollama", None)
         if ollama is None:
             return done
-        loaded = next((item for item in await ollama.loaded_models(max_age=0)
-                       if (item.get("name") or item.get("model")) == model_name), None)
+        entries = await ollama.loaded_models(max_age=0)
+        loaded = next((item for item in entries if (item.get("name") or item.get("model")) == model_name), None)
         if loaded is None:
             return done
         from engine.llm.residency.residency import SPLIT_THRESHOLD
@@ -120,6 +120,11 @@ async def make_room(services: ModelAccess, model_name: str, gpu_probe=None) -> l
             from engine.llm.residency.gpu_memory import query_gpu_memory as gpu_probe
         gpu = await gpu_probe()
         if not gpu.available or gpu.free_mb * MB < (size - in_vram) * RELOAD_MARGIN:
+            return done
+        runtime = getattr(getattr(ollama, "gpu", None), "__dict__", {}).get("runtime")   # RT-2 coordinator (None: off)
+        problem = runtime.movable(model_name, entries) if runtime is not None else ""
+        if problem:                                  # another program's copy, or answering now: never cut
+            logger.info("Chat first on the GPU: %s not reloaded (%s)", model_name, problem)
             return done
         await ollama.unload_model(model_name)
         logger.info("Chat first on the GPU: %s was split (%d%% in VRAM) and the GPU has room now: it reloads whole",

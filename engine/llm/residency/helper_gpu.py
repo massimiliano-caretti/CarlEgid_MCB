@@ -27,7 +27,7 @@ from contextlib import contextmanager
 from typing import Callable, Iterator
 
 from engine.core.platform import processes
-from engine.llm.residency.gpu_coordinator import engine_coordinator
+from engine.llm.residency.gpu_coordinator import engine_coordinator, shared_use
 
 logger = logging.getLogger(__name__)
 
@@ -108,7 +108,7 @@ class HelperLease:
 
         async def hold() -> None:
             leave.append(asyncio.Event())
-            async with gpu.shared():
+            async with shared_use(gpu, "helpers", self.name):     # counted with the runtime coordinator
                 entered.set()
                 await leave[0].wait()
 

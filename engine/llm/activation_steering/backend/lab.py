@@ -96,7 +96,9 @@ class LabMixin:
     async def _lab_stream(self, item: SteeredModel, path: str, body: dict) -> AsyncIterator[dict]:
         """Same GPU coordination as an answer: shared GPU use, then the worker (loaded if needed) for this job only."""
         timeout = httpx.Timeout(float(getattr(self._settings, "request_timeout_s", 900) or 900), connect=10)
-        async with self._ollama.gpu.shared():
+        from engine.llm.residency.gpu_coordinator import shared_use    # counted as "steering" (RT-2)
+
+        async with shared_use(self._ollama.gpu, "steering"):
             async with self._generation_lock:
                 worker = await self._ensure_worker(item)
                 self._active += 1

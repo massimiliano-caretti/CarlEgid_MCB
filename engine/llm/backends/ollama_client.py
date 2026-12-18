@@ -32,7 +32,7 @@ from engine.llm.backends.ollama_call_options import _capped_context, _format_arg
 from engine.llm.backends.think_tags import ThinkSplitter, closed, learn, split_chunk, split_message
 from engine.llm.residency import warm_state
 from engine.llm.residency.embedding_cache import EmbeddingCache
-from engine.llm.residency.gpu_coordinator import GpuCoordinator
+from engine.llm.residency.gpu_coordinator import GpuCoordinator, shared_use
 from engine.llm.residency.prefill_cache import PrefillTracker
 from engine.llm.residency.warm_state import CallRecord, WarmTracker
 from engine.llm.backends.schema_subset import OLLAMA, provider_tools
@@ -284,7 +284,7 @@ class OllamaClient:
             payload["options"] = options
         flight = self.embedding_cache.begin(model, texts)           # I219-13: identical requests in flight, counted
         try:
-            async with self.gpu.shared():
+            async with shared_use(self.gpu, "ollama", model):
                 if url := (getattr(self, "embedding_servers", None) or {}).get(model):   # memory.embedding_server
                     vectors = await embedding_prompts.server_embed(self._client(), url, texts)
                 else:
@@ -477,7 +477,7 @@ class OllamaClient:
         signature = self.prefill.signature(messages, tools, (payload.get("options") or {}).get("num_ctx"))
         splitter = ThinkSplitter(model, think)         # "<think>" written in the answer (think_tags.py; learnt too)
         try:
-            async with self.gpu.shared():
+            async with shared_use(self.gpu, "ollama", model):
                 async with self._client().stream("POST", f"{self._base_url}/api/chat", json=payload, timeout=self._timeout) as response:
                     if response.status_code != 200:
                         body = (await response.aread()).decode(errors="replace")
@@ -517,7 +517,7 @@ class OllamaClient:
         self.prefill.forget(model)                     # another prompt in the model's cache slot
         timeout = httpx.Timeout(timeout_s, connect=5) if timeout_s else self._timeout
         try:
-            async with self.gpu.shared():              # like chat: no load inside a ComfyUI exclusive section (review 2026-10-29)
+            async with shared_use(self.gpu, "ollama", model):              # like chat: no load inside a ComfyUI exclusive section (review 2026-10-29)
                 response = await self._client().post(f"{self._base_url}/api/generate", json=payload, timeout=timeout)
         except httpx.ReadTimeout as exc:
             raise self.timeout_error(timeout.read) from exc
@@ -585,7 +585,7 @@ class OllamaClient:
         self._note_model_used(model)
         record = self._note_request(model, messages, tools, payload.get("options") or {}, estimated)
         signature = self.prefill.signature(messages, tools, (payload.get("options") or {}).get("num_ctx"))
-        async with self.gpu.shared():
+        async with shared_use(self.gpu, "ollama", model):
             try:
                 response = await self._client().post(f"{self._base_url}/api/chat", json=payload, timeout=self._timeout)
             except httpx.ReadTimeout as exc:

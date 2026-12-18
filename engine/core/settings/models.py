@@ -177,6 +177,10 @@ class EnginesSettings:
     calibration_max_age_days: float = 30      # a measure older than this is taken again
     calibration_repeats: int = 3              # rounds of the warm prompts per engine (medians and p95; 1..10)
     calibration_cold_runs: int = 2            # loads from cold per engine (the switch's median and p95; 1..5)
+    # RT-2 (engine/llm/engines/coordinator.py): one runtime coordinator for every engine (states, capabilities, requests
+    # and turns counted per runtime, drained before a release, releases confirmed by the runtime and the free VRAM,
+    # "not released" re-plans, rollback, process identity). False = the lifecycle and routing exactly as before
+    runtime_coordinator: bool = False
 
 
 @dataclass

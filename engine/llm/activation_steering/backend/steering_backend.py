@@ -295,7 +295,9 @@ class SteeringBackend(RegistryMixin, LabMixin):
         # Parameter schemas: the values of XML-format calls keep their declared types (strings stay strings)
         tool_schemas = {(t.get("function") or {}).get("name"): (t.get("function") or {}).get("parameters")
                         for t in tools or []}
-        async with self._ollama.gpu.shared():
+        from engine.llm.residency.gpu_coordinator import shared_use    # counted as "steering" (RT-2)
+
+        async with shared_use(self._ollama.gpu, "steering"):
             # One answer at a time: loading another steered model never stops an answer being written
             async with self._generation_lock:
                 worker = await self._ensure_worker(item)

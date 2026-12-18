@@ -5,7 +5,8 @@ route is called; with the selector off the routes read (the engines, a model's o
 (409).
 
   GET  /api/engines                  owner: each engine (installed, switched on, running, VRAM, the process CarlEgid
-                                     owns) and whether "auto" is calibrated on this machine
+                                     owns) and whether "auto" is calibrated on this machine; with
+                                     engines.runtime_coordinator on, "runtime": every runtime's state (RT-2)
   POST /api/engines/{name}/start     owner: colibrì / vLLM / Strata started with remote_models.<name>.start_command
   POST /api/engines/{name}/stop      (CarlEgid's other GPU models leave first; another program's model on Ollama: not
                                      started); stopped only when CarlEgid started it
@@ -58,6 +59,8 @@ class Engines(Contract):
     selector: bool                  # engines.selector
     calibrated: bool                # "auto" reads a calibration of this machine (False = today's choice)
     engines: list[EngineRow]
+    runtime: dict[str, Any] | None = None   # engines.runtime_coordinator on: each runtime's state, capabilities,
+                                            # requests, the turns' reservations, the last release (None = off)
 
 
 class EngineOptionRow(Contract):
@@ -124,7 +127,9 @@ async def engines(services: ModelAccess = Depends(get_services)):
     from engine.llm.engines.routing import calibrated
 
     selector = _selector(services)
-    return {"selector": selector.on, "calibrated": calibrated(), "engines": await selector.engines()}
+    coordinator = getattr(selector, "_coordinator", None)            # RT-2 (None: off, nothing imported)
+    return {"selector": selector.on, "calibrated": calibrated(), "engines": await selector.engines(),
+            "runtime": coordinator.snapshot() if coordinator is not None else None}
 
 
 async def _server_action(services: ModelAccess, name: str, start: bool) -> dict:

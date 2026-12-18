@@ -414,7 +414,9 @@ class RerankerServer:
         if self.config.on_cpu or self._gpu is None:
             yield
         else:
-            async with self._gpu.shared():
+            from engine.llm.residency.gpu_coordinator import shared_use    # counted as "rerank" (runtime coordinator)
+
+            async with shared_use(self._gpu, "rerank"):
                 yield
 
     def _measured(self, chars: int, seconds: float, slow: bool = False) -> None:

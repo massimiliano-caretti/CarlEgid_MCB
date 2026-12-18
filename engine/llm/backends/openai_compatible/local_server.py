@@ -178,7 +178,11 @@ def gpu_use(entry: Endpoint, ollama: Any):
     no-op context."""
     gpu = getattr(ollama, "gpu", None) if entry.local_gpu else None
     shared = getattr(gpu, "shared", None)
-    return shared() if callable(shared) else nullcontext()
+    if not callable(shared):
+        return nullcontext()
+    from engine.llm.residency.gpu_coordinator import shared_use      # counted per server with the runtime coordinator
+
+    return shared_use(gpu, entry.name)
 
 
 __all__ = ["COLIBRI", "HEALTH_TIMEOUT_S", "LocalServer", "SERVERS", "STRATA", "VLLM", "env_key", "gpu_use",

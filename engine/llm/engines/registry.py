@@ -80,6 +80,11 @@ class EngineSelector:
         self._weights: dict[str, tuple[float, identity.Weights | None]] = {}
         self._twin_refused: set[tuple[str, str, str]] = set()    # (twin, model, why): logged once
         self.calibrator: Any = None      # calibration.Calibrator, made by calibrator_of at its first use (block E2)
+        self._coordinator: Any = None    # RT-2: coordinator.RuntimeCoordinator while engines.runtime_coordinator is on
+        if getattr(getattr(services.settings, "engines", None), "runtime_coordinator", False):
+            from engine.llm.engines.coordinator import coordinator_of
+
+            coordinator_of(self)         # attached before the first start, the first turn or the calibration
 
     async def shutdown(self) -> None:
         """The engine stops: a calibration run stops (it cleans up), then the colibrì / vLLM / Strata servers CarlEgid

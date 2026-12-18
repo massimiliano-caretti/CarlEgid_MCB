@@ -28,6 +28,10 @@ the selector as a stand-in: whatever the choice, its own server is started for i
 Every turn records its attribution (turn_route.attribute, RT-3): the logical model, the engine requested, the runtime
 id and the weights identity of the stable mapping, and the reason when the turn falls back.
 
+With engines.runtime_coordinator on (RT-2) the turn's engine is reserved for the whole turn and the GPU is handed
+over through the coordinator instead (handover.py: drained, never cut, confirmed, a busy server re-plans the turn; a
+server that fails before serving gives the turn back to the engine that served the model last).
+
 llama.cpp's name of an Ollama model is its twin when the owner declared one (registry.twin: another file of the same
 model with a speculative draft, e.g. its MTP head): a manual or accepted llama.cpp turn answers with the twin, and a
 message with attachments stays on the default path when the twin reads no pictures and the model does.
@@ -200,10 +204,26 @@ async def apply(services: ModelAccess, info: Any, request: Any, emit: Callable[[
         logger.warning("Engine selector failed for %s: %s", info.name, exc, exc_info=True)
         chosen = info
     try:
-        await _give_back(selector, chosen)
+        coordinator = _coordinator(selector)
+        if coordinator is None:
+            await _give_back(selector, chosen)
+        else:                                    # RT-2: reserved for the turn, the GPU handed over (handover.py)
+            from engine.llm.engines import handover
+
+            chosen = await handover.settle(services, selector, coordinator, info, chosen, request, emit)
     except Exception as exc:                     # a release that fails never breaks the turn
         logger.warning("The GPU of the servers CarlEgid started not given back: %s", exc, exc_info=True)
     return chosen
+
+
+def _coordinator(selector: EngineSelector) -> Any:
+    """The runtime coordinator while engines.runtime_coordinator is on (None: nothing of it imported)."""
+    on = getattr(getattr(selector._services.settings, "engines", None), "runtime_coordinator", False)
+    if not on and getattr(selector, "_coordinator", None) is None:
+        return None
+    from engine.llm.engines.coordinator import coordinator_of
+
+    return coordinator_of(selector)
 
 
 async def _routed(services: ModelAccess, selector: EngineSelector, info: Any, request: Any, emit) -> Any:
@@ -266,14 +286,14 @@ async def _on_server(services: ModelAccess, selector: EngineSelector, info: Any,
         await emit(_status(f"Starting {label} for {info.name} (CarlEgid's other models leave the GPU first)..."))
     outcome = await selector.lifecycle.ensure(route.engine, model_id)
     if not outcome.ok:
-        return await _fall_back(emit, info, route.engine, outcome.reason)
+        return await _not_served(services, selector, info, route.engine, outcome.reason, emit)
     remote = getattr(services, "remote_models", None)
     if remote is not None and route.engine in getattr(remote, "endpoints", {}):
         await remote.probe(route.engine)         # its model list read now (it may have just started)
         services.models.sync_extra()
     found = await services.models.get(route.target)
     if found is None:
-        return await _fall_back(emit, info, route.engine, f"{label} does not list {model_id}")
+        return await _not_served(services, selector, info, route.engine, f"{label} does not list {model_id}", emit)
     from engine.llm.engines.model_states import missing
 
     lacking = missing(info, found, attachments)
@@ -282,6 +302,20 @@ async def _on_server(services: ModelAccess, selector: EngineSelector, info: Any,
     if found.name != info.name:
         await emit(_status(f"Answering with {label} ({found.name})."))
     return found
+
+
+async def _not_served(services: ModelAccess, selector: EngineSelector, info: Any, engine: str, reason: str, emit) -> Any:
+    """The server failed before serving: with the runtime coordinator the engine that served the model last takes it
+    back (handover.rollback), else (and when there is none) the default path."""
+    coordinator = getattr(selector, "_coordinator", None)
+    if coordinator is not None:
+        from engine.llm.engines import handover
+
+        found = await handover.rollback(services, selector, coordinator, info, engine, reason, emit)
+        if found is not None:                    # RT-3's attribution: the engine requested and the one that answers
+            turn_route.attribute(turn_route.Attribution(info.name, engine, found.name, reason=reason))
+            return found
+    return await _fall_back(emit, info, engine, reason)
 
 
 async def _on_local(services: ModelAccess, info: Any, route: Route, emit, attachments: bool = False) -> Any:

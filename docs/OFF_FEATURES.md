@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**260 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 8 off by the owner's decision, 119 opt-in by design, 35 waiting for its A/B, 14 waiting for its GPU run, 25 waiting for its live check.
+**261 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 8 off by the owner's decision, 119 opt-in by design, 35 waiting for its A/B, 15 waiting for its GPU run, 25 waiting for its live check.
 
 ## server
 
@@ -210,6 +210,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `engines.selector` | `false` | per chat model and user: Auto or Ollama / llama.cpp / colibrì / vLLM / Strata. Auto = today's choice until this machine is calibrated. false = every turn as before | waiting for its live check | the engine selector, block E1 (2026-12-08, engine/llm/engines/: per model and user Auto or Ollama / llama.cpp / colibrì / vLLM / Strata (2026-12-09); Auto = today's choice until the owner accepts a proposal of the calibration, block E2: the engines of the same weights measured only while the GPU is free; colibrì / vLLM / Strata started only by remote_models.<name>.start_command and stopped (a Strata: unloaded first) only when CarlEgid started them) | a live check on this machine: a manual colibrì and vLLM choice each starts its server after Ollama and llama-server left the GPU, answers, falls back to Ollama with its status when the start fails, and stops at the engine's shutdown; Auto turns identical to off (same backend in served_by, same start-up time and RSS) |
+| `engines.runtime_coordinator` | `false` | with the selector on: one coordinator for every engine (Ollama, llama.cpp, colibrì, vLLM, Strata and the GPU helpers): nothing is unloaded under a running answer or a running turn, a release counts only once the runtime and the free VRAM confirm it, a start that fails goes back to the previous engine. false = as before | waiting for its GPU run | RT-2 (2026-12-18, engine/llm/engines/coordinator.py, handover.py, runtime_states.py, process_identity.py): one state machine and declared capabilities for every runtime, requests and turns counted per runtime, drained before a release, a release confirmed by the runtime and the free VRAM against the next model's need, a not-released result re-plans, rollback to the engine that served the model last, PID + start time + port + exe checked; off, lifecycle and routing byte-identical (tests/unit/llm/engines/test_runtime_coordinator.py, test_runtime_handover.py, test_runtime_faults_coordinated.py) | RT-10's GPU campaign passes on this machine with the switch on: every handover pair (Ollama, llama.cpp, colibrì, vLLM, Strata) leaves one runtime on the card, no answer is cut by a release, a failed start returns to the previous engine, and the chat path is not measurably slower |
 
 ## model_folders
 

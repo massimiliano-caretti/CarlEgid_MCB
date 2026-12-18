@@ -20,12 +20,12 @@ imports.
 | domains | 0 | 1208 | tools 695, core 449, formats 268, coding 46, storage 36, security 31, agents 26, llm 26, sandbox 26, integrations 24, assistant 11, knowledge 8, memory 2 | 10 |
 | formats | 0 | 467 | core 31, domains 15, storage 9, knowledge 4, sandbox 4, security 4, assistant 2, integrations 1, llm 1, tools 1 | 10 |
 | integrations | 0 | 211 | core 220, security 44, assistant 26, coding 26, tools 26, agents 24, storage 21, domains 10, memory 8, formats 7, sandbox 5, knowledge 3, llm 2, app 1 | 11 |
-| knowledge | 0 | 42 | core 29, formats 28, llm 7, coding 6, agents 3, security 3, tools 3, sandbox 2, storage 2 | 9 |
+| knowledge | 0 | 42 | core 29, formats 28, llm 8, coding 6, agents 3, security 3, tools 3, sandbox 2, storage 2 | 9 |
 | maintenance | 0 | 48 | core 65, storage 17, llm 16, coding 6, domains 6, app 5, memory 4, formats 3, sandbox 3, security 3, tools 3, api 2, integrations 2, agents 1, assistant 1, knowledge 1 | 5 |
 | memory | 0 | 97 | core 89, llm 31, storage 16, agents 11, coding 8, security 7, assistant 5, tools 2, integrations 1 | 10 |
 | security | 0 | 83 | core 79, tools 10, storage 8, sandbox 7, coding 6, integrations 4, agents 3, domains 2, maintenance 2, memory 2, assistant 1 | 13 |
 | tools | 0 | 276 | core 362, formats 269, coding 193, assistant 75, security 62, integrations 61, agents 49, sandbox 38, storage 36, domains 19, knowledge 12, llm 12, memory 12 | 12 |
-| llm | 1 | 191 | core 116 | 12 |
+| llm | 1 | 196 | core 117 | 12 |
 | sandbox | 1 | 65 | core 27, security 2 ↑, storage 2 | 12 |
 | storage | 2 | 51 | core 38 | 14 |
 | core | 3 | 103 | coding 1 ↑ | 16 |
@@ -264,7 +264,7 @@ imports.
 | loaders | formats 28, core 2, sandbox 2, tools 1 |
 | mail_source | security 2, core 1 |
 | ocr | core 2, tools 1 |
-| reranker_server | llm 3, core 2 |
+| reranker_server | llm 4, core 2 |
 | retrieval | agents 1, coding 1 |
 | share_check | coding 1 |
 | text_chunker | coding 1 |
@@ -375,7 +375,7 @@ imports.
 | backends | core 20 |
 | catalogue | core 26 |
 | context | core 4 |
-| engines | core 15 |
+| engines | core 16 |
 | loaders | core 9 |
 | model_arena | core 3 |
 | residency | core 25 |
