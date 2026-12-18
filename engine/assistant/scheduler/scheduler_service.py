@@ -167,7 +167,7 @@ class SchedulerService:
         for task in self.tasks.due(datetime.now().astimezone()):
             if any(job.id == task["id"] for job in self.running.values()):
                 continue           # already running (e.g. a long task with a short interval)
-            if agents_block.held_for(task["user_id"]):
+            if agents_block.held_for(task.get("user_id")):
                 continue           # his runs are held (Stop everything of mine): due again at the next tick
             self._spawn(self._run_user_task(task), job_id=task["id"])
         now, delay_s = time.time(), 0.0

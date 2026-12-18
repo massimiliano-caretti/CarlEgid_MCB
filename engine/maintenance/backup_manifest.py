@@ -57,6 +57,8 @@ STORES: tuple[Store, ...] = (
     Store(DATABASE_NAME, INCLUDE, "chats, messages, accounts, tasks: the engine's database"),
     Store("memory", INCLUDE, "long-term memories and INSTRUCTIONS.md"),
     Store("memory_photos", INCLUDE, "the images of the photo memories"),
+    Store("mcp_sandbox", INCLUDE, "the own folders of the local MCP connectors run in the sandbox (SR26-28): "
+          "what they saved there, e.g. a memory or notes file"),
     Store("personality", INCLUDE, "the self (personality.sqlite3 by the SQLite backup API, its art and notes)"),
     Store(legacy_ids.FRIEND_ID, INCLUDE, "a legacy profile's friend folder, when one is left (its id: "
           "engine/core/legacy_ids.py): her mind (personality.sqlite3), log and talks"),
