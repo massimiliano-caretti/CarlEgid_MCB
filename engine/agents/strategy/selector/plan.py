@@ -12,16 +12,24 @@ Per strategy, the OLD BEHAVIOUR is the baseline arm, and only a measured win rep
               request's own best_of_n or tree_search keeps the plan out)
   delegation  the gate of delegate_task / delegate_parallel (gate.py): refused when measured not to pay its cost
   arena       the gate of arena run, the same rule
+  plan        plan first (the turn's plan gate: no file written before update_todos holds the plan, in the turn itself,
+              no extra model call) or direct work; the baseline is today's rule (the gate on a task the difficulty
+              estimate marks for a plan, agent.plan_gate on); plan first is allowed only with agent.plan_gate on.
+              Decided only for a request worth an analysis (initial_analysis_min_words, the same test as the written
+              analysis): a short request, a resumed turn and a plan mode the user chose keep today's rule. Applied by
+              the procedure gates (engine/agents/chat/turn_phases/loop_run.py), never on a work question or a
+              read-only turn
 heavy mode and team_task are measured (arms.py) and never changed: both run only on the user's own choice.
 
 SAFE EXPLORATION: a deterministic share of the turns (lab.strategy_explore_share, at most MAX_SHARE; the roll is a hash
 of the run id, so a replay of the record says why) tries the less measured arm of ONE strategy, while that arm has
 fewer than EXPLORE_MAX_SAMPLES turns, and only towards more work (route deep, search best-of-N, an extra agent let
-through; harness both ways, since an auto lean turn keeps its verification level). Never on a turn the user marked
-IMPORTANT (important_reason: an effort or a strategy he chose, a regenerated answer, a resumed turn, fast mode), never
-on a replay, a scripted run, a turn with a deadline or an automated one (no_explore_reason: their measured choices
-still apply), never an arm the lab's regression gate barred, never while the last release gate lost a case
-(ledger_feed.py). An important turn keeps every baseline (harness auto's own choice included) and every extra agent.
+through, plan first; harness both ways, since an auto lean turn keeps its verification level). Never on a turn the
+user marked IMPORTANT (important_reason: an effort, a strategy or plan mode he chose, a regenerated answer, a resumed
+turn, fast mode), never on a replay, a scripted run, a turn with a deadline or an automated one (no_explore_reason:
+their measured choices still apply), never an arm the lab's regression gate barred, never while the last release gate
+lost a case (ledger_feed.py). An important turn keeps every baseline (harness auto's own choice included) and every
+extra agent.
 
 Every plan is a "strategy_selector" decision of the run (Run page) and its part, with the evidence. Never raises: any
 error leaves the turn exactly as without the selector.
@@ -72,6 +80,11 @@ class TurnPlan:
     recorder: Any = None
     token: Any = None
 
+    def plan_first(self, default: bool) -> bool:
+        """Plan first (the plan gate) in this turn: the selector's pick when it changed the baseline, else `default`."""
+        pick = self.picks.get(A.PLAN)
+        return pick.arm == A.PLAN_FIRST if pick is not None and pick.changed else default
+
     def search_mode(self) -> str | None:
         """The search arm at the end of the turn (None = decided as before)."""
         pick = self.picks.get(A.SEARCH)
@@ -109,6 +122,7 @@ def important_reason(request: Any, turn: Any) -> str:
         (request.best_of_n is not None or request.best_of_n_budget is not None, "the request chose best-of-N"),
         (request.tree_search is not None, "the request chose the tree search"),
         (bool(request.arena_attempts), "the user asked for several approaches"),
+        (bool(request.plan_mode or request.plan_approved), "the user chose plan mode"),
         (bool(request.regenerate), "the user regenerates an answer"),
         (bool(request.resume), "the turn resumes an interrupted one"),
         (bool(request.fast_mode), "fast mode"),
@@ -157,6 +171,18 @@ def _harness_auto(services: SettingsView, request: Any, model: Any, kind: str) -
     override = strategy_overrides.resolve(services.settings, model, kind).get("harness")
     agent = SimpleNamespace(harness=override[0]) if override else services.settings.agent
     return harness_profile.setting_of(agent) == harness_profile.AUTO
+
+
+def _plan_arms(settings: Any, turn: Any, request: Any) -> tuple[str, tuple[str, ...]] | None:
+    """(baseline arm, allowed arms) of plan first vs direct; None = today's rule alone (the module docstring)."""
+    from engine.agents.loop.common import analysis_worthwhile
+
+    if request.plan_mode or request.plan_approved or request.resume_note or turn.fast \
+            or not analysis_worthwhile(turn.user_text, getattr(settings.agent, "initial_analysis_min_words", 0)):
+        return None
+    gate_on = plan_gate_on(settings)
+    suggested = bool(getattr(turn.effort_decision, "suggest_plan", False))
+    return (A.PLAN_FIRST if gate_on and suggested else A.DIRECT), ((A.DIRECT, A.PLAN_FIRST) if gate_on else (A.DIRECT,))
 
 
 def _search_arms(settings: Any, effort: str) -> tuple[str, list[str]]:
@@ -236,6 +262,9 @@ def _decide(plan: TurnPlan, scores: dict, view: ledger_feed.LedgerView, needed: 
         effort = A.DEEP if A.ROUTE in plan.picks and plan.picks[A.ROUTE].arm == A.DEEP else request.effort
         baseline, allowed = _search_arms(settings, effort)
         plan.picks[A.SEARCH] = _pick(plan, A.SEARCH, scores, baseline, allowed, view, needed)
+    arms = _plan_arms(settings, turn, request)
+    if arms is not None:
+        plan.picks[A.PLAN] = _pick(plan, A.PLAN, scores, arms[0], arms[1], view, needed)
     if plan.important:
         return
     for dimension in GATED_AGENTS:
@@ -285,13 +314,16 @@ def _explore(plan: TurnPlan, scores: dict, view, needed: int, settings: Any, run
         if arm not in view.barred_in(dimension) and turns < limit:
             candidates.append((turns, dimension, arm))
 
-    route, search = plan.picks.get(A.ROUTE), plan.picks.get(A.SEARCH)
+    route, search, planned = plan.picks.get(A.ROUTE), plan.picks.get(A.SEARCH), plan.picks.get(A.PLAN)
     if route is not None and route.arm == A.NORMAL:
         consider(A.ROUTE, A.DEEP)
     if search is not None and search.arm == A.NONE and search.baseline == A.NONE:
         _, allowed = _search_arms(settings, "")
         if A.BEST_OF_N in allowed:
             consider(A.SEARCH, A.BEST_OF_N)
+    if planned is not None and planned.arm == A.DIRECT and planned.baseline == A.DIRECT \
+            and plan_gate_on(settings):
+        consider(A.PLAN, A.PLAN_FIRST)
     if harness_auto and plan.harness is not None:
         consider(A.HARNESS, A.LEAN if plan.harness.profile == A.FULL else A.FULL)
     for dimension, verdict in plan.agents.items():
@@ -305,12 +337,19 @@ def _explore(plan: TurnPlan, scores: dict, view, needed: int, settings: Any, run
     if dimension in plan.agents:
         verdict = plan.agents[dimension]
         plan.agents[dimension] = AgentVerdict(False, why, explored=True, evidence=verdict.evidence)
-    elif dimension in (A.ROUTE, A.SEARCH):
+    elif dimension in (A.ROUTE, A.SEARCH, A.PLAN):
         current = plan.picks[dimension]
         plan.picks[dimension] = scoring.Pick(dimension, arm, current.baseline, why, explored=True,
                                              evidence=current.evidence)
     else:
         plan.picks[A.HARNESS] = scoring.Pick(A.HARNESS, arm, plan.harness.profile, why, explored=True)
+
+
+def plan_gate_on(settings: Any) -> bool:
+    """agent.plan_gate (the model's override wins): plan first is an arm only with it on."""
+    from engine.coding.strategies import procedure_gates
+
+    return bool(procedure_gates.setting(settings, "plan_gate", False))
 
 
 def _raise_route(turn: Any, request: Any, routing_part: dict | None) -> None:

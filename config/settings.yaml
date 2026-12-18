@@ -2084,6 +2084,7 @@ lab:                                   # the evaluation lab (LAB-1, docs/LAB.md)
   idle_max_minutes: 60                 # most minutes of idle runs in one night (stopped at once past it, and at once when the chat is used)
   idle_max_load_per_cpu: 0.5           # the computer counts as idle below this load average per CPU
   strategy_selector: false             # LAB-2: coding turns pick route / harness auto / best-of-N / tree search / delegation / arena
+                                       # / plan first or direct (LAB-2b)
                                        # from the verified solutions per hour measured per model x task kind x machine
                                        # (engine/agents/strategy/selector/, docs/LAB.md); OFF until measured
   strategy_explore_share: 0.05         # share of eligible coding turns that try the less measured arm of one strategy (max 0.2;

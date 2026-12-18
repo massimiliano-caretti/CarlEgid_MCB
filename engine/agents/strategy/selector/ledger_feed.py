@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from engine.agents.strategy.selector.arms import BEST_OF_N, HARNESS, SEARCH, TREE_SEARCH
+from engine.agents.strategy.selector.arms import BEST_OF_N, HARNESS, PLAN, PLAN_FIRST, SEARCH, TREE_SEARCH
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +29,7 @@ ANY = "*"
 # A settings switch of an A/B verdict -> (dimension, arm its "on" value turns on; None = the "on" value itself)
 SWITCH_ARMS: dict[str, tuple[str, str | None]] = {
     "agent.best_of_n": (SEARCH, BEST_OF_N), "agent.tree_search": (SEARCH, TREE_SEARCH), "agent.harness": (HARNESS, None),
-    SELECTOR_SWITCH: (ANY, None)}
+    "agent.plan_gate": (PLAN, PLAN_FIRST), SELECTOR_SWITCH: (ANY, None)}
 REJECT = "reject"                    # engine/agents/lab/ab.py
 MAX_VERDICTS = 100                   # lab_files.MAX_VERDICTS: every verdict kept
 CACHE_S = 60.0

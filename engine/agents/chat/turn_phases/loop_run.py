@@ -327,24 +327,35 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
 def _procedure_gates(services: Scheduling, turn, request, question: bool) -> None:
     """
     The procedure gates of a coding turn (engine/coding/strategies/procedure_gates.py): the plan before the first file
-    when the difficulty estimate asks for one, a write on a NOT INSTALLED library, edits without run_tests; and the
-    step notes of a request that asks for sub-agents or the network. Off / not coding = nothing is added.
+    when the difficulty estimate asks for one (or LAB-2's selector measured plan first better: turn.strategy_plan), a
+    write on a NOT INSTALLED library, edits without run_tests; and the step notes of a request that asks for sub-agents
+    or the network. Off / not coding = nothing is added. The plan arm the turn ran with is marked on the loop
+    (plan_arm: measured on every coding turn, engine/agents/strategy/selector/arms.py).
     """
     from engine.coding.strategies import procedure_gates
+    from engine.agents.strategy.selector import arms
 
-    if not turn.coding_task or turn.plan_turn:
+    if not turn.coding_task:
+        return
+    user_plan = bool(request.plan_mode or request.plan_approved)
+    if turn.plan_turn:
+        turn.loop.plan_arm = arms.EXPLICIT                    # the user's plan mode: measured, never compared
         return
     try:
         from engine.tools.code.python_shims import interpreter
         decision = turn.effort_decision
-        plan = bool(getattr(decision, "suggest_plan", False)) and not (request.plan_mode or request.plan_approved
-                                                                        or question or request.resume_note)
+        kept = user_plan or question or bool(request.resume_note)
+        plan = bool(getattr(decision, "suggest_plan", False)) and not kept
+        if turn.strategy_plan is not None and not kept:         # LAB-2b: plan first or direct, as measured
+            plan = turn.strategy_plan.plan_first(plan)
         gates = procedure_gates.for_turn(services.settings, coding=True, plan_suggested=plan,
                                          read_only=bool(question or turn.read_only_request),
                                          python=interpreter(turn.tool_context))
         turn.loop.procedure = gates
         callable_tools = set(turn.loop._tools) | set(getattr(turn.loop, "_hidden_tools", {}) or {})
-        if gates is not None and gates.plan_required and "update_todos" in callable_tools:
+        planned = gates is not None and gates.plan_required and "update_todos" in callable_tools
+        turn.loop.plan_arm = arms.plan_arm(user_plan=user_plan, planned=planned)
+        if planned:
             turn.loop.add_note(procedure_gates.PLAN_NOTE)
         if not question:
             for note in procedure_gates.request_notes(turn.user_text, callable_tools):

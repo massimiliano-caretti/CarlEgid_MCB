@@ -14,6 +14,10 @@ selector has data the day it is switched on.
   delegation  used | unused: delegate_task / delegate_parallel called by the model
   team        used | unused: team_task (asks the user every time: measured, never gated)
   arena       used | unused: arena called by the model
+  plan        direct | plan_first: no file written before update_todos holds the plan (the plan gate of
+              engine/coding/strategies/procedure_gates.py, in the turn itself: no extra model call) or the edits
+              straight away; explicit = the user chose plan mode (the "Plan first" switch, an approved plan), never
+              compared. The procedure gates mark it on the loop (plan_arm), what the turn really ran with
 """
 
 from __future__ import annotations
@@ -27,6 +31,8 @@ PART = "strategy_arms"
 
 ROUTE, HARNESS, SEARCH, HEAVY = "route", "harness", "search", "heavy"
 DELEGATION, TEAM, ARENA = "delegation", "team", "arena"
+PLAN = "plan"
+DIRECT, PLAN_FIRST = "direct", "plan_first"
 NORMAL, DEEP, EXPLICIT = "normal", "deep", "explicit"
 FULL, LEAN = "full", "lean"                                   # engine/agents/strategy/harness_profile.py
 NONE, BEST_OF_N, TREE_SEARCH = "none", "best_of_n", "tree_search"
@@ -39,7 +45,8 @@ AGENT_TOOLS: dict[str, tuple[str, ...]] = {DELEGATION: ("delegate_task", "delega
 # The arms each dimension compares (an arm outside these is recorded and never scored)
 COMPARED: dict[str, tuple[str, ...]] = {ROUTE: (NORMAL, DEEP), HARNESS: (FULL, LEAN),
                                         SEARCH: (NONE, BEST_OF_N, TREE_SEARCH), HEAVY: (OFF, ON),
-                                        DELEGATION: (UNUSED, USED), TEAM: (UNUSED, USED), ARENA: (UNUSED, USED)}
+                                        DELEGATION: (UNUSED, USED), TEAM: (UNUSED, USED), ARENA: (UNUSED, USED),
+                                        PLAN: (DIRECT, PLAN_FIRST)}
 
 
 def route_arm(decision: Any, effort: str) -> str:
@@ -50,6 +57,11 @@ def route_arm(decision: Any, effort: str) -> str:
     if estimated == NORMAL and effort in (NORMAL, DEEP):
         return effort
     return f"estimated_{estimated}"
+
+
+def plan_arm(*, user_plan: bool, planned: bool) -> str:
+    """The plan arm of a coding turn: the user's plan mode, else the plan gate applied or not."""
+    return EXPLICIT if user_plan else PLAN_FIRST if planned else DIRECT
 
 
 def mark_turn(recorder: Any, *, route: str, search: str, heavy: bool) -> None:
@@ -67,9 +79,12 @@ def agents_used(loop: Any) -> dict[str, str]:
 
 
 def turn_arms(recorder: Any, loop: Any, profile: str) -> dict[str, str]:
-    """Every arm of a finished coding turn: the finalize part, the harness profile and the extra agents."""
+    """Every arm of a finished coding turn: the finalize part, the harness profile, the extra agents and the plan."""
     part = recorder.part(PART) if recorder is not None and hasattr(recorder, "part") else None
     arms = {key: str(value) for key, value in (part or {}).items() if isinstance(value, str)}
     arms[HARNESS] = profile or FULL
     arms.update(agents_used(loop))
+    plan = getattr(loop, "plan_arm", None)
+    if isinstance(plan, str) and plan:
+        arms[PLAN] = plan
     return arms

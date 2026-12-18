@@ -163,8 +163,26 @@ the turn ran with:
 | search | `none`, `best_of_n`, `tree_search` | yes, among the arms the settings allow (tree search only when `agent.tree_search` is on, at deep effort) |
 | delegation | `unused`, `used` | the gate of `delegate_task` / `delegate_parallel` |
 | arena | `unused`, `used` | the gate of `arena` (run) |
+| plan | `direct`, `plan_first` | yes (LAB-2b): the turn's plan gate, no file written before `update_todos` holds the plan |
 | heavy | `off`, `on` | never: heavy mode runs only at an effort the user chose |
 | team | `unused`, `used` | never: `team_task` asks the user every time |
+
+**Plan first or direct (LAB-2b, EV26-01).** Plan first is the plan gate of the coding turn
+(`engine/coding/strategies/procedure_gates.py`, `agent.plan_gate`). The gate adds a note and refuses every file write
+until `update_todos` holds the plan, then the edits go on in the same turn. There is no extra model call, no new tool
+and no approval to wait for. Direct work starts the edits straight away. The procedure gates mark the arm the turn
+really ran with (`plan_arm` on the loop), so the entry measures what happened:
+
+- `plan_first`: the gate applied and `update_todos` could be called;
+- `direct`: no gate;
+- `explicit`: the user chose plan mode (the chat's "Plan first" switch or an approved plan). It is recorded and never
+  compared.
+
+The baseline is today's rule: plan first on a task the difficulty estimate marks for a plan, with `agent.plan_gate`
+on; otherwise direct. Plan first is an arm only while `agent.plan_gate` is on. The selector decides this strategy only
+for a request long enough for the written analysis (`agent.initial_analysis_min_words`, the same test). A short
+request, a resumed turn, a work question, a read-only turn and the user's plan mode always keep today's rule. A
+rejected A/B of `agent.plan_gate` bars plan first.
 
 A regenerated answer or undone changes amend the entry as before: an accepted turn becomes failed.
 
@@ -202,20 +220,21 @@ tool answers the model "not started: ... do the work yourself". Without that mea
 limits:
 
 - the arm must have fewer than 32 turns;
-- it goes only towards more work: route deep, best-of-N after a turn that would have none, or an extra agent let
-  through;
+- it goes only towards more work: route deep, best-of-N after a turn that would have none, an extra agent let
+  through, or plan first on a turn that would work directly;
 - harness goes both ways, because an auto lean turn keeps its verification level;
 - tree search is never explored.
 
 **Never explored:**
 
 - a turn the user marked important: an effort he chose ("Think harder"), a harness, best-of-N, tree search or several
-  approaches asked by the request, a regenerated answer, a resumed turn, fast mode. Such a turn keeps every baseline
-  and every extra agent;
+  approaches asked by the request, plan mode (the "Plan first" switch or an approved plan), a regenerated answer, a
+  resumed turn, fast mode. Such a turn keeps every baseline and every extra agent;
 - a replay or scripted run (SG-4, this lab's gate and A/B), a turn with a deadline (the coding bench) or an automated
   turn. The measured choices still apply there, so the A/B of `lab.strategy_selector` measures them;
-- an arm whose A/B was rejected (`ab/*.json`, the newest verdict of `agent.best_of_n`, `agent.tree_search` or
-  `agent.harness`). Such an arm is never picked either. A rejected `lab.strategy_selector` turns the selector off;
+- an arm whose A/B was rejected (`ab/*.json`, the newest verdict of `agent.best_of_n`, `agent.tree_search`,
+  `agent.harness` or `agent.plan_gate`). Such an arm is never picked either. A rejected `lab.strategy_selector` turns
+  the selector off;
 - anything while the last release gate (`gates.jsonl`) lost a conquered case. Measured choices still apply then.
 
 The plan is a `strategy_selector` decision of the run and its part, with the evidence. A refused extra agent is one

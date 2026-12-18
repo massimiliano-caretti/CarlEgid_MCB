@@ -12,7 +12,7 @@ imports.
 |---|---|---|---|---|
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
-| agents | 0 | 456 | core 403, coding 223, llm 126, tools 123, assistant 61, security 61, memory 44, storage 44, domains 28, integrations 12, sandbox 11, knowledge 10, formats 8, maintenance 3 | 11 |
+| agents | 0 | 456 | core 403, coding 224, llm 126, tools 123, assistant 61, security 61, memory 44, storage 44, domains 28, integrations 12, sandbox 11, knowledge 10, formats 8, maintenance 3 | 11 |
 | api | 0 | 287 | core 401, security 133, assistant 113, agents 106, integrations 90, llm 74, formats 51, memory 51, tools 40, domains 39, coding 33, storage 31, maintenance 20, app 19, sandbox 14, knowledge 8 | 3 |
 | app | 0 | 19 | core 47, integrations 31, llm 22, agents 21, assistant 20, storage 14, memory 13, security 11, domains 10, api 8, coding 8, sandbox 6, maintenance 5, formats 3, tools 3, knowledge 2 | 5 |
 | assistant | 0 | 322 | core 226, tools 43, agents 25, storage 25, memory 21, formats 17, llm 14, domains 13, security 13, integrations 8, coding 7, sandbox 5, api 1, knowledge 1 | 11 |
@@ -62,7 +62,7 @@ imports.
 | roles | coding 5, domains 1, tools 1 |
 | runs | core 37, coding 10, llm 9, storage 5, tools 2, assistant 1, security 1 |
 | specialists | core 28, coding 23, tools 15, llm 6, domains 4, security 3, assistant 1, integrations 1, knowledge 1, sandbox 1, storage 1 |
-| strategy | core 36, llm 21, coding 20, security 7, formats 2, maintenance 1 |
+| strategy | core 36, coding 21, llm 21, security 7, formats 2, maintenance 1 |
 | tool_choice | llm 9, core 8, tools 6, coding 3, security 3, integrations 1, memory 1, sandbox 1 |
 | virtual_context | core 8, llm 3, memory 3, assistant 1, coding 1, domains 1, storage 1 |
 | workflows | core 5, tools 2, coding 1 |
