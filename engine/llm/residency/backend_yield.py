@@ -20,6 +20,7 @@ Errors are logged and never stop the call.
 from __future__ import annotations
 
 import logging
+import sys
 from functools import partial
 from typing import Any
 
@@ -63,6 +64,8 @@ async def planner_yield(planner: Any, model: Any, plan: Any, planned, gpu_budget
 
 async def before_ollama_load(services: ModelAccess, model: str, options: dict | None) -> str | None:
     """The model whose llama-server was stopped for this Ollama call to `model`, None when nothing was needed."""
+    if (beside := sys.modules.get("engine.llm.residency.coexistence")) is not None and beside.placed():
+        await beside.before_ollama_load(services.ollama, model)     # RT-7: a reranker placed on the GPU gives way
     backend = getattr(services, "llamacpp", None)
     reclaimable = getattr(backend, "reclaimable_vram_mb", None)
     try:

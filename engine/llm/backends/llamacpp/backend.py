@@ -73,6 +73,15 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
         # The engine selector (engine/llm/engines/turn_route.py) chose an engine for a turn's model: from then on the
         # opt-in also reads the turn's choice. False = only llamacpp.models (as before; the module is never imported)
         self.routed = False
+        # engines.adaptive_keep_alive (engine/llm/engines/keep_alive.py, set by attach_llamacpp_backend): the idle stop
+        # follows the measured returns of the model. None = llamacpp.idle_timeout_s (as before)
+        self.keep_alive_policy = None
+        # engines.slot_across_swaps (slot_keep.py, set by memory_reuse.attach): a model's slot kept across a swap or an
+        # idle stop. None = only the same model's restart keeps it (slot_state.py, as before)
+        self.slot_keeper = None
+        # engines.small_model_coexistence (engine/llm/residency/coexistence.py, memory_reuse.attach): before a start the
+        # small models placed beside the server leave the GPU. None = nothing (as before)
+        self.small_models_give_way = None
 
     # ------------------------------------------------------------------ #
     # Opt-in per model
@@ -344,6 +353,10 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
         self._active += 1
         self._last_used = time.time()
         self._turn_request(served)                     # inside a turn: the server is held and its context pinned
+        if getattr(self, "keep_alive_policy", None) is not None:   # engines.adaptive_keep_alive: its returns
+            self.keep_alive_policy.note_use("llama-server", served)
+        if getattr(self, "slot_keeper", None) is not None:   # engines.slot_across_swaps: a temporary chat's slot
+            self.slot_keeper.note_request(self._server)          # is never written
         return base_url
 
     def _release(self) -> None:

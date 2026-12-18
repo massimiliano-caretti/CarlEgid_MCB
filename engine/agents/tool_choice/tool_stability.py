@@ -49,13 +49,17 @@ def stable_order(settings: Any, conversation_id: str | None, tools: list, store:
         previous = tuple(tool_list_state.load(store, conversation_id).get("order") or ()) or None
         if previous:
             _last[conversation_id] = previous
+    return ordered_like(previous, tools)
+
+
+def ordered_like(previous: tuple[str, ...] | None, tools: list) -> list:
+    """The tools in the order of `previous` (names), the ones it lacks after them in their own order (the same list
+    when previous is empty). Only the order changes, never the set or the objects."""
     if not previous:
         return tools
     position = {name: index for index, name in enumerate(previous)}
     unknown = len(position)
-    ordered = [tool for _, tool in sorted(enumerate(tools),
-                                          key=lambda item: (position.get(item[1].name, unknown), item[0]))]
-    return ordered
+    return [tool for _, tool in sorted(enumerate(tools), key=lambda item: (position.get(item[1].name, unknown), item[0]))]
 
 
 def remember(settings: Any, conversation_id: str | None, names: list[str], store: Any = None) -> None:

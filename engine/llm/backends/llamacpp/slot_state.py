@@ -62,6 +62,7 @@ class SlotStateMixin:
             return None
         logger.info("llama-server slot of %s saved before the restart (%s tokens, %.1f s)", server.model,
                     result.get("n_saved", "?"), time.monotonic() - started)
+        self._slot_measured("save", result.get("n_saved"), time.monotonic() - started, filename)
         return filename
 
     async def restore_slot(self, server, filename: str | None) -> bool:
@@ -76,9 +77,21 @@ class SlotStateMixin:
             if result is not None:
                 logger.info("llama-server slot of %s restored after the restart (%s tokens, %.1f s): the prompt is not "
                             "read again", server.model, result.get("n_restored", "?"), time.monotonic() - started)
+                self._slot_measured("restore", result.get("n_restored"), time.monotonic() - started, "")
             return result is not None
         finally:
             self._discard_slot(filename)
+
+    def _slot_measured(self, action: str, tokens, seconds: float, filename: str) -> None:
+        """RT-7 (engines.slot_across_swaps): every save and restore teaches the keeper its speeds and file size."""
+        keeper = getattr(self, "slot_keeper", None)
+        if keeper is None:
+            return
+        try:
+            size = (Path(self._data_dir) / SLOT_DIR / filename).stat().st_size if filename else 0
+        except OSError:
+            size = 0
+        keeper.rates.measured(action, tokens, seconds, size)
 
     def _discard_slot(self, filename: str | None) -> None:
         """Removes a slot file CarlEgid wrote moments ago (never anything else in the folder)."""

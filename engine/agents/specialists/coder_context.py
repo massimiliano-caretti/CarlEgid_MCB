@@ -34,17 +34,27 @@ def enabled(settings: Any) -> bool:
 
 async def extend(system_prompt: str, task: str, model: Any, tools: list, context: Any, services: ModelAccess) -> str:
     """The coder's system prompt with the coding method, the examples, the project notes and the repo map appended."""
+    stable, ranked = await extend_parts(system_prompt, task, model, tools, context, services)
+    return "\n\n".join(part for part in (stable, ranked) if part)
+
+
+async def extend_parts(system_prompt: str, task: str, model: Any, tools: list, context: Any,
+                       services: ModelAccess) -> tuple[str, str]:
+    """(the system prompt with the sections that do not depend on the task, the repo map ranked for the task): RT-7's
+    agent.stable_agent_prefix puts the second in the run's note, so the instructions open every run the same way."""
     if not enabled(getattr(services, "settings", None)):
-        return system_prompt
+        return system_prompt, ""
     try:
         sections = await _sections(task, model, tools, context, services)
     except Exception as exc:                                 # a help: the run starts with the role prompt as before
         logger.warning("Project context of the coder not built: %s", exc)
-        return system_prompt
-    return "\n\n".join([system_prompt, *[section for section in sections if section]])
+        return system_prompt, ""
+    ranked = sections.pop() if getattr(context, "project_root", None) is not None else ""
+    return "\n\n".join([system_prompt, *[section for section in sections if section]]), ranked
 
 
 async def _sections(task: str, model: Any, tools: list, context: Any, services: ModelAccess) -> list[str]:
+    """The sections in order; with an open project the last one is the repo map ranked for the task."""
     from engine.agents.prompts.prompt_fragments import coding_fragment_section
     from engine.agents.prompts.prompts import CODING_MODE, labelled, project_rules_label, with_edit_tools
     from engine.agents.tool_choice.few_shot import few_shot_section

@@ -196,6 +196,8 @@ def own_server_entry(ollama: Any, model: str, now: float) -> dict[str, Any] | No
         idle = float(getattr(getattr(backend, "_settings", None), "idle_timeout_s", 600) or 0)
     except (TypeError, ValueError):
         idle = 600.0
+    if idle > 0 and getattr(backend, "keep_alive_policy", None) is not None:   # engines.adaptive_keep_alive
+        idle = float(backend.idle_limit(server))
     if idle <= 0:
         entry["kept"] = True                           # 0 = never stopped for inactivity
     elif getattr(backend, "_active", 0) or getattr(backend, "held", False):

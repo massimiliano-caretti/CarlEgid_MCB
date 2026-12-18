@@ -196,6 +196,26 @@ class EnginesSettings:
     page_cache_budget_mb: int = 24576         # the page cache the warmed files may take (whole files)
     page_cache_reserve_mb: int = 8192         # the free memory (MemAvailable) warming always leaves
     page_cache_idle_s: float = 300            # CarlEgid idle this long before a warming pass
+    # RT-7 (engine/llm/engines/keep_alive.py): Ollama's keep_alive and llama-server's idle stop follow the model's
+    # measured returns, load time, size and the memory pressure. False = ollama.keep_alive / llamacpp.idle_timeout_s
+    adaptive_keep_alive: bool = False
+    # RT-7 (engine/llm/engines/chat_growth.py): a llama-server start inside a chat plans for the chat's measured growth
+    # per turn over predict_growth_turns turns (the old plan when it does not fit). False = as before
+    predict_context_growth: bool = False
+    predict_growth_turns: int = 3
+    # RT-7 (engine/llm/backends/llamacpp/slot_keep.py): a model's slot cache saved when its server stops for another
+    # model or idleness and restored when it starts again with the same weights, template, build and parameters,
+    # when the measured re-read is longer than the save. False = re-read
+    slot_across_swaps: bool = False
+    # RT-7 (engine/llm/residency/coexistence.py): the embedding model and the reranker on the GPU beside the
+    # llama-server when their measured size + cache + its reserve fit the free VRAM. False = on the CPU beside it
+    small_model_coexistence: bool = False
+
+    @property
+    def memory_reuse(self) -> bool:
+        """Any of RT-7's engine switches on (engine/llm/engines/memory_reuse.py is imported only then)."""
+        return bool(self.adaptive_keep_alive or self.predict_context_growth or self.slot_across_swaps
+                    or self.small_model_coexistence)
 
 
 @dataclass

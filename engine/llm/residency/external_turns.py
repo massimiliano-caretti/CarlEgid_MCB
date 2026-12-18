@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sys
 import time
 from datetime import datetime
 from typing import Any, Awaitable, Callable
@@ -82,12 +83,21 @@ def keep_alive_seconds(value: Any) -> float | None:
     return seconds if seconds > 0 else None
 
 
+def sent_keep_alive(model: str, configured_s: float | None) -> float | None:
+    """The keep_alive CarlEgid last sent for the model: engines.adaptive_keep_alive's when it moved it
+    (engine/llm/engines/keep_alive.py, never imported with the switch off), else the configured one."""
+    policy = sys.modules.get("engine.llm.engines.keep_alive")
+    sent = policy.sent_s(model) if policy is not None else None
+    return sent if sent is not None else configured_s
+
+
 def _ours(expires_at: str, own: Any, keep_alive_s: float | None) -> bool:
     """
     The model's last use ended after CarlEgid's own last request to it began, as its expires_at tells with CarlEgid's
     keep_alive (live 2026-10-25: a memory job of CarlEgid on qwen3.5:4b at 00:08:57, seen as moved at 00:10:56 and
-    taken for another program's: the chat turn waited for itself).
+    taken for another program's: the chat turn waited for itself). The keep_alive is the one sent for that model.
     """
+    keep_alive_s = sent_keep_alive(getattr(own, "model", ""), keep_alive_s) if own is not None else keep_alive_s
     until = _wall(expires_at)
     if own is None or until is None or keep_alive_s is None:
         return False

@@ -31,7 +31,7 @@ import logging
 import os
 import shutil
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable
 
@@ -70,6 +70,9 @@ class LlamaRerankConfig:
     idle_s: float = 300.0
     budget_s: float = 5.0                     # seconds a rerank may take: fewer passages at the measured speed
     timeout_s: float = 0.0                    # a request's limit (0 = 3x the budget, at least 15 s; 60 s without budget)
+    # RT-7 engines.small_model_coexistence (engine/llm/residency/coexistence.py): async (gguf, tokens, stop) -> True
+    # when a CPU reranker may start on the GPU beside the llama-server for this run. None = as configured
+    placer: Callable[..., Any] | None = None
 
     @property
     def on_cpu(self) -> bool:
@@ -154,7 +157,17 @@ def llama_config(settings: Any, backend: Any = None) -> LlamaRerankConfig:
         threads=int(getattr(knowledge, "reranker_threads", 0) or 0),
         gpu_layers=int(getattr(knowledge, "reranker_gpu_layers", 0) or 0),
         idle_s=float(getattr(knowledge, "reranker_idle_s", 300) or 0),
-        budget_s=float(getattr(knowledge, "reranker_budget_s", 5) or 0))
+        budget_s=float(getattr(knowledge, "reranker_budget_s", 5) or 0), placer=_placer(settings, backend))
+
+
+def _placer(settings: Any, backend: Any) -> Callable[..., Any] | None:
+    """RT-7: the GPU beside the llama-server when it measurably fits (engines.small_model_coexistence; off: None)."""
+    if backend is None or not getattr(getattr(settings, "engines", None), "small_model_coexistence", False):
+        return None
+    from functools import partial
+
+    from engine.llm.residency.coexistence import reranker_beside
+    return partial(reranker_beside, backend)
 
 
 def passage_limit(context: int, query: str, cap: int) -> int:
@@ -240,6 +253,7 @@ class RerankerServer:
         self._start_error: BaseException | None = None  # its failure, when no search waited for it any more
         self._waiting = 0                               # searches waiting for that start now
         self.started_s = 0.0                      # seconds the last start took (load + ready)
+        self._cpu_config: LlamaRerankConfig | None = None   # RT-7: the configuration of before a GPU placement
         self.chars_per_s = 0.0                    # measured scoring speed (0 = not measured yet)
         self.measured_at = 0.0
 
@@ -292,6 +306,7 @@ class RerankerServer:
                 port = free_port(HOST)
             else:
                 port = self._port_finder()
+            await self._place()
             args = await self.args(binary, port)
             started = self._clock()
             process = self._process_factory(args, self.config.log_file, port, Path(self.gguf).name,
@@ -459,8 +474,22 @@ class RerankerServer:
             if await self.stop_if_idle():
                 return
 
+    async def _place(self) -> None:
+        """RT-7 (config.placer): a CPU reranker starts with every layer on the GPU for this run when its weights, cache
+        and buffers fit beside the llama-server; it gives way to a chat model (coexistence.py) and decides again at
+        its next start."""
+        if self.config.placer is None or not self.config.on_cpu:
+            return
+        tokens = max(1, max(SLOT_TOKENS, int(self.config.context)) // SLOT_TOKENS) * SLOT_TOKENS
+        if await self.config.placer(self.gguf, tokens, self.stop):
+            self._cpu_config, self.config = self.config, replace(self.config, gpu_layers=-1)
+
     async def stop_locked(self) -> None:
         process, self._process = self._process, None
+        if self._cpu_config is not None:             # placed on the GPU for that run: as configured again
+            from engine.llm.residency.coexistence import forget
+            forget(self.stop)
+            self.config, self._cpu_config = self._cpu_config, None
         if self._gpu is not None:
             self._gpu.remove_release_hook(self.stop)
         if process is not None:

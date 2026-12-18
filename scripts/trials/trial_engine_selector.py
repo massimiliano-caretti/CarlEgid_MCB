@@ -40,7 +40,9 @@ import verdicts as vd  # noqa: E402
 TRIAL = "engine-selector"
 SWITCH = "engines.selector"
 TOTAL_TIME = "engines.total_time_selector"     # RT-6: listed under this trial, judged by RT-10's GPU campaign
-LATER = (TOTAL_TIME, "engines.runtime_coordinator", "engines.page_cache_warm")   # RT-6, RT-2, RT-5: RT-10 judges them
+LATER = (TOTAL_TIME, "engines.runtime_coordinator", "engines.page_cache_warm",   # RT-6, RT-2, RT-5 and RT-7:
+         "engines.adaptive_keep_alive", "engines.predict_context_growth", "engines.slot_across_swaps",   # RT-10
+         "engines.small_model_coexistence", "agent.stable_agent_prefix")                         # judges them
 TOTAL_TIME_WHY = ("RT-6's total-time selector is judged by RT-10's GPU campaign (the study's crossover measured on the "
                   "real engines), not by this trial")
 HOME = Path.home()

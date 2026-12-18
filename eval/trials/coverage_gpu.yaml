@@ -73,6 +73,7 @@ agent.sandbox_container_gpu: screens-media
 agent.security_license_blocking: screens-code
 agent.sequential_decomposition: screens-code
 agent.side_step_learning: screens-chat
+agent.stable_agent_prefix: engine-selector
 agent.targeted_checks: screens-code
 agent.task_ledger: screens-code
 agent.tool_dialect_standard_only: screens-chat
@@ -91,6 +92,10 @@ engines.selector: engine-selector
 engines.total_time_selector: engine-selector
 engines.runtime_coordinator: engine-selector
 engines.page_cache_warm: engine-selector
+engines.adaptive_keep_alive: engine-selector
+engines.predict_context_growth: engine-selector
+engines.slot_across_swaps: engine-selector
+engines.small_model_coexistence: engine-selector
 integrations.browser_extension.annotations: screens-chat
 integrations.telegram.continue_on_phone: screens-chat
 interface.applice_install: screens-chat

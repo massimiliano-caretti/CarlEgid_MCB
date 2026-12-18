@@ -26,7 +26,7 @@ from engine.llm.backends import embedding_prompts
 from engine.llm.backends.call_metering import metered_call, metered_stream
 from engine.llm.backends.call_observers import observe_final
 from engine.llm.backends.ps_sizes import whole_sizes
-from engine.llm.backends.embed_guard import EmbedGuard, _is_embedding_name, own_server_holds_gpu
+from engine.llm.backends.embed_guard import EmbedGuard, embed_options
 from engine.llm.backends.interruptions import ModelTimeoutError, OllamaError
 from engine.llm.backends.ollama_call_options import _capped_context, _format_argument, held_options
 from engine.llm.backends.think_tags import ThinkSplitter, closed, learn, split_chunk, split_message
@@ -38,9 +38,6 @@ from engine.llm.residency.warm_state import CallRecord, WarmTracker
 from engine.llm.backends.schema_subset import OLLAMA, provider_tools
 
 logger = logging.getLogger(__name__)
-
-# A model with less than this share of its size in VRAM is split between GPU and CPU (as residency.SPLIT_THRESHOLD)
-SPLIT_SHARE = 0.97
 
 
 class ContextOverflowError(OllamaError):
@@ -83,6 +80,9 @@ class OllamaClient:
         self.gpu = GpuCoordinator()
         self._timeout = httpx.Timeout(timeout_s, connect=10)
         self._keep_alive = keep_alive
+        # engines.adaptive_keep_alive (engine/llm/engines/keep_alive.py): (model, configured, /api/ps cache) -> the
+        # keep_alive of the request. None = the configured one (as before)
+        self.keep_alive_for = None
         # Context each model was loaded with: reusing it prevents Ollama from reloading
         # the model when secondary calls (titles, summaries, memories) do not specify it
         self._loaded_context: dict[str, int] = {}
@@ -113,6 +113,9 @@ class OllamaClient:
         # agent.tool_schema_subset (set by the container): the Ollama JSON Schema subset step of the tools
         self.schema_subset = True
         self.embed_fits = None
+        # engines.small_model_coexistence (engine/llm/residency/coexistence.py): async model -> True when the embedding
+        # model fits on the GPU beside CarlEgid's own llama-server. None = on the CPU beside it (as before)
+        self.small_model_beside = None
         # Async (model, options) run before a chat / generate call goes to Ollama: frees VRAM CarlEgid's own servers
         # hold when the load needs it (engine/llm/residency/backend_yield.py). None = nothing (as before)
         self.before_load = None
@@ -303,40 +306,8 @@ class OllamaClient:
         return vectors
 
     async def _embed_options(self, model: str) -> dict:
-        """
-        {"num_gpu": 0} when the embedding model should run on the CPU, {} to let Ollama place it (as before).
-        auto: the VRAM is tight when a loaded chat model is already split between GPU and CPU, or when the embedding
-        model is not loaded and would not fit beside the loaded models (it would evict or split the chat model), or
-        while CarlEgid's own llama-server holds or takes the GPU (embed_guard.own_server_holds_gpu). An embedding model
-        already running on the CPU stays there while a chat model is loaded (moving it would reload it and take the
-        VRAM back). A query embedding on the CPU takes a fraction of a second.
-        """
-        device = str(self.embedding_device or "gpu").lower()
-        if device == "cpu":
-            return {"num_gpu": 0}
-        if device != "auto":
-            return {}
-        if own_server_holds_gpu((*self.backends, self.dispatch)):
-            logger.debug("Embedding model %s runs on the CPU: CarlEgid's llama-server holds the GPU", model)
-            return {"num_gpu": 0}
-        try:
-            loaded = await self.loaded_models()
-        except Exception:                              # Ollama busy: let it decide, as before
-            return {}
-        names = (model, f"{model}:latest")
-        own = next((m for m in loaded if m.get("name") in names or m.get("model") in names), None)
-        chats = [m for m in loaded if m is not own and not _is_embedding_name(str(m.get("name") or m.get("model") or ""))]
-        tight = any(0 < int(m.get("size_vram") or 0) < SPLIT_SHARE * int(m.get("size") or 0) for m in chats)
-        if not tight and own is not None:
-            tight = bool(chats) and not int(own.get("size_vram") or 0)
-        if not tight and own is None and chats and self.embed_fits is not None:
-            try:
-                tight = not await self.embed_fits(model)
-            except Exception:
-                tight = False
-        if tight:
-            logger.debug("Embedding model %s runs on the CPU: the VRAM is tight", model)
-        return {"num_gpu": 0} if tight else {}
+        """{"num_gpu": 0} when the embedding model should run on the CPU, {} to let Ollama place it (embed_guard.py)."""
+        return await embed_options(self, model)
 
     # ------------------------------------------------------------------ #
     # Chat
@@ -423,7 +394,8 @@ class OllamaClient:
             "model": self._wire(model),
             "messages": closed(model, messages, tools, think, format),     # no reasoning written (think_tags)
             "stream": stream,
-            "keep_alive": self._keep_alive,
+            "keep_alive": self._keep_alive if self.keep_alive_for is None else
+            self.keep_alive_for(model, self._keep_alive, self._ps_cache),
         }
         if tools:
             # Keywords Ollama would drop written into the descriptions (engine/llm/backends/schema_subset.py);
@@ -507,7 +479,8 @@ class OllamaClient:
         elif model in self._loaded_context:
             options["num_ctx"] = self._loaded_context[model]
         payload: dict[str, Any] = {"model": self._wire(model), "prompt": prompt, "stream": False,
-                                   "keep_alive": self._keep_alive,
+                                   "keep_alive": self._keep_alive if self.keep_alive_for is None else
+                                   self.keep_alive_for(model, self._keep_alive, self._ps_cache),
                                    **({"suffix": suffix} if suffix is not None else {})}
         if options:
             payload["options"] = options

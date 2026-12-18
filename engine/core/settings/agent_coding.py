@@ -87,6 +87,11 @@ class CodingReviewSettings:
     # examples like a coding turn of the main loop (engine/agents/specialists/coder_context.py); False = the role
     # prompt and the workspace only, as before
     coder_project_context: bool = True
+    # RT-7 (engine/agents/specialists/agent_prefix.py): an agent's prompt opens the same way on every run of it in a chat
+    # (its tools in the order of its previous run there, the coder's repo map ranked for the task moved from the
+    # instructions to the run's note), so a backend that still holds that prefix reads only the new part.
+    # False = the instructions and tools exactly as before
+    stable_agent_prefix: bool = False
     # Self-review note at the end of coding turns that changed files (engine/coding/assist/self_review.py): the turn's diff
     # and a short quality checklist, one extra model round at most. auto = verification standard or thorough and more
     # than self_review_min_lines changed lines (never in lean or fast turns) | on = every turn that changed files | off

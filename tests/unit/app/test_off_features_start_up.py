@@ -18,7 +18,12 @@ ROOT = Path(__file__).resolve().parents[3]
 # The modules a start with the defaults must not load: the workers of the optional engines, their GPU lease and
 # their helpers (run as programs in their own environments, never imported by the engine)
 OFF_AT_START = ("engine.assistant.speech.parakeet_worker", "engine.knowledge.reranker_server",
-                "engine.knowledge.granite_docling", "engine.llm.residency.helper_gpu", "engine.sandbox.helpers")
+                "engine.knowledge.granite_docling", "engine.llm.residency.helper_gpu", "engine.sandbox.helpers",
+                # RT-7's switches (engines.adaptive_keep_alive, predict_context_growth, slot_across_swaps,
+                # small_model_coexistence, agent.stable_agent_prefix): off, none of their modules is imported
+                "engine.llm.engines.memory_reuse", "engine.llm.engines.keep_alive", "engine.llm.engines.chat_growth",
+                "engine.llm.backends.llamacpp.slot_keep", "engine.llm.residency.coexistence",
+                "engine.agents.specialists.agent_prefix")
 
 CHILD = """
 import json, os, sys

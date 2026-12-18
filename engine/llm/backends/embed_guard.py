@@ -25,6 +25,8 @@ QUERY_TEXTS = 8
 BATCH_TIMEOUT_S = 120.0
 PAUSE_S = 60.0
 EMBEDDING_NAME_HINTS = ("embed", "bge", "minilm", "e5-")
+# A model with less than this share of its size in VRAM is split between GPU and CPU (as residency.SPLIT_THRESHOLD)
+SPLIT_SHARE = 0.97
 
 
 def _is_embedding_name(name: str) -> bool:
@@ -69,3 +71,45 @@ class EmbedGuard:
                            "queued behind an eviction until the loaded model's keep_alive ends", len(texts),
                            payload.get("model"), payload.get("options"))
             raise
+
+
+async def embed_options(client, model: str) -> dict:
+    """
+    {"num_gpu": 0} when the embedding model should run on the CPU, {} to let Ollama place it (as before), for the
+    OllamaClient `client`. auto: the VRAM is tight when a loaded chat model is already split between GPU and CPU, or
+    when the embedding model is not loaded and would not fit beside the loaded models (it would evict or split the chat
+    model), or while CarlEgid's own llama-server holds or takes the GPU (own_server_holds_gpu) - unless
+    engines.small_model_coexistence measured that it fits beside that server (client.small_model_beside,
+    engine/llm/residency/coexistence.py). An embedding model already running on the CPU stays there while a chat
+    model is loaded (moving it would reload it and take the VRAM back). A query embedding on the CPU takes a fraction
+    of a second.
+    """
+    device = str(client.embedding_device or "gpu").lower()
+    if device == "cpu":
+        return {"num_gpu": 0}
+    if device != "auto":
+        return {}
+    if own_server_holds_gpu((*client.backends, client.dispatch)):
+        beside = getattr(client, "small_model_beside", None)
+        if beside is not None and await beside(model):
+            return {}
+        logger.debug("Embedding model %s runs on the CPU: CarlEgid's llama-server holds the GPU", model)
+        return {"num_gpu": 0}
+    try:
+        loaded = await client.loaded_models()
+    except Exception:                              # Ollama busy: let it decide, as before
+        return {}
+    names = (model, f"{model}:latest")
+    own = next((m for m in loaded if m.get("name") in names or m.get("model") in names), None)
+    chats = [m for m in loaded if m is not own and not _is_embedding_name(str(m.get("name") or m.get("model") or ""))]
+    tight = any(0 < int(m.get("size_vram") or 0) < SPLIT_SHARE * int(m.get("size") or 0) for m in chats)
+    if not tight and own is not None:
+        tight = bool(chats) and not int(own.get("size_vram") or 0)
+    if not tight and own is None and chats and client.embed_fits is not None:
+        try:
+            tight = not await client.embed_fits(model)
+        except Exception:
+            tight = False
+    if tight:
+        logger.debug("Embedding model %s runs on the CPU: the VRAM is tight", model)
+    return {"num_gpu": 0} if tight else {}

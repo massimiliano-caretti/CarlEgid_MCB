@@ -232,6 +232,9 @@ async def run_specialist_outcome(agent: str, task: str, context: ToolContext, is
         tools = [tool for tool in tools if tool.read_only]
     tools, ask_removed = unattended.without_ask(tools, context)     # nobody can answer: no question that stops it
     label = isolation.label if isolation else agent
+    prefix = _stable_prefix(services.settings)             # RT-7 agent.stable_agent_prefix (None = off, as before)
+    if prefix is not None:                                 # the tools in the order of its previous run in the chat
+        tools = prefix.stable_tools(context.conversation_id, label, model.name, tools)
     sub_context = ToolContext(
         conversation_id=context.conversation_id, model_name=model.name, services=services,
         emit=context.emit, computer_access=context.computer_access, agent_label=label,
@@ -267,13 +270,18 @@ async def run_specialist_outcome(agent: str, task: str, context: ToolContext, is
     system_prompt = build_specialist_prompt(spec.role_prompt, sub_context.workspace,
                                             installs=any(tool.name == "install_package" for tool in tools),
                                             domain=domain is not None)
-    if agent == coder_context.CODER:                       # coding method, project notes, repo map (coder_context.py)
+    ranked = ""                                            # RT-7: the coder's task-ranked repo map, in the note
+    if agent == coder_context.CODER and prefix is not None:
+        system_prompt, ranked = await coder_context.extend_parts(system_prompt, task, model, tools, sub_context,
+                                                                 services)
+    elif agent == coder_context.CODER:                     # coding method, project notes, repo map (coder_context.py)
         system_prompt = await coder_context.extend(system_prompt, task, model, tools, sub_context, services)
 
     async def build_prompt() -> PromptParts:
         # The main agent's working memory, capped to a share of this sub-agent's window
         shared = shared_working_memory(services.working_memory.active(context.conversation_id), window)
-        return PromptParts(system_prompt, specialist_dynamic_note(shared))
+        note = specialist_dynamic_note(shared)
+        return PromptParts(system_prompt, prefix.with_ranked_map(note, ranked) if prefix is not None else note)
 
     window = services.context_builder.context_window(model)
     first_message = build_brief(task, getattr(context, "delegation", None), services.settings, window)
@@ -372,6 +380,14 @@ def _telemetry(services: ChatActivity, user_id: str | None, outcome: SpecialistO
         usage.record_agent_run(user_id, outcome, prompt_tokens, output_tokens)
     except Exception as exc:                               # noqa: BLE001 - telemetry, never the run
         logger.debug("Agent run telemetry not recorded: %s", exc)
+
+
+def _stable_prefix(settings: Any):
+    """engine/agents/specialists/agent_prefix.py when agent.stable_agent_prefix is on (else None: never imported)."""
+    if not getattr(getattr(settings, "agent", None), "stable_agent_prefix", False):
+        return None
+    from engine.agents.specialists import agent_prefix
+    return agent_prefix
 
 
 def _record(context: ToolContext, kind: str, text: str, **data: Any) -> None:

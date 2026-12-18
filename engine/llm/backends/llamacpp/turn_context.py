@@ -79,6 +79,9 @@ class TurnContextMixin:
         self._turn_contexts: dict[str, int] = {}      # model -> context the server had in the running turn(s)
         # MemoryPlanner.typical_growth (attach_llamacpp_backend): learned growth of a turn past its first prompt
         self.learned_growth: Callable[[str], int | None] | None = None
+        # engines.predict_context_growth (engine/llm/engines/chat_growth.py, set by memory_reuse.attach): a chat's
+        # measured growth per turn. None = only the turn's own growth (as before)
+        self.growth_predictor = None
 
     # ------------------------------------------------------------------ #
     # Turns (forwarded by the memory planner's turn pin)
@@ -156,4 +159,30 @@ class TurnContextMixin:
 
         growth = int(scaled_tokens(growth, model))    # the planner's estimate, corrected per model as `need` is
         logger.info("llama-server context for %s planned for the turn's usual growth: %d + %d tokens", model, need, growth)
+        return growth
+
+    # ------------------------------------------------------------------ #
+    # A chat's growth across its turns (engines.predict_context_growth)
+    # ------------------------------------------------------------------ #
+
+    def _note_chat_need(self, model: str, need: int) -> None:
+        """A request of a running turn needs `need` tokens: noted for its chat (chat_growth.py)."""
+        turn = _CURRENT_TURN.get()
+        if not need or turn is None or turn not in self._open_turns:
+            return
+        from engine.llm.residency.warm_state import current_conversation
+
+        self.growth_predictor.note(current_conversation(), turn, model, need)
+
+    def _predicted_growth(self, model: str) -> int:
+        """Tokens a start inside a turn should cover for the next turns of its chat (0: off, unknown, or no turn)."""
+        if getattr(self, "growth_predictor", None) is None or not self._turns_active or not self._pin_on():
+            return 0
+        from engine.llm.residency.warm_state import current_conversation
+
+        chat = current_conversation()
+        growth = int(self.growth_predictor.growth(chat, model) or 0)
+        if growth > 0:
+            logger.info("llama-server context for %s planned for the chat's measured growth: + %d tokens over its "
+                        "next %d turns", model, growth, self.growth_predictor.turns)
         return growth

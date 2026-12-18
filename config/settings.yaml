@@ -318,6 +318,22 @@ engines:                               # OPTIONAL: the engine selector (docs/CLI
   page_cache_budget_mb: 24576          # the RAM the warmed files may take in the page cache (whole files)
   page_cache_reserve_mb: 8192          # the free memory (MemAvailable) warming always leaves
   page_cache_idle_s: 300               # CarlEgid idle this long before a warming pass
+  adaptive_keep_alive: false           # how long a model stays loaded after its last request follows what was measured
+                                       # of it (its returns, load time, size, the memory pressure): shorter under
+                                       # pressure, longer when a reload is long and it usually comes back later;
+                                       # Ollama's keep_alive and llama-server's idle stop (RT-7). false = ollama.keep_alive
+                                       # and llamacpp.idle_timeout_s as set
+  predict_context_growth: false        # llama-server: a long chat's context planned for its measured growth per turn over
+                                       # the next predict_growth_turns turns, so the server does not restart at every
+                                       # larger context; the plan without it when that does not fit (RT-7). false = as before
+  predict_growth_turns: 3              # turns of a chat's measured growth a server start covers (1..8)
+  slot_across_swaps: false             # llama-server: the prompt cache of a model saved when it leaves the GPU (another
+                                       # model, idle stop) and restored when it comes back, only with the same weights,
+                                       # chat template, build and cache parameters and when the measured re-read is
+                                       # longer than the save; kept at most an hour (RT-7). false = re-read
+  small_model_coexistence: false       # the embedding model (and the reranker) on the GPU beside CarlEgid's llama-server
+                                       # when its measured size + cache + the server's reserve fit the free VRAM; they
+                                       # give way when a chat model loads (RT-7). false = on the CPU beside it
 
 model_folders:                         # Hugging Face (safetensors) and MLX model folders in paths.models_dir (UNS-27)
   scan: false                          # list the convertible folders in the model menu (Settings > Models lists them
@@ -900,6 +916,9 @@ agent:
   coder_project_context: true          # delegated coder (delegate_task, Arena, team): coding method, project notes (CarlEgid.md /
                                        # AGENTS.md, knowledge), repo map and small-model examples in its prompt like a coding
                                        # turn of the main loop; false = the role prompt and the workspace only, as before
+  stable_agent_prefix: false           # an agent's prompt opens the same way on every run of it in a chat: its tools in the
+                                       # order of its previous run there, the coder's task-ranked repo map in the run's note
+                                       # instead of its instructions (RT-7). false = as before
   version_header: true                 # coding turns: installed versions of the project's main dependencies (environment note)
   context_budget_share: 0.25           # memories, skills, documents and repo map share at most this fraction of the
                                        # context window (min 1500 tokens; over it the least relevant go first; 0 = off)

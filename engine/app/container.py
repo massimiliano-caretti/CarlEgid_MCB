@@ -8,6 +8,7 @@ instead of creating their own dependencies: so every module stays independent an
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from importlib import import_module
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -363,7 +364,6 @@ def build_services(settings: Settings) -> EngineServices:
     services.saved_prompts = SavedPromptStore(settings.paths.data_dir / "saved_prompts.json")
     from engine.domains.framework import online as domain_online, registry as domain_agents
     services.online_consents = domain_online.OnlineConsentStore(settings.paths.data_dir / "online_consents.json")
-    from engine.core.features import active as active_features
     if "agents" in active_features(settings):  # a reduced profile without the agents: none imported (I217 M2)
         domain_agents.install(services)       # main-loop tools of the domain agents (keyword-only); none = no change
     services.context_builder.history_ceiling = services.memory_planner.history_ceiling   # grow before compaction
@@ -384,6 +384,8 @@ def build_services(settings: Settings) -> EngineServices:
     _attach_remote_models(services)           # remote_models.enabled: the user's own endpoints as main models
     _attach_model_folders(services)           # model_folders.scan / .mlx (UNS-27): nothing when both are off
     _attach_residency(services)
+    if settings.engines.memory_reuse:         # RT-7's switches (engine/llm/engines/memory_reuse.py): off, never imported
+        import_module("engine.llm.engines.memory_reuse").attach(services)
     from engine.security.privacy.sensitive import attach_database
     attach_database(services.database)        # confidential chats marked by chat id are persisted with the chat
     services.permissions.grants.attach_database(services.database)   # impact grants of 1 hour / per project survive restarts
@@ -477,7 +479,6 @@ def _attach_residency(services: ResidencyWiring) -> None:
         if component is not None:
             component.residency = services.residency
     if services.knowledge is not None:
-        from importlib import import_module
         from engine.app.document_sources import attach_document_sources
         from engine.security.auth.user_groups import collection_gate
 
@@ -491,8 +492,7 @@ def _attach_residency(services: ResidencyWiring) -> None:
 
 def _chat_database(settings: Settings) -> Database:
     """The chats' database: the framework's file with the conversations file attached (person_split.py)."""
-    paths = settings.paths
-    return Database(paths.database_file, paths.conversations_file)
+    return Database(settings.paths.database_file, settings.paths.conversations_file)
 
 
 def _build_core_services(settings: Settings) -> EngineServices:

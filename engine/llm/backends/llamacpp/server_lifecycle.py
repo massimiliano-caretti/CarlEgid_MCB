@@ -55,6 +55,8 @@ class ServerLifecycleMixin:
         (context_for_speed): a running server whose context holds them is kept, whatever the planner asked.
         """
         wanted = need if need and self._for_speed(model) else requested_context
+        if getattr(self, "growth_predictor", None) is not None:   # engines.predict_context_growth: the chat's growth measured
+            self._note_chat_need(model, need)
         async with self._lock:
             server = self._server
             if server and server.model == model and server.context >= wanted:
@@ -68,8 +70,11 @@ class ServerLifecycleMixin:
                     raise BackendBusy("llama-server is busy with another request")
                 if server.model == model:   # larger context: the slot's prompt cache crosses the restart
                     return await self._restart_with_slot(model, requested_context, need)
-                await self._stop_server()
-            return await self._start_server(model, requested_context, need)
+                await self._stop_server(keep=True)    # another model: RT-7 may keep this one's slot (slot_keep.py)
+            base_url = await self._start_server(model, requested_context, need)
+            if getattr(self, "slot_keeper", None) is not None:   # RT-7: the slot kept at this model's last stop
+                await self.slot_keeper.restore(self._server)
+            return base_url
 
     async def _request_crashed(self, model: str) -> bool:
         """A request to the server of `model` failed and its process is gone (not out of memory: _request_oom): True,
@@ -100,6 +105,10 @@ class ServerLifecycleMixin:
             self._orphans_reaped = True                       # hold GPU memory this plan would count as taken
             from engine.llm.backends.llamacpp import orphans
             await asyncio.to_thread(orphans.reap, self._data_dir / "llamacpp_slots")
+            await asyncio.to_thread(orphans.drop_kept_slots, self._data_dir / "llamacpp_slots",   # RT-7 (slot_keep.py)
+                                    getattr(self, "slot_keeper", None) is not None)
+        if getattr(self, "small_models_give_way", None) is not None:   # RT-7: the small models beside leave the GPU
+            await self.small_models_give_way()
         profile = await self.profile(model)
         own = self.local_model(model)                     # llamacpp.local_models: a GGUF without Ollama
         yarn = self._yarn.get(model)
@@ -135,14 +144,19 @@ class ServerLifecycleMixin:
                                                                     speculation)
         elif cpu_layers is None:
             growth = self._turn_growth(model, need) if (for_speed := bool(need and self._for_speed(model))) else 0
+            # RT-7 engines.predict_context_growth: the chat's next turns first, the plan without them when they do not fit
+            growths = tuple(dict.fromkeys((max(growth, self._predicted_growth(model)), growth))) if for_speed else ()
             # P3-13: every slot has its own KV cache; llamacpp.kv_unified: one pool of context + the light reserve
             slots = 1 if pool.unified else pool.slots
             def plan(free_mb: int, total_mb: int) -> tuple[int, int | None]:
                 reserve = self._reserve_mb(total_mb) + draft_mb   # the drafter's VRAM is not the experts'
                 if for_speed:
-                    chosen, layers = speed_context(profile, free_mb, need * slots, context * slots, self._cache_type(model),
-                                                   reserve, growth=growth * slots,
-                                                   floor=self._turn_floor(model) * slots, pool_extra=pool.extra)
+                    for extra in growths:
+                        chosen, layers = speed_context(profile, free_mb, need * slots, context * slots,
+                                                       self._cache_type(model), reserve, growth=extra * slots,
+                                                       floor=self._turn_floor(model) * slots, pool_extra=pool.extra)
+                        if layers is not None:
+                            break
                     return chosen // slots, layers                # the context of one request (one slot)
                 return context, plan_cpu_moe(profile, free_mb, pool.total(context), self._cache_type(model), reserve)
             planned_context, cpu_layers = plan(gpu.free_mb + copy_mb, gpu.total_mb)
@@ -364,10 +378,13 @@ class ServerLifecycleMixin:
         server = self._server
         return getattr(server, "kv_pool", None) if server is not None and server.model == model else None
 
-    async def _stop_server(self) -> None:
+    async def _stop_server(self, keep: bool = False) -> None:
+        """keep: a stop for another model or for idleness (engines.slot_across_swaps may keep its slot first)."""
         server, self._server = self._server, None
         self._ollama.gpu.remove_release_hook(self.release_gpu)
         if server:
+            if keep and getattr(self, "slot_keeper", None) is not None:
+                await self.slot_keeper.keep(server)
             await server.stop()
             logger.info("llama-server for %s stopped", server.model)
 
@@ -384,6 +401,16 @@ class ServerLifecycleMixin:
             logger.warning("llama-server failed %d times: %s goes back to Ollama for %d minutes",
                            MAX_CRASHES, model, CRASH_WINDOW_S // 60)
 
+    def idle_limit(self, server=None) -> float:
+        """Seconds of inactivity after which the server stops: llamacpp.idle_timeout_s, or with
+        engines.adaptive_keep_alive the measured keep of its model (engine/llm/engines/keep_alive.py)."""
+        configured = float(getattr(self._settings, "idle_timeout_s", 600) or 0)
+        policy, server = getattr(self, "keep_alive_policy", None), server or self._server
+        if policy is None or server is None or not configured:
+            return configured
+        size_mb = int(getattr(server, "vram_mb", 0) or 0) or None
+        return policy.idle_s(server.model, configured, size_mb)
+
     async def _watch(self) -> None:
         """Stops the server when idle (like Ollama's keep_alive) and notices crashes while idle."""
         idle_limit = float(getattr(self._settings, "idle_timeout_s", 600) or 0)
@@ -392,6 +419,8 @@ class ServerLifecycleMixin:
             server = self._server
             if server is None:
                 break
+            if getattr(self, "keep_alive_policy", None) is not None:      # engines.adaptive_keep_alive
+                idle_limit = self.idle_limit(server)
             if not server.alive and not self._active:
                 logger.warning("llama-server for %s exited: it will restart at the next request", server.model)
                 async with self._lock:
@@ -401,4 +430,4 @@ class ServerLifecycleMixin:
             elif self.idle_expired(idle_limit):        # never while a turn holds it (turn_context.py)
                 async with self._lock:
                     if self._server is server and not self._active:
-                        await self._stop_server()
+                        await self._stop_server(keep=True)

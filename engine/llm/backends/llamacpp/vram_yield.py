@@ -33,7 +33,7 @@ class VramYieldMixin:
         async with self._lock:
             if self._server is not server or self._active:
                 return None
-            await self._stop_server()
+            await self._stop_server(keep=True)        # RT-7: its slot may be kept (slot_keep.py)
         return server.model
 
     async def _measured_vram_mb(self, free_before_mb: int) -> int:
@@ -95,7 +95,7 @@ class VramYieldMixin:
             if server is None or server.model == model or self._active:
                 return None
             held = int(getattr(server, "vram_mb", 0) or 0)
-            await self._stop_server()
+            await self._stop_server(keep=True)        # RT-7: its slot may be kept (slot_keep.py)
         logger.info("llama-server of %s stopped to give its %d MB of VRAM to %s on Ollama%s", server.model, held,
                     model, f" ({reason})" if reason else "")
         return server.model

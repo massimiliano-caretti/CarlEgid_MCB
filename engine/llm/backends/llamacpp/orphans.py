@@ -100,5 +100,21 @@ def reap(slot_dir: Path) -> list[int]:
     return pids
 
 
+def drop_kept_slots(slot_dir: Path, keeping: bool) -> int:
+    """RT-7's kept slots (slot_keep.py: kept-* files only): with engines.slot_across_swaps on, those expired or beyond
+    its limit; off, every one an earlier run kept (each holds a chat's prompt). The number removed."""
+    if keeping:
+        from engine.llm.backends.llamacpp.slot_keep import sweep
+        return sweep(Path(slot_dir), time.time(), on=True)
+    removed = 0
+    for path in Path(slot_dir).glob("kept-*") if Path(slot_dir).is_dir() else ():
+        try:
+            path.unlink(missing_ok=True)
+            removed += 1
+        except OSError:
+            continue
+    return removed
+
+
 def _alive(pid: int) -> bool:
     return Path(f"/proc/{pid}").exists() and _name(pid, Path("/proc")) == "llama-server"
