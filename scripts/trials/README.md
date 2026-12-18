@@ -152,7 +152,7 @@ of about 44,000 tokens; the trigger is the engine's own context decision (`yarn`
 
 ## The switches: screens and verdicts
 
-Every switch of the GPU lane (148, `eval/trials/coverage_gpu.yaml`) has one trial that writes its verdict, one line in
+Every switch of the GPU lane (149, `eval/trials/coverage_gpu.yaml`) has one trial that writes its verdict, one line in
 `data/trials/<date>/switch_verdicts.jsonl`: `{"switch", "trial", "verdict", "reason", "evidence", "value"}`, verdict
 `adopt`, `keep_off` or `not_measured` (agent A's trials write theirs in `<trial>/switch_verdicts.jsonl`; the summary
 reads both). At the end `scripts/trials/adopt.py <folder>` (agent A's; a dry run unless the owner adds `--apply`)
