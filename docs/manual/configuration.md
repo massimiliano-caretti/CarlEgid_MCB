@@ -418,9 +418,10 @@ its memory files. Code: `engine/memory/long_term_memory/files.py`.
 
 ## Generated media: the AI-generated mark
 
-Every image, video, piece of music and speech CarlEgid generates carries a machine-readable "AI-generated" mark in
-the file's own metadata, as the EU AI Act asks of generated media (art. 50(2), from 2 August 2026). There is no
-visible watermark and nothing is re-encoded: the pixels and the audio frames stay exactly the same.
+Every image, video, piece of music, voice and 3D mesh CarlEgid generates carries a machine-readable
+"AI-generated" mark in the file's own metadata, as the EU AI Act asks of generated media (art. 50(2), from
+2 August 2026). There is no visible watermark and nothing is re-encoded: the pixels, the audio frames and the
+geometry stay exactly the same bytes.
 
 | File | Where the mark is |
 |---|---|
@@ -430,23 +431,32 @@ visible watermark and nothing is re-encoded: the pixels and the audio frames sta
 | FLAC | a Vorbis comment `DIGITALSOURCETYPE` and a `COMMENT` (only when the file has no comment of its own) |
 | MP4, M4A, M4V, MOV | iTunes-style tags (`DigitalSourceType`, `©cmt` when there is none) and an XMP packet |
 | OGG / Opus | their Vorbis comments (`DIGITALSOURCETYPE`, a `COMMENT` when there is none) |
+| GLB, glTF | the glTF `asset.extras` (the same IPTC `DigitalSourceType`) and `asset.generator`, which keeps the exporter's own name and gains CarlEgid's |
 
-Every format is marked without any package (`engine/storage/ai_mark_formats.py`, `ai_mark_containers.py`, and for
-OGG / Opus the writer of `engine/formats/audio/ogg.py`, registered at start-up). A video's chunk offsets follow its
+Every format is marked without any package (`engine/storage/ai_mark_formats.py`, `ai_mark_containers.py`,
+`ai_mark_3d.py`, and for OGG / Opus the writer of `engine/formats/audio/ogg.py`, registered at start-up). A video's chunk offsets follow its
 media data, so a "faststart" MP4 plays as before. A layout these writers do not handle (a fragmented MP4, a chained
 Ogg file) goes to `mutagen` when it is installed, else it stays unmarked and the log says so.
 
 Where: every ComfyUI output (images, edits, upscales, videos, music) as it reaches the chat's folder, the MP4 and the
 soundtracked or extended videos made from it, every voice (Piper, Kokoro, Qwen3-TTS, WhisperSpeech, Chatterbox) in
 the text_to_audio and speak_with_voice tools, the read-aloud answers, the voices of the AppliCE, and the `/v1` images,
-audio and videos answers (marked after their own encoding). Metadata already in a file is kept. Chatterbox's own
+audio and videos answers (marked after their own encoding), and the meshes of `create_3d_model` and of a 3D scene
+(the GLB beside the MP4 and the poster). A mesh a 3D file of the user's own is only read or converted from is never
+marked: only what CarlEgid generated is. Metadata already in a file is kept. Chatterbox's own
 watermark, inside its audio, is left as it is. A mark that cannot be written never stops the generation.
 
 The switch is `media.ai_mark` (on by default), or Settings > Generated media, which only the owner sees. Off leaves
 only the owner's own generations unmarked, for his personal use: whoever shares them must then say they are
 AI-generated. What a person on the network generates is always marked, whatever the switch says.
 
-Code: `engine/storage/ai_mark.py`, `engine/storage/ai_mark_formats.py`; the switch
+A 3D mesh is marked whichever way it was built, and `asset.extras["carlegid:route"]` says which way when the
+caller gives it: `library` (a procedural builder), `code` (Blender code written by the model) or `photo` (rebuilt
+from a photograph). Only the last invents geometry the request never described — the sides the photograph does not
+show — and the user is told so where it is used. The `.blend` file is not marked yet: its format needs Blender
+itself to write into it.
+
+Code: `engine/storage/ai_mark.py`, `engine/storage/ai_mark_formats.py`, `engine/storage/ai_mark_3d.py`; the switch
 `engine/api/routes/integrations/media_mark.py` and `interface/js/components/media_settings.js`.
 
 ## Updates

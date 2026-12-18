@@ -217,7 +217,8 @@ async def deliver(context: Any, job_dir: Path, plan: dict, stem: str, keep_frame
             shutil.copyfile(source, target)
             setattr(done, attribute, target)
             done.files.append(target)
-    await ai_mark.mark_for(context, done.files)            # MP4 and PNG carry the "AI-generated" mark
+    # MP4, PNG and the GLB carry the "AI-generated" mark; the kits build the scene, nothing of it is invented geometry
+    await ai_mark.mark_for(context, done.files, route="library")
     if not keep_frames:
         shutil.rmtree(frames_dir, ignore_errors=True)
     return done

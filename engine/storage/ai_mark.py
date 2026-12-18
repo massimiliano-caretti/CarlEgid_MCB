@@ -10,7 +10,8 @@ re-encoding, the pixels and the audio frames stay the same bytes.
                               and MP3 by ai_mark_formats.py, FLAC and MP4 / M4A / M4V / MOV by ai_mark_containers.py
                               (no package needed, the owner's choice of 2026-12-11); OGG / Opus by the Ogg writer
                               the application registers (add_ogg_writer); mutagen, when installed, takes over a
-                              layout a byte writer does not handle. True when the file carries the mark; idempotent;
+                              layout a byte writer does not handle; the 3D meshes GLB / glTF by ai_mark_3d.py.
+                              True when the file carries the mark; idempotent;
                               it never raises: a failure is logged and the generation goes on with the file as it
                               was
   mark_bytes(data, suffix)    the same on bytes in memory (the /v1 answers, the speech routes)
@@ -19,7 +20,8 @@ re-encoding, the pixels and the audio frames stay the same bytes.
   owner_of(context)           who asked a tool's generation, decided as the AI notice decides it
                               (engine/security/auth/ai_disclosure.py shown_to): the owner is this computer signed out
                               or an admin account; a network user (a restricted turn, a user account) is not
-  mark_for(context, files)    a tool's generated files, marked when wanted (in a thread: off the event loop)
+  mark_for(context, files, route)   a tool's generated files, marked when wanted (in a thread: off the event
+                              loop); `route` only reaches a 3D mesh (library | code | photo)
   marked(data, suffix, settings, owner)   bytes marked when wanted
 
 Chatterbox's own watermark (inside its audio, by its model) is untouched: this mark is metadata beside it.
@@ -36,6 +38,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Iterable
 
+from engine.storage import ai_mark_3d as meshes
 from engine.storage import ai_mark_containers as containers
 from engine.storage import ai_mark_formats as formats
 from engine.storage.ai_mark_formats import DIGITAL_SOURCE_TYPE, TEXT
@@ -43,7 +46,8 @@ from engine.storage.ai_mark_formats import DIGITAL_SOURCE_TYPE, TEXT
 logger = logging.getLogger(__name__)
 
 OGG_SUFFIXES = frozenset({".ogg", ".oga", ".opus"})       # the Ogg writer the application registers, or mutagen
-SUFFIXES = frozenset(formats.BY_SUFFIX) | frozenset(containers.BY_SUFFIX) | OGG_SUFFIXES
+SUFFIXES = (frozenset(formats.BY_SUFFIX) | frozenset(containers.BY_SUFFIX) | frozenset(meshes.BY_SUFFIX)
+            | OGG_SUFFIXES)
 # mutagen (when installed) takes over when one of these is beyond its byte writer
 _TAGGED_BY_BYTES = frozenset({".mp3", ".wav"}) | frozenset(containers.BY_SUFFIX) | OGG_SUFFIXES
 _REGISTERED: dict[str, Any] = {}             # writers of the higher layers (add_ogg_writer)
@@ -80,14 +84,20 @@ def owner_of(context: Any) -> bool:
 
 # ----- files ---------------------------------------------------------------------------------------------------------
 
-def mark(path: Path | str) -> bool:
-    """The file marked in place (module docstring); True when it carries the mark. Never raises."""
+def mark(path: Path | str, route: str = "") -> bool:
+    """The file marked in place (module docstring); True when it carries the mark. Never raises.
+
+    route: only for a 3D mesh (ai_mark_3d.ROUTES: library | code | photo), recorded beside the mark so a mesh
+    rebuilt from a photograph is never taken for one built to the request's own measurements.
+    """
     path = Path(path)
     suffix = path.suffix.lower()
     if suffix not in SUFFIXES:
         return False
     try:
         writer = _writer(suffix)
+        if writer is not None and route and suffix in meshes.BY_SUFFIX:
+            writer = _with_route(writer, route)
         if writer is not None:
             try:
                 return _rewrite(path, writer)
@@ -102,7 +112,8 @@ def mark(path: Path | str) -> bool:
 
 def _writer(suffix: str):
     """The byte writer of a file type (looked up at each call: the tables stay patchable), None for mutagen's."""
-    return formats.BY_SUFFIX.get(suffix) or containers.BY_SUFFIX.get(suffix) or _REGISTERED.get(suffix)
+    return (formats.BY_SUFFIX.get(suffix) or containers.BY_SUFFIX.get(suffix) or meshes.BY_SUFFIX.get(suffix)
+            or _REGISTERED.get(suffix))
 
 
 def add_ogg_writer(edit_fields: Any) -> None:
@@ -172,19 +183,32 @@ def marked(data: bytes, suffix: str, settings: Any, owner: bool) -> bytes:
     return mark_bytes(data, suffix) if wanted(settings, owner) else data
 
 
-def mark_files(files: Iterable[Path | str], settings: Any, owner: bool) -> None:
+def _with_route(writer: Any, route: str) -> Any:
+    """A mesh writer that also records which way the mesh was built."""
+    if route not in meshes.ROUTES:
+        raise ValueError(f"unknown 3D route {route!r}: use one of {meshes.ROUTES}")
+
+    def write(data: bytes) -> bytes:
+        return writer(data, route)
+    return write
+
+
+def mark_files(files: Iterable[Path | str], settings: Any, owner: bool, route: str = "") -> None:
     """Every file marked when wanted (blocking: call it in a thread)."""
     if wanted(settings, owner):
-        for _ in map(mark, files):          # (map: a bare mark(...) call reads as an i18n marker to extract_i18n)
+        for _ in (mark(path, route) for path in files):   # (a bare mark(...) call reads as an i18n marker)
             pass
 
 
-async def mark_for(context: Any, files: Iterable[Path | str]) -> None:
-    """A tool's generated files, marked when its asker wants them marked (off the event loop)."""
+async def mark_for(context: Any, files: Iterable[Path | str], route: str = "") -> None:
+    """A tool's generated files, marked when its asker wants them marked (off the event loop).
+
+    route: passed on to a 3D mesh only (mark), ignored by every other file type.
+    """
     files = [path for path in files if Path(path).suffix.lower() in SUFFIXES]
     if files:
         settings = getattr(getattr(context, "services", None), "settings", None)
-        await asyncio.to_thread(mark_files, files, settings, owner_of(context))
+        await asyncio.to_thread(mark_files, files, settings, owner_of(context), route)
 
 
 # ----- mutagen (the layouts beyond the byte writers) -----------------------------------------------------------------

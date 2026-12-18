@@ -228,6 +228,9 @@ class Create3DModelTool(Tool):
         lines += [n for n in notes if n]
         lines.append("Note for the user: the model is built from simple primitives (boxes, spheres, cylinders...), "
                      "not sculpted; refine it in Blender if needed.")
+        from engine.storage import ai_mark
+        # the preview PNG and the GLB carry the "AI-generated" mark; the mesh is built from primitives, not invented
+        await ai_mark.mark_for(context, files, route="library")
         card = viewer_card(context, files, scene.name, preview)
         return with_viewer(ToolResult("\n".join(lines), files=files), card, settings)
 
