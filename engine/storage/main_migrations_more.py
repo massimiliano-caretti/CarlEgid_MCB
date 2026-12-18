@@ -91,6 +91,15 @@ def memory_origin(connection: sqlite3.Connection) -> None:
                              "memory_versions": [("origin", "TEXT")]})
 
 
+def memory_dates(connection: sqlite3.Connection) -> None:
+    """Version 41 (EV-4, EV26-08): memories.as_of, the day the fact was last stated or confirmed, and
+    memories.valid_until, the day the user said it holds until (engine/memory/memory_dating.py); the same two columns
+    in memory_versions. NULL = unknown: the memories and versions of before are never dated by a guess. A previous
+    version reads the memories as before and ignores the columns; the memories it writes have no date (unknown)."""
+    add_columns(connection, {"memories": [("as_of", "TEXT"), ("valid_until", "TEXT")],
+                             "memory_versions": [("as_of", "TEXT"), ("valid_until", "TEXT")]})
+
+
 MORE_STEPS = (
     Step(35, "projects.never_leaves: the \"never leaves this computer\" switch (PC-2.1)", project_never_leaves),
     Step(36, "account_quotas: the administrator's daily limits of an account or a group (PC-4.4)", account_quotas),
@@ -101,7 +110,9 @@ MORE_STEPS = (
     Step(39, "sessions.verified_at: the last time the password was entered again in a session (SR26-06)",
          session_verified_at),
     Step(40, "memories.origin + memory_versions.origin: where each memory came from (SR26-31)", memory_origin),
+    Step(41, "memories / memory_versions .as_of + .valid_until: when a fact was stated and until when it holds (EV-4)",
+         memory_dates),
 )
 
-__all__ = ["MORE_STEPS", "account_quotas", "agent_projects", "artifact_bridges", "memory_origin", "project_never_leaves",
-           "session_verified_at"]
+__all__ = ["MORE_STEPS", "account_quotas", "agent_projects", "artifact_bridges", "memory_dates", "memory_origin",
+           "project_never_leaves", "session_verified_at"]

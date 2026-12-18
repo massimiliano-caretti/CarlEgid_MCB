@@ -4,6 +4,7 @@ The memories of a turn: the search, helped by the dates the request names (memor
 "domani" gets its absolute date added to the query, and the memories that WRITE that date join the results whatever
 their similarity: a vector of "sai cosa facciamo domani ?" is not near "31 ottobre", with the date added or without.
 A request naming no date runs the search exactly as before. memory.name_corrections: engine/memory/name_corrections.py.
+memory.dated_memory (EV-4, engine/memory/memory_dating.py): expired facts out, old ones "as of", a past period's text.
 """
 
 from __future__ import annotations
@@ -54,6 +55,10 @@ async def recall(long_term, settings, text: str, top_k: int, min_similarity: flo
             found = (dated + [memory for memory in found if memory.get("id") not in known])[:top_k]
         if getattr(settings, "name_corrections", True):
             found = with_corrected_names(found, corrections_in(stored))
+        if getattr(settings, "dated_memory", False):
+            from engine.memory.memory_dating import for_turn
+
+            found = for_turn(long_term, found, text, user_id, today or date.today())
     except Exception as exc:              # a help: the search's result stands
         logger.warning("Dated recall skipped: %s", exc)
     return found

@@ -38,6 +38,8 @@ class Memory(Contract):
     description: str
     content: str
     origin: str = "unknown"             # user | model | document | imported | unknown (SR26-31, helpers.ORIGINS)
+    as_of: str | None = None            # EV-4: the day the fact was last stated or confirmed (None = unknown)
+    valid_until: str | None = None      # EV-4: the day the user said it holds until (None = not said)
 
 
 class Task(Contract):

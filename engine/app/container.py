@@ -520,9 +520,9 @@ def _build_core_services(settings: Settings) -> EngineServices:
                            settings.ollama.vision_quality_min_vram_mb, gpu_probe=query_gpu_memory,
                            owner_framing=settings.ollama.vision_owner_framing)
     long_term = LongTermMemory(database, ollama, settings.memory.embedding_model, mirror_dir=paths.memory_dir,
-                               review_days_fact=settings.memory.review_days_fact,
-                               review_days_feedback=settings.memory.review_days_feedback)
-    long_term.plan_labels = bool(getattr(settings.memory, "plan_dates", False))   # plans dated in the memory index
+                               review_days_fact=settings.memory.review_days_fact, review_days_feedback=settings.memory.review_days_feedback)
+    long_term.plan_labels, long_term.dated = (bool(getattr(settings.memory, key, False))   # the index: plans dated,
+                                              for key in ("plan_dates", "dated_memory"))  # expired facts out (EV-4)
     conversations = ConversationStore(database)
     users = UserStore(database, settings)
     from engine.storage import media_accounts

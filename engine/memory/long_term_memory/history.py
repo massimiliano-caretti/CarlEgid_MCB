@@ -46,8 +46,10 @@ DELETING_ACTIONS = ("deleted", "forgotten")
 
 # The fields a version keeps (and compares): what the user sees of a memory. Not the embedding (recomputed from the
 # text on a restore) nor the use counts (a search is not a change). Each version also keeps the memory's origin
-# (SR26-31; NULL in the versions of before), restored with it but never compared: an edit keeps the origin
-FIELDS = ("name", "type", "description", "content", "why", "scope", "review_at", "confirmed")
+# (SR26-31; NULL in the versions of before), restored with it but never compared: an edit keeps the origin. EV-4: the
+# day a fact holds until is a field (NULL in the versions of before main migration step 41); the day it was stated
+# (as_of) is kept like the origin, restored with it but never compared (saying a fact again is no new version)
+FIELDS = ("name", "type", "description", "content", "why", "scope", "review_at", "confirmed", "valid_until")
 
 # Storage bound: a memory edited every day for a month keeps a month of versions; beyond, the oldest go. A memory is
 # a few hundred characters, so the worst case of a user is about MAX_VERSIONS_PER_MEMORY x (memories + deleted kept)
@@ -90,10 +92,11 @@ def record(conn: sqlite3.Connection, memory_id: str, action: str, actor: str, de
     version = (last["version"] if last is not None else 0) + 1
     conn.execute(
         f"""INSERT INTO memory_versions (memory_id, version, user_id, action, actor, detail, {", ".join(FIELDS)},
-                                         source_conversation_id, origin, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, {", ".join("?" for _ in FIELDS)}, ?, ?, ?)""",
+                                         source_conversation_id, origin, as_of, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, {", ".join("?" for _ in FIELDS)}, ?, ?, ?, ?)""",
         (memory_id, version, row["user_id"], action, actor, (detail or None) and str(detail)[:200],
-         *(row[field] for field in FIELDS), row["source_conversation_id"], row["origin"], at or utc_now_iso()))
+         *(row[field] for field in FIELDS), row["source_conversation_id"], row["origin"], row["as_of"],
+         at or utc_now_iso()))
     _prune(conn, memory_id, version)
     return version
 
@@ -138,6 +141,7 @@ def _version_dict(row: sqlite3.Row) -> dict[str, Any]:
     data["confirmed"] = 1 if data["confirmed"] is None else int(data["confirmed"])
     data["scope"] = data["scope"] or "user"
     data["origin"] = row["origin"] if "origin" in row.keys() else None     # NULL: a version of before (SR26-31)
+    data["as_of"] = row["as_of"] if "as_of" in row.keys() else None        # NULL: unknown (EV-4)
     return data
 
 

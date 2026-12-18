@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import math
 import re
+import threading
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Callable
@@ -223,6 +225,125 @@ def _row_to_dict(row, score: float | None = None) -> dict[str, Any]:
     confirmed = row["confirmed"] if "confirmed" in keys else None
     data["confirmed"] = 1 if confirmed is None else int(confirmed)
     data["origin"] = (row["origin"] if "origin" in keys else None) or ORIGIN_UNKNOWN
+    data["as_of"] = row["as_of"] if "as_of" in keys else None              # EV-4: NULL = unknown (before step 41)
+    data["valid_until"] = row["valid_until"] if "valid_until" in keys else None
     if score is not None:
         data["score"] = round(score, 3)
     return data
+
+
+class MirrorMixin:
+    """The Markdown mirror of LongTermMemory (its state is set in LongTermMemory.__init__)."""
+
+    # ------------------------------------------------------------------ #
+    # Readable copy on file (transparency: the user can browse it)
+    # ------------------------------------------------------------------ #
+
+    def _rename_legacy_users_folder(self) -> None:
+        """One-time migration: the per-user mirrors written by older versions are in "utenti", now in "users"."""
+        legacy, current = self._mirror_dir / LEGACY_USERS_FOLDER, self._mirror_dir / USERS_FOLDER
+        if legacy.is_dir() and not current.exists():
+            try:
+                legacy.rename(current)
+            except OSError as exc:
+                logger.warning("Could not rename the memory folder %s to %s: %s", legacy, current, exc)
+
+    def _mirror_folder(self, user_id: str | None) -> Path | None:
+        if not self._mirror_dir:
+            return None
+        folder = self._mirror_dir if user_id is None else self._mirror_dir / USERS_FOLDER / user_id
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+
+    def _write_mirror(self, user_id: str | None, changed_name: str | None = None) -> None:
+        """
+        Records that the mirror of the user must be updated (changed_name: the memory written; deletions are
+        found by comparing the folder with the database). Inside the event loop the write is debounced and runs
+        in a worker thread; elsewhere (scripts, worker threads) it happens at once.
+        """
+        if self.files is not None:
+            self.files.changed(user_id)
+        if not self._mirror_dir:
+            return
+        with self._mirror_lock:
+            pending = self._mirror_pending.setdefault(user_id, set())
+            if changed_name:
+                pending.add(changed_name)
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                loop = None
+            if loop is not None:
+                scheduled = self._mirror_scheduled.get(user_id)
+                if scheduled is loop and not scheduled.is_closed():
+                    return                       # a write is already planned: it will include this change
+                self._mirror_scheduled[user_id] = loop
+        if loop is None:
+            self._flush_mirror_user(user_id)
+            return
+        loop.call_later(MIRROR_DEBOUNCE_S, self._start_mirror_task, user_id)
+
+    def _start_mirror_task(self, user_id: str | None) -> None:
+        task = asyncio.ensure_future(self._flush_mirror_async(user_id))
+        self._mirror_tasks.add(task)
+        task.add_done_callback(self._mirror_tasks.discard)
+
+    async def _flush_mirror_async(self, user_id: str | None) -> None:
+        with self._mirror_lock:
+            self._mirror_scheduled.pop(user_id, None)
+        await asyncio.to_thread(self._flush_mirror_user, user_id)
+
+    def flush_mirror(self) -> None:
+        """Writes at once every pending change of the mirror (shutdown, tests)."""
+        with self._mirror_lock:
+            users = list(self._mirror_pending)
+        for user_id in users:
+            self._flush_mirror_user(user_id)
+
+    def _flush_mirror_user(self, user_id: str | None) -> None:
+        """
+        Writes the changed memory files, removes the copies of deleted memories (only files CarlEgid wrote: a
+        file of the user in the folder is never removed nor overwritten) and rewrites MEMORY.md.
+        The first time per user (in this process) every file is rewritten, to repair a mirror that is out of date.
+        The resulting files are exactly those of a complete rewrite.
+        """
+        with self._mirror_lock:
+            flush_lock = self._mirror_flush_locks.setdefault(user_id, threading.Lock())
+        with flush_lock:
+            self._flush_mirror_user_locked(user_id)
+
+    def _flush_mirror_user_locked(self, user_id: str | None) -> None:
+        with self._mirror_lock:
+            if user_id not in self._mirror_pending:
+                return
+            changed = self._mirror_pending.pop(user_id)
+            full = user_id not in self._mirror_synced
+            self._mirror_synced.add(user_id)
+        folder = self._mirror_folder(user_id)
+        if not folder:
+            return
+        try:
+            memories = self.list_all(user_id)
+            names = {m["name"] for m in memories}
+            owned = _read_mirror_manifest(folder)
+            for stale in folder.glob("*.md"):
+                if stale.stem in names or stale.name in RESERVED_MIRROR_FILES:
+                    continue
+                if _written_by_carlegid(stale, owned):
+                    stale.unlink()
+                owned.discard(stale.name)
+            for m in memories:
+                if full or m["name"] in changed:
+                    target = folder / f"{m['name']}.md"
+                    if target.exists() and not _written_by_carlegid(target, owned):
+                        logger.warning("Memory copy %s not written: a file of the user has that name", target)
+                        continue
+                    target.write_text(_mirror_file_text(m), encoding="utf-8")
+                    owned.add(target.name)
+            owned &= {path.name for path in folder.glob("*.md")}
+            _write_mirror_manifest(folder, owned)
+            (folder / "MEMORY.md").write_text(_mirror_index_text(memories), encoding="utf-8")
+        except OSError as exc:
+            with self._mirror_lock:
+                self._mirror_synced.discard(user_id)          # retry a complete rewrite the next time
+            logger.warning("Writing the memory copy failed: %s", exc)

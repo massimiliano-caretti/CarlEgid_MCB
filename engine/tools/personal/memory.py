@@ -140,6 +140,11 @@ class RecallTool(Tool):
         results = await reference_checks.for_turn(services, results, user_id=context.user_id,
                                                   computer=context.computer_access, project_root=context.project_root,
                                                   remote=context.remote is not None)
+        if getattr(services.long_term_memory, "dated", False):     # memory.dated_memory (EV-4): an expired fact marked
+            from engine.memory.memory_dating import expired
+
+            results = [{**m, "content": f"[no longer holds: it held until {m['valid_until']}] {m['content']}"}
+                       if expired(m) else m for m in results]
         return ToolResult("\n\n".join(
             f"[{m['type']}] {m['name']} (updated {m['updated_at'][:10]}"
             f"{', ' + DOCUMENT_MARK if unverified_document(m) else ''})\n{m['content']}" for m in results

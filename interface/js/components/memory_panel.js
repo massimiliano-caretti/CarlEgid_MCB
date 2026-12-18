@@ -215,6 +215,9 @@ export class MemoryPanel {
   memoryItem(memory, refresh, hooks = null, check = null) {
     const meta = [t("Updated {when} · used {count} times", { when: formatTime(memory.updated_at), count: memory.use_count })];
     if (memory.review_at && !memory.review_overdue) meta.push(t("review on {date}", { date: memory.review_at }));
+    // EV-4: when the fact was last stated (unknown for the memories of before) and until when it holds
+    meta.push(memory.as_of ? t("as of {date}", { date: memory.as_of }) : t("as of: unknown"));
+    if (memory.valid_until && !memory.expired) meta.push(t("holds until {date}", { date: memory.valid_until }));
     return el(`div.memory-item${needsAttention(memory, check) ? ".needs-decision" : ""}`, {}, [
       el("div.memory-item-header", {}, [
         el(`span.memory-type.${memory.type}`, { text: TYPE_LABELS[memory.type] ? t(TYPE_LABELS[memory.type]) : memory.type }),
@@ -224,6 +227,9 @@ export class MemoryPanel {
         memory.confirmed === 0 ? el("span.memory-type.unconfirmed", { text: t("Unconfirmed") }) : null,
         sourceLabel(memory),
         memory.review_overdue ? el("span.memory-type.overdue", { text: t("Review overdue") }) : null,
+        memory.expired ? el("span.memory-type.expired", {
+          text: t("Expired"), title: t("It held until {date}: kept here, no longer given to the model", { date: memory.valid_until }),
+        }) : null,
         staleBadge(check),
         el("span.memory-item-name", { text: memory.name }),
         el("div.memory-item-actions", {}, [
@@ -262,15 +268,19 @@ export class MemoryPanel {
     const type = el("select", {}, MEMORY_TYPES.map((value) => el("option", { value, text: t(TYPE_LABELS[value]), selected: memory?.type === value })));
     const description = el("input", { value: memory?.description || "", placeholder: t("One-line summary") });
     const content = el("textarea", { value: memory?.content || "", placeholder: t("The fact to remember. For feedback/projects add Why and How to apply it.") });
+    // EV-4: the day the fact stops holding (empty = no limit; untouched = read from the text, "until 30 June")
+    const until = el("input", { type: "date", value: memory?.valid_until || "", title: t("Empty: it always holds") });
     body.append(el("div.form-grid", {}, [
       el("label.form-field", {}, [t("Type"), type]),
       el("label.form-field", {}, [t("Description"), description]),
       el("label.form-field", {}, [t("Content"), content]),
+      el("label.form-field", {}, [t("Holds until"), until]),
     ]));
     footer.append(el("button.button", { text: t("Cancel"), onclick: close }), el("button.button.primary", {
       text: t("Save"),
       onclick: async () => {
         const fields = { type: type.value, description: description.value.trim(), content: content.value.trim() };
+        if (until.value !== (memory?.valid_until || "")) fields.valid_until = until.value;
         if (!fields.description || !fields.content) return showToast(t("Description and content are needed"), { error: true });
         try {
           if (memory) await this.client.updateMemory(memory.id, fields);

@@ -348,7 +348,8 @@ def memory_label(memory: dict, today: date | None = None, plans: bool = False) -
     document) or "review overdue" (review_at in the past); with
     `plans` (memory.plan_dates) a plan's dates and state. `confirmed` / `review_at` may be missing (older rows)."""
     saved = str(memory.get("updated_at") or memory.get("created_at") or "")[:10]
-    parts = ["memory"] + ([f"saved {saved}"] if saved else [])
+    # memory.dated_memory (EV-4, memory_dating.label): "as of <day>" for an old fact, "holds until <day>" for a limit
+    parts = ["memory"] + ([memory["dated"]] if memory.get("dated") else [f"saved {saved}"] if saved else [])
     if plans and (plan := plan_label(memory, today or local_now().date())):
         parts.append(plan)
     if state_memories.stale(memory, today or local_now().date()):

@@ -50,7 +50,7 @@ def test_an_older_database_reaches_40_with_every_memory_unknown(tmp_path, monkey
     database = Database(path)
     try:
         connection = database._connection
-        assert user_version(connection) == len(steps) == 40
+        assert user_version(connection) == len(steps) >= 40
         assert "verified_at" in {row[1] for row in connection.execute("PRAGMA table_info(sessions)")}   # step 39 too
         assert _rows(connection, "SELECT id, name, description, content, user_id, confirmed FROM memories "
                                  "ORDER BY id") == before
@@ -74,7 +74,7 @@ def test_an_older_database_reaches_40_with_every_memory_unknown(tmp_path, monkey
     monkeypatch.setattr(database_module, "MAIN_STEPS", steps[:39])     # the previous release opens it as it is
     previous = Database(path)
     try:
-        assert user_version(previous._connection) == 40
+        assert user_version(previous._connection) == len(steps)
         assert len(previous.query("SELECT id, name, type, description, content FROM memories")) == 3
     finally:
         previous.close()
@@ -94,7 +94,7 @@ def test_a_version_39_database_that_already_has_the_column_is_adopted(tmp_path, 
     monkeypatch.setattr(database_module, "MAIN_STEPS", steps)
     database = Database(path)
     try:
-        assert user_version(database._connection) == 40
+        assert user_version(database._connection) == len(steps)
         assert _rows(database._connection, "SELECT id, origin FROM memories") == [("m1", "user")]
     finally:
         database.close()

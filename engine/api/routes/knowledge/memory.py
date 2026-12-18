@@ -34,6 +34,7 @@ class MemoryBody(BaseModel):
     why: str | None = None
     scope: str | None = None                  # user | project | chat
     review_at: str | None = None              # ISO date; "" = no review date
+    valid_until: str | None = None            # EV-4: ISO date the fact holds until; "" = none; omitted = from its text
 
 
 class InstructionsBody(BaseModel):
@@ -78,10 +79,19 @@ def _valid_review_at(value: str | None) -> str | None:
         raise HTTPException(status_code=400, detail=msg("Invalid review date")) from exc
 
 
+def _valid_until(value: str | None) -> str | None:
+    try:
+        return _valid_review_at(value)
+    except HTTPException as exc:
+        raise HTTPException(status_code=400, detail=msg("Invalid date for \"holds until\"")) from exc
+
+
 def _with_review_state(memory: dict | None) -> dict | None:
-    """Adds review_overdue (computed: today's date at or after review_at) for the memory panel."""
+    """Adds review_overdue (computed: today's date at or after review_at) and expired (EV-4: the day it held until is
+    past; the panel keeps it, memory.dated_memory leaves it out of the turns) for the memory panel."""
     if memory is not None:
         memory["review_overdue"] = review_overdue(memory)
+        memory["expired"] = bool(memory.get("valid_until")) and str(memory["valid_until"]) < date.today().isoformat()
     return memory
 
 
@@ -134,7 +144,7 @@ async def create_memory(body: MemoryBody, user_id: str | None = Depends(current_
     # Written by the user: confirmed
     return _with_review_state(await services.long_term_memory.save(
         body.content, body.description, body.type or "user", body.name, user_id=user_id, why=body.why, scope=body.scope,
-        review_at=_valid_review_at(body.review_at) or None, actor=ACTOR_USER))
+        review_at=_valid_review_at(body.review_at) or None, actor=ACTOR_USER, valid_until=_valid_until(body.valid_until)))
 
 
 @router.patch("/memory/{memory_id}", **typed(Memory))
@@ -144,7 +154,7 @@ async def update_memory(memory_id: str, body: MemoryBody, user_id: str | None = 
     return _with_review_state(await services.long_term_memory.update_and_reembed(
         memory_id, content=body.content, description=body.description, type=body.type, why=body.why, scope=body.scope,
         review_at=_valid_review_at(body.review_at), confirmed=True,            # edited by the user: confirmed
-        actor=ACTOR_USER))
+        actor=ACTOR_USER, valid_until=_valid_until(body.valid_until)))
 
 
 @router.post("/memory/{memory_id}/confirm", **typed(Memory | None))

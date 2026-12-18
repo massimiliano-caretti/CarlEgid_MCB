@@ -1,4 +1,4 @@
-"""LongTermMemory: the memories in SQLite, their search, embeddings and Markdown mirror."""
+"""LongTermMemory: the memories in SQLite, their search and embeddings (the Markdown mirror: helpers.MirrorMixin)."""
 
 from __future__ import annotations
 
@@ -27,18 +27,10 @@ from engine.memory.long_term_memory.helpers import (
     EMBEDDING_RETRY_S,
     FEEDBACK_INDEX_MAX,
     INDEX_MAX_ENTRIES,
-    LEGACY_USERS_FOLDER,
-    MIRROR_DEBOUNCE_S,
     ORIGIN_DOCUMENT,
     ORIGIN_UNKNOWN,
-    RESERVED_MIRROR_FILES,
-    USERS_FOLDER,
-    _mirror_file_text,
-    _mirror_index_text,
-    _read_mirror_manifest,
+    MirrorMixin,
     _row_to_dict,
-    _write_mirror_manifest,
-    _written_by_carlegid,
     cosine_similarity,
     default_review_at,
     embedding_text,
@@ -58,7 +50,7 @@ if TYPE_CHECKING:
     from engine.memory.long_term_memory.files import MemoryFiles
 
 
-class LongTermMemory:
+class LongTermMemory(MirrorMixin):
     """
     Every operation receives user_id: each user has their own memories, the guest (None) has its own.
     """
@@ -70,6 +62,7 @@ class LongTermMemory:
         self.review_days_fact = review_days_fact              # memory.review_days_fact (0 = never)
         self.review_days_feedback = review_days_feedback      # memory.review_days_feedback (0 = never)
         self.plan_labels = False                              # memory.plan_dates: plans dated in the index (container)
+        self.dated = False                                    # memory.dated_memory: expired ones out of the index (EV-4)
         self._client = client
         self._embedding_model = embedding_model
         self._mirror_dir = mirror_dir
@@ -134,6 +127,7 @@ class LongTermMemory:
         semantic_dedup: bool = True,
         actor: str = ACTOR_ENGINE,
         origin: str | None = None,
+        valid_until: str | None = None,
     ) -> dict[str, Any]:
         """
         Saves a memory of the user. If the same fact already exists (same name or semantically
@@ -146,7 +140,10 @@ class LongTermMemory:
         actor: who / what saved it, kept in the memory's history (history.ACTOR_*).
         origin: where it came from (helpers.ORIGINS; None = the actor's). A "document" one (SR26-32) is saved unconfirmed
         and never as a rule, and never changes a memory that is not itself an unverified document one.
+        EV-4: the fact is dated as of today; valid_until (None = the limit its text states, memory_dating.stamp; "" = none).
         """
+        from engine.memory.memory_dating import stamp
+
         origin = normalize_origin(origin, actor)
         document = origin == ORIGIN_DOCUMENT
         confirmed = confirmed and not document
@@ -167,22 +164,25 @@ class LongTermMemory:
             return self.update(existing["id"], content=content, description=description,
                                memory_type=memory_type, embedding=embedding, why=why if replace_why else None,
                                confirmed=True if confirmed and not existing.get("confirmed", 1) else None,
-                               actor=actor, action="updated" if same_name else "merged")
+                               actor=actor, action="updated" if same_name else "merged", as_of=date.today().isoformat(),
+                               valid_until=valid_until)
 
         if review_at is None:
             review_at = default_review_at(memory_type, description, content, self.review_days_fact,
                                           self.review_days_feedback)
         memory_id, now = new_id(), utc_now_iso()
         unique_name = self._unique_name(name, user_id)      # outside the transaction (it runs a query itself)
+        as_of, limit = stamp(description, content)
         with self._db.transaction() as conn:
             rowid = conn.execute(
                 """INSERT INTO memories (id, name, type, description, content, embedding,
                                          source_conversation_id, user_id, created_at, updated_at,
-                                         why, scope, review_at, confirmed, origin)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                         why, scope, review_at, confirmed, origin, as_of, valid_until)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (memory_id, unique_name, memory_type, description, content,
                  json.dumps(embedding) if embedding else None, source_conversation_id, user_id, now, now,
-                 why, normalize_scope(scope), review_at or None, 1 if confirmed else 0, origin),
+                 why, normalize_scope(scope), review_at or None, 1 if confirmed else 0, origin, as_of,
+                 limit if valid_until is None else valid_until or None),
             ).lastrowid
             history.record(conn, memory_id, "created", actor, always=True)
         self._vectors.appended(user_id, memory_id, rowid, embedding or None)   # the matrix patched, not rebuilt
@@ -202,11 +202,26 @@ class LongTermMemory:
         confirmed: bool | None = None,
         actor: str = ACTOR_ENGINE,
         action: str = "edited",
+        as_of: str | None = None,
+        valid_until: str | None = None,
     ) -> dict[str, Any] | None:
         """Changes the given fields (None = as it is); a change of what the user sees is a version (history.py). The
-        origin is kept; an unverified document memory is confirmed or made a rule only by the user (gated_change)."""
+        origin is kept; an unverified document memory is confirmed or made a rule only by the user (gated_change).
+        EV-4: a text given is dated as of today, and a changed text's limit is read again from it (as_of / valid_until
+        given: those; "" = none)."""
         confirmed, memory_type = gated_change(lambda: self.get(memory_id), actor, confirmed, memory_type)
+        if content is not None and (as_of is None or valid_until is None):
+            from engine.memory.memory_dating import stamp
+
+            stated, limit = stamp(description or "", content)
+            changed = content != ((self.get(memory_id) or {}).get("content"))
+            as_of = as_of or stated
+            valid_until = valid_until if valid_until is not None else limit or ("" if changed else None)
         fields: dict[str, Any] = {}
+        if as_of is not None:
+            fields["as_of"] = as_of or None
+        if valid_until is not None:
+            fields["valid_until"] = valid_until or None
         if why is not None:
             fields["why"] = " ".join(str(why).split())[:300] or None
         if scope is not None:
@@ -251,11 +266,12 @@ class LongTermMemory:
         return self.update(memory_id, content=fields.get("content"), description=fields.get("description"),
                            memory_type=fields.get("type"), embedding=embedding, why=fields.get("why"),
                            scope=fields.get("scope"), review_at=fields.get("review_at"),
-                           confirmed=fields.get("confirmed"), actor=actor, action=action)
+                           confirmed=fields.get("confirmed"), actor=actor, action=action,
+                           valid_until=fields.get("valid_until"))
 
     def confirm(self, memory_id: str, actor: str = ACTOR_USER) -> dict[str, Any] | None:
         """The user confirmed an inferred memory (memory panel): it becomes a confirmed memory."""
-        return self.update(memory_id, confirmed=True, actor=actor, action="confirmed")
+        return self.update(memory_id, confirmed=True, actor=actor, action="confirmed", as_of=date.today().isoformat())
 
     def keep(self, memory_id: str, today: date | None = None, actor: str = ACTOR_USER) -> dict[str, Any] | None:
         """
@@ -268,7 +284,8 @@ class LongTermMemory:
             return None
         review_at = default_review_at(current["type"], current["description"], current["content"],
                                       self.review_days_fact, self.review_days_feedback, today)
-        return self.update(memory_id, review_at=review_at or "", confirmed=True, actor=actor, action="kept")
+        return self.update(memory_id, review_at=review_at or "", confirmed=True, actor=actor, action="kept",
+                           as_of=(today or date.today()).isoformat())
 
     def delete(self, memory_id_or_name: str, user_id: str | None = None, actor: str = ACTOR_ENGINE,
                action: str = "deleted") -> bool:
@@ -307,20 +324,22 @@ class LongTermMemory:
         embedding = await self._embed(embedding_text(name, old["description"], old["content"]))
         origin = old.get("origin") or (current or {}).get("origin") or ORIGIN_UNKNOWN     # as it was then
         values = (name, old["type"], old["description"], old["content"], old["why"], old["scope"], old["review_at"],
-                  old["confirmed"], origin, json.dumps(embedding) if embedding else None, utc_now_iso())
+                  old["confirmed"], origin, old["as_of"], old["valid_until"], json.dumps(embedding) if embedding else None,
+                  utc_now_iso())
         created_at = self.history.first_at(memory_id) or values[-1] if current is None else None
         with self._db.transaction() as conn:
             if current is None:
                 rowid = conn.execute(
                     """INSERT INTO memories (id, name, type, description, content, why, scope, review_at, confirmed,
-                                             origin, embedding, updated_at, created_at, source_conversation_id, user_id)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                             origin, as_of, valid_until, embedding, updated_at, created_at,
+                                             source_conversation_id, user_id)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (memory_id, *values, created_at,
                      old["source_conversation_id"], user_id)).lastrowid
             else:
                 conn.execute("""UPDATE memories SET name = ?, type = ?, description = ?, content = ?, why = ?,
-                                       scope = ?, review_at = ?, confirmed = ?, origin = ?, embedding = ?,
-                                       updated_at = ? WHERE id = ?""", (*values, memory_id))
+                                       scope = ?, review_at = ?, confirmed = ?, origin = ?, as_of = ?, valid_until = ?,
+                                       embedding = ?, updated_at = ? WHERE id = ?""", (*values, memory_id))
             history.record(conn, memory_id, "restored", actor, detail=f"from version {int(version)}", always=True)
         if current is None:
             self._vectors.appended(user_id, memory_id, rowid, embedding or None)
@@ -376,7 +395,7 @@ class LongTermMemory:
         """The project and user memories without their vectors: what dates and name corrections are read from."""
         rows = self._db.query(
             """SELECT id, name, type, description, content, created_at, updated_at, last_used_at, use_count, user_id,
-                      why, scope, review_at, confirmed, source_conversation_id, origin
+                      why, scope, review_at, confirmed, source_conversation_id, origin, as_of, valid_until
                FROM memories WHERE type IN ('project', 'user') AND user_id IS ?""", (user_id,))
         return [_row_to_dict(row) for row in rows]
 
@@ -393,7 +412,7 @@ class LongTermMemory:
         is left out.
         """
         rows = self._db.query(
-            """SELECT name, type, description, content, created_at, origin, confirmed FROM memories
+            """SELECT name, type, description, content, created_at, origin, confirmed, valid_until FROM memories
                WHERE user_id IS ? AND rowid IN (
                    SELECT rowid FROM (SELECT rowid FROM memories WHERE user_id IS ?
                                       ORDER BY updated_at DESC, rowid DESC LIMIT ?)
@@ -403,6 +422,10 @@ class LongTermMemory:
                ORDER BY created_at, rowid""",
             (user_id, user_id, INDEX_MAX_ENTRIES, user_id, FEEDBACK_INDEX_MAX),
         )
+        if self.dated:                                   # memory.dated_memory: an expired fact is left out (EV-4)
+            from engine.memory.memory_dating import expired
+
+            rows = [r for r in rows if not expired(r)]
         if not self.plan_labels:
             return "\n".join(index_line(r) for r in rows)
         from engine.memory.plan_dates import plan_label, superseded
@@ -470,116 +493,3 @@ class LongTermMemory:
                 "UPDATE memories SET last_used_at = ?, use_count = use_count + 1 WHERE id = ?",
                 [(utc_now_iso(), mid) for mid in memory_ids],
             )
-
-    # ------------------------------------------------------------------ #
-    # Readable copy on file (transparency: the user can browse it)
-    # ------------------------------------------------------------------ #
-
-    def _rename_legacy_users_folder(self) -> None:
-        """One-time migration: the per-user mirrors written by older versions are in "utenti", now in "users"."""
-        legacy, current = self._mirror_dir / LEGACY_USERS_FOLDER, self._mirror_dir / USERS_FOLDER
-        if legacy.is_dir() and not current.exists():
-            try:
-                legacy.rename(current)
-            except OSError as exc:
-                logger.warning("Could not rename the memory folder %s to %s: %s", legacy, current, exc)
-
-    def _mirror_folder(self, user_id: str | None) -> Path | None:
-        if not self._mirror_dir:
-            return None
-        folder = self._mirror_dir if user_id is None else self._mirror_dir / USERS_FOLDER / user_id
-        folder.mkdir(parents=True, exist_ok=True)
-        return folder
-
-    def _write_mirror(self, user_id: str | None, changed_name: str | None = None) -> None:
-        """
-        Records that the mirror of the user must be updated (changed_name: the memory written; deletions are
-        found by comparing the folder with the database). Inside the event loop the write is debounced and runs
-        in a worker thread; elsewhere (scripts, worker threads) it happens at once.
-        """
-        if self.files is not None:
-            self.files.changed(user_id)
-        if not self._mirror_dir:
-            return
-        with self._mirror_lock:
-            pending = self._mirror_pending.setdefault(user_id, set())
-            if changed_name:
-                pending.add(changed_name)
-            try:
-                loop = asyncio.get_running_loop()
-            except RuntimeError:
-                loop = None
-            if loop is not None:
-                scheduled = self._mirror_scheduled.get(user_id)
-                if scheduled is loop and not scheduled.is_closed():
-                    return                       # a write is already planned: it will include this change
-                self._mirror_scheduled[user_id] = loop
-        if loop is None:
-            self._flush_mirror_user(user_id)
-            return
-        loop.call_later(MIRROR_DEBOUNCE_S, self._start_mirror_task, user_id)
-
-    def _start_mirror_task(self, user_id: str | None) -> None:
-        task = asyncio.ensure_future(self._flush_mirror_async(user_id))
-        self._mirror_tasks.add(task)
-        task.add_done_callback(self._mirror_tasks.discard)
-
-    async def _flush_mirror_async(self, user_id: str | None) -> None:
-        with self._mirror_lock:
-            self._mirror_scheduled.pop(user_id, None)
-        await asyncio.to_thread(self._flush_mirror_user, user_id)
-
-    def flush_mirror(self) -> None:
-        """Writes at once every pending change of the mirror (shutdown, tests)."""
-        with self._mirror_lock:
-            users = list(self._mirror_pending)
-        for user_id in users:
-            self._flush_mirror_user(user_id)
-
-    def _flush_mirror_user(self, user_id: str | None) -> None:
-        """
-        Writes the changed memory files, removes the copies of deleted memories (only files CarlEgid wrote: a
-        file of the user in the folder is never removed nor overwritten) and rewrites MEMORY.md.
-        The first time per user (in this process) every file is rewritten, to repair a mirror that is out of date.
-        The resulting files are exactly those of a complete rewrite.
-        """
-        with self._mirror_lock:
-            flush_lock = self._mirror_flush_locks.setdefault(user_id, threading.Lock())
-        with flush_lock:
-            self._flush_mirror_user_locked(user_id)
-
-    def _flush_mirror_user_locked(self, user_id: str | None) -> None:
-        with self._mirror_lock:
-            if user_id not in self._mirror_pending:
-                return
-            changed = self._mirror_pending.pop(user_id)
-            full = user_id not in self._mirror_synced
-            self._mirror_synced.add(user_id)
-        folder = self._mirror_folder(user_id)
-        if not folder:
-            return
-        try:
-            memories = self.list_all(user_id)
-            names = {m["name"] for m in memories}
-            owned = _read_mirror_manifest(folder)
-            for stale in folder.glob("*.md"):
-                if stale.stem in names or stale.name in RESERVED_MIRROR_FILES:
-                    continue
-                if _written_by_carlegid(stale, owned):
-                    stale.unlink()
-                owned.discard(stale.name)
-            for m in memories:
-                if full or m["name"] in changed:
-                    target = folder / f"{m['name']}.md"
-                    if target.exists() and not _written_by_carlegid(target, owned):
-                        logger.warning("Memory copy %s not written: a file of the user has that name", target)
-                        continue
-                    target.write_text(_mirror_file_text(m), encoding="utf-8")
-                    owned.add(target.name)
-            owned &= {path.name for path in folder.glob("*.md")}
-            _write_mirror_manifest(folder, owned)
-            (folder / "MEMORY.md").write_text(_mirror_index_text(memories), encoding="utf-8")
-        except OSError as exc:
-            with self._mirror_lock:
-                self._mirror_synced.discard(user_id)          # retry a complete rewrite the next time
-            logger.warning("Writing the memory copy failed: %s", exc)

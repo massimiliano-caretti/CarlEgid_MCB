@@ -25,7 +25,8 @@ const ACTORS = {
   engine: mark("by CarlEgid"),
 };
 const FIELDS = { name: mark("Name"), type: mark("Type"), description: mark("Description"), content: mark("Content"),
-  why: mark("Why"), scope: mark("Scope"), review_at: mark("Review date"), confirmed: mark("Confirmed") };
+  why: mark("Why"), scope: mark("Scope"), review_at: mark("Review date"), confirmed: mark("Confirmed"),
+  valid_until: mark("Holds until") };
 
 /** @param {import("../types/api").MemoryVersion} version */
 export function versionLabel(version) {
