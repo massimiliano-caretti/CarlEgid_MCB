@@ -294,6 +294,10 @@ engines:                               # OPTIONAL: the engine selector (docs/CLI
                                        # (its job is added at the engine's start when both are on)
   calibration_idle_s: 600              # the GPU free this long first (no chat, generation, job or other program)
   calibration_max_age_days: 30         # a measure older than this is taken again (a new engine version: at once)
+  calibration_repeats: 3               # rounds of the three warm prompts per engine: their medians are used, a single
+                                       # slow answer moves only the p95 (1..10; more = steadier, a longer measure)
+  calibration_cold_runs: 2             # loads from cold per engine: the switch's cost as a median (1..5; each one
+                                       # loads the model again)
 
 model_folders:                         # Hugging Face (safetensors) and MLX model folders in paths.models_dir (UNS-27)
   scan: false                          # list the convertible folders in the model menu (Settings > Models lists them

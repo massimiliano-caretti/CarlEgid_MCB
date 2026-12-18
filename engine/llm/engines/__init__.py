@@ -38,7 +38,9 @@ config of it are one model when their files match; vLLM reads other files and is
                    unless the calibration covers the model
   turn_route.py    the turn's choice as a context variable, read by the llama.cpp backend (no import at start-up)
   calibration.py   block E2: while the GPU is free, a short benchmark of each engine of the same weights
-                   (calibration_driver.py), stored in data/engine_calibration.json (calibration_store.py); a clearly
+                   (calibration_driver.py: repeated, cold apart from warm, medians and p95, each answer's outcome
+                   told by calibration_probe.py), stored in data/engine_calibration.json (calibration_store.py: a
+                   failed attempt never replaces the last valid measure); a clearly
                    faster engine becomes a proposal the owner accepts or dismisses (proposals.py), and only an
                    accepted one is used by "auto" (engines.calibration, the system job "Engine calibration")
 

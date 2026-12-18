@@ -28,6 +28,18 @@ Versions (the file is read only when the selector is on; the previous CarlEgid n
   - a NEWER version: ignored as a whole (an unknown file) and never rewritten, so going back to an older CarlEgid
     never loses a newer one's measurements; this version then does not calibrate;
   - entries that are not mappings are dropped; unknown keys are kept.
+
+A measure that cannot lie (RT-4, since 2026-12-18, still version 1: optional keys an older CarlEgid keeps unread):
+  - a result carries, besides the medians the previous CarlEgid reads (ttft_s, decode_tps, prompt_tps: the warm
+    requests'; load_s: the cold loads'), "cold" and "warm" ({metric: {median, p95, n}}), "outcomes" (how many requests
+    of each kind, calibration_probe.OUTCOMES), "conditions" (context, free VRAM, what else was resident, the machine's
+    fingerprint) and "method" (calibration_probe.METHOD; 0 = one sample per prompt, measured again);
+  - "results" holds only VALID measures: a failed attempt goes to the group's "attempts" (engine -> the last failed
+    Result, its "reason" one of calibration_probe.OUTCOMES, "failures" counted since the last valid one) and never
+    replaces the last valid one;
+  - "valid" (machine -> engine -> Result) keeps the last valid measure per engine, model (the group) and machine:
+    "results" is the current machine's (activate), and a failed result an older CarlEgid wrote over a valid one is
+    moved to "attempts" with the valid one put back (migrate: automatic, idempotent, at every read).
 """
 
 from __future__ import annotations
@@ -41,11 +53,13 @@ from pathlib import Path
 from typing import Any
 
 from engine.core.atomic_write import atomic_write
+from engine.llm.engines.calibration_probe import METHOD
 
 logger = logging.getLogger(__name__)
 
 FILE_NAME = "engine_calibration.json"
 VERSION = 1
+MAX_MACHINES = 4                                 # the machines whose last valid measures a group keeps
 OPEN, ACCEPTED, DISMISSED = "open", "accepted", "dismissed"
 STATUSES = (OPEN, ACCEPTED, DISMISSED)
 
@@ -63,8 +77,15 @@ class Result:
     ttft_s: float = 0.0                          # time to the first token, median of the prompts
     decode_tps: float = 0.0                      # tokens written per second after the first, median
     prompt_tps: float = 0.0                      # prompt tokens read per second (the longest prompt)
-    load_s: float = 0.0                          # cold start to the first token of a one-token answer: the switch
+    load_s: float = 0.0                          # cold start to the first answer, median of the cold loads: the switch
     samples: list[dict[str, Any]] = field(default_factory=list)
+    reason: str = ""                             # why it failed: calibration_probe.OUTCOMES ("" = measured)
+    method: int = METHOD                         # how it was measured; a stored one without it: 0 (one sample per
+                                                 # prompt, before RT-4), measured again
+    cold: dict[str, Any] = field(default_factory=dict)       # metric -> {median, p95, n} of the first requests
+    warm: dict[str, Any] = field(default_factory=dict)       # metric -> {median, p95, n} of the requests after them
+    outcomes: dict[str, int] = field(default_factory=dict)   # outcome -> requests
+    conditions: dict[str, Any] = field(default_factory=dict)  # context, free VRAM, resident, fingerprint
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -78,6 +99,10 @@ class Result:
             result = cls(**known)
             for name in ("measured_at", "ttft_s", "decode_tps", "prompt_tps", "load_s"):
                 setattr(result, name, float(getattr(result, name) or 0.0))
+            result.method = int(raw.get("method") or 0)
+            for name in ("cold", "warm", "outcomes", "conditions"):
+                if not isinstance(getattr(result, name), dict):
+                    setattr(result, name, {})
         except (TypeError, ValueError):
             return None
         result.ok = bool(result.ok) and result.decode_tps > 0 and result.ttft_s > 0
@@ -102,14 +127,73 @@ def migrate(raw: Any) -> tuple[dict[str, Any], bool, bool]:
         return empty(), False, False
     groups = {}
     for key, group in _mappings(raw.get("groups")).items():
-        groups[key] = {**group, "members": {str(k): str(v) for k, v in (group.get("members") or {}).items()
-                                            if isinstance(v, str)} if isinstance(group.get("members"), dict) else {},
-                       "results": _mappings(group.get("results"))}
+        groups[key] = _valid_only({**group, "members": {str(k): str(v) for k, v in (group.get("members") or {}).items()
+                                                        if isinstance(v, str)}
+                                   if isinstance(group.get("members"), dict) else {},
+                                   "results": _mappings(group.get("results"))})
     proposals = {key: value for key, value in _mappings(raw.get("proposals")).items()
                  if value.get("status") in STATUSES}
     extra = {key: value for key, value in raw.items() if key not in ("version", "groups", "proposals")}
     data = {**extra, "version": VERSION, "groups": groups, "proposals": proposals}
     return data, data != raw, True
+
+
+def _ok(raw: Any) -> bool:
+    found = Result.from_dict(raw)
+    return found is not None and found.ok
+
+
+def _at(raw: Any) -> float:
+    try:
+        return float((raw or {}).get("measured_at") or 0.0)
+    except (TypeError, ValueError, AttributeError):
+        return 0.0
+
+
+def _keep_valid(group: dict[str, Any], raw: dict[str, Any]) -> None:
+    """`raw` (a valid result) as the last valid one of its engine and machine (the newest wins; its samples left in
+    "results" only, to keep the file small); MAX_MACHINES kept."""
+    machines = group.setdefault("valid", {})
+    mine = machines.setdefault(str(raw.get("machine") or ""), {})
+    if _at(raw) >= _at(mine.get(raw["engine"])):
+        mine[raw["engine"]] = {key: value for key, value in raw.items() if key != "samples"}
+    for machine in sorted(machines, key=lambda name: max(map(_at, machines[name].values()), default=0.0))[
+            :max(0, len(machines) - MAX_MACHINES)]:
+        machines.pop(machine, None)
+
+
+def _keep_failed(group: dict[str, Any], raw: dict[str, Any]) -> None:
+    """`raw` (a failed result) as its engine's last failed attempt, unless a newer one is there already."""
+    attempts = group.setdefault("attempts", {})
+    known = attempts.get(raw.get("engine"))
+    if isinstance(known, dict) and _at(known) > _at(raw):
+        return                                   # a newer one is there already
+    failures = int(known.get("failures") or 1) + 1 if isinstance(known, dict) else int(raw.get("failures") or 1)
+    attempts[str(raw["engine"])] = {**raw, "ok": False, "reason": str(raw.get("reason") or "runtime_error"),
+                                    "failures": failures}
+
+
+def _valid_only(group: dict[str, Any]) -> dict[str, Any]:
+    """The group with only valid measures in "results" (an older CarlEgid writes failed ones there): each failed one
+    moved to "attempts", the engine's last valid measure of that machine put back; each valid one kept in "valid".
+    Idempotent."""
+    group["valid"] = {str(machine): _mappings(engines) for machine, engines in _mappings(group.get("valid")).items()}
+    group["attempts"] = _mappings(group.get("attempts"))
+    for engine, raw in list(group["results"].items()):
+        raw = {**raw, "engine": raw.get("engine") or engine}
+        if _ok(raw):
+            _keep_valid(group, raw)
+            continue
+        _keep_failed(group, raw)
+        back = (group["valid"].get(str(raw.get("machine") or "")) or {}).get(engine)
+        if back is not None and _ok(back):
+            group["results"][engine] = back
+        else:
+            group["results"].pop(engine, None)
+    for name in ("valid", "attempts"):
+        if not group[name]:
+            group.pop(name)
+    return group
 
 
 class CalibrationStore:
@@ -191,10 +275,57 @@ class CalibrationStore:
         return self._change(edit)
 
     def put_result(self, key: str, result: Result) -> bool:
+        """A valid result becomes its engine's measure (and the last valid one of its machine); a failed one is only
+        recorded as the engine's last failed attempt: the last valid measure stays."""
+        raw = result.to_dict()
+
         def edit(data):
             group = data["groups"].setdefault(key, {"members": {}, "results": {}})
-            group.setdefault("results", {})[result.engine] = result.to_dict()
+            group.setdefault("results", {})
+            if result.ok and _ok(raw):
+                group["results"][result.engine] = raw
+                _keep_valid(group, raw)
+                (group.get("attempts") or {}).pop(result.engine, None)
+            else:
+                _keep_failed(group, raw)
         return self._change(edit)
+
+    def valid(self, key: str, engine: str, machine: str) -> Result | None:
+        """The last valid measure of `engine` for the group on `machine` (None = none)."""
+        group = self.groups().get(key) or {}
+        found = Result.from_dict((group.get("results") or {}).get(engine))
+        if found is not None and found.ok and found.machine == machine:
+            return found
+        found = Result.from_dict(((group.get("valid") or {}).get(machine) or {}).get(engine))
+        return found if found is not None and found.ok else None
+
+    def attempt(self, key: str, engine: str) -> Result | None:
+        """The engine's last failed attempt since its last valid measure (None = none)."""
+        return Result.from_dict(((self.groups().get(key) or {}).get("attempts") or {}).get(engine))
+
+    def attempts(self) -> list[dict[str, Any]]:
+        """Every last failed attempt, for the status: group, model, engine, reason, error, when, failures."""
+        return [{"group": key, "model": group.get("model", ""), "engine": engine, "reason": raw.get("reason", ""),
+                 "error": raw.get("error", ""), "measured_at": raw.get("measured_at"),
+                 "failures": raw.get("failures", 1)}
+                for key, group in self.groups().items() for engine, raw in (group.get("attempts") or {}).items()]
+
+    def activate(self, machine: str) -> bool:
+        """This machine's last valid measures as the groups' results (a data folder back on a machine measured
+        before); written only when something changes."""
+        def swaps(data) -> bool:
+            changed = False
+            for group in data["groups"].values():
+                for engine, raw in ((group.get("valid") or {}).get(machine) or {}).items():
+                    current = (group.get("results") or {}).get(engine) or {}
+                    if current.get("machine") != machine and _ok(raw):
+                        group.setdefault("results", {})[engine] = dict(raw)
+                        changed = True
+            return changed
+
+        if not machine or not swaps(json.loads(json.dumps(self.data()))):
+            return False
+        return self._change(swaps)
 
     # ------------------------------------------------------------------ proposals
     def proposals(self) -> dict[str, dict]:
@@ -223,5 +354,5 @@ class CalibrationStore:
         return decided if self.put_proposal(decided) else None
 
 
-__all__ = ["ACCEPTED", "CalibrationStore", "DISMISSED", "FILE_NAME", "OPEN", "Result", "STATUSES", "VERSION", "empty",
-           "migrate"]
+__all__ = ["ACCEPTED", "CalibrationStore", "DISMISSED", "FILE_NAME", "MAX_MACHINES", "OPEN", "Result", "STATUSES",
+           "VERSION", "empty", "migrate"]

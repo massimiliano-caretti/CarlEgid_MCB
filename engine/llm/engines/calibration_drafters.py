@@ -12,7 +12,8 @@ would speculate (backend.speculation_of: a draft file such as DFlash2, the model
 with it off, only the local models with a declared draft, and only when this build runs it (not the n-grams that
 replace a draft it does not list). Measured when this machine has no measure of THAT drafter on the installed
 llama-server (another file, n_max or build is measured again), or the measure is older than
-engines.calibration_max_age_days; a failed one is tried again after ERROR_RETRY_S.
+engines.calibration_max_age_days; a failed one is tried again after ERROR_RETRY_S. A failed measure never replaces
+a valid one (RT-4): it is kept beside it ("last_failure": error, reason, when) and the valid verdict holds.
 
 How (measure): CarlEgid's own Ollama models unloaded (another program's model on the GPU: GpuTaken, nothing is
 measured and the calibration waits), CarlEgid's idle llama-server stopped; then the model started WITHOUT its
@@ -157,6 +158,10 @@ class DrafterCalibration:
 
     # ------------------------------------------------------------------ what to measure
     def _stale(self, entry: dict | None, drafter: str, build: str, now: float) -> bool:
+        failure = (entry or {}).get("last_failure") or {}
+        if failure.get("drafter") == drafter and failure.get("build") == build \
+                and now - float(failure.get("measured_at") or 0) <= ERROR_RETRY_S:
+            return False                             # failed lately: its last valid measure holds meanwhile
         if entry is None or entry.get("drafter") != drafter or entry.get("build") != build:
             return True
         age = now - float(entry.get("measured_at") or 0)
@@ -200,10 +205,16 @@ class DrafterCalibration:
         except (asyncio.CancelledError, GpuTaken):
             raise
         except Exception as exc:
+            from engine.llm.engines.calibration_probe import classify_error
+
             logger.info("Drafter calibration: %s not measured: %s", job.model, exc)
-            self.store.put({"model": job.model, "machine": machine, "drafter": job.drafter, "mode": job.mode,
-                            "build": build, "measured_at": self._clock(), "error": f"{type(exc).__name__}: "
-                            f"{str(exc)[:200]}", "kinds": {}})
+            failure = {"drafter": job.drafter, "mode": job.mode, "build": build, "measured_at": self._clock(),
+                       "error": f"{type(exc).__name__}: {str(exc)[:200]}", "reason": classify_error(exc)}
+            known = self.store.get(job.model, machine)
+            if known is not None and not known.get("error") and known.get("kinds"):
+                self.store.put({**known, "last_failure": failure})      # the last valid measure stays the rule's
+            else:
+                self.store.put({"model": job.model, "machine": machine, **failure, "kinds": {}})
             return f"drafter of {job.model} not measured ({type(exc).__name__})"
         finally:
             backend.force_draft(job.model, None)     # the rule again, whatever happened

@@ -240,6 +240,24 @@ def test_a_start_that_left_the_drafter_out_is_an_error_kept_for_a_day(world):
     assert tick(world).startswith("drafter draft-dflash2 of inkling")
 
 
+def test_a_failed_measure_never_replaces_the_last_valid_one(world):
+    measured_after_idle(world)
+    valid = world.store.get("inkling", world.machine)
+    world.backend.binary_path.write_text("b13044, a longer build")                 # measured again: it fails
+    world.backend.refuse_drafter = True
+    world.calibrator.drafters._plan = None
+    world.clock.now += 601
+    assert tick(world) == "drafter of inkling not measured (RuntimeError)"
+    entry = world.store.get("inkling", world.machine)
+    assert entry["kinds"] == valid["kinds"] and entry["error"] == "" and entry["build"] == valid["build"]
+    assert "ran none speculation" in entry["last_failure"]["error"] and entry["last_failure"]["reason"] == \
+        "runtime_error"
+    assert drafter_gain.choose(entry, 0.10, "code")[0] is True                  # the valid verdict holds
+    world.calibrator.drafters._plan = None
+    world.clock.now += 601
+    assert tick(world) == "nothing to measure"                                   # tried again only after a day
+
+
 def test_own_idle_ollama_models_are_unloaded_first(world):
     world.services.ollama.load("quill:q4")
     measured_after_idle(world)

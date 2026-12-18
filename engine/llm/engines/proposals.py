@@ -7,7 +7,9 @@ Clearly faster (faster()):
   - the first token not later than today's beyond TTFT_TOLERANCE (5%, the noise of a short prompt) + TTFT_SLACK_S,
   - the prompt read not slower beyond PROMPT_TOLERANCE (10%) when both are known,
   - the switch counted: the extra seconds of its cold start (load_s) are won back within BREAK_EVEN_TURNS turns of
-    TURN_TOKENS written tokens.
+    TURN_TOKENS written tokens;
+  - both measured by the same method (calibration_probe.METHOD): the medians of the warm requests for the steady state
+    (ttft_s, decode_tps, prompt_tps), the median of the cold loads for the switch (load_s).
 
 Never a silent change: a proposal is only a record ("this is faster: use it?"); nothing changes until the owner
 accepts it (the preference written through preferences.py), and AutoTable, installed in routing.set_calibration,
@@ -70,8 +72,8 @@ def gain(today: Result, other: Result, prompt_tokens: int = 0) -> Gain:
 
 def faster(today: Result | None, other: Result | None) -> Gain | None:
     """The gain of `other` over `today` when it is clearly faster (module docstring), else None."""
-    if today is None or other is None or not today.ok or not other.ok:
-        return None
+    if today is None or other is None or not today.ok or not other.ok or today.method != other.method:
+        return None                              # two measures of different methods (RT-4) are never compared
     found = gain(today, other)
     if other.decode_tps < today.decode_tps * (1 + DECODE_MARGIN):
         return None

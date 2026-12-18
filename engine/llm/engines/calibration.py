@@ -19,8 +19,9 @@ When (tick(), the system job "Engine calibration" of engine/app/main.py every EN
     residency's idle time), no generation, no other background GPU job, no model request, no scheduled task, and
     then, before a run, no other program on the GPU (nvidia-smi: FOREIGN_MB, BUSY_UTILISATION) and no other
     program's model on the GPU through the same Ollama (ollama_owners.py: CarlEgid unloads only its own models);
-  - something to measure: a group whose engine has no result of this machine and build, or one older than
-    engines.calibration_max_age_days (a failed one after ERROR_RETRY_S).
+  - something to measure: a group whose engine has no valid measure of this machine and build by the current method
+    (calibration_probe.METHOD), or one older than engines.calibration_max_age_days; after a failed attempt (kept
+    apart, with its reason: the last valid measure stays the one used) not before ERROR_RETRY_S.
 One group per tick: today's engine first, then the others (calibration_driver.py). With no group to measure, one
 llama.cpp model's drafter (calibration_drafters.py: with and without it, per kind of turn; the drafter rule).
 
@@ -51,6 +52,7 @@ from engine.core.service_views import ModelJobs
 from engine.llm.engines import LABELS, LLAMACPP, OLLAMA, STRATA, VLLM
 from engine.llm.engines import identity
 from engine.llm.engines.calibration_driver import GpuTaken
+from engine.llm.engines.calibration_probe import METHOD
 from engine.llm.engines.calibration_store import ACCEPTED, DISMISSED, OPEN, CalibrationStore, Result
 from engine.llm.engines.proposals import AutoTable, best_proposal, faster
 
@@ -253,6 +255,8 @@ class Calibrator:
             except Exception:
                 total = 0
             self._machine = machine_key(total)
+            if self.store.writable and self.store.activate(self._machine):     # its own last valid measures
+                self.install()
         return self._machine
 
     async def measured(self, model: str) -> dict[str, dict[str, float]]:
@@ -324,14 +328,18 @@ class Calibrator:
                      weights={"path": weights.path, "size": weights.size}, twin=twin, pack=pack)
 
     def _stale(self, key: str, engine: str, machine: str, build: str, now: float, target: str = "") -> bool:
-        raw = ((self.store.groups().get(key) or {}).get("results") or {}).get(engine)
-        result = Result.from_dict(raw)
-        if result is None or result.machine != machine or result.build != build:
-            return True
-        if target and result.target != target:
-            return True                                  # measured under another name: not this member's measure
+        """To be measured: no valid measure of this machine, build and name, younger than calibration_max_age_days
+        and taken by the current method (an older one-sample measure is taken again, kept meanwhile), unless a
+        failed attempt of the same is younger than ERROR_RETRY_S."""
+        def same(result: Result | None) -> bool:     # measured under another name: not this member's measure
+            return result is not None and result.machine == machine and result.build == build \
+                and (not target or result.target == target)
+
+        valid, failed = self.store.valid(key, engine, machine), self.store.attempt(key, engine)
         max_age = float(getattr(self._settings, "calibration_max_age_days", 30) or 30) * 86400
-        return now - result.measured_at > (max_age if result.ok or not result.error else ERROR_RETRY_S)
+        if same(valid) and valid.method >= METHOD and now - valid.measured_at <= max_age:
+            return False
+        return not (same(failed) and now - failed.measured_at <= ERROR_RETRY_S)
 
     async def pending(self, fresh: bool = False) -> list[tuple[Group, list[str]]]:
         """The groups with an engine to measure, and those engines (cached PLAN_TTL_S)."""
@@ -537,7 +545,8 @@ class Calibrator:
 
     def status(self) -> dict[str, Any]:
         return {**self.state, "enabled": self.on, "writable": self.store.writable,
-                "free_since": self._free_since, "groups": len(self.store.groups()), "drafters": self.drafters.on}
+                "free_since": self._free_since, "groups": len(self.store.groups()), "drafters": self.drafters.on,
+                "failed": self.store.attempts()}
 
 
 class _NoLease:

@@ -20,6 +20,7 @@ from engine.core.settings.models import ColibriSettings, EnginesSettings, VllmSe
 from engine.llm.engines import identity, routing
 from engine.llm.engines.calibration import LEASE, Calibrator, calibrator_of, foreign_gpu_use, weights_key
 from engine.llm.engines.calibration_driver import GpuTaken
+from engine.llm.engines.calibration_probe import METHOD
 from engine.llm.engines.calibration_store import ACCEPTED, DISMISSED, OPEN, FILE_NAME, Result, VERSION
 from engine.llm.engines.preferences import LOCAL_USER
 from engine.llm.engines.registry import selector_of
@@ -297,6 +298,54 @@ def test_a_failed_engine_is_tried_again_after_a_day(world):
     world.clock.now += 86400
     tick(world)
     assert world.driver.calls[-1][0] == "colibri" and len(world.driver.calls) == 4
+
+
+def test_a_failed_attempt_keeps_the_last_valid_measure_in_use(world):
+    measured_after_idle(world)
+    [proposal] = world.calibrator.listing()
+    asyncio.run(world.calibrator.decide(proposal["id"], True, None))
+    world.driver.speeds["colibri"], world.driver.builds["colibri"] = None, "b2"     # a new colibrì that fails
+    world.calibrator._plan = None
+    world.clock.now += 601
+    assert tick(world).startswith("measured") and world.driver.calls[-1][0] == "colibri"
+    key = next(iter(world.calibrator.store.groups()))
+    assert world.calibrator.store.result(key, "colibri").decode_tps == 70.0       # the last valid one stays
+    [failed] = world.calibrator.status()["failed"]
+    assert failed["engine"] == "colibri" and failed["reason"] == "runtime_error" and failed["error"] == "would not start"
+    assert routing.calibrated()
+    world.calibrator._plan = None
+    world.clock.now += 3600
+    assert tick(world) == "nothing to measure"                                   # tried again only after a day
+
+
+def test_a_one_sample_measure_of_before_is_measured_again_and_used_meanwhile(world):
+    measured_after_idle(world)
+    path = world.data / FILE_NAME
+    data = json.loads(path.read_text())
+    for group in data["groups"].values():
+        group.pop("valid", None)
+        for raw in group["results"].values():
+            for name in ("method", "cold", "warm", "outcomes", "conditions", "reason"):
+                raw.pop(name)
+    path.write_text(json.dumps(data))
+    key = next(iter(data["groups"]))
+    assert world.calibrator.store.result(key, "ollama").method == 0
+    world.calibrator._plan = None
+    world.clock.now += 601
+    assert tick(world) == "measured: quill:q4 on Ollama, llama.cpp, colibrì"
+    assert world.calibrator.store.result(key, "ollama").method == METHOD
+
+
+def test_this_machines_own_last_valid_measures_come_back(world):
+    measured_after_idle(world)
+    store, machine = world.calibrator.store, world.calibrator._machine
+    key = next(iter(store.groups()))
+    store.put_result(key, Result(engine="colibri", target="Quill-Q4@colibri", ok=True, machine="other-pc", build="b1",
+                                 measured_at=world.clock.now + 1, ttft_s=0.3, decode_tps=10.0))
+    assert store.result(key, "colibri").machine == "other-pc"
+    world.calibrator._machine = ""
+    asyncio.run(world.calibrator._machine_key())
+    assert store.result(key, "colibri").machine == machine and store.result(key, "colibri").decode_tps == 70.0
 
 
 # ------------------------------------------------------------------ proposals

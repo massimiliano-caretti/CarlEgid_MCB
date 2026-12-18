@@ -411,14 +411,22 @@ switch pays (the engine that holds the GPU now, the cold start of the other, cou
 **Calibration** (`engines.calibration`, on with the selector). While the GPU stays free (`engines.calibration_idle_s`,
 600 s: no chat turn, no generation, no fine-tuning run, no scheduled task, no other program on the GPU), CarlEgid
 measures the engines that serve the SAME weights of a model in use (the default model, the models with a chosen
-engine, the models used lately): a cold one-token answer (the cost of a switch), then three short fixed prompts (time
-to the first token, tokens per second written and read). One model at a time; today's engine first. A turn, a
+engine, the models used lately). Each engine is loaded from cold `engines.calibration_cold_runs` times (2: the cost of
+a switch, from the start to its first answer), then answers `engines.calibration_repeats` rounds (3) of three short
+fixed prompts (time to the first token, tokens per second written and read); the cold and warm numbers are kept
+apart, each as a median and a 95th percentile, with the conditions they were taken under (context, free VRAM, what
+else was loaded, the computer). Every answer is checked: an empty one, one that is only an end-of-sequence or special
+token, one too short to time, an error, a timeout or an out-of-memory never counts as a speed; a first answer that
+ends at once is asked again with another prompt (the model is not broken), and a measure that fails is recorded with
+its reason and never replaces the last valid one. Auto reads the warm medians for the speed and the cold median for
+the switch. One model at a time; today's engine first. A turn, a
 generation or another program on the GPU stops the measure at once: what it started is stopped (a colibrì / vLLM
 server only when the calibration started it, with the configured start command; a Strata server of CarlEgid's is
 unloaded; a server you started is used as it is), and what it measured is kept. A measure is taken again after
 `engines.calibration_max_age_days` (30), at once for a new engine version (for Strata: its Terminal's folder or an
-engine component installed under `~/.local/share/strata/components`) or another computer, and a failed one after a
-day. The results are in `data/engine_calibration.json` (versioned; a file of a newer CarlEgid is ignored and never
+engine component installed under `~/.local/share/strata/components`) or another computer (the last valid measure of
+each computer is kept), and a failed one after a day; a measure of an older CarlEgid (one answer per prompt) is taken
+again and used until then. The results are in `data/engine_calibration.json` (versioned; a file of a newer CarlEgid is ignored and never
 rewritten). Its system job ("Engine calibration") is added at the engine's start only when the calibration is on
 and either the selector is on or a `llamacpp.local_models` entry declares a `draft` (below): switched on later, it
 starts at the next start; switched off, it stops at once.

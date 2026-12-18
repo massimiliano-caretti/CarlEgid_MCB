@@ -16,7 +16,8 @@ from types import SimpleNamespace
 import pytest
 
 from engine.llm.engines import turn_route
-from engine.llm.engines.calibration_driver import NUM_PREDICT, PROMPTS, EngineDriver, GpuTaken, summarise
+from engine.llm.engines.calibration_driver import COLD_TOKENS, NUM_PREDICT, PROMPTS, EngineDriver, GpuTaken, summarise
+from engine.llm.engines.calibration_probe import METHOD, Probe
 from engine.llm.engines.lifecycle import Outcome
 from tests.support.ollama_owner_fakes import LoadedModels
 
@@ -101,22 +102,26 @@ class Remote:
         self.probed.append(name)
 
 
-def driver(clock, *, ollama=None, llama=None, outcome=None, remote=True):
+def driver(clock, *, ollama=None, llama=None, outcome=None, remote=True, repeats=1, cold_runs=1):
+    """One load and one round of the prompts unless asked (engines.calibration_cold_runs / calibration_repeats)."""
+    settings = SimpleNamespace(engines=SimpleNamespace(calibration_repeats=repeats, calibration_cold_runs=cold_runs))
     services = SimpleNamespace(ollama=ollama or Ollama(clock), llamacpp=llama, models=SimpleNamespace(
-        sync_extra=lambda: None), remote_models=Remote() if remote else None)
+        sync_extra=lambda: None), remote_models=Remote() if remote else None, settings=settings)
     selector = SimpleNamespace(lifecycle=Lifecycle(outcome or Outcome(True, "colibri", started=True)))
     return EngineDriver(services, selector, clock=clock), services, selector
 
 
 def test_summarise_takes_medians_and_the_longest_prompt():
-    samples = [{"ttft_s": 0.2, "decode_s": 1.0, "eval_tokens": 51, "prompt_tokens": 20},
-               {"ttft_s": 0.4, "decode_s": 2.0, "eval_tokens": 81, "prompt_tokens": 30},
-               {"ttft_s": 0.8, "decode_s": 1.0, "eval_tokens": 41, "prompt_tokens": 400}]
-    result = summarise("ollama", "m", samples, 3.0)
-    assert result.ok and result.ttft_s == 0.4 and result.decode_tps == 40.0
-    assert result.prompt_tps == pytest.approx(500.0) and result.load_s == 3.0 and len(result.samples) == 3
-    assert not summarise("ollama", "m", [{"ttft_s": 0.2, "decode_s": 0.0, "eval_tokens": 1, "prompt_tokens": 5}],
-                         1.0).ok
+    warm = [Probe("ok", "short", ttft_s=0.2, decode_s=1.0, eval_tokens=51, prompt_tokens=20),
+            Probe("ok", "code", ttft_s=0.4, decode_s=2.0, eval_tokens=81, prompt_tokens=30),
+            Probe("ok", "long", ttft_s=0.8, decode_s=1.0, eval_tokens=41, prompt_tokens=400)]
+    cold = [Probe("ok", "warm-up 1", first_s=2.9, ttft_s=2.9, decode_s=1.0, eval_tokens=32)]
+    result = summarise("ollama", "m", cold, warm, [3.0])
+    assert result.ok and result.ttft_s == 0.4 and result.decode_tps == 40.0 and result.method == METHOD
+    assert result.prompt_tps == pytest.approx(500.0) and result.load_s == 3.0 and len(result.samples) == 4
+    assert result.warm["decode_tps"]["n"] == 3 and result.cold["load_s"] == {"median": 3.0, "p95": 3.0, "n": 1}
+    few = summarise("ollama", "m", cold, [Probe("too_few_tokens", "short", ttft_s=0.2, eval_tokens=1)], [1.0])
+    assert not few.ok and few.reason == "too_few_tokens" and few.outcomes == {"ok": 1, "too_few_tokens": 1}
 
 
 def test_a_colibri_server_started_for_the_measure_is_stopped_after_it():
@@ -126,7 +131,7 @@ def test_a_colibri_server_started_for_the_measure_is_stopped_after_it():
     assert result.ok and result.decode_tps == pytest.approx(1 / 0.02) and result.ttft_s == pytest.approx(0.3)
     assert selector.lifecycle.ensured == [("colibri", "Quill")] and selector.lifecycle.stopped == ["colibri"]
     assert services.remote_models.probed == ["colibri"] and services.ollama.unloaded == []
-    assert services.ollama.requests[0] == ("Quill@colibri", 1) and len(services.ollama.requests) == 1 + len(PROMPTS)
+    assert services.ollama.requests[0] == ("Quill@colibri", COLD_TOKENS) and len(services.ollama.requests) == 1 + len(PROMPTS)
 
 
 def test_a_server_already_running_is_used_and_left_running():
@@ -297,7 +302,8 @@ class StrataLifecycle(Lifecycle):
 def strata_driver(clock, outcome):
     services = SimpleNamespace(ollama=Ollama(clock), llamacpp=None, models=SimpleNamespace(sync_extra=lambda: None),
                                remote_models=SimpleNamespace(endpoints={"strata": object()},
-                                                             probe=Remote().probe))
+                                                             probe=Remote().probe),
+                               settings=SimpleNamespace(engines=SimpleNamespace(calibration_cold_runs=1)))
     config = SimpleNamespace(exe="component:strata-inkling", cwd="/home/u/strata/terminal/0.1.78")
     selector = SimpleNamespace(lifecycle=StrataLifecycle(outcome), strata_configs=lambda: [config])
     return EngineDriver(services, selector, clock=clock), selector

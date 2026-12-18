@@ -29,7 +29,8 @@ def test_migrate_is_idempotent_and_keeps_unknown_keys():
            "proposals": {"p": {"status": OPEN}, "q": {"status": "maybe"}}, "note": "kept"}
     data, changed, writable = migrate(raw)
     assert changed and writable and data["version"] == VERSION and data["note"] == "kept"
-    assert data["groups"]["k"]["members"] == {"ollama": "m"} and list(data["groups"]["k"]["results"]) == ["ollama"]
+    assert data["groups"]["k"]["members"] == {"ollama": "m"} and data["groups"]["k"]["results"] == {}
+    assert data["groups"]["k"]["attempts"]["ollama"]["reason"] == "runtime_error"     # not a measure: an attempt
     assert list(data["proposals"]) == ["p"] and "junk" not in data["groups"]
     again, changed_again, _ = migrate(data)
     assert again == data and not changed_again

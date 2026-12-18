@@ -175,6 +175,8 @@ class EnginesSettings:
     calibration: bool = True                  # with the selector on at start: measure the engines while the GPU is free
     calibration_idle_s: float = 600           # the GPU free (no turn, generation, job or other program) this long first
     calibration_max_age_days: float = 30      # a measure older than this is taken again
+    calibration_repeats: int = 3              # rounds of the warm prompts per engine (medians and p95; 1..10)
+    calibration_cold_runs: int = 2            # loads from cold per engine (the switch's median and p95; 1..5)
 
 
 @dataclass
