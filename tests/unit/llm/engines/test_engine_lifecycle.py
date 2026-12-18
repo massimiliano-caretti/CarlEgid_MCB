@@ -31,8 +31,11 @@ class FakeHost(ProcessHost):
         self.next_pid += 1
         log.parent.mkdir(parents=True, exist_ok=True)
         log.write_text("loading\nCUDA out of memory\n" if self.exit_at_start else "loading\n")
+        named = next((argv[i + 1] for i, part in enumerate(argv[:-1]) if part in ("--model-id",
+                                                                                   "--served-model-name")), "")
         self.procs[self.next_pid] = {"create": 1000.0 + self.next_pid, "alive": not self.exit_at_start,
-                                     "dies_on": {signal.SIGINT}, "port": argv[argv.index("--port") + 1]}
+                                     "dies_on": {signal.SIGINT}, "port": argv[argv.index("--port") + 1],
+                                     "answers": True, "model": named}     # answers: GET /health (alive, not stuck)
         self.started.append((argv, cwd))
         return self.next_pid
 
@@ -60,12 +63,17 @@ class FakeProbe:
     async def healthy(self, url):
         if self.external and self.external[0] == url:
             return True
-        return self.up_after_start and any(p["alive"] and f":{p['port']}/" in url for p in self.host.procs.values())
+        return self.up_after_start and bool(self._on(url))
+
+    def _on(self, url) -> list[dict]:
+        """The fake processes answering at `url`."""
+        return [p for p in self.host.procs.values() if p["alive"] and p.get("answers", True)
+                and f":{p['port']}/" in url]
 
     async def served(self, url, key=""):
         if self.external and self.external[0] == url:
             return list(self.external[1])
-        return ["Inkling-Q4"]
+        return [p["model"] for p in self._on(url) if p.get("model")] or ["Inkling-Q4"]   # its --model-id
 
 
 class FakeOllama(LoadedModels):
@@ -110,8 +118,12 @@ def make(tmp_path, *, selector=True, model_path=None, llama=None, **overrides):
             vllm=VllmSettings(enabled=True, model_path=str(tmp_path / "Qwen3-4B"))))
     host, clock, ollama = FakeHost(), Clock(), FakeOllama()
     probe = FakeProbe(host)
+
+    async def gpu():                                    # an 8 GB card: what Ollama's /api/ps holds is used
+        used = sum(int(entry.get("size_vram") or 0) for entry in ollama.ps.values()) >> 20
+        return SimpleNamespace(available=True, total_mb=8192, free_mb=8192 - used)
     life = EngineLifecycle(tmp_path / "data", lambda: settings, ollama=ollama, llamacpp=lambda: llama, host=host,
-                           probe=probe, sleep=clock.sleep, clock=clock)
+                           probe=probe, sleep=clock.sleep, clock=clock, gpu=gpu)
     return life, host, probe, ollama, settings
 
 
@@ -165,6 +177,13 @@ def test_another_programs_model_on_ollama_is_never_unloaded_nothing_starts(tmp_p
     assert not outcome.ok and "another program's model judge:7b" in outcome.reason and "not started" in outcome.reason
     assert ollama.unloaded == [] and llama.yields == [] and not host.started
     ollama.leaving("judge:7b")                          # it leaves by itself: CarlEgid's own idle model moves
+    read = ollama.loaded_models
+
+    async def leaves(max_age=0):                        # ... and is gone at Ollama's next report (RT-1: confirmed)
+        found = await read(max_age)
+        ollama.ps.pop("judge:7b", None)
+        return found
+    ollama.loaded_models = leaves
     assert asyncio.run(life.ensure("colibri", "Inkling-Q4")).ok and ollama.unloaded == ["qwen3.5:9b"]
 
 

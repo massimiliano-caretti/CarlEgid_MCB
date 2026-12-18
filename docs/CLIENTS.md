@@ -391,8 +391,9 @@ carries `reasoning_effort: "none"`; the reasoning comes back apart from the answ
 The GPU: Strata loads its model at the first request and holds it, but unlike colibrì and vLLM it can give the memory
 back without stopping: `POST /unload` (the server keeps running and answers `"loaded": false` on `/health`; the next
 request loads the model again). When CarlEgid needs the GPU for another engine, a Strata server **it started** is
-unloaded first (waiting at most `engines.stop_timeout_s`) and stopped only when the unload is refused (a request still
-running: `busy`) or fails. A Strata server you started by hand is never unloaded or stopped by CarlEgid: stop it
+unloaded first and stopped only when it cannot unload (an error, `unsupported`). While a request is still running it
+answers `busy`: CarlEgid asks again until `engines.stop_timeout_s` and then reports it, never stopping a server in the
+middle of an answer, and starts nothing beside it. A Strata server you started by hand is never unloaded or stopped by CarlEgid: stop it
 (Ctrl+C) before going back to the Ollama / llama-server models, as with colibrì. A chat with a stopped server ends with the
 error; it never falls back to another model.
 
@@ -486,10 +487,17 @@ network.
 **Starting colibrì, vLLM and Strata.** One GPU engine at a time on an 8 GB card: before a start CarlEgid frees the
 other server it started (a Strata server is unloaded with `POST /unload` and keeps running; colibrì and vLLM, which
 cannot give their memory back, are stopped), stops its own llama-server when idle (never in the middle of a request:
-then nothing starts) and asks Ollama to unload its models; then it runs the start command on the loopback address and
-the port of the server's `url`, and waits for `GET /health` (`engines.start_timeout_s`, 600 s). A Strata server it
-unloaded is used again without a start: the GPU is freed the same way first, and its next answer loads the model. A
-start that exits or does not answer in time is stopped and the turn goes on with Ollama. CarlEgid unloads and stops
+then nothing starts) and asks Ollama to unload its own models (never another program's: then nothing starts). The
+unload must be confirmed: Ollama's own list shows nothing left on the GPU and, with an NVIDIA card, the free VRAM has
+grown by what those models held, within 20 s; otherwise nothing starts and the turn goes on with Ollama, the reason in
+its status line. Then it runs the start command on the loopback address and the port of the server's `url`, and waits
+until `GET /health` answers AND the server lists the model it was started for (`engines.start_timeout_s`, 600 s; a
+server listing another model is stopped and reported). A Strata server it unloaded is used again without a start: the
+GPU is freed the same way first, and its next answer loads the model. A start that exits or does not answer in time is
+stopped and the turn goes on with Ollama. A server it started that is still running but no longer answers (for
+`engines.stop_timeout_s`) is stopped before a new start, so two servers never hold the GPU. A turn answered by Ollama
+or llama.cpp gives back the GPU of the server CarlEgid started (Strata unloads, colibrì and vLLM stop; a busy Strata
+is left alone). CarlEgid unloads and stops
 ONLY the processes it started itself (their pid and start time are in `data/engines/owned.json`; their output in
 `data/engines/<name>.log`): `SIGINT` to the process group, `SIGTERM` after `engines.stop_timeout_s`; a server you
 started by hand is used when it serves the wanted model and is never unloaded or stopped. The engine's shutdown stops

@@ -26,6 +26,7 @@ from engine.llm.backends import llamacpp as lb
 from engine.llm.residency.gpu_coordinator import GpuCoordinator
 from engine.llm.residency.memory_planner import GpuMemory
 from engine.llm.backends.ollama_client import OllamaClient
+from tests.support.ollama_owner_fakes import KEEP_ALIVE, Warm, as_carlegids
 
 MB = 1024 * 1024
 GB = 1024 * MB
@@ -247,7 +248,8 @@ class StubOllama:
     """The parts of OllamaClient the backend uses for detection."""
 
     def __init__(self, shows: dict, running: list | None = None):
-        self.shows, self.running, self.unloaded = shows, running or [], []
+        self.warm, self._keep_alive = Warm(), KEEP_ALIVE           # the running models are CarlEgid's own
+        self.shows, self.running, self.unloaded = shows, as_carlegids(self.warm, running or []), []
         self.gpu = GpuCoordinator()
         self.dispatch = None
 

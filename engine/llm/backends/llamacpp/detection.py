@@ -167,15 +167,29 @@ class DetectionMixin:
         return sum((r.get("size_vram") or 0) for r in running
                    if model is None or (r.get("name") or r.get("model")) == model) // MB
 
-    async def _unload_ollama_models(self, names: list[str] | None = None) -> None:
-        """Unloads the models Ollama keeps on the GPU (`names`, None = every one) and waits (10 s at most) until their
-        VRAM is released."""
+    async def _own_ollama_on_gpu(self) -> list[dict]:
+        """Ollama's models on the GPU that are CarlEgid's own (engine/llm/engines/ollama_owners.py): the only ones a
+        start may unload or count as free. Ollama is shared: another program's model is never unloaded (RT-1)."""
+        from engine.llm.engines.ollama_owners import classify
+
         try:
             running = await self._ollama.list_running()
         except Exception:
-            return
-        chosen = [entry.get("name") or entry.get("model") for entry in running if entry.get("size_vram")
-                  and (names is None or (entry.get("name") or entry.get("model")) in names)]
+            return []
+        own = set(classify(self._ollama, running).own)
+        return [entry for entry in running
+                if entry.get("size_vram") and (entry.get("name") or entry.get("model")) in own]
+
+    async def _own_ollama_vram_mb(self, model: str | None = None) -> int:
+        """_ollama_vram_mb of CarlEgid's own models only (another program's VRAM is never counted as reclaimable)."""
+        return sum(int(entry.get("size_vram") or 0) for entry in await self._own_ollama_on_gpu()
+                   if model is None or (entry.get("name") or entry.get("model")) == model) // MB
+
+    async def _unload_ollama_models(self, names: list[str] | None = None) -> None:
+        """Unloads CarlEgid's own models Ollama keeps on the GPU (`names`, None = every one of them; another
+        program's never) and waits (10 s at most) until their VRAM is released."""
+        chosen = [entry.get("name") or entry.get("model") for entry in await self._own_ollama_on_gpu()
+                  if names is None or (entry.get("name") or entry.get("model")) in names]
         for name in chosen:
             await self._ollama.unload_model(name)
         for _ in range(20):

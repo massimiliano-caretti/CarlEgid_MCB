@@ -147,17 +147,15 @@ class LocalGpuMixin:
         return FitRun(key, chosen, cost, gpu.total_mb, True), [], 0
 
     async def _reclaimable_ollama(self) -> tuple[list[str], int]:
-        """Ollama models on the GPU a start may unload: every one, or only embedding models while another request runs
-        (a chat in the middle of a turn keeps its model)."""
+        """CarlEgid's own Ollama models on the GPU a start may unload (never another program's: detection.
+        _own_ollama_on_gpu): every one, or only embedding models while another request runs (a chat in the middle of
+        a turn keeps its model)."""
         from engine.llm.backends.embed_guard import _is_embedding_name
 
-        try:
-            running = await self._ollama.list_running()
-        except Exception:
-            return [], 0
+        running = await self._own_ollama_on_gpu()
         busy = int(getattr(self._ollama.gpu, "requests_in_progress", 0) or 0) > 1     # ours + another one
-        chosen = [entry for entry in running if entry.get("size_vram")
-                  and (not busy or _is_embedding_name(str(entry.get("name") or entry.get("model") or "")))]
+        chosen = [entry for entry in running
+                  if not busy or _is_embedding_name(str(entry.get("name") or entry.get("model") or ""))]
         return ([str(entry.get("name") or entry.get("model")) for entry in chosen],
                 sum(int(entry.get("size_vram") or 0) for entry in chosen) // MB)
 

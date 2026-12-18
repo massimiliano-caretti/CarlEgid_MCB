@@ -25,6 +25,7 @@ from engine.llm.backends.llamacpp.gguf_header import as_show
 from engine.llm.backends.llamacpp.profile import plan_gpu_layers, profile_from_show
 from engine.llm.residency.gpu_coordinator import GpuCoordinator
 from engine.llm.residency.memory_planner import GpuMemory
+from tests.support.ollama_owner_fakes import KEEP_ALIVE, Warm, as_carlegids
 
 MB = 1024 * 1024
 
@@ -156,6 +157,7 @@ def entry(tmp_path, **extra) -> dict:
 class StubOllama:
     def __init__(self):
         self.gpu, self.dispatch, self.contexts = GpuCoordinator(), None, {}
+        self.warm, self._keep_alive = Warm(), KEEP_ALIVE           # CarlEgid's own requests (ollama_owners.py)
 
     async def show_model(self, model):
         raise RuntimeError(f"Ollama does not have {model}")
@@ -422,8 +424,9 @@ def test_a_second_failure_is_not_retried_again(tmp_path, files, monkeypatch):
 def test_a_start_unloads_only_embedding_models_while_another_request_runs(tmp_path, files):
     binary, _, _, _ = files
     backend = make_backend(tmp_path, binary, {"m:27b": entry(tmp_path)})
-    running = [{"name": "chat:9b", "size_vram": 5000 * MB}, {"name": "bge-m3:latest", "size_vram": 700 * MB},
-               {"name": "cpu:4b", "size_vram": 0}]
+    running = as_carlegids(backend._ollama.warm, [{"name": "chat:9b", "size_vram": 5000 * MB},
+                                                  {"name": "bge-m3:latest", "size_vram": 700 * MB},
+                                                  {"name": "cpu:4b", "size_vram": 0}])
 
     async def list_running():
         return running
@@ -443,7 +446,7 @@ def test_ollamas_gpu_models_are_released_before_the_server_is_sized(tmp_path, fi
     memory. The runner is unloaded first and the layers planned from the VRAM measured after."""
     binary, log, _, _ = files
     backend = make_backend(tmp_path, binary, {"m:27b": entry(tmp_path)})
-    running, unloaded = [{"name": "qwen3.5:9b", "size_vram": 660 * MB}], []
+    running, unloaded = as_carlegids(backend._ollama.warm, [{"name": "qwen3.5:9b", "size_vram": 660 * MB}]), []
 
     async def list_running():
         return running

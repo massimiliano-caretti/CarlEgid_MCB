@@ -116,7 +116,7 @@ class ServerLifecycleMixin:
         # Planned first, the VRAM of Ollama's own copy counted as free (it is freed only when the server WILL start):
         # unloading it before a plan that then falls back to Ollama made every call reload the model there (review
         # 2026-10-29, measured: unload, fallback, reload at each step); the verdict is kept for CRASH_WINDOW_S
-        copy_mb = await self._ollama_vram_mb(model)
+        copy_mb = await self._own_ollama_vram_mb(model)      # another program's copy stays: not counted as free
         gpu = await self._gpu()
         if not gpu.available and own is None:         # a local model has no other place to run: on the CPU
             raise BackendUnavailable("no GPU detected")   # (an opted-in Ollama model goes back to Ollama)
@@ -148,7 +148,7 @@ class ServerLifecycleMixin:
             planned_context, cpu_layers = plan(gpu.free_mb + copy_mb, gpu.total_mb)
             if cpu_layers is None:
                 # Other Ollama models hold the VRAM attention needs: freed only when the plan fits without them
-                others_mb = max(0, await self._ollama_vram_mb() - copy_mb)
+                others_mb = max(0, await self._own_ollama_vram_mb() - copy_mb)      # CarlEgid's own only
                 if others_mb:
                     planned_mb += others_mb
                     planned_context, cpu_layers = plan(planned_mb, gpu.total_mb)

@@ -18,6 +18,11 @@ prompt length, the engine holding the GPU now and the cost of a switch per engin
 its own measurements); its answer is honoured only when that engine can serve these weights now (context.options).
 A table with a covers(model) method is asked first: a model it does not cover is today's path, read nothing.
 
+Leaving colibrì / vLLM / Strata (RT-1): a turn answered on this computer's GPU by Ollama or llama.cpp first gives back
+the GPU of the servers CarlEgid started, through the same lifecycle (a Strata unloads, colibrì / vLLM stop; a busy
+Strata is left as it is, never signalled): two runtimes never hold the card for one turn. A remote model moves nothing;
+with no server of CarlEgid's running this reads owned.json and nothing else.
+
 llama.cpp's name of an Ollama model is its twin when the owner declared one (registry.twin: another file of the same
 model with a speculative draft, e.g. its MTP head): a manual or accepted llama.cpp turn answers with the twin, and a
 message with attachments stays on the default path when the twin reads no pictures and the model does.
@@ -111,14 +116,30 @@ class Route:
         return asdict(self)
 
 
-async def _loaded_engine(selector: EngineSelector) -> str:
-    """The engine holding the GPU now, from what CarlEgid knows without asking anyone (a Strata it released holds
-    none)."""
+async def _loaded_engine(selector: EngineSelector, model: str = "") -> str:
+    """The engine holding the GPU now: a server CarlEgid started (a Strata it released holds none), its llama-server,
+    else Ollama when it holds `model` on the GPU (Ollama's /api/ps as the client keeps it for a few seconds); "" =
+    none, or not known."""
     for engine in SERVERS:
         if engine not in selector.lifecycle.released and selector.lifecycle.owned(engine) is not None:
             return engine
     backend = getattr(selector._services, "llamacpp", None)
-    return LLAMACPP if getattr(backend, "_server", None) is not None else ""
+    if getattr(backend, "_server", None) is not None:
+        return LLAMACPP
+    reader = getattr(getattr(selector._services, "ollama", None), "loaded_models", None)
+    if not model or reader is None:
+        return ""
+    from engine.llm.engines.ollama_owners import variants
+
+    try:
+        entries = await reader()
+    except Exception as exc:                     # Ollama not answering: not known
+        logger.debug("Ollama's loaded models not read: %s", exc)
+        return ""
+    names = variants(model)
+    return OLLAMA if any(int(entry.get("size_vram") or 0) > 0
+                         and (variants(entry.get("name")) | variants(entry.get("model"))) & names
+                         for entry in entries or []) else ""
 
 
 async def resolve(selector: EngineSelector, model: str, *, user_id: str | None, restricted: bool,
@@ -139,7 +160,7 @@ async def resolve(selector: EngineSelector, model: str, *, user_id: str | None, 
         context = ChoiceContext(model=model, kind=kind, today=today, prompt_tokens=prompt_tokens,
                                 options=tuple(option.engine for option in options),
                                 targets={option.engine: option.target for option in options},
-                                loaded_engine=await _loaded_engine(selector))
+                                loaded_engine=await _loaded_engine(selector, model))
         decided = choose_engine(model, context)
         if not decided.calibrated:
             return None
@@ -167,23 +188,43 @@ async def apply(services: ModelAccess, info: Any, request: Any, emit: Callable[[
     if not selector.on:
         return info
     turn_route.clear()                           # this turn's routes only
-    model = info.name
     try:
-        route = await resolve(selector, model, user_id=getattr(request, "user_id", None),
-                              restricted=bool(getattr(request, "restricted", False)))
-        if route is None:
-            return info
-        if route.fallback:
-            if route.manual:
-                await emit(_status(f"{LABELS.get(route.engine, route.engine)} is used for {model}: the chosen engine "
-                                   f"cannot serve it ({route.fallback})."))
-            return info
-        if route.engine in SERVERS:
-            return await _on_server(services, selector, info, route, emit)
-        return await _on_local(services, info, route, emit, bool(getattr(request, "attachment_ids", None)))
+        chosen = await _routed(services, selector, info, request, emit)
     except Exception as exc:                     # never a broken turn: today's path
-        logger.warning("Engine selector failed for %s: %s", model, exc, exc_info=True)
+        logger.warning("Engine selector failed for %s: %s", info.name, exc, exc_info=True)
+        chosen = info
+    try:
+        await _give_back(selector, chosen)
+    except Exception as exc:                     # a release that fails never breaks the turn
+        logger.warning("The GPU of the servers CarlEgid started not given back: %s", exc, exc_info=True)
+    return chosen
+
+
+async def _routed(services: ModelAccess, selector: EngineSelector, info: Any, request: Any, emit) -> Any:
+    model = info.name
+    route = await resolve(selector, model, user_id=getattr(request, "user_id", None),
+                          restricted=bool(getattr(request, "restricted", False)))
+    if route is None:
         return info
+    if route.fallback:
+        if route.manual:
+            await emit(_status(f"{LABELS.get(route.engine, route.engine)} is used for {model}: the chosen engine "
+                               f"cannot serve it ({route.fallback})."))
+        return info
+    if route.engine in SERVERS:
+        return await _on_server(services, selector, info, route, emit)
+    return await _on_local(services, info, route, emit, bool(getattr(request, "attachment_ids", None)))
+
+
+async def _give_back(selector: EngineSelector, model: Any) -> None:
+    """The turn runs on Ollama / llama.cpp on this GPU: the servers CarlEgid started give their GPU back (module
+    docstring). A start or stop in progress is not waited for (it may take minutes): left to it."""
+    if getattr(model, "source", "") == "remote" or selector.lifecycle.busy:
+        return
+    for engine in selector.lifecycle.holding():
+        outcome = await selector.lifecycle.release(engine, drain=False)
+        logger.info("%s gives the GPU back for %s: %s", LABELS[engine], getattr(model, "name", model),
+                    "done" if outcome.ok else outcome.reason)
 
 
 async def _fall_back(emit, info: Any, engine: str, reason: str) -> Any:

@@ -36,6 +36,15 @@ class Warm:
             self.records.pop(model, None)
 
 
+def as_carlegids(warm: Warm, entries: list[dict]) -> list[dict]:
+    """/api/ps rows of models CarlEgid itself used just now (its request recorded in `warm`, expires_at one keep_alive
+    away): the ones a start may unload (engine/llm/engines/ollama_owners.py). Changed in place and returned."""
+    for entry in entries:
+        entry.setdefault("expires_at", iso(KEEP_ALIVE_S))
+        warm.records[str(entry.get("name") or entry.get("model"))] = SimpleNamespace(at=time.time())
+    return entries
+
+
 class LoadedModels:
     def __init__(self):
         self.warm, self._keep_alive = Warm(), KEEP_ALIVE
@@ -67,4 +76,4 @@ class LoadedModels:
         self.warm.forget_model(model)
 
 
-__all__ = ["GB", "KEEP_ALIVE", "LoadedModels", "Warm", "iso"]
+__all__ = ["GB", "KEEP_ALIVE", "LoadedModels", "Warm", "as_carlegids", "iso"]

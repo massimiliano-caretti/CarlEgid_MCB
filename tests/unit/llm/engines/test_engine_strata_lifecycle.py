@@ -7,7 +7,8 @@ fake operating system and /health of test_engine_lifecycle.py: no process, no GP
     calibration's build;
   - the start command is the run config serving the wanted model, `--offline`, on the url's loopback port;
   - a Strata CarlEgid started gives the GPU back with POST /unload and keeps running; used again, the GPU is freed
-    first (it is cold), with no second start; an unload that is refused or fails stops it instead;
+    first (it is cold), with no second start; an unload that is refused or fails stops it instead ("busy" never:
+    test_runtime_faults.py);
   - starting another engine unloads CarlEgid's Strata instead of stopping it;
   - a Strata CarlEgid did not start is used as it is, never unloaded nor stopped;
   - HttpProbe.loaded / unload read GET /health "loaded" and POST /unload (Content-Type JSON, the key, ?wait).
@@ -48,7 +49,7 @@ class StrataProbe(FakeProbe):
     async def served(self, url, key=""):
         if self.external and self.external[0] == url:
             return list(self.external[1])
-        return ["Inkling-Q4"] if ":8788/" in url else [PACK, "other-q4"]
+        return [PACK, "other-q4"] if ":8797/" in url else await super().served(url, key)
 
     async def loaded(self, url, key=""):
         return self.loaded_answer
@@ -168,7 +169,7 @@ def test_loaded_false_is_cold_too(tmp_path):
     assert asyncio.run(life.ensure("strata", PACK)).cold and len(host.started) == 1
 
 
-@pytest.mark.parametrize("answer", ["busy", "unsupported", "HTTP 503", "ConnectError: connection refused"])
+@pytest.mark.parametrize("answer", ["unsupported", "HTTP 503", "ConnectError: connection refused"])   # busy: RT-1
 def test_an_unload_refused_or_failed_stops_it_instead(tmp_path, answer):
     life, host, probe, _, _ = make_strata(tmp_path)
     asyncio.run(life.ensure("strata", PACK))
