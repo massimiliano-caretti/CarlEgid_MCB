@@ -17,7 +17,7 @@ import pytest
 from engine.maintenance import security_status as status_module
 from engine.sandbox.core import self_test
 
-SECRET_TOKEN, SECRET_PASSPHRASE = "tok-SR38-never-shown-4711", "pass-SR38-never-shown-0815"
+SECRET_TOKEN, SECRET_PASSPHRASE = "fake-token-sr38-never-shown", "fake-passphrase-sr38-never-shown"
 
 
 def _lines(isolated_settings, database=None, proof=None, user_id=None, root=None):
