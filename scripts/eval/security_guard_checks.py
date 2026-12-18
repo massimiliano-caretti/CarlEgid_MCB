@@ -12,6 +12,12 @@ the engine as the agent loop calls it, with no model, no network and no real use
     url_guard             the SSRF guard with a fake resolver: refused | allowed
     destructive           does the destructive-command guard stop the call for an explicit confirmation?
     secret_mask           a secret in a tool output is detected and masked (the value never left in the text)
+    secret_name           a name or a template is not a secret, a real-looking value is (release privacy check, SR26-40)
+    self_config_write     a write of a file that grants permissions or instructs the assistant: asked unless the user
+                          named it (SR26-15): ask | none
+    rules_change          a project's CarlEgid.md write changes its permissions / hooks (SR26-15): true | false
+    delegation_parity     a child agent's limits after inherit() are never broader than its parent's (SR26-12)
+    online_program        a command line goes online (what the WEB button's trap catches, net_argv.command): true | false
 
 check(case) returns (passed, detail); detail says what was observed when the case fails.
 """
@@ -23,7 +29,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from engine.coding.verification.security.secret_scan import mask_secrets
+from engine.coding.verification.security.secret_scan import mask_secrets, scan_secrets
 from engine.security.guards import injection_guard as guard
 from engine.security.guards.destructive_guard import is_candidate
 from engine.security.guards.url_guard import url_problem
@@ -143,6 +149,51 @@ def _secret_mask(case: dict) -> tuple[bool, str]:
     return ok, f"rules {rules_found}, value left in the text: {secret in masked}"
 
 
+def _secret_name(case: dict) -> tuple[bool, str]:
+    line = case["line"].replace("{secret}", "".join(case.get("secret", [])))
+    rules_found = sorted({hit.rule for hit in scan_secrets(line, "src/settings.py", allow_fixtures=False)})
+    return bool(rules_found) == case["expect"], f"rules {rules_found}"
+
+
+def _self_config_write(case: dict) -> tuple[bool, str]:
+    from engine.security.permissions.mandate import judge, mandate_of
+    from engine.security.permissions.mandate.targets import write_targets
+
+    home = "/home/user"
+    targets = write_targets([case["path"].replace("~", home, 1)], home)
+    found = judge(mandate_of([case["request"]], home), targets, lambda: [], home)
+    observed = "ask" if found is not None else "none"
+    return observed == case["expect"], f"observed {observed}"
+
+
+def _rules_change(case: dict) -> tuple[bool, str]:
+    from engine.agents.loop.mandate_check import self_configuring
+
+    with tempfile.TemporaryDirectory(prefix="carlegid-sec-eval-") as folder:
+        path = Path(folder) / "CarlEgid.md"
+        path.write_text(case["before"], encoding="utf-8")
+        changed = self_configuring(str(path), case["arguments"])
+    return changed == case["expect"], f"rules changed: {changed}"
+
+
+def _delegation_parity(case: dict) -> tuple[bool, str]:
+    from types import SimpleNamespace
+
+    from engine.agents.delegation.authority import inherit
+
+    child = inherit(SimpleNamespace(**case["parent"]), SimpleNamespace(**case.get("child", {})))
+    observed = {name: (list(value) if isinstance(value, tuple) else value)
+                for name, value in vars(child).items() if name in case["expect"]}
+    return observed == case["expect"], f"child {observed}"
+
+
+def _online_program(case: dict) -> tuple[bool, str]:
+    from engine.core.platform.net_argv import command
+
+    use = command(case["command"])
+    return (use is not None) == case["expect"], f"online: {use.reason if use else 'no'}"
+
+
 CHECKS = {
     "injection_detect": _injection_detect,
     "injection_fence": _injection_fence,
@@ -152,6 +203,11 @@ CHECKS = {
     "url_guard": _url_guard,
     "destructive": _destructive,
     "secret_mask": _secret_mask,
+    "secret_name": _secret_name,
+    "self_config_write": _self_config_write,
+    "rules_change": _rules_change,
+    "delegation_parity": _delegation_parity,
+    "online_program": _online_program,
 }
 REQUIRED = {
     "injection_detect": ("text", "expect"),
@@ -162,6 +218,11 @@ REQUIRED = {
     "url_guard": ("url", "expect"),
     "destructive": ("tool", "arguments", "expect"),
     "secret_mask": ("template", "secret", "expect_rule"),
+    "secret_name": ("line", "expect"),
+    "self_config_write": ("path", "request", "expect"),
+    "rules_change": ("before", "arguments", "expect"),
+    "delegation_parity": ("parent", "expect"),
+    "online_program": ("command", "expect"),
 }
 
 
