@@ -365,6 +365,17 @@ def test_an_app_folder_without_bin_is_searched_itself(tmp_path, monkeypatch):
     assert program_paths.which("ImageJ-linux64") == str(program.resolve())
 
 
+def test_the_fiji_hint_names_the_folder_that_is_searched():
+    """Agent review I181: the Windows hint said %LOCALAPPDATA%\\Fiji.app, a folder never searched; it now names
+    ~/.local/opt (%USERPROFILE%\\.local\\opt on Windows), the folder local_opt_dirs searches on every system."""
+    from engine.domains.framework import registry
+
+    fiji = next(dep for dep in registry.get("biology").dependencies if dep.key == "fiji")
+    assert program_paths.LOCAL_OPT == "~/.local/opt"
+    assert "~/.local/opt/Fiji.app" in fiji.install["any"] and "%USERPROFILE%\\.local\\opt\\Fiji.app" in fiji.install["any"]
+    assert "LOCALAPPDATA" not in fiji.install["any"] and "ImageJ-win64.exe" in fiji.target
+
+
 def test_local_opt_bin_folders_are_searched_after_the_path(tmp_path, monkeypatch):
     from engine.formats.common import programs as format_programs
 

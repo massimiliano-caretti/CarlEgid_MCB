@@ -268,6 +268,25 @@ def test_every_dependency_has_an_install_hint_per_os():
     assert '] add JET' in dependencies.install_command(by_key["jet"], "windows")
 
 
+def test_the_windows_package_command_survives_powershell():
+    """Agent review I181 (PowerShell quoting): PowerShell ends a "..." string at the \" of the old command, so the
+    Julia code of the Windows command holds no quote at all; package_hint gives the same command on every OS."""
+    import shutil
+    import subprocess
+
+    from engine.domains.framework import dependencies
+    from engine.domains.computing.julia import runtime
+
+    by_key = {dep.key: dep for dep in _agent().dependencies}
+    for command in (dependencies.install_command(by_key["jet"], "windows"), runtime.package_hint("JET")):
+        assert command.startswith('julia -e "using Pkg; Pkg.add(String(:JET))"') and command.count('"') == 2
+    julia = shutil.which("julia")
+    if julia:                                    # the Julia code itself: String(:JET) is the package name
+        run = subprocess.run([julia, "--startup-file=no", "-e", "print(String(:JET))"], capture_output=True,
+                             text=True, timeout=120)
+        assert run.stdout == "JET"
+
+
 def test_julia_package_kind_reads_the_default_environment(tmp_path, monkeypatch):
     from engine.domains.framework import dependencies
     from engine.domains.computing.julia import runtime

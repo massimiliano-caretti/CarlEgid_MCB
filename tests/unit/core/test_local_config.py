@@ -57,3 +57,43 @@ def test_bare_executable_names_are_looked_up_on_the_path_never_in_the_project_fo
     assert resolve_executable("no-such-command-xyz") == Path("no-such-command-xyz")     # left to the shell to report
     assert resolve_executable("~/envs/x/bin/python") == Path.home() / "envs/x/bin/python"
     assert resolve_executable("tools/python") == (PROJECT_ROOT / "tools/python").resolve()  # a path stays a path
+
+
+def test_the_windows_store_python_stub_is_never_the_agent_python(tmp_path, monkeypatch):
+    """Agent review I181: on Windows "python3" on the PATH is often %LOCALAPPDATA%\\Microsoft\\WindowsApps\\python3.exe,
+    an alias that opens the Microsoft Store and runs nothing. Another Python on the PATH is taken instead, else the
+    Python running CarlEgid; a Python really installed from the Store (its PythonSoftwareFoundation folder beside the
+    alias) is kept; nothing changes on Linux / macOS."""
+    import os
+    import shutil
+    import sys
+    from pathlib import Path
+
+    from engine.core.settings import config_files
+
+    store = tmp_path / "WindowsApps"
+    store.mkdir()
+    for name in ("python3.exe", "python.exe"):
+        (store / name).write_bytes(b"")
+    real = tmp_path / "Python312"
+    real.mkdir()
+    (real / "python").write_text("#!/bin/sh\n", encoding="utf-8")
+    (real / "python").chmod(0o755)
+    which = shutil.which
+
+    def fake_which(name, mode=os.F_OK | os.X_OK, path=None):
+        if path is None and name in ("python3", "python"):
+            return str(store / f"{name}.exe")
+        return which(name, mode, path)
+
+    monkeypatch.setattr(shutil, "which", fake_which)
+    monkeypatch.setenv("PATH", os.pathsep.join([str(store), str(real)]))
+    monkeypatch.setattr(config_files, "_windows", lambda: False)
+    assert config_files.resolve_executable("python3") == store / "python3.exe"           # not Windows: as found
+    monkeypatch.setattr(config_files, "_windows", lambda: True)
+    assert config_files.resolve_executable("python3") == real / "python"                 # the stub skipped
+    monkeypatch.setenv("PATH", str(store))
+    assert config_files.resolve_executable("python3") == Path(sys.executable)             # nothing else: CarlEgid's
+    (store / "PythonSoftwareFoundation.Python.3.12_qbz5n2kfra8p0").mkdir()
+    assert config_files.resolve_executable("python3") == store / "python3.exe"           # a real Store Python
+    assert config_files.resolve_executable("pip") == (Path(which("pip")) if which("pip") else Path("pip"))

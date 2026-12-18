@@ -80,4 +80,43 @@ def resolve_executable(raw: str | os.PathLike) -> Path:
     import shutil
 
     found = shutil.which(text)
+    if found and _store_stub(found):
+        found = _python_beside_the_stub(text)
     return Path(found) if found else Path(text)
+
+
+# Python names whose Windows App Execution Alias may be the Microsoft Store installer instead of a Python
+_PYTHON_NAMES = ("python", "python3", "python.exe", "python3.exe")
+
+
+def _windows() -> bool:
+    import sys
+
+    return sys.platform.startswith("win")
+
+
+def _store_stub(found: str) -> bool:
+    """A python / python3 found in %LOCALAPPDATA%\\Microsoft\\WindowsApps that only opens the Microsoft Store (exit
+    9009, no Python runs): the alias of a Python really installed from the Store has its
+    PythonSoftwareFoundation.Python.3.x folder beside it."""
+    if not _windows():
+        return False
+    path = Path(found)
+    if path.parent.name.lower() != "windowsapps" or path.name.lower() not in _PYTHON_NAMES:
+        return False
+    return not any(path.parent.glob("PythonSoftwareFoundation.Python.*"))
+
+
+def _python_beside_the_stub(name: str) -> str:
+    """The same Python name on the PATH without the WindowsApps folder, then "python", else the Python running
+    CarlEgid (an interpreter that runs, instead of a stub that opens the Store)."""
+    import shutil
+    import sys
+
+    folders = os.pathsep.join(folder for folder in os.environ.get("PATH", "").split(os.pathsep)
+                              if Path(folder).name.lower() != "windowsapps")
+    for candidate in dict.fromkeys((name, "python")):
+        found = shutil.which(candidate, path=folders)
+        if found:
+            return found
+    return sys.executable

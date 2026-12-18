@@ -38,7 +38,9 @@ def _package(name: str, purpose: str, licence: str, url: str) -> Dependency:
     return Dependency(name.lower(), name, JULIA_PACKAGE, name, purpose, licence,
                       {"linux": f"julia -e 'using Pkg; Pkg.add(\"{name}\")'",
                        "macos": f"julia -e 'using Pkg; Pkg.add(\"{name}\")'",
-                       "windows": f"julia -e \"using Pkg; Pkg.add(\\\"{name}\\\")\"  (or in the Julia REPL: ] add {name})"},
+                       # no quote inside the Julia code: PowerShell cuts a "..." string at \" (cmd.exe works too)
+                       "windows": f"julia -e \"using Pkg; Pkg.add(String(:{name}))\"  (or in the Julia REPL: "
+                                  f"] add {name})"},
                       url=url)
 
 

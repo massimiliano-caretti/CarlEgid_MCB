@@ -182,8 +182,9 @@ def install_hint(os_name: str | None = None) -> str:
 
 
 def package_hint(name: str) -> str:
-    """How the user adds a package to the default environment (the same on every operating system)."""
-    return f'julia -e "using Pkg; Pkg.add(\\"{name}\\")"  (or in the Julia REPL: ] add {name})'
+    """How the user adds a package to the default environment: the same command in bash, zsh, cmd.exe and PowerShell
+    (no quote inside the Julia code: PowerShell ends a "..." string at an escaped \\" and broke the command)."""
+    return f'julia -e "using Pkg; Pkg.add(String(:{name}))"  (or in the Julia REPL: ] add {name})'
 
 
 def missing_julia_message(os_name: str | None = None) -> str:

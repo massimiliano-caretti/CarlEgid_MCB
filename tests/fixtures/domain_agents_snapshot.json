@@ -3344,8 +3344,8 @@
      "bioinformatics"
     ],
     "dependencies": {
-     "chars": 8055,
-     "sha256": "9c81d3dfa20021ed5655286e4501f5b6f7419668828ddd0b77d9e37d6d819105"
+     "chars": 8113,
+     "sha256": "59b8b8f8a43f558eb78a26e843d490ee53d5d15cf0f18d9b86d4c272a9cfc7b5"
     },
     "description": "biologist: biochemistry and enzyme kinetics, biological buffer recipes, microbiology (growth, CFU, antibiograms read with EUCAST breakpoint tables), cell and molecular biology lab calculations (standard curves, ELISA, Western blot densitometry), genetics (crosses, Hardy-Weinberg, linkage map distances, drift, selection), ecology and biodiversity indices, population and epidemic models (SIR / SEIR), physiology and electrophysiology recordings, histology slides, microscopy cell and colony counts, flow cytometry, SBML models, taxonomy and species identification, marine and soil biology",
     "effort": "",
@@ -8767,8 +8767,8 @@
     "boundary": "writing and running Julia code and packages; the domain agents call it as their compute back end",
     "can_call": [],
     "dependencies": {
-     "chars": 11135,
-     "sha256": "98016ee754299b37dfd35250093d8a65c0ba1c439291390df9e77c3d3f0cfcdc"
+     "chars": 11155,
+     "sha256": "6e7420c119064b9aeff0722b6433bd8dd050bd6f31f226133fc786effb11f28e"
     },
     "description": "Julia expert for scientific and high-performance computing: SciML / DifferentialEquations, ModelingToolkit, JuMP, Symbolics, BenchmarkTools timings, allocations, type stability and profiling, multithreading, CUDA.jl GPU kernels when an NVIDIA GPU is present, Pkg environments, tests and package quality checks, Python / MATLAB / R ports to Julia checked numerically, Julia lessons",
     "effort": "",

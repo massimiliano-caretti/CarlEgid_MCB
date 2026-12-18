@@ -64,7 +64,8 @@ AGENT = load_agent(
         Dependency("fiji", "Fiji (ImageJ)", PROGRAM, "ImageJ-linux64|ImageJ-win64.exe|ImageJ-macosx|fiji",
                    "ImageJ macros and plugins headless (with pyimagej in run_python)", "GPL-3.0 (ImageJ2 BSD-2)",
                    {"any": "download Fiji from https://imagej.net/software/fiji/downloads and unpack it into "
-                           "~/.local/opt/Fiji.app (Windows: %LOCALAPPDATA%\\Fiji.app)"},
+                           "~/.local/opt/Fiji.app (Windows: %USERPROFILE%\\.local\\opt\\Fiji.app, the folder "
+                           "CarlEgid searches on every system)"},
                    url="https://imagej.net/software/fiji/"),
         Dependency("flowkit", "FlowKit", PYTHON, "flowkit",
                    "advanced flow cytometry: compensation, logicle transforms, polygon gates, GatingML", "BSD-3-Clause",
