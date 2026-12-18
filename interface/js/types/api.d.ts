@@ -5212,6 +5212,12 @@ export type PickUpVote = {
   [key: string]: any;
 };
 
+export type PinBody = {
+  expect?: "not_worse" | "same" | "better";
+  note?: string;
+  [key: string]: any;
+};
+
 /** PUT /api/conversations/order (engine/storage/conversation_store/chat_order.py): the chats placed, in order. */
 export type PinnedOrder = {
   placed: Array<string>;
@@ -5922,6 +5928,63 @@ export type RemoveBody = {
 
 export type Removed = {
   removed: boolean;
+  [key: string]: any;
+};
+
+export type ReplayBody = {
+  allow_irreversible?: boolean;
+  judge?: boolean;
+  policy?: "ask" | "same_as_original";
+  wait?: boolean;
+  [key: string]: any;
+};
+
+/** A conquered case of the user's regression suite, as the lists show it. */
+export type ReplayCase = {
+  conversation_id: any;
+  expect: string;
+  id: string;
+  message_id: any;
+  model: any;
+  note: string;
+  title: string;
+  [key: string]: any;
+};
+
+export type ReplayCaseRemoved = {
+  removed: boolean;
+  [key: string]: any;
+};
+
+export type ReplayCases = {
+  cases: Array<ReplayCase>;
+  last: Record<string, any>;
+  [key: string]: any;
+};
+
+/** One replay: running, done (with its comparison) or failed (with its errors). */
+export type ReplayRun = {
+  after: any;
+  before: any;
+  comparison: any;
+  conversation_id: string;
+  errors: Array<string>;
+  id: string;
+  notes: Array<string>;
+  options: Record<string, any>;
+  permissions: Array<Record<string, any>>;
+  source: Record<string, any>;
+  status: string;
+  [key: string]: any;
+};
+
+/** A run of the whole suite: its progress, then its report (verified correct solutions per hour, regressions). */
+export type ReplaySuiteRun = {
+  done: number;
+  id: string;
+  report: any;
+  status: string;
+  total: number;
   [key: string]: any;
 };
 
@@ -7206,6 +7269,14 @@ export type StudioRunBody = {
 
 export type SubscriptionBody = {
   subscription: Record<string, any>;
+  [key: string]: any;
+};
+
+export type SuiteBody = {
+  allow_irreversible?: boolean;
+  judge?: boolean;
+  policy?: "ask" | "same_as_original";
+  wait?: boolean;
   [key: string]: any;
 };
 

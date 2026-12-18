@@ -12,8 +12,8 @@ imports.
 |---|---|---|---|---|
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
-| agents | 0 | 399 | core 352, coding 213, llm 122, tools 115, assistant 60, security 48, storage 39, memory 38, domains 28, integrations 12, sandbox 10, knowledge 8, formats 5, maintenance 3 | 11 |
-| api | 0 | 279 | core 387, security 129, assistant 113, agents 89, integrations 89, llm 69, formats 51, memory 45, tools 39, domains 38, coding 32, storage 31, app 19, maintenance 16, sandbox 13, knowledge 8 | 3 |
+| agents | 0 | 407 | core 360, coding 213, llm 122, tools 115, assistant 60, security 49, storage 39, memory 38, domains 28, integrations 12, sandbox 10, knowledge 8, formats 5, maintenance 3 | 11 |
+| api | 0 | 282 | core 390, security 130, assistant 113, agents 96, integrations 89, llm 69, formats 51, memory 45, domains 39, tools 39, coding 32, storage 31, app 19, maintenance 16, sandbox 13, knowledge 8 | 3 |
 | app | 0 | 19 | core 47, integrations 31, llm 21, assistant 20, agents 19, storage 14, memory 13, security 11, domains 10, api 8, coding 8, sandbox 6, maintenance 4, formats 3, tools 3, knowledge 2 | 5 |
 | assistant | 0 | 322 | core 225, tools 43, agents 25, storage 25, memory 21, formats 17, llm 14, domains 13, security 13, integrations 8, coding 7, sandbox 5, api 1, knowledge 1 | 11 |
 | coding | 0 | 357 | core 160, agents 57, sandbox 39, tools 32, llm 19, domains 14, security 8, integrations 6, storage 5, formats 3, memory 3, assistant 1, maintenance 1 | 12 |
@@ -55,6 +55,7 @@ imports.
 | projects | coding 10, core 5, integrations 1, sandbox 1, security 1, tools 1 |
 | prompts | core 7, llm 2, memory 2, coding 1, storage 1 |
 | recipes | core 4, coding 1, llm 1, tools 1 |
+| replay | core 8, security 1 |
 | review | coding 22, core 17, assistant 1, integrations 1, llm 1, memory 1, tools 1 |
 | roles | coding 5, domains 1, tools 1 |
 | runs | core 32, llm 8, coding 7, storage 4, tools 2, security 1 |
@@ -79,7 +80,8 @@ imports.
 | models_engines | llm 4, assistant 3, core 3, integrations 2, tools 2, knowledge 1 |
 | network_gate | security 1 |
 | network_limits | core 1, security 1 |
-| routes | core 308, security 119, assistant 106, integrations 79, agents 76, formats 50, memory 45, llm 44, coding 30, domains 27, tools 23, app 18, storage 17, maintenance 16, sandbox 11, knowledge 7 |
+| replay_judge | core 1, domains 1 |
+| routes | core 310, security 120, assistant 106, agents 83, integrations 79, formats 50, memory 45, llm 44, coding 30, domains 27, tools 23, app 18, storage 17, maintenance 16, sandbox 11, knowledge 7 |
 
 ## app
 

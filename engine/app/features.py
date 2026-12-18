@@ -161,6 +161,7 @@ ROUTERS: tuple[tuple[str, str], ...] = (
     ("coding", "engine.api.routes.system.session_container:router"),   # the session container's state (PC-3.1)
     ("core", "engine.api.routes.system.desktop_capture:router"),       # the desktop app capture here (A63-17)
     ("api", "engine.api.compat.batches:router"),                       # /v1/batches, opt-in (A63-07)
+    ("core", "engine.api.routes.chat.replay:router"),                  # redo a request and compare (SG-4)
 )
 
 

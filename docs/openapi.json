@@ -22351,6 +22351,28 @@
     "title": "PickUpVote",
     "type": "object"
    },
+   "PinBody": {
+    "properties": {
+     "expect": {
+      "default": "not_worse",
+      "enum": [
+       "not_worse",
+       "same",
+       "better"
+      ],
+      "title": "Expect",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "title": "PinBody",
+    "type": "object"
+   },
    "PinnedOrder": {
     "additionalProperties": true,
     "description": "PUT /api/conversations/order (engine/storage/conversation_store/chat_order.py): the chats placed, in order.",
@@ -25439,6 +25461,223 @@
      "removed"
     ],
     "title": "Removed",
+    "type": "object"
+   },
+   "ReplayBody": {
+    "properties": {
+     "allow_irreversible": {
+      "default": false,
+      "title": "Allow Irreversible",
+      "type": "boolean"
+     },
+     "judge": {
+      "default": true,
+      "title": "Judge",
+      "type": "boolean"
+     },
+     "policy": {
+      "default": "ask",
+      "enum": [
+       "ask",
+       "same_as_original"
+      ],
+      "title": "Policy",
+      "type": "string"
+     },
+     "wait": {
+      "default": false,
+      "title": "Wait",
+      "type": "boolean"
+     }
+    },
+    "title": "ReplayBody",
+    "type": "object"
+   },
+   "ReplayCase": {
+    "additionalProperties": true,
+    "description": "A conquered case of the user's regression suite, as the lists show it.",
+    "properties": {
+     "conversation_id": {
+      "title": "Conversation Id"
+     },
+     "expect": {
+      "title": "Expect",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "message_id": {
+      "title": "Message Id"
+     },
+     "model": {
+      "title": "Model"
+     },
+     "note": {
+      "title": "Note",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "expect",
+     "note",
+     "model",
+     "conversation_id",
+     "message_id"
+    ],
+    "title": "ReplayCase",
+    "type": "object"
+   },
+   "ReplayCaseRemoved": {
+    "additionalProperties": true,
+    "properties": {
+     "removed": {
+      "title": "Removed",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "removed"
+    ],
+    "title": "ReplayCaseRemoved",
+    "type": "object"
+   },
+   "ReplayCases": {
+    "additionalProperties": true,
+    "properties": {
+     "cases": {
+      "items": {
+       "$ref": "#/components/schemas/ReplayCase"
+      },
+      "title": "Cases",
+      "type": "array"
+     },
+     "last": {
+      "additionalProperties": true,
+      "title": "Last",
+      "type": "object"
+     }
+    },
+    "required": [
+     "cases",
+     "last"
+    ],
+    "title": "ReplayCases",
+    "type": "object"
+   },
+   "ReplayRun": {
+    "additionalProperties": true,
+    "description": "One replay: running, done (with its comparison) or failed (with its errors).",
+    "properties": {
+     "after": {
+      "title": "After"
+     },
+     "before": {
+      "title": "Before"
+     },
+     "comparison": {
+      "title": "Comparison"
+     },
+     "conversation_id": {
+      "title": "Conversation Id",
+      "type": "string"
+     },
+     "errors": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Errors",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+     },
+     "options": {
+      "additionalProperties": true,
+      "title": "Options",
+      "type": "object"
+     },
+     "permissions": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Permissions",
+      "type": "array"
+     },
+     "source": {
+      "additionalProperties": true,
+      "title": "Source",
+      "type": "object"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "status",
+     "conversation_id",
+     "source",
+     "options",
+     "notes",
+     "permissions",
+     "errors",
+     "before",
+     "after",
+     "comparison"
+    ],
+    "title": "ReplayRun",
+    "type": "object"
+   },
+   "ReplaySuiteRun": {
+    "additionalProperties": true,
+    "description": "A run of the whole suite: its progress, then its report (verified correct solutions per hour, regressions).",
+    "properties": {
+     "done": {
+      "title": "Done",
+      "type": "integer"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "report": {
+      "title": "Report"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "status",
+     "total",
+     "done",
+     "report"
+    ],
+    "title": "ReplaySuiteRun",
     "type": "object"
    },
    "ReportBody": {
@@ -31122,6 +31361,36 @@
      "subscription"
     ],
     "title": "SubscriptionBody",
+    "type": "object"
+   },
+   "SuiteBody": {
+    "properties": {
+     "allow_irreversible": {
+      "default": false,
+      "title": "Allow Irreversible",
+      "type": "boolean"
+     },
+     "judge": {
+      "default": true,
+      "title": "Judge",
+      "type": "boolean"
+     },
+     "policy": {
+      "default": "same_as_original",
+      "enum": [
+       "ask",
+       "same_as_original"
+      ],
+      "title": "Policy",
+      "type": "string"
+     },
+     "wait": {
+      "default": false,
+      "title": "Wait",
+      "type": "boolean"
+     }
+    },
+    "title": "SuiteBody",
     "type": "object"
    },
    "SweepRequest": {
@@ -49673,6 +49942,136 @@
     ]
    },
    "x-clients": [
+    "web"
+   ]
+  },
+  "/api/chat/{conversation_id}/turns/{message_id}/pin": {
+   "post": {
+    "operationId": "pin_turn_api_chat__conversation_id__turns__message_id__pin_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "conversation_id",
+      "required": true,
+      "schema": {
+       "title": "Conversation Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "message_id",
+      "required": true,
+      "schema": {
+       "title": "Message Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PinBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReplayCases"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Pin Turn",
+    "tags": [
+     "replay"
+    ]
+   },
+   "x-clients": [
+    "cli",
+    "web"
+   ]
+  },
+  "/api/chat/{conversation_id}/turns/{message_id}/replay": {
+   "post": {
+    "operationId": "replay_turn_api_chat__conversation_id__turns__message_id__replay_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "conversation_id",
+      "required": true,
+      "schema": {
+       "title": "Conversation Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "message_id",
+      "required": true,
+      "schema": {
+       "title": "Message Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReplayBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReplayRun"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Replay Turn",
+    "tags": [
+     "replay"
+    ]
+   },
+   "x-clients": [
+    "cli",
     "web"
    ]
   },
@@ -70623,6 +71022,216 @@
    "x-clients": [
     "web"
    ]
+  },
+  "/api/replay/cases": {
+   "get": {
+    "operationId": "list_cases_api_replay_cases_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReplayCases"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "List Cases",
+    "tags": [
+     "replay"
+    ]
+   },
+   "x-clients": [
+    "cli"
+   ]
+  },
+  "/api/replay/cases/{case_id}": {
+   "delete": {
+    "operationId": "unpin_case_api_replay_cases__case_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReplayCaseRemoved"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Unpin Case",
+    "tags": [
+     "replay"
+    ]
+   },
+   "x-clients": [
+    "cli"
+   ]
+  },
+  "/api/replay/runs/{replay_id}": {
+   "get": {
+    "operationId": "replay_record_api_replay_runs__replay_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "replay_id",
+      "required": true,
+      "schema": {
+       "title": "Replay Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReplayRun"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Replay Record",
+    "tags": [
+     "replay"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/replay/suite": {
+   "post": {
+    "operationId": "run_suite_api_replay_suite_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SuiteBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReplaySuiteRun"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Run Suite",
+    "tags": [
+     "replay"
+    ]
+   },
+   "x-clients": [
+    "cli"
+   ]
+  },
+  "/api/replay/suite/{run_id}": {
+   "get": {
+    "operationId": "suite_run_api_replay_suite__run_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "title": "Run Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReplaySuiteRun"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Suite Run",
+    "tags": [
+     "replay"
+    ]
+   }
   },
   "/api/research/sites": {
    "get": {

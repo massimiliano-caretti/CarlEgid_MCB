@@ -71,6 +71,8 @@ PAGE_CATALOGS = {"training": ("interface/js/components/training_",),
                  "pronunciation": ("interface/js/components/pronunciation_", "engine/assistant/speech/pronunciation",
                                    "engine/api/routes/devices/pronunciation.py"),
                  "research_plan": ("interface/js/components/research_plan_",),
+                 "replay": ("interface/js/components/replay_card", "engine/agents/replay/",     # redo and compare,
+                            "engine/api/routes/chat/replay.py"),                               # the suite (SG-4)
                  "skill_evals": ("interface/js/components/skill_evals", "engine/memory/skill_evals/",
                                  "engine/api/routes/knowledge/skill_evals.py"),   # the Skill Creator's tests (SKC-2)
                  "gallery": ("interface/js/components/gallery_",),                    # the Gallery page (UNS-12)

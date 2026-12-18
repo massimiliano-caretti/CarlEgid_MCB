@@ -9,6 +9,7 @@ import { t } from "../i18n/index.js";
 import { appState } from "../state/app_state.js";
 
 export { artifactOfferButton } from "./artifact_offer.js";       // "Open as artifact" under a long answer
+export { replayButton } from "./replay_button.js";              // "Redo and compare" under a saved answer (SG-4)
 
 export function actionButton(iconName, title, handler) {
   return el("button.icon-button", { title, "aria-label": title, onclick: handler }, [icon(ICONS[iconName])]);

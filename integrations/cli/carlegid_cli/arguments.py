@@ -39,7 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
                                             "confirmed high finding.")
     parser.add_argument("--version", action="version", version=f"carlegid {__version__}")
     commands = parser.add_subparsers(dest="command",
-                                     metavar="{ask,chat,run,batch,review,doctor,monitor,connect,acp,mcp-serve,start,"
+                                     metavar="{ask,chat,run,batch,review,replay,doctor,monitor,connect,acp,mcp-serve,start,"
                                             "stop,open,status,login,logout,train,export,list-checkpoints}")
     ask = commands.add_parser("ask", parents=[common], help="one question, answer on stdout",
                               description='One question. Use "-" to attach stdin: cat log | carlegid ask - "explain"')
@@ -62,6 +62,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_project_parser(commands)                   # one project, several agents (carlegid_cli/project.py)
     from carlegid_cli.delivery import add_parser as add_delivery_parser
     add_delivery_parser(commands)                  # what a coding turn delivered (carlegid_cli/delivery.py)
+    from carlegid_cli.replay import add_parser as add_replay_parser
+    add_replay_parser(commands)                    # redo a request and compare; the regression suite (replay.py)
     from carlegid_cli.review import add_parser as add_review_parser
     add_review_parser(commands)
     add_launch_parsers(commands)
