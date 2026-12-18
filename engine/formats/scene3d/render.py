@@ -217,8 +217,9 @@ async def deliver(context: Any, job_dir: Path, plan: dict, stem: str, keep_frame
             shutil.copyfile(source, target)
             setattr(done, attribute, target)
             done.files.append(target)
-    # MP4, PNG and the GLB carry the "AI-generated" mark; the kits build the scene, nothing of it is invented geometry
-    await ai_mark.mark_for(context, done.files, route="library")
+    # MP4, PNG and the GLB carry the "AI-generated" mark (the .blend got it inside Blender: blender_side/main.export);
+    # route "code" when an object was built by code the model wrote (plan["route"]), else the kits' "library"
+    await ai_mark.mark_for(context, done.files, route=str(plan.get("route") or "library"))
     if not keep_frames:
         shutil.rmtree(frames_dir, ignore_errors=True)
     return done

@@ -241,8 +241,12 @@ def blender_script(scene: Scene, offset: np.ndarray, segments: int = prim.DEFAUL
             entry["faces"] = part.faces.tolist()
         entries.append(entry)
     parts_json = json.dumps(entries, indent=1)
+    from engine.storage.ai_mark_3d import BLEND_PROPERTY, BLEND_TEXT, blend_fields
+
+    # the .blend saved headless (create_3d_model) carries the "AI-generated" mark, set before it is saved
+    mark = json.dumps({"property": BLEND_PROPERTY, "text": BLEND_TEXT, "fields": blend_fields("library")})
     return BLENDER_TEMPLATE.replace("@NAME@", json.dumps(scene.name)).replace("@SEGMENTS@", str(int(segments))) \
-        .replace("@PARTS@", parts_json)
+        .replace("@MARK@", mark).replace("@PARTS@", parts_json)
 
 
 BLENDER_TEMPLATE = '''"""
@@ -260,6 +264,7 @@ import bpy
 
 NAME = @NAME@
 SEGMENTS = @SEGMENTS@
+MARK = json.loads(r"""@MARK@""")
 PARTS = json.loads(r"""@PARTS@""")
 
 
@@ -338,7 +343,19 @@ def build():
     print("CarlEgid: built %d parts" % len(PARTS))
 
 
+def mark_file():
+    """The saved file says it was generated with AI (a scene property and a text block), never twice."""
+    fields = dict(MARK["fields"], generator="Blender %s + %s" % (bpy.app.version_string, MARK["fields"]["generator"]))
+    for scene in bpy.data.scenes:
+        scene[MARK["property"]] = fields
+    text = bpy.data.texts.get(MARK["text"]) or bpy.data.texts.new(MARK["text"])
+    text.clear()
+    text.write(json.dumps(fields, indent=1, sort_keys=True) + "\\n")
+    text.use_fake_user = True
+
+
 build()
 if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 1:
+    mark_file()
     bpy.ops.wm.save_as_mainfile(filepath=sys.argv[sys.argv.index("--") + 1])
 '''
