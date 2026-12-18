@@ -121,12 +121,13 @@ class Library:
         return best[seed % len(best)]
 
     def for_item(self, key: str, size, seed: int = 0, name: str = "", material: str = "", shape: str = "",
-                 alive: bool = False):
+                 alive: bool = False, still: bool = False):
         """(pick, size) of the downloaded model for a library item (its `item`, or its words holding the item's
         English terms), the realistic ones first; None when the library has none. An animal keeps its item's real
         length (scaled as the name asks) and the model's proportions; anything else its real size when it is alike
         the item's, else the item's box. shape: a shape its name or tags must say (a round table). alive: a living
-        animal, which only a model that moves stands in for (animations, and no statue, figurine or toy tag)."""
+        animal, which only a model that moves stands in for (animations, and no statue, figurine or toy tag); still: it
+        does not move in the scene, so a model with no animation will do (still never a statue, figurine or toy)."""
         item = ITEMS.get(key)
         if item is None or key == "primitive":
             return None
@@ -135,7 +136,7 @@ class Library:
         found = [(asset_id, entry) for asset_id, entry, words in self._models()
                  if (entry.get("item") == key or (not entry.get("item") and any(t and t <= words for t in terms)))
                  and material_fit(material, words) >= 0 and (not shaped or shaped & words)
-                 and (not alive or (entry.get("animations") and not STILL_TAGS & words))]
+                 and (not alive or ((entry.get("animations") or still) and not STILL_TAGS & words))]
         chosen = self._best(found, seed)
         if chosen is None:
             return None

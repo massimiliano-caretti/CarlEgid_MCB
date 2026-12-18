@@ -18,11 +18,13 @@ the switch on, else routing._give_back runs as before).
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from engine.llm.engines import LABELS, LLAMACPP, OLLAMA, SERVERS, turn_route
 from engine.llm.engines import runtime_states as rs
 from engine.llm.engines.coordinator import MB, Need, RuntimeCoordinator
+if TYPE_CHECKING:
+    from engine.core.service_views import ModelAccess
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +59,7 @@ def _kept(coordinator: RuntimeCoordinator, info: Any, engine: str, chosen: Any) 
     return chosen
 
 
-async def settle(services: Any, selector: Any, coordinator: RuntimeCoordinator, info: Any, chosen: Any, request: Any,
+async def settle(services: ModelAccess, selector: Any, coordinator: RuntimeCoordinator, info: Any, chosen: Any, request: Any,
                  emit) -> Any:
     """The turn's model after the handover (module docstring): `chosen`, or the busy server that serves it too."""
     engine = engine_of(selector, chosen)
@@ -87,7 +89,7 @@ async def settle(services: Any, selector: Any, coordinator: RuntimeCoordinator, 
     return _kept(coordinator, info, engine, chosen)
 
 
-async def rollback(services: Any, selector: Any, coordinator: RuntimeCoordinator, info: Any, failed: str, reason: str,
+async def rollback(services: ModelAccess, selector: Any, coordinator: RuntimeCoordinator, info: Any, failed: str, reason: str,
                    emit) -> Any:
     """The model's previous engine takes the turn back after `failed` failed before serving it (None = no previous
     server plan, or it failed too: the default path)."""

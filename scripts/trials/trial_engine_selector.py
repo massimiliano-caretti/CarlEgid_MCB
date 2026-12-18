@@ -40,6 +40,7 @@ import verdicts as vd  # noqa: E402
 TRIAL = "engine-selector"
 SWITCH = "engines.selector"
 TOTAL_TIME = "engines.total_time_selector"     # RT-6: listed under this trial, judged by RT-10's GPU campaign
+LATER = (TOTAL_TIME, "engines.runtime_coordinator", "engines.page_cache_warm")   # RT-6, RT-2, RT-5: RT-10 judges them
 TOTAL_TIME_WHY = ("RT-6's total-time selector is judged by RT-10's GPU campaign (the study's crossover measured on the "
                   "real engines), not by this trial")
 HOME = Path.home()
@@ -312,7 +313,8 @@ def main(argv: list[str] | None = None) -> int:
         for copy in copies:
             copy.stop()
         rows = vd.complete(TRIAL, (SWITCH,), rows, f"the trial gave no verdict: {text}")
-        rows.append(vd.row(TOTAL_TIME, TRIAL, "not_measured", TOTAL_TIME_WHY))
+        for later in LATER:
+            rows.append(vd.row(later, TRIAL, "not_measured", TOTAL_TIME_WHY.replace("RT-6's total-time selector", later)))
         vd.write_trial(out, TRIAL, rows)
         common.write_facts(args.facts, status, numbers, text)
     print(text, flush=True)

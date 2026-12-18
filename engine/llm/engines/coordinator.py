@@ -33,10 +33,12 @@ import os
 import sys
 import time
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from engine.llm.engines import LABELS, LLAMACPP, OLLAMA, SERVERS, VLLM
 from engine.llm.engines import runtime_states as rs
+if TYPE_CHECKING:
+    from engine.core.service_views import ModelAccess
 
 logger = logging.getLogger(__name__)
 
@@ -109,7 +111,7 @@ def _variants(name: str) -> set[str]:
 
 
 class RuntimeCoordinator:
-    def __init__(self, lifecycle: Any, services: Any = None, *, wall=time.time):
+    def __init__(self, lifecycle: Any, services: ModelAccess | None = None, *, wall=time.time):
         self.lifecycle, self._services, self._wall = lifecycle, services, wall
         self.states = rs.StateMachine(clock=wall)
         self.requests: dict[str, int] = {}                    # runtime -> requests running
@@ -574,7 +576,7 @@ def need_of(engine: str, argv: list[str] | None, values: dict[str, Any] | None) 
     return Need(weights_mb=path_mb(str((values or {}).get("model_path") or "")))
 
 
-def attached(services: Any) -> RuntimeCoordinator | None:
+def attached(services: ModelAccess) -> RuntimeCoordinator | None:
     """The coordinator the services' GPU coordinator counts for (None: off, nothing changes)."""
     gpu = getattr(getattr(services, "ollama", None), "gpu", None)
     found = getattr(gpu, "__dict__", None)

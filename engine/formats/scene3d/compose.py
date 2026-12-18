@@ -221,7 +221,8 @@ def compose_steps(spec: SceneSpec, assets_dir: str = "", room: str = "",
         found, swapped = _substitute(found, kind)
         holds = frozenset(other.where for other in spec.objects if other.of and other is not obj
                           and match_item(other.of)[0] == found.key)
-        asset, size, note = _asset_for(index, found, obj.name, spec.seed + number, holds, shelf, library)
+        asset, size, note = _asset_for(index, found, obj.name, spec.seed + number, holds, shelf, library,
+                                       still=obj.motion == "none" and not obj.sequence)
         said = [n for n in found.notes if not (asset and "not in the object library" in n)]
         notes += said + ([swapped] if swapped else []) + ([note] if note else [])
         if size != found.size:

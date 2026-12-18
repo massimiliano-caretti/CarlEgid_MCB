@@ -28,9 +28,11 @@ import os
 import platform
 import time
 from dataclasses import asdict, dataclass, field
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
 
 from engine.llm.engines import load_probe
+if TYPE_CHECKING:
+    from engine.core.service_views import ModelAccess
 
 logger = logging.getLogger(__name__)
 
@@ -143,7 +145,7 @@ class PageCacheWarmer:
     """The idle loop's one pass at a time (see the module docstring); `services`: settings, residency, ollama,
     llamacpp, the data folder."""
 
-    def __init__(self, services: Any, *, probe: Any = load_probe, clock: Callable[[], float] = time.monotonic,
+    def __init__(self, services: ModelAccess, *, probe: Any = load_probe, clock: Callable[[], float] = time.monotonic,
                  wall: Callable[[], float] = time.time, profiles: Callable[[], list[dict]] | None = None):
         self._services, self._probe, self._clock, self._wall = services, probe, clock, wall
         self._profiles = profiles
@@ -265,7 +267,7 @@ def warmer() -> PageCacheWarmer | None:
     return _WARMER[0] if _WARMER else None
 
 
-def start(services: Any) -> PageCacheWarmer:
+def start(services: ModelAccess) -> PageCacheWarmer:
     """The engine's warmer and its loop (a tracked background task, cancelled at shutdown)."""
     from engine.core.background_tasks import background
 

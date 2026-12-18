@@ -238,6 +238,19 @@ def test_the_library_never_lends_a_statue_to_a_living_animal(tmp_path):
     assert still.get("asset", {}).get("id") == "polyhaven_cat_statue"
 
 
+def test_the_persons_still_model_serves_a_still_animal_only(tmp_path):
+    horse = _entry(name="Realistic Horse", tags=["horse"], item="horse", query="horse", animations=[], clip_roles={},
+                   files={"glb": "sketchfab/horse/model.glb"}, approx_size_m=[0.6, 1.6, 2.4])
+    library = _library(tmp_path, {"sketchfab_horse": horse})
+    still = _one(_plan({"environment": {"kind": "meadow"}, "objects": [{"what": "cavallo"}]}, library))
+    assert still.get("asset", {}).get("id") == "sketchfab_horse"          # chosen by the person, it does not move
+    walking = _one(_plan({"environment": {"kind": "meadow"}, "objects": [{"what": "cavallo", "motion": "walk"}]},
+                         library))
+    assert "asset" not in walking and walking["rig"]["species"] == "horse"     # it would slide: alive on the rig
+    cat = _one(_plan({"environment": {"kind": "meadow"}, "objects": [{"what": "gatto"}]}, _statue_library(tmp_path)))
+    assert "asset" not in cat                                                   # a statue never, not even still
+
+
 def test_an_animated_model_stays_preferred_unless_procedural_is_asked(tmp_path):
     clips = ["Cat_Idle", "Cat_Walk", "Cat_Run"]
     live = _entry(name="Animated Cat", tags=["cat", "animal"], item="cat", query="cat", animations=clips,

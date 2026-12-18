@@ -23,9 +23,11 @@ from __future__ import annotations
 
 import logging
 from dataclasses import asdict, dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from engine.llm.engines import LABELS, LLAMACPP, OLLAMA, SERVERS
+if TYPE_CHECKING:
+    from engine.core.service_views import ModelAccess
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +68,7 @@ def startable(selector: Any, model: str) -> tuple[bool, str]:
     return True, ""
 
 
-def stand_in(services: Any, model: str) -> Any:
+def stand_in(services: ModelAccess, model: str) -> Any:
     """The ModelInfo a startable server model has before its server lists it (None = the selector off, or not
     startable): the capabilities its endpoint declares, marked startable_only. The chat turn asks it only for a name
     the model list does not hold (prepare.py)."""

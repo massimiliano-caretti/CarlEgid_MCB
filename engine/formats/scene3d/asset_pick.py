@@ -24,7 +24,8 @@ def _builder_only(found: Resolved, holds: frozenset) -> bool:
 
 
 def asset_for(index: Index | None, found: Resolved, name: str, seed: int, holds: frozenset = frozenset(),
-              shelf: Shelf | None = None, library: Library | None = None) -> tuple[dict | None, tuple, str]:
+              shelf: Shelf | None = None, library: Library | None = None,
+              still: bool = False) -> tuple[dict | None, tuple, str]:
     """
     (asset for the plan or None, the size to use, a note): an installed model stands in for the builder. A library
     item takes only a model named like it (a cup is never a tea set tagged "cup") and of a size close to its own; a
@@ -35,7 +36,9 @@ def asset_for(index: Index | None, found: Resolved, name: str, seed: int, holds:
     the layout needs its exact surfaces. The person's library first (a model they chose for the item), then Poly
     Haven, then the Quaternius packs (the only ones with animals: animated, they swim, walk and run). A living
     four-legged animal takes only a model that moves (never a statue, a toy or a model with no animation: the
-    procedural rig draws it alive, animals.py), and none at all when the name asks for the procedural one.
+    procedural rig draws it alive, animals.py), and none at all when the name asks for the procedural one. still:
+    the object does not move in the scene, so a model of the person's own library that has no animation (and is no
+    statue or toy) may stand in for the animal they chose it for.
     """
     if index is None and shelf is None and library is None:
         return None, found.size, ""
@@ -63,7 +66,7 @@ def asset_for(index: Index | None, found: Resolved, name: str, seed: int, holds:
     # a round table is never a rectangular model: the shape asked (or the item's own) must be in its name or tags
     shape = found.shape or ("round" if found.key in STRAIGHT_OF else "")
     if library is not None and not recoloured:
-        got = library.for_item(found.key, found.size, seed, name, made_of, shape, alive=alive)
+        got = library.for_item(found.key, found.size, seed, name, made_of, shape, alive=alive, still=still)
         if got is not None:
             return got[0].as_plan(), got[1], ""
     if index is not None and item.asset_ok and item.terms and not recoloured:
