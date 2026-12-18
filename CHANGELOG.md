@@ -7,6 +7,15 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0739 - 2026-12-18
+
+CarlEgid checks its memories before using them, and keeps working while you are away.
+
+- Memories checked before use: when a recalled memory names a file, a function, a setting, a program or an address on this computer, CarlEgid checks that it still exists before the model reads it. A stale memory is marked for the model (for example "[stale: no longer exists]" or "[stale: the setting is now 8]"); the stored memory is never changed. The memory panel shows a "Stale" badge with the reason and three buttons: Update, Delete, Ignore. Public web addresses are never opened. A turn whose memories name nothing checkable pays about 3 microseconds. Switch: `memory.reference_checks` (on).
+- Away mode: write "I'm away, go on" (in any of the nine languages) or use the switch in the chat menu. While you are away, questions are held with the recommended choice, why they matter and what waits on them, and the work goes on with everything else. An action that needs your permission is held and does not run; it is never approved for you. A small banner shows the mode. When you come back one card lists every held question and action, with the recommended choices preselected but not sent. Your answers go back as the chat's next message, and an allowed action is approved once for that exact call (a destructive one asks again). The waiting count goes through the bell or the push notifications you already set up.
+- Start-up stays within its budget: the redo-and-compare package, its judge and the receipt checks load at their first use.
+- Action: none. Nothing in `requirements/` changed.
+
 ## G:001.0738 - 2026-12-18
 
 CarlEgid now checks its own work after it acts, corrects itself, and can redo a past request to compare.
