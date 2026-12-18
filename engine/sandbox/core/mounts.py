@@ -52,6 +52,20 @@ DEFAULT_TOOLCHAINS = (
 )
 # Mount points of external disks, hidden in the task profile (the project is bound again when it lives there)
 DEFAULT_HIDDEN_PATHS = ("/media", "/mnt", "/run/media")
+# The Unix sockets that resolve names or reach system services from outside a network namespace: a run without
+# network never sees them (a name asked of systemd-resolved, avahi or nscd is a DNS query that leaves this computer,
+# a channel a program could hide data in; the system bus reaches resolved too)
+RESOLVER_PATHS = ("/run/systemd/resolve", "/run/dbus", "/run/avahi-daemon", "/run/nscd")
+
+
+def resolver_masks() -> list[str]:
+    """bwrap options that cover RESOLVER_PATHS with an empty tmpfs (the folders that exist here)."""
+    masks: list[str] = []
+    for path in RESOLVER_PATHS:
+        real = os.path.realpath(path)
+        if os.path.isdir(real) and real not in masks:
+            masks += ["--tmpfs", real]
+    return masks
 SECRET_ENV = re.compile(r"(TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|CREDENTIAL|_AUTH\b|^SSH_AUTH_SOCK$|"
                         r"^DBUS_SESSION_BUS_ADDRESS$|^GPG_AGENT_INFO$|^KRB5CCNAME$)", re.IGNORECASE)
 # Secret-looking variables a host call (plan_for isolate=False) keeps, by the reason it needs the host
@@ -207,7 +221,7 @@ def _task_arguments(bwrap: str, workspace: Path, writable: list[Path], readable:
             and not any(_under(path, cwd) for path in [home, *bound]):
         arguments += ["--ro-bind", str(cwd), str(cwd)]
     if not network:
-        arguments.append("--unshare-net")
+        arguments += [*resolver_masks(), "--unshare-net"]
     arguments += ["--unshare-pid", "--die-with-parent", "--new-session"]
     for name in sorted(os.environ):
         if SECRET_ENV.search(name):
@@ -295,7 +309,7 @@ def sandbox_prefix(mode: str, workspace: Path, extra_writable: list[Path] | None
         "--tmpfs", "/tmp", "--die-with-parent", "--unshare-pid",
     ]
     if network is False:
-        arguments.append("--unshare-net")
+        arguments += [*resolver_masks(), "--unshare-net"]
     home_caches = [] if temporary_scope.active() else [(home / name) for name in WRITABLE_HOME_CACHES]
     paths = [workspace, *home_caches, *writable, *([scratch] if scratch else [])]
     for path in paths:

@@ -17,6 +17,10 @@ sistema carlegid assoluto"). Red until that user presses it again, also after a 
                presses the button it is shut down at once (a read waiting on it wakes up with the end of the stream), in
                this process and in CarlEgid's others at their next look at the saved state; every send / receive on
                it asks again (owner's report 2026-11-08: an open connection kept transmitting after the block)
+  seen         every refusal is remembered with where it was going and what it was about to send
+               (net_attempts.py), and the WEB button shows it to the user at once; a program his work starts is refused
+               BEFORE it runs when its command line goes online (net_argv.py: curl, git push, pip install, ffmpeg given a
+               URL...), so it never reaches the network namespace of the sandbox with a secret in its arguments.
   told         never an error: the refusals, the turn note and the socket error's text tell the model to say plainly
                that this needs the Internet, that the user blocked it, and that the red WEB button unblocks it.
   stored       <data_dir>/network_block.json {"users": [...]} (0600, written atomically), read again when its
@@ -38,6 +42,7 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Iterator
 
+from engine.core.platform import net_attempts
 from engine.core.platform.net_activity import is_local
 
 FILE_NAME = "network_block.json"
@@ -48,7 +53,7 @@ _acting: ContextVar[str | None] = ContextVar("carlegid_net_user", default=None)
 _lock = threading.Lock()
 _state = {"path": None, "users": frozenset(), "mtime": None, "checked": 0.0, "owner": "", "refused": 0}
 _installed = False
-_open: "weakref.WeakKeyDictionary[socket.socket, str]" = weakref.WeakKeyDictionary()   # Internet socket -> its user
+_open: "weakref.WeakKeyDictionary[socket.socket, tuple]" = weakref.WeakKeyDictionary()  # socket -> (user, host, port)
 _open_lock = threading.Lock()
 
 
@@ -67,6 +72,7 @@ def configure(data_dir: str | os.PathLike | None, owner_id: str = "") -> None:
     with _lock:
         _state.update(path=Path(data_dir) / FILE_NAME if data_dir else None, mtime=None, checked=0.0,
                       users=frozenset(), owner=str(owner_id or ""))
+    net_attempts.configure(data_dir)                     # what the button stops is remembered beside its state
 
 
 def _users() -> frozenset[str]:
@@ -103,6 +109,11 @@ def _who(user_id: str | None) -> str:
     return str(user_id) if user_id else (_state["owner"] or OWNER)
 
 
+def user_key(user_id: str | None) -> str:
+    """The key of a user in the button's state and in the attempts it stopped (None: the framework owner)."""
+    return _who(user_id)
+
+
 def blocked_for(user_id: str | None) -> bool:
     """Did this user (None: the framework owner) block the Internet for his CarlEgid?"""
     return _who(user_id) in _users()
@@ -132,7 +143,7 @@ def set_blocked(user_id: str | None, on: bool) -> bool:
 def cut(users: set[str] | frozenset[str]) -> int:
     """Shut down the open Internet connections of these users' work; the number shut down."""
     with _open_lock:
-        theirs = [sock for sock, who in list(_open.items()) if who in users]
+        theirs = [sock for sock, (who, *_where) in list(_open.items()) if who in users]
     count = 0
     for sock in theirs:
         try:
@@ -194,9 +205,11 @@ def current_blocked() -> bool:
 
 # -- the sockets -------------------------------------------------------------------------------------------------
 
-def _refuse(kind, host: object) -> None:
+def _refuse(kind, host: object, port: object = None, data: object = None, how: str = "connection") -> None:
     with _lock:
         _state["refused"] += 1
+    net_attempts.record(how, user=_acting.get(), host=str(host or ""), port=port if isinstance(port, int) else None,
+                        data=data, stopped="refused by the WEB button before it left this computer")
     raise kind(f"{host} not reached: it is on the Internet, and the user has blocked CarlEgid's Internet access with "
                "the WEB button (red). Not an error: tell the user this needs the Internet and that pressing the red "
                "WEB button unblocks it.")
@@ -207,7 +220,7 @@ def _check(address: object, family: int) -> None:
         return
     host = address[0] if isinstance(address, tuple) and address else address
     if not is_local(str(host)):
-        _refuse(NetworkBlocked, host)
+        _refuse(NetworkBlocked, host, address[1] if isinstance(address, tuple) and len(address) > 1 else None)
 
 
 def _remember(sock: socket.socket, address: object) -> None:
@@ -218,36 +231,115 @@ def _remember(sock: socket.socket, address: object) -> None:
     host = address[0] if isinstance(address, tuple) and address else address
     if not is_local(str(host)):
         with _open_lock:
-            _open[sock] = who
+            _open[sock] = (who, str(host), address[1] if isinstance(address, tuple) and len(address) > 1 else None)
 
 
-def _check_open(sock: socket.socket) -> None:
-    """A send / receive on a connection whose user blocked the Internet since it was opened."""
+def _check_open(sock: socket.socket, data: object = None) -> None:
+    """A send / receive on a connection whose user blocked the Internet since it was opened (data: what it sends)."""
     if not _open:
         return
-    who = _open.get(sock)
-    if who is not None and who in _users():
-        _refuse(NetworkBlocked, "an open connection")
+    known = _open.get(sock)
+    if known is not None and known[0] in _users():
+        token = _acting.set(known[0])                    # remembered as his, whoever's thread writes on it
+        try:
+            _refuse(NetworkBlocked, known[1] or "an open connection", known[2], data, "send" if data is not None else "connection")
+        finally:
+            _acting.reset(token)
 
 
 def _check_lookup(host: object) -> None:
     name = host.decode() if isinstance(host, bytes) else host
     if name is not None and current_blocked() and not is_local(str(name)):
-        _refuse(LookupBlocked, name)
+        _refuse(LookupBlocked, name, how="lookup")
 
 
 def _guarded_io(method):
+    sends = getattr(method, "__name__", "").startswith("send")
+
     def guarded(self, *args, **kwargs):
-        _check_open(self)
+        _check_open(self, (args[0] if args else b"") if sends else None)
         return method(self, *args, **kwargs)
 
     guarded.__name__ = getattr(method, "__name__", "guarded")
     return guarded
 
 
-def install() -> None:
-    """Wraps socket connect / connect_ex / sendto / create_connection / getaddrinfo once (idempotent, no I/O)."""
+_trap: list = [None]          # the network trap (engine/sandbox/network/trap.py route), set at start-up
+
+
+def set_trap(route) -> None:
+    """The function that runs a blocked user's program inside the network trap: route(args, kwargs) -> (args, kwargs)
+    to start, or None (as it was); or the name of a module whose route() it is, imported at the first program started
+    while the button is red. Set by the engine at start-up (engine.core never imports the sandbox)."""
+    _trap[0] = route
+
+
+def _route():
+    route = _trap[0]
+    if isinstance(route, str):                           # a module name: imported once, at first use
+        import importlib
+
+        route = _trap[0] = importlib.import_module(route).route
+    return route
+
+
+def acting_user() -> str | None:
+    """The user the current work acts for (None: unmarked work, the framework)."""
+    return _acting.get()
+
+
+def _blocked_program(args: object, kwargs: dict) -> tuple[object, dict]:
+    """A program of the blocked user's work: inside the trap when it has no network or goes online, else checked."""
+    try:
+        route = _route()
+    except Exception:                                    # the trap module cannot load: refused as before
+        route = None
+    if route is not None:
+        try:
+            routed = route(args, kwargs)
+        except Exception:                                # a broken trap: the program as it was (refused or offline)
+            routed = None
+        if routed is not None:
+            return routed
+    check_program(args)
+    return args, kwargs
+
+
+def check_program(args: object) -> None:
+    """
+    A program the blocked user's work is about to start: refused (NetworkBlocked, nothing started) when its command line
+    goes online (net_argv.command), the attempt remembered with the program, where it was going and its command line.
+    """
+    if not current_blocked():
+        return
+    from engine.core.platform import net_argv
+
+    words = [args] if isinstance(args, (str, bytes, os.PathLike)) else list(args or [])
+    words = [os.fspath(word) if isinstance(word, os.PathLike) else word for word in words]
+    try:
+        use = net_argv.command(words if len(words) != 1 else words[0])
+    except Exception:                                    # never a broken start because of the reading: the sandbox's
+        return                                           # network namespace still closes it
+    if use is None:
+        return
+    with _lock:
+        _state["refused"] += 1
+    shown = " ".join(str(word) for word in words)
+    where = use.destinations[0] if use.destinations else ""
+    net_attempts.record("program", user=_acting.get(), host=net_argv.host_of(where) or where, url=where,
+                        data=shown, detail=use.reason + (f" ({', '.join(use.destinations[1:4])})" if len(use.destinations) > 1 else ""),
+                        stopped="refused by the WEB button: the program was not started")
+    raise NetworkBlocked(f"{use.reason}: not started, the user has blocked CarlEgid's Internet access with the WEB "
+                         "button (red). Not an error: tell the user this needs the Internet and that pressing the red "
+                         "WEB button unblocks it.")
+
+
+def install(trap=None) -> None:
+    """Wraps socket connect / connect_ex / sendto / create_connection / getaddrinfo once (idempotent, no I/O); trap:
+    the network trap's route or module name (set_trap)."""
     global _installed
+    if trap is not None:
+        set_trap(trap)
     if _installed:
         return
     connect, connect_ex, sendto = socket.socket.connect, socket.socket.connect_ex, socket.socket.sendto
@@ -284,8 +376,22 @@ def install() -> None:
             setattr(cls, name, _guarded_io(getattr(cls, name)))
     socket.socket.sendto = guarded_sendto
     socket.create_connection, socket.getaddrinfo = guarded_create_connection, guarded_getaddrinfo
+    import subprocess
+
+    popen_init = subprocess.Popen.__init__
+
+    def guarded_popen(self, args, *more, **kwargs):     # asyncio's subprocesses come here too
+        if current_blocked():
+            if more:                                     # Popen's options given by position: never rewritten
+                check_program(args)
+            else:
+                args, kwargs = _blocked_program(args, kwargs)
+        return popen_init(self, args, *more, **kwargs)
+
+    subprocess.Popen.__init__ = guarded_popen
     _installed = True
 
 
-__all__ = ["FILE_NAME", "LookupBlocked", "NetworkBlocked", "act_for", "acting_for", "acting_unless_marked", "blocked_for",
-           "configure", "cut", "current_blocked", "install", "refused_count", "set_blocked"]
+__all__ = ["FILE_NAME", "LookupBlocked", "NetworkBlocked", "act_for", "acting_for", "acting_unless_marked", "acting_user",
+           "blocked_for", "check_program", "configure", "cut", "current_blocked", "install", "refused_count", "set_blocked",
+           "set_trap", "user_key"]

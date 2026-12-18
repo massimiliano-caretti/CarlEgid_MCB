@@ -8,8 +8,9 @@ NETWORK_REACHABLE = {
     # (engine/core/platform/tls.py); never the key
     "routes.system.tls_authority": {"GET /api/tls/authority.crt"},
     # the WEB and Agenti buttons: every user blocks the Internet / the sub-agents for his own CarlEgid only (net_block,
-    # agents_block, keyed by his id)
+    # agents_block, keyed by his id); the attempts the WEB button stopped are his own only (net_attempts, same key)
     "routes.system.network_block": {"GET /api/system/network-block", "PUT /api/system/network-block",
+                                    "GET /api/system/network-attempts", "DELETE /api/system/network-attempts",
                                     "GET /api/system/agents-block", "PUT /api/system/agents-block"},
     # CarlEgid's version: names the software, nothing of anyone (every client compares it with its own)
     "routes.system.version": {"GET /api/version"},

@@ -44,7 +44,7 @@ from engine.agents.runs.turn_broadcast import TurnBroadcast
 from engine.agents.runs.turn_journal import TurnJournal
 from engine.core.background_tasks import run_to_end
 from engine.core.perf import PHASES
-from engine.core.platform import net_block
+from engine.core.platform import net_attempts, net_block
 from engine.storage import temporary_chat
 from engine.storage.conversation_store import turn_snapshot
 from engine.tools.framework.tool_variants import sync_tool_variants
@@ -177,6 +177,7 @@ class ChatRunner(TurnStreamingMixin, TurnPreparationMixin, TurnContextMixin, Tur
 
     async def _run_phases(self, request: ChatTurnRequest, conversation: dict, emit) -> None:
         net_block.act_for(request.user_id)                  # the WEB button: this turn is its user's work (his block)
+        net_attempts.set_turn(conversation["id"], request.model or conversation.get("model") or "")   # what it stops says
         turn = TurnState(services=self._services, request=request, conversation=conversation, emit=emit,
                          conversation_id=conversation["id"], residency=getattr(self._services, "residency", None),
                          started_at=utc_now_iso(), started_clock=time.monotonic())

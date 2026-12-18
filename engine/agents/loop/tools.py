@@ -9,7 +9,7 @@ import asyncio
 import logging
 import time
 
-from engine.agents.loop import (call_ceiling, chat_budget, mandate_check, mode_check, online_use, parallel_calls,
+from engine.agents.loop import (call_ceiling, chat_budget, mandate_check, mode_check, net_guard, online_use, parallel_calls,
                                  receipt_check, result_checks, rule_check, search_guard, term_spelling)
 from engine.agents.away import turn as away_turn
 from engine.agents.modes.edits import is_file_change
@@ -384,6 +384,8 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
                 if refusal is None:                      # the chat's "Plan first" switch: the clients offer to turn it off
                     self.plan_blocked_calls = getattr(self, "plan_blocked_calls", frozenset()) | {call["id"]}
                 return ToolResult.failure(refusal or PLAN_MODE_REFUSAL.format(name=call["name"])), True
+        if not tool and known_tool is not None and known_tool.group in NET_GROUPS and net_guard.blocked(self):
+            return ToolResult.failure(net_guard.refused(self, call, known_tool)), True   # not offered, asked anyway
         if not tool and (call["name"] in getattr(self, "withheld_tools", ())
                          or (tool := enabled_by_name(self, call["name"], known_tool)) is None):   # enable_named_tools
             return ToolResult.failure(f"tool '{call['name']}' not available. Tools: {', '.join(self._tools)}"
@@ -395,8 +397,8 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
         refused = argument_refusal(self, tool, call)     # strict: arguments that violate the schema (invalid_input)
         if refused is not None:
             return refused, False
-        if tool.group in NET_GROUPS and net_block.blocked_for(getattr(self._ctx, "user_id", None)):
-            return ToolResult.failure(NET_BLOCKED.format(tool=tool.name)), True   # the WEB button is red for this user
+        if tool.group in NET_GROUPS and net_guard.blocked(self):        # the WEB button is red for this user:
+            return ToolResult.failure(net_guard.refused(self, call, tool)), True   # refused, and shown to him
         if (refused_agent := agents_block.refusal(tool.name, getattr(self._ctx, "user_id", None))):
             return ToolResult.failure(refused_agent), True           # the Agenti button is red for this user
         ruled = rule_check.decision_for(self, tool, call["arguments"])   # the user's allow / ask / deny rules
@@ -547,8 +549,9 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
             # the WEB button's sockets: a call outside a turn (MCP client, terminal panel) is its user's work too
             # (F150 live 2026-12-01: play_media reached itunes.apple.com over MCP with WEB red)
             with self._long_outputs(tool.name), ProcessScope(), net_activity.tool_use(tool, online), \
-                    net_block.acting_unless_marked(getattr(self._ctx, "user_id", None)):
+                    net_block.acting_unless_marked(getattr(self._ctx, "user_id", None)), net_guard.running(self, tool, call):
                 result = checked_result(self, tool, call, await call_ceiling.bounded(self, tool, call))   # L6.1b
+            net_guard.after(self, call, result)        # WEB red: a host the run failed to reach, shown to the user
             if not result.ok and (held := away_turn.held_action(self._services, self._ctx.conversation_id, tool.name,
                                                                 call["arguments"])):
                 result = ToolResult.failure(held)      # SG-9: the tool's own dialog was held for the user's return

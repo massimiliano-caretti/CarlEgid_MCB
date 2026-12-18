@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**259 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 58 not evaluated yet, 7 off by the owner's decision, 118 opt-in by design, 35 waiting for its A/B, 14 waiting for its GPU run, 25 waiting for its live check.
+**259 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 8 off by the owner's decision, 118 opt-in by design, 35 waiting for its A/B, 14 waiting for its GPU run, 25 waiting for its live check.
 
 ## server
 
@@ -296,7 +296,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
-| `lab.idle_runs` | `false` | true = the conquered cases run unattended while the computer is idle (scripts/eval/lab_idle.py); OFF until the owner confirms it | not evaluated yet |  |  |
+| `lab.idle_runs` | `false` | true = the conquered cases run unattended while the computer is idle (scripts/eval/lab_idle.py); OFF until the owner confirms it | off by the owner's decision | TODO_LIST.md LAB-1 (the conquered cases run unattended while the computer is idle: built behind this switch, OFF until the owner confirms it, as every GPU or long run needs his word) | the owner confirms the idle runs |
 
 ## safety
 

@@ -12,11 +12,14 @@
  *          it is lit while CarlEgid uses one (Parallel Search for web_search, the official registry, a remote
  *          connector). Its count opens the list of those web agents (web_agents.js), like Agents-L's.
  * With the controls grouped in the Modes menu (8e, the default) Agents-W is there and the WEB light is also lit by its use.
+ * The alert (net_attempts_alert.js): an attempt to go online the red button stopped opens it at once, with the address
+ * and the data; a number on the button counts those not seen yet.
  * One GET /api/system/network every POLL_MS feeds both, while the tab is visible, nothing while it is hidden; both
  * are hidden for whoever is not the owner (the route answers 403) or with an engine that does not have the route.
  */
 
 import { t } from "../i18n/index.js";
+import { NetAttemptsAlert } from "./net_attempts_alert.js";
 import { WebAgents } from "./web_agents.js";
 
 const POLL_MS = 1000;
@@ -62,6 +65,7 @@ export class WebActivity {
     this.blocked = false;
     this.owner = true;                       // until /api/system/network answers 403: then only the button's state
     element.addEventListener("click", () => this.toggleBlock());
+    this.alert = new NetAttemptsAlert(client, element);   // what the red button stopped, shown at once (2026-12-18)
     if (this.mcp) {
       this.mcp.replaceChildren(Object.assign(document.createElement("span"), { className: "web-activity-led" }),
         document.createTextNode(t("Agents-W")));                          // the dot before the name (the owner, 2026-11-16)
@@ -154,6 +158,7 @@ export class WebActivity {
     }
     if (view) {
       this.render(view);
+      this.alert.check(view.attempts);
     } else {
       try {
         view = await this.client.request("/api/system/network-block");
@@ -161,6 +166,7 @@ export class WebActivity {
         this.element.hidden = true;          // an engine without the button: no chip, no more requests
         return;
       }
+      this.alert.check(view.attempts);
       if (!this.renderBlock(view)) {
         const title = `${t("CarlEgid may use the Internet for you")} ${t("(click to block the Internet for you)")}`;
         this.element.title = title;

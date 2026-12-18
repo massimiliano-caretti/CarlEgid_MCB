@@ -313,3 +313,21 @@ body.model-loaded .composer .voice-mode-button .voice-face { filter: none; opaci
 .composer .composer-row .effort-menu-button svg { width: 14px; height: 14px; }
 .composer .composer-row .effort-menu-button.raised svg { color: var(--carlegid-ring); }
 .composer .composer-row .effort-menu-button:hover { background: var(--cmp-hover, var(--bg-hover)); color: var(--cmp-text, var(--text)); }
+
+/* The WEB button's alert (net_attempts_alert.js, 2026-12-18): what the red button stopped */
+.web-activity { position: relative; }
+.net-attempt-badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--danger, #d64545); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+  cursor: pointer; box-shadow: 0 0 0 2px var(--bg, #fff); animation: net-attempt-pulse 1.6s ease-in-out 3; }
+@keyframes net-attempt-pulse { 50% { transform: scale(1.25); } }
+.net-attempts-dialog { display: flex; flex-direction: column; gap: 12px; max-height: 70vh; overflow: auto; }
+.net-attempts-intro { margin: 0; padding: 10px 12px; border-left: 4px solid var(--danger, #d64545); border-radius: 6px;
+  background: color-mix(in srgb, var(--danger, #d64545) 10%, transparent); }
+.net-attempt { border: 1px solid color-mix(in srgb, var(--danger, #d64545) 45%, var(--border)); border-radius: 10px; padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 8px; }
+.net-attempt-head { display: flex; justify-content: space-between; gap: 10px; color: var(--danger, #d64545); }
+.net-attempt-when, .net-attempt-context { color: var(--text-muted); font-size: 12px; }
+.net-attempt-label { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 2px; }
+.net-attempt-value { margin: 0; white-space: pre-wrap; word-break: break-all; max-height: 180px; overflow: auto; font-size: 12.5px; }
+pre.net-attempt-value { padding: 6px 8px; border-radius: 6px; background: var(--bg-code, rgba(127, 127, 127, 0.12)); }
+.net-attempt-stopped { font-weight: 600; color: var(--success, #2e8b57); }

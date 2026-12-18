@@ -400,7 +400,7 @@ def _configure_net_block(services: ConversationStorage) -> None:
     except Exception:                                   # no user store (tests, a reduced profile): None is the owner
         owner = ""
     net_block.configure(services.settings.paths.data_dir, owner)
-    net_block.install()
+    net_block.install(trap="engine.sandbox.network.trap")   # WEB red: programs run inside the network trap
     from engine.core.platform import agents_block      # the Agenti button: the same owner, the same data folder
     agents_block.configure(services.settings.paths.data_dir, owner)
 

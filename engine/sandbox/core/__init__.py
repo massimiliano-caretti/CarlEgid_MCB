@@ -22,6 +22,9 @@ Profiles (agent.sandbox in settings.yaml):
                for package installs and app checks; agent.sandbox_network_limited (off by default) gives those runs the
                "limited" network instead: a host allowlist, GET / HEAD only, through CarlEgid's filtering proxy, the
                only way out of the run's network namespace (engine/sandbox/network/proxy.py)
+             - without network: the sockets that resolve names from outside the namespace hidden too
+               (systemd-resolved, the system bus, avahi, nscd: mounts.RESOLVER_PATHS); with the WEB button red the
+               run goes through the network trap instead of an empty namespace (engine/sandbox/network/trap.py)
              - GPU devices only when requested (otherwise a minimal /dev)
              - its own PID namespace, killed with the engine
   workspace  compatibility profile (the behaviour before "task"): reads the whole system and HOME, writes

@@ -276,7 +276,10 @@ def offline_prefix() -> list[str] | None:
     from engine.sandbox.core import seccomp
     from engine.sandbox.core.detection import bwrap_path, bwrap_works
 
-    return [str(seccomp.launcher(bwrap_path())), "--dev-bind", "/", "/", "--unshare-net", "--"] if bwrap_works() else None
+    if not bwrap_works():
+        return None
+    return [str(seccomp.launcher(bwrap_path())), "--dev-bind", "/", "/", *_mounts_module.resolver_masks(), "--unshare-net",
+            "--"]
 
 
 def _refused_offline(chosen: str, purpose: str, limits: Any, context: "ToolContext", cwd: Path | None) -> "SandboxPlan":

@@ -513,12 +513,15 @@ def with_web_button(check, user_id: str | None):
     it red, no request of the page reaches the Internet (this computer and the home network stay as the rules say). The
     browser is another program, out of the socket guard's reach, so its requests are asked here, each one, live.
     """
-    from engine.core.platform import net_activity, net_block
+    from engine.core.platform import net_activity, net_attempts, net_block
 
     async def guarded(url: str) -> str | None:
         if net_block.blocked_for(user_id):
             host = (urlsplit(url).hostname or "") if "://" in url else ""
             if not net_activity.is_local(host):
+                net_attempts.record("page", user=net_block.user_key(user_id), host=host, url=url[:2000],
+                                    detail="the built-in browser was asked to open this address",
+                                    stopped="refused by the WEB button: the page was not opened")
                 return WEB_BUTTON_REFUSAL.format(host=host or url[:80])
         return await check(url)
     return guarded

@@ -20553,6 +20553,12 @@
       "title": "Active",
       "type": "boolean"
      },
+     "attempts": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Attempts",
+      "type": "object"
+     },
      "blocked": {
       "default": false,
       "title": "Blocked",
@@ -20613,10 +20619,140 @@
     "title": "NetworkActivity",
     "type": "object"
    },
+   "NetworkAttempt": {
+    "additionalProperties": true,
+    "description": "One attempt to reach the Internet that the WEB button stopped (engine/core/platform/net_attempts.py).",
+    "properties": {
+     "arguments": {
+      "default": "",
+      "title": "Arguments",
+      "type": "string"
+     },
+     "at": {
+      "title": "At",
+      "type": "number"
+     },
+     "conversation_id": {
+      "default": "",
+      "title": "Conversation Id",
+      "type": "string"
+     },
+     "data": {
+      "default": "",
+      "title": "Data",
+      "type": "string"
+     },
+     "detail": {
+      "default": "",
+      "title": "Detail",
+      "type": "string"
+     },
+     "host": {
+      "default": "",
+      "title": "Host",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "model": {
+      "default": "",
+      "title": "Model",
+      "type": "string"
+     },
+     "port": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Port"
+     },
+     "stopped": {
+      "default": "",
+      "title": "Stopped",
+      "type": "string"
+     },
+     "tool": {
+      "default": "",
+      "title": "Tool",
+      "type": "string"
+     },
+     "url": {
+      "default": "",
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "at",
+     "kind"
+    ],
+    "title": "NetworkAttempt",
+    "type": "object"
+   },
+   "NetworkAttempts": {
+    "additionalProperties": true,
+    "description": "GET /api/system/network-attempts: the signed-in user's attempts after a time, oldest first.",
+    "properties": {
+     "attempts": {
+      "items": {
+       "$ref": "#/components/schemas/NetworkAttempt"
+      },
+      "title": "Attempts",
+      "type": "array"
+     },
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     },
+     "last": {
+      "title": "Last",
+      "type": "number"
+     }
+    },
+    "required": [
+     "attempts",
+     "count",
+     "last"
+    ],
+    "title": "NetworkAttempts",
+    "type": "object"
+   },
+   "NetworkAttemptsCleared": {
+    "additionalProperties": true,
+    "description": "DELETE /api/system/network-attempts: how many of the user's attempts were forgotten.",
+    "properties": {
+     "cleared": {
+      "title": "Cleared",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cleared"
+    ],
+    "title": "NetworkAttemptsCleared",
+    "type": "object"
+   },
    "NetworkBlock": {
     "additionalProperties": true,
     "description": "The WEB button of the signed-in user (engine/core/platform/net_block.py): his Internet blocked.",
     "properties": {
+     "attempts": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Attempts",
+      "type": "object"
+     },
      "blocked": {
       "title": "Blocked",
       "type": "boolean"
@@ -77241,6 +77377,82 @@
    },
    "x-clients": [
     "vscode",
+    "web"
+   ]
+  },
+  "/api/system/network-attempts": {
+   "delete": {
+    "operationId": "clear_network_attempts_api_system_network_attempts_delete",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NetworkAttemptsCleared"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Clear Network Attempts",
+    "tags": [
+     "system"
+    ]
+   },
+   "get": {
+    "operationId": "network_attempts_api_system_network_attempts_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "after",
+      "required": false,
+      "schema": {
+       "default": 0.0,
+       "minimum": 0,
+       "title": "After",
+       "type": "number"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NetworkAttempts"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Network Attempts",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
     "web"
    ]
   },

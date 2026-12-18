@@ -133,8 +133,8 @@ def test_a_connection_already_open_is_cut_when_its_user_presses_the_button(state
     other, other_peer = socket.socketpair()
     try:
         with net_block._open_lock:                        # as _remember() records an Internet connection at connect
-            net_block._open[mine] = "u1"
-            net_block._open[other] = "u2"
+            net_block._open[mine] = ("u1", "93.184.216.34", 443)
+            net_block._open[other] = ("u2", "93.184.216.34", 443)
         mine.sendall(b"before")                           # open and transmitting
         assert peer.recv(16) == b"before"
         net_block.set_blocked("u1", True)
@@ -155,7 +155,7 @@ def test_a_press_in_another_process_cuts_this_ones_connections(state):
     mine, peer = socket.socketpair()
     try:
         with net_block._open_lock:
-            net_block._open[mine] = "u7"
+            net_block._open[mine] = ("u7", "93.184.216.34", 443)
         saved = state / net_block.FILE_NAME           # another CarlEgid process saved the press
         saved.write_text(json.dumps({"users": ["u7"]}))
         os.utime(saved, ns=(1, 1))
@@ -176,7 +176,7 @@ def test_only_internet_connections_of_marked_work_are_recorded(state):
             net_block._remember(sock, ("127.0.0.1", 11434))   # this computer: not recorded
             assert sock not in net_block._open
             net_block._remember(sock, ("93.184.216.34", 443))
-        assert net_block._open.get(sock) == "u3"
+        assert net_block._open.get(sock) == ("u3", "93.184.216.34", 443)
     finally:
         sock.close()
 

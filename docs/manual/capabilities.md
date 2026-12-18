@@ -708,3 +708,22 @@ The results live in the data folder (`skill_evals/`, included in backups), never
 `web_search`, `fetch_webpage` and `deep_research` (plan, parallel searches, report with citations) reach the
 Internet only when you ask for them. Reminders and scheduled tasks run even when no chat is open. Code:
 `engine/tools/web/`, `engine/assistant/scheduler/`.
+
+### The red WEB button: every attempt shown, and a trap
+
+With the WEB button red, nothing of your chats goes online: not the web tools, not the code or the commands the model
+runs, not the programs they start, not the built-in browser, not the pictures and videos linked in an answer. Every
+attempt is stopped and written down, and the button shows a red count: click it (or reopen the page) to see each
+attempt with its time, the chat, the model and the tool that made it, the address it was trying to reach and the data
+it was about to send or ask. The list stays on this computer (`data/network_attempts.jsonl`, readable by your user
+only); "Svuota" empties it.
+
+While the button is red, the programs the model starts run inside a trap: a sandbox with no network where a fake
+Internet answers instead of the real one. A name looked up gets a made-up address, a web request (also HTTPS, read
+through a certificate trusted only inside that sandbox) or an e-mail being sent is read whole and answered with an
+empty reply, any other connection gives its address and the first bytes it sends. Nothing can leave: the sandbox has
+no way out. So a local model altered to send your data somewhere shows where and what, and the model is told
+afterwards that those replies were not real. Limits: a program that accepts only the real site's certificate leaves
+only the address; UDP other than name lookups is not read. The same sandboxes without network also hide the system
+services that could look a name up from outside (systemd-resolved, the system bus, avahi, nscd). Code:
+`engine/core/platform/net_block.py`, `net_attempts.py`, `engine/sandbox/network/trap.py`, `trap_runner.py`.

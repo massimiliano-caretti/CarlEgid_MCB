@@ -4754,6 +4754,7 @@ export type MusicModelBody = {
 /** The WEB icon (engine/core/platform/net_activity.py): the tools and Internet hosts in use right now. */
 export type NetworkActivity = {
   active: boolean;
+  attempts?: Record<string, any>;
   blocked?: boolean;
   last_at: number | null;
   mcp: Record<string, any>;
@@ -4764,8 +4765,41 @@ export type NetworkActivity = {
   [key: string]: any;
 };
 
+/** One attempt to reach the Internet that the WEB button stopped (engine/core/platform/net_attempts.py). */
+export type NetworkAttempt = {
+  arguments?: string;
+  at: number;
+  conversation_id?: string;
+  data?: string;
+  detail?: string;
+  host?: string;
+  id: string;
+  kind: string;
+  model?: string;
+  port?: number | null;
+  stopped?: string;
+  tool?: string;
+  url?: string;
+  [key: string]: any;
+};
+
+/** GET /api/system/network-attempts: the signed-in user's attempts after a time, oldest first. */
+export type NetworkAttempts = {
+  attempts: Array<NetworkAttempt>;
+  count: number;
+  last: number;
+  [key: string]: any;
+};
+
+/** DELETE /api/system/network-attempts: how many of the user's attempts were forgotten. */
+export type NetworkAttemptsCleared = {
+  cleared: number;
+  [key: string]: any;
+};
+
 /** The WEB button of the signed-in user (engine/core/platform/net_block.py): his Internet blocked. */
 export type NetworkBlock = {
+  attempts?: Record<string, any>;
   blocked: boolean;
   refused: number;
   [key: string]: any;

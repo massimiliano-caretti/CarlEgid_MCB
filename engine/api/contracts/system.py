@@ -34,6 +34,7 @@ class NetworkActivity(Contract):
     mcp: dict[str, Any]          # MCP-W's own use: {active, recent, what, last_at}
     mcp_enabled: bool            # the MCP-W switch
     blocked: bool = False        # the WEB button of this user: his Internet blocked (net_block.py)
+    attempts: dict[str, Any] = {}  # {count, last}: the attempts the button stopped for him (net_attempts.py)
 
 
 class WebAgent(Contract):
@@ -61,6 +62,39 @@ class NetworkBlock(Contract):
 
     blocked: bool
     refused: int                 # connections and lookups refused since the start (every user's)
+    attempts: dict[str, Any] = {}  # {count, last}: the attempts the button stopped for him (net_attempts.py)
+
+
+class NetworkAttempt(Contract):
+    """One attempt to reach the Internet that the WEB button stopped (engine/core/platform/net_attempts.py)."""
+
+    id: str
+    at: float
+    kind: str                    # tool | connection | lookup | send | program | code | page
+    conversation_id: str = ""
+    model: str = ""
+    tool: str = ""
+    arguments: str = ""          # the tool call's arguments as the model wrote them
+    host: str = ""
+    port: int | None = None
+    url: str = ""
+    data: str = ""               # what it was about to send (a bounded preview)
+    detail: str = ""
+    stopped: str = ""
+
+
+class NetworkAttempts(Contract):
+    """GET /api/system/network-attempts: the signed-in user's attempts after a time, oldest first."""
+
+    attempts: list[NetworkAttempt]
+    count: int
+    last: float
+
+
+class NetworkAttemptsCleared(Contract):
+    """DELETE /api/system/network-attempts: how many of the user's attempts were forgotten."""
+
+    cleared: int
 
 
 class AgentsBlock(Contract):

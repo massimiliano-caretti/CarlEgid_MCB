@@ -7,7 +7,7 @@
  *
  * Security:
  *   - only http/https links are allowed (no javascript:)
- *   - remote images are loaded only with a click (an image hidden in an
+ *   - remote images and video players are loaded only with a click, never while the WEB button is red (an image hidden in an
  *     answer could otherwise send data to an external server)
  *   - the model output is untrusted: a dedicated DOMPurify instance drops every element or attribute that
  *     loads a remote resource by itself (srcset, style, video/audio/svg...), form controls (phishing),
@@ -22,6 +22,7 @@ import { copyToClipboard, el, icon } from "./dom.js";
 import { ICONS } from "./icons.js";
 import { enhanceTables } from "./table_copy.js";
 import { highlightCode, typesetFormula } from "./vendor_loader.js";
+import { webBlocked } from "./web_blocked.js";
 
 window.marked.setOptions({ gfm: true, breaks: false });
 
@@ -208,7 +209,7 @@ function decorateLink(link) {
   const embed = videoEmbedUrl(link.href);
   if (embed && openPreviewHandler) {
     const watch = el("button.watch-button", { title: t("Watch in the panel on the right"), text: `▶ ${t("Watch here")}` });
-    watch.addEventListener("click", () => openPreviewHandler({
+    watch.addEventListener("click", () => webBlocked() ? (watch.textContent = `⛔ ${WEB_BLOCKED_NOTE()}`) : openPreviewHandler({
       id: `link-${link.href}`, kind: "preview", preview_kind: "video_embed", embed_url: embed,
       source_url: link.href, title: link.textContent.slice(0, 60) || t("Video"),
     }));
@@ -235,6 +236,10 @@ function decorateImage(image) {
   const label = host ? t("Load image from {host}", { host }) : t("Load image from an external site");
   const loader = el("button.remote-image-button", { text: `🖼 ${label}`, title: source });
   loader.addEventListener("click", () => {
+    if (webBlocked()) {                      // even on a click: the address may carry data out (2026-12-18)
+      loader.textContent = `⛔ ${WEB_BLOCKED_NOTE()}`;
+      return;
+    }
     if (isSafeHttpUrl(source)) {
       image.referrerPolicy = "no-referrer";
       image.src = source;
@@ -243,6 +248,8 @@ function decorateImage(image) {
   });
   image.replaceWith(loader);
 }
+
+const WEB_BLOCKED_NOTE = () => t("Not loaded: the red WEB button blocks the Internet");
 
 /** Language declared in the block (```python) or guessed by highlight.js. */
 export function detectLanguage(codeElement) {

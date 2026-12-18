@@ -7,6 +7,7 @@
 # every setting of docs/OFF_FEATURES.md is in one of them unless its status needs no trial.
 
 switches:
+  lab.idle_runs: off by the owner's decision
   server.account_required: cpu-opt-in-checks
   server.chat_messaging_tools: cpu-opt-in-checks
   server.chat_messaging_wake: cpu-opt-in-checks
