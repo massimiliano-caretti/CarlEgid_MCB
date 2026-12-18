@@ -7,6 +7,26 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0745 - 2026-12-18
+
+- Every memory now says where it came from: written by you, saved by CarlEgid, read in a document, imported, or
+  unknown for the older ones. The memory panel shows it as a small label.
+- A memory that CarlEgid read in a web page, a mail or a document is saved as a plain note waiting for your
+  confirmation, never as a rule, and it never changes a memory of yours. Until you press Confirm the panel marks it
+  with a warning. This stops a page from planting instructions in CarlEgid's memory.
+- New Settings > Security page (owner only): one place that says, line by line, whether the sandbox really works on
+  this computer (tested, not assumed), local proof, the secret seal, backups, disk encryption, private files, the
+  update signature, the WEB button, the network trap and the audit log. No secret value is ever shown.
+- The private files line finds files in data/ and config/ that other users of this computer can read and offers a
+  fix you see before applying (data/ readable only by you, its files too). New installs create them that way.
+- The audit log now keeps a sealed checkpoint outside data/: restoring an older copy of the log, cutting its end or
+  rewriting a line is reported. After restoring a backup on purpose you can accept the log as it is now.
+- These checks run once after start, then daily, and in a few milliseconds; they can be switched off with
+  safety.security_self_checks (the page still answers when you open it).
+- The database is updated automatically when CarlEgid starts (memory origin column); the previous version can still
+  read it.
+- Action: none.
+
 ## G:001.0744 - 2026-12-18
 
 - A local MCP connector you add by hand now starts in CarlEgid's sandbox when this computer supports it: it sees only
