@@ -1,8 +1,8 @@
 {
   "name": "carlegid-vscode",
-  "displayName": "CarlEgid G:001.0741",
+  "displayName": "CarlEgid G:001.0742",
   "description": "%extension.description%",
-  "version": "1.741.0",
+  "version": "1.742.0",
   "publisher": "carlegid",
   "license": "MIT",
   "engines": { "vscode": "^1.82.0" },

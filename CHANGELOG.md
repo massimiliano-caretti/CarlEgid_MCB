@@ -7,6 +7,33 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0742 - 2026-12-18
+
+- Any four-legged animal is now alive in a 3D video, never a statue: a cat, dog, fox, wolf, lion, tiger, rabbit,
+  horse and about 50 more species walk, trot, gallop or hop at the speed of the scene with their feet planted, breathe,
+  blink, move ears and tail, sit, and open the mouth (a meow, a roar, panting). Their coat is natural (tabby, stripes,
+  spots, patches) and follows the colour you ask ("a red cat" is a ginger tabby). A model from the library that cannot
+  move (a statue, a figurine, a toy) is never used for a living animal; say "statue" if you want one, or "procedural"
+  to always get the animated body. Animated models already installed (Quaternius) are still preferred.
+- The eight faults found in the study of the model engines (Ollama, llama.cpp, colibrì, vLLM, Strata) are fixed: an
+  engine is started only once the previous one has really given the GPU back, a model another program uses in Ollama is
+  never unloaded, a server that stops answering is stopped before a new one starts, a server that serves another model
+  is not taken for ready, a request still running is never cut by a switch, and a model of an engine that is off is no
+  longer refused before the engine is started.
+- Engine calibration no longer records a failed measure as a good one: each engine is measured from cold several
+  times (engines.calibration_cold_runs, 2) and warm (engines.calibration_repeats, 3), the median is kept and the last
+  good measure stays when a new one fails.
+- Each answer now records which engine and which model really produced it, and the list of models tells apart the
+  ones configured, the ones that can be started, the loaded ones and the ready ones.
+- New, off until the GPU trials: one coordinator for every engine switch (engines.runtime_coordinator), and an "Auto"
+  engine choice that picks the engine that finishes the whole answer first, counting loading, reading the prompt and
+  writing the answer (engines.total_time_selector).
+- Why a model sometimes loads in 3 seconds and sometimes in 4 minutes: every start of an engine CarlEgid runs is now
+  measured (what was already in memory, what was read from the disk and how fast, memory shortage, the first prompt)
+  and the probable cause is named in GET /api/engines. It only reads (engines.load_profile, on). Keeping the slow
+  models warm in memory while CarlEgid is idle is ready but off (engines.page_cache_warm).
+- Action: none.
+
 ## G:001.0741 - 2026-12-18
 
 - The red WEB button now shows every attempt to go online. While it is red, nothing of your chats reaches the
