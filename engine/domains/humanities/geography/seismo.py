@@ -57,10 +57,27 @@ def magnitude_facts(args: dict) -> dict:
     return result
 
 
+def limit_of(args: dict) -> int:
+    """How many events one query asks for (limit, 1..500, default 100)."""
+    return max(1, min(500, int(args.get("limit") or 100)))
+
+
+def count_summary(events: list[dict], limit: int, order: str = "time") -> dict:
+    """{"count", "limit", "complete"(, "note")}: a list as long as the limit may be cut, so its length is not the
+    number of earthquakes of the area and period."""
+    summary: dict = {"count": len(events), "limit": limit, "complete": len(events) < limit}
+    if not summary["complete"]:
+        first = {"time": "most recent", "time-asc": "oldest", "magnitude": "largest",
+                 "magnitude-asc": "smallest"}.get(order, "first")
+        summary["note"] = (f"the list stops at the limit of {limit}: these are the {limit} {first} events, the "
+                           "catalogue may hold more for this area and period (a larger limit up to 500, a shorter "
+                           "period or a higher minimum magnitude gives the full list)")
+    return summary
+
+
 def query_url(args: dict, base: str = USGS_URL) -> str:
     """The FDSN query of the USGS catalogue (GeoJSON) for a place / box, a period and a magnitude range."""
-    query: dict = {"format": "geojson", "orderby": str(args.get("order") or "time"),
-                   "limit": max(1, min(500, int(args.get("limit") or 100)))}
+    query: dict = {"format": "geojson", "orderby": str(args.get("order") or "time"), "limit": limit_of(args)}
     for key in ("starttime", "endtime"):
         if args.get(key):
             query[key] = str(args[key])

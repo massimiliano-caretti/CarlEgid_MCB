@@ -441,9 +441,12 @@ def test_earthquakes_places_and_indicators(services, monkeypatch, tmp_path):
     quakes = run(GeoEarthquakesTool(), {"latitude": 44, "longitude": 10.4, "radius_km": 80, "min_magnitude": 4},
                  context)
     assert quakes.ok and '"largest_magnitude": 4.2' in quakes.output and "USGS" in quakes.output
+    assert '"complete": true' in quakes.output and '"limit": 100' in quakes.output
+    capped = run(GeoEarthquakesTool(), {"latitude": 44, "longitude": 10.4, "limit": 1}, context)
+    assert capped.ok and '"complete": false' in capped.output and "the catalogue may hold more" in capped.output
     assert any("USGS" in text for text in calls[0][1])
     bad = run(GeoEarthquakesTool(), {"order": "random"}, context)
-    assert not bad.ok and len(calls) == 1                                 # nothing fetched for an invalid query
+    assert not bad.ok and len(calls) == 2                                 # nothing fetched for an invalid query
 
     monkeypatch.setattr(services.settings.geography, "geonames_file", str(tmp_path / "none.txt"))
     place = run(GeoPlaceTool(), {"query": "Bologna"}, context)

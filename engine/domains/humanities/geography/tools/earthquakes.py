@@ -42,8 +42,8 @@ class GeoEarthquakesTool(DomainTool):
         except Exception as exc:
             return ToolResult.failure(f"USGS catalogue not reached: {exc}")
         magnitudes = [e["magnitude"] for e in events if isinstance(e["magnitude"], (int, float))]
-        result = {"count": len(events), "largest_magnitude": max(magnitudes) if magnitudes else None,
-                  "events": events}
+        result = {**seismo.count_summary(events, seismo.limit_of(arguments), str(arguments.get("order") or "time")),
+                  "largest_magnitude": max(magnitudes) if magnitudes else None, "events": events}
         return _result("geo earthquakes", result, context,
                        ["source: USGS Earthquake Hazards Program, FDSN event service (public domain); for Italy "
                         "INGV (terremoti.ingv.it) is the reference catalogue", f"query: {url}"])

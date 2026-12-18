@@ -95,8 +95,29 @@ def test_vincenty_against_the_published_test_line():
     assert reached["lat"] == pytest.approx(buninyong[0], abs=1e-8) and reached["lon"] == pytest.approx(buninyong[1], abs=1e-8)
     assert compass_point(306.87) == "NW" and compass_point(0) == "N" and compass_point(350) == "N"
     assert inverse(10, 10, 10, 10)["distance_m"] == 0
-    antipodal = inverse(0, 0, 0.5, 179.7)
-    assert "great circle" in antipodal["method"] and antipodal["distance_m"] > 19_000_000
+
+
+
+@pytest.mark.parametrize("points, metres, azimuth", [
+    # reference values: Karney's algorithm (GeographicLib, through pyproj's Geod "WGS84"), to 0.1 mm
+    ((0, 0, 0.5, 179.7), 19_944_127.4208, 15.55688),
+    ((10, 20, -10.2, -160.1), 19_981_121.5978, 172.79576),
+    ((45, 10, -44.9, -170.2), 19_990_063.1450, 20.27706),
+    ((1, 0, -1, 179.9), 20_003_008.4215, None),          # symmetric: 9.547° and 170.453° tie
+    ((0, 0, 0, 180), 20_003_931.4586, None),          # twice the meridian quadrant 10,001,965.7293 m (either pole)
+    ((0, 0, 0, 179.5), 19_980_861.9089, None),        # two geodesics of equal length, north and south
+])
+def test_nearly_antipodal_points_are_solved_on_the_ellipsoid(points, metres, azimuth):
+    from engine.domains.humanities.geography.coords import direct, inverse
+
+    line = inverse(*points)
+    assert "great circle" not in line["method"] and "nearly antipodal" in line["method"]
+    assert line["distance_m"] == pytest.approx(metres, abs=0.001)        # the sphere was up to 11 km off
+    if azimuth is not None:
+        assert line["azimuth1_deg"] == pytest.approx(azimuth, abs=1e-4)
+    reached = direct(points[0], points[1], line["azimuth1_deg"], line["distance_m"])
+    assert reached["lat"] == pytest.approx(points[2], abs=1e-7)
+    assert (reached["lon"] - points[3] + 180) % 360 - 180 == pytest.approx(0, abs=1e-7)
 
 
 def _cell_area_km2(lat1: float, lat2: float, dlon: float) -> float:
@@ -254,6 +275,11 @@ def test_seismology():
                                                 "properties": {"mag": 6.1, "magType": "mww", "place": "L'Aquila",
                                                                "time": 1238975442000, "url": "https://x"}}]})
     assert events[0]["time_utc"] == "2009-04-05T23:50:42+00:00" and events[0]["depth_km"] == 9.5
+    # the length of a list that reached the limit is not the number of earthquakes: said so
+    assert seismo.limit_of({}) == 100 and seismo.limit_of({"limit": 9999}) == 500
+    assert seismo.count_summary(events, 100) == {"count": 1, "limit": 100, "complete": True}
+    full = seismo.count_summary(events * 20, 20, "magnitude")
+    assert full["complete"] is False and full["count"] == 20 and "the 20 largest events" in full["note"]
 
 
 def test_geologic_time_scale():

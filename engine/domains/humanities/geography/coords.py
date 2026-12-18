@@ -8,8 +8,8 @@ Coordinates on the WGS84 ellipsoid, in pure Python (no pyproj needed):
   - MGRS: the 100 km square letters of the WGS84 scheme (AA / AL letter offsets for the zone sets), 1 m .. 10 km
     precision, back to UTM and latitude / longitude (the 2,000 km northing cycle resolved by the latitude band);
   - geodesics: Vincenty's inverse and direct formulas on the ellipsoid (distance to ~0.1 mm, initial / final
-    azimuths); nearly antipodal points, where the inverse does not converge, fall back to the great circle on the
-    mean sphere and say so;
+    azimuths); nearly antipodal points, where the inverse does not converge, are solved with the direct formula
+    (Newton's method on the azimuth and the distance; the great circle on the mean sphere, said so, only if that fails);
   - areas: polygon area with geodesic edges on the authalic sphere (latitudes mapped to authalic latitudes, then the
     exact spherical excess of each edge), holes subtracted;
   - time zone of a point: timezonefinder (offline) when installed in the engine's environment.
@@ -269,6 +269,12 @@ def inverse(lat1: float, lon1: float, lat2: float, lon2: float) -> dict:
         if abs(lam - previous) < 1e-12:
             break
     else:
+        solved = _antipodal(lat1, lon1, lat2, lon2)
+        if solved is not None:
+            return {"distance_m": round(solved[0], 4), "azimuth1_deg": round(solved[1], 6),
+                    "azimuth2_deg": round(solved[2], 6),
+                    "method": "Vincenty direct solved for the second point (WGS84; nearly antipodal points, where "
+                              "Vincenty's inverse does not converge)"}
         distance = great_circle_m(lat1, lon1, lat2, lon2)
         return {"distance_m": round(distance, 3), "azimuth1_deg": round(initial_bearing(lat1, lon1, lat2, lon2), 6),
                 "azimuth2_deg": None, "method": "great circle on the mean sphere (nearly antipodal points: Vincenty "
@@ -288,6 +294,13 @@ def inverse(lat1: float, lon1: float, lat2: float, lon2: float) -> dict:
 def direct(lat: float, lon: float, azimuth_deg: float, distance_m: float) -> dict:
     """The point reached from (lat, lon) going distance_m along the geodesic with the initial azimuth (Vincenty)."""
     lat, lon = _check_lat_lon(lat, lon)
+    lat2, lon2, az2 = _direct(lat, lon, azimuth_deg, distance_m)
+    return {"lat": round(lat2, 9), "lon": round(lon2, 9), "final_azimuth_deg": round(az2, 6),
+            "method": "Vincenty direct (WGS84)"}
+
+
+def _direct(lat: float, lon: float, azimuth_deg: float, distance_m: float) -> tuple[float, float, float]:
+    """direct() unrounded: (lat2, lon2, final azimuth) in degrees."""
     alpha1 = math.radians(float(azimuth_deg))
     s = float(distance_m)
     tan_u1 = (1 - F) * math.tan(math.radians(lat))
@@ -319,8 +332,45 @@ def direct(lat: float, lon: float, azimuth_deg: float, distance_m: float) -> dic
     L = lam - (1 - C) * F * sin_alpha * (sigma + C * sin_sigma * (cos_2sm + C * cos_sigma * (-1 + 2 * cos_2sm ** 2)))
     lon2 = (lon + math.degrees(L) + 180) % 360 - 180
     az2 = math.degrees(math.atan2(sin_alpha, -x)) % 360
-    return {"lat": round(math.degrees(lat2), 9), "lon": round(lon2, 9), "final_azimuth_deg": round(az2, 6),
-            "method": "Vincenty direct (WGS84)"}
+    return math.degrees(lat2), lon2, az2
+
+
+def _antipodal(lat1: float, lon1: float, lat2: float, lon2: float) -> tuple[float, float, float] | None:
+    """
+    (distance m, initial azimuth, final azimuth) of nearly antipodal points, where Vincenty's inverse does not
+    converge: the direct problem solved for the azimuth and the distance that reach the second point (Newton's method
+    on the north / east miss in metres, numerical Jacobian), started from 24 azimuths; the shortest geodesic found
+    wins (two can tie: through either pole). None when no start reaches the point within 1 mm.
+    """
+    metres_per_degree = math.pi * MEAN_RADIUS_M / 180
+    east_scale = metres_per_degree * math.cos(math.radians(lat2))
+
+    def miss(azimuth: float, distance: float) -> tuple[float, float]:
+        lat, lon, _ = _direct(lat1, lon1, azimuth, distance)
+        return (lat - lat2) * metres_per_degree, ((lon - lon2 + 180) % 360 - 180) * east_scale
+
+    start = great_circle_m(lat1, lon1, lat2, lon2)
+    best: tuple[float, float] | None = None
+    for azimuth in (step * 15.0 for step in range(24)):
+        distance = start
+        for _ in range(60):
+            north, east = miss(azimuth, distance)
+            if math.hypot(north, east) < 1e-4:
+                break
+            a_north, a_east = miss(azimuth + 1e-5, distance)
+            s_north, s_east = miss(azimuth, distance + 1.0)
+            j11, j12 = (a_north - north) / 1e-5, s_north - north
+            j21, j22 = (a_east - east) / 1e-5, s_east - east
+            det = j11 * j22 - j12 * j21
+            if det == 0:
+                break
+            azimuth = (azimuth + max(-20.0, min(20.0, (-north * j22 + east * j12) / det))) % 360
+            distance += max(-200_000.0, min(200_000.0, (-east * j11 + north * j21) / det))
+        if distance > 0 and math.hypot(*miss(azimuth, distance)) < 1e-3 and (best is None or distance < best[1]):
+            best = (azimuth, distance)
+    if best is None:
+        return None
+    return best[1], best[0], _direct(lat1, lon1, best[0], best[1])[2]
 
 
 def great_circle_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
