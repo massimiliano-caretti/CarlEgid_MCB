@@ -1,0 +1,113 @@
+{
+ "id": "multi_objective",
+ "version": 1,
+ "name": "multi-objective optimisation (Pareto front)",
+ "signature": {
+  "objective": [
+   "min",
+   "max",
+   "decide",
+   "find"
+  ],
+  "any": [
+   "property:many_objectives"
+  ]
+ },
+ "applicable_when": [
+  {
+   "id": "several_objectives",
+   "text": "two or more objectives that pull against each other",
+   "test": {
+    "property": "many_objectives"
+   }
+  },
+  {
+   "id": "options_listed",
+   "text": "a finite list of options to compare",
+   "test": {
+    "domain": [
+     "category",
+     "set"
+    ]
+   }
+  }
+ ],
+ "limitations": [
+  "the weighted pick depends on the weights: state them; a continuous design space needs an optimiser per weight"
+ ],
+ "principle": "Keep only options no other beats on every objective (the Pareto front); a choice among them needs stated weights or a rule.",
+ "prerequisite": "Comparable numbers for every objective of every option.",
+ "counterexample": "One objective with the others as hard limits: a constrained single-objective problem is simpler and exact.",
+ "solver": {
+  "kind": "methods",
+  "function": "pareto_front",
+  "call": "run_python: from carlegid_math import methods; methods.pareto_front(options={name: {objective: value}}, senses={objective: 'min'|'max'}, weights=None)"
+ },
+ "domains": [
+  "finance",
+  "manufacturing",
+  "logistics",
+  "networking"
+ ],
+ "example": {
+  "problem": "Suppliers S1-S4 with (cost, delivery days): S1 (10, 5), S2 (8, 7), S3 (12, 4), S4 (11, 6); both to minimise.",
+  "structure": {
+   "objective": {
+    "sense": "decide",
+    "of": "supplier"
+   },
+   "variables": [
+    {
+     "name": "supplier",
+     "domain": "category"
+    }
+   ],
+   "properties": [
+    "many_objectives"
+   ]
+  },
+  "solver_args": {
+   "options": {
+    "S1": {
+     "cost": 10,
+     "days": 5
+    },
+    "S2": {
+     "cost": 8,
+     "days": 7
+    },
+    "S3": {
+     "cost": 12,
+     "days": 4
+    },
+    "S4": {
+     "cost": 11,
+     "days": 6
+    }
+   },
+   "senses": {
+    "cost": "min",
+    "days": "min"
+   }
+  },
+  "expected": [
+   [
+    "front",
+    [
+     "S1",
+     "S2",
+     "S3"
+    ],
+    0
+   ],
+   [
+    "dominated",
+    [
+     "S4"
+    ],
+    0
+   ]
+  ],
+  "answer": "S1, S2, S3 on the front; S4 is dominated by S1"
+ }
+}

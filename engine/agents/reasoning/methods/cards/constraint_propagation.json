@@ -1,0 +1,121 @@
+{
+ "id": "constraint_propagation",
+ "version": 1,
+ "name": "constraint propagation",
+ "signature": {
+  "objective": [
+   "find",
+   "decide"
+  ],
+  "any": [
+   "property:deduction"
+  ]
+ },
+ "applicable_when": [
+  {
+   "id": "finite_domains",
+   "text": "every variable takes values from a finite list",
+   "test": {
+    "no_domain": [
+     "real"
+    ]
+   }
+  },
+  {
+   "id": "constraints_stated",
+   "text": "the rules are stated as constraints",
+   "test": {
+    "constraints_at_least": 1
+   }
+  }
+ ],
+ "limitations": [
+  "propagation alone may leave several values: finish with search (constraint satisfaction)"
+ ],
+ "principle": "Remove every value with no support in a neighbour's domain and repeat until nothing changes: forced values and contradictions appear without search.",
+ "prerequisite": "Finite domains and binary (or unary) constraints.",
+ "counterexample": "Constraints over many variables at once that only fail on full assignments: propagation prunes little.",
+ "solver": {
+  "kind": "methods",
+  "function": "arc_consistency",
+  "call": "run_python: from carlegid_math import methods; methods.arc_consistency(variables={name: [values]}, constraints=[[op, a, b], ...])"
+ },
+ "domains": [
+  "scheduling",
+  "games",
+  "chemistry",
+  "manufacturing"
+ ],
+ "example": {
+  "problem": "x, y, z in {1, 2, 3} with x < y and y < z: which values are forced?",
+  "structure": {
+   "objective": {
+    "sense": "find",
+    "of": "forced values"
+   },
+   "variables": [
+    {
+     "name": "x",
+     "domain": "integer"
+    }
+   ],
+   "constraints": [
+    {
+     "kind": "order",
+     "text": "x < y < z"
+    }
+   ],
+   "properties": [
+    "deduction"
+   ]
+  },
+  "solver_args": {
+   "variables": {
+    "x": [
+     1,
+     2,
+     3
+    ],
+    "y": [
+     1,
+     2,
+     3
+    ],
+    "z": [
+     1,
+     2,
+     3
+    ]
+   },
+   "constraints": [
+    [
+     "<",
+     "x",
+     "y"
+    ],
+    [
+     "<",
+     "y",
+     "z"
+    ]
+   ]
+  },
+  "expected": [
+   [
+    "forced",
+    {
+     "x": 1,
+     "y": 2,
+     "z": 3
+    },
+    0
+   ],
+   [
+    "unsatisfiable",
+    false,
+    0
+   ]
+  ],
+  "answer": "x = 1, y = 2, z = 3"
+ }
+}

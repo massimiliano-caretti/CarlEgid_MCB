@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**284 settings are off by default**: 8 measured, adopted, 42 measured, not adopted, 3 measured, not adopted (one probe only: repeat under the LAB-2c rule before switching on), 9 off by the owner's decision, 119 opt-in by design, 30 waiting for its A/B, 61 waiting for its GPU run, 12 waiting for its live check.
+**285 settings are off by default**: 8 measured, adopted, 42 measured, not adopted, 3 measured, not adopted (one probe only: repeat under the LAB-2c rule before switching on), 9 off by the owner's decision, 119 opt-in by design, 30 waiting for its A/B, 62 waiting for its GPU run, 12 waiting for its live check.
 
 ## server
 
@@ -326,6 +326,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `reasoning.problem_structure` | `false` | RSN-1: on a turn the difficulty gate marks hard, the existing intent side question also asks for the problem's structure (entities, relations, objective, variables, constraints, essential facts vs conventions), schema-checked and shown in the Intent note. OFF until the RSN-BENCH A/B | waiting for its GPU run | tests/unit/agents/reasoning/test_representation.py (schema checks, byte-identical prompts when off and on simple turns, the added tokens on hard turns with a recorded fake model: scripts/eval/reasoning_overhead.py) | RSN-RUN: the RSN-BENCH A/B (scripts/eval/reasoning_bench.py, arm C against arm B) is kept by LAB-2c: no lower pass rate, more verified solutions per hour, at equal token and time budgets |
+| `reasoning.method_hints` | `false` | RSN-2: that structure matched against the method library (engine/agents/reasoning/methods/, each applicability condition checked, misleading analogies refused): one short optional hint with its solver in the single hint slot. Needs problem_structure; OFF until the RSN-BENCH A/B | waiting for its GPU run | tests/unit/agents/reasoning/test_methods.py (every card valid, every seed solver on its worked example, the owner's six-activity case: 2 shifts, 3 with A-C; misleading analogies refused with the failed conditions) | RSN-RUN: the RSN-BENCH A/B (arm D against arm C) is kept by LAB-2c at equal token and time budgets |
 
 ## safety
 

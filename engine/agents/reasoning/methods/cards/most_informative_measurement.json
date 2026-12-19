@@ -1,0 +1,110 @@
+{
+ "id": "most_informative_measurement",
+ "version": 1,
+ "name": "most informative measurement",
+ "signature": {
+  "objective": [
+   "decide",
+   "find"
+  ],
+  "any": [
+   "relation:measures"
+  ]
+ },
+ "applicable_when": [
+  {
+   "id": "hypotheses_open",
+   "text": "several hypotheses are still open",
+   "test": {
+    "property": "uncertain"
+   }
+  },
+  {
+   "id": "outcomes_known",
+   "text": "what each measurement would show under each hypothesis is known",
+   "test": {
+    "property": "likelihood_known"
+   }
+  }
+ ],
+ "limitations": [
+  "one step ahead (greedy); measurement costs are not weighed unless added"
+ ],
+ "principle": "Pick the measurement whose outcome is expected to remove the most uncertainty: maximum expected information gain (mutual information).",
+ "prerequisite": "A list of hypotheses and each measurement's outcome under each.",
+ "counterexample": "Outcomes unknown under the hypotheses: the gain cannot be computed and any choice is a guess.",
+ "solver": {
+  "kind": "methods",
+  "function": "most_informative",
+  "call": "run_python: from carlegid_math import methods; methods.most_informative(priors={h: p}, tests={name: {h: outcome}})"
+ },
+ "domains": [
+  "biology",
+  "networking",
+  "physics",
+  "manufacturing"
+ ],
+ "example": {
+  "problem": "Four equally likely faulty modules M1-M4; probe A tells {M1, M2} from {M3, M4}, probe B tells M1 from the rest.",
+  "structure": {
+   "entities": [
+    "M1",
+    "M2",
+    "M3",
+    "M4"
+   ],
+   "relations": [
+    {
+     "kind": "measures",
+     "between": [
+      "probe",
+      "module"
+     ]
+    }
+   ],
+   "objective": {
+    "sense": "decide",
+    "of": "which probe first"
+   },
+   "properties": [
+    "uncertain",
+    "likelihood_known"
+   ]
+  },
+  "solver_args": {
+   "priors": {
+    "M1": 0.25,
+    "M2": 0.25,
+    "M3": 0.25,
+    "M4": 0.25
+   },
+   "tests": {
+    "A": {
+     "M1": "left",
+     "M2": "left",
+     "M3": "right",
+     "M4": "right"
+    },
+    "B": {
+     "M1": "yes",
+     "M2": "no",
+     "M3": "no",
+     "M4": "no"
+    }
+   }
+  },
+  "expected": [
+   [
+    "best",
+    "A",
+    0
+   ],
+   [
+    "gains_bits.A",
+    1.0,
+    1e-09
+   ]
+  ],
+  "answer": "probe A: 1 bit against 0.81"
+ }
+}

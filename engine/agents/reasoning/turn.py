@@ -2,7 +2,9 @@
 The reasoning layer's one entry point in a turn (engine/agents/loop/prompting.py, right after the Intent Contract of
 a turn with the intent side question is built): when the side question asked for the problem's structure (RSN-1:
 reasoning.problem_structure on and the turn hard), the STRUCTURE line is schema-checked and joins the contract; what
-happened is recorded (exposure.py). Nothing runs on any other turn: no prompt, note or state changes.
+happened is recorded (exposure.py). With reasoning.method_hints on too, the structure is matched against the method
+library (RSN-2, methods/matcher.py) and the one admissible method goes to the single hint slot. Nothing runs on any
+other turn: no prompt, note or state changes.
 """
 
 from __future__ import annotations
@@ -14,6 +16,11 @@ from engine.agents.reasoning.exposure import INVALID, VALID, Exposure
 
 logger = logging.getLogger(__name__)
 FIELD = "structure"                              # the side question's fields key (requirements.extract_requirements)
+
+
+def _setting(loop: Any, name: str) -> bool:
+    reasoning = getattr(getattr(getattr(loop, "_services", None), "settings", None), "reasoning", None)
+    return getattr(reasoning, name, False) is True
 
 
 def after_contract(loop: Any, fields: dict | None) -> Exposure | None:
@@ -30,6 +37,10 @@ def after_contract(loop: Any, fields: dict | None) -> Exposure | None:
         exposure.structure_status, exposure.features = VALID, structure.features()
         if contract is not None:
             contract.structure = structure
+            if _setting(loop, "method_hints"):             # RSN-2: the method library, one optional hint
+                from engine.agents.reasoning.methods import matcher
+
+                matcher.apply(contract, structure, exposure)
     elif fields.get(FIELD) is not None:
         exposure.structure_status = INVALID
     loop.reasoning_exposure = exposure

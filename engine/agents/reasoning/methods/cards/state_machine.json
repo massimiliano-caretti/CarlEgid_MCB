@@ -1,0 +1,116 @@
+{
+ "id": "state_machine",
+ "version": 1,
+ "name": "state machine",
+ "signature": {
+  "objective": [
+   "find",
+   "decide",
+   "count"
+  ],
+  "any": [
+   "relation:transitions",
+   "property:finite_states"
+  ]
+ },
+ "applicable_when": [
+  {
+   "id": "finite_states",
+   "text": "a finite set of states and listed transitions",
+   "test": {
+    "property": "finite_states"
+   }
+  },
+  {
+   "id": "deterministic",
+   "text": "each input leads to one next state (for probabilities: math_lab markov_chain)",
+   "test": {
+    "no_property": "uncertain"
+   }
+  }
+ ],
+ "limitations": [
+  "no timing or probabilities; for transition probabilities use math_lab markov_chain"
+ ],
+ "principle": "States are nodes and transitions labelled edges; breadth-first search gives reachability, dead ends and the shortest input sequence.",
+ "prerequisite": "Every state and transition listed.",
+ "counterexample": "Random transitions with probabilities: a Markov chain, not a deterministic machine.",
+ "solver": {
+  "kind": "methods",
+  "function": "state_machine",
+  "call": "run_python: from carlegid_math import methods; methods.state_machine(transitions={state: {input: next}}, start, targets)"
+ },
+ "domains": [
+  "networking",
+  "games",
+  "manufacturing",
+  "finance"
+ ],
+ "example": {
+  "problem": "An order goes new -pay-> paid -ship-> shipped -deliver-> delivered; new -cancel-> cancelled; refunded is listed but never entered.",
+  "structure": {
+   "entities": [
+    "new",
+    "paid",
+    "shipped",
+    "delivered",
+    "cancelled",
+    "refunded"
+   ],
+   "relations": [
+    {
+     "kind": "transitions",
+     "between": [
+      "new",
+      "paid"
+     ]
+    }
+   ],
+   "objective": {
+    "sense": "find",
+    "of": "unreachable states"
+   },
+   "properties": [
+    "finite_states"
+   ]
+  },
+  "solver_args": {
+   "transitions": {
+    "new": {
+     "pay": "paid",
+     "cancel": "cancelled"
+    },
+    "paid": {
+     "ship": "shipped"
+    },
+    "shipped": {
+     "deliver": "delivered"
+    },
+    "refunded": {}
+   },
+   "start": "new",
+   "targets": [
+    "delivered"
+   ]
+  },
+  "expected": [
+   [
+    "unreachable",
+    [
+     "refunded"
+    ],
+    0
+   ],
+   [
+    "routes.delivered",
+    [
+     "pay",
+     "ship",
+     "deliver"
+    ],
+    0
+   ]
+  ],
+  "answer": "refunded is unreachable; pay, ship, deliver reaches delivered"
+ }
+}

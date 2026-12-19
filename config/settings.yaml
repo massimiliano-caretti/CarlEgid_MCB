@@ -2135,6 +2135,9 @@ reasoning:                             # the reasoning layer (TODO_LIST 1.0b, en
   problem_structure: false             # RSN-1: on a turn the difficulty gate marks hard, the existing intent side question also asks for the
                                        # problem's structure (entities, relations, objective, variables, constraints, essential facts vs
                                        # conventions), schema-checked and shown in the Intent note. OFF until the RSN-BENCH A/B
+  method_hints: false                  # RSN-2: that structure matched against the method library (engine/agents/reasoning/methods/, each
+                                       # applicability condition checked, misleading analogies refused): one short optional hint with its
+                                       # solver in the single hint slot. Needs problem_structure; OFF until the RSN-BENCH A/B
 
 midi:                                  # MIDI files: create_midi, inspect_file / summarize_document on .mid/.midi/.kar (engine/formats/midi)
   soundfont: ""                        # path of a .sf2/.sf3 SoundFont ("" = looked for in /usr/share/sounds/sf2, /usr/share/soundfonts, ~/.local/share/soundfonts, <carlegid_tools env>/share/soundfonts)

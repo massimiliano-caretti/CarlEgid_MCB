@@ -1,0 +1,87 @@
+{
+ "id": "divide_and_conquer",
+ "version": 1,
+ "name": "divide and conquer",
+ "signature": {
+  "objective": [
+   "min",
+   "max",
+   "find",
+   "count",
+   "estimate"
+  ],
+  "any": [
+   "property:independent_subproblems"
+  ]
+ },
+ "applicable_when": [
+  {
+   "id": "independent_subproblems",
+   "text": "the parts can be solved without each other",
+   "test": {
+    "property": "independent_subproblems"
+   }
+  },
+  {
+   "id": "combinable",
+   "text": "part results combine cheaply into the whole",
+   "test": {
+    "property": "combinable"
+   }
+  },
+  {
+   "id": "no_shared_work",
+   "text": "the parts do not repeat each other's work (else dynamic programming)",
+   "test": {
+    "no_property": "overlapping_subproblems"
+   }
+  }
+ ],
+ "limitations": [
+  "the gain depends on the cost of splitting and combining (the master theorem tells it)"
+ ],
+ "principle": "Split into independent parts of the same kind, solve each recursively, combine; T(n) = a T(n/b) + f(n) gives the cost.",
+ "prerequisite": "Independent parts and a cheap combination step.",
+ "counterexample": "Parts that share sub-results (Fibonacci-like recursion): memoise with dynamic programming.",
+ "solver": {
+  "kind": "methods",
+  "function": "master_theorem",
+  "call": "run_python: from carlegid_math import methods; methods.master_theorem(a, b, d, log_power=0)"
+ },
+ "domains": [
+  "networking",
+  "physics",
+  "finance"
+ ],
+ "example": {
+  "problem": "Sorting by halves: two halves sorted recursively, merged in linear time.",
+  "structure": {
+   "objective": {
+    "sense": "estimate",
+    "of": "running time"
+   },
+   "properties": [
+    "independent_subproblems",
+    "combinable"
+   ]
+  },
+  "solver_args": {
+   "a": 2,
+   "b": 2,
+   "d": 1
+  },
+  "expected": [
+   [
+    "case",
+    2,
+    0
+   ],
+   [
+    "growth",
+    "Theta(n^1 log^1 n)",
+    0
+   ]
+  ],
+  "answer": "Theta(n log n)"
+ }
+}

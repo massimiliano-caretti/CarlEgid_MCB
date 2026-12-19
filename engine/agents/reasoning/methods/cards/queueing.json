@@ -1,0 +1,108 @@
+{
+ "id": "queueing",
+ "version": 1,
+ "name": "queueing (M/M/c)",
+ "signature": {
+  "objective": [
+   "min",
+   "estimate",
+   "decide"
+  ],
+  "any": [
+   "property:random_arrivals"
+  ]
+ },
+ "applicable_when": [
+  {
+   "id": "memoryless",
+   "text": "random (Poisson) arrivals and exponential service times",
+   "test": {
+    "property": "memoryless"
+   }
+  },
+  {
+   "id": "steady_state",
+   "text": "the long-run average is wanted, not a start-up transient",
+   "test": {
+    "property": "steady_state"
+   }
+  },
+  {
+   "id": "stable",
+   "text": "arrivals stay below the total service rate (or the number of servers is what is minimised)",
+   "test": {
+    "less": [
+     "arrival_rate",
+     "service_rate"
+    ],
+    "times": "servers",
+    "or_minimised": true
+   }
+  }
+ ],
+ "limitations": [
+  "other distributions need M/G/1 (Pollaczek-Khinchine) or simulation",
+  "no priorities, no abandonment"
+ ],
+ "principle": "With utilisation rho = lambda / (c mu) below 1, Erlang C gives the chance to wait and Little's law L = lambda W ties lengths to times.",
+ "prerequisite": "Memoryless arrivals and service, identical servers, utilisation below 1.",
+ "counterexample": "Arrivals faster than the servers can serve (rho >= 1): the queue grows without bound.",
+ "solver": {
+  "kind": "methods",
+  "function": "queue_mmc",
+  "call": "run_python: from carlegid_math import methods; methods.queue_mmc(arrival_rate, service_rate, servers)"
+ },
+ "domains": [
+  "networking",
+  "logistics",
+  "manufacturing",
+  "finance"
+ ],
+ "example": {
+  "problem": "Jobs arrive at 4 per minute at random; one worker serves 5 per minute on average: the average wait in line.",
+  "structure": {
+   "objective": {
+    "sense": "estimate",
+    "of": "average wait"
+   },
+   "properties": [
+    "random_arrivals",
+    "memoryless",
+    "steady_state"
+   ],
+   "quantities": {
+    "arrival_rate": 4,
+    "service_rate": 5,
+    "servers": 1
+   }
+  },
+  "solver_args": {
+   "arrival_rate": 4,
+   "service_rate": 5,
+   "servers": 1
+  },
+  "expected": [
+   [
+    "utilisation",
+    0.8,
+    1e-09
+   ],
+   [
+    "Lq",
+    3.2,
+    1e-09
+   ],
+   [
+    "Wq",
+    0.8,
+    1e-09
+   ],
+   [
+    "W",
+    1.0,
+    1e-09
+   ]
+  ],
+  "answer": "utilisation 0.8, 3.2 jobs waiting, 0.8 minutes in line"
+ }
+}

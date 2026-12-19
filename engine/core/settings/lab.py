@@ -54,3 +54,7 @@ class ReasoningSettings:
     # variables, constraints, essential facts vs conventions), schema-checked, shown in the Intent note. No extra model
     # call; OFF by default
     problem_structure: bool = False
+    # method_hints (RSN-2, engine/agents/reasoning/methods/): the structure is matched against the method library (every
+    # applicability condition checked, misleading analogies refused) and the one admissible method is offered as a
+    # short, optional hint in the single hint slot, with its solver. Needs problem_structure; OFF by default
+    method_hints: bool = False
