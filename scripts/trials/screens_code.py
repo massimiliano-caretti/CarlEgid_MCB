@@ -73,6 +73,9 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
                 "arm C against arm B at equal budgets, the LAB-2c rule); a micro task at normal effort never asks for it"),
     NotTrialled("reasoning.method_hints", "elsewhere", "RSN-2's method hint, on top of the problem structure: judged by "
                 "RSN-RUN (arm D against arm C, the LAB-2c rule); its checks tests/unit/agents/reasoning/test_methods.py"),
+    NotTrialled("reasoning.subtask_memory", "elsewhere", "RSN-8's subtask experiences, retrieved on hard turns only and "
+                "only once promoted by the LAB-2c validation: judged by RSN-RUN (the same arm with and without them); its "
+                "checks tests/unit/agents/reasoning/test_experience.py"),
     NotTrialled("agent.trajectory_labels", "deployer", "a deployer's choice: labels each coding turn pass / fail / "
                 "reverted for an export (GET /api/runs/trajectories); it changes no turn, so there is nothing to gain "
                 "or lose in a turn"),

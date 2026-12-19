@@ -3,8 +3,10 @@ The reasoning layer's one entry point in a turn (engine/agents/loop/prompting.py
 a turn with the intent side question is built): when the side question asked for the problem's structure (RSN-1:
 reasoning.problem_structure on and the turn hard), the STRUCTURE line is schema-checked and joins the contract; what
 happened is recorded (exposure.py). With reasoning.method_hints on too, the structure is matched against the method
-library (RSN-2, methods/matcher.py) and the one admissible method goes to the single hint slot. Nothing runs on any
-other turn: no prompt, note or state changes.
+library (RSN-2, methods/matcher.py) and the one admissible method goes to the single hint slot. With
+reasoning.subtask_memory on, the active subtask experiences (RSN-8, experience/retrieve.py) are retrieved by the same
+structure and the subtask's intent; one takes the slot only when no method did (the precedence rule, recorded). Nothing
+runs on any other turn: no prompt, note or state changes.
 """
 
 from __future__ import annotations
@@ -41,6 +43,10 @@ def after_contract(loop: Any, fields: dict | None) -> Exposure | None:
                 from engine.agents.reasoning.methods import matcher
 
                 matcher.apply(contract, structure, exposure)
+            if _setting(loop, "subtask_memory"):           # RSN-8: one verified subtask experience, after the method
+                from engine.agents.reasoning.experience import retrieve
+
+                retrieve.apply_turn(loop, contract, structure, exposure)
     elif fields.get(FIELD) is not None:
         exposure.structure_status = INVALID
     loop.reasoning_exposure = exposure

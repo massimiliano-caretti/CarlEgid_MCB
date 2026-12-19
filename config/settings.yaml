@@ -2138,6 +2138,9 @@ reasoning:                             # the reasoning layer (TODO_LIST 1.0b, en
   method_hints: false                  # RSN-2: that structure matched against the method library (engine/agents/reasoning/methods/, each
                                        # applicability condition checked, misleading analogies refused): one short optional hint with its
                                        # solver in the single hint slot. Needs problem_structure; OFF until the RSN-BENCH A/B
+  subtask_memory: false                # RSN-8: the active subtask experiences (category, intent, principle, prerequisite, counterexample;
+                                       # only from CarlEgid's own verified lab runs, promoted by LAB-2c) retrieved by the structure and the
+                                       # subtask's intent; one takes the hint slot only when no method did. Needs problem_structure; OFF
 
 midi:                                  # MIDI files: create_midi, inspect_file / summarize_document on .mid/.midi/.kar (engine/formats/midi)
   soundfont: ""                        # path of a .sf2/.sf3 SoundFont ("" = looked for in /usr/share/sounds/sf2, /usr/share/soundfonts, ~/.local/share/soundfonts, <carlegid_tools env>/share/soundfonts)

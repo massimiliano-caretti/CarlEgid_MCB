@@ -58,3 +58,8 @@ class ReasoningSettings:
     # applicability condition checked, misleading analogies refused) and the one admissible method is offered as a
     # short, optional hint in the single hint slot, with its solver. Needs problem_structure; OFF by default
     method_hints: bool = False
+    # subtask_memory (RSN-8, engine/agents/reasoning/experience/): the active subtask experiences (category, intent,
+    # principle, prerequisite, counterexample; distilled only from CarlEgid's own verified lab runs and promoted by the
+    # LAB-2c validation) are retrieved by the structure and the subtask's intent, deterministically; one takes the
+    # single hint slot only when no method card did. Needs problem_structure; no model call; OFF by default
+    subtask_memory: bool = False
