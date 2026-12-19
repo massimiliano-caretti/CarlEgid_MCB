@@ -7,6 +7,27 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0755 - 2026-12-19
+
+- The sandboxed shell now finds every program CarlEgid itself finds (read-only): programs installed as links in
+  ~/.local/bin (Blender, Godot, Go, semgrep...) were invisible to the model, which then tried to download them again.
+  Private places (keys, keyrings, mail, settings, CarlEgid's data) stay hidden.
+- /tmp and /var/tmp inside the sandbox are now the chat's own folders: a file written there by one command is still
+  there for the next command of the same chat (capped at 4 GB, removed with the chat's working folder).
+- Downloading a program through a shell line (an AppImage, .deb, .rpm, a release archive, `curl | sh`) now counts as
+  an install and always asks first; data files do not. When a permission dialog is not answered or is refused, the
+  model is told not to reach the same result another way.
+- Coding: "reproduced and fixed" now needs the same test that failed before to really run and pass after (a skipped,
+  removed or renamed test no longer counts).
+- Automations: a run that failed is never recorded as completed or announced as a success; a schedule paused or
+  changed while it ran keeps the newer decision.
+- Python client (SDK 1.1.0): a reply cut off before its final event is reported as incomplete, and a turn's results
+  are never taken from an earlier turn.
+- Batch coding jobs commit even when git has no identity configured.
+- Reasoning (all OFF, experiments only): a 200-problem reasoning benchmark; the problem's structure in the intent
+  contract on hard turns; a library of 18 solution methods with a deterministic matcher; a memory of solved
+  sub-problems; night-time distillation by the main model (off by the owner's decision); the learning data contract.
+
 ## G:001.0754 - 2026-12-19
 
 - Restoring a backup can no longer lose a file. Files too large for the backup are never deleted or overwritten
