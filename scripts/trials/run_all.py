@@ -243,6 +243,13 @@ def prepare(ctx: plan.Ctx, module, log=print, make_samples=None, make_gguf=None)
     return found
 
 
+def needs_preparation(trials: list) -> bool:
+    """The preparation serves the 5-hour plan; the trials waiting for the owner's go (plan_waiting.WAITING) need none
+    of it, so a run of only those skips it (no sample made, no GGUF written, no image pulled)."""
+    waiting = {trial.id for trial in WAITING}
+    return any(trial.id not in waiting for trial in trials)
+
+
 def _failures(result) -> str:
     """'' when A's prepare step went well, else what failed: {image: {"error": ...}} or {image: "why"}."""
     if not result or result is True:
@@ -458,9 +465,12 @@ def main(argv: list[str] | None = None) -> int:
         if pause:
             print(f"PAUSED by you since {pause['since']} ({pause['mode']}): the preparation runs, then the run waits "
                   "for `python scripts/trials/pause.py resume`", flush=True)
-    if not args.dry_run:
+    if not args.dry_run and needs_preparation(trials):
         print("Preparation (outside the 5 hours):", flush=True)
         prepare(ctx, extra)
+    elif not args.dry_run:
+        print("Preparation: not needed by these trials (the screens' samples, the Qwen3-1.7B GGUF and agent A's "
+              "images are for the 5-hour plan)", flush=True)
     checks = {**plan.preconditions(ctx, STAGING_ROOT), **extra_preconditions(extra, ctx)}
     ctx.vision_ok = bool(checks.get("vision_model", {}).get("ok"))
     if args.prepare:

@@ -8,7 +8,11 @@ repetition or case they wait while the owner pauses the run or chats on CarlEgid
                          off then on (scripts/bench/runtime_campaign.py with its real rig, runtime_rig.py); vLLM's
                          model is the --base-model folder (none in ~/00_MODELLI_LLM fits vLLM on 8 GB)
   small-helper           RSN-10: the small helper's hint alone against silence on hard coding turns
-                         (scripts/eval/reasoning_exposure.py --assistant qwen3.5-0.8b, its CPU-only llama-server)
+                         (scripts/eval/reasoning_exposure.py --assistant qwen3.5-0.8b, its CPU-only llama-server on
+                         4 threads, the hinted arm's helper timeout 6 s: the owner's 2026-12-19 settings for this
+                         trial only, the global reasoning.assistant_timeout_s 3.0 unchanged)
+  exl3-vs-gguf           RT-11: Qwen3.5-9B EXL3 3.00 bpw on TabbyAPI against the same model's GGUF in Ollama, speed
+                         and a fixed quality set (scripts/bench/exl3_vs_gguf.py; refused below 6.5 GB free VRAM)
 """
 
 from __future__ import annotations
@@ -17,6 +21,8 @@ from trial_plan import GPU, Trial, _script
 
 RT10_ENGINES = "llamacpp,vllm,strata"
 HELPER = "qwen3.5-0.8b"
+HELPER_THREADS = 4                       # owner 2026-12-19: this trial only (small_helper.HELPER_THREADS stays 2)
+HELPER_TIMEOUT_S = 6.0                   # owner 2026-12-19: this trial only (settings' assistant_timeout_s stays 3.0)
 
 WAITING: tuple[Trial, ...] = (
     Trial("rt10-runtime-campaign", "engines.runtime_coordinator (RT-10, plan eval/plans/rt10-runtime-campaign.yaml)",
@@ -38,8 +44,10 @@ WAITING: tuple[Trial, ...] = (
           "a small CPU model's hint changes hard coding turns for the better", GPU, 150, 115,
           "6 development task cases x 3 seeds x 2 arms on the hard profile: silent, and the helper's hint alone "
           "(method hints off in both); the helper Qwen3.5-0.8B Q4_K_M on a CPU-only llama-server (127.0.0.1:8803, "
-          "2 threads, no GPU visible); rescues, losses, decision changed, failure kinds, the helper's outcomes",
+          f"{HELPER_THREADS} threads, no GPU visible), its timeout {HELPER_TIMEOUT_S:g} s; rescues, losses, decision "
+          "changed, failure kinds, the helper's outcomes and the time it added",
           lambda c: [c.python, _script("scripts", "eval", "reasoning_exposure.py"), "--live", "--assistant", HELPER,
+                     "--assistant-threads", str(HELPER_THREADS), "--assistant-timeout", f"{HELPER_TIMEOUT_S:g}",
                      "--out", str(c.out / "small-helper"),
                      "--checkpoint", str(c.out / "small-helper.checkpoint.json"),
                      "--facts", str(c.facts("small-helper"))],
@@ -47,4 +55,14 @@ WAITING: tuple[Trial, ...] = (
           resumable=True,
           cannot_show="a gain at equal budget (RSN-M2b's arm S, the main model given the same extra tokens, is not "
                       "built); the unseen set (never run here)"),
+    Trial("exl3-vs-gguf", "RT-11 ExLlamaV3 + TabbyAPI (a measure: no switch decided here)",
+          "Qwen3.5-9B as EXL3 on TabbyAPI is faster than today's GGUF path at equal answer quality", GPU, 60, 30,
+          "order G1 E1 E2 G2: qwen3.5:9b in Ollama, then Qwen3.5-9B-exl3-3.00bpw whole on the GPU behind TabbyAPI "
+          "(127.0.0.1:8798, 16k context, Q8 cache), then the GGUF again; per block a warm-up, 5 decode and 5 prefill "
+          "requests (servers' own timings), the 16-question quality set once per server; refused below 6,500 MB "
+          "free VRAM (after up to 20 min of waiting for it); TabbyAPI always stopped at the end",
+          lambda c: [c.python, _script("scripts", "bench", "exl3_vs_gguf.py"), "--run",
+                     "--out", str(c.out / "exl3-vs-gguf"), "--facts", str(c.facts("exl3-vs-gguf"))],
+          reduced="5 repetitions a block, one GGUF/EXL3/EXL3/GGUF cycle", pause="self", needs=("model",),
+          cannot_show="long contexts past 16k, tool calls, the vision path (TabbyAPI runs without it)"),
 )

@@ -2,8 +2,9 @@
 RSN-10's experiment, offline (no server, no model, no GPU): the small helper's CPU-only command and environment
 (scripts/eval/small_helper.py), the helper's pair in the exposure diagnostic (scripts/eval/reasoning_exposure.py: the
 hint alone against silence), each (arm, case) kept and not run again, the trials runner's checkpoint clearing a fresh
-run and keeping a resumed one, the wait before a case while the owner pauses or chats, and the two trials prepared
-for the owner's go (scripts/trials/plan_waiting.py).
+run and keeping a resumed one, the wait before a case while the owner pauses or chats, the helper's threads and
+timeout reaching the hinted arm's children and its added time in the report, and the trials prepared for the owner's
+go (scripts/trials/plan_waiting.py; a run of only those skips the 5-hour plan's preparation).
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from tests.support.script_folders import add_script_folders
 add_script_folders("eval", "trials", "bench")
 import plan_waiting  # noqa: E402
 import reasoning_exposure as exposure  # noqa: E402
+import run_all  # noqa: E402
 import small_helper  # noqa: E402
 import trial_plan  # noqa: E402
 
@@ -57,10 +59,45 @@ def test_the_helpers_pair_is_its_hint_alone_against_silence():
     assert pair["silent"] == plain["silent"]
     assert pair["hinted"]["reasoning.method_hints"] is False and pair["hinted"]["reasoning.assistant_model"] is True
     assert pair["hinted"]["reasoning.assistant_url"] == "http://127.0.0.1:8803"
+    assert "reasoning.assistant_timeout_s" not in pair["hinted"]                # 0: the settings' own (3.0)
+    timed = exposure.arms(assistant_url="http://127.0.0.1:8803", assistant_timeout_s=6)
+    assert timed["hinted"]["reasoning.assistant_timeout_s"] == 6.0
+    assert "reasoning.assistant_timeout_s" not in timed["silent"]               # the silent arm never asks
 
 
 def _args(**fields):
     return SimpleNamespace(seed=42, items=[], assistant_url="", **fields)
+
+
+def test_the_helper_timeout_reaches_the_children_like_its_url():
+    plain = exposure._child_command(_args(assistant_timeout=6.0), "hinted", ["task-a"])
+    assert "--assistant-timeout" not in plain                                   # no helper: nothing to time out
+    helper = _args(assistant_timeout=6.0)
+    helper.assistant_url = "http://127.0.0.1:8803"
+    command = exposure._child_command(helper, "hinted", ["task-a"])
+    assert command[command.index("--assistant-url") + 1] == "http://127.0.0.1:8803"
+    assert command[command.index("--assistant-timeout") + 1] == "6"
+    helper.assistant_timeout = 0.0
+    assert "--assistant-timeout" not in exposure._child_command(helper, "hinted", ["task-a"])
+
+
+def test_the_helpers_added_time_is_in_the_report(tmp_path):
+    records = [{"exposure": {"assistant": {"outcome": "hint", "ms": 1200.0}}},
+               {"exposure": {"assistant": {"outcome": "fallback", "reason": "timeout after 6 s", "ms": 6001.0}}},
+               {"exposure": {"assistant": {"outcome": "not_asked", "ms": 0.0}}},
+               {"exposure": {}}]
+    spent = exposure.helper_time(records)
+    assert spent["asked"] == 2 and spent["outcomes"] == {"hint": 1, "fallback": 1} and spent["timeouts"] == 1
+    assert spent["ms_total"] == 7201.0 and spent["ms_mean"] == 3600.5 and spent["ms_max"] == 6001.0
+    report = {"cases": [], "silent": {}, "hinted": {}, "rescues": 0, "losses": 0, "pairs": 0, "helper_time": spent,
+              "helper": {"name": "qwen3.5-0.8b", "threads": 4, "timeout_s": 6.0}}
+    shown = exposure.text(report)
+    assert "4 CPU threads, timeout 6 s" in shown and "1 timed out" in shown and "added 7.2 s" in shown
+    facts = tmp_path / "facts.json"
+    exposure.write_facts(facts, report, "qwen3.5-0.8b")
+    numbers = json.loads(facts.read_text(encoding="utf-8"))["numbers"]
+    assert numbers["helper_threads"] == 4 and numbers["helper_timeout_s"] == 6.0
+    assert numbers["helper_ms_total"] == 7201.0 and numbers["helper_timeouts"] == 1
 
 
 def test_each_case_is_kept_and_a_second_run_does_not_run_it_again(tmp_path):
@@ -102,16 +139,27 @@ def test_a_case_waits_while_the_owner_pauses_or_chats():
 
 def test_the_waiting_trials_run_only_when_named_pause_themselves_and_resume():
     ids = [trial.id for trial in plan_waiting.WAITING]
-    assert ids == ["rt10-runtime-campaign", "small-helper"]
+    assert ids == ["rt10-runtime-campaign", "small-helper", "exl3-vs-gguf"]
     every = [t.id for t in (*trial_plan.PLAN, *trial_plan.OPTIONAL)]
     assert not set(ids) & set(every)
     ctx = trial_plan.Ctx(out=Path("/tmp/run"), work=Path("/tmp/work"), base_model="/models/Qwen3-1.7B")
     for trial in plan_waiting.WAITING:
-        assert trial.lane == trial_plan.GPU and trial.pause == "self" and trial.resumable
+        assert trial.lane == trial_plan.GPU and trial.pause == "self"
         command = trial.command(ctx)
-        checkpoint = command[command.index("--checkpoint") + 1]
-        assert checkpoint == str(ctx.out / f"{trial.id}.checkpoint.json")    # the runner's own checkpoint path
+        if trial.resumable:
+            checkpoint = command[command.index("--checkpoint") + 1]
+            assert checkpoint == str(ctx.out / f"{trial.id}.checkpoint.json")    # the runner's own checkpoint path
         assert command[command.index("--facts") + 1] == str(ctx.facts(trial.id))
+        assert "--gpu-lock" not in command                     # the runner holds its own: never taken twice
         assert not any(str(port) in " ".join(command) for port in range(8770, 8780))
     rt10 = plan_waiting.WAITING[0].command(ctx)
     assert rt10[rt10.index("--vllm-model") + 1] == "/models/Qwen3-1.7B" and "--fit" in rt10
+    helper = plan_waiting.WAITING[1].command(ctx)              # owner 2026-12-19: 4 threads, 6 s, this trial only
+    assert helper[helper.index("--assistant-threads") + 1] == "4"
+    assert helper[helper.index("--assistant-timeout") + 1] == "6"
+    assert small_helper.HELPER_THREADS == 2                    # the defaults stay as they were
+
+
+def test_a_run_of_only_the_waiting_trials_skips_the_plans_preparation():
+    assert not run_all.needs_preparation(list(plan_waiting.WAITING))
+    assert run_all.needs_preparation([plan_waiting.WAITING[0], trial_plan.PLAN[0]])

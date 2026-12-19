@@ -17,10 +17,15 @@ the natural task mix); unseen cases are refused.
 
     python scripts/eval/reasoning_exposure.py --dry-run [--cases ID ...]     the plan, nothing runs
     python scripts/eval/reasoning_exposure.py --live [--cases ID ...]        GPU: the owner's go (the lab's 3 seeds)
-    python scripts/eval/reasoning_exposure.py --live --assistant qwen3.5-0.8b --out DIR
+    python scripts/eval/reasoning_exposure.py --live --assistant qwen3.5-0.8b --out DIR \
+        [--assistant-threads 4] [--assistant-timeout 6]
                                      RSN-10's pair: the small helper's hint alone (reasoning.assistant_model, method
                                      hints off in both arms) against silence; its CPU-only llama-server
-                                     (scripts/eval/small_helper.py) runs for the time of the arms
+                                     (scripts/eval/small_helper.py) runs for the time of the arms, on
+                                     --assistant-threads CPU threads; --assistant-timeout is the hinted arm's
+                                     reasoning.assistant_timeout_s (the question's limit; the global default in
+                                     config/settings.yaml is not changed). The report records both and the time the
+                                     helper added to the hinted turns
 
 With --out every (arm, case) is one child whose records are kept in DIR/<arm>/<case>.json: a run started again with
 the same --out goes on from the cases already done (after a stop, a kill or the trials' pause --free-gpu). Before each
@@ -60,14 +65,17 @@ RUN_MIN_ESTIMATE = 3.0                    # minutes per seeded run (a guess for 
 PAUSE_POLL_S = 15.0
 
 
-def arms(items: tuple[str, ...] = (), assistant_url: str = "") -> dict[str, dict]:
+def arms(items: tuple[str, ...] = (), assistant_url: str = "", assistant_timeout_s: float = 0.0) -> dict[str, dict]:
     """silent and hinted; with assistant_url (RSN-10's pair) the hinted arm is the helper's hint alone: method hints
-    off in both arms, reasoning.assistant_model on with the helper's loopback server."""
+    off in both arms, reasoning.assistant_model on with the helper's loopback server, and with assistant_timeout_s > 0
+    its reasoning.assistant_timeout_s (0 = the settings' own)."""
     silent = {**BASE, "reasoning.method_hints": False}
     hinted = {**BASE, "reasoning.method_hints": True, **{f"reasoning.{item}": True for item in items}}
     if assistant_url:
         hinted = {**silent, **{f"reasoning.{item}": True for item in items}, "reasoning.assistant_model": True,
                   "reasoning.assistant_url": assistant_url}
+        if assistant_timeout_s and assistant_timeout_s > 0:
+            hinted["reasoning.assistant_timeout_s"] = float(assistant_timeout_s)
     return {"silent": silent, "hinted": hinted}
 
 
@@ -118,6 +126,21 @@ def changed(silent: dict, hinted: dict) -> bool | None:
         or bool(taken and not silent_taken)
 
 
+def helper_time(records: list[dict]) -> dict[str, Any]:
+    """RSN-10: what the small helper cost the hinted turns, from each record's exposure.assistant (its outcome and
+    milliseconds on the turn path, a timeout included): asked, per outcome, total / mean / max ms."""
+    asked = [(record.get("exposure") or {}).get("assistant") or {} for record in records]
+    asked = [found for found in asked if found.get("outcome") and found.get("outcome") != "not_asked"]
+    times = [float(found.get("ms") or 0.0) for found in asked]
+    outcomes: dict[str, int] = {}
+    for found in asked:
+        outcomes[found["outcome"]] = outcomes.get(found["outcome"], 0) + 1
+    timeouts = sum(1 for found in asked if str(found.get("reason") or "").startswith("timeout"))
+    return {"asked": len(asked), "outcomes": outcomes, "timeouts": timeouts, "ms_total": round(sum(times), 1),
+            "ms_mean": round(sum(times) / len(times), 1) if times else 0.0, "ms_max": round(max(times), 1)
+            if times else 0.0}
+
+
 def diagnose(cases: list[dict], seeds: int, run_arm: Callable[[str, dict, list[dict], int], dict]) -> dict[str, Any]:
     """run_arm(name, overrides, hard cases, seeds) -> {case id: [record per seed]} (records as sources.run_record)."""
     from engine.agents.reasoning import counters
@@ -148,6 +171,7 @@ def diagnose(cases: list[dict], seeds: int, run_arm: Callable[[str, dict, list[d
             line["pairs"].append(pair)
         report["cases"].append(line)
     report["silent"], report["hinted"] = counters.tally(rows["silent"]), counters.tally(rows["hinted"])
+    report["helper_time"] = helper_time([record for runs in results["hinted"].values() for record in runs])
     return report
 
 
@@ -161,6 +185,13 @@ def text(report: dict) -> str:
     for arm in ("silent", "hinted"):
         lines.append(f"{arm}: " + ", ".join(f"{k} {v}" for k, v in sorted(report[arm].items()) if v))
     lines.append(f"pairs {report['pairs']}, rescues {report['rescues']}, losses {report['losses']}")
+    helper, spent = report.get("helper") or {}, report.get("helper_time") or {}
+    if helper:
+        lines.append(f"helper {helper.get('name')}: {helper.get('threads')} CPU threads, timeout "
+                     f"{helper.get('timeout_s'):g} s; asked {spent.get('asked', 0)} times ("
+                     + (", ".join(f"{k} {v}" for k, v in sorted((spent.get('outcomes') or {}).items())) or "none")
+                     + f"; {spent.get('timeouts', 0)} timed out), added {spent.get('ms_total', 0.0) / 1000:.1f} s in "
+                     f"all, {spent.get('ms_mean', 0.0):.0f} ms on average, {spent.get('ms_max', 0.0):.0f} ms at most")
     return "\n".join(lines)
 
 
@@ -178,7 +209,7 @@ def _child(args) -> int:
     from engine.agents.chat.runner import ChatRunner
     from engine.agents.lab import ab, task_cases
 
-    overrides = arms(tuple(args.items), args.assistant_url)[args.arm]
+    overrides = arms(tuple(args.items), args.assistant_url, args.assistant_timeout)[args.arm]
     wanted = set(args.cases)
     cases = [hard_case(c) for c in task_cases.load() if c["id"] in wanted]
     with isolated_engine(offline=False, overrides=overrides) as services:
@@ -191,7 +222,9 @@ def _child(args) -> int:
 def _child_command(args, name: str, case_ids: list[str]) -> list[str]:
     command = [sys.executable, str(Path(__file__).resolve()), "--child", name, "--seed", str(args.seed),
                "--cases", *case_ids, "--items", *args.items]
-    return command + (["--assistant-url", args.assistant_url] if args.assistant_url else [])
+    command += ["--assistant-url", args.assistant_url] if args.assistant_url else []
+    timeout_s = float(getattr(args, "assistant_timeout", 0.0) or 0.0)
+    return command + (["--assistant-timeout", f"{timeout_s:g}"] if args.assistant_url and timeout_s > 0 else [])
 
 
 def _run_child(command: list[str], name: str, timeout_s: float) -> dict:
@@ -263,14 +296,32 @@ def fresh_or_resume(out: Path, checkpoint: Path) -> bool:
     return False
 
 
+def settings_timeout() -> float:
+    """reasoning.assistant_timeout_s as the engine reads it (config/settings.yaml with the local overrides)."""
+    try:
+        from engine.core.settings.config_files import DEFAULT_CONFIG_PATH, load_raw_config
+
+        raw = load_raw_config(Path(DEFAULT_CONFIG_PATH))
+        return float(((raw.get("reasoning") or {}).get("assistant_timeout_s")) or 3.0)
+    except Exception:                                      # noqa: BLE001 - the report still says the default
+        return 3.0
+
+
 def write_facts(path: Path, report: dict, assistant: str) -> None:
     rescues, losses, pairs = report["rescues"], report["losses"], report["pairs"]
+    helper, spent = report.get("helper") or {}, report.get("helper_time") or {}
+    numbers = {"pairs": pairs, "rescues": rescues, "losses": losses}
     text = (f"{'RSN-10 helper ' + assistant if assistant else 'RSN-M1 diagnostic'}: {pairs} pairs, rescues {rescues}, "
             f"losses {losses} (a diagnostic: no switch decided here)")
+    if helper:
+        numbers.update(helper_threads=helper.get("threads"), helper_timeout_s=helper.get("timeout_s"),
+                       helper_asked=spent.get("asked", 0), helper_timeouts=spent.get("timeouts", 0),
+                       helper_ms_total=spent.get("ms_total", 0.0), helper_ms_mean=spent.get("ms_mean", 0.0))
+        text += (f"; helper on {helper.get('threads')} CPU threads, timeout {helper.get('timeout_s'):g} s, asked "
+                 f"{spent.get('asked', 0)} times, {spent.get('timeouts', 0)} timed out, added "
+                 f"{spent.get('ms_total', 0.0) / 1000:.1f} s ({spent.get('ms_mean', 0.0):.0f} ms on average)")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"status": "passed", "numbers": {"pairs": pairs, "rescues": rescues,
-                                                                "losses": losses}, "text": text}, indent=1),
-                    encoding="utf-8")
+    path.write_text(json.dumps({"status": "passed", "numbers": numbers, "text": text}, indent=1), encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -285,6 +336,8 @@ def main(argv: list[str] | None = None) -> int:
                                                          "HELPERS name or a GGUF path); '' = not used (OFF)")
     parser.add_argument("--assistant-threads", type=int, default=2, help="the helper server's CPU threads (capped at "
                                                                           "half the cores)")
+    parser.add_argument("--assistant-timeout", type=float, default=0.0,
+                        help="the hinted arm's reasoning.assistant_timeout_s in seconds (0 = the settings' own, 3.0)")
     parser.add_argument("--out", type=Path, default=None, help="keep each (arm, case) here; run again to resume")
     parser.add_argument("--facts", type=Path, default=None, help="the trials runner's facts file")
     parser.add_argument("--checkpoint", type=Path, default=None, help="with --out: absent = a fresh run (the cases "
@@ -301,23 +354,34 @@ def main(argv: list[str] | None = None) -> int:
     every = task_cases.load()
     cases = [c for c in every if c["id"] in args.cases] if args.cases else \
         [c for c in every if c.get("set") == "development"][:DEFAULT_CASES]
-    helper = None
+    if args.assistant_timeout < 0:
+        parser.error("--assistant-timeout: seconds, 0 or more")
+    helper, helper_config = None, {}
     if args.assistant:
         import small_helper
 
+        from engine.agents.reasoning import assistant as assistant_client
+
         helper = small_helper.helper_path(args.assistant)
         args.assistant_url = f"http://127.0.0.1:{small_helper.HELPER_PORT}"
+        helper_config = {"name": args.assistant, "path": str(helper),
+                         "threads": assistant_client.threads_for(args.assistant_threads),
+                         "threads_requested": args.assistant_threads,
+                         "timeout_s": args.assistant_timeout or settings_timeout()}
     runs = len(cases) * args.seeds * 2
-    plan = {"cases": [c["id"] for c in cases], "seeds": args.seeds, "arms": arms(tuple(args.items), args.assistant_url),
+    plan = {"cases": [c["id"] for c in cases], "seeds": args.seeds,
+            "arms": arms(tuple(args.items), args.assistant_url, args.assistant_timeout),
             "runs": runs, "activation": {c["id"]: activation(c) for c in cases},
-            "helper": str(helper or ""), "expected_min": round(runs * RUN_MIN_ESTIMATE)}
+            "helper": str(helper or ""), "helper_config": helper_config,
+            "expected_min": round(runs * RUN_MIN_ESTIMATE)}
     if args.dry_run or not args.live:
         print(json.dumps(plan, indent=1) if args.json else
               f"{plan['runs']} runs: {len(cases)} cases x {args.seeds} seeds x 2 arms (hard profile, effort "
               f"{HARD_EFFORT}); natural profile hard on {sum(a['natural'] for a in plan['activation'].values())} of "
               f"{len(cases)} (bypass on the rest)"
               + (f"; hinted arm = the small helper {helper.name} alone, its CPU-only server on "
-                 f"{args.assistant_url}" if helper else "")
+                 f"{args.assistant_url}, {helper_config['threads']} CPU threads, timeout "
+                 f"{helper_config['timeout_s']:g} s" if helper else "")
               + f"; about {plan['expected_min']} min at {RUN_MIN_ESTIMATE:g} min a run (a guess). "
                 "Nothing ran: --live needs the owner's go (GPU).")
         return 0
@@ -335,6 +399,8 @@ def main(argv: list[str] | None = None) -> int:
             report = diagnose(cases, args.seeds, run_arm)
     else:
         report = diagnose(cases, args.seeds, run_arm)
+    if helper_config:
+        report["helper"] = helper_config
     if args.out:
         (args.out / "report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
         (args.out / "report.txt").write_text(text(report) + "\n", encoding="utf-8")

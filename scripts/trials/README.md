@@ -28,21 +28,27 @@ optional trials (`gpu-artifact-proactive`, already measured and adopted; `gpu-ar
 
 ## Prepared, waiting for the owner's go (2026-12-19)
 
-Two more trials run only when named (`scripts/trials/plan_waiting.py`); both pause themselves before each repetition or
-case (your pause, or your chat on CarlEgid) and keep a checkpoint, so `pause`, `pause --free-gpu`, `resume` and
-`--resume` below work for them too. Use a new `--date`: the preparation runs first, outside the 5 hours.
+Three more trials run only when named (`scripts/trials/plan_waiting.py`); they pause themselves before each
+repetition, case or request (your pause, or your chat on CarlEgid), and the first two keep a checkpoint, so `pause`,
+`pause --free-gpu`, `resume` and `--resume` below work for them too (the third, ~30 min, runs again from its start).
+Use a new `--date`. A run of only these skips the 5-hour plan's preparation (no samples, no GGUF, no image pulled).
 
 ```bash
 # RT-10: llama-server, vLLM (on the --base-model folder) and Strata, the runtime coordinator off then on (~2 h, cap 2.5 h)
 ~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --only rt10-runtime-campaign \
     --base-model <Qwen3-1.7B folder> --date <date>-rt10
-# RSN-10: the small helper (Qwen3.5-0.8B on a CPU-only llama-server) against silence on hard coding turns (~2 h)
+# RSN-10: the small helper (Qwen3.5-0.8B on a CPU-only llama-server, 4 threads, its timeout 6 s in the hinted arm
+# only: the global reasoning.assistant_timeout_s stays 3.0) against silence on hard coding turns (~2 h)
 ~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --only small-helper --date <date>-helper
+# RT-11: Qwen3.5-9B EXL3 3.00 bpw on TabbyAPI against the same model's GGUF in Ollama, speed and a 16-question
+# quality set, order GGUF EXL3 EXL3 GGUF (~30 min, cap 60 min; refused below 6,500 MB free VRAM)
+~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --only exl3-vs-gguf --date <date>-exl3
 ```
 
 Plans without starting anything: `python scripts/bench/runtime_campaign.py --dry-run --engines llamacpp,vllm,strata
---vllm-model <folder> --fit` and `python scripts/eval/reasoning_exposure.py --dry-run --assistant qwen3.5-0.8b`; the
-helper alone on the CPU in a few seconds: `python scripts/eval/small_helper.py --smoke`.
+--vllm-model <folder> --fit`, `python scripts/eval/reasoning_exposure.py --dry-run --assistant qwen3.5-0.8b
+--assistant-threads 4 --assistant-timeout 6` and `python scripts/bench/exl3_vs_gguf.py --dry-run --check`; the helper
+alone on the CPU in a few seconds: `python scripts/eval/small_helper.py --smoke`.
 
 ## Pause and resume, whenever you want
 
