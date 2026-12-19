@@ -243,6 +243,9 @@ def test_services_that_run_code_on_the_server_are_critical():
     assert "command" in safety.critical_reason("shell_command", "backup_now", [], {})
     assert "Python" in safety.critical_reason("python_script", "x", [], {})
     assert safety.critical_reason("script", "turn_off", ["script.alarm_off"], {}) == ""     # stopping a script
+    # calendars and forecasts are read through ha_control's response data, never as a critical change (I181)
+    assert safety.critical_reason("calendar", "get_events", ["calendar.family"], {}) == ""
+    assert safety.critical_reason("weather", "get_forecasts", ["weather.home"], {}) == ""
     assert safety.run_targets("script", "goodnight", []) == ["script.goodnight"]
     assert safety.run_targets("automation", "turn_off", ["automation.a"]) == []
 
