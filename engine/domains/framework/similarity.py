@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
+from operator import mul
 from statistics import median
 from typing import Any
 
@@ -27,6 +28,32 @@ SIMILARITY_MIN_WORDS = 6                 # a shorter request is never offered by
 SIMILARITY_MAX_OFFERS = 2                # agents offered by similarity alone at most
 SIMILARITY_DIRECTIVE_Z = 9.0             # a similarity offer this far above the median is "confident"
 LEADING_MENTION = re.compile(r"(?:^|\s)@(?:agent:)?[\w-]+")
+
+
+class Vector(list):
+    """
+    An embedding with its norm computed once: the cached descriptions and examples of the agents are compared with
+    every request (about a hundred cosines a turn, 1024 values each with bge-m3, on the event loop), so the norm of
+    each is taken when it is stored, not again at every turn. The floats are the same as computing it each time.
+    """
+
+    __slots__ = ("norm",)
+
+    def __init__(self, values=()):
+        super().__init__(values)
+        self.norm = math.sqrt(sum(map(mul, self, self)))
+
+
+def _norm(vector: list[float]) -> float:
+    return vector.norm if isinstance(vector, Vector) else math.sqrt(sum(map(mul, vector, vector)))
+
+
+def cosine(a: list[float], b: list[float]) -> float:
+    """The cosine of two vectors, bit for bit sum(x * y) / (sqrt(sum(x * x)) * sqrt(sum(y * y))) (a Vector's norm read,
+    a plain list's computed); 0.0 when one is all zeros."""
+    dot = sum(map(mul, a, b))
+    norm = _norm(a) * _norm(b)
+    return dot / norm if norm else 0.0
 
 
 def spread(scores: list[float]) -> float:

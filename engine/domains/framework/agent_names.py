@@ -17,6 +17,7 @@ Found live: the user wrote "chiedi all'agente bioinformatico" and the small mode
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Iterable
 
 STEM_MIN = 5
@@ -140,12 +141,22 @@ def best_fit(word: str, agents: list[tuple[str, set[str]]]) -> str | None:
 
 
 def vocabulary(name: str, label: str = "", triggers: Iterable[str] = ()) -> set[str]:
-    """The single words an agent is called by (lower-case)."""
+    """The single words an agent is called by (lower-case). Every turn asks it of every candidate agent: worked out
+    once per (name, label, triggers) and copied (a caller may change its set)."""
+    key = triggers if isinstance(triggers, tuple) else tuple(triggers)
+    try:
+        return set(_vocabulary(name, label, key))
+    except TypeError:                       # an unhashable trigger: worked out without the cache
+        return set(_vocabulary.__wrapped__(name, label, key))
+
+
+@lru_cache(maxsize=1024)
+def _vocabulary(name: str, label: str, triggers: tuple) -> frozenset[str]:
     words = {name.lower()} | set(FIELD_NAMES.get(name, ()))
     words |= {word.lower() for word in WORD.findall(label or "") if len(word) >= STEM_MIN}
     words |= {str(t).lower() for t in triggers
               if t and not str(t).startswith("re:") and " " not in str(t).strip() and len(str(t)) >= STEM_MIN}
-    return words
+    return frozenset(words)
 
 
 def named_in(text: str, agents: list[tuple[str, set[str]]]) -> list[str]:

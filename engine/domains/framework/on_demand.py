@@ -69,7 +69,6 @@ from __future__ import annotations
 
 import fnmatch
 import logging
-import math
 import re
 from dataclasses import dataclass, field
 from statistics import median
@@ -80,8 +79,9 @@ from engine.domains.framework.playbooks import OWNERS as playbook_owners_map
 from engine.llm.backends import embedding_prompts
 from engine.domains.framework.similarity import (  # noqa: F401  (re-exported: the gate and the tests)
     MARGIN, MIN_SIMILARITY, SIMILARITY_CALIBRATED, SIMILARITY_DIRECTIVE_Z, SIMILARITY_LEGACY,
-    SIMILARITY_MAX_OFFERS, SIMILARITY_MIN_WORDS, SIMILARITY_Z, SimilarityRule, spread,
+    SIMILARITY_MAX_OFFERS, SIMILARITY_MIN_WORDS, SIMILARITY_Z, SimilarityRule, Vector, spread,
 )
+from engine.domains.framework.similarity import cosine as _cosine
 from engine.core.service_views import ConversationStorage, GateTurn, ModelAccess
 
 logger = logging.getLogger(__name__)
@@ -263,6 +263,8 @@ def _file_rule(rule: str) -> str:
 
 def file_match(candidate: Candidate, names: list[str]) -> str:
     """The first file name matching one of the candidate's file rules ("" = none)."""
+    if not names:
+        return ""
     rules = [rule for rule in (_file_rule(r) for r in candidate.files) if rule]
     for name in names:
         base = name.lower()
@@ -281,13 +283,7 @@ def mentioned(text: str) -> str:
 # Similarity
 # --------------------------------------------------------------------------- #
 
-_vectors: dict[tuple[str, str], list[float]] = {}
-
-
-def _cosine(a: list[float], b: list[float]) -> float:
-    dot = sum(x * y for x, y in zip(a, b))
-    norm = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))
-    return dot / norm if norm else 0.0
+_vectors: dict[tuple[str, str], Vector] = {}        # each with its norm (similarity.Vector)
 
 
 async def _embed_all(services: ModelAccess, model: str, texts: list[str]) -> dict[str, list[float]]:
@@ -295,7 +291,7 @@ async def _embed_all(services: ModelAccess, model: str, texts: list[str]) -> dic
     missing = sorted({text for text in texts if (model, text) not in _vectors})
     if missing:
         for text, vector in zip(missing, await services.ollama.embed(model, missing)):
-            _vectors[(model, text)] = list(vector)
+            _vectors[(model, text)] = Vector(vector)
         while len(_vectors) > MAX_CACHED_VECTORS:
             _vectors.pop(next(iter(_vectors)))
     return {text: _vectors[(model, text)] for text in texts if (model, text) in _vectors}
@@ -328,7 +324,7 @@ async def similarity_scores(services: ModelAccess, text: str, candidates: list[C
     query = text[:QUERY_CHARS]
     texts = [t for c in candidates for t in _texts_of(c)] + [t for t in reference_texts if t.strip()]
     try:
-        (request_vector,) = await ollama.embed(model, [embedding_prompts.query_text(model, query)])
+        request_vector = Vector((await ollama.embed(model, [embedding_prompts.query_text(model, query)]))[0])
         vectors = await _embed_all(services, model, texts)
     except Exception as exc:
         logger.info("On-demand agents: embeddings not available (%s)", exc)
