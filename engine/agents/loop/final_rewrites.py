@@ -241,6 +241,12 @@ async def review(loop: Any, turn: Any, message_id: str) -> tuple[bool, str]:
         if note:                                         # "I cannot open the webcam" with a tool for it: use it
             return await _withdrawn(loop, message_id, note, "_capability_noted",
                                     "Final answer refuses a capability the turn has a tool for"), message_id
+    if not getattr(loop, "_absence_noted", False):
+        from engine.agents.loop.absence_claims import note as absence_note
+        note = absence_note(loop, text)                  # "Blender non installato" while which() finds it
+        if note:
+            return await _withdrawn(loop, message_id, note, "_absence_noted",
+                                    "Final answer says a program or tool is missing although it is there"), message_id
     from engine.agents.loop import harness_search
     searched = harness_search.claimed(loop, text)
     if searched and harness_search.schedule_for(loop, searched):    # "ho cercato" / "I'll search", no search ran

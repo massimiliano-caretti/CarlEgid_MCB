@@ -60,7 +60,9 @@ class TurnVerificationMixin:
         await emit(stream_events.status(msg("Checking the result...")))
         verifier = ResultVerifier(self._services.ollama, model_name)
         # Asked at the end of the conversation of the turn: the model's prompt cache is reused, not replaced
-        report = await verifier.verify(user_text, final_text, loop.tool_log, loop.produced_files, ask=loop.side_query)
+        from engine.agents.loop.absence_claims import facts
+        report = await verifier.verify(user_text, final_text, loop.tool_log, loop.produced_files, ask=loop.side_query,
+                                       facts=lambda text: facts(loop, text))
         if report.ok:
             return final_text
         if not report.verified:                              # no verdict: said as such, never a silent clean result

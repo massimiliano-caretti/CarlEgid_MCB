@@ -65,6 +65,8 @@ Reply ONLY with JSON: {{"ok": true|false, "problems": ["concrete problem 1", ...
 
 # Asks the main model a question at the end of the current conversation (AgentLoop.side_query)
 SideQuery = Callable[[str], Awaitable[str]]
+# Text -> the false statements it makes about this computer, with the truth (engine/agents/loop/absence_claims.py)
+FactCheck = Callable[[str], list[str]]
 
 FEEDBACK_NOTE = (
     "[Automatic check of the result] Before delivering, fix these problems that were found:\n{problems}\n"
@@ -126,9 +128,13 @@ class ResultVerifier:
         self._model = model
 
     async def verify(self, request: str, answer: str, tool_log: list[tuple[str, bool]], produced_files: list[dict],
-                     ask: SideQuery | None = None) -> VerificationReport:
-        """ask: side question to the main model in the conversation of the turn (prompt cache reused)."""
+                     ask: SideQuery | None = None, facts: FactCheck | None = None) -> VerificationReport:
+        """ask: side question to the main model in the conversation of the turn (prompt cache reused); facts: the
+        answer's false statements about this computer (a program "not installed" that is, a tool "not available" the
+        turn can enable), objective problems too, and a reviewer's problem that repeats one is dropped."""
         problems = objective_problems(tool_log, produced_files)
+        if facts is not None:
+            problems += [f"the answer says something is missing that is not: {truth}" for truth in facts(answer)]
         actions = "\n".join(f"- {name}: {'ok' if ok else 'ERROR'}" for name, ok in tool_log[-25:]) or "(none)"
         files = "\n".join(f"- {f.get('name')} ({Path(f.get('path', '')).stat().st_size if Path(f.get('path', '')).exists() else 0} bytes)"
                           for f in produced_files) or "(none)"
@@ -147,7 +153,8 @@ class ResultVerifier:
             logger.warning("Result verification failed: %s", exc)
             verdict = could_not_verify(exception_reason(exc))
         if verdict.failed:
-            problems += asked_only(request, list(verdict.problems))[:5]
+            found = asked_only(request, list(verdict.problems))
+            problems += [problem for problem in found if not (facts and facts(str(problem)))][:5]
         if problems:                              # the objective problems hold even without the model's verdict
             return VerificationReport(FAILED, problems, verdict.reason)
         if not verdict.verified:
