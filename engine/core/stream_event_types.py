@@ -52,6 +52,7 @@ class HistoryEvent(TypedDict):
     messages: list                          # the whole history, or only the new message with "partial"
     partial: NotRequired[bool]
     after_seq: NotRequired[int | None]      # seq of the message before the new one
+    run_id: NotRequired[str]                # the run record this turn writes (its evidence)
 
 
 class MessageStartEvent(TypedDict):

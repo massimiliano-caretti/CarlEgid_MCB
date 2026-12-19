@@ -41,7 +41,7 @@ ROUTES = (
     ("GET", "/api/conversations/{conversation_id}/checkpoints"),
     ("POST", "/api/conversations/{conversation_id}/checkpoints/{checkpoint_id}/restore"),
     ("GET", "/api/conversations/{conversation_id}/worktree"),
-    ("POST", "/api/chat"), ("POST", "/api/chat/{conversation_id}/stop"),
+    ("POST", "/api/chat"), ("POST", "/api/chat/{conversation_id}/stop"), ("GET", "/api/chat/{conversation_id}/stream"),
     ("POST", "/api/chat/{conversation_id}/structured-output"), ("POST", "/api/permissions/{request_id}"),
     ("GET", "/api/runs/{conversation_id}"), ("GET", "/api/runs/{conversation_id}/run/{run_id}"),
     ("GET", "/api/traces/{conversation_id}"), ("GET", "/api/traces/{conversation_id}/{name}"),

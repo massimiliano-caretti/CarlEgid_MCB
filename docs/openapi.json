@@ -51283,6 +51283,7 @@
    },
    "x-clients": [
     "cli",
+    "python-client",
     "web"
    ]
   },

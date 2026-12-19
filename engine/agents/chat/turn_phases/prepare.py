@@ -91,7 +91,8 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
     git_head = await asyncio.to_thread(runner._git_head, conversation_id)   # git off the event loop (review 2026-10-29)
     turn.recorder = runner._begin_run(request, conversation_id, git_head)
     await emit(stream_events.history(chat_messages(services, conversation_id),
-                                     full=bool(request.edit_message_id or request.regenerate)))
+                                     full=bool(request.edit_message_id or request.regenerate),
+                                     run_id=getattr(turn.recorder, "run_id", None)))
     turn.invocation = await _slash_invocation(runner, turn)   # "/skill-name args", "/frontend:test" (None = neither)
 
     services.sources.begin_turn(conversation_id)         # web sources of the turn, numbered for the citations

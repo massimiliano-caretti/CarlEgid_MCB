@@ -11,7 +11,7 @@ library only, Python 3.10+:
 Every call of both goes through the engine's HTTP API: permissions, sandbox, network gate and confirmations stay
 the engine's.
 
-carlegid-sdk is at **1.0.0** and follows semantic versioning (below, "Versioning"). Ready-to-run examples (run a
+carlegid-sdk is at **1.1.0** and follows semantic versioning (below, "Versioning"). Ready-to-run examples (run a
 task, stream events, approve a permission step, batch): [EXAMPLES.md](EXAMPLES.md).
 
 ## Install

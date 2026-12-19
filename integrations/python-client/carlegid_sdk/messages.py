@@ -9,7 +9,8 @@ Typed messages of a CarlEgid turn, parsed from the engine's stream events (engin
     PermissionRequest  "permission_request": a dialog, with the decision the SDK sent ("" = left to the owner)
     StatusMessage      "status": a status line ("Starting ComfyUI...")
     ErrorMessage       "error"
-    ResultMessage      the end of the turn: result text, usage, cost, duration, denied tools, error / interrupted
+    ResultMessage      the end of the turn: result text, usage, cost, duration, denied tools, error / interrupted /
+                       incomplete (the stream ended before the turn's final "done": never a silent success)
     RawEvent           every other event, unchanged (forward compatible: a new event type never breaks a script)
 
 Each message keeps the engine's event in `raw`. ResultCollector builds the ResultMessage from the turn's events.
@@ -112,6 +113,8 @@ class ResultMessage(Message):
     num_turns: int = 0                    # agent steps of the turn
     model: str | None = None
     stats: dict = field(default_factory=dict)
+    incomplete: bool = False              # the turn's end ("done") never arrived: is_error, the answer may be cut
+    turn_id: str | None = None            # the run the engine records for this turn (its evidence), when it named it
 
     def _repr_html_(self) -> str:         # Jupyter (S4): the answer and its numbers
         from carlegid_sdk.notebook import result_html
@@ -168,11 +171,22 @@ def parse_event(event: dict, partial: bool = False) -> Message | None:
 # The result of a turn
 # --------------------------------------------------------------------------- #
 
+INCOMPLETE = "the connection to the engine closed before the end of the turn"
+END_TYPES = ("done", "recipe_result")      # the event that ends a turn (a recipe's: "recipe_result")
+
+
 class ResultCollector:
-    """Follows the events of one turn and builds its ResultMessage."""
+    """
+    Follows the events of one turn and builds its ResultMessage. A turn is complete only when its final event arrived
+    (END_TYPES): a stream that stops before it is incomplete, an error, whatever text came first. turn_id is the run
+    the engine records for the turn (the "history" event's run_id), turn_seq the seq of the person's message.
+    """
 
     def __init__(self, conversation_id: str | None = None):
         self.conversation_id = conversation_id
+        self.finished = False
+        self.turn_id: str | None = None
+        self.turn_seq: int | None = None
         self.text = ""
         self.error = ""
         self.denied: list[str] = []
@@ -204,13 +218,31 @@ class ResultCollector:
             self.error = _text(event.get("text") or event.get("error") or "error")
         elif kind == "activity" and event.get("phase") == "done" and isinstance(event.get("turn"), dict):
             self.stats = dict(event["turn"])
+        elif kind == "history":
+            self._history(event)
+        if kind in END_TYPES:
+            self.finished = True
+
+    def _history(self, event: dict) -> None:
+        if event.get("run_id"):
+            self.turn_id = str(event["run_id"])
+        asked = [m for m in event.get("messages") or [] if isinstance(m, dict) and m.get("role") == "user"]
+        if asked and isinstance(asked[-1].get("seq"), int):
+            self.turn_seq = asked[-1]["seq"]
+
+    @property
+    def incomplete(self) -> bool:
+        return not self.finished
 
     def result(self, elapsed_s: float, interrupted: bool = False) -> ResultMessage:
+        incomplete = self.incomplete and not interrupted
+        error = self.error or (INCOMPLETE if incomplete else "")
         stats = self.stats
         usage = Usage(output_tokens=int(stats.get("output_tokens") or 0),
                       prompt_tokens=int(stats.get("prompt_tokens") or 0),
                       tokens_per_s=stats.get("tokens_per_s"), steps=int(stats.get("steps") or 0))
         return ResultMessage(raw={"type": "result"}, conversation_id=self.conversation_id, result=self.text,
-                             is_error=bool(self.error or interrupted), error=self.error, interrupted=interrupted,
+                             is_error=bool(error or interrupted), error=error, interrupted=interrupted,
                              denied=list(self.denied), duration_s=float(stats.get("elapsed_s") or round(elapsed_s, 1)),
-                             usage=usage, num_turns=usage.steps, model=self.model, stats=dict(stats))
+                             usage=usage, num_turns=usage.steps, model=self.model, stats=dict(stats),
+                             incomplete=incomplete, turn_id=self.turn_id)

@@ -30,7 +30,8 @@ SCRIPT = [{"type": "conversation", "conversation": {"id": "c1"}},
           {"type": "token", "text": "Fixed "}, {"type": "token", "text": "it."},
           {"type": "message_end", "message": {"id": "m1", "content": "Fixed it.", "model": "qwen3"}},
           {"type": "activity", "phase": "done",
-           "turn": {"elapsed_s": 4.2, "prompt_tokens": 900, "output_tokens": 40, "steps": 2}}]
+           "turn": {"elapsed_s": 4.2, "prompt_tokens": 900, "output_tokens": 40, "steps": 2}},
+          {"type": "done"}]
 DIFF = "--- a/calc.py\n+++ b/calc.py\n@@ -1 +1 @@\n-x = 1\n+x = 2\n"
 VIEW = {"run": {"id": "r1", "source": "store", "status": "finished", "model": "qwen3"},
         "state": {"files_changed": ["calc.py"]},

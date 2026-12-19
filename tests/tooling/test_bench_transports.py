@@ -40,7 +40,8 @@ SCRIPT = [{"type": "conversation", "conversation": {"id": "c1"}},
           {"type": "error", "message": "a recoverable error"},
           {"type": "message_end", "message": {"id": "m1", "content": "Done.", "stats": {"x": 1}}},
           {"type": "activity", "phase": "done", "turn": {"elapsed_s": 3.0, "prompt_tokens": 700, "output_tokens": 30,
-                                                         "phases": {"act": 2.0}}}]
+                                                         "phases": {"act": 2.0}}},
+          {"type": "done"}]
 VIEW = {"run": {"id": "r1", "source": "store", "status": "finished", "model": "qwen3:1.7b"},
         "state": {"files_changed": ["a.py"], "verification": {"fix_rounds": 1, "findings": [
             {"severity": "high", "blocking": True}], "summary": {"new_warnings_on_changed_lines": 0}},
@@ -91,7 +92,7 @@ def test_the_stream_gives_the_same_stats_events_and_requests(engines):
     assert stats_a == stats_b
     assert stats_a["permissions"] == 1 and stats_a["tool_errors"] == 1 and stats_a["tools"] == {"run_shell": 1,
                                                                                                   "edit_file": 1}
-    assert _untimed(log_a) == _untimed(log_b) and len(log_a) == 10         # the repeated phase logged once
+    assert _untimed(log_a) == _untimed(log_b) and len(log_a) == 11         # the repeated phase logged once, then "done"
     assert _requests(reference) == _requests(other)
     assert ("POST", "/api/permissions/p1", {"decision": "allow_once"}) in _requests(other)
 

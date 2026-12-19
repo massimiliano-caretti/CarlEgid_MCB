@@ -135,7 +135,15 @@ class CarlEgidClient:
 
     def stream(self, path: str, body: dict) -> Iterator[dict]:
         """POST to a streaming route and yield its Server-Sent Events as dicts."""
-        with self._open("POST", path, body, timeout=None) as response:
+        yield from self._events(self._open("POST", path, body, timeout=None))
+
+    def follow(self, path: str) -> Iterator[dict]:
+        """GET a streaming route (GET /api/chat/{id}/stream: a running turn again, as the web page reconnects)."""
+        yield from self._events(self._open("GET", path, None, timeout=None))
+
+    @staticmethod
+    def _events(response: Any) -> Iterator[dict]:
+        with response:
             for item in events_from_lines(response):          # the shared parser (sse.py)
                 event = json_event(item)
                 if event is not None:

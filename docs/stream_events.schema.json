@@ -60,6 +60,9 @@
        "type": "null"
       }
      ]
+    },
+    "run_id": {
+     "type": "string"
     }
    },
    "required": [

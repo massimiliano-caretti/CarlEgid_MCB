@@ -7,6 +7,21 @@ names the new form (carlegid_sdk/compat.py). The public API is frozen in public_
 `carlegid_sdk.__version__` (carlegid_sdk/version.py, read by pyproject.toml); it is independent of the app's version,
 and the engine's own API version is checked at a session's first call.
 
+## 1.1.0 (2026-12-19)
+
+- **A turn is over only at its final event.** A stream that stops before the engine's `done` (a recipe's
+  `recipe_result`) no longer ends as a success: the `ResultMessage` is `incomplete=True`, `is_error=True`, with the
+  error "the connection to the engine closed before the end of the turn", whatever text arrived first.
+- **A dropped turn is followed again.** The session reconnects to the running turn (`GET /api/chat/{id}/stream`, as
+  the web page does) at most 3 times, skips what it had received already and completes the turn when it sees its end.
+  A turn that ended while the stream was down is complete only when its saved answer can be read.
+  New `carlegid_client.CarlEgidClient.follow(path)`: the events of a GET streaming route.
+- **Each turn's evidence is its own.** The engine now names the run it records for a turn (`run_id` in the turn's
+  `history` event); `collect()` / `measure()` read only that run, never the chat's latest one, so an incomplete turn
+  is never credited with an earlier turn's tests or changed files. New fields `ResultMessage.turn_id`,
+  `TurnResult.turn_id` and `TurnResult.incomplete`; `fetch_run(..., run_id=None)` reads a given run. With an engine
+  that does not name its runs, the latest run is read only for a turn seen to its end.
+
 ## 1.0.0 (2026-12-10)
 
 - **Semantic versioning**: this is the first stable version. The public API (README.md, "Versioning": the names in

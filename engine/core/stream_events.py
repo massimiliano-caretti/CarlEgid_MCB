@@ -175,14 +175,17 @@ def done() -> StreamEvent:
     return StreamEvent("done", {})
 
 
-def history(messages: list[dict], full: bool = True) -> StreamEvent:
+def history(messages: list[dict], full: bool = True, run_id: str | None = None) -> StreamEvent:
     """
     History after the user message was saved. full=False (a plain new message): only the new message
     is sent, with "partial" and "after_seq" (seq of the message before it); the client already has the
     rest. After an edit or a regeneration the history changed and is sent whole. Whoever reconnects
     never receives this event (see TurnBroadcast.replay_events): it reloads the chat itself.
+    run_id names the run record this turn writes (GET /api/runs/{chat}/run/{run_id}): a client asks
+    for this turn's evidence only, never the chat's latest run, which may be an earlier turn's.
     """
+    named = {"run_id": run_id} if run_id else {}
     if full or not messages:
-        return StreamEvent("history", {"messages": messages})
+        return StreamEvent("history", {"messages": messages, **named})
     after_seq = messages[-2].get("seq") if len(messages) > 1 else None
-    return StreamEvent("history", {"messages": messages[-1:], "partial": True, "after_seq": after_seq})
+    return StreamEvent("history", {"messages": messages[-1:], "partial": True, "after_seq": after_seq, **named})

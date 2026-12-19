@@ -13,6 +13,7 @@ export type HistoryEvent = {
   messages: Array<any>;
   partial?: boolean;
   after_seq?: number | null;
+  run_id?: string;
 };
 
 /** a new assistant message begins */

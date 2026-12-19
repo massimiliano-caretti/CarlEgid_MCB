@@ -129,6 +129,13 @@
     "text"
    ]
   },
+  "history": {
+   "message": "RawEvent",
+   "reads": [
+    "messages",
+    "run_id"
+   ]
+  },
   "message_end": {
    "message": "AssistantMessage",
    "reads": [
@@ -406,6 +413,16 @@
       ]
      },
      "download": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "path"
+       }
+      ]
+     },
+     "follow": {
       "kind": "sync",
       "params": [
        {
@@ -1428,6 +1445,16 @@
        }
       ]
      },
+     "follow": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "path"
+       }
+      ]
+     },
      "health": {
       "kind": "sync",
       "params": []
@@ -1836,6 +1863,7 @@
      "denied": "list[str]",
      "duration_s": "float",
      "error": "str",
+     "incomplete": "bool",
      "interrupted": "bool",
      "is_error": "bool",
      "model": "str | None",
@@ -1844,6 +1872,7 @@
      "result": "str",
      "stats": "dict",
      "total_cost_usd": "float",
+     "turn_id": "str | None",
      "usage": "Usage"
     },
     "init": [
@@ -1924,6 +1953,18 @@
       "default": "<factory>",
       "kind": "POSITIONAL_OR_KEYWORD",
       "name": "stats"
+     },
+     {
+      "annotation": "bool",
+      "default": "False",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "incomplete"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "turn_id"
      }
     ],
     "kind": "class",
@@ -2510,6 +2551,7 @@
      "error": "str | None",
      "events": "list[dict]",
      "files_changed": "list[str]",
+     "incomplete": "bool",
      "resources": "dict",
      "run": "dict | None",
      "run_id": "str | None",
@@ -2517,7 +2559,8 @@
      "test_runs": "list[dict]",
      "tests": "dict | None",
      "text": "str",
-     "traces": "list[str] | None"
+     "traces": "list[str] | None",
+     "turn_id": "str | None"
     },
     "init": [
      {
@@ -2597,6 +2640,18 @@
       "default": "None",
       "kind": "POSITIONAL_OR_KEYWORD",
       "name": "run"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "turn_id"
+     },
+     {
+      "annotation": "bool",
+      "default": "False",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "incomplete"
      }
     ],
     "kind": "class",
@@ -3148,6 +3203,7 @@
      "error": "str | None",
      "events": "list[dict]",
      "files_changed": "list[str]",
+     "incomplete": "bool",
      "resources": "dict",
      "run": "dict | None",
      "run_id": "str | None",
@@ -3155,7 +3211,8 @@
      "test_runs": "list[dict]",
      "tests": "dict | None",
      "text": "str",
-     "traces": "list[str] | None"
+     "traces": "list[str] | None",
+     "turn_id": "str | None"
     },
     "init": [
      {
@@ -3235,6 +3292,18 @@
       "default": "None",
       "kind": "POSITIONAL_OR_KEYWORD",
       "name": "run"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "turn_id"
+     },
+     {
+      "annotation": "bool",
+      "default": "False",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "incomplete"
      }
     ],
     "kind": "class",
@@ -3315,6 +3384,12 @@
       "default": "'store'",
       "kind": "POSITIONAL_OR_KEYWORD",
       "name": "source"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "run_id"
      }
     ]
    },
@@ -3412,5 +3487,5 @@
    "passed"
   ]
  },
- "sdk_version": "1.0.0"
+ "sdk_version": "1.1.0"
 }

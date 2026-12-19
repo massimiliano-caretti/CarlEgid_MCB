@@ -92,12 +92,17 @@ class BenchEngine:
     A plain-HTTP fake engine with the routes a scripted coding turn uses (the coding bench's two transports, the SDK's
     TurnResult): one chat "c1", its turn streamed from `script` (with hold=True the stream then waits for
     POST /api/chat/c1/stop, or for close()), its Run page `view` (run "r1", source "store"), its trace files and
-    restore points. Every request is kept in `requests` as (method, path, body).
+    restore points. Every request is kept in `requests` as (method, path, body). runs / views: the chat's run list and
+    the Run pages by run id (instead of the one run "r1"); resume: what GET /api/chat/c1/stream (a client
+    reconnecting) streams, None = the route answers 404.
     """
 
     def __init__(self, script: list[dict], view: dict | None = None, traces: dict[str, bytes] | None = None,
-                 checkpoints: list[dict] | None = None, messages: list[dict] | None = None, hold: bool = False):
+                 checkpoints: list[dict] | None = None, messages: list[dict] | None = None, hold: bool = False,
+                 runs: list[dict] | None = None, views: dict[str, dict] | None = None,
+                 resume: list[dict] | None = None):
         self.script, self.view, self.traces, self.hold = script, view, traces, hold
+        self.runs, self.views, self.resume = runs, views, resume
         self.checkpoints = checkpoints or []
         self.messages = messages or []
         self.requests: list[tuple[str, str, object]] = []
@@ -123,6 +128,8 @@ class BenchEngine:
                 owner.requests.append((method, path, body))
                 if path == "/api/chat" and method == "POST":
                     return self._stream()
+                if path == "/api/chat/c1/stream" and method == "GET":
+                    return self._stream(owner.resume) if owner.resume is not None else self._send(404, {})
                 if path == "/api/version":
                     return self._send(200, {"version": "G:001.0619"})
                 if path == "/api/chat/c1/stop":
@@ -135,7 +142,12 @@ class BenchEngine:
                 if path == "/api/conversations/c1/checkpoints":
                     return self._send(200, owner.checkpoints)
                 if path == "/api/runs/c1" and method == "GET":
+                    if owner.runs is not None:
+                        return self._send(200, {"runs": owner.runs})
                     return self._send(200, {"runs": [{"id": "r1", "source": "store"}] if owner.view else []})
+                if path.startswith("/api/runs/c1/run/") and owner.views is not None:
+                    found = owner.views.get(path.rsplit("/", 1)[1])
+                    return self._send(200, found) if found else self._send(404, {"detail": "no run"})
                 if path == "/api/runs/c1/run/r1":
                     return self._send(200, owner.view) if owner.view else self._send(404, {"detail": "no run"})
                 if path == "/api/traces/c1":
@@ -149,12 +161,12 @@ class BenchEngine:
                     return self._send(404, {"detail": "no such trace"})
                 return self._send(200, {"ok": True})
 
-            def _stream(self):
+            def _stream(self, script=None):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.end_headers()
                 self.close_connection = True
-                for event in owner.script:
+                for event in owner.script if script is None else script:
                     self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
                     self.wfile.flush()
                 if owner.hold:
