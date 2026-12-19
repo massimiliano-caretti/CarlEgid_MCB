@@ -191,3 +191,31 @@ the documents is flagged too. Put the folder `mDeBERTa-v3-base-xnli-multilingual
 `knowledge.claim_nli_model` at it; CarlEgid never downloads it) and set `knowledge.claim_nli: true`. It runs on the
 CPU only (well under a second per answer on a busy 20-thread CPU, about 5 s for its first start), and the check stays
 as before, with the reason in the log, when the environment or the model is missing.
+
+## Optional: a shared vector store (PostgreSQL + pgvector)
+
+The document collections live in the local index (SQLite) by default. A collection may instead be kept in a
+PostgreSQL server with the pgvector extension, so that several computers or accounts search the same collection
+(`knowledge.pgvector`, off by default; nothing is imported or started while it is off). The engine never imports a
+Postgres client: a small helper runs in CarlEgid's own venv (the shared conda environments are not changed):
+
+```bash
+~/miniforge3/envs/chatbot_llm/bin/python -m venv --system-site-packages ~/.local/opt/carlegid-pg
+~/.local/opt/carlegid-pg/bin/python -m pip install "psycopg[binary]" pgvector     # about 4 MB
+```
+
+A server on this computer, with the `pgvector/pgvector:pg17` Docker image (never pulled by the script), on
+127.0.0.1:8805 only, its data in `<data>/pgvector`, its password generated into `<data>/pgvector/password` (mode 600):
+
+```bash
+python scripts/launch/pgvector_local.py --check
+python scripts/launch/pgvector_local.py --start          # --status, --stop [--remove]; --settings prints the block
+```
+
+Then set `knowledge.pgvector: true` and choose the store: `knowledge.vector_store: pgvector` for every collection, or
+one collection at a time with `python scripts/dev/vector_store_copy.py use <collection> pgvector`. A collection kept
+there is copied after every indexing run of its folders (`push` / `pull` copy it by hand, both ways, idempotent,
+never deleting the side they read); another computer reads it with `vector_store_copy.py link <its collection>
+<namespace>`. Another server: `knowledge.pgvector_dsn` WITHOUT a password (a DSN with one is refused) and its password
+in `knowledge.pgvector_password_file` (a file only you may read). Whenever the server cannot answer, the local index
+answers the search, and the log says why, once.
