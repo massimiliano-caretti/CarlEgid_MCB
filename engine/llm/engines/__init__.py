@@ -54,6 +54,11 @@ config of it are one model when their files match; vLLM reads other files and is
   native_suspend.py  RT-8 (engines.native_suspend, off by default): the GPU given back by each engine's cheapest native
                    action by measured costs (suspend_adapters.py: llama-server's sleep, vLLM's sleep / wake_up, Strata's
                    unload, or a stop; suspend_costs.py: the measured actions and wakes, data/engines/native_suspend.json)
+  throughput.py    RT-9 (engines.llamacpp_router, adaptive_parallel, drafter_per_task, param_autocalibration, off by
+                   default): llama.cpp's router mode (llamacpp/router_host.py; router_compare.py is RT-10's comparison),
+                   slots from the measured headroom (adaptive_slots.py), the drafter by net gain per kind
+                   (speeds/drafter_net.py), the last good options of a bounded search (param_space.py, param_tuner.py,
+                   calibration_params.py: run only when invoked with the GPU free)
   load_profile.py  RT-5: every start of a server CarlEgid runs measured from the page cache to its first request
                    (load_probe.py reads the OS, load_causes.py names the causes, load_watching.py for lifecycle.py);
                    page_cache_warm.py keeps the cold-loaded GGUFs in the page cache while idle (off by default)

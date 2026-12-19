@@ -93,7 +93,10 @@ STORES: tuple[Store, ...] = (
           "lacks, checked and cached; built again on the next request that needs them"),
     Store("scene3d_cache", EXCLUDE, "OBJ-1: the work files of those object builds (code, previews); rebuilt on demand"),
     Store("engines", EXCLUDE, "the colibrì / vLLM processes CarlEgid started (pids of this run) and their logs; "
-          "RT-8's measured suspend / wake costs (native_suspend.json: re-measured by itself)"),
+          "RT-8's measured suspend / wake costs (native_suspend.json: re-measured by itself); RT-9's llama.cpp router "
+          "preset and log (llamacpp_router/, written again from the catalogue), its measured slots and KV "
+          "(adaptive_slots.json) and its option search per build, weights and GPU (param_tuning.json): measured "
+          "again on this machine, today's options until then"),
     Store("engine_calibration.json", EXCLUDE, "the engines measured on this machine and the proposals made from them "
           "(engine/llm/engines/calibration_store.py): re-measured by itself; an accepted choice is in "
           "engine_preferences.json"),

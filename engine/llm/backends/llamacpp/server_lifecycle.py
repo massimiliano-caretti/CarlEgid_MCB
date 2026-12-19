@@ -58,6 +58,9 @@ class ServerLifecycleMixin:
         if getattr(self, "growth_predictor", None) is not None:   # engines.predict_context_growth: the chat's growth measured
             self._note_chat_need(model, need)
         async with self._lock:
+            # RT-9 engines.llamacpp_router (router_host.py): llama.cpp's router serves it when it can (None: as before)
+            if getattr(self, "router", None) is not None and (url := await self.router.ensure(model, wanted)):
+                return url
             server = self._server
             if server and server.model == model and server.context >= wanted:
                 if server.alive:
@@ -117,6 +120,9 @@ class ServerLifecycleMixin:
         local = own or self._dense_opt_in(model, profile, yarn)
         if not profile.is_moe and not yarn and local is None:
             raise BackendUnavailable("model not applicable (not MoE)")
+        tuner = getattr(self, "param_tuner", None)        # RT-9 engines.param_autocalibration: the last good options
+        if tuner is not None:
+            await tuner.prepare(self, model, binary, profile.gguf_path)
         context = self._context_for(profile, max(requested_context, need) if local else requested_context)
         features = await self.features(binary)
         pool = self.kv_pool(features)
@@ -136,6 +142,8 @@ class ServerLifecycleMixin:
         # drafter_gain.py), and a draft file the start loads holds VRAM the experts cannot have (its weights and
         # buffers, gpu_fit.draft_gpu_bytes: 1,466 MiB measured for Inkling-2-Mini's DFlash2 at 16k)
         machine = machine_key(int(getattr(gpu, "total_mb", 0) or 0))
+        if getattr(self, "slot_planner", None) is not None:   # RT-9 engines.adaptive_parallel: the measured headroom
+            pool = self.slot_planner.pool(self, model, pool, features, context, machine, gpu.total_mb)
         speculation = self._local_speculation(local, features) if local else await self.speculation(features)
         speculation, spec_kind = self._speculation_for_turn(speculation, model, machine)   # INF-6, the drafter rule
         draft_mb = -(-await self._speculation_bytes(speculation, pool.total(context)) // MB)
@@ -172,6 +180,8 @@ class ServerLifecycleMixin:
                 speculation, draft_mb, self._speculation_why = [], 0, "the drafter does not fit in the VRAM"
                 planned_context, cpu_layers = plan(planned_mb, gpu.total_mb)
             context = planned_context
+        if tuner is not None and profile.is_moe and cpu_layers:   # RT-9: the set's split of the experts
+            cpu_layers = tuner.cpu_layers(model, cpu_layers, profile.block_count)
         if yarn:
             if cpu_layers is None:
                 self._not_applicable(model)
@@ -205,17 +215,21 @@ class ServerLifecycleMixin:
         # RT-8 (engines.native_suspend): --sleep-idle-seconds at its idle limit, when the build lists it ([] = off)
         sleeper = getattr(self, "native_sleep", None)
         sleep = sleeper.start_args(self, features, model, hand) if sleeper is not None else []
+        tuned = tuner.extra_args(model, features) if tuner is not None else []   # RT-9: -b, -sm, -fa off
         extra = ((local_args(local, features, self._chat_template_file(model, local)) if local else []) + switches
-                 + offload + split + sleep + hand)   # hand-written last
+                 + offload + split + sleep + tuned + hand)   # hand-written last
         # P3-17: -t / -tb / -ub of this start (the user's llamacpp.threads when the calibration is off)
         choice = await self._calibration_choice(model, features, binary, cpu_layers, gpu.total_mb)
+        flash = bool(getattr(self._settings, "flash_attn", True))
+        if tuner is not None:                              # RT-9: the set's -t / -tb / -ub and flash attention
+            choice, flash = tuner.choice(model, choice), tuner.flash(model, flash)
 
         def launch(tune) -> "_process_module.LlamaServerProcess":
             port = int(getattr(self._settings, "port", 0) or 0) or free_port(host)
             args = build_server_args(
                 binary, profile, host=host, port=port, context=context, cpu_moe_layers=cpu_layers,
                 features=features, cache_type=self._cache_type(model),
-                flash_attn=bool(getattr(self._settings, "flash_attn", True)), parallel=int(getattr(self._settings, "parallel", 1) or 1),
+                flash_attn=flash, parallel=pool.slots,
                 threads=tune.config.threads, slot_dir=str(slot_dir),
                 extra_args=extra, yarn=yarn, speculation=speculation, pool=pool,
                 threads_batch=tune.config.threads_batch, ubatch=tune.config.ubatch, gpu_layers=gpu_layers,
@@ -305,6 +319,9 @@ class ServerLifecycleMixin:
         server.kv_pool = pool                                # read by the light lane's admission (parallel_slot.py)
         server.calibration = choice
         server.free_before_mb = gpu.free_mb
+        planner = getattr(self, "slot_planner", None)        # RT-9 engines.adaptive_parallel (None: as before)
+        if planner is not None:
+            planner.started(server)
         await self._watch_load(server, gpu)
         server.start()
         try:
@@ -312,8 +329,12 @@ class ServerLifecycleMixin:
             await self._load_measured(server, True)
             # inside the cleanup: a Stop during the nvidia-smi probe left a ready server nobody owned (its VRAM, its port)
             server.vram_mb = await self._measured_vram_mb(gpu.free_mb)
+            if planner is not None:                          # its KV and the headroom it left, for the next start
+                planner.measured(server, gpu.free_mb)
         except BaseException as exc:
             self._load_failed(server, exc)                   # no await: the stop below always runs
+            if isinstance(exc, Exception):
+                self._throughput_failed(server, exc)
             # Never left running unowned (it holds VRAM): failed, timed out, or the request was cancelled (Stop)
             # while the server was starting. stop() sends SIGTERM before its first await, so even a second
             # cancellation leaves no orphan server.
@@ -401,7 +422,17 @@ class ServerLifecycleMixin:
         """The plan sent the model back to Ollama: not tried again for CRASH_WINDOW_S (handles() is False)."""
         self._cooldown_until[model] = max(self._cooldown_until.get(model, 0.0), time.time() + CRASH_WINDOW_S)
 
+    def _throughput_failed(self, server, why) -> None:
+        """RT-9: a failed start, an out-of-memory or a crash rolls adaptive slots and the option set back."""
+        if getattr(self, "slot_planner", None) is not None and server is not None:
+            self.slot_planner.failed(server, f"{type(why).__name__}: {why}" if isinstance(why, Exception) else why)
+        if getattr(self, "param_tuner", None) is not None and server is not None:
+            self.param_tuner.failed(server.model, str(why))
+
     def _record_crash(self, model: str) -> None:
+        if (getattr(self, "slot_planner", None) is not None or getattr(self, "param_tuner", None) is not None) \
+                and self._server is not None and self._server.model == model:
+            self._throughput_failed(self._server, "the server crashed")
         now = time.time()
         self._crashes = [t for t in self._crashes if now - t < CRASH_WINDOW_S] + [now]
         if len(self._crashes) >= MAX_CRASHES:

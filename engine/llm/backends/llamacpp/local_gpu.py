@@ -210,6 +210,7 @@ class LocalGpuMixin:
             return False
         started = await asyncio.to_thread(server.memory)
         self._remember_oom(run, model, started.layers if run.plan.fit else run.plan.layers, memory.failed_mb)
+        self._throughput_failed(server, "out of GPU memory during a request")   # RT-9 (no-op with its switches off)
         async with self._lock:
             if self._server is server:
                 await self._stop_server()

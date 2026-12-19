@@ -297,6 +297,9 @@ class DetectionMixin:
         return result
 
     def _cache_type(self, model: str = "") -> str:     # raised to q8_0 for a small model (engine/llm/residency/precision.py)
+        tuner = getattr(self, "param_tuner", None)       # RT-9 engines.param_autocalibration: the set's KV type
+        if tuner is not None and (tuned := tuner.cache_type(model)):
+            return tuned
         return llamacpp_cache_type(str(getattr(self._settings, "cache_type", "q8_0") or "f16"), model, self._agent_settings)
 
     def _op_offload_args(self, features: ServerFeatures, profile: ModelProfile, cpu_layers: int, available_mb: int,

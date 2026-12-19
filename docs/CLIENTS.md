@@ -547,6 +547,29 @@ is stopped), and one that leaves too little for the next model is stopped after 
 every wake is timed into `data/engines/native_suspend.json`; `GET /api/engines` shows the table, the costs and the last
 decisions under `runtime.native_suspend`. With no measures yet everything happens as before.
 
+Four throughput options of CarlEgid's llama-server (RT-9), each off by default, each byte-identical to before when
+off, and each waiting for its measurement on this machine (RT-10):
+- `engines.llamacpp_router`: llama-server in llama.cpp's own router mode (b13043 lists `--models-preset`,
+  `--models-max`, `--models-memory-margin`, `--no-models-autoload`) instead of one server per model. CarlEgid writes the
+  preset from its catalogue (`data/engines/llamacpp_router/preset.ini`: each model's weights, draft, chat template, KV
+  type and catalogue context, never its own VRAM plan: llama.cpp's `--fit` places each load), gives the reserve it
+  keeps on the GPU as the memory margin, lets it keep two models and loads one only when asked. A swap leaves the
+  previous model to llama.cpp, which unloads the least recently used one when the next would not leave the margin
+  free; an idle stop, a generation that needs the GPU or the engine's stop ends the whole router. A build without
+  router mode, a model the preset cannot describe, a larger context than the catalogue's or an unmeasured GPU: the
+  usual server, as before.
+- `engines.adaptive_parallel`: more slots than `llamacpp.parallel` only where the last start of the same model left
+  the measured room for their measured KV cache (`data/engines/adaptive_slots.json`), at most four; a slot count that
+  failed (start, out of memory, crash) is never used again.
+- `engines.drafter_per_task` (with `llamacpp.draft_rule`): a drafter (MTP, DFlash) is kept for a kind of turn only
+  where its measured net gain is above zero, counting the time before the first token as well as the generation, its
+  extra VRAM measured with it; not measured that way, the draft rule decides as before.
+- `engines.param_autocalibration`: each start uses the last good threads, batch, ubatch, flash attention, KV type and
+  layer split found for its build, weights and GPU (`data/engines/param_tuning.json`) by a bounded search that changes
+  one option at a time and keeps only measured gains with the same answers to four check questions. The search runs
+  only when the GPU campaign or the calibration starts it with the GPU free, never by itself; a failure goes back to
+  today's options.
+
 With `engines.total_time_selector: true` (off by default, RT-6) "Auto" no longer asks only which engine decodes
 faster: among today's engine and the engines you accepted, it picks the one that finishes THIS turn first, counting the
 wait for running requests, giving the GPU back, the cold load (the calibration's median), the first token, reading the

@@ -223,6 +223,10 @@ class DrafterCalibration:
                         "off_ttft_s": off[kind]["ttft_s"], "tokens": on[kind]["tokens"]} for kind in KIND_ORDER}
         entry = {"model": job.model, "machine": machine, "drafter": job.drafter, "mode": job.mode, "build": build,
                  "measured_at": self._clock(), "error": "", "kinds": kinds}
+        net = getattr(backend, "drafter_net", None)  # RT-9 engines.drafter_per_task: the VRAM of both starts
+        if net is not None and (found_vram := net.vram(on.get("\x00vram", 0), off.get("\x00vram", 0),
+                                                       len(PROMPTS[KIND_ORDER[0]]))):
+            entry["vram"] = found_vram
         self.store.put(entry)
         found = drafter_gain.gains(entry)
         return f"drafter {job.mode} of {job.model}: " + ", ".join(f"{kind} {found[kind]:+.0%}" for kind in found)
@@ -267,6 +271,8 @@ class DrafterCalibration:
                 raise RuntimeError(f"no tokens timed on the {kind} prompts")
             cells[kind] = {"tps": round(tokens / seconds, 3), "tokens": tokens,
                            "ttft_s": round(sum(s["ttft_s"] for s in samples) / len(samples), 4)}
+        if getattr(backend, "drafter_net", None) is not None:    # RT-9: the VRAM this start took (0 = not measured)
+            cells["\x00vram"] = int(getattr(getattr(backend, "_server", None), "vram_mb", 0) or 0)
         return cells
 
     async def _request(self, model: str, kind: str, text: str) -> dict[str, float]:

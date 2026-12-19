@@ -87,6 +87,11 @@ class SpeculationKindMixin:
         entry = drafter_gain.store_at(self._data_dir).get(model, machine)
         if entry is None or entry.get("drafter") != drafter_gain.drafter_key(args):
             return None, ""
+        net = getattr(self, "drafter_net", None)      # RT-9 engines.drafter_per_task: the net gain per kind, its VRAM
+        if net is not None:
+            on, why = net.choose(entry, kind)
+            if on is not None:
+                return on, why
         return drafter_gain.choose(entry, drafter_gain.min_gain(self._settings), kind)
 
     def _speculation_for_turn(self, args: list[str], model: str = "",

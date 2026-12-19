@@ -384,8 +384,8 @@ def build_services(settings: Settings) -> EngineServices:
     _attach_remote_models(services)           # remote_models.enabled: the user's own endpoints as main models
     _attach_model_folders(services)           # model_folders.scan / .mlx (UNS-27): nothing when both are off
     _attach_residency(services)
-    if settings.engines.memory_reuse:         # RT-7's switches (engine/llm/engines/memory_reuse.py): off, never imported
-        import_module("engine.llm.engines.memory_reuse").attach(services)
+    for part in [name for name in ("memory_reuse", "throughput") if getattr(settings.engines, name)]:  # RT-7, RT-9
+        import_module(f"engine.llm.engines.{part}").attach(services)   # their switches off: never imported
     from engine.security.privacy.sensitive import attach_database
     attach_database(services.database)        # confidential chats marked by chat id are persisted with the chat
     services.permissions.grants.attach_database(services.database)   # impact grants of 1 hour / per project survive restarts

@@ -85,6 +85,14 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
         # engines.native_suspend (engine/llm/engines/native_suspend.py, memory_reuse.attach): llama-server sleeps by
         # itself at its idle limit and is left asleep when that is measured cheaper than a stop. None = as before
         self.native_sleep = None
+        # RT-9 (engine/llm/engines/throughput.py, each None = as before): engines.llamacpp_router's RouterHost
+        # (router_host.py), engines.adaptive_parallel's slot planner (engine/llm/engines/adaptive_slots.py),
+        # engines.drafter_per_task's net-gain rule (engine/llm/speeds/drafter_net.py), engines.param_autocalibration's
+        # last good options (engine/llm/engines/param_tuner.py)
+        self.router = None
+        self.slot_planner = None
+        self.drafter_net = None
+        self.param_tuner = None
 
     # ------------------------------------------------------------------ #
     # Opt-in per model
@@ -239,6 +247,8 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
                 base_url = await self._acquire(model, options, self._need(served, messages, tools, think, options))
                 payload = openai_payload(model, messages, tools, think, options, stream=True, format=format,
                                          single_system=True, images=self._reads_images(messages))
+                if getattr(self._server, "route_name", None):     # RT-9: the router sends it to the model's server
+                    payload["model"] = self._server.route_name
                 ticket = self._calibration_window()           # P3-17: this request's speed, if calibrating
                 try:
                     async with self._client() as client:
@@ -291,6 +301,8 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
                 base_url = await self._acquire(model, options, self._need(served, messages, tools, think, options))
                 payload = openai_payload(model, messages, tools, think, options, stream=False, format=format,
                                          single_system=True, images=self._reads_images(messages))
+                if getattr(self._server, "route_name", None):     # RT-9: the router sends it to the model's server
+                    payload["model"] = self._server.route_name
                 ticket = self._calibration_window()           # P3-17: this request's speed, if calibrating
                 try:
                     async with self._client() as client:

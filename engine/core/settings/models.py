@@ -214,6 +214,20 @@ class EnginesSettings:
     # action of each engine by measured costs (llama-server's sleep, vLLM's sleep / wake_up, Strata's unload, or the
     # stop), the wake timed. False = llama-server's command line, the releases and the stops exactly as before
     native_suspend: bool = False
+    # RT-9 (engine/llm/engines/throughput.py; each off = byte-identical command lines and behaviour): llama-server in
+    # llama.cpp's router mode (llamacpp/router_host.py), slots from the measured headroom and KV (adaptive_slots.py), a
+    # drafter per turn kind by its measured net gain with its VRAM (speeds/drafter_net.py), the last good options of a
+    # bounded search run only by RT-10 or the calibration (param_tuner.py, calibration_params.py)
+    llamacpp_router: bool = False
+    adaptive_parallel: bool = False
+    drafter_per_task: bool = False
+    param_autocalibration: bool = False
+
+    @property
+    def throughput(self) -> bool:
+        """Any of RT-9's switches on (engine/llm/engines/throughput.py is imported only then)."""
+        return bool(self.llamacpp_router or self.adaptive_parallel or self.drafter_per_task
+                    or self.param_autocalibration)
 
     @property
     def memory_reuse(self) -> bool:

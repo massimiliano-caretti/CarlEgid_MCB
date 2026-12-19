@@ -339,6 +339,24 @@ engines:                               # OPTIONAL: the engine selector (docs/CLI
                                        # wakes, Strata unloads, or a stop), never with a request running, the freed
                                        # VRAM confirmed and each wake timed; unknown costs = as before (RT-8). false =
                                        # the command lines, releases and stops as before
+  llamacpp_router: false               # llama-server in llama.cpp's router mode (one router, a preset written from the
+                                       # catalogue, its memory margin the measured reserve, the least recently used
+                                       # model unloaded by llama.cpp) instead of one server per model; a model or a
+                                       # context the preset does not hold, or no measured margin, as before (RT-9).
+                                       # false = CarlEgid's own manager exactly as before
+  adaptive_parallel: false             # llama-server: more slots at a start only where the last start of the same model
+                                       # left the measured headroom for their measured KV cache, never above it; back
+                                       # to llamacpp.parallel after any out-of-memory, failed start or crash (RT-9).
+                                       # false = llamacpp.parallel
+  drafter_per_task: false              # with llamacpp.draft_rule on: a drafter (MTP, DFlash) kept for a kind of turn
+                                       # only where its measured net gain (prompt and generation time of that kind) is
+                                       # above 0, its extra VRAM measured with it; not measured = the draft rule as
+                                       # before (RT-9). false = the draft rule as before
+  param_autocalibration: false         # llama-server: the last good set of threads, batch, ubatch, flash attention, KV
+                                       # type and layer split found by a bounded search (one change at a time, kept
+                                       # only when measurably faster with the same answers), run only by the GPU
+                                       # campaign or the calibration with the GPU free; another build, weights or GPU
+                                       # and any failure = back to today's options (RT-9). false = today's options
 
 model_folders:                         # Hugging Face (safetensors) and MLX model folders in paths.models_dir (UNS-27)
   scan: false                          # list the convertible folders in the model menu (Settings > Models lists them

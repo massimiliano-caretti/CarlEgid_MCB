@@ -369,8 +369,9 @@ IF_TIME: tuple[Trial, ...] = (
           switches=("engines.selector", "engines.total_time_selector", "engines.runtime_coordinator",
                     "engines.page_cache_warm", "engines.adaptive_keep_alive", "engines.predict_context_growth",
                     "engines.slot_across_swaps", "engines.small_model_coexistence",
-                    "agent.stable_agent_prefix", "engines.native_suspend"),   # all but the first: not_measured
-                                                                              # until RT-10 (trial's LATER)
+                    "agent.stable_agent_prefix", "engines.native_suspend", "engines.llamacpp_router",
+                    "engines.adaptive_parallel", "engines.drafter_per_task", "engines.param_autocalibration"),
+                                                          # all but the first: not_measured until RT-10 (trial's LATER)
           if_time=True, cannot_show="the calibration's proposals (it waits for 600 s of free GPU); Strata"),
     Trial("lean-mode", "G2.1", "the lean coding mode's arm on the OpenHands comparison's 4 tasks", GPU, 20, 14,
           "paired task by task with the full arm of pc8-openhands (same tasks, model and 240 s): keep_off on a false "

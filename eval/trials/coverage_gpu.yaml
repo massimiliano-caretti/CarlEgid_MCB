@@ -100,6 +100,10 @@ engines.predict_context_growth: engine-selector
 engines.slot_across_swaps: engine-selector
 engines.small_model_coexistence: engine-selector
 engines.native_suspend: engine-selector
+engines.llamacpp_router: engine-selector
+engines.adaptive_parallel: engine-selector
+engines.drafter_per_task: engine-selector
+engines.param_autocalibration: engine-selector
 integrations.browser_extension.annotations: screens-chat
 integrations.telegram.continue_on_phone: screens-chat
 interface.applice_install: screens-chat

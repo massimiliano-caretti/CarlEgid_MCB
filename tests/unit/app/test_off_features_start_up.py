@@ -26,7 +26,13 @@ OFF_AT_START = ("engine.assistant.speech.parakeet_worker", "engine.knowledge.rer
                 "engine.agents.specialists.agent_prefix",
                 # RT-8's engines.native_suspend: off, its modules are never imported
                 "engine.llm.engines.native_suspend", "engine.llm.engines.suspend_adapters",
-                "engine.llm.engines.suspend_costs")
+                "engine.llm.engines.suspend_costs",
+                # RT-9's engines.llamacpp_router, adaptive_parallel, drafter_per_task, param_autocalibration: off,
+                # none of their modules is imported
+                "engine.llm.engines.throughput", "engine.llm.backends.llamacpp.router_host",
+                "engine.llm.backends.llamacpp.router_preset", "engine.llm.engines.router_compare",
+                "engine.llm.engines.adaptive_slots", "engine.llm.speeds.drafter_net", "engine.llm.engines.param_space",
+                "engine.llm.engines.param_tuner", "engine.llm.engines.calibration_params")
 
 CHILD = """
 import json, os, sys
