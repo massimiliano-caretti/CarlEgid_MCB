@@ -7,6 +7,18 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0760 - 2026-12-19
+
+- The waiting trials are prepared, none is run (each starts only on the owner's go, pausable with
+  scripts/trials/pause.py, resumed from its checkpoint):
+  - engine comparison per model (RT-10, scripts/bench/runtime_rig.py): staging copies, a checkpoint after every pair,
+    --fit to stay within 2 hours;
+  - the small helper model on the CPU (RSN-10, scripts/eval/small_helper.py), off unless asked;
+  - ExLlamaV3 + TabbyAPI (scripts/launch/tabbyapi_exl3.py --check / --start / --stop), in its own environment, on
+    127.0.0.1:8798;
+  - docs/TELEGRAM_LIVE_CHECKS.md: what to try on the phone and what to expect.
+  - Action: none for the copies; the trials' programs and models are needed only on the computer that runs them.
+
 ## G:001.0759 - 2026-12-19
 
 - Signed releases are on: this version adds the owner's release key to config/allowed_signers (ED25519,
