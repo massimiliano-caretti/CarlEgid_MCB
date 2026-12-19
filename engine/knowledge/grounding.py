@@ -6,6 +6,9 @@ streamed, its prose sentences are compared with the excerpts the turn actually r
 and the excerpts put in the context automatically). Cheap and model-free:
   - every number, code or ID in the sentence must appear in some excerpt (a wrong figure is the typical
     hallucination of document QA);
+  - and what the excerpts SAY, not only their words (engine/knowledge/claim_support.py, Q16-RAG-a): a number next to
+    what the sentence ties it to and with the same unit, a date the excerpts give, a name next to the sentence's
+    numbers and codes, no negation reversed against the closest excerpt sentence;
   - the content words of the sentence must be largely covered by one excerpt (prefix match tolerates inflections);
   - sentences that fail the lexical test get one more chance with the embedding model (one batched call), so a
     paraphrase or an answer in another language than the documents is not flagged; without embeddings, lexical
@@ -23,6 +26,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from engine.agents.review.claims import sentences
+from engine.knowledge import claim_support
 from engine.knowledge.retrieval import STOPWORDS, WORD
 from engine.security.guards.injection_guard import CLOSE_MARK
 from engine.core.service_views import ModelAccess
@@ -143,6 +147,7 @@ async def check_grounding(answer: str, excerpts: list[Excerpt], embed=None) -> G
     known_numbers = _numbers(everything) | {run.lstrip("0") or "0" for run in DIGITS.findall(everything)}
     excerpt_words = [set(_words(e.text + " " + e.citation)) for e in excerpts]
     excerpt_prefixes = [{w[:PREFIX_CHARS] for w in words} for words in excerpt_words]
+    views, known = claim_support.views_of([e.text + "\n" + e.citation for e in excerpts])
     lexical_failures: list[int] = []
     numbers_wrong: set[int] = set()
     supported_lexically = 0
@@ -153,6 +158,10 @@ async def check_grounding(answer: str, excerpts: list[Excerpt], embed=None) -> G
             continue
         words = _words(core)
         best = max(_coverage(words, excerpt_words[i], excerpt_prefixes[i]) for i in range(len(excerpts)))
+        # what the excerpts SAY, not only their words: a number, date or name out of place, a negation reversed
+        if claim_support.unsupported_reason(core, views, known, best >= LEXICAL_COVERAGE):
+            numbers_wrong.add(index)
+            continue
         if best >= LEXICAL_COVERAGE:
             supported_lexically += 1
         else:

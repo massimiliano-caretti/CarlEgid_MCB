@@ -6,7 +6,7 @@ Private-document QA benchmark (bench/rag_qa, scripts/bench/run_rag_bench.py): To
   - offline run: ingestion report (needs_ocr and unsupported as expected, timing), headline retrieval metrics at
     1.0 on the scorable questions, nDCG, ambiguity coverage, grouping by kind and language, known gaps and
     OCR-only questions reported apart, dense-only baseline never better than the hybrid;
-  - answers of any system: accuracy, citation precision / coverage, faithfulness to the expected documents;
+  - answers of any system: accuracy, citation precision / coverage, the document check's pass rate (not faithfulness);
     export of fixtures and questions for a comparison with other systems.
 """
 
@@ -81,7 +81,7 @@ def test_rag_benchmark_runs_offline_with_ingestion_and_retrieval_metrics():
     assert rows["q01"]["kind"] == "temporal" and rows["q01"]["answer_recall"]
 
 
-def test_answers_of_any_system_are_scored_with_citations_and_faithfulness(tmp_path):
+def test_answers_of_any_system_are_scored_with_citations_and_the_grounding_pass(tmp_path):
     bench = load_bench()
     questions = bench.load_questions()
     documents, _ = bench.prepare_documents(tmp_path)
@@ -103,11 +103,12 @@ def test_answers_of_any_system_are_scored_with_citations_and_faithfulness(tmp_pa
     rows = {row["id"]: row for row in scored["rows"]}
     assert not rows["q01"]["correct"] and rows["q08"]["correct"] and rows["q13"]["correct"]
     assert rows["q08"]["citation_precision"] == 1.0 and rows["q08"]["citation_coverage"] == 1.0
-    assert rows["q08"]["faithfulness"] == 1.0
-    assert rows["q13"]["faithfulness"] == 0.5                                           # the hallucinated figure
+    assert rows["q08"]["grounding_pass"] == 1.0
+    assert rows["q13"]["grounding_pass"] == 0.5                                         # the hallucinated figure
+    assert "faithfulness" not in rows["q08"]           # CarlEgid's own check is no independent faithfulness measure
     counted = [item for item in questions["questions"] if not item.get("gap") and not item.get("requires")]
     assert scored["accuracy"] == round((len(counted) - 1) / len(counted), 3)
-    assert scored["citation_precision"] == 1.0 and 0 < scored["faithfulness"] <= 1.0
+    assert scored["citation_precision"] == 1.0 and 0 < scored["grounding_pass"] <= 1.0 and scored["faithfulness"] is None
     assert scored["gaps"] == {} and scored["requires"]["q25"]["correct"]              # scored, kept apart
     assert "negative" not in scored["by_kind"] or scored["by_kind"]["negative"] == 1.0
     assert bench.contains("It cost 2,760 euros", "2760") and bench.contains("1.850 euro + IVA", "1850")

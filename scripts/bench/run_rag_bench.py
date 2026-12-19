@@ -23,7 +23,7 @@ Answers produced by any system (CarlEgid, Open WebUI, AnythingLLM...) over the s
 the same rules, offline: `--score-answers answers.jsonl` (one {"id": "q01", "answer": "...", "cited": ["work/x.txt"]}
 per line; `cited` is optional, file names mentioned in the answer count too). Scores: accuracy (every `must`
 string present; negatives: an explicit "not found"), citation precision / coverage against the expected sources,
-faithfulness (share of the answer's sentences backed by the expected documents: engine/knowledge/grounding.py).
+grounding_pass (sentences backed by the expected documents per CarlEgid's own check, grounding.py: so faithfulness=None).
 
 Recipe for a comparison at equal conditions (same chat model, same embedding model, same hardware):
   1. python scripts/bench/run_rag_bench.py --export-fixtures /tmp/rag_docs --export-questions /tmp/rag_questions.jsonl
@@ -363,8 +363,8 @@ def source_texts(documents: Path, sources: list[str]) -> list[str]:
     return texts
 
 
-async def faithfulness(answer: str, excerpt_texts: list[str]) -> float | None:
-    """Share of the answer's checkable sentences backed by the excerpts (None: nothing to check)."""
+async def grounding_pass(answer: str, excerpt_texts: list[str]) -> float | None:
+    """Share of the answer's sentences CarlEgid's document check passes (None: nothing to check); not faithfulness."""
     from engine.knowledge.grounding import Excerpt, check_grounding
 
     excerpts = [Excerpt(number, f"document {number}", text) for number, text in enumerate(excerpt_texts, 1)]
@@ -385,7 +385,7 @@ async def score_answers(spec: dict, answers: dict[str, Any], documents: Path | N
                         hits_by_id: dict[str, list] | None = None, files: list[str] | None = None) -> dict:
     """
     Scores the answers of any system: {id: "answer"} or {id: {"answer", "cited", "first_token_s", "answer_s"}}.
-    With `documents` the faithfulness and the file-name citations are checked against the fixture files; with
+    With `documents` the grounding pass and the file-name citations are checked against the fixture files; with
     `hits_by_id` (CarlEgid live) against the excerpts each answer actually saw.
     """
     rows = []
@@ -413,7 +413,7 @@ async def score_answers(spec: dict, answers: dict[str, Any], documents: Path | N
                 excerpts = [f"{hit.header}\n{hit.text}" for hit in hits]
             else:
                 excerpts = source_texts(documents, sources) if documents else []
-            row["faithfulness"] = await faithfulness(answer, excerpts) if excerpts else None
+            row["grounding_pass"] = await grounding_pass(answer, excerpts) if excerpts else None
         rows.append(row)
     counted = [row for row in rows if not row.get("gap") and not row.get("requires")]
     return {
@@ -422,7 +422,7 @@ async def score_answers(spec: dict, answers: dict[str, Any], documents: Path | N
         "by_lang": _grouped(counted, "lang", "correct"),
         "citation_precision": _mean([row.get("citation_precision") for row in counted]),
         "citation_coverage": _mean([row.get("citation_coverage") for row in counted]),
-        "faithfulness": _mean([row.get("faithfulness") for row in counted]),
+        "faithfulness": None, "grounding_pass": _mean([row.get("grounding_pass") for row in counted]),
         "first_token_s": _mean([row.get("first_token_s") for row in rows]),
         "answer_s": _mean([row.get("answer_s") for row in rows]),
         "gaps": {row["id"]: {"gap": row["gap"], "correct": row["correct"]} for row in rows if row.get("gap")},
@@ -515,7 +515,7 @@ def read_answers(path: Path) -> dict[str, dict]:
 
 
 async def score_answer_file(path: Path) -> dict:
-    """Scores the answers of another system against the fixtures (faithfulness to the expected documents)."""
+    """Scores the answers of another system against the fixtures (and the grounding pass on the expected documents)."""
     with tempfile.TemporaryDirectory(prefix="carlegid-rag-score-") as tmp:
         documents, _ = prepare_documents(Path(tmp))
         return await score_answers(load_questions(), read_answers(path), documents, None, fixture_files(documents))
@@ -529,7 +529,7 @@ async def score_answer_file(path: Path) -> dict:
 GATE_KINDS = {
     "source_hit_at_k": "quality", "answer_recall_at_k": "quality", "mrr": "quality", "ndcg_at_k": "quality",
     "scope_ok": "quality", "ambiguity_covered": "quality", "ingestion_success_rate": "quality",
-    "answer_accuracy": "quality", "citation_precision": "quality", "faithfulness": "quality",
+    "answer_accuracy": "quality", "citation_precision": "quality", "grounding_pass": "quality",
     "total_s": "time", "ingestion_s": "time", "retrieval_mean_s": "time", "answer_s": "time", "first_token_s": "time",
     "peak_ram_mb": "resource", "peak_vram_mb": "resource",
 }
@@ -543,7 +543,7 @@ def gate_metrics(report: dict, seconds: float | None = None, peaks: tuple | None
     metrics.update(ingestion_success_rate=ingestion.get("success_rate"), ingestion_s=ingestion.get("seconds"),
                    retrieval_mean_s=(hybrid.get("retrieval_s") or {}).get("mean"),
                    answer_accuracy=answers.get("accuracy"), citation_precision=answers.get("citation_precision"),
-                   faithfulness=answers.get("faithfulness"), answer_s=answers.get("answer_s"),
+                   grounding_pass=answers.get("grounding_pass"), answer_s=answers.get("answer_s"),
                    first_token_s=answers.get("first_token_s"),
                    total_s=round(seconds, 2) if seconds is not None else None)
     metrics["peak_ram_mb"], metrics["peak_vram_mb"] = peaks or (None, None)

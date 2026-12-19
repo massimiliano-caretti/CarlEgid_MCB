@@ -136,7 +136,7 @@ Discordant questions: 4 right for CarlEgid only (q01, q15, q19, q34), 0 for Open
 | Secondary, recorded and not claimed | CarlEgid | Open WebUI |
 |---|---|---|
 | correct by the string rule (every expected string present) | 91.43% | 77.14% |
-| faithfulness (sentences backed by the expected files) | 0.849 | 0.917 |
+| grounding pass: sentences CarlEgid's own document check (engine/knowledge/grounding.py, as of 2026-12-09) found backed by the expected files; recorded as "faithfulness" then, it is no independent faithfulness measure (faithfulness: not measured) | 0.849 | 0.917 |
 | answers that cite no file | 0 | 4 |
 | files indexed | 18 of 19 (the scan marked as needing OCR) | 18 of 19 (the scan reported as failed) |
 | indexing time (s) | 14.5 | 25.6 |

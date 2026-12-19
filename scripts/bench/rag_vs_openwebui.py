@@ -131,15 +131,18 @@ def compare(rows: dict[str, dict[str, dict]], done: list[str], confidence: float
 
 
 def descriptive(rows: dict[str, dict[str, dict]], done: list[str]) -> dict:
-    """Per arm: string-rule accuracy, mean seconds, faithfulness, answers citing nothing (secondary numbers)."""
+    """
+    Per arm: string-rule accuracy, mean seconds, grounding pass (CarlEgid's own document check: not faithfulness, which
+    is not measured), answers citing nothing (secondary numbers).
+    """
     found = {}
     for arm in ARMS:
         chosen = [rows[arm][qid] for qid in done]
         answerable = [row for row in chosen if not row["negative"]]
-        faithful = [row["faithfulness"] for row in answerable if row.get("faithfulness") is not None]
+        grounded = [row["grounding_pass"] for row in answerable if row.get("grounding_pass") is not None]
         found[arm] = {"accuracy_must": round(sum(row["correct_must"] for row in chosen) / len(chosen), 4),
                       "answer_s_mean": round(float(np.mean([row["answer_s"] for row in chosen])), 2),
-                      "faithfulness": round(float(np.mean(faithful)), 4) if faithful else None,
+                      "faithfulness": None, "grounding_pass": round(float(np.mean(grounded)), 4) if grounded else None,
                       "answers_citing_nothing": sum(1 for row in answerable if not row["cited"])}
     return found
 
@@ -207,12 +210,12 @@ def openwebui_block(client: owui.OpenWebUI, plan: dict, bases: dict, items: list
     return rows
 
 
-async def add_faithfulness(rows: list[dict], items: dict, documents: Path) -> None:
-    """Share of each answer's checkable sentences backed by the EXPECTED documents (the same rule for both arms)."""
+async def add_grounding_pass(rows: list[dict], items: dict, documents: Path) -> None:
+    """Share of each answer's sentences the document check passes on the EXPECTED documents (same rule, both arms)."""
     for row in rows:
         if not row["negative"]:
             texts = rag.source_texts(documents, rag.expected_sources(items[row["id"]]))
-            row["faithfulness"] = await rag.faithfulness(row["answer"], texts) if texts else None
+            row["grounding_pass"] = await rag.grounding_pass(row["answer"], texts) if texts else None
 
 
 # --------------------------------------------------------------------------- #
@@ -260,7 +263,7 @@ async def run(args, plan: dict, log) -> int:                 # pragma: no cover 
             block = [by_id[qid] for qid in order[start:look]]
             new = await carlegid_block(client, plan, index, block, collections, documents, files)
             new += openwebui_block(site, plan, bases, block, documents, files)
-            await add_faithfulness(new, by_id, documents)
+            await add_grounding_pass(new, by_id, documents)
             verdicts = rag_judge.judge(frozen["judge_model"], [{"key": f"{row['arm']}:{row['id']}", "id": row["id"],
                                                                  "answer": row["answer"]} for row in new])
             by_key = {item["key"]: item for item in verdicts}
