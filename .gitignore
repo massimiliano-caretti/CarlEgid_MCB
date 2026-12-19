@@ -12,6 +12,8 @@
 # Copies of it kept by hand (e.g. settings.local.yaml.bak-<date>): they hold the same paths and integrations
 /config/settings.local.yaml.*
 /config/*.bak*
+# Its lock file and the temporary file of a save in progress (engine/core/settings/local_edit.rewrite)
+/config/.settings.local.yaml.*
 .env
 .env.*
 *.pem

@@ -7,7 +7,10 @@ same discipline as engine/integrations/external_import/local_settings.py (agent.
   - the new text is parsed again and must equal the old values with exactly those keys changed, else nothing is
     written (an anchor, a file that is not a mapping, a shape this editor does not understand);
   - a copy of the old file is kept first (<backup_dir>/settings.local.yaml.<stamp>.before-<tag>, the file's own
-    permissions), then the new text replaces it atomically.
+    permissions), then the new text replaces it atomically through a temporary file of its own;
+  - the whole read-modify-write runs under ONE lock (rewrite(): this process's threads and other processes, a lock
+    file beside the settings), and the file is read again just before the write: two saves of different keys at the
+    same moment keep both, a change made meanwhile outside the lock is edited again, never overwritten (CRIT-3).
 
 remove_local_values takes keys out the same way (EV-10, the Setup check's reset): only the key's lines go, with the
 mappings it leaves empty, so the defaults of settings.yaml apply again; a key written in flow style is refused.
@@ -18,15 +21,19 @@ from __future__ import annotations
 import copy
 import os
 import re
+import tempfile
 import time
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence
 
 import yaml
 
 from engine.core.i18n import msg
+from engine.core.platform import file_lock
 
 Change = tuple[Sequence[str], Any]               # (path of keys, new value)
+LOCK_TIMEOUT_S = 30.0                            # how long a save waits for another writer of the file
+EDIT_ATTEMPTS = 5                                # reads again when the file changed under the edit (then refused)
 KEY_LINE = re.compile(r"""^(?P<indent>\ *)(?P<key>"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|(?:[^\s#:'"{\[\-]|-(?=\S))"""
                       r"""(?:[^#:\n]|:(?=\S))*?)\s*:(?:[ \t]+(?P<rest>[^\n]*?))?[ \t]*\n?$""")
 
@@ -237,36 +244,17 @@ def removed_text(text: str, keys: Sequence[str]) -> str:
 def remove_local_values(keys_list: Sequence[Sequence[str]], path: Path, backup_dir: Path, tag: str) -> Path | None:
     """Removes the keys from the local settings file, the same guarded way as write_local_values (a backup of the old
     file first); the backup's path, None when nothing was there to remove. ValueError: the file untouched."""
-    try:
-        text = path.read_text(encoding="utf-8") if path.exists() else ""
-    except OSError as exc:
-        raise ValueError(msg("{file} could not be read: {error}", file=path.name, error=str(exc)[:200])) from None
-    updated = text
-    try:
-        for keys in keys_list:
-            updated = removed_text(updated, list(keys))
-    except (ValueError, KeyError, TypeError):
-        raise ValueError(msg("{file} is not in a shape CarlEgid can edit safely: nothing was written",
-                             file=path.name)) from None
-    if updated == text:
-        return None
-    return _replace(path, text, updated, backup_dir, tag)
+    def removed(text: str) -> str:
+        updated = text
+        try:
+            for keys in keys_list:
+                updated = removed_text(updated, list(keys))
+        except (ValueError, KeyError, TypeError):
+            raise ValueError(msg("{file} is not in a shape CarlEgid can edit safely: nothing was written",
+                                 file=path.name)) from None
+        return updated
 
-
-def _replace(path: Path, text: str, updated: str, backup_dir: Path, tag: str) -> Path | None:
-    backup = None
-    mode = path.stat().st_mode & 0o777 if path.exists() else 0o600
-    if path.exists():
-        backup_dir.mkdir(parents=True, exist_ok=True)
-        backup = backup_dir / f"{path.name}.{time.strftime('%Y%m%d-%H%M%S')}.before-{tag}"
-        backup.write_text(text, encoding="utf-8")
-        os.chmod(backup, mode)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_text(updated, encoding="utf-8")
-    os.chmod(temporary, mode)
-    os.replace(temporary, path)
-    return backup
+    return rewrite(path, removed, backup_dir, tag)
 
 
 def write_local_values(changes: Sequence[Change], path: Path, backup_dir: Path, tag: str) -> Path | None:
@@ -275,15 +263,78 @@ def write_local_values(changes: Sequence[Change], path: Path, backup_dir: Path, 
     when there was none to keep, or nothing changed); ValueError, with the file untouched, when it cannot be done
     safely.
     """
+    def changed(text: str) -> str:
+        try:
+            return edited_text(text, changes)
+        except ValueError:
+            raise ValueError(msg("{file} is not in a shape CarlEgid can edit safely: nothing was written",
+                                 file=path.name)) from None
+
+    return rewrite(path, changed, backup_dir, tag)
+
+
+# --------------------------------------------------------------------------- #
+# One writer at a time (CRIT-3)
+# --------------------------------------------------------------------------- #
+
+def _read(path: Path) -> str:
     try:
-        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        return path.read_text(encoding="utf-8") if path.exists() else ""
     except OSError as exc:
         raise ValueError(msg("{file} could not be read: {error}", file=path.name, error=str(exc)[:200])) from None
+
+
+def rewrite(path: Path, edit: Callable[[str], str], backup_dir: Path | None, tag: str) -> Path | None:
+    """
+    The one read-modify-write of the local settings file, for every writer (these functions, agent.permission_rules):
+    under one lock held for the whole of it (this process's threads and other processes alike, a lock file beside the
+    settings), the text read, edited, then checked again just before the write: a file changed meanwhile by a writer
+    outside the lock (the owner's editor) is read and edited again, never overwritten. Two saves of different keys at
+    the same moment keep both. Returns the backup of the old file (None: none kept, or nothing changed).
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        updated = edited_text(text, changes)
-    except ValueError:
-        raise ValueError(msg("{file} is not in a shape CarlEgid can edit safely: nothing was written",
+        with file_lock.held(path.with_name(f".{path.name}.lock"), LOCK_TIMEOUT_S):
+            for _ in range(EDIT_ATTEMPTS):
+                text = _read(path)
+                updated = edit(text)
+                if updated == text:
+                    return None
+                if _read(path) != text:                  # changed under us: edited again from what is there now
+                    continue
+                return _replace(path, text, updated, backup_dir, tag)
+    except TimeoutError:
+        raise ValueError(msg("{file} is being saved by another writer: nothing was written, try again",
                              file=path.name)) from None
-    if updated == text:
-        return None
-    return _replace(path, text, updated, backup_dir, tag)
+    raise ValueError(msg("{file} kept changing while CarlEgid edited it: nothing was written", file=path.name))
+
+
+def _replace(path: Path, text: str, updated: str, backup_dir: Path | None, tag: str) -> Path | None:
+    backup = None
+    mode = path.stat().st_mode & 0o777 if path.exists() else 0o600
+    if path.exists() and backup_dir is not None:
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        stem = f"{path.name}.{time.strftime('%Y%m%d-%H%M%S')}.before-{tag}"
+        for number in range(1000):                       # two saves in the same second: two backups, none overwritten
+            backup = backup_dir / (stem if number == 0 else f"{stem}.{number}")
+            try:
+                descriptor = os.open(backup, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+                break
+            except FileExistsError:
+                continue
+        else:
+            raise ValueError(msg("{file} could not be backed up: nothing was written", file=path.name))
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.chmod(backup, mode)
+    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(updated)
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
+    return backup

@@ -8,13 +8,20 @@ An exclusive, non-blocking OS lock on a file: one holder at a time, across proce
 The OS releases the lock when the holder's file is closed or its process ends (a crash included): a stale lock file
 on disk never blocks anyone. The lock file itself is left in place (deleting it while another process opens it would
 race); it holds no data.
+
+held(path) waits for the lock instead (CRIT-3: one writer at a time over a whole read-modify-write): the threads of
+this process queue on a lock of their own, other processes on the file's OS lock (polled with a short back-off).
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import threading
+import time
+from contextlib import contextmanager
 from pathlib import Path
+from typing import Iterator
 
 logger = logging.getLogger(__name__)
 
@@ -64,3 +71,31 @@ def try_lock(path: Path) -> FileLock | None:
         os.close(descriptor)
         return None
     return FileLock(path, descriptor)
+
+
+_WAITING: dict[str, threading.Lock] = {}              # absolute path -> the lock this process's threads queue on
+_WAITING_GUARD = threading.Lock()
+
+
+@contextmanager
+def held(path: Path, timeout_s: float = 30.0) -> Iterator[None]:
+    """The lock on `path` for the block, waiting for it up to timeout_s (TimeoutError after: nothing was done)."""
+    key = os.path.abspath(path)
+    with _WAITING_GUARD:
+        local = _WAITING.setdefault(key, threading.Lock())
+    deadline = time.monotonic() + timeout_s
+    if not local.acquire(timeout=max(0.0, timeout_s)):
+        raise TimeoutError(f"{path} is held by another writer of this process")
+    try:
+        pause = 0.002
+        while (lock := try_lock(Path(path))) is None:
+            if time.monotonic() >= deadline:
+                raise TimeoutError(f"{path} is held by another process")
+            time.sleep(pause)
+            pause = min(pause * 2, 0.05)
+        try:
+            yield
+        finally:
+            lock.release()
+    finally:
+        local.release()

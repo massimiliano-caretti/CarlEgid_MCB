@@ -5,7 +5,8 @@ The file is the owner's own, with their comments: it is edited as TEXT, only the
 the top-level `agent:` is replaced (or added, or the `agent:` section appended), everything else stays byte for
 byte. The result is parsed again and must equal the old file's values with exactly that one key changed;
 anything else (a flow-style `agent: {...}`, an anchor, a file that is not a mapping) refuses the write and leaves
-the file untouched. The write is atomic (a temporary file moved over the old one).
+the file untouched. The write is atomic (a temporary file moved over the old one) and locked against every other
+writer of the file (engine/core/settings/local_edit.rewrite).
 """
 
 from __future__ import annotations
@@ -78,28 +79,33 @@ def with_rules(text: str, rules: dict[str, list[str]]) -> str:
 # --------------------------------------------------------------------------- #
 
 def write_permission_rules(rules: dict[str, list[str]], path: Path | None = None) -> Path:
-    """Sets agent.permission_rules in the local file (created when missing); ValueError when it cannot be done safely."""
+    """Sets agent.permission_rules in the local file (created when missing); ValueError when it cannot be done safely.
+    The same locked read-modify-write as every other writer of the file (local_edit.rewrite, CRIT-3)."""
+    from engine.core.settings.local_edit import rewrite
+
     path = path or local_settings_path()
-    try:
-        text = path.read_text(encoding="utf-8") if path.exists() else ""
-        old = yaml.safe_load(text) if text.strip() else {}
-    except (OSError, yaml.YAMLError) as exc:
-        raise ValueError(msg("{file} could not be read: {error}", file=path.name, error=str(exc)[:200])) from None
-    if not isinstance(old, dict) or not isinstance(old.get(SECTION, {}), (dict, type(None))):
-        raise ValueError(msg("{file} is not in a shape CarlEgid can edit safely: nothing was written", file=path.name))
-    expected = copy.deepcopy(old)
-    expected[SECTION] = {**(expected.get(SECTION) or {}), KEY: rules}
-    updated = with_rules(text, rules)
-    try:
-        parsed = yaml.safe_load(updated)
-    except yaml.YAMLError:
-        parsed = None
-    if parsed != expected:
-        raise ValueError(msg("{file} is not in a shape CarlEgid can edit safely: nothing was written", file=path.name))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_text(updated, encoding="utf-8")
-    os.replace(temporary, path)
+
+    def edited(text: str) -> str:
+        try:
+            old = yaml.safe_load(text) if text.strip() else {}
+        except yaml.YAMLError as exc:
+            raise ValueError(msg("{file} could not be read: {error}", file=path.name, error=str(exc)[:200])) from None
+        if not isinstance(old, dict) or not isinstance(old.get(SECTION, {}), (dict, type(None))):
+            raise ValueError(msg("{file} is not in a shape CarlEgid can edit safely: nothing was written",
+                                 file=path.name))
+        expected = copy.deepcopy(old)
+        expected[SECTION] = {**(expected.get(SECTION) or {}), KEY: rules}
+        updated = with_rules(text, rules)
+        try:
+            parsed = yaml.safe_load(updated)
+        except yaml.YAMLError:
+            parsed = None
+        if parsed != expected:
+            raise ValueError(msg("{file} is not in a shape CarlEgid can edit safely: nothing was written",
+                                 file=path.name))
+        return updated
+
+    rewrite(path, edited, None, "permission_rules")
     return path
 
 
