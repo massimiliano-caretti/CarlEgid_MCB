@@ -169,7 +169,7 @@ def test_the_other_bubblewrap_builders_hide_run_too(tmp_path, monkeypatch):
 def test_the_self_test_fails_when_a_host_socket_is_seen():
     base = ("@@net\n    lo: 0 0\n@@seccomp\nSeccomp:\t2\n@@home\n@@resolver /run/dbus\n"
             "@@socket /run/docker.sock\n{seen}@@socket /run/user/1000/bus\n@@end\n")
-    checks = self_test.judge(base.format(seen=""), set(), True)
+    checks = self_test.judge(base.format(seen=""), set(), True) | {"abstract": {"state": "pass", "detail": ""}}
     assert checks["ipc"] == {"state": "pass", "detail": "2 hidden"} and self_test.overall(checks) == self_test.WORKING
     checks = self_test.judge(base.format(seen="visible\n"), set(), True)
     assert checks["ipc"]["state"] == "fail" and "/run/docker.sock" in checks["ipc"]["detail"]

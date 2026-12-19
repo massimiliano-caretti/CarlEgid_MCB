@@ -41,6 +41,8 @@ def test_a_clean_probe_is_working():
     checks = self_test.judge(GOOD, {"miniforge3", ".cache"}, True)
     assert {name: item["state"] for name, item in checks.items()} == {
         "network": "pass", "seccomp": "pass", "home": "pass", "resolver": "pass", "ipc": "pass"}
+    assert self_test.overall(checks) == self_test.UNKNOWN              # the network-on probe's check is missing
+    checks["abstract"] = self_test.judge_abstract("refused 1", {"state": "on", "detail": "Landlock ABI 8"})
     assert self_test.overall(checks) == self_test.WORKING
 
 

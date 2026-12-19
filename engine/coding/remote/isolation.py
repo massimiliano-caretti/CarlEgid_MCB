@@ -112,7 +112,53 @@ def _bwrap(network: bool) -> str:
         "set -- \"$@\" --bind \"$R\" \"$R\"" + ("" if network else " --unshare-net")
         + " --unshare-pid --die-with-parent --new-session " + " ".join(f"--unsetenv {name}" for name in SOCKET_ENV)
         + " --setenv HOME \"$HOME\" --setenv CARLEGID_SANDBOX "
-        + f"{PROFILE_TASK} --setenv CARLEGID_NETWORK {'on' if network else 'off'} --chdir \"$p\" --"))
+        + f"{PROFILE_TASK} --setenv CARLEGID_NETWORK {'on' if network else 'off'} --chdir \"$p\" --",
+        *([abstract_scope()] if network else [])))
+
+
+# SBX-IPC-2: with network the run shares the remote host's network namespace, where its abstract Unix sockets live
+# (no file to hide). The sandboxed command's first program applies Landlock's abstract-socket scope (ABI 6, Linux
+# 6.12; engine/sandbox/core/ipc_scope.py does the same locally with its own program) and runs the command. Remote
+# kernels vary: where Landlock or the scope is missing the command runs as before (today's behaviour), and so it does
+# without /usr/bin/python3 there (/usr is always visible inside).
+SCOPE_SNIPPET = (
+    "import ctypes, os, sys\n"
+    "try:\n"
+    "    libc = ctypes.CDLL(None, use_errno=True)\n"
+    "    attr = (ctypes.c_uint64 * 3)(0, 0, 1)\n"
+    "    if libc.prctl(38, 1, 0, 0, 0) == 0:\n"
+    "        fd = libc.syscall(444, attr, 24, 0)\n"
+    "        if fd >= 0:\n"
+    "            libc.syscall(446, fd, 0)\n"
+    "            os.close(fd)\n"
+    "except Exception:\n"
+    "    pass\n"
+    "os.execvp(sys.argv[1], sys.argv[1:])\n")
+
+
+def abstract_scope() -> str:
+    """The shell line that puts the scope's program after the sandbox's options (when the host has python3)."""
+    return f"[ -x /usr/bin/python3 ] && set -- \"$@\" /usr/bin/python3 -I -S -c {_q(SCOPE_SNIPPET)}"
+
+
+def run_blacklist(network: bool, runs: tuple[str, ...] = ("/run", "/var/run"), conf: str = "/etc/resolv.conf") -> str:
+    """firejail's equivalent of the local empty /run (it cannot mount a tmpfs as a user): every entry under the
+    host's /run blacklisted, entry by entry; with network the file `conf` points to stays, the entries beside it on
+    its way are blacklisted (never the resolver's sockets). Entries made after the start are not covered."""
+    resolver = f"__r=$(readlink -f {_q(conf)} 2>/dev/null)" if network else "__r="
+    return "\n".join((
+        resolver,
+        f"for __d in {' '.join(_q(run) for run in runs)}; do",
+        "  { [ -d \"$__d\" ] && [ ! -L \"$__d\" ]; } || continue",
+        "  while [ -n \"$__d\" ]; do",
+        "    __n=",
+        "    for __e in \"$__d\"/* \"$__d\"/.[!.]*; do",
+        "      { [ -e \"$__e\" ] || [ -L \"$__e\" ]; } || continue",
+        "      case \"$__r\" in \"$__e\") ;; \"$__e\"/*) __n=$__e ;; *) set -- \"$@\" --blacklist=\"$__e\" ;; esac",
+        "    done",
+        "    __d=$__n",
+        "  done",
+        "done"))
 
 
 def _firejail(network: bool) -> str:
@@ -123,7 +169,11 @@ def _firejail(network: bool) -> str:
         f"  for __t in {_home_words(DEFAULT_TOOLCHAINS)}; do [ -e \"$HOME/$__t\" ] && "
         "set -- \"$@\" --whitelist=\"$HOME/$__t\" --read-only=\"$HOME/$__t\"; done ;;",
         "*) set -- \"$@\" --private ;; esac",
-        f"set -- \"$@\" --env=CARLEGID_SANDBOX={PROFILE_TASK} --env=CARLEGID_NETWORK={'on' if network else 'off'}"))
+        # SBX-IPC: no host /run (docker.sock, the buses, /run/user) and no variable that points at host IPC
+        run_blacklist(network),
+        "set -- \"$@\" " + " ".join(f"--rmenv={name}" for name in SOCKET_ENV),
+        f"set -- \"$@\" --env=CARLEGID_SANDBOX={PROFILE_TASK} --env=CARLEGID_NETWORK={'on' if network else 'off'}",
+        *([abstract_scope()] if network else [])))
 
 
 def _container(runtime: str, image: str, network: bool, name: str) -> str:

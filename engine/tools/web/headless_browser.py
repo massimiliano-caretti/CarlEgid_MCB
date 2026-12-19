@@ -88,14 +88,19 @@ def browser_command(browser: str, options: list[str], writable: list[Path | str]
     bubblewrap, which then isolates it instead: system read-only, HOME / /tmp / /run hidden (empty: no host socket,
     bus or /run/user; only the resolver file bound back), the secret-looking and host-IPC variables removed, only the
     profile and output folders writable, its own PID namespace, killed with CarlEgid. The network stays (it loads
-    pages). Without bubblewrap (Windows, macOS, a Linux without it) Chrome keeps its own sandbox.
+    pages); the host's abstract sockets, reachable through it, are closed by the Landlock scope where the kernel has
+    it. Without bubblewrap (Windows, macOS, a Linux without it) Chrome keeps its own sandbox.
     """
     if not _bwrap_wanted(settings):
         return [browser, *options]
     from engine.sandbox.core import bwrap_path
     from engine.sandbox.core.mounts import host_ipc_masks, unset_arguments
+    from engine.sandbox.core.seccomp import launcher
 
-    prefix = [bwrap_path() or "bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp"]
+    # bubblewrap under the Landlock scope (SBX-IPC-2: it shares the host's network, so no host abstract socket);
+    # without the seccomp filter, as before (Chrome's own system calls)
+    bwrap = launcher(bwrap_path(), enabled=False) or "bwrap"
+    prefix = [bwrap, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp"]
     home = os.path.realpath(os.path.expanduser("~"))
     if home not in ("/", "/tmp"):
         prefix += ["--tmpfs", home]

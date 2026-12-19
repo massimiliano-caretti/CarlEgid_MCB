@@ -238,7 +238,8 @@ def test_two_attempts_in_containers_wake_the_chat_with_the_card_and_one_is_appli
     # every sandboxed run of the copies ran in the environment: bubblewrap, no network, the secret by name only
     assert processes.calls
     for argv, env in processes.calls:
-        bubblewrap = "/usr/bin/bwrap" in argv or any(arg.endswith("bwrap-seccomp.sh") for arg in argv)   # SEC-3
+        bubblewrap = "/usr/bin/bwrap" in argv or any(arg.endswith(("bwrap-seccomp.sh", "bwrap-scoped.sh"))
+                                                     for arg in argv)          # SEC-3, SBX-IPC-2 (filter off)
         assert bubblewrap and "--unshare-net" in argv and SECRET not in " ".join(argv)
         assert env["API_TOKEN"] == SECRET and env["MODE"] == "ci" and env["CARLEGID_ENVIRONMENT"] == "default"
     log = (Path(services.settings.paths.workspace_dir) / cid / "logs" / ".sandbox_runs.jsonl")

@@ -3383,6 +3383,7 @@
  "Hooks are commands run after each edit and before the final answer; they belong to a project (project settings), and CarlEgid.md can add more. This chat is not in a project of yours.",
  "Horizontal line",
  "Host",
+ "Host abstract sockets unreachable",
  "Host sockets hidden",
  "House",
  "Household budget",

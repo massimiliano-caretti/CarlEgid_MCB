@@ -9,6 +9,10 @@ actually holds:
   ipc        the host's sockets under /run (docker.sock, podman, the buses, /run/user's agents) are not there inside
              (mounts.host_ipc_masks; their paths come from the host, the probe only tests that each exists)
   seccomp    the seccomp filter is loaded (/proc/self/status "Seccomp: 2"); "off" when agent.sandbox_seccomp is off
+  abstract   SBX-IPC-2, a second probe WITH network (the namespace a run with network shares with the host): a connect
+             to an abstract Unix socket this engine listens on is refused (Landlock's scope, ipc_scope.py); "off" on a
+             kernel without the scope (Landlock ABI < 6): there, with network on, the host's abstract sockets stay
+             reachable. A container has its own network namespace. Nothing is sent: a connect only
   home       HOME is hidden: inside it, only what the sandbox binds on purpose (toolchains, caches)
 
   run(agent)        the test now (bounded by TIMEOUT_S, never on the event loop: callers use a thread), cached
@@ -23,16 +27,19 @@ an empty temporary folder is its workspace, removed afterwards (only when empty)
 from __future__ import annotations
 
 import os
+import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
 WORKING, DEGRADED, UNSUPPORTED, UNKNOWN, OFF = "working", "degraded", "unsupported", "unknown", "off"
 PASS, FAIL = "pass", "fail"
-CHECKS = ("network", "resolver", "ipc", "seccomp", "home")
+CHECKS = ("network", "resolver", "ipc", "abstract", "seccomp", "home")
 MAX_SOCKETS = 200               # host sockets whose absence the probe checks (found under /run, a few levels deep)
 TIMEOUT_S = 20.0
 BIND_OPTIONS = {"--bind", "--ro-bind", "--dev-bind", "--bind-try", "--ro-bind-try", "--dev-bind-try"}
@@ -149,6 +156,22 @@ def judge(output: str, allowed: set[str], seccomp_expected: bool) -> dict[str, d
     return checks
 
 
+def judge_abstract(output: str, scope: dict[str, Any]) -> dict[str, Any]:
+    """The abstract check from the network-on probe's answer ("connected" | "refused <errno>") and the scope's status."""
+    answer = (output or "").strip().splitlines()[-1:] or [""]
+    words = answer[0].split()
+    state, detail = str(scope.get("state") or ""), str(scope.get("detail") or "")
+    if words[:1] == ["refused"]:
+        errno = words[1] if len(words) > 1 else "?"
+        return {"state": PASS, "detail": f"Landlock scope ({detail})" if errno == "1" else f"not reachable (errno {errno})"}
+    if words[:1] != ["connected"]:
+        return {"state": UNKNOWN, "detail": "the network-on probe did not answer"}
+    if state == "unsupported":
+        return {"state": OFF, "detail": f"no Landlock scope here ({detail}): with network on, the host's abstract "
+                                        "sockets stay reachable"}
+    return {"state": FAIL, "detail": f"a host abstract socket answered with network on ({detail or state})"}
+
+
 def overall(checks: dict[str, dict[str, Any]]) -> str:
     states = [item["state"] for item in checks.values()]
     if FAIL in states or OFF in states:
@@ -196,6 +219,28 @@ def _host_sockets() -> list[str]:
     return found
 
 
+def _abstract(agent: Any, workspace: Path, timeout_s: float) -> dict[str, Any]:
+    """The abstract check: the very prefix of a run WITH network, a connect to this engine's abstract socket."""
+    from engine.sandbox.core import ipc_scope
+    from engine.sandbox.core.mounts import sandbox_prefix
+
+    prefix = sandbox_prefix(getattr(agent, "sandbox", "task"), workspace, network=True, gpu=False, agent=agent)
+    if not prefix:
+        return {"state": UNKNOWN, "detail": "no prefix with network"}
+    name = f"carlegid-selftest-{uuid.uuid4().hex}"
+    server = socket.socket(socket.AF_UNIX)
+    try:
+        server.bind("\0" + name)
+        server.listen(1)
+        done = subprocess.run([*prefix, sys.executable, "-I", "-S", "-c", ipc_scope.PROBE, name], capture_output=True,
+                              timeout=timeout_s, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"state": UNKNOWN, "detail": f"the network-on probe could not run ({exc.__class__.__name__})"}
+    finally:
+        server.close()
+    return judge_abstract(done.stdout.decode("utf-8", errors="replace"), ipc_scope.status())
+
+
 def _unsupported(agent: Any) -> tuple[str, str] | None:
     """(state, reason) when there is nothing to probe: the sandbox off, no isolation, or a refusing backend."""
     from engine.sandbox.core.container import USE_NONE, USE_REFUSED, select_backend
@@ -240,6 +285,8 @@ def _probe(agent: Any, timeout_s: float) -> dict[str, Any]:
         checks = judge(output, allowed_home_names(prefix, home), expected)
         if backend == "bubblewrap" and expected and program() is None:
             checks["seccomp"] = {"state": OFF, "detail": "no seccomp filter for this processor"}
+        checks["abstract"] = _abstract(agent, workspace, timeout_s) if backend == "bubblewrap" \
+            else {"state": PASS, "detail": "the container's own network namespace"}
         return {"state": overall(checks), "reason": "", "backend": backend, "checks": checks}
     finally:
         try:

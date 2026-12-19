@@ -23,6 +23,8 @@ def linux_bwrap(monkeypatch):
     monkeypatch.setattr(headless_browser.sys, "platform", "linux")
     monkeypatch.setattr("engine.sandbox.core.detection.bwrap_works", lambda: True)
     monkeypatch.setattr("engine.sandbox.core.detection.bwrap_path", lambda: "/usr/bin/bwrap")
+    # the launcher (Landlock scope, SBX-IPC-2: tests/unit/sandbox/core/test_ipc_scope.py) left out: bwrap itself
+    monkeypatch.setattr("engine.sandbox.core.seccomp.launcher", lambda bwrap, enabled=True: bwrap)
 
 
 def test_no_sandbox_flag_only_inside_bubblewrap(linux_bwrap, tmp_path):

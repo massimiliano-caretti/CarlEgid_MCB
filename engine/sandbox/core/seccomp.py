@@ -13,8 +13,12 @@ after the prefix keep working. The script and the filter live in <data_dir>/sand
 change; the first use runs a sandboxed `true` through them, and a failure falls back to plain bubblewrap with one
 warning (the sandbox never stops working because of the filter).
 
-  program(arch)        the filter as bytes (struct sock_filter[]), for x86_64 or aarch64 (another machine: None)
-  launcher(bwrap)      the script's path, or bwrap itself when off, unsupported or the self-test failed
+SBX-IPC-2: the same launcher runs bubblewrap through ipc_scope's Landlock program when it works here (no host
+abstract socket reachable, network on too). With the filter off or unsupported the launcher is bwrap-scoped.sh, the
+scope only; with neither, bwrap itself.
+
+  program(arch)              the filter as bytes (struct sock_filter[]), for x86_64 or aarch64 (another: None)
+  launcher(bwrap, enabled)   the script's path (filter when enabled and working, scope when working), else bwrap
 """
 
 from __future__ import annotations
@@ -54,7 +58,7 @@ DENIED = {
 FOLDER = "sandbox"
 
 _lock = threading.Lock()
-_ready: dict[str, str] = {}                             # bwrap path -> the launcher (or bwrap: the fallback)
+_ready: dict[str, str] = {}                             # bwrap path + enabled -> the launcher (or bwrap)
 
 
 def _instruction(code: int, jt: int, jf: int, k: int) -> bytes:
@@ -107,51 +111,74 @@ def _write(path: Path, data: bytes, mode: int) -> None:
     os.replace(temporary, path)
 
 
-def _prepare(bwrap: str) -> str:
-    compiled = program()
-    if compiled is None:
-        logger.info("Sandbox seccomp filter: no system call table for %s here, bubblewrap without it",
-                    platform.machine())
-        return bwrap
-    folder = _folder()
-    bpf = folder / f"seccomp-{platform.machine()}.bpf"
-    script = folder / "bwrap-seccomp.sh"
-    _write(bpf, compiled, 0o600)
-    _write(script, ("#!/bin/sh\n# SEC-3 (engine/sandbox/core/seccomp.py): bubblewrap with CarlEgid's seccomp filter\n"
-                    f"exec 3< {_quote(str(bpf))} || exit 125\nexec {_quote(bwrap)} --seccomp 3 \"$@\"\n").encode(), 0o700)
+def _self_test(script: Path) -> str:
+    """'' when a sandboxed `true` runs through the launcher, else the error."""
     try:
         done = subprocess.run([str(script), "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--unshare-pid",
                                "true"], capture_output=True, timeout=10)
     except (OSError, subprocess.SubprocessError) as exc:
-        done = None
-        logger.warning("Sandbox seccomp filter not used (its self-test could not run: %s)", exc)
-    if done is None or done.returncode != 0:
-        if done is not None:
-            error = done.stderr.decode(errors="replace") if isinstance(done.stderr, bytes) else str(done.stderr or "")
-            logger.warning("Sandbox seccomp filter not used: its self-test failed (%s)", error[:200])
-        return bwrap
-    return str(script)
+        return f"its self-test could not run: {exc}"
+    if done.returncode != 0:
+        error = done.stderr.decode(errors="replace") if isinstance(done.stderr, bytes) else str(done.stderr or "")
+        return f"its self-test failed ({error[:200]})"
+    return ""
+
+
+def _prepare(bwrap: str, enabled: bool) -> str:
+    from engine.sandbox.core import ipc_scope
+
+    scope = ipc_scope.helper(bwrap)                         # SBX-IPC-2: None without the Landlock scope here
+    runner = f"{_quote(scope)} {_quote(bwrap)}" if scope else _quote(bwrap)
+    compiled = program() if enabled else None
+    if enabled and compiled is None:
+        logger.info("Sandbox seccomp filter: no system call table for %s here, bubblewrap without it",
+                    platform.machine())
+    folder = _folder() if compiled is not None or scope else None
+    if compiled is not None and folder is not None:
+        bpf = folder / f"seccomp-{platform.machine()}.bpf"
+        script = folder / "bwrap-seccomp.sh"
+        _write(bpf, compiled, 0o600)
+        _write(script, ("#!/bin/sh\n# SEC-3 (engine/sandbox/core/seccomp.py): bubblewrap with CarlEgid's seccomp filter"
+                        f"{' and Landlock scope' if scope else ''}\n"
+                        f"exec 3< {_quote(str(bpf))} || exit 125\nexec {runner} --seccomp 3 \"$@\"\n").encode(), 0o700)
+        problem = _self_test(script)
+        if not problem:
+            return str(script)
+        logger.warning("Sandbox seccomp filter not used: %s", problem)
+    if scope and folder is not None:
+        script = folder / "bwrap-scoped.sh"
+        _write(script, ("#!/bin/sh\n# SBX-IPC-2 (engine/sandbox/core/ipc_scope.py): bubblewrap under the Landlock "
+                        f"scope\nexec {runner} \"$@\"\n").encode(), 0o700)
+        problem = _self_test(script)
+        if not problem:
+            return str(script)
+        logger.warning("Sandbox Landlock scope not used: %s", problem)
+    return bwrap
 
 
 def launcher(bwrap: str | None, enabled: bool = True) -> str | None:
-    """What a bubblewrap prefix starts with: the filtered launcher, or bwrap itself."""
-    if not bwrap or not enabled:
+    """What a bubblewrap prefix starts with: the launcher with the filter (enabled) and the scope, or bwrap itself."""
+    if not bwrap:
         return bwrap
+    key = f"{bwrap}\0{bool(enabled)}"
     with _lock:
-        known = _ready.get(bwrap)
+        known = _ready.get(key)
         if known is None or (known != bwrap and not Path(known).is_file()):      # gone (another data folder)
             try:
-                _ready[bwrap] = _prepare(bwrap)
+                _ready[key] = _prepare(bwrap, bool(enabled))
             except OSError as exc:                     # the data folder cannot be written: plain bubblewrap
                 logger.warning("Sandbox seccomp filter not used: %s", exc)
-                _ready[bwrap] = bwrap
-        return _ready[bwrap]
+                _ready[key] = bwrap
+        return _ready[key]
 
 
 def forget() -> None:
     """Tests: prepare again at the next use (another data folder)."""
+    from engine.sandbox.core import ipc_scope
+
     with _lock:
         _ready.clear()
+    ipc_scope.forget()
 
 
 __all__ = ["DENIED", "launcher", "numbers", "program"]
