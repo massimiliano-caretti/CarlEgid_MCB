@@ -53,6 +53,7 @@ class EngineBridge:
         self.services = SimpleNamespace(permissions=PermissionManager({}), audit=Audit())
         self.requests: list[tuple[str, str, dict]] = []
         self.dialogs: list[dict] = []
+        self.bodies: list[dict] = []                       # what the SDK posted to /api/graphs/interrupt
 
     def close(self):
         self.loop.call_soon_threadsafe(self.loop.stop)
@@ -74,6 +75,7 @@ class EngineBridge:
     def stream(self, path, body):
         assert path == "/api/graphs/interrupt"
         checked = GraphInterruptBody(**body)               # the route's own validation of the request
+        self.bodies.append(body)
         arguments = graph_interrupt.dialog_arguments(checked.graph, checked.run_id, checked.node, checked.when,
                                                      checked.question, checked.state, checked.editable)
         events: queue.Queue = queue.Queue()
@@ -154,6 +156,16 @@ def test_approve_with_edits_goes_on_with_the_edited_state(engine, tmp_path):
     decision = [entry for entry in result.history if "decision" in entry][0]
     assert decision["decision"] == "approved" and decision["by"] == "script" and decision["edited"] == ["plan"]
     assert result.conversation_id == "chat-1"
+
+
+def test_the_pause_sends_the_json_schemas_of_its_editable_keys(engine, tmp_path):
+    """The web card checks an edit with them (interface/js/components/graph_pause_schema.js), as the graph will."""
+    app = draft_graph(editable=["plan", "applied"]).compile(checkpoints=tmp_path, transport=engine,
+                                                            approver=lambda request: Approve())
+    assert run(app.run({"topic": "dates"}, run_id="t")).status == "done"
+    assert engine.bodies[0]["types"] == {"plan": {"type": "string"},
+                                         "applied": {"type": "array", "items": {"type": "string"}}}
+    assert GraphInterruptBody(**engine.bodies[0]).types == engine.bodies[0]["types"]
 
 
 def test_the_person_at_the_terminal_answers_as_the_user(engine, tmp_path):

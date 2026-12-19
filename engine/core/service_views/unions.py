@@ -338,3 +338,9 @@ class TaskEngines(ModelMedia, MemoryKnowledge, Protocol):
 class CommentAnswers(ChatModels, Scheduling, Protocol):
     """The comment threads of an artifact (engine/api/routes/files/artifact_runtime.py): the owner's notification of a
     comment for CarlEgid and CarlEgid's answer in its thread, on the chat's models (assistant/artifacts/comment_answer.py)."""
+
+
+@runtime_checkable
+class ChatApprovals(ConversationStorage, PermissionsSandbox, Scheduling, Protocol):
+    """A dialog that waits outside a chat turn (a script graph's pause, engine/agents/recipes/graph_pauses.py): its
+    chat, its permission request and the bell notice that says it waits."""

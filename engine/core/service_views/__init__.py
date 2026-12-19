@@ -27,7 +27,7 @@ from engine.core.service_views.unions import (ModelTools, ChatMemory, ChatModels
     ChatPresence, FeedbackTurn, UnattendedRun, ProjectSetup, AccountData, AgentTools, PresenceMedia, BackgroundWork,
     AgentJobs, ChatWake, MemoryTools, BatchWork, Recordings, SideQuestion, EngineHealth, IdleComponents, IdlePresence,
     ForgeWork, ChatSettings, ModelJobs, ToolJobs, McpCall, ChatDeletion, MediaToolTurn, MediaJobs, ForgeReviews,
-    TaskEngines, CommentAnswers)
+    TaskEngines, CommentAnswers, ChatApprovals)
 from engine.core.service_views.turns import (TurnServices, ChatTurns, ScheduledWork, EngineStartup,  # noqa: F401
     ResidencyWiring, EngineShutdown)
 
@@ -41,4 +41,4 @@ VIEWS = (SettingsView, ModelAccess, ConversationStorage, MemoryKnowledge, Permis
          BatchWork, Recordings, SideQuestion, EngineHealth, IdleComponents, IdlePresence, ForgeWork,
          ChatSettings, ModelJobs, CompatMedia, CompatStored, AgentTools, PresenceMedia,
          ToolJobs, McpCall, ChatDeletion, MediaToolTurn, MediaJobs, ForgeReviews, TaskEngines, CommentAnswers,
-         TurnServices, ChatTurns, ScheduledWork, EngineStartup, ResidencyWiring, EngineShutdown)
+         ChatApprovals, TurnServices, ChatTurns, ScheduledWork, EngineStartup, ResidencyWiring, EngineShutdown)

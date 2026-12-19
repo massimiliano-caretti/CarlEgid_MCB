@@ -83,3 +83,10 @@ class AgentEvalState(Contract):
 
 class AgentEvalHistory(Contract):
     evaluations: list[dict]               # newest first: started_at, mean, models, seconds, tasks [{name, score, status}]
+
+
+class GraphPauses(Contract):
+    """The caller's script graph pauses waiting for a decision (engine/agents/recipes/graph_pauses.py), oldest first:
+    request_id, conversation_id, chat_title, graph, node, when, question, state, editable, types, expires_in_s."""
+
+    pauses: list[dict[str, Any]]

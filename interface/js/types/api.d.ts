@@ -3112,7 +3112,14 @@ export type GraphInterruptBody = {
   question?: string;
   run_id: string;
   state?: Record<string, any>;
+  types?: Record<string, any>;
   when?: "before" | "after";
+  [key: string]: any;
+};
+
+/** The caller's script graph pauses waiting for a decision (engine/agents/recipes/graph_pauses.py), oldest first: request_id, conversation_id, chat_title, graph, node, when, question, state, editable, types, expires_in_s. */
+export type GraphPauses = {
+  pauses: Array<Record<string, any>>;
   [key: string]: any;
 };
 

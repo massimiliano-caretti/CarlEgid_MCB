@@ -264,7 +264,8 @@ class CompiledGraph:
         request = self._request(checkpoint)
         if approver is None:
             return                                         # nobody here answers: paused until a resume with one
-        outcome = await ask(self._transport(), await self._conversation(checkpoint), request, approver)
+        outcome = await ask(self._transport(), await self._conversation(checkpoint), request, approver,
+                            self.graph.schema.json_schemas(request.editable))
         if outcome.decision is None:
             return
         spec = self.graph.nodes[request.node]

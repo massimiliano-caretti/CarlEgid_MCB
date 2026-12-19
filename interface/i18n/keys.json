@@ -11708,6 +11708,7 @@
  "⏳ Still working ({count} steps so far):",
  "⏳ {assistant} is working…",
  "⏸ Waiting for the owner's approval: {summary}",
+ "⏸️ A graph waits for your decision: {graph}",
  "⏸️ Waiting for your return: {title}",
  "⏹ Stopped.",
  "⚙️ Background output: {tasks}",

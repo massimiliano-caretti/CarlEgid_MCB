@@ -29,6 +29,9 @@ Access rules (decided per route, tested in tests/unit/agents/custom/test_agents_
                                          graph_decision {allowed, answered, decision, by, content} and done
                                          (engine/agents/recipes/graph_interrupt.py). When the client goes away the
                                          dialog is withdrawn
+  GET  /api/graphs/pending               per-user: the caller's own graph pauses waiting for a decision (the web
+                                         interface's card, engine/agents/recipes/graph_pauses.py); answered at
+                                         POST /api/permissions/{request_id}
 """
 
 from __future__ import annotations
@@ -51,14 +54,14 @@ from engine.security.auth.access_policy import Access
 from engine.core import stream_events
 from engine.core.i18n import msg
 from engine.api.contracts.library import (
-    AgentEvalHistory, AgentEvalStarted, AgentEvalState, AgentImported, RecipeFile, RecipeStarted, RecipeValidation,
-    SavedPrompt, SavedPromptDetail,
+    AgentEvalHistory, AgentEvalStarted, AgentEvalState, AgentImported, GraphPauses, RecipeFile, RecipeStarted,
+    RecipeValidation, SavedPrompt, SavedPromptDetail,
 )
 from engine.api.contracts.records import Deleted
 from engine.api.contracts.system import Agents
 from engine.api.contracts import typed
-from engine.core.service_views import AgentCatalogue, ChatAgenda, ChatAgents, ChatMemory, ConversationStorage, \
-    SettingsView, ToolCatalogue, ToolJobs, ToolTurn
+from engine.core.service_views import AgentCatalogue, ChatAgenda, ChatAgents, ChatApprovals, ChatMemory, \
+    ConversationStorage, SettingsView, ToolCatalogue, ToolJobs, ToolTurn
 
 router = APIRouter(prefix="/api", tags=["library"])
 
@@ -386,19 +389,21 @@ class GraphInterruptBody(BaseModel):
     question: str = Field(default="", max_length=2000)
     state: dict[str, Any] = Field(default_factory=dict)
     editable: list[str] = Field(default_factory=list, max_length=50)
+    types: dict[str, Any] = Field(default_factory=dict)     # editable key -> JSON Schema (the web card's form)
 
 
 @router.post("/graphs/interrupt")
 async def graph_interrupt(body: GraphInterruptBody, access: Access = Depends(get_access),
-                          services: ToolTurn = Depends(get_services)):
+                          services: ChatApprovals = Depends(get_services)):
     """The pause as a permission dialog of the caller's chat; the stream ends with the decision (or none)."""
     from engine.agents.recipes import graph_interrupt as interrupt
 
     conversation = owned_conversation(services, body.conversation_id, access.user_id)
-    if len(json.dumps(body.state, ensure_ascii=False, default=str)) > interrupt.MAX_STATE_CHARS:
+    if len(json.dumps(body.state, ensure_ascii=False, default=str)) > interrupt.MAX_STATE_CHARS or \
+            len(json.dumps(body.types, ensure_ascii=False, default=str)) > interrupt.MAX_TYPES_CHARS:
         raise HTTPException(status_code=413, detail=msg("Payload too large"))
     arguments = interrupt.dialog_arguments(body.graph, body.run_id, body.node, body.when, body.question, body.state,
-                                           [str(name)[:120] for name in body.editable])
+                                           [str(name)[:120] for name in body.editable], body.types)
 
     async def events():
         queue: asyncio.Queue = asyncio.Queue()
@@ -424,6 +429,14 @@ async def graph_interrupt(body: GraphInterruptBody, access: Access = Depends(get
 
     return StreamingResponse(events(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.get("/graphs/pending", **typed(GraphPauses))
+async def graph_pauses(access: Access = Depends(get_access), services: ChatApprovals = Depends(get_services)):
+    """The caller's graph pauses waiting for a decision (the web interface's card; answered at /api/permissions)."""
+    from engine.agents.recipes import graph_pauses as pauses
+
+    return {"pauses": pauses.pending(services, access.user_id)}
 
 
 # --------------------------------------------------------------------------- #

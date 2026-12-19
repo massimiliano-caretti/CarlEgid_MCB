@@ -13547,6 +13547,11 @@
       "title": "State",
       "type": "object"
      },
+     "types": {
+      "additionalProperties": true,
+      "title": "Types",
+      "type": "object"
+     },
      "when": {
       "default": "before",
       "enum": [
@@ -13564,6 +13569,25 @@
      "node"
     ],
     "title": "GraphInterruptBody",
+    "type": "object"
+   },
+   "GraphPauses": {
+    "additionalProperties": true,
+    "description": "The caller's script graph pauses waiting for a decision (engine/agents/recipes/graph_pauses.py), oldest first:\nrequest_id, conversation_id, chat_title, graph, node, when, question, state, editable, types, expires_in_s.",
+    "properties": {
+     "pauses": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Pauses",
+      "type": "array"
+     }
+    },
+    "required": [
+     "pauses"
+    ],
+    "title": "GraphPauses",
     "type": "object"
    },
    "GroupBody": {
@@ -58029,6 +58053,38 @@
    "x-clients": [
     "python-client"
    ]
+  },
+  "/api/graphs/pending": {
+   "get": {
+    "description": "The caller's graph pauses waiting for a decision (the web interface's card; answered at /api/permissions).",
+    "operationId": "graph_pauses_api_graphs_pending_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GraphPauses"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Graph Pauses",
+    "tags": [
+     "library"
+    ]
+   }
   },
   "/api/groups": {
    "get": {

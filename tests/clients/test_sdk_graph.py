@@ -18,7 +18,7 @@ import textwrap
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal, Optional, TypedDict
+from typing import Any, Literal, Optional, TypedDict
 
 import pytest
 
@@ -180,6 +180,22 @@ def test_state_schema_checks_types_keys_and_required_values(tmp_path):
     assert "files[0].lines: expected int, got str" in problems
     with pytest.raises(GraphStateError, match="files\\[0\\].path: required by Inner"):
         run(app.run({"files": [{"lines": 1}]}))
+
+
+def test_json_schemas_describe_the_types_a_form_checks():
+    from carlegid_sdk.graph_state import StateSchema
+
+    schemas = StateSchema.of(Review).json_schemas(["title", "mode", "files", "scores", "not-a-key"])
+    assert schemas == {
+        "title": {"type": "string"}, "mode": {"enum": ["fast", "deep"]},
+        "files": {"type": "array", "items": {"type": "object", "properties": {"path": {"type": "string"},
+                                                                           "lines": {"type": "integer"}},
+                                             "required": ["lines", "path"], "additionalProperties": False}},
+        "scores": {"type": "object", "additionalProperties": {"type": "number"}}}
+    loose = StateSchema.of({"note": str | None, "any": Any, "flag": bool, "raw": dict})
+    assert loose.json_schemas(["note", "any", "flag", "raw"]) == {
+        "note": {"anyOf": [{"type": "string"}, {"type": "null"}]}, "any": {}, "flag": {"type": "boolean"},
+        "raw": {"type": "object"}}
 
 
 def test_a_step_that_returns_a_wrong_type_fails_uncommitted(tmp_path):

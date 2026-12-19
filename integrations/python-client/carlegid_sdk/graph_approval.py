@@ -89,13 +89,17 @@ def shown_state(state: dict) -> dict:
     return shown
 
 
-async def ask(transport: Any, conversation_id: str, request: InterruptRequest, approver: Approver | None) -> Outcome:
-    """Opens the pause's dialog in CarlEgid and returns the decision (see the module docstring)."""
+async def ask(transport: Any, conversation_id: str, request: InterruptRequest, approver: Approver | None,
+              types: dict | None = None) -> Outcome:
+    """Opens the pause's dialog in CarlEgid and returns the decision (see the module docstring). types: the JSON
+    Schemas of the editable keys (StateSchema.json_schemas), so CarlEgid's web card checks an edit as the graph will."""
     from carlegid_sdk.session import _events
 
     body = {"conversation_id": conversation_id, "graph": request.graph, "run_id": request.run_id,
             "node": request.node, "when": request.when, "question": request.question,
             "state": shown_state(request.state), "editable": list(request.editable)}
+    if types:
+        body["types"] = types
     outcome = Outcome(None)
     async for event in _events(transport.stream, INTERRUPT_ROUTE, body):
         kind = event.get("type")

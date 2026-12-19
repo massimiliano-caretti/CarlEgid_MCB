@@ -236,11 +236,14 @@ class TaskStore:
     # Notifications
     # ------------------------------------------------------------------ #
 
-    def notify(self, user_id: str | None, title: str, body: str, conversation_id: str | None = None, push: bool = True) -> None:
+    def notify(self, user_id: str | None, title: str, body: str, conversation_id: str | None = None, push: bool = True,
+               coalesce: bool = True) -> str:
         """
         push=False: only in the interface (an automation whose delivery is "notification").
         A msg() title or body also keeps its template and parameters, so the interface shows it in the language
         selected when it is read; free text (model output, task titles) is stored as it is.
+        coalesce=False: always a notice of its own (one its owner removes later, delete_notification).
+        Returns the notification's id (the one brought up to date, when coalesced).
         """
         title_i18n, body_i18n = localization_fields(title), localization_fields(body)
         now = utc_now_iso()
@@ -253,19 +256,35 @@ class TaskStore:
             same = conn.execute(
                 "SELECT id FROM notifications WHERE read = 0 AND title = ? AND title_key = ? AND user_id IS ? "
                 "AND conversation_id IS ? AND created_at >= ? ORDER BY created_at DESC LIMIT 1",
-                (title[:200], title_i18n.get("key"), user_id, conversation_id, since)).fetchone() if title_i18n.get("key") else None
+                (title[:200], title_i18n.get("key"), user_id, conversation_id, since)).fetchone() \
+                if coalesce and title_i18n.get("key") else None
             if same is not None:
                 conn.execute("UPDATE notifications SET body = ?, created_at = ?, body_key = ?, body_params = ? WHERE id = ?",
                              (body[:2000], now, body_i18n.get("key"), _params_json(body_i18n), same[0]))
-                return                                          # already told (and pushed) once
+                return same[0]                                  # already told (and pushed) once
+            notification_id = new_id()
             conn.execute(
                 "INSERT INTO notifications (id, user_id, title, body, conversation_id, created_at, read, "
                 "title_key, title_params, body_key, body_params) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)",
-                (new_id(), user_id, title[:200], body[:2000], conversation_id, now,
+                (notification_id, user_id, title[:200], body[:2000], conversation_id, now,
                  title_i18n.get("key"), _params_json(title_i18n), body_i18n.get("key"), _params_json(body_i18n)),
             )
         if self.on_notify and push:            # e.g. Web Push to the user's devices
             self.on_notify(user_id, title, body, conversation_id)
+        return notification_id
+
+    def delete_notification(self, notification_id: str) -> None:
+        """Removes a notice whose subject is over (a graph pause answered, expired or withdrawn)."""
+        with self._db.transaction() as conn:
+            conn.execute("DELETE FROM notifications WHERE id = ?", (notification_id,))
+
+    def delete_notices(self, title_key: str, keep: set[str] | frozenset[str] = frozenset()) -> int:
+        """Removes the notices of one msg() title template but `keep` (notices left by an engine that stopped)."""
+        with self._db.transaction() as conn:
+            rows = conn.execute("SELECT id FROM notifications WHERE title_key = ?", (title_key,)).fetchall()
+            stale = [(row[0],) for row in rows if row[0] not in keep]
+            conn.executemany("DELETE FROM notifications WHERE id = ?", stale)
+        return len(stale)
 
     def notifications(self, user_id: str | None, unread_only: bool = False, limit: int = 50) -> list[dict[str, Any]]:
         sql = "SELECT * FROM notifications WHERE user_id IS ?" + (" AND read = 0" if unread_only else "")

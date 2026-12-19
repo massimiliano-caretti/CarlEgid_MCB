@@ -171,10 +171,42 @@ class StateSchema:
         copy = json.loads(json.dumps(state))
         return self.model(**copy) if self.model is not None else copy
 
+    def json_schemas(self, keys: Any) -> dict[str, Any]:
+        """The JSON Schema of each of these keys (json_schema): what a form checks an edit against."""
+        return {key: json_schema(self.fields[key]) for key in keys if key in self.fields}
+
     def describe(self) -> dict[str, Any]:
         """The schema as plain data (part of the graph's digest: a changed schema is a changed graph)."""
         return {"name": self.name, "fields": {key: _type_name(value) for key, value in sorted(self.fields.items())},
                 "required": sorted(self.required)}
+
+
+# --------------------------------------------------------------------------- #
+# A type as a JSON Schema (the web card of a pause checks an edit with it as _value_problems does)
+# --------------------------------------------------------------------------- #
+
+def json_schema(annotation: Any) -> dict[str, Any]:
+    """The JSON Schema of a type the state accepts: {} for Any, integer for int (never a bool), number for float."""
+    if annotation is Any:
+        return {}
+    scalars = {type(None): "null", bool: "boolean", int: "integer", float: "number", str: "string",
+               list: "array", dict: "object"}
+    if annotation in scalars:
+        return {"type": scalars[annotation]}
+    if _is_typeddict(annotation):
+        hints = _hints(annotation)
+        return {"type": "object", "properties": {key: json_schema(value) for key, value in hints.items()},
+                "required": sorted(annotation.__required_keys__), "additionalProperties": False}
+    origin, args = typing.get_origin(annotation), typing.get_args(annotation)
+    if origin is Literal:
+        return {"enum": list(args)}
+    if origin in (Union, types.UnionType):
+        return {"anyOf": [json_schema(arg) for arg in args]}
+    if origin is list:
+        return {"type": "array", "items": json_schema(args[0])}
+    if origin is dict:
+        return {"type": "object", "additionalProperties": json_schema(args[1])}
+    return {}
 
 
 # --------------------------------------------------------------------------- #
