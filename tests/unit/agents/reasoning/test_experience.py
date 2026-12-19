@@ -165,16 +165,18 @@ def test_a_method_card_takes_the_slot_first_and_the_experience_is_recorded_suppr
     contract, exposure = apply_both(["batchable"], method_hints=True)
     assert exposure.hint_source == slot.METHOD and exposure.chosen == "bin_packing@1"
     assert exposure.experience_chosen == experience().key and exposure.experience_suppressed
-    assert exposure.slot_rule == retrieve.PRECEDENCE == "method>experience"
+    assert exposure.slot_rule == retrieve.PRECEDENCE == slot.RULE
+    assert slot.RULE.index("method") < slot.RULE.index("experience") < slot.RULE.index("assistant")
+    assert exposure.suppressed == {slot.EXPERIENCE: experience().key}
     assert contract.note().count(slot.PREFIX) == 1
-    assert "suppressed by the method" in exposure.line()
+    assert f"suppressed experience {experience().key}" in exposure.line()
 
 
 def test_the_experience_takes_an_empty_slot():
     contract, exposure = apply_both(["batchable"], method_hints=False)
     assert exposure.hint_source == slot.EXPERIENCE and exposure.chosen == experience().key
     assert not exposure.experience_suppressed and contract.hint.startswith(slot.PREFIX + "Verified experience")
-    assert exposure.to_dict()["version"] == 2 and exposure.memory_version == "1 active x"
+    assert exposure.to_dict()["version"] == 3 and exposure.memory_version == "1 active x"
 
 
 def test_nothing_fits_nothing_is_sent():

@@ -2,8 +2,10 @@
 What the reasoning layer did on one turn (the data contract of RSN-M1's exposure counters and RSN-M3's inputs):
 whether the turn was hard, whether the structure was asked and what came back, which methods matched, which were
 refused and why, which subtask experiences (RSN-8) scored and were refused, which candidate took the single hint slot
-under which precedence rule (slot_rule), which one lost it (experience_suppressed) and how many tokens it cost. Recorded on the loop
-(loop.reasoning_exposure) and as one "reasoning" event of the turn trace; nothing here changes a prompt.
+under which precedence rule (slot_rule, slot.py), which ones lost it (suppressed: source -> key) and how many tokens it
+cost, whether the hint line survived the note's budget (hint_delivered), and what each later item did on the turn
+(simulation RSN-3, rule RSN-4, plan RSN-5, assistant RSN-10) with its time on the turn path (item_ms). Recorded on the
+loop (loop.reasoning_exposure) and as one "reasoning" event of the turn trace; nothing here changes a prompt.
 
 The four failure kinds of RSN-M1 are told apart: no structure (absent or invalid), no method (nothing admissible),
 bad choice and hint ignored (known only after the outcome: RSN-M1 fills outcome_failure and decision_changed).
@@ -14,7 +16,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-EXPOSURE_VERSION = 2             # 2: the subtask experience fields (RSN-8)
+EXPOSURE_VERSION = 3             # 2: the subtask experience fields (RSN-8); 3: suppressed, delivered, RSN-3/4/5/10
 ABSENT, INVALID, VALID = "absent", "invalid", "valid"
 NO_STRUCTURE, NO_METHOD, BAD_CHOICE, HINT_IGNORED = "no_structure", "no_method", "bad_choice", "hint_ignored"
 FAILURE_KINDS = (NO_STRUCTURE, NO_METHOD, BAD_CHOICE, HINT_IGNORED)
@@ -45,6 +47,13 @@ class Exposure:
     experience_ms: float = 0.0                                    # retrieval time on the turn path
     memory_version: str = ""                                      # the active experience set's version
     slot_rule: str = ""                                           # the precedence of the single slot ("" = one source)
+    suppressed: dict[str, str] = field(default_factory=dict)     # source -> the key that lost the slot (never sent)
+    hint_delivered: bool | None = None                            # RSN-M1: the hint line survived the note's budget
+    simulation: dict[str, Any] = field(default_factory=dict)     # RSN-3: the model run, its result, the what-if
+    rule: dict[str, Any] = field(default_factory=dict)           # RSN-4: the examples, the rule found, its support
+    plan: dict[str, Any] = field(default_factory=dict)           # RSN-5: the precondition order and its waves
+    assistant: dict[str, Any] = field(default_factory=dict)      # RSN-10: hint | abstain | fallback, its time
+    item_ms: dict[str, float] = field(default_factory=dict)      # each item's time on the turn path (ms)
     decision_changed: bool | None = None                          # RSN-M1: did the hint change the model's plan
     outcome_failure: str = ""                                     # RSN-M1: bad_choice | hint_ignored, once known
     version: int = EXPOSURE_VERSION
@@ -71,7 +80,10 @@ class Exposure:
             parts.append("refused " + ", ".join(sorted(self.refused)))
         if self.experience_chosen:
             parts.append(f"experience {self.experience_chosen} {self.experience_score:g}"
-                         + (" suppressed by the method" if self.experience_suppressed else ""))
+                         + (" suppressed" if self.experience_suppressed else ""))
         if self.hint_sent:
-            parts.append(f"hint {self.chosen} ({self.hint_tokens} tokens)")
+            parts.append(f"hint {self.hint_source} {self.chosen} ({self.hint_tokens} tokens"
+                         + (", cut by the note's budget" if self.hint_delivered is False else "") + ")")
+        if self.suppressed:
+            parts.append("suppressed " + ", ".join(f"{source} {key}" for source, key in sorted(self.suppressed.items())))
         return "reasoning: " + "; ".join(parts)

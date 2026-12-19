@@ -69,3 +69,8 @@ class ReasoningSettings:
     # CarlEgid's own verified lab runs and writes CANDIDATE subtask experiences; only the LAB-2c validation on held-out
     # development tasks makes one active. It never edits a rule or a permission. OFF until the owner's word (GPU)
     idle_distillation: bool = False
+    # exposure_counters (RSN-M1, engine/agents/reasoning/counters.py): every coding turn adds its counts (activation or
+    # bypass and why, the structure extracted, the admissible methods, the hint placed and kept by the note's budget, the
+    # decision changed, the failure kind) to <data>/reasoning/exposure_counters.json; never a word of the request; OFF by
+    # default
+    exposure_counters: bool = False

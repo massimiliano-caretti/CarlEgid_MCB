@@ -8,7 +8,8 @@ lab case run on an isolated engine; a private chat never becomes a record.
    "verified": the hidden tests passed, "workflow": the Workflow Examples' verdict on the run ("" = a verified
    workflow, else why not: workflow_examples.rejection), "seconds", "tokens", "exposure": the reasoning layer's record
    of the turn (exposure.Exposure.to_dict(), {} when it did not run), "steps": the steps that worked
-   (workflow_examples.compact_steps, scrubbed; [] for an unseen case)}
+   (workflow_examples.compact_steps, scrubbed; [] for an unseen case), "actions": the tool calls with their arguments
+   (RSN-M1's uptake of the hint: reasoning/counters.py; scrubbed, capped; [] for an unseen case)}
 
 admissible() says whether a record may teach: live (the real model; never the lab's scripted reference agent, which
 only writes the reference solution), verified, a lab or pilot run, and never an unseen or held-out task
@@ -26,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[4]
 TASK_SPLIT = ROOT / "eval" / "lab" / "task_split.json"
 REASONING_SPLIT = ROOT / "eval" / "reasoning" / "split.json"
 RECORD_FORMAT = 1
+MAX_ACTIONS, ACTION_CHARS = 80, 600            # a run's tool calls kept for RSN-M1 (the beginning: the decision)
 SOURCES = ("lab", "pilot")
 SCRIPTED_MODELS = ("lab-scripted",)           # engine/agents/lab/scripted.py SCRIPTED_MODEL: the reference agent
 
@@ -80,6 +82,7 @@ def _exposure(events: list[dict]) -> dict:
 def run_record(case: dict, seed: int, run: dict | None, state: dict, events: list[dict], *, passed: bool,
                seconds: float, model: str, live: bool, source: str = "lab") -> dict[str, Any]:
     """One seeded run's record from the isolated engine's task store (its run, state and events)."""
+    from engine.agents.reasoning.counters import actions_of
     from engine.agents.tool_choice import workflow_examples as wx
 
     unseen = case.get("set") == "unseen"
@@ -88,4 +91,5 @@ def run_record(case: dict, seed: int, run: dict | None, state: dict, events: lis
     return {"format": RECORD_FORMAT, "source": source, "case_id": case.get("id"), "set": case.get("set") or "",
             "seed": int(seed), "arm": "", "model": model, "live": bool(live), "verified": bool(passed),
             "workflow": wx.rejection(run, state, events) or "", "seconds": round(float(seconds), 2), "tokens": tokens,
-            "exposure": _exposure(events), "steps": [] if unseen else [wx.scrub(s) for s in wx.compact_steps(events)]}
+            "exposure": _exposure(events), "steps": [] if unseen else [wx.scrub(s) for s in wx.compact_steps(events)],
+            "actions": [] if unseen else [wx.scrub(a[:ACTION_CHARS]) for a in actions_of(events)[:MAX_ACTIONS]]}

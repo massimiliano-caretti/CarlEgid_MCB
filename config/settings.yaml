@@ -2144,6 +2144,9 @@ reasoning:                             # the reasoning layer (TODO_LIST 1.0b, en
   idle_distillation: false             # RSN-9: while the PC is idle and the GPU free (lab idle rules; never evicts a chat model) the main
                                        # model writes CANDIDATE subtask experiences from CarlEgid's own verified lab runs
                                        # (scripts/eval/reasoning_distill.py); LAB-2c on held-out development tasks promotes them. OFF: a GPU job
+  exposure_counters: false             # RSN-M1: per coding turn, activation or bypass (not hard, switch off), the structure extracted, the admissible methods, the hint
+                                       # placed and actually kept in the prompt, the decision changed, the four failure kinds; counts only in
+                                       # <data>/reasoning/exposure_counters.json. OFF
 
 midi:                                  # MIDI files: create_midi, inspect_file / summarize_document on .mid/.midi/.kar (engine/formats/midi)
   soundfont: ""                        # path of a .sf2/.sf3 SoundFont ("" = looked for in /usr/share/sounds/sf2, /usr/share/soundfonts, ~/.local/share/soundfonts, <carlegid_tools env>/share/soundfonts)

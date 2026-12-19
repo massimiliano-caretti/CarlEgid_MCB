@@ -76,6 +76,10 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("reasoning.subtask_memory", "elsewhere", "RSN-8's subtask experiences, retrieved on hard turns only and "
                 "only once promoted by the LAB-2c validation: judged by RSN-RUN (the same arm with and without them); its "
                 "checks tests/unit/agents/reasoning/test_experience.py"),
+    NotTrialled("reasoning.exposure_counters", "elsewhere", "RSN-M1's exposure counters record what the reasoning layer "
+                "did on hard coding turns; a screen at normal effort never activates it: judged by the targeted "
+                "diagnostic scripts/eval/reasoning_exposure.py (the hard profile in both arms, RSN-RUN's GPU slot), "
+                "its checks tests/unit/agents/reasoning/test_exposure_counters.py"),
     NotTrialled("agent.trajectory_labels", "deployer", "a deployer's choice: labels each coding turn pass / fail / "
                 "reverted for an export (GET /api/runs/trajectories); it changes no turn, so there is nothing to gain "
                 "or lose in a turn"),

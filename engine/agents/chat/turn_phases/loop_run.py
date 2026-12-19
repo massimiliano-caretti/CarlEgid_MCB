@@ -314,6 +314,9 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
         turn.final_text = await turn.loop.run()
     finally:
         early_baseline.stop(turn.loop)
+    if getattr(services.settings.reasoning, "exposure_counters", False) is True:     # RSN-M1 (off: nothing)
+        from engine.agents.reasoning import counters
+        counters.after_turn(runner, turn)
     from engine.core.temporary_scope import keeps_nothing
     if keeps_nothing():                                  # a temporary chat: no artifact is made or changed after it
         return

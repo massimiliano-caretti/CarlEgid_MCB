@@ -1,0 +1,215 @@
+"""
+RSN-M1's targeted diagnostic (engine/agents/reasoning/counters.py): can the method hint fire in a real prompt, and
+when a hard coding turn fails, which of the four failure kinds is it? The lab's task cases run at their own normal
+effort, where complex_task_of() is false: the reasoning layer is bypassed there by design (the first table says so,
+case by case). Here every case runs the HARD PROFILE (deep effort) in BOTH arms, so the only difference is the hint:
+
+  silent   reasoning.problem_structure on, method_hints off: the structure is asked, no hint is offered
+  hinted   the same, plus reasoning.method_hints (and the items named with --items: simulation, rule_induction,
+           backward_planning, subtask_memory, assistant_model)
+
+Each case runs the same seeds in both arms (each arm in its own isolated engine, as scripts/eval/lab_ab.py); a pair
+(case, seed) gives the exact "decision changed" (the first file-changing action differs, or the hinted idea shows only
+in the hinted run), and the failure kinds: no_structure, no_method, bad_choice (the hint reached the prompt, was taken
+up, and the run failed), hint_ignored (it reached the prompt and was not taken up). Rescues (hinted passed, silent
+not) and losses (the reverse) are reported per case. This is a DIAGNOSTIC, not the primary comparison (RSN-M2 keeps
+the natural task mix); unseen cases are refused.
+
+    python scripts/eval/reasoning_exposure.py --dry-run [--cases ID ...]     the plan, nothing runs
+    python scripts/eval/reasoning_exposure.py --live [--cases ID ...]        GPU: the owner's go (the lab's 3 seeds)
+
+Offline it is tested with a fake model (tests/unit/agents/reasoning/test_exposure_counters.py); never run it live
+without the owner's word.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import copy
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any, Callable
+
+ROOT = Path(__file__).resolve().parents[2]
+for folder in (ROOT, ROOT / "scripts" / "ci", ROOT / "scripts" / "eval"):
+    if str(folder) not in sys.path:
+        sys.path.insert(0, str(folder))
+
+HARD_EFFORT = "deep"
+BASE = {"reasoning.problem_structure": True, "reasoning.exposure_counters": True}
+ITEMS = ("simulation", "rule_induction", "backward_planning", "subtask_memory", "assistant_model")
+WRITES = ("edit_file", "write_file", "create_file", "replace_symbol", "apply_patch", "run_python", "multi_edit")
+ARM_TIMEOUT_S = 8 * 3600
+DEFAULT_CASES = 6
+
+
+def arms(items: tuple[str, ...] = ()) -> dict[str, dict[str, bool]]:
+    hinted = {**BASE, "reasoning.method_hints": True, **{f"reasoning.{item}": True for item in items}}
+    return {"silent": {**BASE, "reasoning.method_hints": False}, "hinted": hinted}
+
+
+# --------------------------------------------------------------------------- #
+# Activation and bypass
+# --------------------------------------------------------------------------- #
+
+def hard_case(case: dict) -> dict:
+    """The case with the hard profile: deep effort (complex_task_of is true), everything else unchanged."""
+    found = copy.deepcopy(case)
+    source = found.setdefault("source", {})
+    source["options"] = {**(source.get("options") or {}), "effort": HARD_EFFORT}
+    return found
+
+
+def activation(case: dict) -> dict[str, bool]:
+    """Whether the difficulty gate marks the case hard at its own effort (natural) and with the hard profile."""
+    from engine.agents.strategy.turn_classification import complex_task_of
+
+    effort = str(((case.get("source") or {}).get("options") or {}).get("effort") or "normal")
+    return {"natural": complex_task_of(effort == "fast", effort in ("deep", "heavy"), None),
+            "hard": complex_task_of(False, HARD_EFFORT in ("deep", "heavy"), None)}
+
+
+# --------------------------------------------------------------------------- #
+# Pairs and the report
+# --------------------------------------------------------------------------- #
+
+def first_write(actions: list[str]) -> str:
+    """The first file-changing action (tool and its first argument line): the decision the hint may change."""
+    for action in actions:
+        name = action.split(" ", 1)[0]
+        if name in WRITES:
+            return action[:200]
+    return ""
+
+
+def changed(silent: dict, hinted: dict) -> bool | None:
+    """The pair's exact answer: None when no hint reached the hinted prompt; else whether the decision moved."""
+    from engine.agents.reasoning import counters
+
+    exposure = hinted.get("exposure") or {}
+    if not exposure.get("hint_sent") or exposure.get("hint_delivered") is False:
+        return None
+    taken = counters.uptake(exposure, hinted.get("actions") or [])
+    silent_taken = counters.uptake(exposure, silent.get("actions") or [])
+    return first_write(hinted.get("actions") or []) != first_write(silent.get("actions") or []) \
+        or bool(taken and not silent_taken)
+
+
+def diagnose(cases: list[dict], seeds: int, run_arm: Callable[[str, dict, list[dict], int], dict]) -> dict[str, Any]:
+    """run_arm(name, overrides, hard cases, seeds) -> {case id: [record per seed]} (records as sources.run_record)."""
+    from engine.agents.reasoning import counters
+
+    refused = [c["id"] for c in cases if c.get("set") == "unseen"]
+    if refused:
+        raise ValueError(f"{len(refused)} unseen case(s): the diagnostic never runs the unseen set")
+    hard = [hard_case(c) for c in cases]
+    results = {name: run_arm(name, overrides, hard, seeds) for name, overrides in arms().items()}
+    report: dict[str, Any] = {"cases": [], "silent": {}, "hinted": {}, "rescues": 0, "losses": 0, "pairs": 0}
+    rows: dict[str, list[dict]] = {"silent": [], "hinted": []}
+    for case in cases:
+        gate = activation(case)
+        silent_runs = results["silent"].get(case["id"]) or []
+        hinted_runs = results["hinted"].get(case["id"]) or []
+        line = {"id": case["id"], "natural_hard": gate["natural"], "hard": gate["hard"], "pairs": []}
+        for silent, hinted in zip(silent_runs, hinted_runs):
+            moved = changed(silent, hinted)
+            for name, record, exact in (("silent", silent, None), ("hinted", hinted, moved)):
+                rows[name].append(counters.row(True, gate["hard"], True, record.get("exposure") or None,
+                                               record.get("verified"), record.get("actions") or [], exact))
+            pair = {"seed": hinted.get("seed"), "silent": bool(silent.get("verified")),
+                    "hinted": bool(hinted.get("verified")), "decision_changed": moved,
+                    "failure_kind": rows["hinted"][-1].get("exposure", {}).get("failure_kind", "")}
+            report["rescues"] += pair["hinted"] and not pair["silent"]
+            report["losses"] += pair["silent"] and not pair["hinted"]
+            report["pairs"] += 1
+            line["pairs"].append(pair)
+        report["cases"].append(line)
+    report["silent"], report["hinted"] = counters.tally(rows["silent"]), counters.tally(rows["hinted"])
+    return report
+
+
+def text(report: dict) -> str:
+    lines = ["case                                    natural  hard  pairs (seed: silent/hinted, changed, kind)"]
+    for case in report["cases"]:
+        pairs = "; ".join(f"{p['seed']}: {int(p['silent'])}/{int(p['hinted'])} {p['decision_changed']} "
+                          f"{p['failure_kind'] or '-'}" for p in case["pairs"])
+        lines.append(f"{case['id'][:39]:<39} {'hard' if case['natural_hard'] else 'bypass':>7} "
+                     f"{'hard' if case['hard'] else 'bypass':>5}  {pairs}")
+    for arm in ("silent", "hinted"):
+        lines.append(f"{arm}: " + ", ".join(f"{k} {v}" for k, v in sorted(report[arm].items()) if v))
+    lines.append(f"pairs {report['pairs']}, rescues {report['rescues']}, losses {report['losses']}")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------- #
+# The live arms (GPU: the owner's go)
+# --------------------------------------------------------------------------- #
+
+def _child(args) -> int:
+    """One arm in this process: the hard cases on an isolated engine with the arm's switches; records as JSON."""
+    import functools
+
+    import lab_tasks
+    from lab_engine import isolated_engine
+
+    from engine.agents.chat.runner import ChatRunner
+    from engine.agents.lab import ab, task_cases
+
+    overrides = arms(tuple(args.items))[args.arm]
+    wanted = set(args.cases)
+    cases = [hard_case(c) for c in task_cases.load() if c["id"] in wanted]
+    with isolated_engine(offline=False, overrides=overrides) as services:
+        results = asyncio.run(ab.run_arm(services, ChatRunner(services), cases, seed=args.seed,
+                                         task_run=functools.partial(lab_tasks.run_task, live=True)))
+    print(json.dumps({cid: r.get("records") or [] for cid, r in results.items()}, default=str))
+    return 0
+
+
+def live_arm(args) -> Callable[[str, dict, list[dict], int], dict]:
+    def run(name: str, _overrides: dict, cases: list[dict], _seeds: int) -> dict:
+        command = [sys.executable, str(Path(__file__).resolve()), "--child", name, "--seed", str(args.seed),
+                   "--cases", *[c["id"] for c in cases], "--items", *args.items]
+        done = subprocess.run(command, capture_output=True, text=True, timeout=ARM_TIMEOUT_S, cwd=ROOT)
+        if done.returncode != 0:
+            raise RuntimeError(f"the {name} arm failed: {done.stderr.strip()[-800:]}")
+        return json.loads(done.stdout.strip().splitlines()[-1])
+    return run
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--cases", nargs="*", default=None, help="task case ids (default: development cases)")
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--items", nargs="*", default=[], choices=ITEMS, help="more reasoning switches, hinted arm")
+    parser.add_argument("--dry-run", action="store_true", help="the plan only")
+    parser.add_argument("--live", action="store_true", help="the real model on the GPU (the owner's go)")
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--child", default="", help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
+    if args.child:
+        args.arm = args.child
+        return _child(args)
+    from engine.agents.lab import task_cases
+
+    args.seeds = task_cases.RUNS                          # the lab's seeded runs per case and arm
+    every = task_cases.load()
+    cases = [c for c in every if c["id"] in args.cases] if args.cases else \
+        [c for c in every if c.get("set") == "development"][:DEFAULT_CASES]
+    plan = {"cases": [c["id"] for c in cases], "seeds": args.seeds, "arms": arms(tuple(args.items)),
+            "runs": len(cases) * args.seeds * 2, "activation": {c["id"]: activation(c) for c in cases}}
+    if args.dry_run or not args.live:
+        print(json.dumps(plan, indent=1) if args.json else
+              f"{plan['runs']} runs: {len(cases)} cases x {args.seeds} seeds x 2 arms (hard profile, effort "
+              f"{HARD_EFFORT}); natural profile hard on {sum(a['natural'] for a in plan['activation'].values())} of "
+              f"{len(cases)} (bypass on the rest). Nothing ran: --live needs the owner's go (GPU).")
+        return 0
+    report = diagnose(cases, args.seeds, live_arm(args))
+    print(json.dumps(report, indent=1) if args.json else text(report))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

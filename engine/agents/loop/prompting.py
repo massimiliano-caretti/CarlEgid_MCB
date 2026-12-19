@@ -392,7 +392,7 @@ class PromptMixin:
             logger.warning("Requirements not extracted: %s", exc)
         if contract_fields is not None:
             await self._build_intent_async(request_text, coding=True, model_fields=contract_fields)
-            reasoning_turn.after_contract(self, contract_fields)   # the structure checked and attached (when asked)
+            await reasoning_turn.after_contract_async(self, contract_fields)   # the structure checked (when asked)
         self._note_requirements()
         if self.requirements and self.verification is not None:
             from engine.coding.verification.loop_hooks import acceptance_first

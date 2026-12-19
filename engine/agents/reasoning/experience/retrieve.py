@@ -11,8 +11,8 @@ embedding call, no randomness: the same structure, intent and store always give 
                 then the key
 
 THE PRECEDENCE RULE of the single hint slot (one hint at most, slot.py): a reviewed method card (RSN-2) that is
-admissible takes the slot; a subtask experience takes it only when the slot is still empty (no admissible method, or
-reasoning.method_hints off). The best experience that found the slot taken is recorded as suppressed, never sent.
+admissible, or a computed source above it, takes the slot; a subtask experience takes it only when no higher source
+holds it (no admissible method, or reasoning.method_hints off). The best experience that found the slot taken is recorded as suppressed, never sent.
 Cards first because a card is reviewed data with a tested solver, an experience a learned line; RSN-M3's ranker may
 later choose between them on measured outcomes (it reads both from the exposure record).
 
@@ -29,10 +29,11 @@ from typing import Any
 
 from engine.agents.reasoning.experience.entry import Experience, atoms_of, category_of, terms
 from engine.agents.reasoning.representation import ProblemStructure
+from engine.agents.reasoning.slot import RULE
 
 logger = logging.getLogger(__name__)
 
-PRECEDENCE = "method>experience"
+PRECEDENCE = RULE                     # slot.py: simulation > method > rule > plan > experience > assistant
 W_STRUCTURE, W_INTENT, W_CATEGORY = 0.6, 0.3, 0.1
 MIN_SCORE = 0.5
 
@@ -92,7 +93,6 @@ def apply(contract: Any, structure: ProblemStructure, exposure: Any, entries: li
           memory_version: str = "") -> Retrieval:
     """Retrieve, record on the exposure, and offer the chosen entry to the single hint slot when it is still free."""
     from engine.agents.reasoning import slot
-    from engine.llm.context.context_builder import estimate_text_tokens
 
     found = retrieve(entries, structure, contract)
     exposure.experience_matched, exposure.slot_rule, exposure.memory_version = True, PRECEDENCE, memory_version
@@ -100,11 +100,9 @@ def apply(contract: Any, structure: ProblemStructure, exposure: Any, entries: li
     if found.chosen is None:
         return found
     exposure.experience_chosen, exposure.experience_score = found.chosen.key, found.score
-    if slot.offer(contract, found.chosen.hint(slot.HINT_CHARS - len(slot.PREFIX)), slot.EXPERIENCE):
-        exposure.chosen, exposure.hint_sent, exposure.hint_source = found.chosen.key, True, slot.EXPERIENCE
-        exposure.hint_tokens = estimate_text_tokens(contract.hint)
-    else:
-        exposure.experience_suppressed = True               # the slot was taken (by a method card: the precedence)
+    # a higher source holding the slot (a method card: the precedence) records it as suppressed, never sent
+    slot.place(contract, exposure, slot.EXPERIENCE, found.chosen.key,
+               found.chosen.hint(slot.HINT_CHARS - len(slot.PREFIX)))
     return found
 
 

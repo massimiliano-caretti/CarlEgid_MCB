@@ -1,18 +1,22 @@
 """
 The reasoning layer's one entry point in a turn (engine/agents/loop/prompting.py, right after the Intent Contract of
-a turn with the intent side question is built): when the side question asked for the problem's structure (RSN-1:
-reasoning.problem_structure on and the turn hard), the STRUCTURE line is schema-checked and joins the contract; what
-happened is recorded (exposure.py). With reasoning.method_hints on too, the structure is matched against the method
-library (RSN-2, methods/matcher.py) and the one admissible method goes to the single hint slot. With
+a turn with the intent side question is built: after_contract_async): when the side question asked for the problem's
+structure (RSN-1: reasoning.problem_structure on and the turn hard), the STRUCTURE line is schema-checked and joins the
+contract; what happened is recorded (exposure.py). With reasoning.method_hints on too, the structure is matched against
+the method library (RSN-2, methods/matcher.py) and the one admissible method goes to the single hint slot. With
 reasoning.subtask_memory on, the active subtask experiences (RSN-8, experience/retrieve.py) are retrieved by the same
-structure and the subtask's intent; one takes the slot only when no method did (the precedence rule, recorded). Nothing
-runs on any other turn: no prompt, note or state changes.
+structure and the subtask's intent. Every candidate meets the slot's precedence rule (slot.py); the losers are recorded
+as suppressed, never sent. Nothing runs on any other turn: no prompt, note or state changes.
+
+after_contract() is the synchronous part (no sandbox, no network); after_contract_async() adds the items that wait on
+a process or a server, then records the turn (exposure, the hint's delivery under the note's budget, the trace event).
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import time
 from typing import Any
 
 from engine.agents.reasoning.exposure import INVALID, VALID, Exposure
@@ -26,10 +30,18 @@ def _setting(loop: Any, name: str) -> bool:
     return getattr(reasoning, name, False) is True
 
 
-def after_contract(loop: Any, fields: dict | None) -> Exposure | None:
-    """The structure asked by the side question, checked and attached to loop.intent (None: it was not asked)."""
+def timed(exposure: Exposure, item: str, started: float) -> None:
+    """The item's time on the turn path, in ms (added when an item runs twice)."""
+    exposure.item_ms[item] = round(exposure.item_ms.get(item, 0.0) + (time.perf_counter() - started) * 1000, 3)
+
+
+# --------------------------------------------------------------------------- #
+# The synchronous part: structure, method, experience
+# --------------------------------------------------------------------------- #
+
+def _structured(loop: Any, fields: dict | None) -> tuple[Exposure | None, Any]:
     if not fields or FIELD not in fields:
-        return None
+        return None, None
     from engine.agents.reasoning import representation
 
     exposure = Exposure(hard=True, structure_requested=True)
@@ -43,14 +55,29 @@ def after_contract(loop: Any, fields: dict | None) -> Exposure | None:
             if _setting(loop, "method_hints"):             # RSN-2: the method library, one optional hint
                 from engine.agents.reasoning.methods import matcher
 
+                started = time.perf_counter()
                 matcher.apply(contract, structure, exposure)
-            if _setting(loop, "subtask_memory"):           # RSN-8: one verified subtask experience, after the method
+                timed(exposure, "method", started)
+            if _setting(loop, "subtask_memory"):           # RSN-8: one verified subtask experience
                 from engine.agents.reasoning.experience import retrieve
 
                 retrieve.apply_turn(loop, contract, structure, exposure)
     elif fields.get(FIELD) is not None:
         exposure.structure_status = INVALID
     loop.reasoning_exposure = exposure
+    return exposure, structure
+
+
+def _record(loop: Any, exposure: Exposure) -> None:
+    """The hint's delivery under the note's budget (RSN-M1) and the turn trace's one "reasoning" event."""
+    from engine.agents.reasoning import slot
+
+    contract = getattr(loop, "intent", None)
+    budget = getattr(loop, "_intent_budget", None)
+    if exposure.hint_sent and contract is not None:
+        from engine.agents.intent.contract import DEFAULT_NOTE_TOKENS
+
+        exposure.hint_delivered = slot.delivered(contract, budget() if callable(budget) else DEFAULT_NOTE_TOKENS)
     trace = getattr(loop, "_trace", None)
     if trace is not None:
         try:
@@ -59,4 +86,24 @@ def after_contract(loop: Any, fields: dict | None) -> Exposure | None:
                         record=json.dumps(record, sort_keys=True, default=str), **record)
         except Exception as exc:                       # the trace is a record, never a reason to fail the turn
             logger.debug("Reasoning event not recorded: %s", exc)
+
+
+def after_contract(loop: Any, fields: dict | None) -> Exposure | None:
+    """The structure asked by the side question, checked and attached to loop.intent (None: it was not asked)."""
+    exposure, _structure = _structured(loop, fields)
+    if exposure is not None:
+        _record(loop, exposure)
+    return exposure
+
+
+# --------------------------------------------------------------------------- #
+# The turn's entry point
+# --------------------------------------------------------------------------- #
+
+async def after_contract_async(loop: Any, fields: dict | None) -> Exposure | None:
+    """after_contract, then the items that wait on a sandbox or a server; the record last (it sees them all)."""
+    exposure, structure = _structured(loop, fields)
+    if exposure is None:
+        return None
+    _record(loop, exposure)
     return exposure

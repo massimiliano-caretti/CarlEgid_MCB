@@ -154,13 +154,11 @@ def apply(contract: Any, structure: ProblemStructure, exposure: Any) -> Match:
     """Match, record the verdicts on the exposure, and offer the chosen method to the single hint slot."""
     from engine.agents.reasoning import slot
     from engine.agents.reasoning.methods.library import version
-    from engine.llm.context.context_builder import estimate_text_tokens
 
     found = match(structure)
     exposure.matched, exposure.library_version = True, version()
     exposure.candidates = [v.key for v in found.candidates]
     exposure.admissible, exposure.refused = found.admissible, found.refused
-    if found.chosen is not None and slot.offer(contract, hint_text(found.chosen.card), slot.METHOD):
-        exposure.chosen, exposure.hint_sent, exposure.hint_source = found.chosen.key, True, slot.METHOD
-        exposure.hint_tokens = estimate_text_tokens(contract.hint)
+    if found.chosen is not None:
+        slot.place(contract, exposure, slot.METHOD, found.chosen.key, hint_text(found.chosen.card))
     return found
