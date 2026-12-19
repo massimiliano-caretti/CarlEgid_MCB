@@ -112,3 +112,33 @@ def test_state_machine_reachability_dead_ends_and_routes():
     assert result["unreachable"] == ["refunded"] and result["routes"] == {"done": ["pay", "ship", "deliver"],
                                                                          "refunded": None}
     assert result["dead_ends"] == ["cancelled", "done", "refunded"]
+
+
+def test_bin_packing_meets_its_bound_and_beats_first_fit_decreasing_when_it_can():
+    exact = verified(methods.bin_packing([8, 4, 4, 3, 3, 3, 3], 10))          # first-fit decreasing alone needs 4
+    assert exact["count"] == exact["lower_bound"] == 3 and exact["proven_optimal"]
+    assert sorted(exact["loads"]) == [8, 10, 10] and sorted(len(b) for b in exact["batches"]) == [1, 3, 3]
+    keys = verified(methods.bin_packing([1] * 450, 200))                      # unit items: bounded batches, in order
+    assert keys["count"] == 3 and [len(b) for b in keys["batches"]] == [200, 200, 50]
+    assert keys["batches"][0][:3] == ["0", "1", "2"]
+    large = verified(methods.bin_packing([7] * 13 + [4] * 13, 11))             # above the exact limit: FFD, bounded
+    assert large["count"] == 13 and large["lower_bound"] == 13 and large["proven_optimal"]
+    with pytest.raises(MathLabError):
+        methods.bin_packing([12], 10)
+
+
+def test_reuse_by_key_fetches_each_key_once_and_rebuilds_the_order():
+    result = verified(methods.reuse_by_key(["k1", "k2", "k1", "k3", "k2"]))
+    assert result["distinct"] == ["k1", "k2", "k3"] and result["saved"] == 2
+    assert [result["distinct"][i] for i in result["index"]] == ["k1", "k2", "k1", "k3", "k2"]
+
+
+def test_widest_path_agrees_with_the_spanning_tree_and_differs_from_the_shortest():
+    edges = [["A", "B", 30], ["A", "C", 20], ["B", "D", 10], ["C", "D", 25], ["B", "C", 15], ["D", "E", 40]]
+    widest = verified(methods.widest_path(edges, "A", "E"))
+    assert widest == {"value": 20.0, "path": ["A", "C", "D", "E"]}
+    assert verified(methods.widest_path(edges, "A", "E", sense="min"))["value"] == 40.0
+    apart = verified(methods.widest_path([["A", "B", 1], ["C", "D", 2]], "A", "D"))
+    assert apart == {"value": None, "path": None}
+    with pytest.raises(MathLabError):
+        methods.widest_path(edges, "A", "E", sense="sum")

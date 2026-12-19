@@ -17,10 +17,14 @@ run_python reaches them (pylib is on its path):
   bayes_update       posterior over exclusive hypotheses (batch against sequential updating)
   most_informative   expected information gain of each measurement (mutual information computed both ways)
   state_machine      reachable / unreachable / dead-end states and the shortest input sequence to each target
+  bin_packing        bounded batches: first-fit decreasing, a lower bound, the exact optimum up to EXACT_ITEMS items
+  reuse_by_key       repeated keys of one immutable snapshot: each distinct key once, the input order rebuilt
+  widest_path        the route whose weakest link is strongest (max-min; min-max with sense="min")
 """
 
 from __future__ import annotations
 
+import heapq
 import itertools
 import math
 from collections import deque
@@ -395,4 +399,172 @@ def state_machine(transitions: dict, start: str, targets: list[str] | None = Non
         return state
     result.check("every route replayed from the start reaches its target",
                  all(replay(r) == t for t, r in routes.items() if r is not None), f"{len(routes)} targets")
+    return result.to_dict()
+
+
+# --------------------------------------------------------------------------- #
+# Batches and bottlenecks
+# --------------------------------------------------------------------------- #
+
+EXACT_ITEMS = 12
+
+
+def _exact_bins(sizes: list[float], capacity: float, upper: int) -> list[list[int]] | None:
+    """The fewest bins (fewer than upper) by branch and bound over the items in decreasing order; None if none."""
+    order = sorted(range(len(sizes)), key=lambda i: -sizes[i])
+    best: list[list[int]] | None = None
+    limit = upper
+
+    def place(k: int, bins: list[list[int]], loads: list[float]) -> None:
+        nonlocal best, limit
+        if len(bins) >= limit:
+            return
+        if k == len(order):
+            best, limit = [list(b) for b in bins], len(bins)
+            return
+        item, seen = order[k], set()
+        for b in range(len(bins)):
+            if loads[b] + sizes[item] <= capacity + 1e-12 and loads[b] not in seen:
+                seen.add(loads[b])                      # two bins with the same load are the same choice
+                bins[b].append(item)
+                loads[b] += sizes[item]
+                place(k + 1, bins, loads)
+                loads[b] -= sizes[item]
+                bins[b].pop()
+        bins.append([item])
+        loads.append(sizes[item])
+        place(k + 1, bins, loads)
+        bins.pop()
+        loads.pop()
+
+    place(0, [], [])
+    return best
+
+
+def bin_packing(sizes: list[float], capacity: float, labels: list[str] | None = None) -> dict:
+    """Items of the given sizes into the fewest batches of at most `capacity` (bin packing). First-fit decreasing;
+    the lower bound max(ceil(total / capacity), items above half the capacity); up to EXACT_ITEMS items the exact
+    optimum by branch and bound. Unit sizes are plain bounded batches: ceil(n / capacity), in the input order."""
+    n, cap = len(sizes), float(capacity)
+    if cap <= 0 or any(s < 0 for s in sizes) or any(s > cap for s in sizes):
+        raise MathLabError("sizes must be non-negative and none above the capacity, the capacity positive")
+    labels = labels or [str(i) for i in range(n)]
+    if len(labels) != n:
+        raise MathLabError("one label per item")
+    if all(s == 1 for s in sizes) and float(int(cap)) == cap:        # equal unit items: batches in the input order
+        width = int(cap)
+        packed = [list(range(i, min(i + width, n))) for i in range(0, n, width)]
+        method = "bounded batches in the input order"
+    else:
+        packed, loads = [], []
+        for i in sorted(range(n), key=lambda i: (-sizes[i], i)):
+            spot = next((b for b, load in enumerate(loads) if load + sizes[i] <= cap + 1e-12), None)
+            if spot is None:
+                packed.append([i])
+                loads.append(sizes[i])
+            else:
+                packed[spot].append(i)
+                loads[spot] += sizes[i]
+        method = "first-fit decreasing"
+    bound = max(math.ceil(sum(sizes) / cap - 1e-12) if n else 0, sum(1 for s in sizes if s > cap / 2))
+    exact = None
+    if bound < len(packed) and n <= EXACT_ITEMS:
+        exact = _exact_bins(list(sizes), cap, len(packed))
+        if exact is not None:
+            packed, method = exact, method + ", then exact branch and bound"
+    proven = len(packed) == bound or n <= EXACT_ITEMS
+    result = Result(value={"count": len(packed), "lower_bound": bound, "proven_optimal": proven,
+                           "batches": [[labels[i] for i in b] for b in packed],
+                           "loads": [sum(sizes[i] for i in b) for b in packed]}, method=method)
+    result.check("every item in exactly one batch", sorted(i for b in packed for i in b) == list(range(n)))
+    result.check("no batch above the capacity", all(sum(sizes[i] for i in b) <= cap + 1e-9 for b in packed))
+    result.check("the count is not below the lower bound", len(packed) >= bound, f"bound {bound}")
+    return result.to_dict()
+
+
+def reuse_by_key(keys: list) -> dict:
+    """Repeated keys read from ONE immutable snapshot: each distinct key fetched once (first-seen order) and the
+    answers given back in the input order by index (valid only when equal keys always give equal answers)."""
+    distinct: list = []
+    where: dict = {}
+    for key in keys:
+        if key not in where:
+            where[key] = len(distinct)
+            distinct.append(key)
+    index = [where[key] for key in keys]
+    result = Result(value={"distinct": distinct, "fetches": len(distinct), "saved": len(keys) - len(distinct),
+                           "index": index}, method="reuse by key")
+    result.check("the input order rebuilt from the distinct keys", [distinct[i] for i in index] == list(keys))
+    return result.to_dict()
+
+
+def _bottleneck_tree_value(edges: list, source: str, target: str, maximise: bool) -> float | None:
+    """The weakest (strongest) link on the source-target path of a maximum (minimum) spanning tree (Kruskal)."""
+    parent: dict = {}
+
+    def root(x):
+        while parent.setdefault(x, x) != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    tree: dict = {}
+    for u, v, w in sorted(edges, key=lambda e: -e[2] if maximise else e[2]):
+        if root(u) != root(v):
+            parent[root(u)] = root(v)
+            tree.setdefault(u, []).append((v, w))
+            tree.setdefault(v, []).append((u, w))
+    stack, seen = [(source, None)], {source}
+    while stack:
+        node, value = stack.pop()
+        if node == target:
+            return value
+        for nxt, w in tree.get(node, []):
+            if nxt not in seen:
+                seen.add(nxt)
+                stack.append((nxt, w if value is None else (min(value, w) if maximise else max(value, w))))
+    return None
+
+
+def widest_path(edges: list, source: str, target: str, sense: str = "max") -> dict:
+    """edges [[u, v, w], ...] undirected: sense "max" the route whose smallest w is largest (widest / bottleneck
+    path: the heaviest load under the weakest bridge); "min" the route whose largest w is smallest (min-max)."""
+    if sense not in ("max", "min"):
+        raise MathLabError('sense is "max" (widest path) or "min" (min-max path)')
+    maximise = sense == "max"
+    graph: dict = {}
+    for u, v, w in edges:
+        graph.setdefault(u, []).append((v, float(w)))
+        graph.setdefault(v, []).append((u, float(w)))
+    if source not in graph or target not in graph:
+        raise MathLabError("source and target must be on an edge")
+    best = {source: math.inf if maximise else -math.inf}
+    before: dict = {}
+    heap = [(-best[source] if maximise else best[source], source)]
+    done: set = set()
+    while heap:
+        _key, node = heapq.heappop(heap)
+        if node in done:
+            continue
+        done.add(node)
+        for nxt, w in graph[node]:
+            value = min(best[node], w) if maximise else max(best[node], w)
+            if nxt not in best or (value > best[nxt] if maximise else value < best[nxt]):
+                best[nxt], before[nxt] = value, node
+                heapq.heappush(heap, (-value if maximise else value, nxt))
+    if target not in best:
+        result = Result(value={"value": None, "path": None}, method="modified Dijkstra")
+        result.check("no route: source and target are not connected", _bottleneck_tree_value(
+            [(u, v, float(w)) for u, v, w in edges], source, target, maximise) is None)
+        return result.to_dict()
+    path = [target]
+    while path[-1] != source:
+        path.append(before[path[-1]])
+    path.reverse()
+    value = best[target]
+    result = Result(value={"value": value, "path": path}, method="modified Dijkstra (bottleneck)")
+    weights = {frozenset((u, v)): float(w) for u, v, w in edges}
+    links = [weights[frozenset(pair)] for pair in zip(path, path[1:])]
+    result.check("the path's weakest (strongest) link is the value", (min(links) if maximise else max(links)) == value)
+    result.check("the same value on the spanning-tree path (Kruskal)", _bottleneck_tree_value(
+        [(u, v, float(w)) for u, v, w in edges], source, target, maximise) == value)
     return result.to_dict()

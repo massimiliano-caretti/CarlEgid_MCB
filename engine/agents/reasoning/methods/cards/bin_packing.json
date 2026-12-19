@@ -1,0 +1,161 @@
+{
+ "id": "bin_packing",
+ "version": 1,
+ "name": "batching under a capacity (bin packing)",
+ "signature": {
+  "objective": [
+   "min"
+  ],
+  "any": [
+   "constraint:capacity",
+   "property:batchable"
+  ]
+ },
+ "applicable_when": [
+  {
+   "id": "capacity",
+   "text": "each batch (a call, a container, a trip) has a hard limit",
+   "test": {
+    "constraint": "capacity"
+   }
+  },
+  {
+   "id": "batchable",
+   "text": "several items can share one batch (a bulk call or a container takes many)",
+   "test": {
+    "property": "batchable"
+   }
+  },
+  {
+   "id": "independent_items",
+   "text": "no item must see the effect of an earlier one (reads need not observe writes made in between)",
+   "test": {
+    "no_property": "order_dependent"
+   }
+  },
+  {
+   "id": "no_pairwise_conflicts",
+   "text": "no two items are forbidden to share a batch (that is colouring with a capacity)",
+   "test": {
+    "no_relation": "conflict"
+   }
+  }
+ ],
+ "limitations": [
+  "bin packing is NP-hard: first-fit decreasing is within 11/9 of the optimum plus one; the solver is exact up to 12 items",
+  "equal unit items are plain bounded batches: ceil(n / capacity) in the input order, which is optimal",
+  "a batch that must also keep the input order, or items forbidden together, need other methods"
+ ],
+ "principle": "Fill batches up to the limit, largest items first; ceil(total / capacity) is a lower bound, so a count that meets it is optimal. Keep each item's index to rebuild the order.",
+ "prerequisite": "A hard limit per batch, a bulk operation that takes several items, and items independent of each other.",
+ "counterexample": "Reads that must observe writes made in between (batching would read stale data), or items that may not share a batch.",
+ "solver": {
+  "kind": "methods",
+  "function": "bin_packing",
+  "call": "run_python: from carlegid_math import methods; methods.bin_packing(sizes, capacity, labels)"
+ },
+ "domains": [
+  "logistics",
+  "networking",
+  "software",
+  "manufacturing"
+ ],
+ "example": {
+  "problem": "Seven parcels of 8, 4, 4, 3, 3, 3 and 3 units; a van carries at most 10 units: the fewest vans.",
+  "structure": {
+   "entities": [
+    "parcels",
+    "vans"
+   ],
+   "objective": {
+    "sense": "min",
+    "of": "vans"
+   },
+   "constraints": [
+    {
+     "kind": "capacity",
+     "text": "at most 10 units per van"
+    }
+   ],
+   "properties": [
+    "batchable"
+   ],
+   "quantities": {
+    "capacity": 10
+   }
+  },
+  "solver_args": {
+   "sizes": [
+    8,
+    4,
+    4,
+    3,
+    3,
+    3,
+    3
+   ],
+   "capacity": 10,
+   "labels": [
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "P7"
+   ]
+  },
+  "expected": [
+   [
+    "count",
+    3,
+    0
+   ],
+   [
+    "lower_bound",
+    3,
+    0
+   ],
+   [
+    "proven_optimal",
+    true,
+    0
+   ]
+  ],
+  "answer": "3 vans, {P1}, {P2, P4, P5}, {P3, P6, P7}: first-fit decreasing needs 4, the exact search 3, the bound 28/10 -> 3",
+  "variants": [
+   {
+    "note": "five distinct record ids and a bulk read of at most 2 per call: 3 calls in the input order",
+    "solver_args": {
+     "sizes": [
+      1,
+      1,
+      1,
+      1,
+      1
+     ],
+     "capacity": 2,
+     "labels": [
+      "r1",
+      "r2",
+      "r3",
+      "r4",
+      "r5"
+     ]
+    },
+    "expected": [
+     [
+      "count",
+      3,
+      0
+     ],
+     [
+      "proven_optimal",
+      true,
+      0
+     ]
+    ]
+   }
+  ]
+ }
+}

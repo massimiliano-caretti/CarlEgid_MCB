@@ -34,7 +34,8 @@ PROPERTIES = ("monotone", "threshold", "bounded", "nonnegative_costs", "negative
               "visit_all", "overlapping_subproblems", "optimal_substructure", "independent_subproblems", "combinable",
               "random_arrivals", "memoryless", "steady_state", "uncertain", "prior_known", "likelihood_known",
               "observations_given", "model_known", "identifiable", "feedback", "positive_feedback", "finite_states",
-              "many_objectives", "deduction", "exact_needed", "sampling_ok", "small_instance")
+              "many_objectives", "deduction", "exact_needed", "sampling_ok", "small_instance", "batchable",
+              "repeated_inputs", "immutable_inputs", "order_dependent", "context_dependent")
 LIMITS = {"entities": 24, "relations": 40, "variables": 16, "constraints": 16, "properties": 16, "quantities": 16,
           "essential": 8, "conventions": 8}
 TEXT_CHARS = 120

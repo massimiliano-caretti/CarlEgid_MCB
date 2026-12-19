@@ -30,7 +30,8 @@ ROOT = Path(__file__).resolve().parents[4]
 PYLIB = ROOT / "engine" / "sandbox" / "helpers" / "pylib"
 SEEDS = {"graph_colouring", "shortest_path", "dynamic_programming", "constraint_satisfaction", "divide_and_conquer",
          "monotone_binary_search", "queueing", "negative_feedback", "constraint_propagation", "inverse_problem",
-         "multi_objective", "bayesian_inference", "most_informative_measurement", "state_machine", "monte_carlo"}
+         "multi_objective", "bayesian_inference", "most_informative_measurement", "state_machine", "monte_carlo",
+         "bin_packing", "reuse_by_key", "widest_path"}          # the last three: RSN-2's recorded gaps, closed
 OWNER = {"A": "DF", "B": "CE", "C": "BF", "D": "AE", "E": "BD", "F": "AC"}
 
 
@@ -70,7 +71,7 @@ def agrees(result: dict, expected: list) -> None:
 # The cards
 # --------------------------------------------------------------------------- #
 
-def test_the_library_holds_the_fifteen_seed_methods_as_versioned_cards():
+def test_the_library_holds_the_seed_methods_as_versioned_cards():
     library.load.cache_clear()
     found = cards()
     assert set(found) == SEEDS
@@ -78,7 +79,7 @@ def test_the_library_holds_the_fifteen_seed_methods_as_versioned_cards():
         assert card.key == f"{card.id}@{card.version}" and card.version >= 1
         assert all(card[k].strip() for k in ("principle", "prerequisite", "counterexample"))
         assert card["limitations"] and card["domains"] and card["example"]["answer"]
-    assert library.version().startswith("15 cards ")
+    assert library.version().startswith(f"{len(SEEDS)} cards ")
     assert library.version() == library.version(library.load())          # deterministic
 
 
@@ -126,14 +127,15 @@ def test_the_standard_library_solvers_reproduce_their_examples():
         if solver["kind"] != "methods":
             continue
         assert solver["function"] in solver["call"]
-        args = dict(card["example"]["solver_args"])
-        if solver["function"] == "monotone_search":
-            args["predicate"] = eval("lambda x: " + card["example"]["predicate"])     # noqa: S307 (the card's own)
-        answer = getattr(methods, solver["function"])(**args)
-        assert answer["status"] == "verified", (card.id, answer["checks"])
-        agrees(answer["result"], card["example"]["expected"])
+        for run in [card["example"]] + list(card["example"].get("variants") or []):
+            args = dict(run["solver_args"])
+            if solver["function"] == "monotone_search":
+                args["predicate"] = eval("lambda x: " + card["example"]["predicate"])  # noqa: S307 (the card's own)
+            answer = getattr(methods, solver["function"])(**args)
+            assert answer["status"] == "verified", (card.id, answer["checks"])
+            agrees(answer["result"], run["expected"])
         ran += 1
-    assert ran == 10
+    assert ran == 13
 
 
 def find_python(*modules: str) -> str | None:
@@ -223,6 +225,12 @@ MISLEADING = [
     ("divide_and_conquer", dict(properties=["independent_subproblems", "combinable", "overlapping_subproblems"]),
      "no_shared_work"),
     ("monte_carlo", dict(properties=["uncertain", "sampling_ok", "model_known", "exact_needed"]), "not_exact"),
+    ("bin_packing", dict(properties=["batchable", "order_dependent"]), "independent_items"),
+    ("bin_packing", dict(relations=[{"kind": "conflict", "between": ["P1", "P2"]}]), "no_pairwise_conflicts"),
+    ("reuse_by_key", dict(properties=["repeated_inputs", "immutable_inputs", "context_dependent"]),
+     "same_answer_per_key"),
+    ("reuse_by_key", dict(properties=["repeated_inputs"]), "immutable"),
+    ("widest_path", dict(properties=["nonnegative_costs"]), "weakest_link"),
 ]
 
 
