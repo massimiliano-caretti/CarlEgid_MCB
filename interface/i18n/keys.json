@@ -3248,6 +3248,8 @@
  "Gradient clipping (0 = none)",
  "Granite-Docling for hard documents (slow on the CPU)",
  "Grant not found",
+ "Graph {graph}: approve step {node} before it runs. {question}",
+ "Graph {graph}: review the result of step {node}. {question}",
  "Graphic Design agent",
  "Graphics card",
  "Graphics cards",

@@ -50,6 +50,7 @@ update the chat in real time. List of the types:
 Other streams (the same envelope):
     recipe_result      outcome of a recipe run and its checks (recipe stream)
     arena_update       an Arena attempt applied or refused (arena stream)
+    graph_decision     the decision on a script graph's pause (graph stream, engine/agents/recipes/graph_interrupt.py)
     start              a steering lab generation starts (lab stream)
     progress           progress of a steering lab job (lab stream)
     result             a result of a steering lab job (lab stream)

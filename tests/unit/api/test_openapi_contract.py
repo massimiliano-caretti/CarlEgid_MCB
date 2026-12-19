@@ -48,6 +48,7 @@ UNTYPED_EXTERNAL = {
     "POST /api/browser/ask": "Server-Sent Events",
     "POST /api/recipes/run": "Server-Sent Events",
     "POST /api/mcp-serve/call": "Server-Sent Events",
+    "POST /api/graphs/interrupt": "Server-Sent Events (a script graph's pause, engine/agents/recipes/graph_interrupt.py)",
     "GET /api/companion-feed/asks": "Server-Sent Events (the spoken requests of CarlEgid's companion window)",
     "GET /api/files/{file_id}": "a file",
     "GET /api/tls/authority.crt": "a file (the PUBLIC certificate of the local authority, PEM)",

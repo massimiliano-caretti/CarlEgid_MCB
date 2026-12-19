@@ -253,7 +253,8 @@
     "recipe",
     "arena",
     "mcp",
-    "terminal"
+    "terminal",
+    "graph"
    ],
    "x-replay": "resolved",
    "properties": {
@@ -322,7 +323,8 @@
     "recipe",
     "arena",
     "mcp",
-    "terminal"
+    "terminal",
+    "graph"
    ],
    "x-replay": "resolved",
    "properties": {
@@ -926,7 +928,8 @@
     "lab",
     "mcp",
     "terminal",
-    "agent_map"
+    "agent_map",
+    "graph"
    ],
    "x-replay": "kept",
    "properties": {
@@ -961,7 +964,8 @@
     "lab",
     "mcp",
     "terminal",
-    "agent_map"
+    "agent_map",
+    "graph"
    ],
    "x-replay": "none",
    "properties": {
@@ -1014,6 +1018,43 @@
     "conversation_id",
     "outcome",
     "title"
+   ],
+   "additionalProperties": true
+  },
+  "graph_decision": {
+   "type": "object",
+   "description": "the decision on a script graph's pause (POST /api/graphs/interrupt)",
+   "x-streams": [
+    "graph"
+   ],
+   "x-replay": "none",
+   "properties": {
+    "type": {
+     "const": "graph_decision"
+    },
+    "allowed": {
+     "type": "boolean"
+    },
+    "answered": {
+     "type": "boolean"
+    },
+    "decision": {
+     "type": "string"
+    },
+    "by": {
+     "type": "string"
+    },
+    "content": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "type",
+    "allowed",
+    "answered",
+    "by",
+    "content",
+    "decision"
    ],
    "additionalProperties": true
   },

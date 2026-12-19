@@ -23,13 +23,20 @@ Access rules (decided per route, tested in tests/unit/agents/custom/test_agents_
   POST /api/recipes/run | /start         per-user, but a recipe with checks (they run commands) or a project folder is
                                          the owner's only; a conversation must be the caller's own
   POST /api/recipes/schedule             owner only
+  POST /api/graphs/interrupt             per-user, in one of the caller's chats: a pause of a script's graph
+                                         (carlegid_sdk.graph, PC-6.2) as a permission dialog of that chat, always
+                                         asked; Server-Sent Events: permission_request / permission_resolved, then
+                                         graph_decision {allowed, answered, decision, by, content} and done
+                                         (engine/agents/recipes/graph_interrupt.py). When the client goes away the
+                                         dialog is withdrawn
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response, StreamingResponse
@@ -41,6 +48,7 @@ from engine.agents.custom.turn import enabled as agents_enabled
 from engine.agents.custom.turn import library_of
 from engine.api.dependencies import current_user_id, get_access, get_chat_runner, get_services, owned_conversation, require_owner
 from engine.security.auth.access_policy import Access
+from engine.core import stream_events
 from engine.core.i18n import msg
 from engine.api.contracts.library import (
     AgentEvalHistory, AgentEvalStarted, AgentEvalState, AgentImported, RecipeFile, RecipeStarted, RecipeValidation,
@@ -363,6 +371,59 @@ async def schedule_recipe(body: ScheduleRecipeBody, access: Access = Depends(get
                                                allow_recipe=True)
     except (ScheduleError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=exc.args[0]) from exc
+
+
+# --------------------------------------------------------------------------- #
+# Graph interrupts: a script's graph paused for the person's decision (PC-6.2)
+# --------------------------------------------------------------------------- #
+
+class GraphInterruptBody(BaseModel):
+    conversation_id: str
+    graph: str = Field(min_length=1, max_length=120)
+    run_id: str = Field(min_length=1, max_length=64)
+    node: str = Field(min_length=1, max_length=120)
+    when: Literal["before", "after"] = "before"
+    question: str = Field(default="", max_length=2000)
+    state: dict[str, Any] = Field(default_factory=dict)
+    editable: list[str] = Field(default_factory=list, max_length=50)
+
+
+@router.post("/graphs/interrupt")
+async def graph_interrupt(body: GraphInterruptBody, access: Access = Depends(get_access),
+                          services: ToolTurn = Depends(get_services)):
+    """The pause as a permission dialog of the caller's chat; the stream ends with the decision (or none)."""
+    from engine.agents.recipes import graph_interrupt as interrupt
+
+    conversation = owned_conversation(services, body.conversation_id, access.user_id)
+    if len(json.dumps(body.state, ensure_ascii=False, default=str)) > interrupt.MAX_STATE_CHARS:
+        raise HTTPException(status_code=413, detail=msg("Payload too large"))
+    arguments = interrupt.dialog_arguments(body.graph, body.run_id, body.node, body.when, body.question, body.state,
+                                           [str(name)[:120] for name in body.editable])
+
+    async def events():
+        queue: asyncio.Queue = asyncio.Queue()
+
+        async def emit(event) -> None:
+            await queue.put(event)
+
+        async def decide():
+            try:
+                return await interrupt.decide(services, conversation["id"], access.user_id, arguments, emit)
+            finally:
+                await queue.put(None)
+
+        decision = asyncio.create_task(decide())
+        try:
+            while (event := await queue.get()) is not None:
+                yield event.to_sse()
+            yield decision.result().to_sse()
+            yield stream_events.done().to_sse()
+        finally:
+            if not decision.done():
+                decision.cancel()                               # client gone: the pending dialog is withdrawn
+
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 # --------------------------------------------------------------------------- #

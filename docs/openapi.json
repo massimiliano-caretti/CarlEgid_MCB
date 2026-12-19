@@ -13504,6 +13504,68 @@
     "title": "Grants",
     "type": "object"
    },
+   "GraphInterruptBody": {
+    "properties": {
+     "conversation_id": {
+      "title": "Conversation Id",
+      "type": "string"
+     },
+     "editable": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 50,
+      "title": "Editable",
+      "type": "array"
+     },
+     "graph": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Graph",
+      "type": "string"
+     },
+     "node": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Node",
+      "type": "string"
+     },
+     "question": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Question",
+      "type": "string"
+     },
+     "run_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Run Id",
+      "type": "string"
+     },
+     "state": {
+      "additionalProperties": true,
+      "title": "State",
+      "type": "object"
+     },
+     "when": {
+      "default": "before",
+      "enum": [
+       "before",
+       "after"
+      ],
+      "title": "When",
+      "type": "string"
+     }
+    },
+    "required": [
+     "conversation_id",
+     "graph",
+     "run_id",
+     "node"
+    ],
+    "title": "GraphInterruptBody",
+    "type": "object"
+   },
    "GroupBody": {
     "properties": {
      "name": {
@@ -57925,6 +57987,49 @@
     "web"
    ]
   },
+  "/api/graphs/interrupt": {
+   "post": {
+    "description": "The pause as a permission dialog of the caller's chat; the stream ends with the decision (or none).",
+    "operationId": "graph_interrupt_api_graphs_interrupt_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GraphInterruptBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Graph Interrupt",
+    "tags": [
+     "library"
+    ]
+   },
+   "x-clients": [
+    "python-client"
+   ]
+  },
   "/api/groups": {
    "get": {
     "operationId": "groups_api_groups_get",
@@ -61952,7 +62057,8 @@
     ]
    },
    "x-clients": [
-    "cli"
+    "cli",
+    "python-client"
    ]
   },
   "/api/mcp-serve/cancel": {
@@ -72168,7 +72274,8 @@
     ]
    },
    "x-clients": [
-    "cli"
+    "cli",
+    "python-client"
    ]
   },
   "/api/recipes/schedule": {

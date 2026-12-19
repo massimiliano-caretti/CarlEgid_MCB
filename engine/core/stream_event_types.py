@@ -13,7 +13,8 @@ Fields may be added over time; a client must ignore the fields and the event typ
 Streams: "chat" (a chat turn: POST /api/chat, the resume stream, the channel replicas), "recipe" (a recipe run),
 "arena" (applying an Arena attempt), "lab" (the steering lab jobs), "mcp" (/api/mcp-serve/call), "terminal" (the
 shared terminal panel: GET /api/chat/{id}/terminal/stream and POST /api/chat/{id}/terminal/run), "agent_map" (the
-chat's agents map: GET /api/chat/{id}/agents/stream, engine/agents/runs/agent_board.py).
+chat's agents map: GET /api/chat/{id}/agents/stream, engine/agents/runs/agent_board.py), "graph" (a script graph's
+pause decided in a permission dialog: POST /api/graphs/interrupt, engine/agents/recipes/graph_interrupt.py).
 Replay (engine/agents/runs/turn_broadcast.py, what a client reconnecting to a running chat turn receives):
     kept        stored with the turn and replayed in order (consecutive text merged)
     last        only the last one is replayed (status)
@@ -37,7 +38,7 @@ SCHEMA_PATH = Path(__file__).resolve().parents[2] / "docs" / "stream_events.sche
 KEPT, LAST, RESOLVED, OMITTED = "kept", "last", "resolved", "omitted"
 LIVE, GENERATED, NONE = "live", "generated", "none"
 REPLAY_RULES = (KEPT, LAST, RESOLVED, OMITTED, LIVE, GENERATED, NONE)
-STREAMS = ("chat", "recipe", "arena", "lab", "mcp", "terminal", "agent_map")
+STREAMS = ("chat", "recipe", "arena", "lab", "mcp", "terminal", "agent_map", "graph")
 
 
 # --------------------------------------------------------------------------- #
@@ -270,6 +271,14 @@ class RecipeResultEvent(TypedDict):
     failed_step: NotRequired[str]
 
 
+class GraphDecisionEvent(TypedDict):
+    allowed: bool                           # the step goes on (an allowing answer of the dialog)
+    answered: bool                          # False: nobody decided (expired, stopped, held): the graph stays paused
+    decision: str                           # the dialog's answer ("" when not answered)
+    by: str                                 # who settled it: user, script, expired, stopped, away...
+    content: dict                           # the dialog's content: {"edits": {...}} or {"reason": "..."}
+
+
 class ArenaUpdateEvent(TypedDict):
     arena: dict
     denied: NotRequired[bool]
@@ -344,11 +353,11 @@ EVENTS: dict[str, EventSpec] = {
     "tool_result": EventSpec(ToolResultEvent, ("chat", "recipe", "mcp"), KEPT, "result of a tool",
                              {"call_id": "t1", "name": "read_file", "output": "hello", "ok": True, "agent": None,
                               "attachments": []}),
-    "permission_request": EventSpec(PermissionRequestEvent, ("chat", "recipe", "arena", "mcp", "terminal"), RESOLVED,
+    "permission_request": EventSpec(PermissionRequestEvent, ("chat", "recipe", "arena", "mcp", "terminal", "graph"), RESOLVED,
                                     "the agent asks the user for permission",
                                     {"request_id": "p1", "tool": "write_file", "arguments": {"path": "a.txt"},
                                      "summary": "Write a.txt", "warning": "", "folder": ""}),
-    "permission_resolved": EventSpec(PermissionResolvedEvent, ("chat", "recipe", "arena", "mcp", "terminal"),
+    "permission_resolved": EventSpec(PermissionResolvedEvent, ("chat", "recipe", "arena", "mcp", "terminal", "graph"),
                                      RESOLVED,
                                      "the permission request has been decided",
                                      {"request_id": "p1", "decision": "allow"}),
@@ -398,6 +407,10 @@ EVENTS: dict[str, EventSpec] = {
     "recipe_result": EventSpec(RecipeResultEvent, ("recipe",), NONE, "outcome of a recipe run and its checks",
                                {"title": "Fix", "conversation_id": "c1", "attempts": 1, "outcome": "passed",
                                 "checks": []}),
+    "graph_decision": EventSpec(GraphDecisionEvent, ("graph",), NONE,
+                                "the decision on a script graph's pause (POST /api/graphs/interrupt)",
+                                {"allowed": True, "answered": True, "decision": "allow_once", "by": "user",
+                                 "content": {"edits": {"plan": "v2"}}}),
     "arena_update": EventSpec(ArenaUpdateEvent, ("arena",), NONE, "an Arena attempt applied or refused, or runs merged",
                               {"arena": {"id": "a1"}, "applied": ["a.py"]}),
     "start": EventSpec(LabStartEvent, ("lab",), NONE, "a steering lab generation starts",

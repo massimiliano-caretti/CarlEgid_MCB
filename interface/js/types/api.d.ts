@@ -3104,6 +3104,18 @@ export type Grants = {
   [key: string]: any;
 };
 
+export type GraphInterruptBody = {
+  conversation_id: string;
+  editable?: Array<string>;
+  graph: string;
+  node: string;
+  question?: string;
+  run_id: string;
+  state?: Record<string, any>;
+  when?: "before" | "after";
+  [key: string]: any;
+};
+
 export type GroupBody = {
   name: string;
   [key: string]: any;

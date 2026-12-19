@@ -45,6 +45,7 @@ NETWORK_REACHABLE = {
         "POST /api/recipes/validate",
         "POST /api/recipes/run",
         "POST /api/recipes/start",
+        "POST /api/graphs/interrupt",
     },
     "compat.anthropic": {
         "POST /v1/messages",

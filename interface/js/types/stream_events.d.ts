@@ -268,6 +268,16 @@ export type RecipeResultEvent = {
   failed_step?: string;
 };
 
+/** the decision on a script graph's pause (POST /api/graphs/interrupt) */
+export type GraphDecisionEvent = {
+  type: "graph_decision";
+  allowed: boolean;
+  answered: boolean;
+  decision: string;
+  by: string;
+  content: Record<string, any>;
+};
+
 /** an Arena attempt applied or refused, or runs merged */
 export type ArenaUpdateEvent = {
   type: "arena_update";
@@ -416,6 +426,14 @@ export type ChatStreamEvent =
   | ErrorEvent
   | DoneEvent;
 
+/** Every event of the graph stream (clients ignore types they do not know). */
+export type GraphStreamEvent =
+  | PermissionRequestEvent
+  | PermissionResolvedEvent
+  | ErrorEvent
+  | DoneEvent
+  | GraphDecisionEvent;
+
 /** Every event of the lab stream (clients ignore types they do not know). */
 export type LabStreamEvent =
   | TokenEvent
@@ -464,4 +482,4 @@ export type TerminalStreamEvent =
   | TerminalResultEvent;
 
 /** Any event of any stream. */
-export type StreamEvent = AgentMapStreamEvent | ArenaStreamEvent | ChatStreamEvent | LabStreamEvent | McpStreamEvent | RecipeStreamEvent | TerminalStreamEvent;
+export type StreamEvent = AgentMapStreamEvent | ArenaStreamEvent | ChatStreamEvent | GraphStreamEvent | LabStreamEvent | McpStreamEvent | RecipeStreamEvent | TerminalStreamEvent;
