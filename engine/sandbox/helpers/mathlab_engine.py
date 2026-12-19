@@ -7,6 +7,7 @@ by other agents' helpers).
 
 Request: {"operation", "args", "outputs" (folder for created files), "digits", "seed"}
          operation "catalogue" lists the operations (args.area: one area with the arguments of each operation)
+         operation "simulate" runs the reasoning layer's models (args.runs: carlegid_math/simulation.py, RSN-3)
 Answer (last stdout line): "CARLEGID_MATHLAB_RESULT {json}" = {"ok", "result", "status", "checks", "latex", "steps",
          "assumptions", "notes", "files", "space", "method", "error", "missing"}
 
@@ -53,6 +54,9 @@ def main(raw: str) -> dict:
             return {"ok": True, "result": areas, "notes": [gm.DIGITS_NOTE]}
         context = gm.Context(digits=max(5, min(int(request.get("digits") or 15), 50)),
                              outputs=str(request.get("outputs") or ""), seed=int(request.get("seed") or 0))
+        if operation == "simulate":                # RSN-3: not an operation of the catalogue (no schema grows)
+            from carlegid_math.simulation import run_models
+            return {"ok": True, "result": run_models(args.get("runs"), context), "status": "computed"}
         answer = gm.run(operation, args, context)
         return {"ok": True, **answer}
     except ModuleNotFoundError as exc:

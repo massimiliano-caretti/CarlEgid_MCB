@@ -2147,6 +2147,9 @@ reasoning:                             # the reasoning layer (TODO_LIST 1.0b, en
   exposure_counters: false             # RSN-M1: per coding turn, activation or bypass (not hard, switch off), the structure extracted, the admissible methods, the hint
                                        # placed and actually kept in the prompt, the decision changed, the four failure kinds; counts only in
                                        # <data>/reasoning/exposure_counters.json. OFF
+  simulation: false                    # RSN-3: when an admissible method card fits the structure, a small Python model (its solver with the problem's numbers) runs in the
+                                       # task sandbox with carlegid_math; "what if X is N" = the same model with that one parameter changed, the rest listed as held; the
+                                       # computed result takes the hint slot above the bare method. Needs problem_structure; OFF
 
 midi:                                  # MIDI files: create_midi, inspect_file / summarize_document on .mid/.midi/.kar (engine/formats/midi)
   soundfont: ""                        # path of a .sf2/.sf3 SoundFont ("" = looked for in /usr/share/sounds/sf2, /usr/share/soundfonts, ~/.local/share/soundfonts, <carlegid_tools env>/share/soundfonts)

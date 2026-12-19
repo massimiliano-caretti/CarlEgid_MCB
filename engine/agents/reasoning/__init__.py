@@ -9,6 +9,7 @@ simple turn, the prompts are byte for byte as before. The system never edits its
   slot.py            the single hint slot of the Intent note and its precedence rule (every source below shares it)
   exposure.py        what the layer did on a turn (RSN-M1's counters and failure kinds; RSN-M3's inputs)
   counters.py        RSN-M1: activation and bypass, the hint kept in the prompt, the decision changed, the failure kinds
+  simulation.py      RSN-3: an admissible card's solver run in the sandbox on the problem's numbers, and its "what if"
   experience/        RSN-8: subtask experiences (store, retrieval); RSN-9: their idle distillation and promotion
   learning_data.py   RSN-DATA: the versioned learning rows from lab and pilot runs, with the held-out guard
   turn.py            the loop's one entry point after the Intent Contract is built

@@ -5,7 +5,8 @@ structure (RSN-1: reasoning.problem_structure on and the turn hard), the STRUCTU
 contract; what happened is recorded (exposure.py). With reasoning.method_hints on too, the structure is matched against
 the method library (RSN-2, methods/matcher.py) and the one admissible method goes to the single hint slot. With
 reasoning.subtask_memory on, the active subtask experiences (RSN-8, experience/retrieve.py) are retrieved by the same
-structure and the subtask's intent. Every candidate meets the slot's precedence rule (slot.py); the losers are recorded
+structure and the subtask's intent. With reasoning.simulation on, an admissible card's solver runs in the sandbox on
+the problem's numbers (RSN-3, simulation.py). Every candidate meets the slot's precedence rule (slot.py); the losers are recorded
 as suppressed, never sent. Nothing runs on any other turn: no prompt, note or state changes.
 
 after_contract() is the synchronous part (no sandbox, no network); after_contract_async() adds the items that wait on
@@ -105,5 +106,11 @@ async def after_contract_async(loop: Any, fields: dict | None) -> Exposure | Non
     exposure, structure = _structured(loop, fields)
     if exposure is None:
         return None
+    contract = getattr(loop, "intent", None)
+    if structure is not None and contract is not None:
+        if _setting(loop, "simulation"):                   # RSN-3: the method's solver run on the problem's numbers
+            from engine.agents.reasoning import simulation
+
+            await simulation.apply_turn(loop, contract, structure, exposure)
     _record(loop, exposure)
     return exposure

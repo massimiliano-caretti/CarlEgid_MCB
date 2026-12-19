@@ -74,3 +74,9 @@ class ReasoningSettings:
     # decision changed, the failure kind) to <data>/reasoning/exposure_counters.json; never a word of the request; OFF by
     # default
     exposure_counters: bool = False
+    # simulation (RSN-3, engine/agents/reasoning/simulation.py): on a hard turn whose structure fits an admissible method
+    # card with a builder (queueing, divide and conquer, graph colouring), the card's solver runs in the task sandbox on
+    # the problem's own numbers (mathlab_engine.py "simulate"), with the request's "what if" as the same model with one
+    # parameter changed; the result takes the single hint slot (above the bare method). Needs problem_structure; no model
+    # call; OFF by default
+    simulation: bool = False

@@ -153,6 +153,7 @@ reasoning.method_hints: screens-code
 reasoning.problem_structure: screens-code
 reasoning.subtask_memory: screens-code
 reasoning.exposure_counters: screens-code
+reasoning.simulation: screens-code
 residency.prewarm_on_open: pc24-editor-live
 router.network_uses_loaded_model: screens-engine
 scene3d.object_code: screens-media
