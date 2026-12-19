@@ -115,6 +115,8 @@ NEVER_OFFERED: dict[str, str] = {
     **dict.fromkeys(("checkpoints", "worktrees", "chat_worktrees", "arenas", "forge_bot_worktrees", "environments",
                      "coding_harnesses"), "coding work areas: they may hold work not saved anywhere else"),
     "TEMPORARY_CHAT": "the temporary chats' own folders, removed when each chat ends",
+    "technician": "the Linux technician's cases in progress (a fix waiting for its verification after a reboot) and "
+                  "its offline kits (a new download needs the owner's OK)",
     "agent_bridge": "the log of the messages sent to other agents' chats (no texts): it keeps the hourly limit",
     "auth": "the failed sign-ins of the last minutes (SEC-5): freeing them would lift the limit on password guessing",
     "network_attempts.jsonl": "the WEB button's record of blocked network attempts: emptied from its own window "
