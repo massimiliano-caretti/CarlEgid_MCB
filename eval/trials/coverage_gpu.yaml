@@ -156,6 +156,7 @@ reasoning.exposure_counters: screens-code
 reasoning.simulation: screens-code
 reasoning.rule_induction: screens-code
 reasoning.backward_planning: screens-code
+reasoning.causal_hypotheses: screens-code
 residency.prewarm_on_open: pc24-editor-live
 router.network_uses_loaded_model: screens-engine
 scene3d.object_code: screens-media

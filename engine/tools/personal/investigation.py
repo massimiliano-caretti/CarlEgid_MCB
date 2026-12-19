@@ -9,6 +9,7 @@ from __future__ import annotations
 
 
 from engine.agents.modes.investigation import CLOSED, DISPROVEN, KINDS, PROVEN, Refused
+from engine.agents.reasoning.causal import enabled as causal_enabled
 from engine.core.service_views import MemoryKnowledge, ToolCatalogue
 from engine.memory.investigations import Investigations
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
@@ -52,6 +53,7 @@ class InvestigationTool(Tool):
         notebook = store.get(context.conversation_id)
         if notebook is None:
             return ToolResult.failure(NOT_OPEN, "not_open")
+        notebook.causal = causal_enabled(getattr(context.services, "settings", None))     # RSN-6, off by default
         operation = str(arguments.get("operation") or "")
         if operation == "show":
             return ToolResult(notebook.report())

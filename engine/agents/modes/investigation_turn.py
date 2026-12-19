@@ -21,6 +21,7 @@ import re
 from typing import Any
 
 from engine.agents.modes.investigation import BINARY_RULE, Notebook
+from engine.agents.reasoning.causal import enabled as causal_enabled
 from engine.core.i18n import localized, mark, msg
 from engine.memory.working_memory import changes_topic
 from engine.core.service_views import MemoryKnowledge, MemoryTools, ToolCatalogue
@@ -70,6 +71,7 @@ class Watch:
             notebook = store.get(self.conversation_id)
             if notebook is None or not notebook.active or step == 0:
                 return
+            notebook.causal = causal_enabled(getattr(self.services, "settings", None))
             marker = notebook.progress()
             if marker != self.marker:
                 self.marker, self.idle = marker, 0
@@ -121,6 +123,7 @@ def for_turn(services: MemoryTools, turn: Any) -> str:
                 return HALTED
         if notebook is None or not notebook.active:
             return ""
+        notebook.causal = causal_enabled(services.settings)          # RSN-6, off by default
         turn.investigation = Watch(services, conversation_id, notebook)
         if not command and changes_topic(turn.user_text or "", f"{notebook.goal} {notebook.check}"):
             turn.investigation.quiet = True                 # this turn is about something else: the notebook waits

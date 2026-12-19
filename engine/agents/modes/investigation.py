@@ -123,6 +123,7 @@ class Notebook:
     next_key: str = ""
     next_step: str = ""
     earlier: list[str] = field(default_factory=list)        # reports of the chat's earlier investigations
+    causal = False      # RSN-6 (reasoning.causal_hypotheses, engine/agents/reasoning/causal.py): set per turn, not stored
 
     # ------------------------------------------------------------------ storage form
     def to_json(self) -> str:
@@ -179,6 +180,9 @@ class Notebook:
             raise Refused(f"The notebook holds {MAX_ENTRIES} hypotheses: report what you have.")
         entry = {"id": f"H{len(self.hypotheses) + 1}", "text": text, "prediction": prediction, "status": OPEN,
                  "result": "", "missing": ""}
+        if self.causal:
+            from engine.agents.reasoning import causal
+            causal.annotate(entry)                          # cause / effect / mechanism, when the text has that form
         self.hypotheses.append(entry)
         self.facts_at_hypothesis = len(self.facts)
         self.propose()
@@ -239,6 +243,11 @@ class Notebook:
         if not self.check:
             return "check", ("Fix an executable success check: a command or observation that says the goal is reached. "
                              "Then call investigation start with check.")
+        if self.causal:                                     # RSN-6: one question that removes the most first
+            from engine.agents.reasoning import causal
+            step = causal.next_step(self.hypotheses)
+            if step and self._usable(step[0]):
+                return step
         pending = next((entry for entry in self.hypotheses
                         if entry["status"] == OPEN and self._usable(entry["id"])), None)
         if pending:
@@ -276,8 +285,13 @@ class Notebook:
         lines = [f"Goal: {self.goal or '(none yet)'}", f"Success check: {self.check or '(none yet)'}"]
         if self.next_step:
             lines.append(f"Next step: {self.next_step}")
-        lines += [f"Open {entry['id']}: {entry['text']} -> predicts {entry['prediction']}"
-                  for entry in self.hypotheses if entry["status"] == OPEN]
+        if self.causal:
+            from engine.agents.reasoning import causal
+            apart = causal.tells_apart(self.hypotheses)
+            lines += [causal.line(entry, apart) for entry in self.hypotheses if entry["status"] == OPEN]
+        else:
+            lines += [f"Open {entry['id']}: {entry['text']} -> predicts {entry['prediction']}"
+                      for entry in self.hypotheses if entry["status"] == OPEN]
         branches = self.closed_branches()
         if branches:
             lines.append("Closed, do not retry: " + "; ".join(branches))

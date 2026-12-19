@@ -2158,6 +2158,10 @@ reasoning:                             # the reasoning layer (TODO_LIST 1.0b, en
                                        # (given inputs): the forward order in waves, the goal's sub-problems marked independent only when they share no produced data, a
                                        # cycle refused; the order in the hint slot (below method and rule), and in the project planner's own task format (projects/plan.py).
                                        # No model call. Needs problem_structure; OFF
+  causal_hypotheses: false             # RSN-6: in an investigation notebook (agent.investigation), a hypothesis written as cause and effect is kept as cause / effect /
+                                       # mechanism with the observation that tells it apart from the other open ones; with two or more open, the next step is the ONE
+                                       # question whose worse answer removes the most hypotheses (observe it, else ask the owner). No model call, the tool's schema
+                                       # unchanged; OFF
 
 midi:                                  # MIDI files: create_midi, inspect_file / summarize_document on .mid/.midi/.kar (engine/formats/midi)
   soundfont: ""                        # path of a .sf2/.sf3 SoundFont ("" = looked for in /usr/share/sounds/sf2, /usr/share/soundfonts, ~/.local/share/soundfonts, <carlegid_tools env>/share/soundfonts)

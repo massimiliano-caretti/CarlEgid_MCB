@@ -87,6 +87,8 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
                 "request has input -> output examples, judged by RSN-RUN on the GPU with LAB-2c"),
     NotTrialled("reasoning.backward_planning", "elsewhere", "the backward order acts only on a hard coding turn whose "
                 "structure has precondition relations, judged by RSN-RUN on the GPU with LAB-2c"),
+    NotTrialled("reasoning.causal_hypotheses", "elsewhere", "the causal question acts only inside an open investigation "
+                "notebook with two or more open hypotheses, judged by RSN-RUN with LAB-2c"),
     NotTrialled("agent.trajectory_labels", "deployer", "a deployer's choice: labels each coding turn pass / fail / "
                 "reverted for an export (GET /api/runs/trajectories); it changes no turn, so there is nothing to gain "
                 "or lose in a turn"),

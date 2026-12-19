@@ -88,3 +88,7 @@ class ReasoningSettings:
     # exists, its waves, sub-problems independent only without shared produced data; the order in the single hint slot and
     # as a project plan checked by projects/plan.py. OFF
     backward_planning: bool = False
+    # causal_hypotheses (RSN-6, engine/agents/reasoning/causal.py): the investigation notebook's hypotheses split into
+    # cause / effect / mechanism, the observation that tells each apart, and the one question whose worse answer removes
+    # the most open hypotheses as the next step. OFF
+    causal_hypotheses: bool = False
