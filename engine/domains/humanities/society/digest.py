@@ -20,7 +20,6 @@ from datetime import datetime, timedelta, timezone
 from engine.domains.humanities.society.sources import Source
 from engine.domains.humanities.society.stories import NewsItem, group_stories, story_label
 from engine.domains.humanities.society.topics import TOPICS, classify, is_opinion, mentions, topic_id
-from engine.tools.web.extended_search import canonical
 from engine.tools.web.rss import Feed
 
 MAX_PER_TOPIC = 12
@@ -85,6 +84,8 @@ def is_audio(url: str, mime: str = "") -> bool:
 def build_items(pairs: list[tuple[Source, Feed]], hours: float = 24, per_source: int = 20,
                 now: datetime | None = None) -> list[NewsItem]:
     """NewsItems of the feeds: the newest `per_source` of each, within the last `hours` (0 = no limit)."""
+    from engine.tools.web.extended_search import canonical
+
     now = now or datetime.now(timezone.utc)
     since = now - timedelta(hours=hours) if hours else None
     found: list[NewsItem] = []
