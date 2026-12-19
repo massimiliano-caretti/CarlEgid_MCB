@@ -14,5 +14,9 @@ The full list of third-party software of the repository is [docs/THIRD_PARTY_NOT
 | `katex/katex.min.js`, `katex/katex.min.css` | KaTeX | 0.16.11 | MIT | `LICENSE-katex` |
 | `katex/fonts/*.woff2` | KaTeX fonts | 0.16.11 | SIL Open Font License 1.1 | `katex/fonts/OFL.txt` |
 
+`vendor/three.min.js` (three.js 0.187.0, MIT) is not a copy in this folder: `serve_interface.py` (SHARED_VENDOR) serves
+the artifacts' own vendored file, `engine/assistant/artifacts/kinds/vendor/three-0.187.0.min.js` (its license
+`LICENSE-three` beside it), only when the Entity's living form in the top bar is shown (interface.entity_avatar).
+
 A new or updated library: put its file here, its license text beside it, and a row in this table and in
 docs/THIRD_PARTY_NOTICES.md.

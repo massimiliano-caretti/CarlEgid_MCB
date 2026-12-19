@@ -146,6 +146,7 @@ async def interface_config(request: Request, services: ModelMedia = Depends(get_
         "wake_word": services.wake_word.available if services.wake_word else False,
         "first_run_wizard": bool(getattr(settings.interface, "first_run_wizard", True)) and access.owner,
         "memory_clock": bool(getattr(settings.interface, "memory_clock", True)),
+        "entity_avatar": getattr(settings.interface, "entity_avatar", False) is True,   # F063: the top bar's living form
         "html_preview_network": bool(getattr(settings.interface, "html_preview_network", False)),
         # live artifacts (docs/ARTIFACTS.md §7): the preview while one is written, new versions pushed to open viewers
         "artifact_live_preview": getattr(settings.interface, "artifact_live_preview", True) is not False,

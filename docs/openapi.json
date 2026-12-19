@@ -15120,6 +15120,11 @@
       "title": "Engine Selector",
       "type": "boolean"
      },
+     "entity_avatar": {
+      "default": false,
+      "title": "Entity Avatar",
+      "type": "boolean"
+     },
      "features": {
       "items": {
        "type": "string"

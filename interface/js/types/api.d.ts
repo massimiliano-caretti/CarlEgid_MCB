@@ -3518,6 +3518,7 @@ export type InterfaceConfig = {
   default_model: string;
   default_voice: string;
   engine_selector?: boolean;
+  entity_avatar?: boolean;
   features: Array<string>;
   first_run_wizard: boolean;
   html_preview_network: boolean;

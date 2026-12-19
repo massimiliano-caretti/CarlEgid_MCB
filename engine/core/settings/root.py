@@ -413,6 +413,10 @@ class InterfaceSettings:
     share_target: bool = False
     applice_install: bool = False
     earth_live: bool = True                  # the Earth wallpaper's live data: the ISS's orbit, today's clouds (earth_live.py)
+    # F063: the Entity's living form in the top bar (interface/js/components/entity_avatar.js): an abstract form of
+    # light drawn in 3D in the browser, following CarlEgid's state. Default of each browser's switch in Settings >
+    # Interface; its code and three.js load only when it is shown. Off: nothing loads, the top bar as before
+    entity_avatar: bool = False
     # A status line from the owner's own script (engine/coding/workspace/status_line.py, like Claude Code's
     # statusLine): run through the hooks' sandbox with a JSON on stdin at every turn end and every interval while a
     # chat is open; its first stdout line is shown in the status bar. "" = none (nothing runs)

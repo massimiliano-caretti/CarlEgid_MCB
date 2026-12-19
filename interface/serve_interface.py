@@ -71,6 +71,10 @@ VENDOR_URL = re.compile(r"""(?P<quote>["'])(?P<path>vendor/[^"'?#\s]+)(?P=quote)
 # Static imports: import x from "./a.js"; import "./a.js"; export { x } from "./a.js" (also on several lines)
 STATIC_IMPORT = re.compile(r"""(?:^|[;\n}])\s*(?:import|export)\s*(?:[^'";]*?\sfrom\s*)?["'](\.{1,2}/[^"']+\.js)["']""")
 PRELOAD_MARKER = "<!-- modulepreload -->"
+# Vendored files kept once in the project and served here too, never in index.html (F063: the three.js of the
+# artifacts' libraries, loaded only when the Entity's living form is shown, js/components/entity_form3d.js)
+SHARED_VENDOR = {"/vendor/three.min.js": PROJECT_DIR / "engine" / "assistant" / "artifacts" / "kinds" / "vendor"
+                 / "three-0.187.0.min.js"}
 # Sent with every file: no MIME sniffing, and no other site may show the interface in a frame (a page on the network
 # could otherwise lay an invisible CarlEgid over its own buttons and make the user click "Allow" in a permission
 # dialog). The IDE plugins open the interface as a top-level page, never in a frame.
@@ -436,7 +440,7 @@ class InterfaceRequestHandler(SimpleHTTPRequestHandler):
             self._send(200, body, CONTENT_TYPES[".webmanifest"], {"Cache-Control": "no-cache", "Vary": "Accept-Language"},
                        head_only)
             return
-        path = Path(self.translate_path(parts.path))
+        path = SHARED_VENDOR.get(parts.path) or Path(self.translate_path(parts.path))
         if path.is_dir():
             if not parts.path.endswith("/"):
                 self.send_response(301)

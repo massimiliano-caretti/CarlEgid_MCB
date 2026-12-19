@@ -3580,6 +3580,11 @@ interface:
   earth_live: true                     # "Earth from orbit" wallpaper: the engine fetches the ISS's real orbit (Celestrak, every 6 h)
                                        # and today's clouds and snow (NASA GIBS, 5 satellites, once a day, about 10-20 MB);
                                        # false = no request: its own orbit over Italy and its own clouds
+  entity_avatar: false                 # the Entity's living form in the top bar: an abstract form of light (no face, no
+                                       # body) drawn in 3D in the browser that breathes, thinks while the model starts,
+                                       # pulses with the voice and listens with the microphone; a click makes it large.
+                                       # Default of each browser's switch (Settings > Interface > Top bar); its code and
+                                       # three.js load only when shown; still with "less motion"; false = nothing loads
   # Status line from your own script (like Claude Code's statusLine): it reads a JSON on stdin (model, chat, project,
   # branch, context %, time, mode) and its first stdout line is shown in the status bar (Settings > Interface > status
   # line: "Your status line script"). Runs in the hooks' sandbox; "" = none
