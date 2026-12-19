@@ -13,12 +13,17 @@ and the excerpts put in the context automatically). Cheap and model-free:
   - sentences that fail the lexical test get one more chance with the embedding model (one batched call), so a
     paraphrase or an answer in another language than the documents is not flagged; without embeddings, lexical
     failures are flagged only when the answer clearly shares the documents' wording.
+  - with knowledge.claim_nli (RAG-NLI, OFF by default): the sentences not flagged yet are read with their closest
+    excerpt sentences by a multilingual NLI model on the CPU (engine/knowledge/claim_nli.py, one batched request per
+    answer); a contradicted one is flagged too (a name swapped for another one of the documents). It never removes a
+    flag; when it cannot run the check is as before and its reason is recorded (GroundingReport.nli).
 Unsupported sentences produce a short note APPENDED as its own message after the answer (the streamed text is
 never edited: prefix-cache safe, like the correction block of the claim checker). Only for document-QA turns.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from dataclasses import dataclass, field
@@ -62,6 +67,8 @@ class Excerpt:
 class GroundingReport:
     checked: int = 0
     unsupported: list[str] = field(default_factory=list)
+    nli: str = ""                     # the NLI stage (knowledge.claim_nli): "" off, "on: ...", "skipped: why"
+    nli_verdicts: dict[str, str] = field(default_factory=dict)    # sentence -> contradicted | unsupported
 
     def note(self) -> str:
         """Markdown block appended under the answer (English, like the claim checker's correction block)."""
@@ -133,10 +140,11 @@ def checkable_sentences(answer: str) -> list[str]:
     return result
 
 
-async def check_grounding(answer: str, excerpts: list[Excerpt], embed=None) -> GroundingReport:
+async def check_grounding(answer: str, excerpts: list[Excerpt], embed=None, nli=None) -> GroundingReport:
     """
     Sentences of the answer not backed by any excerpt. embed: async (texts) -> vectors, optional (paraphrases,
-    other languages). Never raises.
+    other languages); nli: the NLI scorer of engine/knowledge/claim_nli.py (knowledge.claim_nli), optional: it reads
+    the sentences the other checks passed and may flag more of them, never fewer. Never raises.
     """
     claims = checkable_sentences(answer)
     report = GroundingReport(checked=len(claims))
@@ -183,7 +191,15 @@ async def check_grounding(answer: str, excerpts: list[Excerpt], embed=None) -> G
         # The answer does not share the excerpts' wording (another language, paraphrase): lexical failures are
         # weak evidence without embeddings; only wrong numbers/codes are flagged
         lexical_failures = []
-    flagged = sorted(numbers_wrong | {i for i in lexical_failures if i not in rescued})
+    nli_found: dict[int, str] = {}
+    if nli is not None:                 # RAG-NLI: more evidence on the sentences not flagged yet
+        from engine.knowledge import claim_nli
+
+        cores = [(i, PATHLIKE.sub(" ", CITATION.sub(" ", claims[i]))) for i in range(len(claims))
+                 if i not in numbers_wrong]
+        nli_found, report.nli = await claim_nli.check_claims(cores, views, nli)
+        report.nli_verdicts = {claims[i]: verdict for i, verdict in nli_found.items()}
+    flagged = sorted(numbers_wrong | {i for i in lexical_failures if i not in rescued} | set(nli_found))
     report.unsupported = [claims[i] for i in flagged]
     return report
 
@@ -273,10 +289,18 @@ async def check_document_answer(services: ModelAccess, loop, documents_section: 
         async def embed(texts):
             return await services.ollama.embed(model, texts)
 
-        report = await check_grounding(final_text, excerpts, embed)
+        nli, skipped = None, ""
+        if settings is not None and getattr(settings, "claim_nli", False):     # RAG-NLI: imported only when on
+            from engine.knowledge import claim_nli
+
+            nli, skipped = await asyncio.to_thread(claim_nli.worker_for, services.settings)
+        report = await check_grounding(final_text, excerpts, embed, nli)
+        if skipped:
+            report.nli = f"skipped: {skipped}"
         note = report.note()
         if note:
-            logger.info("Document check: %d of %d sentences not backed by the excerpts", len(report.unsupported), report.checked)
+            logger.info("Document check: %d of %d sentences not backed by the excerpts%s", len(report.unsupported),
+                        report.checked, f" (NLI: {len(report.nli_verdicts)})" if report.nli_verdicts else "")
             await _append_assistant_note(emit, transcript, model_name, note)
             if settings is not None and getattr(settings, "grounding_regenerate", False):
                 revised = await regenerate_grounded(services, model_name, final_text, excerpts, report)

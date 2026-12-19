@@ -1,7 +1,7 @@
 """
 Settings > release (engine/app/release.py) and the shared Ollama: only CarlEgid's own models are unloaded (another
-program's are never touched, engine/llm/engines/ollama_owners.py); the reranker's llama-server and the
-Granite-Docling worker are released unless in use, and the worker's module is never imported just to list it.
+program's are never touched, engine/llm/engines/ollama_owners.py); the reranker's llama-server, the Granite-Docling
+and the claim NLI workers are released unless in use, and a worker's module is never imported just to list it.
 """
 
 from __future__ import annotations
@@ -89,6 +89,29 @@ def test_granite_docling_workers_released_off_the_loop_and_never_imported_to_be_
 
     loop_thread, freed = asyncio.run(scenario())
     assert freed == 1 and item.loaded() == 1 and seen["thread"] is not loop_thread
+
+
+def test_the_claim_nli_worker_is_released_off_the_loop_and_never_imported_to_be_listed(services, monkeypatch):
+    from engine.app.release import build_registry
+
+    item = build_registry(services)._items["Claim NLI worker"]
+    monkeypatch.delitem(sys.modules, "engine.knowledge.claim_nli", raising=False)
+    assert item.loaded() == 0 and _run(item.release()) == 0
+    assert "engine.knowledge.claim_nli" not in sys.modules
+
+    class Worker:
+        def __init__(self, busy):
+            self.running, self.busy = True, busy
+
+        def release(self):
+            if self.busy:                              # an answer being read keeps it
+                return 0
+            self.running = False
+            return 1
+
+    workers = [Worker(False), Worker(True)]
+    monkeypatch.setitem(sys.modules, "engine.knowledge.claim_nli", types.SimpleNamespace(workers=lambda: workers))
+    assert item.loaded() == 2 and _run(item.release()) == 1 and item.loaded() == 1
 
 
 def test_the_reranker_llama_server_release_keeps_a_server_in_use():

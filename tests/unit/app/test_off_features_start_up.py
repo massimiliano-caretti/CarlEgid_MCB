@@ -20,6 +20,8 @@ ROOT = Path(__file__).resolve().parents[3]
 # their helpers (run as programs in their own environments, never imported by the engine)
 OFF_AT_START = ("engine.assistant.speech.parakeet_worker", "engine.knowledge.reranker_server",
                 "engine.knowledge.granite_docling", "engine.llm.residency.helper_gpu", "engine.sandbox.helpers",
+                # RAG-NLI's knowledge.claim_nli: off, its worker module is never imported
+                "engine.knowledge.claim_nli",
                 # RT-7's switches (engines.adaptive_keep_alive, predict_context_growth, slot_across_swaps,
                 # small_model_coexistence, agent.stable_agent_prefix): off, none of their modules is imported
                 "engine.llm.engines.memory_reuse", "engine.llm.engines.keep_alive", "engine.llm.engines.chat_growth",

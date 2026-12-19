@@ -206,16 +206,16 @@ async def shutdown_services(services: EngineShutdown, chat_runner: ChatRunner | 
     await step("reranker server", method(getattr(services, "knowledge", None), "shutdown_reranker"))   # if started
 
     def stop_helper_workers() -> None:
-        """The Parakeet and Granite-Docling workers, when one was started: ended with a request in progress too (a
-        page on the CPU takes minutes), so the thread waiting for the answer returns and no helper works on after
-        the engine. Nothing is imported for a worker that was never used."""
+        """The Parakeet, Granite-Docling and claim NLI workers, when one was started: ended with a request in progress
+        too (a page on the CPU takes minutes), so the thread waiting for the answer returns and no helper works on
+        after the engine. Nothing is imported for a worker that was never used."""
         import sys
         end = method(getattr(services, "stt", None), "shutdown_parakeet")
         if end is not None:
             end()
-        granite = sys.modules.get("engine.knowledge.granite_docling")
-        if granite is not None:
-            granite.stop_workers()
+        for name in ("engine.knowledge.granite_docling", "engine.knowledge.claim_nli"):
+            if (workers := sys.modules.get(name)) is not None:
+                workers.stop_workers()
 
     await step("helper workers", stop_helper_workers)
     await step("steering worker", method(services.steering, "shutdown"))   # optional steering worker (only if a steered model was used)

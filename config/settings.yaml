@@ -2049,6 +2049,13 @@ knowledge:                             # private-document search (Documents pane
   whole_small_document_chars: 6000     # a collection's "whole small documents" switch: a document up to this long (or the collection's own limit) goes whole into the automatic document context
   whole_documents_total_chars: 24000   # ...all of them together at most this much (~6k tokens), then the turn's context budget decides
   grounding_regenerate: false          # document check finds unsupported sentences: one more call rewrites the answer (shown after it)
+  claim_nli: false                     # RAG-NLI: the document check also reads each sentence with its closest excerpt sentences
+                                       # through a multilingual NLI model on the CPU (a worker in the carlegid_media environment,
+                                       # started at the first checked answer, stopped when idle): a sentence the excerpts
+                                       # contradict (a name swapped) is flagged too; it never removes a flag; a missing model or
+                                       # environment skips it (engine/knowledge/claim_nli.py)
+  claim_nli_model: ""                  # its model folder; "" = <paths.models_dir>/mDeBERTa-v3-base-xnli-multilingual (never downloaded by CarlEgid)
+  claim_nli_python: ""                 # its interpreter (torch + transformers); "" = ~/miniforge3/envs/carlegid_media/bin/python
   value_conflicts: false               # EV-5: two excerpts giving different values for the same subject are named together
                                        # with their sources after the excerpts (units converted, periods and dates
                                        # checked, no model; unresolved stays unresolved). false = the excerpts as before

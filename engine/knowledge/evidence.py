@@ -157,5 +157,9 @@ def grounding_summary(report: Any, documents_only: bool = False) -> dict | None:
     """The grounding result for the card: sentences checked and the unsupported ones (None = not checked)."""
     if report is None:
         return None
-    return {"checked": int(getattr(report, "checked", 0)), "unsupported": list(getattr(report, "unsupported", []) or []),
-            "documents_only": bool(documents_only)}
+    summary = {"checked": int(getattr(report, "checked", 0)),
+               "unsupported": list(getattr(report, "unsupported", []) or []), "documents_only": bool(documents_only)}
+    if getattr(report, "nli", ""):                 # RAG-NLI ran (knowledge.claim_nli): its status and its verdicts
+        summary["nli"] = str(report.nli)
+        summary["nli_verdicts"] = dict(getattr(report, "nli_verdicts", {}) or {})
+    return summary

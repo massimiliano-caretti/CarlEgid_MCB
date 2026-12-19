@@ -78,6 +78,7 @@ def build_registry(services: IdleComponents) -> ReleaseRegistry:
     if "knowledge" in running:
         registry.register(_reranker_server(services))
         registry.register(_granite_docling())
+        registry.register(_claim_nli())
     registry.register(_background_agents(services))
     registry.register(_ollama_models(services))
     return registry
@@ -156,6 +157,19 @@ def _granite_docling() -> Releasable:
     def release() -> int:                             # a page being read keeps its worker (yield_gpu)
         return sum(worker.yield_gpu() for worker in workers())
     return Releasable("Granite-Docling worker", "knowledge", loaded, lambda: asyncio.to_thread(release))
+
+
+def _claim_nli() -> Releasable:
+    def workers() -> list:
+        module = sys.modules.get("engine.knowledge.claim_nli")    # not imported: no worker was ever made
+        return module.workers() if module is not None else []
+
+    def loaded() -> int:
+        return sum(int(worker.running) for worker in workers())
+
+    def release() -> int:                             # an answer being read keeps its worker
+        return sum(worker.release() for worker in workers())
+    return Releasable("Claim NLI worker", "knowledge", loaded, lambda: asyncio.to_thread(release))
 
 
 def _background_agents(services: ChatActivity) -> Releasable:

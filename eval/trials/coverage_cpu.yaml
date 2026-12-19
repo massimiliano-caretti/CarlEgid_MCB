@@ -61,6 +61,7 @@ switches:
   integrations.mcp_bridge.destructive_hint_confirms: cpu-opt-in-checks
   integrations.avatar_photo.enabled: cpu-opt-in-checks
   integrations.avatar_photo.visemes_aligned: measured, not adopted
+  knowledge.claim_nli: measured, not adopted                # RAG-NLI: scripts/eval/grounding_perturbations.py --nli on the CPU
   agent.escalation_cloud: cpu-opt-in-checks
   interface.artifact_list_guess: gpu-artifact-list
   interface.artifact_proactive: gpu-artifact-proactive

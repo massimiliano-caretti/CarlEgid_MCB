@@ -215,11 +215,12 @@ class ExcerptView:
     sentences: list[tuple[set[str], int, int]] = field(default_factory=list)     # (content words, first, end token)
     sentence_of: list[int] = field(default_factory=list)             # per token: the index of its sentence
     sentence_anchors: list[set[str]] = field(default_factory=list)
+    text: str = ""
 
     @classmethod
     def of(cls, text: str) -> ExcerptView:
         tokens = tokens_of(text)
-        view = cls(tokens)
+        view = cls(tokens, text=text or "")
         for index, token in enumerate(tokens):
             key = "#" + token.value if token.kind == "number" else token.text
             view.positions.setdefault(key, []).append(index)
@@ -247,6 +248,11 @@ class ExcerptView:
 
     def window(self, start: int, length: int = 1) -> list[Token]:
         return self.tokens[max(0, start - WINDOW):start + length + WINDOW]
+
+    def span(self, begin: int, end: int) -> str:
+        """The text of the tokens begin..end (end excluded), as the excerpt writes it."""
+        stop = self.tokens[end].start if end < len(self.tokens) else len(self.text)
+        return self.text[self.tokens[begin].start:stop].strip()
 
 
 def _context(tokens: list[Token], start: int, length: int = 1, adjacent: bool = False) -> tuple[set[str], set[str]]:
@@ -369,6 +375,32 @@ def _negation_reason(tokens: list[Token], views: list[ExcerptView]) -> str | Non
     if any(_negates(view.tokens[begin:end], words) == negated for score, view, begin, end in scored if score >= best - 0.1):
         return None
     return "the closest excerpt says the opposite" if negated else "the closest excerpt negates it"
+
+
+def closest_sentences(sentence: str, views: list[ExcerptView], count: int, context: int = 0) -> list[str]:
+    """
+    The excerpt sentences closest to a sentence (the premises of the NLI stage, engine/knowledge/claim_nli.py): ranked
+    by the share of its content words they hold plus the share of its numbers and codes; at most count, best first.
+    context: each one with that many sentences of its excerpt before and after it.
+    """
+    tokens = tokens_of(sentence)
+    words = {_key(t) for t in tokens if _content(t)}
+    anchors = {a for t in tokens if (a := _anchor(t))}
+    if not words and not anchors:
+        return []
+    scored = []
+    for view in views:
+        for position, (excerpt_words, begin, _) in enumerate(view.sentences):
+            shared = len(words & excerpt_words) / len(words) if words else 0.0
+            tied = len(anchors & view.sentence_anchors[view.sentence_of[begin]]) / len(anchors) if anchors else 0.0
+            if shared or tied:
+                scored.append((shared + tied, view, position))
+    scored.sort(key=lambda item: -item[0])                       # stable: equal scores keep the excerpts' order
+    found = []
+    for _, view, position in scored[:max(0, count)]:
+        first, last = max(0, position - context), min(len(view.sentences) - 1, position + context)
+        found.append(view.span(view.sentences[first][1], view.sentences[last][2]))
+    return found
 
 
 def unsupported_reason(sentence: str, views: list[ExcerptView], known: tuple[set, set], lexically_covered: bool) -> str | None:

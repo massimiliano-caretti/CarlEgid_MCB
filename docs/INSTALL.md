@@ -183,3 +183,11 @@ formulas, scans, layout. It is off by default. To use it:
 It uses the GPU when 3 GB of VRAM are free when it starts (`knowledge.granite_docling_device`), else the CPU, which
 is much slower (minutes per page on a busy CPU). When the environment or the model is missing, or the helper fails,
 the usual readers (pypdf, pdftotext, Tesseract, the vision model) take over and the log says why, once.
+
+Its second user is the **NLI stage of the document check** (`knowledge.claim_nli`, off by default): each sentence of
+a document answer is read with its closest excerpt sentences by `mDeBERTa-v3-base-xnli-multilingual` (MIT; Hugging
+Face `MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7`, about 560 MB), so a name swapped for another one of
+the documents is flagged too. Put the folder `mDeBERTa-v3-base-xnli-multilingual` in your models folder (or point
+`knowledge.claim_nli_model` at it; CarlEgid never downloads it) and set `knowledge.claim_nli: true`. It runs on the
+CPU only (well under a second per answer on a busy 20-thread CPU, about 5 s for its first start), and the check stays
+as before, with the reason in the log, when the environment or the model is missing.

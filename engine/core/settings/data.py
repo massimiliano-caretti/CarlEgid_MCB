@@ -164,6 +164,12 @@ class KnowledgeSettings:
     whole_small_document_chars: int = 6000   # FEAT-6: a collection's "whole small documents": a document up to this long goes
     whole_documents_total_chars: int = 24000  # whole into the automatic document context, all of them together at most this
     grounding_regenerate: bool = False       # unsupported sentences found: one more call rewrites the answer (delivered after it)
+    # RAG-NLI (engine/knowledge/claim_nli.py): the document check also reads each sentence with its closest excerpt
+    # sentences through a multilingual NLI model on the CPU; a contradicted one is flagged too, never a flag removed.
+    # false = the check as before
+    claim_nli: bool = False
+    claim_nli_model: str = ""                # "" = <paths.models_dir>/mDeBERTa-v3-base-xnli-multilingual (never downloaded)
+    claim_nli_python: str = ""               # "" = ~/miniforge3/envs/carlegid_media/bin/python (torch + transformers)
     # EV-5 (engine/knowledge/value_conflicts.py): two retrieved excerpts giving different values for the same subject are
     # named together, with their sources, after the excerpts (units converted, periods and document dates checked, no
     # model; unresolved stays unresolved). A prompt change: false = the excerpts as before
