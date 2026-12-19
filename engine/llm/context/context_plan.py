@@ -122,6 +122,7 @@ class ContextPlan:
     kv_mb: int = 0
     params: dict = field(default_factory=dict)   # placeholders of the reason
     whole_ctx: int = 0                    # largest context keeping the whole model on the GPU (whole_on_gpu; 0 = none)
+    fit_ctx: int = 0                      # largest context the memory alone allows (memory_ctx before the speed limit)
 
 
 def gpu_layers_for(context: int, *, weights_mb: float, layers: int, kv: KvLayout, budget_mb: float,
@@ -161,7 +162,7 @@ def plan_context(*, weights_mb: float, kv: KvLayout, native: int, cap: int, floo
                  prefill_tps: float | None = None, max_reread_s: float = DEFAULT_CPU_MAX_REREAD_S,
                  parallel: int = 1, billions: float = 0.0, size_fn: Callable[[int], float] | None = None,
                  measured_tps: float | None = None, gpu_max_reread_s: float = 0.0, whole_on_gpu: bool = False,
-                 whole_ceiling: int = 0) -> ContextPlan:
+                 whole_ceiling: int = 0, within_memory: bool = False) -> ContextPlan:
     """
     The adaptive context (see the module docstring). gpu_budget_mb: VRAM available to the model (None or <= 0 =
     no usable GPU); ram_budget_mb: RAM available to it; prefill_tps: measured/estimated prefill speed on the CPU;
@@ -173,6 +174,8 @@ def plan_context(*, weights_mb: float, kv: KvLayout, native: int, cap: int, floo
     context is the need itself (the smallest that holds the turn, so the most layers stay on the GPU), never the
     headroom. whole_ceiling: the largest context MEASURED to keep the model whole on this machine (a load seen partly
     on the CPU bounds it, planner_calibration._observe); 0 = only the estimate.
+    within_memory (performance.prompt_within_memory): the headroom above a need the memory holds stops at what the
+    memory allows (ContextPlan.fit_ctx; context_hold.py, MemoryAllowanceMixin); a need beyond it is planned as before.
     """
     layers = kv.layers or FALLBACK_LAYERS
     cap = max(cap, CONTEXT_STEP)
@@ -182,6 +185,7 @@ def plan_context(*, weights_mb: float, kv: KvLayout, native: int, cap: int, floo
     if candidates[-1] != search_top:
         candidates.append(search_top)
     memory_ctx, limit, gpu_layers, params = search_top, "quality", None, {"size": format_size(billions)}
+    fit_ctx = search_top
 
     def ram_fits(context: int, gpu_share: float) -> bool:
         if ram_budget_mb is None:
@@ -201,7 +205,7 @@ def plan_context(*, weights_mb: float, kv: KvLayout, native: int, cap: int, floo
                 break
             best, gpu_layers = context, on_gpu
         gpu_layers = gpu_layers if gpu_layers is not None else base
-        memory_ctx = best
+        memory_ctx = fit_ctx = best
         if best < search_top:
             limit = "vram"
             params = {"layers": gpu_layers, "total": layers + 1}
@@ -218,6 +222,7 @@ def plan_context(*, weights_mb: float, kv: KvLayout, native: int, cap: int, floo
                 break
             best = context
         memory_ctx, limit = best, ("ram" if best < search_top else "quality")
+        fit_ctx = best
         if prefill_tps and max_reread_s > 0:
             speed_ctx = max(round_context_down(prefill_tps * max_reread_s), floor_ctx)
             if speed_ctx < memory_ctx:
@@ -240,6 +245,10 @@ def plan_context(*, weights_mb: float, kv: KvLayout, native: int, cap: int, floo
             num_ctx, limit, params = whole_ctx, "measured", {}
     if min_ctx and num_ctx < round_context(min_ctx * HEADROOM_RATIO):
         needed = round_context(min_ctx * HEADROOM_RATIO)
+        if within_memory and round_context(min_ctx) <= fit_ctx < min(needed, search_top):
+            # The headroom never takes a context the memory holds past what it allows (live 2026-12-19: 114688 tokens
+            # planned where the memory allowed 53248, experts of 20/24 layers in RAM): the need, up to that limit
+            needed = fit_ctx
         if floor_ctx <= whole_ctx < needed:
             # The headroom would push layers of a model that fits whole to the CPU: the largest whole context if it
             # holds the need, else the need itself (live 2026-12-12: 49152 tokens put 15% of the 9B on the CPU,
@@ -249,4 +258,10 @@ def plan_context(*, weights_mb: float, kv: KvLayout, native: int, cap: int, floo
         limit, params = "prompt", {}
     kv_mb = int(kv.bytes_for(num_ctx, parallel) / MB)
     return ContextPlan(num_ctx, limit, memory_ctx, gpu_layers, layers + 1, kv_mb, params,
-                       whole_ctx if whole_ctx >= floor_ctx else 0)
+                       whole_ctx if whole_ctx >= floor_ctx else 0, fit_ctx)
+
+
+def within_allowance(window: int, allowed: int) -> int:
+    """The window a history budget is computed on: never above the context the memory allows the model (0 = none:
+    unchanged; MemoryAllowanceMixin, engine/llm/context/context_hold.py)."""
+    return min(window, allowed) if allowed and window > allowed else window

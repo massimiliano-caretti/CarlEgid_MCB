@@ -167,7 +167,8 @@ def test_auto_keeps_the_reservation_when_it_costs_nothing_and_drops_it_when_it_d
     # CPU); auto gives the room to the chat model: a larger context, wholly on the GPU
     gpu_ctx, gpu_plan = planned("gpu", 7000, min_ctx=20480, whole_on_gpu=False)
     auto_ctx, auto_plan = planned("auto", 7000, min_ctx=20480, whole_on_gpu=False)
-    assert gpu_plan["limit"] == "prompt" and gpu_plan["memory_ctx"] < gpu_ctx
+    # (the need's headroom stops at what the memory allows: performance.prompt_within_memory, MemoryAllowanceMixin)
+    assert gpu_plan["limit"] == "prompt" and gpu_plan["memory_ctx"] <= gpu_ctx
     assert auto_plan["limit"] == "vram" and auto_ctx > gpu_ctx and auto_plan["memory_ctx"] >= 20480
     # ollama.context_whole_on_gpu (the default): the reservation keeps the need itself whole on the GPU (no headroom
     # that would spill); auto still gives the chat model the larger context, wholly on the GPU

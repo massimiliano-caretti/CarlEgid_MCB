@@ -172,6 +172,8 @@ performance:                           # speed of the local models (every value 
   grow_before_compaction: true         # the history grows the context up to the model's recommended maximum
                                        # (ollama.context_caps) before it is compacted. false = compacted inside the loaded one
                                        # (a new num_ctx reloads the model and re-reads the prompt). false = as before
+  prompt_within_memory: true           # the prompt fits the context the memory allows its model (history compacted to
+                                       # it, no start that spills to RAM: context_hold.py). false = as before
   sticky_extra_tools: 14               # tools a chat keeps offering beyond its base set before the list starts again
                                        # (a changed list makes the model re-read the whole chat; item 5 measures it)
   warm_up_learned_context: true        # warm-up loads the default model at the 90th percentile of the context its past

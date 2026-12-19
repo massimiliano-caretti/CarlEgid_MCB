@@ -20,6 +20,7 @@ from engine.llm.context.context_builder.attachments import (
 )
 from engine.llm.context.context_builder import attachments as _attachments_module   # patched names: read at call time
 from engine.llm.context.context_builder.reserve import extended_context, reply_reserve
+from engine.llm.context.context_plan import within_allowance
 from engine.llm.context.context_builder.tokens import estimate_text_tokens, token_factor
 from engine.llm.context.context_builder.window import (
     ContextSplit,
@@ -106,8 +107,17 @@ class ContextBuilder:
         # model -> the context its history may grow to before a compaction (MemoryPlanner.history_ceiling, wired by the
         # container); None or 0 = the context the request is sent with is the budget (as before)
         self.history_ceiling: Callable[[ModelInfo], int] | None = None
+        # model -> the context the memory allows it (MemoryPlanner.memory_allowance): no history budget passes it; None
+        # or 0 = no limit (as before)
+        self.memory_allowance: Callable[[ModelInfo], int] | None = None
         self.frame_labeler: FrameLabeler | None = None       # None (off): user messages rendered as before
         self.audio_input = None              # A63-11 audio_input.AudioInput (audio.native_input); None (off): as before
+
+    def bind_planner(self, planner) -> None:
+        """The memory planner's limits of the history (container): its ceiling (grow before compaction) and the
+        context the memory allows each model (engine/llm/context/context_hold.py, MemoryAllowanceMixin)."""
+        self.history_ceiling = planner.history_ceiling
+        self.memory_allowance = planner.memory_allowance
 
     def context_window(self, model: ModelInfo) -> int:
         if model.context_length:
@@ -115,7 +125,7 @@ class ContextBuilder:
         return self._default_num_ctx
 
     def history_budget(self, model: ModelInfo, system_prompt: str, num_ctx: int | None = None,
-                       reply_tokens: int | None = None) -> int:
+                       reply_tokens: int | None = None, cap: int = 0) -> int:
         """
         Tokens available for the history after the system prompt and the reserve for the answer.
         num_ctx: the context the request is actually sent with (the memory planner may raise it ABOVE the
@@ -123,6 +133,8 @@ class ContextBuilder:
         model's own maximum (or its YaRN extension). (Capping it at the configured default left e.g. 16384 * 0.75
         - prompt - tools ~ 1800 tokens of history to a request sent with num_ctx 20480: mid-turn trims at every step.)
         reply_tokens: the output expected for the turn (expected_reply_tokens); None = a chat answer.
+        The window never passes the context the memory allows the model (memory_allowance), nor `cap` (0 = none: the
+        turn's own limit, e.g. the time a cold read of the prompt may take, engine/agents/loop/prefill_budget.py).
         """
         ceiling = self.history_ceiling(model) if self.history_ceiling is not None else 0
         if ceiling and (num_ctx or 0) < ceiling:
@@ -132,6 +144,8 @@ class ContextBuilder:
             window = min(num_ctx, limit) if limit else num_ctx
         else:
             window = self.context_window(model)
+        window = within_allowance(window, self.memory_allowance(model) if self.memory_allowance is not None else 0)
+        window = within_allowance(window, int(cap or 0))
         # The budget is in ESTIMATED tokens (what the callers subtract): when the model's real prompts were seen
         # larger than their estimate (token_factor), the room left after the reserve shrinks by that factor
         room = window - reply_reserve(window, reply_tokens)

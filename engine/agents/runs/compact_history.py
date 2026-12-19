@@ -89,7 +89,8 @@ async def build(transcript: Any, compact: CompactHistory, system_prompt: str, mo
                                     compact.tokens)
     recent = [stored for stored in history if compact.anchor is None or stored["seq"] >= compact.anchor]
     builder = transcript._services.context_builder
-    budget = builder.history_budget(model, system_prompt, num_ctx) - reserved_tokens
+    budget = builder.history_budget(model, system_prompt, num_ctx,
+                                    cap=int(getattr(transcript, "context_cap", 0) or 0)) - reserved_tokens
     split = await builder.convert_and_split(recent, model, budget, turn_start=turn_start, window=compact.state,
                                             **transcript.reasoning_argument())
     return [{"role": "system", "content": system_prompt}, *split.kept]

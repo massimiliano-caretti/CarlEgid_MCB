@@ -75,6 +75,7 @@ class PersistentTranscript(Transcript):
         self.folded_messages = 0         # messages folded into the summary at the start of this turn (status only)
         self.pin_situation = False       # R15.1: the record of the dropped part joins the summary (situation.py)
         self.pin_decisions = False       # coding/plan turns: the decisions of the dropped part join it (decisions.py)
+        self.context_cap = 0             # the turn's own limit of the history window (prefill_budget.py), 0 = none
         self._note_message_id: str | None = None   # user message the note of this turn belongs to
         # The request of the turn, fixed when the transcript is created (turn start): a message the user writes
         # while the agent works (interjection, possibly before the first request) never carries the turn note
@@ -103,7 +104,8 @@ class PersistentTranscript(Transcript):
         history = self._history()
         pins_on = getattr(self, "pin_situation", False)          # R15.1 (off: the budget as before)
         decisions_on = getattr(self, "pin_decisions", False)     # off: the budget as before
-        budget = (self._services.context_builder.history_budget(model, base_system_prompt, num_ctx)
+        budget = (self._services.context_builder.history_budget(model, base_system_prompt, num_ctx,
+                                                                cap=self.context_cap)
                   - SUMMARY_TOKEN_RESERVE - reserved_tokens - (situation.PIN_TOKENS if pins_on else 0))
         budget -= decisions.room(history, budget) if decisions_on else 0      # only when something is folded
         # Start of the turn: a compaction (if due) happens now, together with the update of the summary
@@ -149,7 +151,8 @@ class PersistentTranscript(Transcript):
             from engine.agents.runs import compact_history
             return await compact_history.build(self, compact, system_prompt, model, num_ctx, reserved_tokens, turn_start)
         history = self._history()
-        budget = self._services.context_builder.history_budget(model, system_prompt, num_ctx) - reserved_tokens
+        budget = self._services.context_builder.history_budget(model, system_prompt, num_ctx,
+                                                               cap=self.context_cap) - reserved_tokens
         archive = self._archive_view(history)
         split = await self._services.context_builder.convert_and_split(
             history, model, budget, state_key=self._conversation_id, turn_start=turn_start, archive=archive,

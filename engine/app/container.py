@@ -366,7 +366,7 @@ def build_services(settings: Settings) -> EngineServices:
     services.online_consents = domain_online.OnlineConsentStore(settings.paths.data_dir / "online_consents.json")
     if "agents" in active_features(settings):  # a reduced profile without the agents: none imported (I217 M2)
         domain_agents.install(services)       # main-loop tools of the domain agents (keyword-only); none = no change
-    services.context_builder.history_ceiling = services.memory_planner.history_ceiling   # grow before compaction
+    services.context_builder.bind_planner(services.memory_planner)   # grow before compaction, within the memory
     services.context_builder.frame_labeler = _frame_labeler(lambda: services.settings)   # interface.camera_frame_labels (off: {})
     if services.settings.audio.native_input:            # A63-11 direct audio input (off: not imported)
         from engine.llm.context.audio_input import AudioInput

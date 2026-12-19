@@ -135,6 +135,7 @@ class ContextPolicy:
     embedding_device: str = "gpu"
     learned_warm_up: bool = True         # performance.warm_up_learned_context
     grow_history: bool = True            # performance.grow_before_compaction
+    within_memory: bool = True           # performance.prompt_within_memory (context_hold.py, MemoryAllowanceMixin)
     one_context: bool = True             # performance.one_context_per_model (engine/llm/context/context_hold.py)
     whole_on_gpu: bool = True            # ollama.context_whole_on_gpu (context_plan.plan_context)
 
@@ -155,6 +156,7 @@ class ContextPolicy:
                    pin_turn=bool(getattr(performance, "pin_context_per_turn", True)),
                    learned_warm_up=bool(getattr(performance, "warm_up_learned_context", True)),
                    grow_history=bool(getattr(performance, "grow_before_compaction", True)),
+                   within_memory=bool(getattr(performance, "prompt_within_memory", True)),
                    one_context=bool(getattr(performance, "one_context_per_model", True)),
                    whole_on_gpu=bool(getattr(ollama, "context_whole_on_gpu", True)),
                    embedding_device=str(getattr(performance, "embedding_device", "auto") or "auto").lower())

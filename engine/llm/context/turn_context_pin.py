@@ -161,6 +161,9 @@ class TurnPinMixin:
         needs, self._turn_needs = self._turn_needs, {}
         first, self._turn_first = self._turn_first, {}
         self._turn_pins.clear()
+        closed = getattr(self, "_turn_allowances_closed", None)     # the memory's allowances pinned for the turns
+        if closed is not None:
+            closed()
         try:
             self.context_needs.add(needs)
             self.context_growth.add({name: need - first.get(name, need) for name, need in needs.items()})

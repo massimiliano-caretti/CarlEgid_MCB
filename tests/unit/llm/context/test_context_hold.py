@@ -59,7 +59,10 @@ class FakeClient:
 
 
 def planner_for(client, tmp_path, policy=None) -> MemoryPlanner:
-    planner = MemoryPlanner(client, 16384, policy=policy or ContextPolicy(), overrides_file=tmp_path / "ctx.json")
+    # The hold's own rule, with needs above what the memory allows this split 30B (8-12k): the memory's allowance on
+    # top of it (performance.prompt_within_memory) is tested in test_memory_allowance.py
+    planner = MemoryPlanner(client, 16384, policy=policy or ContextPolicy(within_memory=False),
+                            overrides_file=tmp_path / "ctx.json")
     planner._gpu_cache = (1e18, GpuMemory(8192, 1048, 7144, True))
     planner.ram = lambda: {"total_mb": 64000, "available_mb": 50000}
     return planner

@@ -27,7 +27,7 @@ from engine.llm.backends.ollama_client import OllamaClient
 from engine.llm.residency.planner_calibration import (  # noqa: F401  (re-exported)
     LOAD_BUDGET_MAX_AGE_S, MAX_RECALIBRATIONS, WORTH_A_RELOAD, CalibrationMixin)
 from engine.llm.context.turn_context_pin import TurnPinMixin
-from engine.llm.context.context_hold import ContextHoldMixin
+from engine.llm.context.context_hold import ContextHoldMixin, MemoryAllowanceMixin
 from engine.llm.context.yarn import (  # noqa: F401  (re-exported)
     YARN_ARCHITECTURES, YARN_MAX_FACTOR, YARN_MODES, YarnDecision, YarnMixin, decide_yarn, yarn_note, yarn_supported)
 
@@ -49,7 +49,7 @@ from engine.llm.residency.memory_planner.policy import (
 )
 from engine.llm.residency.memory_planner import policy as _policy_module   # patched names: read at call time
 
-class MemoryPlanner(CalibrationMixin, YarnMixin, TurnPinMixin, ContextHoldMixin):
+class MemoryPlanner(CalibrationMixin, YarnMixin, TurnPinMixin, ContextHoldMixin, MemoryAllowanceMixin):
     def __init__(self, client: OllamaClient, default_num_ctx: int, gpu_layers: int | str = "auto",
                  overrides_file: Path | None = None, policy: ContextPolicy | None = None):
         self._client = client
@@ -200,6 +200,10 @@ class MemoryPlanner(CalibrationMixin, YarnMixin, TurnPinMixin, ContextHoldMixin)
         previous = self._prefill_tps.get(model_name)
         self._prefill_tps[model_name] = rate if previous is None else 0.7 * previous + 0.3 * rate
 
+    def prefill_speed(self, model_name: str) -> float | None:
+        """The prefill speed measured on this engine run's real calls of the model (tokens/s; None = not yet)."""
+        return self._prefill_tps.get(model_name)
+
     async def _model_details(self, name: str) -> dict:
         """model_info and the K/V widths of the attention layers (/api/show, cached; {} when not available)."""
         cached = self._details.get(name)
@@ -244,7 +248,7 @@ class MemoryPlanner(CalibrationMixin, YarnMixin, TurnPinMixin, ContextHoldMixin)
             plan_kv = replace(kv, global_bytes_per_token=kv.global_bytes_per_token / UNCALIBRATED_HYBRID_FACTOR,
                               window_bytes_per_token=kv.window_bytes_per_token / UNCALIBRATED_HYBRID_FACTOR)
         gpu_budget = None
-        companions = 0.0
+        companions = others = 0.0
         if gpu.available:
             own = await self._own_vram_mb(model, loaded, gpu)
             reserve = cost.overhead_mb if cost.overhead_mb is not None else self._vram_reserve_mb(gpu)
@@ -259,7 +263,7 @@ class MemoryPlanner(CalibrationMixin, YarnMixin, TurnPinMixin, ContextHoldMixin)
             if others and gpu_layers_for(minimum_context(), weights_mb=weights_mb, layers=kv.layers, kv=plan_kv,
                                          budget_mb=gpu_budget, size_fn=size_fn) <= kv.layers:
                 # It does not fit beside the loaded models: Ollama evicts them (idle) to load it, so their VRAM counts
-                gpu_budget += others
+                gpu_budget, others = gpu_budget + others, 0
             if loaded is None:
                 # The free VRAM before this load: what the measurement of the load is compared with
                 self._load_budget[model.name] = {"free_mb": gpu.free_mb, "others": others_vram, "t": time.time()}
@@ -278,7 +282,8 @@ class MemoryPlanner(CalibrationMixin, YarnMixin, TurnPinMixin, ContextHoldMixin)
                                 max_reread_s=self.policy.cpu_max_reread_s, parallel=_policy_module.ollama_num_parallel(),
                                 billions=billions, size_fn=size_fn, measured_tps=self._prefill_tps.get(model.name),
                                 gpu_max_reread_s=self.policy.max_reread_s, whole_on_gpu=self.policy.whole_on_gpu,
-                                whole_ceiling=self._whole_ceiling.get(model.name, 0) if self.policy.whole_on_gpu else 0)
+                                whole_ceiling=self._whole_ceiling.get(model.name, 0) if self.policy.whole_on_gpu else 0,
+                                within_memory=self.policy.within_memory)
         plan = planned(gpu_budget)
         if make_room and gpu_budget is not None and await planner_yield(self, model, plan, planned, gpu_budget):
             return await self._adaptive_plan(model, min_ctx, loaded)          # planned again from the freed VRAM
@@ -289,6 +294,10 @@ class MemoryPlanner(CalibrationMixin, YarnMixin, TurnPinMixin, ContextHoldMixin)
             plan = planned(gpu_budget + companions)
             logger.info("Context of %s planned without room for the embedding model (%d MB): it runs on the CPU "
                         "while the VRAM is tight", model.name, companions)
+            companions = 0
+        reclaimable = getattr(self.yarn_backend, "reclaimable_vram_mb", None)      # an idle server of another model
+        spare = others + companions + (int(reclaimable(model.name) or 0) if callable(reclaimable) else 0)
+        self._note_allowance(model, plan, planned(gpu_budget + spare) if spare and gpu_budget is not None else plan)
         plan.kv_mb = int(kv.bytes_for(plan.num_ctx, _policy_module.ollama_num_parallel()) / MB)    # the real cache, not the margin
         self._whole_fit[model.name] = plan.whole_ctx       # the hold drops its headroom for a model that fits whole
         return plan, info
@@ -342,11 +351,12 @@ class MemoryPlanner(CalibrationMixin, YarnMixin, TurnPinMixin, ContextHoldMixin)
             options = {**options, "num_ctx": cap}
         return options
 
-    def history_ceiling(self, model: ModelInfo) -> int:
+    def history_ceiling(self, model: ModelInfo, within_memory: bool = True) -> int:
         """
         The largest context a chat's history grows to before it is compacted (performance.grow_before_compaction, the
         owner 2026-11-21): the recommended maximum of the model's size (ollama.context_caps: <=14B 64k, larger 128k),
-        never above the model's own maximum (or its YaRN extension). 0 = off: the loaded context is the budget.
+        never above the model's own maximum (or its YaRN extension), nor above what the memory allows it (within_memory:
+        MemoryAllowanceMixin). 0 = off: the loaded context is the budget.
         """
         if not self.policy.grow_history:
             return 0
@@ -354,7 +364,9 @@ class MemoryPlanner(CalibrationMixin, YarnMixin, TurnPinMixin, ContextHoldMixin)
         yarn = self._active_yarn(model.name)
         native = native * yarn.factor if yarn and native else native
         cap = quality_cap(parameter_billions(model), self.policy.quality_caps)
-        return min(cap, native) if native else cap
+        cap = min(cap, native) if native else cap
+        allowed = self.memory_allowance(model) if within_memory else 0
+        return min(cap, allowed) if allowed else cap
 
     async def _decide_options(self, model: ModelInfo, requested_ctx: int, min_ctx: int = 0) -> dict:
         """The options of the next call as decided for this call alone (options_for adds the turn pin)."""
@@ -395,8 +407,8 @@ class MemoryPlanner(CalibrationMixin, YarnMixin, TurnPinMixin, ContextHoldMixin)
                 options["num_ctx"] = loaded_ctx
                 if loaded_ctx < min_ctx:
                     ceiling = self.history_ceiling(model)       # the headroom stops at the recommended maximum
-                    options["num_ctx"] = self._grown(loaded_ctx, min_ctx, min(cap, max(ceiling, min_ctx)) if ceiling
-                                                     else cap, whole=self._whole_limit(model.name))
+                    options["num_ctx"] = self._grown(loaded_ctx, min_ctx, min(cap, max(ceiling, round_context(min_ctx)))
+                                                     if ceiling else cap, whole=self._whole_limit(model.name))
                     logger.info("Context of %s raised from %d to %d: prompt and tools do not fit", model.name,
                                 loaded_ctx, options["num_ctx"])
                     self._remember(model.name, options["num_ctx"], "prompt")

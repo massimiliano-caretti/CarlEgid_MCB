@@ -264,6 +264,10 @@ def test_a_load_measured_whole_bounds_the_ceiling_a_partial_load_gives(tmp_path,
 
 def test_the_growth_keeps_its_jump_when_the_rule_is_off(tmp_path, monkeypatch):
     card = Fake8GbCard()
-    off = planner_on(card, tmp_path, monkeypatch, whole_on_gpu=False)
+    off = planner_on(card, tmp_path, monkeypatch, whole_on_gpu=False, within_memory=False)
     sizes = steps(off, card, [15000, 28000])
     assert sizes[1] == 36864                     # as before: max(need x1.25, current x1.5)
+    # performance.prompt_within_memory (on by default): the jump stops at what the memory allows, the need itself
+    card = Fake8GbCard()
+    within = planner_on(card, tmp_path, monkeypatch, whole_on_gpu=False)
+    assert steps(within, card, [15000, 28000])[1] == 28672

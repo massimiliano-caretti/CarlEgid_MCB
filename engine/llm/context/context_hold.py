@@ -29,11 +29,15 @@ capped, only held.
     need floor when it is not loaded) gets that size: background jobs reuse the loaded size instead of reloading it.
 
 Off (performance.one_context_per_model: false): the planner and the client decide as before.
+
+The hold never takes a fresh load past the context the memory allows the model (MemoryAllowanceMixin, below:
+performance.prompt_within_memory), the hard limit of every prompt a turn sends.
 """
 
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from engine.llm.context.context_builder import token_factor
 from engine.llm.context.context_plan import HEADROOM_RATIO, round_context
@@ -77,7 +81,7 @@ class ContextHoldMixin:
     def _hold_ceiling(self, model) -> int:
         """The most the hold raises a model to: its recommended maximum (history ceiling), never above its own."""
         native = int(model.context_length or 0)
-        ceiling = self.history_ceiling(model)
+        ceiling = self.history_ceiling(model, within_memory=False)
         ceiling = min(ceiling, native) if ceiling and native else (ceiling or native)
         self.__dict__.setdefault("_hold_ceilings", {})[model.name] = ceiling
         return ceiling
@@ -96,6 +100,11 @@ class ContextHoldMixin:
         # a size decided while it is loaded with another one (Ollama reloads it at the next call) is the one it holds
         loaded_ctx = int(self._reload_to.get(name) or (loaded or {}).get("context_length") or 0)
         floor = self.need_floor_for(name, ceiling)
+        allowed = self.memory_allowance(model) if hasattr(self, "memory_allowance") else 0
+        if allowed and floor > allowed:
+            # a fresh load starts within what the memory allows (MemoryAllowanceMixin); a model loaded larger keeps its
+            # size (no reload), and a turn whose fixed part needs more still grows it
+            floor = allowed
         held = held_context(asked, floor if measured else max(floor, loaded_ctx), ceiling)
         if held != asked:
             logger.info("Context of %s held at %d (planned now: %d; loaded with %s)", name, held, asked,
@@ -143,4 +152,103 @@ async def held_options(client, model: str, options: dict) -> dict:
     return {**options, "num_ctx": held}
 
 
-__all__ = ["ContextHoldMixin", "held_context", "held_options", "need_floor"]
+# --------------------------------------------------------------------------- #
+# The context the memory allows each model (a hard limit for the prompt a turn sends)
+# --------------------------------------------------------------------------- #
+
+MIN_HISTORY_TOKENS = 8192          # history a turn always has room for beyond its fixed part (below)
+
+
+class MemoryAllowanceMixin:
+    """
+    The context the memory allows each model: a hard limit for the prompt a turn sends (memory planner side).
+
+    Found live 2026-12-19 (a chat of 170 messages on Inkling-2-Mini, 8 GB of VRAM): the planner said "memory allows
+    53248", yet the history grew to the model's recommended maximum (history_ceiling, 64k: grow before compaction),
+    the hold raised the fresh load to the largest past need (65536), the prompt's need times its token factor and
+    headroom planned 114688, and llama-server started at 77824 tokens with the experts of 20 of 24 layers in RAM: no
+    first token in 600 s. Nothing compacted the history to what the memory allows, because every history budget was
+    the recommended maximum, never the memory's limit.
+
+    The rule. The prompt sent to a model fits the context the memory allows it on this machine (the reply's room
+    included), by compacting older history (older tool outputs first, then older turns into the summary and the
+    virtual context: the context builder's block policy), never by starting the model with a bigger context that
+    spills to RAM.
+      memory_allowance(model)  the largest context the memory allows the model: its last reliable plan (memory alone,
+                               not the speed limit; the VRAM of idle Ollama models and of the companion models counted
+                               as reclaimable, since a load evicts them). Kept for the running turn: a compaction moves
+                               at the start of a turn, never in the middle (the prompt-cache contract). 0 = no limit
+                               known (no plan yet, a manual choice of the model menu, a remote model, adaptive
+                               planning off): as before.
+      not reliable             a plan made while CarlEgid's own llama-server holds the model: /api/ps does not list
+                               the server, so its VRAM is not seen as the model's own (the log's "memory allows 16384"
+                               at every step of a turn): the earlier value is kept.
+      room to work             never below the turn's fixed part (its first request's need: system prompt, tools,
+                               turn note, reply room) plus MIN_HISTORY_TOKENS of history: a model split between GPU
+                               and CPU at any context (a 30B MoE on 8 GB: "memory allows" 8-12k) still keeps its
+                               recent messages.
+    The history budget (ContextBuilder.history_budget), the history ceiling and the hold never pass it; the headroom
+    of a plan stops at it (context_plan.plan_context). Only the fixed part of a prompt (system prompt, tool
+    definitions, turn note) can still need more: then the planner grows as before (the alternative is a truncated
+    prompt).
+
+    Off (performance.prompt_within_memory: false): every allowance is 0, the budgets as before. Part of MemoryPlanner
+    (engine/llm/residency/memory_planner/), after ContextHoldMixin.
+    """
+
+    def _allowances_of(self) -> tuple[dict[str, int], dict[str, int]]:
+        """(model -> latest reliable allowance, model -> allowance pinned for the running turns), made on first use."""
+        state = self.__dict__
+        return state.setdefault("_allowances", {}), state.setdefault("_turn_allowances", {})
+
+    def _note_allowance(self, model: Any, plan: Any, roomy: Any) -> None:
+        """A fresh plan of `model` (roomy: the same plan with the reclaimable VRAM counted): its allowance is kept."""
+        if self._own_server_holds(model.name):
+            return                                       # the server's own VRAM looks taken: not a reliable plan
+        fit = int(getattr(roomy, "fit_ctx", 0) or getattr(roomy, "memory_ctx", 0) or 0)
+        native = int(getattr(model, "context_length", 0) or 0)
+        yarn = self._active_yarn(model.name)
+        native = native * yarn.factor if yarn and native else native
+        allowed = min(fit, native) if native and fit else fit
+        latest, _ = self._allowances_of()
+        if allowed > 0:
+            latest[model.name] = allowed
+
+    def _own_server_holds(self, name: str) -> bool:
+        """CarlEgid's own llama-server is running and serves `name` (or the local model of its alias)."""
+        backend = getattr(self, "yarn_backend", None)
+        server = getattr(backend, "_server", None)
+        if server is None or not getattr(server, "alive", True):
+            return False
+        served = getattr(backend, "served_name", None)
+        return getattr(server, "model", None) in {name, served(name) if callable(served) else name}
+
+    def memory_allowance(self, model: Any) -> int:
+        """The context the memory allows the model (0 = none known: no limit), the same for the whole running turn."""
+        name = str(getattr(model, "name", model) or "")
+        policy = self.policy
+        if not name or not getattr(policy, "within_memory", True) or not getattr(policy, "adaptive", True) \
+                or getattr(model, "source", "") == "remote" or self.context_override(name) is not None:
+            return 0
+        latest, pinned = self._allowances_of()
+        if not self.turn_running:
+            return int(latest.get(name, 0))
+        if name not in pinned and name in latest:
+            first = int(self.__dict__.get("_turn_first", {}).get(name) or 0)     # the turn's fixed part (turn pin)
+            room = round_context(first * token_factor(name) + MIN_HISTORY_TOKENS) if first else 0
+            pinned[name] = max(int(latest[name]), room)
+        return int(pinned.get(name, 0))
+
+    def memory_freed(self) -> None:
+        """CarlEgid stopped something that held memory (a stalled model's own server): the next plan asks the GPU and
+        Ollama again instead of a cached answer (engine/agents/loop/model_stall.py)."""
+        self.__dict__["_gpu_cache"] = None
+        self.__dict__["_running_cache"] = None
+
+    def _turn_allowances_closed(self) -> None:
+        """The last running turn ended (TurnPinMixin.turn_closed): the next turn reads the latest allowances."""
+        self._allowances_of()[1].clear()
+
+
+__all__ = ["MIN_HISTORY_TOKENS", "ContextHoldMixin", "MemoryAllowanceMixin", "held_context", "held_options",
+           "need_floor"]
