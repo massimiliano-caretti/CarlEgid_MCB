@@ -13,11 +13,11 @@ import time
 from contextlib import aclosing
 
 from engine.agents.loop import adaptive_thinking, context_growth, dialect_hooks
-from engine.agents.loop.common import analysis_note, analysis_request, required_context
+from engine.agents.loop.common import analysis_note, analysis_request
 from engine.agents.prompts.prompts import PromptParts
 from engine.core import stream_events
 from engine.core.i18n import msg
-from engine.llm.context.context_builder import estimate_text_tokens, expected_reply_tokens, reply_limit, reply_reserve
+from engine.llm.context.context_builder import estimate_text_tokens, expected_reply_tokens
 from engine.storage.conversation_store.turn_snapshot import chat_messages
 
 logger = logging.getLogger(__name__)
@@ -59,23 +59,10 @@ class PromptMixin:
             self._offer_recall_tool(parts)
             from engine.agents.loop.turn_tools import offer_turn_tools
             offer_turn_tools(self)                    # run_helper / code_mode: only with their settings on
-        tools_tokens = self._tools_tokens()
-        # The planner decides the context once per load of the model, never below what prompt + tool
-        # definitions need (otherwise Ollama truncates the beginning)
-        reply_tokens = self._reply_tokens()
-        options = await self._services.memory_planner.options_for(
-            model, self._services.context_builder.context_window(model),
-            min_ctx=required_context(estimate_text_tokens(parts.stable) + tools_tokens + estimate_text_tokens(turn_note),
-                                     reply_tokens=reply_tokens))
-        options.update(self._config.options)
-        # A context smaller than the expected reply needs (the model's maximum, a manual choice): the answer is capped
-        # to the reserve instead, so prompt + answer stay inside num_ctx (otherwise Ollama shifts out the prompt)
-        limit = reply_limit(options["num_ctx"], reply_tokens)
-        if limit and not 0 < int(options.get("num_predict") or 0) <= limit:
-            options["num_predict"] = limit
-        # The history budget of the builder keeps a chat-sized reply reserve: the rest of this turn's reserve
-        # (coding step, long writes, thinking) is reserved here (truncation guard: prompt + reserve <= num_ctx)
-        extra_tokens += max(0, reply_reserve(options["num_ctx"], reply_tokens) - reply_reserve(options["num_ctx"]))
+        from engine.agents.loop import prefill_budget, step_options    # on the first turn: not at start-up
+        tools_tokens, reply_tokens, asked_extra = self._tools_tokens(), self._reply_tokens(), extra_tokens
+        options, reserve = await step_options.planned(self, model, parts.stable, turn_note, tools_tokens, reply_tokens)
+        extra_tokens += reserve                      # the turn's reply room beyond a chat answer (step_options.py)
         self._transcript.set_turn_note(turn_note)
         if self._recall_due:                         # appended as a step note, like any other note
             self._recall_due = False
@@ -95,6 +82,9 @@ class PromptMixin:
         self.ring_window = context_growth.ring_window(self, model, options)     # the maximum the context ring shows
         if state is not None and state.trims != trims_before:
             messages = await self._compact_task_state(state, messages, options, build)
+        if await prefill_budget.review(self, messages):   # a cold read over the turn's budget: compacted, or routed
+            parts = await self._prompt_parts()
+            return await self._step_messages(parts, self._turn_note_for(parts), asked_extra)
         return options, dialect_hooks.outbound(self, messages)   # a tool dialect: its form last
 
     def _reply_tokens(self) -> int:

@@ -32,6 +32,10 @@ from engine.llm.speeds.inference_metrics import note_load
 if TYPE_CHECKING:
     from engine.llm.backends.llamacpp.profile import ModelProfile
 
+PROGRESS_TIMEOUT_S = 3.0             # GET /slots while a prompt is read (prefill_progress)
+UNLOAD_WAIT_S = 5.0                  # an aborted request's release, before its server is stopped (unload)
+UNLOAD_POLL_S = 0.1
+
 
 class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, TurnContextMixin, SlotStateMixin,
                       CalibrationMixin, LocalServingMixin, LocalGpuMixin, SpeculationKindMixin):
@@ -184,15 +188,45 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
         return server.model
 
     async def unload(self, model: str) -> bool:
-        """The server of `model` stopped and its VRAM freed (OllamaClient.unload_model: a stalled model before the
-        retry on a lighter one, engine/agents/loop/model_stall.py), never under a running request. True when stopped."""
+        """
+        The server of `model` stopped and its VRAM freed (OllamaClient.unload_model: a stalled model before the retry
+        on a lighter one, engine/agents/loop/model_stall.py), never under a running request. True when stopped.
+        `model` may be an alias of a local model (inkling-2-mini-base is served as inkling-2-mini): found live
+        2026-12-19, the comparison with the alias kept the stalled server and its 6.1 GB of VRAM, and the fallback ran
+        77% on the CPU. A request just aborted (the stall guard) is given UNLOAD_WAIT_S to release the server.
+        """
+        served = self.served_name(model)
+        for _ in range(int(UNLOAD_WAIT_S / UNLOAD_POLL_S)):
+            if not self._active:
+                break
+            await asyncio.sleep(UNLOAD_POLL_S)
         async with self._lock:
             server = self._server
-            if server is None or self._active or server.model != model:
+            if server is None or self._active or server.model not in (model, served):
                 return False
             await self._stop_server()
-        logger.info("llama-server of %s stopped: its GPU memory is free", model)
+        logger.info("llama-server of %s stopped: its GPU memory is free", served)
         return True
+
+    async def prefill_progress(self, model: str) -> int | None:
+        """
+        Prompt tokens the running server has read so far for the request of `model` in progress (GET /slots: the busy
+        slot's n_prompt_tokens_processed, else n_past), None when unknown: no server of that model, no busy slot, a
+        build without the field, or no answer within PROGRESS_TIMEOUT_S. The stall guard tells a slow but
+        progressing prefill from a stalled one with it (engine/agents/loop/model_stall.py).
+        """
+        server = self._server
+        if server is None or not getattr(server, "alive", True) or server.model not in (model, self.served_name(model)):
+            return None
+        from engine.core.platform.http_client import make_client
+        try:
+            async with make_client("local", timeout=PROGRESS_TIMEOUT_S) as client:
+                response = await client.get(f"{server.base_url}/slots")
+            slots = response.json() if response.status_code == 200 else None
+        except (httpx.HTTPError, ValueError) as exc:
+            logger.debug("llama-server progress not read: %s", exc)
+            return None
+        return read_tokens(slots)
 
     async def shutdown(self) -> None:
         if self._watchdog:
@@ -379,6 +413,17 @@ class LlamaCppBackend(DetectionMixin, ServerLifecycleMixin, VramYieldMixin, Turn
     def _release(self) -> None:
         self._active = max(0, self._active - 1)
         self._last_used = time.time()
+
+
+def read_tokens(slots: Any) -> int | None:
+    """The prompt tokens read by the busy slot of a GET /slots answer (None when no slot is busy or none tells it)."""
+    for slot in slots if isinstance(slots, list) else []:
+        if not isinstance(slot, dict) or not slot.get("is_processing"):
+            continue
+        for key in ("n_prompt_tokens_processed", "n_past"):
+            if isinstance(slot.get(key), int):
+                return int(slot[key])
+    return None
 
 
 def attach_llamacpp_backend(services: ModelAccess) -> LlamaCppBackend:

@@ -18,6 +18,17 @@ A call is aborted ONLY when it can be retried (retry_allowed): the main chat loo
 effects run in the turn. The rest of the wait stays as it was. The retry repeats the step: on the same model after a
 reload, or on the fast / default model after a timeout. The retried call is never aborted: on a CPU-only Ollama it
 still answers, as slowly as before. A second failure ends the turn (engine/agents/chat/failure_note.py).
+
+A slow read is not a stall (live 2026-12-19: Inkling-2-Mini with its experts in RAM read ~48 prompt tokens/s, a 55k
+prompt needed ~19 minutes and was aborted at 600 s, ten minutes wasted):
+  - the limit is at least STALL_MARGIN x the call's estimated time to first token (loop.prefill_estimate_s, measured
+    prefill speed: engine/agents/loop/prefill_budget.py);
+  - at the limit, a backend that tells its progress (CarlEgid's llama-server, GET /slots) and has read more of the
+    prompt since the last check is still reading: the wait goes on by CHECK_EVERY_S, checked again then.
+Before the retry on another model, CarlEgid's OWN server of the failed model is stopped (never another program's:
+OllamaClient.unload_model -> LlamaCppBackend.unload, alias names included) and the planner forgets its cached memory
+reading, so the fallback's context is planned on the freed VRAM (the same day: the stalled server kept 6.1 GB and
+qwen3.5:4b ran 77% on the CPU at 3.3 tokens/s).
 """
 
 from __future__ import annotations
@@ -26,7 +37,7 @@ import asyncio
 import logging
 import time
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 
@@ -35,11 +46,15 @@ from engine.llm.backends.interruptions import BackendInterrupted, ModelTimeoutEr
 from engine.llm.residency import contention
 from engine.tools.framework.base import plan_mode_allows
 
+if TYPE_CHECKING:
+    from engine.core.service_views import ModelAccess
+
 logger = logging.getLogger(__name__)
 
 LOW_SHARE = 10                    # % of the model in GPU memory, at or below: not really on the GPU
 FREE_SHARE = 0.5                  # of the GPU's memory free: the model would have fitted
 CHECK_EVERY_S = 60.0
+STALL_MARGIN = 1.5                # a call estimated to read its prompt for E s is not judged stalled before E x this
 SERVER_BACK_S = 30.0              # a server that dropped the connection gets this long to come back
 CPU, TIMEOUT, DISCONNECTED = "cpu", "timeout", "disconnected"
 
@@ -59,6 +74,8 @@ class StallGuard:
     cpu_by_choice: bool = False
     scope: Any = None                 # the asyncio.timeout() around the stream
     stalled: ModelStalled | None = None
+    read_tokens: int | None = None    # prompt tokens the backend said it had read at the last check (None = unknown)
+    probed: bool = False              # the limit was once extended to compare a first reading with a second
 
     def abort(self, stalled: ModelStalled) -> None:
         self.stalled = stalled
@@ -98,10 +115,35 @@ def retry_allowed(loop: Any) -> bool:
                 and not loop._model_retried and not side_effects_done(loop))
 
 
+def first_token_limit(loop: Any, limit_s: float) -> float:
+    """agent.first_token_limit_s, raised to STALL_MARGIN x the call's estimated time to first token (0 = off)."""
+    estimate = float(getattr(loop, "prefill_estimate_s", 0) or 0)
+    if limit_s <= 0 or estimate * STALL_MARGIN <= limit_s:
+        return limit_s
+    logger.info("First-token limit of %s raised to %d s: reading its prompt is estimated at %d s",
+                loop._config.model.name, int(estimate * STALL_MARGIN), int(estimate))
+    return estimate * STALL_MARGIN
+
+
+async def still_reading(loop: Any, guard: StallGuard) -> bool:
+    """The backend has read more of the prompt since the last check (False when it cannot tell: as before)."""
+    dispatch = getattr(loop._services.ollama, "dispatch", None)
+    progress = getattr(dispatch, "prefill_progress", None)
+    if progress is None:
+        return False
+    try:
+        tokens = await progress(loop._config.model.name)
+    except Exception as exc:                          # a help: the rule as before
+        logger.debug("Prefill progress not read: %s", exc)
+        return False
+    before, guard.read_tokens = guard.read_tokens, tokens
+    return tokens is not None and before is not None and tokens > before
+
+
 async def watch(loop: Any, first_chunk: asyncio.Event, waited: float, guard: StallGuard) -> None:
     """After the warning: the rule above until the first token. `waited`: seconds since the call started."""
     stall_s = float(loop._agent_setting("first_token_stall_s", 0) or 0)
-    limit_s = float(loop._agent_setting("first_token_limit_s", 0) or 0)
+    limit_s = first_token_limit(loop, float(loop._agent_setting("first_token_limit_s", 0) or 0))
     if stall_s <= 0 and limit_s <= 0:
         return
     while True:
@@ -112,6 +154,16 @@ async def watch(loop: Any, first_chunk: asyncio.Event, waited: float, guard: Sta
             return
         except asyncio.TimeoutError:
             waited = wake
+        before = guard.read_tokens
+        reading = await still_reading(loop, guard)
+        first_look = before is None and guard.read_tokens is not None and not guard.probed
+        if limit_s > 0 and waited >= limit_s and (reading or first_look):
+            # still reading (or a first reading to compare with): not a stall, checked again in CHECK_EVERY_S
+            guard.probed = True
+            logger.info("%s is still reading its prompt after %d s (%s tokens so far): not a stall",
+                        loop._config.model.name, int(waited), guard.read_tokens)
+            limit_s = waited + CHECK_EVERY_S
+            continue
         stalled = await _verdict(loop, guard, waited, stall_s, limit_s)
         if stalled is not None and not first_chunk.is_set() and retry_allowed(loop):
             logger.warning("Model call aborted: %s", stalled)
@@ -148,7 +200,7 @@ async def _server_back(ollama: Any) -> None:
         await asyncio.sleep(2.0)
 
 
-async def _lighter_model(loop: Any) -> Any | None:
+async def lighter_model(loop: Any) -> Any | None:
     """The fast or the default model when it is another model and it is installed."""
     services = loop._services
     settings = services.settings
@@ -173,6 +225,21 @@ async def _sized_for(loop: Any, target: Any, options: dict) -> dict:
         return {name: value for name, value in options.items() if name != "num_ctx"}
 
 
+async def free_own_memory(services: ModelAccess, model: str) -> None:
+    """
+    The memory CarlEgid's own copy of `model` holds is freed (its llama-server stopped, also under an alias; Ollama
+    asked to unload it) and the planner reads the memory again, so the next plan sees the freed VRAM. Never a process
+    CarlEgid did not start: the backend stops only the server it runs.
+    """
+    try:
+        await services.ollama.unload_model(model)
+    except Exception as cause:
+        logger.debug("%s not unloaded: %s", model, cause)
+    freed = getattr(getattr(services, "memory_planner", None), "memory_freed", None)
+    if freed is not None:
+        freed()
+
+
 async def prepare_retry(loop: Any, exc: Exception, message_id: str, options: dict) -> tuple[str, dict] | None:
     """
     The one retry of the turn, or None when `exc` is raised as it is. A second BackendInterrupted is not retried: that
@@ -185,11 +252,8 @@ async def prepare_retry(loop: Any, exc: Exception, message_id: str, options: dic
     services, failed = loop._services, loop._config.model.name
     if kind == DISCONNECTED:
         await _server_back(services.ollama)
-    try:
-        await services.ollama.unload_model(failed)   # the next call loads it again, or frees the GPU for the other
-    except Exception as cause:
-        logger.debug("%s not unloaded: %s", failed, cause)
-    target = await _lighter_model(loop) if kind == TIMEOUT else None
+    await free_own_memory(services, failed)        # the next call loads it again, or the GPU is free for the other
+    target = await lighter_model(loop) if kind == TIMEOUT else None
     if target is not None:
         loop._adopt_model(target)
         options = await _sized_for(loop, target, options)
@@ -206,5 +270,6 @@ async def prepare_retry(loop: Any, exc: Exception, message_id: str, options: dic
     return message_id, options
 
 
-__all__ = ["CPU", "DISCONNECTED", "FREE_SHARE", "LOW_SHARE", "TIMEOUT", "ModelStalled", "StallGuard", "failure_kind",
-           "prepare_retry", "retry_allowed", "side_effects_done", "watch", "wrong_placement"]
+__all__ = ["CPU", "DISCONNECTED", "FREE_SHARE", "LOW_SHARE", "STALL_MARGIN", "TIMEOUT", "ModelStalled", "StallGuard",
+           "failure_kind", "first_token_limit", "free_own_memory", "lighter_model", "prepare_retry", "retry_allowed",
+           "side_effects_done", "still_reading", "watch", "wrong_placement"]

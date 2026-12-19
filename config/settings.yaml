@@ -668,6 +668,9 @@ agent:
   first_token_warning_s: 60            # no first token after this many seconds: show GPU/memory diagnosis (0 = off)
   first_token_stall_s: 120             # from here, a chat call on the CPU with the GPU memory free is aborted (0 = off)
   first_token_limit_s: 600             # no first token by here: aborted whatever the placement (0 = off)
+  first_token_budget_s: 600            # a turn's first request is planned to read its prompt within this, from the
+                                       # measured prefill speed: over it the history is compacted, else the fast model
+                                       # answers (loop/prefill_budget.py; 0 = off)
   model_failure_retry: true            # one automatic retry of a timed out / disconnected chat call, never after a
                                        # tool with side effects
   verification: standard               # coding turns: test intelligence off | light | standard | thorough (baseline, impact

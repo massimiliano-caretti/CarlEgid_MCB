@@ -210,6 +210,9 @@ class ConversationContinuitySettings:
     # first_token_stall_s a model on the CPU with the GPU memory free is aborted and retried once (0 = off)
     first_token_stall_s: float = 120
     first_token_limit_s: float = 600    # no first token by this many seconds: the same, any placement (0 = off)
+    # The time a chat turn's first request may be planned to read its prompt, from the model's measured prefill speed
+    # (engine/agents/loop/prefill_budget.py): over it the history is compacted, else the fast model answers (0 = off)
+    first_token_budget_s: float = 600
     model_failure_retry: bool = True    # one automatic retry of a chat turn's timed out / disconnected model call
     # verified_results: results read as a careful assistant does: the same failing call refused in a chat turn, the
     # files a tool says it made read back, the effects it declares probed (receipts, SG-2: loop/receipt_check.py), a

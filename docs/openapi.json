@@ -58084,7 +58084,10 @@
     "tags": [
      "library"
     ]
-   }
+   },
+   "x-clients": [
+    "web"
+   ]
   },
   "/api/groups": {
    "get": {
