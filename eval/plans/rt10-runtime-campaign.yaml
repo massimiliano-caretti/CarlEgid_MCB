@@ -1,0 +1,65 @@
+# RT-10 runtime switch campaign, pre-registered (RT-10a, 2026-12-19). Harness: scripts/bench/runtime_campaign.py.
+# Frozen before any run: the run (RT-10, GPU) needs the owner's go; a change here after a run is a new plan.
+id: rt10-runtime-campaign
+item: RT-10 (TODO_LIST part 3), its harness RT-10a (part 1.0 item 7)
+fixed_at: "2026-12-19T05:00:00+01:00"
+hypothesis: >-
+  With the runtime coordinator on (engines.runtime_coordinator), switching between the installed engines loses
+  nothing (VRAM released, no residue, no answer cut, hangs and load errors handled, a third party's Ollama model
+  kept, no orphan: every hard check holds) and its repeated checks' pass rate is non-inferior to the coordinator off
+  (delta 0.05), with a switch p50 no higher than off.
+metrics:
+  - {name: checks_passed, direction: higher}      # the repeated checks (switch, vram_released, aba_residue, concurrent)
+  - {name: switch_s, direction: lower}            # seconds to the first token of the model switched to (p50, p95)
+conditions: ["off", "on"]
+baseline: "off"
+sample:
+  n: 240
+  rationale: >-
+    n = repeated outcomes per mode of the reduced profile with Ollama and llama.cpp (two directed pairs x 30
+    switches x 4 repeated checks); with a third engine (four more directed pairs x 5) 320, with all five 600 (the
+    profile's 2 h then does not hold: the dry run says so). 240 outcomes per mode show non-inferiority under delta
+    0.05 when every check passes (Newcombe one-sided 95 % bound 0.011).
+analysis: {test: descriptive, confidence: 0.95, correction: none}
+sets:
+  test: "the installed engines' smallest chat models (recorded in the outcomes)"
+  tuning: "none"
+engines: [ollama, llamacpp, colibri, vllm, strata]      # the run keeps the installed ones (checked at its start)
+missing_model: rt10-missing-model                       # the load-error check asks for this model on engine B
+model_per_engine: smallest chat model installed on each engine, the same for every pair (recorded in the outcomes)
+profiles:
+  reduced:                     # the TODO's reduced profile; limit 2 h on the GPU
+    modes: ["off", "on"]           # paired: the same pairs and repetitions in both modes, off first
+    frequent_pairs: [[ollama, llamacpp]]
+    frequent_repetitions: 30
+    repetitions: 5
+    limit_s: 7200
+  full:                        # RT-10 as the study asks (>= 30 repetitions on every switch)
+    modes: ["off", "on"]
+    frequent_pairs: []
+    frequent_repetitions: 30
+    repetitions: 30
+    limit_s: null
+thresholds:
+  switch_timeout_s: 180        # a switch that answers later is a failed switch
+  hang_timeout_s: 30           # a hung engine must be given up within this
+  vram_release_mb: 300         # A's own VRAM after the switch away from it (nvidia-smi, per process)
+  vram_release_wait_s: 20
+  residue_mb: 256              # total VRAM growth after A->B->A against the first A
+  delta: 0.05                  # non-inferiority margin of the pass rate (LAB-2c's rule)
+# The time budget (dry run) is computed from these estimates, not measured: replaced by RT-10's own numbers after a run
+estimates_s:
+  cold: {default: 20, ollama: 12, llamacpp: 15, colibri: 20, strata: 30, vllm: 90}
+  warm: {default: 10, ollama: 4, llamacpp: 6, colibri: 10, strata: 15, vllm: 60}   # vLLM is stopped, never suspended
+  answer: 8
+  settle: 2
+  hang: 60
+  load_error: 40
+  campaign: 120
+  restart: 90                  # the staging copy restarted with the switch flipped
+verdict_rule:
+  hard_checks: [concurrent, hang, load_error, third_party, orphans]
+  rule: >
+    LAB-2c: every hard check holds with the switch on; the pass rate of the repeated checks on is not below off and
+    non-inferior (one-sided 95 % upper bound of p_off - p_on, Newcombe hybrid score, < delta); only then the switch
+    time p50 on <= off. Fewer switches than planned in a mode: not_measured.
