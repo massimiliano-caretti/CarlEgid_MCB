@@ -10,6 +10,7 @@ simple turn, the prompts are byte for byte as before. The system never edits its
   exposure.py        what the layer did on a turn (RSN-M1's counters and failure kinds; RSN-M3's inputs)
   counters.py        RSN-M1: activation and bypass, the hint kept in the prompt, the decision changed, the failure kinds
   simulation.py      RSN-3: an admissible card's solver run in the sandbox on the problem's numbers, and its "what if"
+  rules.py           RSN-4: a rule from the request's input -> output examples (DSL enumerator + the model's candidates)
   experience/        RSN-8: subtask experiences (store, retrieval); RSN-9: their idle distillation and promotion
   learning_data.py   RSN-DATA: the versioned learning rows from lab and pilot runs, with the held-out guard
   turn.py            the loop's one entry point after the Intent Contract is built

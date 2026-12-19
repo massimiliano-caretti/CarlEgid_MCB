@@ -460,7 +460,7 @@ Ask = Callable[..., Awaitable[str]]
 
 async def extract_requirements(request: str, ask: Ask | None = None, plan: bool = False,
                                contract_fields: dict | None = None, model_lines: bool = False,
-                               readings: bool = False, structure: bool = False) -> RequirementSet:
+                               readings: bool = False, structure: bool = False, rule: bool = False) -> RequirementSet:
     """
     Short single-line request (or no model): deterministic split. Otherwise one side question to the resident model;
     its list is merged with the deterministic constraints and the dropped bullets. Any failure falls back to the
@@ -469,7 +469,9 @@ async def extract_requirements(request: str, ask: Ask | None = None, plan: bool 
     (the question then asks for them too); None keeps the question exactly as it always was. readings
     (agent.readings, with contract_fields): the question may also give one READING line (engine/agents/intent/readings.py).
     structure (reasoning.problem_structure on a hard turn, with contract_fields): one STRUCTURE line too, its value in
-    contract_fields["structure"] (None when the answer has none; engine/agents/reasoning/representation.py).
+    contract_fields["structure"] (None when the answer has none; engine/agents/reasoning/representation.py). rule
+    (reasoning.rule_induction, with structure, when the request gives examples): one RULE line too, the model's
+    candidate programs in contract_fields["rule"] (engine/agents/reasoning/rules.py).
     """
     if ask is None or not wants_model_extraction(request, model_lines):
         return deterministic_requirements(request)
@@ -484,15 +486,23 @@ async def extract_requirements(request: str, ask: Ask | None = None, plan: bool 
         from engine.agents.reasoning import representation
         template = template.replace(CONTRACT_TAIL, representation.REQUEST_LINE.replace("{", "{{").replace("}", "}}")
                                     + CONTRACT_TAIL, 1)
+    rule = bool(rule and structure)
+    if rule:
+        from engine.agents.reasoning import rules
+        template = template.replace(CONTRACT_TAIL, rules.REQUEST_LINE.replace("{", "{{").replace("}", "}}")
+                                    + CONTRACT_TAIL, 1)
     prompt = template.format(plan=" and of the plan being carried out" if plan else "",
                              max=MAX_REQUIREMENTS, request=prose_of(request).strip()[:4000])
     try:
-        answer = await ask(prompt, EXTRACTION_ANSWER_TOKENS + (representation.STRUCTURE_ANSWER_TOKENS if structure else 0))
+        answer = await ask(prompt, EXTRACTION_ANSWER_TOKENS + (representation.STRUCTURE_ANSWER_TOKENS if structure else 0)
+                           + (rules.RULE_ANSWER_TOKENS if rule else 0))
     except Exception as exc:                                # a help, not a requirement of the turn
         logger.warning("Requirements extraction by the model failed: %s", exc)
         answer = ""
     if structure:
         answer, contract_fields["structure"] = representation.split_line(answer)
+    if rule:
+        answer, contract_fields["rule"] = rules.split_line(answer)
     if contract_fields is not None:
         answer, fields = split_contract_lines(answer)
         contract_fields.update(fields)

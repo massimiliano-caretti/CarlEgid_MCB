@@ -83,6 +83,8 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
     NotTrialled("reasoning.simulation", "elsewhere", "RSN-3's simulation runs only on hard turns whose structure fits a "
                 "method card: judged by RSN-RUN (the same arm with and without it, the LAB-2c rule); its checks "
                 "tests/unit/agents/reasoning/test_simulation.py"),
+    NotTrialled("reasoning.rule_induction", "elsewhere", "the rule from examples acts only on a hard coding turn whose "
+                "request has input -> output examples, judged by RSN-RUN on the GPU with LAB-2c"),
     NotTrialled("agent.trajectory_labels", "deployer", "a deployer's choice: labels each coding turn pass / fail / "
                 "reverted for an export (GET /api/runs/trajectories); it changes no turn, so there is nothing to gain "
                 "or lose in a turn"),

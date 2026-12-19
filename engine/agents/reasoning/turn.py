@@ -6,8 +6,9 @@ contract; what happened is recorded (exposure.py). With reasoning.method_hints o
 the method library (RSN-2, methods/matcher.py) and the one admissible method goes to the single hint slot. With
 reasoning.subtask_memory on, the active subtask experiences (RSN-8, experience/retrieve.py) are retrieved by the same
 structure and the subtask's intent. With reasoning.simulation on, an admissible card's solver runs in the sandbox on
-the problem's numbers (RSN-3, simulation.py). Every candidate meets the slot's precedence rule (slot.py); the losers are recorded
-as suppressed, never sent. Nothing runs on any other turn: no prompt, note or state changes.
+the problem's numbers (RSN-3, simulation.py); with reasoning.rule_induction, the request's input -> output examples
+give a rule verified on all of them (RSN-4, rules.py). Every candidate meets the slot's precedence rule (slot.py);
+the losers are recorded as suppressed, never sent. Nothing runs on any other turn: no prompt, note or state changes.
 
 after_contract() is the synchronous part (no sandbox, no network); after_contract_async() adds the items that wait on
 a process or a server, then records the turn (exposure, the hint's delivery under the note's budget, the trace event).
@@ -36,8 +37,22 @@ def timed(exposure: Exposure, item: str, started: float) -> None:
     exposure.item_ms[item] = round(exposure.item_ms.get(item, 0.0) + (time.perf_counter() - started) * 1000, 3)
 
 
+def asks(loop: Any, request_text: str) -> dict[str, bool]:
+    """The side question's extra lines on this turn: the STRUCTURE line (RSN-1) and, with reasoning.rule_induction and
+    input -> output examples in the request, the RULE line (RSN-4: the model's candidate programs)."""
+    from engine.agents.reasoning import representation
+
+    found = {"structure": representation.wanted(loop)}
+    if found["structure"] and _setting(loop, "rule_induction"):
+        from engine.agents.intent.detectors import examples_of
+
+        if examples_of(request_text):
+            found["rule"] = True
+    return found
+
+
 # --------------------------------------------------------------------------- #
-# The synchronous part: structure, method, experience
+# The synchronous part: structure, method, rule, experience
 # --------------------------------------------------------------------------- #
 
 def _structured(loop: Any, fields: dict | None) -> tuple[Exposure | None, Any]:
@@ -59,6 +74,12 @@ def _structured(loop: Any, fields: dict | None) -> tuple[Exposure | None, Any]:
                 started = time.perf_counter()
                 matcher.apply(contract, structure, exposure)
                 timed(exposure, "method", started)
+            if _setting(loop, "rule_induction") and contract.examples:      # RSN-4: a rule verified on the examples
+                from engine.agents.reasoning import rules
+
+                started = time.perf_counter()
+                rules.apply(contract, fields.get("rule"), exposure)
+                timed(exposure, "rule", started)
             if _setting(loop, "subtask_memory"):           # RSN-8: one verified subtask experience
                 from engine.agents.reasoning.experience import retrieve
 

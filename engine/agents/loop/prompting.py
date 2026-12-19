@@ -379,13 +379,13 @@ class PromptMixin:
         is already fixed) and, in a feature / bug turn, the acceptance-tests-first note.
         """
         from engine.agents.modes.requirements import extract_requirements
-        from engine.agents.reasoning import representation, turn as reasoning_turn
+        from engine.agents.reasoning import turn as reasoning_turn
 
         model_lines = bool(self._agent_setting("requirements_model_extraction", False))
         contract_fields = {} if self.intent_enabled() else None
         extra = {} if contract_fields is None else {   # agent.readings: a READING line; reasoning.problem_structure on a
             "contract_fields": contract_fields, "readings": bool(self._agent_setting("readings", False)),
-            "structure": representation.wanted(self)}  # hard turn: a STRUCTURE line (engine/agents/reasoning)
+            **reasoning_turn.asks(self, request_text)}  # hard turn: STRUCTURE (and RULE) lines (engine/agents/reasoning)
         try:
             self.requirements = await extract_requirements(request_text, ask, plan=plan, model_lines=model_lines, **extra)
         except Exception as exc:                                  # a help, never a reason to fail the turn

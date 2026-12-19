@@ -2150,6 +2150,10 @@ reasoning:                             # the reasoning layer (TODO_LIST 1.0b, en
   simulation: false                    # RSN-3: when an admissible method card fits the structure, a small Python model (its solver with the problem's numbers) runs in the
                                        # task sandbox with carlegid_math; "what if X is N" = the same model with that one parameter changed, the rest listed as held; the
                                        # computed result takes the hint slot above the bare method. Needs problem_structure; OFF
+  rule_induction: false                # RSN-4: when a hard turn's request gives input -> output examples, the intent side question also asks for up to 3 candidate
+                                       # expressions (RULE line, no extra call); a bounded enumerator over a small DSL (arithmetic, string, list operations) adds its own;
+                                       # every candidate is verified on all the examples, the simplest consistent one wins and goes to the hint slot as a hypothesis with its
+                                       # support. Needs problem_structure; OFF
 
 midi:                                  # MIDI files: create_midi, inspect_file / summarize_document on .mid/.midi/.kar (engine/formats/midi)
   soundfont: ""                        # path of a .sf2/.sf3 SoundFont ("" = looked for in /usr/share/sounds/sf2, /usr/share/soundfonts, ~/.local/share/soundfonts, <carlegid_tools env>/share/soundfonts)

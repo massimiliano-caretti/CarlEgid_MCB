@@ -80,3 +80,7 @@ class ReasoningSettings:
     # parameter changed; the result takes the single hint slot (above the bare method). Needs problem_structure; no model
     # call; OFF by default
     simulation: bool = False
+    # rule_induction (RSN-4, engine/agents/reasoning/rules.py): on a hard turn whose request carries input -> output
+    # examples, the side question's RULE line (the model's candidates) plus a bounded DSL enumerator, all verified on the
+    # examples; the simplest consistent rule is a hypothesis with its support in the single hint slot. OFF
+    rule_induction: bool = False
