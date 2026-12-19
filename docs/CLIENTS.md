@@ -537,9 +537,9 @@ works as described above.
 With `engines.native_suspend: true` as well (off by default, RT-8) the coordinator gives the GPU back by the cheapest
 action each engine has natively, chosen on what was measured on this machine: llama-server is started with
 `--sleep-idle-seconds` at its idle limit (when the build lists it, b13043 does) and may then stay asleep instead of being
-stopped; vLLM is started with `--enable-sleep-mode` (and `VLLM_SERVER_DEV_MODE=1`, its development API, called only at
-its loopback address) and may sleep (`POST /sleep?level=1&mode=wait`: its weights to RAM) and wake (`POST /wake_up`)
-instead of being stopped and started again; Strata's `POST /unload` is weighed against a stop the same way. For each
+stopped; Strata's `POST /unload` is weighed against a stop the same way. vLLM is only ever stopped, as before: its own
+sleep mode needs its development API, so CarlEgid never starts it with that API open and never asks it to sleep
+(owner's decision, 2026-12-19); colibrì is stopped too. For each
 engine and model it compares the action now plus its way back (the wake, the reload, or the measured cold start of
 RT-5) and picks another action than before only when all its numbers were measured and it is clearly cheaper (10% and
 0.5 s); never while a request runs; a suspend counts only once the process's own GPU memory is measured down (else it

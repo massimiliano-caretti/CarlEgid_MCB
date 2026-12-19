@@ -211,8 +211,9 @@ class EnginesSettings:
     # llama-server when their measured size + cache + its reserve fit the free VRAM. False = on the CPU beside it
     small_model_coexistence: bool = False
     # RT-8 (engine/llm/engines/native_suspend.py; with runtime_coordinator on): the GPU given back by the cheapest native
-    # action of each engine by measured costs (llama-server's sleep, vLLM's sleep / wake_up, Strata's unload, or the
-    # stop), the wake timed. False = llama-server's command line, the releases and the stops exactly as before
+    # action of each engine by measured costs (llama-server's sleep, Strata's unload, or the stop; vLLM is only
+    # stopped: its sleep needs its development API), the wake timed. False = llama-server's command line, the releases
+    # and the stops exactly as before
     native_suspend: bool = False
     # RT-9 (engine/llm/engines/throughput.py; each off = byte-identical command lines and behaviour): llama-server in
     # llama.cpp's router mode (llamacpp/router_host.py), slots from the measured headroom and KV (adaptive_slots.py), a

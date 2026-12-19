@@ -2,9 +2,9 @@
 Native suspend and wake (RT-8, engines.native_suspend, off by default; with engines.runtime_coordinator on). Off:
 nothing of this module is imported, the lifecycle, the coordinator and llama-server's command line are as before.
 
-The engines can give the GPU back without stopping (suspend_adapters.py, each engine's capability table):
-llama-server sleeps by itself after --sleep-idle-seconds, vLLM sleeps on POST /sleep (its weights to RAM) and wakes on
-POST /wake_up, Strata unloads on POST /unload; each reloads by itself (llama-server, Strata) or on request (vLLM). When
+Some engines can give the GPU back without stopping (suspend_adapters.py, each engine's capability table):
+llama-server sleeps by itself after --sleep-idle-seconds, Strata unloads on POST /unload; each reloads by itself at its
+next request. vLLM and colibri are only ever stopped (vLLM's sleep needs its development API: owner, 2026-12-19). When
 CarlEgid must give the GPU back (the coordinator's make_room, a release, llama-server's idle stop), the coordinator
 picks, per engine and model, the cheapest action its adapter declares:
 
@@ -17,8 +17,7 @@ others stop), and that one is also kept when its own cost is not known: nothing 
 replaces it only when it is clearly cheaper (MARGIN and MARGIN_S). It acts only when no request runs (the
 coordinator's count; llama.cpp's own), and a suspend counts only once the process's own GPU memory is measured down
 to its residue (nvidia-smi, per process; not measurable = stopped as before); a suspend that still leaves too little
-for the next model is stopped after all (escalate) and remembered (short_mb). vLLM must also fit its weights in the
-free RAM (MemAvailable). Every action and every wake is timed into suspend_costs.py, so the choice follows what
+for the next model is stopped after all (escalate) and remembered (short_mb). Every action and every wake is timed into suspend_costs.py, so the choice follows what
 happened on this machine.
 """
 
@@ -31,7 +30,7 @@ from collections import deque
 from dataclasses import asdict, dataclass, field
 from typing import Any, Awaitable, Callable
 
-from engine.llm.engines import LLAMACPP, STRATA, VLLM
+from engine.llm.engines import LLAMACPP, STRATA
 from engine.llm.engines import suspend_adapters as sa
 from engine.llm.engines.suspend_costs import Costs, costs_in
 
@@ -39,7 +38,6 @@ logger = logging.getLogger(__name__)
 
 MARGIN, MARGIN_S = 0.10, 0.5           # another action: at least 10% and 0.5 s cheaper than the action of before
 RESIDUAL_MAX_MB = 1024                 # a suspended process holding more than this on the GPU did not suspend
-RAM_RESERVE_MB = 4096                  # vLLM's sleep moves its weights to RAM: they and this much must be free
 WAKE_POLL_S = 0.25                     # an automatic wake (llama-server, Strata) polled this often
 WAKE_MAX_S = 600.0                     # ... at most this long
 GRACE_S = 30.0                         # llama-server: its own sleep awaited this long past the idle limit
@@ -64,13 +62,6 @@ async def vram_by_pid() -> dict[int, int] | None:
     return {program.pid: program.used_mb for program in parse_compute_apps(text)} if code == 0 else None
 
 
-def mem_available_mb() -> int | None:
-    from engine.llm.residency.contention import read_meminfo
-
-    found = read_meminfo()
-    return int(found[1]) if found else None
-
-
 @dataclass
 class Choice:
     engine: str
@@ -88,8 +79,8 @@ class Choice:
 class Chooser:
     """The cost model (module docstring), shared by the coordinator's side and the llama.cpp backend's."""
 
-    def __init__(self, costs: Costs, memory: Callable[[], int | None] = mem_available_mb):
-        self.costs, self._memory = costs, memory
+    def __init__(self, costs: Costs):
+        self.costs = costs
         self.decisions: deque = deque(maxlen=20)
 
     def total(self, engine: str, model: str, action: str, asleep: bool = False) -> float | None:
@@ -102,8 +93,7 @@ class Chooser:
             now, later = median(engine, model, "stop_s"), self.costs.cold(engine, model)
         return None if now is None or later is None else round(now + later, 3)
 
-    def choose(self, engine: str, model: str, *, asleep: bool = False, need_mb: int = 0, weights_mb: int = 0,
-               busy: int = 0) -> Choice:
+    def choose(self, engine: str, model: str, *, asleep: bool = False, need_mb: int = 0, busy: int = 0) -> Choice:
         found = sa.native(engine)
         today, options = found.today, found.actions()
         totals = {action: self.total(engine, model, action, asleep) for action in options}
@@ -114,11 +104,6 @@ class Chooser:
                 excluded[sa.SUSPEND] = "it suspends only by its own idle timer, and it is not asleep"
             elif need_mb and short and need_mb >= min(short):
                 excluded[sa.SUSPEND] = f"its suspend left too little GPU memory for {int(min(short))} MB before"
-            elif engine == VLLM:
-                free = self._memory()
-                if free is None or free < weights_mb + RAM_RESERVE_MB:
-                    excluded[sa.SUSPEND] = f"not enough free RAM for its weights ({free} MB free, " \
-                                           f"{weights_mb + RAM_RESERVE_MB} MB needed)"
         if busy:
             reason, best = f"{today} as before: {busy} request(s) running", today
         elif totals.get(today) is None:
@@ -143,35 +128,23 @@ class Chooser:
 # --------------------------------------------------------------------------- #
 
 class NativeSuspend:
+    """The servers CarlEgid starts: a Strata unloads or is stopped, colibri and vLLM are stopped (never suspended);
+    their command lines and environments are never changed. A llama-server asleep is left so (left_asleep)."""
+
     def __init__(self, lifecycle: Any, coordinator: Any = None, *, costs: Costs | None = None,
-                 http: sa.Http | None = None, vram: Vram = vram_by_pid,
-                 memory: Callable[[], int | None] = mem_available_mb):
+                 http: sa.Http | None = None, vram: Vram = vram_by_pid):
         self.life, self.coordinator = lifecycle, coordinator
         self.costs = costs or costs_in(lifecycle.folder)
-        self.chooser = Chooser(self.costs, memory)
-        self.adapters: dict[str, sa.Adapter] = {LLAMACPP: sa.LlamaServer(http), VLLM: sa.Vllm(http),
-                                                STRATA: sa.Strata(http, lifecycle.probe)}
+        self.chooser = Chooser(self.costs)
+        self.adapters: dict[str, sa.Adapter] = {LLAMACPP: sa.LlamaServer(http), STRATA: sa.Strata(http, lifecycle.probe)}
         self._vram = vram
-        self.suspended: set[str] = set()            # the engines suspended natively now (escalate)
         self.need_mb = 0                            # the need of the make_room running now (0: none)
         self._tasks: set[asyncio.Task] = set()
-
-    # ------------------------------------------------------------------ the start (lifecycle.plan / _spawned)
-    def start_args(self, engine: str, argv: list[str]) -> list[str]:
-        adapter = self.adapters.get(engine)
-        return adapter.start_args(argv) if adapter is not None else argv
-
-    def spawn_env(self, engine: str) -> dict[str, Any]:
-        """host.spawn's extra keyword ({} = the call as before)."""
-        adapter = self.adapters.get(engine)
-        env = adapter.start_env() if adapter is not None else {}
-        return {"env": env} if env else {}
 
     # ------------------------------------------------------------------ release (lifecycle._release)
     async def release(self, life: Any, owned: Any, drain: bool = True, force: str = "") -> Any:
         """The GPU given back by the cheapest action (module docstring); force: RT-10's measure of one action."""
         from engine.llm.engines.lifecycle import Outcome
-        from engine.llm.engines.need import path_mb
 
         engine, model = owned.engine, owned.model_id
         if engine in life.released:
@@ -181,22 +154,9 @@ class NativeSuspend:
             problem = await self.coordinator.drain(engine, wait_s=wait)
             if problem:
                 return Outcome(False, engine, f"{problem}: nothing released")
-        weights = path_mb(owned.model_path) if engine == VLLM else 0
-        choice = self.chooser.choose(engine, model, need_mb=self.need_mb, weights_mb=weights)
+        choice = self.chooser.choose(engine, model, need_mb=self.need_mb)
         action, began = force or choice.action, life._clock()
-        if action == sa.SUSPEND and engine in self.adapters:
-            answer = await self.adapters[engine].suspend(owned.url, life._key(engine), wait)
-            if answer == sa.SUSPENDED and await self._released(owned, model):
-                self.costs.record(engine, model, "suspend_s", life._clock() - began)
-                life.released.add(engine)
-                self.suspended.add(engine)
-                logger.info("%s (pid %s) suspended: its GPU memory is free, the process keeps running", engine,
-                            owned.pid)
-                return Outcome(True, engine)
-            logger.info("%s (pid %s) did not suspend (%s): stopped", engine, owned.pid,
-                        answer if answer != sa.SUSPENDED else "its GPU memory stayed")
-            began = life._clock()
-        elif action == sa.UNLOAD:
+        if action == sa.UNLOAD:
             outcome = await life._release_today(owned, drain)          # Strata's POST /unload, as before
             if outcome.ok:
                 self.costs.record(engine, model, "unload_s" if engine in life.released else "stop_s",
@@ -207,56 +167,25 @@ class NativeSuspend:
             self.costs.record(engine, model, "stop_s", life._clock() - began)
         return outcome
 
-    async def _released(self, owned: Any, model: str) -> bool:
-        """The suspended process's own GPU memory (and its children's) measured down to its residue."""
-        identity = self.life.identity
-        pids = identity.family(owned.pid) if identity is not None else {owned.pid}
-        used = await self._vram()
-        if used is None:
-            return False                              # not measurable: never assumed released
-        held = sum(used.get(pid, 0) for pid in pids)
-        self.costs.record(owned.engine, model, "residual_mb", held)
-        return held <= RESIDUAL_MAX_MB
-
     # ------------------------------------------------------------------ back (lifecycle._ready)
     async def ready(self, life: Any, engine: str, url: str, model_id: str) -> Any:
-        """A running server that serves the model: as before, unless its model is off the GPU (a Strata unloaded, a
-        vLLM asleep): the GPU is made free first, then vLLM is woken (timed), Strata's reload at the next request is
-        timed (polled)."""
+        """A running server that serves the model: as before, unless it is a Strata whose model is unloaded: the GPU
+        is made free first, then its reload at the next request is timed (polled)."""
         from engine.llm.engines.lifecycle import Outcome
 
-        key, adapter = life._key(engine), self.adapters.get(engine)
-        if engine == STRATA:
-            ours = engine in life.released
-            cold = ours or await life.probe.loaded(url, key) is False
-            if cold:
-                problem = await life._free_gpu(engine, life.plan(engine, model_id))
-                if problem:
-                    return Outcome(False, engine, problem)
-                life.released.discard(engine)
-                self.suspended.discard(engine)
-                if ours:
-                    self._watch_wake(engine, model_id, url, key, "wake_unload_s")
-            return Outcome(True, engine, model_id=model_id, cold=cold)
-        owned = life.owned(engine) if engine == VLLM else None
-        if owned is None or not (engine in life.released or await adapter.asleep(url, key) is True):
+        if engine != STRATA:
             return Outcome(True, engine, model_id=model_id)
-        problem = await life._free_gpu(engine, life.plan(engine, model_id))
-        if problem:
-            return Outcome(False, engine, problem)
-        began = life._clock()
-        problem = await adapter.resume(url, key, float(getattr(life._engines_settings(), "start_timeout_s", 600)
-                                                       or 600))
-        if not problem:
-            self.costs.record(engine, owned.model_id, "wake_suspend_s", life._clock() - began)
+        key = life._key(engine)
+        ours = engine in life.released
+        cold = ours or await life.probe.loaded(url, key) is False
+        if cold:
+            problem = await life._free_gpu(engine, life.plan(engine, model_id))
+            if problem:
+                return Outcome(False, engine, problem)
             life.released.discard(engine)
-            self.suspended.discard(engine)
-            if self.coordinator is not None:
-                self.coordinator.states.observe(engine, "ready", "woken (POST /wake_up)", model=owned.model_id)
-            return Outcome(True, engine, model_id=model_id)
-        logger.warning("%s (pid %s) did not wake (%s): stopped and started again", engine, owned.pid, problem)
-        stopped = await life._stop(owned)
-        return await life._ensure(engine, model_id) if stopped.ok else stopped
+            if ours:
+                self._watch_wake(engine, model_id, url, key, "wake_unload_s")
+        return Outcome(True, engine, model_id=model_id, cold=cold)
 
     def _watch_wake(self, engine: str, model: str, url: str, key: str, kind: str) -> None:
         """An automatic reload (the next request loads the model) timed from here until the engine reports it."""
@@ -296,44 +225,38 @@ class NativeSuspend:
 
     async def escalate(self, coordinator: Any, target: str, need: Any, holders: list, own_ollama: list[str],
                        free0: Any, released: list[str], outcome: Any) -> Any:
-        """After make_room's confirmation: when the GPU was not given back although every holder was released, the ones
-        only suspended are stopped (as before RT-8) and the release confirmed again; their short need remembered."""
+        """After make_room's confirmation: when the GPU was not given back although every holder was released, a
+        llama-server left asleep is stopped (as before RT-8) and the release confirmed again; its short need
+        remembered."""
         self.need_mb = 0
         if outcome.ok:
             return outcome
-        life, stopped = self.life, False
+        stopped = False
         for holder in holders:
-            if holder.kind == "server" and holder.runtime in self.suspended:
-                owned = life.owned(holder.runtime)
-                self.costs.record(holder.runtime, holder.model, "short_mb", outcome.need_mb)
-                self.suspended.discard(holder.runtime)
-                if owned is not None and (await life._stop(owned)).ok:
-                    stopped = True
-            elif holder.kind == "llamacpp" and getattr(getattr(holder.handle, "_server", None), "asleep", False):
+            if holder.kind == "llamacpp" and getattr(getattr(holder.handle, "_server", None), "asleep", False):
                 self.costs.record(LLAMACPP, holder.model, "short_mb", outcome.need_mb)
                 await holder.handle.yield_to_chat("\x00engine-selector", 0.0)
                 stopped = stopped or getattr(holder.handle, "_server", None) is None
         if not stopped:
             return outcome
-        logger.info("A suspended engine left too little GPU memory for %s: stopped", target)
+        logger.info("A llama-server left asleep left too little GPU memory for %s: stopped", target)
         return await coordinator._confirm(target, need, holders, own_ollama, free0, released)
 
     def snapshot(self) -> dict[str, Any]:
-        return {"table": sa.table(), "costs": self.costs.snapshot(), "suspended": sorted(self.suspended),
-                "decisions": list(self.chooser.decisions)[-5:]}
+        return {"table": sa.table(), "costs": self.costs.snapshot(), "decisions": list(self.chooser.decisions)[-5:]}
 
     # ------------------------------------------------------------------ RT-10's measure
     async def measure(self, engine: str) -> dict[str, Any]:
-        """One suspend (or Strata's unload) and its way back on the running server CarlEgid started, timed and
-        recorded (RT-10, with the owner's GPU go: it moves a real model; no model request is made: vLLM's wake is
-        its POST /wake_up, Strata's reload and llama-server's wake are timed at the next real request)."""
+        """Strata's unload and its way back on the running server CarlEgid started, timed and recorded (RT-10, with
+        the owner's GPU go: it moves a real model; no model request is made: Strata's reload and llama-server's wake
+        are timed at the next real request; vLLM and colibri are only stopped)."""
         life = self.life
-        if engine not in (VLLM, STRATA):
+        if engine != STRATA:
             return {"engine": engine, "measured": False, "reason": "no native suspend of its own to measure here"}
         owned = life.owned(engine)
         if owned is None:
             return {"engine": engine, "measured": False, "reason": "not started by CarlEgid"}
-        action = sa.SUSPEND if sa.native(engine).suspend and not sa.native(engine).self_timed else sa.UNLOAD
+        action = sa.UNLOAD
         async with life._lock:
             released = await self.release(life, owned, force=action)
             back = await self.ready(life, engine, owned.url, owned.model_id) if released.ok else released
@@ -449,5 +372,4 @@ def attach_backend(backend: Any, data_dir: Any) -> LlamaSleep:
     return backend.native_sleep
 
 
-__all__ = ["Choice", "Chooser", "LlamaSleep", "NativeSuspend", "attach", "attach_backend", "detach", "mem_available_mb",
-           "vram_by_pid"]
+__all__ = ["Choice", "Chooser", "LlamaSleep", "NativeSuspend", "attach", "attach_backend", "detach", "vram_by_pid"]

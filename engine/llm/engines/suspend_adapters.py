@@ -1,24 +1,23 @@
 """
 What each engine can do by itself to give the GPU back (RT-8, engines.native_suspend; native_suspend.py chooses), as
-its adapter declares it, and the HTTP calls that do it (tests replace them). Nothing is asked of an engine that its
-adapter does not declare.
+its adapter declares it, and the HTTP calls that read its state (tests replace them). Nothing is asked of an engine
+that its adapter does not declare.
 
   engine     suspend (process kept, GPU freed)     unload (model leaves)   resume                     stop  before RT-8
   llamacpp   sleeps by itself after                 -                       auto: its next request     yes   stop
              --sleep-idle-seconds (b13043+);                                reloads the model
              GET /props "is_sleeping"
-  vllm       POST /sleep?level=1&mode=wait          -                       explicit: POST /wake_up    yes   stop
-             (weights to RAM, KV dropped; needs                             (GET /is_sleeping)
-             --enable-sleep-mode and
-             VLLM_SERVER_DEV_MODE=1)
+  vllm       - (owner 2026-12-19: its sleep needs   -                       -                          yes   stop
+             vLLM's development API)
   strata     -                                      POST /unload?wait=N     auto: its next request     yes   unload
                                                                             (GET /health "loaded")
   colibri    -                                      -                       -                          yes   stop
   ollama     -                                      keep_alive 0            auto                       never unload
 
-vLLM's sleep endpoints belong to its development API (VLLM_SERVER_DEV_MODE=1): CarlEgid calls them ONLY at a
-loopback address (local_server.loopback_problem, the same guard every local server passes), refused before any
-connection otherwise, and starts vLLM with them only on the loopback address it always uses.
+vLLM is only ever stopped: it is never started with --enable-sleep-mode nor with VLLM_SERVER_DEV_MODE (that opens
+vLLM's development API), and no sleep or wake call is ever sent to it. The admin calls that remain (llama-server's GET
+/props) go ONLY to a loopback address (local_server.loopback_problem, the same guard every local server passes),
+refused before any connection otherwise.
 """
 
 from __future__ import annotations
@@ -33,10 +32,7 @@ logger = logging.getLogger(__name__)
 
 SUSPEND, UNLOAD, STOP = "suspend", "unload", "stop"
 ACTIONS = (SUSPEND, UNLOAD, STOP)
-AUTO, EXPLICIT = "auto", "explicit"
-SUSPENDED = "suspended"                     # an adapter's suspend that worked
-VLLM_SLEEP_FLAG = "--enable-sleep-mode"
-VLLM_DEV_ENV = {"VLLM_SERVER_DEV_MODE": "1"}
+AUTO = "auto"
 LLAMA_SLEEP_FLAG = "--sleep-idle-seconds"
 
 
@@ -47,7 +43,7 @@ class Native:
     suspend: bool = False
     unload: bool = False
     stop: bool = False
-    resume: str = ""                         # auto | explicit | "" (none)
+    resume: str = ""                         # auto (its next request brings the model back) | "" (none)
     today: str = STOP                        # what CarlEgid did before RT-8: the fallback
     self_timed: bool = False                 # it suspends by itself (llama-server's idle timer), never on request
 
@@ -100,23 +96,12 @@ class Http:
 
 
 class Adapter:
-    """An engine without native suspend: it is stopped (or, Ollama, unloaded) as before."""
+    """An engine without native suspend: it is stopped (or, Ollama, unloaded) as before. No adapter changes an
+    engine's command line or environment, and none suspends on request: llama-server sleeps by its own timer."""
     native = Native("")
 
     def __init__(self, http: Http | None = None):
         self.http = http or Http()
-
-    def start_args(self, argv: list[str]) -> list[str]:
-        return list(argv)
-
-    def start_env(self) -> dict[str, str]:
-        return {}
-
-    async def suspend(self, url: str, key: str = "", wait_s: float = 0.0) -> str:
-        return "not supported"
-
-    async def resume(self, url: str, key: str = "", timeout_s: float = 600.0) -> str:
-        return "not supported"
 
     async def asleep(self, url: str, key: str = "") -> bool | None:
         """The model is off the GPU while the process runs (None = not known)."""
@@ -138,36 +123,6 @@ class LlamaServer(Adapter):
         return found if isinstance(found, bool) else None
 
 
-class Vllm(Adapter):
-    native = Native(VLLM, suspend=True, stop=True, resume=EXPLICIT, today=STOP)
-
-    def start_args(self, argv: list[str]) -> list[str]:
-        return list(argv) if VLLM_SLEEP_FLAG in argv else [*argv, VLLM_SLEEP_FLAG]
-
-    def start_env(self) -> dict[str, str]:
-        return dict(VLLM_DEV_ENV)
-
-    async def suspend(self, url: str, key: str = "", wait_s: float = 0.0) -> str:
-        """Level 1 (the weights kept in RAM, the KV cache dropped), mode=wait: a request still running is finished,
-        never aborted (CarlEgid asks only when none runs: the coordinator's count)."""
-        status, body = await self.http.call("POST", url, "/sleep", key=key, params={"level": "1", "mode": "wait"},
-                                            timeout_s=max(30.0, wait_s + 30.0))
-        if status == 200 and isinstance(body, dict) and body.get("status") == "sleeping":
-            return SUSPENDED if await self.asleep(url, key) is not False else "it still reports it is awake"
-        return body if status == 0 else f"HTTP {status}"
-
-    async def resume(self, url: str, key: str = "", timeout_s: float = 600.0) -> str:
-        status, body = await self.http.call("POST", url, "/wake_up", key=key, timeout_s=timeout_s)
-        if status == 200 and isinstance(body, dict) and body.get("status") == "awake":
-            return ""
-        return body if status == 0 else f"HTTP {status}: {body}"
-
-    async def asleep(self, url: str, key: str = "") -> bool | None:
-        status, body = await self.http.call("GET", url, "/is_sleeping", key=key, timeout_s=5.0)
-        found = body.get("is_sleeping") if status == 200 and isinstance(body, dict) else None
-        return found if isinstance(found, bool) else None
-
-
 class Strata(Adapter):
     """Strata's POST /unload (lifecycle.py's HttpProbe.unload, the call it made before RT-8), generalised: an unload
     the native choice makes, timed, its reload at the next request measured."""
@@ -182,9 +137,10 @@ class Strata(Adapter):
         return None if loaded is None else not loaded
 
 
-ADAPTERS: dict[str, type[Adapter]] = {LLAMACPP: LlamaServer, VLLM: Vllm, STRATA: Strata}
+ADAPTERS: dict[str, type[Adapter]] = {LLAMACPP: LlamaServer, STRATA: Strata}
 TABLE: dict[str, Native] = {
-    LLAMACPP: LlamaServer.native, VLLM: Vllm.native, STRATA: Strata.native,
+    LLAMACPP: LlamaServer.native, STRATA: Strata.native,
+    VLLM: Native(VLLM, stop=True, today=STOP),          # stop only: its sleep needs vLLM's development API (owner)
     COLIBRI: Native(COLIBRI, stop=True, today=STOP),
     OLLAMA: Native(OLLAMA, unload=True, resume=AUTO, today=UNLOAD),     # the daemon is never stopped
 }
@@ -199,6 +155,5 @@ def table() -> dict[str, dict[str, Any]]:
     return {engine: found.to_dict() for engine, found in TABLE.items()}
 
 
-__all__ = ["ACTIONS", "ADAPTERS", "Adapter", "AUTO", "EXPLICIT", "Http", "LLAMA_SLEEP_FLAG", "LlamaServer", "Native",
-           "STOP", "SUSPEND", "SUSPENDED", "Strata", "TABLE", "UNLOAD", "VLLM_DEV_ENV", "VLLM_SLEEP_FLAG", "Vllm",
-           "native", "refused", "root_of", "table"]
+__all__ = ["ACTIONS", "ADAPTERS", "Adapter", "AUTO", "Http", "LLAMA_SLEEP_FLAG", "LlamaServer", "Native", "STOP",
+           "SUSPEND", "Strata", "TABLE", "UNLOAD", "native", "refused", "root_of", "table"]

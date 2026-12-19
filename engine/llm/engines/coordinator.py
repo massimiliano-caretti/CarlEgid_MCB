@@ -23,8 +23,8 @@ the reranker, the Docling / Parakeet helpers, background jobs), each with a stat
   rollback      the engine each model was last served by is kept (note_served): a new engine that fails before
                 serving gives the turn back to it (handover.rollback)
   native        RT-8 (engines.native_suspend, `suspend`): each release is the cheapest native action by measured costs
-                (native_suspend.py: a vLLM sleeps, a llama-server asleep stays so, a Strata unloads, or a stop), and a
-                suspend that leaves too little for the next model is stopped after all (escalate)
+                (native_suspend.py: a llama-server asleep stays so, a Strata unloads, or a stop; vLLM is only stopped),
+                and a llama-server asleep that leaves too little for the next model is stopped after all (escalate)
 
 Only memory is read on the turn's common path; Ollama's report and nvidia-smi only when something must be released.
 """

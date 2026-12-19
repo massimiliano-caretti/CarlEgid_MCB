@@ -35,8 +35,9 @@ colibrì and vLLM cannot unload, they are stopped. A released Strata is a cold e
 measure wants it again, the GPU is made free first as for a start (the other engine CarlEgid started released, its
 idle llama-server stopped, its own Ollama models unloaded), then its next request loads the model. A Strata that
 reports its model unloaded (GET /health "loaded": false) is cold in the same way, whoever unloaded it. With
-engines.native_suspend (RT-8, `suspender`): every release is the cheapest native action by measured costs and a vLLM
-asleep is woken (native_suspend.py); off, everything above as it is.
+engines.native_suspend (RT-8, `suspender`): every release is the cheapest native action by measured costs (a Strata
+unloads or is stopped; colibri and vLLM are only stopped, their command lines and environments never changed) and a
+Strata's reload is timed (native_suspend.py); off, everything above as it is.
 """
 
 from __future__ import annotations
@@ -248,8 +249,6 @@ class EngineLifecycle:
             argv, cwd = command_line(str(config.start_command), values)
         except ValueError as exc:
             return f"remote_models.{engine}.start_command: {exc}"
-        if self.suspender is not None:                     # RT-8: vLLM with its sleep mode
-            argv = self.suspender.start_args(engine, argv)
         if cwd is not None and not os.path.isdir(cwd):
             return f"{LABELS[engine]}: the folder {cwd} of the start command does not exist"
         missing = self.missing_program(argv, cwd)
@@ -388,7 +387,7 @@ class EngineLifecycle:
                 return self._failed(engine, f"{problem}: {LABELS[engine]} not started")
             self.coordinator.states.observe(engine, "starting", "started by CarlEgid", model=str(values["model_id"]))
         logger.info("Starting %s: %s", LABELS[engine], " ".join(shlex.quote(part) for part in argv))
-        pid = self.host.spawn(argv, cwd, log, **(self.suspender.spawn_env(engine) if self.suspender else {}))
+        pid = self.host.spawn(argv, cwd, log)
         watch.started(pid)
         owned = Owned(engine=engine, pid=pid, pgid=pid, create_time=self.host.create_time(pid) or 0.0,
                       url=self.url(engine), port=int(values["port"]), model_path=str(values["model_path"]),
@@ -455,7 +454,7 @@ class EngineLifecycle:
         """A server that answers and serves the model: as it is, unless it is a Strata whose model is unloaded
         (released by CarlEgid, or "loaded": false): then the GPU is made free first, as for a start, and its next
         request loads the model (cold)."""
-        if self.suspender is not None:                 # RT-8: a vLLM asleep is woken, a reload timed (native_suspend.py)
+        if self.suspender is not None:                 # RT-8: a Strata's reload timed (native_suspend.py)
             return await self.suspender.ready(self, engine, url, model_id)
         if engine not in UNLOADABLE:
             return Outcome(True, engine, model_id=model_id)

@@ -52,8 +52,9 @@ config of it are one model when their files match; vLLM reads other files and is
                    residency; total_time_select.py gathers its inputs (capabilities, the GPU's holder, health),
                    turn_workload.py the turn's size and kind, engine_health.py the recent failures (decaying)
   native_suspend.py  RT-8 (engines.native_suspend, off by default): the GPU given back by each engine's cheapest native
-                   action by measured costs (suspend_adapters.py: llama-server's sleep, vLLM's sleep / wake_up, Strata's
-                   unload, or a stop; suspend_costs.py: the measured actions and wakes, data/engines/native_suspend.json)
+                   action by measured costs (suspend_adapters.py: llama-server's sleep, Strata's unload, or a stop;
+                   vLLM is only stopped; suspend_costs.py: the measured actions and wakes,
+                   data/engines/native_suspend.json)
   throughput.py    RT-9 (engines.llamacpp_router, adaptive_parallel, drafter_per_task, param_autocalibration, off by
                    default): llama.cpp's router mode (llamacpp/router_host.py; router_compare.py is RT-10's comparison),
                    slots from the measured headroom (adaptive_slots.py), the drafter by net gain per kind

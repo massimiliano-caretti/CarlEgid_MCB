@@ -18,13 +18,12 @@ class ProcessHost:
     def __init__(self):
         self._children: dict[int, subprocess.Popen] = {}
 
-    def spawn(self, argv: list[str], cwd: str | None, log: Path, env: dict[str, str] | None = None) -> int:
-        """env: variables added to CarlEgid's own for this process (RT-8's vLLM sleep mode; None = inherited)."""
+    def spawn(self, argv: list[str], cwd: str | None, log: Path) -> int:
+        """CarlEgid's own environment inherited, nothing added (vLLM is never given VLLM_SERVER_DEV_MODE)."""
         log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("ab") as handle:
             process = subprocess.Popen(argv, cwd=cwd or None, stdout=handle, stderr=subprocess.STDOUT,
-                                       stdin=subprocess.DEVNULL, start_new_session=True,
-                                       env={**os.environ, **env} if env else None)
+                                       stdin=subprocess.DEVNULL, start_new_session=True)
         self._children[process.pid] = process
         return process.pid
 

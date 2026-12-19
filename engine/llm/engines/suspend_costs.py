@@ -6,8 +6,8 @@ native_suspend.py reads them to choose).
                                      the last KEPT samples of each kind, newest last; a new file (an older CarlEgid
                                      never reads it), rewritten whole (atomic), a file it cannot read is started again
     suspend_s / unload_s / stop_s    the action itself, from the call to its confirmation
-    wake_suspend_s / wake_unload_s   back to serving after it: vLLM's POST /wake_up, llama-server's and Strata's model
-                                     loaded again by the next request (polled)
+    wake_suspend_s / wake_unload_s   back to serving after it: llama-server's and Strata's model loaded again by the
+                                     next request (polled); vLLM is only stopped (owner, 2026-12-19)
     residual_mb                      what a suspended process still held on the GPU (nvidia-smi, per process)
     short_mb                         a need its suspend did NOT free (the coordinator had to stop it after all)
 

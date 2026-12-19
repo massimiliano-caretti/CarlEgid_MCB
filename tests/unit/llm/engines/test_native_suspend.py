@@ -8,9 +8,11 @@ network.
   2  a capability table per engine, declared by its adapter
   3  the choice: suspend / unload / stop by measured cost (action now + its way back), unknown = as before
   4  never with a request running: drained first, else nothing is done
-  5  a suspend counts only once the process's own GPU memory is measured down; too little for the next model = stopped
-  6  every action and wake timed and recorded (vLLM's /wake_up, Strata's reload, llama-server's wake)
-  7  vLLM's admin calls only to a loopback address, refused before any connection otherwise
+  5  vLLM is only ever stopped (owner, 2026-12-19): never started with --enable-sleep-mode nor VLLM_SERVER_DEV_MODE,
+     never sent /sleep, /wake_up or /is_sleeping, even with the switch on and its old suspend costs measured cheaper;
+     a llama-server asleep that leaves too little for the next model is stopped after all and remembered
+  6  every action and wake timed and recorded (Strata's reload, llama-server's wake)
+  7  the admin calls (llama-server's /props) only to a loopback address, refused before any connection otherwise
   8  Strata's POST /unload generalised (timed, chosen against a stop), and RT-10's measure
   9  llama-server: --sleep-idle-seconds only with the switch, left asleep at its idle limit or in a handover only when
      measured cheaper, its VRAM then counted as free
@@ -36,17 +38,17 @@ from tests.unit.llm.engines.test_engine_strata_lifecycle import PACK, URL as STR
 from tests.unit.llm.engines.test_runtime_coordinator import Running, coordinated
 from tests.unit.llm.engines.test_runtime_faults import MODELS
 
-VLLM_URL = "http://127.0.0.1:8787/v1"
 QWEN = MODELS["vllm"]
 
 
-class FakeHttp(sa.Http):
-    """vLLM's /sleep, /wake_up, /is_sleeping and llama-server's /props, /completion, behind the real loopback guard;
-    `clock` (the lifecycle's) advances by `wake_s` at a wake."""
+FORBIDDEN = ("/sleep", "/wake_up", "/is_sleeping")         # vLLM's development API: never called
 
-    def __init__(self, clock=None, wake_s: float = 3.0):
-        self.calls, self.sleeping, self.clock, self.wake_s = [], {}, clock, wake_s
-        self.wake_ok, self.sleep_status = True, "sleeping"
+
+class FakeHttp(sa.Http):
+    """llama-server's /props, behind the real loopback guard; every call recorded."""
+
+    def __init__(self):
+        self.calls, self.sleeping = [], {}
 
     async def call(self, method, url, path, *, key="", params=None, json=None, timeout_s=30.0):
         problem = sa.refused(url)
@@ -54,57 +56,46 @@ class FakeHttp(sa.Http):
             return 0, problem
         root = sa.root_of(url)
         self.calls.append((method, root, path, params))
-        if path == "/sleep":
-            self.sleeping[root] = self.sleep_status == "sleeping"
-            return 200, {"status": self.sleep_status, "level": 1}
-        if path == "/wake_up":
-            if not self.wake_ok:
-                return 500, None
-            if self.clock is not None:
-                self.clock.now += self.wake_s
-            self.sleeping[root] = False
-            return 200, {"status": "awake", "tags": None}
-        if path in ("/is_sleeping", "/props"):
+        if path == "/props":
             return 200, {"is_sleeping": self.sleeping.get(root, False)}
-        if path == "/completion":
-            return 200, "ok"
         return 404, None
 
 
-def native_setup(tmp_path, *, memory: int = 64000, cold=None, llama=None, residual: int = 300):
-    """(life, host, probe, ollama, coordinator, suspender, http, envs): the coordinated fakes with RT-8 on; the GPU's
-    free memory and each process's own follow vLLM's sleep."""
+def native_setup(tmp_path, *, cold=None, llama=None, llama_mb: int = 300):
+    """(life, host, probe, ollama, coordinator, suspender, http, spawns): the coordinated fakes with RT-8 on; each
+    process CarlEgid started holds 6000 MB while alive, a llama-server (pid 77) llama_mb while it runs; `spawns` keeps
+    the keywords of every spawn (none = the call as before)."""
     life, host, probe, ollama, settings, coordinator = coordinated(tmp_path, llama=llama)
     settings.engines.native_suspend = True
-    http = FakeHttp(life._clock)
+    http = FakeHttp()
     colds = dict(cold or {})
 
     def held(pid) -> int:
         proc = host.procs.get(pid)
-        if not proc or not proc["alive"]:
-            return 0
-        asleep = http.sleeping.get(f"http://127.0.0.1:{proc['port']}")
-        return residual if asleep else 6000
+        return 6000 if proc and proc["alive"] else 0
+
+    def llama_held() -> int:
+        return llama_mb if llama is not None and getattr(llama, "_server", None) is not None else 0
 
     async def vram():
-        return {pid: held(pid) for pid in host.procs}
+        return {**{pid: held(pid) for pid in host.procs}, 77: llama_held()}
 
     async def gpu():
         used = (sum(int(entry.get("size_vram") or 0) for entry in ollama.ps.values()) >> 20) + \
-            sum(held(pid) for pid in host.procs)
+            sum(held(pid) for pid in host.procs) + llama_held()
         return SimpleNamespace(available=True, total_mb=8192, free_mb=8192 - used)
     life._gpu = gpu
     suspender = ns.NativeSuspend(life, coordinator, costs=Costs(life.folder, cold=lambda e, m: colds.get((e, m))),
-                                 http=http, vram=vram, memory=lambda: memory)
+                                 http=http, vram=vram)
     coordinator.suspend = life.suspender = suspender
-    envs = []
+    spawns = []
     spawn = host.spawn
 
-    def spawning(argv, cwd, log, env=None):
-        envs.append(env)
+    def spawning(argv, cwd, log, **keywords):
+        spawns.append(keywords)
         return spawn(argv, cwd, log)
     host.spawn = spawning
-    return life, host, probe, ollama, coordinator, suspender, http, envs
+    return life, host, probe, ollama, coordinator, suspender, http, spawns
 
 
 def seed(costs: Costs, engine: str, model: str, **kinds) -> None:
@@ -113,7 +104,8 @@ def seed(costs: Costs, engine: str, model: str, **kinds) -> None:
             costs.record(engine, model, kind, value)
 
 
-def vllm_suspend_wins(suspender, cold_s: float = 60.0):
+def vllm_old_suspend_cheaper(suspender, cold_s: float = 60.0):
+    """The costs that made vLLM sleep before the owner's decision: a suspend measured far cheaper than a stop."""
     seed(suspender.costs, "vllm", QWEN, suspend_s=1.0, wake_suspend_s=4.0, stop_s=2.0)
     suspender.costs._cold = lambda e, m: cold_s if (e, m) == ("vllm", QWEN) else None
 
@@ -140,16 +132,13 @@ def test_1_off_the_coordinator_has_no_suspender_and_vllm_starts_and_stops_as_bef
     assert asyncio.run(life.release("vllm")).ok and signalled(host, pid) == [signal.SIGINT]
 
 
-def test_1_on_vllm_starts_with_its_sleep_mode_and_the_dev_api_only_in_its_environment(tmp_path):
-    life, host, *_, envs = native_setup(tmp_path)
+def test_1_on_every_server_starts_exactly_as_off(tmp_path):
+    life, host, *_, spawns = native_setup(tmp_path)
     suspender, life.suspender = life.suspender, None
     off = {engine: life.plan(engine)[0] for engine in ("vllm", "colibri", "strata")}
     life.suspender = suspender
-    assert life.plan("vllm")[0] == off["vllm"] + ["--enable-sleep-mode"]
-    assert life.plan("colibri")[0] == off["colibri"] and life.plan("strata")[0] == off["strata"]
-    assert asyncio.run(life.ensure("vllm", QWEN)).ok and envs == [{"VLLM_SERVER_DEV_MODE": "1"}]
-    assert host.started[-1][0][-1] == "--enable-sleep-mode"
-    assert suspender.spawn_env("colibri") == {} and suspender.spawn_env("strata") == {}
+    assert {engine: life.plan(engine)[0] for engine in off} == off
+    assert not hasattr(suspender, "start_args") and not hasattr(suspender, "spawn_env")
 
 
 def test_1_the_coordinator_attaches_and_detaches_it_with_the_switch(tmp_path):
@@ -159,7 +148,8 @@ def test_1_the_coordinator_attaches_and_detaches_it_with_the_switch(tmp_path):
     services = SimpleNamespace(settings=settings, ollama=ollama, memory_planner=SimpleNamespace(runtime_turns=None))
     attached = RuntimeCoordinator(life, services).attach()
     assert isinstance(attached.suspend, ns.NativeSuspend) and life.suspender is attached.suspend
-    assert attached.snapshot()["native_suspend"]["table"]["vllm"]["resume"] == "explicit"
+    assert attached.snapshot()["native_suspend"]["table"]["vllm"] == {
+        "suspend": False, "unload": False, "stop": True, "resume": "", "today": "stop", "self_timed": False}
     attached.detach()
     assert attached.suspend is None and life.suspender is None
 
@@ -183,7 +173,7 @@ def test_1_memory_reuse_wires_the_llama_cpp_side_only_with_both_switches(tmp_pat
 def test_2_each_engine_declares_its_native_actions():
     found = sa.table()
     assert set(found) == {"llamacpp", "vllm", "strata", "colibri", "ollama"}
-    assert sa.native("vllm").actions() == ("suspend", "stop") and found["vllm"]["resume"] == "explicit"
+    assert sa.native("vllm").actions() == ("stop",) and found["vllm"]["resume"] == ""
     assert sa.native("llamacpp").actions() == ("suspend", "stop") and found["llamacpp"]["self_timed"]
     assert sa.native("strata").actions() == ("unload", "stop") and found["strata"]["today"] == "unload"
     assert sa.native("colibri").actions() == ("stop",) and found["ollama"] == {
@@ -193,10 +183,10 @@ def test_2_each_engine_declares_its_native_actions():
     assert sa.native("unknown").actions() == ("stop",)
 
 
-def test_2_the_adapters_add_only_what_their_engine_needs():
-    assert sa.Vllm().start_args(["vllm", "serve", "m"]) == ["vllm", "serve", "m", "--enable-sleep-mode"]
-    assert sa.Vllm().start_args(["vllm", "--enable-sleep-mode"]) == ["vllm", "--enable-sleep-mode"]
-    assert sa.Strata().start_args(["strata"]) == ["strata"] and sa.Strata().start_env() == {}
+def test_2_no_adapter_for_vllm_and_none_changes_a_command_line_or_suspends_on_request():
+    assert set(sa.ADAPTERS) == {"llamacpp", "strata"} and not hasattr(sa, "Vllm")
+    for name in ("start_args", "start_env", "suspend", "resume"):
+        assert not hasattr(sa.Adapter, name)
     flags = {"--sleep-idle-seconds", "--jinja"}
     assert sa.LlamaServer.sleep_args(flags, 600) == ["--sleep-idle-seconds", "600"]
     assert sa.LlamaServer.sleep_args({"--jinja"}, 600) == [] and sa.LlamaServer.sleep_args(flags, 0) == []
@@ -210,7 +200,7 @@ def test_2_the_adapters_add_only_what_their_engine_needs():
 def chooser(tmp_path):
     colds = {}
     costs = Costs(tmp_path, cold=lambda e, m: colds.get((e, m)))
-    return ns.Chooser(costs, memory=lambda: 64000), costs, colds
+    return ns.Chooser(costs), costs, colds
 
 
 @pytest.mark.parametrize("engine", ["vllm", "strata", "colibri", "llamacpp"])
@@ -221,31 +211,21 @@ def test_3_unknown_costs_keep_what_was_done_before(chooser, engine):
     assert all(value is None for value in found.totals.values())
 
 
-def test_3_vllm_suspends_only_when_clearly_cheaper_than_a_stop_and_a_cold_start(chooser):
+def test_3_vllm_is_stopped_even_when_a_suspend_was_measured_cheaper(chooser):
     choose, costs, colds = chooser
-    seed(costs, "vllm", "m", suspend_s=1.0, wake_suspend_s=4.0, stop_s=2.0)
-    assert choose.choose("vllm", "m").action == "stop"                         # the cold start never measured
+    seed(costs, "vllm", "m", suspend_s=1.0, wake_suspend_s=4.0, stop_s=2.0)    # e.g. measured by an older CarlEgid
     colds[("vllm", "m")] = 60.0
-    found = choose.choose("vllm", "m", weights_mb=8000)
-    assert found.action == "suspend" and found.totals == {"suspend": 5.0, "stop": 62.0}
-    assert "suspend: 5.0 s" in found.reason and "stop 62.0 s" in found.reason
-    colds[("vllm", "m")] = 3.2                                                 # 5.0 vs 5.2: not 10% and 0.5 s
-    assert choose.choose("vllm", "m").action == "stop"
-    colds[("vllm", "m")] = 60.0
-    choose._memory = lambda: 9000                                              # its 8 GB of weights + 4 GB reserve
-    found = choose.choose("vllm", "m", weights_mb=8000)
-    assert found.action == "stop" and "not enough free RAM" in found.excluded["suspend"]
-    choose._memory = lambda: None
-    assert choose.choose("vllm", "m").action == "stop"                        # RAM not known: never assumed
+    found = choose.choose("vllm", "m")
+    assert found.action == "stop" and found.totals == {"stop": 62.0} and found.excluded == {}
 
 
 def test_3_a_suspend_that_once_left_too_little_is_not_chosen_for_as_much(chooser):
     choose, costs, colds = chooser
-    seed(costs, "vllm", "m", suspend_s=1.0, wake_suspend_s=4.0, stop_s=2.0)
-    colds[("vllm", "m")] = 60.0
-    costs.record("vllm", "m", "short_mb", 7900)
-    assert choose.choose("vllm", "m", need_mb=5000).action == "suspend"
-    found = choose.choose("vllm", "m", need_mb=7900)
+    seed(costs, "llamacpp", "m", wake_suspend_s=2.0, stop_s=0.5)
+    colds[("llamacpp", "m")] = 12.0
+    costs.record("llamacpp", "m", "short_mb", 7900)
+    assert choose.choose("llamacpp", "m", asleep=True, need_mb=5000).action == "suspend"
+    found = choose.choose("llamacpp", "m", asleep=True, need_mb=7900)
     assert found.action == "stop" and "7900 MB before" in found.excluded["suspend"]
 
 
@@ -277,118 +257,92 @@ def test_3_llama_server_suspends_only_by_its_own_timer_and_a_request_keeps_today
 # 4: never with a request running
 # --------------------------------------------------------------------------- #
 
-def test_4_a_request_running_on_vllm_is_never_put_to_sleep_or_cut(tmp_path):
+def test_4_a_request_running_on_vllm_is_never_cut_and_vllm_is_stopped_only_once_it_ended(tmp_path):
     life, host, probe, ollama, coordinator, suspender, http, _ = native_setup(tmp_path)
-    vllm_suspend_wins(suspender)
+    vllm_old_suspend_cheaper(suspender)
 
     async def scenario():
         assert (await life.ensure("vllm", QWEN)).ok
+        pid = life.owned("vllm").pid
         request = await Running(ollama.gpu, "vllm").start()
         busy = await life.release("vllm", drain=False)
         handover = await life.ensure("colibri", "Inkling-Q4")
+        during = list(signalled(host, pid))
         request.done.set()
         await request.task
-        return busy, handover, await life.release("vllm")
-    busy, handover, after = asyncio.run(scenario())
-    pid = life.owned("vllm").pid
-    assert not busy.ok and "answering 1 request" in busy.reason and not handover.ok
-    assert signalled(host, pid) == [] and [call for call in http.calls if call[2] == "/sleep"] == [(
-        "POST", "http://127.0.0.1:8787", "/sleep", {"level": "1", "mode": "wait"})]   # only once it ended
-    assert after.ok and life.released == {"vllm"} and host.alive(pid)
+        return pid, busy, handover, during, await life.release("vllm")
+    pid, busy, handover, during, after = asyncio.run(scenario())
+    assert not busy.ok and "answering 1 request" in busy.reason and not handover.ok and during == []
+    assert after.ok and signalled(host, pid) == [signal.SIGINT] and life.released == set() and http.calls == []
 
 
 # --------------------------------------------------------------------------- #
-# 5: the VRAM confirmed
+# 5: vLLM only stopped; a llama-server asleep short of the need stopped after all
 # --------------------------------------------------------------------------- #
 
-def test_5_a_suspend_whose_process_keeps_its_gpu_memory_is_stopped_instead(tmp_path):
-    life, host, probe, ollama, coordinator, suspender, http, _ = native_setup(tmp_path, residual=5000)
-    vllm_suspend_wins(suspender)
-    asyncio.run(life.ensure("vllm", QWEN))
-    pid = life.owned("vllm").pid
-    assert asyncio.run(life.release("vllm")).ok
-    assert signalled(host, pid) == [signal.SIGINT] and life.released == set()
-    assert suspender.costs.samples("vllm", QWEN, "residual_mb")[-1] == 5000
+def test_5_vllm_starts_without_its_sleep_mode_or_dev_api_and_a_release_stops_it(tmp_path):
+    life, host, probe, ollama, coordinator, suspender, http, spawns = native_setup(tmp_path)
+    vllm_old_suspend_cheaper(suspender)
+
+    async def scenario():
+        assert (await life.ensure("vllm", QWEN)).ok
+        pid = life.owned("vllm").pid
+        handover = await life.ensure("colibri", "Inkling-Q4")         # vLLM gives the GPU back: stopped
+        return pid, handover
+    pid, handover = asyncio.run(scenario())
+    argv = host.started[0][0]
+    assert "--enable-sleep-mode" not in argv and not any("VLLM_SERVER_DEV_MODE" in part for part in argv)
+    assert spawns and all(keywords == {} for keywords in spawns)                # no environment added to any start
+    assert handover.ok and signalled(host, pid) == [signal.SIGINT] and life.owned("vllm") is None
+    assert life.released == set() and http.calls == [] and coordinator.states.state("vllm") == rs.STOPPED
+    assert suspender.chooser.decisions[-1]["engine"] == "vllm" and suspender.chooser.decisions[-1]["action"] == "stop"
+    assert suspender.costs.samples("vllm", QWEN, "suspend_s") == [1.0, 1.0, 1.0]   # nothing suspended
 
 
-def test_5_a_gpu_that_cannot_be_measured_never_counts_as_released(tmp_path):
-    life, host, probe, ollama, coordinator, suspender, http, _ = native_setup(tmp_path)
-    vllm_suspend_wins(suspender)
+def test_5_the_real_process_host_adds_nothing_to_the_environment(tmp_path, monkeypatch):
+    import subprocess
 
-    async def unreadable():
-        return None
-    suspender._vram = unreadable
-    asyncio.run(life.ensure("vllm", QWEN))
-    pid = life.owned("vllm").pid
-    assert asyncio.run(life.release("vllm")).ok and signalled(host, pid) == [signal.SIGINT]
+    from engine.llm.engines import process_host
+
+    seen = []
+
+    class Popen:
+        pid = 4242
+
+        def __init__(self, argv, **keywords):
+            seen.append((argv, keywords))
+    monkeypatch.delenv("VLLM_SERVER_DEV_MODE", raising=False)
+    monkeypatch.setattr(subprocess, "Popen", Popen)
+    assert process_host.ProcessHost().spawn(["vllm", "serve", "m"], None, tmp_path / "log" / "vllm.log") == 4242
+    (argv, keywords), = seen
+    assert argv == ["vllm", "serve", "m"] and keywords.get("env") is None        # CarlEgid's own, inherited
 
 
-def test_5_a_suspended_vllm_that_leaves_too_little_for_the_next_model_is_stopped_and_remembered(tmp_path,
-                                                                                                monkeypatch):
+def test_5_a_llama_server_left_asleep_short_of_the_next_model_is_stopped_and_remembered(tmp_path, monkeypatch):
+    from tests.unit.llm.engines.test_engine_lifecycle import FakeLlama
+
     monkeypatch.setitem(rs.CAPABILITIES, "colibri", rs.Capabilities(stop=True, offload=False))   # a strict need
-    life, host, probe, ollama, coordinator, suspender, http, _ = native_setup(tmp_path, residual=900)
-    vllm_suspend_wins(suspender)
-    asyncio.run(life.ensure("vllm", QWEN))
-    pid = life.owned("vllm").pid
+    llama = FakeLlama()
+    llama._server = SimpleNamespace(model="qwen3-coder:30b", base_url="http://127.0.0.1:9911", pid=77)
+    llama._active = 0
+    life, host, probe, ollama, coordinator, suspender, http, _ = native_setup(tmp_path, llama=llama, llama_mb=900)
+    http.sleeping["http://127.0.0.1:9911"] = True
+    seed(suspender.costs, "llamacpp", "qwen3-coder:30b", wake_suspend_s=2.0, stop_s=0.5)
+    suspender.costs._cold = lambda e, m: 15.0
     ollama.ps.clear()
 
     async def scenario():
         async with life._lock:
             return await coordinator.make_room("colibri", Need(weights_mb=7800))
     outcome = asyncio.run(scenario())
-    assert outcome.ok and signalled(host, pid) == [signal.SIGINT] and life.owned("vllm") is None
-    assert suspender.costs.samples("vllm", QWEN, "short_mb") == [7800] and suspender.need_mb == 0
-    assert suspender.chooser.choose("vllm", QWEN, need_mb=7800).action == "stop"
-
-
-def test_5_a_suspended_vllm_frees_the_card_for_the_next_engine(tmp_path):
-    life, host, probe, ollama, coordinator, suspender, http, _ = native_setup(tmp_path)
-    vllm_suspend_wins(suspender)
-
-    async def scenario():
-        assert (await life.ensure("vllm", QWEN)).ok
-        return await life.ensure("colibri", "Inkling-Q4")
-    assert asyncio.run(scenario()).ok
-    vllm = json.loads((tmp_path / "data" / "engines" / "owned.json").read_text())["vllm"]
-    assert host.alive(vllm["pid"]) and not signalled(host, vllm["pid"]) and life.released == {"vllm"}
-    assert coordinator.states.state("vllm") == rs.SUSPENDED and coordinator.last.ok
-    assert suspender.costs.samples("vllm", QWEN, "suspend_s") == [1.0, 1.0, 1.0, 0.0]
+    assert outcome.ok and llama._server is None and llama.yields
+    assert suspender.costs.samples("llamacpp", "qwen3-coder:30b", "short_mb") == [7800] and suspender.need_mb == 0
+    assert suspender.chooser.choose("llamacpp", "qwen3-coder:30b", asleep=True, need_mb=7800).action == "stop"
 
 
 # --------------------------------------------------------------------------- #
 # 6: the wake timed
 # --------------------------------------------------------------------------- #
-
-def test_6_vllm_is_woken_after_the_gpu_is_free_and_its_wake_recorded(tmp_path):
-    life, host, probe, ollama, coordinator, suspender, http, _ = native_setup(tmp_path)
-    vllm_suspend_wins(suspender)
-
-    async def scenario():
-        await life.ensure("vllm", QWEN)
-        await life.release("vllm")
-        ollama.load("qwen3.5:9b")                                    # CarlEgid's model loaded meanwhile
-        return await life.ensure("vllm", QWEN)
-    back = asyncio.run(scenario())
-    assert back.ok and not back.started and len(host.started) == 1 and ollama.unloaded[-1] == "qwen3.5:9b"
-    paths = [call[2] for call in http.calls]
-    assert paths == ["/sleep", "/is_sleeping", "/wake_up"]
-    assert suspender.costs.samples("vllm", QWEN, "wake_suspend_s")[-1] == 3.0 and life.released == set()
-    assert coordinator.states.state("vllm") == rs.READY
-
-
-def test_6_a_vllm_that_does_not_wake_is_stopped_and_started_again(tmp_path):
-    life, host, probe, ollama, coordinator, suspender, http, _ = native_setup(tmp_path)
-    vllm_suspend_wins(suspender)
-    http.wake_ok = False
-
-    async def scenario():
-        await life.ensure("vllm", QWEN)
-        pid = life.owned("vllm").pid
-        await life.release("vllm")
-        return pid, await life.ensure("vllm", QWEN)
-    pid, back = asyncio.run(scenario())
-    assert back.ok and back.started and signalled(host, pid) == [signal.SIGINT] and len(host.started) == 2
-
 
 def test_6_strata_s_reload_after_its_unload_is_timed(tmp_path):
     life, host, probe, ollama, coordinator, suspender, http, _ = native_setup(tmp_path)
@@ -448,7 +402,7 @@ def admin_http(monkeypatch):
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        return httpx.Response(200, json={"status": "sleeping", "is_sleeping": True})
+        return httpx.Response(200, json={"is_sleeping": True})
 
     def fake_client(kind, pinned=False, *, check=None, timeout=None, **options):
         assert kind == "local"
@@ -460,21 +414,19 @@ def admin_http(monkeypatch):
 @pytest.mark.parametrize("url", ["http://10.0.0.5:8787/v1", "http://192.168.1.20:8787/v1", "http://example.org/v1",
                                  "ftp://127.0.0.1:8787/v1"])
 def test_7_an_admin_call_to_another_computer_is_refused_before_any_connection(admin_http, url):
-    status, why = asyncio.run(sa.Http().call("POST", url, "/sleep", params={"level": "1"}))
+    status, why = asyncio.run(sa.Http().call("GET", url, "/props"))
     assert status == 0 and why.startswith("refused: ") and admin_http == []
-    assert asyncio.run(sa.Vllm().suspend(url)).startswith("refused: ") and admin_http == []
-    assert asyncio.run(sa.Vllm().resume(url)).startswith("refused: ") and admin_http == []
+    assert asyncio.run(sa.LlamaServer().asleep(url)) is None and admin_http == []
 
 
-def test_7_the_loopback_admin_calls_reach_vllm_s_endpoints(admin_http):
-    for url in (VLLM_URL, "http://localhost:8787/v1", "http://[::1]:8787/v1"):
-        assert asyncio.run(sa.Vllm().suspend(url, "k1")) == sa.SUSPENDED
-    first, check = admin_http[0], admin_http[1]
-    assert str(first.url) == "http://127.0.0.1:8787/sleep?level=1&mode=wait" and first.method == "POST"
-    assert first.headers["authorization"] == "Bearer k1" and str(check.url) == "http://127.0.0.1:8787/is_sleeping"
+def test_7_the_loopback_admin_calls_reach_llama_server_s_props(admin_http):
+    for url in ("http://127.0.0.1:9911", "http://localhost:9911/v1", "http://[::1]:9911/v1"):
+        assert asyncio.run(sa.LlamaServer().asleep(url, "k1")) is True
+    first = admin_http[0]
+    assert str(first.url) == "http://127.0.0.1:9911/props" and first.method == "GET"
+    assert first.headers["authorization"] == "Bearer k1"
     assert {request.url.host for request in admin_http} == {"127.0.0.1", "localhost", "::1"}
-    assert asyncio.run(sa.LlamaServer().asleep("http://127.0.0.1:9911")) is True
-    assert str(admin_http[-1].url) == "http://127.0.0.1:9911/props"
+    assert {request.url.path for request in admin_http} == {"/props"}
 
 
 # --------------------------------------------------------------------------- #
@@ -494,17 +446,22 @@ def test_8_strata_unloads_as_before_with_unknown_costs_and_stops_when_that_is_me
     assert len(probe.unloads) == 1 and suspender.costs.samples("strata", PACK, "stop_s")[-1] == 0.0
 
 
-def test_8_rt10_measures_one_suspend_and_its_wake_on_vllm(tmp_path):
+def test_8_rt10_measures_strata_s_unload_and_reload_and_never_vllm(tmp_path):
     life, host, probe, ollama, coordinator, suspender, http, _ = native_setup(tmp_path)
+    assert asyncio.run(suspender.measure("strata"))["reason"] == "not started by CarlEgid"
+    answers = iter([False, True])
+    probe.loaded = lambda url, key="": _value(next(answers, True))
 
     async def scenario():
-        await life.ensure("vllm", QWEN)
-        return await suspender.measure("vllm")
-    found = asyncio.run(scenario())
-    assert found["measured"] and found["action"] == "suspend" and found["costs"]["wake_suspend_s"]["median"] == 3.0
-    assert found["costs"]["residual_mb"]["median"] == 300 and life.released == set()
-    assert asyncio.run(suspender.measure("strata"))["reason"] == "not started by CarlEgid"
-    assert asyncio.run(suspender.measure("colibri"))["reason"] == "no native suspend of its own to measure here"
+        await life.ensure("strata", PACK)
+        found = await suspender.measure("strata")
+        await suspender.settled()
+        return found, await suspender.measure("vllm")
+    found, vllm = asyncio.run(scenario())
+    assert found["measured"] and found["action"] == "unload" and probe.unloads == [(STRATA_URL, 5.0)]
+    assert suspender.costs.samples("strata", PACK, "unload_s") == [0.0]
+    assert vllm == {"engine": "vllm", "measured": False, "reason": "no native suspend of its own to measure here"}
+    assert asyncio.run(suspender.measure("colibri"))["measured"] is False and http.calls == []
 
 
 # --------------------------------------------------------------------------- #

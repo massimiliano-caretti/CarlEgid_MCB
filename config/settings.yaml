@@ -335,8 +335,8 @@ engines:                               # OPTIONAL: the engine selector (docs/CLI
                                        # when its measured size + cache + the server's reserve fit the free VRAM; they
                                        # give way when a chat model loads (RT-7). false = on the CPU beside it
   native_suspend: false                # with runtime_coordinator on: the GPU given back by each engine's cheapest native
-                                       # action by measured costs (llama-server sleeps at its idle limit, vLLM sleeps and
-                                       # wakes, Strata unloads, or a stop), never with a request running, the freed
+                                       # action by measured costs (llama-server sleeps at its idle limit, Strata
+                                       # unloads, or a stop; vLLM only stops), never with a request running, the freed
                                        # VRAM confirmed and each wake timed; unknown costs = as before (RT-8). false =
                                        # the command lines, releases and stops as before
   llamacpp_router: false               # llama-server in llama.cpp's router mode (one router, a preset written from the
