@@ -131,6 +131,14 @@ The media environment `carlegid_media` (`requirements/media.txt`, over the agent
 (Apache-2.0), docling-core (MIT) with doclang (Apache-2.0), librosa (ISC), soundfile (BSD-3-Clause), audio-separator (MIT);
 TripoSR's helper also uses scikit-image (BSD-3-Clause), PyYAML (MIT), numpy and Pillow from the agent's environment.
 
+### Rust crates of the desktop helper (`native/carlegid_deskd/Cargo.lock`)
+
+Not in the repository: `cargo` fetches them from crates.io when the user builds the optional desktop helper
+(`python scripts/install/build_deskd.py`, docs/DESKD.md), at the versions of the committed `Cargo.lock`, and links them
+into the binary in the user's own folder. x11rb and x11rb-protocol 0.14.0 (MIT OR Apache-2.0), rustix 1.1.6 and
+linux-raw-sys 0.12.1 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT), bitflags 2.13.2 (MIT OR Apache-2.0),
+gethostname 1.1.0 (Apache-2.0). No C library is linked besides the system's libc and libgcc_s.
+
 ## 3. External programs and services
 
 CarlEgid calls these programs or services when they are installed or configured; it never ships them.

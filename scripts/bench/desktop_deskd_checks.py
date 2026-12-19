@@ -18,7 +18,9 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import random
+import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
@@ -203,8 +205,12 @@ def main(argv: list[str] | None = None) -> int:
     if out.exists():
         raise SystemExit(f"{out} exists: raw runs are never overwritten")
     out.parent.mkdir(parents=True, exist_ok=True)
+    commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True,
+                            text=True).stdout.strip()
     out.write_text(json.dumps({"type": "checks", "bench": "desk-00 deskd §7", "date": datetime.now().isoformat(
-        timespec="seconds"), "results": results}, ensure_ascii=False) + "\n", encoding="utf-8")
+        timespec="seconds"), "commit": commit, "load": [round(v, 2) for v in os.getloadavg()],
+        "display": "Xvfb 1920x1080 (private, own D-Bus)", "results": results}, ensure_ascii=False) + "\n",
+        encoding="utf-8")
     print(json.dumps({"out": str(out), **{k: v.get("holds", v.get("not_run", v)) for k, v in results.items()}},
                      indent=1, ensure_ascii=False, default=str))
     return 0

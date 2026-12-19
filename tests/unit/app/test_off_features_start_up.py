@@ -37,7 +37,11 @@ OFF_AT_START = ("engine.assistant.speech.parakeet_worker", "engine.knowledge.rer
                 "engine.llm.engines.throughput", "engine.llm.backends.llamacpp.router_host",
                 "engine.llm.backends.llamacpp.router_preset", "engine.llm.engines.router_compare",
                 "engine.llm.engines.adaptive_slots", "engine.llm.speeds.drafter_net", "engine.llm.engines.param_space",
-                "engine.llm.engines.param_tuner", "engine.llm.engines.calibration_params")
+                "engine.llm.engines.param_tuner", "engine.llm.engines.calibration_params",
+                # desktop_agent (DESK): off, the desktop helper's modules are never imported (docs/DESKD.md)
+                "engine.tools.desktop.deskd_route", "engine.tools.desktop.deskd_client",
+                "engine.tools.desktop.deskd_proto", "engine.tools.desktop.deskd_release",
+                "engine.tools.desktop.deskd_build")
 
 CHILD = """
 import json, os, sys

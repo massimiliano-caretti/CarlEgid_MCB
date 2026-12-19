@@ -12,8 +12,8 @@ the helper (deskd_route.py); nothing here runs while desktop_agent is off.
   stop()                synchronous, never waits for the event loop: STOP on ctl, STOP_ACK once the server has
                         processed every release; no ack within 20 ms = a hang: SIGKILL, then the engine's own release
                         (deskd_release.py) from the held page
-  watchdog              PING every 100 ms (every 20 ms while the held page lists a held input); no PONG within 50 ms
-                        and nothing pending on the socket = a hang (same response). EOF on ctl = the helper died:
+  watchdog              PING every 100 ms (every 20 ms while the held page lists a held input); a PING unanswered
+                        for 50 ms with nothing pending on the socket = a hang (same response). EOF on ctl = the helper died:
                         the same release, at once
   capture()             FRAME: the pixels are already in the shared ring (BGRX, zero copy: frame_view()); UNCHANGED:
                         nothing changed on screen since the last frame (DAMAGE), nothing was grabbed
@@ -44,6 +44,7 @@ HELLO_TIMEOUT_S = 3.0
 STOP_ACK_TIMEOUT_S = 0.020
 PONG_TIMEOUT_S = 0.050
 PING_IDLE_S, PING_HOLDING_S = 0.100, 0.020
+PING_TICK_S = 0.005                                   # the watchdog's own clock
 RING_SLOTS = 3
 DEFAULT_RING = (3840, 2160)
 KEPT_ENV = ("DISPLAY", "XAUTHORITY", "LANG", "LC_ALL", "XDG_RUNTIME_DIR")
@@ -322,27 +323,33 @@ class DeskdClient:
                     waiter[0].set()
 
     def _watchdog(self) -> None:
+        """One PING outstanding at a time, a fresh one as soon as it is answered and the period has passed: a hang is
+        a PING unanswered for 50 ms with nothing pending on the socket (so a late reader is never taken for it)."""
+        sent = 0
         while not self._closing and not self.dead:
             try:
                 holding = bool(proto.read_page(self._held).held)
             except (TypeError, ValueError):               # closed meanwhile
                 return
-            time.sleep(PING_HOLDING_S if holding else PING_IDLE_S)
+            time.sleep(PING_TICK_S)
             if self._closing or self.dead:
                 return
+            now = time.monotonic_ns()
+            if sent and self._last_pong < sent:           # still outstanding
+                if now - sent < PONG_TIMEOUT_S * 1e9:
+                    continue
+                pending, _, _ = select.select([self._ctl], [], [], 0)
+                if pending:
+                    continue                              # the answer is there: our reader is late, not the helper
+                self._gone("the helper did not answer a PING within 50 ms (hung)", kill=True)
+                return
+            if sent and now - sent < (PING_HOLDING_S if holding else PING_IDLE_S) * 1e9:
+                continue
             sent = time.monotonic_ns()
             try:
                 self._send_ctl(proto.PING)
             except DeskdError:
                 return
-            time.sleep(PONG_TIMEOUT_S)
-            if self._last_pong >= sent or self._closing or self.dead:
-                continue
-            pending, _, _ = select.select([self._ctl], [], [], 0)
-            if pending:
-                continue                                  # the answer is there: our reader is late, not the helper
-            self._gone("the helper did not answer a PING within 50 ms (hung)", kill=True)
-            return
 
     def _gone(self, why: str, kill: bool) -> None:
         """The helper hung or died: kill it, then release everything from the held page on our own connection."""
