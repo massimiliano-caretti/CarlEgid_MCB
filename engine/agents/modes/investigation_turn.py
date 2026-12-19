@@ -21,7 +21,6 @@ import re
 from typing import Any
 
 from engine.agents.modes.investigation import BINARY_RULE, Notebook
-from engine.agents.reasoning.causal import enabled as causal_enabled
 from engine.core.i18n import localized, mark, msg
 from engine.memory.working_memory import changes_topic
 from engine.core.service_views import MemoryKnowledge, MemoryTools, ToolCatalogue
@@ -198,3 +197,10 @@ def _replied(loop: Any) -> bool:
 
 
 __all__ = ["Watch", "after_turn", "enabled", "for_turn"]
+
+
+def causal_enabled(settings) -> bool:
+    """RSN-6's switch, imported on first use: the reasoning layer stays out of start-up."""
+    from engine.agents.reasoning.causal import enabled
+
+    return enabled(settings)

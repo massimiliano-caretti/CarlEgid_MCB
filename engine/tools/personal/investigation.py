@@ -9,7 +9,6 @@ from __future__ import annotations
 
 
 from engine.agents.modes.investigation import CLOSED, DISPROVEN, KINDS, PROVEN, Refused
-from engine.agents.reasoning.causal import enabled as causal_enabled
 from engine.core.service_views import MemoryKnowledge, ToolCatalogue
 from engine.memory.investigations import Investigations
 from engine.tools.framework.base import Tool, ToolContext, ToolResult
@@ -93,3 +92,10 @@ def register_investigation_tool(services: ToolCatalogue) -> bool:
     if services.tools.get(TOOL_NAME) is None:
         services.tools.register(InvestigationTool())
     return True
+
+
+def causal_enabled(settings) -> bool:
+    """RSN-6's switch, imported on first use: the reasoning layer stays out of start-up."""
+    from engine.agents.reasoning.causal import enabled
+
+    return enabled(settings)
