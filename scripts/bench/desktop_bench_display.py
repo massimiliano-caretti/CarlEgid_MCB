@@ -36,7 +36,23 @@ DBUS_DAEMON = "/usr/bin/dbus-daemon" if Path("/usr/bin/dbus-daemon").exists() el
 START_TIMEOUT_S = 15.0
 # Children of the fixture: X11 only, software rendering (never the GPU), no accessibility bridge, no settings written
 FIXTURE_ENV = {"GDK_BACKEND": "x11", "GSK_RENDERER": "cairo", "GDK_DISABLE": "gl,vulkan", "LIBGL_ALWAYS_SOFTWARE": "1",
-               "GTK_A11Y": "none", "NO_AT_BRIDGE": "1", "GSETTINGS_BACKEND": "memory", "XDG_SESSION_TYPE": "x11"}
+               "GTK_A11Y": "none", "NO_AT_BRIDGE": "1", "GSETTINGS_BACKEND": "memory", "XDG_SESSION_TYPE": "x11",
+               "GIO_USE_VFS": "local", "GDK_DEBUG": "no-portals"}     # no gvfs daemon, no desktop portal
+# The private bus starts no service: the system's session.conf would let it activate gvfs or the document portal,
+# which outlive the bench and read the owner's own stores
+BUS_CONFIG = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>session</type>
+  <listen>unix:dir={folder}</listen>
+  <auth>EXTERNAL</auth>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow eavesdrop="true"/>
+    <allow own="*"/>
+  </policy>
+</busconfig>
+"""
 REMOVED = ("WAYLAND_DISPLAY", "XAUTHORITY", "AT_SPI_BUS_ADDRESS", "XDG_CURRENT_DESKTOP", "DESKTOP_SESSION",
            "GNOME_SETUP_DISPLAY")
 
@@ -120,7 +136,9 @@ class PrivateDisplay:
             raise NotPrivate(f"Xvfb answered the owner's own display {self.display}")
 
     def _start_bus(self) -> None:
-        done = subprocess.run([DBUS_DAEMON, "--session", "--fork", "--print-address=1", "--print-pid=1"],
+        config = self.folder / "bus.conf"
+        config.write_text(BUS_CONFIG.format(folder=self.folder), encoding="utf-8")
+        done = subprocess.run([DBUS_DAEMON, f"--config-file={config}", "--fork", "--print-address=1", "--print-pid=1"],
                               capture_output=True, text=True, timeout=START_TIMEOUT_S, env=self.child_env(bus=False))
         lines = done.stdout.split()
         if done.returncode != 0 or len(lines) < 2:

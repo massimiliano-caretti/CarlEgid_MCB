@@ -9,7 +9,8 @@ same computer, kept out of git like all of `data/`).
 | | Plan (written before the run) | Harness | Public record |
 |---|---|---|---|
 | PC-1.1 fine-tuning against Unsloth | [t55-finetune-200](../eval/plans/t55-finetune-200.yaml) | `scripts/bench/finetune_vs_unsloth.py` | [2026-12-09-pc11.json](../eval/results/t55-finetune-200/2026-12-09-pc11.json) |
-| PC-1.2 documents against Open WebUI | [l7-documents-v2](../eval/plans/l7-documents-v2.yaml) | `scripts/bench/rag_vs_openwebui.py` | [2026-12-09-pc12.json](../eval/results/l7-documents-v2/2026-12-09-pc12.json) |
+| PC-1.2 documents against Open WebUI | [desk-00](../eval/results/desk-00/2026-12-19_205204_xvfb_all.jsonl) | the baseline of today's desktop tools (DESK-00, scripted, no model; see "Null and negative results" and eval/README.md) |
+| [l7-documents-v2](../eval/plans/l7-documents-v2.yaml) | `scripts/bench/rag_vs_openwebui.py` | [2026-12-09-pc12.json](../eval/results/l7-documents-v2/2026-12-09-pc12.json) |
 | PC-1.3 coding against OpenHands (descriptive, 4 tasks) | [ca0-trials4](../eval/plans/ca0-trials4.yaml), [ca0-lean3](../eval/plans/ca0-lean3.yaml) | `scripts/bench/coding_vs_openhands.py` | [trials-20261212_140503.json](../eval/results/ca0-trials4/trials-20261212_140503.json), [lean3-3.json](../eval/results/ca0-lean3/lean3-3.json) |
 
 **PC-1.3 is recorded as a description only (n = 4), never as a win or a loss.** The full campaign ([ca0-reduced](../eval/plans/ca0-reduced.yaml)) was stopped by the owner on 2026-12-09 at 07:18, before any task was graded, and the one-hour pilot [ca0-1h](../eval/plans/ca0-1h.yaml) never ran. Two 4-task pilots ran instead, below in "PC-1.3"; the first is unfavourable to CarlEgid, the second is contaminated. Both are also in "Null and negative results".
@@ -247,6 +248,12 @@ Listed so that no unfavourable or empty result is hidden:
   switch under test on, 4 of 20 games solved right and 7 invented answers, against 7 of 20 and 3 with it off: worse.
 - **Word-sense check, 2026-11-18** ([eval/results/word-sense-ab/](../eval/results/word-sense-ab/talks-20261118.json)):
   on 309 lines of talks with 19 wrong words the check flagged none (recall 0, interval 0 to 0.168).
+
+- **Desktop tools, DESK-00 baseline, 2026-12-19**
+  ([eval/results/desk-00/](../eval/results/desk-00/2026-12-19_205204_xvfb_all.jsonl), scripted, no model, private Xvfb
+  display): today's desktop tools completed 119 of 160 task runs (10 skipped: the web tasks need a browser). Typed
+  newlines and upper-case accented letters are lost, there is no drag tool, 6 of 10 stops left a key held (264 inputs
+  after the stop), and 10 of 10 clicks on Send or Delete by pixel went through without a confirmation.
 
 ## Other recorded results (internal A/Bs, not claims)
 

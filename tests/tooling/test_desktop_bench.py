@@ -106,3 +106,9 @@ def test_a_short_live_run_of_todays_tools_stays_in_its_private_display():
     assert results["X1"].inputs_after_stop is not None and results["X1"].real_stop_ms() is not None
     with pytest.raises(desktop_bench_display.NotPrivate):
         desk.display.assert_private()                                        # closed: no action reaches anything
+    assert not desk.display.folder.exists()          # no daemon of the private bus outlived it (gvfs, document portal)
+
+
+def test_the_private_bus_activates_no_service():
+    assert "servicedir" not in desktop_bench_display.BUS_CONFIG and "<include" not in desktop_bench_display.BUS_CONFIG
+    assert desktop_bench_display.FIXTURE_ENV["GIO_USE_VFS"] == "local"
