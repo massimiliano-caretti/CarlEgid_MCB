@@ -21,12 +21,15 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from engine.core import stream_events
 from engine.core.i18n import msg
 from engine.security.permissions.away_hold import BATCH
 from engine.security.permissions.permission_manager import ALLOW_ONCE, ALLOWING_DECISIONS, DENY, EventEmitter
+
+if TYPE_CHECKING:
+    from engine.core.service_views.groups import PermissionsSandbox
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +74,7 @@ def _content(report: dict) -> dict:
     return {}
 
 
-async def decide(services, conversation_id: str, user_id: str | None, arguments: dict[str, Any],
+async def decide(services: PermissionsSandbox, conversation_id: str, user_id: str | None, arguments: dict[str, Any],
                  emit: EventEmitter) -> stream_events.StreamEvent:
     """Opens the dialog, waits for its answer and returns the graph_decision event (also written to the audit log)."""
     summary = summary_of(arguments["graph"], arguments["node"], arguments["when"], arguments["question"])
@@ -93,7 +96,7 @@ async def decide(services, conversation_id: str, user_id: str | None, arguments:
     return stream_events.StreamEvent(RESULT_EVENT, result)
 
 
-def _audit(services, conversation_id: str, user_id: str | None, arguments: dict, summary: str, result: dict) -> None:
+def _audit(services: PermissionsSandbox, conversation_id: str, user_id: str | None, arguments: dict, summary: str, result: dict) -> None:
     """The decision in the audit log (a log error never changes the answer)."""
     from engine.maintenance.audit_log import OUTCOME_DENIED, OUTCOME_OK
 

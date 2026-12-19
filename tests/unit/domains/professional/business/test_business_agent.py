@@ -279,7 +279,12 @@ def test_invoice_check_without_the_xsd(services, tmp_path, monkeypatch):
     agent = _agent()
     moved = tuple(dataclasses.replace(d, target=str(tmp_path / "missing" / d.target.rsplit("/", 1)[-1]))
                   if d.kind == "path" else d for d in agent.dependencies)
-    monkeypatch.setattr(business_tools, "_agent", lambda: dataclasses.replace(agent, dependencies=moved))
+    moved_agent = dataclasses.replace(agent, dependencies=moved)
+    monkeypatch.setattr(business_tools, "_agent", lambda: moved_agent)
+    # _require reads the agent from main_tools: move it there too, or an XSD installed on this machine is found
+    from engine.domains.professional.business import main_tools
+
+    monkeypatch.setattr(main_tools, "_agent", lambda: moved_agent)
     dependencies.clear_cache()
     path = _invoice(tmp_path)
     context, _events = _context(services)

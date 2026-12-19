@@ -92,6 +92,8 @@ STORES: tuple[Store, ...] = (
           "reads it"),
     Store("engine_preferences.json", INCLUDE, "the engine chosen per model (Settings > Models: Auto, Ollama, "
           "llama.cpp, colibrì, vLLM)"),
+    Store("technician", EXCLUDE, "DI26 Linux technician: per-chat cases (a case starts again from the checks) and the "
+          "offline kits of .deb packages (large, downloaded again and verified against the apt index)"),
     Store("scene3d_objects", EXCLUDE, "OBJ-1: the meshes built from Blender code the model wrote for objects the library "
           "lacks, checked and cached; built again on the next request that needs them"),
     Store("scene3d_cache", EXCLUDE, "OBJ-1: the work files of those object builds (code, previews); rebuilt on demand"),
