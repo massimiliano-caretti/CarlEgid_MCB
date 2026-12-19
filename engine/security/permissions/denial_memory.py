@@ -55,12 +55,22 @@ MAX_CHATS = 256                                  # chats remembered at once (the
 MAX_DENIALS = 64                                 # denials remembered per chat and turn
 AUDIT_LABEL = "earlier denial in this turn"      # decided_by of the refused call in the audit log
 
-# Model-facing (English)
-REFUSAL = ("refused without a dialog: the user denied {action} on {target} earlier in this turn; do not try it again "
-           "with another tool: ask the user or propose an alternative.")
+# Model-facing (English). Live 2026-12-19: "go on with the rest of the work" after an unanswered dialog was read as
+# "do it another way": the model rebuilt the refused 3D render by hand (shell, a 377 MB download). Every refusal text
+# now says that the same result must not be reached another way.
+OTHER_WAYS = "shell commands, downloads, installs, other tools"
+DENIED_PERMISSION = ("the user DENIED the permission for this action. Do not retry it, and do not reach the same result "
+                     f"another way ({OTHER_WAYS}): propose an alternative to the user.")
+UNANSWERED_PERMISSION = ("the permission dialog for this action was NOT answered (the person may be away): nothing was "
+                         "done. It is not a refusal, but the action needs the person's OK: do not repeat it now, and do "
+                         f"not reach the same result another way ({OTHER_WAYS}). Do only the work that does not need it, "
+                         "and in your final answer say what this action is for and ask the person to allow it.")
+REFUSAL = ("refused without a dialog: the user denied {action} on {target} earlier in this turn; do not try it again, "
+           f"and do not reach the same result another way ({OTHER_WAYS}): ask the user or propose an alternative.")
 UNANSWERED = ("refused without a dialog: the permission dialog for {action} on {target} was not answered earlier in "
-              "this turn (the person may be away); do not try it again with another tool: go on with the rest of the "
-              "work and, in your final answer, ask the person to allow it.")
+              "this turn (the person may be away); do not try it again, and do not reach the same result another way "
+              f"({OTHER_WAYS}): do only the work that does not need it and, in your final answer, say what it is for "
+              "and ask the person to allow it.")
 SAME_CALL = "the same call"
 
 

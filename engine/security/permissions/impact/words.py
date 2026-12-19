@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 from engine.security.guards.destructive_guard import (PYTHONS, Invocation)
+from engine.security.permissions.impact.downloads import downloaded_programs
 
 if TYPE_CHECKING:
     pass
@@ -274,6 +275,7 @@ def _network_client(invocation: Invocation, base: Path, impact: Impact) -> None:
     name, args = invocation.name, invocation.argv[1:]
     _hosts_in(args, impact)
     impact.network = True
+    downloaded_programs(name, args, impact)                     # a program file fetched by hand is an install
     if name == "curl":
         for index, arg in enumerate(args):
             if arg in ("-o", "--output") and index + 1 < len(args):

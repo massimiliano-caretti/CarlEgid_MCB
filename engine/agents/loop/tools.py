@@ -34,14 +34,15 @@ from engine.agents.loop.tool_hooks import ToolHooksMixin
 
 logger = logging.getLogger(__name__)
 
-# A permission dialog nobody answered within its time (permission_manager settles it "expired"): not a refusal
-UNANSWERED_PERMISSION = ("the permission dialog for this action was NOT answered (the person may be away): nothing was "
-                         "done. It is not a refusal: do not repeat the same call now; go on with the rest of the work, "
-                         "and in your final answer say what this action is for and ask the person to allow it.")
+# A permission dialog nobody answered within its time (permission_manager settles it "expired"): not a refusal, and
+# never a reason to reach the same result another way (denial_memory.py holds the texts)
+UNANSWERED_PERMISSION = denial_memory.UNANSWERED_PERMISSION
+DENIED_PERMISSION = denial_memory.DENIED_PERMISSION
 UNANSWERED_INSTALL = ("the permission dialog for the package install ({packages}) was NOT answered (the person may be "
-                      "away): nothing was installed. It is not a refusal: do not repeat the install now, nor work around "
-                      "it; go on with what does not need it, and in your final answer say which package is missing, why "
-                      "it is needed and the command to install it, or ask the person to allow it.")
+                      "away): nothing was installed. It is not a refusal: do not repeat the install now, nor get the "
+                      "program another way (another package manager, a download, a script); do only what does not "
+                      "need it, and in your final answer say which package is missing, why it is needed and the "
+                      "command to install it, or ask the person to allow it.")
 # A package install that was not approved (agent.confirm_installs: the user's explicit OK every time; unattended runs
 # have nobody to give it)
 INSTALL_REFUSAL = (
@@ -539,7 +540,7 @@ class ToolExecutionMixin(ToolHooksMixin, ToolBookkeepingMixin):
             # live 2026-11-21: reported as "the user DENIED" after its 10 minutes
             return ToolResult.failure(UNANSWERED_PERMISSION), True
         if not allowed:
-            return ToolResult.failure("the user DENIED the permission for this action. Do not retry it: propose an alternative."), True
+            return ToolResult.failure(DENIED_PERMISSION), True
         from engine.agents.loop import date_check
         date_check.fix_written(self, call)               # "departure Sunday 31 October" never reaches the file
         await self._before_side_effect(call, tool)

@@ -33,6 +33,7 @@ from engine.security.permissions.impact.model import (
     URL_PATTERN,
     WRITERS,
 )
+from engine.security.permissions.impact.downloads import run_as_downloaded, substituted_installers
 from engine.security.permissions.impact.words import (
     _archive,
     _copy_like,
@@ -126,6 +127,8 @@ def invocation_impact(invocation: Invocation, base: Path, impact: Impact) -> Non
                 if arg in ("-o", "--output") and index + 1 < len(args):
                     impact.add("writes", _resolve(args[index + 1], base))
         return
+    if name == DYNAMIC:                                         # curl | sh, bash <(curl ...): a downloaded program
+        run_as_downloaded(" ".join(args), impact)
     # Programs whose effects are not known (interpreters, build tools, scripts): their path-like operands are read
     # (and programs known only at run time: curl | sh, source <(...), a command word that is a variable; D67)
     if (PYTHONS.match(name) or name in INTERPRETERS or name in (TOO_DEEP, DYNAMIC)
@@ -158,6 +161,7 @@ def shell_impact(command: str, cwd: Path) -> Impact:
             continue
         base = _resolve(invocation.chdir, current) if invocation.chdir else current
         invocation_impact(invocation, base or current, impact)
+    substituted_installers(command, impact)                     # sh -c "$(curl ...)": downloads run as programs
     impact.reads = [p for p in impact.reads if p != cwd]
     return impact
 

@@ -22,7 +22,8 @@ A chat whose user is away (SG-9, away_hold.py) shows no dialog: the call is held
 
 Package installs (agent.confirm_installs, on by default) are never approved silently: a call of run_shell,
 shell_session or run_python whose impact installs packages (impact.py: apt, dnf, pacman, brew, snap, flatpak, pip,
-conda, npm, cargo...) and every install_package call show the dialog EVERY time, naming the packages and the managers,
+conda, npm, cargo...; a program downloaded by hand, curl of a .tar.xz / .deb / .AppImage or curl | sh: impact/
+downloads.py) and every install_package call show the dialog EVERY time, naming the packages and the managers,
 whatever full access, "always allow", the grants, the path rules or an "auto" policy say (always_ask), and nothing of
 the answer is remembered. The request carries a "package_install" field: the unattended resolvers (scheduled tasks,
 automations, remote channels, the compatible API) deny it, even when the task granted the tool. There is no exception

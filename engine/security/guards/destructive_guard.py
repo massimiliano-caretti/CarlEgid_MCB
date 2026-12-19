@@ -261,10 +261,12 @@ async def guard_tool_call(tool: "Tool", arguments: dict, context: "ToolContext",
                 force_ask=True, always_ask=caution.always_ask, warning=caution.warning, destructive_checked=True,
                 report=settled)
             if not allowed:
+                from engine.security.permissions.denial_memory import (DENIED_PERMISSION, UNANSWERED_PERMISSION,
+                                                                       remember)
+                expired = settled.get("by") == "expired"
                 if settled.get("by") != "stopped":         # agent.denial_memory: not proposed again this turn
-                    from engine.security.permissions.denial_memory import remember
-                    await remember(tool, arguments, context, expired=settled.get("by") == "expired")
-                return ToolResult.failure("the user DENIED the permission for this action. Do not retry it: propose an alternative.")
+                    await remember(tool, arguments, context, expired=expired)
+                return ToolResult.failure(UNANSWERED_PERMISSION if expired else DENIED_PERMISSION)
         if assessment.reversible:
             _approve_reversible(tool, arguments, context, assessment, env)
         return None

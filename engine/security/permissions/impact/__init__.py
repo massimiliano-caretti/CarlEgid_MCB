@@ -11,7 +11,9 @@ The permission step (path_rules.py + permission_manager.py) decides from this, n
               remote of git push/fetch/pull/clone/ls-remote, registries of the package managers, and
               in Python the URL literals and the network modules (requests, urllib, httpx, socket, ...)
   packages    installs of pip/uv/poetry/pdm/pipenv/conda/npm/yarn/pnpm/bun/npx/cargo/go/gem/bundle/composer/
-              apt/dnf/yum/zypper/pacman/brew/snap/flatpak/dotnet/pipx (uninstalls are the destructive guard's job)
+              apt/dnf/yum/zypper/pacman/brew/snap/flatpak/dotnet/pipx (uninstalls are the destructive guard's job),
+              and programs downloaded by hand: curl / wget / aria2c of a program file or archive, curl | sh
+              (downloads.py; data files are not installs)
   git remote  push / fetch / pull / clone / ls-remote / remote update / submodule update / lfs
   processes   kill / pkill / killall / fuser -k / renice / systemctl start|stop|... / service / docker|podman stop|kill
 
