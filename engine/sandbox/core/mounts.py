@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     pass
 
 from engine.core import temporary_scope
+from engine.sandbox.core import program_binds
 from engine.sandbox.core.profiles import PROFILE_OFF, PROFILE_TASK, PURPOSE_INSTALL, normalize_profile
 from engine.sandbox.core.detection import _warn_once, install_hint
 from engine.sandbox.core import detection as _detection_module   # patched names: read at call time
@@ -221,12 +222,22 @@ def home_toolchains(python: Path | None = None, extra: list[str] | None = None) 
             if not _under(real.parent, home) or real.parent == home:
                 continue
             found += _bin_folder_binds(real.parent, home) if real.parent.name == "bin" else [real.parent]
+    # The programs CarlEgid finds (program_binds.py): the targets of the links in the bound bin folders
+    # (~/.local/bin/blender -> ~/.local/opt/blender/...) and program_paths' folders, read-only
+    private = program_binds.private_roots(home)
+    for folder in [path for path in found if path.name == "bin"]:
+        found += program_binds.link_binds(folder, home, private)
+    for folder in program_binds.program_dirs():
+        found += program_binds.folder_binds(Path(os.path.realpath(folder)), home, private)
     # The engine's own code (the python session kernel and the debug helpers live there; never the data folder)
     found.append(Path(__file__).resolve().parents[2])
     unique: list[Path] = []
+    prefixes: list[str] = []                    # strings: Path.is_relative_to costs ms over this many paths
     for path in sorted(set(found), key=lambda p: len(p.parts)):
-        if not any(_under(path, kept) for kept in unique):
+        text = str(path)
+        if not any(text == kept or text.startswith(kept + os.sep) for kept in prefixes):
             unique.append(path)
+            prefixes.append(text.rstrip(os.sep))
     return unique
 
 

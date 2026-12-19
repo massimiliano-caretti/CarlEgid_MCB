@@ -19,6 +19,7 @@ from engine.sandbox.core.detection import CONTAINER_RUNTIMES, _warn_once
 from engine.sandbox.core.limits import ResourceLimits
 from engine.sandbox.core import limits as _limits_module   # patched names: read at call time
 from engine.sandbox.core.mounts import SECRET_ENV, _under, _unique_dirs, host_secret_pattern
+from engine.sandbox.core.program_binds import search_path
 from engine.sandbox.core import mounts as _mounts_module   # patched names: read at call time
 
 
@@ -155,6 +156,8 @@ class SandboxPlan:
                 if value and not any(_under(Path(os.path.realpath(value)), Path(w)) for w in writable):
                     env[name] = "/tmp"
         env.update(self.injected_env)
+        if self.isolated and not self.container_engine:
+            env["PATH"] = search_path(env.get("PATH", ""))     # what program_paths finds, the shell finds too
         return env
 
     def wrap_shell(self, command: str) -> list[str] | str:

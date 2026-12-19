@@ -93,7 +93,9 @@ def shell_env(context: Any, plan: Any = None) -> dict[str, str]:
     folder = shim_folder(context, interpreter(context))
     if folder is None:
         return {}
-    return {"PATH": os.pathsep.join([str(folder), os.environ.get("PATH", "")])}
+    environment = getattr(plan, "environment", None)            # the plan's PATH: program_paths' folders included
+    base = environment().get("PATH") if callable(environment) else None
+    return {"PATH": os.pathsep.join([str(folder), base if isinstance(base, str) else os.environ.get("PATH", "")])}
 
 
 @functools.lru_cache(maxsize=16)

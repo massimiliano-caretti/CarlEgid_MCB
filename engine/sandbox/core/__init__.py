@@ -14,6 +14,11 @@ Profiles (agent.sandbox in settings.yaml):
                their lib folders, the environment of the agent's Python: read-only). Virtual environments inside
                the project are part of it. An approved write or delete of an entry directly in HOME binds that
                entry alone, never HOME (a delete is completed on the host: complete_home_deletes).
+             - programs installed in HOME that CarlEgid finds (program_binds.py): the targets of the links in
+               those bin folders (~/.local/bin/blender -> ~/.local/opt/blender/...: their install folder) and the
+               folders of engine/core/platform/program_paths.py (also appended to the PATH), read-only; never a
+               private place (keys, keyrings, mail, Trash, configuration, caches, CarlEgid's data folder) nor a
+               folder holding one, and only the program file of a project folder (.git / .env)
              - /tmp and /var/tmp private (tmpfs); the host's /run hidden whole (an empty tmpfs: no docker.sock or
                podman socket, no system or session D-Bus, no /run/user with its ssh-agent, gpg-agent, keyring,
                pulse/pipewire, wayland; a run with network gets the resolver file /etc/resolv.conf points to back,
