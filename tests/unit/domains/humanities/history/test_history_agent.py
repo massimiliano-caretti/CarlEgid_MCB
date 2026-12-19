@@ -388,6 +388,12 @@ def test_map_value_genealogy_document_and_offline_tools(services, tmp_path):
     assert "Snapshot used: 200 BC" in at.output and "Roman Empire" in at.output
     drawn = _run("history_map", {"action": "map", "year": -100}, context)
     assert drawn.ok and drawn.files[0].suffix == ".png" and "Parthia" in drawn.output
+    # the drawn polities also as a GeoJSON beside the picture (agent review I181), read back by the geo reader
+    from engine.formats.geodata.files import read_geo
+
+    layer = drawn.files[1]
+    assert layer.suffix == ".geojson" and layer.stem == drawn.files[0].stem and "GeoJSON of the polities" in drawn.output
+    assert {f.properties.get("NAME") for f in read_geo(layer).features} >= {"Parthia"}
 
     settings.history.revaluation_dir = str(tmp_path / "istat")
     assert "Download the current workbooks" in _run("history_value", {"method": "istat", "amount": 1000,

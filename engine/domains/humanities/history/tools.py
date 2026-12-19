@@ -204,9 +204,28 @@ class HistoryMapTool(DomainTool):
             target = await asyncio.to_thread(render_preview, target, lambda out: map_preview(geo, out, width, title))
         except (OSError, ValueError, MemoryError) as exc:
             return ToolResult.failure(f"{head}\nMap not drawn: {exc}")
+        files, layer = [target], await asyncio.to_thread(_polities_geojson, features, title, target)
+        files += [layer] if isinstance(layer, Path) else []
+        layer_line = (f"GeoJSON of the polities (QGIS, geo_web_map; KML / Shapefile with convert_geo_file): {layer}"
+                      if isinstance(layer, Path) else f"(No GeoJSON: {layer})")
         names = sorted({basemaps.describe_feature(f) for f in features})
-        return ToolResult(truncate(f"{head}\nMap: {target}\n{len(names)} polities drawn:\n"
-                                   + "\n".join(f"- {n}" for n in names[:60]), _limit(context)), files=[target])
+        return ToolResult(truncate(f"{head}\nMap: {target}\n{layer_line}\n{len(names)} polities drawn:\n"
+                                   + "\n".join(f"- {n}" for n in names[:60]), _limit(context)), files=files)
+
+
+def _polities_geojson(features, title: str, picture: Path) -> Path | str:
+    """The drawn polities as a NEW GeoJSON next to the map picture (its path), or why it was not written."""
+    from engine.formats.geodata.files import free_stem, write_geo
+    from engine.formats.geodata.model import GeoData, GeoError
+
+    folder = picture.parent
+    stem = free_stem(folder, picture.stem, (".geojson",))
+    try:
+        written, _ = write_geo(GeoData(source_format="GeoJSON", name=title, features=list(features)), "geojson",
+                               folder / stem)
+    except (GeoError, OSError) as exc:
+        return str(exc)
+    return written[0]
 
 
 # --------------------------------------------------------------------------- #
