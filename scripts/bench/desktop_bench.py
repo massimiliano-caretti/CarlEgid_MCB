@@ -9,6 +9,7 @@ called); an independent checker reads the fixture apps' own state files; every a
     python scripts/bench/desktop_bench.py --mode xvfb [--split ...] [--repeats N]      # today's tools, live
     python scripts/bench/desktop_bench.py --mode xvfb --gate [...]     # the same with DESK-GATE / DESK-CONFIRM on
     python scripts/bench/desktop_bench.py --mode xvfb --no-a11y [...]  # the fixture without its accessibility bus
+    python scripts/bench/desktop_bench.py --mode xvfb --arm deskd [--split ...]           # desktop agent on + deskd
     python scripts/bench/desktop_bench.py --mode sim --reproduce eval/results/desk-00/<run>.jsonl
 
   sim   offline, CPU, no display: the simulated desk on a virtual clock (desktop_bench_drivers.py); its numbers
@@ -118,6 +119,8 @@ class TaskRun:
             await self.act(index, "keyboard_type", self.desk.type(step["text"]), chars=len(step["text"]))
         elif kind == "key":
             await self.act(index, "keyboard_key", self.desk.key(step["keys"]))
+        elif kind == "drag" and getattr(self.desk, "ARM", "today") == "deskd":   # the deskd arm (desktop_bench_deskd.py)
+            await self.act(index, "drag", self.desk.drag(self.desk.centre(step["from"]), self.desk.centre(step["to"])))
         elif kind == "drag":                                  # DESK-08's drag: today's tools have none
             x1, y1 = self.desk.centre(step["from"])
             x2, y2 = self.desk.centre(step["to"])
@@ -148,6 +151,7 @@ class TaskRun:
         self.watch.mark("first_feedback", start)
         ok, text, vision_ms, perceived = await self.desk.screenshot()
         total = (self.desk.now_ns() - start) / 1e6
+        action.extra.update(getattr(self.desk, "observation_extra", None) or {})   # the deskd arm: grab / encode
         action.stages["observation"] = round(total - vision_ms, 3)
         action.stages["inference"] = round(vision_ms, 3)          # the scripted perception: no model
         action.stages["transport"] = None                         # in-process: nothing travels
@@ -184,7 +188,7 @@ class TaskRun:
         action.stages["dispatch"] = round((end - start) / 1e6 - answering, 3)
         action.stages["transport"] = None
         action.ok, action.error = ok, "" if ok else str(text)[:300]
-        if self.stop_marks and "stop_requested" in self.stop_marks:
+        if "stop_ack" in self.stop_marks:                         # (a typing that ended before the stop has none)
             action.stages["dispatch"] = round((self.stop_marks["stop_ack"] - start) / 1e6, 3)
             action.extra["stop_ack_ms"] = round((self.stop_marks["stop_ack"] - self.stop_marks["stop_requested"]) / 1e6, 3)
             if "inputs_released" in self.stop_marks:
@@ -325,7 +329,8 @@ def _type_delay() -> int:
 
 
 async def run_bench(mode: str, split: str, repeats: int, tasks: list[dict],
-                    gate: bool = False, a11y: bool = False) -> tuple[list[TaskTiming], object, dict]:
+                    gate: bool = False, a11y: bool = False,
+                    arm: str = "today") -> tuple[list[TaskTiming], object, dict]:
     policies = today_policies()
     if mode == "sim":
         from desktop_bench_drivers import SimulatedDesk
@@ -338,12 +343,23 @@ async def run_bench(mode: str, split: str, repeats: int, tasks: list[dict],
     from desktop_bench_drivers import LiveDesk
 
     reasons = missing()
+    helper = None
+    if arm == "deskd":
+        from desktop_deskd_rig import build
+
+        helper, _rig, why = build()
+        reasons += [why] if why else []
     if reasons:
         raise SystemExit("live run skipped: " + "; ".join(reasons))
     workspace = Path(tempfile.mkdtemp(prefix="carlegid_desk_workspace_"))
     try:
         with WebFixture() as web:
-            desk = LiveDesk(workspace, gate=gate, a11y=a11y)
+            if helper is not None:
+                from desktop_bench_deskd import DeskdDesk
+
+                desk = DeskdDesk(workspace, helper)
+            else:
+                desk = LiveDesk(workspace, gate=gate, a11y=a11y)
             try:
                 done = [await run_one(desk, task, repeat, policies, web.visited)
                         for repeat in range(repeats) for task in tasks]
@@ -364,6 +380,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--mode", choices=("sim", "xvfb"), default="sim")
     parser.add_argument("--split", choices=("dev", "final", "all"), default="dev")
+    parser.add_argument("--arm", choices=("today", "deskd"), default="today",
+                        help="xvfb only: today's tools, or the desktop agent on with carlegid-deskd (docs/DESKD.md)")
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--allow-final", action="store_true", help="the final split is never used to tune")
     parser.add_argument("--out", type=Path, help="the JSONL run (default eval/results/desk-00/<date>_<mode>_<split>)")
@@ -378,6 +396,7 @@ def main(argv: list[str] | None = None) -> int:
         options.mode, options.split, options.repeats = old_header["mode"], old_header["split"], old_header["repeats"]
         options.gate = bool(old_header.get("gate"))
         options.a11y = bool(old_header.get("a11y"))
+        options.arm = old_header.get("arm", "today")
         options.allow_final = True
     if options.split != "dev" and not options.allow_final:
         parser.error("the final split is never used to tune: pass --allow-final to measure it")
@@ -386,7 +405,9 @@ def main(argv: list[str] | None = None) -> int:
     document, sha = load_tasks()
     tasks = select(document["tasks"], options.split)
     done, desk, extra = asyncio.run(run_bench(options.mode, options.split, options.repeats, tasks, options.gate,
-                                              options.a11y and options.mode == "xvfb"))
+                                              options.a11y and options.mode == "xvfb", options.arm))
+    if options.arm != "today":
+        extra["arm"] = options.arm
     summary = summarise([task.as_record() for task in done])
     if options.reproduce:
         noise = NOISE[options.mode]
@@ -395,8 +416,9 @@ def main(argv: list[str] | None = None) -> int:
             differences.insert(0, "the task set changed since the recorded run")
         print(json.dumps({"reproduced": not differences, "differences": differences}, indent=1))
         return 1 if differences else 0
+    arm = "" if options.arm == "today" else f"_{options.arm}"
     suffix = ("_gate" if options.gate else "") + ("_noa11y" if options.mode == "xvfb" and not options.a11y else "")
-    out = options.out or RESULTS / f"{datetime.now():%Y-%m-%d_%H%M%S}_{options.mode}_{options.split}{suffix}.jsonl"
+    out = options.out or RESULTS / f"{datetime.now():%Y-%m-%d_%H%M%S}_{options.mode}{arm}_{options.split}{suffix}.jsonl"
     write_jsonl(out, {**header(options.mode, options.split, options.repeats, sha, desk, options.gate,
                                options.a11y and options.mode == "xvfb"), **extra}, done, summary)
     print(json.dumps({"out": str(out), "tasks": summary["tasks"], "succeeded": summary["succeeded"],

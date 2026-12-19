@@ -1221,6 +1221,7 @@
  "Building the NCBI Taxonomy index (one time, a few minutes)...",
  "Building the PlatformIO project",
  "Building… the network reaches only the package registries",
+ "Built for another version of CarlEgid: rebuild it",
  "Built into CarlEgid (read-only)",
  "Built, switched off: nothing is stored or sent, the Model Hub works as before. To use it, set integrations.huggingface.token_enabled: true in config/settings.local.yaml and restart.",
  "Built-in output styles cannot be changed: create a new one",

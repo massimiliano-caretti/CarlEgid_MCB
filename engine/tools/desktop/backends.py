@@ -260,3 +260,25 @@ async def press_keys(keys: str, timeout_s: float) -> tuple[int, str]:
         names = pyautogui_keys(keys)
         return await _pyautogui(lambda gui: gui.hotkey(*names), timeout_s)
     return 1, missing_text()
+
+
+# --------------------------------------------------------------------------- #
+# The desktop helper (carlegid-deskd, deskd_route.py): while a desktop session of the desktop agent is active on this
+# display and the helper is built, click / type_text / press_keys go through it; otherwise the functions above run
+# unchanged. Nothing is imported unless the desktop agent's session module already is (off: zero cost).
+# --------------------------------------------------------------------------- #
+
+def _through_deskd(today):
+    async def call(*args, **kwargs):
+        if "engine.tools.desktop.session" in sys.modules:
+            from engine.tools.desktop import deskd_route
+
+            done = await deskd_route.dispatch(today.__name__, args, kwargs)
+            if done is not None:
+                return done
+        return await today(*args, **kwargs)
+    call.__name__, call.__doc__, call.__wrapped__ = today.__name__, today.__doc__, today
+    return call
+
+
+click, type_text, press_keys = _through_deskd(click), _through_deskd(type_text), _through_deskd(press_keys)

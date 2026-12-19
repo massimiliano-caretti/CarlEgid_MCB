@@ -14,7 +14,10 @@ them; the same deterministic rules: nothing is installed, downloaded or changed,
   light_lane_check         server.light_lane_beside: mode, slots, the extra KV bytes of the parallel slot, fits yes/no
   agent_backends_check     the domain agents' optional backends (engine/domains/framework/capability_map.py)
   capability_checks        agent_backends_check, the fine-tuning feature's row (doctor_finetuning.py: its training
-                           Python's packages), settings_check
+                           Python's packages), settings_check, desktop_helper_check
+  desktop_helper_check     only while desktop_agent is on: the desktop helper carlegid-deskd built and current, not
+                           built (python scripts/install/build_deskd.py; the desktop tools keep today's path), or
+                           built from an older source
   settings_check           typos and wrong types in the free settings sections (integrations, calendar,
                            agent.specialists, mcp_servers): engine/core/settings/integration_sections.py
   mail_tls_checks          the mail account's TLS: certificates verified (system CAs / email.ca_file) or the ca_file
@@ -138,10 +141,30 @@ async def agent_backends_check(services: SettingsView) -> dict:
 
 
 async def capability_checks(services: SettingsView) -> list[dict]:
-    """The domain agents' optional backends, the fine-tuning feature, the settings (in this order)."""
+    """The domain agents' optional backends, the fine-tuning feature, the settings (in this order); the desktop
+    helper's row last, only while desktop_agent is on."""
     from engine.maintenance.doctor_finetuning import finetuning_check
 
-    return [await agent_backends_check(services), await finetuning_check(services), settings_check(services)]
+    rows = [await agent_backends_check(services), await finetuning_check(services), settings_check(services)]
+    helper = await asyncio.to_thread(desktop_helper_check, services)
+    return rows + ([helper] if helper else [])
+
+
+def desktop_helper_check(services: SettingsView) -> dict | None:
+    """carlegid-deskd (docs/DESKD.md): built and current, not built (the desktop tools keep today's path), or built
+    from an older source / for another protocol. None while desktop_agent is off: no row, nothing imported."""
+    if getattr(getattr(services.settings, "desktop_agent", None), "enabled", False) is not True:
+        return None
+    from engine.tools.desktop.deskd_build import status
+
+    found = status()
+    hint = "python scripts/install/build_deskd.py"
+    if not found["built"]:
+        return check("desktop_helper", "system", INFO, msg("Desktop"), msg("Not built yet"), hint)
+    if not found["protocol_ok"] or not found["current"]:
+        return check("desktop_helper", "system", WARN, msg("Desktop"),
+                     msg("Built for another version of CarlEgid: rebuild it") + f" ({found['version'] or '?'})", hint)
+    return check("desktop_helper", "system", OK, msg("Desktop"), msg("Ready") + f": {found['version']}", found["path"])
 
 
 def settings_check(services: SettingsView) -> dict:
