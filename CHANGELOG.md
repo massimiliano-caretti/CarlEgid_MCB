@@ -7,6 +7,20 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0763 - 2026-12-19
+
+- Games (switch games.godot_bridge, OFF): CarlEgid can play-test a real Godot 4 game through its own small add-on,
+  never through the screen, the keyboard or the mouse of the desktop. The game runs as a copy of its project in a
+  closed sandbox (no network, no GPU, nothing outside the copy writable), CarlEgid presses only the actions the
+  game itself declares in carlegid_bridge.json, and every run ends with a report of checks (goal reached, no crash,
+  no errors, frame rate, game state) and a step log that comes out identical with the same seed. Frames, when
+  asked (games.frames, OFF), are drawn in a private virtual screen. Command line: scripts/eval/game_playtest.py;
+  details in docs/GAME_BRIDGE.md. The chat tool for it is not there yet: it waits for the owner's OK.
+  - Action: none. To use it: Godot 4 installed, bubblewrap (already needed by the sandbox), then games.godot_bridge.
+- Backups and Settings > Space: the play-test runs and the local pgvector server's folder (0762) are now classified:
+  both stay out of the backups and are never freed by a cleanup (the server's folder is removed only by its own
+  --stop --remove).
+
 ## G:001.0762 - 2026-12-19
 
 - The Entity's living form (switch interface.entity_avatar, OFF): an abstract, non-human light in the top bar that
