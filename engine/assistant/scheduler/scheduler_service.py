@@ -41,11 +41,11 @@ from engine.security.permissions.permission_manager import INSTALL_FIELD, MANDAT
 from engine.assistant.scheduler.automations import deliver_run, task_run_prompt
 from engine.assistant.scheduler.event_triggers import detect_event
 from engine.assistant.scheduler.inbox import COMPLETED, FAILED, InboxStore, record, task_source
-from engine.assistant.scheduler.run_outcome import ERROR, RunFailed, RunOutcome
 from engine.assistant.scheduler.task_store import TaskStore
 
 if TYPE_CHECKING:
     from engine.agents.chat.runner import ChatRunner
+    from engine.assistant.scheduler.run_outcome import RunOutcome
     from engine.core.service_views import ScheduledWork
 
 logger = logging.getLogger(__name__)
@@ -247,6 +247,8 @@ class SchedulerService:
         return [job.metrics() for job in self._system_jobs]
 
     async def _run_user_task(self, task: dict) -> None:
+        from engine.assistant.scheduler.run_outcome import RunFailed   # on first use: not a start-up module
+
         running = RunningJob(task["id"], task["title"], task["kind"], task["user_id"])
         self.running[running.id] = running
         if task["kind"] == "loop":                     # a loop decides its own next run (engine/assistant/scheduler/loops.py)
@@ -309,6 +311,7 @@ class SchedulerService:
     async def run_agent_task(self, task: dict, running: RunningJob) -> tuple[str, str]:
         """Carries out the task with the agent in a dedicated chat; returns (chat, report)."""
         from engine.agents.chat.runner import ChatTurnRequest
+        from engine.assistant.scheduler.run_outcome import RunFailed
 
         if not self._runner:
             raise RuntimeError("engine not ready")
@@ -337,6 +340,7 @@ class SchedulerService:
         """A scheduled recipe (prompt = the recipe YAML): its turns and checks unattended; returns (chat, report)."""
         from engine.agents.recipes.recipe import parse_recipe, render
         from engine.agents.recipes.runner import run_recipe
+        from engine.assistant.scheduler.run_outcome import RunFailed
 
         if not self._runner:
             raise RuntimeError("engine not ready")
@@ -369,6 +373,8 @@ class SchedulerService:
         (run_outcome.py) goes to running.outcome; an ERROR one (the model unavailable, a crash, a stream cut, no
         answer) raises RunFailed: an unattended turn that failed is never taken for an answer (CRIT-6).
         """
+        from engine.assistant.scheduler.run_outcome import ERROR, RunFailed, RunOutcome
+
         outcome = RunOutcome()
         async for sse in stream:
             event = stream_events.from_sse(sse)
