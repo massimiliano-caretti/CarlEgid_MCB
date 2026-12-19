@@ -374,6 +374,25 @@ def test_srtm_tile_and_geotiff_readers(tmp_path):
     assert "no georeference" in rasters.read_raster(tmp_path / "plain.tif").notes[0]
 
 
+def test_geotiff_with_a_model_transformation_matrix(tmp_path):
+    """GeoTIFF tag 34264 (no scale / tie point): north-up, south-up (rows flipped) and a rotated grid (refused)."""
+    from engine.domains.humanities.geography import raster as rasters
+
+    def save(name, matrix):
+        ifd = TiffImagePlugin.ImageFileDirectory_v2()
+        ifd[34264], ifd.tagtype[34264] = matrix, 12
+        Image.fromarray(np.arange(12, dtype=np.float32).reshape(3, 4), "F").save(tmp_path / name, tiffinfo=ifd)
+        return rasters.read_raster(tmp_path / name)
+
+    north_up = save("a.tif", (0.5, 0.0, 0.0, 10.0, 0.0, -0.25, 0.0, 46.0, 0, 0, 0, 0, 0, 0, 0, 1))
+    assert (north_up.x0, north_up.y0, north_up.dx, north_up.dy) == (10.0, 46.0, 0.5, 0.25)
+    assert north_up.geographic and north_up.values[0, 0] == 0 and "34264" in north_up.notes[0]
+    south_up = save("b.tif", (0.5, 0.0, 0.0, 10.0, 0.0, 0.25, 0.0, 45.25, 0, 0, 0, 0, 0, 0, 0, 1))
+    assert south_up.y0 == 46.0 and south_up.values[0, 0] == 8          # the last stored row is the northernmost
+    rotated = save("c.tif", (0.5, 0.1, 0.0, 10.0, 0.1, -0.25, 0.0, 46.0, 0, 0, 0, 0, 0, 0, 0, 1))
+    assert any("rotates or shears" in note for note in rotated.notes)
+
+
 def test_watershed_of_two_valleys():
     from engine.domains.humanities.geography import raster as rasters
 
@@ -500,6 +519,9 @@ def test_web_map_choropleth_and_safe_page(tmp_path):
     assert info["features"] == 10 and info["legend"]["counts"] == [2, 2, 2, 2, 2]
     assert "</script><b>" not in page and "Pop &lt;test&gt;" in page and "tile.openstreetmap.org" in page
     assert page.count("<script") == 2 and "unpkg.com/leaflet@1.9.4" in page
+    # both CDN files carry their Subresource Integrity hash (a changed copy is refused by the browser)
+    assert ('leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""' in page
+            and 'leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""' in page)
     webmap.write_map({"type": "FeatureCollection", "features": collection["features"][:1]}, tmp_path / "blank.html",
                      tiles=False)
     assert "tileLayer" not in (tmp_path / "blank.html").read_text()

@@ -30,6 +30,7 @@ from engine.domains.humanities.geography import GeographyError
 
 RASTER_SUFFIXES = (".asc", ".hgt", ".tif", ".tiff")
 NODATA_TAG, SCALE_TAG, TIEPOINT_TAG, GEOKEYS_TAG = 42113, 33550, 33922, 34735
+TRANSFORM_TAG = 34264                     # ModelTransformationTag: a 4 x 4 affine matrix instead of scale + tie point
 SLOPE_CLASSES = (0, 5, 15, 30, 45, 90)
 ASPECTS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 
@@ -199,13 +200,27 @@ def _read_tiff(path: Path) -> Raster:
             pass
     keys = _geokeys(tags)
     scale, tie = tags.get(SCALE_TAG), tags.get(TIEPOINT_TAG)
-    notes = []
+    notes: list[str] = []
+    matrix = tags.get(TRANSFORM_TAG)
     if scale and tie and len(tie) >= 6:
         dx, dy = float(scale[0]), float(scale[1])
         x0, y0 = float(tie[3]) - float(tie[0]) * dx, float(tie[4]) + float(tie[1]) * dy
         if keys.get(1025) == 2:                     # PixelIsPoint: the tie point is a cell centre
             x0, y0 = x0 - dx / 2, y0 + dy / 2
+    elif matrix and len(matrix) >= 8 and not float(matrix[1]) and not float(matrix[4]):
+        # x = a col + d, y = f row + h (no rotation): f < 0 is the usual north-up grid
+        dx, f, x0, y0 = float(matrix[0]), float(matrix[5]), float(matrix[3]), float(matrix[7])
+        if f > 0:                                   # rows run south -> north: stored north first like every grid
+            values, y0 = values[::-1].copy(), y0 + values.shape[0] * f
+        dy = abs(f)
+        if keys.get(1025) == 2:
+            x0, y0 = x0 - dx / 2, y0 + dy / 2
+        notes.append("georeference read from the ModelTransformationTag (34264)")
+        scale = (dx, dy)
     else:
+        if matrix:
+            notes.append("the ModelTransformationTag (34264) rotates or shears the grid: not supported here, warp it "
+                         "north-up with GDAL / rasterio first")
         rows, cols = values.shape
         x0, y0, dx, dy = 0.0, float(rows), 1.0, 1.0
         notes.append("no georeference in the TIFF: pixel coordinates only")

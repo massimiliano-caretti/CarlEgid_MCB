@@ -17,6 +17,11 @@ from pathlib import Path
 from engine.domains.humanities.geography import GeographyError
 
 LEAFLET = "https://unpkg.com/leaflet@1.9.4/dist"
+# Subresource Integrity of leaflet@1.9.4's dist/leaflet.css (14,806 bytes) and dist/leaflet.js (147,552 bytes):
+# base64 SHA-256 as jsDelivr's file index publishes them for that version (the same as Leaflet's 1.9.4 snippet).
+# The browser refuses a CDN copy that differs; crossorigin="" makes the check possible on a cross-origin file.
+LEAFLET_SRI = {"leaflet.css": "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=",
+               "leaflet.js": "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="}
 TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 PALETTES = {"YlOrRd": ("#ffffb2", "#fecc5c", "#fd8d3c", "#f03b20", "#bd0026"),
@@ -85,14 +90,14 @@ def _page(collection: dict, title: str, tiles: bool, legend: dict | None) -> str
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
-<link rel="stylesheet" href="{LEAFLET}/leaflet.css">
+<link rel="stylesheet" href="{LEAFLET}/leaflet.css" integrity="{LEAFLET_SRI['leaflet.css']}" crossorigin="">
 <style>html,body,#map{{height:100%;margin:0}}body{{font:14px system-ui,sans-serif;background:#f4f4f2}}
 .legend{{position:absolute;bottom:24px;right:10px;z-index:1000;background:#fff;padding:8px 10px;border-radius:6px;
 box-shadow:0 1px 4px rgba(0,0,0,.3);line-height:20px}}.legend i{{display:inline-block;width:16px;height:12px;
 margin-right:6px;border:1px solid #999}}.title{{position:absolute;top:10px;left:54px;z-index:1000;background:#fff;
 padding:4px 10px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.3)}}</style></head>
 <body><div id="map"></div><div class="title">{html.escape(title)}</div>{legend_html}
-<script src="{LEAFLET}/leaflet.js"></script>
+<script src="{LEAFLET}/leaflet.js" integrity="{LEAFLET_SRI['leaflet.js']}" crossorigin=""></script>
 <script>
 const data = {data};
 const map = L.map("map");
