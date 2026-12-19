@@ -289,9 +289,9 @@ def test_the_engine_says_whether_the_install_is_new_and_which_entries_are_off(is
 
     rows = SimpleNamespace(query=lambda sql: [(1,)])
     empty = SimpleNamespace(query=lambda sql: [])
-    assert settings_view.settings_view(SimpleNamespace(database=empty)) == "simple"
-    assert settings_view.settings_view(SimpleNamespace(database=rows)) == "expert"
-    assert settings_view.settings_view(SimpleNamespace()) == "expert"
+    assert settings_view.settings_view(empty) == "simple"
+    assert settings_view.settings_view(rows) == "expert"
+    assert settings_view.settings_view(None) == "expert"
     with TestClient(create_app(), client=("127.0.0.1", 50000)) as client:
         config = client.get("/api/config").json()
         assert config["settings_view"] == "simple" and config["switched_off"] == []

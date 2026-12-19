@@ -170,7 +170,7 @@ async def interface_config(request: Request, services: ModelMedia = Depends(get_
         # RG-9: the owner's interface mods (interface.mods): Settings > Mods and the enabled mods read at start
         "mods": access.owner and getattr(settings.interface, "mods", False) is True,
         # UX-1 (engine/api/settings_view.py): the first Settings view of a new browser, the More entries switched off
-        "settings_view": settings_view.settings_view(services), "switched_off": settings_view.switched_off(settings),
+        "settings_view": settings_view.settings_view(getattr(services, "database", None)), "switched_off": settings_view.switched_off(settings),
     }
 
 

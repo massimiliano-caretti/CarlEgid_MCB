@@ -1,8 +1,9 @@
 """
-A switched-off feature costs nothing at start-up: with the shipped switches (speech.stt_parakeet off,
-knowledge.granite_docling off, knowledge.reranker auto with no reranker GGUF, no separation asked) a real start (the
-app built, its lifespan run, a first request) imports none of their workers. Measured in a fresh process, as the
-minimal profile is (tests/unit/app/test_features.py).
+A switched-off feature costs nothing at start-up: with the shipped switches (speech.stt_parakeet both since the trials
+of 2026-12-19, its worker starting on the first speech request only; knowledge.granite_docling off,
+knowledge.reranker auto with no reranker GGUF, no separation asked) a real start (the app built, its lifespan run, a
+first request) imports none of their workers. Measured in a fresh process, as the minimal profile is
+(tests/unit/app/test_features.py).
 """
 
 from __future__ import annotations
@@ -67,6 +68,6 @@ def test_a_start_with_the_defaults_loads_no_worker_of_a_switched_off_feature(tmp
                           cwd=ROOT, capture_output=True, text=True, timeout=600, env=child_env)
     assert done.returncode == 0, done.stderr[-3000:]
     result = json.loads(done.stdout.strip().splitlines()[-1])
-    assert result["switches"] == ["off", False, "auto", 0]      # the shipped switches are what was started
+    assert result["switches"] == ["both", False, "auto", 0]     # the shipped switches are what was started
     assert result["built"] == [] and result["started"] == [], result
     assert result["engine_modules"] > 500                       # the census itself still sees the engine

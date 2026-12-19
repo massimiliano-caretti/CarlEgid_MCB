@@ -146,6 +146,8 @@ def test_the_page_lists_a_transformer_pipeline_only_with_its_switch(isolated_set
     models = Path(isolated_settings.paths.models_dir)
     _flow_folder(models / "flux-dev", "FluxPipeline", {"num_layers": 19}, {"block_out_channels": [1, 2, 3, 4]}, {})
     _flow_folder(models / "wan-1.3b", "WanPipeline", {"num_layers": 30}, {}, {})
+    isolated_settings.mlresearch.training_image_transformer = False      # both on by default since 2026-12-19
+    isolated_settings.mlresearch.training_video = False
     assert kind_catalog.pipelines(isolated_settings) == []
     isolated_settings.mlresearch.training_image_transformer = True
     assert [row["family"] for row in kind_catalog.pipelines(isolated_settings)] == ["flux"]

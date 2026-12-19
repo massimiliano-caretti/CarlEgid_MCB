@@ -2,7 +2,7 @@
 Less for a new person to read (UX-1, docs/documenti_di_piano/UX_COMPLEXITY.md): two fields of GET /api/config
 (engine/api/routes/system/system.py) that the interface reads at start. Neither changes a setting.
 
-  settings_view(services)   "simple" while the install is new, else "expert": the Settings view a browser starts in
+  settings_view(database)   "simple" while the install is new, else "expert": the Settings view a browser starts in
                             when it holds no CarlEgid state of its own (interface/js/state/settings_view.js settles
                             it once, at that browser's first page load, and keeps it there). New = the chat database
                             holds no message yet, of any account. config/settings.local.yaml is no sign: the installer
@@ -18,9 +18,8 @@ from __future__ import annotations
 from typing import Any
 
 
-def settings_view(services: Any) -> str:
+def settings_view(database: Any) -> str:
     """'simple' while no message is stored (a new install), 'expert' once one is, or when the database cannot tell."""
-    database = getattr(services, "database", None)
     if database is None:
         return "expert"
     try:

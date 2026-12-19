@@ -28,7 +28,7 @@ export const ENTRIES = {
   "#/cache-cleanup": "open-cache-cleanup", "#/channels": "open-team-channels", "#/metrics": "open-metrics",
   "#/admin": "open-admin", "#/artifacts": "open-artifacts",
 };
-export const SETTINGS_CATALOGS = { Updates: "updates" };
+export const SETTINGS_CATALOGS = {};   // empty since "Updates" moved to the main catalog (UX-1, 2026-12-19)
 
 /** The text of `field` ({en, it, ...}) in the interface's language, English when it has none. */
 export function pick(field) {

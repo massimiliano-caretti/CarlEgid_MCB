@@ -7,6 +7,7 @@ dry run, the collectors and the pure parts of the thin wrappers.
 
 from __future__ import annotations
 
+import re
 import json
 import signal
 import subprocess
@@ -456,7 +457,9 @@ def test_the_dry_run_prints_plan_estimate_skips_pending_and_preconditions(monkey
     assert "REDUCED: one round, 20 steps" in text and "cannot show:" in text
     assert "judges 57 switch(es): " in text and "Switches judged: 160 by" in text
     assert "-- the CPU lane starts beside the next trial --" in text and "CPU lane, beside" in text
-    assert "Measure queue (OFF-Q: value / cost to measure" in text and "   1. screens-code " in text     # OFF-Q
+    # OFF-Q: the queue's order follows eval/off_status.yaml (each night's verdicts change it), so only its shape here
+    assert "Measure queue (OFF-Q: value / cost to measure" in text
+    assert re.search(r"\n   1\. [a-z0-9-]+ +value +\d+ / ~\d+ min = [\d.]+", text)
     assert not (run_all.ROOT / "data" / "trials" / "test-dry").exists()             # a dry run writes nothing
     with pytest.raises(SystemExit):
         run_all.main(["--dry-run", "--total-cap-h", "6"])
