@@ -1,22 +1,36 @@
 """
 The desktop app capture on this computer, owner only (engine/tools/desktop/app_capture.py, A63-17): Settings shows it
-next to the camera and screen settings.
+next to the camera and screen settings. And the chat's Desktop chip (desktop_agent.enabled, DESK-02).
 
-  GET /api/system/desktop-capture   the switches (agent.desktop_app_capture, agent.desktop_background_input) and, for
-                                    the window picture, the app's text and the background input: available /
-                                    unavailable / not_verified with why. Read only: probing changes nothing
+  GET /api/system/desktop-capture        the switches (agent.desktop_app_capture, agent.desktop_background_input) and,
+                                         for the window picture, the app's text and the background input: available /
+                                         unavailable / not_verified with why. Read only: probing changes nothing
+  GET /api/system/desktop-agent/chat     ?conversation_id=: the chat's Desktop chip (on / off) and its running session
+  PUT /api/system/desktop-agent/chat     {conversation_id, on}: on = the chat may open a desktop session (every action
+                                         still through engine/tools/desktop/gate.py); off = its session stops at once
+                                         (inputs released) and no new one starts. The local owner only (this computer);
+                                         404 while desktop_agent.enabled is off. engine/tools/desktop/session.py is
+                                         imported here, on use: never at start-up
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 from engine.api.contracts import typed
-from engine.api.contracts.owner_tools import DesktopCaptureState
-from engine.api.dependencies import get_services, require_owner
-from engine.core.service_views import SettingsView
+from engine.api.contracts.owner_tools import DesktopAgentChat, DesktopCaptureState
+from engine.api.dependencies import get_services, owned_conversation, require_owner
+from engine.core.i18n import msg
+from engine.core.service_views import ConversationStorage, SettingsView
+from engine.security.auth.access_policy import Access
 
 router = APIRouter(prefix="/api/system", tags=["system"], dependencies=[Depends(require_owner)])
+
+
+class DesktopChatBody(BaseModel):
+    conversation_id: str
+    on: bool
 
 
 @router.get("/desktop-capture", **typed(DesktopCaptureState))
@@ -24,3 +38,33 @@ async def desktop_capture_state(services: SettingsView = Depends(get_services)):
     from engine.tools.desktop.app_capture import capability
 
     return await capability(services.settings)
+
+
+# --------------------------------------------------------------------------- #
+# The chat's Desktop chip (DESK-02)
+# --------------------------------------------------------------------------- #
+
+def _desktop_chat(services: ConversationStorage, access: Access, conversation_id: str) -> str:
+    if not getattr(getattr(services.settings, "desktop_agent", None), "enabled", False):
+        raise HTTPException(status_code=404, detail=msg("The desktop agent is off (desktop_agent.enabled)."))
+    if not access.local:
+        raise HTTPException(status_code=403, detail=msg("The desktop agent is controlled from this computer only."))
+    return owned_conversation(services, conversation_id, access.user_id)["id"]
+
+
+@router.get("/desktop-agent/chat", **typed(DesktopAgentChat))
+async def desktop_agent_chat(conversation_id: str, access: Access = Depends(require_owner),
+                             services: ConversationStorage = Depends(get_services)):
+    chat = _desktop_chat(services, access, conversation_id)
+    from engine.tools.desktop import session
+
+    return session.chat_state(chat)
+
+
+@router.put("/desktop-agent/chat", **typed(DesktopAgentChat))
+async def set_desktop_agent_chat(body: DesktopChatBody, access: Access = Depends(require_owner),
+                                 services: ConversationStorage = Depends(get_services)):
+    chat = _desktop_chat(services, access, body.conversation_id)
+    from engine.tools.desktop import session
+
+    return session.set_chat(chat, body.on)

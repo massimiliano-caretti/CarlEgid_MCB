@@ -52,6 +52,7 @@ class InterfaceConfig(Contract):
     applice_install: bool = False            # interface.applice_install with the artifacts origin on: "Install as an app"
     mods: bool = False                       # interface.mods (RG-9), the owner only: Settings > Mods, the mods
     entity_avatar: bool = False              # interface.entity_avatar (F063): default of the top bar's living form
+    desktop_agent: bool = False              # desktop_agent.enabled (DESK-02), the local owner only: the chat's Desktop chip
     settings_view: str = "expert"            # UX-1 P3: "simple" while the install is new (engine/api/settings_view.py)
     switched_off: list[str] = []             # UX-1 P2: the More entries whose own setting is off now
 

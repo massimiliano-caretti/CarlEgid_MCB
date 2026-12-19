@@ -168,6 +168,8 @@ async def interface_config(request: Request, services: ModelMedia = Depends(get_
         and bool(getattr(settings.server, "artifacts_port", 0)),
         # RG-10: the chat menu offers "Continue on the phone" (integrations.telegram.continue_on_phone, the owner only)
         "continue_on_phone": access.owner and bool((settings.integrations.get("telegram") or {}).get("continue_on_phone")),
+        # DESK-02: the chat's Desktop chip in the top bar (desktop_agent.enabled), the local owner only
+        "desktop_agent": access.owner and access.local and getattr(getattr(settings, "desktop_agent", None), "enabled", False) is True,
         # RG-9: the owner's interface mods (interface.mods): Settings > Mods and the enabled mods read at start
         "mods": access.owner and getattr(settings.interface, "mods", False) is True,
         # UX-1 (engine/api/settings_view.py): the first Settings view of a new browser, the More entries switched off

@@ -1,0 +1,83 @@
+// @ts-check
+/**
+ * The chat's Desktop chip in the top bar (#desktop-agent; desktop_agent.enabled, DESK-02). main.js imports this module
+ * only when the engine's config says the switch is on for the local owner: off, nothing of it loads.
+ *   on   this chat may open a desktop session (every action still passes the permission gate)
+ *   off  its running session stops at once (inputs released) and no new one starts
+ * The state lives in the engine (GET / PUT /api/system/desktop-agent/chat), read again when the chat changes.
+ */
+
+import { t } from "../i18n/index.js";
+import { loadPageCatalog } from "../i18n/page_catalog.js";
+import { appState } from "../state/app_state.js";
+import { el, icon } from "../utils/dom.js";
+import { ICONS } from "../utils/icons.js";
+import { showToast } from "./toast.js";
+
+const PATH = "/api/system/desktop-agent/chat";
+
+/** @type {{refresh: () => Promise<void>} | null} */
+let started = null;
+
+/**
+ * @param {any} client the EngineClient
+ * @param {() => Promise<string>} ensureConversation creates the chat if it does not exist yet (returns the id)
+ */
+export function startDesktopChip(client, ensureConversation) {
+  if (started) return started;
+  const button = document.getElementById("desktop-agent");
+  if (!button) return null;
+  let on = false;
+  let busy = false;
+  let seq = 0;
+  const enabled = () => Boolean(appState.get("config")?.desktop_agent);
+
+  const render = () => {
+    button.hidden = !enabled();
+    button.classList.toggle("on", on);
+    button.setAttribute("aria-pressed", String(on));
+    button.setAttribute("aria-busy", String(busy));
+    button.replaceChildren(icon(ICONS.computer), el("span.chip-label", { text: t("Desktop") }));
+    button.title = t("Desktop mode: CarlEgid can work on your PC in this chat. Click to turn it on or off.");
+    button.setAttribute("aria-label", on ? t("Desktop mode on") : t("Desktop mode off"));
+  };
+
+  const refresh = async () => {
+    const mine = seq += 1;
+    const chat = appState.get("currentConversationId");
+    let state = null;
+    if (chat && enabled()) {
+      try { state = await client.request(`${PATH}?conversation_id=${encodeURIComponent(chat)}`); } catch (_) { state = null; }
+    }
+    if (mine !== seq) return;
+    on = Boolean(state?.on);
+    render();
+  };
+
+  const toggle = async () => {
+    if (busy) return;
+    busy = true;
+    render();
+    const wanted = !on;
+    try {
+      const chat = await ensureConversation();
+      const state = await client.request(PATH, { method: "PUT", body: { conversation_id: chat, on: wanted } });
+      on = Boolean(state?.on);
+      showToast(on ? t("Desktop mode on for this chat") : t("Desktop mode off: CarlEgid stopped acting on your PC"));
+    } catch (error) {
+      showToast(/** @type {Error} */ (error).message, { error: true });
+    } finally {
+      busy = false;
+      render();
+    }
+  };
+
+  button.addEventListener("click", toggle);
+  appState.on("currentConversationId", refresh);
+  appState.on("config", refresh);
+  loadPageCatalog("desktop_agent").then(render, render);   // its few strings: never in the start-up catalog
+  render();
+  refresh();
+  started = { refresh };
+  return started;
+}

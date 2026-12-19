@@ -362,6 +362,14 @@ class DesktopCaptureState(Contract):
     background_input: DesktopCapturePart
 
 
+class DesktopAgentChat(Contract):
+    """GET / PUT /api/system/desktop-agent/chat (engine/tools/desktop/session.py, DESK-02): the chat's Desktop chip."""
+
+    chat_id: str
+    on: bool                                 # this chat may open a desktop session (each action still through the gate)
+    session: dict[str, Any] | None = None    # its running session: id, state, apps, kinds, seconds_left, steps
+
+
 class SecurityLine(Contract):
     """One line of the Security status (engine/maintenance/security_status.py, SR26-38): never a secret value."""
 

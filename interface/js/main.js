@@ -477,7 +477,7 @@ async function main() {
   controller.onCameraRequest = (card) => cameraMode.answerRequest(card);   // CarlEgid asks to look through the camera
   appState.on("preferences", arrangeComposer(composer).refresh);           // 8e: mic + voice menu, camera, + menu
   const codeProject = new CodeProject(client, () => controller.ensureConversation());
-  codeProject.render();
+  codeProject.render(); const desktopChip = (config) => { if (config?.desktop_agent) import("./components/desktop_chip.js").then((m) => m.startDesktopChip(client, () => controller.ensureConversation())).catch(() => {}); }; desktopChip(appState.get("config")); appState.on("config", desktopChip);   // DESK-02: the module only with desktop_agent on
   const settingsPanel = new SettingsPanel(client, () => toolbar.render());
   // After signing in/out: restart from a new chat with the history of the current user
   const projectsBar = new ProjectsBar(client, {

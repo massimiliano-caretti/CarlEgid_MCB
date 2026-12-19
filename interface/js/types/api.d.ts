@@ -2618,6 +2618,14 @@ export type DeletedConversation = {
   [key: string]: any;
 };
 
+/** GET / PUT /api/system/desktop-agent/chat (engine/tools/desktop/session.py, DESK-02): the chat's Desktop chip. */
+export type DesktopAgentChat = {
+  chat_id: string;
+  on: boolean;
+  session?: Record<string, any> | null;
+  [key: string]: any;
+};
+
 /** One part of the desktop app capture on this computer: available | unavailable | not_verified, and why. */
 export type DesktopCapturePart = {
   backend?: string;
@@ -2636,6 +2644,12 @@ export type DesktopCaptureState = {
   system: string;
   text: DesktopCapturePart;
   verified: boolean;
+  [key: string]: any;
+};
+
+export type DesktopChatBody = {
+  conversation_id: string;
+  on: boolean;
   [key: string]: any;
 };
 
@@ -3517,6 +3531,7 @@ export type InterfaceConfig = {
   continue_on_phone?: boolean;
   default_model: string;
   default_voice: string;
+  desktop_agent?: boolean;
   engine_selector?: boolean;
   entity_avatar?: boolean;
   features: Array<string>;

@@ -37,7 +37,7 @@ SIDEBAR_IDS = ["sidebar-close", "new-chat", "new-chat-menu", "temporary-chat", "
                "project-list", "open-artifacts", "artifact-pins", "project-banner", "chat-search", "conversation-list",
                "sidebar-more-toggle", "open-user-actions", "user-actions-badge", "open-documents", "open-memory",
                "show-archived", "open-settings", "account-area", "engine-status"]
-TOPBAR_IDS = ["sidebar-open", "chat-title", "model-selector", "agents-badge", "code-project", "chat-artifacts",
+TOPBAR_IDS = ["sidebar-open", "chat-title", "model-selector", "agents-badge", "code-project", "desktop-agent", "chat-artifacts",
               "web-activity", "mcp-web", "toolbar", "chat-share", "chat-menu"]
 MORE_IDS = ["open-user-actions", "open-documents", "open-gallery", "open-memory", "open-skills", "open-training",
             "open-model-arena", "open-metrics", "open-api-monitor", "open-data-builder", "open-media-studio",

@@ -224,6 +224,7 @@
     "js/components/desktop_capture_settings.js",
     "js/state/settings_view.js",
     "js/components/settings_view.js",
-    "js/components/more_entries.js"
+    "js/components/more_entries.js",
+    "js/components/desktop_chip.js"
   ]
 }

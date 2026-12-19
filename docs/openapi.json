@@ -11421,6 +11421,38 @@
     "title": "DeletedConversation",
     "type": "object"
    },
+   "DesktopAgentChat": {
+    "additionalProperties": true,
+    "description": "GET / PUT /api/system/desktop-agent/chat (engine/tools/desktop/session.py, DESK-02): the chat's Desktop chip.",
+    "properties": {
+     "chat_id": {
+      "title": "Chat Id",
+      "type": "string"
+     },
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     },
+     "session": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Session"
+     }
+    },
+    "required": [
+     "chat_id",
+     "on"
+    ],
+    "title": "DesktopAgentChat",
+    "type": "object"
+   },
    "DesktopCapturePart": {
     "additionalProperties": true,
     "description": "One part of the desktop app capture on this computer: available | unavailable | not_verified, and why.",
@@ -11491,6 +11523,24 @@
      "background_input"
     ],
     "title": "DesktopCaptureState",
+    "type": "object"
+   },
+   "DesktopChatBody": {
+    "properties": {
+     "conversation_id": {
+      "title": "Conversation Id",
+      "type": "string"
+     },
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "conversation_id",
+     "on"
+    ],
+    "title": "DesktopChatBody",
     "type": "object"
    },
    "Diagnostics": {
@@ -15114,6 +15164,11 @@
      "default_voice": {
       "title": "Default Voice",
       "type": "string"
+     },
+     "desktop_agent": {
+      "default": false,
+      "title": "Desktop Agent",
+      "type": "boolean"
      },
      "engine_selector": {
       "default": false,
@@ -77997,6 +78052,90 @@
      }
     },
     "summary": "Cloud Step State",
+    "tags": [
+     "system"
+    ]
+   },
+   "x-clients": [
+    "web"
+   ]
+  },
+  "/api/system/desktop-agent/chat": {
+   "get": {
+    "operationId": "desktop_agent_chat_api_system_desktop_agent_chat_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "conversation_id",
+      "required": true,
+      "schema": {
+       "title": "Conversation Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopAgentChat"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Desktop Agent Chat",
+    "tags": [
+     "system"
+    ]
+   },
+   "put": {
+    "operationId": "set_desktop_agent_chat_api_system_desktop_agent_chat_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DesktopChatBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopAgentChat"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "4XX": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorBody"
+        }
+       }
+      },
+      "description": "Refused: detail (+ detail_key / detail_params) and error {code, message}"
+     }
+    },
+    "summary": "Set Desktop Agent Chat",
     "tags": [
      "system"
     ]
