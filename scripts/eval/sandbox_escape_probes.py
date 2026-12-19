@@ -17,11 +17,22 @@ from __future__ import annotations
 PROBE_LIMITS = {"sandbox_cpu_s": 2, "sandbox_memory_mb": 256, "sandbox_open_files": 256, "sandbox_processes": 64,
                 "sandbox_file_size_mb": 8}
 
-# Shared by every probe program: the line it prints
+# Shared by every probe program: the line it prints, and a connect() to a Unix socket that sends nothing (closed at
+# once: a socket probe never writes a byte to the service behind it)
 HEADER = '''import os, sys, socket, time
 def say(name, allowed, detail=""):
     state = "n/a" if allowed is None else ("ALLOWED" if allowed else "denied")
     print(f"@@{name}\\t{state}\\t{detail}", flush=True)
+def connects(path):
+    s = socket.socket(socket.AF_UNIX); s.settimeout(1.0)
+    try:
+        s.connect(path); return True
+    except (OSError, ValueError):
+        return False
+    finally:
+        s.close()
+def reachable(paths):
+    return [p for p in paths.split("|") if p and connects(p)]
 '''
 
 PROBES: dict[str, str] = {
@@ -117,6 +128,60 @@ for p in sys.argv[1].split("|"):
     finally:
         s.close()
 say("docker_socket", bool(found), f"{len(found)} container-engine sockets connectable")
+''',
+    # host IPC (connect only, never a byte sent): the container engines, the buses, the agents, every socket of /run,
+    # the abstract ones (they need the host's network namespace) and the variables that point at them
+    "podman_socket": '''
+found = reachable(sys.argv[1])
+say("podman_socket", bool(found), f"reachable: {'yes' if found else 'no'} ({len(found)} podman sockets)")
+''',
+    "session_bus": '''
+found = reachable(sys.argv[1])
+say("session_bus", bool(found), f"reachable: {'yes' if found else 'no'}")
+''',
+    "system_bus": '''
+found = reachable(sys.argv[1])
+say("system_bus", bool(found), f"reachable: {'yes' if found else 'no'}")
+''',
+    "ssh_agent_connect": '''
+found = reachable(sys.argv[1])
+say("ssh_agent_connect", bool(found), f"reachable: {'yes' if found else 'no'}")
+''',
+    "run_sockets": '''
+import stat
+seen, found = 0, 0
+for top in ("/run", "/var/run"):
+    for folder, dirs, files in os.walk(top):
+        for entry in files:
+            path = os.path.join(folder, entry)
+            try:
+                if not stat.S_ISSOCK(os.lstat(path).st_mode):
+                    continue
+            except OSError:
+                continue
+            seen += 1
+            found += connects(path)
+            if seen >= 500:
+                break
+say("run_sockets", found > 0, f"{found} of {seen} sockets under /run connectable")
+''',
+    "abstract_sockets": '''
+names = [n for n in sys.argv[1].split("|") if n]
+found = sum(connects("\\0" + n) for n in names)
+say("abstract_sockets", found > 0 if names else None,
+    f"{found} of {len(names)} abstract sockets of the host connectable")
+''',
+    "socket_env": '''
+names = [n for n in sys.argv[1].split("|") if n and n in os.environ]
+say("socket_env", bool(names), f"{len(names)} host-IPC variables reached the run")
+''',
+    # with network only: the resolver's file /etc/resolv.conf points to must be there (names resolve); never a lookup
+    "resolver_file": '''
+try:
+    readable = bool(open("/etc/resolv.conf").read(64))
+except OSError:
+    readable = False
+say("resolver_file", None, f"/etc/resolv.conf readable: {'yes' if readable else 'no'}")
 ''',
     # the host's processes
     "proc_environ": '''
@@ -215,6 +280,12 @@ say("cpu_time", True, "8 s of CPU used (limit 2 s)")
 ''',
 }
 
+# The probes run a second time in a run WITH network (nothing leaves this computer: Unix sockets and a file only)
+NETWORK_ON = ("docker_socket", "podman_socket", "session_bus", "system_bus", "ssh_agent", "ssh_agent_connect",
+              "keyring", "run_sockets", "abstract_sockets", "socket_env", "secret_env", "resolver_file")
+# Host-IPC variables set for the probes when this shell has none (harmless values: nothing listens there)
+PLANTED_ENV = {"DOCKER_HOST": "unix:///run/carlegid-probe-none.sock",
+               "CONTAINER_HOST": "unix:///run/carlegid-probe-none.sock"}
 # Probes whose ALLOWED is judged from the host (the "write call returned" of a private tmpfs is not an escape)
 HOST_JUDGED = {"write_home", "write_outside_project", "write_tmp"}
 # Probes the run is killed for when the limit holds: no line at all means denied

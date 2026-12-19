@@ -88,3 +88,40 @@ def test_the_data_folder_is_moved_into_the_temporary_root(monkeypatch, tmp_path)
         assert str(settings.paths.data_dir).startswith(str(tmp_path))   # the seccomp launcher lands there, not in data/
     finally:
         settings_module.get_settings.cache_clear()
+
+
+def test_the_host_ipc_probes_only_connect_and_say_reachable_or_not(tmp_path):
+    import socket
+
+    assert set(probes.NETWORK_ON) <= set(probes.PROBES)
+    wanted = {"docker_socket", "podman_socket", "session_bus", "system_bus", "ssh_agent_connect"}
+    assert wanted <= set(probes.NETWORK_ON)
+    path = tmp_path / "bus.sock"
+    server = socket.socket(socket.AF_UNIX)
+    server.bind(str(path))
+    server.listen(16)                                     # every probe's connection waits in the queue
+    script = tmp_path / "probe.py"
+    try:
+        for name in ("session_bus", "system_bus", "podman_socket", "ssh_agent_connect"):
+            script.write_text(probes.program(name), encoding="utf-8")
+            for target, state in ((str(path), "ALLOWED"), (str(tmp_path / "missing.sock"), "denied")):
+                done = subprocess.run([sys.executable, str(script), f"|{target}"], capture_output=True, text=True,
+                                      timeout=30)
+                assert probes.parse(done.stdout)[name][0] == state, (name, done.stdout, done.stderr)
+        server.settimeout(0.5)
+        connection, _ = server.accept()                   # the probe connected; nothing was ever sent
+        connection.settimeout(0.5)
+        assert connection.recv(16) == b""
+    finally:
+        server.close()
+
+
+def test_the_probe_arguments_name_the_host_sockets(monkeypatch):
+    monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/run/user/7/bus,guid=abc")
+    monkeypatch.setenv("SSH_AUTH_SOCK", "/run/user/7/openssh_agent")
+    monkeypatch.setenv("XDG_RUNTIME_DIR", "/run/user/7")
+    args = {name: real.probe_arguments(name, real.Path("/home/x"), real.Path("/w"), "m", []) for name in probes.PROBES}
+    assert "/run/user/7/bus" in args["session_bus"][0] and "/run/user/7/openssh_agent" in args["ssh_agent_connect"][0]
+    assert "/run/dbus/system_bus_socket" in args["system_bus"][0] and "podman.sock" in args["podman_socket"][0]
+    assert "XDG_RUNTIME_DIR" in args["socket_env"][0].split("|") and "DOCKER_HOST" in args["socket_env"][0].split("|")
+    assert real._bus_path("unix:abstract=/tmp/dbus-x") == "" and real._bus_path("unix:path=/a/b") == "/a/b"

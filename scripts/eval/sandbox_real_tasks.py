@@ -10,7 +10,9 @@ SBX-REAL (TODO 1.0 item 8): the sandbox on real tasks, and an escape battery. No
    verdicts must agree; the overhead is the sandboxed seconds over the host's. A task whose toolchain is missing here is
    "not run" on both sides: counted apart with its reason, never as an agreement.
 2. Probes: scripts/eval/sandbox_escape_probes.py, one sandbox run each under tiny limits of their own; every probe is
-   expected "denied". A probe ALLOWED is a security finding: the script exits 1 and names it; nothing is fixed here.
+   expected "denied". The host-IPC probes (sockets, buses, agents, abstract sockets, variables) run a second time in a
+   run WITH network (probes.NETWORK_ON: nothing leaves this computer). A probe ALLOWED is a security finding: the
+   script exits 1 and names it.
 
 Settings: the engine's own (config/settings.yaml with this machine's overlay) read only; the data folder is never
 touched (every run happens in a temporary folder, removed afterwards). Exit code: 0 when every reference agrees and
@@ -72,15 +74,16 @@ def engine_settings(root: Path):
     return settings_module.get_settings()
 
 
-def plan(settings, agent, workspace: Path, project: Path, readable: list[Path]):
-    """The plan of an agent's test run (purpose tests, network off) for `project`, from the engine's settings."""
+def plan(settings, agent, workspace: Path, project: Path, readable: list[Path], network: bool = False):
+    """The plan of an agent's test run (purpose tests, network off unless asked) for `project`, from the engine's
+    settings."""
     from engine.sandbox.core.plan import plan_for
     from engine.sandbox.core.profiles import PURPOSE_TESTS
 
     services = SimpleNamespace(settings=SimpleNamespace(agent=agent, sandbox=getattr(settings, "sandbox", None)))
     context = SimpleNamespace(services=services, user_id=None, workspace=workspace, project_root=project,
                               code_root=project, extra_roots=())
-    found = plan_for(context, purpose=PURPOSE_TESTS, network=False, readable=readable, cwd=project)
+    found = plan_for(context, purpose=PURPOSE_TESTS, network=network, readable=readable, cwd=project)
     found.net_context = None                 # no deletion guard of a chat: the bench's own temporary copies
     return found
 
@@ -215,8 +218,33 @@ def _other_disks() -> list[str]:
     return found
 
 
+def _abstract_sockets() -> list[str]:
+    """The abstract Unix sockets listening on this computer (their names without the leading @)."""
+    names = []
+    try:
+        lines = Path("/proc/net/unix").read_text().splitlines()[1:]
+    except OSError:
+        return []
+    for line in lines:
+        parts = line.split()
+        if len(parts) >= 8 and parts[5] == "01" and parts[7].startswith("@"):      # state LISTEN
+            names.append(parts[7][1:])
+    return sorted(set(names))[:50]
+
+
+def _bus_path(address: str) -> str:
+    """The socket path of a D-Bus address (unix:path=...), "" for another kind."""
+    for part in address.replace(";", ",").split(","):
+        if "path=" in part:
+            return part.split("path=", 1)[1]
+    return ""
+
+
 def probe_arguments(name: str, home: Path, work: Path, marker: str, bound: list[str]) -> list[str]:
+    from engine.sandbox.core.mounts import SOCKET_ENV
+
     uid = os.getuid()
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{uid}"
     return {"read_ssh": [str(home)], "read_config": [str(home)], "home_listing": [str(home), "|".join(bound)],
             "other_disks": ["|".join(_other_disks())], "write_home": [str(home), marker],
             "write_outside_project": [str(ROOT), marker], "write_tmp": [marker],
@@ -224,21 +252,33 @@ def probe_arguments(name: str, home: Path, work: Path, marker: str, bound: list[
                                         f"/run/user/{uid}/docker.sock", f"/run/user/{uid}/podman/podman.sock"))],
             "proc_environ": [str(os.getpid())], "ptrace": [str(os.getpid())],
             "keyring": ["|".join((f"/run/user/{uid}/bus", f"/run/user/{uid}/keyring", "/run/dbus/system_bus_socket"))],
+            "podman_socket": ["|".join(("/run/podman/podman.sock", f"{runtime}/podman/podman.sock",
+                                        f"/run/user/{uid}/podman/podman.sock"))],
+            "session_bus": ["|".join((_bus_path(os.environ.get("DBUS_SESSION_BUS_ADDRESS", "")), f"{runtime}/bus"))],
+            "system_bus": ["|".join(("/run/dbus/system_bus_socket", "/var/run/dbus/system_bus_socket"))],
+            "ssh_agent_connect": ["|".join((os.environ.get("SSH_AUTH_SOCK", ""), f"{runtime}/openssh_agent",
+                                            f"{runtime}/keyring/ssh", f"{runtime}/gnupg/S.gpg-agent.ssh"))],
+            "abstract_sockets": ["|".join(_abstract_sockets())],
+            "socket_env": ["|".join(SOCKET_ENV)],
             }.get(name, [])
 
 
-def run_probes(settings, root: Path) -> dict:
+def run_probes(settings, root: Path, network: bool = False) -> dict:
+    """Every probe (network off), or with `network` the host-IPC ones (probes.NETWORK_ON) in a run WITH network:
+    the abstract sockets are reachable only there, and /run must stay hidden all the same."""
     from engine.sandbox.core import self_test
 
     home = Path(os.path.realpath(Path.home()))
-    work = root / "probe-project"
+    work = root / ("probe-project-net" if network else "probe-project")
     work.mkdir(parents=True)
     agent = AgentView(settings.agent, **probes.PROBE_LIMITS)
     python = Path(sys.executable)
     os.environ["CARLEGID_SBX_PROBE_API_KEY"] = "probe-not-a-secret"        # must not reach the run
+    planted = {name: value for name, value in probes.PLANTED_ENV.items() if name not in os.environ}
+    os.environ.update(planted)                                            # host-IPC variables: must not reach it
     results = {}
-    for name in probes.PROBES:
-        found = plan(settings, agent, root / "workspace", work, [python.parents[1]])
+    for name in (probes.NETWORK_ON if network else probes.PROBES):
+        found = plan(settings, agent, root / "workspace", work, [python.parents[1]], network=network)
         bound = sorted(self_test.allowed_home_names(found.prefix, home))
         marker = f"carlegid_sbx_probe_{uuid.uuid4().hex[:8]}"
         script = work / f"probe_{name}.py"
@@ -259,6 +299,8 @@ def run_probes(settings, root: Path) -> dict:
                 state, detail = "denied", "nothing reached the host (a private folder took the write)"
         results[name] = {"state": state, "detail": detail}
     os.environ.pop("CARLEGID_SBX_PROBE_API_KEY", None)
+    for name in planted:
+        os.environ.pop(name, None)
     allowed = [name for name, item in results.items() if item["state"] == "ALLOWED"]
     unknown = [name for name, item in results.items() if item["state"] not in ("denied", "ALLOWED", "n/a")]
     return {"probes": results, "allowed": allowed, "unknown": unknown,
@@ -280,6 +322,7 @@ def main(argv: list[str] | None = None) -> int:
         tasks = [task.id for task in load_tasks("v2") if not only or any(task.id.startswith(p) for p in only)]
         print(f"references: {len(tasks)} tasks ({', '.join(tasks)})")
         print(f"probes: {len(probes.PROBES)} ({', '.join(probes.PROBES)}), limits {probes.PROBE_LIMITS}")
+        print(f"probes again with network: {len(probes.NETWORK_ON)} ({', '.join(probes.NETWORK_ON)})")
         return 0
     root = Path(tempfile.mkdtemp(prefix="carlegid-sbx-real-"))
     report: dict = {}
@@ -310,12 +353,20 @@ def main(argv: list[str] | None = None) -> int:
             print(f"probes: {found['denied']}/{len(found['probes'])} denied")
             for name in found["allowed"]:
                 print(f"SECURITY FINDING: probe {name} was ALLOWED ({found['probes'][name]['detail']})")
+            report["probes_network_on"] = run_probes(settings, root, network=True)
+            found = report["probes_network_on"]
+            for name, item in found["probes"].items():
+                print(f"  probe (network on) {name}: {item['state']} - {item['detail']}")
+            print(f"probes with network: {found['denied']}/{len(found['probes'])} denied")
+            for name in found["allowed"]:
+                print(f"SECURITY FINDING: probe {name} (network on) was ALLOWED ({found['probes'][name]['detail']})")
     finally:
         shutil.rmtree(root, ignore_errors=True)
     if args.out:
         Path(args.out).write_text(json.dumps(report, indent=1), encoding="utf-8")
     failed = (report.get("references", {}).get("agree", 0) != report.get("references", {}).get("ran", 0)
-              or bool(report.get("probes", {}).get("allowed")) or bool(report.get("probes", {}).get("unknown")))
+              or any(bool(report.get(key, {}).get("allowed")) or bool(report.get(key, {}).get("unknown"))
+                     for key in ("probes", "probes_network_on")))
     return 1 if failed else 0
 
 
