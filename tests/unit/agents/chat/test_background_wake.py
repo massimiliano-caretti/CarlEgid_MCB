@@ -82,6 +82,7 @@ async def settle(runner, rounds=4):
         await asyncio.sleep(bw.DEBOUNCE_S * 2)
         while runner.links._tasks:
             await asyncio.gather(*list(runner.links._tasks), return_exceptions=True)
+            await asyncio.sleep(0)   # gather over finished tasks does not yield: let their discard callbacks run
 
 
 def test_an_idle_chat_is_woken_with_the_note(woken, tmp_path):

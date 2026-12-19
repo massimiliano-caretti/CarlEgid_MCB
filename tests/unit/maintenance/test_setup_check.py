@@ -85,6 +85,7 @@ def machine(isolated_settings, monkeypatch):
         monkeypatch.setattr(model_catalogue, "gpu_names", _names(profile["vram"]))
         monkeypatch.setattr(gpu_memory, "query_ram_memory", lambda: {"total_mb": profile["ram"], "available_mb": 4000})
         monkeypatch.setattr(ollama_tuning, "check", _tuning(profile["tuning"]))
+        monkeypatch.setattr(ollama_tuning, "_cache", None)               # a cache type an earlier check left behind
         monkeypatch.setattr(doctor, "disk_check", lambda path: _disk(profile["disk"]))
         monkeypatch.setattr(net_block, "blocked_for", lambda user: bool(profile.get("web")))
         ollama = FakeOllama(profile["models"])
