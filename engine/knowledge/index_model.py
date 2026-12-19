@@ -77,12 +77,36 @@ class SearchHit:
         return f"{self.path} ({self.location})"
 
 
+# What a walk of a folder saw (CRIT-12): only a COMPLETE scan may remove a document from the index
+SCAN_COMPLETE = "complete"            # every folder listed, no limit reached
+SCAN_PARTIAL = "partial"              # stopped at the file limit (MAX_FILES_PER_SOURCE)
+SCAN_INTERRUPTED = "interrupted"      # stopped by a chat turn (background run)
+SCAN_UNREACHABLE = "unreachable"      # the folder, or one of its sub-folders, could not be listed
+
+
 @dataclass
 class Candidates:
-    """What the walk of a folder found: files to index, files skipped with the reason, unsupported extensions."""
+    """What the walk of a folder found: files to index, files skipped with the reason, unsupported extensions, and
+    how far the walk went (scan: one of SCAN_*)."""
     files: list[Path] = field(default_factory=list)
     skipped: list[tuple[Path, str, str]] = field(default_factory=list)     # (path, report status, detail)
     unsupported: Counter = field(default_factory=Counter)                 # extension -> number of files
+    scan: str = SCAN_COMPLETE
+
+
+@dataclass(frozen=True)
+class Fingerprint:
+    """A file's identity at one moment (CRIT-10): read before and after the text, equal = a stable version was read."""
+    size: int
+    mtime_ns: int
+    mtime: float                      # the float stored in knowledge_files.mtime (what _needs_work compares)
+    content_hash: str
+
+
+def fingerprint(path: Path) -> Fingerprint:
+    """Size, modification time and SHA-256 of the file now (OSError when it is gone)."""
+    stat = path.stat()
+    return Fingerprint(stat.st_size, stat.st_mtime_ns, stat.st_mtime, file_hash(path))
 
 
 # Per-file import report (Documents panel): what the indexer did with each file of a folder and why

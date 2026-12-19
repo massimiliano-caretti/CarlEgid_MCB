@@ -24,10 +24,23 @@ from engine.knowledge.text_chunker import chunk_code, chunk_sections, contextual
 from engine.tools.files.files import is_sensitive_in_folder
 from engine.knowledge.index_model import (
     Candidates, EMBED_BATCH, INDEX_VERSION, MAX_FILES_PER_SOURCE, MAX_FILE_BYTES, ProgressCallback, REDACTION_BATCH,
-    REDACTION_META_KEY, REPORT_SKIPPED_SENSITIVE, REPORT_TOO_LARGE, REPORT_UNSUPPORTED, SKIPPED_DIRECTORIES,
-    SOURCE_CONNECTOR, SOURCE_MAIL, STATUS_INDEXING, STATUS_READY, _redacted_rows, _to_blob, classify_import_error,
-    file_hash, import_status, logger
+    REDACTION_META_KEY, REPORT_FAILED, REPORT_SKIPPED_SENSITIVE, REPORT_TOO_LARGE, REPORT_UNSUPPORTED, SCAN_COMPLETE,
+    SCAN_INTERRUPTED, SCAN_PARTIAL, SCAN_UNREACHABLE, SKIPPED_DIRECTORIES, SOURCE_CONNECTOR, SOURCE_MAIL,
+    STATUS_INDEXING, STATUS_READY, _redacted_rows, _to_blob, classify_import_error, fingerprint,
+    import_status, logger
 )
+
+READ_ATTEMPTS = 3                     # a file changing while it is read is read again, then left for the next scan
+CHANGING_DETAIL = ("the file kept changing while it was read: its previous index is kept, it is read again at the "
+                   "next scan")
+
+
+def _settled(path: Path, before):
+    """The file's fingerprint after a read: the stat alone when it already differs (no second hash of a changed file)."""
+    stat = path.stat()
+    if stat.st_size != before.size or stat.st_mtime_ns != before.mtime_ns:
+        return None
+    return fingerprint(path)
 
 
 class IndexingMixin:
@@ -40,36 +53,74 @@ class IndexingMixin:
     def _indexes_images(self) -> bool:
         return self.options.ocr != "off" and bool(self.options.ocr_images)
 
-    def _candidate_files(self, folder: Path) -> Candidates:
-        """The files of the folder: the ones to index, the ones skipped (secrets, size) and the unsupported extensions."""
+    def _candidate_files(self, folder: Path, stop=None) -> Candidates:
+        """The files of the folder: the ones to index, the ones skipped (secrets, size) and the unsupported extensions,
+        with how far the walk went (CRIT-12): a sub-folder that cannot be listed makes the scan unreachable, the file
+        limit partial, `stop()` turning true (a chat turn started) interrupted."""
         found = Candidates()
         images = self._indexes_images()
-        for root, directories, names in os.walk(folder):
+
+        def unlisted(error: OSError) -> None:
+            found.scan = SCAN_UNREACHABLE
+            logger.info("Indexing of %s: %s could not be listed (%s): nothing is removed from the index this time",
+                        folder, getattr(error, "filename", "") or "a folder", error.strerror or error)
+
+        for listed, (root, directories, names) in enumerate(os.walk(folder, onerror=unlisted)):
+            if listed and stop is not None and stop():          # asked between two folders, never before the first
+                found.scan = SCAN_INTERRUPTED
+                return found
             root_path = Path(root)
-            directories[:] = [d for d in directories if d not in SKIPPED_DIRECTORIES and not d.startswith(".")
-                              and not self._is_excluded(root_path / d)]
+            directories[:] = [d for d in directories if not self._skipped_directory(root_path / d)]
             for name in names:
                 path = root_path / name
-                if name.startswith("."):
+                verdict = self._file_verdict(path, folder, images)
+                if verdict is None:
                     continue
-                if not (is_supported_document(path) or (images and is_image(path))):
-                    if path.suffix:
-                        found.unsupported[path.suffix.lower()] += 1
-                    continue
-                if is_sensitive_in_folder(path, folder):
-                    found.skipped.append((path, REPORT_SKIPPED_SENSITIVE, "name of a file that may hold secrets"))
-                    continue
-                try:
-                    size = path.stat().st_size
-                except OSError:
-                    continue
-                if size > MAX_FILE_BYTES:
-                    found.skipped.append((path, REPORT_TOO_LARGE, f"{size // (1024 * 1024)} MB, limit {MAX_FILE_BYTES // (1024 * 1024)} MB"))
-                    continue
-                found.files.append(path)
-                if len(found.files) >= MAX_FILES_PER_SOURCE:
-                    return found
+                if verdict == "":
+                    found.files.append(path)
+                    if len(found.files) >= MAX_FILES_PER_SOURCE:
+                        found.scan = SCAN_PARTIAL
+                        return found
+                elif verdict.startswith("."):
+                    found.unsupported[verdict] += 1
+                else:
+                    found.skipped.append((path, *verdict.split("|", 1)))
         return found
+
+    def _skipped_directory(self, directory: Path) -> bool:
+        name = directory.name
+        return name in SKIPPED_DIRECTORIES or name.startswith(".") or self._is_excluded(directory)
+
+    def _file_verdict(self, path: Path, folder: Path, images: bool) -> str | None:
+        """'' = a file to index; '<status>|<detail>' = skipped with its report; '.ext' = an unsupported extension;
+        None = not a document of the index at all (hidden, no extension, gone)."""
+        if path.name.startswith("."):
+            return None
+        if not (is_supported_document(path) or (images and is_image(path))):
+            return path.suffix.lower() or None
+        if is_sensitive_in_folder(path, folder):
+            return f"{REPORT_SKIPPED_SENSITIVE}|name of a file that may hold secrets"
+        try:
+            size = path.stat().st_size
+        except OSError:
+            return None
+        if size > MAX_FILE_BYTES:
+            return f"{REPORT_TOO_LARGE}|{size // (1024 * 1024)} MB, limit {MAX_FILE_BYTES // (1024 * 1024)} MB"
+        return ""
+
+    def _still_a_candidate(self, path: Path, folder: Path) -> bool:
+        """Verified absence (CRIT-12): True when a file the walk did not list is on disk now and every rule would index
+        it (renamed away and back during the walk): its index is kept."""
+        try:
+            relative = path.relative_to(folder)
+        except ValueError:
+            return False
+        parent = folder
+        for part in relative.parts[:-1]:
+            parent = parent / part
+            if self._skipped_directory(parent):
+                return False
+        return path.is_file() and self._file_verdict(path, folder, self._indexes_images()) == ""
 
     def _is_excluded(self, directory: Path) -> bool:
         """A folder inside one of the excluded folders (resolved once: symbolic links count where they point)."""
@@ -84,10 +135,10 @@ class IndexingMixin:
 
     async def _needs_work(self, path: Path, info: dict | None, ocr: DocumentOcr) -> bool:
         try:
-            mtime = path.stat().st_mtime
+            stat = path.stat()
         except OSError:
             return True                                # gone since the walk: _index_file reports it, the run goes on
-        if info is None or info["mtime"] != mtime:
+        if info is None or info["mtime"] != stat.st_mtime or (info.get("size") is not None and info["size"] != stat.st_size):
             return True
         if int(info.get("index_version") or 1) < INDEX_VERSION:
             return True                                # older format: re-embedded (migration)
@@ -122,7 +173,7 @@ class IndexingMixin:
                                      "params": {"folder": str(folder)}}, ensure_ascii=False)
                 self._set_status(source_id, STATUS_READY, notice=notice)
                 return {"files": int(source.get("file_count") or 0), "chunks": int(source.get("chunk_count") or 0),
-                        "updated": 0, "removed": 0, "skipped_sensitive": 0, "missing": True,
+                        "updated": 0, "removed": 0, "skipped_sensitive": 0, "missing": True, "scan": SCAN_UNREACHABLE,
                         "report": self._report_summary(source_id)}
             self._set_status(source_id, STATUS_INDEXING)
             # Remote sources first bring their mirror up to date (a failure: a notice, the index kept as it is)
@@ -130,12 +181,14 @@ class IndexingMixin:
             mail_notice = (await self._sync_mail(source) if kind == SOURCE_MAIL
                            else await self._sync_connector(source) if kind == SOURCE_CONNECTOR else None)
             # Sensitive files are not candidates: already indexed ones are removed below like deleted files
-            candidates = await asyncio.to_thread(self._candidate_files, folder)
+            turn_started = (lambda: bool(getattr(self.residency, "turn_active", False))) \
+                if background and self.residency is not None else None
+            candidates = await asyncio.to_thread(self._candidate_files, folder, turn_started)
             files = candidates.files
             skipped_sensitive = sum(1 for _, status, _ in candidates.skipped if status == REPORT_SKIPPED_SENSITIVE)
             known = {row["path"]: dict(row) for row in self._db.query("SELECT * FROM knowledge_files WHERE source_id = ?", (source_id,))}
             current_paths = {str(p) for p in files}
-            removed = [info for path, info in known.items() if path not in current_paths]
+            removed, kept = await asyncio.to_thread(self._verified_absent, candidates, known, current_paths, folder)
             ocr = self._new_ocr()
             changed = [p for p in files if await self._needs_work(p, known.get(str(p)), ocr)]
 
@@ -160,7 +213,7 @@ class IndexingMixin:
                 reports[str(path)] = (status, detail)
             for extension, count in candidates.unsupported.items():
                 reports[f"*{extension}"] = (REPORT_UNSUPPORTED, str(count))
-            self._write_reports(source_id, reports, current_paths)
+            self._write_reports(source_id, reports, current_paths | kept)
 
             stats = self._db.query(
                 "SELECT COUNT(DISTINCT f.id) AS files, COUNT(c.id) AS chunks FROM knowledge_files f "
@@ -171,7 +224,28 @@ class IndexingMixin:
             if skipped_sensitive:
                 logger.info("Indexing of %s: %d files that may hold secrets skipped", folder, skipped_sensitive)
             return {"files": stats["files"], "chunks": stats["chunks"], "updated": done, "removed": len(removed),
-                    "skipped_sensitive": skipped_sensitive, "report": self._report_summary(source_id)}
+                    "skipped_sensitive": skipped_sensitive, "scan": candidates.scan,
+                    "report": self._report_summary(source_id)}
+
+    def _verified_absent(self, candidates: Candidates, known: dict[str, dict], current: set[str],
+                         folder: Path) -> tuple[list[dict], set[str]]:
+        """(indexed files to remove, paths kept) of a walk (CRIT-12): only a COMPLETE scan removes, and only a file
+        verified on disk as no longer a document of the index (deleted, renamed, now sensitive, excluded or too large);
+        a partial, interrupted or unreachable scan removes nothing."""
+        unseen = {path: info for path, info in known.items() if path not in current}
+        if not unseen:
+            return [], set()
+        if candidates.scan != SCAN_COMPLETE:
+            logger.info("Indexing of %s: the scan was %s, %d indexed files it did not see are kept", folder,
+                        candidates.scan, len(unseen))
+            return [], set(unseen)
+        removed, kept = [], set()
+        for path, info in unseen.items():
+            if self._still_a_candidate(Path(path), folder):
+                kept.add(path)
+            else:
+                removed.append(info)
+        return removed, kept
 
     def _ocr_notice(self, source_id: str) -> str | None:
         """JSON notice for the Documents panel when files wait for an OCR engine (how to install it)."""
@@ -291,35 +365,56 @@ class IndexingMixin:
 
     async def _index_file(self, source_id: str, path: Path, previous: dict | None, ocr: DocumentOcr | None = None) -> tuple[str, str]:
         """Reads, chunks, embeds and stores one file; (report status, detail) for the import report."""
-        document, ocr_status = await self._load(path, ocr or self._new_ocr())
+        read = await self._stable_read(path, ocr or self._new_ocr())
+        if read is None:
+            logger.info("File not indexed %s: it kept changing while it was read (previous index kept)", path)
+            return REPORT_FAILED, CHANGING_DETAIL
+        document, ocr_status, code_text, stamp = read
         # Secrets (keys, passwords) replaced by a placeholder before chunking: a key block is never split from its marks
         document.sections = [Section(redact_secrets(section.text)[0], section.location) for section in document.sections]
         # Source code: chunks per function/class (units of meaning); other documents: by paragraphs
-        code_text = path.read_text(encoding="utf-8", errors="replace") if path.suffix.lower() in SOURCE_SUFFIXES else ""
         code_text = redact_secrets(code_text)[0] if code_text else ""
         chunks = (await asyncio.to_thread(chunk_code, path, code_text) if code_text else []) or chunk_sections(document.sections)
         headers = [self._chunk_header(document, path, chunk.location) for chunk in chunks]
-        content_hash = await asyncio.to_thread(file_hash, path)
         # The previous version of this file counts as a twin too: a file whose modification time changed but whose
         # content did not (touched, checked out again, copied back by a sync tool) keeps its vectors
-        vectors = await self._embed_chunks(headers, chunks, content_hash, "")
-        if previous:
-            self._delete_file(previous["id"])
+        vectors = await self._embed_chunks(headers, chunks, stamp.content_hash, "")
         file_id = new_id()
-        stat = path.stat()
+        # CRIT-11: the old version goes in the SAME transaction that inserts and checks the new one: a failure keeps it
         with self._db.transaction() as conn:
+            if previous:
+                conn.execute("DELETE FROM knowledge_chunks WHERE file_id = ?", (previous["id"],))
+                conn.execute("DELETE FROM knowledge_files WHERE id = ?", (previous["id"],))
+            # CRIT-10: the fingerprint of the version really read, never the file's state after the read
             conn.execute("INSERT INTO knowledge_files (id, source_id, path, mtime, size, indexed_at, index_version, ocr_status, "
                          "title, content_hash, extractor, quality, author, doc_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                         (file_id, source_id, str(path), stat.st_mtime, stat.st_size, utc_now_iso(), INDEX_VERSION,
-                          ocr_status, document.title, content_hash, document.extractor, document.quality, document.author,
-                          document.date))
+                         (file_id, source_id, str(path), stamp.mtime, stamp.size, utc_now_iso(), INDEX_VERSION,
+                          ocr_status, document.title, stamp.content_hash, document.extractor, document.quality,
+                          document.author, document.date))
             conn.executemany(
                 "INSERT INTO knowledge_chunks (id, file_id, source_id, chunk_index, text, location, embedding, header) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [(new_id(), file_id, source_id, index, chunk.text, chunk.location, _to_blob(vector), header)
                  for index, (chunk, vector, header) in enumerate(zip(chunks, vectors, headers))],
             )
+            stored = conn.execute("SELECT COUNT(*) FROM knowledge_chunks WHERE file_id = ?", (file_id,)).fetchone()[0]
+            if stored != len(chunks):
+                raise RuntimeError(f"{stored} of {len(chunks)} chunks stored: the previous index is kept")
         return import_status(document, ocr_status, len(chunks))
+
+    async def _stable_read(self, path: Path, ocr: DocumentOcr) -> tuple | None:
+        """(document, OCR status, source code text, fingerprint) of a version of the file that did not change while it
+        was read (CRIT-10: the fingerprint, size + modification time + SHA-256, taken before and after the read must
+        match; read again up to READ_ATTEMPTS times). None: it kept changing."""
+        for _ in range(READ_ATTEMPTS):
+            before = await asyncio.to_thread(fingerprint, path)
+            document, ocr_status = await self._load(path, ocr)
+            code_text = (await asyncio.to_thread(path.read_text, encoding="utf-8", errors="replace")
+                         if path.suffix.lower() in SOURCE_SUFFIXES else "")
+            after = await asyncio.to_thread(_settled, path, before)
+            if after == before:
+                return document, ocr_status, code_text, before
+        return None
 
     def _twin_embeddings(self, content_hash: str, exclude_file_id: str) -> dict[tuple[str, str], list[float]]:
         """Embeddings already computed for a file with the same content (another folder): (header, text) -> vector."""
