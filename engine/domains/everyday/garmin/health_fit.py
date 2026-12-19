@@ -34,6 +34,10 @@ from engine.domains.everyday.garmin.store import HRV_STATUS_CODES, SLEEP_STAGES,
 
 STEP_TYPES = {"walking", "running", "generic"}
 RUNNING_SPORTS = {"running", "trail_running", "track", "treadmill"}
+TRACK_SUFFIXES = (".gpx", ".kml", ".kmz")      # recorded tracks of other apps / devices: activities when timed
+TRACK_SPORTS = {"run": "running", "running": "running", "trail running": "trail_running", "ride": "cycling",
+                "cycling": "cycling", "biking": "cycling", "bike": "cycling", "walk": "walking", "walking": "walking",
+                "hike": "hiking", "hiking": "hiking", "swim": "swimming", "swimming": "swimming"}
 BEST_EFFORTS_M = (400, 1000, 1609.344, 5000, 10000, 21097.5, 42195)
 MAX_SAMPLE_GAP_S = 30            # a longer gap between two samples (a pause) counts for at most this much
 SLEEP_SPLIT_S = 3 * 3600         # sleep stages further apart start a new sleep
@@ -95,7 +99,7 @@ def _ts(value) -> int | None:
 
 def import_file(path: Path, store: GarminStore, copy_to: Path | None = None, source: str = "watch") -> ImportResult:
     """
-    Reads one .fit (or .tcx activity) into the store. copy_to: a folder of CarlEgid's data where a copy is kept (the
+    Reads one .fit (or a .tcx activity, or a timed .gpx / .kml / .kmz track of another app) into the store. copy_to: a folder of CarlEgid's data where a copy is kept (the
     watch deletes its old files; the copy is what the activity's "file" points to). Never changes the source file.
     """
     from engine.formats.geodata.fit import FitError, parse_fit
@@ -113,11 +117,14 @@ def import_file(path: Path, store: GarminStore, copy_to: Path | None = None, sou
     kept = path
     if copy_to is not None:
         kept = _keep_copy(path, Path(copy_to), digest)
-    if path.suffix.lower() == ".tcx":
+    suffix = path.suffix.lower()
+    if suffix == ".tcx" or suffix in TRACK_SUFFIXES:
         try:
             _import_activity(kept, store, result, source, fit=None)
         except Exception as exc:                     # a damaged / foreign XML file: skipped, the others go on
-            result.skipped = f"not a readable TCX file: {type(exc).__name__}: {str(exc)[:200]}"
+            result.skipped = f"not a readable {suffix[1:].upper()} file: {type(exc).__name__}: {str(exc)[:200]}"
+            return result
+        if result.skipped:
             return result
         store.mark_imported(digest, str(kept), result.kind)
         return result
@@ -183,10 +190,22 @@ def _profile(fit, store: GarminStore) -> None:
 # --------------------------------------------------------------------------- #
 
 def _import_activity(path: Path, store: GarminStore, result: ImportResult, source: str, fit) -> None:
-    from engine.formats.geodata.sport import read_fit_file, read_tcx, summary
+    from engine.formats.geodata.sport import read_fit_file, read_tcx, samples_of, summary
 
-    data = read_tcx(path.read_bytes()) if path.suffix.lower() == ".tcx" else read_fit_file(path)
+    suffix = path.suffix.lower()
+    if suffix in TRACK_SUFFIXES:
+        from engine.formats.geodata.files import read_geo
+
+        data = read_geo(path)
+        if not any(point.time for point in samples_of(data)):
+            result.skipped = "no timed track (a route, a course or places): not an activity"
+            return
+    else:
+        data = read_tcx(path.read_bytes()) if suffix == ".tcx" else read_fit_file(path)
     facts = summary(data)
+    if not facts.get("sport") and suffix in TRACK_SUFFIXES:
+        kind = next((str(t.properties.get("type") or "") for t in data.tracks if t.properties.get("type")), "")
+        facts["sport"] = TRACK_SPORTS.get(kind.strip().lower().replace("_", " "), "")
     start = facts.get("start")
     if start is None:
         result.notes.append("activity without a start time: not stored")

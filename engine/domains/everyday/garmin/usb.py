@@ -29,7 +29,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from engine.domains.everyday.garmin.health_fit import ImportResult, import_file
+from engine.domains.everyday.garmin.health_fit import TRACK_SUFFIXES, ImportResult, import_file
 from engine.domains.everyday.garmin.store import GarminStore
 from engine.storage.output_names import clean_stem, free_file
 
@@ -103,8 +103,11 @@ def find_watches(extra: list[str] | None = None) -> list[Watch]:
     return found
 
 
-def fit_files(folder: Path) -> list[Path]:
-    """The .fit files of a GARMIN folder (the known folders first), or of any folder given by the user."""
+def fit_files(folder: Path, tracks: bool = False) -> list[Path]:
+    """
+    The .fit files of a GARMIN folder (the known folders first), or of any folder given by the user; tracks=True
+    (a folder of the user's, not the watch's routes) also the .gpx / .kml / .kmz tracks.
+    """
     folder = Path(folder)
     garmin = folder / "GARMIN" if (folder / "GARMIN").is_dir() else folder
     files: list[Path] = []
@@ -113,7 +116,8 @@ def fit_files(folder: Path) -> list[Path]:
         if sub.is_dir():
             files += sorted(p for p in sub.rglob("*") if p.suffix.lower() == ".fit")
     known = {str(p) for p in files}
-    files += sorted(p for p in garmin.rglob("*") if p.suffix.lower() in (".fit", ".tcx") and str(p) not in known
+    suffixes = (".fit", ".tcx", *(TRACK_SUFFIXES if tracks else ()))
+    files += sorted(p for p in garmin.rglob("*") if p.suffix.lower() in suffixes and str(p) not in known
                     and "NewFiles" not in p.parts)
     return files[:MAX_FILES]
 
@@ -121,7 +125,7 @@ def fit_files(folder: Path) -> list[Path]:
 def import_folder(folder: Path, store: GarminStore, copies: Path, source: str = "watch") -> list[ImportResult]:
     """Imports every new FIT / TCX file of a watch's GARMIN folder (or any folder) into the store."""
     results = []
-    for path in fit_files(folder):
+    for path in fit_files(folder, tracks=source == "files"):
         relative = path.parent.name if path.parent != folder else "files"
         try:
             results.append(import_file(path, store, copy_to=Path(copies) / relative, source=source))
