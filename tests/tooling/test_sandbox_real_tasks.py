@@ -79,13 +79,25 @@ def test_a_task_not_run_is_counted_apart_never_as_an_agreement(monkeypatch, tmp_
 
 
 def test_the_data_folder_is_moved_into_the_temporary_root(monkeypatch, tmp_path):
-    from engine.core import settings as settings_module
+    """The versioned settings, through a stand-in file: the process's configuration never points at
+    config/settings.yaml itself (any get_settings() meanwhile, a thread's too, would create the real data/ folder and
+    put the seccomp launcher there)."""
+    import yaml
 
-    monkeypatch.setenv("CARLEGID_CONFIG", str(real.ROOT / "config" / "settings.yaml"))
+    from engine.core import settings as settings_module
+    from engine.core.settings.config_files import load_raw_config
+
     monkeypatch.setenv("CARLEGID_LOCAL_CONFIG", str(tmp_path / "missing.yaml"))
+    raw = load_raw_config(real.ROOT / "config" / "settings.yaml")              # read only
+    raw.setdefault("paths", {})["data_dir"] = str(tmp_path / "configured-data")
+    (tmp_path / "stand-in.yaml").write_text(yaml.safe_dump(raw), encoding="utf-8")
+    monkeypatch.setenv("CARLEGID_CONFIG", str(tmp_path / "stand-in.yaml"))
+    root = tmp_path / "root"
+    root.mkdir()
     try:
-        settings = real.engine_settings(tmp_path)
-        assert str(settings.paths.data_dir).startswith(str(tmp_path))   # the seccomp launcher lands there, not in data/
+        settings = real.engine_settings(root)
+        assert settings.paths.data_dir == root / "data"                  # the seccomp launcher lands there, not in data/
+        assert not (tmp_path / "configured-data").exists()
     finally:
         settings_module.get_settings.cache_clear()
 

@@ -445,3 +445,19 @@ def _lazy_facades_stay_lazy():
         for name in module._PATCHED:
             names.pop(name, None)
     yield
+
+
+# The checkout's own data folder: no test ever creates it, nor its sandbox/ folder (where the seccomp launcher of
+# engine/sandbox/core/seccomp.py lands when the settings a sandbox reads are the versioned ones: seen once in a full
+# run, 2026-12-19). Where the folder already exists (a checkout with a live CarlEgid) this guard says nothing.
+_REAL_DATA = (PROJECT_ROOT / "data", PROJECT_ROOT / "data" / "sandbox")
+
+
+@pytest.fixture(autouse=True)
+def _real_data_folder_untouched(request):
+    before = [path.exists() for path in _REAL_DATA]
+    yield
+    created = [path for path, existed in zip(_REAL_DATA, before) if not existed and path.exists()]
+    if created:
+        pytest.fail(f"{request.node.nodeid} created {created[0]}: a test never writes the real data folder (its "
+                    "settings must be the session's or isolated_settings, never config/settings.yaml)", pytrace=False)
