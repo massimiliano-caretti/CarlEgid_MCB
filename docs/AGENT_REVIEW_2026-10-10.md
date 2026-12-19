@@ -345,13 +345,14 @@ science, health and device agents, one case where it must decline or ask before 
 - WIP electrical / electronics / film / graphics: kvar for 100 kW from cosφ 0.7 to 0.95; LED resistor + colour bands;
   loudness to −14 LUFS measured before and after; WCAG contrast of #777 on #fff; one routing near-miss each.
 
-## 9. Status of the medium and low findings (I181, checked 2026-12-15, LEFT rows re-checked 2026-12-19)
+## 9. Status of the medium and low findings (I181, checked 2026-12-15, LEFT rows re-checked 2026-12-19, again later that day)
 
 Code moved since October (agents under `engine/domains/<area>/<name>/`), so the file:line references above are
 historical. Status words: FIXED <commit> = fixed in this pass; DONE = already fixed before, with where; N/A = the
 code changed so the finding no longer applies; ROUTING / OVERLAP / COST = a trigger, overlap or context-cost item,
-tracked in I178 / I179 / I180; LEFT = still open, with why (a new dependency, download, model-facing tool or schema
-change, a GPU or a bigger feature are out of scope for I181).
+tracked in I178 / I179 / I180; BUILT <commit> = built in the second 2026-12-19 pass (no tool schema changed); LEFT =
+still open, with "needs owner: ..." (a download, an account, a device, an installation, a new tool / operation in a
+schema, a policy) or "by design".
 
 ```text
 CAMERAS
@@ -372,41 +373,50 @@ CAMERAS
  Low 17 tools / merges .......................... COST
 GARMIN
  Med false "checked by reading it back" ......... DONE tools/workout.py reads the FIT back before saving
- Med Connect gaps; MTP on Windows / macOS ....... LEFT Connect training status / intraday / workout scheduling
-                                                 need the owner's Garmin account to verify the endpoints; MTP on Windows /
-                                                 macOS needs a native MTP library (a new dependency); usb.py says to copy the
-                                                 GARMIN folder meanwhile
+ Med Connect gaps; MTP on Windows / macOS ....... LEFT needs owner: his Garmin account to verify the Connect
+                                                 training status / intraday / workout-scheduling endpoints; a native MTP
+                                                 library for Windows / macOS (a new dependency, a device to test); usb.py
+                                                 says to copy the GARMIN folder meanwhile
  Med Activities.csv decimal comma / units ....... I177 (correctness item)
  Med health data to online models (decision) .... DONE owner 2026-12-16 "never": medimaging.remote_calls defaults to refuse (a remote model, an expert call and the cloud step are refused, the local model answers)
  Med routing narrow / broad ..................... ROUTING
  Low two HR formulas / plan generators .......... OVERLAP (fitness/load.py is now the one load model)
  Low no PDF report / GPX-KML import; gadgetbridge sleep codes; merges ... PARTLY: DONE the monthly HTML report
                                                  prints to PDF (report.py), GPX / KML / GeoJSON export (garmin_export);
-                                                 LEFT GPX / KML import (feature); sleep codes 0 deep / 1 light / 2 rem /
-                                                 3 awake (gadgetbridge.py) need a real Gadgetbridge database of a Garmin
-                                                 watch to verify; merges COST
+                                                 BUILT 93f01c3cd GPX / KML / KMZ import (health_fit.py:37 TRACK_SUFFIXES,
+                                                 import_file / _import_activity; usb.fit_files(tracks=); a timed track is
+                                                 an activity, a route is skipped; test_garmin_track_import.py); LEFT
+                                                 needs owner: a real Gadgetbridge database of a Garmin watch to verify the
+                                                 sleep codes 0 deep / 1 light / 2 rem / 3 awake (gadgetbridge.py); merges
+                                                 COST
 HOME ASSISTANT
  Med critical words stufe / radiatore / portone / serranda / water_main / apri_porta / heating
                                                  DONE safety.py CRITICAL_WORDS
  Med ha_esphome_check may go online ............. DONE esphome.py (remote sources only with consent)
  Med no HA MCP route; TLS without CA bundle ..... FIXED 086c749b7 homeassistant.ca_bundle (PEM, REST and WebSocket,
-                                                 test_ha_ca_bundle.py against a local TLS server); the MCP route stays LEFT:
-                                                 an owner policy decision (it would bypass safety.py's critical-entity checks)
+                                                 test_ha_ca_bundle.py against a local TLS server); the MCP route stays LEFT
+                                                 needs owner: a policy decision (it would bypass safety.py's critical-entity
+                                                 checks)
  Med automation / script YAML writes don't flag critical entities
                                                  FIXED 333f5437f safety.config_reason in the ha_config_write dialog
  Med routing broad .............................. ROUTING
  Low quote keeps "/" in ids ..................... DONE client.py quote(safe="")
  Low unattended mass change waits the full timeout DONE owner 2026-12-16 "refuse at once": refused before any dialog, no unattended rule opens it
  Low read-back too early for covers / climate ... DONE the read-back waits up to 3 s for covers, valves, locks, thermostats; shows target changes; says "still moving" (2026-12-16)
- Low missing person / calendar / input_* / weather / blueprints; merges ... LEFT features (each a new tool or
-                                                 tool operation: the owner's OK for the schema tokens) / COST
+ Low missing person / calendar / input_* / weather / blueprints; merges ... DONE through the existing tools:
+                                                 person / input_* / weather / calendar states with ha_state domain=
+                                                 (tools/state.py:30), input_*.set_value and the read services
+                                                 calendar.get_events / weather.get_forecasts with ha_control
+                                                 return_response (tools/control.py:124, safety.py:49 READ_ONLY_SERVICES,
+                                                 never critical: test_homeassistant_tools.py, 9ef339e58), blueprint YAML
+                                                 with ha_files (tools/files.py:22); merges COST
 PRESENCE
  Med second nearby event lost ................... FIXED caf8ab3aa proactive.due merges close events
  Med tiredness with tone_from_text off .......... N/A the "tired" need is pragmatics' (own switch); tone cues
                                                  stay behind presence.tone_from_text (here_now.py)
  Med layer 1 partial (register_provider) ........ PARTLY: DONE the workout provider (presence/workout.py registers
-                                                 the Garmin live data); LEFT camera / home-state / speaker providers: each
-                                                 adds lines to the opt-in turn note, the owner picks which
+                                                 the Garmin live data); LEFT needs owner: which of the camera / home-state /
+                                                 speaker providers (each adds lines to the opt-in turn note)
  Med routing broad .............................. ROUTING
  Med voice tool CalledProcessError / Timeout .... FIXED caf8ab3aa tone._wav_for clear errors
  Med temp WAV left .............................. DONE tools.py (scratch folder removed in finally)
@@ -418,34 +428,50 @@ MATHEMATICS
                                                  no schema change; the catalogue says so (carlegid_math.DIGITS_NOTE)
  Med 22 tools / false triggers / overlaps ....... COST / ROUTING / OVERLAP
  Low topology ops; 8 lab tests .................. FIXED 99376f18e lab tests (47 more ops in test_mathematics_lab.py);
-                                                 topology ops LEFT: math_lab's schema lists its operations, new ones need
-                                                 the owner's OK for the schema tokens
+                                                 topology ops LEFT needs owner: new tool operations (math_lab's schema
+                                                 enum lists its operations: the schema tokens grow)
 PHYSICS
  Med overlaps ................................... OVERLAP
  Med dose, PDG, Fermi-Dirac, EM fields .......... PARTLY: DONE EM fields (phys_compute magnetic_field / point_charges),
-                                                 PDG (declared online source + particle package), decay; LEFT dose and
-                                                 Fermi-Dirac / Bose-Einstein: new phys_compute ops grow the schema (owner OK)
+                                                 PDG (declared online source + particle package), decay; BUILT 625de35e9
+                                                 dose inside the decay operation (theory/quantum.py:114 _point_source_dose:
+                                                 gamma_constant_uSv_m2_MBq_h, distance_m, shield_mm / hvl_mm; rate and
+                                                 integrated dose, midpoint-sum check; test_physics_compute.py); LEFT needs
+                                                 owner: Fermi-Dirac / Bose-Einstein are new phys_compute operations (the
+                                                 schema enum grows)
  Med .vtu / .qu triggers without a reader ....... ROUTING (still listed in physics.md)
  Med exponential fit hint ....................... DONE a decay fit on growing data says "use exponential_growth" and names the loose parameters (2026-12-16)
  Low no mp4 / m4a audio path .................... DONE any recording FFmpeg reads is decoded in the sandbox (2026-12-16)
  Low playbook air vs vacuum, sig-figs ........... DONE the Report step says both (2026-12-16)
 MECHANICS
  Med overlaps; missing standards / FEM .......... OVERLAP / DONE ISO 286 fits (fits.py), FEM through gmsh + CalculiX /
-                                                 scikit-fem declared in agent.py (run_python); other standards LEFT
+                                                 scikit-fem declared in agent.py (run_python); other standards LEFT needs
+                                                 owner: which standards (none named by the finding)
  Med gear_pair rejects power .................... FIXED ab5fed91a elements.gear_pair(power=, speed=)
  Med buckling "end" vs "ends" ................... DONE main_tools._call lists the accepted names
- Low mech_fit duplicate; materials ~32; playbook length ... COST / LEFT (30 materials in materials.py: more need
-                                                 sourced values; mechanics.md 377 lines)
+ Low mech_fit duplicate; materials ~32; playbook length ... COST / LEFT needs owner: the data source of more
+                                                 materials (30 in materials.py; values must come from a cited standard or
+                                                 datasheet, never invented); mechanics.md 377 lines COST
 ASTRONOMY
  Med comets / asteroids / variable stars / meteors PARTLY: DONE astro_small_body (JPL SBDB, declared online), meteor
-                                                 showers op, two-body elements; LEFT variable / double stars (catalogue
-                                                 data = a download, owner OK)
+                                                 showers op, two-body elements; LEFT needs owner: variable / double stars
+                                                 need a catalogue download (GCVS / WDS)
  Med tides 3 ways ............................... OVERLAP
  Low needs_place; Windows data dir .............. OK re-checked 2026-12-16: the helper refuses every NEEDS_PLACE operation without a place, the tools' early checks match it; ~/.local/share/carlegid is CarlEgid's data folder on every OS (settings defaults too), the Windows hint points there
- Low .tle file trigger, tool takes text only .... LEFT a path argument is a schema change (owner OK for the tokens)
+ Low .tle file trigger, tool takes text only .... BUILT 552c8a6b5 the existing tle argument also takes a .tle /
+                                                 .3le / .txt file (astronomy/__init__.py:214 tle_file_reference, :221
+                                                 tle_from_file picks the satellite's set; tools.py target_paths: the path
+                                                 rules see it; test_astro_tle_file.py), no schema change
 CHEMISTRY
- Med 3D viewer, ANDI / Agilent readers, NMR / mzML / XRD ... LEFT features / dependencies (JCAMP-DX, OMNIC, SPC,
-                                                 OPUS spectra are read: formats/scientific_files/spectra.py)
+ Med 3D viewer, ANDI / Agilent readers, NMR / mzML / XRD ... PARTLY: BUILT 8b745b577 ANDI chromatography / MS
+                                                 .cdf (own netCDF 3 reader, formats/scientific_files/instruments.py:47,
+                                                 :159), mzML (:267 TIC, :297 MS/MS spectra for msms_match), XRDML (:313);
+                                                 inspect_file family "instrument" with a plot, chem_analyze chromatogram /
+                                                 peaks read them (signals.read_xy); test_instrument_files.py. DONE before:
+                                                 JCAMP-DX (NMR too), OMNIC, SPC, OPUS (spectra.py). LEFT needs owner:
+                                                 Agilent .D / .ch binaries and Bruker NMR fid (sample files to verify
+                                                 against, or nmrglue as a new dependency); a 3D molecule viewer (a UI
+                                                 feature with a vendored JS library)
  Med .cif routing; speciation to biology; spettroscopia ... ROUTING / OVERLAP
  Low gibbs check not independent; OSRA hint ..... DONE gibbs checked by Gibbs-Helmholtz (an independent route); OSRA: apt has osra 2.1.3 on Ubuntu (2026-12-16)
  Low hardness scale unnamed ..................... DONE physical.water_hardness names °f and °dH
@@ -456,25 +482,30 @@ BIOLOGY
                                                  FIXED 15d108e38 the Windows hint names %USERPROFILE%\.local\opt\Fiji.app,
                                                  the folder searched on every system
  Med haemocytometer, dilution, t-test / ANOVA ... PARTLY: dilutions in bio_lab (bioinformatics), standard curves with
-                                                 dilution (assays.py), ANOVA in hypothesis_test; LEFT a haemocytometer op
-                                                 (new biology op = schema growth, owner OK)
+                                                 dilution (assays.py), ANOVA in hypothesis_test; LEFT needs owner: a
+                                                 haemocytometer operation is a new bio_lab operation (the schema enum
+                                                 grows)
  Med broad triggers ............................. ROUTING
  Low bio_ephys / bio_identify untested .......... FIXED d9dacb37d test_biology_ephys_identify.py
 BIOINFORMATICS
  Med bigWig / .2bit / GFA / outfmt6 / HMMER / MultiQC readers; SPAdes, featureCounts ... DONE readers
                                                  (formats/genomics.py through inspect_file;
-                                                 test_capabilities_bioinformatics.py); LEFT SPAdes / featureCounts: new
-                                                 programs in jobs.PROGRAMS (owner OK)
+                                                 test_capabilities_bioinformatics.py); LEFT needs owner: SPAdes /
+                                                 featureCounts are new programs of bio_run's enum (tool_specs.py:381,
+                                                 jobs.PROGRAMS: the schema grows) and an installation
  Med triggers; untested modules ................. ROUTING / FIXED d9dacb37d test_bioinformatics_helper_ops.py (tree,
                                                  plasmid map, volcano, enrichment, structure RMSD, single-cell)
  Low Windows FastQC / SnpEff detection; hand-over format ... DONE hand-over (bioinformatics.md produces: and
-                                                 Reproducibility); LEFT FastQC (run_fastqc.bat) / SnpEff (java -jar) on
-                                                 Windows: needs a Windows machine to verify
+                                                 Reproducibility); LEFT needs owner: a Windows machine to verify FastQC
+                                                 (run_fastqc.bat) / SnpEff (java -jar) detection
 FITNESS
  Med palestra / creatina / export.xml triggers .. ROUTING
  Med playbook meet attempts / caffeine / limits . DONE fitness.md (attempts ~91 / 96 %, caffeine 3-6 mg/kg, Safety and
                                                  under-18 limits)
- Med no PDF program / progress photo ............ LEFT features (a progress photo keeps health images: owner policy)
+ Med no PDF program / progress photo ............ PARTLY: DONE the programme's Markdown (programme.py:239 markdown)
+                                                 becomes a PDF with create_document (tools/files/documents.py:53, pdf by
+                                                 default); LEFT needs owner: a progress photo keeps health images (owner
+                                                 policy)
  Low ACWR spike label with 10 days .............. DONE load.py warns "only N days of history"
  Low MediaPipe pose without Dependency .......... DONE agent.py Dependency mediapipe; technique.py names the missing
                                                  pose model and fitness.pose_model_path
@@ -484,7 +515,13 @@ ANALYST
  Med Ward memory O(n^2) ......................... FIXED 3247de9d1 distances by blocks of 256 rows (n 5000: 1200 MB ->
                                                  272 MB, same tree)
  Med anonymisation mapping in the same outputs .. DONE corpus.py (mapping kept apart, written by the caller)
- Med survey weights, kappa, multilevel, ... ..... LEFT features (new analyst ops grow the schema: owner OK)
+ Med survey weights, kappa, multilevel, ... ..... PARTLY: BUILT 4848662c5 through social_run_r, no new operation:
+                                                 the statistics module declares the R packages survey / irr / lme4
+                                                 (modules/deps.py:38-41) and its playbook names svydesign / svyglm, kappa2
+                                                 / kappam.fleiss / icc, nlme::lme / lmer (modules/statistics.py:45);
+                                                 nlme (shipped with R) fits a planted two-level model
+                                                 (test_social_statistics_routes.py); LEFT needs owner: installing survey /
+                                                 irr / lme4 in R (CarlEgid never installs them)
  Low playbook role / citation / bias rules ...... FIXED e0144242b analyst.md item 9
 SOCIETY
  Med CEST / naive dates as UTC .................. DONE tools/web/rss.py normalize_date
@@ -496,7 +533,8 @@ SOCIETY
  Med mute "calcio" mutes all sport .............. LEFT by design ("calcio" is the sport topic's word; muted_words
                                                  mutes one word)
  Med news_compare cache ignores hours ........... FIXED 9abde2522 fetch.recalled(hours=)
- Med sport results, TV guide, elections, ... .... LEFT features (each a new source / tool: owner OK)
+ Med sport results, TV guide, elections, ... .... LEFT needs owner: each is a new online source (and a new tool or
+                                                 operation)
  Low strike date only dd/mm/yyyy ................ FIXED 9abde2522 strikes._date
  Low curly apostrophe ........................... FIXED 3ee803aeb topics.fold
 HISTORY
@@ -504,7 +542,13 @@ HISTORY
  Med reform-gap warning, stile fiorentino / pisano FIXED 204ad890a calendars.reform_notes, florentine / pisan styles
  Med ISTAT exact year only ...................... LEFT by design (coefficients exist per year pair)
  Med notes[:6] may drop the currency note ....... FIXED c8cdda96c values.key_notes
- Med TEI / IIIF / BibTeX / KML / EPUB writers, GeoJSON export, Kiwix ... LEFT features / dependencies (owner OK)
+ Med TEI / IIIF / BibTeX / KML / EPUB writers, GeoJSON export, Kiwix ... PARTLY: BUILT 574060dc5 history_map map
+                                                 also writes the polities as GeoJSON (tools.py:216 _polities_geojson), KML /
+                                                 Shapefile from it with convert_geo_file; DONE elsewhere: BibTeX
+                                                 (academic/bibliography/formats.py:117 write_bibtex), EPUB (writing_epub,
+                                                 create_document epub), Kiwix reader (kiwix.py:58). LEFT needs owner: the
+                                                 ZIM download for Kiwix; TEI (a new output format of a tool schema); IIIF
+                                                 (a new online source)
  Low offline_wiki schema without ZIM; Gramps hint; playbook rules ... DONE playbook rules (history.md "Sources and
                                                  citations"), Gramps hint (download link on Windows; detection of an
                                                  installed Windows Gramps unverified); offline_wiki COST (hiding a tool
@@ -514,25 +558,36 @@ GEOGRAPHY
  Med World Bank page 1 only ..................... DONE places.py fetch_world_bank (up to 10 pages)
  Med antipodal fallback 11 km ................... FIXED 5338dc4d2 coords._antipodal (within 0.1 mm of Karney)
  Med USGS limit 100 count misleading ............ FIXED 5338dc4d2 seismo.count_summary (complete / limit note)
- Med TopoJSON / CSV / WKT; GeoTIFF tag 34264 .... LEFT features (34264 known in formats/scientific_files)
- Med Leaflet from unpkg without SRI ............. LEFT the hashes must be computed from leaflet@1.9.4 leaflet.js / .css
-                                                 (one fetch, owner OK) or taken from leafletjs.com's download page
+ Med TopoJSON / CSV / WKT; GeoTIFF tag 34264 .... BUILT 795b5c07d TopoJSON / WKT / CSV-TSV read and written
+                                                 (formats/geodata/textgeo.py:46 topology_to_geojson, :268 parse_wkt, :334
+                                                 csv_to_geojson, :127 / :310 / :396 writers; files.read_geo / write_geo;
+                                                 test_geo_text_formats.py); BUILT 4187ffdad GeoTIFF 34264
+                                                 (geography/raster.py:33, :204; north-up and south-up, a rotated grid
+                                                 named)
+ Med Leaflet from unpkg without SRI ............. BUILT 4187ffdad integrity + crossorigin on leaflet.css / .js
+                                                 (webmap.py:23 LEAFLET_SRI: jsDelivr's published SHA-256 of leaflet@1.9.4,
+                                                 the same as Leaflet's own 1.9.4 snippet; test_geography_engine.py)
  Med false / narrow triggers .................... ROUTING
  Low DMS 200N accepted .......................... FIXED 0cfb5fd41 coords.parse_angle
  Low Moran centroid (closing vertex, first part) FIXED 0cfb5fd41 tools/compute.polygon_centroid
- Low n x n to 5000; astro_compute for sunrise ... LEFT (needs a sparse neighbours design) / COST
+ Low n x n to 5000; astro_compute for sunrise ... BUILT 4187ffdad Moran's I up to 100,000 points with sparse
+                                                 neighbours (spatial.py:61 sparse_weights, :24; 100,000 points, 999
+                                                 permutations: about 8 s, 105 MB; equal to the dense matrix:
+                                                 test_geography_sparse_moran.py) / COST
 WRITING
- Med Vale, CSL, Scribus, handoffs; drop tools ... LEFT Vale (a new program, owner OK); CSL is the academic agent's
-                                                 (zotero.py), Scribus the graphics agent's: handoffs / drop tools COST
+ Med Vale, CSL, Scribus, handoffs; drop tools ... LEFT needs owner: Vale (a new program to install); CSL is the
+                                                 academic agent's (zotero.py), Scribus the graphics agent's: handoffs /
+                                                 drop tools COST
  Low OSError unhandled .......................... FIXED fe5a249e5 (transcript, news export, ONIX; the read tools
                                                  already caught it in common._ReadTool)
  Low playbook output format; English poem triggers ... FIXED e0144242b writing.md item 10 / DONE triggers
                                                  (sonnet, iambic pentameter, scansion)
 MUSIC
  Med Audiveris not in dependencies; MuseScore flatpak probe; live tuner ... DONE Audiveris (formats/notation/
-                                                 omr.py find_audiveris, formats.audiveris); LEFT MuseScore flatpak (needs
-                                                 a machine with the flatpak to verify headless export); live microphone
-                                                 tuner (UI feature; music_pitch tunes a recording)
+                                                 omr.py find_audiveris, formats.audiveris); LEFT needs owner: the MuseScore
+                                                 flatpak installed to verify headless export (flatpak is here, MuseScore
+                                                 is not); a live microphone tuner (a UI feature with the microphone;
+                                                 music_pitch tunes a recording)
  Low python3 Windows Store stub ................. FIXED 15d108e38 config_files.resolve_executable skips the stub
  Low demucs fixed checkpoint name ............... DONE agent.py (audio-separator, models folder, never downloaded)
 JULIA
