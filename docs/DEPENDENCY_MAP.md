@@ -24,7 +24,7 @@ imports.
 | maintenance | 0 | 55 | core 79, llm 20, storage 18, app 8, coding 6, domains 6, sandbox 6, memory 4, security 4, api 3, formats 3, tools 3, integrations 2, knowledge 2, agents 1, assistant 1 | 5 |
 | memory | 0 | 99 | core 89, llm 31, storage 16, agents 12, security 9, coding 8, assistant 5, tools 2, integrations 1 | 10 |
 | security | 0 | 87 | core 81, tools 10, storage 8, sandbox 7, coding 6, integrations 4, agents 3, domains 2, maintenance 2, memory 2, assistant 1 | 13 |
-| tools | 0 | 281 | core 370, formats 276, coding 193, assistant 75, security 64, integrations 61, agents 56, sandbox 41, storage 37, domains 19, memory 15, knowledge 13, llm 13 | 12 |
+| tools | 0 | 282 | core 370, formats 276, coding 193, assistant 75, security 64, integrations 62, agents 56, sandbox 41, storage 37, domains 19, memory 15, knowledge 13, llm 13 | 12 |
 | llm | 1 | 224 | core 132 | 12 |
 | sandbox | 1 | 72 | core 29, security 2 ↑, storage 2 | 12 |
 | storage | 2 | 52 | core 38 | 14 |
@@ -369,7 +369,7 @@ imports.
 |---|---|
 | artifacts | assistant 47, core 9, storage 3, coding 2, security 2 |
 | code | coding 117, core 64, sandbox 21, security 21, formats 7, agents 5, domains 5, storage 3, integrations 2 |
-| desktop | core 21, integrations 2, security 2 |
+| desktop | core 21, integrations 3, security 2 |
 | files | core 40, coding 37, formats 29, security 6, knowledge 4, sandbox 4, agents 2, storage 2, llm 1 |
 | formats | formats 83, core 40, coding 11, security 8, storage 3 |
 | framework | core 9, storage 4, formats 3, security 3, coding 2, assistant 1, llm 1, sandbox 1 |
