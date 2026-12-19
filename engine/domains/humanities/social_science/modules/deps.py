@@ -35,6 +35,11 @@ R_LAVAAN = r_package("r_lavaan", "lavaan", "structural equation models, CFA, pat
                      "https://lavaan.ugent.be")
 R_PWR = r_package("r_pwr", "pwr", "power and sample size (the G*Power computations)", "GPL-3.0+")
 R_JMV = r_package("r_jmv", "jmv", "jamovi's analyses run headless from R", "GPL-2.0+", "https://www.jamovi.org/jmv/")
+R_SURVEY = r_package("r_survey", "survey", "complex survey designs: weights, strata, clusters, design-based errors",
+                     "GPL-2.0 / GPL-3.0", "https://r-survey.r-forge.r-project.org/survey/")
+R_IRR = r_package("r_irr", "irr", "inter-rater agreement: Cohen's / Fleiss' kappa, weighted kappa, ICC", "GPL-2.0+")
+R_LME4 = r_package("r_lme4", "lme4", "multilevel (mixed-effects) models; nlme, shipped with R, does the linear ones",
+                   "GPL-2.0+")
 PSPP_INSTALL = {"linux": "sudo apt install pspp", "macos": "brew install pspp",
                 "windows": "download the installer from https://caeis.etech.fh-augsburg.de/downloads/windows/ "
                            "(the GNU PSPP Windows builds)"}
