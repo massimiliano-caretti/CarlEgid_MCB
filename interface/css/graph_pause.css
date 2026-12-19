@@ -1,0 +1,159 @@
+/* A script graph's pause waiting for the person (components/graph_pause_watch.js, graph_pause_card.js): a dock of
+   cards under the top bar, outside the chat and the chat bar; loaded only when a pause waits. Theme tokens only
+   (tokens.css), so the light and dark looks follow the app; the motion stops with prefers-reduced-motion. */
+
+.gp-dock[hidden] { display: none; }
+.gp-dock {
+  position: fixed; top: 58px; right: 16px; z-index: 64;           /* above the chat and the panels, under dialogs (70) */
+  display: flex; flex-direction: column; gap: 10px;
+  width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - 76px); overflow-y: auto;
+  padding: 2px; overscroll-behavior: contain;
+}
+.gp-announcer {
+  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* --- The card ---------------------------------------------------------- */
+.gp-card {
+  --gp-tone: var(--accent);
+  position: relative; flex: none; overflow: clip;                 /* clip, not hidden: the actions stay sticky */
+  border: 1px solid color-mix(in srgb, var(--gp-tone) 42%, var(--border));
+  border-radius: var(--radius-lg, 12px);
+  background:
+    radial-gradient(120% 70% at 100% 0%, color-mix(in srgb, var(--gp-tone) 13%, transparent), transparent 62%),
+    var(--bg-elevated);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  animation: gp-in .32s cubic-bezier(.2, .8, .2, 1);
+  transition: border-color .2s, opacity .3s, transform .3s;
+}
+.gp-card::before {                                                  /* the accent rail on the leading edge */
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 4px;
+  background: linear-gradient(180deg, var(--gp-tone), color-mix(in srgb, var(--gp-tone) 35%, transparent));
+}
+.gp-card:focus-within { border-color: var(--gp-tone); }
+.gp-card.expiring { --gp-tone: var(--warning); }
+.gp-card.settled.approved { --gp-tone: var(--success); }
+.gp-card.settled.rejected { --gp-tone: var(--danger); }
+.gp-card.settled { opacity: .82; transform: scale(.985); }
+@keyframes gp-in { from { opacity: 0; transform: translateY(-10px) scale(.98); } to { opacity: 1; transform: none; } }
+
+.gp-header { display: flex; align-items: flex-start; gap: 12px; padding: 14px 12px 10px 18px; }
+.gp-mark {
+  position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: color-mix(in srgb, var(--gp-tone) 20%, transparent); color: var(--gp-tone); font-size: 17px; font-weight: 700;
+}
+.gp-mark svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
+.gp-pulse {
+  position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--gp-tone); opacity: 0;
+  animation: gp-pulse 2.4s ease-out infinite;
+}
+.gp-card.settled .gp-mark svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
+.gp-pulse { animation: none; }
+@keyframes gp-pulse { 0% { opacity: .55; transform: scale(.85); } 80%, 100% { opacity: 0; transform: scale(1.35); } }
+.gp-heading { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gp-eyebrow {
+  font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gp-tone);
+}
+.gp-title { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 16px; line-height: 1.3; }
+.gp-graph { font-weight: 650; overflow-wrap: anywhere; }
+.gp-step {
+  font-size: 12px; font-weight: 600; font-family: var(--font-mono); padding: 1px 8px; border-radius: 999px;
+  background: var(--bg-hover); color: var(--text-soft); overflow-wrap: anywhere;
+}
+.gp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; color: var(--text-muted); }
+.gp-expiry { font-variant-numeric: tabular-nums; }
+.gp-card.expiring .gp-expiry { color: var(--warning); font-weight: 600; }
+.gp-toggle { flex: none; width: 30px; height: 30px; border-radius: var(--radius-sm, 8px); }
+.gp-toggle svg { transition: transform .2s; }
+.gp-card.collapsed .gp-toggle svg { transform: rotate(-90deg); }
+
+.gp-link {
+  padding: 0; border: none; background: none; color: var(--accent); font: inherit; cursor: pointer;
+  text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); text-underline-offset: 2px;
+}
+.gp-link:hover { text-decoration-color: currentColor; }
+.gp-chat { max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* --- Question, state, changes ---------------------------------------- */
+.gp-body { display: flex; flex-direction: column; gap: 10px; padding: 0 16px 4px 18px; }
+.gp-body[hidden], .gp-actions[hidden] { display: none; }
+.gp-question {
+  margin: 0; padding: 10px 12px; border-radius: var(--radius-md, 10px); font-size: 14px; line-height: 1.45;
+  background: color-mix(in srgb, var(--gp-tone) 8%, var(--bg-app)); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.gp-state { border: 1px solid var(--border-soft); border-radius: var(--radius-md, 10px); background: var(--bg-app); }
+.gp-state > summary {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; font-size: 13px; font-weight: 600;
+  list-style: none;
+}
+.gp-state > summary::-webkit-details-marker { display: none; }
+.gp-state > summary::before { content: "\25B8"; display: inline-block; color: var(--text-muted); transition: transform .2s; }
+.gp-state[open] > summary::before { transform: rotate(90deg); }
+.gp-count { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--text-muted); }
+.gp-state-list {
+  margin: 0; padding: 4px 12px 10px; display: grid; grid-template-columns: minmax(70px, max-content) 1fr; gap: 6px 12px;
+  max-height: 32vh; overflow: auto;
+}
+.gp-state-list dt { display: flex; align-items: flex-start; gap: 6px; font-family: var(--font-mono); font-size: 12px; color: var(--text-soft); }
+.gp-state-list dd { margin: 0; min-width: 0; }
+.gp-badge {
+  font-family: var(--font-sans); font-size: 10px; font-weight: 600; padding: 0 6px; border-radius: 999px;
+  color: var(--accent); background: var(--accent-soft);
+}
+.gp-value-wrap { font-size: 12px; }
+.gp-value {
+  font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text);
+  background: none; padding: 0;
+}
+.gp-more { color: var(--text-muted); }
+.gp-value-wrap .gp-link { margin-left: 6px; font-size: 12px; }
+
+.gp-changes { margin: 0; padding: 10px 12px 12px; border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: var(--radius-md, 10px); }
+.gp-changes legend { padding: 0 6px; font-size: 13px; font-weight: 600; }
+.gp-note { margin: 0 0 6px; font-size: 12px; color: var(--text-muted); }
+.gp-field { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.gp-label { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
+.gp-key { font-family: var(--font-mono); font-weight: 600; }
+.gp-reason-label { font-weight: 600; }
+.gp-type { color: var(--text-muted); }
+.gp-input {
+  width: 100%; box-sizing: border-box; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm, 8px);
+  background: var(--bg-input); color: var(--text); font: inherit; font-size: 13px;
+}
+.gp-json { font-family: var(--font-mono); font-size: 12px; resize: vertical; }
+.gp-field select {
+  align-self: flex-start; min-width: 140px; padding: 6px 10px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 8px); background: var(--bg-input); color: var(--text); font: inherit; font-size: 13px;
+}
+.gp-field input[type="checkbox"] { align-self: flex-start; width: 18px; height: 18px; accent-color: var(--accent); }
+.gp-input:focus-visible, .gp-field select:focus-visible { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+.gp-field.invalid .gp-input, .gp-field.invalid select { border-color: var(--danger); }
+.gp-error { font-size: 12px; color: var(--danger); }
+.gp-error[hidden] { display: none; }
+.gp-reject { display: flex; flex-direction: column; gap: 4px; }
+.gp-reject[hidden] { display: none; }
+.gp-hint { margin: 0; font-size: 12px; }
+.gp-status { margin: 0; min-height: 1em; font-size: 12px; font-weight: 600; color: var(--gp-tone); }
+
+/* --- The decision -------------------------------------------------------- */
+.gp-actions {                                                      /* always in reach while the card scrolls */
+  position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 10px 16px 14px 18px; border-top: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--bg-elevated) 94%, transparent); backdrop-filter: blur(6px);
+}
+.gp-spacer { flex: 1; }
+.gp-actions .button { padding: 7px 14px; }
+.gp-actions .button[hidden] { display: none; }
+.gp-actions .button:focus-visible, .gp-toggle:focus-visible, .gp-link:focus-visible, .gp-state > summary:focus-visible {
+  outline: none; box-shadow: var(--focus-ring);
+}
+.gp-approve { min-width: 110px; font-weight: 600; }
+.gp-actions .button:disabled { opacity: .55; cursor: progress; }
+
+@media (max-width: 640px) {
+  .gp-dock { top: 52px; right: 8px; left: 8px; width: auto; max-height: calc(100vh - 64px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gp-card, .gp-pulse, .gp-toggle svg, .gp-state > summary::before { animation: none; transition: none; }
+}

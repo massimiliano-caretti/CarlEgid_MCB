@@ -227,6 +227,13 @@ def approver(request: InterruptRequest) -> Approve | Reject | None:   # or an as
   script and the run stays paused.
 - An approval covers the pause only. Every tool call of the steps after it keeps its own policy and dialogs.
 
+While the dialog waits, CarlEgid's web interface shows it wherever the owner is, not only in the run's chat: a card
+under the top bar (the graph, the step, the chat, the question, the state with long values clipped, a small form for
+the editable keys, Approve or Reject with an optional reason) and a notice in the bell, both gone when the dialog is
+answered, expires or is withdrawn. The SDK sends the JSON Schema of each editable key with the pause, so the card's
+form checks an edit as the graph will (the graph checks it again). An approver that returns `None` leaves the pause to
+that card. The card answers through the same permission endpoint, `allow_once` or `deny`, never an "always allow".
+
 ## CarlEgid steps
 
 ```python
@@ -257,5 +264,5 @@ tool_step("search_code", {"query": "{topic}"}, into="found")
 - The graph runs in one process, one step at a time (no parallel branches).
 - A pause's dialog waits at most the engine's permission time-out (10 minutes) while the script is connected; after
   that the run stays paused until the next `resume()`.
-- The web interface shows the dialogs of the CarlEgid steps (they are chat turns), not the pause's own dialog: that
-  one is answered by the graph's approver (the terminal, a notebook, your own code) or on the away return card.
+- With `approver=None` no dialog opens, so the web card has nothing to show: give an approver that returns `None`
+  (or `terminal_approver` with no terminal) to leave the decision to the web interface.

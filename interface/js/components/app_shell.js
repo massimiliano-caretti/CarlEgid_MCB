@@ -27,6 +27,7 @@ import { displayTitle } from "./sidebar.js";
 import { startFullscreenButton } from "./fullscreen_button.js";
 import { startPhoneHandoff } from "./phone_handoff.js";
 import { startAwayBanner } from "./away_banner.js";
+import { startGraphPauses } from "./graph_pause_watch.js";
 import { listedEntry, startMoreEntries } from "./more_entries.js";
 import { settleSettingsView } from "../state/settings_view.js";
 
@@ -497,4 +498,5 @@ export function startAppShell(sidebar) {
   startLiveChecksEntry(sidebar);
   startAdminEntry(sidebar);
   startAwayBanner(sidebar);
+  startGraphPauses(sidebar);                           // PC-6.2: a script graph's pause, wherever the person is
 }
