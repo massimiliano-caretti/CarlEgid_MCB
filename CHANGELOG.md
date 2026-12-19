@@ -7,6 +7,18 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0756 - 2026-12-19
+
+- Reasoning layer, second part (every switch OFF; simple turns byte-for-byte unchanged, proven by a test that turns
+  all of them on): per-turn exposure counters with the four failure kinds; an executable simulation of the problem
+  with "what if one condition changes" (it also searches the smallest stable number of servers and reports where the
+  answer changes regime); rules found from input -> output examples, verified on every example; backward planning
+  from the goal; cause / effect hypotheses in Investigations with the single most useful question; the problem's edge
+  cases run as checks on changed code; the client for an optional small model on the CPU (no model is downloaded).
+- One hint at most per turn: a single slot with a fixed precedence; every other candidate is recorded, never sent.
+- The learned chooser of that hint: the code, the data contract and the guards against test contamination are in
+  place; it is trained only when real lab data exists, and it stays off until a fair comparison shows a gain.
+
 ## G:001.0755 - 2026-12-19
 
 - The sandboxed shell now finds every program CarlEgid itself finds (read-only): programs installed as links in
