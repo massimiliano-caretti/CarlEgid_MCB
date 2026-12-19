@@ -10,7 +10,12 @@ Per case and arm (off; on): side-question prompt tokens, its answer tokens, the 
 CPU time; the difference is the cost of the layer on a hard turn. A simple turn is not measured here because it
 does not change at all: tests/unit/agents/reasoning/test_representation.py proves its prompts byte-identical.
 
-    python scripts/eval/reasoning_overhead.py [--hints] [--json]
+With --items, every item that acts on the turn path is on as well (RSN-2 method, RSN-3 simulation, RSN-4 rule,
+RSN-5 backward plan; RSN-10's client is measured by its own test, its server not being part of this machine's
+turn): each item's own time (exposure.item_ms), the slot's winner and what it suppressed. The simulation runs the
+real helper as a plain process (python -I mathlab_engine.py "simulate"), without the sandbox's own start.
+
+    python scripts/eval/reasoning_overhead.py [--hints] [--items] [--json]
 """
 
 from __future__ import annotations
@@ -41,10 +46,29 @@ def recorded_answer(case: dict, prompt: str) -> str:
     answer = case["list"]
     if "STRUCTURE:" in prompt:
         answer += "\nSTRUCTURE: " + json.dumps(case["structure"])
+    if "RULE:" in prompt and case.get("rule"):
+        answer += "\nRULE: " + case["rule"]
     return answer
 
 
-async def _arm(case: dict, structure: bool, hints: bool) -> dict:
+HELPER = ROOT / "engine" / "sandbox" / "helpers" / "mathlab_engine.py"
+ITEMS = ("method_hints", "simulation", "rule_induction", "backward_planning")
+
+
+async def helper_process(runs: list[dict]) -> list[dict]:
+    """The simulation's runs in the real helper, as a plain process (the sandbox's own start not included)."""
+    process = await asyncio.create_subprocess_exec(
+        sys.executable, "-I", str(HELPER), json.dumps({"operation": "simulate", "args": {"runs": runs}}),
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    out, _err = await process.communicate()
+    last = (out.decode().strip().splitlines() or ["- {}"])[-1]             # "CARLEGID_MATHLAB_RESULT {...}"
+    answer = json.loads(last.split(" ", 1)[1] if " " in last else "{}")
+    if not answer.get("ok"):
+        raise RuntimeError(str(answer.get("error") or "the model did not run"))
+    return list(answer.get("result") or [])
+
+
+async def _arm(case: dict, structure: bool, hints: bool, items: bool = False) -> dict:
     from engine.agents.intent import build_contract
     from engine.agents.modes.requirements import extract_requirements
     from engine.agents.reasoning import turn as reasoning_turn
@@ -59,11 +83,18 @@ async def _arm(case: dict, structure: bool, hints: bool) -> dict:
 
     fields: dict = {}
     started = time.perf_counter()
-    requirements = await extract_requirements(case["request"], ask, contract_fields=fields, structure=structure)
+    rule = bool(items and structure and case.get("rule"))
+    requirements = await extract_requirements(case["request"], ask, contract_fields=fields, structure=structure,
+                                              rule=rule)
     contract = build_contract(case["request"], requirements=requirements, model_fields=fields, coding=True)
-    settings = SimpleNamespace(reasoning=SimpleNamespace(problem_structure=structure, method_hints=hints))
+    switches = {name: bool(items and structure) for name in ITEMS}
+    settings = SimpleNamespace(reasoning=SimpleNamespace(**{**switches, "problem_structure": structure,
+                                                            "method_hints": hints or switches["method_hints"]}))
     loop = SimpleNamespace(intent=contract, _trace=None, _services=SimpleNamespace(settings=settings))
-    exposure = reasoning_turn.after_contract(loop, fields)
+    if items:
+        from engine.agents.reasoning import simulation
+        simulation.sandbox_runner = lambda _loop: helper_process
+    exposure = await reasoning_turn.after_contract_async(loop, fields)
     note = contract.note(NOTE_BUDGET)
     cpu_ms = (time.perf_counter() - started) * 1000
     return {"prompt": seen["prompt"], "prompt_tokens": estimate_text_tokens(seen["prompt"]), "cap": seen["cap"],
@@ -72,15 +103,20 @@ async def _arm(case: dict, structure: bool, hints: bool) -> dict:
             "exposure": exposure.to_dict() if exposure is not None else None}
 
 
-def _best(case: dict, structure: bool, hints: bool, repeats: int = 5) -> dict:
+def _best(case: dict, structure: bool, hints: bool, repeats: int = 5, items: bool = False) -> dict:
     """The arm's numbers, its CPU time the fastest of a few runs (imports and caches warm)."""
-    runs = [asyncio.run(_arm(case, structure, hints)) for _ in range(repeats)]
-    return {**runs[-1], "cpu_ms": min(r["cpu_ms"] for r in runs)}
+    runs = [asyncio.run(_arm(case, structure, hints, items)) for _ in range(repeats)]
+    best = {**runs[-1], "cpu_ms": min(r["cpu_ms"] for r in runs)}
+    if items and best["exposure"]:
+        times = [r["exposure"]["item_ms"] for r in runs if r["exposure"]]
+        best["exposure"]["item_ms"] = {key: round(sorted(t.get(key, 0.0) for t in times)[len(times) // 2], 3)
+                                       for key in times[-1]}
+    return best
 
 
-def measure(case: dict, hints: bool = False) -> dict:
+def measure(case: dict, hints: bool = False, items: bool = False) -> dict:
     off = _best(case, False, False)
-    on = _best(case, True, hints)
+    on = _best(case, True, hints, items=items)
     added = {key: on[key] - off[key] for key in ("prompt_tokens", "answer_tokens", "note_tokens")}
     model_s = (added["prompt_tokens"] + added["note_tokens"]) / PREFILL_TOKENS_PER_S + \
         added["answer_tokens"] / DECODE_TOKENS_PER_S
@@ -88,7 +124,8 @@ def measure(case: dict, hints: bool = False) -> dict:
     return {"id": case["id"], **{f"added_{k}": v for k, v in added.items()}, "added_cap": on["cap"] - off["cap"],
             "added_cpu_ms": round(on["cpu_ms"] - off["cpu_ms"], 3), "added_model_s": round(model_s, 3),
             "structure": exposure.get("structure_status", "absent"), "hint": exposure.get("chosen", ""),
-            "refused": sorted(exposure.get("refused", {}))}
+            "refused": sorted(exposure.get("refused", {})), "source": exposure.get("hint_source", ""),
+            "item_ms": exposure.get("item_ms", {}), "suppressed": exposure.get("suppressed", {})}
 
 
 def report(rows: list[dict]) -> list[str]:
@@ -102,15 +139,21 @@ def report(rows: list[dict]) -> list[str]:
     lines.append("mean              " + " ".join(f"{sum(r[k] for r in rows) / n:>{w}.1f}" for k, w in (
         ("added_prompt_tokens", 7), ("added_answer_tokens", 8), ("added_note_tokens", 6), ("added_cap", 5),
         ("added_model_s", 9), ("added_cpu_ms", 8))))
+    if any(row["item_ms"] for row in rows):
+        lines.append("per item (median ms on the turn path), the slot's source, what lost it:")
+        lines += [f"  {row['id']:<15} " + ", ".join(f"{k} {v:g}" for k, v in sorted(row["item_ms"].items()))
+                  + f"  -> {row['source'] or 'none'}"
+                  + (f" (suppressed {', '.join(row['suppressed'])})" if row["suppressed"] else "") for row in rows]
     return lines
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="the reasoning layer's added tokens and latency on hard turns")
     parser.add_argument("--hints", action="store_true", help="also reasoning.method_hints (RSN-2)")
+    parser.add_argument("--items", action="store_true", help="also RSN-3, RSN-4 and RSN-5 (each item's own time)")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
-    rows = [measure(case, args.hints) for case in load()]
+    rows = [measure(case, args.hints, args.items) for case in load()]
     print(json.dumps(rows, indent=1) if args.json else "\n".join(report(rows)))
     return 0
 
