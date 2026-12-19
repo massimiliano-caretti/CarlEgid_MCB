@@ -11,6 +11,11 @@ judge is given). The verdict:
   keep          nothing worse, no unseen case lost, and at least one case better
   no_gain       every case the same: the change brings nothing measurable (not kept)
 
+Task cases (LAB-1b, task_cases.py): a coding problem graded by its hidden tests runs task_cases.RUNS = 3 seeded times
+per arm (seeds seed, seed + 1, seed + 2, the same on both arms) through the task runner the script gives (scripts/
+eval/lab_tasks.py run_task); the arm that passes FEWER of the 3 is worse on the case's quality dimension
+"hidden_tests", more is better, the same count is the same. Their seconds are cost, apart.
+
 Sets (EV-9, case_sets.py): the verdict counts the cases per set (development / regression / unseen); an unseen case's
 row keeps its id, set and verdicts, never its errors.
 
@@ -24,10 +29,11 @@ import json
 from dataclasses import is_dataclass
 from typing import Any, Awaitable, Callable
 
-from engine.agents.lab import case_sets, gate
+from engine.agents.lab import case_sets, gate, task_cases
 from engine.agents.lab import preregistration as prereg
 from engine.agents.lab import scripted as sc
-from engine.agents.replay.compare import BETTER, COST, QUALITY, WORSE, compare, needs_judge, overall
+from engine.agents.replay.compare import (BETTER, COST, QUALITY, SAME, TIME_TOLERANCE, WORSE, compare, needs_judge,
+                                         overall)
 from engine.agents.replay.permission_policy import SAME_AS_ORIGINAL
 from engine.agents.replay.replay_run import FAILED, ReplayOptions, finish, prepare
 from engine.agents.replay.turn_source import ReplaySource
@@ -38,6 +44,8 @@ VERDICT_FORMAT = 1
 KEEP, REJECT, NO_GAIN, INCONCLUSIVE = "keep", "reject", "no_gain", "inconclusive"
 DEFAULT_SEED = 42
 Judge = Callable[[str | None, str, str, str], Awaitable[dict | None]]
+TaskRun = Callable[[Any, Any, dict, int], Awaitable[dict]]     # (services, runner, case, seed) -> {passed, seconds..}
+HIDDEN_TESTS = "hidden_tests"                                  # a task case's quality dimension
 
 
 # --------------------------------------------------------------------------- #
@@ -79,14 +87,30 @@ def seeded(case: dict[str, Any], seed: int = DEFAULT_SEED) -> dict[str, Any]:
     return source
 
 
+async def run_task_case(services: ToolJobs, runner: Any, case: dict, task_run: TaskRun | None, seed: int,
+                        runs: int = task_cases.RUNS) -> dict[str, Any]:
+    """A task case run `runs` seeded times: its "after" holds the passes of the runs (module docstring)."""
+    if task_run is None:
+        return {"status": FAILED, "errors": ["no task runner"], "after": None, "seconds": 0}
+    results = [await task_run(services, runner, case, seed + index) for index in range(runs)]
+    passed = [bool(r.get("passed")) for r in results]
+    return {"status": "done", "after": {"task": True, "passes": sum(passed), "runs": runs, "passed": passed},
+            "seconds": round(sum(float(r.get("seconds") or 0) for r in results), 2),
+            "errors": [r["error"] for r in results if r.get("error")][:3]}
+
+
 async def run_arm(services: ToolJobs, runner: Any, cases: list[dict], user_id: str | None = None,
-                  seed: int = DEFAULT_SEED) -> dict[str, dict[str, Any]]:
+                  seed: int = DEFAULT_SEED, task_run: TaskRun | None = None) -> dict[str, dict[str, Any]]:
     """{case id: {"status", "after", "seconds", "errors", "request", "model", "set", "case_fingerprint"}} of every case
-    run once on this engine (scripted cases on the scripted model, pinned SG-4 cases on their model, seeded, the
-    original's permissions)."""
+    run on this engine (scripted cases on the scripted model, pinned SG-4 cases on their model, seeded, the
+    original's permissions; task cases RUNS seeded times through task_run)."""
     out = {}
     for case in cases:
         mark = {"set": case_sets.set_of(case), "case_fingerprint": prereg.case_fingerprint(case)}
+        if case.get("kind") == task_cases.KIND_TASK:
+            out[case["id"]] = {**await run_task_case(services, runner, case, task_run, seed),
+                               "request": (case.get("source") or {}).get("request"), "model": None, **mark}
+            continue
         if case.get("kind") == sc.KIND_SCRIPTED:
             if gate.missing_tools(services, case):
                 out[case["id"]] = {"status": FAILED, "errors": ["tool missing"], "after": None, "seconds": 0, **mark}
@@ -130,6 +154,10 @@ async def compare_arms(off: dict[str, dict], on: dict[str, dict], judge: Judge |
             rows.append(case_sets.redacted({**row, "verdict": None, "cost": None, "worse": [], "better": [],
                                             "error": error}))
             continue
+        if first["after"].get("task") and second["after"].get("task"):
+            rows.append({**row, **task_row(first["after"], second["after"], first.get("seconds"),
+                                           second.get("seconds"))})
+            continue
         judged = None
         if judge is not None and needs_judge(first["after"], second["after"]):
             judged = await judge(first.get("model"), first.get("request") or "", first["after"]["answer"],
@@ -141,6 +169,19 @@ async def compare_arms(off: dict[str, dict], on: dict[str, dict], judge: Judge |
                      "better": [d["dimension"] for d in dims if d["dimension"] in QUALITY and d["verdict"] == BETTER],
                      "cost_dimensions": {d["dimension"]: d["verdict"] for d in dims if d["dimension"] in COST}})
     return rows
+
+
+def task_row(off: dict, on: dict, seconds_off: Any, seconds_on: Any) -> dict[str, Any]:
+    """A task case's verdict: ON worse when it passed fewer of its seeded runs, better when more; cost by time."""
+    passes_off, passes_on = int(off.get("passes") or 0), int(on.get("passes") or 0)
+    verdict = WORSE if passes_on < passes_off else BETTER if passes_on > passes_off else SAME
+    time_off, time_on = float(seconds_off or 0), float(seconds_on or 0)
+    cost = (BETTER if time_on < time_off * (1 - TIME_TOLERANCE) else WORSE if time_on > time_off * (1 + TIME_TOLERANCE)
+            else SAME)
+    return {"verdict": verdict, "cost": cost, "error": "", "passes": {"off": passes_off, "on": passes_on,
+                                                                       "runs": int(on.get("runs") or 0)},
+            "worse": [HIDDEN_TESTS] if verdict == WORSE else [], "better": [HIDDEN_TESTS] if verdict == BETTER else [],
+            "cost_dimensions": {"seconds": cost}}
 
 
 def _by_set(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]:

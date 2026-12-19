@@ -92,12 +92,55 @@ The report has this shape:
 `{format, id, started_at, finished_at, seconds, version, ok, lost [{case_id, title, verdict, worse, regression, error}],
 deterministic {cases, passed, verified, failed, errors, hours, verified_per_hour}, skipped [{case_id, reason:
 tool_missing | no_baseline}], needs_live_run [{case_id, title, model, last_passed, last_verified, last_at}],
-broken_files, per_case}`.
+broken_files, per_case, tasks {cases, sets, with_reference, rows, split_problems, smoke}}` (tasks: LAB-1b, below;
+smoke only with `--task-smoke`).
 
 The gate is **not** wired into `.githooks/pre-push`. That is the owner's decision.
 
 `--live --save` runs the pinned SG-4 cases on their model, in an isolated engine with the owner's settings. It uses the
 GPU. Their results are appended to SG-4's results.jsonl and become points of the metric.
+
+### Task cases: real problems (LAB-1b)
+
+The scripted cases guard the code around the model. Task cases measure whether problems get solved. A task case is a
+coding problem graded by code: a repository snapshot, the request a user would write, and hidden tests the agent never
+sees (`engine/agents/lab/task_cases.py`). They are read in place from the coding benchmark:
+
+| Source | Cases | Reference solution |
+|---|---|---|
+| `bench/suite_v2/` | 32 | `solution/` of each task |
+| `bench/suite_micro/` | 8 | `solution/` of each task |
+| `bench/tasks/` (v1) | 8 | `eval/lab/task_references/v1/<task>/` (kept apart: the bench's folders and fingerprints stay untouched) |
+
+**The split, registered before any run.** `eval/lab/task_split.json` lists the 48 case ids with their set, the rule and
+the SHA-256 digest of the mapping: 21 development, 7 regression, 20 unseen. The rule hashes the id with a fixed salt:
+unseen below 0.6, development below 0.8, regression above. The thresholds were set once, when the file was written,
+from the counts only (0.5 gave 16 unseen, fewer than the 20 asked for); no result was seen. The four v2 tasks the
+harness was tuned on (07, 10, 12, 19: the plans ca0-1h, ca0-trials4, ca0-lean3) and suite_micro, the harness's quick
+iteration set, are always development. A case added later gets the same rule; a registered one never moves. The gate
+reports a split whose digest or rule disagrees as a problem, and the report is then not ok.
+
+**Unseen stays unseen, at the tooling.** The task files are in the public repository, so this is not secrecy. The
+lab's tooling never shows an unseen case's title, request or errors: the gate's report and printout, the smoke, the A/B
+verdict, the lab's page. A test fails when a tuning plan names an unseen task, when the split changes, or when a
+listing carries an unseen title.
+
+**In the gate.** The default gate lists the task cases per set (they need a model, so they never block it) and checks
+the split. It stays offline and fast. `--task-smoke` adds the offline smoke, which needs no model: every untouched
+repository must fail its hidden tests, and every reference must pass them. A wrong case blocks. It is slow: 22
+minutes measured on 2026-12-19 with the computer under load (44 cases run, 4 skipped), because the v2 tasks build a
+git history and include C, Go, Rust, Java and TypeScript builds and mutation tests; a task whose toolchain is missing
+on the computer is listed "skipped" (here: Go and tsc). The same smoke runs alone with
+`python scripts/eval/lab_tasks.py --smoke`.
+
+**In the A/B.** `python scripts/eval/lab_ab.py --switch X --cases tasks [--only ID ...] [--live]` runs every task case
+3 seeded times per arm (seeds 42, 43, 44 on both arms). Each run gets a fresh copy of the repository with its git
+history and full access to that copy only. Irreversible actions are refused, as in every replay. Then the bench's own
+grader runs the hidden tests. An arm is **worse** on a case when it passes fewer of the 3 runs, and better when it
+passes more. Time is cost, kept apart. Offline, the model is the **reference agent**: a scripted model that reads the
+files it replaces, writes the reference and stops. This checks the plumbing and gives the same verdict on every run.
+A reference that deletes files fails with it (three v2 tasks). `--live` uses the real model, which needs the GPU and
+the owner's go.
 
 ## A/B: propose, measure, keep only if better
 

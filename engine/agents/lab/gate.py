@@ -11,6 +11,10 @@ version and compared with their baselines BY CODE (SG-4's compare, no model judg
                   (listed, never blocking)
   needs_live_run  the pinned SG-4 cases: their result depends on the model; listed with their last suite result,
                   never blocking
+  tasks           the task cases (LAB-1b, task_cases.py: real coding problems graded by their hidden tests) listed per
+                  set with the pre-registered split's check; they need a model (the A/B, k = 3 runs per arm). Their
+                  offline smoke (every untouched repository fails, every reference passes) runs with --task-smoke and
+                  then blocks like a lost case; without it the gate stays offline and about as fast as before
 
 Sets (EV-9, case_sets.py): the unseen cases run like the others and a lost one blocks, but the report (and so its
 file, the lab's page and the script's printout) keeps only their id, set and outcome, never their title or errors.
@@ -168,17 +172,19 @@ async def run(services: ToolJobs, runner: Any, cases: list[dict], previous: dict
 
 
 def report(results: list[dict], live: list[dict], broken: list[dict], *, run_id: str, started_at: str,
-           seconds: float, version: str = "") -> dict[str, Any]:
-    """The gate's report: ok only when no deterministic case is lost (module docstring); an unseen case's content
-    left out."""
+           seconds: float, version: str = "", tasks: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The gate's report: ok only when no deterministic case is lost and the task smoke (when run) found nothing
+    wrong (module docstring); an unseen case's content left out."""
     results = [case_sets.redacted(r) for r in results]
     ran = [r for r in results if not r.get("skipped")]
     lost = [{"case_id": r["case_id"], "title": r.get("title"), "set": r["set"], "verdict": r.get("verdict"),
              "worse": r.get("worse_dimensions") or [], "regression": bool(r.get("regression")),
              "error": r.get("error") or ""} for r in ran if not r.get("passed")]
     summary = suite.report(ran, {r["case_id"]: r.get("title") or "" for r in ran})
+    smoke = (tasks or {}).get("smoke") or {}
     return {"format": GATE_FORMAT, "id": run_id, "started_at": started_at, "finished_at": utc_now_iso(),
-            "seconds": round(seconds, 2), "version": version, "ok": not lost, "lost": lost,
+            "seconds": round(seconds, 2), "version": version, "lost": lost,
+            "ok": not lost and smoke.get("ok", True) and not (tasks or {}).get("split_problems"),
             "deterministic": {k: summary[k] for k in ("cases", "passed", "verified", "failed", "errors", "hours",
                                                        "verified_per_hour")},
             "skipped": [{"case_id": r["case_id"], "title": r.get("title"), "set": r["set"], "reason": r["skipped"],
@@ -186,4 +192,5 @@ def report(results: list[dict], live: list[dict], broken: list[dict], *, run_id:
             "needs_live_run": live, "broken_files": broken, "sets": case_sets.counts(results),
             "per_case": [{k: r.get(k) for k in ("case_id", "title", "origin", "set", "passed", "verified", "regression",
                                                 "verdict", "seconds", "skipped", "error", "worse_dimensions")}
-                         for r in results]}
+                         for r in results],
+            **({"tasks": tasks} if tasks is not None else {})}

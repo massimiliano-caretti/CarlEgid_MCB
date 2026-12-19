@@ -24,8 +24,10 @@ from engine.core.ids import utc_now_iso
 
 PLAN_FORMAT = 1
 CRITERIA_VERSION = 1
-METRIC = "per case, the SG-4 comparison of the ON arm against the OFF arm on every quality dimension; cost apart"
-STOP_RULE = "every planned case once per arm, then stop; an arm that fails or times out leaves the run incomplete"
+METRIC = ("per case, the SG-4 comparison of the ON arm against the OFF arm on every quality dimension (a task case: "
+          "its hidden tests passed in 3 seeded runs, fewer is worse); cost apart")
+STOP_RULE = ("every planned case once per arm (a task case 3 seeded times), then stop; an arm that fails or times out "
+             "leaves the run incomplete")
 CRITERIA = {
     "reject": "a case worse on any quality dimension, or an unseen case that ran OFF and has no result ON",
     "inconclusive": "nothing worse, but a planned case did not run on one arm, or the plan or the cases changed",

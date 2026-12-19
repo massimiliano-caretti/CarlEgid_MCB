@@ -7,6 +7,9 @@ live run", never blocking.
 
     python scripts/ci/check_lab_gate.py                     the gate (exit 0 ok, 1 a lost case, 2 it could not run)
     python scripts/ci/check_lab_gate.py --json --save       the report as JSON, appended to <data>/lab/<user>/gates.jsonl
+    python scripts/ci/check_lab_gate.py --task-smoke        + the task cases' offline smoke (LAB-1b: every untouched
+                                                            repository fails its hidden tests, every reference
+                                                            passes; no model; 22 min measured under load)
     python scripts/ci/check_lab_gate.py --record [ID ...]   records the baseline of these cases (default: the ones
                                                             without one) into their files
     python scripts/ci/check_lab_gate.py --live --save       the pinned SG-4 cases on their model in an isolated engine
@@ -52,7 +55,21 @@ def _scripted_cases(data_dir: Path, user: str | None):
 # The three commands
 # --------------------------------------------------------------------------- #
 
-async def _gate(services, cases, broken, data_dir: Path, user: str | None) -> dict:
+def _tasks(smoke: bool) -> dict:
+    """The task cases listed per set, the split checked, and (with --task-smoke) their offline smoke."""
+    from engine.agents.lab import task_cases
+
+    cases = task_cases.load()
+    found = {**task_cases.listing(cases), "split_problems": task_cases.check()}
+    if smoke:
+        sys.path.insert(0, str(HERE.parent / "eval"))
+        import lab_tasks
+
+        found["smoke"] = lab_tasks.smoke(cases)
+    return found
+
+
+async def _gate(services, cases, broken, data_dir: Path, user: str | None, smoke: bool = False) -> dict:
     from engine.agents.chat.runner import ChatRunner
     from engine.agents.lab import gate
     from engine.agents.lab.lab_files import LabFiles
@@ -64,8 +81,9 @@ async def _gate(services, cases, broken, data_dir: Path, user: str | None) -> di
     previous = gate.previous_results(LabFiles(data_dir, user).gates())
     results = await gate.run(services, ChatRunner(services), cases, previous, run_id)
     live = gate.live_cases(ReplayFiles(data_dir, user))
+    tasks = await asyncio.to_thread(_tasks, smoke)
     return gate.report(results, live, broken, run_id=run_id, started_at=started_at,
-                       seconds=time.monotonic() - started, version=version.current())
+                       seconds=time.monotonic() - started, version=version.current(), tasks=tasks)
 
 
 async def _record(services, cases, wanted: list[str]) -> list[str]:
@@ -113,6 +131,19 @@ def _print(report: dict) -> None:
         print(f"  unusable case file {broken['file']}: {broken['problem']}")
     if report["needs_live_run"]:
         print(f"  {len(report['needs_live_run'])} model-dependent case(s) need a live run (not blocking)")
+    tasks = report.get("tasks")
+    if tasks:
+        sets = ", ".join(f"{name} {count}" for name, count in tasks["sets"].items())
+        print(f"  {tasks['cases']} task cases ({sets}; {tasks['with_reference']} with a reference): they need a model "
+              "run (scripts/eval/lab_ab.py --cases tasks)")
+        for problem in tasks.get("split_problems") or []:
+            print(f"  SPLIT {problem}")
+        smoke = tasks.get("smoke")
+        if smoke:
+            print(f"  task smoke {'OK' if smoke['ok'] else 'WRONG'}: {smoke['ran']} ran, {smoke['skipped']} skipped "
+                  f"(missing toolchain), {len(smoke['wrong'])} wrong in {smoke['seconds']} s")
+            for case_id in smoke["wrong"]:
+                print(f"  WRONG {case_id}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -123,6 +154,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--save", action="store_true", help="append the report to <data>/lab/<user>/gates.jsonl")
     parser.add_argument("--record", nargs="*", default=None, metavar="ID", help="record baselines and exit")
     parser.add_argument("--live", action="store_true", help="run the pinned SG-4 cases on their model (GPU)")
+    parser.add_argument("--task-smoke", action="store_true", help="also the task cases' offline smoke (LAB-1b)")
     args = parser.parse_args(argv)
     try:
         data_dir = Path(args.data_dir) if args.data_dir else _default_data_dir()
@@ -139,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
                 done = asyncio.run(_record(services, cases, args.record))
                 print(f"Baselines recorded: {', '.join(done) or 'none'}")
                 return OK
-            report = asyncio.run(_gate(services, cases, broken, data_dir, args.user))
+            report = asyncio.run(_gate(services, cases, broken, data_dir, args.user, args.task_smoke))
     except Exception as exc:                          # the gate could not run: never a silent pass
         print(f"Lab gate could not run: {type(exc).__name__}: {exc}", file=sys.stderr)
         return ERROR
