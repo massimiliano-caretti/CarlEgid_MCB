@@ -159,6 +159,7 @@ reasoning.backward_planning: screens-code
 reasoning.causal_hypotheses: screens-code
 reasoning.edge_probes: screens-code
 reasoning.assistant_model: screens-code
+reasoning.method_ranker: screens-code
 residency.prewarm_on_open: pc24-editor-live
 router.network_uses_loaded_model: screens-engine
 scene3d.object_code: screens-media

@@ -93,6 +93,8 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
                 "structure whose changed Python functions are probed, judged by RSN-RUN on the GPU with LAB-2c"),
     NotTrialled("reasoning.assistant_model", "elsewhere", "the small-model client needs a model the owner has not yet "
                 "approved for download (RSN-SMALL-MODEL); judged by RSN-M2b with LAB-2c"),
+    NotTrialled("reasoning.method_ranker", "elsewhere", "the learned chooser needs weights trained on RSN-M2's pilot "
+                "rows first; judged by RSN-M5 against the deterministic choice with LAB-2c"),
     NotTrialled("agent.trajectory_labels", "deployer", "a deployer's choice: labels each coding turn pass / fail / "
                 "reverted for an export (GET /api/runs/trajectories); it changes no turn, so there is nothing to gain "
                 "or lose in a turn"),

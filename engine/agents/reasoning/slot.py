@@ -15,7 +15,12 @@ learned, then guessed:
 
 place() puts a candidate in the slot when it is free or held by a lower source (the displaced one is recorded as
 suppressed); a candidate that meets a higher or equal holder is recorded as suppressed, never sent. offer() is the
-first-come form without a record (no exposure). The ranker's choice (RSN-M4) later takes the same slot.
+first-come form without a record (no exposure).
+
+THE RANKER (RSN-M4, ranker/choose.py) acts last and only on the sources it ranks (RANKED: method, experience): take()
+puts its choice in place of a method or experience holder, withdraw() empties the slot for a confident silence; the
+displaced hint is recorded as suppressed. A computed or checked source (simulation, rule, plan) or the assistant is
+never touched.
 """
 
 from __future__ import annotations
@@ -27,6 +32,7 @@ SIMULATION, METHOD, INDUCED, PLAN, EXPERIENCE, ASSISTANT = (
 PRECEDENCE = (SIMULATION, METHOD, INDUCED, PLAN, EXPERIENCE, ASSISTANT)
 SOURCES = PRECEDENCE
 RULE = ">".join(PRECEDENCE)
+RANKED = (METHOD, EXPERIENCE)                   # the sources the ranker (RSN-M4) may exchange or withdraw
 HINT_CHARS = 260                                # the note's line limit (contract.LINE_CHARS)
 PREFIX = "Optional method hint (use it only if it fits): "
 
@@ -71,6 +77,38 @@ def place(contract: Any, exposure: Any, source: str, key: str, text: str) -> boo
     contract.hint = _line(text)
     exposure.chosen, exposure.hint_sent, exposure.hint_source = key, True, source
     exposure.hint_tokens = estimate_text_tokens(contract.hint)
+    return True
+
+
+def _ranked_holder(contract: Any, exposure: Any) -> bool:
+    """The slot is empty or held, on the record, by a source the ranker may change."""
+    if exposure.hint_sent:
+        return exposure.hint_source in RANKED
+    return not getattr(contract, "hint", "")
+
+
+def take(contract: Any, exposure: Any, source: str, key: str, text: str) -> bool:
+    """The ranker's choice in the slot (module docstring): the displaced method or experience recorded as suppressed."""
+    from engine.llm.context.context_builder import estimate_text_tokens
+
+    text = " ".join(str(text or "").split())
+    if contract is None or not text or source not in RANKED or not _ranked_holder(contract, exposure):
+        return False
+    if exposure.hint_sent:
+        _suppress(exposure, exposure.hint_source, exposure.chosen)
+    contract.hint = _line(text)
+    exposure.chosen, exposure.hint_sent, exposure.hint_source = key, True, source
+    exposure.hint_tokens = estimate_text_tokens(contract.hint)
+    return True
+
+
+def withdraw(contract: Any, exposure: Any) -> bool:
+    """A confident silence (RSN-M4): the method or experience hint leaves the slot, recorded as suppressed."""
+    if contract is None or not exposure.hint_sent or exposure.hint_source not in RANKED:
+        return False
+    _suppress(exposure, exposure.hint_source, exposure.chosen)
+    contract.hint = ""
+    exposure.chosen, exposure.hint_sent, exposure.hint_source, exposure.hint_tokens = "", False, "", 0
     return True
 
 

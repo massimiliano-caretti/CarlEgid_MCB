@@ -108,3 +108,8 @@ class ReasoningSettings:
     assistant_threads: int = 2
     # RSN-10: the model name in the request ("" = the server's only model)
     assistant_name: str = ""
+    # method_ranker (RSN-M4, engine/agents/reasoning/ranker/): the learned chooser, trained offline on RSN-DATA rows
+    # (scripts/eval/reasoning_ranker.py), may exchange the slot's method or experience hint for another admissible one
+    # or for silence; missing or mismatched weights, a missing input, an error or a timeout keep the deterministic
+    # choice. No inference, no GPU. OFF until RSN-M2's pilot and the RSN-M5 comparison
+    method_ranker: bool = False

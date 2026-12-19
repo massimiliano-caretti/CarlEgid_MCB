@@ -176,7 +176,7 @@ def test_the_experience_takes_an_empty_slot():
     contract, exposure = apply_both(["batchable"], method_hints=False)
     assert exposure.hint_source == slot.EXPERIENCE and exposure.chosen == experience().key
     assert not exposure.experience_suppressed and contract.hint.startswith(slot.PREFIX + "Verified experience")
-    assert exposure.to_dict()["version"] == 3 and exposure.memory_version == "1 active x"
+    assert exposure.to_dict()["version"] == 4 and exposure.memory_version == "1 active x"
 
 
 def test_nothing_fits_nothing_is_sent():

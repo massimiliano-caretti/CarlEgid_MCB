@@ -47,6 +47,11 @@ class EmbeddingCache:
         self.hits += 1
         return vectors
 
+    def peek(self, model: str, text: str) -> list[float] | None:
+        """One text's live vector without touching the counters or the order (a cache-only read: RSN-M4's ranker)."""
+        entry = self._entries.get((model, text))
+        return entry[1] if entry is not None and time.monotonic() - entry[0] <= self._ttl else None
+
     def partial(self, model: str, texts: list[str]) -> list[list[float] | None] | None:
         """
         Per text: its cached vector or None (P2-3: a request with one new text embeds only that one, not the whole

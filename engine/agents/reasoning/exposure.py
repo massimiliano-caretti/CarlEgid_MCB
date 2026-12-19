@@ -4,8 +4,9 @@ whether the turn was hard, whether the structure was asked and what came back, w
 refused and why, which subtask experiences (RSN-8) scored and were refused, which candidate took the single hint slot
 under which precedence rule (slot_rule, slot.py), which ones lost it (suppressed: source -> key) and how many tokens it
 cost, whether the hint line survived the note's budget (hint_delivered), and what each later item did on the turn
-(simulation RSN-3, rule RSN-4, plan RSN-5, assistant RSN-10) with its time on the turn path (item_ms). Recorded on the
-loop (loop.reasoning_exposure) and as one "reasoning" event of the turn trace; nothing here changes a prompt.
+(simulation RSN-3, rule RSN-4, plan RSN-5, assistant RSN-10, ranker RSN-M4) with its time on the turn path (item_ms).
+Recorded on the loop (loop.reasoning_exposure) and as one "reasoning" event of the turn trace; nothing here changes a
+prompt.
 
 The four failure kinds of RSN-M1 are told apart: no structure (absent or invalid), no method (nothing admissible),
 bad choice and hint ignored (known only after the outcome: RSN-M1 fills outcome_failure and decision_changed).
@@ -16,7 +17,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-EXPOSURE_VERSION = 3             # 2: the subtask experience fields (RSN-8); 3: suppressed, delivered, RSN-3/4/5/10
+EXPOSURE_VERSION = 4             # 2: the subtask experience fields (RSN-8); 3: suppressed, delivered, RSN-3/4/5/10;
+                                 # 4: the ranker's record (RSN-M4)
 ABSENT, INVALID, VALID = "absent", "invalid", "valid"
 NO_STRUCTURE, NO_METHOD, BAD_CHOICE, HINT_IGNORED = "no_structure", "no_method", "bad_choice", "hint_ignored"
 FAILURE_KINDS = (NO_STRUCTURE, NO_METHOD, BAD_CHOICE, HINT_IGNORED)
@@ -53,6 +55,7 @@ class Exposure:
     rule: dict[str, Any] = field(default_factory=dict)           # RSN-4: the examples, the rule found, its support
     plan: dict[str, Any] = field(default_factory=dict)           # RSN-5: the precondition order and its waves
     assistant: dict[str, Any] = field(default_factory=dict)      # RSN-10: hint | abstain | fallback, its time
+    ranker: dict[str, Any] = field(default_factory=dict)         # RSN-M4: D, the choice or the fallback and why, its time
     item_ms: dict[str, float] = field(default_factory=dict)      # each item's time on the turn path (ms)
     decision_changed: bool | None = None                          # RSN-M1: did the hint change the model's plan
     outcome_failure: str = ""                                     # RSN-M1: bad_choice | hint_ignored, once known

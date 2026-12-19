@@ -10,7 +10,9 @@ the problem's numbers (RSN-3, simulation.py); with reasoning.rule_induction, the
 give a rule verified on all of them (RSN-4, rules.py); with reasoning.backward_planning, the precondition order from
 the goal back to what exists (RSN-5, backward.py); with reasoning.assistant_model, a small CPU model's hint, asked
 only while the slot is free (RSN-10, assistant.py). Every candidate meets the slot's precedence rule (slot.py);
-the losers are recorded as suppressed, never sent. Nothing runs on any other turn: no prompt, note or state changes.
+the losers are recorded as suppressed, never sent. Last, with reasoning.method_ranker, the learned chooser may exchange
+the slot's method or experience hint for another admissible one or for silence (RSN-M4, ranker/choose.py; D on any
+fallback). Nothing runs on any other turn: no prompt, note or state changes.
 
 after_contract() is the synchronous part (no sandbox, no network); after_contract_async() adds the items that wait on
 a process or a server, then records the turn (exposure, the hint's delivery under the note's budget, the trace event).
@@ -118,10 +120,19 @@ def _record(loop: Any, exposure: Exposure) -> None:
             logger.debug("Reasoning event not recorded: %s", exc)
 
 
+def _rank(loop: Any, exposure: Exposure, structure: Any) -> None:
+    """RSN-M4: the learned chooser, last at the slot (off: not even imported)."""
+    if structure is not None and _setting(loop, "method_ranker"):
+        from engine.agents.reasoning.ranker import choose
+
+        choose.apply_turn(loop, exposure)
+
+
 def after_contract(loop: Any, fields: dict | None) -> Exposure | None:
     """The structure asked by the side question, checked and attached to loop.intent (None: it was not asked)."""
-    exposure, _structure = _structured(loop, fields)
+    exposure, structure = _structured(loop, fields)
     if exposure is not None:
+        _rank(loop, exposure, structure)
         _record(loop, exposure)
     return exposure
 
@@ -145,5 +156,6 @@ async def after_contract_async(loop: Any, fields: dict | None) -> Exposure | Non
             from engine.agents.reasoning import assistant
 
             await assistant.apply_turn(loop, contract, structure, exposure)
+    _rank(loop, exposure, structure)
     _record(loop, exposure)
     return exposure

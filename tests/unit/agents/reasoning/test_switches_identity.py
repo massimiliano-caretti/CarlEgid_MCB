@@ -1,6 +1,6 @@
 """
 The reasoning layer changes nothing on a turn that is not hard: with EVERY reasoning switch on (RSN-1..RSN-10,
-RSN-M1, every bool of ReasoningSettings), the golden coding turn and a simple turn of the real ChatRunner
+RSN-M1, RSN-M4, every bool of ReasoningSettings), the golden coding turn and a simple turn of the real ChatRunner
 (tests/unit/agents/chat/test_turn_characterisation.py, scripted model) emit the same events and send the same
 requests, byte for byte, as recorded with every switch off (tests/fixtures/chat/turn_golden.json).
 """
@@ -19,9 +19,10 @@ SWITCHES = [item.name for item in dataclasses.fields(ReasoningSettings) if item.
 
 
 def test_every_switch_is_off_by_default():
-    assert len(SWITCHES) == 11 and not any(getattr(ReasoningSettings(), name) for name in SWITCHES)
+    assert len(SWITCHES) == 12 and not any(getattr(ReasoningSettings(), name) for name in SWITCHES)
     assert {"problem_structure", "method_hints", "subtask_memory", "exposure_counters", "simulation",
-            "rule_induction", "backward_planning", "causal_hypotheses", "edge_probes", "assistant_model"} <= set(SWITCHES)
+            "rule_induction", "backward_planning", "causal_hypotheses", "edge_probes", "assistant_model",
+            "method_ranker"} <= set(SWITCHES)
 
 
 @pytest.mark.parametrize("name", ["coding", "normal"])

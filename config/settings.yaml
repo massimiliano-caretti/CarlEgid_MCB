@@ -2175,6 +2175,10 @@ reasoning:                             # the reasoning layer (TODO_LIST 1.0b, en
   assistant_timeout_s: 3.0             # RSN-10: the whole question's limit; past it, today's turn
   assistant_threads: 2                 # RSN-10: CPU threads of the experiment's llama-server (-ngl 0), capped at half the cores
   assistant_name: ""                   # RSN-10: the model name sent in the request ("" = the server's only model)
+  method_ranker: false                 # RSN-M4: on a hard turn, the learned chooser (weights trained offline on RSN-DATA rows by scripts/eval/reasoning_ranker.py, in
+                                       # <data>/reasoning/ranker/) may exchange the slot's method or experience hint for another admissible one or for silence; missing or
+                                       # mismatched weights, a missing input, an error or a timeout keep today's choice. No inference request, no GPU, no tool. Training
+                                       # on real data waits for RSN-M2's pilot; OFF
 
 midi:                                  # MIDI files: create_midi, inspect_file / summarize_document on .mid/.midi/.kar (engine/formats/midi)
   soundfont: ""                        # path of a .sf2/.sf3 SoundFont ("" = looked for in /usr/share/sounds/sf2, /usr/share/soundfonts, ~/.local/share/soundfonts, <carlegid_tools env>/share/soundfonts)
