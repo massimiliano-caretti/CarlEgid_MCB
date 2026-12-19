@@ -87,6 +87,7 @@ from engine.core.settings.agent_bridge import AgentBridgeSettings
 from engine.core.settings.safety import AuthSettings, SafetySettings, ToolsSettings
 from engine.core.settings.assets3d import Assets3DSettings
 from engine.core.settings.lab import LabSettings, ReasoningSettings
+from engine.core.settings.games import GamesSettings
 from engine.core.settings.llm_wiki import LlmWikiSettings
 from engine.core.settings.science_engineering import (
     AeronauticsSettings,
@@ -466,6 +467,7 @@ class Settings:
     scene3d: Scene3DSettings = field(default_factory=Scene3DSettings)
     assets3d: Assets3DSettings = field(default_factory=Assets3DSettings)
     lab: LabSettings = field(default_factory=LabSettings)
+    games: GamesSettings = field(default_factory=GamesSettings)
     reasoning: ReasoningSettings = field(default_factory=ReasoningSettings)
     midi: MidiSettings = field(default_factory=MidiSettings)
     fritzing: FritzingSettings = field(default_factory=FritzingSettings)

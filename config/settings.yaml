@@ -2156,6 +2156,24 @@ lab:                                   # the evaluation lab (LAB-1, docs/LAB.md)
                                        # only when the project's held-out fixes rank better; fixes recorded and measured anyway.
                                        # OFF until its A/B (engine/coding/analysis/localization/learned.py, docs/LAB.md)
 
+games:                                 # F070: CarlEgid plays and play-tests real games (docs/GAME_BRIDGE.md, engine/integrations/games/)
+  godot_bridge: false                  # true = play-tests of Godot 4 games through the CarlEgid bridge: a scratch copy of the project in
+                                       # bubblewrap (no network, only the copy writable), only the game's declared InputMap actions,
+                                       # pause / step / reset / time scale, only the declared observations; never OS input. OFF
+  godot_path: ""                       # the Godot 4 program; "" = found on the PATH or in ~/.local/bin
+  allow_unsandboxed: false             # true = where bubblewrap is missing a game still runs, with resource limits only (a loopback
+                                       # TCP bridge with the run's token). OFF: refused without the sandbox
+  frames: false                        # true = observations may carry a downscaled frame, rendered in a private virtual display
+                                       # (Xvfb, software OpenGL: never the GPU, never your desktop). OFF: headless, no frames
+  runs_dir: ""                         # copies, episode logs and reports; "" = <data_dir>/games/runs
+  keep_copy: false                     # true = keep the project's scratch copy after a run (the episode log and report are always kept)
+  max_project_mb: 1024                 # a bigger project is refused, not copied
+  max_seconds: 120                     # wall-clock limit of one episode (start included): then the game is killed
+  max_commands: 2000                   # commands one episode may send
+  max_step_frames: 600                 # physics frames one step may run
+  max_episode_frames: 36000            # physics frames of one episode (10 minutes of game time at 60 fps)
+  max_commands_per_second: 200         # rate cap, enforced by CarlEgid's client and by the bridge
+
 reasoning:                             # the reasoning layer (TODO_LIST 1.0b, engine/agents/reasoning/): hard turns only, no extra model call
   problem_structure: false             # RSN-1: on a turn the difficulty gate marks hard, the existing intent side question also asks for the
                                        # problem's structure (entities, relations, objective, variables, constraints, essential facts vs
