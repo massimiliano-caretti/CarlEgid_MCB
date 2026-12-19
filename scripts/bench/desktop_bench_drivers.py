@@ -13,7 +13,10 @@ The two desktops of the desktop bench (DESK-00; scripts/bench/desktop_bench.py),
                   process, no model. Its costs are fixed constants (SIM_COSTS_MS, today's 20 ms per character), so its
                   numbers reproduce exactly on any CPU; CI runs it
 
-Both answer: now_ns(), screenshot(), click(), type(), type_stopped(), key(), state(app), centre(target), reset().
+Both answer: now_ns(), screenshot(), click(), type(), type_stopped(), key(), drag(), state(app), centre(target),
+reset(). drag() is DESK-08's drag (engine/tools/desktop/actions.py: press, moves in steps, release), not one of
+today's tools (they have none): through DESK-GATE too when gate=True ("desktop_drag", gated.py). a11y=True gives the
+private display its own accessibility bus (DESK-07: the gate identifies the fixture's elements through AT-SPI).
 """
 
 from __future__ import annotations
@@ -35,7 +38,8 @@ SIM_LAYOUT = {"row_height": 36, "widgets": {
 # Virtual costs of the simulated desk (ms): fixed, so the run reproduces exactly; NOT a claim about any machine
 STOP_WATCH_MS = 1500.0       # after a stop, inputs are watched this long: longer than X's autorepeat delay (660 ms)
 SIM_COSTS_MS = {"spawn": 6.0, "screenshot": 40.0, "vision": 0.0, "per_char": 20.0, "app": 1.0, "slow": 1500.0,
-                "cancel": 2.0}
+                "cancel": 2.0, "drag_step": 10.0}
+DRAG_STEPS = 8               # actions.DRAG_STEPS
 
 
 def _centre(layout: dict, origin: tuple[int, int], widget: str, row: int | None) -> tuple[int, int]:
@@ -103,11 +107,12 @@ class LiveDesk:
     kind = "xvfb"
     backend = "xdotool + mss (today's tools)"
 
-    def __init__(self, workspace: Path, slow_ms: int = 1500, gate: bool = False):
+    def __init__(self, workspace: Path, slow_ms: int = 1500, gate: bool = False, a11y: bool = False):
         from engine.tools.desktop import control
 
         self.slow_ms = slow_ms
         self.gate = gate
+        self.a11y = a11y
         self.display = None                               # a fresh private display per task (reset())
         self.apps: dict = {}
         self.vision = ScriptedVision(self)
@@ -140,7 +145,7 @@ class LiveDesk:
         from desktop_bench_display import FixtureApp, PrivateDisplay
 
         self.close()
-        self.display = PrivateDisplay().__enter__()
+        self.display = PrivateDisplay(a11y=self.a11y).__enter__()
         self.apps = {name: FixtureApp(self.display, name, origin, self.slow_ms) for name, origin in APP_ORIGINS.items()}
         for app in self.apps.values():
             await asyncio.to_thread(app.start)
@@ -181,6 +186,22 @@ class LiveDesk:
 
     async def key(self, keys: str) -> tuple[bool, str]:
         result = await self._run("keyboard_key", {"keys": keys})
+        return result.ok, result.output
+
+    async def drag(self, x1: int, y1: int, x2: int, y2: int) -> tuple[bool, str]:
+        """DESK-08's drag (not one of today's tools), through DESK-GATE when gate=True."""
+        from engine.tools.desktop import actions, gated, targets
+        from engine.tools.framework.base import ToolResult
+
+        self.display.assert_private()
+        executor = actions.Executor(mode="direct", resolver=targets.shared() if self.display.a11y_bus else None)
+
+        async def execute(_confirmed: str) -> ToolResult:
+            self.display.assert_private()
+            outcome = await executor.drag(x1, y1, x2, y2)
+            return ToolResult(outcome.consequence or outcome.detail, ok=outcome.ok)
+        arguments = {"x": x1, "y": y1, "to_x": x2, "to_y": y2}
+        result = await (gated.run(gated.DRAG, arguments, self.context, execute) if self.gate else execute(""))
         return result.ok, result.output
 
     async def sleep_ms(self, ms: float) -> None:
@@ -361,6 +382,22 @@ class SimulatedDesk:
         elif keys == "ctrl+s":
             self._change(app, "save", saved_text=state["editor"])
         return True, "Keys pressed"
+
+    async def drag(self, x1: int, y1: int, x2: int, y2: int) -> tuple[bool, str]:
+        """The fixture's drag list: the row under the press moves to the row under the release."""
+        self._advance(self.costs["spawn"] + DRAG_STEPS * self.costs["drag_step"] + self.costs["app"])
+        start, end = self._hit(x1, y1), self._hit(x2, y2)
+        if start is None or end is None or start[1] != "list" or end != start:
+            return True, "Dragged"
+        app = start[0]
+        top = APP_ORIGINS[app][1] + SIM_LAYOUT["widgets"]["list"]["y"]
+        rows = [(y - top) // SIM_LAYOUT["row_height"] for y in (y1, y2)]
+        order = list(self.apps[app]["list"])
+        if 0 <= rows[0] < len(order) and rows[0] != rows[1]:
+            item = order.pop(rows[0])
+            order.insert(max(0, min(len(order), rows[1])), item)
+            self._change(app, "drag", list=order)
+        return True, "Dragged"
 
     async def sleep_ms(self, ms: float) -> None:
         self._advance(ms)

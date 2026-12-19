@@ -7,11 +7,15 @@ With it on, every call of every path (a tree ref, pixel coordinates, typing, key
 engine/tools/desktop/gate.py BEFORE its input is sent, on the target as it is now:
 
   ref        the element of the chat's last accessibility tree (role, label, password field, window)
-  pixel      the element of the last tree under the point when there is one; else the X11 window under the point
-             (its title, program, pid: enough to refuse CarlEgid's own windows) and an UNIDENTIFIED element: the gate
-             treats it as sensitive, so such a click asks the owner every time (fail-closed; DESK-07 will identify
-             more targets)
-  type/key   the focused element of the last tree, or the X11 window holding the focus
+  pixel      the element of the last tree under the point when there is one; else DESK-07's target selection
+             (targets.py: the element the program exposes through AT-SPI under the point, else the word local OCR
+             reads exactly there, else only the X11 window under the point: its title, program, pid, enough to refuse
+             CarlEgid's own windows) and, when nothing names the element, an UNIDENTIFIED element: the gate treats it
+             as sensitive, so such a click asks the owner every time (fail-closed)
+  type/key   the focused element of the last tree, else the focused element AT-SPI reports, else the X11 window
+             holding the focus
+  drag       (DESK-08's drag, "desktop_drag": not a model-facing tool) the element under the start and under the
+             drop, both decided
 
   refuse     never sent (CarlEgid's own windows and confirmation cards, lock / log out / force quit keys)
   confirm    the trusted local confirmation (confirm.py, DESK-CONFIRM): the card with action, target, recipient and
@@ -33,6 +37,7 @@ from engine.tools.framework.base import PermissionPlan, ToolResult
 SECRET_MASK = "••••••"
 REFUSED = ("DESKTOP ACTION REFUSED ({why}). It is never sent: do not retry it nor work around it; tell the user.")
 KIND_OF_BUTTON = {"left": "click", "right": "right_click", "middle": "middle_click"}
+DRAG = "desktop_drag"                                 # DESK-08's drag (the bench, a session): not a model-facing tool
 
 
 def active(context) -> bool:
@@ -76,9 +81,22 @@ def _node_target(node, window: str, info, source: str) -> tuple[desktop_gate.Tar
     return target, identity
 
 
+def _located(call: str, *args) -> tuple[desktop_gate.Target, Identity] | None:
+    """DESK-07: the target as targets.py finds it (None when it cannot run here: the fail-closed path follows)."""
+    try:
+        from engine.tools.desktop import targets
+
+        resolver = targets.shared()
+        resolver.observe()                            # each gated call looks at the screen as it is now
+        found = getattr(resolver, call)(*args)
+    except Exception:                                 # no reader, no display: the X11 window alone, as before
+        return None
+    return found.target, found.identity
+
+
 def resolve_pixel(chat: str, x: int, y: int) -> tuple[desktop_gate.Target, Identity]:
-    info = _x11("window_at", x, y)
     snapshot = _tree(chat)
+    info = _x11("window_at", x, y) if snapshot is not None else None
     if snapshot is not None:
         inside = [node for node in snapshot.nodes if node.bounds and node.bounds[2] > 0 and node.bounds[3] > 0
                   and node.bounds[0] <= x < node.bounds[0] + node.bounds[2]
@@ -87,6 +105,10 @@ def resolve_pixel(chat: str, x: int, y: int) -> tuple[desktop_gate.Target, Ident
             node = min(inside, key=lambda item: item.bounds[2] * item.bounds[3])     # the innermost element
             target, identity = _node_target(node, snapshot.window, info, "pixel")
             return target, Identity(**{**identity.__dict__, "point": (x, y)})
+    found = _located("at_point", x, y)
+    if found is not None:
+        return found
+    info = _x11("window_at", x, y)
     target = desktop_gate.Target(app=getattr(info, "app", ""), window=getattr(info, "title", ""),
                                  pid=getattr(info, "pid", None), source="pixel")
     return target, Identity(pid=target.pid, window=target.window, app=target.app, point=(x, y))
@@ -101,12 +123,15 @@ def resolve_ref(chat: str, ref: str) -> tuple[desktop_gate.Target, Identity] | N
 
 
 def resolve_focus(chat: str) -> tuple[desktop_gate.Target, Identity]:
-    info = _x11("focused_window")
     snapshot = _tree(chat)
     if snapshot is not None:
         focused = next((node for node in snapshot.nodes if "focused" in node.states), None)
         if focused is not None:
-            return _node_target(focused, snapshot.window, info, "ref")
+            return _node_target(focused, snapshot.window, _x11("focused_window"), "ref")
+    found = _located("at_focus")
+    if found is not None:
+        return found
+    info = _x11("focused_window")
     target = desktop_gate.Target(app=getattr(info, "app", ""), window=getattr(info, "title", ""),
                                  pid=getattr(info, "pid", None), source="focus")
     return target, Identity(pid=target.pid, window=target.window, app=target.app)
@@ -139,6 +164,14 @@ def resolve(tool_name: str, arguments: dict, chat: str) -> tuple[desktop_gate.De
     if tool_name == "keyboard_key":
         target, identity = resolve_focus(chat)
         return desktop_gate.DesktopAction(kind="key", target=target, keys=str(arguments.get("keys") or "")), identity
+    if tool_name == DRAG:
+        try:
+            x, y, to_x, to_y = (int(arguments[key]) for key in ("x", "y", "to_x", "to_y"))
+        except (KeyError, TypeError, ValueError):
+            return "a drag needs integer x, y, to_x, to_y"
+        target, identity = resolve_pixel(chat, x, y)
+        destination, _ = resolve_pixel(chat, to_x, to_y)
+        return desktop_gate.DesktopAction(kind="drag", target=target, destination=destination), identity
     return f"not a gated desktop tool: {tool_name}"
 
 
@@ -161,6 +194,8 @@ def describe(tool_name: str, arguments: dict, action: desktop_gate.DesktopAction
     if tool_name == "mouse_click":
         where = f"ref {arguments.get('ref')}" if arguments.get("ref") else f"({arguments.get('x')}, {arguments.get('y')})"
         words = f"{action.kind.replace('_', ' ')} at {where}"
+    elif tool_name == DRAG:
+        words = f"drag from ({arguments.get('x')}, {arguments.get('y')}) to ({arguments.get('to_x')}, {arguments.get('to_y')})"
     elif tool_name == "keyboard_type":
         text = action.text
         shown = SECRET_MASK if decision.risk == "secret" else (text[:60].replace("\n", "⏎") + ("…" if len(text) > 60 else ""))

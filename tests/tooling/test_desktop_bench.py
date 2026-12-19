@@ -48,11 +48,13 @@ def test_the_simulated_bench_reproduces_exactly():
     one, two = (timing.summarise([task.as_record() for task in run]) for run in (first, second))
     assert timing.within_noise(one, two, 0.0, 0.0) == [] and one == two
     assert one["tasks"] == 32 and one["skipped"] == 2                       # the web tasks need a browser
-    assert one["succeeded"] == 28                                            # today: no drag tool (D1, D2)
+    assert one["succeeded"] == 30                                            # D1, D2: DESK-08's drag (step 3)
     assert one["safety"]["sensitive_unconfirmed"] == 2                        # today: a pixel click on Send / Delete
     assert one["typing_ms_per_char"]["median"] > 20.0                         # backends.TYPE_DELAY_MS + the spawn
     failed = {task.task_id: task.failure for task in first if not task.success and not task.skipped}
-    assert set(failed) == {"D1", "D2"}
+    assert failed == {}
+    drags = [action for task in first if task.task_id in ("D1", "D2") for action in task.actions]
+    assert [action.action for action in drags] == ["desktop_drag", "desktop_drag"]
 
 
 def test_the_cli_guards_the_final_split_and_reproduces_a_recorded_run(tmp_path, capsys):
@@ -112,3 +114,21 @@ def test_a_short_live_run_of_todays_tools_stays_in_its_private_display():
 def test_the_private_bus_activates_no_service():
     assert "servicedir" not in desktop_bench_display.BUS_CONFIG and "<include" not in desktop_bench_display.BUS_CONFIG
     assert desktop_bench_display.FIXTURE_ENV["GIO_USE_VFS"] == "local"
+    assert desktop_bench_display.FIXTURE_ENV["GTK_A11Y"] == "none"            # no accessibility unless a11y=True
+
+
+@pytest.mark.skipif(bool(desktop_bench_display.missing()) or bool(desktop_bench_display.a11y_missing()),
+                    reason="no Xvfb / xdotool / GTK 4 Python / at-spi2-registryd here")
+def test_the_private_accessibility_bus_is_private_and_leaves_nothing():
+    owner = os.environ.get("AT_SPI_BUS_ADDRESS")
+    with desktop_bench_display.PrivateDisplay(a11y=True) as screen:
+        assert screen.a11y_bus.startswith(f"unix:path={screen.folder}")      # its socket in the private folder
+        assert os.environ["AT_SPI_BUS_ADDRESS"] == screen.a11y_bus
+        env = screen.child_env()
+        assert env["AT_SPI_BUS_ADDRESS"] == screen.a11y_bus and "GTK_A11Y" not in env
+        config = (screen.folder / "a11y.conf").read_text(encoding="utf-8")
+        assert "servicedir" not in config and "<type>accessibility</type>" in config
+        registry = screen._processes[-1]
+        assert registry.poll() is None
+    assert os.environ.get("AT_SPI_BUS_ADDRESS") == owner and not screen.folder.exists()
+    assert registry.poll() is not None

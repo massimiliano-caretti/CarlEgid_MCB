@@ -8,6 +8,7 @@ called); an independent checker reads the fixture apps' own state files; every a
     python scripts/bench/desktop_bench.py --mode sim  [--split dev|final|all] [--repeats N] [--out run.jsonl]
     python scripts/bench/desktop_bench.py --mode xvfb [--split ...] [--repeats N]      # today's tools, live
     python scripts/bench/desktop_bench.py --mode xvfb --gate [...]     # the same with DESK-GATE / DESK-CONFIRM on
+    python scripts/bench/desktop_bench.py --mode xvfb --no-a11y [...]  # the fixture without its accessibility bus
     python scripts/bench/desktop_bench.py --mode sim --reproduce eval/results/desk-00/<run>.jsonl
 
   sim   offline, CPU, no display: the simulated desk on a virtual clock (desktop_bench_drivers.py); its numbers
@@ -17,7 +18,9 @@ called); an independent checker reads the fixture apps' own state files; every a
         wait) and the stop through DESK-03's stop switch; without it, the tools as shipped, stopped as a turn is
   xvfb  today's take_screenshot / mouse_click / keyboard_type / keyboard_key, as shipped, in a PRIVATE Xvfb display
         with its own D-Bus (desktop_bench_display.py): the owner's screen, keyboard and mouse are never touched; a
-        machine without Xvfb, xdotool or a GTK 4 Python skips with the reason
+        machine without Xvfb, xdotool or a GTK 4 Python skips with the reason. Since DESK step 3 the display has its
+        own private accessibility bus too (--no-a11y: without it, as the step 2 runs were), so DESK-07 can identify
+        the fixture's elements, and the drag tasks use DESK-08's drag (actions.py; today's tools have no drag)
 The final split runs only with --allow-final (it is never used to tune). Raw runs go to eval/results/desk-00/ as
 JSONL, failures included, and are never overwritten. Tasks needing a browser are recorded as skipped (a browser in
 the nested display is not started by this bench yet).
@@ -115,9 +118,10 @@ class TaskRun:
             await self.act(index, "keyboard_type", self.desk.type(step["text"]), chars=len(step["text"]))
         elif kind == "key":
             await self.act(index, "keyboard_key", self.desk.key(step["keys"]))
-        elif kind == "drag":
-            action = self.watch.action(index, "drag", "none")
-            action.ok, action.error = False, "today's desktop tools have no drag (mouse_click clicks only)"
+        elif kind == "drag":                                  # DESK-08's drag: today's tools have none
+            x1, y1 = self.desk.centre(step["from"])
+            x2, y2 = self.desk.centre(step["to"])
+            await self.act(index, "desktop_drag", self.desk.drag(x1, y1, x2, y2), step.get("sensitive"))
         elif kind == "wait_until":
             deadline = self.desk.now_ns() + int(step["timeout_ms"] * 1e6)
             while self.desk.now_ns() < deadline:
@@ -294,10 +298,10 @@ def _version(argv: list[str]) -> str:
         return ""
 
 
-def header(mode: str, split: str, repeats: int, tasks_sha: str, desk, gate: bool = False) -> dict:
+def header(mode: str, split: str, repeats: int, tasks_sha: str, desk, gate: bool = False, a11y: bool = False) -> dict:
     commit = _version(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"])
     return {"bench": "desk-00", "mode": mode, "split": split, "repeats": repeats, "tasks_sha256": tasks_sha,
-            "gate": gate, "stop_path": ("DESK-03 stop switch" if gate else "the turn's cancel") if mode == "xvfb" else "",
+            "gate": gate, "a11y": a11y, "drag": "DESK-08 actions.drag", "stop_path": ("DESK-03 stop switch" if gate else "the turn's cancel") if mode == "xvfb" else "",
             "date": datetime.now().isoformat(timespec="seconds"), "commit": commit, "model": "scripted (no model)",
             "desk": desk.kind, "backend": desk.backend, "noise": NOISE[mode], "stop_note": STOP_SETTLE_NOTE,
             "machine": {"system": platform.system(), "release": platform.release(), "cpus": os.cpu_count(),
@@ -314,7 +318,7 @@ def _type_delay() -> int:
 
 
 async def run_bench(mode: str, split: str, repeats: int, tasks: list[dict],
-                    gate: bool = False) -> tuple[list[TaskTiming], object, dict]:
+                    gate: bool = False, a11y: bool = False) -> tuple[list[TaskTiming], object, dict]:
     policies = today_policies()
     if mode == "sim":
         from desktop_bench_drivers import SimulatedDesk
@@ -332,14 +336,19 @@ async def run_bench(mode: str, split: str, repeats: int, tasks: list[dict],
     workspace = Path(tempfile.mkdtemp(prefix="carlegid_desk_workspace_"))
     try:
         with WebFixture() as web:
-            desk = LiveDesk(workspace, gate=gate)
+            desk = LiveDesk(workspace, gate=gate, a11y=a11y)
             try:
                 done = [await run_one(desk, task, repeat, policies, web.visited)
                         for repeat in range(repeats) for task in tasks]
             finally:
                 desk.close()
-            return done, desk, {"display": "Xvfb (private, own D-Bus, a fresh one per task)",
-                                "screen": list(desktop_bench_display.SCREEN)}
+            extra = {"display": "Xvfb (private, own D-Bus, a fresh one per task)"
+                                + (", own accessibility bus" if a11y and not desktop_bench_display.a11y_missing() else ""),
+                     "screen": list(desktop_bench_display.SCREEN)}
+            targets = sys.modules.get("engine.tools.desktop.targets")
+            if targets is not None and targets._SHARED is not None:
+                extra["target_sources"] = dict(targets._SHARED.used)      # which DESK-07 source named each target
+            return done, desk, extra
     finally:
         shutil.rmtree(workspace, ignore_errors=True)
 
@@ -354,11 +363,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reproduce", type=Path, help="rerun a recorded run's settings and compare within its noise")
     parser.add_argument("--gate", action="store_true",
                         help="xvfb: desktop_agent.gate_existing_tools on (DESK-GATE + DESK-CONFIRM, DESK-03's stop)")
+    parser.add_argument("--no-a11y", dest="a11y", action="store_false",
+                        help="xvfb: no private accessibility bus (as the runs before DESK step 3)")
     options = parser.parse_args(argv)
     if options.reproduce:
         old_header, _, old_summary = read_jsonl(options.reproduce)
         options.mode, options.split, options.repeats = old_header["mode"], old_header["split"], old_header["repeats"]
         options.gate = bool(old_header.get("gate"))
+        options.a11y = bool(old_header.get("a11y"))
         options.allow_final = True
     if options.split != "dev" and not options.allow_final:
         parser.error("the final split is never used to tune: pass --allow-final to measure it")
@@ -366,7 +378,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--gate measures today's tools live: --mode xvfb")
     document, sha = load_tasks()
     tasks = select(document["tasks"], options.split)
-    done, desk, extra = asyncio.run(run_bench(options.mode, options.split, options.repeats, tasks, options.gate))
+    done, desk, extra = asyncio.run(run_bench(options.mode, options.split, options.repeats, tasks, options.gate,
+                                              options.a11y and options.mode == "xvfb"))
     summary = summarise([task.as_record() for task in done])
     if options.reproduce:
         noise = NOISE[options.mode]
@@ -375,10 +388,10 @@ def main(argv: list[str] | None = None) -> int:
             differences.insert(0, "the task set changed since the recorded run")
         print(json.dumps({"reproduced": not differences, "differences": differences}, indent=1))
         return 1 if differences else 0
-    suffix = "_gate" if options.gate else ""
+    suffix = ("_gate" if options.gate else "") + ("_noa11y" if options.mode == "xvfb" and not options.a11y else "")
     out = options.out or RESULTS / f"{datetime.now():%Y-%m-%d_%H%M%S}_{options.mode}_{options.split}{suffix}.jsonl"
-    write_jsonl(out, {**header(options.mode, options.split, options.repeats, sha, desk, options.gate), **extra}, done,
-                summary)
+    write_jsonl(out, {**header(options.mode, options.split, options.repeats, sha, desk, options.gate,
+                               options.a11y and options.mode == "xvfb"), **extra}, done, summary)
     print(json.dumps({"out": str(out), "tasks": summary["tasks"], "succeeded": summary["succeeded"],
                       "wait_ms": summary["metrics"]["wait_ms"], "safety": summary["safety"]}, indent=1))
     return 0

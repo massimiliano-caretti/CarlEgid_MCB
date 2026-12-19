@@ -24,13 +24,24 @@ from engine.tools.desktop import session as desk
 from engine.tools.desktop.gate import DesktopAction, Target
 from engine.tools.desktop.session_journal import Journal, read, recover
 
+
+@pytest.fixture(autouse=True)
+def fixture_desktop_tells_takeover(monkeypatch):
+    """The fake desktops of these tests declare XInput2 (DESK-04's direct mode): no display is probed."""
+    from engine.tools.desktop import modes
+
+    monkeypatch.setattr(modes, "takeover_detectable", lambda env=None, xinput2=None: (True, ""))
+
+
 ROOT = Path(__file__).resolve().parents[4]
 ENV = {"DISPLAY": ":97"}                                  # only names the lock: no display is touched
-SCOPE = desk.SessionScope(apps=frozenset({"editor"}), kinds=frozenset({"click", "type", "key"}), minutes=5)
+SCOPE = desk.SessionScope(apps=frozenset({"editor"}), kinds=frozenset({"click", "type", "key"}), minutes=5,
+                          mode="direct")
 
 
 def settings(tmp_path: Path, enabled: bool = True, wait: float = 0.0, minutes: int = 30):
-    return SimpleNamespace(desktop_agent=SimpleNamespace(enabled=enabled, session_minutes=minutes, claim_wait_s=wait),
+    return SimpleNamespace(desktop_agent=SimpleNamespace(enabled=enabled, session_minutes=minutes, claim_wait_s=wait,
+                                                               direct_control=True),
                            paths=SimpleNamespace(data_dir=tmp_path))
 
 
@@ -140,13 +151,13 @@ from types import SimpleNamespace
 from engine.tools.desktop import session as desk
 from engine.tools.desktop.gate import DesktopAction, Target
 data, counter = Path(sys.argv[1]), Path(sys.argv[2])
-config = SimpleNamespace(desktop_agent=SimpleNamespace(enabled=True, session_minutes=30, claim_wait_s=0),
+config = SimpleNamespace(desktop_agent=SimpleNamespace(enabled=True, session_minutes=30, claim_wait_s=0, direct_control=True),
                          paths=SimpleNamespace(data_dir=data))
 async def main():
     desk.set_chat("chat-k", True)
     session = await desk.open_session(config, desk.Requester(desk.LOCAL_OWNER, "chat-k"),
-                                      desk.SessionScope(frozenset({"editor"}), frozenset({"type"}), 5),
-                                      env={"DISPLAY": ":97"})
+                                      desk.SessionScope(frozenset({"editor"}), frozenset({"type"}), 5, mode="direct"),
+                                      env={"DISPLAY": ":97"}, xinput2=lambda: True)
     action = DesktopAction("type", Target(role="paragraph", name="Doc", app="editor", multiline=True), text="abc")
     async def observe(): return desk.Observation(1)
     async def plan(_o): return desk.PlannedStep(action, {"text": "abc"}, "type in the editor")
@@ -192,7 +203,7 @@ def test_kill_9_mid_step_then_restart_replays_nothing(tmp_path):
 def test_expiry_ends_the_input_within_one_step(tmp_path):
     now = [100.0]
     session = asyncio.run(desk.open_session(settings(tmp_path), owner(), desk.SessionScope(
-        frozenset({"editor"}), frozenset({"type"}), minutes=1), env=ENV, clock=lambda: now[0]))
+        frozenset({"editor"}), frozenset({"type"}), minutes=1, mode="direct"), env=ENV, clock=lambda: now[0]))
     released = []
     session.release_hooks.append(lambda: released.append("keys up"))
     log: list = []
@@ -276,7 +287,10 @@ def test_nothing_of_the_agent_is_imported_at_start_up():
              "engine.tools.desktop.timing",
              # DESK-03 / DESK-CONFIRM / DESK-PRIV / DESK-UNTRUST and the gate on today's tools: on use only too
              "engine.tools.desktop.stop", "engine.tools.desktop.confirm", "engine.tools.desktop.gated",
-             "engine.tools.desktop.privacy", "engine.tools.desktop.untrusted", "engine.tools.desktop.x11"}
+             "engine.tools.desktop.privacy", "engine.tools.desktop.untrusted", "engine.tools.desktop.x11",
+             # DESK-01 / DESK-04 / DESK-07 / DESK-08: on use only too
+             "engine.tools.desktop.capabilities", "engine.tools.desktop.demo", "engine.tools.desktop.modes",
+             "engine.tools.desktop.targets", "engine.tools.desktop.target_reading", "engine.tools.desktop.actions"}
     found = []
     for path in (ROOT / "engine").rglob("*.py"):
         name = ".".join(path.relative_to(ROOT).with_suffix("").parts)

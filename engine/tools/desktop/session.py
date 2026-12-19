@@ -18,6 +18,12 @@ default): nothing here is imported at start-up; the routes of the chat's Desktop
                     way to ask the owner: the input is frozen while it waits, the target is identified again before
                     the approval counts, any change refuses it. The execution runs as a task of the desktop's stop
                     switch (stop.py, DESK-03): a stop cancels it, then releases what the executor holds
+  modes             DESK-04 (modes.py): the scope's mode (guide by default) is part of every gate decision; guide
+                    only points, simulation decides and executes nothing, background acts only through the app's
+                    accessibility (arguments["via"] == "element"), direct needs its opt-in and takeover detection;
+                    a refused step never falls back to another mode
+  stale targets     DESK-07: a step bound to its target's identity is identified again right before its input; any
+                    change (another control there, a relabel, a replaced window) ends it "stale": re-plan, never act
   chat switches     the chat's Desktop chip: ON lets that chat open a session (still through the gate) and re-arms a
                     stopped desktop (the owner's explicit resume: never automatic), OFF stops its running session at
                     once (the priority stop: inputs released) and no new one starts
@@ -32,13 +38,14 @@ import re
 import threading
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from engine.tools.desktop import confirm as desktop_confirm
 from engine.tools.desktop import gate as desktop_gate
+from engine.tools.desktop import modes as desktop_modes
 from engine.tools.desktop import stop as desktop_stop
 from engine.tools.desktop import untrusted
 from engine.tools.desktop.session_journal import Journal, idempotency_key, recover
@@ -85,6 +92,7 @@ class SessionScope:
     kinds: frozenset[str]                 # the action kinds it may send (gate.KINDS)
     minutes: float                        # its duration, chosen by the owner (capped by desktop_agent.session_minutes)
     goal: str = ""                        # the owner's own words: the only instructions (screen text never is)
+    mode: str = desktop_modes.GUIDE       # DESK-04: guide | simulation | background | direct (never changed by itself)
 
 
 @dataclass(frozen=True)
@@ -138,7 +146,8 @@ class StepRecord:
     execution: Execution | None = None
     verification: Verification | None = None
     status: str = "planned"               # done | failed | not_permitted | needs_confirmation | not_confirmed |
-                                          # injection_refused | nothing | out_of_scope | stopped
+                                          # injection_refused | nothing | out_of_scope | stopped | not_in_mode |
+                                          # simulated | guided | stale
     refusal: str = ""
     card_id: str = ""
     notices: tuple = ()
@@ -288,7 +297,8 @@ class DesktopSession:
     def describe(self) -> dict:
         return {"id": self.id, "state": self.state, "desktop": self.desktop, "apps": sorted(self.scope.apps),
                 "kinds": sorted(self.scope.kinds), "seconds_left": max(0, round(self.expires - self.clock())),
-                "steps": self.steps}
+                "steps": self.steps, "mode": self.scope.mode,
+                "mode_label": desktop_modes.LABELS.get(self.scope.mode, self.scope.mode)}
 
     # ---- one step
     def _check_requester(self, requester: Requester) -> None:
@@ -297,7 +307,7 @@ class DesktopSession:
                                  "delegated agent, MCP client or remote user acts through it")
 
     def _in_scope(self, action: desktop_gate.DesktopAction) -> str:
-        if action.kind not in self.scope.kinds:
+        if action.kind not in self.scope.kinds and desktop_modes.sends_input(action.kind):
             return f"the action {action.kind} is outside the session's scope"
         app = (action.target.app if action.target else "").lower()
         if app and app not in self.scope.apps:
@@ -330,7 +340,10 @@ class DesktopSession:
             return record
         self.check_alive()
         record.stages.append(Stage.PERMIT.value)
-        record.decision = desktop_gate.decide(planned.action, phases.policy, self.carlegid)
+        mode = self.scope.mode
+        via = str(planned.arguments.get("via") or desktop_modes.VIA_INPUT)
+        record.decision = desktop_gate.decide(planned.action, phases.policy, self.carlegid, mode=mode, via=via,
+                                              scope_apps=self.scope.apps)
         hostile = untrusted.mandate_refusal(planned.action, self.scope.goal, planner, record.decision.verdict)
         if hostile:
             record.status, record.refusal = "injection_refused", hostile
@@ -338,7 +351,14 @@ class DesktopSession:
                                target=(planned.action.target.name if planned.action.target else "")[:80])
             return record
         if record.decision.verdict == desktop_gate.REFUSE:
-            record.status = "not_permitted"
+            record.status = "not_in_mode" if record.decision.risk == "mode" else "not_permitted"
+            record.refusal = record.decision.reasons[0] if record.decision.risk == "mode" else ""
+            return record
+        if mode == desktop_modes.SIMULATION or (mode == desktop_modes.GUIDE
+                                                 and not desktop_modes.sends_input(planned.action.kind)):
+            # shown, never done: the plan, its target and the gate's verdict; zero input (DESK-04)
+            record.status = "simulated" if mode == desktop_modes.SIMULATION else "guided"
+            self.journal.write(record.status, kind=planned.action.kind, verdict=record.decision.verdict)
             return record
         if record.decision.verdict == desktop_gate.CONFIRM:
             if phases.confirm is None or phases.identify is None:
@@ -349,6 +369,11 @@ class DesktopSession:
                 record.status, record.refusal = "not_confirmed", refusal
                 return record
         self.check_alive()
+        stale = await self._stale(planned, phases)
+        if stale:
+            record.status, record.refusal = "stale", stale
+            self.journal.write("stale", kind=planned.action.kind, reason=stale[:120])
+            return record
         record.key = idempotency_key(self.id, record.index, planned.action.kind, planned.arguments)
         self.journal.intent(record.key, record.index, planned.action.kind, planned.summary, planned.arguments)
         record.stages.append(Stage.EXECUTE.value)
@@ -377,6 +402,16 @@ class DesktopSession:
         record.verification = await phases.verify(planned, record.execution)
         record.status = "done" if record.execution.ok and record.verification.ok else "failed"
         return record
+
+    async def _stale(self, planned: PlannedStep, phases: StepPhases) -> str:
+        """DESK-07: "" when the planned target is still what the plan saw, else why (the step is re-planned)."""
+        if planned.identity is None or phases.identify is None or not desktop_modes.sends_input(planned.action.kind):
+            return ""
+        now = await phases.identify(planned)
+        if now is None:
+            return "the target is gone since the plan: re-plan"
+        changes = replace(planned.identity, observation=None).changes(replace(now, observation=None))
+        return f"the target changed since the plan ({'; '.join(changes)}): re-plan, nothing was sent" if changes else ""
 
     async def _stoppable(self, awaitable):
         """A stage the priority stop cancels (a model wait, a pending confirmation): the stop ends the session."""
@@ -446,7 +481,7 @@ def agent_folder(settings) -> Path:
 
 
 async def open_session(settings, requester: Requester, scope: SessionScope, *, env: dict | None = None,
-                       clock: Callable[[], float] = time.monotonic) -> DesktopSession:
+                       clock: Callable[[], float] = time.monotonic, xinput2=None) -> DesktopSession:
     section = getattr(settings, "desktop_agent", None)
     if not getattr(section, "enabled", False):
         raise SessionRefused("the desktop agent is off (desktop_agent.enabled)")
@@ -460,6 +495,10 @@ async def open_session(settings, requester: Requester, scope: SessionScope, *, e
     minutes = min(float(scope.minutes), float(section.session_minutes))
     if minutes <= 0 or not scope.kinds:
         raise SessionRefused("a desktop session needs a duration and the kinds of action it may send")
+    if scope.mode not in desktop_modes.MODES:
+        raise SessionRefused(f"unknown desktop mode {scope.mode!r}")
+    if scope.mode == desktop_modes.DIRECT and (refusal := desktop_modes.direct_refusal(section, env, xinput2)):
+        raise SessionRefused(refusal)
     folder = agent_folder(settings)
     session_id = uuid.uuid4().hex[:16]
     desktop = desktop_identity(env)
@@ -473,11 +512,11 @@ async def open_session(settings, requester: Requester, scope: SessionScope, *, e
         raise SessionRefused("the Desktop chip of this chat was switched off")
     journal = Journal(folder / "journal", session_id)
     session = DesktopSession(requester, SessionScope(frozenset(a.lower() for a in scope.apps),
-                                                     frozenset(scope.kinds), minutes, scope.goal), desktop, claim,
-                             journal, clock)
+                                                     frozenset(scope.kinds), minutes, scope.goal, scope.mode), desktop,
+                             claim, journal, clock)
     session.confirm_seconds = float(getattr(section, "confirm_seconds", 60) or 60)
     journal.write("session_start", chat=requester.chat_id, desktop=desktop, minutes=minutes,
-                  kinds=sorted(scope.kinds), apps=sorted(session.scope.apps))
+                  kinds=sorted(scope.kinds), apps=sorted(session.scope.apps), mode=scope.mode)
     with _STATE_LOCK:
         _SESSIONS[requester.chat_id] = session
     _start_stop_paths(session, section, env)

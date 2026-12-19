@@ -10,6 +10,8 @@ the call and the previous one is restored afterwards.
   held()                (keycodes, buttons) down now; the keycodes never leave this module as text: no key is logged
   window_at(x, y)       the top-level window under a screen point: its title, program class and pid (DESK-GATE's
                         identity of a pixel target; None where it cannot be told)
+  origin(window)        where the window's own (0, 0) is on the screen (DESK-07 places accessibility boxes with it)
+  pointer(), xinput2()  where the pointer is (DESK-04: Background never moves it); is XInput2 there (Direct)
   EscapeWatcher         XInput2 raw key events of the root window, ONLY the Escape key compared, every other key
                         dropped unread: two Escape presses within a second call the stop (DESK-03). Never a
                         keylogger: nothing is kept, counted or written but the time of the last Escape
@@ -305,6 +307,45 @@ def focused_window() -> WindowInfo | None:
             window = parent.value
         box = _attributes(connection, window)
         return _describe(connection, window, box) if box is not None else None
+
+
+# --------------------------------------------------------------------------- #
+# Where a window's own coordinates start, where the pointer is (DESK-07, DESK-04, DESK-08)
+# --------------------------------------------------------------------------- #
+
+def origin(window: int) -> tuple[int, int] | None:
+    """The screen position of the window's own (0, 0): accessibility boxes relative to a window (GTK 4) are placed
+    on the screen from here, under a window manager's frame too. None when the window is gone."""
+    with _Connection() as connection:
+        lib = connection.x11
+        lib.XTranslateCoordinates.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_int,
+                                              ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int),
+                                              ctypes.POINTER(ctypes.c_ulong)]
+        x, y, child = ctypes.c_int(), ctypes.c_int(), ctypes.c_ulong()
+        if not lib.XTranslateCoordinates(connection.display, window, connection.root, 0, 0, ctypes.byref(x),
+                                         ctypes.byref(y), ctypes.byref(child)):
+            return None
+        return x.value, y.value
+
+
+def pointer() -> tuple[int, int]:
+    """Where the pointer is now (Background mode proves it never moved)."""
+    with _Connection() as connection:
+        root_return, child = ctypes.c_ulong(), ctypes.c_ulong()
+        root_x, root_y, win_x, win_y = ctypes.c_int(), ctypes.c_int(), ctypes.c_int(), ctypes.c_int()
+        mask = ctypes.c_uint()
+        connection.x11.XQueryPointer(connection.display, connection.root, ctypes.byref(root_return),
+                                     ctypes.byref(child), ctypes.byref(root_x), ctypes.byref(root_y),
+                                     ctypes.byref(win_x), ctypes.byref(win_y), ctypes.byref(mask))
+        return root_x.value, root_y.value
+
+
+def xinput2() -> bool:
+    """The XInput2 extension is there (the physical devices can be told from synthetic input: DESK-04's Direct)."""
+    with _Connection() as connection:
+        opcode, event, error = ctypes.c_int(), ctypes.c_int(), ctypes.c_int()
+        return bool(connection.x11.XQueryExtension(connection.display, b"XInputExtension", ctypes.byref(opcode),
+                                                   ctypes.byref(event), ctypes.byref(error)))
 
 
 # --------------------------------------------------------------------------- #

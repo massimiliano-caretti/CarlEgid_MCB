@@ -6,7 +6,10 @@ keyboard and mouse are NEVER driven nor captured.
                    the fixture apps never reach the owner's session bus, accessibility registry or portals; while
                    active, THIS process's DISPLAY points at it and WAYLAND_DISPLAY is removed (today's desktop tools
                    read them at each call), and assert_private() refuses any action when that is no longer true.
-                   Everything it started is killed on exit, the environment restored
+                   a11y=True (DESK-07): its own accessibility bus too (a second private dbus-daemon of type
+                   accessibility, no service directory, and at-spi2-registryd started here, never activated), so the
+                   fixture's elements can be read without the owner's accessibility bus; AT_SPI_BUS_ADDRESS points at
+                   it while active. Everything it started is killed on exit, the environment restored
   FixtureApp       one GTK4 fixture app (scripts/bench/desktop_bench_fixture.py, run by a system Python with
                    PyGObject + GTK 4), its state file read back by the checkers, its widget centres on the screen
   WebFixture       the local web fixture pages (eval/desktop/web) on 127.0.0.1, every path served recorded
@@ -53,6 +56,9 @@ BUS_CONFIG = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Config
   </policy>
 </busconfig>
 """
+REGISTRYD = next((path for path in ("/usr/libexec/at-spi2-registryd", "/usr/lib/at-spi2-core/at-spi2-registryd")
+                  if Path(path).exists()), "")
+A11Y_OFF = {"GTK_A11Y": "none", "NO_AT_BRIDGE": "1"}
 REMOVED = ("WAYLAND_DISPLAY", "XAUTHORITY", "AT_SPI_BUS_ADDRESS", "XDG_CURRENT_DESKTOP", "DESKTOP_SESSION",
            "GNOME_SETUP_DISPLAY")
 
@@ -65,6 +71,11 @@ def _gtk_python_ok() -> bool:
         return subprocess.run([GTK_PYTHON, "-c", probe], capture_output=True, timeout=30).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
+
+
+def a11y_missing() -> str:
+    """Why the private accessibility bus cannot start here ("" = it can)."""
+    return "" if REGISTRYD and DBUS_DAEMON else "at-spi2-registryd is not installed (Debian/Ubuntu: at-spi2-core)"
 
 
 def missing() -> list[str]:
@@ -90,8 +101,11 @@ class NotPrivate(RuntimeError):
 
 
 class PrivateDisplay:
-    def __init__(self, screen: tuple[int, int] = SCREEN):
+    def __init__(self, screen: tuple[int, int] = SCREEN, a11y: bool = False):
         self.screen = screen
+        self.a11y = a11y and not a11y_missing()
+        self.a11y_bus = ""
+        self._a11y_pid = 0
         self.folder = Path(tempfile.mkdtemp(prefix="carlegid_desk_display_"))
         self.display = ""
         self.bus = ""
@@ -104,6 +118,8 @@ class PrivateDisplay:
         try:
             self._start_x()
             self._start_bus()
+            if self.a11y:
+                self._start_a11y()
             self._activate()
         except BaseException:
             self.close()
@@ -113,7 +129,17 @@ class PrivateDisplay:
     def __exit__(self, *_exc) -> None:
         self.close()
 
-    def _start_x(self) -> None:
+    def _start_x(self, attempts: int = 3) -> None:
+        # A shared /tmp under a per-user quota can refuse Xvfb's lock file for a moment: try again, then give up
+        for attempt in range(attempts):
+            try:
+                return self._start_x_once()
+            except RuntimeError:
+                if attempt == attempts - 1:
+                    raise
+                time.sleep(0.5)
+
+    def _start_x_once(self) -> None:
         read, write = os.pipe()
         server = subprocess.Popen(
             ["Xvfb", "-displayfd", str(write), "-screen", "0", f"{self.screen[0]}x{self.screen[1]}x24", "-nolisten",
@@ -130,6 +156,8 @@ class PrivateDisplay:
                     break
                 number += chunk
         if not number.strip().isdigit():
+            _kill_group(server)
+            self._processes.remove(server)
             raise RuntimeError("Xvfb did not start")
         self.display = f":{number.strip().decode()}"
         if self.display == self._owner_display:
@@ -145,12 +173,32 @@ class PrivateDisplay:
             raise RuntimeError(f"the private session bus did not start: {done.stderr.strip()[:200]}")
         self.bus, self._bus_pid = lines[0], int(lines[1])
 
+    def _start_a11y(self) -> None:
+        """The private accessibility bus: its own dbus-daemon (no service directory: nothing is activated) and the
+        registry started here, both killed on exit."""
+        config = self.folder / "a11y.conf"
+        config.write_text(BUS_CONFIG.replace("<type>session</type>", "<type>accessibility</type>")
+                          .format(folder=self.folder), encoding="utf-8")
+        done = subprocess.run([DBUS_DAEMON, f"--config-file={config}", "--fork", "--print-address=1", "--print-pid=1"],
+                              capture_output=True, text=True, timeout=START_TIMEOUT_S, env=self.child_env(bus=False))
+        lines = done.stdout.split()
+        if done.returncode != 0 or len(lines) < 2:
+            raise RuntimeError(f"the private accessibility bus did not start: {done.stderr.strip()[:200]}")
+        self.a11y_bus, self._a11y_pid = lines[0], int(lines[1])
+        registry = subprocess.Popen([REGISTRYD], env=self.child_env(), stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.DEVNULL, start_new_session=True)
+        self._processes.append(registry)
+
     def child_env(self, bus: bool = True) -> dict[str, str]:
         """The environment of a program started inside the private display."""
         env = {key: value for key, value in os.environ.items() if key not in REMOVED}
         env.update(FIXTURE_ENV, DISPLAY=self.display)
         env["DBUS_SESSION_BUS_ADDRESS"] = self.bus if bus and self.bus else "disabled:"
         env["XDG_RUNTIME_DIR"] = str(self.folder)
+        if self.a11y_bus:                                 # the fixture exposes its elements on the PRIVATE a11y bus
+            for key in A11Y_OFF:
+                env.pop(key, None)
+            env["AT_SPI_BUS_ADDRESS"] = self.a11y_bus
         return env
 
     def _activate(self) -> None:
@@ -160,6 +208,8 @@ class PrivateDisplay:
         for key in REMOVED:
             os.environ.pop(key, None)
         os.environ.update(DISPLAY=self.display, XDG_SESSION_TYPE="x11", DBUS_SESSION_BUS_ADDRESS=self.bus)
+        if self.a11y_bus:
+            os.environ["AT_SPI_BUS_ADDRESS"] = self.a11y_bus
 
     def assert_private(self) -> None:
         if not self.display or os.environ.get("DISPLAY") != self.display or os.environ.get("WAYLAND_DISPLAY") \
@@ -181,15 +231,23 @@ class PrivateDisplay:
         return process
 
     def close(self) -> None:
+        import sys
+
+        targets = sys.modules.get("engine.tools.desktop.targets")
+        if targets is not None:                           # DESK-07's reading program was bound to this display
+            targets.close_shared()
         for process in reversed(self._processes):
             _kill_group(process)
         self._processes.clear()
-        if self._bus_pid:
-            try:
-                os.kill(self._bus_pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            self._bus_pid = 0
+        for attribute in ("_bus_pid", "_a11y_pid"):
+            pid = getattr(self, attribute)
+            if pid:
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                setattr(self, attribute, 0)
+        self.a11y_bus = ""
         for key, value in self._saved.items():
             if value is None:
                 os.environ.pop(key, None)
@@ -243,7 +301,9 @@ class FixtureApp:
                 raise RuntimeError(f"the fixture app {self.name} stopped: see {self.display.folder}")
             time.sleep(0.02)
         else:
-            raise RuntimeError(f"the fixture app {self.name} did not show its window")
+            log = self.display.folder / f"app_{self.name}.log"
+            tail = log.read_text(encoding="utf-8", errors="replace")[-800:] if log.exists() else ""
+            raise RuntimeError(f"the fixture app {self.name} did not show its window: {tail}")
         if self.origin != (0, 0):
             window = self.display.xdotool("search", "--name", f"^{self.title}$").split()
             if window:

@@ -25,6 +25,15 @@ from engine.tools.desktop import confirm, control, gate, gated
 from engine.tools.desktop.accessibility import AccessibleNode, TreeSnapshot, remember
 from engine.tools.desktop.confirm import Approver, Broker, Identity
 
+
+@pytest.fixture(autouse=True)
+def fixture_desktop_tells_takeover(monkeypatch):
+    """The fake desktops of these tests declare XInput2 (DESK-04's direct mode): no display is probed."""
+    from engine.tools.desktop import modes
+
+    monkeypatch.setattr(modes, "takeover_detectable", lambda env=None, xinput2=None: (True, ""))
+
+
 OWNER = Approver(confirm.LOCAL_OWNER, local=True, via="interface")
 TARGET = Identity(pid=42, window="Mail", app="mailer", element="a7", role="push button", label="Send", point=(10, 20))
 
@@ -355,10 +364,11 @@ def _session_phases(answer, identity_now, executed: list):
 def test_a_session_step_runs_only_after_the_owners_approval(tmp_path, answer, now, status):
     from engine.tools.desktop import session as desk
 
-    settings = SimpleNamespace(desktop_agent=SimpleNamespace(enabled=True, session_minutes=5, claim_wait_s=0),
+    settings = SimpleNamespace(desktop_agent=SimpleNamespace(enabled=True, session_minutes=5, claim_wait_s=0,
+                                                               direct_control=True),
                                paths=SimpleNamespace(data_dir=Path(tmp_path)))
     desk.set_chat("chat-s", True)
-    scope = desk.SessionScope(frozenset({"mailer"}), frozenset({"click"}), 5, goal="send the mail")
+    scope = desk.SessionScope(frozenset({"mailer"}), frozenset({"click"}), 5, goal="send the mail", mode="direct")
     executed: list = []
 
     async def scenario():

@@ -26,7 +26,7 @@ import os
 import re
 import threading
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from typing import Callable
 
 SOURCES = ("button", "double_escape", "voice", "watchdog", "chip", "session_end", "turn_stopped", "timeout")

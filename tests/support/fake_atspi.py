@@ -13,9 +13,12 @@ SHOWING = ("showing", "visible", "enabled", "sensitive")
 
 
 class FakeAccessible:
-    def __init__(self, role, name="", children=(), states=SHOWING, actions=(), text=None, editable=False, pid=0):
+    def __init__(self, role, name="", children=(), states=SHOWING, actions=(), text=None, editable=False, pid=0,
+                 bounds=None):
         self.role, self.name, self.children = role, name, list(children)
         self.states, self.actions, self.text, self.editable, self.pid = set(states), list(actions), text, editable, pid
+        self.bounds = bounds                          # (x, y, width, height) relative to the window, or None
+        self.caret = -1
         if editable:
             self.states.add("editable")
 
@@ -67,7 +70,10 @@ class FakeAtspi:
             do_action=lambda handle, index: FakeAtspi.log.append(("action", handle.name, handle.actions[index])) or True)
         self.Text = SimpleNamespace(get_character_count=lambda handle: len(handle.text or ""),
                                     get_text=self._get_text)
-        self.EditableText = SimpleNamespace(set_text_contents=self._set_text)
+        self.EditableText = SimpleNamespace(set_text_contents=self._set_text, insert_text=self._insert_text)
+        self.Text.get_caret_offset = lambda handle: handle.caret
+        self.CoordType = SimpleNamespace(WINDOW="window", SCREEN="screen")
+        self.Component = SimpleNamespace(get_extents=self._extents)
 
     def get_desktop(self, index):
         return self.desktop
@@ -75,6 +81,21 @@ class FakeAtspi:
     def _get_text(self, handle, start, end):
         self.read_texts.append(handle.name)
         return (handle.text or "")[start:end]
+
+    @staticmethod
+    def _extents(handle, kind):
+        if handle.bounds is None:
+            raise RuntimeError("no extents")
+        x, y, width, height = handle.bounds
+        return SimpleNamespace(x=x, y=y, width=width, height=height)
+
+    @staticmethod
+    def _insert_text(handle, offset, text, length):
+        FakeAtspi.log.append(("insert", handle.name, text))
+        current = handle.text or ""
+        handle.text = current[:offset] + text + current[offset:]
+        handle.caret = offset + len(text)
+        return True
 
     @staticmethod
     def _set_text(handle, text):

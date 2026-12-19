@@ -65,3 +65,7 @@ class DesktopAgentSettings:
     # element that cannot be identified, Enter, a newline typed into a field that may submit, close / grant / send /
     # delete targets ask the owner's explicit confirmation every time; CarlEgid's own windows are refused
     gate_existing_tools: bool = False
+    # DESK-04's direct control (the real pointer and keyboard in a desktop session): its own opt-in, and only where the
+    # owner's own input can be told from the agent's (X11 with XInput2; never on a native Wayland desktop, DESK-D2).
+    # Off: sessions run in guide, simulation or background only
+    direct_control: bool = False

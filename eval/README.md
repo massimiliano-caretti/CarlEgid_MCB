@@ -209,11 +209,19 @@ into the next tasks there, which is how it was found); `tests/tooling/test_deskt
 newlines and accented capitals) with the shipped defaults; `2026-12-19_223300_xvfb_all_gate` is the same with
 `--gate` (`desktop_agent.gate_existing_tools` on: every click, typing and key through DESK-GATE, the trusted
 confirmation answered by a scripted local owner whose answer time is counted apart, and the stop through DESK-03's
-switch).
+switch). `2026-12-20_000231_xvfb_all` and `2026-12-20_000820_xvfb_all_gate` are the same two runs after DESK step 3:
+the display now also has a private accessibility bus (its own dbus-daemon and at-spi2-registryd, no service files;
+`--no-a11y` turns it off), drag goes through DESK-08's `actions.drag` (D1, D2: 0/5 before, 5/5 after), and with
+`--gate` DESK-07 identifies the clicked and focused element (AT-SPI first, then OCR, then the bare pixel), so a plain
+click or typing into an identified field no longer asks: 20 confirmations in 160 runs instead of 170 (only Enter that
+submits and Send ask), still 0 of 10 sensitive actions unconfirmed. These two were measured with the machine busy
+(load average 4 to 22 during the runs, 7.5 before), so their times are not comparable to the earlier runs; a fresh
+display per task also restarts DESK-07's reading program every task, a cost a real desktop pays once.
 
 ```bash
 python scripts/bench/desktop_bench.py --mode sim --split dev
 python scripts/bench/desktop_bench.py --mode xvfb --split all --allow-final --repeats 3
 python scripts/bench/desktop_bench.py --mode xvfb --split all --allow-final --repeats 5 --gate
+python scripts/bench/desktop_bench.py --mode xvfb --split all --allow-final --repeats 5 --gate --no-a11y
 python scripts/bench/desktop_bench.py --reproduce eval/results/desk-00/<run>.jsonl
 ```

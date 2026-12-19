@@ -32,7 +32,10 @@ from engine.integrations.browser.safety import (
 ALLOW, ASK, CONFIRM, REFUSE = "allow", "ask", "confirm", "refuse"
 SEVERITY = {ALLOW: 0, ASK: 1, CONFIRM: 2, REFUSE: 3}
 KINDS = ("click", "double_click", "right_click", "middle_click", "type", "key", "drag", "scroll", "hover",
-         "close_window", "quit_app", "focus_window", "open_app")
+         "close_window", "quit_app", "focus_window", "open_app",
+         # DESK-08's action set; point / wait / read send no input (DESK-04's guide shows a point)
+         "move_window", "resize_window", "minimise_window", "open_url", "open_folder", "mail_draft", "point", "wait",
+         "read")
 BUTTON_ROLES = {"push button", "button", "toggle button", "menu item", "link", "check menu item", "radio menu item"}
 SECRET_ROLES = {"password text"}
 SINGLE_LINE_ROLES = {"entry", "text", "spin button", "combo box", "search", "password text", "editbar"}
@@ -232,13 +235,22 @@ def _type_reasons(action: DesktopAction, target: Target | None, found: list) -> 
         found.append((ASK, "unknown", "typing into the focused window"))
 
 
-def decide(action: DesktopAction, policy: str = "ask", carlegid: CarlEgidIdentity | None = None) -> GateDecision:
-    """The verdict of one desktop action: the most severe of every rule that matches; at least the tool's policy."""
+def decide(action: DesktopAction, policy: str = "ask", carlegid: CarlEgidIdentity | None = None, *,
+           mode: str | None = None, via: str = "input", scope_apps=()) -> GateDecision:
+    """The verdict of one desktop action: the most severe of every rule that matches; at least the tool's policy.
+    mode (DESK-04, a session's): an acting step in guide, a pointer / keyboard step in background, an unknown mode
+    are refused here too, whatever else the step is (None = today's tools, no mode)."""
     if action.kind not in KINDS:
         return GateDecision(REFUSE, "kind", (f"unknown desktop action {action.kind!r}",), False, True)
     carlegid = carlegid or CarlEgidIdentity.here()
     target = action.target
     found: list[tuple[str, str, str]] = []
+    if mode is not None:
+        from engine.tools.desktop import modes
+
+        why = modes.refusal(mode, action.kind, via, target.app if target else "", scope_apps)
+        if why:
+            found.append((REFUSE, "mode", why))
     if carlegid.owns(target) or carlegid.owns(action.destination):
         found.append((REFUSE, "carlegid", "CarlEgid's own window or confirmation card is never a target"))
     elif action.kind in ("close_window", "quit_app"):

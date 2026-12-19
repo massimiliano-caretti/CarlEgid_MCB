@@ -31,6 +31,15 @@ add_script_folders("bench")
 import desktop_bench_display as display_module  # noqa: E402
 from engine.tools.desktop import stop as desktop_stop  # noqa: E402
 
+
+@pytest.fixture(autouse=True)
+def fixture_desktop_tells_takeover(monkeypatch):
+    """The fake desktops of these tests declare XInput2 (DESK-04's direct mode): no display is probed."""
+    from engine.tools.desktop import modes
+
+    monkeypatch.setattr(modes, "takeover_detectable", lambda env=None, xinput2=None: (True, ""))
+
+
 pytestmark = pytest.mark.skipif(bool(display_module.missing()), reason="no Xvfb / xdotool / GTK 4 Python here")
 WATCH_S = 1.0                                     # longer than the X autorepeat delay (660 ms)
 
@@ -125,7 +134,8 @@ def test_a_stop_during_a_model_wait_and_during_a_pending_confirmation(private, t
     from engine.tools.desktop import x11
 
     screen, app = private
-    settings = SimpleNamespace(desktop_agent=SimpleNamespace(enabled=True, session_minutes=5, claim_wait_s=0),
+    settings = SimpleNamespace(desktop_agent=SimpleNamespace(enabled=True, session_minutes=5, claim_wait_s=0,
+                                                               direct_control=True),
                                paths=SimpleNamespace(data_dir=tmp_path))
     env = {"DISPLAY": screen.display}
     sent = []
@@ -156,7 +166,7 @@ def test_a_stop_during_a_model_wait_and_during_a_pending_confirmation(private, t
         return desk.StepPhases(observe, plan, execute, verify, confirm=ask, identify=identify,
                                release=_release(screen))
 
-    scope = desk.SessionScope(frozenset({"fixture"}), frozenset({"click"}), 5, goal="send the message")
+    scope = desk.SessionScope(frozenset({"fixture"}), frozenset({"click"}), 5, goal="send the message", mode="direct")
     for plan_forever in (True, False):
         desk.set_chat("live", True)
 

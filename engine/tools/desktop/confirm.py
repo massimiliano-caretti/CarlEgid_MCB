@@ -28,7 +28,7 @@ import secrets
 import threading
 import time
 import uuid
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from typing import Awaitable, Callable
 
 CARD_SECONDS = 60.0
