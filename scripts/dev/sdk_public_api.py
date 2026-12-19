@@ -42,7 +42,7 @@ SNAPSHOT = PACKAGE / "public_api.json"
 EVENT_SCHEMA = ROOT / "docs" / "stream_events.schema.json"
 COMMAND = "python scripts/dev/sdk_public_api.py"
 PUBLIC_MODULES = ("carlegid_sdk", "carlegid_client", "carlegid_sdk.compat", "carlegid_sdk.runs",
-                  "carlegid_sdk.turn_result")
+                  "carlegid_sdk.turn_result", "carlegid_sdk.graph")
 DUNDERS = {"__aenter__", "__aexit__", "__enter__", "__exit__", "__iter__", "__aiter__", "__call__", "__str__"}
 CATEGORIES = ("breaking", "additions", "changes", "notes")
 NEEDS = {"breaking": "major", "additions": "minor", "changes": "minor", "notes": "patch"}

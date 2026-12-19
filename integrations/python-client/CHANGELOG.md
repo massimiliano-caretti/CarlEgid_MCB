@@ -7,6 +7,27 @@ names the new form (carlegid_sdk/compat.py). The public API is frozen in public_
 `carlegid_sdk.__version__` (carlegid_sdk/version.py, read by pyproject.toml); it is independent of the app's version,
 and the engine's own API version is checked at a session's first call.
 
+## 1.2.0 (2026-12-19)
+
+- **Graphs over CarlEgid** (`carlegid_sdk.graph`, docs/GRAPH_API.md): `Graph(name, state=...)` with nodes, edges and
+  conditional edges, compiled with `compile(...)` and run with `await app.run(state, run_id=...)`. The state is typed
+  (a TypedDict, a dataclass or a `{key: type}` mapping), checked before the run, after every step and on every edit.
+- **A checkpoint after every step** (one private JSON file per run, `~/.carlegid/graph_runs` by default, written
+  atomically, with an HMAC of the store's own key): `await app.resume(run_id)` goes on after a crash from the last
+  committed step; a committed step never runs again, the step that was cut runs again (`ctx.attempt`,
+  `ctx.resumed`, `ctx.idempotency_key`). A checkpoint changed outside the SDK, of another graph or of a newer format
+  is refused with a message.
+- **Pauses a person decides** (`interrupt_before` / `interrupt_after`, `editable`, `on_reject`): the pause is a
+  permission dialog of the run's CarlEgid chat (engine route `POST /api/graphs/interrupt`), always asked, written
+  to the audit log; `Approve(edits)` / `Reject(reason)` from the graph's `approver` (`terminal_approver` asks at the
+  terminal). A pause nobody answers stays paused and resumes later; it is never a refusal. An approval covers the
+  pause only: every tool call after it keeps its own policy and dialogs.
+- **CarlEgid steps**: `turn_step` (a turn in the run's chat), `recipe_step` (a recipe run with its checks and
+  retries), `tool_step` (one tool through `carlegid mcp-serve`'s route); their permission dialogs are answered like a
+  session's (`can_use_tool`, else the fallback).
+- The pauses need an engine that serves `POST /api/graphs/interrupt` (an older one answers 404: the error reaches
+  the script and the run stays paused); graphs of plain Python steps never reach the engine.
+
 ## 1.1.0 (2026-12-19)
 
 - **A turn is over only at its final event.** A stream that stops before the engine's `done` (a recipe's

@@ -3105,6 +3105,801 @@
     ]
    }
   },
+  "carlegid_sdk.graph": {
+   "Approve": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "edits": "dict"
+    },
+    "init": [
+     {
+      "annotation": "dict",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "edits"
+     }
+    ],
+    "kind": "class",
+    "methods": {}
+   },
+   "CheckpointError": {
+    "attributes": [],
+    "bases": [
+     "Exception",
+     "BaseException"
+    ],
+    "class_attributes": {},
+    "fields": {},
+    "init": null,
+    "kind": "class",
+    "methods": {}
+   },
+   "CheckpointStore": {
+    "attributes": [
+     "folder"
+    ],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {},
+    "init": [
+     {
+      "annotation": "str | os.PathLike | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "folder"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "delete": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "run_id"
+       }
+      ]
+     },
+     "exists": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "run_id"
+       }
+      ]
+     },
+     "load": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "run_id"
+       }
+      ]
+     },
+     "lock": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "run_id"
+       }
+      ]
+     },
+     "mac": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "dict",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "data"
+       },
+       {
+        "annotation": "bool",
+        "default": "False",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "create"
+       }
+      ]
+     },
+     "path": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "run_id"
+       }
+      ]
+     },
+     "runs": {
+      "kind": "sync",
+      "params": []
+     },
+     "save": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "dict",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "data"
+       }
+      ]
+     }
+    }
+   },
+   "CompiledGraph": {
+    "attributes": [
+     "approver",
+     "graph",
+     "max_steps",
+     "options",
+     "store",
+     "transport"
+    ],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {},
+    "init": [
+     {
+      "annotation": "'Graph'",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "graph"
+     },
+     {
+      "annotation": "CheckpointStore",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "store"
+     },
+     {
+      "annotation": "Any",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "options"
+     },
+     {
+      "annotation": "Any",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "transport"
+     },
+     {
+      "annotation": "Approver | None",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "approver"
+     },
+     {
+      "annotation": "int",
+      "default": "100",
+      "kind": "KEYWORD_ONLY",
+      "name": "max_steps"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "get": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "run_id"
+       }
+      ]
+     },
+     "resume": {
+      "kind": "async",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "run_id"
+       },
+       {
+        "annotation": "Approver | None",
+        "default": "<the graph's approver>",
+        "kind": "KEYWORD_ONLY",
+        "name": "approver"
+       }
+      ]
+     },
+     "run": {
+      "kind": "async",
+      "params": [
+       {
+        "annotation": "Any",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "state"
+       },
+       {
+        "annotation": "str | None",
+        "default": "None",
+        "kind": "KEYWORD_ONLY",
+        "name": "run_id"
+       }
+      ]
+     },
+     "runs": {
+      "kind": "sync",
+      "params": []
+     }
+    }
+   },
+   "END": {
+    "kind": "constant",
+    "type": "str"
+   },
+   "Graph": {
+    "attributes": [
+     "branches",
+     "edges",
+     "name",
+     "nodes",
+     "schema"
+    ],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {},
+    "init": [
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "name"
+     },
+     {
+      "annotation": "Any",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "state"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "add_conditional_edges": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "source"
+       },
+       {
+        "annotation": "Callable[[Any], Any]",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "route"
+       },
+       {
+        "annotation": "dict[str, str] | None",
+        "default": "None",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "routes"
+       }
+      ]
+     },
+     "add_edge": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "source"
+       },
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "target"
+       }
+      ]
+     },
+     "add_node": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "name"
+       },
+       {
+        "annotation": "Callable[..., Any]",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "action"
+       },
+       {
+        "annotation": "bool",
+        "default": "False",
+        "kind": "KEYWORD_ONLY",
+        "name": "interrupt_before"
+       },
+       {
+        "annotation": "bool",
+        "default": "False",
+        "kind": "KEYWORD_ONLY",
+        "name": "interrupt_after"
+       },
+       {
+        "annotation": "str",
+        "default": "''",
+        "kind": "KEYWORD_ONLY",
+        "name": "question"
+       },
+       {
+        "annotation": "list[str] | tuple[str, ...]",
+        "default": "()",
+        "kind": "KEYWORD_ONLY",
+        "name": "editable"
+       },
+       {
+        "annotation": "str | None",
+        "default": "None",
+        "kind": "KEYWORD_ONLY",
+        "name": "on_reject"
+       }
+      ]
+     },
+     "compile": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "Any",
+        "default": "None",
+        "kind": "KEYWORD_ONLY",
+        "name": "checkpoints"
+       },
+       {
+        "annotation": "Any",
+        "default": "None",
+        "kind": "KEYWORD_ONLY",
+        "name": "options"
+       },
+       {
+        "annotation": "Any",
+        "default": "None",
+        "kind": "KEYWORD_ONLY",
+        "name": "transport"
+       },
+       {
+        "annotation": "Approver | None",
+        "default": "None",
+        "kind": "KEYWORD_ONLY",
+        "name": "approver"
+       },
+       {
+        "annotation": "int",
+        "default": "100",
+        "kind": "KEYWORD_ONLY",
+        "name": "max_steps"
+       }
+      ]
+     },
+     "digest": {
+      "kind": "sync",
+      "params": []
+     },
+     "problems": {
+      "kind": "sync",
+      "params": []
+     },
+     "set_entry_point": {
+      "kind": "sync",
+      "params": [
+       {
+        "annotation": "str",
+        "kind": "POSITIONAL_OR_KEYWORD",
+        "name": "name"
+       }
+      ]
+     },
+     "validate": {
+      "kind": "sync",
+      "params": []
+     }
+    }
+   },
+   "GraphError": {
+    "attributes": [
+     "problems"
+    ],
+    "bases": [
+     "ValueError",
+     "Exception",
+     "BaseException"
+    ],
+    "class_attributes": {},
+    "fields": {},
+    "init": [
+     {
+      "annotation": "list[str]",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "problems"
+     }
+    ],
+    "kind": "class",
+    "methods": {}
+   },
+   "GraphRun": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "conversation_id": "str | None",
+     "error": "str",
+     "graph": "str",
+     "history": "list[dict]",
+     "interrupt": "InterruptRequest | None",
+     "next": "str | None",
+     "run_id": "str",
+     "state": "dict",
+     "status": "str",
+     "steps": "int"
+    },
+    "init": [
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "run_id"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "graph"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "status"
+     },
+     {
+      "annotation": "dict",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "state"
+     },
+     {
+      "annotation": "int",
+      "default": "0",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "steps"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "next"
+     },
+     {
+      "annotation": "InterruptRequest | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "interrupt"
+     },
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "error"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "conversation_id"
+     },
+     {
+      "annotation": "list[dict]",
+      "default": "<factory>",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "history"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "finished": {
+      "kind": "property"
+     }
+    }
+   },
+   "GraphStateError": {
+    "attributes": [
+     "problems"
+    ],
+    "bases": [
+     "ValueError",
+     "Exception",
+     "BaseException"
+    ],
+    "class_attributes": {},
+    "fields": {},
+    "init": [
+     {
+      "annotation": "list[str]",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "problems"
+     }
+    ],
+    "kind": "class",
+    "methods": {}
+   },
+   "InterruptRequest": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "editable": "tuple[str, ...]",
+     "graph": "str",
+     "node": "str",
+     "question": "str",
+     "run_id": "str",
+     "state": "dict",
+     "when": "str"
+    },
+    "init": [
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "run_id"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "graph"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "node"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "when"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "question"
+     },
+     {
+      "annotation": "dict",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "state"
+     },
+     {
+      "annotation": "tuple[str, ...]",
+      "default": "()",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "editable"
+     }
+    ],
+    "kind": "class",
+    "methods": {}
+   },
+   "NodeContext": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "_chat": "Callable[[], Awaitable[str]] | None",
+     "_connect": "Callable[[], Any] | None",
+     "attempt": "int",
+     "graph": "str",
+     "node": "str",
+     "options": "Any",
+     "run_id": "str",
+     "step": "int"
+    },
+    "init": [
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "run_id"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "graph"
+     },
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "node"
+     },
+     {
+      "annotation": "int",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "step"
+     },
+     {
+      "annotation": "int",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "attempt"
+     },
+     {
+      "annotation": "Any",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "options"
+     },
+     {
+      "annotation": "Callable[[], Any] | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "_connect"
+     },
+     {
+      "annotation": "Callable[[], Awaitable[str]] | None",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "_chat"
+     }
+    ],
+    "kind": "class",
+    "methods": {
+     "conversation": {
+      "kind": "async",
+      "params": []
+     },
+     "idempotency_key": {
+      "kind": "property"
+     },
+     "resumed": {
+      "kind": "property"
+     },
+     "transport": {
+      "kind": "property"
+     }
+    }
+   },
+   "NodeError": {
+    "attributes": [],
+    "bases": [
+     "RuntimeError",
+     "Exception",
+     "BaseException"
+    ],
+    "class_attributes": {},
+    "fields": {},
+    "init": null,
+    "kind": "class",
+    "methods": {}
+   },
+   "Reject": {
+    "attributes": [],
+    "bases": [],
+    "class_attributes": {},
+    "fields": {
+     "reason": "str"
+    },
+    "init": [
+     {
+      "annotation": "str",
+      "default": "''",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "reason"
+     }
+    ],
+    "kind": "class",
+    "methods": {}
+   },
+   "START": {
+    "kind": "constant",
+    "type": "str"
+   },
+   "recipe_step": {
+    "kind": "sync function",
+    "params": [
+     {
+      "annotation": "str | os.PathLike",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "recipe"
+     },
+     {
+      "annotation": "str",
+      "kind": "KEYWORD_ONLY",
+      "name": "into"
+     },
+     {
+      "annotation": "Any",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "params"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "project_folder"
+     },
+     {
+      "annotation": "str | None",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "model"
+     },
+     {
+      "annotation": "bool",
+      "default": "False",
+      "kind": "KEYWORD_ONLY",
+      "name": "in_run_chat"
+     },
+     {
+      "annotation": "Any",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "options"
+     }
+    ]
+   },
+   "terminal_approver": {
+    "kind": "sync function",
+    "params": [
+     {
+      "annotation": "InterruptRequest",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "request"
+     }
+    ]
+   },
+   "tool_step": {
+    "kind": "sync function",
+    "params": [
+     {
+      "annotation": "str",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "name"
+     },
+     {
+      "annotation": "Any",
+      "default": "None",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "arguments"
+     },
+     {
+      "annotation": "str",
+      "kind": "KEYWORD_ONLY",
+      "name": "into"
+     },
+     {
+      "annotation": "Any",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "options"
+     }
+    ]
+   },
+   "turn_step": {
+    "kind": "sync function",
+    "params": [
+     {
+      "annotation": "str | Callable[[Any], str]",
+      "kind": "POSITIONAL_OR_KEYWORD",
+      "name": "prompt"
+     },
+     {
+      "annotation": "str",
+      "kind": "KEYWORD_ONLY",
+      "name": "into"
+     },
+     {
+      "annotation": "Any",
+      "default": "None",
+      "kind": "KEYWORD_ONLY",
+      "name": "options"
+     },
+     {
+      "annotation": "bool",
+      "default": "False",
+      "kind": "KEYWORD_ONLY",
+      "name": "new_chat"
+     }
+    ]
+   }
+  },
   "carlegid_sdk.runs": {
    "checkpoints": {
     "kind": "async function",
@@ -3487,5 +4282,5 @@
    "passed"
   ]
  },
- "sdk_version": "1.1.0"
+ "sdk_version": "1.2.0"
 }

@@ -6,12 +6,14 @@ library only, Python 3.10+:
 - `carlegid_client`: a small client of CarlEgid's HTTP API, the same routes the web interface and the `carlegid`
   command use (below, "carlegid_client");
 - `carlegid_sdk`: CarlEgid from scripts, other projects, folders and notebooks: typed messages, sessions, the
-  permission callback, custom tools in Python, structured answers (next section; the design is docs/SDK_PLAN.md).
+  permission callback, custom tools in Python, structured answers (next section; the design is docs/SDK_PLAN.md),
+  and `carlegid_sdk.graph`: graphs of steps over turns, recipes and tools, with a checkpoint after every step,
+  resume after a crash and pauses the owner decides in a CarlEgid permission dialog (docs/GRAPH_API.md).
 
 Every call of both goes through the engine's HTTP API: permissions, sandbox, network gate and confirmations stay
 the engine's.
 
-carlegid-sdk is at **1.1.0** and follows semantic versioning (below, "Versioning"). Ready-to-run examples (run a
+carlegid-sdk is at **1.2.0** and follows semantic versioning (below, "Versioning"). Ready-to-run examples (run a
 task, stream events, approve a permission step, batch): [EXAMPLES.md](EXAMPLES.md).
 
 ## Install
@@ -261,7 +263,7 @@ carlegid-sdk has its own version, `carlegid_sdk.__version__` (also `carlegid_cli
 | **major** (1.x -> 2.0.0) | something was removed or changed incompatibly: the CHANGELOG says what, under "Breaking", and how to update. Deprecated spellings go away only here |
 
 What is public, and so kept within a major version: the names in `__all__` of `carlegid_sdk`, `carlegid_client`,
-`carlegid_sdk.compat`, `carlegid_sdk.runs` and `carlegid_sdk.turn_result`, with their signatures (parameter names,
+`carlegid_sdk.compat`, `carlegid_sdk.runs`, `carlegid_sdk.turn_result` and `carlegid_sdk.graph`, with their signatures (parameter names,
 order, kinds and defaults), the fields of the messages and results, the public methods and attributes of the
 classes, the engine events each message type comes from, and the `carlegid-sdk` command's options. Anything else
 (other modules, helpers not listed) is internal, even without a leading underscore, and may change in any release.

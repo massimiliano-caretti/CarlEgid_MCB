@@ -50,6 +50,7 @@ ROUTES = (
     ("GET", "/api/batch-jobs/{job_id}/files"), ("POST", "/api/batch-jobs/{job_id}/cancel"),
     ("POST", "/api/batch-jobs/{job_id}/retry"),
     ("GET", "/api/mcp/project"), ("POST", "/api/mcp/project/consent"), ("POST", "/api/mcp/servers"),
+    ("POST", "/api/graphs/interrupt"), ("POST", "/api/recipes/run"), ("POST", "/api/mcp-serve/call"),
 )
 CLIENT_FIELDS = {"permission_request": {"decision"}}       # written into the event by the SDK itself
 

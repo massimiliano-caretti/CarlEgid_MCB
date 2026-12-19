@@ -48,4 +48,5 @@ START -> think (the model) --tool calls--> tools (CarlEgid over MCP) --> think .
 - **Another model**: replace `ChatOllama` with any LangChain chat model that supports `bind_tools`.
 
 Not covered here, on purpose: checkpoints, resume and human-in-the-loop are LangGraph's own features and work as
-documented there. A graph API over CarlEgid's recipes (PC-6.2) is a separate decision.
+documented there. CarlEgid's own graph API over its turns, recipes and tools, with checkpoints, resume and pauses
+decided in CarlEgid's permission dialogs, is `carlegid_sdk.graph` (docs/GRAPH_API.md, PC-6.2).
