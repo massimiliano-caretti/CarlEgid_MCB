@@ -6,7 +6,9 @@ simple turn, the prompts are byte for byte as before. The system never edits its
 
   representation.py  RSN-1: the problem's structure from the intent side question, schema-checked
   methods/           RSN-2: the method library (versioned cards) and the deterministic structural matcher
-  slot.py            the single hint slot of the Intent note (RSN-2 methods now; RSN-8 experiences share it)
+  slot.py            the single hint slot of the Intent note (RSN-2 methods first, then RSN-8 experiences)
   exposure.py        what the layer did on a turn (RSN-M1's counters and failure kinds; RSN-M3's inputs)
+  experience/        RSN-8: subtask experiences (store, retrieval); RSN-9: their idle distillation and promotion
+  learning_data.py   RSN-DATA: the versioned learning rows from lab and pilot runs, with the held-out guard
   turn.py            the loop's one entry point after the Intent Contract is built
 """

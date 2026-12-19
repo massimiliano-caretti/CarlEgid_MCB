@@ -2,8 +2,9 @@
 The single hint slot of a turn (TODO_LIST 1.0b: "one hint slot shared with RSN-2"): at most ONE short, optional hint
 reaches the model, as the last line of the Intent note (engine/agents/intent/contract.py, contract.hint). The first
 offer of a turn takes the slot; a later one is refused (never two hints, never a hint forced: the line says it is
-optional). Sources: a method of the library (RSN-2) today; a subtask experience (RSN-8) and the ranker's choice
-(RSN-M4) later take the same slot.
+optional). Sources: a method of the library (RSN-2), then a subtask experience (RSN-8): the precedence rule
+(experience/retrieve.py PRECEDENCE, recorded as the exposure's slot_rule) is the order of the offers, the method
+first; the ranker's choice (RSN-M4) later takes the same slot.
 """
 
 from __future__ import annotations
