@@ -128,6 +128,12 @@ class SysHardwareTool(_Diagnosis):
     async def run(self, arguments: dict, context: ToolContext) -> ToolResult:
         from engine.domains.computing.sysadmin import hardware
 
+        if _settings(context).technician and main_tools.os_name() == "linux":
+            from engine.domains.computing.sysadmin.technician import entry      # DI26: only with the switch on
+
+            case = await entry.run_case(arguments, context)
+            if case is not None:
+                return case
         return await _render(await asyncio.to_thread(hardware.collect, main_tools.os_name(),
                                                      str(arguments.get("module") or "")))
 
@@ -170,6 +176,12 @@ class SysConfigTool(_Diagnosis):
 # --------------------------------------------------------------------------- #
 # sys_fix
 # --------------------------------------------------------------------------- #
+
+def _technician_holds_root(context: ToolContext) -> bool:
+    from engine.domains.computing.sysadmin.technician import entry
+
+    return entry.holds_root(context)
+
 
 class SysFixAssessment(Assessment):
     """The confirmation of one sys_fix action: the guard's Assessment with the system-change warning."""
@@ -247,6 +259,11 @@ class SysFixTool(DomainTool):
 
         elevated = (elevation.Elevated([], "none (CarlEgid writes the file itself)", shown=f"edit {plan.target}")
                     if plan.local is not None else elevation.wrap(system, plan.steps, plan.admin))
+        technician = _settings(context).technician
+        if technician and plan.admin and elevated.steps and _technician_holds_root(context):
+            manual = elevation.manual_command(plan.steps, system)        # DI26: root is the owner's, never ours
+            elevated = elevation.Elevated([], "never by CarlEgid while a technician case is open", manual=manual,
+                                          shown=manual)
         shown = elevated.shown or "; ".join(commands.display(step) for step in plan.steps)
         details = {"action": plan.action, "target": plan.target, "command": shown[:1500], "undo": plan.undo,
                    "admin": elevated.method}
@@ -289,6 +306,10 @@ class SysFixTool(DomainTool):
         _missing_hints(recheck)
         outcome = "ok" if passed and not failure else "error"
         details["recheck"] = "passed" if passed else "failed"
+        if technician:
+            from engine.domains.computing.sysadmin.technician import entry
+
+            entry.note_fix(context, dict(arguments), outcome)
         self._audit(context, details, outcome, (failure or ("fixed" if passed else "re-check failed"))[:300])
         tail = redact_text(plan.output.strip())[-2500:]
         head = ("FIXED: the re-check passed." if passed and not failure else

@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**295 settings are off by default**: 8 measured, adopted, 42 measured, not adopted, 3 measured, not adopted (one probe only: repeat under the LAB-2c rule before switching on), 10 off by the owner's decision, 119 opt-in by design, 30 waiting for its A/B, 71 waiting for its GPU run, 12 waiting for its live check.
+**296 settings are off by default**: 8 measured, adopted, 42 measured, not adopted, 3 measured, not adopted (one probe only: repeat under the LAB-2c rule before switching on), 10 off by the owner's decision, 119 opt-in by design, 30 waiting for its A/B, 71 waiting for its GPU run, 13 waiting for its live check.
 
 ## server
 
@@ -445,6 +445,12 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `python.drop_elsewhere` | `false` (`true` in settings.yaml) | true = lookup_api / install_package leave the coding turns of projects in another language | measured, adopted | cpu-switch-checks (2026-12-19): no loss and a gain: dropped on javascript, rust, 796 schema bytes saved a turn there; kept on python, mixed, new | on: dropped only on clearly foreign projects (JavaScript, Rust), Python / mixed / new projects unchanged, schema bytes saved |
+
+## sysadmin
+
+| Setting | Default | What it does | Status | Evidence / item | On when |
+|---|---|---|---|---|---|
+| `sysadmin.technician` | `false` | DI26: the Linux technician in the chat. A sysadmin run whose request is a case ("the webcam is connected but the app does not see it") gets from sys_hardware the machine, read-only checks (offline: no program that goes online), the likely causes ranked with their evidence, and the fix as a typed action: run only after your confirmation in sys_fix's dialog, or, when it needs root, shown as the command for you (never run by CarlEgid, pkexec included, while the chat's case is open); the minimal capture test only with your consent, frames discarded; the case kept per chat for the verification. No new tool, no schema change; OFF | waiting for its live check | tests/unit/domains/computing/sysadmin/test_technician_webcam.py, test_technician_flow.py, test_technician_offline.py, test_technician_kit.py (recorded outputs and a recorded /sys tree: every webcam cause, consent before the capture, refusal of root and of unconfirmed fixes, verification and resume after a reboot, no socket and no online program, kit verification and atomic import) | the owner's live check on Ubuntu LTS with a real webcam: the natural request routed to sysadmin, a real cause found with its evidence, the typed fix or his command, and 'resolved and verified' only after the capture passes; then a kit planned, fetched by him on a connected machine and imported offline |
 
 ## mlresearch
 

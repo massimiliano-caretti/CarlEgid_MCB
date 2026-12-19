@@ -3386,6 +3386,11 @@ sysadmin:                              # System administration agent (engine/dom
   fixes: true                          # sys_fix may apply its fixes: EACH one confirmed by you with its preview, chat turns only; false = diagnosis only
   scan_seconds: 15                     # time budget of a folder-size scan (sys_disks)
   log_hours: 2                         # default window of sys_logs (hours)
+  technician: false                    # DI26: the Linux technician in the chat. A sysadmin run whose request is a case ("the webcam is connected but the app does not see
+                                       # it") gets from sys_hardware the machine, read-only checks (offline: no program that goes online), the likely causes ranked with
+                                       # their evidence, and the fix as a typed action: run only after your confirmation in sys_fix's dialog, or, when it needs root,
+                                       # shown as the command for you (never run by CarlEgid, pkexec included, while the chat's case is open); the minimal capture test
+                                       # only with your consent, frames discarded; the case kept per chat for the verification. No new tool, no schema change; OFF
 
 mlresearch:                            # AI / ML Research domain agent (engine/domains/science/mlresearch): registry, seed statistics, GPU budgets, training jobs, datasets
   registry_dir: mlruns                 # experiment registry inside the project, MLflow file-store layout (mlflow ui can open it)

@@ -105,3 +105,28 @@ class DomainAgent:
     def offer_line(self) -> str:
         """The line the model reads when the agent is offered (on-demand candidate, Agent Gate)."""
         return f"domain agent ({self.label}): {self.description}"
+
+
+# --------------------------------------------------------------------------- #
+# Triggers an agent gains only while one of its switches is on
+# --------------------------------------------------------------------------- #
+
+# agent -> (dotted boolean setting, "module:attribute" of the triggers), imported only when the switch is on, so with
+# it off an agent's offers are exactly its .md's (DI26: the Linux technician's cases of the sysadmin agent)
+SWITCHED_TRIGGERS: dict[str, tuple[str, str]] = {
+    "sysadmin": ("sysadmin.technician", "engine.domains.computing.sysadmin.technician.routing:TRIGGERS"),
+}
+
+
+def switched_triggers(name: str, settings: Any) -> tuple[str, ...]:
+    """The extra triggers of agent `name` under these settings (() when it has none or its switch is off)."""
+    import importlib
+
+    entry = SWITCHED_TRIGGERS.get(name)
+    value: Any = settings
+    for part in (entry[0].split(".") if entry else ()):
+        value = getattr(value, part, None)
+    if entry is None or value is not True:
+        return ()
+    module, _, attribute = entry[1].partition(":")
+    return tuple(getattr(importlib.import_module(module), attribute))

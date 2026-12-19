@@ -38,7 +38,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from engine.domains.framework.agent_files import AgentSpecError
-from engine.domains.framework.spec import KINDS, OSES, DomainAgent
+from engine.domains.framework.spec import KINDS, OSES, DomainAgent, switched_triggers
 from engine.core.features import active, feature_blocks, gated
 from engine.core.service_views import ModelAccess, SettingsView, ToolTurn
 
@@ -362,7 +362,8 @@ def candidates(settings: Any, restricted: bool, user_id: str | None = None) -> l
     """The on-demand candidates of the active domain agents (engine/domains/framework/on_demand.py)."""
     from engine.domains.framework.on_demand import Candidate
 
-    return [Candidate(agent.name, agent.description, "domain", agent.triggers, agent.files, agent.examples,
+    return [Candidate(agent.name, agent.description, "domain",
+                      agent.triggers + switched_triggers(agent.name, settings), agent.files, agent.examples,
                       summary=agent.offer_line, boundary=agent.boundary, label=agent.label)
             for agent in active_manifests(settings, restricted, user_id)]
 

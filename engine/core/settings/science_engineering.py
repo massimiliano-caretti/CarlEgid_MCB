@@ -281,6 +281,9 @@ class SysadminSettings:
                                              # preview, chat turns only); false = diagnosis only
     scan_seconds: float = 15.0               # time budget of a folder-size scan (sys_disks)
     log_hours: float = 2.0                   # default window of sys_logs
+    technician: bool = False                 # DI26: the Linux technician's cases (webcam first) in sys_hardware;
+                                             # root fixes of a chat with an open case are never run (the owner's
+                                             # command); OFF
 
 
 @dataclass
