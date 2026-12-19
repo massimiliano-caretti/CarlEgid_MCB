@@ -84,7 +84,7 @@ async def check_idempotent_release(helper: Path, rig_path: Path) -> dict:
         down = rig("state", XTEST_KEYBOARD)["down"] + rig("state", XTEST_POINTER)["down"]
     return {"raw_events": counts, "app_events": app_events, "down_after": down,
             "holds": app_events == 0 and not down,
-            "note": "the server still emits a RAW release event (the monitor's ledger expects it), but no key event "
+            "note": "the server still emits a RAW release event (the monitor does not select releases), but no key event "
                     "reaches any application and no state changes"}
 
 

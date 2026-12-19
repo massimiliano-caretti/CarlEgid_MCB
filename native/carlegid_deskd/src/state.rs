@@ -182,6 +182,9 @@ pub struct Shared {
     pub last_ping_ns: AtomicU64,
     pub layout_gen: AtomicU32,
     pub resweep: AtomicBool,
+    /// A chord is held on purpose (keys with a hold): the server may autorepeat it, so a repeat-flagged press
+    /// from our device is ours only then.
+    pub chord_held: AtomicBool,
     pub stats_frames: AtomicU32,
     pub stats_unchanged: AtomicU32,
     pub stats_takeovers: AtomicU32,
@@ -196,6 +199,7 @@ impl Shared {
             last_ping_ns: AtomicU64::new(0),
             layout_gen: AtomicU32::new(1),
             resweep: AtomicBool::new(false),
+            chord_held: AtomicBool::new(false),
             stats_frames: AtomicU32::new(0),
             stats_unchanged: AtomicU32::new(0),
             stats_takeovers: AtomicU32::new(0),

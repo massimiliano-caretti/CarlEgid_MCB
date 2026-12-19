@@ -88,8 +88,12 @@ impl Monitor {
     fn handle(&mut self, event: Event) {
         match event {
             Event::XinputRawKeyPress(e) => {
-                if u32::from(e.flags) & u32::from(xinput::KeyEventFlags::KEY_REPEAT) != 0 {
-                    return; // the server's autorepeat of a key already counted
+                if u32::from(e.flags) & u32::from(xinput::KeyEventFlags::KEY_REPEAT) != 0
+                    && (!self.ours(e.sourceid) || self.helper.shared.chord_held.load(Ordering::Acquire))
+                {
+                    // the server's autorepeat of a key already counted; from our own device it can only be
+                    // autorepeat while we hold a chord: otherwise it is a foreign press of a key we hold
+                    return;
                 }
                 let kind = if e.detail as u8 == self.escape { proto::TK_ESCAPE } else { proto::TK_KEY };
                 self.classify(e.sourceid, Kind::KeyPress, e.detail, None, kind, e.time);

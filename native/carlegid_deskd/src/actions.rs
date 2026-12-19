@@ -356,13 +356,13 @@ fn keys(helper: &Helper, epoch: u32, reader: &mut Reader) -> Done {
             act.conn.flush().map_err(xfail)?;
             sync(&act.conn).map_err(xfail)?;
             drop(act);
-            let until = now_ns() + hold * 1_000_000;
-            while now_ns() < until {
-                check(helper, epoch, done)?; // stopped: the stop routine released the chord
-                std::thread::sleep(Duration::from_millis(1));
-            }
+            helper.shared.chord_held.store(true, Ordering::Release);
+            let held = hold_chord(helper, epoch, done, hold);
             let act = lock(helper);
-            check(helper, epoch, done)?;
+            let checked = check(helper, epoch, done);
+            helper.shared.chord_held.store(false, Ordering::Release);
+            held?;
+            checked?;
             for &code in codes.iter().rev() {
                 push_ledger(&helper.ledger, KEY_RELEASE, code as u32);
                 act.fake(KEY_RELEASE, code, 0, 0, 0).map_err(xfail)?;
@@ -376,6 +376,16 @@ fn keys(helper: &Helper, epoch: u32, reader: &mut Reader) -> Done {
         done += 1;
     }
     Ok(done)
+}
+
+/// Waits while a chord is held; a stop ends the wait (the stop routine released the chord).
+fn hold_chord(helper: &Helper, epoch: u32, done: u16, hold: u64) -> Result<(), Failure> {
+    let until = now_ns() + hold * 1_000_000;
+    while now_ns() < until {
+        check(helper, epoch, done)?;
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    Ok(())
 }
 
 fn drag(helper: &Helper, epoch: u32, reader: &mut Reader, capture: &Option<Capture>) -> Done {
