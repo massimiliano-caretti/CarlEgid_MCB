@@ -23,7 +23,8 @@ Stages:
            network guard of tests/conftest.py (AR-24: no outbound connection, Ollama a stopped port). The merged
            result is compared case by case with the last recorded suite run (data/ci/, any commit, the same
            environment first) or --baseline: a case that passed there and does not pass now, or a new timeout,
-           fails the stage. The first run has nothing to compare with and becomes the baseline. An interrupted
+           fails the stage, and so does any skipped test marked "core" (pytest.ini; every skip reason is recorded).
+           The first run has nothing to compare with and becomes the baseline. An interrupted
            stage resumes from its shard files (data/ci/shards/<commit>-<env-hash>/), except with --fresh or with
            uncommitted changes; a run limited by --only is recorded as partial and is never a baseline.
   3 bench  the release benchmark (scripts/release/release_gate.py: coding, rag and eval suites against a baseline; the
@@ -209,7 +210,9 @@ def stage_suite(python: str, shard_dir: Path, shards: int, jobs: int, only: str,
     for index in range(1, shards + 1):
         files.update(load_record(shard_dir / f"shard-{index}-of-{shards}.json").get("files") or {})
     totals = suite.totals_of(files)
-    result = {"files": files, "totals": totals, "shards": shards, "jobs": jobs, "steps": steps,
+    skips = suite.skips_of(files)              # TEST-PORT-1: every skip reason recorded; a core test never skips
+    result = {"files": files, "totals": totals, "skip_reasons": skips["reasons"], "core_skips": skips["core"],
+              "shards": shards, "jobs": jobs, "steps": steps,
               "seconds": round(sum(step["seconds"] for step in steps), 1), "partial": bool(only),
               "finished": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     if only:
@@ -218,7 +221,8 @@ def stage_suite(python: str, shard_dir: Path, shards: int, jobs: int, only: str,
         result["comparison"] = None
         # no baseline to compare with: any failure or timeout fails (run_suite.py records them and exits 0)
         result["passed"] = all(step["code"] == 0 for step in steps) and not (totals.get("failed") or
-                                                                           totals.get("timeout_files"))
+                                                                           totals.get("timeout_files")
+                                                                           or skips["core"])
         return result
     before = load_record(baseline).get("stages", {}).get("suite", {}).get("files") \
         or load_record(baseline).get("files") or {}
@@ -227,7 +231,8 @@ def stage_suite(python: str, shard_dir: Path, shards: int, jobs: int, only: str,
     found = suite.diff(before, files)
     result["comparison"] = {"baseline": str(baseline), "baseline_totals": suite.totals_of(before),
                             **{key: found[key] for key in ("regressions", "timeouts", "missing", "fixed")}}
-    result["passed"] = not (found["regressions"] or found["timeouts"]) and all(step["code"] == 0 for step in steps)
+    result["passed"] = (not (found["regressions"] or found["timeouts"] or skips["core"])
+                        and all(step["code"] == 0 for step in steps))
     return result
 
 
@@ -301,6 +306,10 @@ def main(argv: list[str] | None = None) -> int:
         passed &= suite["passed"]
         comparison = suite["comparison"]
         print(f"  totals: {suite['totals']}", flush=True)
+        for reason, count in list(suite.get("skip_reasons", {}).items())[:10]:
+            print(f"  skipped {count}x: {reason[:120]}", flush=True)
+        for item in suite.get("core_skips", []):
+            print(f"  CORE TEST SKIPPED (fails the stage): {item}", flush=True)
         if comparison is None:
             print("  no earlier full suite run recorded: " + ("nothing to compare with" if suite["partial"]
                                                                 else "this run is the baseline"), flush=True)

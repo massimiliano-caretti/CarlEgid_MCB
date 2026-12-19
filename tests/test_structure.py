@@ -29,6 +29,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
+# TEST-PORT-1: a core test never skips (scripts/ci/verify.py fails the suite stage when one does)
+pytestmark = pytest.mark.core
+
 ROOT = Path(__file__).resolve().parents[1]
 ENGINE = ROOT / "engine"
 TESTS = ROOT / "tests"
@@ -212,7 +217,6 @@ def _lint_imports(config: Path) -> bool:
         from importlinter import configuration
         from importlinter.application import use_cases
     except ImportError:                       # import-linter is a development tool (D99), absent from a plain install
-        import pytest
         pytest.skip("import-linter is not installed")
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))         # the engine is found from the repository root
@@ -243,7 +247,6 @@ def _tracked() -> list[str]:
     try:
         done = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True, timeout=60)
     except (OSError, subprocess.SubprocessError):
-        import pytest
         pytest.skip("not a git checkout")
     return [path for path in done.stdout.decode("utf-8").split("\0") if path]
 

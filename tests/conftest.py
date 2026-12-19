@@ -38,21 +38,37 @@ os.environ.setdefault("CARLEGID_LIVE_ENGINE", "off")
 
 
 PLACEHOLDER = "CARLEGID_TESTS_FOLDER_PLACEHOLDER_"
+# TEST-PORT-1: no local overlay is ever read by the suite, neither this machine's config/settings.local.yaml nor one a
+# shell names in CARLEGID_LOCAL_CONFIG. Every configuration the tests load (the session's, each test's, the scripts a
+# test starts in a subprocess) sees the versioned settings.yaml only, so the results are the same on every machine. A
+# test of the overlay itself sets its own CARLEGID_LOCAL_CONFIG (or removes it) with monkeypatch
+_NO_OVERLAY_DIR = Path(tempfile.mkdtemp(prefix="carlegid-tests-no-overlay-"))
+atexit.register(shutil.rmtree, _NO_OVERLAY_DIR, True)
+NO_LOCAL_OVERLAY = _NO_OVERLAY_DIR / "no-local-overlay.yaml"      # never written: a missing file
+os.environ["CARLEGID_LOCAL_CONFIG"] = str(NO_LOCAL_OVERLAY)
 
 
 @functools.lru_cache(maxsize=1)
 def _isolated_config_template() -> tuple[str, tuple[tuple[str, str], ...]]:
     """
-    The real settings (versioned defaults with this machine's local overlay, as the engine reads them) with no MCP
-    connectors and the versioned defaults where this machine's overlay would change a result, as YAML text where each
-    folder of this machine is a placeholder: the data folder, and every "~/..." path (the owner's instruction file
-    ~/.carlegid/CarlEgid.md, models, voices, offline catalogues) moved into a fake home of the test, so no result
-    depends on, and no test reads or writes, the real home. Parsed and dumped once per session (it is large).
+    The versioned settings (config/settings.yaml alone: no local overlay, TEST-PORT-1) with no MCP connectors and the
+    few values the tests need (offline engines, no warm-up, the guest owner), as YAML text where each folder is a
+    placeholder: the data folder, and every "~/..." path (the instruction file ~/.carlegid/CarlEgid.md, models,
+    voices, offline catalogues) moved into a fake home of the test, so no result depends on, and no test reads or
+    writes, the real home. Parsed and dumped once per session (it is large).
     Returns (text, ((placeholder, path relative to the test folder), ...)).
     """
     from engine.core import settings as settings_module
 
-    config = settings_module.load_raw_config(PROJECT_ROOT / "config" / "settings.yaml")
+    previous = os.environ.get("CARLEGID_LOCAL_CONFIG")
+    os.environ["CARLEGID_LOCAL_CONFIG"] = str(NO_LOCAL_OVERLAY)       # whatever a test or the shell set meanwhile
+    try:
+        config = settings_module.load_raw_config(PROJECT_ROOT / "config" / "settings.yaml")
+    finally:
+        if previous is None:
+            os.environ.pop("CARLEGID_LOCAL_CONFIG", None)
+        else:
+            os.environ["CARLEGID_LOCAL_CONFIG"] = previous
     folders: list[tuple[str, str]] = []
 
     def placeholder(relative: str) -> str:
@@ -68,76 +84,21 @@ def _isolated_config_template() -> tuple[str, tuple[tuple[str, str], ...]]:
             return placeholder("home" + value[1:])
         return value
 
-    # before the fake home: an overlay's own MIDI programs would leave placeholders that are written nowhere
-    config["midi"] = {**config.get("midi", {}), "soundfont": "", "fluidsynth": ""}   # the built-in synth (versioned default)
-    # the owner's town and local papers (settings.local.yaml, D83) are personal: tests see the versioned defaults
-    config["society"] = {**config.get("society", {}), "local_area": "", "region": "", "province": "", "local_sources": []}
-    # the llama-server binary and opted-in models of this computer: tests see the versioned defaults (backend off)
-    config["llamacpp"] = {**config.get("llamacpp", {}), "binary": "", "models": [], "local_models": {}}
-    # The interpreters of this computer's environments (settings.local.yaml: agent / ComfyUI Python): the versioned
-    # defaults. A "~/..." interpreter would otherwise be moved into the fake home, where it does not exist, and every
-    # test that runs Python code (run_tests, scripts, verification) would fail on the owner's machine only
-    versioned = yaml.safe_load((PROJECT_ROOT / "config" / "settings.yaml").read_text(encoding="utf-8")) or {}
-    for section, keys in (("agent", ("python_executable", "pip_executable")), ("comfyui", ("python_executable",))):
-        for key in keys:
-            default = (versioned.get(section) or {}).get(key)
-            if default is not None and isinstance(config.get(section), dict):
-                config[section][key] = default
-    # the chat and coding models this computer chose (settings.local.yaml): the versioned ones, which the route and
-    # page tests name (Settings > Models and engines: the coding row is router.agent_model)
-    if isinstance(config.get("router"), dict):
-        for key in ("fast_model", "agent_model", "conversation_model"):
-            if key in (versioned.get("router") or {}):
-                config["router"][key] = versioned["router"][key]
-            else:
-                config["router"].pop(key, None)
-    # the owner's chats that talk to each other (settings.local.yaml, 2026-11-06): the versioned defaults (off), or the
-    # tests of a message stored in an idle chat would see it start a turn
-    if isinstance(config.get("server"), dict):
-        for key in ("chat_messaging_tools", "chat_messaging_wake", "chat_messaging_max_hops"):
-            if key in (versioned.get("server") or {}):
-                config["server"][key] = versioned["server"][key]
-    # the interface switches this computer turned on (settings.local.yaml: CodiCEBook running, Julia and R, widgets,
-    # 2026-12-15): the versioned defaults, so the tests of "off by default" and of each switch see the shipped values
-    if isinstance(config.get("interface"), dict):
-        for key, default in (versioned.get("interface") or {}).items():
-            if key.startswith("notebook") and key in config["interface"]:
-                config["interface"][key] = default
     # Network sign-up needs the owner's invite code by default (server.registration_invites, G:001.0622). The route
     # tests make their network accounts with a plain sign-up to check who may do what, so they run with invites off;
     # the invite rules have their own tests (tests/unit/api/test_invite_routes.py), which turn them on
     config["server"] = {**(config.get("server") or {}), "registration_invites": False}
-    # the domain agents ship OFF (owner, 2026-11-28: kept to be improved later): the tests keep checking their code
+    # the domain agents: the tests keep checking their code, whatever the shipped switch says
     if isinstance(config.get("agent"), dict):
         config["agent"]["domain_agents"] = True
-    # the owner's offline Wikipedia (settings.local.yaml): the versioned default (not set up), as on any other machine
-    if isinstance(config.get("history"), dict):
-        config["history"]["zim_path"] = (versioned.get("history") or {}).get("zim_path", "")
-    # video analysis (settings.local.yaml, 2026-10-27): the versioned defaults
-    config["video"] = versioned.get("video") or {}
-    # 3D scenes (settings.local.yaml, 2026-12-17: on for the owner): the versioned defaults (off), or a test that
-    # expects the refusal while off renders with the real Blender on the GPU of the owner's chat
-    config["scene3d"] = versioned.get("scene3d") or {}
-    # this computer's extra engines (Strata on 8797, remote endpoints) and the engine selector (settings.local.yaml,
-    # 2026-12-09): the versioned defaults, or the route tests on the owner's machine reach a port the suite does not
-    # open (the network guard fails them) and see choices no other machine has
-    config["remote_models"] = versioned.get("remote_models") or {}
-    config["engines"] = versioned.get("engines") or {}
-    # the retired sections of the legacy profiles (friend, its older name, personality): none in the tests, whatever
-    # this machine's settings.local.yaml still holds
-    from engine.core.legacy_ids import FRIEND_SECTION
-
-    for section in (FRIEND_SECTION, "friend", "personality"):
-        config.pop(section, None)
-    config.setdefault("ollama", {})["cold_drops_past_notes"] = (versioned.get("ollama") or {}).get("cold_drops_past_notes", False)
     # every-turn drop of past notes (2026-11-05, on in the versioned settings): off in tests, whose prompts and prefix
     # checks are written for the window's block policy; tests/unit/llm/context/test_cold_notes.py covers it
-    config["ollama"]["latest_note_only"] = False
+    config.setdefault("ollama", {})["latest_note_only"] = False
     # the mandatory account (2026-11-06, on in the versioned settings): off in tests written for the guest owner;
     # tests/interface/test_account_required.py covers it
-    config.setdefault("server", {})["account_required"] = False
-    # the local owner proof (SEC-16b, on with lan_access in this computer's overlay): off in tests written for the
-    # owner at this computer; tests/unit/security/auth/test_local_owner_proof.py sets each mode itself
+    config["server"]["account_required"] = False
+    # the local owner proof (SEC-16b): off in tests written for the owner at this computer;
+    # tests/unit/security/auth/test_local_owner_proof.py sets each mode itself
     config["server"]["local_owner_proof"] = "off"
     config = fake_home(config)
     config["paths"]["data_dir"] = placeholder("data")
@@ -159,18 +120,6 @@ def _isolated_config_template() -> tuple[str, tuple[tuple[str, str], ...]]:
     config.setdefault("integrations", {}).setdefault("mcp_web", {})["enabled"] = False
     config.setdefault("location", {})["lookup"] = "off"
     config.setdefault("agent", {})["apply_model"] = "off"    # a failed edit never asks a real apply model (fast_apply)
-    config["agent"]["trajectory_labels"] = False             # the versioned default, whatever this machine's overlay says
-    # the owner's Agent Gate choice and how CarlEgid speaks of itself (assistant_identity.py): tests see the defaults
-    for key in ("gate_auto_delegate", "gate_auto_certainty", "assistant_gender", "personal_identity",
-                "present_world_rule", "own_actions_rule", "conversation_continuity", "conversation_continuity_minutes",
-                "trim_repeat_greeting", "gender_agreement_fix", "recover_args_only_calls", "plain_conversation",
-                "answer_language_check", "enable_named_tools", "trace_sample_every", "work_question_first",
-                "side_step_learning", "addressee_fix", "present_world_check", "present_world_check_model",
-                "finish_when_green"):
-        config["agent"][key] = (versioned.get("agent") or {}).get(key)
-    # what the memory extractor and the memories section do with the assistant's own words (2026-10-15): the defaults
-    for key in ("skip_self_statements", "self_statement_rule", "labelled_types", "names_rule", "strip_names"):
-        config.setdefault("memory", {})[key] = (versioned.get("memory") or {}).get(key)
     text = yaml.safe_dump(config)
     # Each placeholder is a whole plain scalar, written once (the longest first, so _1 never matches inside _10)
     assert all(text.count(f" {name}\n") == 1 for name, _ in folders)
@@ -249,6 +198,12 @@ def pytest_runtest_teardown(item, nextitem):
     """
     if gc.get_freeze_count():
         gc.unfreeze()
+    # the session's overlay stays a missing file: a test that wrote a local value there (a settings route without
+    # isolated_settings) would change every later test's settings
+    if NO_LOCAL_OVERLAY.exists():
+        NO_LOCAL_OVERLAY.unlink()
+        pytest.fail(f"{item.nodeid} wrote the session's local overlay {NO_LOCAL_OVERLAY}: use isolated_settings",
+                    pytrace=False)
 
 
 def run_slow(config) -> bool:
@@ -257,6 +212,12 @@ def run_slow(config) -> bool:
 
 
 def pytest_collection_modifyitems(config, items):
+    # A core test (marker "core") says so in the JUnit report (a "core" property): scripts/ci/verify.py fails the
+    # suite stage when one of them skips, whatever the reason. A slow or network test is opt-in by design: never core
+    for item in items:
+        if item.get_closest_marker("core") is not None and not any(
+                item.get_closest_marker(name) is not None for name in ("slow", "network")):
+            item.user_properties.append(("core", "1"))
     if run_slow(config):
         return
     skip = pytest.mark.skip(reason="slow test: run with --run-slow (or -m slow, CARLEGID_TESTS_SLOW=1)")
@@ -295,6 +256,8 @@ def isolated_settings(tmp_path, monkeypatch):
     from engine.core import settings as settings_module
 
     monkeypatch.setenv("CARLEGID_CONFIG", str(write_isolated_config(tmp_path)))
+    # the test's own overlay, next to its settings (missing until a route of the test writes a value there)
+    monkeypatch.setenv("CARLEGID_LOCAL_CONFIG", str(tmp_path / "settings.local.yaml"))
     # PCC-25: the other apps' model folders of this computer are not listed in tests (a test sets its own)
     monkeypatch.setenv("MODELSCOPE_CACHE", str(tmp_path / "no-modelscope-cache"))
     monkeypatch.setenv("CARLEGID_LMSTUDIO_MODELS", str(tmp_path / "no-lmstudio-models"))

@@ -60,21 +60,28 @@ def _case_key(case: ET.Element) -> str:
     return "::".join([*classes, case.get("name") or ""])
 
 
-def _outcomes(report: Path) -> dict[str, str]:
+def _outcomes(report: Path, skips: dict[str, dict] | None = None) -> dict[str, str]:
+    """
+    The outcome of every case of a JUnit report. `skips`, when given, receives each skipped case's reason and whether
+    it is a core test (the "core" property tests/conftest.py writes for the marker of that name; TEST-PORT-1).
+    """
     outcomes: dict[str, str] = {}
     try:
         tree = ET.parse(report)
     except (OSError, ET.ParseError):
         return outcomes
     for case in tree.iter("testcase"):
-        state = "passed"
+        state, reason = "passed", ""
         for child in case:
             if child.tag in ("failure", "error"):
                 state = "failed"
                 break
             if child.tag == "skipped":
-                state = "skipped"
+                state, reason = "skipped", child.get("message") or ""
         outcomes[_case_key(case)] = state
+        if state == "skipped" and skips is not None:
+            core = any(prop.get("name") == "core" for prop in case.iter("property"))
+            skips[_case_key(case)] = {"reason": reason[:300], "core": core}
     return outcomes
 
 
@@ -99,7 +106,10 @@ def run(args: argparse.Namespace) -> int:
                 code, tail = completed.returncode, (completed.stdout + completed.stderr)[-1500:]
             except subprocess.TimeoutExpired:
                 code, tail = "timeout", ""
-            entry = {"code": code, "seconds": round(time.monotonic() - start, 1), "cases": _outcomes(report)}
+            skips: dict[str, dict] = {}
+            entry = {"code": code, "seconds": round(time.monotonic() - start, 1), "cases": _outcomes(report, skips)}
+            if skips:
+                entry["skips"] = skips
             if code not in (0, 5):
                 entry["tail"] = tail
             data["files"][name] = entry
@@ -128,6 +138,18 @@ def totals_of(files: dict) -> dict[str, int]:
         if entry["code"] == "timeout":
             totals["timeout_files"] = totals.get("timeout_files", 0) + 1
     return totals
+
+
+def skips_of(files: dict) -> dict:
+    """The skip reasons of one run's "files" (reason -> count, most frequent first) and every skipped core test."""
+    reasons: dict[str, int] = {}
+    core: list[str] = []
+    for name, entry in sorted(files.items()):
+        for case, skip in (entry.get("skips") or {}).items():
+            reasons[skip.get("reason") or "(no reason)"] = reasons.get(skip.get("reason") or "(no reason)", 0) + 1
+            if skip.get("core"):
+                core.append(f"{name}::{case}: {skip.get('reason') or '(no reason)'}")
+    return {"reasons": dict(sorted(reasons.items(), key=lambda pair: (-pair[1], pair[0]))), "core": core}
 
 
 def diff(before: dict, after: dict, lock: dict[str, str] | None = None) -> dict[str, list[str]]:

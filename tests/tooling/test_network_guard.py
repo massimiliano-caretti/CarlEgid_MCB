@@ -18,6 +18,8 @@ import pytest
 from tests.support import network_guard
 from tests.support.network_guard import STATE, NetworkBlockedError, ResolutionBlockedError
 
+# TEST-PORT-1: a core test never skips (scripts/ci/verify.py fails the suite stage when one does)
+pytestmark = pytest.mark.core
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 

@@ -18,6 +18,9 @@ import pytest
 from engine.core.features import FEATURES
 from scripts.dev import profile_budget as pb
 
+# TEST-PORT-1: a core test never skips (scripts/ci/verify.py fails the suite stage when one does)
+pytestmark = pytest.mark.core
+
 # Budgets: several times the values measured on a machine at load 50 (2026-11-16), so only a real regression fails
 BUDGET = {
     "start_s": 90.0, "first_request_s": 180.0, "config_request_s": 10.0,

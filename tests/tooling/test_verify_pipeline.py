@@ -144,6 +144,43 @@ def test_suite_merges_shards_and_compares_with_the_baseline(tmp_path):
     assert partial["partial"] and partial["comparison"]["missing"] == [] and partial["passed"]
 
 
+def test_skip_reasons_are_recorded_and_a_core_skip_fails_the_stage(tmp_path):
+    """TEST-PORT-1: run_suite reads the reason and the "core" property of every skip; verify fails on a core skip."""
+    report = tmp_path / "report.xml"
+    report.write_text(
+        '<testsuites><testsuite><testcase classname="tests.test_x" name="test_core">'
+        '<properties><property name="core" value="1"/></properties>'
+        '<skipped type="pytest.skip" message="import-linter is not installed">x</skipped></testcase>'
+        '<testcase classname="tests.test_x" name="test_plain"><skipped message="no GPU">y</skipped></testcase>'
+        '<testcase classname="tests.test_x" name="test_ok"/></testsuite></testsuites>')
+    skips: dict = {}
+    assert run_suite._outcomes(report, skips) == {"test_core": "skipped", "test_plain": "skipped", "test_ok": "passed"}
+    assert skips == {"test_core": {"reason": "import-linter is not installed", "core": True},
+                     "test_plain": {"reason": "no GPU", "core": False}}
+    files = files_run(tests__test_x={"test_core": "skipped", "test_plain": "skipped", "test_ok": "passed"})
+    files["tests/test_x.py"]["skips"] = skips
+    found = run_suite.skips_of(files)
+    assert found["reasons"] == {"import-linter is not installed": 1, "no GPU": 1}
+    assert found["core"] == ["tests/test_x.py::test_core: import-linter is not installed"]
+    result = verify.stage_suite("python", tmp_path / "s", 1, 1, "", 900, None, runner=fake_shards(files))
+    assert result["passed"] is False and result["core_skips"] == found["core"]
+    baseline = suite_record(tmp_path / "base.json", files, "2026-12-19T10:00:00")
+    again = verify.stage_suite("python", tmp_path / "s2", 1, 1, "", 900, baseline, runner=fake_shards(files))
+    assert again["comparison"]["regressions"] == [] and again["passed"] is False      # same as before, still fails
+    del files["tests/test_x.py"]["skips"]["test_core"]
+    files["tests/test_x.py"]["cases"]["test_core"] = "passed"
+    plain = verify.stage_suite("python", tmp_path / "s3", 1, 1, "", 900, None, runner=fake_shards(files))
+    assert plain["passed"] is True and plain["skip_reasons"] == {"no GPU": 1}
+
+
+def test_the_core_marker_is_registered_and_used():
+    ini = (ROOT / "pytest.ini").read_text(encoding="utf-8")
+    assert "\n    core:" in ini
+    for name in ("tests/test_structure.py", "tests/tooling/test_config_isolation.py",
+                 "tests/tooling/test_profile_budget.py", "tests/tooling/test_network_guard.py"):
+        assert "pytestmark = pytest.mark.core" in (ROOT / name).read_text(encoding="utf-8"), name
+
+
 def test_last_suite_record_prefers_the_same_environment_and_skips_partial_runs(tmp_path):
     files = files_run(tests__test_a={"t": "passed"})
     suite_record(tmp_path / "aaa-envX.json", files, "2026-10-19T12:00:00")
