@@ -285,10 +285,11 @@ async def create_backup(services: BackupAccess = Depends(get_services)):
              **typed(BackupRestored))
 async def restore_backup(name: str, services: BackupAccess = Depends(get_services)):
     from engine.maintenance.backup_crypto import BackupCryptoError
+    from engine.maintenance.restore_journal import RestoreJournalError
 
     try:
         return await asyncio.to_thread(services.backups.restore_backup, name)
-    except BackupCryptoError as exc:                            # wrong / missing passphrase, damaged archive
+    except (BackupCryptoError, RestoreJournalError) as exc:     # passphrase, damaged archive, a restore unfinished
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=exc.args[0]) from exc

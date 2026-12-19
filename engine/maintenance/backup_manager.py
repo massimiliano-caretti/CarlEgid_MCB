@@ -11,9 +11,11 @@ A backup is a zip archive in data/backups/ that follows the manifest of engine/m
   - settings.yaml          configuration (archived, never restored)
 
 The last MAX_BACKUPS archives are kept. A restore follows the archive's manifest: before anything changes a backup
-of the current state is created (it is always possible to go back), then the database in use is rewritten with the
-one of the backup (again through the SQLite API) and every archived store is put back. Archives made before the
-manifest (no manifest.json) restore as they always did: the database, memory/ and the four JSON files.
+of the current state is created (it is always possible to go back), then every archived store and the database are
+put back ALL OR NOTHING (engine/maintenance/restore_journal.py: staged, verified, switched under a journal; an error
+or a crash rolls back), and a current file no backup holds (over its store's size limit) is never lost. Archives
+made before the manifest (no manifest.json) restore as they always did: the database, memory/ and the four JSON
+files.
 
 With settings.backup.encrypt the archive is written encrypted (carlegid_<date>.zip.enc, engine/maintenance/
 backup_crypto.py) with a passphrase that lives outside data/ (environment variable or file); a restore of an
@@ -29,16 +31,16 @@ import re
 import shutil
 import sqlite3
 import tempfile
+import threading
 import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from engine.core import accounts_folder
 from engine.core.i18n import msg
-from engine.core.platform.os_support import protect_secret_file
 from engine.core.settings import PROJECT_ROOT, Settings
 from engine.maintenance import backup_manifest as manifest_rules
-from engine.maintenance import backup_scrub
+from engine.maintenance import backup_scrub, restore_journal
 from engine.maintenance.backup_crypto import (ENCRYPTED_SUFFIX, BackupCryptoError, decrypt_file, encrypt_file,
                                               passphrase_from, passphrase_source)
 from engine.maintenance.backup_manifest import (BY_NAME, CREDENTIALS, DATABASE_NAME, EXCLUDE, LEGACY_STORES,
@@ -52,6 +54,7 @@ BACKUP_INTERVAL = timedelta(hours=24)
 PARTIAL_SUFFIX = ".partial"                 # an archive being written (never listed, never restored)
 BACKUP_NAME_PATTERN = re.compile(r"^carlegid_\d{8}_\d{6}\.zip(?:\.enc)?$")
 CONFIG_FILES = ("settings.yaml", "settings.local.yaml")   # archived for reference, never restored
+_RESTORING = threading.Lock()                 # one restore at a time (its journal and work folder are shared)
 
 
 class BackupArchiveError(BackupCryptoError):
@@ -113,24 +116,27 @@ def _too_large(manifest: dict, name: str) -> frozenset[str]:
     return frozenset()
 
 
-def _copy_atomic(source: Path, target: Path) -> None:
-    """Copies through a temporary sibling then os.replace: a crash never leaves a half-written file."""
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_name(f".{target.name}.restoring")
-    try:
-        shutil.copy2(source, temporary)
-        os.replace(temporary, target)
-    except BaseException:
-        temporary.unlink(missing_ok=True)
-        raise
-
-
 class BackupManager:
     def __init__(self, settings: Settings, database: Database):
         self._settings = settings
         self._db = database
         self.backup_dir = settings.paths.data_dir / "backups"
         self.backup_dir.mkdir(parents=True, exist_ok=True)
+        self._recover_at_start()
+
+    def _recover_at_start(self) -> None:
+        """A restore a crash left unfinished is rolled back (or finished, when it was committed) before the engine
+        uses the data (CRIT-2). A journal that cannot be read or undone is left for the owner, logged, never guessed."""
+        if not (self._journal.exists() or (self.backup_dir / restore_journal.WORK_NAME).exists()):
+            return                                       # the usual start: one stat, nothing else
+        if not _RESTORING.acquire(blocking=False):
+            return                                       # a restore of this process is running: its own work folder
+        try:
+            restore_journal.recover(self._journal, self._db)
+        except Exception as exc:
+            logger.error("Unfinished restore not settled at start: %s", exc)
+        finally:
+            _RESTORING.release()
 
     # ------------------------------------------------------------------ #
     # Listing
@@ -189,10 +195,11 @@ class BackupManager:
     # Creation
     # ------------------------------------------------------------------ #
 
-    def create_backup(self, keep: str | None = None) -> dict:
+    def create_backup(self, keep: str | None = None, members: set[str] | None = None) -> dict:
         """
         Creates a new backup archive (blocking operation: call it in a thread).
-        ``keep`` names an archive that the pruning must never delete (the one being restored).
+        ``keep`` names an archive that the pruning must never delete (the one being restored); ``members``, when
+        given, is filled with the names the archive holds (a restore checks its safety backup against them).
         """
         encrypt = bool(getattr(getattr(self._settings, "backup", None), "encrypt", False))
         passphrase = passphrase_from(self._settings) if encrypt else ""
@@ -202,7 +209,7 @@ class BackupManager:
                                         variable=self._settings.backup.passphrase_env_var))
         stamp, target, partial = self._reserve_name(encrypt)
         try:
-            manifest = self._write_archive(partial, stamp, encrypt, passphrase)
+            manifest = self._write_archive(partial, stamp, encrypt, passphrase, members)
             os.replace(partial, target)
         except BaseException:
             partial.unlink(missing_ok=True)
@@ -243,7 +250,8 @@ class BackupManager:
                     pass                       # another backup of this second holds it
             moment += timedelta(seconds=1)
 
-    def _write_archive(self, target: Path, stamp: str, encrypt: bool, passphrase: str) -> dict:
+    def _write_archive(self, target: Path, stamp: str, encrypt: bool, passphrase: str,
+                       members: set[str] | None = None) -> dict:
         data_dir = Path(self._settings.paths.data_dir)
         manifest: dict = {"format": "carlegid-backup", "version": MANIFEST_VERSION,
                           "created_at": datetime.now().isoformat(timespec="seconds"), "encrypted": encrypt,
@@ -273,6 +281,8 @@ class BackupManager:
                 if self._left_out_chats:
                     manifest["temporary_chats_left_out"] = self._left_out_chats
                 archive.writestr(MANIFEST_NAME, json.dumps(manifest, ensure_ascii=False, indent=2))
+                if members is not None:
+                    members.update(archive.namelist())
             if encrypt:
                 encrypt_file(plain, target, passphrase)          # the plain archive stays in the temporary folder
         return manifest
@@ -347,19 +357,35 @@ class BackupManager:
 
     def restore_backup(self, name: str) -> dict:
         """
-        Restores the stores of a backup by its manifest. Before the restore a backup of the current state is
-        created automatically (it is always possible to go back).
+        Restores the stores of a backup by its manifest, all or nothing (CRIT-1, CRIT-2). The archive is extracted and
+        checked in a work folder beside the backups, a backup of the current state is created (it is always possible
+        to go back), every step is planned and verified, then switched under a journal (engine/maintenance/
+        restore_journal.py): an error rolls everything back, a crash is rolled back at the next start. A current file
+        no recoverable copy holds (over its store's size limit) is never removed, and kept aside when the archive
+        replaces it.
         """
         if not BACKUP_NAME_PATTERN.match(name):
             raise ValueError(msg("Invalid backup name"))
         source = self.backup_dir / name
         if not source.exists():
             raise FileNotFoundError(name)
-        with tempfile.TemporaryDirectory() as tmp:
+        if not _RESTORING.acquire(blocking=False):
+            raise restore_journal.RestoreJournalError("Another restore is running: try again when it has finished")
+        try:
+            restore_journal.recover(self._journal, self._db)        # an earlier one left unfinished: settled first
+            return self._restore(name, source)
+        finally:
+            _RESTORING.release()
+
+    def _restore(self, name: str, source: Path) -> dict:
+        work = self.backup_dir / restore_journal.WORK_NAME
+        shutil.rmtree(work, ignore_errors=True)
+        work.mkdir(mode=0o700)
+        try:
             # Extract BEFORE the safety backup: its pruning could otherwise delete the source (oldest archive).
             archive_path = source
             if name.endswith(ENCRYPTED_SUFFIX):
-                archive_path = Path(tmp) / "backup.zip"
+                archive_path = work / "backup.zip"
                 passphrase = passphrase_from(self._settings)
                 if not passphrase:
                     backup = getattr(self._settings, "backup", None)
@@ -368,36 +394,78 @@ class BackupManager:
                         f"{getattr(backup, 'passphrase_env_var', '') or '(none named)'} or in the passphrase file "
                         "(settings.backup), then restore again")
                 decrypt_file(source, archive_path, passphrase)
-            extracted = Path(tmp) / "archive"
+            extracted = work / "archive"
             try:
                 with zipfile.ZipFile(archive_path) as archive:
-                    archive.extractall(extracted)
+                    sizes = {info.filename: info.file_size for info in archive.infolist()}
+                    archive.extractall(extracted)                  # every member's CRC checked while it is written
             except zipfile.BadZipFile as exc:
                 raise BackupArchiveError(f"The backup archive is damaged: {exc}") from exc
+            if archive_path != source:
+                archive_path.unlink(missing_ok=True)
             # Checked before anything is replaced: a missing or damaged database would otherwise empty the chats
             _check_database(extracted / DATABASE_NAME)
             manifest = manifest_rules.renamed_stores(extracted, _archive_manifest(extracted))   # Synthetic_Person
             stores, skipped = self._restorable(manifest, extracted)
-            safety = self.create_backup(keep=name)
-            backup_connection = sqlite3.connect(extracted / DATABASE_NAME)
-            try:
-                self._db.restore_from(backup_connection)
-            finally:
-                backup_connection.close()
+            members: set[str] = set()
+            safety = self.create_backup(keep=name, members=members)
+            steps, protected = [], []
             for store in stores:
                 if store.name != DATABASE_NAME:
                     # Replaced only when the safety backup holds the current state of the store (credentials: only
                     # an encrypted one; all_stores off: only the fixed list), otherwise only missing files are added
-                    self._restore_store(store, extracted / store.name, replace=store.name in safety["stores"],
-                                        kept=_too_large(manifest, store.name))
+                    planned, kept = self._plan_store(store, extracted / store.name, store.name in safety["stores"],
+                                                     _too_large(manifest, store.name), members, work / "old")
+                    steps += planned
+                    protected += kept
+            steps.append({"kind": restore_journal.DATABASE, "target": "", "staged": str(extracted / DATABASE_NAME),
+                          "saved": str(work / "old" / DATABASE_NAME), "existed": True, "recoverable": True,
+                          "store": DATABASE_NAME, "relative": ""})
+            self._verify(steps, extracted, sizes)
+        except BaseException:
+            shutil.rmtree(work, ignore_errors=True)                 # nothing in use was touched yet
+            raise
+        journal = {"version": 1, "archive": name, "safety": safety["name"], "phase": restore_journal.SWITCHING,
+                   "work": str(work), "steps": steps}
+        restore_journal.switch(self._journal, journal, self._db)
+        try:
             from engine.core import persons, stand_in_chats   # storage.legacy_persons: a first session's archive
             if persons.legacy():
                 stand_in_chats.restore_into_main(self._settings.paths.data_dir, self._settings.paths.person_id, extracted)
+        finally:
+            kept_aside = restore_journal.finish(self._journal, journal)
         if skipped:
             logger.warning("Backup %s: entries not restored (unknown or never restored by this version): %s",
                            name, ", ".join(skipped))
+        if protected:
+            logger.warning("Backup %s: %d current file(s) over their store's size limit, in no backup, left in place: "
+                           "%s", name, len(protected), ", ".join(f"{p['store']}/{p['path']}" for p in protected[:10]))
         logger.info("Backup %s restored (previous state saved in %s)", name, safety["name"])
-        return {"restored": name, "safety_backup": safety["name"], "stores": [s.name for s in stores], "skipped": skipped}
+        return {"restored": name, "safety_backup": safety["name"], "stores": [s.name for s in stores], "skipped": skipped,
+                "protected": protected, "kept_aside": kept_aside}
+
+    @property
+    def _journal(self) -> Path:
+        return self.backup_dir / restore_journal.JOURNAL_NAME
+
+    def _verify(self, steps: list[dict], extracted: Path, sizes: dict[str, int]) -> None:
+        """Every staged file there with its archived size, and room on the disk for the SQLite snapshots the switch
+        takes of the current files (moves need none): BackupArchiveError otherwise, nothing changed."""
+        needed = 0
+        for step in steps:
+            if step["kind"] in (restore_journal.FILE, restore_journal.SQLITE, restore_journal.DATABASE):
+                staged = Path(step["staged"])
+                member = staged.relative_to(extracted).as_posix()
+                if not staged.is_file() or (member in sizes and staged.stat().st_size != sizes[member]):
+                    raise BackupArchiveError(f"The extracted copy of {member} is incomplete: nothing was changed")
+            if step["kind"] == restore_journal.SQLITE and step["existed"] and Path(step["target"]).exists():
+                needed += Path(step["target"]).stat().st_size
+        database_file = Path(getattr(self._db, "_file", "") or "")
+        needed += database_file.stat().st_size if database_file.is_file() else 0
+        free = shutil.disk_usage(self.backup_dir).free
+        if needed and free < needed * 1.1 + 16 * 1024 * 1024:
+            raise BackupArchiveError(f"Not enough free disk space for a safe restore ({free // 1048576} MB free, about "
+                                     f"{needed // 1048576} MB needed): nothing was changed")
 
     def _restorable(self, manifest: dict, extracted: Path) -> tuple[list[Store], list[str]]:
         """The archive's stores this version restores, each SQLite file in them checked first; the others by name."""
@@ -417,34 +485,49 @@ class BackupManager:
                         raise BackupArchiveError(f"The backup copy of {file.relative_to(extracted)} is damaged: {problem}")
         return stores, skipped
 
-    def _restore_store(self, store: Store, source: Path, replace: bool, kept: frozenset[str] = frozenset()) -> None:
+    def _plan_store(self, store: Store, source: Path, replace: bool, kept: frozenset[str], members: set[str],
+                    saved_root: Path) -> tuple[list[dict], list[dict]]:
         """
-        Puts one store back. replace = what the archive holds wins and the files it does not hold are removed (they
-        are in the safety backup just made); otherwise only missing files are added (nothing existing is touched).
-        SQLite files are written through the backup API; skipped sub-folders, SQLite files and the files the archive
-        only listed as too large (`kept`) are never removed.
+        The steps that put one store back, and the current files left in place as protected. replace = what the
+        archive holds wins and the files it does not hold are removed (they are in the safety backup just made);
+        otherwise only missing files are added (nothing existing is touched). Skipped sub-folders, SQLite files and
+        the files the archive only listed as too large (`kept`) are never removed; neither is a file the safety
+        backup does not hold (`members`: over the store's size limit): it is reported as protected (CRIT-1), and when
+        the archive replaces it its current version is kept aside by the switch (not "recoverable").
         """
         target = self._store_path(store.name)
         if target.exists() and source.is_file() != target.is_file():
             logger.warning("Backup restore: %s is a %s in the archive but not here: left as it is", store.name,
                            "file" if source.is_file() else "folder")
-            return
+            return [], []
         if source.is_file():
             archived, target_files = {"": source}, {"": target} if target.is_file() else {}
         else:
             archived = _files(source, store)
             target_files = _files(target, store) if target.is_dir() else {}
+        steps, protected = [], []
+
+        def step(kind: str, relative: str, staged: Path | None) -> dict:
+            destination = target / relative if relative else target
+            member = f"{store.name}/{relative}" if relative else store.name
+            return {"kind": kind, "target": str(destination), "staged": str(staged or ""),
+                    "saved": str(saved_root / store.name / relative if relative else saved_root / store.name),
+                    "existed": destination.exists() or destination.is_symlink(), "recoverable": member in members,
+                    "store": store.name, "relative": relative, "secret": store.policy == CREDENTIALS}
+
         for relative, file in archived.items():
             destination = target / relative if relative else target
             if not replace and destination.exists():
                 continue
-            if manifest_rules.is_sqlite(file):
-                manifest_rules.restore_sqlite(file, destination)
-            else:
-                _copy_atomic(file, destination)
-            if store.policy == CREDENTIALS:
-                protect_secret_file(destination)
+            kind = restore_journal.SQLITE if manifest_rules.is_sqlite(file) else restore_journal.FILE
+            steps.append(step(kind, relative, file))
         if replace:
             for relative, file in target_files.items():
-                if relative not in archived and relative not in kept and not manifest_rules.is_sqlite(file):
-                    file.unlink(missing_ok=True)
+                if relative in archived or relative in kept or manifest_rules.is_sqlite(file):
+                    continue
+                planned = step(restore_journal.DELETE, relative, None)
+                if planned["recoverable"]:
+                    steps.append(planned)
+                else:
+                    protected.append({"store": store.name, "path": relative})
+        return steps, protected
