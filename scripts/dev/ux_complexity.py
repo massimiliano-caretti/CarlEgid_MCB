@@ -13,8 +13,10 @@ start's one-time steps (the appearance welcome, the model guide) marked as seen,
   first_screen   the visible controls in the window (buttons, links, fields, switches, tabs), by region: sidebar,
                  top bar, composer (the chat bar: measured, never changed), the rest
   more_menu      the entries of the sidebar's "More" list (open by default; opened when folded)
-  settings       Settings opened: its visible controls, the switches among them (and how many are off), its
-                 sections (h3) with the controls of each (the five largest apart)
+  settings       Settings opened in its Expert view (every section): its visible controls, the switches among them
+                 (and how many are off), its sections (h3) with the controls of each (the five largest apart)
+  settings_simple  the same in the Simple view (UX-1 P3, P4: the essential sections, the long lists folded), the
+                 view a new browser on a new install starts in
 
 The counts are what a new person meets; they are not a usability score.
 """
@@ -165,7 +167,10 @@ def measure(profile: str) -> dict:
             result["more_menu"] = {"entries": more.get("all", 0)}
             page.evaluate("() => document.getElementById('open-settings')?.click()")
             page.wait_for_timeout(4000)
-            result["settings"] = page.evaluate(SETTINGS, CONTROLS)
+            for view, key in (("expert", "settings"), ("simple", "settings_simple")):     # each view, the toggle pressed
+                page.evaluate(f"() => document.querySelector('.settings-view-option[data-view={view}]')?.click()")
+                page.wait_for_timeout(400)
+                result[key] = page.evaluate(SETTINGS, CONTROLS)
             browser.close()
     finally:
         server.shutdown()
@@ -199,11 +204,12 @@ def main(argv: list[str] | None = None) -> int:
         if "error" in row:
             print(f"{row['profile']}: ERROR {row['error']}")
             continue
-        first, settings = row["first_screen"], row["settings"] or {}
+        first, settings, simple = row["first_screen"], row["settings"] or {}, row.get("settings_simple") or {}
         print(f"{row['profile']:<8} first screen {first['controls']:>3} controls (sidebar {first['sidebar']}, "
               f"composer {first['composer']}, top bar {first['top_bar']}); More menu {row['more_menu']['entries']}; "
               f"Settings {settings.get('controls')} controls, {settings.get('switches')} switches "
               f"({settings.get('switches_off')} off), {settings.get('sections')} sections"
+              f"; Simple {simple.get('controls')} controls, {simple.get('sections')} sections"
               + (f"; refused {', '.join(row['refused'])}" if row["refused"] else ""))
     return 0
 
