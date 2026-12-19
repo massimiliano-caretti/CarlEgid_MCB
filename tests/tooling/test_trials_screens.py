@@ -311,6 +311,8 @@ def test_the_training_and_latency_rules():
     assert latency.verdict(cell(2.0, 30.0), cell(2.1, 5.0), "e")["verdict"] == "adopt"
     assert latency.verdict(cell(2.0, 30.0), cell(2.5, 5.0), "e")["verdict"] == "keep_off"   # idle 25 % slower
     assert latency.verdict({}, cell(2.0, 5.0), "e")["verdict"] == "not_measured"
+    assert latency.run_name("d", "lane_on", latency.RUNS) == "trials-d-lane_on-reduced"     # the runner's 3 runs
+    assert latency.run_name("d", "lane_on", latency.FULL_RUNS) == "trials-d-lane_on"         # --runs 30: the claim
 
 
 # --------------------------------------------------------------------------- #

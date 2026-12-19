@@ -8,6 +8,7 @@ Pre-registered (the plan's thresholds): server.light_lane = auto is adopted when
 3 x the idle p90, AND lane on's idle p90 is not more than 10 % above lane off's (the control: an idle question must
 not get slower), AND no run failed. Reduced: 3 runs a cell instead of 30 (a p90 of 3 runs is their maximum); the
 bench records its runs in the plan's ledger under a run name ending in -reduced: an indication, never a claim.
+--runs 30 (run by hand, outside the 5 hours: about an hour) is the plan's full cell, the L2.2 claim's own number.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ import verdicts as vd  # noqa: E402
 ROOT = common.ROOT
 TRIAL = "latency"
 RUNS = 3
+FULL_RUNS = 30                       # the plan's runs per cell (eval/plans/l2-whole-request.yaml): no longer reduced
 ARMS = (("lane_off", "server.light_lane=off"), ("lane_on", "server.light_lane=auto"))
 MAX_BUSY_OVER_IDLE, MAX_IDLE_REGRESSION = 3.0, 0.10
 
@@ -57,11 +59,17 @@ def verdict(off: dict, on: dict, evidence: str) -> dict:
     return vd.row("server.light_lane", TRIAL, "adopt" if gain and control else "keep_off", figure, evidence, "auto")
 
 
+def run_name(date: str, arm: str, runs: int) -> str:
+    """The ledger's run name: "-reduced" below the plan's FULL_RUNS (an indication, never a claim)."""
+    return f"trials-{date}-{arm}" + ("" if runs >= FULL_RUNS else "-reduced")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = common.parser(__doc__.split("\n\n")[0], engine=False)
     parser.add_argument("--model", default="qwen3.5:4b")
     parser.add_argument("--busy-model", default="qwen3.5:9b")
     parser.add_argument("--date", required=True)
+    parser.add_argument("--runs", type=int, default=RUNS, help=f"runs per cell ({FULL_RUNS}: the claim's own number)")
     args = parser.parse_args(argv)
     common.finish_on_sigterm()
     from trial_staging import StagingCopy
@@ -79,11 +87,11 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             try:
                 done = subprocess.run([sys.executable, str(ROOT / "bench" / "latency" / "whole_request_bench.py"),
-                                       "--model", args.model, "--busy-model", args.busy_model, "--runs", str(RUNS),
+                                       "--model", args.model, "--busy-model", args.busy_model, "--runs", str(args.runs),
                                        "--classes", "one_line", "--loads", "idle,coding_busy",
-                                       "--run", f"trials-{args.date}-{arm}-reduced"],
+                                       "--run", run_name(args.date, arm, args.runs)],
                                       cwd=str(ROOT), env={**os.environ, **copy.env}, capture_output=True,
-                                      text=True, timeout=900)
+                                      text=True, timeout=max(900, 300 * args.runs))
                 summaries[arm] = last_json(done.stdout) or {"error": f"exit {done.returncode}: {done.stdout[-200:]}"}
             finally:
                 copy.stop()
