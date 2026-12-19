@@ -2,7 +2,8 @@
 One entry point per direction for every geographic / sport format, used by the tools, inspect_file and the uploads.
 
   read_geo(path)                 -> GeoData (format from the suffix: .geojson .gpx .kml .kmz .shp (+ .dbf/.shx/.prj),
-                                    and the sport files .fit / .tcx of engine/formats/geodata/sport.py)
+                                    .topojson .wkt, a .csv / .tsv with coordinate or WKT columns (textgeo.py), and
+                                    the sport files .fit / .tcx of engine/formats/geodata/sport.py)
   write_geo(data, fmt, target)   -> (written files, notes about what the target format cannot hold)
   from_spec(spec)                -> GeoData from what a model writes: GeoJSON, or a simple form with waypoints /
                                     tracks / lines / polygons given as {"lat", "lon"} (latitude FIRST in this form)
@@ -16,9 +17,12 @@ from pathlib import Path
 from engine.formats.geodata import measure
 from engine.formats.geodata.model import Feature, GeoData, GeoError, PointBudget, Track, TrackPoint, number
 
-GEO_SUFFIXES = (".geojson", ".gpx", ".kml", ".kmz", ".shp")
-WRITE_FORMATS = {"geojson": ".geojson", "gpx": ".gpx", "kml": ".kml", "kmz": ".kmz", "shp": ".shp", "tcx": ".tcx"}
-FORMAT_ALIASES = {"json": "geojson", "shapefile": "shp", "esri": "shp", "google earth": "kml"}
+GEO_SUFFIXES = (".geojson", ".gpx", ".kml", ".kmz", ".shp", ".topojson", ".wkt")
+TABLE_SUFFIXES = (".csv", ".tsv")       # read as geographic data when asked (a table is not a geographic file)
+WRITE_FORMATS = {"geojson": ".geojson", "gpx": ".gpx", "kml": ".kml", "kmz": ".kmz", "shp": ".shp", "tcx": ".tcx",
+                 "topojson": ".topojson", "wkt": ".wkt", "csv": ".csv"}
+FORMAT_ALIASES = {"json": "geojson", "shapefile": "shp", "esri": "shp", "google earth": "kml", "topo": "topojson",
+                  "ewkt": "wkt", "table": "csv"}
 MAX_FILE_BYTES = 256 * 1024 * 1024
 
 
@@ -64,9 +68,19 @@ def read_geo(path: Path, max_bytes: int = MAX_FILE_BYTES, max_points: int | None
         elif suffix == ".tcx":
             from engine.formats.geodata.sport import read_tcx
             data = read_tcx(raw, budget)
-        elif suffix in (".geojson", ".json"):
+        elif suffix in (".geojson", ".json", ".topojson"):
             from engine.formats.geodata.geojson import read_geojson
             data = read_geojson(raw, budget)
+        elif suffix == ".wkt":
+            from engine.formats.geodata.geojson import read_geojson_object
+            from engine.formats.geodata.textgeo import wkt_to_geojson
+            data = read_geojson_object(wkt_to_geojson(raw), budget, "WKT")
+        elif suffix in TABLE_SUFFIXES:
+            from engine.formats.geodata.geojson import read_geojson_object
+            from engine.formats.geodata.textgeo import csv_to_geojson
+            collection, notes = csv_to_geojson(raw, tab=suffix == ".tsv")
+            data = read_geojson_object(collection, budget, "CSV" if suffix == ".csv" else "TSV")
+            data.notes[:0] = notes
         else:
             raise GeoError(f"not a geographic file: {path.name}")
     if not data.name:
@@ -101,6 +115,11 @@ def write_geo(data: GeoData, fmt: str, target: Path) -> tuple[list[Path], list[s
     elif fmt == "tcx":
         from engine.formats.geodata.sport import write_tcx
         payload, notes = write_tcx(data)
+    elif fmt in ("topojson", "wkt", "csv"):
+        from engine.formats.geodata import textgeo
+        from engine.formats.geodata.geojson import to_geojson_dict
+        writer = {"topojson": textgeo.write_topojson, "wkt": textgeo.write_wkt, "csv": textgeo.write_csv}[fmt]
+        payload, notes = writer(to_geojson_dict(data))
     else:
         from engine.formats.geodata.kml import write_kmz
         payload = write_kmz(data)

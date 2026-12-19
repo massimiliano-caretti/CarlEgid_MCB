@@ -20,14 +20,22 @@ SENSOR_KEYS = {"heart": "heart_rate", "heartRates": "heart_rate", "cadence": "ca
 
 
 def read_geojson(data: bytes, budget: PointBudget | None = None) -> GeoData:
-    budget = budget or PointBudget()
     try:
         root = json.loads(data.decode("utf-8-sig"))
     except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise GeoError(f"not valid GeoJSON: {exc}") from exc
     if not isinstance(root, dict) or "type" not in root:
         raise GeoError("not GeoJSON: no top-level \"type\"")
-    result = GeoData(source_format="GeoJSON", name=str(root.get("name") or ""))
+    if root.get("type") == "Topology":           # TopoJSON in a .json file: its objects as GeoJSON features
+        from engine.formats.geodata.textgeo import topology_to_geojson
+        return read_geojson_object(topology_to_geojson(root), budget, "TopoJSON")
+    return read_geojson_object(root, budget)
+
+
+def read_geojson_object(root: dict, budget: PointBudget | None = None, source_format: str = "GeoJSON") -> GeoData:
+    """GeoData from an already parsed GeoJSON object (the TopoJSON, WKT and CSV readers build one: textgeo.py)."""
+    budget = budget or PointBudget()
+    result = GeoData(source_format=source_format, name=str(root.get("name") or ""))
     crs = root.get("crs")
     if isinstance(crs, dict):
         properties = crs.get("properties") if isinstance(crs.get("properties"), dict) else {}

@@ -2,8 +2,8 @@
 Geographic files: create_geo_file, convert_geo_file, and the reading used by inspect_file / summarize_document /
 attachments (engine/formats/geodata).
 
-Reading (inspect_geo): GeoJSON, GPX, KML / KMZ and ESRI Shapefiles (.shp with its .dbf / .shx / .prj) are parsed by
-CarlEgid's own readers: features with their attributes, tracks and routes with length (haversine), elevation gain /
+Reading (inspect_geo): GeoJSON, TopoJSON, WKT, GPX, KML / KMZ and ESRI Shapefiles (.shp with its .dbf / .shx / .prj)
+are parsed by CarlEgid's own readers (convert_geo_file also reads a CSV / TSV with coordinate or WKT columns): features with their attributes, tracks and routes with length (haversine), elevation gain /
 loss, duration and moving time, the bounding box, and a map preview PNG drawn in a plain equirectangular projection
 (no map tiles are downloaded: the preview has no background map). Sport files (FIT, TCX: engine/formats/geodata/fit.py,
 engine/formats/geodata/sport.py) add the activity summary (distance, time, pace or speed, heart rate, power, cadence, climb,
@@ -42,11 +42,14 @@ def geo_settings(settings):
     return getattr(settings, "geo", None) or GeoSettings()
 
 
-def is_geo_input(path: Path) -> bool:
-    """A file inspect_geo reads (geographic formats; sport files are added by engine/formats/geodata/sport.py)."""
-    from engine.formats.geodata.files import is_geo_file
+def is_geo_input(path: Path, tables: bool = False) -> bool:
+    """
+    A file inspect_geo reads (geographic formats; sport files are added by engine/formats/geodata/sport.py);
+    tables=True also takes a .csv / .tsv, read through its coordinate or WKT columns (convert_geo_file).
+    """
+    from engine.formats.geodata.files import TABLE_SUFFIXES, is_geo_file
 
-    return is_geo_file(path)
+    return is_geo_file(path) or (tables and Path(path).suffix.lower() in TABLE_SUFFIXES)
 
 
 def read_limited(path: Path, settings):
@@ -243,7 +246,7 @@ class ConvertGeoFileTool(Tool):
         path = resolve_target(str(arguments.get("path") or ""), self.path_base(context))
         if not path.is_file():
             return ToolResult.failure(f"file not found: {path}")
-        if not is_geo_input(path):
+        if not is_geo_input(path, tables=True):
             return ToolResult.failure(f"not a geographic file this tool reads: {path.name}")
         services: SettingsView = context.services
         settings = geo_settings(services.settings)
