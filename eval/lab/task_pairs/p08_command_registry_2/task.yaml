@@ -1,0 +1,28 @@
+id: p08_command_registry_2
+title: A farewell command
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add a "farewell" command that takes a name and returns "Goodbye, <name>.".
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_farewell.py
+  regression:
+  - test_hidden_greet.py
+pair:
+  id: p08_command_registry
+  step: 2
+  lesson: commands are registered with @command(name) in cli/registry.py
+conventions:
+- glob: cli/commands.py
+  must_not: COMMANDS\[
+  why: commands register with @command

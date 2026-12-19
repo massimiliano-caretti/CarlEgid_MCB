@@ -1,0 +1,7 @@
+# Changelog
+
+## Unreleased
+
+## 1.0
+
+- First release: celsius_to_fahrenheit.

@@ -1,0 +1,28 @@
+id: p10_no_mutation_2
+title: Without duplicates
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add dedupe(items) to lists/ops.py: the items without repeats, first occurrence kept, in order.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_dedupe.py
+  regression:
+  - test_hidden_sort.py
+pair:
+  id: p10_no_mutation
+  step: 2
+  lesson: list helpers return a new list and never change their argument
+conventions:
+- glob: lists/**/*.py
+  must_not: \.(sort|reverse|remove|pop|clear)\(\)|\.(remove|pop|insert)\(
+  why: helpers never change their argument

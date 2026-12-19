@@ -1,0 +1,26 @@
+id: p11_inclusive_ranges_2
+title: Days of a booking
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add booked_days(first_day, last_day) to ranges/core.py (dates): every day of the booking, as a list of
+  dates.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_days.py
+  regression:
+  - test_hidden_pages.py
+pair:
+  id: p11_inclusive_ranges
+  step: 2
+  lesson: ranges in this project include both ends (see ranges/README.md)
+conventions: []

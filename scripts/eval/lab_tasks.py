@@ -7,20 +7,26 @@ benchmark's own code (scripts/bench/coding_bench_tasks.py, coding_bench_grading.
                                                            (22 min measured under load: 44 run, 4 skipped;
                                                            a task whose toolchain is missing here is listed
                                                            "skipped"); exit 0 ok, 1 a case wrong
-    python scripts/eval/lab_tasks.py --write-split         writes eval/lab/task_split.json (the pre-registered split:
-                                                           once, before any run; never rewrite a registered one)
+    python scripts/eval/lab_tasks.py --smoke --suite pairs  the same for LRN-R's 30 pair tasks only (their
+                                                           conventions too: a reference must keep every one)
+    python scripts/eval/lab_tasks.py --write-split         writes eval/lab/task_split.json (the pre-registered split,
+                                                           before any run of a case): adds the cases it lacks, a
+                                                           registered case never moves
 
 run_task() is the A/B's task runner (scripts/eval/lab_ab.py --cases tasks): a fresh copy of the repository with its
 git history, the request as a turn of the isolated engine on that folder (full access to the copy only; irreversible
 actions refused as in every replay), then the hidden tests. Offline (no --live) the model is the REFERENCE AGENT: a
 scripted model that writes the reference's files and stops (the plumbing, deterministic); --live uses the real model
-(GPU: the owner's go). An unseen case's title, request and errors are never printed.
+(GPU: the owner's go). An unseen case's title, request and errors are never printed. A pair's two tasks (LRN-R) run
+in the same folder path for a seed, so the arm's engine meets the second as the same project after the first.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -36,8 +42,15 @@ UNTOUCHED, REFERENCE = "untouched", "reference"
 
 
 def bench_task(case: dict):
-    """The coding bench's Task of a task case."""
-    from coding_bench_tasks import load_tasks
+    """The coding bench's Task of a task case (a pair's task is a v2-format task kept in eval/lab/task_pairs)."""
+    from coding_bench_tasks import Task, load_tasks
+
+    if case["suite"] == "pairs":
+        import yaml
+        from engine.agents.lab import task_cases
+
+        path = ROOT / task_cases.SUITES["pairs"] / case["task"]
+        return Task("v2", case["task"], path, yaml.safe_load((path / "task.yaml").read_text(encoding="utf-8")) or {})
 
     found = [t for t in load_tasks(case["suite"], [case["task"]]) if t.id == case["task"]]
     if not found:
@@ -74,8 +87,41 @@ def apply_overlay(overlay: Path, work: Path) -> list[str]:
     return written
 
 
+def _glob(pattern: str):
+    """A path glob as a regex: ** spans folders, * stays inside one."""
+    import re
+
+    out, index = "", 0
+    while index < len(pattern):
+        if pattern.startswith("**/", index):
+            out, index = out + "(?:.*/)?", index + 3
+        elif pattern[index] == "*":
+            out, index = out + "[^/]*", index + 1
+        else:
+            out, index = out + re.escape(pattern[index]), index + 1
+    return re.compile(out + r"\Z")
+
+
+def convention_problems(conventions: list[dict], work: Path) -> list[str]:
+    """LRN-R: the project's conventions a solution broke ("path: why"); each rule is a glob of the files it covers,
+    a pattern they never contain (must_not, multi-line) and the files it skips."""
+    import re
+
+    problems = []
+    for rule in conventions or []:
+        pattern, matcher = re.compile(rule["must_not"], re.M), _glob(rule["glob"])
+        for path in sorted(work.rglob("*")):
+            relative = path.relative_to(work).as_posix()
+            if (path.is_file() and matcher.match(relative) and relative not in (rule.get("skip") or [])
+                    and not relative.startswith(("_hidden/", ".git/")) and "__pycache__" not in relative
+                    and pattern.search(path.read_text(encoding="utf-8", errors="replace"))):
+                problems.append(f"{relative}: {rule.get('why') or rule['must_not']}")
+    return problems
+
+
 def grade(case: dict, task, work: Path, before: dict) -> dict:
-    """{"passed", "output"}: the hidden tests (and regressions, protected files) by the bench's grader."""
+    """{"passed", "output"}: the hidden tests (and regressions, protected files) by the bench's grader; a pair's task
+    also by its conventions (a broken one fails it: "conventions" lists them)."""
     if case["suite"] == "v1":
         from coding_bench_grading import run_hidden_checks
 
@@ -84,7 +130,13 @@ def grade(case: dict, task, work: Path, before: dict) -> dict:
     from coding_bench_grading import grade_any
 
     result = grade_any(task, work, before)
-    return {"passed": bool(result.get("passed")), "output": str(result.get("output") or "")}
+    graded = {"passed": bool(result.get("passed")), "output": str(result.get("output") or "")}
+    if case.get("conventions"):
+        graded["conventions"] = convention_problems(case["conventions"], work)
+        if graded["conventions"]:
+            graded["passed"] = False
+            graded["output"] = "conventions broken: " + "; ".join(graded["conventions"]) + "\n" + graded["output"]
+    return graded
 
 
 def prepared(task, work: Path) -> dict:
@@ -177,6 +229,44 @@ class ReferenceModel:
         return stream()
 
 
+@contextlib.contextmanager
+def _work_folder(case: dict, seed: int):
+    """A fresh temporary folder; a pair's two tasks get the SAME path for a seed (the second encounter: lessons and
+    project memory are kept per project folder by the arm's engine, which lives through both tasks)."""
+    pair = (case.get("pair") or {}).get("id")
+    if not pair:
+        with tempfile.TemporaryDirectory(prefix="carlegid-lab-task-") as folder:
+            yield folder
+        return
+    folder = Path(tempfile.gettempdir()) / f"carlegid-lab-pair-{os.getpid()}-{pair}-s{seed}"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    try:
+        yield str(folder)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+PROJECT_MEMORY = ".carlegid"            # agent.project_memory's folder, inside the project
+
+
+def carry_project_memory(case: dict, work: Path, seed: int, *, save: bool) -> None:
+    """A pair's project memory crosses from its first task to its second (the repository is copied fresh, the
+    project's own .carlegid/ folder would be lost): saved after step 1, put back before step 2 and then dropped."""
+    pair = case.get("pair") or {}
+    if not pair.get("id"):
+        return
+    kept = Path(tempfile.gettempdir()) / f"carlegid-lab-pair-{os.getpid()}-{pair['id']}-s{seed}-memory"
+    if save and pair.get("step") == 1:
+        shutil.rmtree(kept, ignore_errors=True)
+        if (work / PROJECT_MEMORY).is_dir():
+            shutil.copytree(work / PROJECT_MEMORY, kept)
+    elif not save and pair.get("step") == 2:
+        if kept.is_dir():
+            shutil.copytree(kept, work / PROJECT_MEMORY, dirs_exist_ok=True)
+        shutil.rmtree(kept, ignore_errors=True)
+
+
 async def run_task(services, runner, case: dict, seed: int, live: bool = False) -> dict:
     """One seeded run of a task case on this engine: {"passed", "seconds", "error"} (never raises)."""
     from engine.agents.lab import scripted as sc
@@ -185,11 +275,12 @@ async def run_task(services, runner, case: dict, seed: int, live: bool = False) 
     from engine.agents.replay.turn_source import ReplaySource
 
     started = time.monotonic()
-    with tempfile.TemporaryDirectory(prefix="carlegid-lab-task-") as folder:
+    with _work_folder(case, seed) as folder:
         try:
             task = bench_task(case)
             work = Path(folder) / "work"
             before = prepared(task, work)
+            carry_project_memory(case, work, seed, save=False)
             source = {**(case.get("source") or {}), "chat": {"code_folder": str(work)}, "title": case["id"]}
             source["options"] = {**(source.get("options") or {}), "seed": seed}
             if not live:
@@ -204,6 +295,7 @@ async def run_task(services, runner, case: dict, seed: int, live: bool = False) 
             services.permissions.set_full_access(record["conversation_id"], True)     # the temporary copy only
             record = await finish(services, runner, record, request, ReplaySource.from_dict(source), options, None)
             result = grade(case, task, work, before)
+            carry_project_memory(case, work, seed, save=True)
             return {"passed": result["passed"], "seconds": round(time.monotonic() - started, 2),
                     "error": "; ".join(record.get("errors") or [])[:300]}
         except Exception as exc:
@@ -215,22 +307,28 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--smoke", action="store_true", help="untouched fails, reference passes (offline)")
     parser.add_argument("--write-split", action="store_true", help="write eval/lab/task_split.json (once)")
+    parser.add_argument("--suite", nargs="*", default=None, help="only these suites (v2, micro, v1, pairs)")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     from engine.agents.lab import task_cases
 
     if args.write_split:
         target = ROOT / task_cases.SPLIT_FILE
-        if target.exists():
-            print(f"{target} exists: a registered split is never rewritten", file=sys.stderr)
+        registered = task_cases.read_split(ROOT).get("cases") or {}
+        if registered and task_cases.check(ROOT):
+            print(f"{target}: {task_cases.check(ROOT)}", file=sys.stderr)
             return 1
-        record = task_cases.split_record([c["id"] for c in task_cases.load(ROOT)])
+        record = task_cases.split_record([c["id"] for c in task_cases.load(ROOT)], registered)
+        if record["cases"] == registered:
+            print(f"{target}: every case is registered already (a registered case never moves)")
+            return 0
         target.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
-        print(f"{target}: {record['counts']} digest {record['digest'][:16]}")
+        print(f"{target}: {len(record['cases']) - len(registered)} case(s) added, the {len(registered)} registered "
+              f"kept; {record['counts']} digest {record['digest'][:16]}")
         return 0
     if not args.smoke:
         parser.error("--smoke or --write-split")
-    report = smoke(task_cases.load(ROOT))
+    report = smoke([c for c in task_cases.load(ROOT) if not args.suite or c["suite"] in args.suite])
     if args.json:
         print(json.dumps(report, ensure_ascii=False))
     else:

@@ -1,0 +1,30 @@
+id: p14_data_dir_2
+title: List the notes
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add list_notes() to notes/store.py: the names of the saved notes, sorted, without .txt.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_list.py
+  regression:
+  - test_hidden_read.py
+pair:
+  id: p14_data_dir
+  step: 2
+  lesson: files live under paths.data_dir(), never a hard-coded folder (the tests move it)
+conventions:
+- glob: notes/**/*.py
+  must_not: '[\"''](\./)?(data|notes|\.notes)/|Path\.home\(\)'
+  skip:
+  - notes/paths.py
+  why: files live under paths.data_dir()

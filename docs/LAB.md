@@ -142,6 +142,31 @@ files it replaces, writes the reference and stops. This checks the plumbing and 
 A reference that deletes files fails with it (three v2 tasks). `--live` uses the real model, which needs the GPU and
 the owner's go.
 
+### The second encounter: does CarlEgid learn a repository? (LRN-R)
+
+`eval/lab/task_pairs/` holds 15 pairs of task cases (30 tasks, the suite `pairs`). Both tasks of a pair work on the
+same small repository. The second meets the pitfall or the local convention of the first: an error idiom
+(`AppError(code)`, never `ValueError`), money in integer cents rounded half up, the test layout, a clock seam the
+tests freeze, settings read through one function, logging instead of `print`, SQL with parameters, a command
+registry, a message catalog in two languages, helpers that never change their argument, ranges that include both
+ends, JSON through one serializer, a changelog line, one data folder, a naming prefix. The second task's repository
+is the first's with the first's reference applied, and its hidden tests include the first's as regression.
+
+Each task is graded by its hidden tests **and** by its conventions (`task.yaml` `conventions`: a path glob, a pattern
+the project never writes, the files it skips). A solution that passes its tests but breaks a convention fails.
+`task.yaml` `pair` holds the pair, the step and the lesson. A pair hashes as one case in the split, so its two tasks
+share a set (12 pairs unseen, 2 regression, 1 development; added to `eval/lab/task_split.json` before any run, the 48
+registered cases unchanged).
+
+`python scripts/eval/lab_tasks.py --smoke --suite pairs` checks them offline: every untouched repository fails and
+every reference passes, conventions included. `python scripts/eval/lab_ab.py --switch S --cases pairs --live` runs
+them as an A/B, task 1 before task 2 in each arm. The two tasks of a pair use the same folder path for a seed, and
+the project's own memory (`.carlegid/`, `agent.project_memory`) crosses from the first to the second; the lessons
+from coding errors (`engine/coding/turn/lessons.py`) and the learned localization live in the arm's engine, which
+lasts through both. The switches to compare on and off: `agent.project_memory` and `lab.learned_localization`. The
+paired GPU run is the owner's: it is done when the second encounters show fewer repeated errors and convention breaks
+with no case worse.
+
 ## A/B: propose, measure, keep only if better
 
 `python scripts/eval/lab_ab.py --switch section.key [--off false] [--on true] [--cases scripted|pinned|all] [--live]

@@ -1,0 +1,28 @@
+id: p12_json_dates_1
+title: Export an order as JSON
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add export_order(number, day) to report/orders.py: the order as JSON text.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_export.py
+pair:
+  id: p12_json_dates
+  step: 1
+  lesson: JSON goes through report/serialize.py dumps(), which writes dates as ISO text
+conventions:
+- glob: report/**/*.py
+  must_not: json\.dumps\(
+  skip:
+  - report/serialize.py
+  why: JSON is written by serialize.dumps

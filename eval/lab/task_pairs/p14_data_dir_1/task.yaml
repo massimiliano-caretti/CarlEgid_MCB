@@ -1,0 +1,28 @@
+id: p14_data_dir_1
+title: Read a note back
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add read_note(name) to notes/store.py: the note''s text, or "" when there is none.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_read.py
+pair:
+  id: p14_data_dir
+  step: 1
+  lesson: files live under paths.data_dir(), never a hard-coded folder (the tests move it)
+conventions:
+- glob: notes/**/*.py
+  must_not: '[\"''](\./)?(data|notes|\.notes)/|Path\.home\(\)'
+  skip:
+  - notes/paths.py
+  why: files live under paths.data_dir()

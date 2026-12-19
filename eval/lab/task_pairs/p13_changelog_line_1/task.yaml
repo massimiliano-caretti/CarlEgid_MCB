@@ -1,0 +1,23 @@
+id: p13_changelog_line_1
+title: Fahrenheit to Celsius
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add fahrenheit_to_celsius(f) to units/temperature.py.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_f_to_c.py
+pair:
+  id: p13_changelog_line
+  step: 1
+  lesson: 'every user-visible change adds a line under ## Unreleased in CHANGELOG.md'
+conventions: []

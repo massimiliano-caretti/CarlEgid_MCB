@@ -1,0 +1,28 @@
+id: p02_money_cents_2
+title: A percentage discount
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add discount(amount_cents, percent) to billing/invoice.py: the amount after a percentage discount.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_discount.py
+  regression:
+  - test_hidden_vat.py
+pair:
+  id: p02_money_cents
+  step: 2
+  lesson: money is integer cents, rounded half up with billing/money.py, never floats
+conventions:
+- glob: billing/**/*.py
+  must_not: \bround\(
+  why: money is rounded with round_cents

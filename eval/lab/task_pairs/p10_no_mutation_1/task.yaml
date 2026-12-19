@@ -1,0 +1,26 @@
+id: p10_no_mutation_1
+title: Sorted by a key
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add by_key(items, key) to lists/ops.py: the dicts sorted by that key.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_sort.py
+pair:
+  id: p10_no_mutation
+  step: 1
+  lesson: list helpers return a new list and never change their argument
+conventions:
+- glob: lists/**/*.py
+  must_not: \.(sort|reverse|remove|pop|clear)\(\)|\.(remove|pop|insert)\(
+  why: helpers never change their argument

@@ -1,0 +1,28 @@
+id: p07_sql_params_2
+title: Rename a user
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add rename_user(old, new) to store/users.py.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_rename.py
+  regression:
+  - test_hidden_city.py
+pair:
+  id: p07_sql_params
+  step: 2
+  lesson: SQL goes through db.query(sql, params) with ? placeholders, never formatted strings
+conventions:
+- glob: store/**/*.py
+  must_not: query\(\s*f[\"']|%\s*\(|\.format\(
+  why: SQL takes ? parameters, never a formatted string

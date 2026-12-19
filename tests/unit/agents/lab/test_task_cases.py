@@ -45,7 +45,8 @@ def lab_tasks():
 def test_the_task_cases_load_with_a_preregistered_split():
     counts = case_sets.counts(CASES)
     assert len(CASES) >= 30 and counts[case_sets.UNSEEN] >= 20
-    assert {c["suite"] for c in CASES} == {"v2", "micro", "v1"} and all(c["kind"] == task_cases.KIND_TASK for c in CASES)
+    assert {c["suite"] for c in CASES} == {"v2", "micro", "v1", "pairs"}
+    assert all(c["kind"] == task_cases.KIND_TASK for c in CASES)
     assert all(c["reference"] and c["source"]["request"] and len(c["content"]) == 16 for c in CASES)
     written = task_cases.read_split()
     assert set(written["cases"]) == set(BY_ID) and task_cases.check() == []

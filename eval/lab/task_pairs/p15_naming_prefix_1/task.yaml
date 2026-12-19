@@ -1,0 +1,26 @@
+id: p15_naming_prefix_1
+title: All the orders
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add the api function that returns all the orders, named as this module names them.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_orders.py
+pair:
+  id: p15_naming_prefix
+  step: 1
+  lesson: the api module's public functions are named get_<thing> / list_<things>
+conventions:
+- glob: api/views.py
+  must_not: ^def (?!get_|list_|_)
+  why: public names get_ / list_

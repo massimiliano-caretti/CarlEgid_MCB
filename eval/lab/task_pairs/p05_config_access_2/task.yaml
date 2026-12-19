@@ -1,0 +1,29 @@
+id: p05_config_access_2
+title: A configurable number of retries
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'request_options() must also return "retries" from the project''s settings (key net_retries, 2 when not
+  set).
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_retries.py
+  regression:
+  - test_hidden_timeout.py
+pair:
+  id: p05_config_access
+  step: 2
+  lesson: settings are read with conf/settings.py get(key, default), never os.environ
+conventions:
+- glob: net/**/*.py
+  must_not: os\.(environ|getenv)
+  why: settings come from conf.settings.get

@@ -10,6 +10,8 @@ each case are compared with SG-4's compare and the verdict is written to <data>/
     python scripts/eval/lab_ab.py --switch agent.x --cases tasks [--live]          the task cases (LAB-1b): real
                          coding problems graded by their hidden tests, k = 3 seeded runs per arm (worse = passes fewer
                          of 3); offline the model is the reference agent (the plumbing), --live the real model (GPU)
+    python scripts/eval/lab_ab.py --switch agent.lessons --cases pairs --live      LRN-R's 15 pairs only (task 1 then
+                         task 2 of each pair, in one folder path per seed: the second encounter of the same project)
 
 Before the first arm, the run is pre-registered (EV-9, engine/agents/lab/preregistration.py): the cases (ids, sets,
 hashes), the metric, the stop rule and the criteria in <data>/lab/<user>/ab/plans/<id>.json; each arm runs exactly
@@ -55,10 +57,10 @@ def _cases(kind: str, data_dir: Path, user: str | None) -> list[dict]:
     scripted = [c for c in sc.load([(sc.REPOSITORY_CASES, "repository"), (LabFiles(data_dir, user).cases_dir, "yours")])[0]
                 if c.get("baseline")]
     pinned = [{**c, "kind": sc.KIND_REPLAY} for c in suite.cases(ReplayFiles(data_dir, user))]
-    if kind == "tasks":
+    if kind in ("tasks", "pairs"):
         from engine.agents.lab import task_cases
 
-        return task_cases.load()
+        return [c for c in task_cases.load() if kind == "tasks" or c["suite"] == task_cases.PAIRS]
     return {"scripted": scripted, "pinned": pinned, "all": scripted + pinned}[kind]
 
 
@@ -166,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--switch", required=True, help="the settings key of the change (section.name)")
     parser.add_argument("--off", default="false", help="the value without the change (JSON, default false)")
     parser.add_argument("--on", default="true", help="the value with the change (JSON, default true)")
-    parser.add_argument("--cases", choices=("scripted", "pinned", "all", "tasks"), default="scripted")
+    parser.add_argument("--cases", choices=("scripted", "pinned", "all", "tasks", "pairs"), default="scripted")
     parser.add_argument("--live", action="store_true", help="the real model (needed by the pinned cases; GPU)")
     parser.add_argument("--only", nargs="*", default=None, metavar="ID", help="only these case ids (planned as such)")
     parser.add_argument("--seed", type=int, default=42)

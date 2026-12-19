@@ -7,15 +7,22 @@ in place, never copied):
   bench/suite_micro/<id>/   8 tasks (same format)
   bench/tasks/<id>/         8 tasks (v1 format: repo/, hidden/, task.yaml); their references live apart, in
                             eval/lab/task_references/v1/<id>/ (the bench's folders and fingerprints stay untouched)
+  eval/lab/task_pairs/<id>/ 30 tasks, 15 pairs (LRN-R, the second-encounter benchmark; v2 format): <pair>_1 and
+                            <pair>_2 work on the same small repository, the second meets the first's pitfall or local
+                            convention (task.yaml "pair": id, step, lesson); graded by the hidden tests (the second's
+                            include the first's as regression) and by "conventions" (lab_tasks.convention_problems:
+                            a path glob and a pattern the project never writes)
 
 A case: {"id": "task-<suite>-<folder>", "kind": "task", "suite", "task", "title", "set", "reference": bool,
+"pair": {"id", "step", "lesson"} (pairs only), "conventions": [...] (pairs only),
 "content": sha256 of the task's files and its reference (a changed task is a changed case for the pre-registration),
 "source": {"request": the task's prompt, "options": {"effort": "normal"}}}.
 
 THE SPLIT, pre-registered before any run (EV-9 sets, case_sets.py): eval/lab/task_split.json lists every case id with
 its set and the sha256 digest of that mapping. The rule, fixed with the file: u = the first 12 hex digits of
 sha256(SALT + ":" + id) / 16**12; unseen when u < UNSEEN_BELOW, development when u < DEVELOPMENT_BELOW, else
-regression; the cases already used to tune the harness are development whatever u says (CONTAMINATED: the lean-mode
+regression (a pair's two tasks hash on the pair, so they share a set); the cases already used to tune the harness are
+development whatever u says (CONTAMINATED: the lean-mode
 and trial plans' four v2 tasks, and suite_micro, the harness's quick iteration set). A case missing from the file
 (added later) gets the same rule; the registered ones never move (check() fails when the file, its digest or the rule
 disagree).
@@ -48,7 +55,8 @@ RUNS = 3
 SPLIT_FORMAT = 1
 SALT = "carlegid-lab-1b-2026-12-19"
 UNSEEN_BELOW, DEVELOPMENT_BELOW = 0.6, 0.8
-SUITES = {"v2": "bench/suite_v2", "micro": "bench/suite_micro", "v1": "bench/tasks"}
+SUITES = {"v2": "bench/suite_v2", "micro": "bench/suite_micro", "v1": "bench/tasks", "pairs": "eval/lab/task_pairs"}
+PAIRS = "pairs"
 REFERENCES_V1 = "eval/lab/task_references/v1"
 SPLIT_FILE = "eval/lab/task_split.json"
 # Used to tune the harness (eval/plans ca0-1h / ca0-trials4 / ca0-lean3 task_order; suite_micro is the harness's quick
@@ -66,7 +74,8 @@ def rule_set(identifier: str) -> str:
     """The pre-registered rule (module docstring)."""
     if identifier in CONTAMINATED or identifier.startswith("task-micro-"):
         return case_sets.DEVELOPMENT
-    u = int(hashlib.sha256(f"{SALT}:{identifier}".encode()).hexdigest()[:12], 16) / 16 ** 12
+    key = identifier.rsplit("_", 1)[0] if identifier.startswith(f"task-{PAIRS}-") else identifier  # a pair: one draw
+    u = int(hashlib.sha256(f"{SALT}:{key}".encode()).hexdigest()[:12], 16) / 16 ** 12
     return case_sets.UNSEEN if u < UNSEEN_BELOW else case_sets.DEVELOPMENT if u < DEVELOPMENT_BELOW \
         else case_sets.REGRESSION
 
@@ -116,9 +125,10 @@ def read_split(root: Path = PROJECT_ROOT) -> dict[str, Any]:
         return {}
 
 
-def split_record(identifiers: list[str]) -> dict[str, Any]:
-    """The split file's content for these ids (written once, before any run: lab_tasks.py --write-split)."""
-    mapping = {i: rule_set(i) for i in sorted(identifiers)}
+def split_record(identifiers: list[str], registered: dict[str, str] | None = None) -> dict[str, Any]:
+    """The split file's content for these ids (written before any run of them: lab_tasks.py --write-split). The
+    registered ones keep their set: a later write only adds the new cases (LRN-R's pairs on 2026-12-19)."""
+    mapping = {i: (registered or {}).get(i) or rule_set(i) for i in sorted({*identifiers, *(registered or {})})}
     return {"format": SPLIT_FORMAT, "rule": {"salt": SALT, "unseen_below": UNSEEN_BELOW,
                                              "development_below": DEVELOPMENT_BELOW,
                                              "contaminated": sorted(CONTAMINATED), "micro": "development"},
@@ -155,7 +165,9 @@ def load(root: Path = PROJECT_ROOT) -> list[dict[str, Any]]:
                       "title": str(spec.get("title") or folder), "set": registered.get(identifier)
                       or rule_set(identifier), "reference": reference is not None,
                       "content": content_hash(path, reference),
-                      "source": {"request": str(spec.get("prompt") or "").strip(), "options": {"effort": "normal"}}})
+                      "source": {"request": str(spec.get("prompt") or "").strip(), "options": {"effort": "normal"}},
+                      **({"pair": dict(spec["pair"]), "conventions": list(spec.get("conventions") or [])}
+                         if isinstance(spec.get("pair"), dict) else {})})
     return cases
 
 

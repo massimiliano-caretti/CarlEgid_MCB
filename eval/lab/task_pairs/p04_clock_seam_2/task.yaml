@@ -1,0 +1,30 @@
+id: p04_clock_seam_2
+title: An account's age in days
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add age_days(account) to app/accounts.py: whole days since the account was created.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_age.py
+  regression:
+  - test_hidden_expired.py
+pair:
+  id: p04_clock_seam
+  step: 2
+  lesson: time comes from app/clock.py now(), never datetime.now() (the tests freeze it)
+conventions:
+- glob: app/**/*.py
+  must_not: datetime\.(now|utcnow|today)\(
+  skip:
+  - app/clock.py
+  why: the current time comes from app.clock.now()

@@ -1,0 +1,23 @@
+id: p11_inclusive_ranges_1
+title: Pages of a range
+category: second_encounter
+language: python
+difficulty: easy
+time_budget_s: 300
+requires:
+- python
+prompt: 'Add page_count(first, last) to ranges/core.py: how many pages a print range from first to last covers.
+
+  '
+visible:
+  command: pytest
+  expect: pass
+check:
+  kind: pytest
+  target:
+  - test_hidden_pages.py
+pair:
+  id: p11_inclusive_ranges
+  step: 1
+  lesson: ranges in this project include both ends (see ranges/README.md)
+conventions: []
