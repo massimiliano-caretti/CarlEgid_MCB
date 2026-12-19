@@ -222,8 +222,12 @@ def _limit_arguments(limits: "ResourceLimits | None") -> list[str]:
 def container_arguments(engine: str, image: str, workspace: Path, writable: list[Path], readable: list[Path], cwd: Path,
                         network: bool, gpu: bool, agent: Any = None, scratch: Path | None = None,
                         limits: "ResourceLimits | None" = None, cache: Path | None = None,
-                        run_id: str | None = None) -> list[str]:
-    """`<engine> run` arguments equivalent to the task profile; the command follows the image name."""
+                        run_id: str | None = None, tmp: Path | None = None) -> list[str]:
+    """
+    `<engine> run` arguments equivalent to the task profile; the command follows the image name. tmp: the chat's own
+    /tmp folder (chat_tmp.py), mounted at /tmp and /var/tmp as with bubblewrap (None: empty private ones).
+    """
+    from engine.sandbox.core.chat_tmp import MOUNTS as TMP_MOUNTS
     from engine.sandbox.core.mounts import _existing, _under, home_toolchains, ipc_free
 
     home = Path(os.path.realpath(Path.home()))
@@ -231,7 +235,9 @@ def container_arguments(engine: str, image: str, workspace: Path, writable: list
     arguments = [engine, "run", "--rm", "-i", "--init", "--pull", "never",
                  "--label", "carlegid.sandbox=1", "--label", f"{RUN_LABEL}={run_id or new_run_id()}",
                  "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-                 "--tmpfs", "/tmp", "--tmpfs", "/var/tmp", "--tmpfs", str(home)]
+                 *(["--tmpfs", "/tmp", "--tmpfs", "/var/tmp"] if tmp is None
+                   else [part for sub, target in TMP_MOUNTS for part in ("-v", f"{tmp / sub}:{target}")]),
+                 "--tmpfs", str(home)]
     if not network:
         arguments += ["--network", "none"]                      # on: the engine's default (rootless: pasta / slirp)
     if name == "podman":

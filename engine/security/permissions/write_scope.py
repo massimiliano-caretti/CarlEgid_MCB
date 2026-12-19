@@ -24,7 +24,8 @@ work on CarlEgid itself).
 Turns without an open project (the code lives in the chat's working folder) and conversation turns are unchanged:
 the check is called by the permission step of the agent loop (engine/agents/loop/tools.py) only for coding turns
 with a project. The judgement reuses the impact of shell / Python calls (engine/security/permissions/impact/) and
-the target paths of the write tools; writes into the temp folders stay allowed (the sandbox gives a private /tmp).
+the target paths of the write tools; writes into the temp folders stay allowed (the sandbox gives the chat its own
+/tmp: engine/sandbox/core/chat_tmp.py).
 """
 
 from __future__ import annotations

@@ -565,19 +565,18 @@ def delivery_stem(context: ToolContext, folder: Path, stem: str, suffixes: list[
 def snapshot_files(directory: Path) -> dict[Path, float]:
     """
     Map file -> modification time, to discover what a command produced. The scripts/ folders below `directory` are
-    left out (only the parts BELOW it count: a working folder inside a ".../scripts/..." tree is still scanned).
+    left out (only the parts BELOW it count: a working folder inside a ".../scripts/..." tree is still scanned), and so
+    is the chat's own /tmp folder (engine/sandbox/core/chat_tmp.py, ".tmp": an unpacked archive there is never walked).
     """
-    if not directory.exists():
-        return {}
     snapshot: dict[Path, float] = {}
-    for path in directory.rglob("*"):
-        if "scripts" in path.relative_to(directory).parts:
-            continue
-        try:
-            if path.is_file():
-                snapshot[path] = path.stat().st_mtime
-        except OSError:                 # removed (or unreadable) while the command was still running
-            continue
+    for root, dirs, files in os.walk(directory):
+        dirs[:] = [name for name in dirs if name != "scripts" and not (name == ".tmp" and root == str(directory))]
+        for path in (Path(root) / name for name in files if name != "scripts"):
+            try:
+                if path.is_file():
+                    snapshot[path] = path.stat().st_mtime
+            except OSError:             # removed (or unreadable) while the command was still running
+                continue
     return snapshot
 
 

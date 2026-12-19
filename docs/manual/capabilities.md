@@ -30,8 +30,14 @@ The project folder becomes the root of paths, searches and tests. Tools: `edit_f
 read can be edited), `search_code`, `find_files`, `file_outline`, `code_navigation`, `run_tests`, `shell_session`,
 `undo_changes`. Commands and scripts run in a sandbox (bubblewrap, or a Podman / Docker container): writes only in the
 project and the chat's folder, network off unless a command asks with a reason; optionally one container kept for
-the whole session (`sandbox.session_container`, off by default: [configuration](configuration.md)). Every turn is a
-restore point.
+the whole session (`sandbox.session_container`, off by default: [configuration](configuration.md)). Inside, `/tmp`
+and `/var/tmp` are the chat's own folders: what one command leaves there the next command of the same chat finds,
+never the computer's `/tmp` nor another chat's (removed with the chat, the oldest entries dropped past a size cap).
+The programs installed in your home folder that CarlEgid finds (also those linked into `~/.local/bin` from another
+folder, and the folders of `tools.extra_program_dirs`) are on the commands' PATH, read-only; keys, keyrings, mail,
+settings and caches stay hidden. Downloading a program by hand (`curl` / `wget` / `aria2c` of an archive, package or
+installer, or `curl ... | sh`) is an install: it asks like `install_package`, every time. Every turn is a restore
+point.
 Benchmarks: `python scripts/bench/run_coding_bench.py` (results are local; none is claimed yet). Code:
 `engine/coding/`, `engine/tools/code/`, `engine/sandbox/`.
 

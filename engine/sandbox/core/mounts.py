@@ -267,6 +267,18 @@ def cache_paths(entries: list[str] | tuple[str, ...] | None) -> list[Path]:
     return result
 
 
+def tmp_arguments(tmp: Path | None, option: str = "--bind") -> list[str]:
+    """
+    /tmp and /var/tmp of a run: the chat's own persistent folder (chat_tmp.py) when the plan has one, else empty
+    tmpfs ones (helpers and runs outside a chat). `option`: the bind option of the backend.
+    """
+    if tmp is None:
+        return ["--tmpfs", "/tmp", "--tmpfs", "/var/tmp"]
+    from engine.sandbox.core.chat_tmp import MOUNTS
+
+    return [part for sub, target in MOUNTS for part in (option, str(tmp / sub), target)]
+
+
 def _binds(arguments: list[str], option: str, paths: list[Path]) -> None:
     for path in paths:
         arguments += [option, str(path), str(path)]
@@ -274,12 +286,12 @@ def _binds(arguments: list[str], option: str, paths: list[Path]) -> None:
 
 def _task_arguments(bwrap: str, workspace: Path, writable: list[Path], readable: list[Path], cwd: Path,
                     network: bool, gpu: bool, agent: Any = None, scratch: Path | None = None,
-                    limited: Path | None = None) -> list[str]:
+                    limited: Path | None = None, tmp: Path | None = None) -> list[str]:
     home = Path(os.path.realpath(Path.home()))
     arguments = [bwrap, "--ro-bind", "/", "/"]
     # the GPU's devices: the host's /dev, but its shared memory (other programs' segments) replaced by a private one
     arguments += ["--dev-bind", "/dev", "/dev", "--tmpfs", "/dev/shm"] if gpu else ["--dev", "/dev"]
-    arguments += ["--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/var/tmp"]
+    arguments += ["--proc", "/proc", *tmp_arguments(tmp)]       # the chat's own /tmp (chat_tmp.py)
     arguments += host_ipc_masks(network)            # no host /run (sockets, buses, /run/user): before every bind
     for hidden in _existing(list(getattr(agent, "sandbox_hidden_paths", None) or DEFAULT_HIDDEN_PATHS)):
         if hidden != Path("/") and not _under(home, hidden):
@@ -331,7 +343,7 @@ def _unique_dirs(paths: list[Path | str | None]) -> list[Path]:
 def sandbox_prefix(mode: str, workspace: Path, extra_writable: list[Path] | None = None, cwd: Path | None = None, *,
                    network: bool | None = None, readable: list[Path] | None = None, gpu: bool | None = None,
                    agent: Any = None, scratch: Path | None = None, limits: "ResourceLimits | None" = None,
-                   limited: Path | None = None, project: Path | None = None) -> list[str]:
+                   limited: Path | None = None, project: Path | None = None, tmp: Path | None = None) -> list[str]:
     """
     bwrap arguments to put before the command (empty list = no isolation: mode off, or bubblewrap unavailable,
     which is logged once and reported in Settings). cwd: starting folder (default workspace).
@@ -339,6 +351,7 @@ def sandbox_prefix(mode: str, workspace: Path, extra_writable: list[Path] | None
     proxy socket, bound read-only when the network is off (task profile with bubblewrap only; plan_for adds the relay).
     The task profile's backend (agent.sandbox_backend, container.select_backend): bubblewrap, a container (project:
     whose cache folder it mounts), or a refusal prefix that runs nothing when the chosen container is not ready.
+    tmp: the chat's own /tmp folder (chat_tmp.py), bound at /tmp and /var/tmp; None = empty private ones.
     """
     profile = normalize_profile(mode)
     if profile == PROFILE_OFF:
@@ -363,7 +376,7 @@ def sandbox_prefix(mode: str, workspace: Path, extra_writable: list[Path] | None
             return _container.container_arguments(
                 _container.engine_for(agent), _container.image_of(agent), workspace, writable,
                 _unique_dirs(list(readable or [])), Path(cwd or workspace).resolve(), network=bool(network), gpu=bool(gpu),
-                agent=agent, scratch=scratch, limits=limits, cache=_container.cache_dir(project or workspace))
+                agent=agent, scratch=scratch, limits=limits, cache=_container.cache_dir(project or workspace), tmp=tmp)
     if not bwrap:
         _warn_once("bwrap-missing", "bubblewrap not installed: the agent's code runs without file system isolation "
                                     f"(resource limits only). Install it: {install_hint()}")
@@ -381,12 +394,14 @@ def sandbox_prefix(mode: str, workspace: Path, extra_writable: list[Path] | None
             _warn_once("bwrap-broken", _detection_module.namespaces_warning())
             return []
         return _task_arguments(bwrap, workspace, writable, _unique_dirs(list(readable or [])), start,
-                               network=bool(network), gpu=bool(gpu), agent=agent, scratch=scratch, limited=limited)
+                               network=bool(network), gpu=bool(gpu), agent=agent, scratch=scratch, limited=limited,
+                               tmp=tmp)
     # "workspace" profile (compatibility): reads everything, writes in the chat folder, the project and the caches
     home = Path.home()
     arguments = [
         bwrap, "--ro-bind", "/", "/", "--dev-bind", "/dev", "/dev", "--proc", "/proc",
-        "--tmpfs", "/tmp", *host_ipc_masks(network is not False), "--die-with-parent", "--unshare-pid",
+        *(tmp_arguments(tmp)[:3] if tmp is not None else ["--tmpfs", "/tmp"]), *host_ipc_masks(network is not False),
+        "--die-with-parent", "--unshare-pid",
     ]
     if network is False:
         arguments += [*resolver_masks(), "--unshare-net"]

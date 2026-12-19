@@ -47,6 +47,7 @@ class SandboxRun:
     dependency_changes: list[str] = field(default_factory=list)
     seconds: float = 0.0
     deletion_note: str = ""                 # what the deletion snapshot put back (security/deletion_runtime.py)
+    tmp_note: str = ""                      # what the chat's /tmp cap removed (chat_tmp.py)
     session_text: str | None = field(default=None, repr=False)     # the session container's note, made once
 
     def note(self) -> str:
@@ -69,7 +70,7 @@ class SandboxRun:
             if getattr(self.plan, "session", None) is not None:
                 from engine.sandbox.session.report import session_note
                 self.session_text = session_note(self.plan)
-        notes = "\n".join(text for text in (self.session_text, self.deletion_note) if text)
+        notes = "\n".join(text for text in (self.session_text, self.deletion_note, self.tmp_note) if text)
         if not parts:
             return notes
         network = f"network {self.plan.network_label}"
@@ -153,6 +154,10 @@ async def run_sandboxed(plan: SandboxPlan, command: list[str] | str, cwd: Path, 
         warm_tests.POOL.discard_folder(Path(cwd))                     # new dependencies: its warm server starts again
     deletion_note = await net.settle() if net is not None else ""
     run = SandboxRun(code, output, plan, reason, changes, seconds, deletion_note)
+    if getattr(plan, "tmp_dir", ""):                    # the chat's /tmp under its cap (checked every CHECK_EVERY_S)
+        from engine.sandbox.core import chat_tmp
+        if chat_tmp.due(Path(plan.tmp_dir)):
+            run.tmp_note = await asyncio.to_thread(chat_tmp.prune, Path(plan.tmp_dir))
     record_run(workspace, {
         "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "label": label[:200], **plan.describe(), "exit_code": code,
         "exit_reason": reason or "exit", "seconds": round(seconds, 2), "dependency_changes": changes,
@@ -295,8 +300,8 @@ def call_sandbox(context: "ToolContext", tool_name: str, arguments: dict, impact
             return result
     zone = zone_for(context)
     outside = impact.outside(zone)
-    # Existing paths of the shared temp folders named explicitly by the call are the real ones (the private /tmp
-    # of the sandbox is for everything else)
+    # Existing paths of the shared temp folders named explicitly by the call are the real ones (the chat's own /tmp
+    # of the sandbox, chat_tmp.py, is for everything else)
     shared_tmp = [Path("/tmp"), Path("/var/tmp")]
     named_tmp = lambda paths: [p for p in paths if any(p != t and p.is_relative_to(t) for t in shared_tmp)  # noqa: E731
                                and not _under_any(p, zone.writable_roots)]

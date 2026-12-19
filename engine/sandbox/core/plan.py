@@ -17,6 +17,7 @@ from engine.core.platform import net_block
 from engine.sandbox.core.profiles import NETWORK_ON_PURPOSES, PROFILE_HOST, PROFILE_OFF, PROFILE_TASK, normalize_profile
 from engine.sandbox.core.detection import CONTAINER_RUNTIMES, _warn_once
 from engine.sandbox.core.limits import ResourceLimits
+from engine.sandbox.core import chat_tmp
 from engine.sandbox.core import limits as _limits_module   # patched names: read at call time
 from engine.sandbox.core.mounts import SECRET_ENV, _under, _unique_dirs, host_secret_pattern
 from engine.sandbox.core.program_binds import search_path
@@ -75,6 +76,8 @@ class SandboxPlan:
     # session run; its prepare() switches the prefix to `<engine> exec ... <container>` (shell_program: the image's)
     session: Any = field(default=None, repr=False, compare=False)
     shell_program: str = "/bin/bash"
+    # The chat's own /tmp (chat_tmp.py), bound at /tmp and /var/tmp of the isolated runs ("" = empty private ones)
+    tmp_dir: str = ""
 
     @property
     def network_label(self) -> str:
@@ -352,6 +355,7 @@ def plan_for(context: "ToolContext", *, purpose: str, writable: list[Path] | Non
         endpoint = endpoint_for(limited_hosts)          # None: the proxy did not start, the run stays offline
     scratch = context.workspace / SCRATCH_FOLDER       # the chat's scratch folder (engine/coding/workspace/scratch.py)
     scratch.mkdir(parents=True, exist_ok=True)
+    tmp = chat_tmp.folder_of(context.workspace) if chosen != PROFILE_OFF else None   # the chat's own /tmp
     timeout = float(timeout_s or getattr(agent, "command_timeout_s", 600) or 600)
     limits = ResourceLimits.from_settings(agent, timeout) if chosen != PROFILE_OFF else None
     if environment is not None:
@@ -362,7 +366,8 @@ def plan_for(context: "ToolContext", *, purpose: str, writable: list[Path] | Non
     write = _unique_dirs([*project, *(writable or [])])
     prefix = _mounts_module.sandbox_prefix(chosen, context.workspace, extra_writable=write, cwd=cwd or context.code_root, network=network,
                             readable=readable, gpu=bool(gpu), agent=agent, scratch=scratch, limits=limits,
-                            limited=endpoint.folder if endpoint else None, project=context.project_root)
+                            limited=endpoint.folder if endpoint else None, project=context.project_root, tmp=tmp)
+    tmp = tmp if prefix else None                       # bound only by the sandbox's own prefix (never limits only)
     if not prefix and chosen != PROFILE_OFF and getattr(agent, "sandbox_required", False) is True:
         # SR26-21: isolation is required and this computer cannot give it: refused, never run with limits only
         from engine.sandbox.core.container import refusal_prefix
@@ -423,7 +428,8 @@ def plan_for(context: "ToolContext", *, purpose: str, writable: list[Path] | Non
                        container_engine=prefix[0] if in_container else "", container_run=run_id_of(prefix),
                        container_image=image_of(agent) if in_container else "",
                        environment_name=environment.name if environment is not None else "",
-                       injected_env=environment.injected() if environment is not None else {})
+                       injected_env=environment.injected() if environment is not None else {},
+                       tmp_dir=str(tmp) if tmp is not None else "")
     if include_project and getattr(getattr(services.settings, "sandbox", None), "session_container", False):
         from engine.sandbox.session.binding import attach   # sandbox.session_container (PC-3.1): nothing starts here
         attach(plan, context, cwd or context.code_root)

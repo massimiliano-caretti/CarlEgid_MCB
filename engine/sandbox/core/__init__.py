@@ -19,12 +19,14 @@ Profiles (agent.sandbox in settings.yaml):
                folders of engine/core/platform/program_paths.py (also appended to the PATH), read-only; never a
                private place (keys, keyrings, mail, Trash, configuration, caches, CarlEgid's data folder) nor a
                folder holding one, and only the program file of a project folder (.git / .env)
-             - /tmp and /var/tmp private (tmpfs); the host's /run hidden whole (an empty tmpfs: no docker.sock or
-               podman socket, no system or session D-Bus, no /run/user with its ssh-agent, gpg-agent, keyring,
-               pulse/pipewire, wayland; a run with network gets the resolver file /etc/resolv.conf points to back,
-               read-only: mounts.host_ipc_masks); secret-looking environment variables removed (TOKEN, SECRET,
-               PASSWORD, API_KEY, ...) and those pointing at host IPC (XDG_RUNTIME_DIR, DOCKER_HOST, DISPLAY, the
-               bus addresses...: mounts.SOCKET_ENV)
+             - /tmp and /var/tmp: the chat's own persistent folders (chat_tmp.py: <working folder>/.tmp/tmp and
+               .tmp/var-tmp), kept from one command of the chat to the next, separate from the host's /tmp and from
+               every other chat, under a size cap (runs outside a chat: empty tmpfs ones)
+             - the host's /run hidden whole (an empty tmpfs: no docker.sock or podman socket, no system or session
+               D-Bus, no /run/user with its ssh-agent, gpg-agent, keyring, pulse/pipewire, wayland; a run with
+               network gets the resolver file /etc/resolv.conf points to back, read-only: mounts.host_ipc_masks);
+               secret-looking environment variables removed (TOKEN, SECRET, PASSWORD, API_KEY, ...) and those
+               pointing at host IPC (XDG_RUNTIME_DIR, DOCKER_HOST, DISPLAY, the bus addresses...: mounts.SOCKET_ENV)
              - network per action: OFF by default for tests, scripts, shell commands, the persistent terminal and
                its background processes (agent.sandbox_network_projects or a "network for this project" grant turn
                it on for a project; the model can ask for it with a reason, which opens a permission dialog), ON
