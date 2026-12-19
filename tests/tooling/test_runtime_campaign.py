@@ -167,13 +167,101 @@ def test_newcombe_upper_bound():
 
 
 def test_the_dry_run_lists_pairs_checks_and_budget(capsys):
-    assert campaign_module.main(["--dry-run", "--engines", "ollama,llamacpp"]) == 0
+    assert campaign_module.main(["--dry-run", "--plain", "--engines", "ollama,llamacpp"]) == 0
     shown = capsys.readouterr().out
     assert "ollama -> llamacpp: x30" in shown and "llamacpp -> ollama: x30" in shown
     assert "hang, load_error" in shown and "third_party, orphans" in shown and "within" in shown
-    assert campaign_module.main(["--dry-run"]) == 0
+    assert campaign_module.main(["--dry-run", "--plain"]) == 0
     shown = capsys.readouterr().out
     assert "20 directed pairs" in shown and "OVER" in shown and "to fit" in shown       # five engines: not in 2 h
-    assert campaign_module.main(["--run"]) == 2                                          # RT-10: never from here yet
     with pytest.raises(SystemExit):
         campaign_module.main(["--dry-run", "--engines", "nonexistent"])
+
+
+def fake_discovery(monkeypatch, runnable: set[str]) -> None:
+    rig_module = importlib.import_module("runtime_rig")
+    rows = {engine: {"model": f"{engine}-model", "detail": "fake", "why_not": "" if engine in runnable else "absent"}
+            for engine in campaign_module.load_plan()["engines"]}
+    monkeypatch.setattr(rig_module, "discover", lambda vllm_model="": rows)
+
+
+def test_the_dry_run_keeps_the_engines_this_computer_can_run_and_says_why_not(monkeypatch, capsys):
+    fake_discovery(monkeypatch, {"llamacpp", "vllm", "strata"})
+    assert campaign_module.main(["--dry-run", "--fit"]) == 0
+    shown = capsys.readouterr().out
+    assert "ollama    LEFT OUT" in shown and "llamacpp  ok" in shown
+    assert "6 directed pairs" in shown and "--fit: the other pairs x3" in shown and "within" in shown
+    fake_discovery(monkeypatch, {"strata"})
+    with pytest.raises(SystemExit):                                  # one engine: nothing to switch between
+        campaign_module.main(["--run"])
+    with pytest.raises(SystemExit):                                  # an engine named that cannot run here
+        campaign_module.main(["--run", "--engines", "strata,vllm"])
+
+
+def test_fit_lowers_only_the_other_pairs_until_the_limit_holds():
+    plan = campaign_module.load_plan()
+    engines = ["llamacpp", "vllm", "strata"]
+    assert not campaign_module.estimate(plan, "reduced", engines)["within"]
+    lower, reps = campaign_module.fitted(plan, "reduced", engines)
+    assert reps == 3 and campaign_module.estimate(lower, "reduced", engines)["within"]
+    assert plan["profiles"]["reduced"]["repetitions"] == 5                         # the frozen plan untouched
+    same, none = campaign_module.fitted(plan, "reduced", ["ollama", "llamacpp"])
+    assert none is None and same is plan
+
+
+class StoppingRig(FakeRig):
+    """Stops (as a kill would) at the n-th switch, once."""
+
+    def __init__(self, stop_at: int, **faults):
+        super().__init__(**faults)
+        self.calls, self.stop_at = 0, stop_at
+
+    def switch(self, engine: str, model: str, timeout: float) -> Call:
+        self.calls += 1
+        if self.calls == self.stop_at:
+            raise KeyboardInterrupt
+        return super().switch(engine, model, timeout)
+
+
+def test_a_stopped_campaign_goes_on_from_its_checkpoint_with_every_pair_whole(tmp_path):
+    plan, checkpoint = small_plan(), tmp_path / "checkpoint.json"
+    first = StoppingRig(stop_at=70)                                 # inside the off mode's second pair
+    with pytest.raises(KeyboardInterrupt):
+        campaign_module.run_campaign(first, plan, "reduced", ENGINES, wait=lambda s: None, log=lambda _: None,
+                                     checkpoint=checkpoint)
+    kept = json.loads(checkpoint.read_text(encoding="utf-8"))
+    assert kept["done"] == ["off:ollama->llamacpp"]
+    assert {o["pair"] for o in kept["outcomes"]} == {"ollama->llamacpp"}
+    again = FakeRig()
+    campaign = campaign_module.run_campaign(again, plan, "reduced", ENGINES, wait=lambda s: None, log=lambda _: None,
+                                            checkpoint=checkpoint)
+    row = campaign_module.verdict(campaign, plan, "reduced", ENGINES)
+    assert row["verdict"] == "adopt", row["reason"]
+    modes = row["evidence"]["summary"]["modes"]
+    assert modes["off"]["checks"]["switch"] == {"passed": 20, "total": 20}         # nothing counted twice
+    assert json.loads(checkpoint.read_text(encoding="utf-8"))["done"][-1] == "on:end"
+    with pytest.raises(SystemExit):                                  # another profile never reads this checkpoint
+        campaign_module.load_checkpoint(checkpoint, "full")
+
+
+def test_a_pause_unloads_waits_and_starts_the_repetition_again_from_a():
+    plan, rig = small_plan(), FakeRig()
+    answers = iter(["a chat in progress", "", *([""] * 500)])
+    slept, said = [], []
+    pause = campaign_module.pause_while_busy(rig, log=said.append, sleep=slept.append, busy=lambda: next(answers))
+    unloaded = []
+    rig.unload_all = lambda: unloaded.append(True) or FakeRig.unload_all(rig)
+    campaign = campaign_module.run_campaign(rig, plan, "reduced", ENGINES, wait=lambda s: None, log=lambda _: None,
+                                            pause=pause)
+    assert slept == [15] and said[0].startswith("paused: a chat in progress") and said[-1] == "going on"
+    assert len(unloaded) >= 5                                        # every pair's start, plus the pause
+    row = campaign_module.verdict(campaign, plan, "reduced", ENGINES)
+    assert row["verdict"] == "adopt", row["reason"]
+
+
+def test_an_engine_the_rig_may_not_hang_has_no_hang_check():
+    plan, rig = small_plan(), FakeRig()
+    rig.can_hang = lambda engine: engine != "ollama"
+    campaign = campaign_module.run_campaign(rig, plan, "reduced", ENGINES, wait=lambda s: None, log=lambda _: None)
+    hangs = [o for o in campaign.outcomes if o.check == "hang"]
+    assert {o.pair for o in hangs} == {"ollama->llamacpp"} and len(hangs) == 2        # B = llamacpp, both modes

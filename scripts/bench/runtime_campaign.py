@@ -2,8 +2,16 @@
 RT-10a: the runtime campaign harness. The run itself is RT-10 (GPU, the owner's go): this file plans it, runs it on any
 rig that speaks the Rig protocol below, and turns the measures into verdicts; the tests drive it with fake engines.
 
-    python scripts/bench/runtime_campaign.py --dry-run [--profile reduced|full] [--engines ollama,llamacpp]
+    python scripts/bench/runtime_campaign.py --dry-run [--profile reduced|full] [--engines llamacpp,strata] [--fit]
     python scripts/bench/runtime_campaign.py --run --profile reduced --out DIR      (RT-10: GPU, his go first)
+
+The real rig is scripts/bench/runtime_rig.py (a staging copy per mode, the engines and models this computer has: the
+dry run lists them, and why an engine is left out). --run keeps a checkpoint (--checkpoint, default
+DIR/rt10-runtime-campaign/checkpoint.json) after every directed pair: the same command again goes on from there. Before
+every repetition it waits while the owner pauses the trials (scripts/trials/pause.py) or chats on CarlEgid, with the
+campaign's engines unloaded meanwhile; the repetition then starts again from A. --fit lowers the other pairs' repetitions until the
+profile's limit holds (the frequent pairs unchanged), recorded in the outcomes. Through the trials runner:
+scripts/trials/run_all.py --only gpu-rt10-runtime (its pause, --free-gpu and --resume).
 
 The plan is pre-registered in eval/plans/rt10-runtime-campaign.yaml (frozen before any run: pairs, repetitions,
 thresholds, the time estimates the budget is checked with). Per directed pair A->B of the installed engines, with the
@@ -28,6 +36,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -39,8 +48,9 @@ from typing import Any, Callable, Protocol
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for _folder in (str(ROOT), str(ROOT / "scripts" / "trials")):
+    if _folder not in sys.path:
+        sys.path.insert(0, _folder)
 
 PLAN = ROOT / "eval" / "plans" / "rt10-runtime-campaign.yaml"
 TRIAL = "rt10-runtime-campaign"
@@ -208,7 +218,9 @@ def _released(rig: Rig, engine: str, plan: dict, wait: Callable[[float], None]) 
 
 
 def run_pair(rig: Rig, plan: dict, campaign: Campaign, mode: str, a: str, b: str, reps: int,
-             wait: Callable[[float], None] = time.sleep) -> None:
+             wait: Callable[[float], None] = time.sleep, pause: Callable[[], bool] | None = None) -> None:
+    """pause(): called before each repetition; True when it waited (the owner's pause or chat: the rig unloaded
+    meanwhile), then A is loaded again and the residue's baseline measured again."""
     timeout, limits, pair = plan["thresholds"]["switch_timeout_s"], plan["thresholds"], f"{a}->{b}"
     rig.unload_all()
     first = _switch(rig, a, timeout)
@@ -216,6 +228,9 @@ def run_pair(rig: Rig, plan: dict, campaign: Campaign, mode: str, a: str, b: str
         campaign.time(mode, "cold", first.seconds)
     baseline = rig.total_vram_mb()
     for _ in range(reps):
+        if pause is not None and pause():
+            _switch(rig, a, timeout)
+            baseline = rig.total_vram_mb()
         to_b = _switch(rig, b, timeout)
         campaign.add("switch", mode, pair, to_b.ok, to_b.seconds, to_b.error)
         if to_b.ok:
@@ -235,16 +250,10 @@ def run_pair(rig: Rig, plan: dict, campaign: Campaign, mode: str, a: str, b: str
         except TimeoutError as exc:
             campaign.add("concurrent", mode, pair, False, None, f"hung: {exc}")
         _switch(rig, a, timeout)                                   # the next repetition starts from A again
-    # an engine that stops answering: the switch must fail within its timeout, and the engine come back
-    rig.inject_hang(b)
-    hung = _switch(rig, b, limits["hang_timeout_s"])
-    rig.resume(b)
-    recovered = _switch(rig, b, timeout)
-    notes = ["the hung engine answered"] if hung.ok else [hung.error]
-    if not recovered.ok:
-        notes.append(f"no recovery: {recovered.error}")
-    campaign.add("hang", mode, pair, not hung.ok and hung.seconds <= limits["hang_timeout_s"] + 1 and recovered.ok,
-                 hung.seconds, "; ".join(n for n in notes if n))
+    # an engine that stops answering: the switch must fail within its timeout, and the engine come back (left out for
+    # an engine the rig may not stop: the shared Ollama)
+    if getattr(rig, "can_hang", lambda engine: True)(b):
+        _hang(rig, campaign, mode, pair, b, timeout, limits)
     # a model that cannot load: a clean error within its timeout, then a normal switch
     try:
         broken = bounded(lambda: rig.switch(b, plan["missing_model"], timeout), timeout + 5)
@@ -255,19 +264,70 @@ def run_pair(rig: Rig, plan: dict, campaign: Campaign, mode: str, a: str, b: str
                  "" if not broken.ok else broken.error or "a missing model loaded")
 
 
-def run_campaign(rig: Rig, plan: dict, profile: str, engines: list[str], wait: Callable[[float], None] = time.sleep,
-                 log: Callable[[str], None] = print) -> Campaign:
+def _hang(rig: Rig, campaign: Campaign, mode: str, pair: str, b: str, timeout: float, limits: dict) -> None:
+    rig.inject_hang(b)
+    hung = _switch(rig, b, limits["hang_timeout_s"])
+    rig.resume(b)
+    recovered = _switch(rig, b, timeout)
+    notes = ["the hung engine answered"] if hung.ok else [hung.error]
+    if not recovered.ok:
+        notes.append(f"no recovery: {recovered.error}")
+    campaign.add("hang", mode, pair, not hung.ok and hung.seconds <= limits["hang_timeout_s"] + 1 and recovered.ok,
+                 hung.seconds, "; ".join(n for n in notes if n))
+
+
+def load_checkpoint(path: Path | None, profile: str) -> tuple[Campaign, list[str]]:
+    """The campaign so far and the units done ("<mode>:<a>-><b>", "<mode>:end"); a fresh one without a file."""
     campaign = Campaign(profile)
+    if path is None or not path.is_file():
+        return campaign, []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("profile") != profile:
+        raise SystemExit(f"{path} is a {data.get('profile')} run: another --out for profile {profile}")
+    campaign.outcomes = [Outcome(**row) for row in data.get("outcomes") or []]
+    campaign.timings = data.get("timings") or {}
+    return campaign, list(data.get("done") or [])
+
+
+def save_checkpoint(path: Path | None, campaign: Campaign, done: list[str]) -> None:
+    if path is None:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".part")
+    temporary.write_text(json.dumps({"profile": campaign.profile, "done": done, "timings": campaign.timings,
+                                     "outcomes": [asdict(o) for o in campaign.outcomes]}, indent=1), encoding="utf-8")
+    temporary.replace(path)                                    # a kill never leaves half a checkpoint
+
+
+def run_campaign(rig: Rig, plan: dict, profile: str, engines: list[str], wait: Callable[[float], None] = time.sleep,
+                 log: Callable[[str], None] = print, checkpoint: Path | None = None,
+                 pause: Callable[[], bool] | None = None) -> Campaign:
+    """Every mode and directed pair; with a checkpoint, each pair kept as it ends and the done ones skipped."""
+    campaign, done = load_checkpoint(checkpoint, profile)
     for mode in plan["profiles"][profile].get("modes", list(MODES)):
+        if f"{mode}:end" in done:
+            continue
         rig.set_coordinator(mode == "on")
         third = rig.third_party_load()
         for a, b, reps in pairs_of(plan, profile, engines):
+            unit = f"{mode}:{a}->{b}"
+            if unit in done:
+                continue
             log(f"[{mode}] {a} -> {b} x{reps}")
-            run_pair(rig, plan, campaign, mode, a, b, reps, wait)
+            before = len(campaign.outcomes)
+            try:
+                run_pair(rig, plan, campaign, mode, a, b, reps, wait, pause)
+            except BaseException:
+                del campaign.outcomes[before:]                    # a pair stopped half-way runs again whole
+                raise
+            done.append(unit)
+            save_checkpoint(checkpoint, campaign, done)
         campaign.add("third_party", mode, "", rig.third_party_loaded(third), None, third)
         rig.stop_all()
         left = rig.orphans()
         campaign.add("orphans", mode, "", not left, len(left), ", ".join(left[:5]))
+        done.append(f"{mode}:end")
+        save_checkpoint(checkpoint, campaign, done)
     return campaign
 
 
@@ -355,24 +415,135 @@ def write_results(out: Path, campaign: Campaign, row: dict) -> Path:
     return path
 
 
+def fitted(plan: dict, profile: str, engines: list[str] | None) -> tuple[dict, int | None]:
+    """The plan with the other pairs' repetitions lowered until the profile's limit holds (None: unchanged)."""
+    if estimate(plan, profile, engines)["within"]:
+        return plan, None
+    for reps in range(plan["profiles"][profile]["repetitions"] - 1, 0, -1):
+        lower = _with_repetitions(plan, profile, reps)
+        if estimate(lower, profile, engines)["within"]:
+            return lower, reps
+    return plan, None
+
+
+def available_engines(plan: dict, vllm_model: str) -> tuple[list[str], dict[str, dict], list[str]]:
+    """(the plan's engines this computer can run, every engine's model / detail / why not, the lines saying so)."""
+    import runtime_rig
+
+    found = runtime_rig.discover(vllm_model)
+    lines = [f"  {engine:<9} {'ok' if not row['why_not'] else 'LEFT OUT'}: {row['model'] or '-'} ({row['detail']})"
+             + (f": {row['why_not']}" if row["why_not"] else "") for engine, row in found.items()]
+    return [e for e in plan["engines"] if not found.get(e, {}).get("why_not")], found, lines
+
+
+def pause_while_busy(rig: Any, log: Callable[[str], None] = print, sleep: Callable[[float], None] = time.sleep,
+                     busy: Callable[[], str] | None = None) -> Callable[[], bool]:
+    """Before a repetition: while the owner pauses the trials or chats on CarlEgid, the engines are unloaded and the
+    campaign waits (no time limit). True when it waited."""
+    if busy is None:
+        sys.path.insert(0, str(ROOT / "scripts" / "trials"))
+        from supervise import gpu_busy_reason as busy
+
+    def check() -> bool:
+        reason, waited = busy(), False
+        while reason:
+            if not waited:
+                log(f"paused: {reason} (the campaign's engines unloaded meanwhile)")
+                rig.unload_all()
+                waited = True
+            sleep(15)
+            reason = busy()
+        if waited:
+            log("going on")
+        return waited
+    return check
+
+
+def write_facts(path: Path, row: dict, engines: list[str], reps: int | None) -> None:
+    text = (f"{SWITCH}: {row['verdict']} ({row['reason'][:200]}); engines {', '.join(engines)}"
+            + (f"; the other pairs x{reps} to fit the limit" if reps else ""))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"status": "passed", "numbers": {"verdict": row["verdict"], "engines": engines},
+                                "text": text}, indent=1), encoding="utf-8")
+
+
+def run_live(args, plan: dict, engines: list[str], models: dict[str, str], reps: int | None) -> int:
+    """RT-10 on the real rig (GPU: the owner's go): checkpointed, pausable, the rig closed whatever happens."""
+    import signal
+
+    import owner_pause as op
+    import runtime_rig
+
+    out = args.out or ROOT / "data" / "trials" / f"{time.strftime('%Y-%m-%d')}-rt10"
+    os.environ.setdefault(op.RUN_ENV, str(out))          # the marker every process of the run carries
+    os.environ.setdefault(op.LANE_ENV, "gpu")
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    rig = runtime_rig.StagingRig(out, engines, models, args.vllm_model)
+    log_path = out / TRIAL / "campaign.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def log(text: str) -> None:
+        line = f"{time.strftime('%H:%M:%S')} {text}"
+        print(line, flush=True)
+        with log_path.open("a", encoding="utf-8") as handle:
+            handle.write(line + "\n")
+
+    log(f"RT-10 {args.profile}: engines {', '.join(engines)}" + (f", the other pairs x{reps}" if reps else ""))
+    try:
+        campaign = run_campaign(rig, plan, args.profile, engines, log=log,
+                                checkpoint=args.checkpoint or out / TRIAL / "checkpoint.json",
+                                pause=pause_while_busy(rig, log))
+    finally:
+        rig.close()
+    row = verdict(campaign, plan, args.profile, engines)
+    if reps:
+        row["evidence"]["fitted_repetitions"] = reps
+    write_results(out, campaign, row)
+    (out / TRIAL / "summary.json").write_text(json.dumps(summary(campaign), indent=1), encoding="utf-8")
+    if args.facts:
+        write_facts(args.facts, row, engines, reps)
+    log(f"{SWITCH}: {row['verdict']}: {row['reason']}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     parser.add_argument("--profile", default="reduced", choices=("reduced", "full"))
-    parser.add_argument("--engines", default="", help="comma-separated subset of the plan's engines")
+    parser.add_argument("--engines", default="", help="comma-separated subset of the plan's engines (default: the "
+                                                      "ones this computer can run)")
     parser.add_argument("--dry-run", action="store_true", help="list pairs x checks and the time budget (default)")
     parser.add_argument("--run", action="store_true", help="RT-10: run on the staging copy (GPU, the owner's go)")
+    parser.add_argument("--fit", action="store_true", help="lower the other pairs' repetitions to fit the limit")
+    parser.add_argument("--vllm-model", default="", help="vLLM's Hugging Face folder (none in ~/00_MODELLI_LLM fits)")
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--facts", type=Path, default=None, help="the trials runner's facts file")
+    parser.add_argument("--checkpoint", type=Path, default=None,
+                        help="default OUT/rt10-runtime-campaign/checkpoint.json")
+    parser.add_argument("--plain", action="store_true", help="the dry run without looking at this computer")
     args = parser.parse_args(argv)
     plan = load_plan()
     engines = [e for e in args.engines.split(",") if e] or None
     unknown = set(engines or []) - set(plan["engines"])
     if unknown:
         parser.error(f"not in the plan: {', '.join(sorted(unknown))}")
+    found, lines = {}, []
+    if not args.plain or args.run:
+        here, found, lines = available_engines(plan, args.vllm_model)
+        missing = [e for e in engines or [] if e not in here]
+        if missing and args.run:
+            parser.error(f"not runnable here: {', '.join(missing)} (the dry run says why)")
+        engines = engines or here
+    if len(engines or plan["engines"]) < 2:
+        parser.error("fewer than two engines: nothing to switch between")
+    reps = None
+    if args.fit:
+        plan, reps = fitted(plan, args.profile, engines)
     if not args.run:
-        print(dry_run(plan, args.profile, engines))
+        if lines:
+            print("Engines and models on this computer (nothing downloaded):\n" + "\n".join(lines))
+        print(dry_run(plan, args.profile, engines) + (f"\n--fit: the other pairs x{reps}" if reps else ""))
         return 0
-    print("RT-10 is not run from here yet: it needs the owner's go and a rig for the staging copy (RT-10, part 3).")
-    return 2
+    return run_live(args, plan, engines, {e: found[e]["model"] for e in engines}, reps)
 
 
 if __name__ == "__main__":
