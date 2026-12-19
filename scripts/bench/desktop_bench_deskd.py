@@ -42,12 +42,15 @@ class DeskdDesk(LiveDesk):
         self.client = None
         self.png: Path | None = None
         self.observation_extra: dict = {}
+        self.helper_events: list[dict] = []           # what each task's helper reported besides its answers
+        self.task_index = -1
         self.settings = SimpleNamespace(
             desktop_agent=SimpleNamespace(enabled=True, session_minutes=30, claim_wait_s=0),
             paths=SimpleNamespace(data_dir=workspace / "data"))
 
     async def reset(self) -> None:
         self._end_session()
+        self.task_index += 1
         await super().reset()
         from engine.tools.desktop import deskd_route, gate
         from engine.tools.desktop import session as desktop_session
@@ -63,6 +66,14 @@ class DeskdDesk(LiveDesk):
         self.png = None
 
     def _end_session(self) -> None:
+        if self.client is not None:
+            events = self.client.events
+            if events.takeovers or events.deadman or events.fallback_releases or self.client.dead:
+                self.helper_events.append({
+                    "task_index": self.task_index, "dead": self.client.dead,
+                    "takeovers": [{"kind": t.kind, "source": t.source, "released": t.released} for t in events.takeovers],
+                    "deadman": [list(d) for d in events.deadman],
+                    "fallback_releases": [why for why, _start, _done in events.fallback_releases]})
         if self.session is not None:
             self.session.end(reason="the bench's task is over")   # its release hook stops and closes the helper
             self.session = None

@@ -276,6 +276,13 @@ asyncio.run(main())
 """
 
 
+def _gone(pid: int) -> bool:
+    try:
+        return "zombie" in Path(f"/proc/{pid}/status").read_text()
+    except OSError:                                       # reaped: the file vanished, even while being read
+        return True
+
+
 async def engine_killed(helper: Path, rig: Path, runs: int) -> dict:
     """A separate "engine" process holds a chord through its helper and is SIGKILLed: the helper must release."""
     rows = []
@@ -289,8 +296,7 @@ async def engine_killed(helper: Path, rig: Path, runs: int) -> dict:
             started = time.monotonic_ns()
             released = await _wait(lambda: not desk.rig.keys_down(), 2.0)
             release_ms = ms(time.monotonic_ns() - started) if released else None
-            exited = await _wait(lambda: not Path(f"/proc/{helper_pid}").exists() or
-                                 "zombie" in Path(f"/proc/{helper_pid}/status").read_text(), 2.0)
+            exited = await _wait(lambda: _gone(helper_pid), 2.0)
             child.wait(timeout=5)
             rows.append({"held_before": held_before, "released_ms": release_ms, "helper_exited": exited})
     return {"released_ms": quantiles([r["released_ms"] for r in rows if r["released_ms"] is not None]),

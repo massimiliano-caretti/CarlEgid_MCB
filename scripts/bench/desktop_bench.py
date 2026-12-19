@@ -371,6 +371,8 @@ async def run_bench(mode: str, split: str, repeats: int, tasks: list[dict],
             targets = sys.modules.get("engine.tools.desktop.targets")
             if targets is not None and targets._SHARED is not None:
                 extra["target_sources"] = dict(targets._SHARED.used)      # which DESK-07 source named each target
+            if helper is not None:
+                extra["helper_events"] = desk.helper_events   # takeovers, dead-man, engine releases, by task index
             return done, desk, extra
     finally:
         shutil.rmtree(workspace, ignore_errors=True)
