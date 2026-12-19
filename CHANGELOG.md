@@ -7,6 +7,42 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0751 - 2026-12-19
+
+- The strategy selector puts quality first (lab.strategy_selector, still off): a faster way of working can no
+  longer win when it solves fewer tasks. A strategy is used only after a lab comparison allowed it, its success
+  rate must not be lower, a statistical bound must rule out a loss above 5 points, and only then is speed compared,
+  at fixed check points. If quality drops after a switch, the choice goes back by itself. Extra helper agents are
+  now allowed when they raise the success rate, even if slower. The same rule now decides every switch in the
+  trials (one shared function; a trial cannot decide on its own), so one trial on 4 tasks now says "keep off"
+  where it said "adopt".
+- The lab now has real problems: 78 tasks with hidden tests (the coding suites and 15 pairs of tasks on the same
+  project that check whether CarlEgid learns local conventions), split once and for all into development,
+  regression and unseen cases; the unseen ones are never used while developing. Each comparison runs 3 times.
+- Safer sandbox: code run by CarlEgid (tools, shells, CodiCEBook cells, MCP connectors, the headless browser)
+  no longer sees the computer's /run folder, where the Docker socket and other system services live. Before, a
+  sandboxed program could reach the Docker socket, which in practice means full control of the computer. The
+  variables that point to these services (D-Bus, SSH agent, Docker, display) are removed too, and a project's
+  sandbox settings can no longer ask for folders under /run, /proc, /sys or /dev. The check in Settings >
+  Security has a new line, "Host sockets hidden". Tasks run the same as before (26 of 26 real tasks give the
+  same result, about 3% slower). Still open: with the network on, the display server's socket stays reachable
+  (it asks for a key the sandbox cannot see).
+- Every switch that is off now has a status and a condition to switch it on (none left "not evaluated"), and
+  the trials print a queue of what is worth measuring first.
+- Tests no longer read your own settings file: on every computer they run with the same settings (six of your
+  values were reaching the tests before).
+- The coding comparison with OpenHands measures every side the same way (attempts, checks of "done" claims,
+  memory and time, false completions); a missing figure is shown as "not measured", never 0. A new plan compares
+  CarlEgid, a minimal loop and OpenHands on 19 tasks never used to tune CarlEgid.
+- The earlier coding results are now published as they are, the unfavourable one included (CarlEgid 1 of 4,
+  OpenHands 3 of 4, on 4 tasks), with a new "null and negative results" section.
+- Document answers: the check of each sentence against its sources now catches numbers taken from another passage,
+  changed units, negations and swapped relations (found 74% of the planted errors instead of 14%, with no more
+  false alarms on correct sentences); it can add about 20 ms to an answer on documents.
+- New tools for the developer: the runtime switch campaign (not run yet), a test of the sandbox on real tasks with
+  a battery of escape attempts, a clean-machine Linux install test (not run: it downloads), a measure of how many
+  controls each screen shows, and a usability kit for test sessions with other people.
+
 ## G:001.0750 - 2026-12-19
 
 - 3D from a photograph is now guarded: before a photo can become a 3D object, CarlEgid looks for faces with a small
