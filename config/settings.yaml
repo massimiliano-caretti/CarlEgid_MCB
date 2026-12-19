@@ -2131,6 +2131,11 @@ lab:                                   # the evaluation lab (LAB-1, docs/LAB.md)
                                        # only when the project's held-out fixes rank better; fixes recorded and measured anyway.
                                        # OFF until its A/B (engine/coding/analysis/localization/learned.py, docs/LAB.md)
 
+reasoning:                             # the reasoning layer (TODO_LIST 1.0b, engine/agents/reasoning/): hard turns only, no extra model call
+  problem_structure: false             # RSN-1: on a turn the difficulty gate marks hard, the existing intent side question also asks for the
+                                       # problem's structure (entities, relations, objective, variables, constraints, essential facts vs
+                                       # conventions), schema-checked and shown in the Intent note. OFF until the RSN-BENCH A/B
+
 midi:                                  # MIDI files: create_midi, inspect_file / summarize_document on .mid/.midi/.kar (engine/formats/midi)
   soundfont: ""                        # path of a .sf2/.sf3 SoundFont ("" = looked for in /usr/share/sounds/sf2, /usr/share/soundfonts, ~/.local/share/soundfonts, <carlegid_tools env>/share/soundfonts)
   fluidsynth: ""                       # path of fluidsynth; "" = the `fluidsynth` command when installed (optional)

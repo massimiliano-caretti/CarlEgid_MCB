@@ -117,7 +117,7 @@ from engine.core.settings.models import (
     WebSettings,
 )
 from engine.core.settings.assets3d import Assets3DSettings
-from engine.core.settings.lab import LabSettings
+from engine.core.settings.lab import LabSettings, ReasoningSettings
 from engine.core.settings.llm_wiki import LlmWikiSettings
 from engine.core.settings.safety import (
     DEFAULT_DELETION_SNAPSHOT_SKIP,

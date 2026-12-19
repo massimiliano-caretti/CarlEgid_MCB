@@ -2,6 +2,11 @@
 Settings of the evaluation lab (LAB-1, engine/agents/lab/, docs/LAB.md): the `lab:` section, the unattended idle
 runs and the measured strategy selector (LAB-2, engine/agents/strategy/selector/). Nothing here reaches an ordinary
 turn.
+
+Also the `reasoning:` section (TODO_LIST 1.0b, engine/agents/reasoning/), here because the lab judges it and so no
+module is added at start-up: every switch is OFF until the reasoning benchmark's A/B (RSN-BENCH,
+scripts/eval/reasoning_bench.py) shows a gain at equal tokens and time; off, every turn runs exactly as before (the
+same prompts, byte for byte), and a simple turn never changes, whatever the switches say.
 """
 
 from __future__ import annotations
@@ -40,3 +45,12 @@ class LabSettings:
     # file was the right one, only when the project's own held-out fixes rank better with them. OFF by default: it
     # changes what the model sees; off, the ranking is exactly as before (the fixes are recorded and measured either way)
     learned_localization: bool = False
+
+
+@dataclass
+class ReasoningSettings:
+    # problem_structure (RSN-1, engine/agents/reasoning/representation.py): on a turn the difficulty gate marks hard,
+    # the existing intent side question also asks for the problem's structure (entities, relations, objective,
+    # variables, constraints, essential facts vs conventions), schema-checked, shown in the Intent note. No extra model
+    # call; OFF by default
+    problem_structure: bool = False

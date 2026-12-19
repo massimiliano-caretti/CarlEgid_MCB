@@ -23,7 +23,6 @@ from engine.storage.conversation_store.turn_snapshot import chat_messages
 logger = logging.getLogger(__name__)
 
 
-
 class PromptMixin:
     """Messages, options and notes of the model calls of a turn (state in AgentLoop.__init__)."""
     ring_window = 0                                   # the context ring's maximum (context_growth.ring_window)
@@ -380,20 +379,20 @@ class PromptMixin:
         is already fixed) and, in a feature / bug turn, the acceptance-tests-first note.
         """
         from engine.agents.modes.requirements import extract_requirements
+        from engine.agents.reasoning import representation, turn as reasoning_turn
 
         model_lines = bool(self._agent_setting("requirements_model_extraction", False))
         contract_fields = {} if self.intent_enabled() else None
+        extra = {} if contract_fields is None else {   # agent.readings: a READING line; reasoning.problem_structure on a
+            "contract_fields": contract_fields, "readings": bool(self._agent_setting("readings", False)),
+            "structure": representation.wanted(self)}  # hard turn: a STRUCTURE line (engine/agents/reasoning)
         try:
-            if contract_fields is None:
-                self.requirements = await extract_requirements(request_text, ask, plan=plan, model_lines=model_lines)
-            else:
-                self.requirements = await extract_requirements(request_text, ask, plan=plan, contract_fields=contract_fields,
-                                                               model_lines=model_lines,   # agent.readings: a READING line
-                                                               readings=bool(self._agent_setting("readings", False)))
+            self.requirements = await extract_requirements(request_text, ask, plan=plan, model_lines=model_lines, **extra)
         except Exception as exc:                                  # a help, never a reason to fail the turn
             logger.warning("Requirements not extracted: %s", exc)
         if contract_fields is not None:
             await self._build_intent_async(request_text, coding=True, model_fields=contract_fields)
+            reasoning_turn.after_contract(self, contract_fields)   # the structure checked and attached (when asked)
         self._note_requirements()
         if self.requirements and self.verification is not None:
             from engine.coding.verification.loop_hooks import acceptance_first

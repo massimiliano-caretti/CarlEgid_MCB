@@ -68,6 +68,9 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
                 "best-of-N / tree search, the extra-agent gate) is judged by the lab's A/B (TODO EV-AB: LAB-1 ab.py on the "
                 "unseen set, no case worse, verified solutions per hour); a screen cannot measure a choice that needs "
                 "eight measured turns per arm"),
+    NotTrialled("reasoning.problem_structure", "elsewhere", "RSN-1's problem structure, asked only on hard turns: judged "
+                "by its own pre-registered A/B, RSN-RUN on eval/reasoning/problems.jsonl (scripts/eval/reasoning_bench.py, "
+                "arm C against arm B at equal budgets, the LAB-2c rule); a micro task at normal effort never asks for it"),
     NotTrialled("agent.trajectory_labels", "deployer", "a deployer's choice: labels each coding turn pass / fail / "
                 "reverted for an export (GET /api/runs/trajectories); it changes no turn, so there is nothing to gain "
                 "or lose in a turn"),

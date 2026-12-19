@@ -254,6 +254,7 @@ async def run_loop(runner: "ChatRunner", turn: TurnState) -> None:
                                                       getattr(turn.recorder, "run_id", None))
         turn.loop.intent_autonomous = bool(getattr(request, "autonomous", False))   # automation / benchmark
         turn.loop.clarify_spent = turn.stray_asked     # the stray-message question is the task's one question
+        turn.loop.reasoning_hard = bool(turn.complex_task)   # the difficulty gate: the reasoning layer acts on hard turns only
     turn.loop.echo_request = turn.user_text                    # the echo guard: "ripeti" asks for a repetition
     turn.loop.written_for = turn.written_for                   # SG-10: the line at the top, never inside the piece
     turn.loop.program_origin = turn.program_origin             # the program task's request (visual check, run push)

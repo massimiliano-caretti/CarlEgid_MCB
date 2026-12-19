@@ -103,6 +103,14 @@ def format_name(answer_format: str | None) -> str:
     return FORMAT_NAMES.get(answer_format, answer_format)
 
 
+def _structure(state: Any) -> Any:
+    """A stored problem structure (reasoning, RSN-1), read only when the state has one (no import otherwise)."""
+    if not isinstance(state, dict):
+        return None
+    from engine.agents.reasoning.representation import ProblemStructure
+    return ProblemStructure.from_state(state)
+
+
 @dataclass
 class IntentContract:
     goal: str = ""
@@ -128,6 +136,8 @@ class IntentContract:
     urls: list[str] = field(default_factory=list)                # links written by the user (read them first)
     verify_links: bool = False               # links / streams the user wants to WORK: open each one before giving it
     reading: Any = None                      # readings.Reading: a phrase with two readings (agent.readings, off)
+    structure: Any = None                    # reasoning ProblemStructure of a hard turn (reasoning.problem_structure, off)
+    hint: str = ""                           # the single hint slot (engine/agents/reasoning/slot.py; "" = empty)
 
     # ------------------------------------------------------------------ note
     def informative(self) -> bool:
@@ -135,7 +145,8 @@ class IntentContract:
         return bool(self.autonomous or self.read_only or self.action == ACT_OUTSIDE or self.answer_format or self.answer_language
                     or self.vague_terms or self.commands or self.examples or self.unknowns or self.assumptions
                     or self.success_criteria or self.follows_up or (self.constraints and not self.requirements)
-                    or self.context_refs or self.urls or self.verify_links or self.reading is not None)
+                    or self.context_refs or self.urls or self.verify_links or self.reading is not None
+                    or self.structure is not None or bool(self.hint))
 
     def _lines(self) -> list[str]:
         """Lines of the Intent section in priority order (the first ones survive a tight budget)."""
@@ -196,6 +207,10 @@ class IntentContract:
                 unknowns="; ".join(_short(u) for u in self.unknowns)))
         if self.assumptions:
             lines.append("Assumptions (state them in the final answer): " + "; ".join(_short(a) for a in self.assumptions))
+        if self.structure is not None:                    # hard turns only (reasoning.problem_structure): last, so the
+            lines.extend(self.structure.lines())          # lines above never change
+        if self.hint:
+            lines.append(self.hint)
         return [_short(line, LINE_CHARS) for line in lines]
 
     def section(self, budget_tokens: int = DEFAULT_NOTE_TOKENS) -> str:
@@ -233,7 +248,9 @@ class IntentContract:
                 "read_only": self.read_only, "autonomous": self.autonomous, "source": self.source,
                 "follows_up": self.follows_up, "clarify": self.clarify, "clarify_asked": self.clarify_asked,
                 "urls": list(self.urls), "verify_links": self.verify_links,
-                "reading": self.reading.to_state() if self.reading is not None else None}
+                "reading": self.reading.to_state() if self.reading is not None else None,
+                **({"structure": self.structure.to_state()} if self.structure is not None else {}),
+                **({"hint": self.hint} if self.hint else {})}
 
     @classmethod
     def from_state(cls, state: dict | None, requirements: Any = None) -> "IntentContract":
@@ -257,7 +274,8 @@ class IntentContract:
                    clarify=str(state.get("clarify") or "") if state.get("clarify") in ("ask", "assume") else "",
                    clarify_asked=bool(state.get("clarify_asked")), requirements=requirements,
                    urls=strings("urls", MAX_URLS), verify_links=bool(state.get("verify_links")),
-                   reading=Reading.from_state(state.get("reading")))
+                   reading=Reading.from_state(state.get("reading")), structure=_structure(state.get("structure")),
+                   hint=str(state.get("hint") or "")[:LINE_CHARS])
 
     # ------------------------------------------------------------------ user-visible summaries
     def summary_rows(self) -> list[dict]:
