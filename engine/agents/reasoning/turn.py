@@ -8,7 +8,8 @@ reasoning.subtask_memory on, the active subtask experiences (RSN-8, experience/r
 structure and the subtask's intent. With reasoning.simulation on, an admissible card's solver runs in the sandbox on
 the problem's numbers (RSN-3, simulation.py); with reasoning.rule_induction, the request's input -> output examples
 give a rule verified on all of them (RSN-4, rules.py); with reasoning.backward_planning, the precondition order from
-the goal back to what exists (RSN-5, backward.py). Every candidate meets the slot's precedence rule (slot.py);
+the goal back to what exists (RSN-5, backward.py); with reasoning.assistant_model, a small CPU model's hint, asked
+only while the slot is free (RSN-10, assistant.py). Every candidate meets the slot's precedence rule (slot.py);
 the losers are recorded as suppressed, never sent. Nothing runs on any other turn: no prompt, note or state changes.
 
 after_contract() is the synchronous part (no sandbox, no network); after_contract_async() adds the items that wait on
@@ -140,5 +141,9 @@ async def after_contract_async(loop: Any, fields: dict | None) -> Exposure | Non
             from engine.agents.reasoning import simulation
 
             await simulation.apply_turn(loop, contract, structure, exposure)
+        if _setting(loop, "assistant_model"):              # RSN-10: a small CPU model's hint, only into a free slot
+            from engine.agents.reasoning import assistant
+
+            await assistant.apply_turn(loop, contract, structure, exposure)
     _record(loop, exposure)
     return exposure

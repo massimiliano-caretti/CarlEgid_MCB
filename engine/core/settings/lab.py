@@ -96,3 +96,15 @@ class ReasoningSettings:
     # and unconstrained cases added to the coding turn's runtime probes (ProbeOptions.extra_cases), judged by the same
     # edge-case rules. OFF
     edge_probes: bool = False
+    # assistant_model (RSN-10, engine/agents/reasoning/assistant.py): the client of a small CPU model's schema-checked
+    # hint or abstain, asked only with the slot free, lowest in the slot's precedence; timeout then fallback; loopback
+    # only. OFF
+    assistant_model: bool = False
+    # RSN-10: the small model's llama-server, loopback only ("" = not configured)
+    assistant_url: str = ""
+    # RSN-10: the question's time limit, then the fallback
+    assistant_timeout_s: float = 3.0
+    # RSN-10: CPU threads of the experiment's server, capped at half the cores
+    assistant_threads: int = 2
+    # RSN-10: the model name in the request ("" = the server's only model)
+    assistant_name: str = ""

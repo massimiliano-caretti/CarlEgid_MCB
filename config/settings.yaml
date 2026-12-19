@@ -2167,6 +2167,14 @@ reasoning:                             # the reasoning layer (TODO_LIST 1.0b, en
                                        # numbers), symmetric (palindrome, swapped arguments), degenerate, unconstrained (past the bound, duplicates under all_different,
                                        # descending under an order constraint, negatives under nonnegative_costs); same sandbox, timeout, budget and finding rules. No model
                                        # call. Needs problem_structure; OFF
+  assistant_model: false               # RSN-10 (the client; an experiment arm only): on a hard turn whose single hint slot is still free after every other source, the
+                                       # structure's compact abstract form goes to a small model on a CPU-only llama-server on this computer (assistant_url, loopback only),
+                                       # which answers a schema-constrained hint or an explicit abstain; timeout then today's turn; no tool authority. Its model needs the
+                                       # owner's download OK (RSN-SMALL-MODEL); OFF
+  assistant_url: ""                    # RSN-10: the small model's llama-server, loopback only (e.g. http://127.0.0.1:<port>); "" = not configured, the turn goes on as today
+  assistant_timeout_s: 3.0             # RSN-10: the whole question's limit; past it, today's turn
+  assistant_threads: 2                 # RSN-10: CPU threads of the experiment's llama-server (-ngl 0), capped at half the cores
+  assistant_name: ""                   # RSN-10: the model name sent in the request ("" = the server's only model)
 
 midi:                                  # MIDI files: create_midi, inspect_file / summarize_document on .mid/.midi/.kar (engine/formats/midi)
   soundfont: ""                        # path of a .sf2/.sf3 SoundFont ("" = looked for in /usr/share/sounds/sf2, /usr/share/soundfonts, ~/.local/share/soundfonts, <carlegid_tools env>/share/soundfonts)

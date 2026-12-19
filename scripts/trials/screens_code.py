@@ -91,6 +91,8 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
                 "notebook with two or more open hypotheses, judged by RSN-RUN with LAB-2c"),
     NotTrialled("reasoning.edge_probes", "elsewhere", "the structural probes act only on a hard coding turn with a "
                 "structure whose changed Python functions are probed, judged by RSN-RUN on the GPU with LAB-2c"),
+    NotTrialled("reasoning.assistant_model", "elsewhere", "the small-model client needs a model the owner has not yet "
+                "approved for download (RSN-SMALL-MODEL); judged by RSN-M2b with LAB-2c"),
     NotTrialled("agent.trajectory_labels", "deployer", "a deployer's choice: labels each coding turn pass / fail / "
                 "reverted for an export (GET /api/runs/trajectories); it changes no turn, so there is nothing to gain "
                 "or lose in a turn"),

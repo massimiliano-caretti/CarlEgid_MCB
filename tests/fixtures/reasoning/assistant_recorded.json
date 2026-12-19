@@ -1,0 +1,103 @@
+{
+ "_about": "A fake small model for RSN-10's offline tests: answers in llama-server's /v1/chat/completions shape, keyed by the compact sub-problem's objective. Written by hand (no model was downloaded or run).",
+ "min": {
+  "id": "chatcmpl-fake",
+  "object": "chat.completion",
+  "model": "small-cpu-model",
+  "choices": [
+   {
+    "index": 0,
+    "finish_reason": "stop",
+    "message": {
+     "role": "assistant",
+     "content": "{\"abstain\": false, \"hint\": \"Shortest paths with non-negative weights: Dijkstra from the source, stopping at the target.\"}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 140,
+   "completion_tokens": 24,
+   "total_tokens": 164
+  }
+ },
+ "count": {
+  "id": "chatcmpl-fake",
+  "object": "chat.completion",
+  "model": "small-cpu-model",
+  "choices": [
+   {
+    "index": 0,
+    "finish_reason": "stop",
+    "message": {
+     "role": "assistant",
+     "content": "{\"abstain\": true, \"hint\": \"\"}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 140,
+   "completion_tokens": 24,
+   "total_tokens": 164
+  }
+ },
+ "decide": {
+  "id": "chatcmpl-fake",
+  "object": "chat.completion",
+  "model": "small-cpu-model",
+  "choices": [
+   {
+    "index": 0,
+    "finish_reason": "stop",
+    "message": {
+     "role": "assistant",
+     "content": "I think you should use a SAT solver."
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 140,
+   "completion_tokens": 24,
+   "total_tokens": 164
+  }
+ },
+ "find": {
+  "id": "chatcmpl-fake",
+  "object": "chat.completion",
+  "model": "small-cpu-model",
+  "choices": [
+   {
+    "index": 0,
+    "finish_reason": "stop",
+    "message": {
+     "role": "assistant",
+     "content": "{\"abstain\": false, \"hint\": \"```python\\nimport os\\n```\"}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 140,
+   "completion_tokens": 24,
+   "total_tokens": 164
+  }
+ },
+ "estimate": {
+  "id": "chatcmpl-fake",
+  "object": "chat.completion",
+  "model": "small-cpu-model",
+  "choices": [
+   {
+    "index": 0,
+    "finish_reason": "stop",
+    "message": {
+     "role": "assistant",
+     "content": "{\"abstain\": false, \"hint\": \"x\", \"tool\": \"run_shell\"}"
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 140,
+   "completion_tokens": 24,
+   "total_tokens": 164
+  }
+ }
+}
