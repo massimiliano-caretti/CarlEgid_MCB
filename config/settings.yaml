@@ -1154,7 +1154,7 @@ agent:
                                        # guards and permission) and says what they show and what is missing
   verified_results: true               # results read back: same failure refused, files checked, declared effects probed
                                        # (receipts), failures named, web values found in what was read
-  verified_results_retry_exec: false   # true = a failed run_shell / run_python / python_session call may run once more
+  verified_results_retry_exec: true    # true = a failed run_shell / run_python / python_session call may run once more
                                        # unchanged before the refusal (a flaky test); read-only tools still refused
   deliverable_checks: false            # EV-1: a non-coding turn's results (document, table, AppliCE, media, 3D model,
                                        # picture) checked against the properties the request asked (a total
@@ -2511,7 +2511,7 @@ speech:
   stt_ask_quality: true                # ask "fast or accurate?" with time estimates when the request does not say
   stt_accurate_idle_s: 300             # the accurate model is freed from memory after this long unused
   stt_fast_idle_s: 900                 # the fast model too (0 = kept loaded); loaded again when the mic is pressed
-  stt_parakeet: "off"                  # NVIDIA Parakeet-TDT-0.6B-v3 (CC-BY-4.0, 25 European languages) instead of faster-whisper for: off | fast | accurate | both; falls back to faster-whisper on any failure
+  stt_parakeet: both                   # NVIDIA Parakeet-TDT-0.6B-v3 (CC-BY-4.0, 25 European languages) instead of faster-whisper for: off | fast | accurate | both; falls back to faster-whisper on any failure
   parakeet_python: ""                  # its environment (torch + transformers >= 5.22 with the Parakeet classes); "" = ~/miniforge3/envs/carlegid_vllm/bin/python
   parakeet_model: ""                   # its local folder (model.safetensors, config.json, tokenizer files; never downloaded); "" = <paths.models_dir>/parakeet-tdt-0.6b-v3
   parakeet_device: auto                # auto (the GPU when it has 2.5 GB free now, else the CPU) | cpu | cuda
@@ -3330,7 +3330,7 @@ vehicles:                              # Vehicles agent (engine/domains/engineer
 python:                                # Python language pack of the coding turns on Python projects (engine/coding/language_packs/python.py)
   pack: true                           # coding turns on a Python project get a short note once per chat + python_dev / solution_search when asked (false = as before)
   session_when_relevant: true          # python_session joins the coding turns of notebook / data-science projects
-  drop_elsewhere: false                # true = lookup_api / install_package leave the coding turns of projects in another language
+  drop_elsewhere: true                 # true = lookup_api / install_package leave the coding turns of projects in another language
   online_search: ask                   # solution_search (GitHub, Stack Overflow, PyPI, official docs): ask (your OK first) | auto | off
   timeout_s: 600                       # one python_dev run (type check, profile, debugger, audit, build...)
 sysadmin:                              # System administration agent (engine/domains/computing/sysadmin): diagnosis of this computer + typed fixes
@@ -3393,9 +3393,9 @@ mlresearch:                            # AI / ML Research domain agent (engine/d
                                        # the step's GGUF adapter); a missing one falls back to off with a note. Off
                                        # until its GPU run
   training_voice_python: ""           # UNS-28 voice runs: a Python with piper-tts[train] ("" = the training Python)
-  training_image_transformer: false    # FEAT-15: image runs of a transformer denoiser, FLUX.1 and SD3 / 3.5 (flow
+  training_image_transformer: true     # FEAT-15: image runs of a transformer denoiser, FLUX.1 and SD3 / 3.5 (flow
                                        # matching, NF4 when 16 bits do not fit); off until its GPU run
-  training_video: false                # FEAT-15: video runs, a LoRA of Wan 2.1 text-to-video on captioned clips
+  training_video: true                 # FEAT-15: video runs, a LoRA of Wan 2.1 text-to-video on captioned clips
                                        # (square, 17-49 frames); off until its GPU run
   training_embedding_adopt: false      # UNS-28: a trained embedding model is never swapped in by itself (re-embedding first); on = its export lists the adoption steps
   # PC-5.3, the evaluation gate after training: base vs tuned on held-out prompts, judged pairwise, + a benchmark;
@@ -3425,7 +3425,7 @@ langpacks:                             # main-language packs of the coding turns
 interface:
   auto_open_canvas_min_lines: 20       # longer code blocks open in the canvas
   follow_up_suggestions: true          # below the answers: 3 follow-up suggestions (generated by the fast model)
-  notify_interrupted_turns: false      # after a crash/stop: notify (also push) "CarlEgid was interrupted, tap to continue"
+  notify_interrupted_turns: true       # after a crash/stop: notify (also push) "CarlEgid was interrupted, tap to continue"
   # Camera mode: while the camera is on, each message carries the current frame (nothing is recorded otherwise)
   camera_keep_frames: false            # false = after the answer only a small thumbnail stays in the history
   camera_frame_max_px: 1024            # longest side of the frames sent to the model
@@ -3443,7 +3443,7 @@ interface:
                                        # (proposes models + `ollama pull` commands to copy; never downloads anything)
   memory_clock: true                   # chat bar: minutes the model stays loaded + chat warm/cold (read-only, never loads)
   html_preview_network: false          # HTML previews (canvas, generated .html/.svg) without network access; true = allowed (the canvas also has a per-preview switch)
-  artifact_list_guess: false           # an artifact asked for as a list (lista, elenco, checklist...) with no other kind
+  artifact_list_guess: true            # an artifact asked for as a list (lista, elenco, checklist...) with no other kind
                                        # named is made as a tracker (a filterable list page); false = no kind guessed, as before
   artifact_fix_attempts: 2             # "Fix" on an artifact's error bar: after YOUR click CarlEgid changes only the lines
                                        # that cause the error, publishes a new version and checks the page again; at
