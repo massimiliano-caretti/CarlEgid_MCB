@@ -35,6 +35,15 @@ the whole pipeline with fake models in seconds; the plan, the calibration formul
 script modules' docstrings. Results go to `results/harness_ab/<date>/`.
 
 
+`reasoning/problems.jsonl` (200 problems, RSN-BENCH) is the reasoning benchmark of `scripts/eval/reasoning_bench.py`:
+20 problems for each of ten capabilities (structural analogy, cross-domain transfer, mathematical abstraction, rule
+induction, causal, counterfactual, backward planning, algorithm invention, combined constraints, misleading
+analogies), told in the words of ten domains. Every problem is generated from a fixed seed, its reference answer is
+proven by an exact algorithm and its checker is a program (no model judges an answer). One whole domain is held
+out from method building (`reasoning/split.json`: the lab's unseen set). `--grade-reference` must give 200/200,
+`--grade-wrong` 0/200, `--dry-run` prints the four arms' equal budgets and their pre-registrations; the GPU run
+(RSN-RUN) needs the owner's go.
+
 `tool_choice/cases.jsonl` (80 cases, TM-7) is the set of `scripts/eval/tool_choice_live_eval.py`: does a live model
 pick the right tool from CarlEgid's real definitions? 40 natural requests (one tool), 15 ambiguous ones (either of
 two tools is right), 15 that need no tool, the five flat domain tools (business_calc, business_crm, fin_rates,
