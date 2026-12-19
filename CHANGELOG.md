@@ -7,6 +7,20 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0753 - 2026-12-19
+
+- The sandbox now also blocks the last way out it had with the network on: a sandboxed program can no longer
+  connect to the computer's hidden ("abstract") system sockets, such as the display server's. It uses a Linux
+  security feature (Landlock, Linux 6.12 or newer) through a tiny launcher of CarlEgid's own; starting a sandbox
+  costs the same as before. On older systems nothing changes and Settings > Security says so with a new line,
+  "Host abstract sockets unreachable". Remote workspaces get the same protection where their system allows it.
+- Maps and places read more formats: TopoJSON, WKT and CSV tables with coordinates (and can write them), georeferenced
+  GeoTIFF files with their full position data, and spatial statistics on up to 100,000 points (was 5,000). The web
+  map's library is now checked against its published fingerprint before it runs.
+- Chemistry reads instrument files: ANDI chromatography and mass spectra (.cdf), mzML and XRDML diffractograms.
+- Garmin imports GPX, KML and KMZ tracks; a satellite's orbit can be given as a .tle file; the decay calculation
+  also gives the dose near a source, with distance and shielding; history maps can be saved as GeoJSON.
+
 ## G:001.0752 - 2026-12-19
 
 - The previous update (G:001.0751) carried only its notes: the changes it described were left out by mistake. This
