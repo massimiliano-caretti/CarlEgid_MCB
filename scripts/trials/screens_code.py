@@ -85,6 +85,8 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
                 "tests/unit/agents/reasoning/test_simulation.py"),
     NotTrialled("reasoning.rule_induction", "elsewhere", "the rule from examples acts only on a hard coding turn whose "
                 "request has input -> output examples, judged by RSN-RUN on the GPU with LAB-2c"),
+    NotTrialled("reasoning.backward_planning", "elsewhere", "the backward order acts only on a hard coding turn whose "
+                "structure has precondition relations, judged by RSN-RUN on the GPU with LAB-2c"),
     NotTrialled("agent.trajectory_labels", "deployer", "a deployer's choice: labels each coding turn pass / fail / "
                 "reverted for an export (GET /api/runs/trajectories); it changes no turn, so there is nothing to gain "
                 "or lose in a turn"),

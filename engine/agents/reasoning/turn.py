@@ -7,7 +7,8 @@ the method library (RSN-2, methods/matcher.py) and the one admissible method goe
 reasoning.subtask_memory on, the active subtask experiences (RSN-8, experience/retrieve.py) are retrieved by the same
 structure and the subtask's intent. With reasoning.simulation on, an admissible card's solver runs in the sandbox on
 the problem's numbers (RSN-3, simulation.py); with reasoning.rule_induction, the request's input -> output examples
-give a rule verified on all of them (RSN-4, rules.py). Every candidate meets the slot's precedence rule (slot.py);
+give a rule verified on all of them (RSN-4, rules.py); with reasoning.backward_planning, the precondition order from
+the goal back to what exists (RSN-5, backward.py). Every candidate meets the slot's precedence rule (slot.py);
 the losers are recorded as suppressed, never sent. Nothing runs on any other turn: no prompt, note or state changes.
 
 after_contract() is the synchronous part (no sandbox, no network); after_contract_async() adds the items that wait on
@@ -52,7 +53,7 @@ def asks(loop: Any, request_text: str) -> dict[str, bool]:
 
 
 # --------------------------------------------------------------------------- #
-# The synchronous part: structure, method, rule, experience
+# The synchronous part: structure, method, rule, plan, experience
 # --------------------------------------------------------------------------- #
 
 def _structured(loop: Any, fields: dict | None) -> tuple[Exposure | None, Any]:
@@ -80,6 +81,12 @@ def _structured(loop: Any, fields: dict | None) -> tuple[Exposure | None, Any]:
                 started = time.perf_counter()
                 rules.apply(contract, fields.get("rule"), exposure)
                 timed(exposure, "rule", started)
+            if _setting(loop, "backward_planning"):        # RSN-5: the precondition order from the goal back
+                from engine.agents.reasoning import backward
+
+                started = time.perf_counter()
+                backward.apply(contract, structure, exposure)
+                timed(exposure, "plan", started)
             if _setting(loop, "subtask_memory"):           # RSN-8: one verified subtask experience
                 from engine.agents.reasoning.experience import retrieve
 

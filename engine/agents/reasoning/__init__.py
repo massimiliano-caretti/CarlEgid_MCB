@@ -11,6 +11,7 @@ simple turn, the prompts are byte for byte as before. The system never edits its
   counters.py        RSN-M1: activation and bypass, the hint kept in the prompt, the decision changed, the failure kinds
   simulation.py      RSN-3: an admissible card's solver run in the sandbox on the problem's numbers, and its "what if"
   rules.py           RSN-4: a rule from the request's input -> output examples (DSL enumerator + the model's candidates)
+  backward.py        RSN-5: the precondition graph from the goal back to what exists, in the project planner's format
   experience/        RSN-8: subtask experiences (store, retrieval); RSN-9: their idle distillation and promotion
   learning_data.py   RSN-DATA: the versioned learning rows from lab and pilot runs, with the held-out guard
   turn.py            the loop's one entry point after the Intent Contract is built

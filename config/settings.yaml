@@ -2154,6 +2154,10 @@ reasoning:                             # the reasoning layer (TODO_LIST 1.0b, en
                                        # expressions (RULE line, no extra call); a bounded enumerator over a small DSL (arithmetic, string, list operations) adds its own;
                                        # every candidate is verified on all the examples, the simplest consistent one wins and goes to the hint slot as a hypothesis with its
                                        # support. Needs problem_structure; OFF
+  backward_planning: false             # RSN-5: on a hard turn, the structure's depends_on / precedes / flows_to relations worked backwards from the goal to what exists
+                                       # (given inputs): the forward order in waves, the goal's sub-problems marked independent only when they share no produced data, a
+                                       # cycle refused; the order in the hint slot (below method and rule), and in the project planner's own task format (projects/plan.py).
+                                       # No model call. Needs problem_structure; OFF
 
 midi:                                  # MIDI files: create_midi, inspect_file / summarize_document on .mid/.midi/.kar (engine/formats/midi)
   soundfont: ""                        # path of a .sf2/.sf3 SoundFont ("" = looked for in /usr/share/sounds/sf2, /usr/share/soundfonts, ~/.local/share/soundfonts, <carlegid_tools env>/share/soundfonts)

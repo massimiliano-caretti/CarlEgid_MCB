@@ -84,3 +84,7 @@ class ReasoningSettings:
     # examples, the side question's RULE line (the model's candidates) plus a bounded DSL enumerator, all verified on the
     # examples; the simplest consistent rule is a hypothesis with its support in the single hint slot. OFF
     rule_induction: bool = False
+    # backward_planning (RSN-5, engine/agents/reasoning/backward.py): the precondition graph from the goal back to what
+    # exists, its waves, sub-problems independent only without shared produced data; the order in the single hint slot and
+    # as a project plan checked by projects/plan.py. OFF
+    backward_planning: bool = False
