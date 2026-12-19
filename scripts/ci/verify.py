@@ -11,7 +11,8 @@ call this file with the engine's Python; it runs on Linux, macOS and Windows.
 Stages:
   1 fast   offline gate: ruff, tests/test_structure.py (line limits, import contracts), the description lint, the
            schema-token ratchet and the other ratchet / contract tests of FAST_TESTS, the privacy check
-           (scripts/ci/check_privacy.py: no body path, env file, secret or owner e-mail tracked) and the deterministic
+           (scripts/ci/check_privacy.py: no body path, env file, secret or owner e-mail tracked), every eval/results
+           folder with a row in CLAIMS.md or COMPARISONS.md (scripts/ci/check_results_rows.py) and the deterministic
            security cases (scripts/eval/run_security_guard_eval.py, 100 %). Each step's exit code, time and output
            tail are recorded; the stage fails when one step fails.
   1b measure  scripts/dev/structural_measure.py (I217 M0): schema tokens, fixture prompts, import / start time,
@@ -75,6 +76,7 @@ FAST_STEPS = (
     ("ruff", ["-m", "ruff", "check", "."]),
     ("version", [str(ROOT / "scripts" / "ci" / "check_version.py")]),   # every change raises CarlEgid's version
     ("privacy", [str(ROOT / "scripts" / "ci" / "check_privacy.py")]),   # body paths, env files, secrets, e-mail (L6.2)
+    ("results_rows", [str(ROOT / "scripts" / "ci" / "check_results_rows.py")]),   # every result published (PUB-NEG)
     ("security_guards", [str(ROOT / "scripts" / "eval" / "run_security_guard_eval.py"), "--min-pass", "1.0"]),
     *((Path(test).stem, ["-m", "pytest", test, "-q", "-p", "no:cacheprovider"]) for test in FAST_TESTS),
 )

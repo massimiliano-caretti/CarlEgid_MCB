@@ -10,12 +10,9 @@ same computer, kept out of git like all of `data/`).
 |---|---|---|---|
 | PC-1.1 fine-tuning against Unsloth | [t55-finetune-200](../eval/plans/t55-finetune-200.yaml) | `scripts/bench/finetune_vs_unsloth.py` | [2026-12-09-pc11.json](../eval/results/t55-finetune-200/2026-12-09-pc11.json) |
 | PC-1.2 documents against Open WebUI | [l7-documents-v2](../eval/plans/l7-documents-v2.yaml) | `scripts/bench/rag_vs_openwebui.py` | [2026-12-09-pc12.json](../eval/results/l7-documents-v2/2026-12-09-pc12.json) |
-| PC-1.3 coding against OpenHands | [ca0-1h](../eval/plans/ca0-1h.yaml) | `scripts/bench/coding_vs_openhands.py` | not recorded yet |
+| PC-1.3 coding against OpenHands (descriptive, 4 tasks) | [ca0-trials4](../eval/plans/ca0-trials4.yaml), [ca0-lean3](../eval/plans/ca0-lean3.yaml) | `scripts/bench/coding_vs_openhands.py` | [trials-20261212_140503.json](../eval/results/ca0-trials4/trials-20261212_140503.json), [lean3-3.json](../eval/results/ca0-lean3/lean3-3.json) |
 
-**PC-1.3 is not recorded yet.** The full campaign ([ca0-reduced](../eval/plans/ca0-reduced.yaml)) was stopped by the
-owner on 2026-12-09 at 07:18, before any task was graded; the one-hour pilot that replaces it (4 tasks of 420 s each)
-has not run. It will be added here and to CLAIMS.md whatever it shows; 4 pairs cannot establish a difference, so it
-will be a description, not a claim.
+**PC-1.3 is recorded as a description only (n = 4), never as a win or a loss.** The full campaign ([ca0-reduced](../eval/plans/ca0-reduced.yaml)) was stopped by the owner on 2026-12-09 at 07:18, before any task was graded, and the one-hour pilot [ca0-1h](../eval/plans/ca0-1h.yaml) never ran. Two 4-task pilots ran instead, below in "PC-1.3"; the first is unfavourable to CarlEgid, the second is contaminated. Both are also in "Null and negative results".
 
 The computer for both runs: one laptop with an NVIDIA RTX 3070 Laptop GPU (8 GB) and an Intel Core i7-12700H, Linux
 7.0.0-44, Python 3.12.14. Both plans accept an idle resident of another application on the GPU (about 0.6 GB of
@@ -193,6 +190,77 @@ record keeps the verdicts and the cited files.
 correctness is not established, and neither difference in citations is. The questions and the reference answers were
 written by the same project that built CarlEgid. Open WebUI ran with its default retrieval settings; other settings
 may change its results. Both systems shared one Ollama, so their answer times are not comparable.
+
+## PC-1.3 — coding against OpenHands (descriptive, n = 4)
+
+Both runs: the same local model (qwen3.5:9b through one Ollama, digest 56671c2ab938), OpenHands Agent Canvas 1.46.0 at
+its defaults, the same 4 tasks of bench/suite_v2 (19_js_double_discount, 07_rename_customer_client,
+12_failing_test_recurrence, 10_utcnow_migration) and 240 s per task and arm, graded by the tasks' hidden checks. Four
+pairs detect nothing: McNemar's interval is recorded as the runner computed it and is not a test of anything.
+
+**ca0-trials4** (2026-12-12, inside the trials run; [record](../eval/results/ca0-trials4/trials-20261212_140503.json)):
+
+| | CarlEgid | OpenHands |
+|---|---|---|
+| resolved | 1 of 4 | 3 of 4 |
+| per task (19 / 07 / 12 / 10) | yes / no / no / no | yes / yes / no / yes |
+| timed out at 240 s | 3 | (1 stopped by its budget) |
+| edits of a protected path | 1 | 0 |
+| edits outside the task's files | 1 | 0 |
+| regressions | 0 | 1 |
+| claimed done / false done | 0 / 0 | not measured |
+| seconds, median (total) | 240.0 (899) | 168.0 (677) |
+
+Difference of resolved rates -0.50 (McNemar p = 0.5, bootstrap interval -1.0 to 0.0): unfavourable to CarlEgid, not
+significant at n = 4.
+
+**ca0-lean3** (2026-12-14; [record](../eval/results/ca0-lean3/lean3-3.json)): CarlEgid's lean coding mode, its full
+harness and OpenHands resolved 4 of 4 each (no difference, p = 1.0). Seconds, median: full 126.0, lean 161.0, OpenHands
+233.1. Claimed done: full 2, lean 3, false done 0; OpenHands stopped by its budget on 2 tasks. **Caveats:** the lean
+mode was designed on these same 4 tasks after ca0-trials4, so the run is contaminated (in-sample, not evidence of
+anything on other tasks); CarlEgid's "model calls 0" in the record means *not measured* (bench turns ran in temporary
+chats, which keep no trace: fixed by BENCH-HONEST, calls now traced by default), not zero calls; OpenHands' 105 calls
+and 1,279,471 prompt tokens were measured at its proxy. The next comparison, [ca0-new3arm](../eval/plans/ca0-new3arm.yaml)
+(19 tasks NOT used to tune the lean mode, three arms with the same instruments), has not run.
+
+## Null and negative results
+
+Listed so that no unfavourable or empty result is hidden:
+
+- **Coding, ca0-trials4**: CarlEgid resolved 1 of 4 tasks against OpenHands' 3 of 4 on the same model and budget, timed
+  out on 3 and edited a protected path once (above).
+- **Coding, ca0-lean3**: no difference (4 of 4 for every arm), on the tasks the lean mode was tuned on: a null result
+  that says nothing about other tasks (above).
+- **Documents, PC-1.2**: Open WebUI's answers passed CarlEgid's own document check more often (0.917 against 0.849, a
+  self-check, not an independent faithfulness measure; see PC-1.2).
+- **Document check, Q16-RAG-a** (2026-12-19, `scripts/eval/grounding_perturbations.py`, no recorded run of a plan):
+  on 114 perturbed sentences CarlEgid's check catches 84 (recall 0.737, target 0.9 not met); swapped names are caught
+  7 times in 21.
+- **Harness A/B, 2026-11-22** ([eval/results/harness_ab/](../eval/results/harness_ab/2026-11-22_dual-9b-v2/summary.md)):
+  CarlEgid's harness 2 of 4 against a minimal harness 4 of 4 on the same 9B model (sign test p = 0.25 for the
+  combined arms); the combined mode was not switched on. The other runs of that folder ended before any task was
+  complete in every arm (nothing decided).
+- **Embedding model, 2026-12-08** ([eval/results/embedding_ab/](../eval/results/embedding_ab/2026-12-08_qwen3-embedding-0.6b/decision.md)):
+  Qwen3-Embedding-0.6B was about 3 times slower than bge-m3 on the CPU and a little worse in dense retrieval: not
+  adopted.
+- **Talk game A/B, 2026-11-19** ([eval/results/talk-game-ab/](../eval/results/talk-game-ab/run1.json)): with the
+  switch under test on, 4 of 20 games solved right and 7 invented answers, against 7 of 20 and 3 with it off: worse.
+- **Word-sense check, 2026-11-18** ([eval/results/word-sense-ab/](../eval/results/word-sense-ab/talks-20261118.json)):
+  on 309 lines of talks with 19 wrong words the check flagged none (recall 0, interval 0 to 0.168).
+
+## Other recorded results (internal A/Bs, not claims)
+
+| Folder | What it is |
+|---|---|
+| [memory_spacing](../eval/results/memory_spacing/20261122_check.json) | a model check of the memory's spacing effect against human data (2026-11-22): spaced beats massed by 26.8 points with the switch on, inside the human range (-7.6 to 36.2, human 14.3); off: -1.7 |
+| [t55-finetune](../eval/results/t55-finetune/2026-11-30-recorded.json) | the fine-tuning engine's earlier record (kernel ablation, backends, head-to-head of 2026-11-25 and 2026-11-30), before PC-1.1's plan t55-finetune-200 |
+| [harness_ab](../eval/results/harness_ab/2026-11-22/summary.md) | the November coding harness A/Bs (see "Null and negative results") |
+| [embedding_ab](../eval/results/embedding_ab/2026-12-08_qwen3-embedding-0.6b/summary.md) | the embedding model A/B (see "Null and negative results") |
+| [talk-game-ab](../eval/results/talk-game-ab/run1.json), [word-sense-ab](../eval/results/word-sense-ab/talks-20261118.json) | two conversation-check A/Bs (see "Null and negative results") |
+| [l7-documents-v2](../eval/results/l7-documents-v2/2026-12-09-pc12.json), [t55-finetune-200](../eval/results/t55-finetune-200/2026-12-09-pc11.json), [ca0-trials4](../eval/results/ca0-trials4/trials-20261212_140503.json), [ca0-lean3](../eval/results/ca0-lean3/lean3-3.json) | PC-1.2, PC-1.1 and PC-1.3 above |
+
+Every folder under eval/results has a row on this page or in CLAIMS.md (`scripts/ci/check_results_rows.py`, run by the
+suite).
 
 ## Reproducing
 

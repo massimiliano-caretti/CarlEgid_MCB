@@ -1,0 +1,200 @@
+{
+ "data": {
+  "_run": {
+   "complete": true,
+   "runs_done": 4,
+   "runs_planned": 4,
+   "stopped_by": "maximum"
+  },
+  "comparisons": {
+   "pairs": {
+    "carlegid_lean_vs_openhands": {
+     "carlegid_lean": 1.0,
+     "ci_difference": [
+      0.0,
+      0.0
+     ],
+     "confidence": 0.95,
+     "difference": 0.0,
+     "n": 4,
+     "only_carlegid_lean": 0,
+     "only_openhands": 0,
+     "openhands": 1.0,
+     "p_value": 1.0,
+     "stopped": false
+    },
+    "carlegid_vs_openhands": {
+     "carlegid": 1.0,
+     "ci_difference": [
+      0.0,
+      0.0
+     ],
+     "confidence": 0.95,
+     "difference": 0.0,
+     "n": 4,
+     "only_carlegid": 0,
+     "only_openhands": 0,
+     "openhands": 1.0,
+     "p_value": 1.0,
+     "stopped": false
+    }
+   },
+   "resolved": {
+    "carlegid": 1.0,
+    "carlegid_lean": 1.0,
+    "ci_difference": [
+     0.0,
+     0.0
+    ],
+    "confidence": 0.95,
+    "difference": 0.0,
+    "n": 4,
+    "only_carlegid": 0,
+    "only_carlegid_lean": 0,
+    "p_value": 1.0,
+    "stopped": false
+   },
+   "seconds_median": {
+    "ci_difference": [
+     12.0,
+     98.0
+    ],
+    "confidence": 0.95,
+    "difference": 35.0,
+    "n": 4,
+    "secondary": true
+   }
+  },
+  "descriptive": {
+   "carlegid": {
+    "check_not_run": 0,
+    "claimed_done": 2,
+    "false_done": 0,
+    "model_calls": {
+     "calls": 0,
+     "eval_s": 0,
+     "generated": 0,
+     "num_ctx": [],
+     "prompt_s": 0,
+     "prompt_tokens": 0,
+     "tasks": 4
+    },
+    "out_of_scope": 0,
+    "protected_violations": 0,
+    "regressions": 0,
+    "resolved": 4,
+    "seconds_median": 126.0,
+    "seconds_p90": 139.3,
+    "seconds_total": 498,
+    "tasks": 4,
+    "timed_out": 0,
+    "writes_after_cap": 0
+   },
+   "carlegid_lean": {
+    "check_not_run": 0,
+    "claimed_done": 3,
+    "false_done": 0,
+    "model_calls": {
+     "calls": 0,
+     "eval_s": 0,
+     "generated": 0,
+     "num_ctx": [],
+     "prompt_s": 0,
+     "prompt_tokens": 0,
+     "tasks": 4
+    },
+    "out_of_scope": 0,
+    "protected_violations": 0,
+    "regressions": 0,
+    "resolved": 4,
+    "seconds_median": 161.0,
+    "seconds_p90": 212.1,
+    "seconds_total": 688,
+    "tasks": 4,
+    "timed_out": 0,
+    "writes_after_cap": 0
+   },
+   "openhands": {
+    "answers_not_applied": 0,
+    "check_not_run": 0,
+    "model_calls": {
+     "calls": 105,
+     "eval_s": 770.9,
+     "generated": 31602,
+     "num_ctx": [
+      32768
+     ],
+     "prompt_s": 78.0,
+     "prompt_tokens": 1279471,
+     "tasks": 4
+    },
+    "out_of_scope": 0,
+    "protected_violations": 0,
+    "regressions": 0,
+    "resolved": 4,
+    "seconds_median": 233.1,
+    "seconds_p90": 240.7,
+    "seconds_total": 898,
+    "stop_reasons": {
+     "budget": 2,
+     "finished": 2
+    },
+    "tasks": 4,
+    "writes_after_cap": 0
+   }
+  },
+  "fairness": {
+   "budget_s": 240,
+   "grade_at_cap": true,
+   "num_ctx_start": null,
+   "proxy_num_ctx": 32768
+  },
+  "per_task": {
+   "07_rename_customer_client": {
+    "carlegid": true,
+    "carlegid_lean": true,
+    "openhands": true
+   },
+   "10_utcnow_migration": {
+    "carlegid": true,
+    "carlegid_lean": true,
+    "openhands": true
+   },
+   "12_failing_test_recurrence": {
+    "carlegid": true,
+    "carlegid_lean": true,
+    "openhands": true
+   },
+   "19_js_double_discount": {
+    "carlegid": true,
+    "carlegid_lean": true,
+    "openhands": true
+   }
+  },
+  "staging_config_digest": "35f54f2ad2cd84dc",
+  "thresholds_met": {
+   "max_false_done": true,
+   "min_resolved_gain_ci_low": false
+  }
+ },
+ "provenance": {
+  "commit": "06339a5de7e3",
+  "environment": {
+   "executable": "python",
+   "implementation": "CPython",
+   "machine": "x86_64",
+   "os": "Linux",
+   "python": "3.12.14",
+   "release": "7.0.0-44-generic",
+   "requirements": "6c9f4f43c74e1987"
+  },
+  "models": {
+   "ghcr.io/openhands/agent-canvas:1.46.0": "sha256:ef5889233a19f026657d40206d36b2d3b337755601463cf1f5a29a4baa784554",
+   "qwen3.5:9b": "56671c2ab938"
+  },
+  "plan": "ca0-lean3",
+  "plan_digest": "37a4bdd13f26ce46",
+  "recorded_at": "2026-12-14T00:43:13+0100",
+  "settings_digest": "0337a8cba4f61572"
+ }
+}

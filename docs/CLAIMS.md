@@ -9,8 +9,8 @@ tests/tooling/test_readme_wording.py: a quality or speed word or a percentage st
 the threshold of a rule, such as "kept only if at least 2 % faster", says when CarlEgid does something and is allowed).
 
 Results are reported with their interval; a result that did not meet its plan's thresholds is listed too, as it is.
-The method and the raw numbers of the comparisons below (PC-1.1, PC-1.2; PC-1.3 not recorded yet) are in
-[COMPARISONS.md](COMPARISONS.md).
+The method and the raw numbers of the comparisons below (PC-1.1, PC-1.2, and PC-1.3 as a description) are in
+[COMPARISONS.md](COMPARISONS.md), with a section of null and negative results.
 
 ## Words for inner states (L4.4)
 
@@ -57,6 +57,14 @@ both speed intervals already excluded a tie. Intervals are 98.33%.
 
 - The dequantisation cache, on by default, brought no measurable speed (1,863 against 1,861 tokens/s). By design it fills the video memory the training step leaves idle and gives it back when the room shrinks, so the run peaked at 5,182 MB in nvidia-smi against 2,322 MB with the cache off (Unsloth: 2,382 MB). Since 2026-12-10 (owner's decision) it is off by default on cards up to 8 GB and on above (`mlresearch.training_dequant_cache: auto`; `on` brings it back). ([result](../eval/results/t55-finetune-200/2026-12-09-pc11.json))
 
+## Coding against OpenHands: described, not claimed
+
+Two pilots of 4 tasks each on the same local model (qwen3.5:9b) and 240 s per task; four pairs detect nothing, so
+neither is a claim either way (details and caveats in [COMPARISONS.md](COMPARISONS.md), PC-1.3).
+
+- Unfavourable: CarlEgid resolved 1 of 4 tasks, OpenHands Agent Canvas 1.46.0 3 of 4 (McNemar p = 0.5); CarlEgid timed out on 3 and edited a protected path once. ([result](../eval/results/ca0-trials4/trials-20261212_140503.json))
+- Null and contaminated: CarlEgid's lean mode, its full harness and OpenHands resolved 4 of 4 each, on the same 4 tasks the lean mode had been tuned on; CarlEgid's model calls were not measured in that run (recorded as 0). ([result](../eval/results/ca0-lean3/lean3-3.json))
+
 ## Notes on the 2026-12-09 runs
 
 The three plans written that morning carry a `fixed_at` time later than the commit that added them (07:10, 07:40 and
@@ -68,4 +76,5 @@ recorded at 06:27; l7-documents-v2 was committed at 06:25 and its run recorded a
 The coding comparison against OpenHands (plan [ca0-reduced](../eval/plans/ca0-reduced.yaml), up to about 20 hours
 of GPU) was stopped by the owner at 07:18, before any task was graded. A one-hour pilot is planned instead
 ([ca0-1h](../eval/plans/ca0-1h.yaml): 4 tasks, 420 s each); 4 pairs cannot establish a difference, so it will be
-listed here as a description, whatever it shows.
+listed here as a description, whatever it shows. It never ran; the two 4-task pilots above (2026-12-12 and
+2026-12-14) took its place.
