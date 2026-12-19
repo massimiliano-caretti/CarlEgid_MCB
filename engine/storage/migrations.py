@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from engine.storage import migration_snapshot
+from engine.storage.sql_transaction import atomic
 
 logger = logging.getLogger(__name__)
 
@@ -94,13 +95,11 @@ def migrate(connection: sqlite3.Connection, steps: tuple[Step, ...] | list[Step]
     if 0 < current < latest:                 # data an older version wrote: a way back first (migration_snapshot.py)
         migration_snapshot.take(connection, store, current, latest)
     for step in steps[current:]:
-        connection.execute("BEGIN IMMEDIATE")
         try:
-            step.apply(connection)
-            write(connection, step.version)
-            connection.commit()
+            with atomic(connection, "BEGIN IMMEDIATE"):       # rolled back on any interruption (CRIT-4)
+                step.apply(connection)
+                write(connection, step.version)
         except BaseException:
-            connection.rollback()
             logger.error("%s store: migration step %d (%s) failed: left at version %d", store, step.version,
                          step.name, step.version - 1)
             raise

@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.domains.science.mlresearch.data_builder.recipe import canonical
+from engine.storage.sql_transaction import atomic
 
 VERSION = 1                              # raise it when a block's computation changes: every entry is redone
 FILE = "block_cache.sqlite3"
@@ -77,9 +78,8 @@ class BlockCache:
     def _flush(self) -> None:
         if not self._pending:
             return
-        self._db.execute("BEGIN")
-        self._db.executemany("INSERT OR REPLACE INTO results VALUES (?, ?, ?, ?)", self._pending.values())
-        self._db.execute("COMMIT")
+        with atomic(self._db, "BEGIN"):          # never left open by a failed or interrupted batch (CRIT-4)
+            self._db.executemany("INSERT OR REPLACE INTO results VALUES (?, ?, ?, ?)", self._pending.values())
         self._pending = {}
 
     def entries(self) -> int:

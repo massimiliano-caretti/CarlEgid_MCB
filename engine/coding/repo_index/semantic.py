@@ -41,6 +41,7 @@ from typing import Any, Awaitable, Callable
 from engine.coding.repo_index.index import RepoIndex
 from engine.llm.backends import embedding_prompts
 from engine.core.service_views import ModelAccess, SettingsView
+from engine.storage.sql_transaction import atomic
 
 logger = logging.getLogger(__name__)
 
@@ -158,11 +159,10 @@ def _pack(vector: list[float]) -> bytes:
 
 
 def _reset_if_model_changed(index: RepoIndex, model: str) -> None:
-    with index.lock:
+    with index.lock, atomic(index.conn):          # rolled back on any interruption (CRIT-4)
         if index._meta_raw("embed_model") not in (None, model):
             index.conn.execute("DELETE FROM chunks")
         index._set_meta("embed_model", model)
-        index.conn.commit()
 
 
 def pending_files(index: RepoIndex, model: str, limit: int | None = None) -> list[Any]:
@@ -206,7 +206,7 @@ def _chunks_of(index: RepoIndex, file_id: int, relative: str) -> list[Chunk]:
 
 
 def _store(index: RepoIndex, file_id: int, digest: str, model: str, chunks: list[Chunk], vectors: list[list[float]]) -> None:
-    with index.lock:
+    with index.lock, atomic(index.conn):          # rolled back on any interruption (CRIT-4)
         current = index.conn.execute("SELECT hash FROM files WHERE id = ?", (file_id,)).fetchone()
         if current is None or current[0] != digest:
             return                                       # changed while it was embedded: done again later
@@ -218,7 +218,6 @@ def _store(index: RepoIndex, file_id: int, digest: str, model: str, chunks: list
             index.conn.executemany(
                 "INSERT INTO chunks(file_id, file_hash, model, start_line, end_line, name, kind, vector) VALUES (?,?,?,?,?,?,?,?)",
                 [(file_id, digest, model, c.start, c.end, c.name, c.kind, _pack(v)) for c, v in zip(chunks, vectors)])
-        index.conn.commit()
 
 
 async def build(index: RepoIndex, embed: Embed, model: str, should_continue: Continue | None = None,

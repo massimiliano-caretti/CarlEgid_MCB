@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 from typing import Callable, Iterable
 
+from engine.storage.sql_transaction import atomic
 from engine.coding.repo_index import extractors, gitinfo, walker
 from engine.coding.repo_index.index_common import (  # noqa: F401
     logger, SCHEMA_VERSION, MAX_FILE_BYTES, MINIFIED_LINE_CHARS, BATCH_FILES, SWEEP_MIN_INTERVAL_S, SWEEP_COST_FACTOR, GIT_CHECK_INTERVAL_S, SCHEMA, content_hash, normalized_name, _Extracted, Progress,
@@ -75,9 +76,8 @@ class RefreshMixin:
             affected_names: set[str] = set()
             set_changed = bool(deleted or added)
             if deleted:
-                with self.lock:
+                with self.lock, atomic(self.conn):          # rolled back on any interruption (CRIT-4)
                     affected_names |= self._delete_files([known[p]["id"] for p in deleted])
-                    self.conn.commit()
             table = self._table(files) if set_changed or self._path_table is None else self._path_table
             batch: list[_Extracted] = []
             for number, relative in enumerate(files, 1):
@@ -102,11 +102,10 @@ class RefreshMixin:
                     break
             self._resolve(changed_ids, affected_names, table, set_changed or not self.complete)
             git_changed = self._refresh_git()
-            with self.lock:
+            with self.lock, atomic(self.conn):          # rolled back on any interruption (CRIT-4)
                 self._set_meta("complete", "1" if stats["complete"] else "0")
                 self._set_meta("truncated", "1" if truncated else "0")
                 self._set_meta("swept_at", str(time.time()))
-                self.conn.commit()
             stats["git"] = git_changed
             self._last_sweep = time.monotonic()
             self._sweep_cost = self._last_sweep - started
@@ -132,7 +131,7 @@ class RefreshMixin:
         if facts is None:
             return False
         minimum = 2 if facts.commits >= 20 else 1
-        with self.lock:
+        with self.lock, atomic(self.conn):          # rolled back on any interruption (CRIT-4)
             self.conn.execute("DELETE FROM cochange")
             self.conn.executemany("INSERT INTO cochange(a, b, count) VALUES (?,?,?)",
                                   [(a, b, n) for (a, b), n in facts.pairs.items() if n >= minimum])
@@ -142,7 +141,6 @@ class RefreshMixin:
                                    for p, n in facts.churn.items()])
             self._set_meta("git_head", head)
             self._set_meta("git_commits", str(facts.commits))
-            self.conn.commit()
         return True
 
     # ------------------------------------------------------------------ targeted updates
@@ -167,9 +165,8 @@ class RefreshMixin:
             gone = [known[r]["id"] for r in relatives if r in known and not (self.root / r).is_file()]
             affected: set[str] = set()
             if gone:
-                with self.lock:
+                with self.lock, atomic(self.conn):          # rolled back on any interruption (CRIT-4)
                     affected |= self._delete_files(gone)
-                    self.conn.commit()
             batch = [item for r in relatives if (self.root / r).is_file()
                      for item in [self._read(r, known.get(r), precise=True)] if item is not None]
             changed, names = self._write_batch(batch) if batch else ([], set())

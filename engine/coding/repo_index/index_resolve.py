@@ -8,6 +8,7 @@ from pathlib import PurePosixPath
 
 from engine.coding.repo_index import extractors
 from engine.coding.repo_index.resolver import PathTable, classify_test_file
+from engine.storage.sql_transaction import atomic
 from engine.coding.repo_index.index_common import (  # noqa: F401
     logger, SCHEMA_VERSION, MAX_FILE_BYTES, MINIFIED_LINE_CHARS, BATCH_FILES, SWEEP_MIN_INTERVAL_S, SWEEP_COST_FACTOR, GIT_CHECK_INTERVAL_S, SCHEMA, content_hash, normalized_name, _Extracted, Progress,
 )
@@ -32,7 +33,7 @@ class ResolveMixin:
         changed: list[int] = []
         names: set[str] = set()
         now = time.time()
-        with self.lock:
+        with self.lock, atomic(self.conn):          # rolled back on any interruption (CRIT-4)
             for item in batch:
                 row = self.conn.execute("SELECT id FROM files WHERE path = ?", (item.path,)).fetchone()
                 if item.facts is None:                        # same content: only the stat changed
@@ -77,13 +78,12 @@ class ResolveMixin:
                     "INSERT INTO refs(file_id, caller_id, callee, qualifier, line, kind) VALUES (?,?,?,?,?,?)",
                     [(file_id, qualnames.get(ref.caller), ref.callee, ref.qualifier, ref.line, ref.kind)
                      for ref in item.facts.refs])
-            self.conn.commit()
         return changed, names
 
     # ------------------------------------------------------------------ resolution
 
     def _resolve(self, changed_ids: list[int], affected_names: set[str], table: PathTable, all_imports: bool) -> None:
-        with self.lock:
+        with self.lock, atomic(self.conn):          # rolled back on any interruption (CRIT-4)
             files = {r["id"]: (r["path"], r["language"], r["is_test"]) for r in
                      self.conn.execute("SELECT id, path, language, is_test FROM files")}
             path_ids = {path: file_id for file_id, (path, _, _) in files.items()}
@@ -132,7 +132,6 @@ class ResolveMixin:
                         if row["id"] not in seen:
                             ref_rows.append(row)
             self._resolve_refs(ref_rows, files)
-            self.conn.commit()
 
     def _resolve_refs(self, rows: list[sqlite3.Row], files: dict[int, tuple]) -> None:
         if not rows:

@@ -28,6 +28,7 @@ from engine.storage.main_migrations import (  # noqa: F401 - re-exported: the na
 )
 from engine.storage import person_split
 from engine.storage.migrations import migrate, user_version
+from engine.storage.sql_transaction import atomic
 from engine.core.perf.lock_stats import TimedLock
 
 from engine.storage.schema import (  # noqa: F401 - re-exported: the names stay importable here
@@ -106,32 +107,27 @@ class Database:
         False when this SQLite has no FTS5: the chat archive then searches with LIKE.
         """
         try:
-            for statement in MESSAGE_FTS_SQL:
-                self._connection.execute(statement)
-            if not self._connection.execute("SELECT 1 FROM meta WHERE key = ?", (MESSAGE_FTS_KEY,)).fetchone():
-                self._connection.execute("DELETE FROM messages_fts")
-                self._connection.execute(
-                    f"""INSERT INTO messages_fts(rowid, content) SELECT seq, content FROM messages
-                        WHERE role IN {MESSAGE_FTS_ROLES} AND content != ''""")
-                self._connection.execute("INSERT INTO meta (key, value) VALUES (?, '1')", (MESSAGE_FTS_KEY,))
-            self._connection.commit()
+            with atomic(self._connection) as connection:          # rolled back on any interruption (CRIT-4)
+                for statement in MESSAGE_FTS_SQL:
+                    connection.execute(statement)
+                if not connection.execute("SELECT 1 FROM meta WHERE key = ?", (MESSAGE_FTS_KEY,)).fetchone():
+                    connection.execute("DELETE FROM messages_fts")
+                    connection.execute(
+                        f"""INSERT INTO messages_fts(rowid, content) SELECT seq, content FROM messages
+                            WHERE role IN {MESSAGE_FTS_ROLES} AND content != ''""")
+                    connection.execute("INSERT INTO meta (key, value) VALUES (?, '1')", (MESSAGE_FTS_KEY,))
             return True
         except sqlite3.OperationalError as exc:
-            self._connection.rollback()
             import logging
             logging.getLogger(__name__).warning("Full-text index of the chats not available (%s): searching with LIKE", exc)
             return False
 
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:
-        """Runs a block of statements atomically and one at a time."""
-        with self._lock:
-            try:
-                yield self._connection
-                self._connection.commit()
-            except Exception:
-                self._connection.rollback()
-                raise
+        """Runs a block of statements atomically and one at a time: committed together, or rolled back on ANY
+        interruption, a CancelledError included (CRIT-4, engine/storage/sql_transaction.py)."""
+        with self._lock, atomic(self._connection) as connection:
+            yield connection
 
     def migrate(self, steps, store: str) -> int:
         """
