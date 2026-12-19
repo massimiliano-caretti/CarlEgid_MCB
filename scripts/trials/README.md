@@ -26,6 +26,24 @@ trials and the judge), `--editor-model` (default `qwen3.5:4b`: PC-2.4 live and t
 optional trials (`gpu-artifact-proactive`, already measured and adopted; `gpu-artifact-proactive-more`;
 `gpu-artifact-answer-first`) are outside the 5 hours: each runs only with `--only`, and the dry run lists them.
 
+## Prepared, waiting for the owner's go (2026-12-19)
+
+Two more trials run only when named (`scripts/trials/plan_waiting.py`); both pause themselves before each repetition or
+case (your pause, or your chat on CarlEgid) and keep a checkpoint, so `pause`, `pause --free-gpu`, `resume` and
+`--resume` below work for them too. Use a new `--date`: the preparation runs first, outside the 5 hours.
+
+```bash
+# RT-10: llama-server, vLLM (on the --base-model folder) and Strata, the runtime coordinator off then on (~2 h, cap 2.5 h)
+~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --only rt10-runtime-campaign \
+    --base-model <Qwen3-1.7B folder> --date <date>-rt10
+# RSN-10: the small helper (Qwen3.5-0.8B on a CPU-only llama-server) against silence on hard coding turns (~2 h)
+~/miniforge3/envs/chatbot_llm/bin/python scripts/trials/run_all.py --only small-helper --date <date>-helper
+```
+
+Plans without starting anything: `python scripts/bench/runtime_campaign.py --dry-run --engines llamacpp,vllm,strata
+--vllm-model <folder> --fit` and `python scripts/eval/reasoning_exposure.py --dry-run --assistant qwen3.5-0.8b`; the
+helper alone on the CPU in a few seconds: `python scripts/eval/small_helper.py --smoke`.
+
 ## Pause and resume, whenever you want
 
 The run can be paused at any moment, for as long as you want (hours or days: no limit), without losing a result.

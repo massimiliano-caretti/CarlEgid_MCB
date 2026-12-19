@@ -17,6 +17,15 @@ the natural task mix); unseen cases are refused.
 
     python scripts/eval/reasoning_exposure.py --dry-run [--cases ID ...]     the plan, nothing runs
     python scripts/eval/reasoning_exposure.py --live [--cases ID ...]        GPU: the owner's go (the lab's 3 seeds)
+    python scripts/eval/reasoning_exposure.py --live --assistant qwen3.5-0.8b --out DIR
+                                     RSN-10's pair: the small helper's hint alone (reasoning.assistant_model, method
+                                     hints off in both arms) against silence; its CPU-only llama-server
+                                     (scripts/eval/small_helper.py) runs for the time of the arms
+
+With --out every (arm, case) is one child whose records are kept in DIR/<arm>/<case>.json: a run started again with
+the same --out goes on from the cases already done (after a stop, a kill or the trials' pause --free-gpu). Before each
+case it waits while the owner pauses the trials (scripts/trials/pause.py) or chats on CarlEgid (the trials' rule); the
+case in progress ends first.
 
 Offline it is tested with a fake model (tests/unit/agents/reasoning/test_exposure_counters.py); never run it live
 without the owner's word.
@@ -28,8 +37,10 @@ import argparse
 import asyncio
 import copy
 import json
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any, Callable
 
@@ -43,12 +54,21 @@ BASE = {"reasoning.problem_structure": True, "reasoning.exposure_counters": True
 ITEMS = ("simulation", "rule_induction", "backward_planning", "subtask_memory", "assistant_model")
 WRITES = ("edit_file", "write_file", "create_file", "replace_symbol", "apply_patch", "run_python", "multi_edit")
 ARM_TIMEOUT_S = 8 * 3600
+CASE_TIMEOUT_S = 3 * 3600
 DEFAULT_CASES = 6
+RUN_MIN_ESTIMATE = 3.0                    # minutes per seeded run (a guess for the dry run, not a measure)
+PAUSE_POLL_S = 15.0
 
 
-def arms(items: tuple[str, ...] = ()) -> dict[str, dict[str, bool]]:
+def arms(items: tuple[str, ...] = (), assistant_url: str = "") -> dict[str, dict]:
+    """silent and hinted; with assistant_url (RSN-10's pair) the hinted arm is the helper's hint alone: method hints
+    off in both arms, reasoning.assistant_model on with the helper's loopback server."""
+    silent = {**BASE, "reasoning.method_hints": False}
     hinted = {**BASE, "reasoning.method_hints": True, **{f"reasoning.{item}": True for item in items}}
-    return {"silent": {**BASE, "reasoning.method_hints": False}, "hinted": hinted}
+    if assistant_url:
+        hinted = {**silent, **{f"reasoning.{item}": True for item in items}, "reasoning.assistant_model": True,
+                  "reasoning.assistant_url": assistant_url}
+    return {"silent": silent, "hinted": hinted}
 
 
 # --------------------------------------------------------------------------- #
@@ -158,7 +178,7 @@ def _child(args) -> int:
     from engine.agents.chat.runner import ChatRunner
     from engine.agents.lab import ab, task_cases
 
-    overrides = arms(tuple(args.items))[args.arm]
+    overrides = arms(tuple(args.items), args.assistant_url)[args.arm]
     wanted = set(args.cases)
     cases = [hard_case(c) for c in task_cases.load() if c["id"] in wanted]
     with isolated_engine(offline=False, overrides=overrides) as services:
@@ -168,15 +188,89 @@ def _child(args) -> int:
     return 0
 
 
+def _child_command(args, name: str, case_ids: list[str]) -> list[str]:
+    command = [sys.executable, str(Path(__file__).resolve()), "--child", name, "--seed", str(args.seed),
+               "--cases", *case_ids, "--items", *args.items]
+    return command + (["--assistant-url", args.assistant_url] if args.assistant_url else [])
+
+
+def _run_child(command: list[str], name: str, timeout_s: float) -> dict:
+    done = subprocess.run(command, capture_output=True, text=True, timeout=timeout_s, cwd=ROOT)
+    if done.returncode != 0:
+        raise RuntimeError(f"the {name} arm failed: {done.stderr.strip()[-800:]}")
+    return json.loads(done.stdout.strip().splitlines()[-1])
+
+
+def wait_if_paused(busy: Callable[[], str] | None = None, sleep=time.sleep, log=print) -> float:
+    """Before a case: wait while the owner pauses the trials or chats on CarlEgid (the trials' rule). Seconds waited."""
+    if busy is None:
+        sys.path.insert(0, str(ROOT / "scripts" / "trials"))
+        from supervise import gpu_busy_reason as busy
+    waited, said = 0.0, ""
+    while True:
+        try:
+            reason = busy()
+        except Exception:                                  # noqa: BLE001 - a check that fails never blocks the run
+            reason = ""
+        if not reason:
+            return waited
+        if reason != said:
+            log(f"waiting before the next case: {reason}")
+            said = reason
+        sleep(PAUSE_POLL_S)
+        waited += PAUSE_POLL_S
+
+
+def kept_arm(args, out: Path, busy: Callable[[], str] | None = None, run_child=_run_child,
+             log=print) -> Callable[[str, dict, list[dict], int], dict]:
+    """One child per (arm, case), its records kept in out/<arm>/<case>.json; a case already kept is not run again."""
+    def run(name: str, _overrides: dict, cases: list[dict], _seeds: int) -> dict:
+        found = {}
+        for case in cases:
+            path = out / name / f"{case['id']}.json"
+            if path.is_file():
+                found[case["id"]] = json.loads(path.read_text(encoding="utf-8"))
+                continue
+            wait_if_paused(busy, log=log)
+            log(f"{name} {case['id']}: running")
+            records = run_child(_child_command(args, name, [case["id"]]), name, CASE_TIMEOUT_S).get(case["id"]) or []
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temporary = path.with_suffix(".part")
+            temporary.write_text(json.dumps(records, default=str), encoding="utf-8")
+            temporary.replace(path)                         # a kill never leaves half a case
+            found[case["id"]] = records
+        return found
+    return run
+
+
 def live_arm(args) -> Callable[[str, dict, list[dict], int], dict]:
     def run(name: str, _overrides: dict, cases: list[dict], _seeds: int) -> dict:
-        command = [sys.executable, str(Path(__file__).resolve()), "--child", name, "--seed", str(args.seed),
-                   "--cases", *[c["id"] for c in cases], "--items", *args.items]
-        done = subprocess.run(command, capture_output=True, text=True, timeout=ARM_TIMEOUT_S, cwd=ROOT)
-        if done.returncode != 0:
-            raise RuntimeError(f"the {name} arm failed: {done.stderr.strip()[-800:]}")
-        return json.loads(done.stdout.strip().splitlines()[-1])
+        return _run_child(_child_command(args, name, [c["id"] for c in cases]), name, ARM_TIMEOUT_S)
     return run
+
+
+def fresh_or_resume(out: Path, checkpoint: Path) -> bool:
+    """The trials runner's checkpoint (it removes the file for a fresh run): absent, the kept cases are cleared and
+    the file written; present, they are kept. True when resuming."""
+    if checkpoint.is_file():
+        return True
+    for arm in arms():
+        for path in (out / arm).glob("*.json"):
+            path.unlink()
+    checkpoint.parent.mkdir(parents=True, exist_ok=True)
+    checkpoint.write_text(json.dumps({"out": str(out), "started": time.strftime("%Y-%m-%dT%H:%M:%S")}),
+                          encoding="utf-8")
+    return False
+
+
+def write_facts(path: Path, report: dict, assistant: str) -> None:
+    rescues, losses, pairs = report["rescues"], report["losses"], report["pairs"]
+    text = (f"{'RSN-10 helper ' + assistant if assistant else 'RSN-M1 diagnostic'}: {pairs} pairs, rescues {rescues}, "
+            f"losses {losses} (a diagnostic: no switch decided here)")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"status": "passed", "numbers": {"pairs": pairs, "rescues": rescues,
+                                                                "losses": losses}, "text": text}, indent=1),
+                    encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -187,6 +281,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="the plan only")
     parser.add_argument("--live", action="store_true", help="the real model on the GPU (the owner's go)")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--assistant", default="", help="RSN-10: the small helper (scripts/eval/small_helper.py "
+                                                         "HELPERS name or a GGUF path); '' = not used (OFF)")
+    parser.add_argument("--assistant-threads", type=int, default=2, help="the helper server's CPU threads (capped at "
+                                                                          "half the cores)")
+    parser.add_argument("--out", type=Path, default=None, help="keep each (arm, case) here; run again to resume")
+    parser.add_argument("--facts", type=Path, default=None, help="the trials runner's facts file")
+    parser.add_argument("--checkpoint", type=Path, default=None, help="with --out: absent = a fresh run (the cases "
+                                                                       "kept in --out are cleared), present = resume")
+    parser.add_argument("--assistant-url", default="", help=argparse.SUPPRESS)
     parser.add_argument("--child", default="", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.child:
@@ -198,15 +301,45 @@ def main(argv: list[str] | None = None) -> int:
     every = task_cases.load()
     cases = [c for c in every if c["id"] in args.cases] if args.cases else \
         [c for c in every if c.get("set") == "development"][:DEFAULT_CASES]
-    plan = {"cases": [c["id"] for c in cases], "seeds": args.seeds, "arms": arms(tuple(args.items)),
-            "runs": len(cases) * args.seeds * 2, "activation": {c["id"]: activation(c) for c in cases}}
+    helper = None
+    if args.assistant:
+        import small_helper
+
+        helper = small_helper.helper_path(args.assistant)
+        args.assistant_url = f"http://127.0.0.1:{small_helper.HELPER_PORT}"
+    runs = len(cases) * args.seeds * 2
+    plan = {"cases": [c["id"] for c in cases], "seeds": args.seeds, "arms": arms(tuple(args.items), args.assistant_url),
+            "runs": runs, "activation": {c["id"]: activation(c) for c in cases},
+            "helper": str(helper or ""), "expected_min": round(runs * RUN_MIN_ESTIMATE)}
     if args.dry_run or not args.live:
         print(json.dumps(plan, indent=1) if args.json else
               f"{plan['runs']} runs: {len(cases)} cases x {args.seeds} seeds x 2 arms (hard profile, effort "
               f"{HARD_EFFORT}); natural profile hard on {sum(a['natural'] for a in plan['activation'].values())} of "
-              f"{len(cases)} (bypass on the rest). Nothing ran: --live needs the owner's go (GPU).")
+              f"{len(cases)} (bypass on the rest)"
+              + (f"; hinted arm = the small helper {helper.name} alone, its CPU-only server on "
+                 f"{args.assistant_url}" if helper else "")
+              + f"; about {plan['expected_min']} min at {RUN_MIN_ESTIMATE:g} min a run (a guess). "
+                "Nothing ran: --live needs the owner's go (GPU).")
         return 0
-    report = diagnose(cases, args.seeds, live_arm(args))
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))   # a stop runs the cleanups (the helper's server)
+    if args.out and args.checkpoint:
+        fresh_or_resume(args.out, args.checkpoint)
+    run_arm = kept_arm(args, args.out) if args.out else live_arm(args)
+    if helper is not None:
+        import small_helper
+
+        log_dir = args.out or Path(".")
+        log_dir.mkdir(parents=True, exist_ok=True)
+        with small_helper.helper_server(helper, threads=args.assistant_threads,
+                                        log_path=log_dir / "helper-server.log"):
+            report = diagnose(cases, args.seeds, run_arm)
+    else:
+        report = diagnose(cases, args.seeds, run_arm)
+    if args.out:
+        (args.out / "report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+        (args.out / "report.txt").write_text(text(report) + "\n", encoding="utf-8")
+    if args.facts:
+        write_facts(args.facts, report, args.assistant)
     print(json.dumps(report, indent=1) if args.json else text(report))
     return 0
 

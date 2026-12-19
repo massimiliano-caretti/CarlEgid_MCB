@@ -57,6 +57,7 @@ import measure_queue  # noqa: E402
 import owner_pause as op  # noqa: E402
 import supervise  # noqa: E402
 import trial_plan as plan  # noqa: E402
+from plan_waiting import WAITING  # noqa: E402
 import trial_summary as summary  # noqa: E402
 import verdicts as vd  # noqa: E402
 from trial_runner import NO_TIME, Runner  # noqa: E402,F401 - the run itself (and its names, kept here for callers)
@@ -442,9 +443,10 @@ def main(argv: list[str] | None = None) -> int:
                    samples=Path(args.samples).expanduser() if args.samples else None)
     extra_cpu, extra_gpu, extra, extra_note = load_cpu_extra()
     ctx.skip_text = dict(getattr(extra, "SKIP_TEXT", {}) or {})
-    everything = with_extra(plan.PLAN, extra_cpu, extra_gpu) + plan.OPTIONAL
+    optional = plan.OPTIONAL + WAITING                       # WAITING: prepared 2026-12-19, the owner's go
+    everything = with_extra(plan.PLAN, extra_cpu, extra_gpu) + optional
     trials = [trial for trial in everything                  # an optional trial: only by --only
-              if trial.id in args.only or (not args.only and trial not in plan.OPTIONAL)]
+              if trial.id in args.only or (not args.only and trial not in optional)]
     state = None
     if not args.dry_run and not args.prepare:
         if out.exists() and not args.resume and summary.load_results(out):
@@ -465,7 +467,7 @@ def main(argv: list[str] | None = None) -> int:
         print("\nPreconditions (a missing model is never pulled: `ollama pull` needs the owner's OK):")
         print("\n".join(f"  [{'ok' if row['ok'] else 'MISSING'}] {row['detail']}" for row in checks.values()))
         return 0
-    print(render_plan(trials, checks, ctx, args.total_cap_h, extra_note, () if args.only else plan.OPTIONAL),
+    print(render_plan(trials, checks, ctx, args.total_cap_h, extra_note, () if args.only else optional),
           flush=True)
     if args.dry_run:
         return 0
