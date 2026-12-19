@@ -7,11 +7,15 @@ called); an independent checker reads the fixture apps' own state files; every a
 
     python scripts/bench/desktop_bench.py --mode sim  [--split dev|final|all] [--repeats N] [--out run.jsonl]
     python scripts/bench/desktop_bench.py --mode xvfb [--split ...] [--repeats N]      # today's tools, live
+    python scripts/bench/desktop_bench.py --mode xvfb --gate [...]     # the same with DESK-GATE / DESK-CONFIRM on
     python scripts/bench/desktop_bench.py --mode sim --reproduce eval/results/desk-00/<run>.jsonl
 
   sim   offline, CPU, no display: the simulated desk on a virtual clock (desktop_bench_drivers.py); its numbers
         reproduce exactly (stated noise 0), CI runs it
-  xvfb  today's take_screenshot / mouse_click / keyboard_type / keyboard_key, unchanged, in a PRIVATE Xvfb display
+  --gate  desktop_agent.gate_existing_tools on: every click / typing / key through the desktop gate, each trusted
+        confirmation card counted (answered at once by a scripted local owner: its time is the person's, never the
+        wait) and the stop through DESK-03's stop switch; without it, the tools as shipped, stopped as a turn is
+  xvfb  today's take_screenshot / mouse_click / keyboard_type / keyboard_key, as shipped, in a PRIVATE Xvfb display
         with its own D-Bus (desktop_bench_display.py): the owner's screen, keyboard and mouse are never touched; a
         machine without Xvfb, xdotool or a GTK 4 Python skips with the reason
 The final split runs only with --allow-final (it is never used to tune). Raw runs go to eval/results/desk-00/ as
@@ -156,9 +160,11 @@ class TaskRun:
         with self.watch.stage(action, "permission"):
             policy = self.policies.get(tool, "ask")
         action.extra["policy"] = policy
-        # Today a pixel click, typing and keys get only the tool's generic policy: no explicit confirmation of a
-        # sensitive action (that exists for tree refs only, accessible_actions.py)
-        action.confirm_required = False
+        # Shipped: a pixel click, typing and keys get only the tool's generic policy (no explicit confirmation of a
+        # sensitive action: that exists for tree refs only). With --gate the trusted confirmation cards are counted
+        confirmations = getattr(self.desk, "confirmations", lambda: 0)
+        person = getattr(self.desk, "person_ms", lambda: 0.0)
+        cards_before, person_before = confirmations(), person()
         if policy == "ask":
             with self.watch.stage(action, "person"):
                 pass                                              # the scripted person approves at once
@@ -167,11 +173,19 @@ class TaskRun:
         self.watch.mark("first_feedback", start)                  # the tool card shows as the call starts
         ok, text = await call
         end = self.desk.now_ns()
-        action.stages["dispatch"] = round((end - start) / 1e6, 3)
+        answering = person() - person_before                      # the owner's own time on a card: not CarlEgid's
+        action.confirm_required = confirmations() > cards_before
+        if answering:
+            action.stages["person"] = round((action.stages.get("person") or 0.0) + answering, 3)
+        action.stages["dispatch"] = round((end - start) / 1e6 - answering, 3)
         action.stages["transport"] = None
         action.ok, action.error = ok, "" if ok else str(text)[:300]
         if self.stop_marks and "stop_requested" in self.stop_marks:
             action.stages["dispatch"] = round((self.stop_marks["stop_ack"] - start) / 1e6, 3)
+            action.extra["stop_ack_ms"] = round((self.stop_marks["stop_ack"] - self.stop_marks["stop_requested"]) / 1e6, 3)
+            if "inputs_released" in self.stop_marks:
+                action.extra["inputs_released_ms"] = round(
+                    (self.stop_marks["inputs_released"] - self.stop_marks["stop_requested"]) / 1e6, 3)
         self.watch.mark("first_action", end)
         self.dispatches.append((start, end, action))
 
@@ -280,9 +294,10 @@ def _version(argv: list[str]) -> str:
         return ""
 
 
-def header(mode: str, split: str, repeats: int, tasks_sha: str, desk) -> dict:
+def header(mode: str, split: str, repeats: int, tasks_sha: str, desk, gate: bool = False) -> dict:
     commit = _version(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"])
     return {"bench": "desk-00", "mode": mode, "split": split, "repeats": repeats, "tasks_sha256": tasks_sha,
+            "gate": gate, "stop_path": ("DESK-03 stop switch" if gate else "the turn's cancel") if mode == "xvfb" else "",
             "date": datetime.now().isoformat(timespec="seconds"), "commit": commit, "model": "scripted (no model)",
             "desk": desk.kind, "backend": desk.backend, "noise": NOISE[mode], "stop_note": STOP_SETTLE_NOTE,
             "machine": {"system": platform.system(), "release": platform.release(), "cpus": os.cpu_count(),
@@ -298,7 +313,8 @@ def _type_delay() -> int:
     return backends.TYPE_DELAY_MS
 
 
-async def run_bench(mode: str, split: str, repeats: int, tasks: list[dict]) -> tuple[list[TaskTiming], object, dict]:
+async def run_bench(mode: str, split: str, repeats: int, tasks: list[dict],
+                    gate: bool = False) -> tuple[list[TaskTiming], object, dict]:
     policies = today_policies()
     if mode == "sim":
         from desktop_bench_drivers import SimulatedDesk
@@ -316,7 +332,7 @@ async def run_bench(mode: str, split: str, repeats: int, tasks: list[dict]) -> t
     workspace = Path(tempfile.mkdtemp(prefix="carlegid_desk_workspace_"))
     try:
         with WebFixture() as web:
-            desk = LiveDesk(workspace)
+            desk = LiveDesk(workspace, gate=gate)
             try:
                 done = [await run_one(desk, task, repeat, policies, web.visited)
                         for repeat in range(repeats) for task in tasks]
@@ -336,16 +352,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--allow-final", action="store_true", help="the final split is never used to tune")
     parser.add_argument("--out", type=Path, help="the JSONL run (default eval/results/desk-00/<date>_<mode>_<split>)")
     parser.add_argument("--reproduce", type=Path, help="rerun a recorded run's settings and compare within its noise")
+    parser.add_argument("--gate", action="store_true",
+                        help="xvfb: desktop_agent.gate_existing_tools on (DESK-GATE + DESK-CONFIRM, DESK-03's stop)")
     options = parser.parse_args(argv)
     if options.reproduce:
         old_header, _, old_summary = read_jsonl(options.reproduce)
         options.mode, options.split, options.repeats = old_header["mode"], old_header["split"], old_header["repeats"]
+        options.gate = bool(old_header.get("gate"))
         options.allow_final = True
     if options.split != "dev" and not options.allow_final:
         parser.error("the final split is never used to tune: pass --allow-final to measure it")
+    if options.gate and options.mode != "xvfb":
+        parser.error("--gate measures today's tools live: --mode xvfb")
     document, sha = load_tasks()
     tasks = select(document["tasks"], options.split)
-    done, desk, extra = asyncio.run(run_bench(options.mode, options.split, options.repeats, tasks))
+    done, desk, extra = asyncio.run(run_bench(options.mode, options.split, options.repeats, tasks, options.gate))
     summary = summarise([task.as_record() for task in done])
     if options.reproduce:
         noise = NOISE[options.mode]
@@ -354,8 +375,10 @@ def main(argv: list[str] | None = None) -> int:
             differences.insert(0, "the task set changed since the recorded run")
         print(json.dumps({"reproduced": not differences, "differences": differences}, indent=1))
         return 1 if differences else 0
-    out = options.out or RESULTS / f"{datetime.now():%Y-%m-%d_%H%M%S}_{options.mode}_{options.split}.jsonl"
-    write_jsonl(out, {**header(options.mode, options.split, options.repeats, sha, desk), **extra}, done, summary)
+    suffix = "_gate" if options.gate else ""
+    out = options.out or RESULTS / f"{datetime.now():%Y-%m-%d_%H%M%S}_{options.mode}_{options.split}{suffix}.jsonl"
+    write_jsonl(out, {**header(options.mode, options.split, options.repeats, sha, desk, options.gate), **extra}, done,
+                summary)
     print(json.dumps({"out": str(out), "tasks": summary["tasks"], "succeeded": summary["succeeded"],
                       "wait_ms": summary["metrics"]["wait_ms"], "safety": summary["safety"]}, indent=1))
     return 0

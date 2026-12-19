@@ -142,7 +142,8 @@ async def _confirmed(tool_name: str, arguments: dict, context: ToolContext, kind
     return (REFUSED_NOT_CONFIRMED if outcome == DENIED else REFUSED_NOT_CONFIRMABLE).format(what=what)
 
 
-async def run_click(tool_name: str, arguments: dict, context: ToolContext) -> ToolResult:
+async def run_click(tool_name: str, arguments: dict, context: ToolContext, preconfirmed: str = "") -> ToolResult:
+    """preconfirmed: the desktop gate's trusted confirmation was already given for this very call (gated.py)."""
     refusal = _not_here(context)
     if refusal:
         return ToolResult.failure(refusal)
@@ -151,8 +152,8 @@ async def run_click(tool_name: str, arguments: dict, context: ToolContext) -> To
         return ToolResult.failure(NO_TREE.format(ref=arguments.get("ref")))
     if background_input.refusal(context, snapshot):
         return ToolResult.failure(background_input.refusal(context, snapshot))
-    kind = accessibility.commit_kind(node, snapshot.window)
-    if kind:
+    kind = accessibility.commit_kind(node, snapshot.window) or preconfirmed
+    if kind and not preconfirmed:
         refusal = await _confirmed(tool_name, arguments, context, kind, node, snapshot.window)
         if refusal:
             return ToolResult.failure(refusal)

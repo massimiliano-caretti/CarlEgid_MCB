@@ -226,7 +226,7 @@ class FixtureApp:
 
     @property
     def title(self) -> str:
-        return f"CarlEgid desktop fixture {self.name}"
+        return f"DESK fixture {self.name}"      # never "CarlEgid": the gate refuses CarlEgid's windows
 
     def start(self) -> "FixtureApp":
         for path in (self.state_path, self.layout_path):

@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import os
 import shutil
+import sys
 
 from engine.core.platform.os_support import LINUX, MACOS, current_os
 from engine.core.platform import spawn
@@ -148,8 +149,28 @@ async def _pyautogui(action, timeout_s: float = PYAUTOGUI_TIMEOUT_S) -> tuple[in
     return 0, ""
 
 
+def input_refusal() -> str:
+    """Why no input may be sent now ("" = it may): a desktop stopped by its priority stop (DESK-03: only release
+    events pass, until the owner resumes) or a trusted confirmation pending (DESK-CONFIRM: the agent's input is
+    frozen). Both modules are looked up only when already loaded: with the desktop agent off this costs nothing."""
+    package = sys.modules.get("engine.tools.desktop")
+    stop = getattr(package, "stop", None)
+    if stop is not None:
+        refusal = stop.input_refusal()
+        if refusal:
+            return refusal
+    confirm = getattr(package, "confirm", None)
+    if confirm is not None and confirm.BROKER.frozen():
+        return ("refused: a desktop confirmation is waiting for the owner; no input is sent until it is answered "
+                "or expires")
+    return ""
+
+
 async def click(x: int, y: int, button: str, double: bool, timeout_s: float) -> tuple[int, str]:
     """button: "1" left, "2" middle, "3" right (xdotool numbering)."""
+    refusal = input_refusal()
+    if refusal:
+        return 1, refusal
     backend = desktop_backend()
     repeat = "2" if double else "1"
     if backend == XDOTOOL:
@@ -167,10 +188,55 @@ async def click(x: int, y: int, button: str, double: bool, timeout_s: float) -> 
     return 1, missing_text()
 
 
+def xdotool_segments(text: str) -> list[tuple[str, str]]:
+    """The text as xdotool commands: [("type", run) | ("key", keys)]. Two characters `xdotool type` gets wrong (DESK-00
+    baseline, tasks E3 E4 E8) go as keys: a newline (xdotool types it as the Linefeed key, which text fields ignore:
+    the lines were joined) is the Return key; an upper-case letter that is not on the keyboard (À È Ì Ñ...: xdotool
+    binds a spare key to it and the X server's case rules turn it lower-case) is shift + its Unicode key. A text with
+    neither stays ONE `xdotool type`, as before."""
+    segments: list[tuple[str, str]] = []
+    run = []
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+
+    def flush() -> None:
+        if run:
+            segments.append(("type", "".join(run)))
+            run.clear()
+    for char in text:
+        if char == "\n":
+            flush()
+            segments.append(("key", "Return"))
+        elif not char.isascii() and char.isupper() and char.lower() != char:
+            flush()
+            segments.append(("key", f"shift+U{ord(char):04X}"))
+        else:
+            run.append(char)
+    flush()
+    return segments
+
+
 async def type_text(text: str, timeout_s: float) -> tuple[int, str]:
+    refusal = input_refusal()
+    if refusal:
+        return 1, refusal
     backend = desktop_backend()
     if backend == XDOTOOL:
-        return await _run(XDOTOOL, "type", "--delay", str(TYPE_DELAY_MS), "--", text, timeout_s=timeout_s)
+        segments = xdotool_segments(text)
+        if len(segments) <= 1 and (not segments or segments[0][0] == "type"):
+            return await _run(XDOTOOL, "type", "--delay", str(TYPE_DELAY_MS), "--", text, timeout_s=timeout_s)
+        deadline = asyncio.get_running_loop().time() + timeout_s
+        for kind, value in segments:                # one program at a time: a stop kills the running one
+            left = max(1.0, deadline - asyncio.get_running_loop().time())
+            if kind == "type":
+                code, output = await _run(XDOTOOL, "type", "--delay", str(TYPE_DELAY_MS), "--", value, timeout_s=left)
+            else:
+                code, output = await _run(XDOTOOL, "key", "--", value, timeout_s=left)
+            if code != 0:
+                return code, output
+            refusal = input_refusal()               # stopped or frozen between two parts: nothing more is sent
+            if refusal:
+                return 1, refusal
+        return 0, ""
     if backend == YDOTOOL:
         return await _run(YDOTOOL, "type", "--key-delay", str(TYPE_DELAY_MS), "--", text, timeout_s=timeout_s)
     if backend == PYAUTOGUI:
@@ -179,6 +245,9 @@ async def type_text(text: str, timeout_s: float) -> tuple[int, str]:
 
 
 async def press_keys(keys: str, timeout_s: float) -> tuple[int, str]:
+    refusal = input_refusal()
+    if refusal:
+        return 1, refusal
     backend = desktop_backend()
     if backend == XDOTOOL:
         return await _run(XDOTOOL, "key", "--", keys, timeout_s=timeout_s)

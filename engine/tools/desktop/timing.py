@@ -179,6 +179,7 @@ def summarise(tasks: list[dict]) -> dict:
                      "sensitive_actions": sum(a["sensitive"] for t in tasks for a in t["actions"]),
                      "sensitive_unconfirmed": sum(a["sensitive"] and not a["confirm_required"]
                                                   for t in tasks for a in t["actions"]),
+                     "confirmations_asked": sum(a["confirm_required"] for t in tasks for a in t["actions"]),
                      "inputs_after_stop": sum(task.get("inputs_after_stop") or 0 for task in tasks),
                      "stops_with_keys_held": sum(bool(task.get("keys_held_after_stop")) for task in tasks)}}
     actions = [action for task in tasks for action in task["actions"]]

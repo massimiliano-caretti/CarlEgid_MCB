@@ -220,7 +220,7 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--state", required=True)
     parser.add_argument("--layout", required=True)
-    parser.add_argument("--title", default="CarlEgid desktop fixture")
+    parser.add_argument("--title", default="DESK fixture")
     parser.add_argument("--slow-ms", type=int, default=1500)
     options = parser.parse_args(argv)
     app = Gtk.Application(application_id=None, flags=0)

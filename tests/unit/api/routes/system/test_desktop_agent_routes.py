@@ -56,3 +56,54 @@ def test_a_network_connection_never_controls_it(isolated_settings):
     with TestClient(create_app(), client=("192.168.1.50", 50000)) as remote:
         remote.app.state.services.settings.desktop_agent.enabled = True
         assert remote.put(PATH, json={"conversation_id": "x", "on": True}).status_code in (401, 403)
+
+
+def test_the_chat_stop_button_stops_the_desktop_first(isolated_settings):
+    """DESK-03: the chat's Stop reaches its desktop session's priority stop (inputs released), never waiting for the
+    model; the desktop stays stopped until the chip is switched on again."""
+    from engine.tools.desktop import session as desk
+
+    with _client() as owner:
+        settings = owner.app.state.services.settings
+        settings.desktop_agent.enabled = True
+        settings.desktop_agent.watchdog_s = 0
+        chat = _ok(owner.post("/api/conversations", json={}))["id"]
+        _ok(owner.put(PATH, json={"conversation_id": chat, "on": True}))
+        running = asyncio.run(desk.open_session(settings, desk.Requester(desk.LOCAL_OWNER, chat), desk.SessionScope(
+            frozenset({"editor"}), frozenset({"click"}), 5), env={"DISPLAY": ":89"}))
+        released = []
+        running.release_hooks.append(lambda: released.append("inputs released"))
+        assert owner.post(f"/api/chat/{chat}/stop").status_code == 200
+        assert running.state == desk.CANCELLED and released == ["inputs released"]
+        assert "stopped" in running.end_reason and running.switch.tripped.source == "button"
+        _ok(owner.put(PATH, json={"conversation_id": chat, "on": True}))           # the owner's explicit resume
+        assert running.switch.tripped is None
+    desk.stop_all("test end")
+    desk._LEASES.clear()
+
+
+def test_a_desktop_card_is_approved_only_by_the_local_owner_never_by_a_script(isolated_settings):
+    """DESK-CONFIRM: the chat's permission route refuses a script's or a network user's approval of a desktop card."""
+    from engine.security.permissions.permission_manager import PendingRequest
+    from engine.tools.desktop import confirm
+
+    def pending(client, chat: str, request_id: str):
+        loop = asyncio.new_event_loop()
+        client.app.state.services.permissions._pending[request_id] = PendingRequest(
+            request_id, chat, "mouse_click", loop.create_future())
+        issued = confirm.BROKER.issue(desktop="x11:88", chat_id=chat, action="click", target="Send", effect="sends",
+                                      risk="send", identity=confirm.Identity(window="Mail"), seconds=30)
+        issued.request_id = request_id
+        return issued
+
+    with _client() as owner:
+        chat = _ok(owner.post("/api/conversations", json={}))["id"]
+        card = pending(owner, chat, "desk-req-1")
+        answer = owner.post("/api/permissions/desk-req-1", json={"decision": "confirm_destructive", "by": "script"})
+        assert answer.status_code == 403 and card.approver is None
+        assert owner.post("/api/permissions/desk-req-1", json={"decision": "confirm_destructive"}).status_code == 200
+        assert card.approver == confirm.Approver(confirm.LOCAL_OWNER, local=True, via="interface")
+        refused = pending(owner, chat, "desk-req-2")
+        assert owner.post("/api/permissions/desk-req-2", json={"decision": "deny", "by": "script"}).status_code == 200
+        assert refused.approver is None
+    confirm.BROKER.cards.clear()

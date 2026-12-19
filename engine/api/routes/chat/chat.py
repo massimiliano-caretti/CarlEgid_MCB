@@ -4,6 +4,7 @@ reply to the permission requests, rating of the answers (thumbs up/down), the la
 a schema (POST /api/chat/{chat}/structured-output, engine/agents/chat/structured_output.py: `carlegid --output-schema`).
 """
 
+import sys
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -190,6 +191,9 @@ async def chat(body: ChatBody, access: Access = Depends(get_access), runner: Cha
 async def stop(conversation_id: str, user_id: str | None = Depends(current_user_id),
                runner: ChatRunner = Depends(get_chat_runner), services: ConversationStorage = Depends(get_services)):
     owned_conversation(services, conversation_id, user_id)
+    desktop = getattr(sys.modules.get("engine.tools.desktop"), "session", None)   # loaded only once in use
+    if desktop is not None:
+        desktop.stop_chat(conversation_id, "button")    # DESK-03: the desktop stops first, never waiting for the model
     return {"stopped": runner.stop(conversation_id)}
 
 
@@ -278,11 +282,16 @@ async def structured_output(conversation_id: str, body: StructuredOutputBody, re
 
 @router.post("/permissions/{request_id}", **typed(Ok))
 async def resolve_permission(request_id: str, body: PermissionDecision, user_id: str | None = Depends(current_user_id),
-                             services: ChatWorkspace = Depends(get_services)):
+                             services: ChatWorkspace = Depends(get_services), access: Access = Depends(get_access)):
     conversation_id = services.permissions.conversation_of(request_id)
     if conversation_id is None:
         raise HTTPException(status_code=404, detail=msg("Permission request not found or already decided"))
     owned_conversation(services, conversation_id, user_id)
+    cards = getattr(sys.modules.get("engine.tools.desktop"), "confirm", None)   # DESK-CONFIRM: only once a card exists
+    if cards is not None:
+        refusal = cards.route_check(request_id, body.decision, body.by, access.local, access.owner)
+        if refusal:
+            raise HTTPException(status_code=403, detail=refusal)
     try:
         resolved = services.permissions.resolve(request_id, body.decision, body.by, body.content)
     except ValueError as exc:

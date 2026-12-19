@@ -2593,6 +2593,10 @@ desktop_agent:                         # the real-time desktop agent (DESK; engi
   enabled: false                       # the chat's Desktop chip and a desktop session per chat, the local owner only (off: nothing imported, started or captured)
   session_minutes: 30                  # a desktop session ends by itself after this long
   claim_wait_s: 0                      # a second request for the same desktop waits this long, then is refused (0 = at once)
+  confirm_seconds: 60                  # a desktop confirmation card expires unanswered after this long (silence cancels)
+  watchdog_s: 10                       # a session whose engine heartbeat stops this long gets the priority stop (0 = off)
+  double_escape: true                  # Escape twice within a second stops a session (X11 / XWayland; only Escape is compared)
+  gate_existing_tools: false           # mouse_click / keyboard_type / keyboard_key through the desktop gate and its confirmation (more confirmations: see docs)
 
 legaldocs:                             # legal document checks: word_revisions (.docx tracked changes, comments, redline), pdf_redaction_check
   describe_attachments: false          # an uploaded .docx / PDF gets a one-line review note (tracked changes, text under black boxes, metadata...)

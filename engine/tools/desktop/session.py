@@ -12,8 +12,16 @@ default): nothing here is imported at start-up; the routes of the chat's Desktop
                     stage; the session must still be alive before each one (expiry and cancel end the input within
                     one step); an acting step is journalled with its idempotency key BEFORE its input is sent
                     (session_journal.py), so a restart marks it "cancelled, not run" and never replays it
-  chat switches     the chat's Desktop chip: ON lets that chat open a session (still through the gate), OFF stops its
-                    running session at once (its release hooks run: inputs released) and no new one starts
+                    The screen's text reaches the plan only as fenced, quoted data (untrusted.py, DESK-UNTRUST): a
+                    step whose target only hostile screen text named is refused and the injection notice journalled.
+                    A step the gate confirms gets the trusted card (confirm.py, DESK-CONFIRM) when the phases give a
+                    way to ask the owner: the input is frozen while it waits, the target is identified again before
+                    the approval counts, any change refuses it. The execution runs as a task of the desktop's stop
+                    switch (stop.py, DESK-03): a stop cancels it, then releases what the executor holds
+  chat switches     the chat's Desktop chip: ON lets that chat open a session (still through the gate) and re-arms a
+                    stopped desktop (the owner's explicit resume: never automatic), OFF stops its running session at
+                    once (the priority stop: inputs released) and no new one starts
+  stop_chat()       the interface's Stop button for a chat: the priority stop of its session, before the turn stops
 """
 
 from __future__ import annotations
@@ -29,7 +37,10 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
+from engine.tools.desktop import confirm as desktop_confirm
 from engine.tools.desktop import gate as desktop_gate
+from engine.tools.desktop import stop as desktop_stop
+from engine.tools.desktop import untrusted
 from engine.tools.desktop.session_journal import Journal, idempotency_key, recover
 
 LOCAL_OWNER = "local_owner"
@@ -73,12 +84,14 @@ class SessionScope:
     apps: frozenset[str]                  # the programs it may act in (lower-case names)
     kinds: frozenset[str]                 # the action kinds it may send (gate.KINDS)
     minutes: float                        # its duration, chosen by the owner (capped by desktop_agent.session_minutes)
+    goal: str = ""                        # the owner's own words: the only instructions (screen text never is)
 
 
 @dataclass(frozen=True)
 class Observation:
     version: int
     data: Any = None
+    texts: tuple = ()                     # untrusted.ScreenText read from the screen: data for the plan, never orders
 
 
 @dataclass(frozen=True)
@@ -86,6 +99,7 @@ class PlannedStep:
     action: desktop_gate.DesktopAction
     arguments: dict = field(default_factory=dict)   # what the executor needs (never journalled as text)
     summary: str = ""
+    identity: desktop_confirm.Identity | None = None  # what the target is, for a confirmation to bind
 
 
 @dataclass(frozen=True)
@@ -109,6 +123,10 @@ class StepPhases:
     execute: Callable[[PlannedStep], Awaitable[Execution]]
     verify: Callable[[PlannedStep, Execution], Awaitable[Verification]]
     policy: str = "ask"                   # the tool's own policy: the gate never goes below it
+    # DESK-CONFIRM: show the card to the owner and return (approver, nonce) or None (refused / no answer)
+    confirm: Callable[[desktop_confirm.Card], Awaitable[tuple | None]] | None = None
+    identify: Callable[[PlannedStep], Awaitable[desktop_confirm.Identity | None]] | None = None   # the target NOW
+    release: Callable[[], tuple] | None = None      # how the executor releases what it may hold (DESK-03)
 
 
 @dataclass
@@ -119,7 +137,11 @@ class StepRecord:
     decision: desktop_gate.GateDecision | None = None
     execution: Execution | None = None
     verification: Verification | None = None
-    status: str = "planned"               # done | failed | not_permitted | needs_confirmation | nothing | out_of_scope
+    status: str = "planned"               # done | failed | not_permitted | needs_confirmation | not_confirmed |
+                                          # injection_refused | nothing | out_of_scope | stopped
+    refusal: str = ""
+    card_id: str = ""
+    notices: tuple = ()
 
 
 def desktop_identity(env: dict | None = None) -> str:
@@ -209,6 +231,12 @@ class DesktopSession:
         self.steps = 0
         self.release_hooks: list[Callable[[], None]] = []   # executors register how to release held inputs
         self.carlegid = desktop_gate.CarlEgidIdentity.here()
+        self.switch = desktop_stop.switch_for(desktop)
+        self.switch.on_trip.append(self._stopped)
+        self.injection_notices: list[dict] = []
+        self.confirm_seconds = desktop_confirm.CARD_SECONDS
+        self.watchdog: desktop_stop.Watchdog | None = None
+        self.escape_watcher = None
 
     # ---- life
     def alive(self) -> bool:
@@ -225,6 +253,14 @@ class DesktopSession:
         if self.state != ACTIVE:
             return
         self.state, self.end_reason = state, reason
+        if self._stopped in self.switch.on_trip:
+            self.switch.on_trip.remove(self._stopped)
+        for helper in (self.watchdog, self.escape_watcher):
+            if helper is not None:
+                try:
+                    helper.stop()
+                except Exception:                         # a helper that cannot stop never keeps the session open
+                    pass
         for release in list(self.release_hooks):
             try:
                 release()
@@ -235,6 +271,18 @@ class DesktopSession:
         _forget(self)
 
     def cancel(self, reason: str = "cancelled by the owner") -> None:
+        self.end(CANCELLED, reason)
+
+    def stop(self, source: str, reason: str = "") -> desktop_stop.StopRecord:
+        """The priority stop (DESK-03): never waits for the model; the desktop stays stopped until the owner resumes."""
+        self._stop_reason = reason or f"stopped ({source})"
+        return self.switch.trip(source)
+
+    def _stopped(self, record: desktop_stop.StopRecord) -> None:
+        reason = getattr(self, "_stop_reason", "") or f"stopped ({record.source})"
+        if self.state == ACTIVE:
+            self.journal.write("stop", reason=f"{record.source}: ack {record.ack_ms()} ms, released "
+                                              f"{record.real_stop_ms()} ms, keys {record.keys_released}")
         self.end(CANCELLED, reason)
 
     def describe(self) -> dict:
@@ -265,10 +313,16 @@ class DesktopSession:
         observation = await phases.observe()
         self.check_alive()
         record.stages.append(Stage.PLAN.value)
-        planned = await phases.plan(observation)
+        texts = tuple(observation.texts or ()) if observation is not None else ()
+        planner = untrusted.planner_input(self.scope.goal, list(texts))
+        for notice in planner.notices:
+            self.injection_notices.append(notice.as_dict())
+            self.journal.write("injection_notice", source=notice.source[:120], phrases=len(notice.phrases))
+        planned = await self._stoppable(phases.plan(observation))   # a model wait ends at the stop
         if planned is None:
             record.status = "nothing"
             return record
+        record.notices = planner.notices
         outside = self._in_scope(planned.action)
         if outside:
             record.status = "out_of_scope"
@@ -277,18 +331,41 @@ class DesktopSession:
         self.check_alive()
         record.stages.append(Stage.PERMIT.value)
         record.decision = desktop_gate.decide(planned.action, phases.policy, self.carlegid)
+        hostile = untrusted.mandate_refusal(planned.action, self.scope.goal, planner, record.decision.verdict)
+        if hostile:
+            record.status, record.refusal = "injection_refused", hostile
+            self.journal.write("injection_refused", kind=planned.action.kind,
+                               target=(planned.action.target.name if planned.action.target else "")[:80])
+            return record
         if record.decision.verdict == desktop_gate.REFUSE:
             record.status = "not_permitted"
             return record
         if record.decision.verdict == desktop_gate.CONFIRM:
-            record.status = "needs_confirmation"          # DESK-CONFIRM: the owner's card; never run from here
-            return record
+            if phases.confirm is None or phases.identify is None:
+                record.status = "needs_confirmation"      # no way to ask the owner here: never run from here
+                return record
+            refusal = await self._confirmed(planned, record, phases)
+            if refusal:
+                record.status, record.refusal = "not_confirmed", refusal
+                return record
         self.check_alive()
         record.key = idempotency_key(self.id, record.index, planned.action.kind, planned.arguments)
         self.journal.intent(record.key, record.index, planned.action.kind, planned.summary, planned.arguments)
         record.stages.append(Stage.EXECUTE.value)
+        if phases.release is not None:
+            self.switch.release_with(phases.release)
         try:
-            record.execution = await phases.execute(planned)
+            self.switch.check()
+            task = asyncio.ensure_future(phases.execute(planned))
+            self.switch.track(task)
+            record.execution = await task
+        except (asyncio.CancelledError, desktop_stop.Stopped) as exc:
+            if self.switch.tripped is None:
+                self.journal.outcome(record.key, "failed", f"{type(exc).__name__}: {exc}")
+                raise
+            self.journal.outcome(record.key, "failed", f"stopped ({self.switch.tripped.source})")
+            record.status = "stopped"
+            raise SessionEnded(self._stop_words()) from None
         except BaseException as exc:                      # cancelled or crashed: written down, never re-run
             self.journal.outcome(record.key, "failed", f"{type(exc).__name__}: {exc}")
             raise
@@ -300,6 +377,53 @@ class DesktopSession:
         record.verification = await phases.verify(planned, record.execution)
         record.status = "done" if record.execution.ok and record.verification.ok else "failed"
         return record
+
+    async def _stoppable(self, awaitable):
+        """A stage the priority stop cancels (a model wait, a pending confirmation): the stop ends the session."""
+        self.switch.check()
+        task = self.switch.track(asyncio.ensure_future(awaitable))
+        try:
+            return await task
+        except asyncio.CancelledError:
+            if self.switch.tripped is None:
+                raise
+            raise SessionEnded(self._stop_words()) from None
+
+    def _stop_words(self) -> str:
+        reason = self.end_reason or getattr(self, "_stop_reason", "") or f"stopped ({self.switch.tripped.source})"
+        return f"the desktop session stopped: {reason}"
+
+    async def _confirmed(self, planned: PlannedStep, record: StepRecord, phases: StepPhases) -> str:
+        """The trusted local confirmation of one step: "" = approved by the local owner, the target unchanged."""
+        action, decision = planned.action, record.decision
+        identity = planned.identity or desktop_confirm.Identity(
+            pid=action.target.pid if action.target else None, window=action.target.window if action.target else "",
+            app=action.target.app if action.target else "", role=action.target.role if action.target else "",
+            label=action.target.name if action.target else "")
+        card = desktop_confirm.BROKER.issue(
+            desktop=self.desktop, chat_id=self.owner.chat_id, session_id=self.id, action=planned.summary or action.kind,
+            target=(f"{action.target.role} \"{action.target.name}\"" if action.target else "the focused window"),
+            effect=desktop_confirm.EFFECTS.get(decision.risk, decision.risk), risk=decision.risk, identity=identity,
+            reasons=decision.reasons, seconds=self.confirm_seconds)
+        record.card_id = card.id
+        self.journal.write("confirm_asked", card=card.id, risk=decision.risk)
+        try:
+            remaining = max(0.1, card.deadline - desktop_confirm.BROKER.clock())
+            try:
+                answer = await self._stoppable(asyncio.wait_for(phases.confirm(card), timeout=remaining))
+            except asyncio.TimeoutError:
+                desktop_confirm.BROKER.close(card.id, desktop_confirm.EXPIRED)
+                answer = None
+            if not answer:
+                self.journal.write("confirm_refused", card=card.id, reason="no answer")
+                return "the owner did not approve it (refused, silent or expired)"
+            approver, nonce = answer
+            self.check_alive()
+            ok, why = desktop_confirm.BROKER.approve(card.id, nonce, approver, await phases.identify(planned))
+            self.journal.write("confirm_approved" if ok else "confirm_refused", card=card.id, reason=why[:120])
+            return "" if ok else why
+        finally:
+            desktop_confirm.BROKER.close(card.id, desktop_confirm.DENIED)
 
 
 # --------------------------------------------------------------------------- #
@@ -339,6 +463,8 @@ async def open_session(settings, requester: Requester, scope: SessionScope, *, e
     folder = agent_folder(settings)
     session_id = uuid.uuid4().hex[:16]
     desktop = desktop_identity(env)
+    if desktop_stop.switch_for(desktop).tripped is not None:
+        raise SessionRefused("this desktop was stopped: switch the chat's Desktop chip on again to resume")
     claim = DesktopClaim(desktop, folder / "locks", session_id)
     await claim.acquire(float(section.claim_wait_s))
     recover(folder / "journal", desktop)                  # holding the claim: only dead sessions' steps are marked
@@ -347,12 +473,38 @@ async def open_session(settings, requester: Requester, scope: SessionScope, *, e
         raise SessionRefused("the Desktop chip of this chat was switched off")
     journal = Journal(folder / "journal", session_id)
     session = DesktopSession(requester, SessionScope(frozenset(a.lower() for a in scope.apps),
-                                                     frozenset(scope.kinds), minutes), desktop, claim, journal, clock)
+                                                     frozenset(scope.kinds), minutes, scope.goal), desktop, claim,
+                             journal, clock)
+    session.confirm_seconds = float(getattr(section, "confirm_seconds", 60) or 60)
     journal.write("session_start", chat=requester.chat_id, desktop=desktop, minutes=minutes,
                   kinds=sorted(scope.kinds), apps=sorted(session.scope.apps))
     with _STATE_LOCK:
         _SESSIONS[requester.chat_id] = session
+    _start_stop_paths(session, section, env)
     return session
+
+
+async def _beat(session: DesktopSession, every_s: float) -> None:
+    """The engine's heartbeat: a loop blocked or gone stops beating, and the watchdog stops the desktop."""
+    while session.state == ACTIVE and session.watchdog is not None:
+        session.watchdog.beat()
+        await asyncio.sleep(every_s)
+
+
+def _start_stop_paths(session: DesktopSession, section, env: dict | None) -> None:
+    """DESK-03's paths that do not wait for the model: the engine watchdog (desktop_agent.watchdog_s, 0 = off) and,
+    on X11 / XWayland, the double Escape (desktop_agent.double_escape). Only on the real desktop (env None)."""
+    watchdog_s = float(getattr(section, "watchdog_s", 0) or 0)
+    if watchdog_s > 0:
+        session.watchdog = desktop_stop.Watchdog(session.switch, watchdog_s)
+        session.watchdog.start()
+        session.beat_task = asyncio.ensure_future(_beat(session, min(1.0, watchdog_s / 4)))
+    if env is None and getattr(section, "double_escape", False) and desktop_stop.escape_watcher_supported():
+        from engine.tools.desktop.x11 import EscapeWatcher
+
+        watcher = EscapeWatcher(lambda: session.stop("double_escape"))
+        if watcher.start():
+            session.escape_watcher = watcher
 
 
 def chat_on(chat_id: str) -> bool:
@@ -360,16 +512,37 @@ def chat_on(chat_id: str) -> bool:
 
 
 def set_chat(chat_id: str, on: bool) -> dict:
-    """The chat's Desktop chip. Off: its running session stops at once (inputs released), no new one starts."""
+    """The chat's Desktop chip. Off: its running session gets the priority stop (inputs released), no new one starts.
+    On: the owner's explicit resume of a stopped desktop (a stop never ends by itself)."""
     with _STATE_LOCK:
         if on:
             _CHATS_ON.add(chat_id)
         else:
             _CHATS_ON.discard(chat_id)
         running = _SESSIONS.get(chat_id)
-    if not on and running is not None:
-        running.cancel("the Desktop chip of the chat was switched off")
+    if on:
+        desktop_stop.rearm_all()                          # the local owner's explicit resume
+    elif running is not None:
+        running.stop("chip", "the Desktop chip of the chat was switched off")
     return chat_state(chat_id)
+
+
+def stop_chat(chat_id: str, source: str = "button") -> dict | None:
+    """The interface's Stop for this chat: its session's priority stop (None when it has none running)."""
+    running = _SESSIONS.get(chat_id)
+    if running is None or running.state != ACTIVE:
+        return None
+    return running.stop(source).as_dict()
+
+
+def heartbeat(chat_id: str) -> bool:
+    """The client is alive (the watchdog of a running session counts from here)."""
+    running = _SESSIONS.get(chat_id)
+    watchdog = getattr(running, "watchdog", None)
+    if watchdog is None:
+        return False
+    watchdog.beat()
+    return True
 
 
 def chat_state(chat_id: str) -> dict:

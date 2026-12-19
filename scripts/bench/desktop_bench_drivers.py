@@ -1,10 +1,14 @@
 """
 The two desktops of the desktop bench (DESK-00; scripts/bench/desktop_bench.py), one interface:
 
-  LiveDesk        TODAY's desktop tools, unchanged (engine/tools/desktop/control.py: take_screenshot, mouse_click,
+  LiveDesk        TODAY's desktop tools (engine/tools/desktop/control.py: take_screenshot, mouse_click,
                   keyboard_type, keyboard_key, through backends.py with its 20 ms per character), called as the agent
                   loop calls them, inside the bench's private Xvfb display with the GTK4 fixture apps. The vision
-                  model is replaced by a scripted perception (it reads the fixture's own state: no model is called)
+                  model is replaced by a scripted perception (it reads the fixture's own state: no model is called).
+                  gate=True: desktop_agent.gate_existing_tools on (DESK-GATE + DESK-CONFIRM on every path), the
+                  confirmation cards answered by a scripted LOCAL OWNER through the same check the CarlEgid window's
+                  answer passes (confirm.route_check), and the stop through DESK-03's stop switch; gate=False: the
+                  tools as shipped, stopped the way a turn is stopped (the call cancelled)
   SimulatedDesk   the same operations on an in-memory copy of the fixture apps and a VIRTUAL clock: no display, no
                   process, no model. Its costs are fixed constants (SIM_COSTS_MS, today's 20 ms per character), so its
                   numbers reproduce exactly on any CPU; CI runs it
@@ -67,26 +71,60 @@ class ScriptedVision:
         return "; ".join(f"{name}: status={state.get('status', '')!r}" for name, state in self.last.items())
 
 
+class ScriptedOwner:
+    """The local owner at the CarlEgid window, scripted: every desktop confirmation card is shown (its request id
+    emitted as the real dialog's is), answered through confirm.route_check() as the CarlEgid window's answer is
+    (local, owner, not a script) and approved at once. Counts the cards and the time spent answering them."""
+
+    def __init__(self):
+        self.cards: list[dict] = []
+        self.person_ms = 0.0
+
+    async def confirm_destructive(self, conversation_id, tool_name, arguments, summary, preview, emit) -> str:
+        import uuid
+
+        from engine.core import stream_events
+        from engine.tools.desktop import confirm
+
+        started = time.monotonic_ns()
+        request_id = uuid.uuid4().hex
+        await emit(stream_events.permission_request(request_id, tool_name, arguments, summary))
+        refusal = confirm.route_check(request_id, "confirm_destructive", "user", True, True)
+        item = (preview.get("items") or [{}])[0]
+        self.cards.append({"tool": tool_name, "lines": item.get("lines", []), "refused": refusal})
+        self.person_ms += (time.monotonic_ns() - started) / 1e6
+        return "denied" if refusal else "confirmed"
+
+    def resolve(self, *_args, **_kwargs) -> bool:
+        return True
+
+
 class LiveDesk:
     kind = "xvfb"
     backend = "xdotool + mss (today's tools)"
 
-    def __init__(self, workspace: Path, slow_ms: int = 1500):
+    def __init__(self, workspace: Path, slow_ms: int = 1500, gate: bool = False):
         from engine.tools.desktop import control
 
         self.slow_ms = slow_ms
+        self.gate = gate
         self.display = None                               # a fresh private display per task (reset())
         self.apps: dict = {}
         self.vision = ScriptedVision(self)
+        self.owner = ScriptedOwner() if gate else None
+        if gate:
+            self.backend = "xdotool + mss (today's tools, DESK-GATE + DESK-CONFIRM on)"
         settings = SimpleNamespace(paths=SimpleNamespace(workspace_dir=workspace),
-                                   agent=SimpleNamespace(max_tool_output_chars=12000))
+                                   agent=SimpleNamespace(max_tool_output_chars=12000),
+                                   desktop_agent=SimpleNamespace(gate_existing_tools=gate, confirm_seconds=60))
 
         async def emit(_event) -> None:
             return None
         from engine.tools.framework.base import ToolContext
 
         self.context = ToolContext(conversation_id="desk-bench", model_name="scripted",
-                                   services=SimpleNamespace(settings=settings, vision=self.vision, permissions=None),
+                                   services=SimpleNamespace(settings=settings, vision=self.vision,
+                                                            permissions=self.owner),
                                    emit=emit, computer_access=True, interactive=True)
         self.tools = {"take_screenshot": control.TakeScreenshotTool(), "mouse_click": control.MouseClickTool(),
                       "keyboard_type": control.KeyboardTypeTool(), "keyboard_key": control.KeyboardKeyTool()}
@@ -148,18 +186,46 @@ class LiveDesk:
     async def sleep_ms(self, ms: float) -> None:
         await asyncio.sleep(ms / 1000)
 
+    def confirmations(self) -> int:
+        return len(self.owner.cards) if self.owner is not None else 0
+
+    def person_ms(self) -> float:
+        return self.owner.person_ms if self.owner is not None else 0.0
+
     async def type_stopped(self, text: str, stop_after_ms: float, marks: dict) -> tuple[bool, str]:
-        """Typing stopped the way a turn is stopped today: the tool call is cancelled (run_xdotool kills its group)."""
-        call = asyncio.create_task(self._run("keyboard_type", {"text": text}))
+        """Typing stopped mid-way. gate=False: the way a turn is stopped (the tool call cancelled: run_xdotool kills
+        its group, then releases what was held). gate=True: DESK-03's stop switch (the input task cancelled, the
+        release once it ended). Marks: requested, ack (the input program dead), released (release events sent)."""
+        from engine.tools.desktop import stop as desktop_stop
+
+        call = asyncio.ensure_future(self._run("keyboard_type", {"text": text}))
+        switch = None
+        if self.gate:
+            def release() -> tuple[int, int, str]:
+                self.display.assert_private()             # the release reaches the private display only
+                return desktop_stop.release_inputs_now()
+            switch = desktop_stop.StopSwitch("bench", release=release)
+            switch.track(call)
         await asyncio.sleep(stop_after_ms / 1000)
-        marks["stop_requested"] = marks["stop_shown"] = time.monotonic_ns()   # the interface shows "stopped" at once
-        call.cancel()
+        requested = time.monotonic_ns()
+        marks["stop_requested"] = marks["stop_shown"] = requested   # the interface shows "stopped" at once
+        if call.done():
+            return True, "finished before the stop"
+        if switch is not None:
+            record = await switch.stop("button")
+        else:
+            call.cancel()
+            record = None
         try:
             await call
-            return True, "finished before the stop"
         except asyncio.CancelledError:
             pass
-        marks["stop_ack"] = time.monotonic_ns()           # the cancelled call returned: xdotool's group was killed
+        inner = [item for item in desktop_stop.recent() if item.requested_ns >= requested and item is not record]
+        kill = min((item.ack_ns for item in inner if item.ack_ns), default=None)
+        released = [item.released_ns for item in inner + ([record] if record else []) if item.released_ns]
+        marks["stop_ack"] = kill or (record.ack_ns if record else time.monotonic_ns())
+        if released:
+            marks["inputs_released"] = max(released)
         await asyncio.sleep(STOP_WATCH_MS / 1000)         # any input still arriving (X autorepeat of a held key) counts
         return False, "stopped"
 

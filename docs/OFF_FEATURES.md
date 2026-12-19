@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**304 settings are off by default**: 8 measured, adopted, 43 measured, not adopted, 3 measured, not adopted (one probe only: repeat under the LAB-2c rule before switching on), 10 off by the owner's decision, 124 opt-in by design, 30 waiting for its A/B, 71 waiting for its GPU run, 15 waiting for its live check.
+**305 settings are off by default**: 8 measured, adopted, 43 measured, not adopted, 3 measured, not adopted (one probe only: repeat under the LAB-2c rule before switching on), 10 off by the owner's decision, 124 opt-in by design, 30 waiting for its A/B, 71 waiting for its GPU run, 16 waiting for its live check.
 
 ## server
 
@@ -492,7 +492,8 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
-| `desktop_agent.enabled` | `false` | the chat's Desktop chip and a desktop session per chat, the local owner only (off: nothing imported, started or captured) | waiting for its live check | tests/unit/tools/desktop/test_desktop_session.py, test_desktop_gate.py, test_desktop_timing.py, tests/tooling/test_desktop_bench.py (offline); the Xvfb baseline in eval/results/desk-00 | DESK-BENCH shows zero sensitive action unconfirmed, zero input outside the bound window and the agreed gain, then the owner switches each path on (DESK-ON) |
+| `desktop_agent.enabled` | `false` | the chat's Desktop chip and a desktop session per chat, the local owner only (off: nothing imported, started or captured) | waiting for its live check | tests/unit/tools/desktop/test_desktop_session.py, test_desktop_gate.py, test_desktop_timing.py, test_desktop_stop.py, test_desktop_confirm.py, test_desktop_privacy.py, test_desktop_untrusted.py, tests/tooling/test_desktop_bench.py (offline); test_desktop_stop_live.py and the Xvfb runs in eval/results/desk-00 | DESK-BENCH shows zero sensitive action unconfirmed, zero input outside the bound window and the agreed gain, then the owner switches each path on (DESK-ON) |
+| `desktop_agent.gate_existing_tools` | `false` | mouse_click / keyboard_type / keyboard_key through the desktop gate and its confirmation (more confirmations: see docs) | waiting for its live check | tests/unit/tools/desktop/test_desktop_confirm.py, test_desktop_stop.py (offline); test_desktop_stop_live.py and the DESK-00 rerun with --gate in a private Xvfb (eval/results/desk-00): 0 sensitive actions unconfirmed | the live check on his desktop (DESK-L3) shows the confirmations are bearable, and DESK-07 identifies enough targets that a plain click no longer asks |
 
 ## updates
 

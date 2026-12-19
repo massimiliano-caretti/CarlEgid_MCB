@@ -273,7 +273,10 @@ def test_a_failing_execution_is_written_down_and_not_retried(tmp_path):
 def test_nothing_of_the_agent_is_imported_at_start_up():
     """The modules of the desktop agent are imported only on use (the routes import session.py inside a request)."""
     agent = {"engine.tools.desktop.session", "engine.tools.desktop.session_journal", "engine.tools.desktop.gate",
-             "engine.tools.desktop.timing"}
+             "engine.tools.desktop.timing",
+             # DESK-03 / DESK-CONFIRM / DESK-PRIV / DESK-UNTRUST and the gate on today's tools: on use only too
+             "engine.tools.desktop.stop", "engine.tools.desktop.confirm", "engine.tools.desktop.gated",
+             "engine.tools.desktop.privacy", "engine.tools.desktop.untrusted", "engine.tools.desktop.x11"}
     found = []
     for path in (ROOT / "engine").rglob("*.py"):
         name = ".".join(path.relative_to(ROOT).with_suffix("").parts)

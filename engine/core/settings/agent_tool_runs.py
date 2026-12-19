@@ -57,3 +57,11 @@ class DesktopAgentSettings:
     enabled: bool = False                    # the desktop agent: the chat's Desktop chip, a desktop session per chat (only the local owner); false = none of it exists
     session_minutes: int = 30                # a desktop session ends by itself after this long (the owner may choose less)
     claim_wait_s: float = 0.0                # a second request for the same desktop waits this long for the first to end, then is refused (0 = refused at once)
+    confirm_seconds: float = 60.0            # DESK-CONFIRM: a desktop confirmation card expires unanswered after this long (silence cancels)
+    watchdog_s: float = 10.0                 # DESK-03: a session whose engine heartbeat stops this long gets the priority stop (0 = no watchdog)
+    double_escape: bool = True               # DESK-03: Escape twice within a second stops a session (X11 / XWayland; only Escape is compared)
+    # DESK-GATE on TODAY's tools (mouse_click, keyboard_type, keyboard_key): every path through the desktop gate and its
+    # trusted confirmation (engine/tools/desktop/gated.py). Off: the tools exactly as before. On: a pixel click on an
+    # element that cannot be identified, Enter, a newline typed into a field that may submit, close / grant / send /
+    # delete targets ask the owner's explicit confirmation every time; CarlEgid's own windows are refused
+    gate_existing_tools: bool = False
