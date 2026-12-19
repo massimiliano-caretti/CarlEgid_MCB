@@ -7,6 +7,23 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0762 - 2026-12-19
+
+- The Entity's living form (switch interface.entity_avatar, OFF): an abstract, non-human light in the top bar that
+  breathes while idle, moves while CarlEgid thinks and follows the voice while it speaks. It is drawn in 3D with the
+  three.js already shipped (a flat 2D drawing on computers without WebGL or with reduced motion), loaded only when
+  the switch is on; with it off the page is 666 bytes (gzip) heavier and nothing else changes. No person, no face.
+- Document collections can be kept in PostgreSQL with pgvector (switch knowledge.pgvector, OFF), for a collection
+  shared by several computers or accounts. The local store stays the default and its search is unchanged (measured
+  on 20,000 chunks: same top results 150/150, same speed within noise). A collection is copied there after each
+  indexing; if the server does not answer, search falls back to the local copy. New: a local server launcher
+  (scripts/launch/pgvector_local.py), a copy command (scripts/dev/vector_store_copy.py) and a benchmark.
+  The knowledge database gains two empty columns (automatic, idempotent, readable by the previous version).
+  - Action: only on a computer that wants the shared store: follow docs/INSTALL.md (a 4 MB Python environment in
+    ~/.local/opt/carlegid-pg with psycopg and pgvector), start the server with
+    `python scripts/launch/pgvector_local.py --start` (Docker image pgvector/pgvector), then turn on knowledge.pgvector.
+    Nothing to do otherwise.
+
 ## G:001.0761 - 2026-12-19
 
 - Document answers: the optional sentence-by-sentence check (switch knowledge.claim_nli, still OFF) now judges a
