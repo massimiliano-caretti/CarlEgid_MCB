@@ -152,6 +152,7 @@ presence.tone_from_voice: screens-media
 residency.prewarm_on_open: pc24-editor-live
 router.network_uses_loaded_model: screens-engine
 scene3d.object_code: screens-media
+model3d.photo_to_3d: screens-media
 server.light_lane: latency
 server.light_lane_beside: screens-engine
 speech.record_speakers: screens-media

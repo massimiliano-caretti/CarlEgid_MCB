@@ -25,6 +25,13 @@ class Model3DSettings:
     slicer_timeout_s: float = 300
     describe_attachments: bool = True        # an uploaded 3D file gets a one-line description (format, size, parts)
     open_viewer: bool = False                # create_3d_model / inspect_file open the interactive 3D viewer in the right panel
+    # TODO_LIST OBJ-3: create_3d_model with a photo reconstructs one object with TripoSR (MIT) on the GPU, through the
+    # likeness guard, always marked as invented geometry (engine/tools/media/photo_mesh.py); off: a clear refusal
+    photo_to_3d: bool = False
+    photo_python: str = ""                   # the media environment's python; "" = ~/miniforge3/envs/carlegid_media/bin/python
+    photo_model_dir: str = ""                # TripoSR's folder (config.yaml, model.ckpt, dino-vitb16/); "" = <paths.models_dir>/TripoSR
+    photo_resolution: int = 256              # marching-cubes grid of the surface (256: about 15 s and 2 GB of VRAM)
+    photo_timeout_s: float = 600
 
 
 @dataclass

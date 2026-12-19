@@ -126,6 +126,11 @@ def make_all(folder: Path, python: str = sys.executable, run=subprocess.run) -> 
     once("boxes_frame.jpg", lambda p: ffmpeg("-f", "lavfi", "-i", "color=c=gray:s=640x480:d=1", "-vf",
                                              "drawbox=x=400:y=80:w=160:h=120:color=red:t=fill", "-frames:v", "1",
                                              str(p), run=run))
+    # the photo-to-3D screen (model3d.photo_to_3d): a drawn object, two faces of a red box, on a plain white ground
+    once("object_photo.png", lambda p: ffmpeg("-f", "lavfi", "-i", "color=c=white:s=512x512:d=1", "-vf",
+                                              "drawbox=x=150:y=170:w=140:h=200:color=0xB03020:t=fill,"
+                                              "drawbox=x=290:y=170:w=80:h=200:color=0x701810:t=fill",
+                                              "-frames:v", "1", str(p), run=run))
     once("tone_video.mp4", lambda p: ffmpeg(*_color("gray", 10), "-f", "lavfi", "-i", f"aevalsrc={MELODY}:d=10",
                                             "-shortest", "-pix_fmt", "yuv420p", str(p), run=run))
     stt = folder / "stt"

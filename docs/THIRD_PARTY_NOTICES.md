@@ -61,6 +61,7 @@ Every vendored file keeps its license; the license text is the file named in the
 | `engine/assistant/artifacts/kinds/vendor/input-otp-1.5.0.min.js` | input-otp | 1.5.0 | MIT | `LICENSE-input-otp` |
 | `engine/assistant/artifacts/kinds/vendor/react-resizable-panels-4.27.0.min.js` | React Resizable Panels | 4.27.0 | MIT | `LICENSE-react-resizable-panels` |
 | `engine/security/guards/vendor/face_detection_yunet_2023mar.onnx` (the likeness guard's face detector, 232,589 bytes, SHA-256 `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4`, unchanged from OpenCV Zoo `models/face_detection_yunet/`) | YuNet (OpenCV Zoo) | 2023mar | MIT, Copyright (c) 2020 Shiqi Yu | `engine/security/guards/vendor/LICENSE-yunet` |
+| `engine/sandbox/helpers/triposr/model.py` (the minimal model code, rewritten from `tsr/`: the same module names so the published checkpoint loads; OmegaConf, rendering, rembg, torchmcubes and texture baking left out) | TripoSR (Tripo AI & Stability AI, github.com/VAST-AI-Research/TripoSR) | commit 107cefd (2026-06-04) | MIT | `engine/sandbox/helpers/triposr/LICENSE` |
 
 The artifacts folder documents its sources and checksums in `engine/assistant/artifacts/kinds/vendor/VENDOR.md`, the
 interface's in `interface/vendor/VENDOR.md`. Build tool only, not in the repository and not shipped: the files marked
@@ -127,7 +128,8 @@ off; the model weights are in section 4. Development only (`requirements/dev.txt
 ruff (MIT), import-linter (BSD-2-Clause).
 
 The media environment `carlegid_media` (`requirements/media.txt`, over the agent's environment): transformers
-(Apache-2.0), docling-core (MIT) with doclang (Apache-2.0), librosa (ISC), soundfile (BSD-3-Clause), audio-separator (MIT).
+(Apache-2.0), docling-core (MIT) with doclang (Apache-2.0), librosa (ISC), soundfile (BSD-3-Clause), audio-separator (MIT);
+TripoSR's helper also uses scikit-image (BSD-3-Clause), PyYAML (MIT), numpy and Pillow from the agent's environment.
 
 ## 3. External programs and services
 
@@ -183,6 +185,7 @@ Model Hub with a confirmation per file, ComfyUI), and by doing so accepts that m
 | BS-RoFormer vocals (UVR checkpoint `model_bs_roformer_ep_317_sdr_12.9755`) | vocals / instrumental separation | **unclear**: no license is published for the checkpoint |
 | U²-Net (rembg), RapidOCR models | background removal, OCR | Apache-2.0 |
 | YuNet face detector (OpenCV Zoo, `face_detection_yunet_2023mar.onnx`) | the likeness guard's face check before a photograph becomes a 3D model ([3D objects](manual/3d-objects.md)); **shipped in the repository** (section 1, owner 2026-12-19), the models folder's copy only a fallback, never downloaded | MIT |
+| TripoSR (Stability AI and Tripo AI, `model.ckpt` + `config.yaml`; DINO ViT-B/16's `config.json` / `preprocessor_config.json` of facebook/dino-vitb16, Apache-2.0, whose weights are inside `model.ckpt`) | one photograph becomes a 3D mesh (optional, `model3d.photo_to_3d`, off; [3D objects](manual/3d-objects.md)); read from `<models folder>/TripoSR`, never downloaded | MIT |
 
 Attribution required by CC-BY-4.0: "Parakeet-TDT-0.6B-v3 by NVIDIA, licensed under CC BY 4.0
 (https://creativecommons.org/licenses/by/4.0/)". CarlEgid does not ship or change the weights; it reads the user's

@@ -5,7 +5,7 @@ current). Every setting whose default is off, what it does, and why it is off. R
 LAUNCH PLAN: a feature that is not accepted is switched off, never deleted, so it can be improved and
 switched on again. Status and evidence come from eval/off_status.yaml.
 
-**282 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 9 off by the owner's decision, 119 opt-in by design, 42 waiting for its A/B, 27 waiting for its GPU run, 26 waiting for its live check.
+**283 settings are off by default**: 1 measured, adopted, 1 measured, not adopted, 57 not evaluated yet, 9 off by the owner's decision, 119 opt-in by design, 42 waiting for its A/B, 27 waiting for its GPU run, 27 waiting for its live check.
 
 ## server
 
@@ -297,6 +297,7 @@ switched on again. Status and evidence come from eval/off_status.yaml.
 | Setting | Default | What it does | Status | Evidence / item | On when |
 |---|---|---|---|---|---|
 | `model3d.open_viewer` | `false` | true = a new 3D model opens at once in the 3D viewer on the right (else: the card's "Open in 3D viewer") | opt-in by design | live check: trial cpu-opt-in-checks (scripts/trials/trial_opt_in_checks.py) |  |
+| `model3d.photo_to_3d` | `false` | true = create_3d_model with a photo reconstructs the object with TripoSR (MIT, GPU, about 2 GB of VRAM, 15 s), always marked as invented geometry, a face refused unless confirmed; false = refused with the reason | waiting for its live check | tests/unit/tools/media/test_photo_mesh.py; the real run on this 8 GB card 2026-12-19 (synthetic mug: 86,877 vertices, about 15 s, peak 2.0 GB reserved, opens in Blender with its vertex colours and the mark); trial screens-media | the owner approves the schema change (the photo argument), the screen builds the mesh with no control worse, and he judges the meshes of the live check in CarlEgid's own chat |
 
 ## scene3d
 

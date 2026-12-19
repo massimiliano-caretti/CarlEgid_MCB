@@ -164,7 +164,18 @@ class Create3DModelTool(Tool):
     input_schema = INPUT_SCHEMA
     annotations = ToolAnnotations(destructive_hint=False, idempotent_hint=False, open_world_hint=False)
 
+    @staticmethod
+    def choice_words(arguments: dict) -> dict:
+        """A call that names only a photo (the photo route, engine/tools/media/photo_mesh.py: an argument the schema
+        does not advertise) gets the required scene filled, so the strict check lets it through."""
+        photo = arguments.get("photo")
+        if isinstance(photo, str) and photo.strip() and not arguments.get("scene"):
+            return {**arguments, "scene": {"name": Path(photo.strip()).stem or "photo"}}
+        return arguments
+
     def permission_summary(self, arguments: dict) -> str:
+        if isinstance(arguments.get("photo"), str) and arguments["photo"].strip():
+            return f"create_3d_model: 3D from the photograph {Path(arguments['photo']).name} (TripoSR, GPU)"
         scene = arguments.get("scene") if isinstance(arguments.get("scene"), dict) else {}
         parts = scene.get("parts") if isinstance(scene.get("parts"), list) else []
         return (f"create_3d_model: {arguments.get('filename') or scene.get('name') or 'model'} "
@@ -174,6 +185,9 @@ class Create3DModelTool(Tool):
         from engine.formats.mesh3d import scene as scene_module
         from engine.formats.mesh3d.preview import render_model
 
+        if isinstance(arguments.get("photo"), str) and arguments["photo"].strip():
+            from engine.tools.media.photo_mesh import photo_to_mesh       # OBJ-3: TripoSR, model3d.photo_to_3d
+            return await photo_to_mesh(context, arguments)
         settings = model3d_settings(context)
         requested = arguments.get("formats") or list(DEFAULT_FORMATS)
         if isinstance(requested, str):

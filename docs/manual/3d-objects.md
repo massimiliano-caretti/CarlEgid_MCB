@@ -7,7 +7,7 @@ never mixed up, because what you can trust in the result is different for each:
 |---|---|---|
 | **Procedural builder** (`library`) | CarlEgid's own code builds the object from named parts and sizes: `create_3d_model` (boxes, cylinders, walls, roofs...) and the object builders of the 3D scenes | a generated approximation of what the request described |
 | **Generated code** (`code`) | the AI model writes the Blender code of an object the library does not know (3D scenes, `scene3d.object_code`, off by default) | the model's guess at a shape |
-| **Photographic reconstruction** (`photo`) | an AI model infers a mesh from one photograph (the route is prepared; its first reconstruction model is not installed yet) | invented geometry |
+| **Photographic reconstruction** (`photo`) | an AI model infers a mesh from one photograph (TripoSR, `model3d.photo_to_3d`, off by default: [below](#a-photograph-becomes-a-mesh-triposr)) | invented geometry |
 
 **Read this before you use a 3D model.** No 3D model CarlEgid makes is a measurement, a scan or evidence of what a
 real object looks like.
@@ -35,6 +35,34 @@ Ask in the chat:
 The answer lists the files and ends with the procedural builder's notice; the card under it reads "Procedural builder:
 generated from named parts and sizes, not a measurement of a real object. AI-generated." and opens the viewer, which
 shows the same line above the model.
+
+## A photograph becomes a mesh: TripoSR
+
+With `model3d.photo_to_3d` on, `create_3d_model` turns **one photograph of one object** into a GLB mesh with vertex
+colours and a PNG preview, through the likeness guard below, always marked with the route `photo` and the strongest
+notice. It is off by default; with it off the request is refused and the answer says which switch it is.
+
+- **The model.** TripoSR (Stability AI and Tripo AI, MIT licence for the code and the weights). Hunyuan3D is not used:
+  its licence does not apply in the European Union. CarlEgid never downloads it: the owner puts `model.ckpt`,
+  `config.yaml` and `dino-vitb16/config.json` (+ `preprocessor_config.json`) in `<models folder>/TripoSR`
+  (`model3d.photo_model_dir` to put it elsewhere). It runs in the media environment `carlegid_media`
+  (`model3d.photo_python`), in the task sandbox with the network off, never inside the engine.
+- **The GPU.** Only on an NVIDIA GPU. When a generation (an image, a video, music, a 3D scene) is running or waiting,
+  or a background job (a fine-tuning run) holds the GPU, the request is **refused with the reason**: nothing running is
+  stopped for it. Otherwise it takes the GPU like an image generation: the answers in progress finish first, then the
+  language models leave the GPU, and it is refused again if another program still holds too much of it (it needs
+  about 3 GB free). Measured on an 8 GB card (2026-12-19, a synthetic mug, `model3d.photo_resolution` 256): about
+  2.0 GB of GPU memory at the peak, about 11-15 s, 86,877 vertices; the memory is given back when it ends.
+- **The photograph.** A photo of the object alone on a **plain background** (or with a transparent background): the
+  object is what differs from the colour of the photo's border, cropped and centred; no other AI model removes the
+  background. When the border is not plain the answer says so, because the mesh may then hold part of the
+  background. The photo must be in the chat (attached, or in the open project).
+- **The result.** The sides the photograph does not show are invented, the size is not the real one (the model
+  is about one unit across), and there is no texture, only a colour per vertex. It opens in Blender (File > Import >
+  glTF 2.0; the colours are the mesh's colour attribute).
+- **How it is asked.** The tool's `photo` argument is not yet in the tool's description sent to the model (a
+  schema change waits for the owner's OK): today the request has to name it ("create_3d_model with photo = the
+  attached file").
 
 ## A photograph with a person: the likeness guard
 
@@ -84,6 +112,7 @@ still confirm each request.
 | the face check | `engine/security/guards/face_detection.py` |
 | the likeness guard (the per-request confirmation) | `engine/security/guards/likeness_guard.py` |
 | the one entry point of every photograph route | `engine/tools/media/photo3d.py` (`reconstruct_from_photo`) |
+| TripoSR, the first photograph route | `engine/tools/media/photo_mesh.py`, `engine/sandbox/helpers/triposr_mesh.py`, `engine/sandbox/helpers/triposr/` |
 | 3D scenes, objects the library does not know | [SCENE3D](../SCENE3D.md) |
 | switches that are off | [OFF_FEATURES](../OFF_FEATURES.md) |
 

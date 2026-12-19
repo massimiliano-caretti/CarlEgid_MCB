@@ -2087,6 +2087,11 @@ model3d:                               # 3D files: create_3d_model, inspect_file
   slicer_timeout_s: 300
   describe_attachments: true           # an uploaded 3D file gets a one-line description (format, size, parts, watertight)
   open_viewer: false                   # true = a new 3D model opens at once in the 3D viewer on the right (else: the card's "Open in 3D viewer")
+  photo_to_3d: false                   # true = create_3d_model with a photo reconstructs the object with TripoSR (MIT, GPU, about 2 GB of VRAM, 15 s), always marked as invented geometry, a face refused unless confirmed; false = refused with the reason
+  photo_python: ""                     # the media environment's python for TripoSR; "" = ~/miniforge3/envs/carlegid_media/bin/python
+  photo_model_dir: ""                  # TripoSR's folder (config.yaml, model.ckpt, dino-vitb16/config.json, never downloaded); "" = <paths.models_dir>/TripoSR
+  photo_resolution: 256                # grid of the reconstructed surface (higher: finer, slower)
+  photo_timeout_s: 600
 
 scene3d:                               # 3D scenes and videos rendered by Blender from a short spec: create_3d_scene (engine/formats/scene3d, docs/SCENE3D.md)
   enabled: false                       # true = the create_3d_scene tool exists (a 3D video of a beach, sea, sky, gulls... rendered with Blender on the GPU); false = not even registered

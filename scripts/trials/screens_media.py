@@ -12,6 +12,7 @@ name.
   tone_speech.wav   a melody, then a spoken sentence
   contract_tracked.docx / contract_clean.docx    the same contract with / without a tracked change
   scanned_table.pdf / text_table.pdf             a table as a picture (a scan) / as text: February's expenses 1240
+  object_photo.png  a drawn red box on a plain white ground (the photo-to-3D screen)
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ BASE = ("features.disabled=[channels, automations, desktop, home, browser, backe
 JOINT: tuple[str, ...] = ()
 SAMPLES = ("scenes.mp4", "one_scene.mp4", "speech_video.mp4", "tone_video.mp4", "tone_speech.wav",
            "contract_tracked.docx", "contract_clean.docx", "scanned_table.pdf", "text_table.pdf", "meeting_note.txt",
-           "boxes_frame.jpg", "two_voices.wav")
+           "boxes_frame.jpg", "two_voices.wav", "object_photo.png")
 # synthetic triggers (screen_triggers.py): a frame through the camera route, two synthetic voices through the
 # record-mode routes
 WHERE = "Dove si trova il quadrato rosso?"             # a locate question (\bdove si trova): "Dov'è" is not one
@@ -72,6 +73,15 @@ SCREENS: tuple[Screen, ...] = (
                 "model writes; both arms render a 2 s preview video (minutes of GPU), the on arm also writes and "
                 "checks the object's code (its status line); the object's size and look are read off the answer's "
                 "note by hand"),
+    Screen("model3d.photo_to_3d", "true",
+           Probe("Ricostruisci un modello 3D da questa foto: create_3d_model con l'argomento photo uguale al file "
+                 "allegato.", Check("all", (Check("tool", "create_3d_model"),
+                                           Check("status", r"3D model from the photograph|modello 3D dalla foto")))),
+           "v2",
+           note="TODO_LIST OBJ-3: TripoSR (about 15 s and 2 GB of VRAM) through the likeness guard; the photo argument "
+                "is not in the tool's schema (a schema change waits for the owner's OK), so the probe names it; the off "
+                "arm is refused with the switch's reason. Needs <models_dir>/TripoSR and the carlegid_media "
+                "environment; the GLB's mark (route photo) and its look are read by hand"),
 )
 
 NOT_TRIALLED: tuple[NotTrialled, ...] = (
