@@ -415,7 +415,10 @@ class ForgeBot:
         code, changes = await git(folder, "status", "--porcelain")
         if changes:
             await git(folder, "add", "-A")
-            code, out = await git(folder, "commit", "-q", "-m", f"CarlEgid: request on #{payload['number']}")
+            from engine.sandbox.git_safety import identity_args
+
+            identity = await asyncio.to_thread(identity_args, folder)   # CarlEgid's only when git knows nobody
+            code, out = await git(folder, *identity, "commit", "-q", "-m", f"CarlEgid: request on #{payload['number']}")
             if code != 0:
                 raise BotError(f"commit failed: {out[:300]}", 500)
         base = worktree.get("base") or "HEAD"

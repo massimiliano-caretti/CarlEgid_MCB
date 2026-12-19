@@ -14,6 +14,10 @@ git_argv(repo, *args) builds the whole command line:
 - `--no-ext-diff --no-textconv` after diff/log/show: an empty diff.external or diff.<driver>.command is not "off"
   for git (it tries to run ""), so external diff programs are turned off by these flags instead.
 
+identity_args(repo) is the identity of a commit CarlEgid makes on its own branch (a `carlegid batch` item, a forge
+request): the person's whenever git has one, `-c user.name=CarlEgid -c user.email=carlegid@localhost` only when git
+cannot tell who commits there (no user.name / user.email in any config, no GIT_AUTHOR_* / GIT_COMMITTER_*).
+
 safe_git_env(repo) carries the same overrides as GIT_CONFIG_COUNT/KEY/VALUE variables, for programs that run git
 themselves (gh, glab). Never raises: when git is missing only the fixed overrides are returned.
 """
@@ -123,6 +127,22 @@ def git_argv(repo: Path | str, *args: str, cwd_option: bool = True) -> list[str]
 
 async def git_argv_async(repo: Path | str, *args: str, cwd_option: bool = True) -> list[str]:
     return await asyncio.to_thread(git_argv, repo, *args, cwd_option=cwd_option)
+
+
+FALLBACK_IDENTITY = (("user.name", "CarlEgid"), ("user.email", "carlegid@localhost"))
+
+
+def identity_args(repo: Path | str) -> list[str]:
+    """`-c` options giving a commit CarlEgid's identity when git has none in `repo` (module docstring), else []."""
+    for ident in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
+        try:
+            done = subprocess.run(git_argv(repo, "var", ident), capture_output=True, timeout=LIST_TIMEOUT_S,
+                                  env=_env(), stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError):
+            return []                                    # git itself is missing: the commit will say so
+        if done.returncode != 0:
+            return [arg for key, value in FALLBACK_IDENTITY for arg in ("-c", f"{key}={value}")]
+    return []
 
 
 def safe_git_env(repo: Path | str | None, base: dict | None = None) -> dict:

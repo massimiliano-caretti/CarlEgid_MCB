@@ -18,6 +18,7 @@ Only a worktree on a batch branch is accepted: an ordinary /worktree chat is nev
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
@@ -85,9 +86,12 @@ async def commit(services: ConversationStorage, conversation_id: str, worktree: 
     committed = ""
     if code == 1:                                   # something staged
         subject = " ".join(str(message or "CarlEgid batch item").split())[:200]
-        code, out = await _git(["commit", "-q", "-m", subject], tree)
+        from engine.sandbox.git_safety import identity_args
+
+        identity = await asyncio.to_thread(identity_args, tree)     # CarlEgid's only when git knows nobody
+        code, out = await _git([*identity, "commit", "-q", "-m", subject], tree)
         if code != 0:
-            raise ChatWorktreeError(f"git commit failed (is user.name / user.email set?): {out.strip()[:300]}")
+            raise ChatWorktreeError(f"git commit failed: {out.strip()[:300]}")
         code, out = await _git(["rev-parse", "HEAD"], tree)
         committed = out.strip() if code == 0 else ""
     return {**await diff_summary(worktree), "commit": committed, "tests": recorded_tests(services, conversation_id)}
