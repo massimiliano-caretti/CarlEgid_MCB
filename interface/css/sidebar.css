@@ -286,3 +286,7 @@
   .app.sidebar-collapsed .sidebar-header { flex-wrap: wrap; justify-content: center; }
   .app.sidebar-collapsed .sidebar-header .fullscreen-button { margin-right: 0; }
 }
+
+/* UX-1 P2 (js/components/more_entries.js): a More entry whose own setting is off is set aside while it is off (the
+   command palette still finds it); a group with no entry left goes with its title (hidden) */
+#sidebar-more-list .sidebar-link[data-switched-off] { display: none !important; }

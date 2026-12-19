@@ -17,6 +17,7 @@ import { el } from "../utils/dom.js";
 import { dialogLayer, openDialog } from "./dialog.js";
 import { highlightPieces, rankEntries } from "./command_palette_match.js";
 import { scrollBehavior } from "../utils/motion.js";
+import { revealInSettings } from "./settings_view.js";
 import {
   allEntries, findInSettings, learnSettings, rememberChoice, typedEntries,
 } from "./command_palette_sources.js";
@@ -66,6 +67,7 @@ async function openSettingsAt(text, search = false) {
   if (box) { box.value = text; box.dispatchEvent(new Event("input", { bubbles: true })); }   // UNS-20
   const target = /** @type {HTMLElement|null} */ (findInSettings(dialog, text));
   if (!target) return;
+  revealInSettings(target);                      // UX-1: a section the Simple view sets aside opens in Expert
   target.scrollIntoView?.({ block: "start", behavior: scrollBehavior() });
   target.classList.add("palette-found");
   target.setAttribute("tabindex", "-1");

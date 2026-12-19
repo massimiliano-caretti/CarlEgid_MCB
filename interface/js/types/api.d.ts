@@ -3508,6 +3508,8 @@ export type InterfaceConfig = {
   person: Record<string, any> | null;
   presence_diary: boolean;
   router: Record<string, any> | null;
+  settings_view?: string;
+  switched_off?: Array<string>;
   update_notice?: Record<string, any> | null;
   version: string;
   voices: Array<any>;

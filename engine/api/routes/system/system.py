@@ -120,6 +120,7 @@ async def interface_config(request: Request, services: ModelMedia = Depends(get_
     # voice feature runs (T57: a profile without it has no speech routes, so no voice to offer)
     voice_on = "voice" in running
     voices = await asyncio.to_thread(services.tts.available_voices) if voice_on else []
+    from engine.api import settings_view                 # UX-1: read here, nothing more at start-up
     return {
         "version": carlegid_version.current(),           # compared by the interface with the one it was built with
         "access": {
@@ -168,6 +169,8 @@ async def interface_config(request: Request, services: ModelMedia = Depends(get_
         "continue_on_phone": access.owner and bool((settings.integrations.get("telegram") or {}).get("continue_on_phone")),
         # RG-9: the owner's interface mods (interface.mods): Settings > Mods and the enabled mods read at start
         "mods": access.owner and getattr(settings.interface, "mods", False) is True,
+        # UX-1 (engine/api/settings_view.py): the first Settings view of a new browser, the More entries switched off
+        "settings_view": settings_view.settings_view(services), "switched_off": settings_view.switched_off(settings),
     }
 
 

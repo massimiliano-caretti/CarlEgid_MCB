@@ -3,7 +3,7 @@
  * chat controller and loads configuration, account, models, profiles and history.
  */
 
-import { EngineClient, claimLocalSession } from "./api/engine_client.js";
+import "./state/settings_view.js"; import { EngineClient, claimLocalSession } from "./api/engine_client.js";   // the first: what this browser held before it writes
 import { ChatController } from "./chat_controller.js";
 import { AccountPanel, completeOidcSignIn } from "./components/account_panel.js";
 import { applyFeatures, featureOn } from "./state/features.js";

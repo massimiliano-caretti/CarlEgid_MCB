@@ -85,7 +85,10 @@ function groupTitle(button) {
   return (title?.textContent || "").trim();
 }
 
-/** Every sidebar row and More entry this user can see now (a hidden one is not his: feature off, not the owner). */
+/**
+ * Every sidebar row and More entry this user can see now (a hidden one is not his: feature off, not the owner); an
+ * entry More sets aside while its own setting is off (UX-1 P2, more_entries.js) is still here, and says so.
+ */
 export function pageEntries() {
   const more = document.getElementById(MORE_LIST);
   const buttons = [...NAV_ROWS.map((id) => document.getElementById(id)), ...(more ? more.querySelectorAll(".sidebar-link") : [])]
@@ -93,8 +96,10 @@ export function pageEntries() {
   return buttons.filter((button) => button.id !== OWN_ENTRY && !button.hidden && buttonLabel(button))
     .map((button) => {
       const group = groupTitle(button);
+      const detail = [group, button.dataset?.switchedOff !== undefined ? t("switched off in its setting") : ""]
+        .filter(Boolean).join(" · ");
       return { key: `page:${button.id || buttonLabel(button)}`, kind: "page", label: buttonLabel(button),
-        ...(group ? { detail: group, keywords: group } : {}), run: () => button.click() };
+        ...(detail ? { detail } : {}), ...(group ? { keywords: group } : {}), run: () => button.click() };
     });
 }
 

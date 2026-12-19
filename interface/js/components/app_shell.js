@@ -27,6 +27,8 @@ import { displayTitle } from "./sidebar.js";
 import { startFullscreenButton } from "./fullscreen_button.js";
 import { startPhoneHandoff } from "./phone_handoff.js";
 import { startAwayBanner } from "./away_banner.js";
+import { listedEntry, startMoreEntries } from "./more_entries.js";
+import { settleSettingsView } from "../state/settings_view.js";
 
 const PHONE = "(max-width: 860px)";
 const KEYS = { rail: "carlegid.sidebarRail", projects: "carlegid.sidebarProjects", more: "carlegid.sidebarMore",
@@ -143,8 +145,8 @@ function rememberedGroups(key) {
  * More's titled groups: a title folds its entries, one group open at a time (the owner's C1, UI audit 27/11: with
  * every group open the list scrolled inside its box and its last entries were out of sight). On a computer the first
  * group starts open, on a phone every group starts folded, remembered in this browser (the two apart); in the rail
- * only the titles' icons show and a click opens the sidebar on that group. A group whose entries are all hidden (not
- * this account's, a feature off) hides its title.
+ * only the titles' icons show and a click opens the sidebar on that group. A group whose entries are all set aside
+ * (not this account's, a feature out of the profile, switched off in its setting: more_entries.js) hides its title.
  * @param {() => void} onChange
  */
 export function startMoreGroups(onChange = () => {}) {
@@ -178,7 +180,7 @@ export function startMoreGroups(onChange = () => {}) {
   };
   const fit = () => {                                   // only on a change: setting the same value would loop
     for (const group of groups) {
-      const empty = ![...group.list.querySelectorAll(".sidebar-link")].some((entry) => !(/** @type {HTMLElement} */ (entry)).hidden);
+      const empty = ![...group.list.querySelectorAll(".sidebar-link")].some((entry) => listedEntry(/** @type {HTMLElement} */ (entry)));
       if (group.node.hidden !== empty) group.node.hidden = empty;
     }
   };
@@ -192,8 +194,9 @@ export function startMoreGroups(onChange = () => {}) {
       save();
       onChange();
     });
-    new MutationObserver(fit).observe(group.list, { attributes: true, attributeFilter: ["hidden"], subtree: true });
+    new MutationObserver(fit).observe(group.list, { attributes: true, attributeFilter: ["hidden", "data-switched-off"], subtree: true });
   }
+  new MutationObserver(fit).observe(document.documentElement, { attributes: true, attributeFilter: ["data-features-off"] });
   phone.addEventListener("change", restore);
   new MutationObserver(onChange).observe(app, { attributes: true, attributeFilter: ["class"] });
   restore();
@@ -464,10 +467,19 @@ export function startAdminEntry(sidebar) {
     load: (client, options) => import("./admin_panel.js").then((m) => m.openAdminPanel(client, options)) });
 }
 
+/** UX-1 P3: this browser's first Settings view, settled once when the engine's config is there (state/settings_view.js). */
+function startSettingsViewDefault() {
+  const settle = (config) => { if (config) settleSettingsView(config); };
+  appState.on("config", settle);
+  settle(appState.get("config"));
+}
+
 /** Everything above, once (sidebar.js). */
 export function startAppShell(sidebar) {
   startSidebarToggle();
   startSidebarGroups();
+  startMoreEntries();                                  // UX-1 P1 / P2: More without what does not run here
+  startSettingsViewDefault();
   startHomeLayout();
   startEngineLine();
   startTopbarChat(sidebar);

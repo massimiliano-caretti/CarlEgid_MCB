@@ -15098,6 +15098,19 @@
       ],
       "title": "Router"
      },
+     "settings_view": {
+      "default": "expert",
+      "title": "Settings View",
+      "type": "string"
+     },
+     "switched_off": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Switched Off",
+      "type": "array"
+     },
      "update_notice": {
       "anyOf": [
        {

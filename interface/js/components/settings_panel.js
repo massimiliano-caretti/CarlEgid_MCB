@@ -30,7 +30,7 @@ import { renderClientConfigs } from "./client_configs_settings.js";
 import { openMcpWeb } from "./mcp_web_dialog.js";
 import { connectorTrust } from "./connector_trust.js";
 import { renderHealthSettings } from "./health_settings.js";
-import { renderInterfaceSettings, renderOutputStyleSettings, settingsFilterBox } from "./interface_settings.js";
+import { renderInterfaceSettings, renderOutputStyleSettings } from "./interface_settings.js"; import { openSettingsDialog } from "./settings_view.js";
 import { openPackageCatalog, renderPackageReview } from "./package_catalog.js";
 
 /** sessionStorage key: the connector whose OAuth sign-in this tab started (main.js completes it on return). */
@@ -47,7 +47,7 @@ export class SettingsPanel {
   }
 
   open() {
-    const { body } = openDialog({ title: t("Settings"), wide: true, headerExtra: settingsFilterBox() });   // UNS-20: search
+    const body = openSettingsDialog();   // UNS-20: the search; UX-1: the Simple / Expert view (settings_view.js)
     const owner = appState.get("config")?.access?.owner !== false;
     const on = (name) => featureOn(appState.get("config"), name);   // a reduced profile: its sections only (I217)
     this.renderGeneral(body);
