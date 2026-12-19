@@ -6,6 +6,9 @@ The evaluation lab's files of one user (LAB-1), plain JSON beside SG-4's replay 
   <data_dir>/lab/<user>/ab/plans/<id>.json   its pre-registration, written before the run (EV-9, preregistration.py;
                                              a folder of its own: a previous version's verdict list never reads it)
   <data_dir>/lab/<user>/idle.jsonl           one line per unattended idle run (what ran, how it ended)
+  <data_dir>/lab/<user>/runs.jsonl           one line per seeded run of a task case in an A/B (its outcome, cost and
+                                             the reasoning layer's record: engine/agents/reasoning/experience/
+                                             sources.py), the verified runs RSN-8/9 and RSN-DATA learn from
   <data_dir>/lab/<user>/dismissed.json       the replays whose "pin it" offer the user dismissed
   <data_dir>/lab/<user>/cases/<id>.json      the user's own scripted cases (beside the repository's eval/lab/cases)
   <data_dir>/lab/<user>/repo_understanding/<project>.json   the verified fixes of one project and what the
@@ -36,6 +39,7 @@ class LabFiles:
         self.folder = Path(data_dir) / FOLDER / user_key(user_id)
         self.gates_file = self.folder / "gates.jsonl"
         self.idle_file = self.folder / "idle.jsonl"
+        self.runs_file = self.folder / "runs.jsonl"
         self.dismissed_file = self.folder / "dismissed.json"
         self.ab_dir = self.folder / "ab"
         self.plans_dir = self.ab_dir / "plans"
@@ -90,6 +94,13 @@ class LabFiles:
 
     def add_idle_run(self, line: dict[str, Any]) -> None:
         append_line(self.idle_file, line)
+
+    # ------------------------------------------------------------------ task runs (RSN-8/9, RSN-DATA)
+    def runs(self) -> list[dict[str, Any]]:
+        return read_lines(self.runs_file)
+
+    def add_run(self, line: dict[str, Any]) -> None:
+        append_line(self.runs_file, line)
 
     # ------------------------------------------------------------------ offers dismissed
     def dismissed(self) -> list[str]:

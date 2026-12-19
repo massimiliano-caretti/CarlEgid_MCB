@@ -96,7 +96,8 @@ async def run_task_case(services: ToolJobs, runner: Any, case: dict, task_run: T
     passed = [bool(r.get("passed")) for r in results]
     return {"status": "done", "after": {"task": True, "passes": sum(passed), "runs": runs, "passed": passed},
             "seconds": round(sum(float(r.get("seconds") or 0) for r in results), 2),
-            "errors": [r["error"] for r in results if r.get("error")][:3]}
+            "errors": [r["error"] for r in results if r.get("error")][:3],
+            "records": [r["record"] for r in results if r.get("record")]}     # the runs' records (lab_files runs)
 
 
 async def run_arm(services: ToolJobs, runner: Any, cases: list[dict], user_id: str | None = None,

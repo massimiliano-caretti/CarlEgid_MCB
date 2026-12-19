@@ -296,11 +296,29 @@ async def run_task(services, runner, case: dict, seed: int, live: bool = False) 
             record = await finish(services, runner, record, request, ReplaySource.from_dict(source), options, None)
             result = grade(case, task, work, before)
             carry_project_memory(case, work, seed, save=True)
-            return {"passed": result["passed"], "seconds": round(time.monotonic() - started, 2),
-                    "error": "; ".join(record.get("errors") or [])[:300]}
+            seconds = round(time.monotonic() - started, 2)
+            return {"passed": result["passed"], "seconds": seconds, "error": "; ".join(record.get("errors") or [])[:300],
+                    "record": run_record(services, case, seed, record, result["passed"], seconds, live)}
         except Exception as exc:
             return {"passed": False, "seconds": round(time.monotonic() - started, 2),
                     "error": f"{type(exc).__name__}: {exc}"[:300]}
+
+
+def run_record(services, case: dict, seed: int, record: dict, passed: bool, seconds: float, live: bool) -> dict | None:
+    """The run's line for the user's lab files (engine/agents/reasoning/experience/sources.py), None when it cannot
+    be read (a record is a help: never a reason to fail the task)."""
+    try:
+        from engine.agents.reasoning.experience import sources
+        from engine.agents.runs.task_store import TaskStore
+
+        store = TaskStore(services.database)
+        run = store.latest_run(record["conversation_id"])
+        if run is None:
+            return None
+        return sources.run_record(case, seed, run, store.state(run["id"]), store.events(run["id"]), passed=passed,
+                                  seconds=seconds, model=str(run.get("model") or ""), live=live)
+    except Exception:
+        return None
 
 
 def main(argv: list[str] | None = None) -> int:

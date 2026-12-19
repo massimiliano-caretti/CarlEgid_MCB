@@ -63,3 +63,9 @@ class ReasoningSettings:
     # LAB-2c validation) are retrieved by the structure and the subtask's intent, deterministically; one takes the
     # single hint slot only when no method card did. Needs problem_structure; no model call; OFF by default
     subtask_memory: bool = False
+    # idle_distillation (RSN-9, engine/agents/reasoning/experience/distill.py, scripts/eval/reasoning_distill.py):
+    # while the computer is idle and the GPU free (the lab's idle rules: the night window and budget, no chat, no
+    # owner's pause; the main model already loaded or nothing loaded, never evicting a chat model) the main model reads
+    # CarlEgid's own verified lab runs and writes CANDIDATE subtask experiences; only the LAB-2c validation on held-out
+    # development tasks makes one active. It never edits a rule or a permission. OFF until the owner's word (GPU)
+    idle_distillation: bool = False

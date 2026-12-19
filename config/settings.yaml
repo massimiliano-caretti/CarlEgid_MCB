@@ -2141,6 +2141,9 @@ reasoning:                             # the reasoning layer (TODO_LIST 1.0b, en
   subtask_memory: false                # RSN-8: the active subtask experiences (category, intent, principle, prerequisite, counterexample;
                                        # only from CarlEgid's own verified lab runs, promoted by LAB-2c) retrieved by the structure and the
                                        # subtask's intent; one takes the hint slot only when no method did. Needs problem_structure; OFF
+  idle_distillation: false             # RSN-9: while the PC is idle and the GPU free (lab idle rules; never evicts a chat model) the main
+                                       # model writes CANDIDATE subtask experiences from CarlEgid's own verified lab runs
+                                       # (scripts/eval/reasoning_distill.py); LAB-2c on held-out development tasks promotes them. OFF: a GPU job
 
 midi:                                  # MIDI files: create_midi, inspect_file / summarize_document on .mid/.midi/.kar (engine/formats/midi)
   soundfont: ""                        # path of a .sf2/.sf3 SoundFont ("" = looked for in /usr/share/sounds/sf2, /usr/share/soundfonts, ~/.local/share/soundfonts, <carlegid_tools env>/share/soundfonts)

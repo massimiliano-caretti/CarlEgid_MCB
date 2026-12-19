@@ -424,6 +424,8 @@ Lines, is included in backups, and every object has `"format": 1`.
 | `ab/<id>.json` | the A/B verdicts (the newest 100 are kept) |
 | `ab/plans/<id>.json` | their pre-registrations (the newest 100 are kept; a folder of its own, so a previous version never lists them as verdicts) |
 | `idle.jsonl` | `{night, started_at, step, outcome: done \| stopped_chat \| stopped_pause \| stopped_budget, seconds, exit_code}` |
+| `runs.jsonl` | one line per seeded run of a task case in an A/B (`lab_ab.py`): `{source, case_id, set, seed, arm, model, live, verified, workflow, seconds, tokens, exposure, steps}` (no steps for an unseen case); the verified runs the reasoning layer learns from (RSN-8/9, RSN-DATA: `engine/agents/reasoning/experience/sources.py`) |
+| `distilled.json` | RSN-9: the runs the idle distillation already read (`scripts/eval/reasoning_distill.py`, off) |
 | `dismissed.json` | the dismissed offers |
 | `cases/` | your own scripted cases |
 | `repo_understanding/<project>.json` | LAB-4: the verified fixes of one project, its refresh state and the cached measurement (`{format, project, state, records, fitted}`) |

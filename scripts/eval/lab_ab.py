@@ -221,6 +221,10 @@ def main(argv: list[str] | None = None) -> int:
     verdict = ab.verdict_record(args.switch, off_value, on_value, rows, started_at=started, seed=args.seed,
                                 live=args.live, verdict_id=plan["id"], plan=plan, problems=problems)
     path = files.write_verdict(verdict)
+    for arm, value in ((off, args.off), (on, args.on)):        # the seeded runs' records (RSN-8/9, RSN-DATA)
+        for result in arm.values():
+            for line in result.get("records") or []:
+                files.add_run({**line, "arm": f"{args.switch}={value}", "verdict_id": plan["id"]})
     if args.json:
         print(json.dumps(verdict, ensure_ascii=False))
     else:

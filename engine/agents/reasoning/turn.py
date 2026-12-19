@@ -11,6 +11,7 @@ runs on any other turn: no prompt, note or state changes.
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any
 
@@ -53,7 +54,9 @@ def after_contract(loop: Any, fields: dict | None) -> Exposure | None:
     trace = getattr(loop, "_trace", None)
     if trace is not None:
         try:
-            trace.event("reasoning", exposure.line(), problem=False, **exposure.to_dict())
+            record = exposure.to_dict()                    # whole, as one string too: the run's task events keep only
+            trace.event("reasoning", exposure.line(), problem=False,   # flat fields (the lab's run records read it)
+                        record=json.dumps(record, sort_keys=True, default=str), **record)
         except Exception as exc:                       # the trace is a record, never a reason to fail the turn
             logger.debug("Reasoning event not recorded: %s", exc)
     return exposure
