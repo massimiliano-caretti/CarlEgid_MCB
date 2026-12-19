@@ -1274,8 +1274,8 @@
     "boundary": "statistics of tables, surveys and texts (SPSS / Stata / R data, multivariate and textual analysis), qualitative coding and ELAN annotation of interviews; the prose of a transcript belongs to writing, engineering reliability and process capability to mechanics",
     "can_call": [],
     "dependencies": {
-     "chars": 7293,
-     "sha256": "219fb0b79224c856a8b4b50899c71987d0a4c08e9917bc0971b83f9710210de4"
+     "chars": 8483,
+     "sha256": "02b653a2c562a602b219b60d8e36588edd290faef3f352b262071e823b6be371"
     },
     "description": "social-science analyst: IRaMuTeQ corpora and Reinert classification, textometry, SPAD-like MCA / CA / PCA with classes and test values, SPSS syntax run with PSPP, SPSS / Stata / SAS / R data, questionnaires and survey data, interviews and transcripts, qualitative coding projects, ELAN, social networks, SEM, CFA and power in R",
     "effort": "",
@@ -1361,8 +1361,8 @@
     },
     "owner_only": true,
     "playbook": {
-     "chars": 8260,
-     "sha256": "8648ab944fe22d6e3cd30cc46b176a19db430ab1d5c6f01cec0b00559b35cefe"
+     "chars": 8724,
+     "sha256": "0f1a478b72bde414f47bebbe49e119e5a70773779591d0a3843948a42aba1830"
     },
     "produces": "Computed tables and statistics with the program that produced them, interpretation from that evidence, a method section; new files in the outputs folder (IRaMuTeQ corpora, SVG charts and factor maps, classes CSV, SPSS / Stata / SPAD exports, .sps syntax, ELAN .eaf, converted networks); the source files are never changed.",
     "report_check": null,
@@ -1551,8 +1551,8 @@
    },
    "offer_line": "domain agent (Social-science analyst): social-science analyst: IRaMuTeQ corpora and Reinert classification, textometry, SPAD-like MCA / CA / PCA with classes and test values, SPSS syntax run with PSPP, SPSS / Stata / SAS / R data, questionnaires and survey data, interviews and transcripts, qualitative coding projects, ELAN, social networks, SEM, CFA and power in R",
    "role_prompt": {
-    "chars": 11444,
-    "sha256": "f4f9703d01481907d712c0bbae782acae130d4c8624eeef8b9b32a4a8d091ced"
+    "chars": 11908,
+    "sha256": "ea3a74db496582a5f80e2977c41f4705c886ce99a5de49701a06b029c94ccc85"
    },
    "run": {
     "extra_tools": [

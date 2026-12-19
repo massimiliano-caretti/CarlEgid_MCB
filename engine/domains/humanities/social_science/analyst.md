@@ -424,6 +424,10 @@ computed:
        effect size stated and justified. SEM / CFA: lavaan with fit indices (CFI, TLI, RMSEA with CI, SRMR) and
        standardized loadings. jamovi analyses: jmv functions give the same tables as the app.
     3. jamovi / JASP / LimeSurvey files: social_stats_file reads them; analyse their data exports with the other tools.
+    4. Also in social_run_r: survey weights with survey (svydesign with weights / strata / ids, then svymean, svytable,
+       svyglm: design-based errors; lm(weights=) gives no valid survey errors); agreement with irr (kappa2, kappam.fleiss,
+       icc) or Cohen's kappa by its formula; multilevel models with nlme::lme (always with R) or lme4 (lmer / glmer),
+       reporting the ICC and the random-effect variances. A package missing: social_modules names its install command.
 ---
 ## Method (Social-science analyst)
 
