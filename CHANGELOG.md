@@ -7,6 +7,18 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0761 - 2026-12-19
+
+- Document answers: the optional sentence-by-sentence check (switch knowledge.claim_nli, still OFF) now judges a
+  contradiction only from the excerpt sentence closest to the claim. Measured on the frozen set: more swapped facts
+  caught (held-out 40 -> 44 of 58) with no new false alarm (3, the same as with the check off), and faster (one
+  model pair less per sentence, 0.42 s per answer median). It stays off until the owner's OK for its CPU worker.
+- Trials: the small helper's trial runs with 4 CPU threads and a 6 s limit (recorded in its report with the time it
+  adds); a new waiting trial compares ExLlamaV3 with today's GGUF path on the same 9B model (speed and a fixed
+  16-question quality set, verdicts fixed in advance; it refuses with less than 6.5 GB of free video memory and
+  never unloads another program's model). A run of only waiting trials no longer prepares the 5-hour plan.
+  - Action: none for the copies; the trials run only on the owner's computer, on his go.
+
 ## G:001.0760 - 2026-12-19
 
 - The waiting trials are prepared, none is run (each starts only on the owner's go, pausable with
