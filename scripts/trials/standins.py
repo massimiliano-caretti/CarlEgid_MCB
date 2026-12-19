@@ -29,6 +29,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+import trial_rule
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 PORTS = tuple(range(8790, 8797))                 # 127.0.0.1 only; 8797 is Strata's
@@ -342,8 +344,11 @@ def run_live_tests(targets: list[str], payload: dict, junit: Path, python: str =
 
 
 def verdict(switch: str, trial: str, kind: str, reason: str, evidence: str) -> dict:
-    if kind not in ("adopt", "keep_off", "not_measured"):
+    """A verdict row; kind and reason from trial_rule.decide (or "not_measured")."""
+    if kind not in trial_rule.VERDICTS:
         raise ValueError(f"verdict {kind!r}")
+    if kind != trial_rule.NOT_MEASURED and not reason.startswith(trial_rule.RULE):
+        raise ValueError(f"verdict {kind!r} not decided by trial_rule (OFF-Q)")
     return {"switch": switch, "trial": trial, "verdict": kind, "reason": reason, "evidence": evidence}
 
 
@@ -354,11 +359,13 @@ def opt_in_verdicts(trial: str, checks: dict[str, tuple[str, ...]], outcomes: di
     for switch, tests in checks.items():
         seen = [outcomes.get(test, "missing") for test in tests]
         if seen and all(outcome == "passed" for outcome in seen):
-            reason = f"opt-in by design; live check passed ({len(seen)} check(s): {', '.join(tests)})"
-            rows.append(verdict(switch, trial, "keep_off", reason, evidence))
+            figure = f"opt-in by design; live check passed ({len(seen)} check(s): {', '.join(tests)})"
+            rows.append(verdict(switch, trial, *trial_rule.decide(no_loss=True, opt_in=True, figure=figure),
+                                evidence))
         elif any(outcome in ("failed", "error") for outcome in seen):
             bad = [test for test, outcome in zip(tests, seen) if outcome in ("failed", "error")]
-            rows.append(verdict(switch, trial, "keep_off", f"opt-in by design; live check FAILED: {', '.join(bad)}",
+            figure = f"opt-in by design; live check FAILED: {', '.join(bad)}"
+            rows.append(verdict(switch, trial, *trial_rule.decide(no_loss=False, opt_in=True, figure=figure),
                                 evidence))
         else:
             rows.append(verdict(switch, trial, "not_measured",

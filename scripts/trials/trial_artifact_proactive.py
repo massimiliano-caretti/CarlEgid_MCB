@@ -35,6 +35,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import standins  # noqa: E402
+import trial_rule  # noqa: E402
 import trial_common as common  # noqa: E402
 
 TRIAL = "gpu-artifact-proactive"
@@ -198,9 +199,8 @@ def judge(words: dict, chats: dict | None, more: bool = False) -> tuple[str, str
         problems.append(f"{made}/{len(chats['long'])} artifacts of the expected kind (at least {least})")
     if stray:
         problems.append(f"{stray} short request(s) made an artifact")
-    if problems:
-        return "keep_off", f"a loss: {'; '.join(problems)} ({figure})"
-    return "adopt", f"no loss and a gain: {figure}"
+    return trial_rule.decide(both=not problems,
+                             figure=f"a loss: {'; '.join(problems)} ({figure})" if problems else figure)
 
 
 def main(argv: list[str] | None = None) -> int:

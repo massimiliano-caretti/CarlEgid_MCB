@@ -191,14 +191,21 @@ def test_the_lean_arm_is_paired_with_the_full_arm_task_by_task():
     assert lean.BUDGET_S == plans.load("ca0-trials4")["frozen"]["budget_s"]
     full, full_tasks = lean.full_arm(_facts({"a": True, "b": False, "c": True, "d": False}, 300.0))
     assert full["resolved"] == 2 and full_tasks == {"a": True, "b": False, "c": True, "d": False}
+    # OFF-Q: the lab's rule (LAB-2c). Four paired tasks cannot show the lean arm non-inferior (the Newcombe bound of
+    # the pass-rate loss stays above 0.05), so neither "same, faster" nor "one more, slower" switches it on any more
     same_faster = lean.verdict(_lean({"a": True, "b": False, "c": True, "d": False}, 150), full, full_tasks, "e")
-    assert same_faster["verdict"] == "adopt" and same_faster["value"] == "auto"
+    assert same_faster["verdict"] == "keep_off" and "(non_inferiority)" in same_faster["reason"]
+    assert same_faster["reason"].startswith("LAB-2c rule") and "pass 2/4 vs 2/4" in same_faster["reason"]
     assert lean.verdict(_lean({"a": True, "b": True, "c": True, "d": False}, 400), full, full_tasks, "e")["verdict"] \
-        == "adopt"                                                                      # one more, slower
+        == "keep_off"                                                                   # one more, slower: not shown
     lost = lean.verdict(_lean({"a": True, "b": True, "c": False, "d": True}, 100), full, full_tasks, "e")
     assert lost["verdict"] == "keep_off" and "lost c" in lost["reason"]              # more resolved, but one lost
     no_gain = lean.verdict(_lean({"a": True, "b": False, "c": True, "d": False}, 300), full, full_tasks, "e")
-    assert no_gain["verdict"] == "keep_off" and "no gain" in no_gain["reason"]
+    assert no_gain["verdict"] == "keep_off"
+    many = {f"t{index}": True for index in range(64)}                               # enough paired tasks: adopt
+    full64, tasks64 = lean.full_arm(_facts(many, 300.0))
+    adopted = lean.verdict(_lean(many, 100), full64, tasks64, "e")
+    assert adopted["verdict"] == "adopt" and adopted["value"] == "auto" and "per hour p" in adopted["reason"]
     false_done = lean.verdict(_lean({"a": True, "b": False, "c": True, "d": False}, 100, false_done=True), full,
                               full_tasks, "e")
     assert false_done["verdict"] == "keep_off" and "false done 4" in false_done["reason"]

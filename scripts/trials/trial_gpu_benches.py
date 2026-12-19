@@ -28,6 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import trial_common as common  # noqa: E402
+import trial_rule  # noqa: E402
 import verdicts as vd  # noqa: E402
 
 ROOT = common.ROOT
@@ -54,20 +55,22 @@ def nf4_verdict(found: dict, evidence: str) -> dict:
         return vd.row("steering.nf4_keep_bf16", TRIAL, "not_measured", f"the bench gave no verdict ({decided})",
                       evidence, "vproj_downproj")
     ratio = found["verdicts"].get("ratio")
-    return vd.row("steering.nf4_keep_bf16", TRIAL, "adopt" if decided == "KEEP" else "keep_off",
-                  f"vproj_downproj decodes at {ratio} x plain NF4 (needs >= 0.90)", evidence, "vproj_downproj")
+    return trial_rule.row("steering.nf4_keep_bf16", TRIAL, both=decided == "KEEP", evidence=evidence,
+                          figure=f"INF-9 {decided}: vproj_downproj decodes at {ratio} x plain NF4 (needs >= 0.90)",
+                          value="vproj_downproj")
 
 
 def compile_verdict(rows: dict[str, dict], evidence: str) -> dict:
     base, compiled = rows.get("bucket") or {}, rows.get("compile") or {}
     if base.get("error") or compiled.get("error") or not base.get("tokens_per_s") or not compiled.get("tokens_per_s"):
-        return vd.row("mlresearch.training_compile", TRIAL, "not_measured" if not compiled else "keep_off",
-                      f"a run failed: {base.get('error') or compiled.get('error') or 'no tokens/s'}", evidence)
+        return trial_rule.row("mlresearch.training_compile", TRIAL, no_loss=False if compiled else None,
+                              figure=f"a run failed: {base.get('error') or compiled.get('error') or 'no tokens/s'}",
+                              evidence=evidence)
     ratio = round(compiled["tokens_per_s"] / base["tokens_per_s"], 3)
-    gain = ratio >= 1 + COMPILE_GAIN and compiled.get("loss_ok") is not False
-    return vd.row("mlresearch.training_compile", TRIAL, "adopt" if gain else "keep_off",
-                  f"compile / bucket alone: {ratio} x tokens/s, loss_ok {compiled.get('loss_ok')} (needs >= "
-                  f"{1 + COMPILE_GAIN} and an equal loss)", evidence)
+    return trial_rule.row("mlresearch.training_compile", TRIAL, no_loss=compiled.get("loss_ok") is not False,
+                          gain=ratio >= 1 + COMPILE_GAIN, evidence=evidence,
+                          figure=f"compile / bucket alone: {ratio} x tokens/s, loss_ok {compiled.get('loss_ok')} "
+                                 f"(needs >= {1 + COMPILE_GAIN} and an equal loss)")
 
 
 def parakeet_verdict(found: dict, evidence: str) -> dict:
@@ -81,9 +84,10 @@ def parakeet_verdict(found: dict, evidence: str) -> dict:
     fast = small is not None and para["wer"] <= small["wer"] and para["rtf"] < small["rtf"]
     value = "both" if accurate and fast else "accurate" if accurate else "fast" if fast else "off"
     figure = ", ".join(f"{name} WER {row['wer']:.3f} RTF {row['rtf']}" for name, row in engines.items())
-    return vd.row("speech.stt_parakeet", TRIAL, "adopt" if value != "off" else "keep_off",
-                  f"{figure} (accurate needs WER <= large-v3 and a lower RTF, fast the same against small)", evidence,
-                  value if value != "off" else "both")
+    no_loss = (large is not None and para["wer"] <= large["wer"]) or (small is not None and para["wer"] <= small["wer"])
+    return trial_rule.row("speech.stt_parakeet", TRIAL, no_loss=no_loss, gain=value != "off", evidence=evidence,
+                          figure=f"{figure} (accurate needs WER <= large-v3 and a lower RTF, fast the same against "
+                                 "small)", value=value if value != "off" else "both")
 
 
 def speculation_verdict(report: str, evidence: str) -> dict:
@@ -92,17 +96,17 @@ def speculation_verdict(report: str, evidence: str) -> dict:
         return vd.row("llamacpp.speculation_per_turn", TRIAL, "not_measured", "the bench's report has no decision",
                       evidence)
     reasons = " ".join(line.strip("- ") for line in report.splitlines() if line.startswith("- "))[:300]
-    return vd.row("llamacpp.speculation_per_turn", TRIAL, "adopt" if "ON" in match.group(1) else "keep_off",
-                  reasons or match.group(1), evidence)
+    return trial_rule.row("llamacpp.speculation_per_turn", TRIAL, both="ON" in match.group(1),
+                          figure=reasons or match.group(1), evidence=evidence)
 
 
 def frame_labels_verdict(found: dict, evidence: str) -> dict:
     summary = found.get("summary") or {}
     if summary.get("decision") not in ("ON", "OFF"):
         return vd.row("interface.camera_frame_labels", TRIAL, "not_measured", "the bench wrote no decision", evidence)
-    return vd.row("interface.camera_frame_labels", TRIAL, "adopt" if summary["decision"] == "ON" else "keep_off",
-                  f"on better in {summary.get('on_better')} unit(s), worse in {summary.get('on_worse')} (4 scenes)",
-                  evidence)
+    return trial_rule.row("interface.camera_frame_labels", TRIAL, both=summary["decision"] == "ON", evidence=evidence,
+                          figure=f"on better in {summary.get('on_better')} unit(s), worse in {summary.get('on_worse')} "
+                                 "(4 scenes)")
 
 
 class Steps:

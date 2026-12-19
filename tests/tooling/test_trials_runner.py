@@ -456,6 +456,7 @@ def test_the_dry_run_prints_plan_estimate_skips_pending_and_preconditions(monkey
     assert "REDUCED: one round, 20 steps" in text and "cannot show:" in text
     assert "judges 57 switch(es): " in text and "Switches judged: 160 by" in text
     assert "-- the CPU lane starts beside the next trial --" in text and "CPU lane, beside" in text
+    assert "Measure queue (OFF-Q: value / cost to measure" in text and "   1. screens-code " in text     # OFF-Q
     assert not (run_all.ROOT / "data" / "trials" / "test-dry").exists()             # a dry run writes nothing
     with pytest.raises(SystemExit):
         run_all.main(["--dry-run", "--total-cap-h", "6"])

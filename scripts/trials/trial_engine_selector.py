@@ -35,6 +35,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import trial_common as common  # noqa: E402
+import trial_rule  # noqa: E402
 import verdicts as vd  # noqa: E402
 
 TRIAL = "engine-selector"
@@ -140,10 +141,11 @@ def verdict(parts: dict[str, tuple[bool | None, str]], evidence: str) -> dict:
                       for name, (ok, seen) in parts.items())
     failed = [name for name, (ok, _) in parts.items() if ok is False]
     if failed:
-        return vd.row(SWITCH, TRIAL, "keep_off", f"{', '.join(failed)} failed: {words}", evidence)
+        return trial_rule.row(SWITCH, TRIAL, both=False, figure=f"{', '.join(failed)} failed: {words}",
+                              evidence=evidence)
     if any(ok is None for ok, _ in parts.values()) or set(parts) != set(PARTS):
         return vd.row(SWITCH, TRIAL, "not_measured", words or "nothing ran", evidence)
-    return vd.row(SWITCH, TRIAL, "adopt", words, evidence)
+    return trial_rule.row(SWITCH, TRIAL, both=True, figure=words, evidence=evidence)
 
 
 class OtherModelServer:

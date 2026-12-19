@@ -25,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import trial_common as common  # noqa: E402
+import trial_rule  # noqa: E402
 import verdicts as vd  # noqa: E402
 
 TRIAL = "training-switches"
@@ -48,27 +49,28 @@ def grpo_rows(count: int = GRPO_PROMPTS, seed: int = 11) -> list[dict]:
 
 def packing_verdict(off: dict, on: dict, evidence: str) -> dict:
     if not off.get("finished") or not on.get("finished"):
-        return vd.row("mlresearch.training_packing", TRIAL, "not_measured" if not off.get("finished") else "keep_off",
-                      f"a run did not finish (off {off.get('status')}, on {on.get('status')})", evidence)
+        return trial_rule.row("mlresearch.training_packing", TRIAL, no_loss=False if off.get("finished") else None,
+                              figure=f"a run did not finish (off {off.get('status')}, on {on.get('status')})",
+                              evidence=evidence)
     faster = on["seconds"] <= (1 - PACKING_GAIN) * off["seconds"]
-    equal = on.get("loss") is not None and off.get("loss") is not None and abs(on["loss"] - off["loss"]) <= LOSS_SLACK
-    return vd.row("mlresearch.training_packing", TRIAL, "adopt" if faster and equal else "keep_off",
-                  f"trained {off['seconds']} s off, {on['seconds']} s on; loss {off.get('loss')} -> {on.get('loss')} "
-                  f"(needs 10 % faster and a loss within {LOSS_SLACK})", evidence)
+    equal = None if on.get("loss") is None or off.get("loss") is None else abs(on["loss"] - off["loss"]) <= LOSS_SLACK
+    return trial_rule.row("mlresearch.training_packing", TRIAL, no_loss=equal, gain=faster, evidence=evidence,
+                          figure=f"trained {off['seconds']} s off, {on['seconds']} s on; loss {off.get('loss')} -> "
+                                 f"{on.get('loss')} (needs 10 % faster and a loss within {LOSS_SLACK})")
 
 
 def grpo_verdict(off: dict, on: dict, evidence: str) -> dict:
     if not off.get("finished") or not on.get("finished"):
-        return vd.row("mlresearch.training_grpo_rollout", TRIAL,
-                      "not_measured" if not off.get("finished") else "keep_off",
-                      f"a run did not finish (off {off.get('status')}, llama_server {on.get('status')})", evidence,
-                      "llama_server")
+        return trial_rule.row("mlresearch.training_grpo_rollout", TRIAL,
+                              no_loss=False if off.get("finished") else None, evidence=evidence,
+                              figure=f"a run did not finish (off {off.get('status')}, llama_server {on.get('status')})",
+                              value="llama_server")
     faster = on["seconds"] * GRPO_SPEEDUP <= off["seconds"]
-    equal = on.get("loss") is not None and off.get("loss") is not None and on["loss"] - off["loss"] <= REWARD_SLACK
-    return vd.row("mlresearch.training_grpo_rollout", TRIAL, "adopt" if faster and equal else "keep_off",
-                  f"GRPO {off['seconds']} s off, {on['seconds']} s with llama_server; validation loss {off.get('loss')}"
-                  f" -> {on.get('loss')} (needs 1.3 x shorter and at most {REWARD_SLACK} worse)", evidence,
-                  "llama_server")
+    equal = None if on.get("loss") is None or off.get("loss") is None else on["loss"] - off["loss"] <= REWARD_SLACK
+    return trial_rule.row("mlresearch.training_grpo_rollout", TRIAL, no_loss=equal, gain=faster, evidence=evidence,
+                          figure=f"GRPO {off['seconds']} s off, {on['seconds']} s with llama_server; validation loss "
+                                 f"{off.get('loss')} -> {on.get('loss')} (needs 1.3 x shorter and at most "
+                                 f"{REWARD_SLACK} worse)", value="llama_server")
 
 
 class Runs:

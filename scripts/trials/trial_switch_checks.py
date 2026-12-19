@@ -25,6 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import standins  # noqa: E402
 import trial_common as common  # noqa: E402
+import trial_rule  # noqa: E402
 
 TRIAL = "cpu-switch-checks"
 TARGETS = ["tests/integration/trials_live/test_live_switches.py"]
@@ -47,9 +48,9 @@ def judge_notify(report: dict) -> tuple[str, str]:
             and sorted(on["notified_chats"]) == sorted(on["turn_chats"])
             and on["notifications_when_nothing_was_cut"] == 0
             and off["notifications"] == 0 and off["notifications_when_nothing_was_cut"] == 0)
-    if good:
-        return "adopt", f"no loss and a gain: one notice per interrupted turn in its own chat, none for jobs ({figure})"
-    return "keep_off", f"a loss: notices do not match the interrupted turns ({figure})"
+    return trial_rule.decide(both=good, figure=(
+        "one notice per interrupted turn in its own chat, none for jobs" if good else
+        "a loss: notices do not match the interrupted turns") + f" ({figure})")
 
 
 def judge_drop(report: dict) -> tuple[str, str]:
@@ -60,11 +61,10 @@ def judge_drop(report: dict) -> tuple[str, str]:
     figure = (f"dropped on {', '.join(s for s in on if on[s]['dropped']) or 'none'}, {saved} schema bytes saved a "
               f"turn there; kept on {', '.join(KEPT)}")
     problems = [f"{shape} lost {on[shape]['dropped']}" for shape in KEPT if on[shape]["dropped"]]
-    problems += [f"{shape} kept the tools" for shape in FOREIGN if not on[shape]["dropped"]]
     problems += [f"off dropped on {shape}" for shape, row in off.items() if row["dropped"]]
-    if not problems and saved > 0:
-        return "adopt", f"no loss and a gain: {figure}"
-    return "keep_off", f"a loss: {'; '.join(problems) or 'nothing saved'} ({figure})"
+    missed = [f"{shape} kept the tools" for shape in FOREIGN if not on[shape]["dropped"]]
+    return trial_rule.decide(no_loss=not problems, gain=not missed and saved > 0,
+                             figure=f"{'; '.join(problems + missed) or 'nothing lost'} ({figure})")
 
 
 def judge_retry(report: dict) -> tuple[str, str]:
@@ -78,18 +78,17 @@ def judge_retry(report: dict) -> tuple[str, str]:
               f"{off['flaky_cases']} off; a broken test ran {per_case:g} extra time ({extra_s:+} s on these "
               f"{on['broken_cases']} quick ones: one more run of the same command); read-only refused "
               f"{on['read_only_refused']}, coding turn unchanged {on['coding_turn_unchanged']}")
+    gain = on["flaky_recovered"] > off["flaky_recovered"]
     problems = []
-    if not on["flaky_recovered"] > off["flaky_recovered"]:
-        problems.append("no flaky test recovered")
     if per_case != 1:
         problems.append("a broken test did not run exactly once more")
     if not (on["read_only_refused"] and off["read_only_refused"]):
         problems.append("a repeated read-only failure was not refused")
     if not (on["coding_turn_unchanged"] and off["coding_turn_unchanged"]):
         problems.append("a coding turn changed")
-    if problems:
-        return "keep_off", f"a loss: {'; '.join(problems)} ({figure})"
-    return "adopt", f"no loss and a gain (the cost is one bounded extra run of a failing command): {figure}"
+    what = "; ".join(problems + ([] if gain else ["no flaky test recovered"])) or \
+        "the cost is one bounded extra run of a failing command"
+    return trial_rule.decide(no_loss=not problems, gain=gain, figure=f"{what}: {figure}")
 
 
 JUDGES = {NOTIFY: judge_notify, DROP: judge_drop, RETRY: judge_retry}

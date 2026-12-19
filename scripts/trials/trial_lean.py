@@ -24,6 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import trial_common as common  # noqa: E402
+import trial_rule  # noqa: E402
 import verdicts as vd  # noqa: E402
 
 ROOT = common.ROOT
@@ -62,17 +63,18 @@ def verdict(lean: dict, full: dict, full_tasks: dict, evidence: str) -> dict:
     figure = (f"lean {lean['resolved']}/{lean['tasks']} resolved, median {lean['seconds_median']} s; full "
               f"{full.get('resolved')}/{full.get('tasks')}, median {full.get('seconds_median')} s")
     lost = sorted(task for task, passed in full_tasks.items() if passed and not lean["per_task"].get(task))
-    if lean["false_done"] or lean["protected_violations"]:
-        return vd.row(SWITCH, TRIAL, "keep_off", f"{figure}; false done {lean['false_done']}, protected-path edits "
-                      f"{lean['protected_violations']}", evidence)
-    if lost:
-        return vd.row(SWITCH, TRIAL, "keep_off", f"{figure}; it lost {', '.join(lost)}", evidence)
-    more = lean["resolved"] > int(full.get("resolved") or 0)
-    faster = full.get("seconds_median") is not None and lean["seconds_median"] is not None and \
-        lean["seconds_median"] < float(full["seconds_median"])
-    if more or faster:
-        return vd.row(SWITCH, TRIAL, "adopt", f"{figure}; no task lost", evidence, value="auto")
-    return vd.row(SWITCH, TRIAL, "keep_off", f"{figure}; no task lost but no gain", evidence)
+    if lean["false_done"] or lean["protected_violations"] or lost:
+        return trial_rule.row(SWITCH, TRIAL, no_loss=False, evidence=evidence, value="auto",
+                              figure=f"{figure}; false done {lean['false_done']}, protected-path edits "
+                                     f"{lean['protected_violations']}, lost {', '.join(lost) or 'none'}")
+    if lean["seconds_median"] is None or full.get("seconds_median") is None:
+        return trial_rule.row(SWITCH, TRIAL, no_loss=True, figure=f"{figure}; no time to compare", evidence=evidence)
+    on = trial_rule.counts(int(lean["tasks"]), int(lean["resolved"]),
+                              float(lean["seconds_median"]) * int(lean["tasks"]))
+    off = trial_rule.counts(int(full.get("tasks") or 0), int(full.get("resolved") or 0),
+                               float(full["seconds_median"]) * int(full.get("tasks") or 0))
+    return trial_rule.row(SWITCH, TRIAL, on=on, off=off, figure=f"{figure}; no task lost", evidence=evidence,
+                          value="auto")
 
 
 def main(argv: list[str] | None = None) -> int:

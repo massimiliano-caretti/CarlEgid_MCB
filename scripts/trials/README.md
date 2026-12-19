@@ -158,6 +158,15 @@ Every switch of the GPU lane (160, `eval/trials/coverage_gpu.yaml`) has one tria
 reads both). At the end `scripts/trials/adopt.py <folder>` (agent A's; a dry run unless the owner adds `--apply`)
 shows what would be switched on.
 
+**One decision rule (OFF-Q, 2026-12-19).** No wrapper decides alone: every `adopt` / `keep_off` comes from
+`trial_rule.py`, the lab's LAB-2c rule (`engine/agents/lab/decision_rule.py`): quality first (a loss or an error keeps
+the switch off, whatever its gain), cost second; with paired pass counts, the full rule (pass rate not lower, the
+one-sided 95 % Newcombe bound of the loss below 0.05, then more verified results per hour). Every reason starts with
+the rule's line and its numbers. `verdicts.row` refuses a decided row whose reason is not the rule's, and
+`tests/tooling/test_trials_rule.py` fails on an `"adopt"` / `"keep_off"` literal in a wrapper. `--dry-run` ends with
+the measure queue (`measure_queue.py`): the trials with switches still waiting, ranked by value / expected minutes
+(the value is a judgement written there, not a measurement).
+
 - **Screens** (`screens.py`, `screens_chat / _code / _engine / _media.py`): for each switch a probe (the case that
   should trigger it) and a control (a case that must not change), both arms, on the smallest local model, each
   distinct set of settings on its own staging copy (started once, stopped after its runs). The rule, written in

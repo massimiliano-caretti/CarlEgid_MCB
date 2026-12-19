@@ -24,12 +24,20 @@ from pathlib import Path
 FILE = "switch_verdicts.jsonl"
 FIELDS = ("switch", "trial", "verdict", "reason", "evidence")
 VERDICTS = ("adopt", "keep_off", "not_measured")
+DECIDED_BY = "LAB-2c rule"           # OFF-Q: an adopt / keep_off reason is trial_rule.decide()'s, or the row is refused
 _LOCK = threading.Lock()
 
 
-def row(switch: str, trial: str, verdict: str, reason: str, evidence: str = "", value: str = "true") -> dict:
+def check_decided(verdict: str, reason: str) -> None:
+    """Refuse a verdict a wrapper decided alone (OFF-Q: the one rule is scripts/trials/trial_rule.py)."""
     if verdict not in VERDICTS:
         raise ValueError(f"verdict {verdict!r}: one of {VERDICTS}")
+    if verdict != "not_measured" and not str(reason).startswith(DECIDED_BY):
+        raise ValueError(f"verdict {verdict!r} not decided by trial_rule (its reason must start {DECIDED_BY!r})")
+
+
+def row(switch: str, trial: str, verdict: str, reason: str, evidence: str = "", value: str = "true") -> dict:
+    check_decided(verdict, reason)
     return {"switch": switch, "trial": trial, "verdict": verdict, "reason": " ".join(str(reason).split())[:600],
             "evidence": str(evidence)[:300], "value": str(value)}
 

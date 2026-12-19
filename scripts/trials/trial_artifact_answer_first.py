@@ -37,6 +37,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import standins  # noqa: E402
+import trial_rule  # noqa: E402
 import trial_common as common  # noqa: E402
 
 TRIAL = "gpu-artifact-answer-first"
@@ -207,9 +208,8 @@ def judge(words: dict, off: list[dict] | None, on: list[dict] | None) -> tuple[s
         problems.append("short answers saying more than the request: " + "; ".join(said)[:300])
     if slower is None or slower > MAX_SLOWER:
         problems.append(f"the AppliCE came {slower} times as late (at most {MAX_SLOWER})")
-    if problems:
-        return "keep_off", f"a loss: {'; '.join(problems)} ({figure})"
-    return "adopt", f"no loss and a gain: {figure}"
+    return trial_rule.decide(both=not problems,
+                             figure=f"a loss: {'; '.join(problems)} ({figure})" if problems else figure)
 
 
 def _arm(name: str, sets: tuple[str, ...], args, engine: str) -> list[dict]:

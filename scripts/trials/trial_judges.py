@@ -24,6 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import screen_runner as sr  # noqa: E402
 import trial_common as common  # noqa: E402
+import trial_rule  # noqa: E402
 import verdicts as vd  # noqa: E402
 
 ROOT = common.ROOT
@@ -60,12 +61,13 @@ def present_world_verdict(result: dict | None, why: str = "") -> dict:
         return vd.row("agent.present_world_check", TRIAL, "not_measured", why or "no result", "", "caveat")
     judge, rule = result.get("judge") or {}, result.get("word_rule") or {}
     alarms, baseline = judge.get("false_alarm_rate"), rule.get("false_alarm_rate")
-    better = judge.get("missed") == 0 and alarms is not None and baseline is not None and alarms < baseline
     figure = (f"judge: {judge.get('missed')} missed, false alarms {judge.get('false_alarm_rate')}; word rule: "
               f"{rule.get('false_alarm_rate')}")
-    return vd.row("agent.present_world_check", TRIAL, "adopt" if better else "keep_off",
-                  ("beats the word rule with no claim missed: " if better else "does not beat the word rule with no "
-                   "claim missed: ") + figure, figure, "caveat")
+    missed = judge.get("missed")
+    return trial_rule.row("agent.present_world_check", TRIAL, no_loss=None if missed is None else missed == 0,
+                          gain=None if alarms is None or baseline is None else alarms < baseline,
+                          figure=f"no claim missed and fewer false alarms than the word rule needed: {figure}",
+                          evidence=figure, value="caveat")
 
 
 def main(argv: list[str] | None = None) -> int:

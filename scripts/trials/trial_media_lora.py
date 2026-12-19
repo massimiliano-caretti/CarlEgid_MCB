@@ -44,6 +44,7 @@ for path in (str(HERE), str(ROOT)):
     if path not in sys.path:
         sys.path.insert(0, path)
 import trial_common as common  # noqa: E402
+import trial_rule  # noqa: E402
 import verdicts as vd  # noqa: E402
 
 TRIAL = "gpu-media-lora"
@@ -244,20 +245,24 @@ def verdict(family: str, result: dict, total_mb: float, evidence: str) -> dict:
                f"{result.get('estimate_mb')} MB), {result.get('seconds')} s")
     if result.get("exit") != 0:
         why = "out of memory" if out_of_memory(result.get("error", "")) else (result.get("error") or "failed")
-        return vd.row(switch, TRIAL, "keep_off", f"{family} run failed: {why[-300:]}; {figures}", evidence)
+        return trial_rule.row(switch, TRIAL, no_loss=False, figure=f"{family} run failed: {why[-300:]}; {figures}",
+                              evidence=evidence)
     before, after = result.get("probe_before"), result.get("probe_after")
     adapter = result.get("adapter")
     if not adapter or not Path(adapter).is_file():
-        return vd.row(switch, TRIAL, "keep_off", f"{family}: no adapter written; {figures}", evidence)
+        return trial_rule.row(switch, TRIAL, no_loss=False, figure=f"{family}: no adapter written; {figures}",
+                              evidence=evidence)
     if not isinstance(before, (int, float)) or not isinstance(after, (int, float)) or not after < before:
-        return vd.row(switch, TRIAL, "keep_off", f"{family}: the loss did not fall ({before} -> {after}); {figures}",
-                      evidence)
+        return trial_rule.row(switch, TRIAL, no_loss=True, gain=False, evidence=evidence,
+                              figure=f"{family}: the loss did not fall ({before} -> {after}); {figures}")
     peak = result.get("peak_used_mb")
     if peak is None or peak > total_mb - MARGIN_MB:
-        return vd.row(switch, TRIAL, "keep_off", f"{family}: too close to the card's memory ({figures}; the rule "
-                      f"keeps {MARGIN_MB} MB free)", evidence)
-    return vd.row(switch, TRIAL, "adopt", f"{family}: {result.get('steps')} steps, loss {before:.4f} -> {after:.4f}, "
-                  f"adapter written; {figures}; {scope}", evidence)
+        return trial_rule.row(switch, TRIAL, no_loss=False, evidence=evidence,
+                              figure=f"{family}: too close to the card's memory ({figures}; the rule keeps "
+                                     f"{MARGIN_MB} MB free)")
+    return trial_rule.row(switch, TRIAL, no_loss=True, gain=True, evidence=evidence,
+                          figure=f"{family}: {result.get('steps')} steps, loss {before:.4f} -> {after:.4f}, adapter "
+                                 f"written; {figures}; {scope}")
 
 
 # --------------------------------------------------------------------------- #

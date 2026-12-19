@@ -239,9 +239,10 @@ def test_the_coding_probe_maps_request_fields_to_bench_flags(tmp_path):
 def test_the_verdict_file_keeps_one_line_per_switch_and_trial(tmp_path):
     with pytest.raises(ValueError):
         vd.row("x", "t", "maybe", "")
-    vd.replace_trial(tmp_path, "t1", [vd.row("a", "t1", "adopt", "gain"), vd.row("b", "t1", "keep_off", "no")])
+    vd.replace_trial(tmp_path, "t1", [vd.row("a", "t1", "adopt", "LAB-2c rule: gain"),
+                                         vd.row("b", "t1", "keep_off", "LAB-2c rule: no")])
     vd.replace_trial(tmp_path, "t2", [vd.row("c", "t2", "not_measured", "skipped: x")])
-    vd.replace_trial(tmp_path, "t1", [vd.row("a", "t1", "keep_off", "rerun")])          # --rerun replaces
+    vd.replace_trial(tmp_path, "t1", [vd.row("a", "t1", "keep_off", "LAB-2c rule: rerun")])          # --rerun replaces
     rows = vd.read(tmp_path)
     assert [(row["switch"], row["verdict"]) for row in rows] == [("c", "not_measured"), ("a", "keep_off")]
     assert all(set(vd.FIELDS) <= set(row) for row in rows)
@@ -250,7 +251,7 @@ def test_the_verdict_file_keeps_one_line_per_switch_and_trial(tmp_path):
 
 
 def test_complete_fills_every_covered_switch_and_plain_words_summarise(tmp_path):
-    found = [vd.row("a", "t", "adopt", "gain", value="auto")]
+    found = [vd.row("a", "t", "adopt", "LAB-2c rule: gain", value="auto")]
     rows = vd.complete("t", ("a", "b"), found, "the trial was stopped: its cap")
     assert [(row["switch"], row["verdict"]) for row in rows] == [("a", "adopt"), ("b", "not_measured")]
     words = vd.plain_words(rows)
@@ -372,7 +373,7 @@ def test_the_runner_writes_not_measured_for_a_skipped_trial_and_moves_a_trials_o
             return 0.0
 
         def run(self, command, env, cwd, log, cap_s, pause, engine, gpu):
-            vd.write_trial(tmp_path / "out", "own", [vd.row("s.one", "own", "adopt", "gain")])
+            vd.write_trial(tmp_path / "out", "own", [vd.row("s.one", "own", "adopt", "LAB-2c rule: gain")])
             return types.SimpleNamespace(exit_code=0, stopped="", yielded=0,
                                          as_dict=lambda: {"active_s": 60.0, "paused_s": 0.0, "pauses": []})
 

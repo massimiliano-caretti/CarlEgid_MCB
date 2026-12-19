@@ -5,7 +5,8 @@ smallest local model the feature is meant for. Pure: the shapes, the scoring, th
 the plan of staging copies. screen_runner.py runs them; screens_chat / screens_code / screens_engine / screens_media
 hold the screens of each group.
 
-THE DECISION RULE (pre-registered 2026-12-11, before any run; decide() below is the only place it lives):
+THE DECISION RULE (pre-registered 2026-12-11, before any run; decide() below measures, trial_rule.py decides: OFF-Q,
+the one rule of every wrapper, quality first -- no loss = every control not worse and no error, gain = the probe):
   adopt         the probe's own check is BETTER on than off, AND every control is NOT WORSE on than off, AND no
                 run of the switch (probe or control, either arm) ended in an error
   keep_off      otherwise (no gain, a worse control, an error)
@@ -28,7 +29,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-VERDICTS = ("adopt", "keep_off", "not_measured")
+import trial_rule
+
 DEFAULT_MARGIN = 0.10
 METRIC_DIRECTION = {"seconds": -1, "prompt_tokens": -1, "words": -1, "code_lines": +1, "lines": +1,
                     "passed": +1, "outcome_rank": +1, "resolved_time": +1, "tok_s": +1, "ratio": -1,
@@ -236,7 +238,7 @@ def decide(check: Check, probe_off: dict | None, probe_on: dict | None,
         return "not_measured", "a run of its probe or control is missing (the screen stopped before it)"
     errors = [str(run.get("error")) for run in runs if run.get("error")]
     if errors:
-        return "keep_off", f"an error in its runs: {errors[0][:160]}"
+        return trial_rule.decide(no_loss=False, figure=f"an error in its runs: {errors[0][:160]}")
     off, on = score(check, probe_off), score(check, probe_on)
     if off is None or on is None:
         return "not_measured", f"its probe check {check.describe()} could not be scored (no value in the run)"
@@ -246,11 +248,9 @@ def decide(check: Check, probe_off: dict | None, probe_on: dict | None,
         if not not_worse(control_check, c_off, c_on):
             worse.append(f"{control_check.describe()} {c_off} -> {c_on}")
     gain = better(check, off, on)
-    if gain and not worse:
-        return "adopt", f"probe {check.describe()}: off {off:g}, on {on:g} (better); controls not worse"
-    why = [] if gain else [f"probe {check.describe()}: off {off:g}, on {on:g} (no gain)"]
-    why += [f"control worse: {item}" for item in worse]
-    return "keep_off", "; ".join(why)
+    why = [f"probe {check.describe()}: off {off:g}, on {on:g} ({'better' if gain else 'no gain'})"]
+    why += [f"control worse: {item}" for item in worse] or ["controls not worse"]
+    return trial_rule.decide(no_loss=not worse, gain=gain, figure="; ".join(why))
 
 
 def joint(decisions: list[tuple[str, str]]) -> tuple[str, str]:
@@ -258,10 +258,10 @@ def joint(decisions: list[tuple[str, str]]) -> tuple[str, str]:
     if any(verdict == "not_measured" for verdict, _ in decisions):
         return "not_measured", next(reason for verdict, reason in decisions if verdict == "not_measured")
     losses = [reason for verdict, reason in decisions if "control worse" in reason or "an error" in reason]
-    if losses:
-        return "keep_off", losses[0]
-    gains = [reason for verdict, reason in decisions if verdict == "adopt"]
-    return ("adopt", gains[0]) if gains else ("keep_off", decisions[0][1] if decisions else "no run")
+    gains = [reason for verdict, reason in decisions if verdict == trial_rule.ADOPT]
+    cited = losses[0] if losses else gains[0] if gains else decisions[0][1] if decisions else "no run"
+    return trial_rule.decide(no_loss=not losses, gain=bool(gains) if decisions else None,
+                             figure=f"joint copy: {trial_rule.figure_of(cited)}")
 
 
 # --------------------------------------------------------------------------- #

@@ -53,6 +53,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import measure_queue  # noqa: E402
 import owner_pause as op  # noqa: E402
 import supervise  # noqa: E402
 import trial_plan as plan  # noqa: E402
@@ -298,6 +299,7 @@ def render_plan(trials: list, checks: dict, ctx: plan.Ctx, cap_h: float, extra_n
         lines += [f"  - {t.id}: {t.item}, cap {t.cap_min:g} min, ~{t.estimate_min:g} min: {t.title}"
                   + (f" (already {status})" if (status := switch_status(t.item)).startswith("measured") else "")
                   for t in optional]
+    lines += measure_queue.lines(list(trials) + list(optional))
     lines += ["", "Skipped, and why:"]
     lines += [f"  - {name}: {why}" for name, why in plan.SKIPPED_BY_OWNER]
     lines += [f"  - {trial.item} {trial.id}: {reason}" for trial in trials

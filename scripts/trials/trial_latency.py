@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import trial_common as common  # noqa: E402
+import trial_rule  # noqa: E402
 import verdicts as vd  # noqa: E402
 
 ROOT = common.ROOT
@@ -56,7 +57,8 @@ def verdict(off: dict, on: dict, evidence: str) -> dict:
     control = on_idle <= (1 + MAX_IDLE_REGRESSION) * off_idle
     figure = (f"lane on: busy p90 {on_busy:.1f} s = {ratio} x idle {on_idle:.1f} s (needs <= 3); idle p90 off "
               f"{off_idle:.1f} s, on {on_idle:.1f} s (needs not 10 % slower); lane off busy p90 {p90(off, 'coding_busy')}")
-    return vd.row("server.light_lane", TRIAL, "adopt" if gain and control else "keep_off", figure, evidence, "auto")
+    return trial_rule.row("server.light_lane", TRIAL, no_loss=control, gain=gain, figure=figure, evidence=evidence,
+                          value="auto")
 
 
 def run_name(date: str, arm: str, runs: int) -> str:

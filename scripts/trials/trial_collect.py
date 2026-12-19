@@ -21,6 +21,7 @@ import json
 import re
 from pathlib import Path
 
+import trial_rule
 import verdicts as vd
 
 PREWARM_SHARE = 0.9
@@ -142,7 +143,8 @@ def verdicts_pc51(trial, ctx) -> list[dict]:
             continue
         reason = (f"{line['backend']}/{line['technique']}: the bench's rule says {verdict} (median step "
                   f"{line.get('step_s')} s, loss difference {line.get('loss_max_diff')})")
-        rows.append(vd.row(switch, trial.id, "adopt" if verdict == "keep" else "keep_off", reason, evidence))
+        judged = {"no_loss": False} if verdict == "error" else {"both": verdict == "keep"}     # an error: it broke
+        rows.append(trial_rule.row(switch, trial.id, figure=reason, evidence=evidence, **judged))
     return rows
 
 
@@ -152,13 +154,14 @@ def verdicts_inf7(trial, ctx) -> list[dict]:
     loop, int4 = found.get("INF-7"), found.get("INF-8")
     rows = []
     if loop in ("KEEP", "DROP", "ERROR"):
-        rows.append(vd.row("steering.decode_loop", trial.id, "adopt" if loop == "KEEP" else "keep_off",
-                           f"INF-7 {loop} (own loop at >= 1.5 x the current decode tokens/s, agreement >= 99 %)",
-                           evidence, "own"))
+        judged = {"no_loss": False} if loop == "ERROR" else {"both": loop == "KEEP"}
+        rows.append(trial_rule.row("steering.decode_loop", trial.id, evidence=evidence, value="own", **judged,
+                                   figure=f"INF-7 {loop} (own loop at >= 1.5 x the current decode tokens/s, "
+                                          "agreement >= 99 %)"))
     if int4 in ("KEEP", "DROP", "ERROR"):
-        adopt = int4 == "KEEP" and loop == "KEEP"
         why = f"INF-8 {int4}" + ("" if loop == "KEEP" else f"; it works only with the own loop, which is {loop}")
-        rows.append(vd.row("steering.decode_int4", trial.id, "adopt" if adopt else "keep_off", why, evidence))
+        judged = {"no_loss": False} if int4 == "ERROR" else {"both": int4 == "KEEP" and loop == "KEEP"}
+        rows.append(trial_rule.row("steering.decode_int4", trial.id, figure=why, evidence=evidence, **judged))
     return rows
 
 
@@ -175,8 +178,9 @@ def verdicts_editor_live(trial, ctx) -> list[dict]:
     reason = f"median first token cold {cold} s, pre-warm {warm} s (adopt at <= {PREWARM_SHARE:g} x cold)"
     if skipped:
         reason += f"; {len(skipped)} pre-warm(s) skipped by the engine ({(skipped[0].get('prewarm') or {}).get('state')})"
-    return [vd.row("residency.prewarm_on_open", trial.id, "adopt" if gain and not skipped else "keep_off", reason,
-                   evidence)]
+    return [trial_rule.row("residency.prewarm_on_open", trial.id, no_loss=True, gain=gain and not skipped,
+                           figure=f"{reason} (a pre-warm loads the model earlier; the answer is the same model's)",
+                           evidence=evidence)]
 
 
 def verdicts_proof_live(trial, ctx) -> list[dict]:
@@ -196,8 +200,8 @@ def verdicts_proof_live(trial, ctx) -> list[dict]:
     reason = (f"visual task: {len(probe) - len(failed)}/{len(probe)} B checks hold"
               + (f" (failed: {', '.join(failed)})" if failed else "")
               + (f"; control (bug task) failed: {', '.join(worse)}" if worse else "; control (bug task) holds"))
-    return [vd.row("agent.frontend_qa", trial.id, "adopt" if not failed and control and not worse else "keep_off",
-                   reason, evidence)]
+    return [trial_rule.row("agent.frontend_qa", trial.id, no_loss=bool(control) and not worse, gain=not failed,
+                           figure=reason, evidence=evidence)]
 
 
 VERDICT_READERS = {"file": verdicts_file, "pc51": verdicts_pc51, "inf7": verdicts_inf7,

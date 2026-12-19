@@ -27,6 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import standins  # noqa: E402
 import trial_common as common  # noqa: E402
+import trial_rule  # noqa: E402
 
 TRIAL = "cpu-container-ab"
 SWITCH = "sandbox.session_container"
@@ -74,24 +75,23 @@ def analyse(report: dict) -> dict:
                    sum(row["seconds"] for row in arms["bubblewrap"]) for arms in complete.values()), 2),
                "median_container_s": round(statistics.median(
                    sum(row["seconds"] for row in arms["container"]) for arms in complete.values()), 2)}
-    failures = []
+    failures, costs = [], []
     if len(lost_tasks) > MAX_LOST:
         failures.append(f"tasks lost in the container: {', '.join(lost_tasks)}")
     if share < MIN_SHARE:
         failures.append(f"only {share:.0%} of the commands ran in the container (at least {MIN_SHARE:.0%})")
     if slowdown is None or slowdown > MAX_SLOWDOWN:
-        failures.append(f"commands {slowdown:+.0%} slower than bubblewrap (at most +{MAX_SLOWDOWN:.0%})"
+        costs.append(f"commands {slowdown:+.0%} slower than bubblewrap (at most +{MAX_SLOWDOWN:.0%})"
                         if slowdown is not None else "no command time to compare")
     if start_s is None or start_s > MAX_START_S:
-        failures.append(f"the container's start {start_s} s (at most {MAX_START_S:g} s)")
+        costs.append(f"the container's start {start_s} s (at most {MAX_START_S:g} s)")
     figure = (f"{numbers['resolved_container']}/{numbers['resolved_bubblewrap']} tasks resolved as in bubblewrap, "
               f"{share:.0%} of the commands in the container, median slowdown "
               f"{'n/a' if slowdown is None else f'{slowdown:+.0%}'} (start left out), start "
               f"{'n/a' if start_s is None else f'{start_s:.1f} s'} once a session, {len(complete)} pairs")
-    if failures:
-        return {**numbers, "verdict": "keep_off", "reason": "a loss: " + "; ".join(failures) + f" ({figure})"}
-    return {**numbers, "verdict": "adopt", "reason": f"no loss and a gain (one container a session, isolation of "
-                                                     f"the project only): {figure}"}
+    what = "; ".join(failures + costs) or "one container a session, isolation of the project only"
+    verdict, reason = trial_rule.decide(no_loss=not failures, gain=not costs, figure=f"{what} ({figure})")
+    return {**numbers, "verdict": verdict, "reason": reason}
 
 
 def verdicts(out: Path):

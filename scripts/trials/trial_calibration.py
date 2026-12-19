@@ -31,6 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import trial_common as common  # noqa: E402
+import trial_rule  # noqa: E402
 import verdicts as vd  # noqa: E402
 
 TRIAL = "llamacpp-calibration"
@@ -106,13 +107,13 @@ def verdict(found: dict, evidence: str) -> dict:
     if not state.get("settled"):
         return vd.row(SWITCH, TRIAL, "not_measured", f"the search did not settle within the trial's time "
                       f"({found.get('starts')} natural starts): {events or 'no decision yet'}", evidence)
-    adopted = [item for item in history if item.get("event") == "adopted"]
-    if adopted:
-        return vd.row(SWITCH, TRIAL, "adopt", f"settled on {label(state.get('incumbent'))} after "
-                      f"{found.get('starts')} natural starts, faster than llama.cpp's default threads by the search's "
-                      f"own >= 5 % rule: {events}", evidence)
-    return vd.row(SWITCH, TRIAL, "keep_off", f"settled on llama.cpp's default threads after {found.get('starts')} "
-                  f"natural starts: no candidate was 5 % faster ({events})", evidence)
+    if [item for item in history if item.get("event") == "adopted"]:
+        figure = (f"settled on {label(state.get('incumbent'))} after {found.get('starts')} natural starts, faster "
+                  f"than llama.cpp's default threads by the search's own >= 5 % rule: {events}")
+        return trial_rule.row(SWITCH, TRIAL, both=True, figure=figure, evidence=evidence)
+    return trial_rule.row(SWITCH, TRIAL, both=False, evidence=evidence,
+                          figure=f"settled on llama.cpp's default threads after {found.get('starts')} natural starts: "
+                                 f"no candidate was 5 % faster ({events})")
 
 
 def main(argv: list[str] | None = None) -> int:

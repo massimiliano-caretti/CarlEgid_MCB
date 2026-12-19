@@ -28,6 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import trial_common as common  # noqa: E402
+import trial_rule  # noqa: E402
 import verdicts as vd  # noqa: E402
 
 TRIAL = "agent-reliability"
@@ -86,9 +87,9 @@ def verdict(steps: dict[str, int], on: dict | None, off: dict | None, evidence: 
         return vd.row(SWITCH, TRIAL, "not_measured", f"the delegation probe did not run: "
                       f"{(on or {}).get('error') or 'no run'}", evidence)
     if not on.get("changed"):
-        return vd.row(SWITCH, TRIAL, "keep_off", f"no effect on this computer: with {steps} measured steps the "
-                      "delegated run kept today's model (no 'runs on ... instead of' line in the engine's log)",
-                      evidence)
+        return trial_rule.row(SWITCH, TRIAL, no_loss=True, gain=False, evidence=evidence,
+                              figure=f"no effect on this computer: with {steps} measured steps the delegated run kept "
+                                     "today's model (no 'runs on ... instead of' line in the engine's log)")
     if not off or off.get("error"):
         return vd.row(SWITCH, TRIAL, "not_measured", f"it changed the model ({on['changed'][0]}) but the control "
                       f"(switch off) did not run: {(off or {}).get('error') or 'no run'}", evidence)
@@ -96,7 +97,8 @@ def verdict(steps: dict[str, int], on: dict | None, off: dict | None, evidence: 
     figure = (f"{on['changed'][0]['replaced']} -> {on['changed'][0]['chosen']}: answer "
               f"{'right' if right else 'wrong'}, {on['seconds']:.0f} s against {off['seconds']:.0f} s off "
               f"(off answer {'right' if off.get('right') else 'wrong'})")
-    return vd.row(SWITCH, TRIAL, "adopt" if right and not slower else "keep_off", figure, evidence)
+    return trial_rule.row(SWITCH, TRIAL, no_loss=bool(right), gain=not slower, evidence=evidence,
+                          figure=f"{figure}; the gain: not more than {MAX_SLOWER:.0%} slower")
 
 
 def delegation(client, runner, folder: Path, log_path: Path | None) -> dict:
