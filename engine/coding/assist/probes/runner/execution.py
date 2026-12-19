@@ -41,6 +41,9 @@ def build_config(root: Path, targets: list[ProbeTarget], folder: Path, options: 
             if (EDGE in wanted or DIFFERENTIAL in wanted) else []
         if EDGE not in wanted and DIFFERENTIAL in wanted:
             cases = [c for c in cases if not c.heavy]
+        if EDGE in wanted and options.extra_cases is not None and not target.signature.skip_reason:
+            labels = {case.label for case in cases}                 # RSN-7: the structure's cases, same rules
+            cases += [case for case in options.extra_cases(target.signature, display) if case.label not in labels]
         entry = {"id": target.id, "file": str(target.file), "module": target.module, "qualname": target.qualname,
                  "kind": target.kind, "cases": [c.to_dict() for c in cases], "guessed": target.signature.guessed,
                  "complexity": None, "old_file": None}

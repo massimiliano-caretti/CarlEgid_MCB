@@ -89,6 +89,8 @@ NOT_TRIALLED: tuple[NotTrialled, ...] = (
                 "structure has precondition relations, judged by RSN-RUN on the GPU with LAB-2c"),
     NotTrialled("reasoning.causal_hypotheses", "elsewhere", "the causal question acts only inside an open investigation "
                 "notebook with two or more open hypotheses, judged by RSN-RUN with LAB-2c"),
+    NotTrialled("reasoning.edge_probes", "elsewhere", "the structural probes act only on a hard coding turn with a "
+                "structure whose changed Python functions are probed, judged by RSN-RUN on the GPU with LAB-2c"),
     NotTrialled("agent.trajectory_labels", "deployer", "a deployer's choice: labels each coding turn pass / fail / "
                 "reverted for an export (GET /api/runs/trajectories); it changes no turn, so there is nothing to gain "
                 "or lose in a turn"),

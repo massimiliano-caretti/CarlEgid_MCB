@@ -61,6 +61,9 @@ class ProbeOptions:
     flag_exponent: float = DEFAULT_FLAG_EXPONENT
     repr_chars: int = 120
     note_chars: int = 1500
+    # RSN-7 (engine/agents/reasoning/edge_probes.py, reasoning.edge_probes): more edge cases from the problem's
+    # structure, (signature, function) -> [inputs.Case]; None = the cases of the types alone (as always)
+    extra_cases: Callable[[inputs.Signature, str], list[inputs.Case]] | None = None
 
     @classmethod
     def from_settings(cls, agent) -> "ProbeOptions":

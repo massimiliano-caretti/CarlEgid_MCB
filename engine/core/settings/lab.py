@@ -92,3 +92,7 @@ class ReasoningSettings:
     # cause / effect / mechanism, the observation that tells each apart, and the one question whose worse answer removes
     # the most open hypotheses as the next step. OFF
     causal_hypotheses: bool = False
+    # edge_probes (RSN-7, engine/agents/reasoning/edge_probes.py): the structure's minimal, maximal, symmetric, degenerate
+    # and unconstrained cases added to the coding turn's runtime probes (ProbeOptions.extra_cases), judged by the same
+    # edge-case rules. OFF
+    edge_probes: bool = False

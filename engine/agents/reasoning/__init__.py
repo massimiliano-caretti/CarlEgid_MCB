@@ -13,6 +13,7 @@ simple turn, the prompts are byte for byte as before. The system never edits its
   rules.py           RSN-4: a rule from the request's input -> output examples (DSL enumerator + the model's candidates)
   backward.py        RSN-5: the precondition graph from the goal back to what exists, in the project planner's format
   causal.py          RSN-6: cause / effect / mechanism hypotheses in Investigations and the one most informative question
+  edge_probes.py     RSN-7: the structure's edge cases added to the coding turn's runtime probes
   experience/        RSN-8: subtask experiences (store, retrieval); RSN-9: their idle distillation and promotion
   learning_data.py   RSN-DATA: the versioned learning rows from lab and pilot runs, with the held-out guard
   turn.py            the loop's one entry point after the Intent Contract is built
