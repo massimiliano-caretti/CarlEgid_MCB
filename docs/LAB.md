@@ -128,6 +128,15 @@ cases_changed | incomplete], sets {<set>: {cases, worse, better, not_run}}, cost
 cases [...]}`; an arm that fails still writes an inconclusive verdict (exit 2). The script is tooling only: it never
 changes code or settings.
 
+**What the strategy selector reads (LAB-2c).** Both arms read the same read-only copies of what the selector decides
+from: the user's `data/solution_costs.json` (a snapshot file outside the isolated engine, mode 444, given to the
+selector by `CARLEGID_SELECTOR_SNAPSHOT`, so the arms' own turns never change it), the lab's A/B verdicts and release
+gates, and LAB-4's verified fixes. So `--switch lab.strategy_selector` tests the selector's real picks. Route,
+delegation, team and arena have no setting of their own; their A/B runs on the pseudo-switches
+`lab.strategy_force.<dimension>`, for example `--switch lab.strategy_force.route --off '"normal"' --on '"deep"'` or
+`--switch lab.strategy_force.arena --off '""' --on '"unused"'`. The isolated engine forces that arm on every coding
+turn of the arm, also with the selector off. "" means not forced (the default); never set them by hand.
+
 ## Unattended idle runs (OFF)
 
 The `lab:` section of the settings has `idle_runs: false`, `idle_window: "01:00-06:00"`, `idle_max_minutes: 60` and
@@ -205,15 +214,35 @@ carries the same outcome and the export writes `after_delivery` (unknown when ab
 add their seconds to the hours. Turns that changed nothing, and interrupted turns, are left out. An explicit
 acceptance does not make an unverified turn verified: verification is by code.
 
-**Decision.** The old behaviour is the baseline arm. Another arm replaces it only when all of these hold:
+**Decision: quality first, then speed (LAB-2c).** The old behaviour is the baseline arm. Another arm replaces it only
+by the lab's one rule, `engine/agents/lab/decision_rule.py`, the same for every strategy and for the extra agents (and
+for the trial wrappers' verdicts, OFF-Q). All of these must hold, in this order:
 
-- both arms have 8 counted turns (the model card's threshold);
-- its rate per hour is higher by a one-sided exact test of two Poisson rates (p < 0.05);
-- the baseline's pass rate is not higher by harness auto's Fisher test, so quality is never traded for speed.
+0. **Evidence.** A paired lab A/B of that arm whose newest verdict is `keep` or `no_gain` (allow by evidence). An arm
+   never tested is never chosen, nor explored, whatever its numbers. The turns of the arms are observational (their
+   requests differ); the paired A/B is what makes the comparison fair.
+1. **Pass rate.** Its observed pass rate is at least the baseline's.
+2. **Non-inferiority.** The one-sided 95% upper bound of p_base − p_cand is below δ = 0.05, fixed in advance
+   (Newcombe's hybrid score interval with Wilson bounds). With every turn verified this needs about 52 turns of each
+   arm; with a pass rate near 0.6, several hundred. Quality is never traded for speed.
+3. **Speed.** Only then, more verified solutions per hour by the one-sided exact test of two Poisson rates, at fixed
+   looks only: the first 8, 16, 32, 64, 128, 256 or 512 turns of each arm (the largest both reached). Its α of 0.05 is
+   split over the 7 looks and the 7 comparisons a plan makes (route, harness, two search arms, plan, delegation,
+   arena): about 0.001 per test. So the decision only changes at a look, and a test re-run on every turn cannot
+   switch more than 5% of the time when nothing differs (a simulation in the tests: 0% against about 18% for the
+   previous rule, a per-hour test at 0.05 on every turn).
+4. **Watch.** After a switch, a one-sided Bernoulli CUSUM watches the chosen arm's later turns. When its pass rate
+   falls about 0.1 below the rate that decided, the pick reverts to the baseline, with a line in the plan's ledger.
+   A lost case at the last release gate reverts every measured pick too ("measured picks reverted: ..."), not only the
+   exploration.
 
-An extra agent (delegation, arena) runs only when its marginal gain pays its cost. Once both arms are measured, the
-turns that used it must score at least as many verified solutions per hour as the turns without it. Otherwise the
-tool answers the model "not started: ... do the work yourself". Without that measurement, it runs as before.
+Steps 1 and 2 read the same look as step 3. Before LAB-2c a faster arm with a lower pass rate could win (lean 6/8 at 3
+min over full 8/8 at 15 min); now it never does.
+
+An extra agent (delegation, arena) runs unless working **without** it wins by the same rule against working with it
+(its A/B is `lab.strategy_force.<agent> = unused`). Then the tool answers the model "not started: ... do the work
+yourself". Without the measurement, or when it does not win, it runs as before: an arena that doubles the pass rate
+is never blocked.
 
 **Safe exploration.** On a share of the eligible turns, at most 0.2, the selector tries the less measured arm of
 **one** strategy. The roll is a hash of the run id, so the same turn always rolls the same. Exploration has these
@@ -232,17 +261,19 @@ limits:
   resumed turn, fast mode. Such a turn keeps every baseline and every extra agent;
 - a replay or scripted run (SG-4, this lab's gate and A/B), a turn with a deadline (the coding bench) or an automated
   turn. The measured choices still apply there, so the A/B of `lab.strategy_selector` measures them;
-- an arm whose A/B was rejected (`ab/*.json`, the newest verdict of `agent.best_of_n`, `agent.tree_search`,
-  `agent.harness` or `agent.plan_gate`). Such an arm is never picked either. A rejected `lab.strategy_selector` turns
-  the selector off;
-- anything while the last release gate (`gates.jsonl`) lost a conquered case. Measured choices still apply then.
+- an arm without a paired A/B that kept it, or whose A/B was rejected (`ab/*.json`: the newest verdict of
+  `agent.best_of_n`, `agent.tree_search`, `agent.harness`, `agent.plan_gate` or `lab.strategy_force.<dimension>` for
+  that arm). Such an arm is never picked either. A rejected `lab.strategy_selector` turns the selector off;
+- anything while the last release gate (`gates.jsonl`) lost a conquered case. The measured picks revert to their
+  baselines then too.
 
 The plan is a `strategy_selector` decision of the run and its part, with the evidence. A refused extra agent is one
 more decision.
 
 **Cost.**
 
-- Off: a coding turn reads one setting and marks its arms (a dict in the run). No module is loaded at start-up.
+- Off: a coding turn reads two settings (`lab.strategy_selector`, `lab.strategy_force`) and marks its arms (a dict in
+  the run). No module is loaded at start-up.
 - On: the plan takes one thread hop to read the entries and the lab's files. The lab's files are read at most once a
   minute.
 

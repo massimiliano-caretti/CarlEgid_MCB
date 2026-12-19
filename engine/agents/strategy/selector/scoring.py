@@ -8,32 +8,36 @@ else that tried, its seconds in the denominator); no-change and interrupted turn
 came back after delivery (EV-7: "reopened", engine/agents/runs/delivery_outcome.py) counts as not verified, its seconds
 still in the denominator; an explicit acceptance does not make an unverified turn verified (verification is by code).
 
-An arm replaces the old behaviour's arm (the baseline) only on evidence, as harness auto does
-(engine/agents/strategy/harness_choice.py):
-  1. both arms have at least `needed` counted turns (the model card's threshold);
-  2. the candidate's rate per hour is higher by a one-sided exact test of two Poisson rates (conditional on the
-     verified turns of both, the candidate's count is binomial with its share of the hours): p < RATE_ALPHA;
-  3. quality is never traded for speed: the baseline's pass rate (verified / counted turns) is not higher by the
-     one-sided Fisher exact test of harness_choice (p >= RATE_ALPHA).
-Anything short of it keeps the baseline. An EXTRA AGENT (delegation, arena) runs only when its marginal gain pays its
-cost: with both arms measured, the turns that used it must score at least as many verified solutions per hour as the
-turns that did not (pays); without the measurement it runs as before.
+An arm replaces the old behaviour's arm (the baseline) only by the lab's one decision rule (LAB-2c,
+engine/agents/lab/decision_rule.py: quality first, then speed), the same for beats() and pays():
+  0. a paired lab A/B of the arm whose newest verdict is keep or no_gain (ledger_feed.py: allow by evidence; an arm
+     never tested is never chosen);
+  1. its observed pass rate is at least the baseline's;
+  2. non-inferiority: the one-sided 95% upper bound of p_base - p_cand is below 0.05 (Newcombe);
+  3. only then a higher rate per hour, by the one-sided exact test of two Poisson rates, at fixed looks only (the first
+     8, 16, 32 ... turns of each arm) with its alpha split over the looks and the COMPARISONS the plan makes;
+  4. after the switch, a CUSUM on the chosen arm's later outcomes: an alarm reverts it (a lost case at the last release
+     gate reverts every measured pick too).
+Anything short of it keeps the baseline. An EXTRA AGENT (delegation, arena) is refused only when NOT using it wins by
+the same rule against using it (pays); without the measurement it runs as before.
 
-These are observational counts (the requests of the arms differ), as harness auto's: the bounded exploration
-(plan.py) is what keeps every arm measured.
+These are observational counts (the requests of the arms differ): step 0's paired A/B is what makes the comparison
+fair; the bounded exploration (plan.py) keeps every allowed arm measured.
 """
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
-from engine.agents.strategy.harness_choice import RATE_ALPHA, fisher_one_sided
-from engine.agents.strategy.selector.arms import COMPARED
+from engine.agents.lab import decision_rule as rule
+from engine.agents.strategy.selector.arms import ARENA, COMPARED, DELEGATION, HARNESS, PLAN, ROUTE, SEARCH
 
 ACCEPTED, FAILED = "accepted", "failed"           # engine/agents/runs/solution_cost.py outcomes (costed)
 REOPENED = "reopened"                             # engine/agents/runs/delivery_outcome.py (after delivery)
+DECIDED = (ROUTE, HARNESS, SEARCH, PLAN, DELEGATION, ARENA)    # the dimensions a plan decides
+COMPARISONS = sum(len(COMPARED[d]) - 1 for d in DECIDED)       # candidate arms x dimensions: the alpha's split (7)
+poisson_one_sided = rule.poisson_one_sided
 
 
 # --------------------------------------------------------------------------- #
@@ -47,6 +51,7 @@ class ArmScore:
     turns: int = 0
     verified: int = 0
     seconds: float = 0.0
+    outcomes: list = field(default_factory=list)      # (verified, seconds) of each counted turn, oldest first
 
     @property
     def per_hour(self) -> float | None:
@@ -80,48 +85,28 @@ def buckets(entries: Iterable[dict[str, Any]]) -> dict[str, dict[str, ArmScore]]
             if arm not in COMPARED.get(dimension, ()):
                 continue
             score = found[dimension].setdefault(arm, ArmScore(arm))
+            verified = outcome == ACCEPTED and entry.get("after_delivery") != REOPENED
             score.turns += 1
-            score.verified += outcome == ACCEPTED and entry.get("after_delivery") != REOPENED
+            score.verified += verified
             score.seconds += seconds
+            score.outcomes.append((verified, seconds))
     return found
 
 
 # --------------------------------------------------------------------------- #
-# Tests
+# The rule
 # --------------------------------------------------------------------------- #
 
-def poisson_one_sided(count: int, hours: float, other_count: int, other_hours: float) -> float:
-    """
-    One-sided exact test of two Poisson rates: the probability, with the same rate per hour for both, that the first
-    arm has at least `count` of the verified turns given the verified turns of both (binomial with its share of the
-    hours). 1.0 without hours or verified turns.
-    """
-    total = count + other_count
-    if total == 0 or hours <= 0 or other_hours <= 0:
-        return 1.0
-    share = hours / (hours + other_hours)
-    log_share, log_rest = math.log(share), math.log1p(-share)
-    log_total = math.lgamma(total + 1)
-    tail = sum(math.exp(log_total - math.lgamma(k + 1) - math.lgamma(total - k + 1) + k * log_share
-                        + (total - k) * log_rest) for k in range(count, total + 1))
-    return min(1.0, tail)
-
-
-def beats(candidate: ArmScore, baseline: ArmScore, needed: int) -> tuple[bool, str, dict]:
-    """(candidate wins, why, evidence): the module docstring's three conditions."""
-    evidence = {"candidate": candidate.brief(), "baseline": baseline.brief(), "min_samples": needed,
-                "rate_alpha": RATE_ALPHA}
-    if candidate.turns < needed or baseline.turns < needed:
-        return False, f"not enough samples ({needed} turns of each arm needed)", evidence
-    p_hour = poisson_one_sided(candidate.verified, candidate.seconds / 3600, baseline.verified, baseline.seconds / 3600)
-    p_rate = fisher_one_sided(baseline.verified, baseline.turns, candidate.verified, candidate.turns)
-    evidence.update(p_per_hour=round(p_hour, 4), p_baseline_rate_higher=round(p_rate, 4))
-    if p_hour >= RATE_ALPHA:
-        return False, f"same verified solutions per hour within the noise (p = {p_hour:.2f})", evidence
-    if p_rate < RATE_ALPHA:
-        return False, f"faster but fewer verified solutions (baseline pass rate higher, p = {p_rate:.3f})", evidence
-    return True, (f"{candidate.per_hour} against {baseline.per_hour} verified solutions per hour "
-                  f"(p = {p_hour:.3f} < {RATE_ALPHA})"), evidence
+def beats(candidate: ArmScore, baseline: ArmScore, needed: int, *, proven: bool = False, proven_note: str = "",
+          comparisons: int = COMPARISONS) -> tuple[bool, str, dict]:
+    """(candidate wins, why, evidence): steps 0-3 of the lab's rule (module docstring)."""
+    verdict = rule.decide(candidate, baseline, needed=needed, evidence=proven, evidence_note=proven_note,
+                          comparisons=comparisons)
+    numbers = dict(verdict.numbers)
+    at_look = {key: numbers.pop(key) for key in ("candidate", "baseline") if key in numbers}
+    evidence = {"candidate": candidate.brief(), "baseline": baseline.brief(), "step": verdict.step, **numbers,
+                **({"at_look": at_look} if at_look else {})}
+    return verdict.allowed, verdict.reason, evidence
 
 
 # --------------------------------------------------------------------------- #
@@ -148,9 +133,14 @@ class Pick:
 
 
 def best_arm(dimension: str, scores: dict[str, ArmScore], baseline: str, allowed: Iterable[str], barred: set[str],
-             needed: int) -> Pick:
-    """The arm measured better than the baseline (the best per hour among those that beat it), else the baseline."""
+             needed: int, *, proven: Iterable[str] = (), revert: str = "", comparisons: int = COMPARISONS) -> Pick:
+    """The arm the rule lets replace the baseline (the best per hour among those it lets), else the baseline. proven:
+    the arms a paired lab A/B kept (step 0); revert: why every measured pick goes back to its baseline ("" = none)."""
     base = scores.get(baseline) or ArmScore(baseline)
+    if revert:
+        return Pick(dimension, baseline, baseline, f"kept: {revert} (measured picks reverted)",
+                    evidence={"baseline": base.brief(), "reverted": revert})
+    proven = set(proven)
     winners: list[tuple[float, str, str, dict]] = []
     reasons: list[str] = []
     for arm in allowed:
@@ -160,24 +150,41 @@ def best_arm(dimension: str, scores: dict[str, ArmScore], baseline: str, allowed
             reasons.append(f"{arm}: failed the lab's regression gate")
             continue
         candidate = scores.get(arm) or ArmScore(arm)
-        wins, why, evidence = beats(candidate, base, needed)
+        wins, why, evidence = beats(candidate, base, needed, proven=arm in proven,
+                                    proven_note=f"no paired lab A/B kept {dimension} {arm} (keep or no_gain needed)",
+                                    comparisons=comparisons)
+        if wins:
+            reverted, because = rule.watch(candidate, evidence.get("look"))
+            if reverted:
+                wins, why, evidence = False, because, {**evidence, "reverted": because}
         reasons.append(f"{arm}: {why}")
         if wins:
             winners.append((candidate.per_hour or 0.0, arm, why, evidence))
     if winners:
         _, arm, why, evidence = max(winners)
         return Pick(dimension, arm, baseline, why, evidence=evidence)
+    reverted = [r for r in reasons if ": reverted:" in r]
     return Pick(dimension, baseline, baseline, "; ".join(reasons) or "the only allowed arm",
-                evidence={"baseline": base.brief()})
+                evidence={"baseline": base.brief(), **({"reverted": "; ".join(reverted)} if reverted else {})})
 
 
-def pays(scores: dict[str, ArmScore], used: str, unused: str, needed: int) -> tuple[bool | None, str, dict]:
-    """(the extra agent pays its cost: None = not measured enough, why, evidence)."""
+def pays(scores: dict[str, ArmScore], used: str, unused: str, needed: int, *, proven: bool = False, revert: str = "",
+         comparisons: int = COMPARISONS) -> tuple[bool | None, str, dict]:
+    """(the extra agent pays its cost: None = not measured enough, why, evidence). It is refused (False) only when
+    working WITHOUT it wins by the rule against working with it: the same steps as beats(), "unused" the candidate."""
     with_it, without = scores.get(used) or ArmScore(used), scores.get(unused) or ArmScore(unused)
     evidence = {"used": with_it.brief(), "unused": without.brief(), "min_samples": needed}
     if with_it.turns < needed or without.turns < needed or with_it.per_hour is None or without.per_hour is None:
         return None, f"not enough samples ({needed} turns with and without it needed)", evidence
-    if with_it.per_hour >= without.per_hour:
-        return True, (f"{with_it.per_hour} verified solutions per hour with it, {without.per_hour} without"), evidence
-    return False, (f"{with_it.per_hour} verified solutions per hour with it against {without.per_hour} without: "
-                   f"its gain does not pay its cost"), evidence
+    if revert:
+        return True, f"runs: {revert} (measured picks reverted)", {**evidence, "reverted": revert}
+    wins, why, numbers = beats(without, with_it, needed, proven=proven, comparisons=comparisons,
+                               proven_note="no paired lab A/B kept working without it (keep or no_gain needed)")
+    evidence.update({k: v for k, v in numbers.items() if k not in ("candidate", "baseline")})
+    if wins:
+        reverted, because = rule.watch(without, numbers.get("look"))
+        if reverted:
+            return True, f"runs: {because}", {**evidence, "reverted": because}
+        return False, (f"{with_it.per_hour} verified solutions per hour with it against {without.per_hour} without, "
+                       f"quality no worse: its gain does not pay its cost ({why})"), evidence
+    return True, f"runs: {why}", evidence

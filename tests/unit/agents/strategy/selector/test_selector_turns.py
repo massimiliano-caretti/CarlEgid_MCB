@@ -102,11 +102,17 @@ def test_a_measured_deeper_route_runs_deep_and_the_next_turn_works(services, tmp
     services.settings.lab.strategy_explore_share = 0.0
     machine = asyncio.run(current_machine(services))
     store = solution_cost.store_for(services)
-    for arm, verified, failed, seconds in ((A.NORMAL, 2, 8, 900), (A.DEEP, 9, 1, 300)):
-        for outcome, count in (("accepted", verified), ("failed", failed)):
-            for _ in range(count):
-                store.record({"model": MODEL, "machine": machine, "kind": "bug", "outcome": outcome,
-                              "seconds": seconds, "arms": {A.ROUTE: arm}})
+    for arm, verified, failed, seconds in ((A.NORMAL, 4, 12, 900), (A.DEEP, 15, 1, 300)):
+        for i in range(verified + failed):
+            accepted = (i + 1) * verified // (verified + failed) > i * verified // (verified + failed)
+            store.record({"model": MODEL, "machine": machine, "kind": "bug", "outcome": "accepted" if accepted else
+                          "failed", "seconds": seconds, "arms": {A.ROUTE: arm}})
+    from engine.agents.lab.lab_files import LabFiles
+    from engine.agents.strategy.selector import ledger_feed
+
+    LabFiles(services.settings.paths.data_dir, None).write_verdict(      # LAB-2c: route deep kept by a paired A/B
+        {"format": 1, "id": "keep-deep", "switch": "lab.strategy_force.route", "on": "deep", "decision": "keep"})
+    ledger_feed.forget()
     first, second = run_auto_turns(services, tmp_path, "deep", [FIRST, SECOND])
     for turn in (first, second):
         plan, = of_type(turn, "strategy_selector")
@@ -115,3 +121,22 @@ def test_a_measured_deeper_route_runs_deep_and_the_next_turn_works(services, tmp
         assert turn["sent"]                                        # the turn ran (this model cannot think)
     routes = [e["arms"][A.ROUTE] for e in solution_cost.store_for(services).entries()[-2:]]
     assert routes == [A.DEEP, A.DEEP]                             # measured as the arm they ran with
+
+
+def test_the_labs_forced_route_runs_deep_with_the_selector_off(services, tmp_path):
+    """LAB-2c: the pseudo-switch lab.strategy_force.route (set only by lab_ab.py's isolated engine) forces the arm
+    on every coding turn, the selector itself off; the entry measures the arm it ran with."""
+    from tests.unit.agents.chat.test_workflow_examples import FIRST
+
+    services.settings.agent.best_of_n = "off"
+    assert services.settings.lab.strategy_selector is False
+    services.settings.lab.strategy_force = {"route": "deep", "delegation": "", "team": "", "arena": "unused"}
+    try:
+        turn, = run_auto_turns(services, tmp_path, "forced", [FIRST])
+    finally:
+        services.settings.lab.strategy_force = {"route": "", "delegation": "", "team": "", "arena": ""}
+    plan, = of_type(turn, "strategy_selector")
+    assert plan["picks"]["route"]["arm"] == A.DEEP and "forced by the lab's A/B" in plan["picks"]["route"]["reason"]
+    assert plan["forced"] == {"route": "deep", "arena": "unused"} and plan["agents"]["arena"]["blocked"] is True
+    assert of_type(turn, "verification_level")[0]["level"] == "thorough"
+    assert solution_cost.store_for(services).entries()[-1]["arms"][A.ROUTE] == A.DEEP

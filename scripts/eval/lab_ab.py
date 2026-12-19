@@ -12,6 +12,13 @@ Before the first arm, the run is pre-registered (EV-9, engine/agents/lab/preregi
 hashes), the metric, the stop rule and the criteria in <data>/lab/<user>/ab/plans/<id>.json; each arm runs exactly
 the planned cases; after the run the plan and the cases are checked again.
 
+Both arms read the same READ-ONLY copies of what the strategy selector (LAB-2) decides from: the user's
+data/solution_costs.json (a snapshot file outside the isolated engine, chmod 444, read by the selector through
+CARLEGID_SELECTOR_SNAPSHOT: the arms' own turns never change it), the lab's A/B verdicts and release gates (copied
+into the isolated engine), and the verified fixes of LAB-4. So `--switch lab.strategy_selector` tests the selector's
+real picks. Route, delegation, team and arena have pseudo-switches (LAB-2c): `--switch lab.strategy_force.route --off
+'"normal"' --on '"deep"'`, `--switch lab.strategy_force.arena --off '""' --on '"unused"'`.
+
 Decision: reject (a case worse on any quality dimension, or an unseen case lost), inconclusive (a case did not run on
 one arm, an arm failed, or the plan or the cases changed), keep (none worse, one better), no_gain (all the same). Cost
 apart. Exit 0 keep, 1 reject / no_gain / inconclusive, 2 an arm could not run (its verdict is written, inconclusive).
@@ -22,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
 import subprocess
 import sys
@@ -56,11 +64,59 @@ def _arm(args) -> int:
     value = ab.parse_value(args.value)
     planned = {c["id"] for c in (LabFiles(args.data_dir, args.user).read_plan(args.plan) or {}).get("cases") or []}
     cases = [c for c in _cases(args.cases, Path(args.data_dir), args.user) if c["id"] in planned]
-    with isolated_engine(offline=not args.live, overrides={args.switch: value}) as services:
-        _copy_fix_records(Path(args.data_dir), Path(services.settings.paths.data_dir), args.user)
+    with isolated_engine(offline=not args.live, overrides={args.switch: value}) as services, \
+            snapshot_of(Path(args.data_dir)):                 # after the engine: nothing reads the settings before it
+        target = Path(services.settings.paths.data_dir)
+        _copy_fix_records(Path(args.data_dir), target, args.user)
+        copy_ledger(Path(args.data_dir), target, args.user)
         results = asyncio.run(ab.run_arm(services, ChatRunner(services), cases, seed=args.seed))
     print(json.dumps(results, ensure_ascii=False, default=str))
     return 0
+
+
+@contextlib.contextmanager
+def snapshot_of(data_dir: Path):
+    """The user's data/solution_costs.json as a read-only snapshot for this arm's selector (module docstring); nothing
+    when there is none."""
+    import os
+    import shutil
+    import stat
+    import tempfile
+
+    from engine.agents.runs.solution_cost import STATS_FILE
+    from engine.agents.strategy.selector.plan import SNAPSHOT_ENV
+
+    source = data_dir / STATS_FILE
+    if not source.is_file():
+        yield None
+        return
+    folder = Path(tempfile.mkdtemp(prefix="carlegid-lab-snapshot-"))
+    snapshot = folder / STATS_FILE
+    try:
+        shutil.copyfile(source, snapshot)
+        snapshot.chmod(stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
+        os.environ[SNAPSHOT_ENV] = str(snapshot)
+        yield snapshot
+    finally:
+        os.environ.pop(SNAPSHOT_ENV, None)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def copy_ledger(source: Path, target: Path, user: str | None) -> None:
+    """The user's A/B verdicts and release gates copied into the isolated engine, where the arms' turns read them as
+    the lab's ledger (they run without an account: the guest folder). Read only: nothing is copied back."""
+    import shutil
+
+    from engine.agents.lab.lab_files import LabFiles
+
+    mine, theirs = LabFiles(source, user), LabFiles(target, None)
+    if mine.gates_file.is_file():
+        theirs.folder.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(mine.gates_file, theirs.gates_file)
+    if mine.ab_dir.is_dir():
+        theirs.ab_dir.mkdir(parents=True, exist_ok=True)
+        for verdict in mine.ab_dir.glob("*.json"):
+            shutil.copy2(verdict, theirs.ab_dir / verdict.name)        # keeps the times: the newest still decides
 
 
 def _copy_fix_records(source: Path, target: Path, user: str | None) -> None:

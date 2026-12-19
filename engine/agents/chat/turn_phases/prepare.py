@@ -299,8 +299,11 @@ async def prepare(runner: "ChatRunner", turn: TurnState) -> bool:
     # harness profile (engine/agents/strategy/harness_profile.py): lean = few model calls, short prompt, context by code;
     # auto = the profile measured better for this model (engine/agents/strategy/harness_choice.py)
     # LAB-2 (lab.strategy_selector, off by default; engine/agents/strategy/selector/): the coding turn's strategies from
-    # the verified solutions per hour measured for the model, the kind of task and this machine; off = one attribute read
-    if turn.coding_task and getattr(getattr(services.settings, "lab", None), "strategy_selector", False):
+    # the verified solutions per hour measured for the model, the kind of task and this machine; off = two attribute
+    # reads (lab.strategy_force: the lab's A/B arms, set only by scripts/eval/lab_ab.py's isolated engine)
+    lab = getattr(services.settings, "lab", None)
+    if turn.coding_task and (getattr(lab, "strategy_selector", False)
+                             or any((getattr(lab, "strategy_force", None) or {}).values())):
         from engine.agents.strategy.selector import plan as selector_plan
         turn.strategy_plan = await _timed(turn, "selector", selector_plan.plan_turn(services, turn, request,
                                                                                      routing_part))

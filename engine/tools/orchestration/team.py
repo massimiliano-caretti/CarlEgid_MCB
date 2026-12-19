@@ -71,6 +71,10 @@ class TeamTaskTool(Tool):
             return ToolResult.failure("empty goal")
         if context.project_root is None:
             return ToolResult.failure("no project open: open it with open_project first (the team works on copies of it)")
+        from engine.agents.strategy.selector.gate import extra_agent_refusal
+        refusal = extra_agent_refusal(context, "team")        # LAB-2c: only the lab's A/B arm "unused" refuses it
+        if refusal:
+            return ToolResult.failure(refusal)
         services: PermissionsSandbox = context.services
         limit = int(getattr(services.settings.agent, "team_max_parts", DEFAULT_MAX_PARTS) or DEFAULT_MAX_PARTS)
         try:

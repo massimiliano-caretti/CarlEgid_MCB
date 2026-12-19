@@ -2,7 +2,8 @@
 The strategy plan of a coding turn (LAB-2, engine/agents/strategy/selector/plan.py, gate.py):
 
   - off, or without data, the turn keeps every strategy of the old behaviour;
-  - a measured win applies (the route raised to deep before the turn's context, harness auto's profile);
+  - a measured win applies only with a paired lab A/B behind its arm (LAB-2c: the route raised to deep before the
+    turn's context, harness auto's profile);
   - the safe exploration: a bounded deterministic share, one strategy, the less measured arm, never on an important
     turn, a replay, a barred arm, or while the release gate lost a case;
   - the gate of the extra agents: refused only when measured not to pay, in the main agent, with the switch on;
@@ -59,10 +60,20 @@ def seed(services, dimension, arm, verified, failed, seconds):
     machine = asyncio.run(current_machine(services))
     store = solution_cost.store_for(services)
     kind = strategy_overrides.task_kind(TEXT)
-    for outcome, count in (("accepted", verified), ("failed", failed)):
-        for _ in range(count):
-            store.record({"model": "m", "machine": machine, "kind": kind, "outcome": outcome, "seconds": seconds,
-                          "arms": {dimension: arm}})
+    total = verified + failed
+    for i in range(total):                                      # the failures spread among the successes, in time
+        outcome = "accepted" if (i + 1) * verified // total > i * verified // total else "failed"
+        store.record({"model": "m", "machine": machine, "kind": kind, "outcome": outcome, "seconds": seconds,
+                      "arms": {dimension: arm}})
+
+
+def prove(tmp_path, switch, on, verdict_id="keep1", decision="keep"):
+    """A paired lab A/B that kept the arm (LAB-2c step 0: allow by evidence)."""
+    from engine.agents.lab.lab_files import LabFiles
+
+    LabFiles(tmp_path, None).write_verdict({"format": 1, "id": verdict_id, "switch": switch, "on": on,
+                                            "decision": decision})
+    ledger_feed.forget()
 
 
 def planned(services, turn, request):
@@ -110,8 +121,12 @@ def test_without_data_every_strategy_is_the_old_one(tmp_path):
 
 def test_a_measured_deeper_route_raises_the_turn_before_its_context(tmp_path):
     services, turn, request = make(tmp_path)
-    seed(services, A.ROUTE, A.NORMAL, 2, 8, 900)
-    seed(services, A.ROUTE, A.DEEP, 9, 1, 400)
+    seed(services, A.ROUTE, A.NORMAL, 4, 12, 900)
+    seed(services, A.ROUTE, A.DEEP, 15, 1, 400)
+    unproven = planned(services, turn, request)                       # no paired A/B of route deep: never chosen
+    assert not unproven.picks[A.ROUTE].changed and "no paired lab A/B" in unproven.picks[A.ROUTE].reason
+    services, turn, request = make(tmp_path)
+    prove(tmp_path, "lab.strategy_force.route", "deep")
     plan = planned(services, turn, request)
     assert plan.picks[A.ROUTE].arm == A.DEEP and "verified solutions per hour" in plan.picks[A.ROUTE].reason
     assert (request.effort, turn.deep, turn.tool_context.effort, turn.delegation_turn.effort) == ("deep", True, "deep",
@@ -139,8 +154,9 @@ def test_harness_auto_measured_and_its_own_choice_without_data(tmp_path):
     plan = planned(services, turn, request)
     assert plan.harness.profile == "full" and "not enough samples" in plan.harness.text      # harness_choice's own
     services, turn, request = make(tmp_path, harness="auto")
-    seed(services, A.HARNESS, "full", 3, 7, 900)
-    seed(services, A.HARNESS, "lean", 9, 1, 300)
+    seed(services, A.HARNESS, "full", 6, 14, 900)
+    seed(services, A.HARNESS, "lean", 18, 2, 300)
+    prove(tmp_path, "agent.harness", "lean")
     plan = planned(services, turn, request)
     assert plan.harness.profile == "lean" and "strategy selector" in plan.harness.text
 
@@ -154,6 +170,9 @@ def test_exploration_is_a_bounded_deterministic_share_of_one_strategy(tmp_path):
     assert P.share_of(SimpleNamespace(lab=SimpleNamespace(strategy_explore_share=0.9))) == P.MAX_SHARE
     assert P.share_of(SimpleNamespace(lab=SimpleNamespace(strategy_explore_share="x"))) == 0.0
     services, turn, request = make(tmp_path, share=0.2, run_id=run_id_rolling(0.2))
+    assert not planned(services, turn, request).explored               # no arm proven by a paired A/B: none tried
+    prove(tmp_path, "lab.strategy_force.route", "deep")
+    services, turn, request = make(tmp_path, share=0.2, run_id=run_id_rolling(0.2))
     plan = planned(services, turn, request)
     assert plan.explored == A.ROUTE and plan.picks[A.ROUTE].explored and request.effort == "deep"   # least measured
     assert plan.search_mode() is None                                                       # one strategy only
@@ -162,6 +181,8 @@ def test_exploration_is_a_bounded_deterministic_share_of_one_strategy(tmp_path):
 
 
 def test_exploration_prefers_the_less_measured_arm_and_stops_when_measured(tmp_path):
+    prove(tmp_path, "lab.strategy_force.route", "deep")
+    prove(tmp_path, "agent.best_of_n", "on", verdict_id="keep2", decision="no_gain")
     services, turn, request = make(tmp_path, share=0.2, run_id=run_id_rolling(0.2))
     seed(services, A.ROUTE, A.DEEP, 1, 2, 600)                  # route deep has 3 turns, best-of-N none
     plan = planned(services, turn, request)
@@ -207,6 +228,7 @@ def test_an_extra_agent_that_does_not_pay_is_refused_in_the_main_agent_only(tmp_
     services, turn, request = make(tmp_path)
     seed(services, A.DELEGATION, A.USED, 1, 9, 1800)
     seed(services, A.DELEGATION, A.UNUSED, 8, 2, 400)
+    prove(tmp_path, "lab.strategy_force.delegation", "unused")
     main = SimpleNamespace(services=services, agent_label=None)
 
     async def scenario():                                            # the tools run in the turn's task

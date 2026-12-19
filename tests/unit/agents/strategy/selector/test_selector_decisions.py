@@ -2,9 +2,11 @@
 The strategy selector's decisions (LAB-2, engine/agents/strategy/selector/), pure parts:
 
   - the score: verified solutions per hour per arm from the solution-cost entries (LAB-1's metric), the exact tests;
-  - an arm replaces the old behaviour only on evidence (enough turns, a higher rate per hour, quality never traded);
-  - an extra agent runs only when its marginal gain pays its cost, and as before without the measurement;
-  - LAB-1's ledger: a rejected A/B bars its arm, a lost case at the release gate stops the exploration;
+  - an arm replaces the old behaviour only by the lab's rule (LAB-2c: a paired A/B kept it, its pass rate no lower and
+    non-inferior, then a higher rate per hour at a fixed look); test_selector_rule.py has the counterexamples;
+  - an extra agent is refused only when working without it wins by the same rule, and runs as before unmeasured;
+  - LAB-1's ledger: a kept A/B proves its arm, a rejected one bars it, a lost case at the release gate stops the
+    exploration and reverts the measured picks;
   - the arms of a finished turn, and the entries the selector reads (model x machine x kind).
 """
 
@@ -21,8 +23,10 @@ NEEDED = 8
 
 
 def entries(dimension, arm, verified, failed, seconds_each):
-    return ([{"outcome": "accepted", "seconds": seconds_each, "arms": {dimension: arm}}] * verified
-            + [{"outcome": "failed", "seconds": seconds_each, "arms": {dimension: arm}}] * failed)
+    """The turns of one arm, its failures spread evenly among its successes (as a real arm's, in time order)."""
+    total = verified + failed
+    return [{"outcome": "accepted" if (i + 1) * verified // total > i * verified // total else "failed",
+             "seconds": seconds_each, "arms": {dimension: arm}} for i in range(total)]
 
 
 # --------------------------------------------------------------------------- #
@@ -48,43 +52,56 @@ def test_poisson_test_is_exact_and_safe():
 
 
 def test_an_arm_wins_only_on_evidence():
-    fast = S.ArmScore("deep", 10, 9, 10 * 300)          # 10.8 per hour
-    slow = S.ArmScore("normal", 10, 4, 10 * 900)        # 1.6 per hour
-    wins, why, evidence = S.beats(fast, slow, NEEDED)
-    assert wins and "verified solutions per hour" in why and evidence["p_per_hour"] < 0.05
+    fast = S.buckets(entries(A.ROUTE, A.DEEP, 64, 0, 300))[A.ROUTE][A.DEEP]          # 12 per hour, 64/64
+    slow = S.buckets(entries(A.ROUTE, A.NORMAL, 64, 0, 900))[A.ROUTE][A.NORMAL]      # 4 per hour, 64/64
+    wins, why, evidence = S.beats(fast, slow, NEEDED, proven=True)
+    assert wins and "verified solutions per hour" in why and evidence["p_per_hour"] < evidence["alpha_test"]
+    assert evidence["look"] == 64 and evidence["ni_upper"] < 0.05 and evidence["step"] == "ok"
+    unproven = S.beats(fast, slow, NEEDED)                                            # no paired A/B: never
+    assert unproven[0] is False and "no paired lab A/B" in unproven[1] and unproven[2]["step"] == "evidence"
     few = S.ArmScore("deep", 7, 7, 700)
-    assert S.beats(few, slow, NEEDED)[0] is False and "not enough samples" in S.beats(few, slow, NEEDED)[1]
-    close = S.ArmScore("deep", 10, 5, 10 * 800)
-    assert S.beats(close, slow, NEEDED)[0] is False                      # inside the noise: baseline kept
+    assert S.beats(few, slow, NEEDED, proven=True)[0] is False
+    assert "not enough samples" in S.beats(few, slow, NEEDED, proven=True)[1]
+    close = S.buckets(entries(A.ROUTE, A.DEEP, 64, 0, 850))[A.ROUTE][A.DEEP]
+    assert S.beats(close, slow, NEEDED, proven=True)[0] is False                      # inside the noise: baseline kept
 
 
 def test_quality_is_never_traded_for_speed():
     # many more verified per hour because each turn is very short, but a far lower pass rate
     cheap = S.ArmScore("lean", 40, 8, 40 * 30)
     careful = S.ArmScore("full", 10, 10, 10 * 600)
-    wins, why, _ = S.beats(cheap, careful, NEEDED)
-    assert wins is False and "fewer verified solutions" in why
+    wins, why, evidence = S.beats(cheap, careful, NEEDED, proven=True)
+    assert wins is False and "quality is never traded for speed" in why and evidence["step"] == "pass_rate"
 
 
 def test_best_arm_keeps_the_baseline_without_a_winner_and_skips_barred_arms():
-    scores = S.buckets(entries(A.SEARCH, A.NONE, 4, 6, 900) + entries(A.SEARCH, A.BEST_OF_N, 9, 1, 400)
-                       + entries(A.SEARCH, A.TREE_SEARCH, 10, 0, 300))
-    pick = S.best_arm(A.SEARCH, scores[A.SEARCH], A.NONE, A.COMPARED[A.SEARCH], set(), NEEDED)
+    scores = S.buckets(entries(A.SEARCH, A.NONE, 64, 0, 900) + entries(A.SEARCH, A.BEST_OF_N, 64, 0, 400)
+                       + entries(A.SEARCH, A.TREE_SEARCH, 64, 0, 300))
+    every = {A.BEST_OF_N, A.TREE_SEARCH}
+    pick = S.best_arm(A.SEARCH, scores[A.SEARCH], A.NONE, A.COMPARED[A.SEARCH], set(), NEEDED, proven=every)
     assert pick.changed and pick.arm == A.TREE_SEARCH                     # the best of the winners
-    barred = S.best_arm(A.SEARCH, scores[A.SEARCH], A.NONE, A.COMPARED[A.SEARCH], {A.TREE_SEARCH}, NEEDED)
+    barred = S.best_arm(A.SEARCH, scores[A.SEARCH], A.NONE, A.COMPARED[A.SEARCH], {A.TREE_SEARCH}, NEEDED,
+                        proven=every)
     assert barred.arm == A.BEST_OF_N
-    only = S.best_arm(A.SEARCH, scores[A.SEARCH], A.NONE, [A.NONE], set(), NEEDED)
+    unproven = S.best_arm(A.SEARCH, scores[A.SEARCH], A.NONE, A.COMPARED[A.SEARCH], set(), NEEDED,
+                          proven={A.BEST_OF_N})
+    assert unproven.arm == A.BEST_OF_N                                    # tree search faster, never tested: not chosen
+    only = S.best_arm(A.SEARCH, scores[A.SEARCH], A.NONE, [A.NONE], set(), NEEDED, proven=every)
     assert not only.changed and only.arm == A.NONE
-    empty = S.best_arm(A.SEARCH, {}, A.BEST_OF_N, A.COMPARED[A.SEARCH], set(), NEEDED)
+    empty = S.best_arm(A.SEARCH, {}, A.BEST_OF_N, A.COMPARED[A.SEARCH], set(), NEEDED, proven=every)
     assert not empty.changed and "not enough samples" in empty.reason
+    reverted = S.best_arm(A.SEARCH, scores[A.SEARCH], A.NONE, A.COMPARED[A.SEARCH], set(), NEEDED, proven=every,
+                          revert="the last release gate lost 1 conquered case")
+    assert not reverted.changed and reverted.evidence["reverted"] and "measured picks reverted" in reverted.reason
 
 
 def test_an_extra_agent_pays_its_cost_or_does_not_run():
     paying = S.buckets(entries(A.DELEGATION, A.USED, 8, 0, 600) + entries(A.DELEGATION, A.UNUSED, 4, 4, 600))
-    assert S.pays(paying[A.DELEGATION], A.USED, A.UNUSED, NEEDED)[0] is True
-    losing = S.buckets(entries(A.DELEGATION, A.USED, 2, 6, 1800) + entries(A.DELEGATION, A.UNUSED, 6, 2, 600))
-    verdict, why, evidence = S.pays(losing[A.DELEGATION], A.USED, A.UNUSED, NEEDED)
-    assert verdict is False and "does not pay its cost" in why and evidence["used"]["turns"] == 8
+    assert S.pays(paying[A.DELEGATION], A.USED, A.UNUSED, NEEDED, proven=True)[0] is True
+    losing = S.buckets(entries(A.DELEGATION, A.USED, 64, 0, 1800) + entries(A.DELEGATION, A.UNUSED, 64, 0, 600))
+    verdict, why, evidence = S.pays(losing[A.DELEGATION], A.USED, A.UNUSED, NEEDED, proven=True)
+    assert verdict is False and "does not pay its cost" in why and evidence["used"]["turns"] == 64
+    assert S.pays(losing[A.DELEGATION], A.USED, A.UNUSED, NEEDED)[0] is True        # refusing it needs its A/B
     unmeasured = S.buckets(entries(A.DELEGATION, A.USED, 2, 6, 1800))
     assert S.pays(unmeasured[A.DELEGATION], A.USED, A.UNUSED, NEEDED)[0] is None       # runs as before
 
@@ -101,14 +118,15 @@ def test_a_rejected_ab_bars_its_arm_and_the_newest_verdict_decides():
                 {"id": "x", "switch": "agent.code_mode", "on": True, "decision": "reject"}]       # not a strategy
     view = L.view_of(verdicts, {"ok": True, "lost": []})
     assert view.barred_in(A.HARNESS) == {"lean"} and view.barred_in(A.SEARCH) == {A.TREE_SEARCH}
-    assert not view.selector_rejected and not view.explore_stop and len(view.reasons) == 2
+    assert view.proven_in(A.SEARCH) == {A.BEST_OF_N} and view.proven_in(A.HARNESS) == set()
+    assert not view.selector_rejected and not view.explore_stop and not view.revert and len(view.reasons) == 3
 
 
 def test_the_selector_rejected_and_a_lost_case_stop_it():
     view = L.view_of([{"id": "s", "switch": L.SELECTOR_SWITCH, "on": True, "decision": "reject"}],
                      {"ok": False, "lost": [{"case_id": "a"}, {"case_id": "b"}]})
     assert view.selector_rejected.startswith("the A/B of lab.strategy_selector was rejected")
-    assert view.explore_stop == "the last release gate lost 2 conquered cases"
+    assert view.explore_stop == view.revert == "the last release gate lost 2 conquered cases"
 
 
 def test_the_ledger_is_read_from_the_lab_files_and_cached(tmp_path):

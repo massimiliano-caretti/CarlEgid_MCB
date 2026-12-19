@@ -1,11 +1,13 @@
 """
 The turn's strategy plan in a context variable, and the gate an extra agent asks before it starts (LAB-2).
 
-delegate_task, delegate_parallel and arena (run) ask extra_agent_refusal(): "" = run as before, else the reason the
-extra agent does not run, returned to the model as the tool's failure ("do the work yourself"). It refuses only when
-lab.strategy_selector is on, in the main agent of a coding turn whose plan measured that the agent's marginal gain does
-not pay its cost (scoring.pays) and the turn does not explore it. team_task asks the user every time: his yes is his
-choice, so it is measured and never refused here. Off, the cost is one attribute read.
+delegate_task, delegate_parallel, arena (run) and team_task ask extra_agent_refusal(): "" = run as before, else the
+reason the extra agent does not run, returned to the model as the tool's failure ("do the work yourself"). It refuses
+only in the main agent of a coding turn with a plan: with lab.strategy_selector on, when the plan measured that the
+agent's marginal gain does not pay its cost (scoring.pays) and the turn does not explore it; or when the lab's A/B
+forces the arm "unused" (lab.strategy_force, plan.py; only scripts/eval/lab_ab.py's isolated engine sets it). The
+selector itself never refuses team_task: it asks the user every time, his yes is his choice. Without a plan (the
+switch off, the default), the cost is one context-variable read.
 """
 
 from __future__ import annotations
@@ -45,13 +47,18 @@ def uninstall(token: Any) -> None:
 
 def extra_agent_refusal(context: Any, dimension: str) -> str:
     """Why the extra agent `dimension` (delegation | arena) does not run in this turn ("" = it runs)."""
-    services: SettingsView | None = getattr(context, "services", None)   # a bare context (a test, a tool alone)
-    if not enabled(getattr(services, "settings", None)) or getattr(context, "agent_label", None):
-        return ""
     plan = _PLAN.get()
-    verdict = plan.agents.get(dimension) if plan is not None else None
+    if plan is None or getattr(context, "agent_label", None):
+        return ""
+    services: SettingsView | None = getattr(context, "services", None)   # a bare context (a test, a tool alone)
+    forced = dimension in (getattr(plan, "forced", None) or {})
+    if not forced and not enabled(getattr(services, "settings", None)):
+        return ""
+    verdict = plan.agents.get(dimension)
     if verdict is None or not verdict.blocked:
         return ""
     plan.note_refusal(dimension, verdict)
+    if forced:
+        return f"not started: {verdict.reason}. Do the work yourself with your own tools."
     return (f"not started: on this computer, the coding turns of {plan.model} measured {verdict.reason}. Do the work "
             "yourself with your own tools.")

@@ -1,12 +1,16 @@
 """
-LAB-1's ledger read for the selector (engine/agents/lab/lab_files.py, docs/LAB.md): the regression gate it must never
-contradict.
+LAB-1's ledger read for the selector (engine/agents/lab/lab_files.py, docs/LAB.md): the evidence it needs and the
+regression gate it must never contradict (LAB-2c: ALLOW BY EVIDENCE, step 0 of engine/agents/lab/decision_rule.py).
 
-  A/B verdicts   <data>/lab/<user>/ab/*.json: the newest verdict of a switch decides. "reject" (some case worse on
-                 a quality dimension) bars the arm the switch turns on: the selector never explores it nor picks it,
-                 whatever the turns measured. A rejected lab.strategy_selector turns the selector itself off.
-  release gate   <data>/lab/<user>/gates.jsonl: when the last run lost a conquered case, nothing is explored until a
-                 gate passes again (measured choices still apply)
+  A/B verdicts   <data>/lab/<user>/ab/*.json: the newest verdict of a switch and arm decides. "keep" or "no_gain" (a
+                 paired A/B: no case worse) PROVES the arm its "on" value turns on: only a proven arm may replace a
+                 baseline or be explored. "reject" (some case worse on a quality dimension) bars it. An arm never
+                 tested is neither: it is never chosen. A rejected lab.strategy_selector turns the selector off.
+                 Route, delegation, team and arena have no setting of their own: their A/B runs on the pseudo-switches
+                 lab.strategy_force.<dimension> ("" = not forced), which the isolated engine of scripts/eval/lab_ab.py
+                 applies to every coding turn of the arm (plan.forced_arms)
+  release gate   <data>/lab/<user>/gates.jsonl: when the last run lost a conquered case, nothing is explored and every
+                 measured pick reverts to its baseline (a ledger line) until a gate passes again
 
 Read at most once per CACHE_S per user (a turn reads the cached view: no file is opened on most turns).
 """
@@ -20,31 +24,53 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from engine.agents.strategy.selector.arms import BEST_OF_N, HARNESS, PLAN, PLAN_FIRST, SEARCH, TREE_SEARCH
+from engine.agents.strategy.selector.arms import (
+    ARENA, BEST_OF_N, COMPARED, DELEGATION, DIRECT, HARNESS, NONE, PLAN, PLAN_FIRST, ROUTE, SEARCH, TEAM, TREE_SEARCH)
 
 logger = logging.getLogger(__name__)
 
 SELECTOR_SWITCH = "lab.strategy_selector"
 ANY = "*"
+FORCE = "lab.strategy_force"         # the pseudo-switches: lab.strategy_force.<dimension> = an arm
+FORCED_DIMENSIONS = (ROUTE, DELEGATION, TEAM, ARENA)
 # A settings switch of an A/B verdict -> (dimension, arm its "on" value turns on; None = the "on" value itself)
 SWITCH_ARMS: dict[str, tuple[str, str | None]] = {
     "agent.best_of_n": (SEARCH, BEST_OF_N), "agent.tree_search": (SEARCH, TREE_SEARCH), "agent.harness": (HARNESS, None),
-    "agent.plan_gate": (PLAN, PLAN_FIRST), SELECTOR_SWITCH: (ANY, None)}
+    "agent.plan_gate": (PLAN, PLAN_FIRST), SELECTOR_SWITCH: (ANY, None),
+    **{f"{FORCE}.{dimension}": (dimension, None) for dimension in FORCED_DIMENSIONS}}
+# The "on" values that switch a strategy off: its arm is then the one without it
+SWITCHED_OFF: dict[str, str] = {"agent.best_of_n": NONE, "agent.tree_search": NONE, "agent.plan_gate": DIRECT}
 REJECT = "reject"                    # engine/agents/lab/ab.py
+PROVING = ("keep", "no_gain")        # engine/agents/lab/ab.py: no case worse
 MAX_VERDICTS = 100                   # lab_files.MAX_VERDICTS: every verdict kept
 CACHE_S = 60.0
 
 
 @dataclass
 class LedgerView:
-    """What the lab's ledger allows: barred arms per dimension, the selector rejected, exploration stopped."""
+    """What the lab's ledger allows: proven and barred arms per dimension, the selector rejected, exploration stopped
+    and measured picks reverted."""
     barred: dict[str, set[str]] = field(default_factory=dict)
+    proven: dict[str, set[str]] = field(default_factory=dict)
     selector_rejected: str = ""
     explore_stop: str = ""
+    revert: str = ""
     reasons: list[str] = field(default_factory=list)
 
     def barred_in(self, dimension: str) -> set[str]:
         return self.barred.get(dimension, set())
+
+    def proven_in(self, dimension: str) -> set[str]:
+        return self.proven.get(dimension, set())
+
+
+def arm_of(switch: str, on: Any) -> str:
+    """The arm a verdict's "on" value turns on ("" = none the selector compares)."""
+    dimension, arm = SWITCH_ARMS[switch]
+    if switch in SWITCHED_OFF and (on is False or str(on).strip().lower() in ("off", "false", "0")):
+        return SWITCHED_OFF[switch]
+    found = arm or str(on if on is not None else "").strip().lower()
+    return found if found in COMPARED.get(dimension, ()) else ""
 
 
 def view_of(verdicts: list[dict[str, Any]], last_gate: dict[str, Any] | None) -> LedgerView:
@@ -52,23 +78,26 @@ def view_of(verdicts: list[dict[str, Any]], last_gate: dict[str, Any] | None) ->
     view, seen = LedgerView(), set()
     for verdict in verdicts:
         switch = str(verdict.get("switch") or "")
-        if switch in seen or switch not in SWITCH_ARMS:
+        if switch not in SWITCH_ARMS:
             continue
-        seen.add(switch)
-        if verdict.get("decision") != REJECT:
+        dimension = SWITCH_ARMS[switch][0]
+        arm = "" if dimension == ANY else arm_of(switch, verdict.get("on"))
+        if (switch, arm) in seen or (dimension != ANY and not arm):
             continue
-        dimension, arm = SWITCH_ARMS[switch]
-        why = f"the A/B of {switch} was rejected ({verdict.get('id') or '?'})"
+        seen.add((switch, arm))
+        decision, ident = verdict.get("decision"), verdict.get("id") or "?"
         if dimension == ANY:
-            view.selector_rejected = why
-            continue
-        arm = arm or str(verdict.get("on") or "").strip().lower()
-        if arm:
+            if decision == REJECT:
+                view.selector_rejected = f"the A/B of {switch} was rejected ({ident})"
+        elif decision == REJECT:
             view.barred.setdefault(dimension, set()).add(arm)
-            view.reasons.append(f"{dimension} {arm}: {why}")
+            view.reasons.append(f"{dimension} {arm}: the A/B of {switch} was rejected ({ident})")
+        elif decision in PROVING:
+            view.proven.setdefault(dimension, set()).add(arm)
+            view.reasons.append(f"{dimension} {arm}: the paired A/B of {switch} gave {decision} ({ident})")
     if last_gate and last_gate.get("ok") is False:
         lost = len(last_gate.get("lost") or [])
-        view.explore_stop = f"the last release gate lost {lost} conquered case{'s' if lost != 1 else ''}"
+        view.explore_stop = view.revert = f"the last release gate lost {lost} conquered case{'s' if lost != 1 else ''}"
     return view
 
 

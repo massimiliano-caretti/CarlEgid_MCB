@@ -2,7 +2,9 @@
 The strategy plan of a coding turn (LAB-2, lab.strategy_selector): made once in the preparation, before the harness
 profile, from the turns measured for the model x kind of coding task (bug | change) x machine.
 
-Per strategy, the OLD BEHAVIOUR is the baseline arm, and only a measured win replaces it (scoring.best_arm):
+Per strategy, the OLD BEHAVIOUR is the baseline arm, and only the lab's rule replaces it (scoring.best_arm, LAB-2c:
+a paired lab A/B kept the arm, quality non-inferior, then more verified solutions per hour at a fixed look; a CUSUM
+alarm or a lost case at the last release gate reverts the measured picks, a line in the plan's ledger):
   route       an automatic effort estimated "normal": normal, or deep (thinking, thorough verification and the extra
               attempts of a deep turn) when deep is measured better; applied here, before the turn's context
   harness     with harness auto only: full | lean measured on verified solutions per hour; no decision = harness
@@ -23,13 +25,20 @@ heavy mode and team_task are measured (arms.py) and never changed: both run only
 
 SAFE EXPLORATION: a deterministic share of the turns (lab.strategy_explore_share, at most MAX_SHARE; the roll is a hash
 of the run id, so a replay of the record says why) tries the less measured arm of ONE strategy, while that arm has
-fewer than EXPLORE_MAX_SAMPLES turns, and only towards more work (route deep, search best-of-N, an extra agent let
+fewer than EXPLORE_MAX_SAMPLES turns, only an arm a paired lab A/B kept (allow by evidence), and only towards more work (route deep, search best-of-N, an extra agent let
 through, plan first; harness both ways, since an auto lean turn keeps its verification level). Never on a turn the
 user marked IMPORTANT (important_reason: an effort, a strategy or plan mode he chose, a regenerated answer, a resumed
 turn, fast mode), never on a replay, a scripted run, a turn with a deadline or an automated one (no_explore_reason:
 their measured choices still apply), never an arm the lab's regression gate barred, never while the last release gate
 lost a case (ledger_feed.py). An important turn keeps every baseline (harness auto's own choice included) and every
 extra agent.
+
+FORCED ARMS (the lab's A/B of route, delegation, team and arena, which have no setting of their own): lab.strategy_force
+{route, delegation, team, arena} ("" = not forced, the default) forces that arm on every coding turn, also with the
+selector off; only scripts/eval/lab_ab.py's isolated engine sets it (the pseudo-switch lab.strategy_force.<dimension>).
+An extra agent can be forced "unused" (refused), not "used" (the model decides to call it). With SNAPSHOT_ENV set (the
+A/B's arm processes), the measured turns are read from that read-only copy of data/solution_costs.json, the same for
+both arms, never from the arm's own turns.
 
 Every plan is a "strategy_selector" decision of the run (Run page) and its part, with the evidence. Never raises: any
 error leaves the turn exactly as without the selector.
@@ -40,6 +49,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import os
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
@@ -54,6 +64,8 @@ PART = "strategy_selector"
 MAX_SHARE = 0.2
 EXPLORE_MAX_SAMPLES_FACTOR = 4          # an arm is explored while it has fewer than this x the needed turns
 GATED_AGENTS = (A.DELEGATION, A.ARENA)
+SNAPSHOT_ENV = "CARLEGID_SELECTOR_SNAPSHOT"       # scripts/eval/lab_ab.py: the arms' read-only solution-cost snapshot
+FORCED_ARMS = {A.ROUTE: (A.NORMAL, A.DEEP), A.DELEGATION: (A.UNUSED,), A.TEAM: (A.UNUSED,), A.ARENA: (A.UNUSED,)}
 
 
 @dataclass
@@ -76,6 +88,7 @@ class TurnPlan:
     picks: dict[str, scoring.Pick] = field(default_factory=dict)
     agents: dict[str, AgentVerdict] = field(default_factory=dict)
     harness: Any = None                                       # harness_choice.Choice of an auto turn (None = not auto)
+    forced: dict[str, str] = field(default_factory=dict)      # lab.strategy_force (the lab's A/B arms)
     ledger: list[str] = field(default_factory=list)
     recorder: Any = None
     token: Any = None
@@ -100,7 +113,8 @@ class TurnPlan:
                 "no_explore": self.no_explore, "explored": self.explored, "picks": {k: p.as_dict() for k, p in self.picks.items()},
                 "agents": {k: {"blocked": v.blocked, "reason": v.reason, "explored": v.explored}
                            for k, v in self.agents.items()},
-                "harness": getattr(self.harness, "profile", None), "ledger": list(self.ledger)}
+                "harness": getattr(self.harness, "profile", None), "ledger": list(self.ledger),
+                **({"forced": dict(self.forced)} if self.forced else {})}
 
     def summary(self) -> str:
         changed = [f"{p.dimension} {p.arm}{' (exploring)' if p.explored else ''}" for p in self.picks.values()
@@ -154,11 +168,32 @@ def share_of(settings: Any) -> float:
     return min(MAX_SHARE, max(0.0, value))
 
 
-def _measured(services: SettingsView, model: str, machine: str, kind: str, user_id: str | None):
-    """(scores, ledger view): the solution-cost entries of this model x machine x kind, the lab's ledger (a thread)."""
+def forced_arms(settings: Any) -> dict[str, str]:
+    """lab.strategy_force: dimension -> the arm forced on every coding turn (module docstring; {} = none, the default)."""
+    raw = getattr(getattr(settings, "lab", None), "strategy_force", None)
+    if not isinstance(raw, dict):
+        return {}
+    return {d: str(raw.get(d) or "").strip().lower() for d, arms in FORCED_ARMS.items()
+            if str(raw.get(d) or "").strip().lower() in arms}
+
+
+_snapshots: dict[str, Any] = {}
+
+
+def _entries(services: SettingsView, model: str, machine: str, kind: str) -> list[dict]:
+    """The solution-cost entries of this model x machine x kind: the engine's store, or the A/B's read-only snapshot."""
     from engine.agents.runs import solution_cost
 
-    entries = solution_cost.store_for(services).select(model, machine, kind)
+    snapshot = os.environ.get(SNAPSHOT_ENV, "")
+    if snapshot:
+        store = _snapshots.get(snapshot) or _snapshots.setdefault(snapshot, solution_cost.SolutionCostStore(snapshot))
+        return store.select(model, machine, kind)
+    return solution_cost.store_for(services).select(model, machine, kind)
+
+
+def _measured(services: SettingsView, model: str, machine: str, kind: str, user_id: str | None):
+    """(scores, ledger view): the solution-cost entries of this model x machine x kind, the lab's ledger (a thread)."""
+    entries = _entries(services, model, machine, kind)
     data_dir = getattr(getattr(services.settings, "paths", None), "data_dir", None)
     return scoring.buckets(entries), ledger_feed.read(data_dir, user_id)
 
@@ -210,7 +245,8 @@ def _search_arms(settings: Any, effort: str) -> tuple[str, list[str]]:
 
 async def plan_turn(services: ModelAccess, turn: Any, request: Any, routing_part: dict | None = None) -> TurnPlan | None:
     """The plan of a coding turn (module docstring); None = the turn runs as without the selector. Never raises."""
-    if not gate.enabled(services.settings) or not turn.coding_task or turn.recorder is None:
+    forced = forced_arms(services.settings)
+    if not (gate.enabled(services.settings) or forced) or not turn.coding_task or turn.recorder is None:
         return None
     if request.restricted or turn.plan_turn or turn.fast:
         return None
@@ -224,6 +260,9 @@ async def plan_turn(services: ModelAccess, turn: Any, request: Any, routing_part
         model = str(getattr(turn.model, "name", "") or "")
         machine = await current_machine(services)
         kind = strategy_overrides.task_kind(turn.user_text)
+        if not gate.enabled(services.settings):          # the lab's A/B forces arms, the selector itself is off
+            return _install(TurnPlan(model=model, machine=machine, kind=kind, recorder=turn.recorder), forced, turn,
+                            request, routing_part)
         scores, view = await asyncio.to_thread(_measured, services, model, machine, kind, request.user_id)
         if view.selector_rejected:
             turn.recorder.decision("strategy_selector", f"strategy selector off: {view.selector_rejected}")
@@ -240,16 +279,40 @@ async def plan_turn(services: ModelAccess, turn: Any, request: Any, routing_part
                  harness_auto)
         if plan.harness is not None and plan.explored == A.HARNESS:
             plan.harness = _flipped(plan.harness)
-        route = plan.picks.get(A.ROUTE)
-        if route is not None and route.changed:
-            _raise_route(turn, request, routing_part)
-        plan.token = gate.install(plan)
-        turn.recorder.decision("strategy_selector", plan.summary(), **plan.as_part())
-        turn.recorder.set_part(PART, plan.as_part())
-        return plan
+        _ledger_reverts(plan, view)
+        return _install(plan, forced, turn, request, routing_part)
     except Exception as exc:
         logger.warning("Strategy selector not applied (the usual strategies run): %s", exc)
         return None
+
+
+def _install(plan: TurnPlan, forced: dict[str, str], turn: Any, request: Any, routing_part: dict | None) -> TurnPlan:
+    """The forced arms applied over the plan, the route raised when deep, the plan installed and recorded."""
+    plan.forced = dict(forced)
+    for dimension, arm in forced.items():
+        why = f"forced by the lab's A/B ({ledger_feed.FORCE}.{dimension} = {arm})"
+        if dimension == A.ROUTE:
+            if request.effort == A.NORMAL:
+                plan.picks[A.ROUTE] = scoring.Pick(A.ROUTE, arm, A.NORMAL, why)
+        else:
+            plan.agents[dimension] = AgentVerdict(blocked=arm == A.UNUSED, reason=why)
+    route = plan.picks.get(A.ROUTE)
+    if route is not None and route.changed:
+        _raise_route(turn, request, routing_part)
+    plan.token = gate.install(plan)
+    turn.recorder.decision("strategy_selector", plan.summary(), **plan.as_part())
+    turn.recorder.set_part(PART, plan.as_part())
+    return plan
+
+
+def _ledger_reverts(plan: TurnPlan, view: ledger_feed.LedgerView) -> None:
+    """A line in the plan's ledger for every measured pick reverted (step 4, or a lost case at the release gate)."""
+    if view.revert and not plan.important:
+        plan.ledger.append(f"measured picks reverted: {view.revert}")
+    for pick in plan.picks.values():
+        reverted = pick.evidence.get("reverted")
+        if reverted and reverted != view.revert:
+            plan.ledger.append(f"{pick.dimension}: {reverted}")
 
 
 def _decide(plan: TurnPlan, scores: dict, view: ledger_feed.LedgerView, needed: int, request: Any, turn: Any,
@@ -268,14 +331,18 @@ def _decide(plan: TurnPlan, scores: dict, view: ledger_feed.LedgerView, needed: 
     if plan.important:
         return
     for dimension in GATED_AGENTS:
-        verdict, why, evidence = scoring.pays(scores[dimension], A.USED, A.UNUSED, needed)
+        verdict, why, evidence = scoring.pays(scores[dimension], A.USED, A.UNUSED, needed,
+                                              proven=A.UNUSED in view.proven_in(dimension), revert=view.revert)
         plan.agents[dimension] = AgentVerdict(blocked=verdict is False, reason=why, evidence=evidence)
+        if evidence.get("reverted") and evidence["reverted"] != view.revert:
+            plan.ledger.append(f"{dimension}: {evidence['reverted']}")
 
 
 def _pick(plan: TurnPlan, dimension: str, scores: dict, baseline: str, allowed, view, needed: int) -> scoring.Pick:
     if plan.important:
         return scoring.Pick(dimension, baseline, baseline, f"kept: {plan.important}")
-    return scoring.best_arm(dimension, scores[dimension], baseline, allowed, view.barred_in(dimension), needed)
+    return scoring.best_arm(dimension, scores[dimension], baseline, allowed, view.barred_in(dimension), needed,
+                            proven=view.proven_in(dimension), revert=view.revert)
 
 
 def _harness(plan: TurnPlan, scores: dict, view, needed: int, baseline: Any) -> Any:
@@ -311,7 +378,8 @@ def _explore(plan: TurnPlan, scores: dict, view, needed: int, settings: Any, run
 
     def consider(dimension: str, arm: str) -> None:
         turns = (scores[dimension].get(arm) or scoring.ArmScore(arm)).turns
-        if arm not in view.barred_in(dimension) and turns < limit:
+        proven = dimension in plan.agents or arm in view.proven_in(dimension)   # letting an agent through: as before
+        if proven and arm not in view.barred_in(dimension) and turns < limit:
             candidates.append((turns, dimension, arm))
 
     route, search, planned = plan.picks.get(A.ROUTE), plan.picks.get(A.SEARCH), plan.picks.get(A.PLAN)

@@ -66,10 +66,20 @@ def seed(services, arm, verified, failed, seconds, dimension=A.PLAN, model="m", 
     machine = asyncio.run(current_machine(services))
     store = solution_cost.store_for(services)
     kind = strategy_overrides.task_kind(text)
-    for outcome, count in (("accepted", verified), ("failed", failed)):
-        for _ in range(count):
-            store.record({"model": model, "machine": machine, "kind": kind, "outcome": outcome, "seconds": seconds,
-                          "arms": {dimension: arm}})
+    total = verified + failed
+    for i in range(total):                                      # the failures spread among the successes, in time
+        outcome = "accepted" if (i + 1) * verified // total > i * verified // total else "failed"
+        store.record({"model": model, "machine": machine, "kind": kind, "outcome": outcome, "seconds": seconds,
+                      "arms": {dimension: arm}})
+
+
+def prove(data_dir, on: bool, verdict_id="keep-plan"):
+    """A paired lab A/B of agent.plan_gate that kept plan first (on) or direct work (off): LAB-2c step 0."""
+    from engine.agents.lab.lab_files import LabFiles
+
+    LabFiles(data_dir, None).write_verdict({"format": 1, "id": verdict_id, "switch": "agent.plan_gate", "on": on,
+                                            "decision": "keep"})
+    ledger_feed.forget()
 
 
 def planned(services, turn, request):
@@ -80,8 +90,9 @@ def planned(services, turn, request):
 
 
 def favour(services, winner, loser, **kwargs):
-    seed(services, loser, 2, 8, 900, **kwargs)
-    seed(services, winner, 9, 1, 300, **kwargs)
+    seed(services, loser, 4, 12, 900, **kwargs)
+    seed(services, winner, 15, 1, 300, **kwargs)
+    prove(services.settings.paths.data_dir, winner == A.PLAN_FIRST, verdict_id=f"keep-{winner}")
 
 
 # --------------------------------------------------------------------------- #
@@ -114,6 +125,7 @@ def test_off_makes_no_plan_and_sparse_data_keeps_todays_rule(tmp_path):
     assert planned(services, turn, request) is None
     services, turn, request = make(tmp_path)
     seed(services, A.PLAN_FIRST, 3, 0, 300)                       # 3 turns: fewer than the 8 needed
+    prove(tmp_path, True)
     plan = planned(services, turn, request)
     pick = plan.picks[A.PLAN]
     assert (pick.arm, pick.baseline, pick.changed) == (A.DIRECT, A.DIRECT, False)
@@ -130,7 +142,7 @@ def test_measured_data_picks_plan_first_or_direct(tmp_path):
     plan = planned(services, turn, request)
     assert plan.picks[A.PLAN].arm == A.PLAN_FIRST and plan.plan_first(False) is True
     assert "plan plan_first" in turn.recorder.events[0]["text"]
-    assert turn.recorder.parts[P.PART]["picks"][A.PLAN]["evidence"]["candidate"]["verified"] == 9
+    assert turn.recorder.parts[P.PART]["picks"][A.PLAN]["evidence"]["candidate"]["verified"] == 15
     services, turn, request = make(tmp_path, suggest_plan=True)
     favour(services, A.DIRECT, A.PLAN_FIRST, model="m2")           # another model's turns never count for this one
     assert planned(services, turn, request).plan_first(True) is True
@@ -163,6 +175,9 @@ def test_never_on_an_important_or_user_chosen_turn_a_short_request_or_with_the_g
 
 def test_exploration_goes_towards_plan_first_only_and_never_on_an_important_turn(tmp_path):
     lucky = next(f"run-{n}" for n in range(10_000) if P.explore_roll(f"run-{n}") < 0.2)
+    services, turn, request = make(tmp_path, share=0.2, run_id=lucky)
+    assert not planned(services, turn, request).explored         # plan first never kept by a paired A/B: not tried
+    prove(tmp_path, True)
     services, turn, request = make(tmp_path, share=0.2, run_id=lucky)
     seed(services, A.DEEP, 1, 1, 600, dimension=A.ROUTE)          # the other strategies already have turns
     seed(services, A.BEST_OF_N, 1, 1, 600, dimension=A.SEARCH)
@@ -280,11 +295,12 @@ def test_chat_runner_off_records_the_arm_on_without_data_is_identical_and_plan_f
     machine = asyncio.run(current_machine(services))
     store = solution_cost.store_for(services)
     kind = strategy_overrides.task_kind(LONG)
-    for arm, verified, failed, seconds in ((A.DIRECT, 2, 8, 900), (A.PLAN_FIRST, 9, 1, 300)):
-        for outcome, count in (("accepted", verified), ("failed", failed)):
-            for _ in range(count):
-                store.record({"model": MODEL, "machine": machine, "kind": kind, "outcome": outcome,
-                              "seconds": seconds, "arms": {A.PLAN: arm}})
+    for arm, verified, failed, seconds in ((A.DIRECT, 4, 12, 900), (A.PLAN_FIRST, 15, 1, 300)):
+        for i in range(verified + failed):
+            accepted = (i + 1) * verified // (verified + failed) > i * verified // (verified + failed)
+            store.record({"model": MODEL, "machine": machine, "kind": kind, "outcome": "accepted" if accepted else
+                          "failed", "seconds": seconds, "arms": {A.PLAN: arm}})
+    prove(services.settings.paths.data_dir, True)
     write_first = [call("write_file", path="calc.py", content=FIXED),
                    call("update_todos", items=[{"text": "fix average() in calc.py", "status": "in_progress"},
                                                {"text": "run the tests", "status": "pending"}]),

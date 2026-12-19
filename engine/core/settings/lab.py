@@ -6,7 +6,7 @@ turn.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -29,6 +29,12 @@ class LabSettings:
     # strategy_explore_share: the share of eligible coding turns (never one the user marked important) that try the
     # less measured arm of one strategy; clamped to 0..0.2
     strategy_explore_share: float = 0.05
+    # strategy_force (LAB-2c): the lab's A/B pseudo-switches lab.strategy_force.<route | delegation | team | arena>, the
+    # strategies with no setting of their own. "" = not forced (the default: never set it by hand); route normal | deep,
+    # an extra agent "unused" (refused). Only scripts/eval/lab_ab.py's isolated engine sets one, so the selector can
+    # keep an arm only with a paired A/B behind it (engine/agents/strategy/selector/plan.py, docs/LAB.md)
+    strategy_force: dict[str, str] = field(default_factory=lambda: {"route": "", "delegation": "", "team": "",
+                                                                     "arena": ""})
     # learned_localization (LAB-4, engine/coding/analysis/localization/learned.py): a coding turn's localization ranks
     # its candidates with the weights learned from this user's verified fixes of the same project, plus how often each
     # file was the right one, only when the project's own held-out fixes rank better with them. OFF by default: it
