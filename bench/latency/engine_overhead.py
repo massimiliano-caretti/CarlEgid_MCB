@@ -46,7 +46,7 @@ SCENARIOS = ("light", "tools", "long", "mixed")
 STALL_MS = 250.0                 # the L2.2 target: no stall this long
 WATCH_MS = 50.0                  # stalls from this length are recorded (with their stack) to find the causes
 HEARTBEAT_S = 0.005
-EMBED_SIZE = 256
+EMBED_SIZE = 1024                # bge-m3's size (memory.embedding_model): the turn's cosines cost what they cost live
 WORD = re.compile(r"\w+")
 REFERENCE_S = 2.0                # the model's own time of a light idle turn the preparation share is taken against
 TARGETS = {"prep_share": 0.10, "tool_list_restarts": 0.05, "stall_ms": STALL_MS}
@@ -55,8 +55,9 @@ LIGHT = ("What is the capital of France?", "How many days are in a leap year?", 
 # Tools the agent loop itself adds or hides at the first request by the context budget (not the selector)
 LOOP_TOOLS = frozenset({"recall_context"})
 # (section, key) the suite's isolated settings change and the bench puts back as shipped (as_shipped)
+# (gc_freeze off, every full collection walked the whole start-up: 100-140 ms "stalls" the shipped engine has not)
 SHIPPED = (("agent", "domain_agents"), ("ollama", "latest_note_only"), ("ollama", "cold_drops_past_notes"),
-           ("performance", "warm_turn_path"))
+           ("performance", "warm_turn_path"), ("performance", "gc_freeze"))
 TOOL_ASK = "Read notes.txt and summarise it"
 # A chat that changes subject at every turn (the tool list restarts of everyday use)
 # (12 subjects: past them the chat's list holds more than base + performance.sticky_extra_tools and starts again)
