@@ -7,6 +7,20 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0757 - 2026-12-19
+
+- A Linux technician in the chat (switch sysadmin.technician, OFF until its live check): "the webcam is connected
+  but the app does not see it" is diagnosed with read-only checks, the likely causes ranked with the evidence that
+  tells them apart, and a closed set of fixes, each shown with its exact command and its undo and run only after your
+  confirmation; anything that needs administrator rights is never run by CarlEgid, only shown as the command for you.
+  scripts/install/technician_kit.py plans an offline kit of packages (nothing is downloaded by itself).
+- Python graph API in the client (SDK 1.2.0, carlegid_sdk.graph, docs/GRAPH_API.md): steps over CarlEgid turns,
+  recipes and tools with a typed state, a checkpoint after every step, resume after a crash without repeating a
+  finished step, and pauses that wait for your approval (they are always asked: full access never answers them).
+- A .tar.gz / .tgz / .tar.xz download from the terminal asks like an install only when its address says it is a
+  program (a release, linux, x64, setup...); data archives download without asking.
+- Fixed: a test of the invoice check that depended on the FatturaPA XSD being absent from the machine; the technician's folder is now listed in the backup rules (left out: cases restart from the checks, kits are downloaded again).
+
 ## G:001.0756 - 2026-12-19
 
 - Reasoning layer, second part (every switch OFF; simple turns byte-for-byte unchanged, proven by a test that turns
