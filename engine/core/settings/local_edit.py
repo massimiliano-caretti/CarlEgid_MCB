@@ -19,6 +19,7 @@ mappings it leaves empty, so the defaults of settings.yaml apply again; a key wr
 from __future__ import annotations
 
 import copy
+import itertools
 import os
 import re
 import tempfile
@@ -305,9 +306,8 @@ def rewrite(path: Path, edit: Callable[[str], str], backup_dir: Path | None, tag
                     continue
                 return _replace(path, text, updated, backup_dir, tag)
     except TimeoutError:
-        raise ValueError(msg("{file} is being saved by another writer: nothing was written, try again",
-                             file=path.name)) from None
-    raise ValueError(msg("{file} kept changing while CarlEgid edited it: nothing was written", file=path.name))
+        pass                                             # held too long by another writer: said below, nothing written
+    raise ValueError(msg("{file} is being changed by another writer: nothing was written, try again", file=path.name))
 
 
 def _replace(path: Path, text: str, updated: str, backup_dir: Path | None, tag: str) -> Path | None:
@@ -316,15 +316,13 @@ def _replace(path: Path, text: str, updated: str, backup_dir: Path | None, tag: 
     if path.exists() and backup_dir is not None:
         backup_dir.mkdir(parents=True, exist_ok=True)
         stem = f"{path.name}.{time.strftime('%Y%m%d-%H%M%S')}.before-{tag}"
-        for number in range(1000):                       # two saves in the same second: two backups, none overwritten
+        for number in itertools.count():                 # two saves in the same second: two backups, none overwritten
             backup = backup_dir / (stem if number == 0 else f"{stem}.{number}")
             try:
                 descriptor = os.open(backup, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
                 break
             except FileExistsError:
                 continue
-        else:
-            raise ValueError(msg("{file} could not be backed up: nothing was written", file=path.name))
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             handle.write(text)
         os.chmod(backup, mode)

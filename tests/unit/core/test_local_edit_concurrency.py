@@ -130,3 +130,30 @@ def test_the_permission_rules_writer_takes_the_same_lock(tmp_path, monkeypatch):
     writer.join()
     saved = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert saved["media"] == {"ai_mark": True} and saved["agent"]["permission_rules"] == {"allow": ["Read"]}
+
+
+def test_a_writer_holding_the_lock_too_long_gets_a_clear_refusal(tmp_path, monkeypatch):
+    import pytest
+
+    from engine.core.platform import file_lock
+
+    path = tmp_path / "settings.local.yaml"
+    path.write_text("server:\n  port: 8780\n", encoding="utf-8")
+    monkeypatch.setattr(local_edit, "LOCK_TIMEOUT_S", 0.2)
+    held, release = threading.Event(), threading.Event()
+
+    def holder():
+        with file_lock.held(path.with_name(f".{path.name}.lock")):
+            held.set()
+            release.wait(5)
+
+    thread = threading.Thread(target=holder)
+    thread.start()
+    held.wait(5)
+    try:
+        with pytest.raises(ValueError, match="another writer"):
+            local_edit.write_local_values([(("media", "ai_mark"), True)], path, tmp_path / "backups", "test")
+    finally:
+        release.set()
+        thread.join()
+    assert path.read_text(encoding="utf-8") == "server:\n  port: 8780\n"
