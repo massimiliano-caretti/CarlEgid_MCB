@@ -16,8 +16,9 @@ checked strictly (an unknown key is an error, not a warning): a typo must never 
 file with an error is not used at all (the session stays in bubblewrap and says why).
 
 A read-only mount follows what bubblewrap already shows the sandboxed code: a folder outside HOME (never the root,
-nor /media, /mnt), a folder of the project, or a toolchain folder of HOME (agent.sandbox_toolchains included). Anything
-else of HOME, and every key or secret folder, is refused with its reason.
+nor /media, /mnt, nor /run, /proc, /sys, /dev: the host's sockets and kernel views), a folder of the project, or a
+toolchain folder of HOME (agent.sandbox_toolchains included). Anything else of HOME, and every key or secret folder,
+is refused with its reason.
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from engine.sandbox.core.mounts import DEFAULT_HIDDEN_PATHS, NEVER_WRITABLE_PARTS, SECRET_ENV, _under
+from engine.sandbox.core.mounts import DEFAULT_HIDDEN_PATHS, NEVER_WRITABLE_PARTS, RUN_FOLDERS, SECRET_ENV, _under
 
 DEVCONTAINER_FILES = (Path(".devcontainer") / "devcontainer.json", Path(".devcontainer.json"))
 SANDBOX_FILE = Path(".carlegid") / "sandbox.yaml"
@@ -213,6 +214,10 @@ def mount_problem(path: Path, project: Path, toolchains: list[Path]) -> str:
     home = Path(os.path.realpath(Path.home()))
     if path == Path(path.anchor) or _under(home, path):
         return "the root, your home folder or a folder that holds it"
+    # the host's sockets (/run: docker.sock, the buses, /run/user) and its kernel views (/proc/<pid>/root is the
+    # host's file system, /dev its devices): a container with one of them is no longer isolated
+    if any(_under(path, Path(os.path.realpath(folder))) for folder in (*RUN_FOLDERS, "/proc", "/sys", "/dev")):
+        return "a socket, device or process folder of this computer (never mounted)"
     inside_home = _under(path, home)
     parts = path.relative_to(home).parts if inside_home else path.parts
     if any(part in NEVER_WRITABLE_PARTS or part in SECRET_FOLDERS for part in parts):

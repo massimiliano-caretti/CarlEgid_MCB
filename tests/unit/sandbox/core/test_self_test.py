@@ -40,7 +40,7 @@ def _agent(**values):
 def test_a_clean_probe_is_working():
     checks = self_test.judge(GOOD, {"miniforge3", ".cache"}, True)
     assert {name: item["state"] for name, item in checks.items()} == {
-        "network": "pass", "seccomp": "pass", "home": "pass", "resolver": "pass"}
+        "network": "pass", "seccomp": "pass", "home": "pass", "resolver": "pass", "ipc": "pass"}
     assert self_test.overall(checks) == self_test.WORKING
 
 
@@ -49,6 +49,7 @@ def test_a_clean_probe_is_working():
     (lambda text: text.replace("Seccomp:\t2", "Seccomp:\t0"), "seccomp"),
     (lambda text: text.replace(".cache\n", ".cache\n.ssh\n"), "home"),
     (lambda text: text.replace("@@resolver /run/dbus\n", "@@resolver /run/dbus\nsystem_bus_socket\n"), "resolver"),
+    (lambda text: text.replace("@@end", "@@socket /run/docker.sock\nvisible\n@@end"), "ipc"),
 ])
 def test_each_protection_that_does_not_hold_degrades_the_sandbox(change, check):
     checks = self_test.judge(change(GOOD), {"miniforge3", ".cache"}, True)

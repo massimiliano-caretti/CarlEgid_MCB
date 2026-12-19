@@ -85,23 +85,24 @@ def _bwrap_wanted(settings: Any = None) -> bool:
 def browser_command(browser: str, options: list[str], writable: list[Path | str], settings: Any = None) -> list[str]:
     """
     The command line of a headless browser run. Chrome's own sandbox is turned off (--no-sandbox) ONLY inside
-    bubblewrap, which then isolates it instead: system read-only, HOME / /tmp / /run/user hidden (empty), only the
+    bubblewrap, which then isolates it instead: system read-only, HOME / /tmp / /run hidden (empty: no host socket,
+    bus or /run/user; only the resolver file bound back), the secret-looking and host-IPC variables removed, only the
     profile and output folders writable, its own PID namespace, killed with CarlEgid. The network stays (it loads
     pages). Without bubblewrap (Windows, macOS, a Linux without it) Chrome keeps its own sandbox.
     """
     if not _bwrap_wanted(settings):
         return [browser, *options]
     from engine.sandbox.core import bwrap_path
+    from engine.sandbox.core.mounts import host_ipc_masks, unset_arguments
 
     prefix = [bwrap_path() or "bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp"]
     home = os.path.realpath(os.path.expanduser("~"))
     if home not in ("/", "/tmp"):
         prefix += ["--tmpfs", home]
-    if os.path.isdir("/run/user"):
-        prefix += ["--tmpfs", "/run/user"]
+    prefix += host_ipc_masks(network=True)
     for folder in dict.fromkeys(os.path.realpath(str(path)) for path in writable):
         prefix += ["--bind", folder, folder]
-    prefix += ["--unshare-pid", "--unshare-ipc", "--die-with-parent", "--new-session"]
+    prefix += ["--unshare-pid", "--unshare-ipc", "--die-with-parent", "--new-session", *unset_arguments()]
     return [*prefix, browser, *options, "--no-sandbox", "--disable-dev-shm-usage"]
 
 

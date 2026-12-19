@@ -6,7 +6,9 @@ mcp_install.py, and of a local connector added by hand since SR26-28, mcp_isolat
 working as it did): the process sees the system read-only, its own folder (cwd, MCP_W/<name>) writable, an empty HOME
 and /tmp, the toolchains (Python environments) read-only, no other process; the network stays on (most servers of the
 Internet need it). The engine's secret variables are unset, except the connector's own (its env and env_file): they
-reach the server through its environment, never as command arguments (which `ps` would show). A connector enrolled by
+reach the server through its environment, never as command arguments (which `ps` would show). The variables that
+point at the host's IPC (XDG_RUNTIME_DIR, the session bus, DISPLAY, DOCKER_HOST...: mounts.SOCKET_ENV) are unset
+whatever the connector's environment says: the host's /run is hidden too. A connector enrolled by
 hand also sees its `sandbox_write` paths writable (the folders chosen for it) and its `sandbox_read` paths read-only.
 
 When bubblewrap cannot isolate on this machine the server is NOT started unisolated: the connector fails with the
@@ -37,7 +39,7 @@ def wrap(config: dict, command: str, args: list[str], environment: dict[str, str
     """(command, args) of the server run inside the sandbox (unchanged when the connector does not ask for it)."""
     if not wanted(config):
         return command, args
-    from engine.sandbox.core.mounts import sandbox_prefix
+    from engine.sandbox.core.mounts import is_socket_variable, sandbox_prefix
 
     folder = Path(str(config.get("cwd") or "")).expanduser()
     if "sandbox_write" in config and str(config.get("cwd") or "").strip():
@@ -56,8 +58,9 @@ def wrap(config: dict, command: str, args: list[str], environment: dict[str, str
         if skip:
             skip = False
             continue
-        if argument == "--unsetenv" and index + 1 < len(prefix) and prefix[index + 1] in own:
-            skip = True                                  # its own key stays in its environment
+        if argument == "--unsetenv" and index + 1 < len(prefix) and prefix[index + 1] in own \
+                and not is_socket_variable(prefix[index + 1]):
+            skip = True                                  # its own key stays in its environment (never a host-IPC one)
             continue
         kept.append(argument)
     return kept[0], [*kept[1:], command, *args]

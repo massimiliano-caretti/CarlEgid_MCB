@@ -27,7 +27,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from engine.sandbox.core.mounts import DEFAULT_CACHE_ALLOWLIST, DEFAULT_TOOLCHAINS
+from engine.sandbox.core.mounts import DEFAULT_CACHE_ALLOWLIST, DEFAULT_TOOLCHAINS, SOCKET_ENV
 from engine.sandbox.core.profiles import PROFILE_OFF, PROFILE_TASK, normalize_profile
 
 BWRAP, FIREJAIL, CONTAINER, NONE, REFUSED, OFF, HOST = "bubblewrap", "firejail", "container", "none", "refused", \
@@ -97,7 +97,11 @@ def _bwrap(network: bool) -> str:
     hidden = " ".join(_q(path) for path in HIDDEN_MOUNTS)
     return "\n".join((
         "set -- bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --tmpfs /var/tmp",
-        "__u=/run/user/$(id -u); [ -d \"$__u\" ] && set -- \"$@\" --tmpfs \"$__u\"",
+        # no host /run (docker.sock, the buses, /run/user: a socket crosses the namespaces); with network the file
+        # /etc/resolv.conf points to there (systemd-resolved's stub) is bound back read-only
+        "[ -d /run ] && set -- \"$@\" --tmpfs /run",
+        *(["__r=$(readlink -f /etc/resolv.conf); case \"$__r\" in /run/*) [ -f \"$__r\" ] && "
+           "set -- \"$@\" --ro-bind \"$__r\" \"$__r\" ;; esac"] if network else []),
         f"for __h in {hidden}; do [ -d \"$__h\" ] || continue; case \"$HOME/\" in \"$__h\"/*) ;; "
         "*) set -- \"$@\" --tmpfs \"$__h\" ;; esac; done",
         "[ -n \"$HOME\" ] && [ \"$HOME\" != / ] && set -- \"$@\" --tmpfs \"$HOME\"",
@@ -106,7 +110,8 @@ def _bwrap(network: bool) -> str:
         f"for __c in {_home_words(DEFAULT_CACHE_ALLOWLIST)}; do [ -d \"$HOME/$__c\" ] && "
         "set -- \"$@\" --bind \"$HOME/$__c\" \"$HOME/$__c\"; done",
         "set -- \"$@\" --bind \"$R\" \"$R\"" + ("" if network else " --unshare-net")
-        + " --unshare-pid --die-with-parent --new-session --setenv HOME \"$HOME\" --setenv CARLEGID_SANDBOX "
+        + " --unshare-pid --die-with-parent --new-session " + " ".join(f"--unsetenv {name}" for name in SOCKET_ENV)
+        + " --setenv HOME \"$HOME\" --setenv CARLEGID_SANDBOX "
         + f"{PROFILE_TASK} --setenv CARLEGID_NETWORK {'on' if network else 'off'} --chdir \"$p\" --"))
 
 

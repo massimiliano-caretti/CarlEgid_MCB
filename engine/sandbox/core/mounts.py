@@ -66,6 +66,79 @@ def resolver_masks() -> list[str]:
         if os.path.isdir(real) and real not in masks:
             masks += ["--tmpfs", real]
     return masks
+
+
+# Host IPC: the sockets of the host's services live under /run (/var/run links there): the container engines
+# (docker.sock, podman: a container with the host's root mounted is a full escape), the system and session D-Bus,
+# systemd, snapd, cups, and the user's runtime folder (ssh-agent, gpg-agent, keyring, pulse/pipewire, wayland). A
+# read-only bind does not stop a connect(), so a sandbox sees no host /run at all: an empty tmpfs. The one file a run
+# WITH network needs there, the resolver configuration /etc/resolv.conf points to, is bound back read-only (the file
+# alone: never the resolver's sockets beside it).
+RUN_FOLDERS = ("/run", "/var/run")
+# Variables that point at host IPC (a socket, a bus, a display, the runtime folder): never inside a sandbox. Outside
+# it they stay (systemd-run --user, which wraps bubblewrap for the limits, finds the user manager through
+# XDG_RUNTIME_DIR): bubblewrap's --unsetenv removes them for the program only
+SOCKET_ENV = ("XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "DBUS_SYSTEM_BUS_ADDRESS", "SSH_AUTH_SOCK",
+              "SSH_AGENT_PID", "GPG_AGENT_INFO", "GNOME_KEYRING_CONTROL", "DOCKER_HOST", "CONTAINER_HOST", "CONTAINER_CONNECTION",
+              "DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "SESSION_MANAGER", "AT_SPI_BUS_ADDRESS",
+              "PULSE_SERVER", "PIPEWIRE_REMOTE", "PIPEWIRE_RUNTIME_DIR", "NOTIFY_SOCKET", "LISTEN_FDS", "LISTEN_PID",
+              "LISTEN_FDNAMES", "VSCODE_IPC_HOOK", "VSCODE_IPC_HOOK_CLI")
+SOCKET_ENV_PATTERN = re.compile(r"(_SOCK|_SOCKET|_BUS_ADDRESS|_IPC_HOOK|_IPC_HOOK_CLI)$", re.IGNORECASE)
+
+
+def is_socket_variable(name: str) -> bool:
+    """The variable points at host IPC (SOCKET_ENV, or a name ending in _SOCK / _SOCKET / _BUS_ADDRESS...)."""
+    return name in SOCKET_ENV or bool(SOCKET_ENV_PATTERN.search(name))
+
+
+def resolver_config_binds(conf: str = "/etc/resolv.conf") -> list[str]:
+    """The file /etc/resolv.conf points to, when it lives under /run (systemd-resolved's stub), bound read-only."""
+    real = os.path.realpath(conf)
+    runs = [Path(os.path.realpath(folder)) for folder in RUN_FOLDERS]
+    if os.path.isfile(real) and any(_under(Path(real), run) for run in runs):
+        return ["--ro-bind", real, real]
+    return []
+
+
+def host_ipc_masks(network: bool) -> list[str]:
+    """bwrap options that hide the host's /run (an empty tmpfs); with network, its resolver file bound back."""
+    masks: list[str] = []
+    for folder in RUN_FOLDERS:
+        real = os.path.realpath(folder)
+        if os.path.isdir(real) and real not in masks:
+            masks += ["--tmpfs", real]
+    return masks + (resolver_config_binds() if network and masks else [])
+
+
+# Under /run only the external disks' mount points may be bound back (a project on a USB disk): any other approved
+# folder there (/run/user/<uid>, /run, /run/dbus...) would carry the host's sockets back in, read-only or not
+RUN_BINDABLE = ("/run/media",)
+
+
+def ipc_free(paths: list[Path]) -> list[Path]:
+    """The approved folders that bring no host IPC back: those under /run (except RUN_BINDABLE) are left out."""
+    runs = [Path(os.path.realpath(folder)) for folder in RUN_FOLDERS]
+    allowed = [Path(os.path.realpath(folder)) for folder in RUN_BINDABLE]
+    kept = []
+    for path in paths:
+        real = Path(os.path.realpath(path))
+        if any(_under(real, run) for run in runs) and not any(_under(real, ok) and real != ok for ok in allowed):
+            _warn_once(f"ipc-bind:{real}", f"sandbox: {real} is not bound (the host's /run stays hidden: its sockets)")
+            continue
+        kept.append(path)
+    return kept
+
+
+def unset_arguments(secrets: bool = True) -> list[str]:
+    """bwrap --unsetenv for every host-IPC variable (even when not set here: a caller's extra variables reach the
+    program through the same environment) and, with `secrets`, every secret-looking one (the task profile)."""
+    arguments: list[str] = []
+    for name in sorted(set(os.environ) | set(SOCKET_ENV)):
+        if is_socket_variable(name) or (secrets and SECRET_ENV.search(name)):
+            arguments += ["--unsetenv", name]
+    return arguments
+
+
 SECRET_ENV = re.compile(r"(TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|CREDENTIAL|_AUTH\b|^SSH_AUTH_SOCK$|"
                         r"^DBUS_SESSION_BUS_ADDRESS$|^GPG_AGENT_INFO$|^KRB5CCNAME$)", re.IGNORECASE)
 # Secret-looking variables a host call (plan_for isolate=False) keeps, by the reason it needs the host
@@ -193,11 +266,10 @@ def _task_arguments(bwrap: str, workspace: Path, writable: list[Path], readable:
                     limited: Path | None = None) -> list[str]:
     home = Path(os.path.realpath(Path.home()))
     arguments = [bwrap, "--ro-bind", "/", "/"]
-    arguments += ["--dev-bind", "/dev", "/dev"] if gpu else ["--dev", "/dev"]
+    # the GPU's devices: the host's /dev, but its shared memory (other programs' segments) replaced by a private one
+    arguments += ["--dev-bind", "/dev", "/dev", "--tmpfs", "/dev/shm"] if gpu else ["--dev", "/dev"]
     arguments += ["--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/var/tmp"]
-    runtime = Path(f"/run/user/{os.getuid()}") if hasattr(os, "getuid") else None
-    if runtime and runtime.exists():
-        arguments += ["--tmpfs", str(runtime)]
+    arguments += host_ipc_masks(network)            # no host /run (sockets, buses, /run/user): before every bind
     for hidden in _existing(list(getattr(agent, "sandbox_hidden_paths", None) or DEFAULT_HIDDEN_PATHS)):
         if hidden != Path("/") and not _under(home, hidden):
             arguments += ["--tmpfs", str(hidden)]
@@ -205,8 +277,8 @@ def _task_arguments(bwrap: str, workspace: Path, writable: list[Path], readable:
     toolchains = home_toolchains(getattr(agent, "python_executable", None), list(getattr(agent, "sandbox_toolchains", None) or []))
     # a temporary chat's run never writes the user's real caches (its own are in its tmp/, temporary_scope)
     caches = [] if temporary_scope.active() else cache_paths(list(getattr(agent, "sandbox_cache_allowlist", None) or []))
-    rw = [workspace, *([scratch] if scratch else []), *writable]
-    ro = [path for path in [*toolchains, *readable] if not any(_under(path, w) for w in rw)]
+    rw = [workspace, *([scratch] if scratch else []), *ipc_free(writable)]
+    ro = [path for path in [*toolchains, *ipc_free(readable)] if not any(_under(path, w) for w in rw)]
     _binds(arguments, "--ro-bind", ro)
     _binds(arguments, "--bind", [c for c in caches if not any(_under(c, w) for w in rw)])
     _binds(arguments, "--bind", rw)
@@ -218,14 +290,11 @@ def _task_arguments(bwrap: str, workspace: Path, writable: list[Path], readable:
     # ("/", "/home"...): it exists already (the root is bound read-only) and binding it again would cover the
     # hidden HOME and the binds above (HOME visible again, project and caches read-only)
     if cwd.exists() and not any(_under(cwd, path) for path in bound) \
-            and not any(_under(path, cwd) for path in [home, *bound]):
+            and not any(_under(path, cwd) for path in [home, *bound]) and ipc_free([cwd]):
         arguments += ["--ro-bind", str(cwd), str(cwd)]
     if not network:
         arguments += [*resolver_masks(), "--unshare-net"]
-    arguments += ["--unshare-pid", "--die-with-parent", "--new-session"]
-    for name in sorted(os.environ):
-        if SECRET_ENV.search(name):
-            arguments += ["--unsetenv", name]
+    arguments += ["--unshare-pid", "--die-with-parent", "--new-session", *unset_arguments()]
     arguments += ["--setenv", "HOME", str(home), "--setenv", "MPLCONFIGDIR", "/tmp/matplotlib",
                   "--setenv", "CARLEGID_SANDBOX", PROFILE_TASK, "--setenv", "CARLEGID_NETWORK",
                   "on" if network else ("limited" if limited is not None else "off")]
@@ -306,7 +375,7 @@ def sandbox_prefix(mode: str, workspace: Path, extra_writable: list[Path] | None
     home = Path.home()
     arguments = [
         bwrap, "--ro-bind", "/", "/", "--dev-bind", "/dev", "/dev", "--proc", "/proc",
-        "--tmpfs", "/tmp", "--die-with-parent", "--unshare-pid",
+        "--tmpfs", "/tmp", *host_ipc_masks(network is not False), "--die-with-parent", "--unshare-pid",
     ]
     if network is False:
         arguments += [*resolver_masks(), "--unshare-net"]
@@ -316,5 +385,5 @@ def sandbox_prefix(mode: str, workspace: Path, extra_writable: list[Path] | None
         if not path.is_file():
             path.mkdir(parents=True, exist_ok=True)
         arguments += ["--bind", str(path), str(path)]
-    arguments += ["--setenv", "MPLCONFIGDIR", "/tmp/matplotlib", "--chdir", str(start)]
+    arguments += [*unset_arguments(secrets=False), "--setenv", "MPLCONFIGDIR", "/tmp/matplotlib", "--chdir", str(start)]
     return arguments

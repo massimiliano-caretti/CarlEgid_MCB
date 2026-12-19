@@ -6,6 +6,8 @@ actually holds:
 
   network    no interface but the loopback (/proc/net/dev of the probe's own network namespace: nothing is sent)
   resolver   the resolver sockets of mounts.RESOLVER_PATHS are hidden (empty inside)
+  ipc        the host's sockets under /run (docker.sock, podman, the buses, /run/user's agents) are not there inside
+             (mounts.host_ipc_masks; their paths come from the host, the probe only tests that each exists)
   seccomp    the seccomp filter is loaded (/proc/self/status "Seccomp: 2"); "off" when agent.sandbox_seccomp is off
   home       HOME is hidden: inside it, only what the sandbox binds on purpose (toolchains, caches)
 
@@ -30,14 +32,16 @@ from typing import Any
 
 WORKING, DEGRADED, UNSUPPORTED, UNKNOWN, OFF = "working", "degraded", "unsupported", "unknown", "off"
 PASS, FAIL = "pass", "fail"
-CHECKS = ("network", "resolver", "seccomp", "home")
+CHECKS = ("network", "resolver", "ipc", "seccomp", "home")
+MAX_SOCKETS = 200               # host sockets whose absence the probe checks (found under /run, a few levels deep)
 TIMEOUT_S = 20.0
 BIND_OPTIONS = {"--bind", "--ro-bind", "--dev-bind", "--bind-try", "--ro-bind-try", "--dev-bind-try"}
 # The probe: plain sh and coreutils (every system has them; no Python needed inside). Each section starts with "@@".
 PROBE = ('echo "@@net"; cat /proc/net/dev 2>/dev/null || echo "@@unreadable"; '
          'echo "@@seccomp"; grep "^Seccomp:" /proc/self/status 2>/dev/null || echo "@@unreadable"; '
          'echo "@@home"; ls -A "$HOME" 2>/dev/null || echo "@@unreadable"; '
-         'for d in "$@"; do echo "@@resolver $d"; ls -A "$d" 2>/dev/null; done; echo "@@end"')
+         'for d in "$@"; do case "$d" in s:*) echo "@@socket ${d#s:}"; [ -S "${d#s:}" ] && echo visible;; '
+         '*) echo "@@resolver $d"; ls -A "$d" 2>/dev/null;; esac; done; echo "@@end"')
 
 _lock = threading.Lock()
 _cache: dict[str, Any] = {}
@@ -135,6 +139,13 @@ def judge(output: str, allowed: set[str], seccomp_expected: bool) -> dict[str, d
     else:
         checks["resolver"] = {"state": FAIL, "detail": f"visible: {', '.join(visible)}"} if visible \
             else {"state": PASS, "detail": f"{len(resolver)} hidden" if resolver else "none on this computer"}
+    sockets = {name[len("socket "):]: lines for name, lines in found.items() if name.startswith("socket ")}
+    reachable = sorted(path for path, lines in sockets.items() if any(line.strip() == "visible" for line in lines))
+    if "end" not in found:
+        checks["ipc"] = {"state": UNKNOWN, "detail": "the probe stopped early"}
+    else:
+        checks["ipc"] = {"state": FAIL, "detail": f"visible: {', '.join(reachable[:5])}"} if reachable \
+            else {"state": PASS, "detail": f"{len(sockets)} hidden" if sockets else "none on this computer"}
     return checks
 
 
@@ -159,6 +170,29 @@ def _resolver_dirs() -> list[str]:
         real = os.path.realpath(path)
         if os.path.isdir(real) and real not in found:
             found.append(real)
+    return found
+
+
+def _host_sockets() -> list[str]:
+    """Sockets of this computer under /run (a few levels deep: docker.sock, podman, dbus, /run/user/<uid>/...)."""
+    import stat
+
+    from engine.sandbox.core.mounts import RUN_FOLDERS
+
+    found: list[str] = []
+    for top in dict.fromkeys(os.path.realpath(folder) for folder in RUN_FOLDERS):
+        for folder, dirs, files in os.walk(top):
+            if folder.count(os.sep) - top.count(os.sep) >= 3:
+                dirs[:] = []
+            for name in files:
+                path = os.path.join(folder, name)
+                try:
+                    if stat.S_ISSOCK(os.lstat(path).st_mode):
+                        found.append(path)
+                except OSError:
+                    continue
+                if len(found) >= MAX_SOCKETS:
+                    return found
     return found
 
 
@@ -189,8 +223,9 @@ def _probe(agent: Any, timeout_s: float) -> dict[str, Any]:
         if not prefix:
             return {"state": UNSUPPORTED, "reason": "no_prefix", "backend": backend, "checks": {}}
         try:
-            done = subprocess.run([*prefix, "/bin/sh", "-c", PROBE, "sh", *_resolver_dirs()], capture_output=True,
-                                  timeout=timeout_s, stdin=subprocess.DEVNULL)
+            sockets = [f"s:{path}" for path in _host_sockets()]
+            done = subprocess.run([*prefix, "/bin/sh", "-c", PROBE, "sh", *_resolver_dirs(), *sockets],
+                                  capture_output=True, timeout=timeout_s, stdin=subprocess.DEVNULL)
         except subprocess.TimeoutExpired:
             return {"state": UNKNOWN, "reason": "timeout", "backend": backend, "checks": {}}
         except OSError as exc:

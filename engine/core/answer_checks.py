@@ -146,7 +146,8 @@ def sandbox_command(python: str = "") -> list[str] | None:
         return None
     prefix = os.path.realpath(sys.prefix)
     python = os.path.realpath(python or sys.executable)          # an environment linked from the home is hidden
-    return [bwrap, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp",
+    # /run hidden too: a Unix socket there (docker.sock, the buses, /run/user) crosses the network namespace
+    return [bwrap, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/run",
             "--tmpfs", os.path.realpath(Path.home()), "--ro-bind", prefix, prefix, "--unshare-all",
             "--die-with-parent", "--new-session", "--chdir", "/tmp", "--clearenv", "--setenv", "PATH", "/usr/bin:/bin",
             python, "-I", "-c", HARNESS.format(memory=TEST_MEMORY, cpu=TEST_TIMEOUT_S, mark=MARK)]

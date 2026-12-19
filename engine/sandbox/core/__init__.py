@@ -14,8 +14,12 @@ Profiles (agent.sandbox in settings.yaml):
                their lib folders, the environment of the agent's Python: read-only). Virtual environments inside
                the project are part of it. An approved write or delete of an entry directly in HOME binds that
                entry alone, never HOME (a delete is completed on the host: complete_home_deletes).
-             - /tmp and /var/tmp private (tmpfs), /run/user hidden (no D-Bus, no ssh-agent socket), secret-looking
-               environment variables removed (TOKEN, SECRET, PASSWORD, API_KEY, ...)
+             - /tmp and /var/tmp private (tmpfs); the host's /run hidden whole (an empty tmpfs: no docker.sock or
+               podman socket, no system or session D-Bus, no /run/user with its ssh-agent, gpg-agent, keyring,
+               pulse/pipewire, wayland; a run with network gets the resolver file /etc/resolv.conf points to back,
+               read-only: mounts.host_ipc_masks); secret-looking environment variables removed (TOKEN, SECRET,
+               PASSWORD, API_KEY, ...) and those pointing at host IPC (XDG_RUNTIME_DIR, DOCKER_HOST, DISPLAY, the
+               bus addresses...: mounts.SOCKET_ENV)
              - network per action: OFF by default for tests, scripts, shell commands, the persistent terminal and
                its background processes (agent.sandbox_network_projects or a "network for this project" grant turn
                it on for a project; the model can ask for it with a reason, which opens a permission dialog), ON

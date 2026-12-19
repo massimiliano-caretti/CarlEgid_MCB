@@ -31,7 +31,8 @@ const status = { checked_at: 1797600000, counts: { ok: 2, off: 1, unavailable: 1
   line("sandbox", "ok", "", { configured: { profile: "task", backend: "bubblewrap", seccomp: true },
     available: { bubblewrap: true, namespaces: true }, result: { checked_at: 1797600000, duration_ms: 78,
     checks: { network: { state: "pass", detail: "loopback only" }, resolver: { state: "pass", detail: "3 hidden" },
-              seccomp: { state: "pass", detail: "seccomp mode 2" }, home: { state: "pass", detail: "" } } } }),
+              ipc: { state: "pass", detail: "12 hidden" }, seccomp: { state: "pass", detail: "seccomp mode 2" },
+              home: { state: "pass", detail: "" } } } }),
   line("seal", "off", "off", { enabled: false, key_path: "/k/secrets.key" }),
   line("disk", "unknown", "device_unreadable", { method: "", device: "/dev/x" }),
   line("trap", "unavailable", "no_namespaces", { available: false }),
@@ -119,7 +120,8 @@ def test_the_section_tells_each_state_apart_and_fixes_only_after_a_preview():
     assert out["iconHidden"] == "true" and out["pill"] == "✓OK"
     assert out["sandboxText"].startswith("Tested ") and "(78 ms)" in out["sandboxText"]
     assert out["checks"] == [["pass", "✓No network inside"], ["pass", "✓Resolver sockets hidden"],
-                             ["pass", "✓Seccomp filter loaded"], ["pass", "✓HOME hidden"]]
+                             ["pass", "✓Host sockets hidden"], ["pass", "✓Seccomp filter loaded"],
+                             ["pass", "✓HOME hidden"]]
     assert out["sealFix"] and "/k/secrets.key" in out["sealFix"][0]
     assert "/d/data" in out["privateText"] and "3 more entries inside the data folder" in out["privateText"]
     assert out["afterTest"] == ["failed", 1]

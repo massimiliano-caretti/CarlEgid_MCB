@@ -224,7 +224,7 @@ def container_arguments(engine: str, image: str, workspace: Path, writable: list
                         limits: "ResourceLimits | None" = None, cache: Path | None = None,
                         run_id: str | None = None) -> list[str]:
     """`<engine> run` arguments equivalent to the task profile; the command follows the image name."""
-    from engine.sandbox.core.mounts import _existing, _under, home_toolchains
+    from engine.sandbox.core.mounts import _existing, _under, home_toolchains, ipc_free
 
     home = Path(os.path.realpath(Path.home()))
     name = Path(engine).name
@@ -242,15 +242,17 @@ def container_arguments(engine: str, image: str, workspace: Path, writable: list
         arguments += ["--gpus", "all"] if name == "docker" else ["--device", "nvidia.com/gpu=all"]
     arguments += _limit_arguments(limits)
     toolchains = home_toolchains(getattr(agent, "python_executable", None), list(getattr(agent, "sandbox_toolchains", None) or []))
-    rw = _existing([workspace, *([scratch] if scratch else []), *writable])
-    ro = [path for path in _existing([*toolchains, *readable]) if not any(_under(path, w) for w in rw)]
+    # never the host's /run (docker.sock, the buses, /run/user): an approved folder there is left out (mounts.ipc_free)
+    rw = _existing([workspace, *([scratch] if scratch else []), *ipc_free(writable)])
+    ro = [path for path in _existing([*toolchains, *ipc_free(readable)]) if not any(_under(path, w) for w in rw)]
     for path in ro:
         arguments += ["-v", f"{path}:{path}:ro"]
     for path in rw:
         arguments += ["-v", f"{path}:{path}"]
     bound = [*rw, *ro]
     # The starting folder must exist inside: bound read-only when nothing covers it (never a folder holding HOME)
-    if cwd.exists() and not any(_under(cwd, path) for path in bound) and not any(_under(path, cwd) for path in [home, *bound]):
+    if cwd.exists() and not any(_under(cwd, path) for path in bound) \
+            and not any(_under(path, cwd) for path in [home, *bound]) and ipc_free([cwd]):
         arguments += ["-v", f"{cwd}:{cwd}:ro"]
     environment = [("HOME", str(home)), ("MPLCONFIGDIR", "/tmp/matplotlib"), ("CARLEGID_SANDBOX", "container"),
                    ("CARLEGID_NETWORK", "on" if network else "off"), ("PYTHONUNBUFFERED", "1"), ("MPLBACKEND", "Agg")]
@@ -269,17 +271,17 @@ def container_arguments(engine: str, image: str, workspace: Path, writable: list
 def with_run(argv: list[str], engine: str, run_id: str, extra_env: dict[str, str] | None = None) -> list[str]:
     """
     The container command of ONE run: its own carlegid.run label (a plan may run several commands) and the
-    caller's extra variables passed into the container (secret-looking names never).
+    caller's extra variables passed into the container (secret-looking and host-IPC names never).
     """
-    from engine.sandbox.core.mounts import SECRET_ENV
+    from engine.sandbox.core.mounts import SECRET_ENV, is_socket_variable
 
     result = [f"{RUN_LABEL}={run_id}" if part.startswith(f"{RUN_LABEL}=") else part for part in argv]
     try:
         at = result.index(engine) + 2                           # right after "<engine> run"
     except ValueError:
         return result
-    extra = [item for key, value in (extra_env or {}).items() if not SECRET_ENV.search(key)
-             for item in ("-e", f"{key}={value}")]
+    extra = [item for key, value in (extra_env or {}).items()
+             if not SECRET_ENV.search(key) and not is_socket_variable(key) for item in ("-e", f"{key}={value}")]
     return [*result[:at], *extra, *result[at:]]
 
 

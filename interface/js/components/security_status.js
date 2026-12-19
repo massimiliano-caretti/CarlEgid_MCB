@@ -34,7 +34,7 @@ const TITLES = {
   trap: mark("Network trap"), audit: mark("Audit log"),
 };
 const CHECKS = [["network", mark("No network inside")], ["resolver", mark("Resolver sockets hidden")],
-  ["seccomp", mark("Seccomp filter loaded")], ["home", mark("HOME hidden")]];
+  ["ipc", mark("Host sockets hidden")], ["seccomp", mark("Seccomp filter loaded")], ["home", mark("HOME hidden")]];
 const CHECK_ICON = { pass: "✓", fail: "✕", unknown: "?", off: "○" };
 const FINDINGS = {
   older_copy: mark("The log is an older copy than its checkpoint of {when}: the actions recorded after it are gone."),

@@ -134,7 +134,8 @@ def sandbox_command(script: Path, workdir: Path) -> list[str] | None:
         return None
     runner = [os.path.realpath(sys.executable), "-I"] if script.suffix == ".py" else ["/bin/sh"]
     prefix = os.path.realpath(sys.prefix)
-    return [bwrap, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp",
+    # /run hidden too: a Unix socket there (docker.sock, the buses, /run/user) crosses the network namespace
+    return [bwrap, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/run",
             "--tmpfs", os.path.realpath(Path.home()), "--ro-bind", prefix, prefix,
             "--ro-bind", str(workdir.resolve()), "/tmp/work", "--ro-bind", str(script.resolve()), f"/tmp/{script.name}",
             "--unshare-all", "--die-with-parent", "--new-session", "--chdir", "/tmp/work", "--clearenv",
