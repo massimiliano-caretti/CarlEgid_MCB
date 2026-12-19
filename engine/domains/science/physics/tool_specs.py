@@ -161,7 +161,8 @@ COMPUTE_HINTS = {      # phys_compute: argument hints of some operations (the ot
     "compton": 'angle_deg, wavelength_pm | energy_keV',
     "decay": (
         'time, time_unit: s|min|h|d|yr, half_life | mean_life | decay_constant, n0 | activity0_Bq | mass_g + '
-        'molar_mass_g_mol'),
+        'molar_mass_g_mol; dose of a point source: gamma_constant_uSv_m2_MBq_h (the nuclide\'s), distance_m, '
+        'shield_mm + hvl_mm'),
     "binding_energy": 'Z, A, atomic_mass_u',
     "thin_lens": 'focal_length, object_distance | image_distance',
     "lensmaker": 'n, r1, r2, thickness',

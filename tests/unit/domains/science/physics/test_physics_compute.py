@@ -121,6 +121,28 @@ def test_photons_nuclear_and_decay():
     assert abs(iron["check"]["difference_percent"]) < 2
 
 
+def test_decay_dose_of_a_point_source():
+    """Dose rate and dose of a decaying point source (agent review I181), worked out by hand."""
+    # long-lived source, 100 MBq at 2 m, constant 0.1 uSv m2 / (MBq h): 2.5 uSv/h, 8 h -> 20 uSv (decay negligible)
+    steady = theory.decay(8, half_life=30.17 * 8766, activity0_Bq=100e6, time_unit="h",
+                          gamma_constant_uSv_m2_MBq_h=0.1, distance_m=2)["dose"]
+    assert steady["rate_start_uSv_h"] == pytest.approx(2.5) and steady["dose_uSv"] == pytest.approx(20, rel=1e-4)
+    # a 400 MBq F-18 source (109.77 min) at 1 m decayed away: dose = rate x mean life (2.6395 h) = 150.98 uSv;
+    # two half-value layers let a quarter through
+    whole = theory.decay(48 * 60, half_life=109.77, activity0_Bq=400e6, time_unit="min",
+                         gamma_constant_uSv_m2_MBq_h=0.143, distance_m=1)["dose"]
+    assert whole["dose_uSv"] == pytest.approx(0.143 * 400 * 109.77 / 60 / math.log(2), rel=1e-3)
+    assert whole["check"]["agrees"] and whole["rate_end_uSv_h"] < whole["rate_start_uSv_h"]
+    shielded = theory.decay(8, half_life=30.17 * 8766, activity0_Bq=100e6, time_unit="h",
+                            gamma_constant_uSv_m2_MBq_h=0.1, distance_m=2, shield_mm=13, hvl_mm=6.5)["dose"]
+    assert shielded["transmission"] == pytest.approx(0.25) and shielded["dose_uSv"] == pytest.approx(5, rel=1e-4)
+    for missing, words in (({"distance_m": 1}, "needs the activity"), ({"activity0_Bq": 1e6}, "distance_m"),
+                           ({"activity0_Bq": 1e6, "distance_m": 1, "shield_mm": 5}, "half-value layer")):
+        with pytest.raises(theory.PhysicsError, match=words):
+            theory.decay(1, half_life=2, gamma_constant_uSv_m2_MBq_h=0.1, **missing)
+    assert "dose" not in theory.decay(1, half_life=2, activity0_Bq=1e6)          # unchanged without the constant
+
+
 def test_optics():
     lens = theory.thin_lens(10, object_distance=30)
     assert lens["image_distance"] == pytest.approx(15) and lens["magnification"] == pytest.approx(-0.5)

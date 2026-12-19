@@ -67,8 +67,15 @@ def compton(angle_deg: float, wavelength_pm: float | None = None, energy_keV: fl
 
 def decay(time: float = 0.0, half_life: float | None = None, mean_life: float | None = None,
           decay_constant: float | None = None, n0: float | None = None, activity0_Bq: float | None = None,
-          mass_g: float | None = None, molar_mass_g_mol: float | None = None, time_unit: str = "s") -> dict:
-    """Radioactive decay: N(t), A(t), remaining fraction, specific activity; times all in `time_unit`."""
+          mass_g: float | None = None, molar_mass_g_mol: float | None = None, time_unit: str = "s",
+          gamma_constant_uSv_m2_MBq_h: float | None = None, distance_m: float | None = None,
+          shield_mm: float = 0.0, hvl_mm: float | None = None) -> dict:
+    """
+    Radioactive decay: N(t), A(t), remaining fraction, specific activity; times all in `time_unit`. With the
+    nuclide's dose-rate constant (gamma_constant_uSv_m2_MBq_h, from its data sheet) and a distance: the dose rate of
+    a point source (inverse square) at the start and at `time`, and the dose received from 0 to `time` (the integral
+    of the decaying activity), reduced by a shield of shield_mm with half-value layer hvl_mm.
+    """
     seconds = {"s": 1.0, "min": 60.0, "h": 3600.0, "d": 86400.0, "yr": 365.25 * 86400.0}.get(time_unit)
     if seconds is None:
         raise PhysicsError("time_unit: s, min, h, d or yr")
@@ -98,7 +105,38 @@ def decay(time: float = 0.0, half_life: float | None = None, mean_life: float | 
                            "agrees": _agree(n, float(n0) * 0.5 ** (float(time) * lam / math.log(2)), 1e-9)})
         if molar_mass_g_mol is not None:
             data["specific_activity_Bq_per_g"] = lam_s * NA / float(molar_mass_g_mol)
+    if gamma_constant_uSv_m2_MBq_h is not None:
+        data["dose"] = _point_source_dose(float(gamma_constant_uSv_m2_MBq_h), distance_m, shield_mm, hvl_mm,
+                                          None if n0 is None else lam_s * float(n0), lam_s, float(time) * seconds)
     return _out(**data)
+
+
+def _point_source_dose(gamma: float, distance_m, shield_mm: float, hvl_mm, activity0_Bq, lam_s: float,
+                       seconds: float) -> dict:
+    """Dose rate and integrated dose of a decaying point source (no build-up, no scatter: a first estimate)."""
+    if activity0_Bq is None:
+        raise PhysicsError("the dose needs the activity: give activity0_Bq, n0 or mass_g + molar_mass_g_mol")
+    if distance_m is None or float(distance_m) <= 0:
+        raise PhysicsError("the dose needs distance_m > 0 from the source")
+    if gamma <= 0:
+        raise PhysicsError("gamma_constant_uSv_m2_MBq_h must be positive")
+    shield = 1.0
+    if float(shield_mm or 0) > 0:
+        if not hvl_mm or float(hvl_mm) <= 0:
+            raise PhysicsError("a shield needs its half-value layer hvl_mm for this energy and material")
+        shield = 0.5 ** (float(shield_mm) / float(hvl_mm))
+    per_bq = gamma * 1e-6 / float(distance_m) ** 2 * shield          # µSv/h per Bq at that distance
+    integral_bq_h = activity0_Bq * -math.expm1(-lam_s * seconds) / lam_s / 3600.0
+    steps = 2000                                                      # independent route: midpoint sum
+    width = seconds / steps
+    midpoint = sum(activity0_Bq * math.exp(-lam_s * (i + 0.5) * width) for i in range(steps)) * width / 3600.0
+    dose = per_bq * integral_bq_h
+    return {"rate_start_uSv_h": per_bq * activity0_Bq, "rate_end_uSv_h": per_bq * activity0_Bq
+            * math.exp(-lam_s * seconds), "dose_uSv": dose, "transmission": shield, "distance_m": float(distance_m),
+            "model": "point source, inverse square, half-value-layer shield (no build-up, no scatter, no "
+                     "self-absorption): a first estimate, never a radiation-protection assessment",
+            "check": {"dose_midpoint_sum_uSv": per_bq * midpoint,
+                      "agrees": _agree(dose, per_bq * midpoint, 1e-5, 1e-30)}}
 
 
 def binding_energy(Z: int, A: int, atomic_mass_u: float | None = None) -> dict:
