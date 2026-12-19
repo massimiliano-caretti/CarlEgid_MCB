@@ -14,6 +14,8 @@ Acceptance and static checks of the safe-mode samples (agentless.py).
   select(candidates, baseline_failures, ...) the eligible patch (no failing test introduced: by name when both runs
                                              name their failures, arena.introduced_failures; else by count)
   summed(results, targets)                   the counts (and failing test names) of several runs added up
+  must_pass(results, targets, failing)       the reproduction / named tests judged by identity (same_test.py): the
+                                             same test failing before must run and pass after (CRIT-5)
 """
 
 from __future__ import annotations
@@ -120,6 +122,27 @@ def summed(results: dict[str, dict | None], targets: list[str]) -> dict | None:
         total["failing_names"] = None if names is None or total["failing_names"] is None else (
             total["failing_names"] + [name for name in names if name not in total["failing_names"]])
     return total
+
+
+def must_pass(results: dict[str, dict | None], targets: list[str], failing_before: list[str] | None = None) -> dict:
+    """The same-test fates (engine/coding/verification/same_test.py) of tests that must pass after the patch: for each
+    target, the ids of it that failed before (failing_before; else the target itself) in the target's run after. A
+    test skipped, removed, renamed or not identified there never counts as passing (CRIT-5)."""
+    from engine.coding.verification import same_test
+
+    merged: dict[str, list[str]] = {fate: [] for fate in same_test.FATES}
+    for target in targets:
+        wanted = [name for name in failing_before or [] if same_test.belongs(target, name)] or [target]
+        for fate, names in same_test.fates(wanted, results.get(target), selection=[target]).items():
+            merged[fate] += [name for name in names if name not in merged[fate]]
+    return merged
+
+
+def not_passing(fates: dict) -> int:
+    """Tests of must_pass() known NOT to have run and passed after, other than a failure the counts already hold."""
+    from engine.coding.verification import same_test
+    return sum(len(fates.get(fate) or []) for fate in same_test.FATES
+               if fate not in (same_test.FIXED, same_test.STILL_FAILING, same_test.UNKNOWN))
 
 
 def _introduced(candidate, baseline_failures: int, baseline_names: list[str] | None) -> tuple[bool, list[str]]:

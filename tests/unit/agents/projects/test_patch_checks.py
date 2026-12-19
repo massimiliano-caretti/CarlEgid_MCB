@@ -73,8 +73,12 @@ class FakeTests:
             failing.append("test_old.py::test_legacy")
         if self.extra and fixed and not target:
             failing.append("test_other.py::test_side")
-        return {"passed": 3 - len(failing) if not target else int(not failing), "failed": len(failing), "errors": 0,
-                "failing_names": failing, "timed_out": self.timed_out, "command": "pytest -q " + target}
+        suite = ["test_calc.py::test_add", "test_old.py::test_legacy", "test_other.py::test_side"]
+        if not (worktree.path / "test_calc.py").exists():
+            suite[0] = "test_more.py::test_more"
+        passing = [name for name in (suite[:1] if target else suite) if name not in failing]
+        return {"passed": len(passing), "failed": len(failing), "errors": 0, "failing_names": failing,
+                "passed_names": passing, "timed_out": self.timed_out, "command": "pytest -q " + target}
 
 
 def run_project(services, folder, writer, tests, plan=None):
@@ -125,7 +129,8 @@ def test_a_recorded_reproduction_is_run_red_on_the_base_and_green_on_the_combina
     found = finished.integration["checks"]
     assert found["reproduction"] == {"test": "test_calc.py", "task": "b"}
     assert tests.seen == [("", "fixed"), ("test_calc.py", "fixed"), ("test_calc.py", "base")]
-    assert found["proven"] == {"how": "reproduction", "red": True, "green": True}
+    assert found["proven"] == {"how": "reproduction", "red": True, "green": True,
+                               "fates": {"fixed": ["test_calc.py::test_add"]}}
     assert found["state"] == checks.VERIFIED
 
 

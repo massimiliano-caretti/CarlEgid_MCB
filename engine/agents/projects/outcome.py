@@ -6,7 +6,9 @@ tasks' states and results), never from what a role claimed, so it cannot drift f
 The scale, best first:
   reproduced_fixed       the checks verified the combined change AND a measured red -> green: a recorded reproduction
                          test failing on the base and passing on the combination, or base failures the patch fixed
-                         (agent.project_patch_baseline). The only outcome that says the problem was solved
+                         (agent.project_patch_baseline), each the SAME test by its id, really run (a test skipped,
+                         removed, deselected or renamed after is never fixed: same_test.py, CRIT-5). The only outcome
+                         that says the problem was solved
   plausible_fix          the checks verified the combined change (tests ran, passed, none failed, nothing timed out),
                          but nothing reproduced the problem first: it may well be fixed, it is not proven
   pre_existing_failures  the only failures are ones the base has too: the patch broke nothing the tests see
@@ -71,6 +73,10 @@ def _from_checks(found: dict) -> tuple[str, str]:
                if proven.get("how") == "reproduction" else
                f"{len(proven.get('fixed') or [])} test(s) failing on the base pass on the combined change")
         return REPRODUCED_FIXED, f"{why}; {how}" if why else how
+    if proven.get("red"):                       # failing before, but not the same test seen passing after
+        from engine.coding.verification.same_test import summary
+        lost = summary(proven.get("fates")) or "the test failing before did not pass after"
+        return PLAUSIBLE_FIX, f"{why}; not proven fixed, the test failing before was not seen passing after: {lost}"
     if proven.get("how") == "reproduction" and not proven.get("red"):
         return PLAUSIBLE_FIX, f"{why}; the reproduction test did not fail on the base: the problem was not reproduced"
     return PLAUSIBLE_FIX, f"{why}; nothing reproduced the problem first (no test failing before the change)"

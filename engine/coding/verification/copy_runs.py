@@ -32,6 +32,7 @@ class CopyRun:
     ok: bool = False
     passed: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
     failure: str = ""                   # the essential failure text of the first failing test (or the run's output)
     not_run: str = ""                   # why it did not run
     timed_out: bool = False
@@ -91,7 +92,7 @@ async def run_tests(session: Any, files: list[str], *, original: bool = False, e
         text = next((outcome.failures.get(test_id, "") for test_id in failing if outcome.failures.get(test_id)), "")
         executed = bool(record.executed)
         return CopyRun(ran=executed, ok=record.ok and executed, passed=list(record.passed), failed=failing,
-                       failure=text[-FAILURE_CHARS:], timed_out=record.timed_out,
+                       skipped=list(record.skipped), failure=text[-FAILURE_CHARS:], timed_out=record.timed_out,
                        not_run="" if record.executed else "no test of the selection ran")
     except asyncio.CancelledError:
         raise

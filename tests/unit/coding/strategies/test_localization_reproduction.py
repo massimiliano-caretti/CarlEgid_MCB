@@ -439,7 +439,9 @@ def test_arena_attempt_runs_the_reproduction_test_in_its_copy(services, tmp_path
     async def fake_tests(context, where, command, target):
         runs.append((where, target))
         fixed = "2 * rate" not in (where / "app/money.py").read_text()
-        return {"passed": 1 if fixed else 0, "failed": 0 if fixed else 1, "errors": 0, "output": ""}
+        name = "tests/test_repro_billing.py::test_discount_applied_once"         # the run names its tests (CRIT-5)
+        return {"passed": 1 if fixed else 0, "failed": 0 if fixed else 1, "errors": 0, "output": "",
+                "passed_names": [name] if fixed else [], "failing_names": [] if fixed else [name]}
     monkeypatch.setattr(arena_runner.scoring, "run_worktree_tests", fake_tests)
 
     async def emit(event):

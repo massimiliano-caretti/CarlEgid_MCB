@@ -99,7 +99,7 @@ async def run_worktree_tests(context: ToolContext, root: Path, test_command: str
         passed, failed, errors, uncounted = parse_test_outcome(output, code)
         return {"passed": passed, "failed": failed, "errors": errors, "uncounted": uncounted, "output": output[-3000:],
                 "failing_names": failing_names(output, failed + errors), "command": test_command[:300],
-                "timed_out": code == -1 and output.startswith("Timed out")}
+                "timed_out": code == -1 and output.startswith("Timed out"), **_printed_names(output, passed)}
     from engine.agents.loop.invoke import ORIGIN_INTERNAL, invoke_tool    # a model-chosen target: the checked path
     from engine.coding.verification.run_counts import result_failing_names
     from engine.tools.code.tests import RUN_TESTS_TOOL, RunTestsTool
@@ -110,16 +110,47 @@ async def run_worktree_tests(context: ToolContext, root: Path, test_command: str
     passed, failed, errors = parse_test_counts(result.output)
     errors += int(not (passed or failed or errors) and not result.ok)    # nothing counted and a failure: one error
     record = getattr(result, "test_record", None)          # the evidence log's record: its command and timeout
+    from engine.coding.verification.same_test import outcomes
+    ids = outcomes(record) if record is not None else None      # the evidence record's per-test ids, else the text
+    named = {"passed_names": [i for i, state in ids.items() if state == "passed"],
+             "skipped_names": [i for i, state in ids.items() if state == "skipped"]} if ids \
+        else _printed_names(result.output, passed)
     return {"passed": passed, "failed": failed, "errors": errors, "output": result.output[-3000:],
             "failing_names": result_failing_names(result, failed + errors),
             "command": str(getattr(record, "command", "") or "")[:300],
-            "timed_out": bool(getattr(record, "timed_out", False))}
+            "timed_out": bool(getattr(record, "timed_out", False)), **named}
+
+
+def _printed_names(output: str, passed: int) -> dict:
+    """passed_names / skipped_names of a run that only printed its tests (None when it did not name the passing
+    ones): the identity of each test, for the same-test rule (engine/coding/verification/same_test.py)."""
+    from engine.coding.verification.same_test import names_in
+
+    found = names_in(output)
+    passing = [name for name, outcome in found.items() if outcome == "passed"]
+    return {"passed_names": passing if passing or not passed else None,
+            "skipped_names": [name for name, outcome in found.items() if outcome == "skipped"]}
+
+
+def reproduction_passed(result: dict | None, tests: list[str] | None) -> bool:
+    """The reproduction test passed on an attempt: each of ITS tests (the confirmed reproduction's names, else every
+    test the run named) ran and passed; one skipped, missing or failing, or a run that names no test, is no pass."""
+    from engine.coding.analysis.reproduction import outcome_passed
+    from engine.coding.verification import same_test
+
+    if not result or not outcome_passed(result["passed"], result["failed"], result["errors"]):
+        return False
+    now = same_test.outcomes(result) or {}
+    wanted = list(tests or [])
+    if not any(same_test.seen(name, now) for name in wanted):
+        wanted = list(now)                  # names in another form than the run's ids: every test the run named
+    return bool(wanted) and same_test.proven(same_test.fates(wanted, result))
 
 
 async def score_reproduction(context: ToolContext, work_context: ToolContext, root: Path, record: ArenaRecord,
                              attempt: AttemptResult) -> None:
     """Bug task with a confirmed reproduction test (engine/coding/analysis/reproduction.py): it must pass on the attempt."""
-    from engine.coding.analysis.reproduction import current_test, materialize, outcome_passed
+    from engine.coding.analysis.reproduction import current_test, materialize
 
     test = current_test(context)
     if test is None:
@@ -135,7 +166,7 @@ async def score_reproduction(context: ToolContext, work_context: ToolContext, ro
     if result is None:
         return
     attempt.repro_ran, attempt.repro_test = True, test.path
-    attempt.repro_passed = outcome_passed(result["passed"], result["failed"], result["errors"])
+    attempt.repro_passed = reproduction_passed(result, list(getattr(test, "tests", None) or []))
 
 
 async def judge_attempt(context: ToolContext, task: str, attempt: AttemptResult) -> None:

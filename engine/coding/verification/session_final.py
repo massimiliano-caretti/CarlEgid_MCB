@@ -28,6 +28,18 @@ from engine.coding.verification.session_report import (
 )
 
 
+def effective_ids(target: str, reds: list[str], status: dict[str, str], framework: str) -> list[str]:
+    """The ids of `target` red in the original copy that ran and PASSED in the project (status: the evidence log's
+    latest status per id): a case skipped in the project proves nothing, the same test must be green (CRIT-5)."""
+    from engine.coding.verification import same_test
+
+    now = {i: state for i, state in status.items() if target_matches(target, i, framework)}
+    run = {"passed_names": [i for i, state in now.items() if state == PASSED],
+           "failing_names": [i for i, state in now.items() if state in (FAILED, ERROR)],
+           "skipped_names": [i for i, state in now.items() if state not in (PASSED, FAILED, ERROR)]}
+    return same_test.fates(reds, run)[same_test.FIXED]
+
+
 def _merge_first(report: VerificationReport, first: VerificationReport) -> None:
     """`first`'s findings, runs, skipped reasons and proofs put before `report`'s (the order of a sequential run)."""
     report.findings[:0] = first.findings
@@ -343,9 +355,10 @@ class FinalMixin:
             matched = [i for i in all_ids if target_matches(target, i, framework.name)]
             if matched and all(i in record.passed for i in matched):
                 ineffective.append(target)
-            elif not record.timed_out and any(i in record.failed and not wrong_red(outcome.failures.get(i, ""))
-                                              for i in matched):
-                effective.append(target)                 # it FAILS for the bug without the change: proven
+            elif not record.timed_out and (reds := [i for i in matched if i in record.failed
+                                                    and not wrong_red(outcome.failures.get(i, ""))]) \
+                    and len(effective_ids(target, reds, status, framework.name)) == len(reds):
+                effective.append(target)                 # it FAILS for the bug without the change, the same id passes
             else:
                 # errored / not run / timed out in the original copy, or failed on an import, syntax, fixture or
                 # missing-name error (wrong_red): red for an unrelated reason, not a proof either way

@@ -12,11 +12,11 @@ imports.
 |---|---|---|---|---|
 | launch | — | 1 | app 1 | 0 |
 | main | — | 1 | app 1 | 0 |
-| agents | 0 | 459 | core 404, coding 225, llm 126, tools 123, assistant 61, security 61, memory 44, storage 44, domains 28, integrations 12, knowledge 11, sandbox 11, formats 8, maintenance 3 | 11 |
+| agents | 0 | 459 | core 404, coding 228, llm 126, tools 123, assistant 61, security 61, memory 44, storage 44, domains 28, integrations 12, knowledge 11, sandbox 11, formats 8, maintenance 3 | 11 |
 | api | 0 | 288 | core 401, security 133, assistant 113, agents 106, integrations 90, llm 74, formats 51, memory 51, tools 40, domains 39, coding 33, storage 31, maintenance 21, app 19, sandbox 14, knowledge 8 | 3 |
 | app | 0 | 19 | core 47, integrations 31, llm 22, agents 21, assistant 20, storage 14, memory 13, security 11, domains 10, api 8, coding 8, sandbox 6, maintenance 5, formats 3, tools 3, knowledge 2 | 5 |
 | assistant | 0 | 322 | core 226, tools 43, agents 25, storage 25, memory 21, formats 17, llm 14, domains 13, security 13, integrations 8, coding 7, sandbox 5, api 1, knowledge 1 | 11 |
-| coding | 0 | 376 | core 166, agents 69, sandbox 41, tools 32, llm 19, domains 14, security 8, storage 8, integrations 6, memory 4, formats 3, assistant 1, maintenance 1 | 12 |
+| coding | 0 | 377 | core 166, agents 69, sandbox 41, tools 32, llm 19, domains 14, security 8, storage 8, integrations 6, memory 4, formats 3, assistant 1, maintenance 1 | 12 |
 | domains | 0 | 1208 | tools 696, core 449, formats 272, coding 46, storage 37, security 31, agents 26, llm 26, sandbox 26, integrations 24, assistant 11, knowledge 8, memory 2 | 10 |
 | formats | 0 | 488 | core 31, domains 15, storage 10, knowledge 4, sandbox 4, security 4, assistant 2, integrations 1, llm 1, tools 1 | 10 |
 | integrations | 0 | 213 | core 224, security 44, assistant 26, coding 26, tools 26, agents 25, storage 21, domains 10, memory 8, formats 7, sandbox 7, knowledge 3, llm 2, app 1 | 11 |
@@ -54,14 +54,14 @@ imports.
 | lab | core 11, llm 1 |
 | loop | core 96, tools 64, coding 53, security 36, assistant 29, llm 29, domains 10, memory 10, storage 10, formats 3, maintenance 2, knowledge 1, sandbox 1 |
 | modes | coding 17, core 11, tools 2, memory 1, storage 1 |
-| projects | coding 10, core 6, integrations 1, sandbox 1, security 1, tools 1 |
+| projects | coding 12, core 6, integrations 1, sandbox 1, security 1, tools 1 |
 | prompts | core 7, memory 3, llm 2, coding 1, storage 1 |
 | recipes | core 4, coding 1, llm 1, tools 1 |
 | replay | core 8, security 1 |
 | review | coding 22, core 21, formats 3, knowledge 2, tools 2, assistant 1, integrations 1, llm 1, memory 1, storage 1 |
 | roles | coding 5, domains 1, tools 1 |
 | runs | core 37, coding 10, llm 9, storage 5, tools 2, assistant 1, security 1 |
-| specialists | core 28, coding 23, tools 15, llm 6, domains 4, security 3, assistant 1, integrations 1, knowledge 1, sandbox 1, storage 1 |
+| specialists | core 28, coding 24, tools 15, llm 6, domains 4, security 3, assistant 1, integrations 1, knowledge 1, sandbox 1, storage 1 |
 | strategy | core 36, coding 21, llm 21, security 7, formats 2, maintenance 1 |
 | tool_choice | llm 9, core 8, tools 6, coding 3, security 3, integrations 1, memory 1, sandbox 1 |
 | virtual_context | core 8, llm 3, memory 3, assistant 1, coding 1, domains 1, storage 1 |

@@ -160,16 +160,29 @@ async def _runs(tests: Tests, worktree: Any, changes: list, reproduction: dict |
 
 
 def _proven(found: dict) -> dict | None:
-    """The measured red -> green of a recorded reproduction, or of the base's failures the patch fixed."""
+    """The measured red -> green of a recorded reproduction, or of the base's failures the patch fixed: by each test's
+    identity (same_test.py), so a test failing before and skipped, removed, deselected or renamed after never counts.
+    {"how", "red", "green", "fates"[, "fixed"]}; None when nothing failed before."""
+    from engine.coding.verification import same_test
+
     green, red = found.get(GREEN), found.get(RED)
     if GREEN in found:
-        return {"how": "reproduction", "red": bool(red) and not red.get("timed_out") and _bad(red) > 0,
-                "green": _passing(green)}
+        reproduced = bool(red) and not red.get("timed_out") and _bad(red) > 0
+        fates = same_test.fates(same_test.failing_ids(red) if reproduced else [], green, before=red,
+                                selection=[(found.get("reproduction") or {}).get("test", "")])
+        if reproduced and same_test.failing_ids(red) is None:
+            fates[same_test.UNKNOWN] = ["(the base run did not name its failing test)"]
+        return {"how": "reproduction", "red": reproduced, "green": _passing(green) and same_test.proven(fates),
+                "fates": same_test.compact(fates)}
     before, after = found.get(BASE), found.get(COMBINED)
-    fixed = sorted((_names(before) or set()) - (_names(after) or set())) if _bad(before) else []
-    if fixed and _passing(after):
-        return {"how": "base", "red": True, "green": True, "fixed": fixed[:MAX_NAMES]}
-    return None
+    failing = same_test.failing_ids(before) if _bad(before) else None
+    if not failing:
+        return None
+    fates = same_test.fates(failing, after, before=before)
+    if not any(names for fate, names in fates.items() if fate != same_test.STILL_FAILING):
+        return None                                       # every base failure still fails: nothing to say here
+    return {"how": "base", "red": True, "green": _passing(after) and same_test.proven(fates),
+            "fixed": fates[same_test.FIXED][:MAX_NAMES], "fates": same_test.compact(fates)}
 
 
 async def verify(services: "PermissionsSandbox", project: Project, tasks: list[Task], tests: Tests,
@@ -194,11 +207,12 @@ async def verify(services: "PermissionsSandbox", project: Project, tasks: list[T
     finally:
         await manager.remove(worktree)
     state, why, new, old = verdict(found[COMBINED], found.get(BASE))
+    proven = _proven({**found, "reproduction": reproduction})
     checks = {"state": state, "why": why, "patch": patch_id(attempt.diff), "at": utc_now_iso(),
               "base": str((start or {}).get("start") or ""), "new_failures": new, "pre_existing": old,
               "runs": [_row(what, run, (reproduction or {}).get("test", "") if what in (GREEN, RED) else "")
                        for what, run in found.items()],
-              "proven": _proven(found), "reproduction": reproduction,
+              "proven": proven, "reproduction": reproduction,
               "files": proof.bind({change.path: change.after for change in changes})}
     combined = found[COMBINED] or {}
     attempt.tests_ran = bool(found[COMBINED])

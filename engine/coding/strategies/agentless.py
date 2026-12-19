@@ -49,9 +49,10 @@ from pathlib import Path
 from typing import Any
 
 from engine.coding.strategies.agentless_checks import (  # noqa: F401 (select, summed: also imported from here)
-    assertion_line, introduced_note, named_tests, select, static_problems, summed)
+    assertion_line, introduced_note, must_pass, named_tests, not_passing, select, static_problems, summed)
 from engine.coding.strategies.agentless_patches import (apply_blocks, code_context, first_code_block, normalize_diff,
                                                        parse_blocks, unified_diff)
+from engine.coding.verification import same_test
 from engine.core.ids import new_id
 
 logger = logging.getLogger(__name__)
@@ -132,6 +133,7 @@ class Candidate:
     repro_passed: bool | None = None
     named_failures: int | None = None                       # tests named in the request still failing (None: not run)
     named_failure: str = ""                                 # their failing assertion
+    named_proven: bool = False                              # each named test failing before ran and passed (by id)
     resample_of: int = 0                                    # number of the invalid sample this one replaces
     votes: int = 1
 
@@ -308,8 +310,8 @@ class _Copies:
 # Pipeline
 # --------------------------------------------------------------------------- #
 
-async def _reproduce(loop, copies: _Copies, request: str, code: str) -> tuple[str, str]:
-    """(path, content) of a reproduction test that fails on the current code for the reported reason, or ("", "")."""
+async def _reproduce(loop, copies: _Copies, request: str, code: str) -> tuple[str, str, list[str]]:
+    """(path, content, failing ids) of a reproduction test failing now for the reported reason, or ("", "", [])."""
     from engine.coding.analysis import reproduction
 
     root = Path(loop._ctx.project_root)
@@ -320,16 +322,16 @@ async def _reproduce(loop, copies: _Copies, request: str, code: str) -> tuple[st
                                                   code=code), 0.2, 21, REPRO_TOKENS)
     content = first_code_block(answer)
     if len(content.strip()) < 20:
-        return "", ""
+        return "", "", []
     results, _ = await copies.run({path: content}, [path])
     result = results.get(path)
     if result is None or not (result["failed"] or result["errors"]):
-        return "", ""                                     # passes (or did not run): it does not reproduce the bug
+        return "", "", []                                 # passes (or did not run): it does not reproduce the bug
     relates, why = reproduction.failure_relates(result["output"], request, reproduction.test_names(content))
     if not relates:
         logger.info("Safe mode: reproduction test discarded (%s)", why)
-        return "", ""
-    return path, content
+        return "", "", []
+    return path, content, list(result.get("failing_names") or [])
 
 
 async def run_pipeline(loop, request_text: str) -> SafeModeResult | None:
@@ -358,12 +360,12 @@ async def run_pipeline(loop, request_text: str) -> SafeModeResult | None:
     try:
         await context.status(msg("Safe mode: writing a reproduction test"))
         try:
-            repro_path, repro_content = await _reproduce(loop, copies, request_text, code)
+            repro_path, repro_content, repro_ids = await _reproduce(loop, copies, request_text, code)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
             logger.warning("Safe mode: reproduction test not written: %s", exc)
-            repro_path, repro_content = "", ""
+            repro_path, repro_content, repro_ids = "", "", []
         result.repro = repro_path
         repro_note = (f"REPRODUCTION TEST ({repro_path}, fails now, must pass after the fix):\n```\n{repro_content}```\n\n"
                       if repro_path else "")
@@ -373,6 +375,7 @@ async def run_pipeline(loop, request_text: str) -> SafeModeResult | None:
         before = (await copies.run({}, related + named))[0] if related or named else {}
         baseline = summed(before, related) if related else None
         named_before = summed(before, named) if named else None
+        named_failing = (named_before or {}).get("failing_names") or []
         if named_before is not None and not (named_before["failed"] or named_before["errors"]):
             named = []                                    # they pass already: nothing to accept against
         result.named = named
@@ -430,6 +433,7 @@ async def run_pipeline(loop, request_text: str) -> SafeModeResult | None:
                 candidate.failing_names = twin.failing_names
                 candidate.repro_passed = twin.repro_passed
                 candidate.named_failures, candidate.named_failure = twin.named_failures, twin.named_failure
+                candidate.named_proven = twin.named_proven
                 continue
             seen[candidate.diff] = candidate
             if time.monotonic() > deadline:
@@ -451,12 +455,19 @@ async def run_pipeline(loop, request_text: str) -> SafeModeResult | None:
                 candidate.tests_ran, candidate.passed = True, tests["passed"]
                 candidate.failures, candidate.failing_names = tests["failed"] + tests["errors"], tests.get("failing_names")
             acceptance = summed(runs, named) if named else None
-            if acceptance is not None:
-                candidate.named_failures = acceptance["failed"] + acceptance["errors"]
-                candidate.named_failure = assertion_line(acceptance["output"]) if candidate.named_failures else ""
+            if acceptance is not None:                    # by identity: a named test skipped after is not passing
+                fates = must_pass(runs, named, named_failing)
+                failing = acceptance["failed"] + acceptance["errors"]
+                candidate.named_failures = failing + not_passing(fates)
+                candidate.named_proven = same_test.proven(fates)
+                candidate.named_failure = assertion_line(acceptance["output"]) if failing else (
+                    same_test.summary(fates) if candidate.named_failures else "")
             if repro_path:
                 repro = runs.get(repro_path)
-                candidate.repro_passed = bool(repro and repro["passed"] and not (repro["failed"] or repro["errors"]))
+                fates = must_pass(runs, [repro_path], repro_ids)
+                counted = bool(repro and repro["passed"] and not (repro["failed"] or repro["errors"]))
+                known = any(names for fate, names in fates.items() if fate != same_test.UNKNOWN)   # else: None
+                candidate.repro_passed = (same_test.proven(fates) if known else None) if counted else False
         vote(result.candidates)
         chosen = select(result.candidates, baseline_failures, require_named, baseline_names)
         result.elapsed_s = time.monotonic() - started
@@ -518,9 +529,9 @@ def _apply(loop, candidate: Candidate) -> None:
 
 def _why(candidate: Candidate, repro: str, named: list[str] | None = None) -> str:
     parts = []
-    if repro:
+    if repro and candidate.repro_passed:
         parts.append(f"makes the reproduction test {repro} pass")
-    if named and candidate.named_failures == 0:
+    if named and candidate.named_failures == 0 and candidate.named_proven:
         parts.append(f"makes the named test {', '.join(named)} pass")
     if candidate.tests_ran:
         parts.append(f"keeps the related tests at {candidate.failures} failing ({candidate.passed} passing)")

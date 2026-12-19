@@ -15,8 +15,11 @@ agent.bug_reproducer_first (off by default) two steps are added:
                               back with what was observed and the missing conditions (data, platform, timing...).
   replay(card, session, ...)  at delivery: the turn's reproduction test (the role's or the agent's own) runs again on
                               the ORIGINAL sources (the red/green copy) and on the code now. The verdict is code's:
-                                fixed            fails before for the reported reason, passes after
+                                fixed            fails before for the reported reason, passes after: the SAME
+                                                 test(s) by id, really run (same_test.py, CRIT-5)
                                 not_fixed        fails before for the reported reason, still fails after
+                                not_proven       fails before, and after that test was skipped, removed, renamed or
+                                                 not identified while others passed: never "fixed" (fates, why)
                                 not_reproduced   passes on the old code too
                                 wrong_failure    fails before, for another reason (import, setup, another error)
                                 blocked          it depends on something not available here (blockers below)
@@ -36,15 +39,15 @@ import re
 from pathlib import Path, PurePosixPath
 from typing import Any, Awaitable, Callable
 
-from engine.coding.verification import copy_runs
+from engine.coding.verification import copy_runs, same_test
 
 logger = logging.getLogger(__name__)
 
 ROLE = "bug-reproducer"
 TEXT_CHARS = 600
 MAX_BLOCKERS = 6
-FIXED, NOT_FIXED, NOT_REPRODUCED, WRONG_FAILURE, BLOCKED, NOT_RUN = (
-    "fixed", "not_fixed", "not_reproduced", "wrong_failure", "blocked", "not_run")
+FIXED, NOT_FIXED, NOT_REPRODUCED, WRONG_FAILURE, BLOCKED, NOT_RUN, NOT_PROVEN = (
+    "fixed", "not_fixed", "not_reproduced", "wrong_failure", "blocked", "not_run", "not_proven")
 BLOCKER_PATTERNS = (
     ("data", re.compile(r"FileNotFoundError|No such file or directory|no such table|relation \"?\w+\"? does not exist|"
                         r"database \"?\w+\"? does not exist|fixture data|sample data|dataset", re.IGNORECASE)),
@@ -280,7 +283,16 @@ async def replay(session: Any, context: Any, loop: Any) -> dict | None:
     if not after.ran:
         data["not_run"] = after.not_run
         return data
-    data["verdict"] = FIXED if after.ok else NOT_FIXED
+    # by each test's identity (CRIT-5): the test failing before must run and pass after, not another one
+    fates = same_test.fates(before.failed, after if after.passed or after.failed or after.skipped else None,
+                            before=before, selection=[relative])
+    data["fates"] = same_test.compact(fates)
+    if fates[same_test.STILL_FAILING] or not after.ok:
+        data["verdict"] = NOT_FIXED
+    elif same_test.proven(fates):
+        data["verdict"] = FIXED
+    else:
+        data["verdict"], data["not_run"] = NOT_PROVEN, same_test.summary(fates)
     return data
 
 

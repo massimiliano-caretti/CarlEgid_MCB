@@ -55,6 +55,8 @@ function reproductionRows(repro) {
   const verdict = {
     fixed: ["ok", t("Reproduction: fails before the change, passes after ({test})", { test })],
     not_fixed: ["bad", t("Reproduction: still fails after the change ({test})", { test })],
+    not_proven: ["warn", t("Reproduction: not proven fixed, the failing test did not run and pass after ({reason})",
+      { reason: repro.not_run || "?" })],
     not_reproduced: ["warn",
       t("Reproduction: passes on the old code too, the bug was not reproduced ({test})", { test })],
     wrong_failure: ["warn", t("Reproduction: fails on the old code for another reason ({reason})",
