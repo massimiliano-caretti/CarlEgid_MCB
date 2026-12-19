@@ -17,6 +17,12 @@ contract.structure), the same probes also run the cases the STRUCTURE implies, e
 The cases join the runner's own list (ProbeOptions.extra_cases), run in the same script under the same per-call
 timeout and budget, and their exceptions are judged by the same rules (a deliberate raise is not a finding). No model
 call; nothing changes when the switch is off or the turn has no structure.
+
+ON THE MATH SIDE (with reasoning.simulation too): RSN-3's executable model is probed the same way, each numeric
+argument at its degenerate (0), minimal and maximal value (the problem's own numbers; ten times the model's value when
+none is larger), in the same sandboxed run as the model (model_bounds: carlegid_math/simulation.py bounds), and the
+points where the answer changes REGIME (computed, its growth case, refused and why) are found by bisection and
+reported (regime_line) beside the model's result.
 """
 
 from __future__ import annotations
@@ -133,3 +139,31 @@ def options_for(loop: Any) -> dict:
     agent = getattr(settings, "agent", None)
     options = ProbeOptions.from_settings(agent) if agent is not None else ProbeOptions()
     return {"options": replace(options, extra_cases=structure_cases(structure))}
+
+
+# --------------------------------------------------------------------------- #
+# The math side: RSN-3's model at its boundary values
+# --------------------------------------------------------------------------- #
+
+def model_bounds(args: dict, structure: Any, integers: tuple[str, ...] = ()) -> dict:
+    """{argument: {"values", "integer"}} of the model's numeric arguments: degenerate, minimal and maximal."""
+    known = [n for n in numbers(structure) if n > 0]
+    found = {}
+    for argument, value in args.items():
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        integer = argument in integers
+        top = max([*known, float(value)])
+        top = top if top > value else float(value) * 10 or 1.0
+        values = sorted({0.0, min([*known, float(value)]), top})
+        found[argument] = {"values": [int(v) for v in values] if integer else values, "integer": integer}
+    return found
+
+
+def regime_line(bounds: dict, limit: int = 2) -> str:
+    """The regime changes in words, those away from the degenerate 0 first, at most `limit` (the hint's room is
+    short): "" when none."""
+    changes = [(change["below"] <= 0, argument, change) for argument, found in bounds.items()
+               for change in found.get("changes") or []]
+    return "; ".join(f"{argument} {change['at']:g}: {change['from']} -> {change['to']}"
+                     for _degenerate, argument, change in sorted(changes, key=lambda c: c[0])[:limit])
