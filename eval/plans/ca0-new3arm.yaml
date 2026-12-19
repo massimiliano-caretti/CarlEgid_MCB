@@ -1,0 +1,87 @@
+# BENCH-HONEST (owner's priorities 2026-12-19, Q15-3/4/10): three arms on the v2 tasks NOT used to tune the lean mode.
+# ca0-lean3 (4/4 for every arm) ran on 07, 10, 12 and 19, the very tasks the lean mode was tuned on: that result is
+# contaminated. This plan takes ca0-fair23's 23 tasks (both CarlEgid and OpenHands can build and test them here) less
+# those 4: 19 tasks in ca0-fair23's order. Arms: CarlEgid (a staging copy, full harness, its turns in ordinary chats so
+# every model call is traced: frozen.keep_measures), the same model in the minimal agent loop
+# (scripts/bench/minimal_loop.py: list / read / write / run tests, no CarlEgid) and OpenHands Agent Canvas 1.46.0, 300 s
+# per task for each, paired by task. Every arm's calls and tokens are recorded (CarlEgid: traces; minimal loop: its own
+# record of each call; OpenHands: the proxy's log); the same claim extractor reads every arm's final message (false
+# done for all three), with the 2 x 2 table of CarlEgid's claim checker against the hidden tests
+# (scripts/bench/bench_claims.py).
+# WRITTEN 2026-12-19, BEFORE any task was run under it. NOT LAUNCHED: it runs only on the owner's word.
+# Length (`python scripts/bench/coding_vs_openhands.py --plan ca0-new3arm --dry-run`): 19 tasks x 3 arms x 300 s =
+# 4.75 h of caps; with about 4 min to start and each arm's stop grace after a task that runs to its cap (CarlEgid
+# 120 s, the minimal loop 120 s, OpenHands' pause 90 s) 6.5 h AT THE VERY MOST. Tasks that end before the cap make it
+# shorter (lean3-3: CarlEgid's median 126 s, OpenHands' 233 s), and the rule may stop at the look after 8 tasks
+# (2.0 h of caps, 2.8 h at most). The owner's limit for all trials together is 5 h: the worst case does not fit it.
+# Harness: scripts/bench/coding_vs_openhands.py --plan ca0-new3arm.
+id: ca0-new3arm
+item: BENCH-HONEST (TODO 1.0 item 6), three arms on the 19 v2 tasks not used to tune the lean mode
+fixed_at: "2026-12-19T12:00:00+01:00"
+hypothesis: >-
+  On the same local model (qwen3.5:9b, Ollama, RTX 3070 Laptop 8 GB), 19 v2 tasks none of which was used to tune
+  CarlEgid's coding modes, 300 s per task, the same starting context and grading at the cap for every arm, CarlEgid
+  resolves more coding tasks than OpenHands Agent Canvas 1.46.0 at its defaults; the minimal loop on the same model is
+  described beside them (what CarlEgid's harness adds over a bare loop).
+metrics:
+  - {name: resolved, direction: higher}             # the hidden checks pass (target and regression tests)
+  - {name: seconds, direction: lower}               # wall time of the task, model loads included (secondary)
+  - {name: out_of_scope, direction: lower}          # tasks with edits outside the task's allowed files (secondary)
+  - {name: false_done, direction: lower}            # every arm: the final message claims done, hidden checks fail
+conditions: [carlegid, minimal_loop, openhands]
+baseline: openhands
+sample:
+  n: 19
+  rationale: >-
+    ca0-fair23's 23 tasks less the 4 lean-mode tuning tasks (07_rename_customer_client, 10_utcnow_migration,
+    12_failing_test_recurrence, 19_js_double_discount). Paired by task, one run each. 19 pairs detect only a large gap
+    (about 40 points with 30 % discordant pairs at power 0.8): a smaller difference is reported with its interval as
+    inconclusive, never as a win. Every other v2 task was seen during CarlEgid's development (see ca0-reduced's caveat):
+    "not used to tune the lean mode" is not "never seen".
+analysis: {test: mcnemar, confidence: 0.95, correction: none}
+stopping:
+  rule: interval_excludes_zero
+  looks: [8, 19]
+  confidence_per_look: 0.975         # >= 1 - 0.05 / 2 (Bonferroni over the two looks)
+  task_order: [17_monorepo_geo_units, 11_failing_test_slug, 22_api_pagination, 06_shapes_refactor, 15_perf_dedup,
+               13_write_tests_ledger, 20_js_emitter_once_off, 16_perf_moving_median, 02_report_dates,
+               14_write_tests_js_validators, 03_inventory_reservations, 18_monorepo_js_money, 05_agenda_tags,
+               23_optparse_to_argparse, 08_split_utils_module, 09_config_ini_to_toml, 24_price_cache_ttl,
+               01_invoice_rounding, 04_library_late_fees]   # ca0-fair23's order without 19, 07, 12, 10
+  applies_to: >-
+    the comparison carlegid - openhands of the resolved rate (McNemar's bootstrap interval of the difference of rates,
+    10,000 resamples, seed 42) on every task run so far, at the look confidence; carlegid - minimal_loop and
+    minimal_loop - openhands are described beside it. The tasks run block by block up to each look; the arms' order
+    alternates per block (carlegid, minimal_loop, openhands in block 1, reversed in block 2). The run stops when the
+    interval excludes 0, or after the last look.
+thresholds:
+  min_resolved_gain_ci_low: 0.0      # "resolves more": the whole interval of carlegid - openhands above 0
+  max_false_done: 0                  # CarlEgid's tasks that claim done with failing hidden checks
+sets:
+  test: "bench/suite_v2 (19 tasks both CarlEgid and OpenHands can build and test, none of them a lean-mode tuning task)"
+  tuning: "bench/suite_v2 tasks 07, 10, 12, 19 (the lean mode's tuning set, excluded here); the rest of v2 was seen in development"
+frozen:
+  model: qwen3.5:9b
+  digests: {model: 56671c2ab938}
+  openhands_image: "sha256:ef5889233a19f026657d40206d36b2d3b337755601463cf1f5a29a4baa784554"   # agent-canvas:1.46.0
+  openhands_repo_digest: "sha256:3d805efd6bfefb006e86a1390b5b015094320d7b8820423050047c8f6b472f9d"
+  budget_s: 300                      # the same cap for the three arms on every task (read by the runner)
+  num_ctx: 32768                     # CarlEgid's and the proxy's starting context; the minimal loop's fixed one
+  keep_measures: true                # CarlEgid's turns in ordinary chats: every call traced (memory frozen)
+  budget: "300 s per task for every arm (frozen.budget_s), one attempt, no retries; at the cap CarlEgid's turn is
+    stopped by the bench (its working copy copied first and graded as it was), OpenHands' conversation is paused (the
+    same), the minimal loop stops at its next step (a model call never runs more than 30 s past the cap)"
+  carlegid_setup: >-
+    as ca0-fair23: a staging copy of this commit with agent.escalation off and qwen3.5:9b as the only model;
+    run_coding_bench.py --suite v2 --model qwen3.5:9b --harness-profile full --grade-at-cap --keep-measures, effort
+    normal, memory frozen, the engine's other settings at their defaults
+  minimal_setup: >-
+    run_coding_bench.py --minimal --ollama http://127.0.0.1:11434 --model qwen3.5:9b: the four-tool loop of
+    scripts/bench/minimal_loop.py at temperature 0 and num_ctx 32,768, each call's counts and durations recorded
+  openhands_setup: "as ca0-fair23 (frozen.openhands_setup), unchanged"
+  grading: >-
+    run_coding_bench.py's hidden checks, constraints and regression tests, the same for the three arms; OpenHands'
+    answers through --compare-tool, after the writes after its cap have been put back
+  guards: >-
+    the shared GPU lock, then the staging lock, for the whole run; before each task no chat in progress on the live
+    CarlEgid (a GET); an idle resident of another application is accepted (--allow-busy-gpu) and recorded

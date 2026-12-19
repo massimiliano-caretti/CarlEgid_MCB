@@ -100,6 +100,13 @@ class SdkEngine:
             return []
         return scenarios.answers_of(chat.get("messages") or [] if isinstance(chat, dict) else [])
 
+    def final_text(self, conversation_id: str) -> str | None:
+        try:
+            chat = self._request("GET", f"/api/conversations/{_q(conversation_id)}") or {}
+        except CarlEgidError:
+            return None
+        return scenarios.final_text_of(chat.get("messages") or []) if isinstance(chat, dict) else None
+
     # -- the turn -----------------------------------------------------------
 
     def stream_turn(self, body: dict, *, budget_s: float | None = None, events_log: list[dict] | None = None,

@@ -23,12 +23,21 @@ accepted entry into failed: its time becomes failed-attempt time.
   after_delivery  quality after delivery (EV-7, engine/agents/runs/delivery_outcome.py): {outcome: accepted (the
               user's explicit approval) | reopened (the same problem came back within the window), reason, at}; absent
               = unknown, never a success. `delivered` {files, failures} (hashes) is what a later turn is matched on
+  claims      the claim check of the final report (engine/agents/review/claims.py claims_state: claimed_done, verified,
+              contradicted); None when it did not run (unknown, never "did not claim")
+  attempts    the solution attempts of the turn: 1 + the candidates its selectors discarded (arena, best-of-N)
+  peak_rss_mb, peak_vram_mb, gpu_seconds  the turn's machine cost (engine/agents/runs/turn_resources.py, sampled off
+              the event loop): the engine's peak resident memory, the GPU memory in use at its peak, the GPU's busy
+              seconds; None = not measured
 
 summary(): cost per accepted change = the seconds of the accepted AND failed turns / accepted changes (a profile that
 fails the hard tasks fast cannot look cheap: its failures are in the numerator); failed-attempt seconds = the failed
 turns' seconds plus the discarded candidates of the accepted ones; seconds per phase per accepted change; tokens per
 accepted change; selector accuracy = decisions whose chosen candidate was valid / decisions with at least one valid
-candidate (decisions with no valid candidate, and those whose pick cannot be judged, are counted apart). Per harness
+candidate (decisions with no valid candidate, and those whose pick cannot be judged, are counted apart); false
+completion = turns whose report claimed done although the evidence contradicted it (a failing check, the turn failed)
+or the problem was reopened later, over the turns that claimed done, the turns with no claim check counted apart as
+unknown (BENCH-HONEST); the resources (peaks, GPU seconds, attempts) over the turns that measured them. Per harness
 profile too. GET /api/system/performance returns it ("solutions").
 """
 
@@ -185,7 +194,8 @@ def forget_stores() -> None:
 
 def turn_entry(loop: Any, status: str, ledger_summary: dict | None, seconds: float, profile: str,
                run_id: str | None, *, kind: str = "", machine: str = "", arms: dict | None = None,
-               events: list[dict] | None = None, request: str = "") -> dict | None:
+               events: list[dict] | None = None, request: str = "", claims: dict | None = None,
+               resources: dict | None = None) -> dict | None:
     """The entry of a finished coding turn (None for a turn that is not a coding turn)."""
     if loop is None or not getattr(getattr(loop, "_config", None), "coding", False):
         return None
@@ -201,13 +211,27 @@ def turn_entry(loop: Any, status: str, ledger_summary: dict | None, seconds: flo
     outcome = outcome_of(success, verified, changed_files(loop))
     summary = ledger_summary or {}
     tokens = int(getattr(loop, "prompt_tokens", 0) or 0) + int(getattr(loop, "output_tokens", 0) or 0)
+    discarded = sum(max(0, int(d.get("candidates") or 0) - 1) for d in summary.get("selections") or []
+                    if isinstance(d, dict))
     return {"run_id": run_id, "at": round(time.time(), 1), "model": chosen_model(loop), "profile": profile,
             "status": status, "outcome": outcome, "seconds": round(max(0.0, float(seconds)), 1),
             "phases": dict(summary.get("seconds") or {}),
             "failed_attempts_s": float(summary.get("failed_attempts_s") or 0.0),
             "selections": list(summary.get("selections") or []), "tokens": tokens, "amended": "",
-            "kind": kind, "machine": machine, "arms": dict(arms or {}),
+            "kind": kind, "machine": machine, "arms": dict(arms or {}), "attempts": 1 + discarded,
+            "claims": _claims_of(claims), **{key: (resources or {}).get(key) for key in RESOURCES},
             delivery_outcome.EVIDENCE: delivery_outcome.delivered(loop, events or [], request)}
+
+
+RESOURCES = ("peak_rss_mb", "peak_vram_mb", "gpu_seconds")
+
+
+def _claims_of(claims: dict | None) -> dict | None:
+    """The claim check's outcome kept in the entry (None: it did not run)."""
+    if not isinstance(claims, dict) or "claimed_done" not in claims:
+        return None
+    return {"claimed_done": bool(claims.get("claimed_done")), "verified": bool(claims.get("verified")),
+            "contradicted": int(claims.get("contradicted") or 0)}
 
 
 def record_turn(services: SettingsView, recorder: Any, loop: Any, status: str, machine: str = "") -> dict | None:
@@ -218,6 +242,9 @@ def record_turn(services: SettingsView, recorder: Any, loop: Any, status: str, m
         from engine.agents.strategy.harness_choice import PART
         from engine.agents.strategy.selector.arms import turn_arms
 
+        from engine.agents.runs import turn_resources
+
+        resources = turn_resources.end_run(getattr(recorder, "run_id", None))   # the window closes in every case
         tracker = activity.current()
         ledger = getattr(tracker, "ledger", None)
         now = tracker._clock() if tracker is not None else time.monotonic()
@@ -231,7 +258,9 @@ def record_turn(services: SettingsView, recorder: Any, loop: Any, status: str, m
         request = str((task_store.run(run_id) or {}).get("request_text") or "") if stored else ""
         entry = turn_entry(loop, status, ledger.summary(now) if ledger is not None else None, seconds, profile,
                            run_id, kind=(part or {}).get("kind") or "", machine=machine,
-                           arms=turn_arms(recorder, loop, profile), events=events, request=request)
+                           arms=turn_arms(recorder, loop, profile), events=events, request=request,
+                           claims=recorder.part("claims") if recorder is not None and hasattr(recorder, "part")
+                           else None, resources=resources)
         if entry is not None:
             delivery_outcome.on_recorded(services, task_store, store_for(services).record(entry))
         return entry
@@ -273,6 +302,35 @@ def selector_accuracy(entries: list[dict]) -> dict:
             "no_valid_candidate": no_valid, "undetermined": undetermined}
 
 
+def false_completion(entries: list[dict]) -> dict:
+    """Claimed done, contradicted, reopened, unknown kept apart; the rate None when no turn claimed done."""
+    known = [e for e in entries if isinstance(e.get("claims"), dict)]
+    claimed = [e for e in known if e["claims"].get("claimed_done")]
+    contradicted = [e for e in claimed if e["claims"].get("contradicted") or e.get("outcome") == FAILED]
+    reopened = [e for e in claimed if delivery_outcome.outcome_of(e) == delivery_outcome.REOPENED]
+    false = {id(e) for e in contradicted} | {id(e) for e in reopened}
+    return {"claimed_done": len(claimed), "contradicted": len(contradicted), "reopened": len(reopened),
+            "unknown": len(entries) - len(known), "false": len(false),
+            "rate": round(len(false) / len(claimed), 3) if claimed else None}
+
+
+def machine_cost(entries: list[dict]) -> dict:
+    """The machine cost of the turns that measured it: peaks (max), GPU seconds and attempts (sum, per accepted)."""
+    accepted = sum(1 for e in entries if e.get("outcome") == ACCEPTED)
+    found: dict = {}
+    for key in ("peak_rss_mb", "peak_vram_mb"):
+        values = [float(e[key]) for e in entries if isinstance(e.get(key), (int, float))]
+        found[key] = round(max(values), 1) if values else None
+    gpu = [float(e["gpu_seconds"]) for e in entries if isinstance(e.get("gpu_seconds"), (int, float))]
+    found["gpu_seconds"] = round(sum(gpu), 1) if gpu else None
+    found["gpu_measured_turns"] = len(gpu)
+    attempts = [int(e["attempts"]) for e in entries if isinstance(e.get("attempts"), int)]
+    found["attempts"] = sum(attempts) if attempts else None
+    found["attempts_per_accepted"] = _per(float(sum(attempts)), accepted) if attempts else None
+    found["unmeasured_turns"] = sum(1 for e in entries if not isinstance(e.get("peak_rss_mb"), (int, float)))
+    return found
+
+
 def summary(entries: list[dict]) -> dict:
     """The cost per accepted change of these entries (module docstring)."""
     counts = {name: 0 for name in (ACCEPTED, FAILED, NO_CHANGE, INTERRUPTED)}
@@ -298,7 +356,8 @@ def summary(entries: list[dict]) -> dict:
             "tokens_per_accepted": round(tokens / accepted) if accepted else None,
             "interrupted_seconds": round(sum(float(e.get("seconds") or 0.0) for e in entries
                                              if e.get("outcome") == INTERRUPTED), 1),
-            "selector": selector_accuracy(entries), "after_delivery": delivery_outcome.counts(entries)}
+            "selector": selector_accuracy(entries), "after_delivery": delivery_outcome.counts(entries),
+            "false_completion": false_completion(entries), "resources": machine_cost(entries)}
 
 
 def report(services: SettingsView) -> dict:

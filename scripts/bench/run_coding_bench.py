@@ -166,12 +166,18 @@ def run_suite_task(client: httpx.Client, base: str, task: Task, work_dir: Path, 
     extras["shell_commands"] = shell_command_count(stats.get("tools"))
     extras["peak_ram_mb"], extras["peak_vram_mb"] = stats.pop("peak_ram_mb", None), stats.pop("peak_vram_mb", None)
     conversation_id = stats.pop("conversation_id", None)
+    extras["final_text"] = run_numbers.pop("final_text", None)        # the minimal loop's last answer
     if conversation_id:
         engine = engine_for(client, base, options.transport)
+        final_text = getattr(engine, "final_text", None)              # BENCH-HONEST: the claims read from it
+        extras["final_text"] = final_text(conversation_id) if final_text else None
         extras["rollback_ok"] = engine.rollback_check(conversation_id, work_dir, before)   # after the grading
         engine.delete(conversation_id)
     turn = stats.pop("turn_stats") or {}
     extras["timing"] = trace_timing(artifacts / "traces", elapsed)    # live record numbers (AR-33 b)
+    per_call = run_numbers.pop("per_call", None)                      # the minimal loop times its own calls
+    if isinstance(per_call, list) and not extras["timing"]["calls"]:
+        extras["timing"] = {**extras["timing"], "calls": len(per_call), "per_call": per_call}
     constraints = grade["constraints"]
     row = {"task": task.key, "suite": task.suite, "id": task.id, "title": spec.get("title"),
            "category": task.category, "language": spec.get("language"), "difficulty": spec.get("difficulty"),

@@ -239,10 +239,13 @@ def test_the_bench_waits_for_a_quiet_ollama_and_gives_up_after_its_limit():
 
 
 def test_keep_measures_reaches_carlegids_arms_only_and_the_context_breakdown_is_summed(tmp_path):
-    # lean3-3 ran in temporary chats: no trace, no context breakdown, no calibration was kept
+    # lean3-3 ran in temporary chats: no trace, no context breakdown, no calibration was kept ("calls 0"): kept by
+    # default since BENCH-HONEST, a plan opts out with frozen.keep_measures: false
     kept = campaign.bench_command(["19"], "carlegid", "r", "http://e", tmp_path, tmp_path, keep_measures=True)
     assert "--keep-measures" in kept
-    assert "--keep-measures" not in campaign.bench_command(["19"], "carlegid", "r", "http://e", tmp_path, tmp_path)
+    assert "--keep-measures" in campaign.bench_command(["19"], "carlegid", "r", "http://e", tmp_path, tmp_path)
+    assert "--keep-measures" not in campaign.bench_command(["19"], "carlegid", "r", "http://e", tmp_path, tmp_path,
+                                                           keep_measures=False)
     assert "--keep-measures" not in campaign.bench_command(["19"], "openhands", "r", "", tmp_path, tmp_path,
                                                            keep_measures=True)
     turns = importlib.import_module("coding_bench_turns")

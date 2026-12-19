@@ -66,7 +66,8 @@ def test_ollama_facts_and_comparison_flags_harness_change(monkeypatch):
 
 def test_bench_reads_resolved_model_and_claims():
     view = {"run": {"id": "r1", "status": "finished", "model": "qwen3:8b"}, "summary": {}, "timeline": [],
-            "state": {"claims": {"claimed_done": True, "supported": 0, "unsupported": 1, "contradicted": 0}}}
+            "state": {"claims": {"claimed_done": True, "verified": False, "supported": 0, "unsupported": 1,
+                                 "contradicted": 0}}}
 
     def handler(request):
         if request.url.path == "/api/runs/c1":
@@ -80,7 +81,8 @@ def test_bench_reads_resolved_model_and_claims():
         numbers = bench.collect_run_data(client, "http://engine", "c1", None)
         counts = bench.learning_counts(client, "http://engine")
     assert numbers["resolved_model"] == "qwen3:8b" and numbers["claimed_done"] is True
-    assert numbers["claims"] == {"supported": 0, "unsupported": 1, "contradicted": 0}
+    # "verified" too: the claim checker's own verdict, for the bench's 2x2 (claimed and verified x passed)
+    assert numbers["claims"] == {"verified": False, "supported": 0, "unsupported": 1, "contradicted": 0}
     assert counts == {"lessons": 2, "skills": 1, "feedback_rules": 0}
     assert bench.false_done(True, False) is True and bench.false_done(True, True) is False
     assert bench.false_done(None, False) is None

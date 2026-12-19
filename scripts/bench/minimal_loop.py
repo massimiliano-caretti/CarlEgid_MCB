@@ -81,17 +81,30 @@ def minimal_solve(client: httpx.Client, ollama_url: str, model: str, task_prompt
     tools: dict[str, int] = {}
     prompt_tokens = eval_tokens = 0
     model_seconds = 0.0
+    per_call: list[dict] = []          # every call as Ollama timed it (bench_run_record.call_times' fields)
+    final_text = None
+    budget_errors: list[str] = []
     while steps < max_steps and time.monotonic() - started < timeout_s:
         steps += 1
-        response = client.post(f"{ollama_url.rstrip('/')}/api/chat", timeout=max(30.0, timeout_s),
-                               json={"model": model, "stream": False, "messages": messages, "tools": TOOLS,
-                                     "options": {"num_ctx": num_ctx, "temperature": 0}})
+        # a call never outlives the budget by more than 30 s (BENCH-HONEST: the arms' caps compare): past it the
+        # loop ends as if the model had answered nothing more, with what it wrote so far
+        remaining = timeout_s - (time.monotonic() - started)
+        try:
+            response = client.post(f"{ollama_url.rstrip('/')}/api/chat", timeout=max(30.0, remaining + 30.0),
+                                   json={"model": model, "stream": False, "messages": messages, "tools": TOOLS,
+                                         "options": {"num_ctx": num_ctx, "temperature": 0}})
+        except httpx.TimeoutException:
+            budget_errors.append("the model call ran past the budget: stopped")
+            break
         response.raise_for_status()
         data = response.json()
         prompt_tokens += int(data.get("prompt_eval_count") or 0)
         eval_tokens += int(data.get("eval_count") or 0)
         model_seconds += (data.get("total_duration") or 0) / 1e9
+        per_call.append(_call_time(data, num_ctx))
         message = data.get("message") or {}
+        if str(message.get("content") or "").strip():
+            final_text = str(message["content"]).strip()[-4000:]
         messages.append({"role": "assistant", "content": message.get("content") or "",
                          **({"tool_calls": message["tool_calls"]} if message.get("tool_calls") else {})})
         if not message.get("tool_calls"):
@@ -111,6 +124,16 @@ def minimal_solve(client: httpx.Client, ollama_url: str, model: str, task_prompt
             if name == "write_file" and result.startswith("written"):
                 written.add(result.split(" ", 1)[1])
             messages.append({"role": "tool", "content": result})
-    return {"steps": steps, "tool_calls": calls, "tool_errors": errors, "tools": tools, "errors": [],
+    return {"steps": steps, "tool_calls": calls, "tool_errors": errors, "tools": tools, "errors": budget_errors,
             "prompt_tokens": prompt_tokens, "eval_tokens": eval_tokens, "model_seconds": round(model_seconds, 1),
-            "raw_written": sorted(written)}
+            "raw_written": sorted(written), "per_call": per_call, "final_text": final_text}
+
+
+def _call_time(data: dict, num_ctx: int) -> dict:
+    """One /api/chat answer's own counts and durations (seconds), as the proxy and the traces record them."""
+    def seconds(name: str) -> float | None:
+        value = data.get(name)
+        return round(value / 1e9, 3) if isinstance(value, (int, float)) else None
+    return {"prompt_tokens": int(data.get("prompt_eval_count") or 0), "prompt_s": seconds("prompt_eval_duration"),
+            "generated": int(data.get("eval_count") or 0), "eval_s": seconds("eval_duration"),
+            "load_s": seconds("load_duration"), "total_s": seconds("total_duration"), "num_ctx": num_ctx}

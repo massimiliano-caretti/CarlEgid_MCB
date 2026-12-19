@@ -293,7 +293,8 @@ def numbers_from_view(view: dict | None, artifacts: Path | None) -> dict:
         claims = state.get("claims") if isinstance(state.get("claims"), dict) else None
         if claims is not None:                            # claim check of the final report (review/coordinator.py)
             numbers["claimed_done"] = bool(claims.get("claimed_done"))
-            numbers["claims"] = {key: claims.get(key) for key in ("supported", "unsupported", "contradicted")}
+            numbers["claims"] = {key: claims.get(key) for key in ("verified", "supported", "unsupported",
+                                                                  "contradicted")}
         if artifacts is not None:
             (artifacts / "run.json").write_text(json.dumps(view, ensure_ascii=False, default=str), encoding="utf-8")
     return numbers
@@ -346,6 +347,10 @@ class HttpxEngine:
 
     def answers(self, conversation_id: str) -> list[dict]:
         return scenarios.answers(self.client, self.base, conversation_id)
+
+    def final_text(self, conversation_id: str) -> str | None:
+        chat = _get_json(self.client, f"{self.base}/api/conversations/{conversation_id}")
+        return scenarios.final_text_of(chat.get("messages") or []) if isinstance(chat, dict) else None
 
     def rollback_check(self, conversation_id: str, work_dir: Path, before: dict[str, str]) -> bool | None:
         return rollback_check(self.client, self.base, conversation_id, work_dir, before)
@@ -482,7 +487,8 @@ def _minimal_turn(client: httpx.Client, task: Task, work_dir: Path, options: Run
     elapsed = time.monotonic() - started
     stats = {key: solved.get(key) for key in ("steps", "tool_calls", "tool_errors", "tools", "errors")}
     stats.update(timed_out=elapsed >= budget, permissions=0, turn_stats=None)
-    numbers.update({key: solved[key] for key in ("prompt_tokens", "eval_tokens", "model_seconds") if key in solved})
+    numbers.update({key: solved[key] for key in ("prompt_tokens", "eval_tokens", "model_seconds", "per_call",
+                                                 "final_text") if key in solved})
     numbers["raw_written"] = solved.get("raw_written", [])
     return stats, numbers, elapsed, budget
 

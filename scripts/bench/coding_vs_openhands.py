@@ -59,6 +59,7 @@ ROOT = Path(__file__).resolve().parents[2]
 for folder in (ROOT, ROOT / "scripts" / "bench"):
     if str(folder) not in sys.path:
         sys.path.insert(0, str(folder))
+import bench_claims  # noqa: E402
 import coding_staging_ab as staging  # noqa: E402
 import openhands_runs as oh  # noqa: E402
 from coding_bench_tasks import load_tasks  # noqa: E402
@@ -70,7 +71,9 @@ from coding_vs_openhands_rows import (  # noqa: E402,F401 - split by size; the n
 
 PLAN_ID = "ca0-reduced"
 LEAN_ARM = "carlegid_lean"                # G2.1: CarlEgid with the lean coding mode on for every turn
-KNOWN_ARMS = ("carlegid", LEAN_ARM, "openhands")
+MINIMAL_ARM = "minimal_loop"              # BENCH-HONEST: the same model through scripts/bench/minimal_loop.py
+KNOWN_ARMS = ("carlegid", LEAN_ARM, MINIMAL_ARM, "openhands")
+OLLAMA_URL = "http://127.0.0.1:11434"     # the Ollama every arm uses (the proxy forwards OpenHands' calls to it)
 MODEL = "qwen3.5:9b"
 STAGING_SETS = ('agent.escalation="off"', f'router.agent_model="{MODEL}"', f'router.conversation_model="{MODEL}"',
                 f'agent.specialists.coder.model="{MODEL}"', f'ollama.title_model="{MODEL}"')
@@ -85,11 +88,22 @@ CONTEXT_CHOICES = (8192, 16384, 32768, 65536)   # the staging engine's context c
 DEFAULT_NUM_CTX = 32768                 # the proxy's starting context when the plan names none
 START_S = 240.0                         # staging copy, proxy and container (ca0-trials4: about 4 minutes)
 CARLEGID_GRACE_S = 120.0                # coding_bench_turns.STOP_GRACE_S: the stream may end this long after a stop
+OWNER_LIMIT_S = 5 * 3600.0              # the owner's limit for all trials together (2026-12-10)
 
 
 # --------------------------------------------------------------------------- #
 # The plan's blocks and the analysis
 # --------------------------------------------------------------------------- #
+
+def first_tasks(plan: dict, count: int | None) -> dict:
+    """The plan cut to the first `count` tasks of its order (--max-tasks): its looks up to there, the last at
+    `count`; the result records runs_planned as the plan's n, so a cut run is never reported complete."""
+    order = plan["stopping"]["task_order"]
+    if not count or count >= len(order):
+        return plan
+    looks = sorted({look for look in plan["stopping"]["looks"] if look < count} | {count})
+    return {**plan, "stopping": {**plan["stopping"], "task_order": order[:count], "looks": looks}}
+
 
 def blocks(plan: dict) -> list[list[str]]:
     order, start, found = plan["stopping"]["task_order"], 0, []
@@ -270,6 +284,7 @@ def estimate(plan: dict, budget_s: float | None = None) -> dict:
     budget = budget_s or plan["frozen"].get("budget_s")
     tasks = {task.id: task for task in load_tasks("v2", plan["stopping"]["task_order"])}
     arms = plan_arms(plan)
+    # the minimal loop's overrun is at most its last test run (minimal_loop.TEST_TIMEOUT_S, 120 s) or 30 s of a call
     grace = sum(oh.PAUSE_WAIT_S if arm == "openhands" else CARLEGID_GRACE_S for arm in arms)
     looks, total = [], START_S
     for index, block in enumerate(blocks(plan)):
@@ -298,6 +313,10 @@ def format_estimate(found: dict) -> str:
                  f"arm to its cap ({hours(found['caps_only_s'])}) + the stop grace of each (CarlEgid's stream "
                  f"{CARLEGID_GRACE_S:.0f} s, OpenHands' pause {oh.PAUSE_WAIT_S:.0f} s); tasks that end before the cap, "
                  "and a stop at an earlier look, make it shorter")
+    caps_fit = found["caps_only_s"] + found["start_s"] <= OWNER_LIMIT_S
+    lines.append(f"the owner's {OWNER_LIMIT_S / 3600:.0f} h limit: the caps alone {'fit' if caps_fit else 'DO NOT fit'}; "
+                 f"the very longest run {'fits' if found['longest_s'] <= OWNER_LIMIT_S else 'DOES NOT fit'}"
+                 " (--max-tasks N runs the first N tasks only)")
     return "\n".join(lines)
 
 
@@ -306,14 +325,19 @@ def format_estimate(found: dict) -> str:
 # --------------------------------------------------------------------------- #
 
 def bench_command(block: list[str], arm: str, label: str, engine: str, root: Path, projects: Path,
-                  arms: tuple[str, ...] = ARMS, keep_measures: bool = False) -> list[str]:
+                  arms: tuple[str, ...] = ARMS, keep_measures: bool = True) -> list[str]:
     """run_coding_bench.py for one arm's block. With a lean arm in the plan, both CarlEgid arms name their mode (on /
     off) so the engine's agent.coding_lean_mode never decides; without one the command is as before. keep_measures
     (the plan's frozen.keep_measures): CarlEgid's turns run in ordinary chats of the staging copy, not temporary ones,
     so their traces (every request), the context breakdown and the machine's calibrations are kept (a temporary chat
-    writes nothing outside its folder: lean3-3 lost all of them)."""
+    writes nothing outside its folder: lean3-3 lost all of them, and printed "calls 0"). On by default since
+    BENCH-HONEST (memory stays frozen: nothing is learnt); a plan opts out only with frozen.keep_measures: false.
+    The minimal loop (MINIMAL_ARM) asks the same Ollama directly, with its own record of every call."""
     command = [sys.executable, str(ROOT / staging.BENCH), "--suite", "v2", *block, "--results-dir",
                str(root / "bench"), "--label", label]
+    if arm == MINIMAL_ARM:
+        return command + ["--model", MODEL, "--minimal", "--ollama", OLLAMA_URL, "--allow-busy-gpu",
+                          "--work-root", str(root / "work_minimal")]
     if arm.startswith("carlegid"):
         lean = ["--coding-lean-mode", "on" if arm == LEAN_ARM else "off"] if LEAN_ARM in arms else []
         return command + ["--model", MODEL, *staging.COMMON, *lean, "--engine", engine, "--allow-busy-gpu",
@@ -388,9 +412,9 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
         for arm in arm_order(index, arms):
             state.update(phase=f"block {index + 1}: {arm}", done=done)
             label = f"{run}-{arm}"
-            if arm.startswith("carlegid"):
+            if arm.startswith("carlegid") or arm == MINIMAL_ARM:
                 command = bench_command(block, arm, label, services.engine, root, projects, arms,
-                                        keep_measures=bool(plan["frozen"].get("keep_measures")))
+                                        keep_measures=plan["frozen"].get("keep_measures", True) is not False)
                 if budget:
                     command += ["--timeout", str(budget)]
                 log(f"bench {label}: {' '.join(command[2:])}")
@@ -425,7 +449,10 @@ def run_campaign(args, plan: dict, services: Services, log) -> int:
         log(f"smoke: {json.dumps(described)}")
         return 0
     stopped_by = "rule" if analysis["resolved"].get("stopped") else "maximum"
-    summary = {"comparisons": analysis, "descriptive": described,
+    claims = bench_claims.claims_report({arm: {task: row for task, row in rows[arm].items() if task in done}
+                                         for arm in arms})
+    log(bench_claims.format_claims(claims))
+    summary = {"comparisons": analysis, "descriptive": described, "claims": claims,
                "thresholds_met": thresholds_met(plan, analysis, described),
                "per_task": {task: {arm: bool((rows[arm].get(task) or {}).get("passed")) for arm in arms}
                             for task in done},
@@ -456,10 +483,13 @@ def main(argv: list[str] | None = None) -> int:          # pragma: no cover - ne
     parser.add_argument("--smoke", default="", help="one v2 task on both arms, nothing recorded")
     parser.add_argument("--budget-s", type=float, default=None, help="--smoke only: the budget of the task")
     parser.add_argument("--dry-run", action="store_true", help="print the plan's blocks and length; start nothing")
+    parser.add_argument("--max-tasks", type=int, default=None,
+                        help="only the first N tasks of the plan's order (a partial run, never recorded complete)")
     args = parser.parse_args(argv)
     if args.dry_run:
         plan = plans.load(args.plan)
-        print(format_estimate(estimate(plan)) if not plans.problems(plan) else plans.problems(plan))
+        print(format_estimate(estimate(first_tasks(plan, args.max_tasks))) if not plans.problems(plan)
+              else plans.problems(plan))
         return 0
     if bool(args.smoke) == bool(args.run):
         parser.error("give --run RUN or --smoke TASK")
@@ -476,6 +506,7 @@ def main(argv: list[str] | None = None) -> int:          # pragma: no cover - ne
     if problems:
         print(f"the plan has problems: {problems}", file=sys.stderr)
         return 2
+    plan = first_tasks(plan, args.max_tasks)
 
     def log(text: str) -> None:
         line = f"{time.strftime('%F %T')} {text}"

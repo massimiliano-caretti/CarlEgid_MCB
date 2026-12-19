@@ -343,6 +343,9 @@ def mark_turn(recorder: Any, profile: str, kind: str, auto: bool = False) -> Non
         recorder.set_part(PART, {"profile": profile, "kind": kind, "auto": bool(auto), "started": time.time()})
     except Exception as exc:
         logger.debug("Harness part not set: %s", exc)
+    from engine.agents.runs import turn_resources      # BENCH-HONEST: the turn's peaks, sampled off the event loop
+
+    turn_resources.begin_run(getattr(recorder, "run_id", None))
 
 
 async def record_turn(services: ModelAccess, recorder: Any, loop: Any, status: str, task_store: Any = None) -> dict | None:

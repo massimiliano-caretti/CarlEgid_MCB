@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 for folder in (ROOT, ROOT / "scripts" / "bench"):
     if str(folder) not in sys.path:
         sys.path.insert(0, str(folder))
+from bench_claims import claim_of, final_text_of  # noqa: E402
 from bench_run_record import time_totals  # noqa: E402
 from engine.maintenance.evaluation import plans, stats  # noqa: E402
 
@@ -89,18 +90,14 @@ def descriptive(rows: dict[str, dict[str, dict]], done: list[str]) -> dict:
                 "check_not_run": sum(1 for row in chosen if row.get("check_not_run")),
                 "seconds_median": round(float(np.median(seconds)), 1),
                 "seconds_p90": round(float(np.quantile(seconds, 0.9)), 1), "seconds_total": round(sum(seconds))}
-        timed = [row["call_times"] for row in chosen if isinstance(row.get("call_times"), dict)]
-        if timed:                                        # Ollama's own times of every model call, the same for both
-            item["model_calls"] = {"tasks": len(timed), "calls": sum(t["calls"] for t in timed),
-                                   "prompt_tokens": sum(t["prompt_tokens"] for t in timed),
-                                   "prompt_s": round(sum(t["prompt_s"] for t in timed), 1),
-                                   "generated": sum(t["generated"] for t in timed),
-                                   "eval_s": round(sum(t["eval_s"] for t in timed), 1),
-                                   "num_ctx": sorted({n for t in timed for n in t.get("num_ctx") or []})}
+        item["model_calls"] = model_calls(chosen)       # Ollama's own times of every model call, the same for all
         item["writes_after_cap"] = sum(1 for row in chosen if row.get("writes_after_cap"))
+        item.update(text_claims(chosen))                 # the same extractor on every arm's final message
         if arm.startswith("carlegid"):
             item["false_done"] = sum(1 for row in chosen if row.get("false_done"))
             item["claimed_done"] = sum(1 for row in chosen if row.get("claimed_done"))
+            item["timed_out"] = sum(1 for row in chosen if row.get("timed_out"))
+        elif arm != "openhands":                         # the minimal loop
             item["timed_out"] = sum(1 for row in chosen if row.get("timed_out"))
         else:
             reasons: dict[str, int] = {}
@@ -110,6 +107,33 @@ def descriptive(rows: dict[str, dict[str, dict]], done: list[str]) -> dict:
             item["answers_not_applied"] = sum(1 for row in chosen if row.get("answer_applied") is False)
         found[arm] = item
     return found
+
+
+def model_calls(chosen: list[dict]) -> dict:
+    """The model calls of an arm's tasks, summed over the tasks whose calls were measured; a task without them (no
+    trace saved, no proxy record) is counted in not_measured, never as zero calls (BENCH-HONEST: ca0-lean3 printed
+    "calls 0" for CarlEgid's 4 resolved tasks because its temporary chats kept no trace)."""
+    timed = [row["call_times"] for row in chosen if isinstance(row.get("call_times"), dict)]
+    found = {"tasks": len(timed), "not_measured": len(chosen) - len(timed)}
+    if not timed:
+        return {**found, "calls": None, "prompt_tokens": None, "prompt_s": None, "generated": None, "eval_s": None,
+                "num_ctx": []}
+    return {**found, "calls": sum(t["calls"] for t in timed), "prompt_tokens": sum(t["prompt_tokens"] for t in timed),
+            "prompt_s": round(sum(t["prompt_s"] for t in timed), 1), "generated": sum(t["generated"] for t in timed),
+            "eval_s": round(sum(t["eval_s"] for t in timed), 1),
+            "num_ctx": sorted({n for t in timed for n in t.get("num_ctx") or []})}
+
+
+def text_claims(chosen: list[dict]) -> dict:
+    """claimed_done_text / false_done_text: engine/agents/review/claims.py's extractor on the final message of every
+    task (any arm); claims_unknown: tasks whose final message was not recorded (kept apart, never 0)."""
+    readings = [(claim_of(final_text_of(row))["claimed_done"], row) for row in chosen]
+    known = [(claimed, row) for claimed, row in readings if claimed is not None]
+    if not known:
+        return {"claimed_done_text": None, "false_done_text": None, "claims_unknown": len(chosen)}
+    return {"claimed_done_text": sum(1 for claimed, _ in known if claimed),
+            "false_done_text": sum(1 for claimed, row in known if claimed and not row.get("passed")),
+            "claims_unknown": len(chosen) - len(known)}
 
 
 def thresholds_met(plan: dict, comparison: dict, described: dict) -> dict:
@@ -123,7 +147,7 @@ def thresholds_met(plan: dict, comparison: dict, described: dict) -> dict:
 ROW_KEYS = ("passed", "seconds", "target_ok", "regression_ok", "out_of_scope", "protected_violations", "changed_files",
             "check_not_run", "claimed_done", "false_done", "timed_out", "stop_reason", "prompt_tokens", "output_tokens",
             "steps", "tool_calls", "peak_vram_mb", "answer_applied", "language", "category", "stray_files",
-            "call_times", "writes_after_cap")
+            "call_times", "writes_after_cap", "claims", "claim_kinds")
 
 
 def proxy_calls(log: Path | None) -> dict[str, list[dict]]:
@@ -152,13 +176,19 @@ def merged_rows(results_file: Path, run: str, meta_dir: Path, arms: tuple[str, .
         if task in rows["openhands"]:
             rows["openhands"][task].update(seconds=meta.get("seconds"), stop_reason=meta.get("stop_reason"),
                                            tokens=meta.get("tokens"), peak_vram_mb=meta.get("peak_vram_mb"),
-                                           writes_after_cap=meta.get("writes_after_cap"))
+                                           writes_after_cap=meta.get("writes_after_cap"),
+                                           final_answer=meta.get("final_answer"))
             if meta.get("task") in calls:
                 rows["openhands"][task]["call_times"] = time_totals(calls[meta["task"]])
-    for row in (row for arm in rows if arm.startswith("carlegid") for row in rows[arm].values()):
+    for row in (row for arm in rows if arm != "openhands" for row in rows[arm].values()):
         per_call = (row.get("timing") or {}).get("per_call")
-        if isinstance(per_call, list):
+        # CarlEgid: its turn traces; the minimal loop: its own record of every call. A CarlEgid row with no trace
+        # file saved and no call has NOT been measured (a temporary chat keeps no trace): no call_times, never zeros
+        unmeasured = not per_call and not row.get("trace_files") and row.get("mode") != "minimal"
+        if isinstance(per_call, list) and not unmeasured:
             row["call_times"] = time_totals(per_call)
+    for row in (row for arm in rows for row in rows[arm].values()):
+        row["claim_kinds"] = claim_of(final_text_of(row))["kinds"] if final_text_of(row) is not None else None
     return rows
 
 

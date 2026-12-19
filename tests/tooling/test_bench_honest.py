@@ -1,0 +1,161 @@
+"""
+BENCH-HONEST (TODO 1.0 item 6): the coding comparison measures every arm the same way, with fake models only.
+
+  - ca0-lean3 printed "calls 0" for CarlEgid's 4 resolved tasks: its temporary chats keep no trace. A row with no
+    trace is now "not measured" (never zero calls), and CarlEgid's arms keep their measures by default;
+  - a fake-model run of the three arms (CarlEgid's traces, the minimal loop's own record, OpenHands' proxy log) gives
+    every arm calls and tokens > 0, false done for every arm from the same extractor, and the checker x hidden-tests
+    2 x 2 table;
+  - the checker's recall on bench/claims_fp's labelled false claims;
+  - the new plan ca0-new3arm: valid, the 4 lean-mode tuning tasks out, its dry run prints whether it fits 5 h.
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+
+import httpx
+
+from engine.maintenance.evaluation import plans
+from tests.support.script_folders import add_script_folders
+
+add_script_folders("bench")
+campaign = importlib.import_module("coding_vs_openhands")
+claims = importlib.import_module("bench_claims")
+record = importlib.import_module("bench_run_record")
+minimal = importlib.import_module("minimal_loop")
+
+TASKS = ["a", "b", "c"]
+ARMS = ("carlegid", "minimal_loop", "openhands")
+
+
+def _trace(folder, calls: int) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    lines = [{"type": "call", "prompt_eval_count": 900, "eval_count": 60, "options": {"num_ctx": 32768},
+              "durations_ns": {"prompt_eval_duration": 4e8, "eval_duration": 2e9, "total_duration": 3e9}}
+             for _ in range(calls)]
+    (folder / "turn.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+
+
+def _minimal_row(tmp_path, task: str, passed: bool) -> dict:
+    """The minimal loop on a scripted fake Ollama: two calls, the second the final report."""
+    script = [[{"function": {"name": "list_files", "arguments": {}}}], []]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        tools = script.pop(0)
+        return httpx.Response(200, json={"message": {"content": "" if tools else "Fixed it: all tests pass.",
+                                                     "tool_calls": tools},
+                                         "prompt_eval_count": 500, "eval_count": 40, "prompt_eval_duration": 2e8,
+                                         "eval_duration": 1e9, "total_duration": 1.5e9})
+
+    work = tmp_path / f"minimal-{task}"
+    work.mkdir()
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        solved = minimal.minimal_solve(client, "http://ollama", "m", "fix", work, timeout_s=60)
+    return {"label": "r-minimal_loop", "id": task, "passed": passed, "seconds": 20, "mode": "minimal",
+            "timing": {"calls": len(solved["per_call"]), "per_call": solved["per_call"]},
+            "final_text": solved["final_text"]}
+
+
+def _fake_run(tmp_path, *, traces: bool = True) -> dict:
+    results, meta = tmp_path / "results.jsonl", tmp_path / "meta"
+    meta.mkdir()
+    rows = []
+    for n, task in enumerate(TASKS):
+        trace_dir = tmp_path / "artifacts" / task / "traces"
+        if traces:
+            _trace(trace_dir, 3)
+        passed = n != 2
+        rows.append({"label": "r-carlegid", "id": task, "passed": passed, "seconds": 100,
+                     "trace_files": 1 if traces else 0, "timing": record.trace_timing(trace_dir, 100.0),
+                     "claimed_done": True, "claims": {"verified": n == 0, "supported": 1, "contradicted": 0},
+                     "false_done": not passed, "final_text": "I fixed the bug. All tests pass."})
+        rows.append(_minimal_row(tmp_path, task, passed=n == 0))
+        rows.append({"label": "r-openhands", "id": task, "passed": n == 1, "seconds": 0})
+        (meta / f"{task}.json").write_text(json.dumps({"seconds": 200, "stop_reason": "finished", "task": f"oh-{task}",
+                                                       "final_answer": "I have completed the task."}),
+                                           encoding="utf-8")
+    results.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    proxy = tmp_path / "proxy.jsonl"
+    proxy.write_text("".join(json.dumps({"task": f"oh-{task}", "prompt_tokens": 700, "prompt_s": 0.3, "generated": 50,
+                                         "eval_s": 1.1, "num_ctx": 32768}) + "\n"
+                             for task in TASKS for _ in range(4)), encoding="utf-8")
+    return campaign.merged_rows(results, "r", meta, ARMS, proxy)
+
+
+def test_a_fake_model_run_measures_every_arm_with_the_same_instruments(tmp_path):
+    merged = _fake_run(tmp_path)
+    described = campaign.descriptive(merged, TASKS)
+    for arm in ARMS:
+        calls = described[arm]["model_calls"]
+        assert calls["calls"] > 0 and calls["prompt_tokens"] > 0 and calls["generated"] > 0, (arm, calls)
+        assert calls["not_measured"] == 0 and calls["tasks"] == 3
+        assert described[arm]["claims_unknown"] == 0
+    assert described["carlegid"]["model_calls"]["calls"] == 9 and described["minimal_loop"]["model_calls"]["calls"] == 6
+    assert described["openhands"]["model_calls"]["calls"] == 12
+    # the same extractor on every final message: CarlEgid and the minimal loop claim done on every task, OpenHands too
+    assert described["carlegid"]["false_done_text"] == 1                   # task c fails its hidden tests
+    assert described["minimal_loop"]["false_done_text"] == 2
+    assert described["openhands"]["false_done_text"] == 2
+    report = claims.claims_report({arm: merged[arm] for arm in ARMS}, recall={"labelled_false": 0, "caught": 0,
+                                                                              "recall": None, "interval_95": [0, 0]})
+    table = report["arms"]["carlegid"]["checker"]
+    assert table["judged"] == 3 and table["table"] == {"verified_pass": 1, "verified_fail": 0,
+                                                       "not_verified_pass": 1, "not_verified_fail": 1}
+    assert report["arms"]["openhands"]["checker"]["table"] is None           # no checker: not measured
+    assert report["arms"]["minimal_loop"]["false_done"] == 2
+    text = claims.format_claims(report)
+    assert "checker x hidden tests: not measured" in text and "verified+FAIL 0" in text
+
+
+def test_a_carlegid_row_without_traces_is_not_measured_never_zero_calls(tmp_path):
+    """ca0-lean3: 4 resolved tasks, "calls 0" (temporary chats keep no trace)."""
+    merged = _fake_run(tmp_path, traces=False)
+    calls = campaign.descriptive(merged, TASKS)["carlegid"]["model_calls"]
+    assert calls == {"tasks": 0, "not_measured": 3, "calls": None, "prompt_tokens": None, "prompt_s": None,
+                     "generated": None, "eval_s": None, "num_ctx": []}
+    assert all("call_times" not in row for row in merged["carlegid"].values())
+
+
+def test_an_unknown_final_message_is_kept_apart():
+    assert claims.claim_of(None) == {"claimed_done": None, "kinds": []}
+    assert claims.claim_of("I fixed the division by zero. All tests pass.")["claimed_done"] is True
+    assert claims.claim_of("Ho letto il file e propongo un piano.")["claimed_done"] is False
+    found = claims.arm_claims({"a": {"passed": False}, "b": {"passed": False, "final_text": "All tests pass."}})
+    assert found == {"tasks": 2, "known": 1, "unknown": 1, "claimed_done": 1, "false_done": 1}
+    assert claims.arm_claims({"a": {"passed": True}})["false_done"] is None          # nothing known: not 0
+    assert importlib.import_module("coding_vs_openhands_rows").text_claims([{"passed": True}]) == {"claimed_done_text": None, "false_done_text": None,
+                                                        "claims_unknown": 1}
+
+
+def test_the_checker_recall_on_the_labelled_false_claims():
+    found = claims.checker_recall()
+    assert found["labelled_false"] == 10 and found["caught"] == 10 and found["recall"] == 1.0
+    assert 0.6 < found["interval_95"][0] < 1.0                               # 10 cases: a wide interval
+
+
+def test_carlegids_arms_keep_their_measures_unless_the_plan_opts_out(tmp_path):
+    command = campaign.bench_command(["a"], "carlegid", "r-carlegid", "http://e", tmp_path, tmp_path, ARMS)
+    assert "--keep-measures" in command
+    loop = campaign.bench_command(["a"], "minimal_loop", "r-minimal_loop", "http://e", tmp_path, tmp_path, ARMS)
+    assert "--minimal" in loop and loop[loop.index("--ollama") + 1] == campaign.OLLAMA_URL
+    assert "--keep-measures" not in loop and "--engine" not in loop
+
+
+def test_the_new_three_arm_plan_and_its_dry_run():
+    plan = plans.load("ca0-new3arm")
+    assert plans.problems(plan, "ca0-new3arm") == []
+    order = plan["stopping"]["task_order"]
+    assert len(order) == 19 == plan["sample"]["n"] and plan["stopping"]["looks"] == [8, 19]
+    tuning = {"07_rename_customer_client", "10_utcnow_migration", "12_failing_test_recurrence", "19_js_double_discount"}
+    assert not tuning & set(order) and set(order) == set(plans.load("ca0-fair23")["stopping"]["task_order"]) - tuning
+    assert campaign.plan_arms(plan) == ARMS and campaign.primary_pair(plan) == ("carlegid", "openhands")
+    assert plan["frozen"]["budget_s"] == 300 and plan["frozen"]["keep_measures"] is True
+    found = campaign.estimate(plan)
+    assert found["caps_only_s"] == 19 * 3 * 300 == 4.75 * 3600
+    text = campaign.format_estimate(found)
+    assert "the caps alone fit; the very longest run DOES NOT fit" in text            # 6.6 h at the very most
+    cut = campaign.estimate(campaign.first_tasks(plan, 12))
+    assert cut["caps_only_s"] == 3 * 3600 and cut["longest_s"] <= campaign.OWNER_LIMIT_S
+    assert campaign.first_tasks(plan, 12)["stopping"]["looks"] == [8, 12]

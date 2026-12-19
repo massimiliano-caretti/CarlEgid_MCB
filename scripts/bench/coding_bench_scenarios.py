@@ -78,6 +78,15 @@ def answers_of(messages: list[dict], limit: int = 400) -> list[dict]:
     return found[1:]                                   # the first is the task itself
 
 
+def final_text_of(messages: list[dict], limit: int = 4000) -> str | None:
+    """The end of the chat's last answer (the agent's final report, BENCH-HONEST: the claims of every arm are read
+    from it); None when the chat has no answer."""
+    for message in reversed(messages or []):
+        if message.get("role") == "assistant" and str(message.get("content") or "").strip():
+            return str(message["content"]).strip()[-limit:]
+    return None
+
+
 def delegations(tools: dict | None) -> int:
     return sum(int((tools or {}).get(name) or 0) for name in DELEGATE_TOOLS)
 

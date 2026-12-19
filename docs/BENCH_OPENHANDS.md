@@ -126,11 +126,22 @@ keeps the two arms at equal conditions:
   OpenHands container (no cmake, cargo or java there), 600 s each. `ca0-wide12` runs its first 12 at 300 s each (2.8 h
   at the very most), the step after the lean3-3 rematch.
 - **CarlEgid's measures kept.** A bench turn runs in a temporary chat by default, and a temporary chat writes nothing
-  outside its folder: no trace, no machine calibration. A plan with `frozen.keep_measures: true` runs CarlEgid's turns
-  in ordinary chats of the staging copy (`run_coding_bench.py --keep-measures`). Every turn also saves the
+  outside its folder: no trace, no machine calibration (ca0-lean3 recorded "calls 0" for CarlEgid's 4 resolved tasks
+  for this reason). Since BENCH-HONEST (2026-12-19) the comparison runs CarlEgid's turns in ordinary chats of the
+  staging copy (`run_coding_bench.py --keep-measures`, memory still frozen) unless a plan says
+  `frozen.keep_measures: false`, and a CarlEgid row with no trace saved counts as "not measured" in
+  `model_calls.not_measured`, never as zero calls. Every turn also saves the
   breakdown of its last request in `context.json` (`GET /api/conversations/<id>/context`: system prompt, tools,
   memories, documents, turn context, conversation) and its sums in the row (`context_parts`), so you can see where
   the prompt's tokens go.
+
+- **Three arms, the same instruments (BENCH-HONEST).** `ca0-new3arm` adds the minimal loop on the same model
+  (`scripts/bench/minimal_loop.py`, `run_coding_bench.py --minimal`: its own record of every call) on the 19 tasks of
+  ca0-fair23 that were not used to tune the lean mode, 300 s each. The same claim extractor
+  (engine/agents/review/claims.py) reads every arm's final message, so false done is counted for all three
+  (`descriptive.<arm>.false_done_text`, the unknown ones apart), and `claims` gives the 2 x 2 of CarlEgid's claim
+  checker against the hidden tests and the checker's recall on the labelled false claims of bench/claims_fp
+  (scripts/bench/bench_claims.py).
 
 `python scripts/bench/coding_vs_openhands.py --plan PLAN --dry-run` prints the blocks, the cap, the context and the
 longest the run can take, and starts nothing.
