@@ -7,6 +7,30 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0754 - 2026-12-19
+
+- Restoring a backup can no longer lose a file. Files too large for the backup are never deleted or overwritten
+  without a copy: they are kept in place, or moved to data/backups/kept_by_restore/. A restore is now all or
+  nothing: it is prepared and checked in a temporary area, written to a journal, and undone completely if any step
+  fails; after a crash in the middle it is finished or undone at the next start.
+- Two settings saved at the same moment both stay saved (before, one could vanish). A database change interrupted
+  half way (a stop, a cancelled request) is always undone, never committed later by another change.
+- Documents: a file that changes while CarlEgid reads it is read again, so the index never keeps an old version
+  (for example an old price); a failed re-index keeps the previous one; a scan that stops early, reaches its limit
+  or cannot open a folder never removes documents from the index. Changing the embedding model builds the new
+  index aside and switches only when it covers everything; until then search works as before, and a failure is
+  retried every 30 minutes.
+- Settings has a Simple and an Expert view (a switch at the top). Simple shows the essential sections (about 45
+  controls instead of 230), and any search or link to something it hides opens Expert for that time. Long lists
+  (native connectors, news sources) fold into one line in Simple. A new install starts in Simple; existing ones,
+  yours included, stay in Expert. The More menu no longer shows empty groups or entries of features that are off.
+- Switched on after tonight's measurements: a failed command may run once more when the failure looks temporary
+  (flaky tests recovered 5 of 5); a request for a list makes a list app; a notice when a reply was interrupted by a
+  restart; Python-only tools left out of coding turns in other languages; Parakeet speech recognition when its
+  model is present (fewer errors than Whisper large and 9 times faster; otherwise Whisper as before); LoRA
+  training for image transformers and video. Three other options showed a gain on a single probe only and stay off
+  until a repeat confirms it.
+
 ## G:001.0753 - 2026-12-19
 
 - The sandbox now also blocks the last way out it had with the network on: a sandboxed program can no longer
