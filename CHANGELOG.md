@@ -7,6 +7,40 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0750 - 2026-12-19
+
+- 3D from a photograph is now guarded: before a photo can become a 3D object, CarlEgid looks for faces with a small
+  local detector (YuNet, 232 KB, MIT licence, now shipped inside CarlEgid, so it works on every computer). A face, or a photo it could not check, is refused with
+  the reason; you can go on only with "Allow once" for that one request, never remembered, and full access or saved
+  permissions cannot skip the question. The result always carries the "reconstruction from a photo" mark.
+- New, switched off (model3d.photo_to_3d): one photograph of an object becomes a 3D model with TripoSR (MIT), run
+  in the sandbox with the network off, on the GPU only when it is free (a request is refused with the reason when a
+  generation or a background job holds it, never preempted). On this 8 GB card a mug took about 11 s and 2.2 GB of
+  video memory; the model opens in Blender and always carries the "reconstruction from a photo" mark, because the
+  sides the photo does not show are invented. The photo passes the face check first. A busy background lowers the
+  quality and is said in the answer; the size is not the real one.
+- Every 3D result now says which of the three routes made it (procedural builder, generated code, photographic
+  reconstruction) and that its shape is invented geometry, not a measurement. New manual page "3D objects" and a new
+  section 6.6 in DISCLAIMER.md.
+- New, switched off until their GPU run: the model engines can be suspended and woken instead of stopped
+  (engines.native_suspend), chosen only when the measured costs show it is cheaper and never while an answer is
+  running. This covers llama-server and Strata; vLLM is still only stopped, never suspended, because its suspend
+  needs vLLM's development interface; four throughput options for llama-server (router mode, more parallel answers when memory allows, a draft
+  model only where it measurably helps each kind of request, and a bounded tuning of its options with rollback).
+- Faster turn preparation: the work that picks which helper agents to offer each turn was cut (vectors measured once
+  instead of every turn), so the preparation of a light question went from about 25 to 17 ms on the offline bench;
+  what the model receives is unchanged. A new test fails if preparation, tool-list restarts or a pause of the engine
+  of 250 ms or more come back.
+- Smaller fixes from the review of the agents: Home Assistant accepts your own certificate (homeassistant.ca_bundle);
+  math calculations accept a per-request precision; the analyst's clustering uses about four times less memory;
+  distances between antipodal points match the reference geodesic library; duplicate news links with tracking tags
+  are recognised; warnings for the old Florentine and Pisan calendars; more tests for biology and bioinformatics;
+  a few Windows hints corrected.
+- Action: to use 3D from a photograph, the TripoSR files (model.ckpt 1.68 GB and config.yaml from
+  huggingface.co/stabilityai/TripoSR, and config.json / preprocessor_config.json of facebook/dino-vitb16) go in the
+  models folder under TripoSR/ (model3d.photo_model_dir), and model3d.photo_python must point to a Python with torch,
+  transformers and scikit-image; then switch on model3d.photo_to_3d.
+
 ## G:001.0749 - 2026-12-19
 
 - New: a "Setup check" card at the top of Settings > Health (owner only). It reads what is already measured on this
