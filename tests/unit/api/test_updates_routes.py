@@ -29,8 +29,8 @@ def test_the_update_routes(isolated_settings, monkeypatch):
     with TestClient(app, client=("127.0.0.1", 50000)) as client:
         status = client.get("/api/system/updates").json()
         assert status["check"] == {} and status["apply"] == {"state": ""} and status["version"] and checks == []
-        # the repository ships config/allowed_signers without a key: said as a note (it blocks nothing)
-        assert status["signature_note"]["key"].startswith("Release signature: not checked")
+        # the repository ships the owner's release key (G:001.0759): no "not checked" note
+        assert status["signature_note"] is None
         assert client.post("/api/system/updates/check").json()["state"] == "available" and checks == [True]
         assert client.get("/api/system/updates").json()["check"]["remote_head"] == "abc123"
 

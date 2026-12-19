@@ -96,7 +96,10 @@ def test_off_while_the_file_lists_no_key(tmp_path, keys):
     assert (verdict["required"], verdict["verified"], verdict["reason"]) == (False, False, release_signature.OFF)
     assert not release_signature.required(repo) and not release_signature.required(tmp_path / "missing")
     shipped = (ROOT / release_signature.ALLOWED_SIGNERS).read_text(encoding="utf-8")
-    assert not release_signature.key_lines(shipped)        # the repository ships OFF until the owner adds his key
+    # since G:001.0759 the repository ships the owner's release key: exactly one ED25519 key, principal and namespace set
+    lines = release_signature.key_lines(shipped)
+    assert len(lines) == 1 and lines[0].startswith('carlegid-release namespaces="git" ssh-ed25519 ')
+    assert release_signature.required(ROOT)
 
 
 def test_signed_unsigned_other_key_and_tampered(tmp_path, keys):

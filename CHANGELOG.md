@@ -7,6 +7,15 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0759 - 2026-12-19
+
+- Signed releases are on: this version adds the owner's release key to config/allowed_signers (ED25519,
+  fingerprint SHA256:SKhPnDo5PvnJTPv7yyRpoh3mYh5C7dV3GleYtz47gO8). From the next update on, Settings > Updates,
+  `carlegid update` and the installer accept only a version whose newest commit is signed with this key, and say why
+  when one is not. This update itself is taken without the check, because the installed copies do not have the key
+  yet (docs/UPDATES.md, "Signed releases").
+  - Action: none. To check a copy by hand, compare the fingerprint above with the one Settings > Updates shows.
+
 ## G:001.0758 - 2026-12-19
 
 - A paused Python graph (SDK carlegid_sdk.graph) now shows in the web interface wherever you are: a card with the

@@ -6,3 +6,4 @@
 #
 # One line per key, added by the owner (never a private key; never a key of somebody else):
 #   carlegid-release namespaces="git" ssh-ed25519 AAAA... CarlEgid release signing
+carlegid-release namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBlF2kWgTuqowNx7nbHjBVwuD8M8rbdtup39DmzBqwoW CarlEgid release signing
