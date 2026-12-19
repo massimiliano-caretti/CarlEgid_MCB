@@ -26,6 +26,7 @@ import pytest
 
 from engine.agents.chat.runner import ChatRunner, ChatTurnRequest
 from engine.agents.runs import turn_journal as tj
+from engine.assistant.scheduler.run_outcome import RunFailed
 from engine.tools.framework.base import ToolResult
 from tests.support.reliability_chat import (FAIL_OUTPUT, MODEL, PASS_OUTPUT, SequenceTool, call_chunk, final_chunk,
                                             offline)
@@ -255,7 +256,7 @@ def test_stop_mid_turn_then_the_next_turn_completes(flow, services, tmp_path, mo
         await runner.stop_and_wait(conversation_id)
         try:
             await _finish(task, BUDGET_S)
-        except asyncio.CancelledError:                      # the scheduler's unattended turn ends cancelled
+        except (asyncio.CancelledError, RunFailed):         # the unattended turn ends cancelled, never "completed"
             pass
         assert not runner.is_busy(conversation_id)
         _clean(events)

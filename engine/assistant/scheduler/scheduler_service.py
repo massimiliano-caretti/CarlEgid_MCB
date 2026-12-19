@@ -38,9 +38,10 @@ from engine.core.i18n import msg
 from engine.core.ids import new_id
 from engine.llm.residency import quiet
 from engine.security.permissions.permission_manager import INSTALL_FIELD, MANDATE_FIELD
-from engine.assistant.scheduler.automations import deliver_result, task_run_prompt
+from engine.assistant.scheduler.automations import deliver_run, task_run_prompt
 from engine.assistant.scheduler.event_triggers import detect_event
 from engine.assistant.scheduler.inbox import COMPLETED, FAILED, InboxStore, record, task_source
+from engine.assistant.scheduler.run_outcome import ERROR, RunFailed, RunOutcome
 from engine.assistant.scheduler.task_store import TaskStore
 
 if TYPE_CHECKING:
@@ -91,6 +92,7 @@ class RunningJob:
     started_at: float = field(default_factory=time.time)
     detail: str = ""
     tokens: int = 0                    # tokens the model wrote in the running turn (activity events; goals' budget)
+    outcome: RunOutcome | None = None  # the last unattended turn's outcome (run_outcome.py), set by _consume
 
 
 class SchedulerService:
@@ -278,21 +280,22 @@ class SchedulerService:
                 from engine.assistant.personal.pick_up import add_to_briefing
                 # Morning briefing: the "Picking up where you left off" section (memory.briefing_pick_up; off = as is)
                 report = await add_to_briefing(self._services, task, conversation_id, report)
-                # Notification (and push / email for the automations that ask for it)
-                await deliver_result(self._services, task, msg("✅ {title}", title=task["title"]), report, conversation_id)
-                self.tasks.mark_run(task, "completed", conversation_id)
-                record(self._services, task["user_id"], task["title"], task_source(task), COMPLETED, conversation_id,
-                       task_id=task["id"], detail=report)
+                # Notification (and push / email), the task's last status and the inbox item: by the turn's outcome
+                status = await deliver_run(self._services, task, task_source(task), report, conversation_id,
+                                           running.outcome)
+                self.tasks.mark_run(task, status, conversation_id)
         except Exception as exc:
             logger.exception("Scheduled task failed: %s", task["title"])
+            chat = getattr(exc, "conversation_id", "") or task.get("conversation_id")
+            outcome = exc.outcome.summary() if isinstance(exc, RunFailed) else {"status": "error", "why": str(exc)}
             if task["kind"] != "reminder":
                 record(self._services, task["user_id"], task["title"], task_source(task), FAILED,
-                       task.get("conversation_id"), task_id=task["id"], detail=str(exc))
+                       chat, task_id=task["id"], detail=str(exc), payload={"outcome": outcome})
             self.tasks.notify(task["user_id"], msg("⚠️ {title}", title=task["title"]),
-                              msg("Task failed: {error}", error=str(exc)))
-            self.tasks.mark_run(task, f"error: {exc}")
+                              msg("Task failed: {error}", error=str(exc)), chat)
+            self.tasks.mark_run(task, f"error: {exc}", chat)
             from engine.integrations.webhooks import schedule_automation_webhooks
-            schedule_automation_webhooks(self._services, task, "failed", task.get("conversation_id"), error=str(exc))
+            schedule_automation_webhooks(self._services, task, "failed", chat, error=str(exc))
         finally:
             self.running.pop(running.id, None)
 
@@ -323,7 +326,11 @@ class SchedulerService:
             computer_access=not restricted, restricted=restricted,
             autonomous=True,                                       # unattended: nobody can answer a question
         )
-        report = await self._consume(self._runner.stream_turn(request), task, running)
+        try:
+            report = await self._consume(self._runner.stream_turn(request), task, running)
+        except RunFailed as exc:
+            exc.conversation_id = conversation["id"]
+            raise
         return conversation["id"], report
 
     async def run_recipe_task(self, task: dict, running: RunningJob) -> tuple[str, str]:
@@ -348,17 +355,24 @@ class SchedulerService:
                             user_display_name=user["display_name"] if user else None, restricted=restricted,
                             conversation_id=task["conversation_id"], project_folder=Path(folder) if folder else None,
                             autonomous=True, on_conversation=remember)
-        report = await self._consume(stream, task, running, keep_errors=True)
+        try:
+            report = await self._consume(stream, task, running, keep_errors=True)
+        except RunFailed as exc:
+            exc.conversation_id = conversations[0] if conversations else ""
+            raise
         return (conversations[0] if conversations else ""), report
 
     async def _consume(self, stream, task: dict, running: RunningJob, keep_errors: bool = False) -> str:
         """
         Reads an unattended turn stream: permissions answered from the task's grants, the final answer kept
-        (keep_errors: the error events are appended to it, e.g. a recipe whose checks still fail).
+        (keep_errors: the error events are appended to it, e.g. a recipe whose checks still fail). The turn's outcome
+        (run_outcome.py) goes to running.outcome; an ERROR one (the model unavailable, a crash, a stream cut, no
+        answer) raises RunFailed: an unattended turn that failed is never taken for an answer (CRIT-6).
         """
-        report = ""
+        outcome = RunOutcome()
         async for sse in stream:
             event = stream_events.from_sse(sse)
+            outcome.observe(event)
             if event["type"] == "permission_request":
                 # Nobody is there to approve: only the tools the user granted when creating the task are allowed;
                 # a package install never is (agent.confirm_installs: it needs the user's explicit OK every time), nor
@@ -366,17 +380,15 @@ class SchedulerService:
                 granted = (event.get("tool") in task.get("allowed_tools", []) and not event.get(INSTALL_FIELD)
                            and not event.get(MANDATE_FIELD))
                 self._services.permissions.resolve(event["request_id"], "allow_once" if granted else "deny")
-            elif event["type"] == "message_start":
-                report = ""
-            elif event["type"] == "token":
-                report += event["text"]
             elif event["type"] == "status":
                 running.detail = event["text"]
             elif event["type"] == "activity":
                 running.tokens = max(running.tokens, int(event.get("output_tokens") or 0))
-            elif event["type"] == "error" and keep_errors:
-                report = f"{report}\n\n{event.get('text', '')}".strip()
-        return report.strip()
+        running.outcome = outcome
+        if outcome.status == ERROR:
+            raise RunFailed(outcome)
+        report = outcome.report.strip()
+        return "\n\n".join([report, *outcome.errors]).strip() if keep_errors else report
 
     def start_background_job(self, title: str, kind: str, user_id: str | None, work) -> str:
         """

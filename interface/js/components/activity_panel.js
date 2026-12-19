@@ -52,6 +52,7 @@ const TASK_STATUS_LABELS = {
   running: mark("running"),                                     // an automation started with "Run now"
 };
 const ERROR_STATUS_PATTERN = /^(?:error|errore): ([\s\S]*)$/;
+const PARTIAL_STATUS_PATTERN = /^partial: ([\s\S]*)$/;        // a run that answered, its own evidence partial
 const WEEKDAYS = [mark("mon"), mark("tue"), mark("wed"), mark("thu"), mark("fri"), mark("sat"), mark("sun")];    // 0 = Monday
 
 // A button action that calls the engine: a failure is shown as a toast (never an unhandled rejection)
@@ -67,7 +68,9 @@ function jobKindLabel(kind) {
 function taskStatusLabel(status) {
   if (TASK_STATUS_LABELS[status]) return t(TASK_STATUS_LABELS[status]);
   const failure = ERROR_STATUS_PATTERN.exec(status);
-  return failure ? t("error: {details}", { details: failure[1] }) : status;
+  if (failure) return t("error: {details}", { details: failure[1] });
+  const partial = PARTIAL_STATUS_PATTERN.exec(status);
+  return partial ? t("partial: {details}", { details: partial[1] }) : status;
 }
 
 /** Condition of an event trigger in words ("when the page ... changes"). */

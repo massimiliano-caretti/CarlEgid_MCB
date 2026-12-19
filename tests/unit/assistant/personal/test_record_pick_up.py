@@ -162,7 +162,7 @@ async def test_idle_refresh_through_the_scheduler_job(services):
 @pytest.mark.asyncio
 async def test_scheduler_run_of_the_briefing_passes_the_report_through(services, monkeypatch):
     """The scheduler hook: off = the delivered report is exactly the agent's; on = with the section."""
-    from engine.assistant.scheduler import scheduler_service
+    from engine.assistant.scheduler import automations
 
     chat_with_topics(services, None, "Budget 2027", ["budget"])
     briefing_chat = services.conversations.create_conversation(user_id=None, title="⏰ Morning briefing")
@@ -177,7 +177,7 @@ async def test_scheduler_run_of_the_briefing_passes_the_report_through(services,
         delivered.append(report)
 
     monkeypatch.setattr(services.scheduler, "run_agent_task", fake_run)
-    monkeypatch.setattr(scheduler_service, "deliver_result", fake_deliver)
+    monkeypatch.setattr(automations, "deliver_result", fake_deliver)
     services.settings.memory.briefing_pick_up = False
     await services.scheduler._run_user_task(task)
     services.settings.memory.briefing_pick_up = True

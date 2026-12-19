@@ -394,6 +394,26 @@ async def deliver_result(services: ChatAgenda, task: dict, title: str, report: s
                      conversation_id, push=False)
 
 
+async def deliver_run(services: ChatAgenda, task: dict, source: str, report: str, conversation_id: str | None,
+                      outcome=None) -> str:
+    """A run that answered, by its outcome (run_outcome.py; None = an answer with nothing to verify): the notice (✅
+    verified or done, ⚠️ partial with why), the results inbox item (the outcome in its payload). The task's last
+    status to save: "completed", or "partial: <why>"."""
+    from engine.assistant.scheduler.inbox import COMPLETED, record
+    from engine.assistant.scheduler.run_outcome import DONE, PARTIAL
+
+    status, why = outcome.decide() if outcome is not None else (DONE, "")
+    if status == PARTIAL:
+        body = f"{msg('Partial result: {why}', why=why)}\n\n{report}".strip()
+        await deliver_result(services, task, msg("⚠️ {title}", title=task["title"]), body, conversation_id)
+    else:
+        await deliver_result(services, task, msg("✅ {title}", title=task["title"]), report, conversation_id)
+    summary = outcome.summary() if outcome is not None else {"status": DONE, "why": ""}
+    record(services, task["user_id"], task["title"], source, COMPLETED, conversation_id, task_id=task["id"],
+           detail=report, payload={"outcome": summary})
+    return f"partial: {why}" if status == PARTIAL else "completed"
+
+
 def _start_run(services: ChatAgenda, task: dict, title: str, on_done) -> str:
     """Runs an agent task now in the background (visible in the Activity panel). Returns the chat of the run."""
     from engine.assistant.scheduler.scheduler_service import RunningJob
@@ -411,10 +431,10 @@ def _start_run(services: ChatAgenda, task: dict, title: str, on_done) -> str:
     async def job() -> None:
         try:
             chat, report = await scheduler.run_agent_task(task, running)
-            await on_done(task, chat, report, None)
+            await on_done(task, chat, report, None, running.outcome)
         except Exception as exc:
             logger.exception("Automation run failed: %s", task["title"])
-            await on_done(task, conversation_id, "", exc)
+            await on_done(task, conversation_id, "", exc, None)
         finally:
             scheduler.running.pop(running.id, None)
 
@@ -425,24 +445,23 @@ def _start_run(services: ChatAgenda, task: dict, title: str, on_done) -> str:
 def run_saved_now(services: ChatAgenda, task: dict, source: str = "manual") -> str:
     """ "Run now" of a saved automation: the schedule does not move; outcome and chat are recorded (also in the results
     inbox, as source: manual, or triggered for the inbound trigger)."""
-    from engine.assistant.scheduler.inbox import COMPLETED, FAILED, record
+    from engine.assistant.scheduler.inbox import FAILED, record
 
     tasks = services.scheduler.tasks
 
-    async def done(run_task: dict, chat: str, report: str, error: Exception | None) -> None:
+    async def done(run_task: dict, chat: str, report: str, error: Exception | None, outcome=None) -> None:
         if error:
             tasks.notify(run_task["user_id"], msg("⚠️ {title}", title=run_task["title"]),
                          msg("Task failed: {error}", error=str(error)))
             tasks.record_run(run_task["id"], f"error: {error}", chat)
             from engine.integrations.webhooks import schedule_automation_webhooks
             schedule_automation_webhooks(services, run_task, "failed", chat, error=str(error))
+            failed = getattr(error, "outcome", None)
             record(services, run_task["user_id"], run_task["title"], source, FAILED, chat, task_id=run_task["id"],
-                   detail=str(error))
+                   detail=str(error), payload={"outcome": failed.summary() if failed is not None
+                                               else {"status": "error", "why": str(error)[:300]}})
             return
-        await deliver_result(services, run_task, msg("✅ {title}", title=run_task["title"]), report, chat)
-        tasks.record_run(run_task["id"], "completed", chat)
-        record(services, run_task["user_id"], run_task["title"], source, COMPLETED, chat, task_id=run_task["id"],
-               detail=report)
+        tasks.record_run(run_task["id"], await deliver_run(services, run_task, source, report, chat, outcome), chat)
 
     run_task = {**task, "prompt": task_run_prompt(services, task)}
     run_task.pop("skill_id", None)                 # the skill is already in the prompt
@@ -468,7 +487,7 @@ def run_test(services: UnattendedRun, user_id: str | None, owner: bool, data: di
     }
     tasks = services.scheduler.tasks
 
-    async def done(run_task: dict, chat: str, report: str, error: Exception | None) -> None:
+    async def done(run_task: dict, chat: str, report: str, error: Exception | None, outcome=None) -> None:
         title = msg("🧪 Test of {title}", title=name)
         body = msg("Task failed: {error}", error=str(error)) if error else (report[:NOTIFICATION_CHARS] or msg("Completed."))
         tasks.notify(user_id, title, body, chat, push=False)

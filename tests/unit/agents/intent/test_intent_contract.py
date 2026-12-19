@@ -395,8 +395,8 @@ def test_automations_are_autonomous(services):
     class Runner:
         async def stream_turn(self, request):
             captured.append(request)
-            if False:
-                yield ""
+            yield 'data: {"type": "token", "text": "Backups fine."}\n\n'
+            yield 'data: {"type": "done"}\n\n'                              # the end every real stream has
     from engine.assistant.scheduler.scheduler_service import SchedulerService
 
     scheduler = SchedulerService(services, None)

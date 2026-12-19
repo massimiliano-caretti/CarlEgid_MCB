@@ -174,6 +174,7 @@ def test_automation_keeps_its_allowed_tools(services):
             yield event.to_sse()
             outcome["allowed"] = await task
             yield "data: " + json.dumps({"type": "token", "text": "sent"}) + "\n\n"
+            yield "data: " + json.dumps({"type": "done"}) + "\n\n"           # the end every real stream has
 
     scheduler = SchedulerService(services, None)
     scheduler._runner = Runner()

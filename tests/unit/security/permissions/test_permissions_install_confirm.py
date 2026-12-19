@@ -145,6 +145,7 @@ def test_scheduled_task_refuses_installs_even_with_the_tool_granted(services):
                 yield event.to_sse()
                 outcome[name] = await task
             yield "data: " + json.dumps({"type": "token", "text": "done"}) + "\n\n"
+            yield "data: " + json.dumps({"type": "done"}) + "\n\n"           # the end every real stream has
 
     services.permissions.set_policy("run_shell", "ask")
     scheduler = SchedulerService(services, None)
