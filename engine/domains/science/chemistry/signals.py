@@ -3,7 +3,8 @@ Measured signals of the analytical laboratory, read from the user's files and me
 
   read_xy          two columns (or named columns) of a CSV / TSV / TXT (delimiter and decimal comma detected) or an
                    Excel sheet; spectra files (JCAMP-DX, OMNIC .spa, .spc, Bruker OPUS) through
-                   engine/formats/scientific_files/spectra.py
+                   engine/formats/scientific_files/spectra.py; ANDI .cdf chromatograms / TIC, mzML TIC and XRDML
+                   diffractograms through engine/formats/scientific_files/instruments.py
   chromatogram     HPLC / GC trace (time, signal): baseline (linear between the two ends, or none), optional
                    moving-average smoothing, peaks by prominence, for each peak the retention time, height, area
                    (trapezoid between its boundaries), width at half height, plates N = 5.54 (tR / w½)², asymmetry
@@ -98,6 +99,16 @@ def read_xy(path: Path, x_column: str | int | None = None, y_column: str | int |
     path = Path(path)
     if not path.is_file():
         raise SignalError(f"file not found: {path}")
+    if path.suffix.lower() in (".cdf", ".mzml", ".xrdml"):        # ANDI / mzML / XRDML: the instrument's trace
+        from engine.formats.scientific_files import ScienceError
+        from engine.formats.scientific_files.instruments import read_trace
+
+        try:
+            trace = read_trace(path)
+        except ScienceError as exc:
+            raise SignalError(str(exc)) from exc
+        return {"x": np.asarray(trace["x"], dtype=float), "y": np.asarray(trace["y"], dtype=float),
+                "x_label": trace["x_label"], "y_label": trace["y_label"], "source": trace["source"]}
     if path.suffix.lower() in (".jdx", ".dx", ".jcamp", ".spa", ".spc") or re.fullmatch(r"\.\d+", path.suffix):
         from engine.formats.scientific_files.spectra import read_spectrum
 
@@ -412,7 +423,10 @@ def spectra_of(path: Path) -> Iterator[dict]:
         return _mgf_spectra(path)
     if suffix in (".msp", ".txt"):
         return _msp_spectra(path)
-    raise SignalError("MS/MS libraries: .msp (MassBank / NIST text) or .mgf")
+    if suffix == ".mzml":                                         # the MS/MS spectra of an mzML run
+        from engine.formats.scientific_files.instruments import mzml_spectra
+        return mzml_spectra(path)
+    raise SignalError("MS/MS spectra: .msp (MassBank / NIST text), .mgf or .mzML")
 
 
 def cosine(query: Sequence[tuple[float, float]], reference: Sequence[tuple[float, float]], tolerance: float = 0.01,

@@ -14,6 +14,8 @@ otherwise:
               extension, magic 0a0afefe), .csv / .txt / .dat / .xy / .prn with two numeric columns whose first runs
               monotonically through the mid-infrared (400-4000 cm-1)
   slide       .svs .ndpi .mrxs .scn .vms .vmu .bif, and .tif / .tiff / .btf (OME-TIFF too) only when pyramidal
+  instrument  ANDI .cdf (netCDF 3 with chromatography / MS variables), .mzML ("<mzML"), .xrdml ("xrdMeasurements"):
+              engine/formats/scientific_files/instruments.py
   genomics    bigWig / bigBed (BBI magic), .2bit (magic), bedGraph / WIG, GFA ("S" / "L" records), HMMER .hmm
               ("HMMER" first line) and --tblout / --domtblout tables, multiqc*.json, BLAST tabular (12 typed columns;
               .m8 .b6 .blast6 .outfmt6 .blast*, and .tsv / .txt only with exactly that layout): see
@@ -38,6 +40,7 @@ JCAMP_SUFFIXES = (".jdx", ".dx", ".jcamp", ".jcm")
 SPECTRUM_TABLE_SUFFIXES = (".csv", ".txt", ".dat", ".xy", ".prn", ".tsv")
 SLIDE_SUFFIXES = (".svs", ".ndpi", ".mrxs", ".scn", ".vms", ".vmu", ".bif")
 TIFF_SUFFIXES = (".tif", ".tiff", ".btf", ".tf8")
+INSTRUMENT_SUFFIXES = (".cdf", ".mzml", ".xrdml")      # instruments.py (kept here: no import for other files)
 PDB_RECORDS = ("HEADER", "TITLE ", "COMPND", "SOURCE", "REMARK", "ATOM  ", "HETATM", "CRYST1", "MODEL ", "EXPDTA",
                "SEQRES", "AUTHOR", "KEYWDS", "ORIGX1", "SCALE1", "HELIX ", "SHEET ", "DBREF ")
 OPUS_MAGIC = b"\x0a\x0a\xfe\xfe"
@@ -258,6 +261,9 @@ def science_family(path: Path | str) -> str | None:
         return "genomics"
     if codec:
         return None
+    if suffix in INSTRUMENT_SUFFIXES:
+        from engine.formats.scientific_files.instruments import instrument_kind
+        return "instrument" if instrument_kind(path, _raw_head(path, 4096)) else None
     if suffix in JCAMP_SUFFIXES:
         return "spectrum" if _is_jcamp(_raw_head(path, 4096)) else None
     if suffix == ".spa":

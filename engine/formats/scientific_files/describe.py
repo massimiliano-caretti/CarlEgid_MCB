@@ -90,6 +90,9 @@ def describe(path: Path, settings, outputs: Path | None = None, show_identifiers
         return run(path, outputs, int(settings.preview_px))
     if family == "spectrum":
         return _spectrum(path, settings, outputs)
+    if family == "instrument":
+        from engine.formats.scientific_files.instruments import describe as run
+        return run(path, outputs, int(settings.plot_px))
     from engine.formats.scientific_files.slides import describe as run
     return run(path, outputs, int(settings.thumbnail_px), show_identifiers=show_identifiers)
 
@@ -136,5 +139,8 @@ def short_description(path: Path, settings) -> str:
         return (f"Spectrum ({spectrum.source.strip()}): {analysis.x.min():.0f}-{analysis.x.max():.0f} "
                 f"{analysis.x_unit}, {analysis.x.size:,} points, {analysis.y_kind}"
                 + (f", main peaks {top}" if top else ""))
+    if family == "instrument":
+        from engine.formats.scientific_files.instruments import short_description as run
+        return run(path)
     from engine.formats.scientific_files.slides import short_description as run
     return run(path)
