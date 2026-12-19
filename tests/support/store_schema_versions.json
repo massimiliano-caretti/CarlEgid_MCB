@@ -154,8 +154,8 @@
   ]
  },
  "knowledge_index": {
-  "version": 3,
-  "sha256": "ba2d979cdb05953b76b721f5224f5ed542cce16542959bb7c0c2d6fc7a0f53fd",
+  "version": 4,
+  "sha256": "28158d473dbb581f42c7210f19fba4972fa0506cdcdeeb9c6f8c21fdbd1879e1",
   "schema": [
    "index idx_knowledge_chunks_file: CREATE INDEX idx_knowledge_chunks_file ON knowledge_chunks(file_id)",
    "index idx_knowledge_chunks_source: CREATE INDEX idx_knowledge_chunks_source ON knowledge_chunks(source_id)",
@@ -170,7 +170,7 @@
    "table knowledge_collection_groups: access:TEXT:1:None:0, added_at:TEXT:1:None:0, collection_id:TEXT:1:None:1, group_id:TEXT:1:None:2 | pk:1:collection_id+group_id",
    "table knowledge_collection_members: added_at:TEXT:1:None:0, collection_id:TEXT:1:None:1, user_id:TEXT:1:None:2 | pk:1:collection_id+user_id",
    "table knowledge_collection_sources: collection_id:TEXT:1:None:1, source_id:TEXT:1:None:2 | pk:1:collection_id+source_id",
-   "table knowledge_collections: created_at:TEXT:1:None:0, description:TEXT:0:None:0, id:TEXT:0:None:1, instructions:TEXT:0:None:0, model:TEXT:0:None:0, name:TEXT:1:None:0, user_id:TEXT:0:None:0, whole_document_limit:INTEGER:0:None:0, whole_small_documents:INTEGER:1:0:0 | pk:1:id",
+   "table knowledge_collections: created_at:TEXT:1:None:0, description:TEXT:0:None:0, id:TEXT:0:None:1, instructions:TEXT:0:None:0, model:TEXT:0:None:0, name:TEXT:1:None:0, store_namespace:TEXT:0:None:0, user_id:TEXT:0:None:0, vector_store:TEXT:0:None:0, whole_document_limit:INTEGER:0:None:0, whole_small_documents:INTEGER:1:0:0 | pk:1:id",
    "table knowledge_files: author:TEXT:0:None:0, content_hash:TEXT:0:None:0, doc_date:TEXT:0:None:0, extractor:TEXT:0:None:0, id:TEXT:0:None:1, index_version:INTEGER:1:1:0, indexed_at:TEXT:1:None:0, mtime:REAL:1:None:0, ocr_status:TEXT:0:None:0, path:TEXT:1:None:0, quality:TEXT:0:None:0, size:INTEGER:1:None:0, source_id:TEXT:1:None:0, title:TEXT:0:None:0 | pk:1:id",
    "table knowledge_import_reports: detail:TEXT:0:None:0, path:TEXT:1:None:2, source_id:TEXT:1:None:1, status:TEXT:1:None:0, updated_at:TEXT:1:None:0 | pk:1:source_id+path",
    "table knowledge_sources: chunk_count:INTEGER:1:0:0, created_at:TEXT:1:None:0, file_count:INTEGER:1:0:0, id:TEXT:0:None:1, kind:TEXT:0:None:0, last_indexed_at:TEXT:0:None:0, notice:TEXT:0:None:0, path:TEXT:1:None:0, refresh_hours:REAL:0:None:0, remote:TEXT:0:None:0, status:TEXT:1:None:0, sync_enabled:INTEGER:1:1:0, user_id:TEXT:0:None:0 | pk:1:id",

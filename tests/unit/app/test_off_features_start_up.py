@@ -22,6 +22,8 @@ OFF_AT_START = ("engine.assistant.speech.parakeet_worker", "engine.knowledge.rer
                 "engine.knowledge.granite_docling", "engine.llm.residency.helper_gpu", "engine.sandbox.helpers",
                 # RAG-NLI's knowledge.claim_nli: off, its worker module is never imported
                 "engine.knowledge.claim_nli",
+                # FEAT-22's knowledge.pgvector: off, no vector-store module nor Postgres client is imported
+                "engine.knowledge.vector_stores", "psycopg", "pgvector",
                 # RT-7's switches (engines.adaptive_keep_alive, predict_context_growth, slot_across_swaps,
                 # small_model_coexistence, agent.stable_agent_prefix): off, none of their modules is imported
                 "engine.llm.engines.memory_reuse", "engine.llm.engines.keep_alive", "engine.llm.engines.chat_growth",

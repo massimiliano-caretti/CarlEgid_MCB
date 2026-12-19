@@ -232,10 +232,10 @@ def test_the_migration_is_idempotent_and_an_older_engine_reads_the_collections(t
     index.set_collection_groups(collection["id"], group["id"], {})
     read, write_version = meta_version("knowledge_index")
     with database.lock:
-        assert read(database._connection) == len(KNOWLEDGE_STEPS) == 3
+        assert read(database._connection) == len(KNOWLEDGE_STEPS) >= 3
         # An older engine (two steps) opens the database as it is and reads its collections unchanged
         assert migrate(database._connection, KNOWLEDGE_STEPS[:2], "knowledge_index", read=read,
-                       write=write_version) == 3
+                       write=write_version) == len(KNOWLEDGE_STEPS)
     rows = database.query("SELECT * FROM knowledge_collections WHERE user_id IS ?", ("anna",))
     assert [row["name"] for row in rows] == ["Papers"]
     # Applied again (a restore, a second start): nothing changes, the grants stay

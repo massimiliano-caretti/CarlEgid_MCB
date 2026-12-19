@@ -2068,6 +2068,19 @@ knowledge:                             # private-document search (Documents pane
                                        # OneDrive, SharePoint, Google Drive, Confluence): a larger file is not copied
   connector_max_sync_mb: 500           # one sync downloads at most this much; the rest at the next update
   connector_max_items: 5000            # items of one connector source mirrored at most
+  pgvector: false                      # FEAT-22: collections may be kept in PostgreSQL + pgvector (a server shared by several
+                                       # computers or accounts) instead of the local index: copied there after each indexing,
+                                       # searched there; any failure = the local index answers (engine/knowledge/vector_stores/).
+                                       # false = every collection in the local index, nothing imported or started
+  vector_store: local                  # local | pgvector: the store of the collections that do not choose one (with pgvector on)
+  pgvector_dsn: ""                     # the server, WITHOUT password (refused); "" = the local one of scripts/launch/pgvector_local.py
+                                       # (postgresql://carlegid@127.0.0.1:8805/carlegid)
+  pgvector_password_file: ""           # its password (alone or PGPASSWORD=...), a file only you may read (chmod 600);
+                                       # "" = <data>/pgvector/password (written by the launcher). Never in this file
+  pgvector_python: ""                  # the helper's interpreter (psycopg + pgvector); "" = ~/.local/opt/carlegid-pg/bin/python
+  pgvector_ef_search: 200              # HNSW candidates walked per search (recall against speed; at least the 40 asked):
+                                       # measured recall@40 0.993 at 10k records, 0.9996 at 50k, 6-8 ms (scripts/bench/vector_store_bench.py)
+  pgvector_exact_below: 2000           # a namespace up to this many records is scanned exactly (recall 1; 36 ms at 10k, so HNSW above)
 
 browser_agent:                         # the `browser` tool: open pages, click, fill and submit forms (Playwright, detected)
   enabled: auto                        # auto (when Playwright + a browser are installed; never installed by CarlEgid) | off

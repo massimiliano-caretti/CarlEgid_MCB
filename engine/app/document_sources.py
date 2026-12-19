@@ -42,3 +42,4 @@ def attach_document_sources(knowledge: Any, settings: Any) -> None:
     knowledge.browsing_dir = data_dir / "knowledge_browsing"
     knowledge.connector_syncer = LazyConnectorSyncer(settings)
     knowledge.connector_dir = data_dir / "knowledge_connectors"
+    knowledge.data_dir = data_dir                  # FEAT-22: where the local PostgreSQL's password file is

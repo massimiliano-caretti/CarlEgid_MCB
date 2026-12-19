@@ -221,6 +221,10 @@ class IndexingMixin:
             self._set_status(source_id, STATUS_READY, file_count=stats["files"], chunk_count=stats["chunks"],
                              last_indexed_at=utc_now_iso(), notice=mail_notice or self._ocr_notice(source_id))
             self._drop_matrix(source["user_id"])
+            if getattr(self.options, "pgvector", False):
+                # FEAT-22: its collections kept in another vector store follow (vector_stores/migration.py)
+                from engine.knowledge.vector_stores.migration import mirror_source
+                await mirror_source(self, source_id)
             if skipped_sensitive:
                 logger.info("Indexing of %s: %d files that may hold secrets skipped", folder, skipped_sensitive)
             return {"files": stats["files"], "chunks": stats["chunks"], "updated": done, "removed": len(removed),

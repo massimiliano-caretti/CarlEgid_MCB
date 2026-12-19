@@ -1,7 +1,8 @@
 """
 Settings > release (engine/app/release.py) and the shared Ollama: only CarlEgid's own models are unloaded (another
 program's are never touched, engine/llm/engines/ollama_owners.py); the reranker's llama-server, the Granite-Docling
-and the claim NLI workers are released unless in use, and a worker's module is never imported just to list it.
+and the claim NLI workers and the PostgreSQL vector store helper are released unless in use, and a worker's module is
+never imported just to list it.
 """
 
 from __future__ import annotations
@@ -111,6 +112,30 @@ def test_the_claim_nli_worker_is_released_off_the_loop_and_never_imported_to_be_
 
     workers = [Worker(False), Worker(True)]
     monkeypatch.setitem(sys.modules, "engine.knowledge.claim_nli", types.SimpleNamespace(workers=lambda: workers))
+    assert item.loaded() == 2 and _run(item.release()) == 1 and item.loaded() == 1
+
+
+def test_the_pgvector_helper_is_released_unless_busy_and_never_imported_to_be_listed(services, monkeypatch):
+    from engine.app.release import build_registry
+
+    module = "engine.knowledge.vector_stores.pgvector_store"
+    item = build_registry(services)._items["PostgreSQL vector store helper"]
+    monkeypatch.delitem(sys.modules, module, raising=False)
+    assert item.loaded() == 0 and _run(item.release()) == 0
+    assert module not in sys.modules
+
+    class Helper:
+        def __init__(self, busy):
+            self.running, self.busy = True, busy
+
+        def release(self):
+            if self.busy:                              # a request being answered keeps it
+                return 0
+            self.running = False
+            return 1
+
+    stores = [types.SimpleNamespace(helper=Helper(False)), types.SimpleNamespace(helper=Helper(True))]
+    monkeypatch.setitem(sys.modules, module, types.SimpleNamespace(stores=lambda: stores))
     assert item.loaded() == 2 and _run(item.release()) == 1 and item.loaded() == 1
 
 

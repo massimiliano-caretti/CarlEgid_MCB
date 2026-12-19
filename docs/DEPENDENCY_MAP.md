@@ -20,13 +20,13 @@ imports.
 | domains | 0 | 1220 | tools 697, core 454, formats 272, coding 46, storage 37, security 31, agents 26, llm 26, sandbox 26, integrations 24, assistant 11, knowledge 8, memory 2 | 10 |
 | formats | 0 | 488 | core 31, domains 15, storage 10, knowledge 4, sandbox 4, security 4, assistant 2, integrations 1, llm 1, tools 1 | 10 |
 | integrations | 0 | 213 | core 224, security 44, assistant 26, coding 26, tools 26, agents 25, storage 21, domains 10, memory 8, sandbox 8, formats 7, knowledge 3, llm 2, app 1 | 11 |
-| knowledge | 0 | 45 | core 31, formats 28, llm 9, coding 6, agents 3, security 3, tools 3, sandbox 2, storage 2 | 9 |
+| knowledge | 0 | 52 | core 34, formats 28, llm 9, coding 6, agents 3, security 3, tools 3, sandbox 2, storage 2 | 9 |
 | maintenance | 0 | 55 | core 79, llm 20, storage 18, app 8, coding 6, domains 6, sandbox 6, memory 4, security 4, api 3, formats 3, tools 3, integrations 2, knowledge 2, agents 1, assistant 1 | 5 |
 | memory | 0 | 99 | core 89, llm 31, storage 16, agents 12, security 9, coding 8, assistant 5, tools 2, integrations 1 | 10 |
 | security | 0 | 87 | core 81, tools 10, storage 8, sandbox 7, coding 6, integrations 4, agents 3, domains 2, maintenance 2, memory 2, assistant 1 | 13 |
 | tools | 0 | 280 | core 370, formats 276, coding 193, assistant 75, security 64, integrations 61, agents 56, sandbox 41, storage 37, domains 19, memory 15, knowledge 13, llm 13 | 12 |
 | llm | 1 | 224 | core 132 | 12 |
-| sandbox | 1 | 71 | core 29, security 2 ↑, storage 2 | 12 |
+| sandbox | 1 | 72 | core 29, security 2 ↑, storage 2 | 12 |
 | storage | 2 | 52 | core 38 | 14 |
 | core | 3 | 103 | coding 1 ↑ | 16 |
 
@@ -272,6 +272,7 @@ imports.
 | retrieval | agents 1, coding 1 |
 | share_check | coding 1 |
 | text_chunker | coding 1 |
+| vector_stores | core 3 |
 
 ## maintenance
 

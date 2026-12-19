@@ -109,12 +109,20 @@ def _collection_groups(conn) -> None:
                  "ON knowledge_collection_groups(group_id)")
 
 
+def _collection_vector_stores(conn) -> None:
+    """Version 4 (FEAT-22): a collection's own vector store (NULL = knowledge.vector_store) and the namespace it reads
+    there (NULL = its own id; a collection another computer published, linked by the owner). Two NULL columns: every
+    existing collection stays in the local index; an older engine reads the rows unchanged (two more keys)."""
+    add_columns(conn, {"knowledge_collections": [("vector_store", "TEXT"), ("store_namespace", "TEXT")]})
+
+
 # The index's numbered migration steps (engine/storage/migrations.py): a schema change is a NEW step appended here
 KNOWLEDGE_STEPS = (
     Step(1, "baseline: added columns, collections, import reports, exclusions", _baseline),
     Step(2, "knowledge_collections.whole_small_documents + whole_document_limit (FEAT-6)", _whole_small_documents),
     Step(3, "knowledge_collection_groups: a collection's owning group and read / write grants (PC-4.3)",
          _collection_groups),
+    Step(4, "knowledge_collections.vector_store + store_namespace (FEAT-22)", _collection_vector_stores),
 )
 
 
@@ -147,6 +155,10 @@ class KnowledgeIndex(SourcesMixin, CollectionsMixin, IndexingMixin, SearchMixin)
         # (data/knowledge_connectors), wired by engine/app/document_sources.py
         self.connector_syncer = None
         self.connector_dir: Path | None = None
+        # FEAT-22 (vector_stores/, knowledge.pgvector): the data folder (the local PostgreSQL's password file) and the
+        # store of the collections kept outside the index (None = made from the settings at the first use)
+        self.data_dir: Path | None = None
+        self.vector_store = None
         self._matrix_cache: dict[str | None, tuple[np.ndarray, list[str], np.ndarray]] = {}
         self._positions: dict[str | None, tuple[list[str], dict[str, int]]] = {}   # user -> (ids, chunk id -> row)
         self._locks: dict[str, asyncio.Lock] = {}

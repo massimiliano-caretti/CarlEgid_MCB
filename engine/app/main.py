@@ -206,15 +206,15 @@ async def shutdown_services(services: EngineShutdown, chat_runner: ChatRunner | 
     await step("reranker server", method(getattr(services, "knowledge", None), "shutdown_reranker"))   # if started
 
     def stop_helper_workers() -> None:
-        """The Parakeet, Granite-Docling and claim NLI workers, when one was started: ended with a request in progress
-        too (a page on the CPU takes minutes), so the thread waiting for the answer returns and no helper works on
-        after the engine. Nothing is imported for a worker that was never used."""
+        """The Parakeet, Granite-Docling, claim NLI and PostgreSQL vector store helpers, when one was started: ended
+        with a request in progress too (a page on the CPU takes minutes), so the thread waiting for the answer returns
+        and no helper works on after the engine. Nothing is imported for a worker that was never used."""
         import sys
         end = method(getattr(services, "stt", None), "shutdown_parakeet")
         if end is not None:
             end()
-        for name in ("engine.knowledge.granite_docling", "engine.knowledge.claim_nli"):
-            if (workers := sys.modules.get(name)) is not None:
+        for name in ("granite_docling", "claim_nli", "vector_stores.pgvector_store"):    # engine.knowledge.*
+            if (workers := sys.modules.get(f"engine.knowledge.{name}")) is not None:
                 workers.stop_workers()
 
     await step("helper workers", stop_helper_workers)

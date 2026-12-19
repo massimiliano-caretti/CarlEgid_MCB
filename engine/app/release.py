@@ -79,6 +79,7 @@ def build_registry(services: IdleComponents) -> ReleaseRegistry:
         registry.register(_reranker_server(services))
         registry.register(_granite_docling())
         registry.register(_claim_nli())
+        registry.register(_pgvector_helper())
     registry.register(_background_agents(services))
     registry.register(_ollama_models(services))
     return registry
@@ -170,6 +171,19 @@ def _claim_nli() -> Releasable:
     def release() -> int:                             # an answer being read keeps its worker
         return sum(worker.release() for worker in workers())
     return Releasable("Claim NLI worker", "knowledge", loaded, lambda: asyncio.to_thread(release))
+
+
+def _pgvector_helper() -> Releasable:
+    def helpers() -> list:
+        module = sys.modules.get("engine.knowledge.vector_stores.pgvector_store")   # not imported: never used
+        return [store.helper for store in module.stores()] if module is not None else []
+
+    def loaded() -> int:
+        return sum(int(helper.running) for helper in helpers())
+
+    def release() -> int:                             # a request being answered keeps its helper
+        return sum(helper.release() for helper in helpers())
+    return Releasable("PostgreSQL vector store helper", "knowledge", loaded, lambda: asyncio.to_thread(release))
 
 
 def _background_agents(services: ChatActivity) -> Releasable:

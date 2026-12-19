@@ -42,6 +42,24 @@ def dense_order_reference(scores: np.ndarray, k: int) -> np.ndarray:
     return chosen[np.lexsort((chosen, negated[chosen]))]            # by score, then by position
 
 
+def search_queries(query: str, subqueries: list[str] | None) -> list[str]:
+    """The question first, then its distinct sub-questions (at most MAX_SUBQUESTIONS)."""
+    return [query] + [q for q in dict.fromkeys(subqueries or []) if q.strip() and q.strip() != query.strip()][:MAX_SUBQUESTIONS]
+
+
+class RankBook:
+    """The rank of every chunk in each ranking kind (dense, bm25, exact, fused, reranked): the best position over the
+    sub-questions. Called with (kind, chunk ids), it records them and returns the ids."""
+
+    def __init__(self):
+        self.ranks: dict[str, dict[str, int]] = {}
+
+    def __call__(self, kind: str, chunk_ids: list[str]) -> list[str]:
+        for position, cid in enumerate(chunk_ids, 1):
+            self.ranks.setdefault(cid, {}).setdefault(kind, position)
+        return chunk_ids
+
+
 class SearchMixin:
     """Hybrid search over the indexed chunks."""
 
@@ -109,7 +127,12 @@ class SearchMixin:
         return cached[1]
 
     def has_sources(self, user_id: str | None) -> bool:
-        return bool(self._db.query("SELECT 1 FROM knowledge_sources WHERE user_id IS ? AND chunk_count > 0", (user_id,)))
+        """The user has documents to search: an indexed folder, or (FEAT-22, the switch on) a collection that reads a
+        namespace another computer published."""
+        if self._db.query("SELECT 1 FROM knowledge_sources WHERE user_id IS ? AND chunk_count > 0", (user_id,)):
+            return True
+        return bool(getattr(self.options, "pgvector", False) and self._db.query(
+            "SELECT 1 FROM knowledge_collections WHERE user_id IS ? AND store_namespace IS NOT NULL", (user_id,)))
 
     @property
     def reranker(self):
@@ -159,59 +182,28 @@ class SearchMixin:
         out of the collection for its members are searched too. False (a member, or unknown) keeps them hidden.
         """
         self._ensure_schema()
-        matrix, ids, sources = await self._matrix_async(user_id)
-        if not ids or not query.strip():
-            return []
-        allowed = {only_source_id} if only_source_id else self.collection_source_ids(collection_id, user_id)
-        mask = np.isin(sources, list(allowed)) if allowed is not None else None
-        if mask is not None and not mask.any():
-            return []
-        queries = [query] + [q for q in dict.fromkeys(subqueries or []) if q.strip() and q.strip() != query.strip()][:MAX_SUBQUESTIONS]
-        vectors = await self._query_vectors(queries)
-        rankings: list[list[str]] = []
-        ranks: dict[str, dict[str, int]] = {}
-        best_cosine = np.full(len(ids), -1.0, dtype=np.float32)
-
-        # I219-12: the dense scores of every query in ONE matrix x queries product (2-5x faster than one scan per
-        # sub-question, 2k-50k rows; the same top-60 orders in 250 random trials, |diff| <= 1e-7); the fusion unchanged
-        same = [j for j, vector in enumerate(vectors) if vector.shape[0] == matrix.shape[1]]
-        queried = np.stack([vectors[j] for j in same], axis=1) if same else None
-        if queried is not None:
-            block = (await asyncio.to_thread(np.matmul, matrix, queried) if matrix.shape[0] > OFFLOAD_ROWS
-                     else matrix @ queried)
-        column = {j: n for n, j in enumerate(same)}
-
-        def ranked(kind: str, chunk_ids: list[str]) -> list[str]:
-            for position, cid in enumerate(chunk_ids, 1):
-                ranks.setdefault(cid, {}).setdefault(kind, position)   # the best position over the sub-questions
-            return chunk_ids
-
-        for index, (text, vector) in enumerate(zip(queries, vectors)):
-            # Dense and sparse candidates are retrieved separately; the fusion below merges the rankings
-            rankings.append(ranked("bm25", self._fts_ranked(text, user_id, allowed, SPARSE_CANDIDATES)))
-            phrases = exact_terms(text)
-            if phrases:
-                # Exact codes / IDs / names of the question: their own ranking (an ID has no "meaning" to embed)
-                rankings.append(ranked("exact", self._fts_ranked(text, user_id, allowed, SPARSE_CANDIDATES,
-                                                                 expression=" OR ".join(phrase_query(p) for p in phrases))))
-            if index not in column:
-                continue                                  # the embedding model changed: dense part not comparable
-            scores = np.ascontiguousarray(block[:, column[index]])
-            if mask is not None:
-                scores = np.where(mask, scores, -2.0)
-            best_cosine = np.maximum(best_cosine, scores)
-            order = dense_order(scores, DENSE_CANDIDATES)
-            rankings.append(ranked("dense", [ids[i] for i in order if scores[i] > -2.0]))
+        retrieved = None
+        if getattr(self.options, "pgvector", False) and collection_id and not only_source_id and query.strip():
+            # FEAT-22: a collection kept in another vector store (vector_stores/); None = it failed or holds nothing
+            from engine.knowledge.vector_stores.search_path import store_retrieval
+            retrieved = await store_retrieval(self, query, user_id, collection_id, subqueries)
+        if retrieved is None:
+            retrieved = await self._local_retrieval(query, user_id, only_source_id, collection_id, subqueries)
+            if retrieved is None:
+                return []
+        queries, rankings, ranked, cosine_of, extra_rows = retrieved
+        ranks = ranked.ranks
         fused = [cid for cid, _ in rrf_fuse(rankings)]
         if trace is not None:
             trace.update({"queries": list(queries), "ranks": ranks, "reranker": ""})
         if not fused:
             return []
         ranked("fused", fused)
-        position = self._row_positions(user_id, ids)
         exact = exact_terms(query) + [term for q in queries[1:] for term in exact_terms(q)]
         pool_size = max(top_k * 3, self.options.rerank_candidates if rerank else 0)
-        rows = self._chunk_rows(fused[: max(pool_size * 2, top_k * 4) * (3 if filters else 1)])
+        head = fused[: max(pool_size * 2, top_k * 4) * (3 if filters else 1)]
+        rows = self._chunk_rows(head)
+        rows.update({cid: extra_rows[cid] for cid in head if cid not in rows and cid in extra_rows})
         if filters:
             rows = {cid: row for cid, row in rows.items() if passes_filters(row, filters)}
         candidates: list[tuple[str, dict, float]] = []
@@ -222,7 +214,7 @@ class SearchMixin:
             row = rows.get(cid)
             if row is None or (left_out and row["path"] in left_out):
                 continue
-            cosine = float(best_cosine[position[cid]]) if cid in position else 0.0
+            cosine = cosine_of(cid)
             if cosine < min_score and not contains_exact(f"{row['header'] or ''}\n{row['text']}", exact):
                 continue
             key = (row["path"], row["location"], row["text"][:80])
@@ -251,6 +243,62 @@ class SearchMixin:
             trace["all_ranks"] = ranks                     # every candidate (document inspector: knowledge/inspector.py)
             trace["ranks"] = {hit.chunk_id: ranks.get(hit.chunk_id, {}) for hit in hits}     # the returned chunks only
         return hits
+
+    async def _local_retrieval(self, query: str, user_id: str | None, only_source_id: str | None,
+                               collection_id: str | None, subqueries: list[str] | None) -> tuple | None:
+        """
+        The dense and sparse rankings of the local index: (queries, rankings, ranked, cosine of a chunk id, extra
+        rows {}), or None when there is nothing to search (no embedded chunk, an empty scope, a blank query).
+        """
+        matrix, ids, sources = await self._matrix_async(user_id)
+        if not ids or not query.strip():
+            return None
+        allowed = {only_source_id} if only_source_id else self.collection_source_ids(collection_id, user_id)
+        mask = np.isin(sources, list(allowed)) if allowed is not None else None
+        if mask is not None and not mask.any():
+            return None
+        queries = search_queries(query, subqueries)
+        vectors = await self._query_vectors(queries)
+        rankings: list[list[str]] = []
+        ranked = RankBook()
+        best_cosine = np.full(len(ids), -1.0, dtype=np.float32)
+
+        # I219-12: the dense scores of every query in ONE matrix x queries product (2-5x faster than one scan per
+        # sub-question, 2k-50k rows; the same top-60 orders in 250 random trials, |diff| <= 1e-7); the fusion unchanged
+        same = [j for j, vector in enumerate(vectors) if vector.shape[0] == matrix.shape[1]]
+        queried = np.stack([vectors[j] for j in same], axis=1) if same else None
+        if queried is not None:
+            block = (await asyncio.to_thread(np.matmul, matrix, queried) if matrix.shape[0] > OFFLOAD_ROWS
+                     else matrix @ queried)
+        column = {j: n for n, j in enumerate(same)}
+
+        for index, (text, vector) in enumerate(zip(queries, vectors)):
+            # Dense and sparse candidates are retrieved separately; the fusion merges the rankings
+            rankings += self._sparse_rankings(text, user_id, allowed, ranked)
+            if index not in column:
+                continue                                  # the embedding model changed: dense part not comparable
+            scores = np.ascontiguousarray(block[:, column[index]])
+            if mask is not None:
+                scores = np.where(mask, scores, -2.0)
+            best_cosine = np.maximum(best_cosine, scores)
+            order = dense_order(scores, DENSE_CANDIDATES)
+            rankings.append(ranked("dense", [ids[i] for i in order if scores[i] > -2.0]))
+        position = self._row_positions(user_id, ids)
+
+        def cosine_of(cid: str) -> float:
+            return float(best_cosine[position[cid]]) if cid in position else 0.0
+        return queries, rankings, ranked, cosine_of, {}
+
+    def _sparse_rankings(self, text: str, user_id: str | None, allowed: set[str] | None,
+                         ranked: "RankBook") -> list[list[str]]:
+        """The full-text rankings of one query: BM25, then its exact codes / IDs / names when it has some."""
+        found = [ranked("bm25", self._fts_ranked(text, user_id, allowed, SPARSE_CANDIDATES))]
+        phrases = exact_terms(text)
+        if phrases:
+            # Exact codes / IDs / names of the question: their own ranking (an ID has no "meaning" to embed)
+            found.append(ranked("exact", self._fts_ranked(text, user_id, allowed, SPARSE_CANDIDATES,
+                                                          expression=" OR ".join(phrase_query(p) for p in phrases))))
+        return found
 
     def _chunk_rows(self, chunk_ids: list[str]) -> dict[str, dict]:
         rows: dict[str, dict] = {}

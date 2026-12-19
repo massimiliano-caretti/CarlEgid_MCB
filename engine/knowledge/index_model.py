@@ -51,6 +51,8 @@ SOURCE_BROWSING = "browsing"
 # A document connector mirrored into the data directory (OneDrive, SharePoint, Google Drive, Confluence: PC-4.5,
 # engine/knowledge/connector_source.py)
 SOURCE_CONNECTOR = "connector"
+# Chunks copied from a vector store (FEAT-22, vector_stores/local_store.py): no folder to walk, never synced
+SOURCE_STORE = "store"
 STATUS_WAITING = mark("waiting")
 STATUS_INDEXING = mark("indexing")
 STATUS_READY = mark("ready")

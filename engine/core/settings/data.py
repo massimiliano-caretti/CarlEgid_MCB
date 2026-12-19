@@ -180,6 +180,16 @@ class KnowledgeSettings:
     connector_max_file_mb: float = 15
     connector_max_sync_mb: float = 500
     connector_max_items: int = 5000
+    # FEAT-22 (engine/knowledge/vector_stores/): collections may be kept in PostgreSQL + pgvector through a helper in
+    # its own venv, copied there after each indexing and searched there (any failure: the local index answers).
+    # false = every collection in the local index, as before
+    pgvector: bool = False
+    vector_store: str = "local"              # local | pgvector: the store of the collections that do not choose one
+    pgvector_dsn: str = ""                   # "" = postgresql://carlegid@127.0.0.1:8805/carlegid; never a password here
+    pgvector_password_file: str = ""         # "" = <data>/pgvector/password (mode 600)
+    pgvector_python: str = ""                # "" = ~/.local/opt/carlegid-pg/bin/python (psycopg + pgvector)
+    pgvector_ef_search: int = 200            # HNSW candidates walked per search (recall@40 0.993 at 10k, 0.9996 at 50k)
+    pgvector_exact_below: int = 2000         # a namespace up to this many records is scanned exactly (recall 1)
 
 
 @dataclass
