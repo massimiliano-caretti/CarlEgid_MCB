@@ -40,11 +40,11 @@ from engine.core import accounts_folder
 from engine.core.i18n import msg
 from engine.core.settings import PROJECT_ROOT, Settings
 from engine.maintenance import backup_manifest as manifest_rules
-from engine.maintenance import backup_scrub, restore_journal
 from engine.maintenance.backup_crypto import (ENCRYPTED_SUFFIX, BackupCryptoError, decrypt_file, encrypt_file,
                                               passphrase_from, passphrase_source)
 from engine.maintenance.backup_manifest import (BY_NAME, CREDENTIALS, DATABASE_NAME, EXCLUDE, LEGACY_STORES,
-                                                MANIFEST_NAME, MANIFEST_VERSION, RENAMED, STORES, Store)
+                                                MANIFEST_NAME, MANIFEST_VERSION, RENAMED, RESTORE_JOURNAL_NAME,
+                                                RESTORE_WORK_NAME, STORES, Store)
 from engine.storage.database import Database
 
 logger = logging.getLogger(__name__)
@@ -127,8 +127,9 @@ class BackupManager:
     def _recover_at_start(self) -> None:
         """A restore a crash left unfinished is rolled back (or finished, when it was committed) before the engine
         uses the data (CRIT-2). A journal that cannot be read or undone is left for the owner, logged, never guessed."""
-        if not (self._journal.exists() or (self.backup_dir / restore_journal.WORK_NAME).exists()):
-            return                                       # the usual start: one stat, nothing else
+        if not (self._journal.exists() or (self.backup_dir / RESTORE_WORK_NAME).exists()):
+            return                                       # the usual start: two stats, nothing imported
+        from engine.maintenance import restore_journal
         if not _RESTORING.acquire(blocking=False):
             return                                       # a restore of this process is running: its own work folder
         try:
@@ -307,6 +308,8 @@ class BackupManager:
     def _archive_store(self, archive: zipfile.ZipFile, store: Store, path: Path, scratch: Path) -> dict:
         """Writes one store into the archive; SQLite files through the backup API. Returns its manifest entry (a file
         over the store's size limit listed in "too_large" with its size, not archived)."""
+        from engine.maintenance import backup_scrub             # loaded by the first backup, not at start
+
         entry: dict = {"name": store.name, "policy": store.policy, "kind": "file", "sqlite": []}
         limit = self._size_limit(store)
         if limit is not None:
@@ -364,6 +367,7 @@ class BackupManager:
         no recoverable copy holds (over its store's size limit) is never removed, and kept aside when the archive
         replaces it.
         """
+        from engine.maintenance import restore_journal          # loaded only to restore (start-up budget)
         if not BACKUP_NAME_PATTERN.match(name):
             raise ValueError(msg("Invalid backup name"))
         source = self.backup_dir / name
@@ -378,6 +382,7 @@ class BackupManager:
             _RESTORING.release()
 
     def _restore(self, name: str, source: Path) -> dict:
+        from engine.maintenance import restore_journal          # loaded only to restore (start-up budget)
         work = self.backup_dir / restore_journal.WORK_NAME
         shutil.rmtree(work, ignore_errors=True)
         work.mkdir(mode=0o700)
@@ -446,11 +451,12 @@ class BackupManager:
 
     @property
     def _journal(self) -> Path:
-        return self.backup_dir / restore_journal.JOURNAL_NAME
+        return self.backup_dir / RESTORE_JOURNAL_NAME
 
     def _verify(self, steps: list[dict], extracted: Path, sizes: dict[str, int]) -> None:
         """Every staged file there with its archived size, and room on the disk for the SQLite snapshots the switch
         takes of the current files (moves need none): BackupArchiveError otherwise, nothing changed."""
+        from engine.maintenance import restore_journal          # loaded only to restore (start-up budget)
         needed = 0
         for step in steps:
             if step["kind"] in (restore_journal.FILE, restore_journal.SQLITE, restore_journal.DATABASE):
@@ -495,6 +501,8 @@ class BackupManager:
         backup does not hold (`members`: over the store's size limit): it is reported as protected (CRIT-1), and when
         the archive replaces it its current version is kept aside by the switch (not "recoverable").
         """
+        from engine.maintenance import restore_journal
+
         target = self._store_path(store.name)
         if target.exists() and source.is_file() != target.is_file():
             logger.warning("Backup restore: %s is a %s in the archive but not here: left as it is", store.name,

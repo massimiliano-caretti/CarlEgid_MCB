@@ -26,6 +26,9 @@ from engine.core import accounts_folder, legacy_ids
 MANIFEST_VERSION = 2                     # 1 = the archives before the manifest (fixed list, no manifest.json)
 MANIFEST_NAME = "manifest.json"
 DATABASE_NAME = "chat_history.sqlite3"   # the engine's database: through Database.backup_to / restore_from
+# The restore's journal and work folder in data/backups (engine/maintenance/restore_journal.py, loaded only to restore)
+RESTORE_JOURNAL_NAME = "restore_journal.json"
+RESTORE_WORK_NAME = ".restore_work"
 SQLITE_HEADER = b"SQLite format 3\x00"
 SQLITE_SIDECARS = ("-wal", "-shm", "-journal")   # parts of a live database: never archived on their own
 

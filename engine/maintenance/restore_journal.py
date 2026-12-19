@@ -40,8 +40,8 @@ from engine.maintenance import backup_manifest as manifest_rules
 
 logger = logging.getLogger(__name__)
 
-JOURNAL_NAME = "restore_journal.json"
-WORK_NAME = ".restore_work"
+JOURNAL_NAME = manifest_rules.RESTORE_JOURNAL_NAME
+WORK_NAME = manifest_rules.RESTORE_WORK_NAME
 KEPT_NAME = "kept_by_restore"
 SWITCHING, COMMITTED = "switching", "committed"
 FILE, SQLITE, DELETE, DATABASE = "file", "sqlite", "delete", "database"
