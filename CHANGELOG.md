@@ -7,6 +7,29 @@ without the section of its version. How to write one: docs/UPDATES.md, "Every pu
 A section is `## <version> - <date>`, then one line per change (`- ...`). A step the owner must do by hand after
 updating (a package to install, a setting to write) is a line `- Action: ...`: the page shows it apart.
 
+## G:001.0749 - 2026-12-19
+
+- New: a "Setup check" card at the top of Settings > Health (owner only). It reads what is already measured on this
+  machine (graphics card, memory, installed models, disk, Ollama, the WEB button) and gives explained advice, each with
+  its reason and figures; what cannot be read is said as unknown. Applying a suggestion takes your click, a value you
+  chose by hand is never overwritten, "Reset" takes back only what the card changed, and the card can be skipped. It
+  downloads nothing, uses no GPU and asks no model.
+- New, switched off: dated memory (memory.dated_memory). Every memory now records the day it was stated and, when its
+  text says so, until when it holds; with the switch on, an expired memory is left out of what the model sees (kept in
+  the panel, marked "Expired"), old facts say "as of" a day, and a question about a past period also gets what was true
+  then. The database is updated automatically and stays readable by the previous version.
+- New, switched off: conflicting values in documents (knowledge.value_conflicts). When two excerpts give different
+  values for the same thing, after converting units and checking period and date, they are shown together with their
+  sources and left unresolved.
+- Coding: each coding turn records whether it planned first or worked directly; with the measured strategy choice
+  switched on (lab.strategy_selector, off), CarlEgid picks the way that gave more verified solutions on this machine,
+  never on a short request, a turn you marked important or your own plan mode.
+- Coding: each accepted fix records which files and functions were really the right ones, per project and per user,
+  kept valid across renames and branch changes, and CarlEgid measures how often its file ranking found them. Using what
+  it learned to rank files is switched off (lab.learned_localization) and, even when on, applies only where the
+  held-out cases show it is better.
+- Action: none.
+
 ## G:001.0748 - 2026-12-19
 
 - CarlEgid now notes what happened to each coding change after it was delivered: accepted (thumbs up, or "accept
